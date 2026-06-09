@@ -1,0 +1,344 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─── ENUMS ───────────────────────────────────────────────────────────────────
+
+enum AssetStatus {
+  active
+  spare
+  repair
+  retired
+  lost
+}
+
+enum OsLicenseType {
+  OEM
+  FPP
+  HOME
+  HOME_OEM
+  PRO
+  VOLUME
+  LINUX
+  NONE
+}
+
+enum MovementType {
+  receive
+  assign
+  return
+  repair_out
+  repair_in
+  retire
+  transfer
+  lost
+}
+
+enum AlertType {
+  warranty_expiry
+  ups_battery
+  sim_expiry
+  license_expiry
+}
+
+// ─── LOOKUP TABLES ───────────────────────────────────────────────────────────
+
+model Site {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique @db.VarChar(10)
+  name        String       @db.VarChar(100)
+  address     String?
+  createdAt   DateTime     @default(now()) @map("created_at")
+  departments Department[]
+  assets      Asset[]
+
+  @@map("sites")
+}
+
+model Department {
+  id             Int               @id @default(autoincrement())
+  code           String            @unique @db.VarChar(10)
+  name           String            @db.VarChar(100)
+  siteId         Int?              @map("site_id")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  site           Site?             @relation(fields: [siteId], references: [id])
+  employees      Employee[]
+  assets         Asset[]
+  movementsFrom  AssetMovement[]   @relation("MovementFromDept")
+  movementsTo    AssetMovement[]   @relation("MovementToDept")
+  softwareLicenses SoftwareLicense[]
+
+  @@map("departments")
+}
+
+model Employee {
+  id             Int               @id @default(autoincrement())
+  employeeCode   String?           @unique @map("employee_code") @db.VarChar(20)
+  fullName       String            @map("full_name") @db.VarChar(100)
+  email          String?           @unique @db.VarChar(100)
+  departmentId   Int?              @map("department_id")
+  isActive       Boolean           @default(true) @map("is_active")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  department     Department?       @relation(fields: [departmentId], references: [id])
+  assignedAssets Asset[]
+  movementsFrom  AssetMovement[]   @relation("MovementFromEmp")
+  movementsTo    AssetMovement[]   @relation("MovementToEmp")
+  movementsBy    AssetMovement[]   @relation("MovementBy")
+  inspections    AssetInspection[]
+
+  @@map("employees")
+}
+
+model Vendor {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(200)
+  contact   String?  @db.VarChar(100)
+  phone     String?  @db.VarChar(50)
+  website   String?  @db.VarChar(200)
+  remark    String?
+  createdAt DateTime @default(now()) @map("created_at")
+  assets    Asset[]
+
+  @@map("vendors")
+}
+
+model AssetCategory {
+  id      Int     @id @default(autoincrement())
+  code    String  @unique @db.VarChar(5)
+  nameEn  String  @map("name_en") @db.VarChar(100)
+  nameTh  String  @map("name_th") @db.VarChar(100)
+  assets  Asset[]
+
+  @@map("asset_categories")
+}
+
+// ─── CORE ASSET ──────────────────────────────────────────────────────────────
+
+model Asset {
+  id             Int           @id @default(autoincrement())
+  assetId        String        @unique @map("asset_id") @db.VarChar(20)
+  assetCode      String?       @map("asset_code") @db.VarChar(50)
+  categoryId     Int           @map("category_id")
+  deviceName     String?       @map("device_name") @db.VarChar(100)
+  brand          String?       @db.VarChar(100)
+  series         String?       @db.VarChar(100)
+  serialNo       String?       @map("serial_no") @db.VarChar(100)
+  departmentId   Int?          @map("department_id")
+  location       String?       @db.VarChar(100)
+  siteId         Int?          @map("site_id")
+  assignedTo     Int?          @map("assigned_to")
+  assignedDate   DateTime?     @map("assigned_date") @db.Date
+  dateAdded      DateTime?     @map("date_added") @db.Date
+  purchasePrice  Decimal?      @map("purchase_price") @db.Decimal(12, 2)
+  vendorId       Int?          @map("vendor_id")
+  warrantyEnd    DateTime?     @map("warranty_end") @db.Date
+  warrantyAdvice String?       @map("warranty_advice")
+  status         AssetStatus   @default(spare)
+  remark         String?
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  category         AssetCategory      @relation(fields: [categoryId], references: [id])
+  department       Department?        @relation(fields: [departmentId], references: [id])
+  site             Site?              @relation(fields: [siteId], references: [id])
+  assignedEmployee Employee?          @relation(fields: [assignedTo], references: [id])
+  vendor           Vendor?            @relation(fields: [vendorId], references: [id])
+  computerSpecs    AssetComputerSpec?
+  upsDetails       AssetUpsDetail?
+  mobileDetails    AssetMobileDetail?
+  networkDetails   AssetNetworkDetail?
+  phoneDetails     AssetPhoneDetail?
+  tvDetails        AssetTvDetail?
+  printerDetails   AssetPrinterDetail?
+  movements        AssetMovement[]
+  inspections      AssetInspection[]
+  alerts           AlertNotification[]
+
+  @@index([categoryId])
+  @@index([departmentId])
+  @@index([status])
+  @@index([assignedTo])
+  @@index([warrantyEnd])
+  @@map("assets")
+}
+
+// ─── DETAIL TABLES ───────────────────────────────────────────────────────────
+
+model AssetComputerSpec {
+  assetId        Int            @id @map("asset_id")
+  deviceType     String?        @map("device_type") @db.VarChar(20)
+  cpu            String?        @db.VarChar(200)
+  ram            String?        @db.VarChar(100)
+  vga            String?        @db.VarChar(200)
+  monitorInfo    String?        @map("monitor_info") @db.VarChar(200)
+  osLicenseType  OsLicenseType? @map("os_license_type")
+  osGenuine      Boolean        @default(false) @map("os_genuine")
+  osProductKey   String?        @map("os_product_key")
+  msProductKey   String?        @map("ms_product_key")
+  edrInstalled   Boolean        @default(false) @map("edr_installed")
+  anyDeskId      String?        @map("anydesk_id") @db.VarChar(100)
+  anyDeskPass    String?        @map("anydesk_pass")
+  ubuntuId       String?        @map("ubuntu_id") @db.VarChar(100)
+  ubuntuPass     String?        @map("ubuntu_pass")
+  omId           String?        @map("om_id") @db.VarChar(100)
+  omPass         String?        @map("om_pass")
+  upsAssetId     Int?           @map("ups_asset_id")
+  upsBatteryExp  DateTime?      @map("ups_battery_exp") @db.Date
+  inspection2567 String?        @map("inspection_2567") @db.VarChar(50)
+  inspection2568 String?        @map("inspection_2568") @db.VarChar(50)
+  etcNote        String?        @map("etc_note")
+  asset          Asset          @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("asset_computer_specs")
+}
+
+model AssetUpsDetail {
+  assetId                 Int       @id @map("asset_id")
+  upsType                 String?   @map("ups_type") @db.VarChar(100)
+  batterySerialNo         String?   @map("battery_serial_no") @db.VarChar(100)
+  batteryReplacementCount Int       @default(0) @map("battery_replacement_count")
+  lastBatteryChangeDate   DateTime? @map("last_battery_change_date") @db.Date
+  nextBatteryChangeDate   DateTime? @map("next_battery_change_date") @db.Date
+  asset                   Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("asset_ups_details")
+}
+
+model AssetMobileDetail {
+  assetId         Int       @id @map("asset_id")
+  phoneNumber     String?   @map("phone_number") @db.VarChar(30)
+  imei            String?   @db.VarChar(20)
+  simExpiry       DateTime? @map("sim_expiry") @db.Date
+  simType         String?   @map("sim_type") @db.VarChar(50)
+  simPackage      String?   @map("sim_package")
+  companyOwned    Boolean   @default(true) @map("company_owned")
+  registerOrg     String?   @map("register_org") @db.VarChar(100)
+  softwareVersion String?   @map("software_version") @db.VarChar(100)
+  mdmEnrolled     Boolean   @default(false) @map("mdm_enrolled")
+  numberLabel     String?   @map("number_label") @db.VarChar(10)
+  asset           Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("asset_mobile_details")
+}
+
+model AssetNetworkDetail {
+  assetId        Int       @id @map("asset_id")
+  ipAddress      String?   @map("ip_address") @db.VarChar(45)
+  port           Int?
+  label          String?   @db.VarChar(50)
+  deviceNumber   Int?      @map("device_number")
+  simNumber      String?   @map("sim_number") @db.VarChar(30)
+  simRenewalDate DateTime? @map("sim_renewal_date") @db.Date
+  asset          Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("asset_network_details")
+}
+
+model AssetPhoneDetail {
+  assetId     Int     @id @map("asset_id")
+  phoneNumber String? @map("phone_number") @db.VarChar(50)
+  asset       Asset   @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("asset_phone_details")
+}
+
+model AssetTvDetail {
+  assetId      Int     @id @map("asset_id")
+  sizeInch     Int?    @map("size_inch")
+  locationDesc String? @map("location_desc") @db.VarChar(200)
+  asset        Asset   @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("asset_tv_details")
+}
+
+model AssetPrinterDetail {
+  assetId         Int     @id @map("asset_id")
+  printerType     String? @map("printer_type") @db.VarChar(100)
+  tonerCartridges String? @map("toner_cartridges") @db.VarChar(200)
+  asset           Asset   @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("asset_printer_details")
+}
+
+// ─── TRANSACTIONS ────────────────────────────────────────────────────────────
+
+model AssetMovement {
+  id               Int          @id @default(autoincrement())
+  assetId          Int          @map("asset_id")
+  movementType     MovementType @map("movement_type")
+  fromEmployeeId   Int?         @map("from_employee")
+  toEmployeeId     Int?         @map("to_employee")
+  fromDepartmentId Int?         @map("from_department")
+  toDepartmentId   Int?         @map("to_department")
+  fromLocation     String?      @map("from_location") @db.VarChar(100)
+  toLocation       String?      @map("to_location") @db.VarChar(100)
+  movementDate     DateTime     @default(now()) @map("movement_date") @db.Date
+  performedBy      Int?         @map("performed_by")
+  documentNo       String?      @map("document_no") @db.VarChar(50)
+  notes            String?
+  createdAt        DateTime     @default(now()) @map("created_at")
+
+  asset          Asset       @relation(fields: [assetId], references: [id])
+  fromEmployee   Employee?   @relation("MovementFromEmp", fields: [fromEmployeeId], references: [id])
+  toEmployee     Employee?   @relation("MovementToEmp", fields: [toEmployeeId], references: [id])
+  fromDepartment Department? @relation("MovementFromDept", fields: [fromDepartmentId], references: [id])
+  toDepartment   Department? @relation("MovementToDept", fields: [toDepartmentId], references: [id])
+  performer      Employee?   @relation("MovementBy", fields: [performedBy], references: [id])
+
+  @@index([assetId])
+  @@index([movementDate])
+  @@map("asset_movements")
+}
+
+model AssetInspection {
+  id             Int       @id @default(autoincrement())
+  assetId        Int       @map("asset_id")
+  fiscalYear     Int       @map("fiscal_year")
+  inspectionDate DateTime? @map("inspection_date") @db.Date
+  inspectedBy    Int?      @map("inspected_by")
+  result         String?   @db.VarChar(20)
+  notes          String?
+  createdAt      DateTime  @default(now()) @map("created_at")
+  asset          Asset     @relation(fields: [assetId], references: [id])
+  inspector      Employee? @relation(fields: [inspectedBy], references: [id])
+
+  @@unique([assetId, fiscalYear])
+  @@map("asset_inspections")
+}
+
+model AlertNotification {
+  id         Int       @id @default(autoincrement())
+  alertType  AlertType @map("alert_type")
+  assetId    Int       @map("asset_id")
+  alertDate  DateTime  @map("alert_date") @db.Date
+  expiryDate DateTime  @map("expiry_date") @db.Date
+  daysBefore Int       @map("days_before")
+  isSent     Boolean   @default(false) @map("is_sent")
+  sentAt     DateTime? @map("sent_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  asset      Asset     @relation(fields: [assetId], references: [id])
+
+  @@map("alert_notifications")
+}
+
+model SoftwareLicense {
+  id            Int         @id @default(autoincrement())
+  assetId       String?     @unique @map("asset_id") @db.VarChar(20)
+  softwareName  String?     @map("software_name") @db.VarChar(200)
+  licenseType   String?     @map("license_type") @db.VarChar(100)
+  licenseKey    String?     @map("license_key")
+  departmentId  Int?        @map("department_id")
+  assignedAsset Int?        @map("assigned_asset")
+  expiryDate    DateTime?   @map("expiry_date") @db.Date
+  createdAt     DateTime    @default(now()) @map("created_at")
+  department    Department? @relation(fields: [departmentId], references: [id])
+
+  @@map("software_licenses")
+}

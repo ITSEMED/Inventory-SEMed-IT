@@ -1,0 +1,88 @@
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+async function main() {
+  console.log("🌱 Seeding database...");
+
+  // ── Sites ────────────────────────────────────────────────
+  const sites = await Promise.all([
+    prisma.site.upsert({ where: { code: "111" }, update: {}, create: { code: "111", name: "อาคาร 111" } }),
+    prisma.site.upsert({ where: { code: "115" }, update: {}, create: { code: "115", name: "อาคาร 115" } }),
+    prisma.site.upsert({ where: { code: "123" }, update: {}, create: { code: "123", name: "อาคาร 123" } }),
+  ]);
+  console.log(`✓ Sites: ${sites.length}`);
+
+  // ── Asset Categories ─────────────────────────────────────
+  const categories = [
+    { code: "01", nameEn: "COMPUTER",       nameTh: "เครื่องคอมพิวเตอร์" },
+    { code: "02", nameEn: "MONITOR",        nameTh: "จอมอนิเตอร์" },
+    { code: "03", nameEn: "KEYBOARD_MOUSE", nameTh: "คีย์บอร์ด / เมาส์" },
+    { code: "04", nameEn: "ACCESSORIES",    nameTh: "อุปกรณ์เสริม" },
+    { code: "05", nameEn: "UPS",            nameTh: "เครื่องสำรองไฟ" },
+    { code: "06", nameEn: "PHONE",          nameTh: "โทรศัพท์ตั้งโต๊ะ" },
+    { code: "07", nameEn: "TABLET",         nameTh: "แท็บเล็ต" },
+    { code: "08", nameEn: "TV",             nameTh: "โทรทัศน์" },
+    { code: "09", nameEn: "MOBILE_PHONE",   nameTh: "โทรศัพท์มือถือ" },
+    { code: "10", nameEn: "ACCESS_CONTROL", nameTh: "ระบบควบคุมการเข้าออก" },
+    { code: "11", nameEn: "ACCESS_POINT",   nameTh: "Access Point Wifi" },
+    { code: "12", nameEn: "CCTV",           nameTh: "กล้องวงจรปิด" },
+    { code: "13", nameEn: "NETWORK_ITEM",   nameTh: "อุปกรณ์เครือข่าย" },
+    { code: "14", nameEn: "PRINTER",        nameTh: "เครื่องพิมพ์" },
+    { code: "15", nameEn: "SOFTWARE",       nameTh: "Software License" },
+  ];
+  for (const cat of categories) {
+    await prisma.assetCategory.upsert({ where: { code: cat.code }, update: {}, create: cat });
+  }
+  console.log(`✓ Asset Categories: ${categories.length}`);
+
+  // ── Departments ──────────────────────────────────────────
+  const departments = [
+    { code: "10xx", name: "สารสนเทศ" },
+    { code: "11xx", name: "ทรัพยากรบุคคลและธุรการ" },
+    { code: "12xx", name: "ศึกษาอบรมและกิจกรรมองค์กร" },
+    { code: "13xx", name: "แผนงาน" },
+    { code: "14xx", name: "ตรวจสอบและประกันคุณภาพ" },
+    { code: "15xx", name: "ISO" },
+    { code: "21xx", name: "บัญชี" },
+    { code: "22xx", name: "จัดซื้อ" },
+    { code: "30xx", name: "วิสัญญีแพทย์" },
+    { code: "31xx", name: "เภสัชกรรม" },
+    { code: "32xx", name: "แพทย์" },
+    { code: "33xx", name: "พยาบาล" },
+    { code: "40xx", name: "การตลาด" },
+    { code: "50xx", name: "เทคโนโลยีสารสนเทศ" },
+    { code: "60xx", name: "กายภาพบำบัดและกีฬาเวชศาสตร์" },
+    { code: "70xx", name: "ส่งเสริมสุขภาพ" },
+    { code: "80xx", name: "หน่วยแพทย์เฉพาะทาง" },
+    { code: "81xx", name: "ฝ่ายการพยาบาล" },
+    { code: "90xx", name: "งานอำนวยการและซ่อมบำรุง" },
+    { code: "91xx", name: "คลังสินค้า" },
+    { code: "92xx", name: "นักวิชาการสาธารณสุข" },
+  ];
+  for (const dept of departments) {
+    await prisma.department.upsert({ where: { code: dept.code }, update: {}, create: dept });
+  }
+  console.log(`✓ Departments: ${departments.length}`);
+
+  // ── Vendors ──────────────────────────────────────────────
+  const vendors = [
+    { name: "Advice" },
+    { name: "2beshop" },
+    { name: "JIB" },
+    { name: "Banana IT" },
+    { name: "Schneider Electric" },
+    { name: "Powermatic" },
+  ];
+  for (const v of vendors) {
+    const existing = await prisma.vendor.findFirst({ where: { name: v.name } });
+    if (!existing) await prisma.vendor.create({ data: v });
+  }
+  console.log(`✓ Vendors: ${vendors.length}`);
+
+  console.log("\n✅ Seed complete!");
+}
+
+main()
+  .catch((e) => { console.error("❌ Seed failed:", e); process.exit(1); })
+  .finally(() => prisma.$disconnect());

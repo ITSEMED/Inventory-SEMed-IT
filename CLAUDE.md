@@ -1,0 +1,280 @@
+# Inventory SEMed IT — CLAUDE.md
+
+## Project Overview
+
+ระบบจัดการทรัพย์สินและสต็อกอุปกรณ์ IT ขององค์กร SEMed (บริษัท เซเมด จำกัด)
+ครอบคลุมการรับอุปกรณ์เข้า (Receive/Purchase) และการจ่ายออก (Issue/Disburse) ให้พนักงาน
+พัฒนาขึ้นมาแทนไฟล์ Excel เดิม: `FM-IT-18 ทะเบียนอุปกรณ์สารสนเทศ 2568-2569.xlsx`
+
+---
+
+## Sites (สถานที่)
+
+| Code | Description |
+|------|-------------|
+| 111  | อาคาร 111 |
+| 115  | อาคาร 115 |
+| 123  | อาคาร 123 |
+
+---
+
+## Departments (แผนก)
+
+| Code  | ชื่อแผนก |
+|-------|----------|
+| 10xx  | สารสนเทศ |
+| 11xx  | ทรัพยากรบุคคลและธุรการ |
+| 12xx  | ศึกษาอบรมและกิจกรรมองค์กร |
+| 13xx  | แผนงาน |
+| 14xx  | ตรวจสอบและประกันคุณภาพ |
+| 15xx  | ISO |
+| 21xx  | บัญชี |
+| 22xx  | จัดซื้อ |
+| 30xx  | วิสัญญีแพทย์ |
+| 31xx  | เภสัชกรรม |
+| 32xx  | แพทย์ |
+| 33xx  | พยาบาล |
+| 40xx  | การตลาด |
+| 50xx  | เทคโนโลยีสารสนเทศ |
+| 60xx  | กายภาพบำบัดและกีฬาเวชศาสตร์ |
+| 70xx  | ส่งเสริมสุขภาพ |
+| 80xx  | หน่วยแพทย์เฉพาะทาง |
+| 81xx  | ฝ่ายการพยาบาล |
+| 90xx  | งานอำนวยการและซ่อมบำรุง |
+| 91xx  | คลังสินค้า |
+| 92xx  | นักวิชาการสาธารณสุข |
+
+---
+
+## Asset Categories (ประเภทอุปกรณ์)
+
+| Code | Sheet Name           | ประเภท              | จำนวนข้อมูล |
+|------|----------------------|---------------------|------------|
+| 01   | 01-COMPUTER          | เครื่องคอมพิวเตอร์   | ~219       |
+| 02   | 02-MONITOR           | จอมอนิเตอร์          | ~91        |
+| 03   | 03-KEYBOARD, MOUSE   | คีย์บอร์ด/เมาส์      | ~69        |
+| 04   | 04-ACCESSIORIES      | อุปกรณ์เสริม         | ~246       |
+| 05   | 05-UPS               | เครื่องสำรองไฟ       | ~62        |
+| 06   | 06-PHONE             | โทรศัพท์ตั้งโต๊ะ     | ~28        |
+| 07   | 07-TABLET            | แท็บเล็ต             | ~33        |
+| 08   | 08-TV                | โทรทัศน์             | ~21        |
+| 09   | 09-MOBILE PHONE      | โทรศัพท์มือถือ       | ~38        |
+| 10   | 10-ACCESS CONTROL    | ระบบควบคุมการเข้าออก | ~20        |
+| 11   | 11-ACCESS POINT      | Access Point Wifi   | ~35        |
+| 12   | 12-CCTV              | กล้องวงจรปิด         | ~12        |
+| 13   | 13-NETWORK ITEM      | อุปกรณ์เครือข่าย    | ~20        |
+| 14   | 14-PRINTER           | เครื่องพิมพ์         | ~68        |
+| 15   | 15-SOFTWARE          | Software License    | ~13        |
+
+---
+
+## Asset ID Format
+
+```
+SSCCNNNN
+SS   = Site code (11=115, 12=123, 11=111 → ดูจาก site prefix)
+CC   = Category code (00=Computer, 02=Monitor, ...)
+NNNN = ลำดับภายใน category
+```
+
+ตัวอย่าง: `11001005` → อาคาร 115, Computer, ลำดับที่ 5
+
+---
+
+## Device Types (ประเภทย่อยของ Computer)
+
+`PC` | `Notebook` | `AIO` | `Mini PC` | `SERVER`
+
+---
+
+## License Types (Windows)
+
+| Value    | ความหมาย |
+|----------|----------|
+| Y OEM    | ลิขสิทธิ์แท้ แบบ OEM (ติดมากับเครื่อง) |
+| Y FPP    | ลิขสิทธิ์แท้ แบบ FPP (กล่อง) |
+| Y HOME   | ลิขสิทธิ์แท้ Windows Home |
+| HOME     | Windows Home (ไม่ระบุ genuine) |
+| HOME (OEM) | Windows Home OEM |
+| N        | ไม่มีลิขสิทธิ์ / ไม่มี Windows |
+| Linux / Linux Ubuntu | ติดตั้ง Linux |
+| 10 PRO   | Windows 10 Pro |
+
+---
+
+## Asset Status Values
+
+| Status    | ความหมาย |
+|-----------|----------|
+| active    | ใช้งานอยู่ปกติ |
+| spare     | สำรอง / รอจ่าย |
+| repair    | ส่งซ่อม |
+| retired   | ชำรุด / ยกเลิกใช้งาน |
+| lost      | สูญหาย |
+
+---
+
+## Key Fields per Category
+
+### Computer (01) — 41 columns
+- `asset_id`, `department`, `location`, `device_name`, `user`
+- `type` (PC/Notebook/AIO/Mini PC/Server)
+- `brand`, `series`, `serial_no`
+- `cpu`, `ram`, `vga`, `monitor`
+- `os_license`, `os_product_key`, `ms_product_key`
+- `edr_installed` (Y/N)
+- `ups_id` (FK to UPS asset)
+- `ups_battery_exp`
+- `date_added`, `warranty_end`, `warranty_advice`
+- `price`, `vendor`
+- `status`
+- `anydesk_id`, `anydesk_pass`
+- `ubuntu_id`, `ubuntu_pass`
+- `om_id`, `om_pass`
+- `inspection_2567`, `inspection_2568`
+
+### Monitor (02) — 13 columns
+- `asset_id`, `department`, `location`, `user`
+- `brand`, `series`, `serial_no`, `monitor_size`
+- `date_added`, `warranty_end`, `warranty_advice`
+- `price`, `status`
+
+### Keyboard / Mouse (03) — 16 columns
+- `asset_id`, `type` (Keyboard/Mouse), `department`, `location`, `user`
+- `brand`, `series`, `serial_no`
+- `date_received`, `warranty_end`, `warranty_advice`
+- `issue_date`, `issued_to`, `department_issued`
+- `status`, `remark`
+
+### Accessories (04) — 18 columns
+- `asset_id`, `type` (EXT.HDD, Hub, Adapter, ...)
+- `department`, `location`, `brand`, `series`, `serial_no`
+- `date_added`, `warranty_end`, `warranty_advice`
+- `price`, `remark`, `label`
+- `issue_date`, `issued_to`, `department_issued`, `status`
+
+### UPS (05) — 18 columns
+- `asset_id`, `type`, `department`, `user`, `location`
+- `brand`, `series`, `serial_no`
+- `battery_serial_no`, `battery_replacement_count`
+- `last_battery_change_date`, `date_added`
+- `warranty_end`, `warranty_advice`
+- `remark`, `status`
+- `last_battery_replaced`, `next_battery_change_date`
+
+### Phone / Desk Phone (06) — 8 columns
+- `asset_id`, `phone_number`, `department`, `user`
+- `brand`, `series`, `serial_no`, `warranty_end`
+
+### Tablet (07) — 16 columns
+- `asset_id`, `number`, `phone_number`
+- `department`, `user`, `brand`, `series`, `imei`
+- `warranty_end`, `sim_expiry`, `register`
+- `software_version`, `mdm_enrolled`
+- `remark`, `status`
+
+### TV (08) — 8 columns
+- `asset_id`, `department`, `location_description`
+- `brand`, `size_inch`, `series`, `serial_no`, `warranty_end`
+
+### Mobile Phone (09) — 19 columns
+- `asset_id`, `phone_number`, `company_owned`
+- `sim_package_price`, `sim_package_detail`
+- `user`, `owner_type` (ส่วนตัว/บริษัท)
+- `brand`, `model`, `serial_no`, `imei`
+- `warranty_end`, `warranty_advice`
+- `issue_date`, `return_date`
+- `remark`, `issued_by`, `department`, `issue_date2`
+
+### Access Control (10) — 14 columns
+- `asset_id`, `label`, `site`, `serial_no`
+- `brand`, `series`, `type`
+- `ip_address`, `port`, `device_number`
+- `date_added`, `warranty_end`, `comment`, `status`
+
+### Access Point (11) — 10 columns
+- `asset_id`, `site`, `serial_no`
+- `brand`, `series`, `device_name`
+- `type` (INDOOR/OUTDOOR), `ip_address`
+- `warranty_end`, `date_added`
+
+### CCTV (12) — 8 columns
+- `asset_id`, `type` (IP Camera/NVR)
+- `department`, `location`
+- `brand`, `series`, `serial_no`, `warranty_end`
+
+### Network Item (13) — 12 columns
+- `asset_id`, `type` (Firewall/Switch POE/Router 4G/...)
+- `department`, `location`, `brand`, `series`, `serial_no`
+- `warranty_end`, `date_added`, `warranty_advice`
+- `sim_number`, `sim_renewal_date`
+
+### Printer (14) — 12 columns
+- `asset_id`, `type` (Office Laser/Label/Paper Shredder/...)
+- `department`, `location`
+- `brand`, `series`, `serial_no`
+- `toner_cartridges`, `date_added`
+- `warranty_end`, `warranty_advice`, `status`
+
+### Software (15) — 4 columns
+- `asset_id`, `type`, `license_key`, `department`
+
+---
+
+## Sensitive Fields (ต้องเข้ารหัสในฐานข้อมูล)
+
+- `os_product_key` — Windows License Key
+- `ms_product_key` — Microsoft Product Key
+- `anydesk_pass` — AnyDesk Password
+- `ubuntu_pass` — Ubuntu Password
+- `om_id` / `om_pass` — OM credentials
+
+---
+
+## Business Rules
+
+1. `asset_id` ต้อง unique ทั่วทั้งระบบ
+2. อุปกรณ์ status = `active` ต้องมี `assigned_to` เสมอ
+3. ต้องเก็บ Movement History ทุก transaction (assign/return/repair/retire)
+4. แจ้งเตือน `warranty_end` ล่วงหน้า 30/60/90 วัน
+5. UPS Battery แจ้งเตือน `next_battery_change_date` ล่วงหน้า 30 วัน
+6. SIM ของ Tablet/Mobile แจ้งเตือน `sim_expiry` ล่วงหน้า 30 วัน
+7. Sensitive fields ต้องเข้ารหัสก่อนจัดเก็บ (AES-256 หรือ equivalent)
+8. บันทึก Annual Inspection ทุกปี (ปีงบประมาณ)
+
+---
+
+## Tech Stack
+
+| Layer | Tool | หมายเหตุ |
+|-------|------|----------|
+| **Framework** | Next.js 14 (App Router) | Frontend + Backend อยู่ในโปรเจกต์เดียว |
+| **Language** | TypeScript | |
+| **UI Components** | shadcn/ui | Component สำเร็จรูป ตาราง/ฟอร์ม/ปุ่ม |
+| **CSS** | Tailwind CSS | ติดมากับ shadcn/ui |
+| **Database** | Supabase PostgreSQL | ใช้ project ที่มีอยู่แล้ว (free tier 2 projects) |
+| **ORM** | Prisma | schema-first, migrations, type-safe |
+| **Auth** | Supabase Auth | Login ในตัว ไม่ต้องติดตั้งเพิ่ม |
+| **File Storage** | Supabase Storage | เก็บรูปอุปกรณ์, ไฟล์ใบเสร็จ/ประกัน |
+| **Deploy** | Vercel | Push to GitHub → Deploy อัตโนมัติ |
+
+### Environment Variables ที่ต้องใช้
+```env
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+DATABASE_URL=          # Supabase PostgreSQL connection string (สำหรับ Prisma)
+DIRECT_URL=            # Supabase Direct URL (สำหรับ Prisma migrations)
+ENCRYPTION_KEY=        # AES-256 key สำหรับ sensitive fields
+```
+
+---
+
+## Files
+
+| File | Description |
+|------|-------------|
+| `CLAUDE.md` | คู่มือโปรเจกต์สำหรับ AI |
+| `DATABASE_SCHEMA.sql` | SQL Schema ทั้งหมด |
+| `DATABASE_SCHEMA.md` | ER Diagram และ documentation |
+| `FM-IT-18 ทะเบียนอุปกรณ์สารสนเทศ 2568-2569.xlsx` | ข้อมูลต้นฉบับ |
