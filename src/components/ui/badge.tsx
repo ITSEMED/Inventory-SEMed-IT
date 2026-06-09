@@ -3,19 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold tracking-tight transition-colors focus:outline-none",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground",
-        secondary: "border-transparent bg-secondary text-secondary-foreground",
-        destructive: "border-transparent bg-destructive text-destructive-foreground",
-        outline: "text-foreground",
-        active: "border-transparent bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-        spare: "border-transparent bg-sky-500/15 text-sky-400 border-sky-500/30",
-        repair: "border-transparent bg-amber-500/15 text-amber-400 border-amber-500/30",
-        retired: "border-transparent bg-zinc-500/15 text-zinc-400 border-zinc-500/30",
-        lost: "border-transparent bg-red-500/15 text-red-400 border-red-500/30",
+        default:     "border-border bg-secondary text-secondary-foreground",
+        secondary:   "border-border bg-muted text-muted-foreground",
+        destructive: "border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400",
+        outline:     "border-border text-foreground",
+        active:      "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+        spare:       "border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400",
+        repair:      "border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+        retired:     "border-zinc-500/25 bg-zinc-500/10 text-zinc-600 dark:text-zinc-400",
+        lost:        "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400",
       },
     },
     defaultVariants: { variant: "default" },

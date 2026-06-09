@@ -1,13 +1,12 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 const colorMap: Record<string, string> = {
-  active:  "#10b981",
-  spare:   "#06b6d4",
+  active:  "#22c55e",
+  spare:   "#3b82f6",
   repair:  "#f59e0b",
-  retired: "#6b7280",
+  retired: "#71717a",
   lost:    "#ef4444",
 };
 const labelMap: Record<string, string> = {
@@ -21,9 +20,9 @@ interface Props {
 const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: { name: string; value: number; payload: { color: string } }[] }) => {
   if (active && payload?.length) {
     return (
-      <div className="rounded-lg border border-border bg-card px-3 py-2 shadow-xl">
-        <p className="text-xs font-medium text-foreground">{payload[0].name}</p>
-        <p className="text-lg font-bold" style={{ color: payload[0].payload.color }}>{payload[0].value}</p>
+      <div className="surface rounded-xl px-3 py-2">
+        <p className="text-xs font-medium tracking-tight text-muted-foreground">{payload[0].name}</p>
+        <p className="font-manrope text-xl font-bold tabular-nums" style={{ color: payload[0].payload.color }}>{payload[0].value}</p>
       </div>
     );
   }
@@ -33,49 +32,45 @@ const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: { name
 export function StatusChart({ statusMap }: Props) {
   const data = Object.entries(statusMap)
     .filter(([, v]) => v > 0)
-    .map(([key, value]) => ({ name: labelMap[key] ?? key, value, color: colorMap[key] ?? "#94a3b8" }));
-
-  if (data.length === 0) {
-    return (
-      <Card className="col-span-1">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold">สถานะอุปกรณ์</CardTitle>
-        </CardHeader>
-        <CardContent className="flex h-48 items-center justify-center">
-          <p className="text-xs text-muted-foreground">ยังไม่มีข้อมูล</p>
-        </CardContent>
-      </Card>
-    );
-  }
+    .map(([key, value]) => ({ name: labelMap[key] ?? key, value, color: colorMap[key] ?? "#71717a" }));
 
   return (
-    <Card className="col-span-1">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-semibold text-foreground">สถานะอุปกรณ์</CardTitle>
-        <p className="text-xs text-muted-foreground">แบ่งตาม status ปัจจุบัน</p>
-      </CardHeader>
-      <CardContent>
-        <ResponsiveContainer width="100%" height={220}>
-          <PieChart>
-            <Pie data={data} cx="50%" cy="50%" innerRadius={55} outerRadius={80} paddingAngle={3} dataKey="value" strokeWidth={0}>
-              {data.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-            </Pie>
-            <Tooltip content={<CustomTooltip />} />
-            <Legend iconType="circle" iconSize={8} formatter={(v) => <span className="text-xs text-muted-foreground">{v}</span>} />
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="mt-2 space-y-1.5">
-          {data.map((item) => (
-            <div key={item.name} className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
-                <span className="text-xs text-muted-foreground">{item.name}</span>
-              </div>
-              <span className="text-xs font-semibold tabular-nums text-foreground">{item.value}</span>
+    <div className="surface hairline-top relative col-span-1 overflow-hidden">
+      <div className="border-b border-border px-5 py-4">
+        <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">สถานะอุปกรณ์</p>
+        <p className="text-[11px] tracking-tight text-muted-foreground">แบ่งตาม status ปัจจุบัน</p>
+      </div>
+
+      <div className="p-5">
+        {data.length === 0 ? (
+          <div className="flex h-48 items-center justify-center">
+            <p className="text-xs text-muted-foreground">ยังไม่มีข้อมูล</p>
+          </div>
+        ) : (
+          <>
+            <ResponsiveContainer width="100%" height={200}>
+              <PieChart>
+                <Pie data={data} cx="50%" cy="50%" innerRadius={52} outerRadius={76} paddingAngle={3} dataKey="value" strokeWidth={0}>
+                  {data.map((entry, i) => <Cell key={i} fill={entry.color} fillOpacity={0.92} />)}
+                </Pie>
+                <Tooltip content={<CustomTooltip />} />
+                <Legend iconType="circle" iconSize={7} formatter={(v) => <span className="text-[11px] tracking-tight text-muted-foreground">{v}</span>} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="mt-3 space-y-1.5">
+              {data.map((item) => (
+                <div key={item.name} className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: item.color }} />
+                    <span className="text-[11px] tracking-tight text-muted-foreground">{item.name}</span>
+                  </div>
+                  <span className="text-[11px] font-semibold tabular-nums text-foreground">{item.value}</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

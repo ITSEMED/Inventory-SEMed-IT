@@ -1,4 +1,3 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ArrowRightLeft } from "lucide-react";
 import { formatDate } from "@/lib/utils";
@@ -26,23 +25,22 @@ const typeConfig: Record<string, { label: string; variant: "active" | "spare" | 
 
 export function RecentMovements({ movements }: Props) {
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="text-sm font-semibold text-foreground">
-              การเคลื่อนไหวล่าสุด
-            </CardTitle>
-            <p className="text-xs text-muted-foreground">Transaction ล่าสุด 5 รายการ</p>
-          </div>
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-500/10">
-            <ArrowRightLeft className="h-3.5 w-3.5 text-cyan-400" />
-          </div>
+    <div className="surface hairline-top relative overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <div>
+          <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">การเคลื่อนไหวล่าสุด</p>
+          <p className="text-[11px] tracking-tight text-muted-foreground">Transaction ล่าสุด 5 รายการ</p>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-2">
+        <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-primary/20 bg-primary/10">
+          <ArrowRightLeft className="h-3.5 w-3.5 text-primary" />
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="space-y-2 p-4">
         {movements.length === 0 ? (
-          <p className="py-6 text-center text-xs text-muted-foreground">ยังไม่มีการเคลื่อนไหว</p>
+          <p className="py-8 text-center text-xs text-muted-foreground">ยังไม่มีการเคลื่อนไหว</p>
         ) : (
           <>
             {movements.map((m) => {
@@ -50,34 +48,30 @@ export function RecentMovements({ movements }: Props) {
               return (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2.5 transition-colors hover:bg-muted/50"
+                  className="flex items-center justify-between rounded-xl border border-border bg-background/40 px-3 py-2.5 transition-all duration-200 hover:border-primary/20 hover:bg-foreground/[0.03]"
                 >
                   <div className="flex items-center gap-3">
-                    <Badge variant={cfg.variant} className="text-[10px]">
-                      {cfg.label}
-                    </Badge>
+                    <Badge variant={cfg.variant} className="shrink-0">{cfg.label}</Badge>
                     <div>
-                      <p className="text-xs font-semibold text-foreground">
+                      <p className="text-xs font-semibold tracking-tight text-foreground">
                         {m.asset?.deviceName ?? m.asset?.assetId ?? "-"}
                       </p>
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-[10px] tracking-tight text-muted-foreground">
                         {m.toEmployee?.fullName ? `${m.toEmployee.fullName} · ` : ""}
                         {m.toDepartment?.name ?? "-"}
                       </p>
                     </div>
                   </div>
-                  <span className="text-[10px] text-muted-foreground">
-                    {formatDate(m.createdAt)}
-                  </span>
+                  <span className="shrink-0 text-[10px] text-muted-foreground">{formatDate(m.createdAt)}</span>
                 </div>
               );
             })}
-            <button className="w-full pt-1 text-center text-xs text-cyan-400 transition-colors hover:text-cyan-300">
+            <button className="w-full pt-2 text-center text-xs font-medium tracking-tight text-primary transition-colors hover:text-primary/80">
               ดูประวัติทั้งหมด →
             </button>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

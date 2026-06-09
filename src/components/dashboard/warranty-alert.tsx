@@ -1,4 +1,3 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, Calendar } from "lucide-react";
 import { cn, formatDate, daysUntil } from "@/lib/utils";
@@ -21,23 +20,25 @@ function getDaysBadge(days: number) {
 
 export function WarrantyAlert({ assets }: Props) {
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="text-sm font-semibold text-foreground">
-              ประกันใกล้หมดอายุ
-            </CardTitle>
-            <p className="text-xs text-muted-foreground">ภายใน 90 วันข้างหน้า</p>
-          </div>
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/10">
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
-          </div>
+    <div className="surface relative overflow-hidden">
+      {/* amber hairline */}
+      <div className="pointer-events-none absolute inset-x-[12%] top-0 h-px bg-gradient-to-r from-transparent via-amber-500/50 to-transparent" />
+
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <div>
+          <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">ประกันใกล้หมดอายุ</p>
+          <p className="text-[11px] tracking-tight text-muted-foreground">ภายใน 90 วันข้างหน้า</p>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-2">
+        <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10">
+          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="space-y-2 p-4">
         {assets.length === 0 ? (
-          <p className="py-6 text-center text-xs text-muted-foreground">
+          <p className="py-8 text-center text-xs text-muted-foreground">
             ไม่มีอุปกรณ์ที่ประกันใกล้หมดใน 90 วัน
           </p>
         ) : (
@@ -48,22 +49,22 @@ export function WarrantyAlert({ assets }: Props) {
               return (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2.5 transition-colors hover:bg-muted/50"
+                  className="flex items-center justify-between rounded-xl border border-border bg-background/40 px-3 py-2.5 transition-all duration-200 hover:border-primary/20 hover:bg-foreground/[0.03]"
                 >
                   <div className="flex items-center gap-3">
                     <div className={cn(
-                      "flex h-7 w-7 items-center justify-center rounded-md",
-                      days <= 30 ? "bg-red-500/10 text-red-400" :
-                      days <= 60 ? "bg-amber-500/10 text-amber-400" :
-                      "bg-sky-500/10 text-sky-400"
+                      "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border",
+                      days <= 30 ? "border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400" :
+                      days <= 60 ? "border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400" :
+                      "border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400"
                     )}>
                       <Calendar className="h-3.5 w-3.5" />
                     </div>
                     <div>
-                      <p className="text-xs font-semibold text-foreground">
+                      <p className="text-xs font-semibold tracking-tight text-foreground">
                         {item.deviceName ?? item.assetId}
                       </p>
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-[10px] tracking-tight text-muted-foreground">
                         {item.brand ?? item.category?.nameTh ?? "-"}
                         {item.vendor ? ` · ${item.vendor.name}` : ""}
                         {item.warrantyEnd ? ` · ${formatDate(item.warrantyEnd)}` : ""}
@@ -74,12 +75,12 @@ export function WarrantyAlert({ assets }: Props) {
                 </div>
               );
             })}
-            <button className="w-full pt-1 text-center text-xs text-cyan-400 transition-colors hover:text-cyan-300">
+            <button className="w-full pt-2 text-center text-xs font-medium tracking-tight text-primary transition-colors hover:text-primary/80">
               ดูทั้งหมด →
             </button>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

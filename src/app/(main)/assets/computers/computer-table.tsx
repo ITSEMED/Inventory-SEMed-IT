@@ -98,16 +98,16 @@ export function ComputerTable({ data, stats }: Props) {
               key={f.key}
               onClick={() => { setStatusFilter(f.key); setPage(1); }}
               className={cn(
-                "flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all",
+                "flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium tracking-tight transition-all",
                 statusFilter === f.key
-                  ? "border-cyan-500/40 bg-cyan-500/10 text-cyan-400"
-                  : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
+                  ? "border-primary/40 bg-primary/10 text-primary glow-primary-sm"
+                  : "border-border bg-card/50 text-muted-foreground hover:border-primary/20 hover:text-foreground"
               )}
             >
               {f.label}
               <span className={cn(
                 "rounded-md px-1.5 py-0.5 text-[10px] tabular-nums",
-                statusFilter === f.key ? "bg-cyan-500/20" : "bg-muted"
+                statusFilter === f.key ? "bg-primary/20" : "bg-muted"
               )}>
                 {f.count}
               </span>
@@ -122,7 +122,7 @@ export function ComputerTable({ data, stats }: Props) {
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               placeholder="ค้นหา Asset ID, ชื่อ, ผู้ใช้..."
-              className="h-9 w-56 rounded-lg border border-border bg-muted/50 pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground focus:border-cyan-500/50 focus:outline-none focus:ring-1 focus:ring-cyan-500/30"
+              className="h-9 w-56 rounded-xl border border-border bg-card/50 pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground/70 backdrop-blur-sm transition-all focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
             />
           </div>
           <Button variant="outline" size="sm" className="gap-1.5 text-xs">
@@ -131,7 +131,7 @@ export function ComputerTable({ data, stats }: Props) {
           <Button variant="outline" size="sm" className="gap-1.5 text-xs">
             <Download className="h-3.5 w-3.5" /> Export
           </Button>
-          <Button variant="cyan" size="sm" className="gap-1.5 text-xs">
+          <Button variant="primary" size="sm" className="gap-1.5 text-xs">
             <Plus className="h-3.5 w-3.5" /> เพิ่มอุปกรณ์
           </Button>
         </div>
@@ -151,11 +151,11 @@ export function ComputerTable({ data, stats }: Props) {
 
       {/* Table */}
       {filtered.length > 0 && (
-        <Card className="overflow-hidden">
+        <Card className="hairline-top overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border bg-muted/30">
+                <tr className="border-b border-border bg-foreground/[0.03]">
                   {(
                     [
                       { key: "assetId",          label: "Asset ID" },
@@ -176,7 +176,7 @@ export function ComputerTable({ data, stats }: Props) {
                       onClick={() => col.key && toggleSort(col.key)}
                       className={cn(
                         "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
-                        col.key && "cursor-pointer hover:text-foreground"
+                        col.key && "cursor-pointer transition-colors hover:text-foreground"
                       )}
                     >
                       <div className="flex items-center gap-1">
@@ -192,16 +192,16 @@ export function ComputerTable({ data, stats }: Props) {
                   const sc = statusConfig[row.status] ?? statusConfig.spare;
                   const spec = row.computerSpecs;
                   return (
-                    <tr key={row.id} className="group cursor-pointer transition-colors hover:bg-muted/20">
+                    <tr key={row.id} className="group cursor-pointer transition-colors hover:bg-foreground/[0.03]">
                       {/* Asset ID */}
                       <td className="px-4 py-3">
-                        <span className="font-mono text-xs text-cyan-400">{row.assetId}</span>
+                        <span className="font-mono text-xs font-medium text-primary">{row.assetId}</span>
                       </td>
 
                       {/* Device Name */}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted">
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
                             <Monitor className="h-3 w-3 text-muted-foreground" />
                           </div>
                           <div>
@@ -240,10 +240,10 @@ export function ComputerTable({ data, stats }: Props) {
                       <td className="px-4 py-3">
                         {spec?.osLicenseType ? (
                           <span className={cn(
-                            "rounded-md px-2 py-0.5 text-[10px] font-semibold",
+                            "rounded-md border px-2 py-0.5 text-[10px] font-semibold",
                             spec.osLicenseType === "NONE" || spec.osLicenseType === "LINUX"
-                              ? "bg-zinc-500/10 text-zinc-400"
-                              : "bg-emerald-500/10 text-emerald-400"
+                              ? "border-zinc-500/20 bg-zinc-500/10 text-zinc-600 dark:text-zinc-400"
+                              : "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                           )}>
                             {spec.osLicenseType}
                           </span>
@@ -253,12 +253,12 @@ export function ComputerTable({ data, stats }: Props) {
                       {/* EDR */}
                       <td className="px-4 py-3">
                         {spec?.edrInstalled ? (
-                          <div className="flex items-center gap-1 text-emerald-400">
+                          <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                             <Shield className="h-3.5 w-3.5" />
                             <span className="text-[10px]">ติดตั้ง</span>
                           </div>
                         ) : (
-                          <div className="flex items-center gap-1 text-red-400">
+                          <div className="flex items-center gap-1 text-red-600 dark:text-red-400">
                             <ShieldOff className="h-3.5 w-3.5" />
                             <span className="text-[10px]">ยังไม่ติด</span>
                           </div>
@@ -299,7 +299,7 @@ export function ComputerTable({ data, stats }: Props) {
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-xs text-muted-foreground hover:bg-muted disabled:opacity-30"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] disabled:opacity-30"
               >
                 ‹
               </button>
@@ -310,10 +310,10 @@ export function ComputerTable({ data, stats }: Props) {
                     key={p}
                     onClick={() => setPage(p)}
                     className={cn(
-                      "flex h-7 w-7 items-center justify-center rounded-md text-xs transition-colors",
+                      "flex h-7 w-7 items-center justify-center rounded-lg text-xs transition-colors",
                       page === p
-                        ? "bg-cyan-500/10 text-cyan-400 ring-1 ring-cyan-500/30"
-                        : "text-muted-foreground hover:bg-muted"
+                        ? "bg-primary/10 text-primary ring-1 ring-primary/30"
+                        : "text-muted-foreground hover:bg-foreground/[0.06]"
                     )}
                   >
                     {p}
@@ -323,7 +323,7 @@ export function ComputerTable({ data, stats }: Props) {
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-xs text-muted-foreground hover:bg-muted disabled:opacity-30"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] disabled:opacity-30"
               >
                 ›
               </button>
