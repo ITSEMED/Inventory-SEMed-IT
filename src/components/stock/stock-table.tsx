@@ -1,0 +1,132 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import { DataTable, type Column, type StatusFilter } from "@/components/ui/data-table";
+import { Boxes, AlertTriangle } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
+import { NewStockItem } from "./new-stock-item";
+import { StockRowActions } from "./stock-row-actions";
+
+export type StockRow = {
+  id: number;
+  sku: string | null;
+  name: string;
+  categoryName: string | null;
+  unit: string;
+  onHand: number;
+  reorderLevel: number;
+  location: string | null;
+  unitPrice: number | null;
+};
+
+type Dept = { id: number; name: string };
+type Category = { id: number; code: string; nameTh: string };
+
+function stockStatus(r: StockRow): "out" | "low" | "ok" {
+  if (r.onHand <= 0) return "out";
+  if (r.reorderLevel > 0 && r.onHand <= r.reorderLevel) return "low";
+  return "ok";
+}
+
+export function StockTable({
+  data,
+  departments,
+  categories,
+}: {
+  data: StockRow[];
+  departments: Dept[];
+  categories: Category[];
+}) {
+  const router = useRouter();
+
+  const filters: StatusFilter[] = [
+    { key: "all", label: "ทั้งหมด", count: data.length },
+    { key: "low", label: "ใกล้หมด", count: data.filter((r) => stockStatus(r) === "low").length },
+    { key: "out", label: "หมด", count: data.filter((r) => stockStatus(r) === "out").length },
+    { key: "ok", label: "ปกติ", count: data.filter((r) => stockStatus(r) === "ok").length },
+  ];
+
+  const columns: Column<StockRow>[] = [
+    {
+      key: "name",
+      label: "รายการ",
+      sortable: true,
+      sortValue: (r) => r.name,
+      render: (r) => (
+        <div>
+          <p className="text-xs font-semibold text-foreground">{r.name}</p>
+          <p className="text-[10px] text-muted-foreground">{r.sku ?? "-"}{r.categoryName ? ` · ${r.categoryName}` : ""}</p>
+        </div>
+      ),
+    },
+    {
+      key: "onHand",
+      label: "คงเหลือ",
+      sortable: true,
+      sortValue: (r) => r.onHand,
+      render: (r) => {
+        const st = stockStatus(r);
+        return (
+          <div className="flex items-center gap-1.5">
+            <span className={`tabular-nums text-sm font-semibold ${st === "out" ? "text-red-500" : st === "low" ? "text-amber-500" : "text-foreground"}`}>
+              {r.onHand}
+            </span>
+            <span className="text-[10px] text-muted-foreground">{r.unit}</span>
+            {st !== "ok" && <AlertTriangle className={`h-3.5 w-3.5 ${st === "out" ? "text-red-500" : "text-amber-500"}`} />}
+          </div>
+        );
+      },
+    },
+    {
+      key: "reorderLevel",
+      label: "จุดสั่งซื้อ",
+      render: (r) => <span className="text-xs text-muted-foreground tabular-nums">{r.reorderLevel || "-"}</span>,
+    },
+    {
+      key: "location",
+      label: "ที่จัดเก็บ",
+      render: (r) => <span className="text-xs text-muted-foreground">{r.location ?? "-"}</span>,
+    },
+    {
+      key: "unitPrice",
+      label: "ราคา/หน่วย",
+      render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.unitPrice ? formatCurrency(r.unitPrice) : "-"}</span>,
+    },
+    {
+      key: "status",
+      label: "สถานะ",
+      render: (r) => {
+        const st = stockStatus(r);
+        return st === "ok"
+          ? <Badge variant="active">ปกติ</Badge>
+          : st === "low"
+          ? <Badge variant="repair">ใกล้หมด</Badge>
+          : <Badge variant="lost">หมด</Badge>;
+      },
+    },
+    {
+      key: "actions",
+      label: "",
+      thClassName: "text-right",
+      className: "text-right",
+      render: (r) => <StockRowActions stockItemId={r.id} unit={r.unit} onHand={r.onHand} departments={departments} />,
+    },
+  ];
+
+  return (
+    <DataTable
+      data={data}
+      columns={columns}
+      getRowKey={(r) => r.id}
+      searchText={(r) => [r.name, r.sku, r.categoryName, r.location].filter(Boolean).join(" ")}
+      searchPlaceholder="ค้นหาชื่อ, SKU..."
+      statusOf={(r) => stockStatus(r)}
+      statusFilters={filters}
+      onRowClick={(r) => router.push(`/stock/${r.id}`)}
+      emptyIcon={<Boxes className="h-10 w-10 text-muted-foreground/30" />}
+      emptyText="ยังไม่มีรายการสต๊อก — กด “เพิ่มรายการ” เพื่อเริ่ม"
+      toolbar={<NewStockItem categories={categories} />}
+    />
+  );
+}

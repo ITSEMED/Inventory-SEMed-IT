@@ -7,6 +7,7 @@ import {
   LayoutDashboard, Monitor, Cpu, Wifi, Printer,
   Smartphone, Tablet, Tv2, ShieldCheck, Camera,
   Network, Zap, Keyboard, Package, Phone, Settings, LogOut,
+  Boxes, History,
 } from "lucide-react";
 
 const navGroups = [
@@ -14,6 +15,13 @@ const navGroups = [
     label: "ภาพรวม",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    ],
+  },
+  {
+    label: "คลังเบิก-จ่าย",
+    items: [
+      { href: "/stock",     label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
+      { href: "/movements", label: "ประวัติเบิก-จ่าย",       icon: History },
     ],
   },
   {

@@ -9,6 +9,13 @@
 import * as XLSX from "xlsx";
 import { PrismaClient, AssetStatus, OsLicenseType } from "@prisma/client";
 import path from "path";
+import { encrypt } from "../src/lib/crypto";
+
+/** Encrypt a value for storage, tolerating empty. */
+function enc(v: unknown): string | null {
+  const str = s(v);
+  return str ? encrypt(str) : null;
+}
 
 // Use DIRECT_URL (Session Pooler) to avoid pgBouncer prepared-statement issues
 const prisma = new PrismaClient({
@@ -19,10 +26,17 @@ const prisma = new PrismaClient({
 const DRY_RUN = process.argv.includes("--dry-run");
 const SHEET_ARG = process.argv.find((a) => a.startsWith("--sheet="))?.replace("--sheet=", "");
 
-const EXCEL_PATH = path.join(
-  process.cwd(),
-  "FM-IT-18 ทะเบียนอุปกรณ์สารสนเทศ 2568-2569.xlsx"
-);
+/** Auto-detect the FM-IT-18 workbook (prefer the "(1)" version if present). */
+function resolveExcelPath(): string {
+  const fs = require("fs") as typeof import("fs");
+  const explicit = path.join(process.cwd(), "FM-IT-18 ทะเบียนอุปกรณ์สารสนเทศ 2568-2569.xlsx");
+  if (fs.existsSync(explicit)) return explicit;
+  const candidates = fs.readdirSync(process.cwd()).filter((f: string) => f.startsWith("FM-IT-18") && f.endsWith(".xlsx"));
+  const preferred = candidates.find((c: string) => c.includes("(1)")) ?? candidates[0];
+  return preferred ? path.join(process.cwd(), preferred) : explicit;
+}
+
+const EXCEL_PATH = resolveExcelPath();
 
 // ─── COUNTERS ─────────────────────────────────────────────────────────────────
 
@@ -154,11 +168,20 @@ async function loadLookups() {
   categories.forEach((c) => categoryCache.set(c.code, c.id));
 }
 
+// Unique, short (≤10 char) auto code for departments not present in the seed.
+// Department.code is VarChar(10) and @unique, so we must keep it short AND unique.
+let autoDeptSeq = 0;
+function nextAutoDeptCode(): string {
+  const base = Date.now().toString(36).slice(-5); // 5 chars, varies per run
+  const seq = (autoDeptSeq++).toString(36);        // unique within a run
+  return `A${base}${seq}`.slice(0, 10);
+}
+
 async function getOrCreateDept(name: string): Promise<number | null> {
   if (!name) return null;
   if (deptCache.has(name)) return deptCache.get(name)!;
   if (DRY_RUN) return null;
-  const dept = await prisma.department.create({ data: { code: `AUTO-${Date.now()}`, name } });
+  const dept = await prisma.department.create({ data: { code: nextAutoDeptCode(), name } });
   deptCache.set(name, dept.id);
   return dept.id;
 }
@@ -215,12 +238,44 @@ function readSheet(workbook: XLSX.WorkBook, sheetName: string): Row[] {
   });
 }
 
+/** Return the header row for a sheet, with the leading "No" column stripped
+ * (so indices align with rows returned by readSheet). */
+function readStrippedHeader(workbook: XLSX.WorkBook, sheetName: string): string[] {
+  const ws = workbook.Sheets[sheetName];
+  if (!ws) return [];
+  const raw: Row[] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+  const header = (raw[0] ?? []).map((c) => s(c));
+  const firstCell = header[0]?.toLowerCase();
+  const hasNoCol = firstCell === "no" || firstCell === "ลำดับ" || firstCell === "#";
+  return hasNoCol ? header.slice(1) : header;
+}
+
+/** Build a case-insensitive header→index resolver. First match wins on duplicates. */
+function makeResolver(header: string[]) {
+  const map = new Map<string, number>();
+  header.forEach((h, i) => {
+    const k = h.toLowerCase();
+    if (k && !map.has(k)) map.set(k, i);
+  });
+  return (fallback: number, ...names: string[]): number => {
+    for (const n of names) {
+      const i = map.get(n.toLowerCase());
+      if (i !== undefined) return i;
+    }
+    return fallback;
+  };
+}
+
+// Header resolver for the computer sheet (set in main() before importComputers).
+let computerCol: ReturnType<typeof makeResolver> = makeResolver([]);
+
 // ─── UPSERT ASSET ─────────────────────────────────────────────────────────────
 
 async function upsertAsset(data: {
   assetId: string;
   categoryCode: string;
   assetCode?: string;
+  itemType?: string;
   deviceName?: string;
   brand?: string;
   series?: string;
@@ -254,6 +309,7 @@ async function upsertAsset(data: {
       assetId: data.assetId,
       assetCode: data.assetCode,
       categoryId,
+      itemType: data.itemType || null,
       deviceName: data.deviceName || null,
       brand: data.brand || null,
       series: data.series || null,
@@ -273,6 +329,7 @@ async function upsertAsset(data: {
     update: {
       assetCode: data.assetCode,
       categoryId,
+      itemType: data.itemType || null,
       deviceName: data.deviceName || null,
       brand: data.brand || null,
       series: data.series || null,
@@ -308,6 +365,42 @@ async function upsertAsset(data: {
  */
 async function importComputers(rows: Row[]) {
   initStat("01");
+  const c = computerCol; // header-name resolver (falls back to legacy indices)
+  // Resolve column indices once (name → legacy fallback index)
+  const IDX = {
+    dept: c(1, "Department"),
+    loc: c(2, "Location"),
+    device: c(3, "Device Name"),
+    user: c(4, "User"),
+    type: c(5, "Type"),
+    brand: c(6, "Brand"),
+    series: c(7, "Series"),
+    serial: c(8, "Serial NO.", "Serial No."),
+    cpu: c(9, "CPU"),
+    ram: c(10, "Ram", "RAM"),
+    vga: c(11, "Graphic Card (VGA)", "VGA"),
+    monitor: c(12, "Monitor"),
+    license: c(13, "License"),
+    edr: c(14, "EDR"),
+    upsBattery: c(17, "UPS Battery EXP"),
+    dateAdd: c(23, "Date Add"),
+    warranty: c(19, "Warranty End"),
+    advice: c(20, "Warranty Advice"),
+    remark: c(21, "Remark"),
+    productKey: c(22, "Product Key"),
+    price: c(25, "Price", "ราคา"),
+    status: c(26, "สถานะ"),
+    vendor: c(27, "ผู้ส่งมอบอุปกรณ์", "Vendor"),
+    msKey: c(29, "Microsoft Product key แถมมากับเครื่อง", "MS Product Key"),
+    insp2567: c(32, "ตรวจสภาพเครื่องปี 2567"),
+    insp2568: c(33, "ตรวจสภาพเครื่องปี 2568"),
+    anydeskId: c(34, "anydesk ID"),
+    anydeskPass: c(35, "anydesk Pass"),
+    ubuntuId: c(36, "ubuntu ID"),
+    ubuntuPass: c(37, "ubuntu Pass"),
+    omId: c(38, "OM ID"),
+    omPass: c(39, "OM PASS", "OM Pass"),
+  };
   for (const row of rows) {
     const assetId = s(row[0]);
     if (!assetId) { stats["01"].skipped++; continue; }
@@ -315,75 +408,55 @@ async function importComputers(rows: Row[]) {
       const asset = await upsertAsset({
         assetId,
         categoryCode: "01",
-        departmentName: s(row[1]),
-        location: s(row[2]),
-        deviceName: s(row[3]),
-        userName: s(row[4]),
-        brand: s(row[6]),
-        series: s(row[7]),
-        serialNo: s(row[8]),
-        dateAdded: parseDate(row[23]),      // "Date Add" (purchase date)
-        warrantyEnd: parseDate(row[19]),    // "Warranty End" — may contain vendor text
-        warrantyAdvice: s(row[20]),
-        purchasePrice: n(row[25]),
-        vendorName: s(row[27]),             // ผู้ส่งมอบอุปกรณ์
-        status: parseStatus(row[26]),       // สถานะ
-        remark: s(row[21]),
+        itemType: s(row[IDX.type]),
+        departmentName: s(row[IDX.dept]),
+        location: s(row[IDX.loc]),
+        deviceName: s(row[IDX.device]),
+        userName: s(row[IDX.user]),
+        brand: s(row[IDX.brand]),
+        series: s(row[IDX.series]),
+        serialNo: s(row[IDX.serial]),
+        dateAdded: parseDate(row[IDX.dateAdd]),
+        warrantyEnd: parseDate(row[IDX.warranty]),
+        warrantyAdvice: s(row[IDX.advice]),
+        purchasePrice: n(row[IDX.price]),
+        vendorName: s(row[IDX.vendor]),
+        status: parseStatus(row[IDX.status]),
+        remark: s(row[IDX.remark]),
       });
       if (!DRY_RUN && asset) {
-        const edrVal = s(row[14]).toLowerCase();
+        const edrVal = s(row[IDX.edr]).toLowerCase();
+        const specData = {
+          deviceType: s(row[IDX.type]) || null,
+          cpu: s(row[IDX.cpu]) || null,
+          ram: s(row[IDX.ram]) || null,
+          vga: s(row[IDX.vga]) || null,
+          monitorInfo: s(row[IDX.monitor]) || null,
+          osLicenseType: parseOsLicense(row[IDX.license]),
+          osGenuine: s(row[IDX.license]).toUpperCase().startsWith("Y"),
+          edrInstalled: ["y", "yes", "true", "1"].includes(edrVal),
+          upsBatteryExp: parseDate(row[IDX.upsBattery]),
+          osProductKey: enc(row[IDX.productKey]),
+          msProductKey: enc(row[IDX.msKey]),
+          inspection2567: s(row[IDX.insp2567]) || null,
+          inspection2568: s(row[IDX.insp2568]) || null,
+          anyDeskId: s(row[IDX.anydeskId]) || null,
+          anyDeskPass: enc(row[IDX.anydeskPass]),
+          ubuntuId: s(row[IDX.ubuntuId]) || null,
+          ubuntuPass: enc(row[IDX.ubuntuPass]),
+          omId: enc(row[IDX.omId]),
+          omPass: enc(row[IDX.omPass]),
+        };
         await prisma.assetComputerSpec.upsert({
           where: { assetId: asset.id },
-          create: {
-            assetId: asset.id,
-            deviceType: s(row[5]) || null,
-            cpu: s(row[9]) || null,
-            ram: s(row[10]) || null,
-            vga: s(row[11]) || null,
-            monitorInfo: s(row[12]) || null,
-            osLicenseType: parseOsLicense(row[13]),
-            osGenuine: s(row[13]).toUpperCase().startsWith("Y"),
-            edrInstalled: ["y", "yes", "true", "1"].includes(edrVal),
-            upsAssetId: null,
-            upsBatteryExp: parseDate(row[17]),
-            osProductKey: s(row[22]) || null,
-            msProductKey: s(row[29]) || null,
-            inspection2567: s(row[32]) || null,
-            inspection2568: s(row[33]) || null,
-            anyDeskId: s(row[34]) || null,
-            anyDeskPass: s(row[35]) || null,
-            ubuntuId: s(row[36]) || null,
-            ubuntuPass: s(row[37]) || null,
-            omId: s(row[38]) || null,
-            omPass: s(row[39]) || null,
-          },
-          update: {
-            deviceType: s(row[5]) || null,
-            cpu: s(row[9]) || null,
-            ram: s(row[10]) || null,
-            vga: s(row[11]) || null,
-            monitorInfo: s(row[12]) || null,
-            osLicenseType: parseOsLicense(row[13]),
-            osGenuine: s(row[13]).toUpperCase().startsWith("Y"),
-            edrInstalled: ["y", "yes", "true", "1"].includes(edrVal),
-            upsBatteryExp: parseDate(row[17]),
-            osProductKey: s(row[22]) || null,
-            msProductKey: s(row[29]) || null,
-            inspection2567: s(row[32]) || null,
-            inspection2568: s(row[33]) || null,
-            anyDeskId: s(row[34]) || null,
-            anyDeskPass: s(row[35]) || null,
-            ubuntuId: s(row[36]) || null,
-            ubuntuPass: s(row[37]) || null,
-            omId: s(row[38]) || null,
-            omPass: s(row[39]) || null,
-          },
+          create: { assetId: asset.id, upsAssetId: null, ...specData },
+          update: specData,
         });
       }
       stats["01"].imported++;
     } catch (e) {
       stats["01"].error++;
-      console.error(`  ❌ [01] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [01] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -409,7 +482,7 @@ async function importMonitors(rows: Row[]) {
       stats["02"].imported++;
     } catch (e) {
       stats["02"].error++;
-      console.error(`  ❌ [02] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [02] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -422,7 +495,7 @@ async function importPeripherals(rows: Row[]) {
     if (!assetId) { stats["03"].skipped++; continue; }
     try {
       await upsertAsset({
-        assetId, categoryCode: "03",
+        assetId, categoryCode: "03", itemType: s(row[1]),
         departmentName: s(row[2]), location: s(row[3]), userName: s(row[4]),
         brand: s(row[5]), series: s(row[6]), serialNo: s(row[7]),
         dateAdded: parseDate(row[8]),
@@ -434,7 +507,7 @@ async function importPeripherals(rows: Row[]) {
       stats["03"].imported++;
     } catch (e) {
       stats["03"].error++;
-      console.error(`  ❌ [03] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [03] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -447,7 +520,7 @@ async function importAccessories(rows: Row[]) {
     if (!assetId) { stats["04"].skipped++; continue; }
     try {
       await upsertAsset({
-        assetId, categoryCode: "04",
+        assetId, categoryCode: "04", itemType: s(row[1]),
         departmentName: s(row[2]), location: s(row[3]),
         brand: s(row[4]), series: s(row[5]), serialNo: s(row[6]),
         dateAdded: parseDate(row[7]),
@@ -460,7 +533,7 @@ async function importAccessories(rows: Row[]) {
       stats["04"].imported++;
     } catch (e) {
       stats["04"].error++;
-      console.error(`  ❌ [04] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [04] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -515,7 +588,7 @@ async function importUps(rows: Row[]) {
       stats["05"].imported++;
     } catch (e) {
       stats["05"].error++;
-      console.error(`  ❌ [05] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [05] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -544,7 +617,7 @@ async function importPhones(rows: Row[]) {
       stats["06"].imported++;
     } catch (e) {
       stats["06"].error++;
-      console.error(`  ❌ [06] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [06] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -592,7 +665,7 @@ async function importTablets(rows: Row[]) {
       stats["07"].imported++;
     } catch (e) {
       stats["07"].error++;
-      console.error(`  ❌ [07] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [07] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -621,7 +694,7 @@ async function importTvs(rows: Row[]) {
       stats["08"].imported++;
     } catch (e) {
       stats["08"].error++;
-      console.error(`  ❌ [08] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [08] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -673,7 +746,7 @@ async function importMobiles(rows: Row[]) {
       stats["09"].imported++;
     } catch (e) {
       stats["09"].error++;
-      console.error(`  ❌ [09] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [09] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -716,7 +789,7 @@ async function importAccessControl(rows: Row[]) {
       stats["10"].imported++;
     } catch (e) {
       stats["10"].error++;
-      console.error(`  ❌ [10] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [10] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -748,7 +821,7 @@ async function importAccessPoints(rows: Row[]) {
       stats["11"].imported++;
     } catch (e) {
       stats["11"].error++;
-      console.error(`  ❌ [11] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [11] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -770,7 +843,7 @@ async function importCctv(rows: Row[]) {
       stats["12"].imported++;
     } catch (e) {
       stats["12"].error++;
-      console.error(`  ❌ [12] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [12] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -783,7 +856,7 @@ async function importNetwork(rows: Row[]) {
     if (!assetId) { stats["13"].skipped++; continue; }
     try {
       const asset = await upsertAsset({
-        assetId, categoryCode: "13",
+        assetId, categoryCode: "13", itemType: s(row[1]),
         departmentName: s(row[2]), location: s(row[3]),
         brand: s(row[4]), series: s(row[5]), serialNo: s(row[6]),
         warrantyEnd: parseDate(row[7]),
@@ -808,7 +881,7 @@ async function importNetwork(rows: Row[]) {
       stats["13"].imported++;
     } catch (e) {
       stats["13"].error++;
-      console.error(`  ❌ [13] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [13] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -821,7 +894,7 @@ async function importPrinters(rows: Row[]) {
     if (!assetId) { stats["14"].skipped++; continue; }
     try {
       const asset = await upsertAsset({
-        assetId, categoryCode: "14",
+        assetId, categoryCode: "14", itemType: s(row[1]),
         departmentName: s(row[2]), location: s(row[3]),
         brand: s(row[4]), series: s(row[5]), serialNo: s(row[6]),
         dateAdded: parseDate(row[8]),
@@ -846,7 +919,7 @@ async function importPrinters(rows: Row[]) {
       stats["14"].imported++;
     } catch (e) {
       stats["14"].error++;
-      console.error(`  ❌ [14] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [14] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -867,7 +940,7 @@ async function importSoftware(rows: Row[]) {
       stats["15"].imported++;
     } catch (e) {
       stats["15"].error++;
-      console.error(`  ❌ [15] ${assetId}: ${(e as Error).message}`);
+      console.error(`  ❌ [15] ${assetId}: ${(e as any).code ? "["+(e as any).code+"] " : ""}${(e as Error).message || String(e)}`);
     }
   }
 }
@@ -938,6 +1011,11 @@ async function main() {
 
     const rows = readSheet(workbook, sheetName);
     console.log(`📋 Sheet "${sheetName}" — ${rows.length} data rows`);
+
+    // Computer sheet uses header-name resolution (its columns shifted between file versions)
+    if (code === "01") {
+      computerCol = makeResolver(readStrippedHeader(workbook, sheetName));
+    }
 
     await SHEET_HANDLERS[code](rows);
 

@@ -45,6 +45,14 @@ enum AlertType {
   ups_battery
   sim_expiry
   license_expiry
+  low_stock
+}
+
+enum StockTxnType {
+  receive // รับเข้าคลัง (+)
+  issue   // เบิก (−)
+  return  // คืนเข้าคลัง (+)
+  adjust  // ปรับยอด (±)
 }
 
 // ─── LOOKUP TABLES ───────────────────────────────────────────────────────────
@@ -57,6 +65,7 @@ model Site {
   createdAt   DateTime     @default(now()) @map("created_at")
   departments Department[]
   assets      Asset[]
+  stockItems  StockItem[]
 
   @@map("sites")
 }
@@ -73,6 +82,7 @@ model Department {
   movementsFrom  AssetMovement[]   @relation("MovementFromDept")
   movementsTo    AssetMovement[]   @relation("MovementToDept")
   softwareLicenses SoftwareLicense[]
+  stockTransactions StockTransaction[] @relation("StockTxnDept")
 
   @@map("departments")
 }
@@ -92,6 +102,8 @@ model Employee {
   movementsTo    AssetMovement[]   @relation("MovementToEmp")
   movementsBy    AssetMovement[]   @relation("MovementBy")
   inspections    AssetInspection[]
+  stockTransactions   StockTransaction[]
+  stockTransactionsBy StockTransaction[] @relation("StockTxnBy")
 
   @@map("employees")
 }
@@ -115,6 +127,7 @@ model AssetCategory {
   nameEn  String  @map("name_en") @db.VarChar(100)
   nameTh  String  @map("name_th") @db.VarChar(100)
   assets  Asset[]
+  stockItems StockItem[]
 
   @@map("asset_categories")
 }
@@ -126,6 +139,7 @@ model Asset {
   assetId        String        @unique @map("asset_id") @db.VarChar(20)
   assetCode      String?       @map("asset_code") @db.VarChar(50)
   categoryId     Int           @map("category_id")
+  itemType       String?       @map("item_type") @db.VarChar(50)
   deviceName     String?       @map("device_name") @db.VarChar(100)
   brand          String?       @db.VarChar(100)
   series         String?       @db.VarChar(100)
@@ -142,6 +156,7 @@ model Asset {
   warrantyAdvice String?       @map("warranty_advice")
   status         AssetStatus   @default(spare)
   remark         String?
+  parentAssetId  Int?          @map("parent_asset_id")
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
 
@@ -150,6 +165,8 @@ model Asset {
   site             Site?              @relation(fields: [siteId], references: [id])
   assignedEmployee Employee?          @relation(fields: [assignedTo], references: [id])
   vendor           Vendor?            @relation(fields: [vendorId], references: [id])
+  parentAsset      Asset?             @relation("AssetLink", fields: [parentAssetId], references: [id], onDelete: SetNull)
+  linkedChildren   Asset[]            @relation("AssetLink")
   computerSpecs    AssetComputerSpec?
   upsDetails       AssetUpsDetail?
   mobileDetails    AssetMobileDetail?
@@ -166,6 +183,7 @@ model Asset {
   @@index([status])
   @@index([assignedTo])
   @@index([warrantyEnd])
+  @@index([parentAssetId])
   @@map("assets")
 }
 
@@ -281,6 +299,7 @@ model AssetMovement {
   toLocation       String?      @map("to_location") @db.VarChar(100)
   movementDate     DateTime     @default(now()) @map("movement_date") @db.Date
   performedBy      Int?         @map("performed_by")
+  performedByEmail String?      @map("performed_by_email") @db.VarChar(120)
   documentNo       String?      @map("document_no") @db.VarChar(50)
   notes            String?
   createdAt        DateTime     @default(now()) @map("created_at")
@@ -314,16 +333,18 @@ model AssetInspection {
 }
 
 model AlertNotification {
-  id         Int       @id @default(autoincrement())
-  alertType  AlertType @map("alert_type")
-  assetId    Int       @map("asset_id")
-  alertDate  DateTime  @map("alert_date") @db.Date
-  expiryDate DateTime  @map("expiry_date") @db.Date
-  daysBefore Int       @map("days_before")
-  isSent     Boolean   @default(false) @map("is_sent")
-  sentAt     DateTime? @map("sent_at")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  asset      Asset     @relation(fields: [assetId], references: [id])
+  id          Int        @id @default(autoincrement())
+  alertType   AlertType  @map("alert_type")
+  assetId     Int?       @map("asset_id")
+  stockItemId Int?       @map("stock_item_id")
+  alertDate   DateTime   @map("alert_date") @db.Date
+  expiryDate  DateTime?  @map("expiry_date") @db.Date
+  daysBefore  Int        @map("days_before")
+  isSent      Boolean    @default(false) @map("is_sent")
+  sentAt      DateTime?  @map("sent_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  asset       Asset?     @relation(fields: [assetId], references: [id])
+  stockItem   StockItem? @relation(fields: [stockItemId], references: [id])
 
   @@map("alert_notifications")
 }
@@ -341,4 +362,57 @@ model SoftwareLicense {
   department    Department? @relation(fields: [departmentId], references: [id])
 
   @@map("software_licenses")
+}
+
+// ─── STOCK (quantity-based consumables) ──────────────────────────────────────
+
+model StockItem {
+  id           Int      @id @default(autoincrement())
+  sku          String?  @unique @db.VarChar(40)
+  name         String   @db.VarChar(200)
+  categoryId   Int?     @map("category_id")
+  unit         String   @default("ชิ้น") @db.VarChar(20)
+  onHand       Int      @default(0) @map("on_hand")
+  reorderLevel Int      @default(0) @map("reorder_level")
+  location     String?  @db.VarChar(100)
+  siteId       Int?     @map("site_id")
+  unitPrice    Decimal? @map("unit_price") @db.Decimal(12, 2)
+  isActive     Boolean  @default(true) @map("is_active")
+  remark       String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  category     AssetCategory?      @relation(fields: [categoryId], references: [id])
+  site         Site?               @relation(fields: [siteId], references: [id])
+  transactions StockTransaction[]
+  alerts       AlertNotification[]
+
+  @@index([categoryId])
+  @@index([siteId])
+  @@map("stock_items")
+}
+
+model StockTransaction {
+  id               Int          @id @default(autoincrement())
+  stockItemId      Int          @map("stock_item_id")
+  txnType          StockTxnType @map("txn_type")
+  quantity         Int          // always positive; sign implied by txnType
+  balanceAfter     Int          @map("balance_after")
+  employeeId       Int?         @map("employee_id")   // ผู้เบิก
+  departmentId     Int?         @map("department_id") // แผนกที่เบิก
+  performedBy      Int?         @map("performed_by")
+  performedByEmail String?      @map("performed_by_email") @db.VarChar(120)
+  txnDate          DateTime     @default(now()) @map("txn_date") @db.Date
+  documentNo       String?      @map("document_no") @db.VarChar(50)
+  note             String?
+  createdAt        DateTime     @default(now()) @map("created_at")
+
+  stockItem  StockItem   @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  employee   Employee?   @relation(fields: [employeeId], references: [id])
+  department Department? @relation("StockTxnDept", fields: [departmentId], references: [id])
+  performer  Employee?   @relation("StockTxnBy", fields: [performedBy], references: [id])
+
+  @@index([stockItemId])
+  @@index([txnDate])
+  @@map("stock_transactions")
 }

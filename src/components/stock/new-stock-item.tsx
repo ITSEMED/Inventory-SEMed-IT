@@ -1,0 +1,111 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { createStockItem } from "@/lib/actions/stock";
+
+type Category = { id: number; code: string; nameTh: string };
+
+export function NewStockItem({ categories }: { categories: Category[] }) {
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [name, setName] = useState("");
+  const [sku, setSku] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [unit, setUnit] = useState("ชิ้น");
+  const [reorderLevel, setReorderLevel] = useState("");
+  const [location, setLocation] = useState("");
+  const [unitPrice, setUnitPrice] = useState("");
+  const [initialQty, setInitialQty] = useState("");
+
+  function submit() {
+    startTransition(async () => {
+      const res = await createStockItem({
+        name,
+        sku: sku || null,
+        categoryId: categoryId ? Number(categoryId) : null,
+        unit: unit || "ชิ้น",
+        reorderLevel: reorderLevel ? Number(reorderLevel) : 0,
+        location: location || null,
+        unitPrice: unitPrice ? Number(unitPrice) : null,
+        initialQty: initialQty ? Number(initialQty) : 0,
+      });
+      if (res.ok) {
+        toast.success("เพิ่มรายการสต๊อกเรียบร้อย");
+        setOpen(false);
+        setName(""); setSku(""); setCategoryId(""); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty("");
+      } else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+    });
+  }
+
+  return (
+    <>
+      <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+        <Plus className="h-3.5 w-3.5" /> เพิ่มรายการ
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>เพิ่มรายการสต๊อกสิ้นเปลือง</DialogTitle>
+            <DialogDescription>ของที่นับเป็นจำนวน (เช่น สายไฟ, USB, หัวชาร์จ)</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label>ชื่อรายการ *</Label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น สาย HDMI 1.5m" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label>รหัส (SKU)</Label>
+                <Input value={sku} onChange={(e) => setSku(e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>หน่วย</Label>
+                <Input value={unit} onChange={(e) => setUnit(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label>หมวดหมู่</Label>
+              <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <option value="">— ไม่ระบุ —</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
+              </Select>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="grid gap-1.5">
+                <Label>ยอดเริ่มต้น</Label>
+                <Input type="number" min={0} value={initialQty} onChange={(e) => setInitialQty(e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>จุดสั่งซื้อ</Label>
+                <Input type="number" min={0} value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>ราคา/หน่วย</Label>
+                <Input type="number" min={0} value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label>ที่จัดเก็บ</Label>
+              <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="เช่น ตู้ IT ชั้น 2" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="primary" disabled={pending || !name.trim()} onClick={submit}>
+              {pending ? "กำลังบันทึก..." : "เพิ่มรายการ"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

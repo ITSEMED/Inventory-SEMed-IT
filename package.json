@@ -13,7 +13,9 @@
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
     "db:import": "tsx prisma/import-excel.ts",
-    "db:import:dry": "tsx prisma/import-excel.ts --dry-run"
+    "db:import:dry": "tsx prisma/import-excel.ts --dry-run",
+    "db:backfill": "tsx prisma/backfill.ts",
+    "db:backfill:dry": "tsx prisma/backfill.ts --all --dry-run"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

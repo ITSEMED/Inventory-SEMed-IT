@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -36,6 +37,7 @@ interface Props {
 }
 
 export function ComputerTable({ data, stats }: Props) {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortKey, setSortKey] = useState<SortKey>("assetId");
@@ -192,7 +194,7 @@ export function ComputerTable({ data, stats }: Props) {
                   const sc = statusConfig[row.status] ?? statusConfig.spare;
                   const spec = row.computerSpecs;
                   return (
-                    <tr key={row.id} className="group cursor-pointer transition-colors hover:bg-foreground/[0.03]">
+                    <tr key={row.id} onClick={() => router.push(`/assets/item/${row.assetId}`)} className="group cursor-pointer transition-colors hover:bg-foreground/[0.03]">
                       {/* Asset ID */}
                       <td className="px-4 py-3">
                         <span className="font-mono text-xs font-medium text-primary">{row.assetId}</span>
