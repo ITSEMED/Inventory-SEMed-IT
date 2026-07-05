@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>รายงานระบบ Inventory SEMed IT</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  html { font-family: "Leelawadee UI", "Tahoma", "Sarabun", sans-serif; color: #1a1f2b; font-size: 13px; line-height: 1.6; }
+  body { margin: 0; }
+  h1,h2,h3 { color: #0f7a3d; margin: 0 0 8px; line-height: 1.25; }
+  h1 { font-size: 26px; }
+  h2 { font-size: 18px; border-bottom: 2px solid #0f7a3d33; padding-bottom: 6px; margin-top: 4px; }
+  h3 { font-size: 14px; color: #14532d; margin-top: 14px; }
+  p { margin: 4px 0; }
+  .muted { color: #5b6472; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; page-break-after: always; }
+  .cover .badge { width: 64px; height: 64px; border-radius: 16px; background: #0f7a3d15; border: 2px solid #0f7a3d40; display:flex; align-items:center; justify-content:center; font-size:30px; margin-bottom: 24px; }
+  .cover h1 { font-size: 34px; }
+  .cover .sub { font-size: 16px; color:#5b6472; margin-top: 6px; }
+  .cover .meta { margin-top: 40px; font-size: 13px; color:#5b6472; }
+  .cover .rule { height: 4px; width: 80px; background:#0f7a3d; border-radius:2px; margin: 20px 0; }
+  section { page-break-inside: avoid; margin-bottom: 22px; }
+  .sec { page-break-before: always; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 12px; }
+  th, td { border: 1px solid #dde2ea; padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: #0f7a3d10; color:#14532d; font-weight: 600; }
+  tr:nth-child(even) td { background:#f7f9fb; }
+  .tag { display:inline-block; background:#0f7a3d12; color:#0f7a3d; border:1px solid #0f7a3d30; border-radius:6px; padding:1px 8px; font-size:11px; margin:2px 3px 2px 0; }
+  .grid { display:grid; grid-template-columns: repeat(4,1fr); gap:10px; margin: 10px 0; }
+  .stat { border:1px solid #dde2ea; border-radius:10px; padding:12px; text-align:center; }
+  .stat .n { font-size:22px; font-weight:700; color:#0f7a3d; }
+  .stat .l { font-size:11px; color:#5b6472; }
+  ul { margin: 4px 0 10px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  .foot { position: fixed; bottom: 6mm; left:0; right:0; text-align:center; font-size:10px; color:#9aa3b0; }
+  code { background:#eef2f6; padding:1px 5px; border-radius:4px; font-size:11px; }
+  pre.tree, pre.flow { background:#0f172a; color:#d6e4ff; border-radius:10px; padding:14px 16px; font-size:10.5px; line-height:1.5; overflow:hidden; white-space:pre-wrap; font-family:"Consolas","Courier New",monospace; }
+  pre.flow { background:#f4f7fb; color:#1a1f2b; border:1px solid #dde2ea; }
+  .part { page-break-before: always; text-align:center; padding-top: 60mm; }
+  .part .k { font-size: 13px; letter-spacing: 3px; color:#0f7a3d; }
+  .part h1 { font-size: 30px; margin-top: 10px; }
+  .small td, .small th { font-size: 11px; padding: 4px 7px; }
+  .rel { color:#0f7a3d; font-size:11px; }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <div class="badge">🖥️</div>
+  <h1>ระบบจัดการทรัพย์สินและสต๊อกอุปกรณ์ IT</h1>
+  <div class="sub">Inventory Management System — บริษัท เซเมด จำกัด (SEMed)</div>
+  <div class="rule"></div>
+  <p class="muted">เอกสารสรุประบบ + เอกสารเทคนิค/สถาปัตยกรรม (ฉบับรวมเล่ม)</p>
+  <div class="meta">
+    เวอร์ชัน: 2.0 (รวมเทคนิค) &nbsp;·&nbsp; วันที่จัดทำ: 6 กรกฎาคม 2569<br>
+    เทคโนโลยี: Next.js 15 · TypeScript · Prisma · Supabase (PostgreSQL/Auth/Storage) · Tailwind CSS<br>
+    สถานะ: พร้อมใช้งาน / เตรียม Deploy บน Vercel
+  </div>
+</div>
+
+<!-- 1. OVERVIEW -->
+<section>
+  <h2>1. ภาพรวมระบบ</h2>
+  <p>ระบบพัฒนาขึ้นเพื่อทดแทนไฟล์ Excel เดิม (<code>FM-IT-18 ทะเบียนอุปกรณ์สารสนเทศ</code>) ครอบคลุมการบริหารทรัพย์สิน IT ทั้งวงจร ตั้งแต่รับเข้า เบิก-จ่ายให้พนักงาน ส่งซ่อม/เคลม ตรวจเช็คประจำปี ไปจนถึงจำหน่าย พร้อมระบบรายงานสำหรับผู้บริหาร</p>
+  <div class="grid">
+    <div class="stat"><div class="n">925</div><div class="l">อุปกรณ์ในระบบ</div></div>
+    <div class="stat"><div class="n">15</div><div class="l">ประเภทอุปกรณ์</div></div>
+    <div class="stat"><div class="n">167</div><div class="l">พนักงาน</div></div>
+    <div class="stat"><div class="n">3</div><div class="l">อาคาร (111/115/123)</div></div>
+  </div>
+  <h3>ความสามารถหลัก</h3>
+  <div>
+    <span class="tag">ทะเบียนทรัพย์สิน 15 หมวด</span><span class="tag">เบิก-จ่าย / คืน</span><span class="tag">คลังสิ้นเปลือง</span>
+    <span class="tag">ใบงานซ่อม/เคลม</span><span class="tag">ตรวจเช็คประจำปี (PM)</span><span class="tag">ผูกคอม↔จอ/UPS</span>
+    <span class="tag">แนบรูป/เอกสาร</span><span class="tag">สแกนบาร์โค้ด</span><span class="tag">แจ้งเตือนอัตโนมัติ</span>
+    <span class="tag">รายงานผู้บริหาร</span><span class="tag">ผู้ใช้หลายระดับ</span><span class="tag">Log ทุกการเปลี่ยนแปลง</span>
+  </div>
+</section>
+
+<!-- 2. TECH -->
+<section>
+  <h2>2. สถาปัตยกรรมและเทคโนโลยี</h2>
+  <table>
+    <tr><th style="width:28%">ส่วนประกอบ</th><th>เทคโนโลยี / รายละเอียด</th></tr>
+    <tr><td>Frontend + Backend</td><td>Next.js 15 (App Router) — เว็บและ API อยู่ในโปรเจกต์เดียว, Server Actions</td></tr>
+    <tr><td>ภาษา</td><td>TypeScript</td></tr>
+    <tr><td>UI</td><td>Tailwind CSS + Radix UI (ปรับแต่งเอง), รองรับ Light/Dark, มือถือ</td></tr>
+    <tr><td>ฐานข้อมูล</td><td>Supabase PostgreSQL (ORM: Prisma, schema-first)</td></tr>
+    <tr><td>ยืนยันตัวตน</td><td>Supabase Auth (email/password) + ระบบสิทธิ์ 3 ระดับ</td></tr>
+    <tr><td>เก็บไฟล์</td><td>Supabase Storage (bucket ส่วนตัว, signed URL) — รูปอุปกรณ์/ใบเสร็จ</td></tr>
+    <tr><td>กราฟรายงาน</td><td>Recharts</td></tr>
+    <tr><td>สแกนบาร์โค้ด</td><td>html5-qrcode (รองรับบาร์โค้ด 1D + QR ผ่านกล้อง)</td></tr>
+    <tr><td>Deploy</td><td>Vercel (Push GitHub → Deploy อัตโนมัติ)</td></tr>
+  </table>
+</section>
+
+<!-- 3. MODULES -->
+<div class="sec"></div>
+<section>
+  <h2>3. โมดูลและฟังก์ชันการทำงานทั้งหมด</h2>
+
+  <h3>3.1 ทะเบียนทรัพย์สิน (Asset Registry)</h3>
+  <table>
+    <tr><th style="width:30%">ฟังก์ชัน</th><th>รายละเอียด</th></tr>
+    <tr><td>รายการอุปกรณ์แยกหมวด</td><td>15 หน้า (คอมพิวเตอร์, จอ, คีย์บอร์ด/เมาส์, อุปกรณ์เสริม, UPS, โทรศัพท์, มือถือ, แท็บเล็ต, TV, เครือข่าย, AP, CCTV, Access Control, เครื่องพิมพ์, Software)</td></tr>
+    <tr><td>ค้นหา / กรอง</td><td>ค้นทุกช่อง + ตัวกรองรายคอลัมน์ (กรองได้ทุกหัวข้อ) + กรองตามสถานะ</td></tr>
+    <tr><td>เลือกคอลัมน์เอง</td><td>เปิด/ปิดคอลัมน์ที่จะแสดง (จำค่าไว้ในเบราว์เซอร์)</td></tr>
+    <tr><td>เรียง / แบ่งหน้า</td><td>เรียงทุกคอลัมน์ + แบ่งหน้าครบ (ไปหน้าสุดท้ายได้)</td></tr>
+    <tr><td>เพิ่ม / แก้ไข</td><td>เพิ่มอุปกรณ์ใหม่, แก้ไขข้อมูลทุกฟิลด์ + ฟิลด์เฉพาะหมวด (สเปค/ซิม/IP)</td></tr>
+    <tr><td>เปลี่ยนสถานะ</td><td>ใช้งาน / สำรอง / ส่งซ่อม / ยกเลิก / สูญหาย</td></tr>
+    <tr><td>Export</td><td>ส่งออก Excel ตามที่กรอง+คอลัมน์ที่เลือก</td></tr>
+    <tr><td>ทำทีละหลายรายการ</td><td>ติ๊กเลือกหลายเครื่อง → เปลี่ยนสถานะ / บันทึกตรวจ PM พร้อมกัน</td></tr>
+  </table>
+
+  <h3>3.2 หน้ารายละเอียดอุปกรณ์</h3>
+  <ul>
+    <li>ข้อมูลครบ + สเปคเครื่อง (CPU/RAM/VGA/OS/EDR) สำหรับคอมพิวเตอร์</li>
+    <li><b>ข้อมูลลับเข้ารหัส</b> (Windows key, รหัส AnyDesk/Ubuntu/OM) แสดงแบบ ●●●● กดเผยทีละค่า</li>
+    <li><b>ผูกอุปกรณ์</b>: คอม 1 เครื่อง ผูกจอ/UPS/อุปกรณ์เสริมได้หลายตัว — ดู 2 ทาง (จอเห็นว่าอยู่กับคอมไหน)</li>
+    <li><b>รูปประจำเครื่อง</b> + แนบไฟล์/ใบเสร็จต่อเหตุการณ์ (ตอนซ่อม/เคลม)</li>
+    <li>ประวัติเบิก-จ่าย/เคลื่อนไหว, ประวัติซ่อม, บันทึกตรวจประจำปี</li>
+    <li><b>ต้นทุนรวม (TCO)</b> = ราคาซื้อ + ค่าซ่อมสะสม</li>
+  </ul>
+
+  <h3>3.3 เบิก-จ่าย และคลังสิ้นเปลือง</h3>
+  <table>
+    <tr><th style="width:30%">ฟังก์ชัน</th><th>รายละเอียด</th></tr>
+    <tr><td>เบิก / คืน (รายชิ้น)</td><td>เบิกให้พนักงาน/แผนก บันทึกผู้เบิก/วันที่/เอกสาร, คืนกลับคลัง — สลับสถานะอัตโนมัติ</td></tr>
+    <tr><td>คลังอุปกรณ์สิ้นเปลือง</td><td>ของนับจำนวน (สาย/USB/หัวชาร์จ) — รับเข้า/เบิก/ปรับยอด + ledger + กันเบิกเกิน</td></tr>
+    <tr><td>แจ้งเตือนของใกล้หมด</td><td>ต่ำกว่าจุดสั่งซื้อ (reorder level)</td></tr>
+    <tr><td>ประวัติเบิก-จ่ายรวม</td><td>รวมรายชิ้น + สิ้นเปลือง + การแก้ไข (Audit) ในหน้าเดียว</td></tr>
+  </table>
+
+  <h3>3.4 งานซ่อม / เคลม</h3>
+  <ul>
+    <li>เปิดใบงานซ่อม/เคลมได้จากหน้าอุปกรณ์ หรือจากหน้า "งานซ่อม" (เลือกประเภท→เลือกเครื่อง)</li>
+    <li>เก็บ: ร้าน/ศูนย์ซ่อม, อาการ, ค่าซ่อม, วันส่ง/คาดคืน, เลขเคลม, ผลการซ่อม</li>
+    <li>หน้ารวมงานซ่อม: เห็นว่าเครื่องไหนกำลังซ่อม + รับคืน/ยกเลิก + ค่าซ่อมสะสม</li>
+  </ul>
+
+  <h3>3.5 ตรวจเช็คประจำปี (PM)</h3>
+  <ul>
+    <li>หน้า PM แยกต่างหาก — เลือกปีงบประมาณ, กรอง "ตรวจแล้ว/ยัง", แถบ % ความคืบหน้า</li>
+    <li>กดบันทึกตรวจต่อเครื่อง หรือเลือกหลายเครื่องบันทึกพร้อมกัน — เหมาะกับตอนเดินตรวจ</li>
+  </ul>
+</section>
+
+<!-- 4. more modules -->
+<section>
+  <h3>3.6 สแกนบาร์โค้ด</h3>
+  <p>เปิดกล้อง (มือถือ/คอม) ยิงบาร์โค้ดบนสติ๊กเกอร์อุปกรณ์ → เปิดหน้าเครื่องนั้นทันที (จับคู่ Asset ID / Serial / Label; พิมพ์รหัสเองได้)</p>
+
+  <h3>3.7 แจ้งเตือนอัตโนมัติ (ในเว็บ)</h3>
+  <table>
+    <tr><th style="width:36%">ประเภท</th><th>เงื่อนไข</th></tr>
+    <tr><td>ประกันใกล้หมด</td><td>ภายใน 30 / 60 / 90 วัน</td></tr>
+    <tr><td>UPS เปลี่ยนแบตเตอรี่</td><td>ภายใน 30 วัน</td></tr>
+    <tr><td>SIM ใกล้หมดอายุ</td><td>ภายใน 30 วัน</td></tr>
+    <tr><td>ของสิ้นเปลืองใกล้หมด</td><td>ต่ำกว่าจุดสั่งซื้อ</td></tr>
+    <tr><td>ยังไม่ตรวจ PM ปีนี้</td><td>นับจำนวนเครื่องที่ยังไม่ได้ตรวจ</td></tr>
+  </table>
+  <p class="muted">แสดงผลที่: กระดิ่ง (ตัวเลขเร่งด่วน) · หน้า "การแจ้งเตือน" · widget บน Dashboard</p>
+
+  <h3>3.8 รายงานผู้บริหาร</h3>
+  <ul>
+    <li>มูลค่าทรัพย์สินรวม, ค่าซ่อม/เคลมสะสม</li>
+    <li>ค่าใช้จ่ายแยกตามหมวด และตามปีที่ซื้อ</li>
+    <li>หมวด/ของสิ้นเปลืองที่เบิกมากที่สุด</li>
+    <li><b>วิเคราะห์ตามช่วงเวลา</b> (เลือกปี/เดือน): ซื้อเข้า, จ่ายออก-เบิก, รับเข้าคลัง, ของเสีย/ส่งซ่อม + กราฟรายเดือน</li>
+  </ul>
+
+  <h3>3.9 ค้นหาทั้งระบบ + Dashboard</h3>
+  <ul>
+    <li>ช่องค้นหาบนแถบบน: พิมพ์ Asset ID/Serial/ชื่อ/ผู้ใช้ → เด้งไปเครื่องนั้น</li>
+    <li>Dashboard: การ์ด "ต้องดำเนินการ", สรุปตามสถานะ/หมวด, ประกันใกล้หมด, เคลื่อนไหวล่าสุด</li>
+  </ul>
+</section>
+
+<!-- 5. categories -->
+<div class="sec"></div>
+<section>
+  <h2>4. ประเภทอุปกรณ์ (15 หมวด)</h2>
+  <table>
+    <tr><th>รหัส</th><th>ประเภท</th><th>รหัส</th><th>ประเภท</th></tr>
+    <tr><td>01</td><td>เครื่องคอมพิวเตอร์</td><td>09</td><td>โทรศัพท์มือถือ</td></tr>
+    <tr><td>02</td><td>จอมอนิเตอร์</td><td>10</td><td>ระบบควบคุมการเข้าออก (Access Control)</td></tr>
+    <tr><td>03</td><td>คีย์บอร์ด / เมาส์</td><td>11</td><td>Access Point (Wi-Fi)</td></tr>
+    <tr><td>04</td><td>อุปกรณ์เสริม (HDD, Hub, USB, ฯลฯ)</td><td>12</td><td>กล้องวงจรปิด (CCTV)</td></tr>
+    <tr><td>05</td><td>เครื่องสำรองไฟ (UPS)</td><td>13</td><td>อุปกรณ์เครือข่าย</td></tr>
+    <tr><td>06</td><td>โทรศัพท์ตั้งโต๊ะ</td><td>14</td><td>เครื่องพิมพ์</td></tr>
+    <tr><td>07</td><td>แท็บเล็ต</td><td>15</td><td>Software License</td></tr>
+    <tr><td>08</td><td>โทรทัศน์ (TV)</td><td></td><td></td></tr>
+  </table>
+</section>
+
+<!-- 6. roles + security -->
+<section>
+  <h2>5. ระบบผู้ใช้และสิทธิ์</h2>
+  <table>
+    <tr><th style="width:22%">ระดับ</th><th>สิทธิ์</th></tr>
+    <tr><td>ผู้ดูแล (admin)</td><td>ทุกอย่าง + จัดการผู้ใช้ + รวมข้อมูลซ้ำ + ตั้งค่าระบบ</td></tr>
+    <tr><td>เจ้าหน้าที่ (staff)</td><td>เพิ่ม/แก้ไข/เบิก/คืน/ซ่อม/ตรวจ PM</td></tr>
+    <tr><td>ดูอย่างเดียว (viewer)</td><td>ดูข้อมูลและรายงาน ไม่สามารถแก้ไข</td></tr>
+  </table>
+  <p>จัดการผู้ใช้ที่หน้า "ตั้งค่า" (เฉพาะ admin): เพิ่มผู้ใช้, กำหนดสิทธิ์, เปิด/ปิดใช้งาน, รีเซ็ตรหัสผ่าน · รวมพนักงาน/แผนกซ้ำ (ย้ายข้อมูลอัตโนมัติ)</p>
+
+  <h2>6. ความปลอดภัย</h2>
+  <ul>
+    <li><b>เข้ารหัสข้อมูลลับ AES-256</b>: Windows/MS Product Key, รหัส AnyDesk/Ubuntu/OM — เก็บเป็น ciphertext, เผยเฉพาะเมื่อกดดู</li>
+    <li>ยืนยันตัวตนทุกหน้า (redirect ไปหน้า login ถ้ายังไม่เข้าระบบ)</li>
+    <li>Storage เป็น bucket ส่วนตัว — เข้าถึงไฟล์ผ่าน signed URL ที่หมดอายุ</li>
+    <li><b>บันทึก Log</b> ทุกการเพิ่ม/แก้/เบิก/ซ่อม/ตรวจ พร้อมผู้ทำรายการ</li>
+  </ul>
+</section>
+
+<!-- 7. business rules + data -->
+<section>
+  <h2>7. กฎทางธุรกิจที่ระบบรองรับ</h2>
+  <ul>
+    <li>Asset ID unique ทั่วทั้งระบบ (รูปแบบ SSCCNNNN: อาคาร-หมวด-ลำดับ)</li>
+    <li>เก็บ Movement History ทุกธุรกรรม (รับเข้า/เบิก/คืน/ซ่อม/จำหน่าย)</li>
+    <li>แจ้งเตือนประกัน 30/60/90 วัน, แบต UPS 30 วัน, SIM 30 วัน ล่วงหน้า</li>
+    <li>บันทึกการตรวจสภาพประจำปี (ปีงบประมาณ)</li>
+    <li>ข้อมูลลับต้องเข้ารหัสก่อนจัดเก็บ</li>
+  </ul>
+
+  <h2>8. ข้อมูลปัจจุบันในระบบ</h2>
+  <div class="grid">
+    <div class="stat"><div class="n">925</div><div class="l">อุปกรณ์</div></div>
+    <div class="stat"><div class="n">167</div><div class="l">พนักงาน</div></div>
+    <div class="stat"><div class="n">38</div><div class="l">อุปกรณ์ที่ผูกกับคอม</div></div>
+    <div class="stat"><div class="n">8</div><div class="l">ผู้ขาย/Vendor</div></div>
+  </div>
+  <p class="muted">นำเข้าจากไฟล์ Excel เดิม (FM-IT-18) พร้อมเข้ารหัสข้อมูลลับและเชื่อมความสัมพันธ์คอม↔จอ/UPS อัตโนมัติ</p>
+
+  <h2>9. การนำขึ้นใช้งานจริง (Deployment)</h2>
+  <ul>
+    <li>Deploy บน Vercel — เชื่อม GitHub, ตั้งค่า Environment Variables</li>
+    <li>ฐานข้อมูลใช้ Supabase (PostgreSQL) — production ใช้ connection pooler</li>
+    <li>คีย์เข้ารหัส (ENCRYPTION_KEY) ต้องสำรองแยก — หากสูญหายจะถอดรหัสข้อมูลลับกลับไม่ได้</li>
+    <li>รองรับใช้งานบนมือถือ/แท็บเล็ต (สแกน + ตรวจ PM หน้างานได้)</li>
+  </ul>
+</section>
+
+<!-- ============ PART B: TECHNICAL ============ -->
+<div class="part">
+  <div class="k">PART B</div>
+  <h1>เอกสารเทคนิค / สถาปัตยกรรมระบบ</h1>
+  <p class="muted">Technical &amp; Architecture Reference — สำหรับผู้ดูแลระบบ / นักพัฒนา</p>
+</div>
+
+<!-- 10 architecture -->
+<section>
+  <h2>10. สถาปัตยกรรมระบบ (System Architecture)</h2>
+  <p>ระบบเป็น <b>Full-stack Next.js (App Router)</b> — Frontend และ Backend อยู่ในโปรเจกต์เดียว ใช้ React Server Components สำหรับดึงข้อมูล และ Server Actions สำหรับการเปลี่ยนแปลงข้อมูล (แทน REST API แบบเดิม)</p>
+  <pre class="flow">┌────────────┐   HTTPS   ┌──────────────────────────────────────────┐
+│  เบราว์เซอร์ │◄────────►│           Next.js 15 (Vercel)            │
+│ (คอม/มือถือ) │          │  ┌────────────────┐  ┌────────────────┐  │
+└────────────┘          │  │ Server         │  │ Server Actions │  │
+                        │  │ Components      │  │ (mutations)    │  │
+                        │  │ (อ่านข้อมูล)     │  │ "use server"   │  │
+                        │  └───────┬────────┘  └───────┬────────┘  │
+                        │          └──────► Prisma ◄────┘           │
+                        │  Middleware (auth guard ทุก request)      │
+                        └───────────┬──────────────┬───────────────┘
+                                    │              │
+                        ┌───────────▼───┐   ┌──────▼───────┐   ┌──────────────┐
+                        │ Supabase      │   │ Supabase Auth │   │ Supabase     │
+                        │ PostgreSQL    │   │ (email/pass)  │   │ Storage      │
+                        │ (23 ตาราง)     │   │               │   │ (รูป/ไฟล์)    │
+                        └───────────────┘   └───────────────┘   └──────────────┘</pre>
+  <table class="small">
+    <tr><th style="width:26%">ชั้น (Layer)</th><th>หน้าที่</th></tr>
+    <tr><td>Presentation</td><td>React Server/Client Components + Tailwind — 26 หน้า</td></tr>
+    <tr><td>Application (Actions)</td><td>Server Actions ~55 ฟังก์ชัน — ตรวจสิทธิ์ + business logic + เขียน log</td></tr>
+    <tr><td>Data Access</td><td>Prisma ORM (type-safe) — query/transaction</td></tr>
+    <tr><td>Data</td><td>PostgreSQL (Supabase) + Storage (ไฟล์) + Auth (ผู้ใช้)</td></tr>
+    <tr><td>Cross-cutting</td><td>Middleware (auth), crypto (AES-256), audit log, alerts engine</td></tr>
+  </table>
+</section>
+
+<!-- 11 database -->
+<div class="sec"></div>
+<section>
+  <h2>11. โครงสร้างฐานข้อมูล (23 ตาราง)</h2>
+
+  <h3>11.1 ตารางหลักและความสัมพันธ์ (ER)</h3>
+  <pre class="flow">AssetCategory ─1:N─ Asset ─N:1─ Department ─N:1─ Site
+                       │              └─1:N─ Employee
+   Asset ─N:1─ Employee(assignedTo)   Asset ─N:1─ Vendor
+   Asset ─self─ Asset (parentAsset ↔ linkedChildren)   // คอม↔จอ/UPS
+   Asset ─1:1─ {ComputerSpec | UpsDetail | MobileDetail | NetworkDetail |
+                PhoneDetail | TvDetail | PrinterDetail}   // detail ตามหมวด
+   Asset ─1:N─ AssetMovement ─1:N─ MovementAttachment
+   Asset ─1:N─ RepairTicket ─N:1─ Vendor
+   Asset ─1:N─ AssetInspection      Asset ─1:N─ AlertNotification
+   StockItem ─1:N─ StockTransaction   AppUser (email = Supabase auth)   AuditLog</pre>
+
+  <h3>11.2 กลุ่มตาราง</h3>
+  <table class="small">
+    <tr><th style="width:22%">กลุ่ม</th><th>ตาราง</th></tr>
+    <tr><td>ข้อมูลอ้างอิง (Lookup)</td><td>sites, departments, employees, vendors, asset_categories, app_users</td></tr>
+    <tr><td>ทรัพย์สินหลัก</td><td>assets (ตารางกลาง — ทุกหมวดใช้ร่วมกัน)</td></tr>
+    <tr><td>รายละเอียดตามหมวด (1:1)</td><td>asset_computer_specs, asset_ups_details, asset_mobile_details, asset_network_details, asset_phone_details, asset_tv_details, asset_printer_details</td></tr>
+    <tr><td>ธุรกรรม/บันทึก</td><td>asset_movements, movement_attachments, repair_tickets, asset_inspections, stock_items, stock_transactions</td></tr>
+    <tr><td>ระบบ</td><td>audit_logs, alert_notifications, software_licenses</td></tr>
+  </table>
+
+  <h3>11.3 ตาราง assets (ตารางกลาง) — ฟิลด์สำคัญ</h3>
+  <table class="small">
+    <tr><th>ฟิลด์</th><th>ชนิด</th><th>คำอธิบาย</th></tr>
+    <tr><td>asset_id</td><td>varchar(20) unique</td><td>รหัสทรัพย์สิน SSCCNNNN</td></tr>
+    <tr><td>category_id / department_id / site_id</td><td>FK</td><td>หมวด / แผนก / อาคาร</td></tr>
+    <tr><td>item_type, device_name, brand, series, serial_no</td><td>varchar</td><td>ข้อมูลอุปกรณ์</td></tr>
+    <tr><td>assigned_to / assigned_date</td><td>FK / date</td><td>ผู้ถือครอง (เบิกไป)</td></tr>
+    <tr><td>date_added / warranty_end / purchase_price / vendor_id</td><td>date/decimal/FK</td><td>จัดซื้อ/ประกัน/ราคา/ผู้ขาย</td></tr>
+    <tr><td>status</td><td>enum</td><td>active/spare/repair/retired/lost</td></tr>
+    <tr><td>screen_size / image_url / parent_asset_id</td><td>varchar/FK</td><td>ขนาดจอ / รูป / ผูกกับคอม</td></tr>
+  </table>
+
+  <h3>11.4 Enum ทั้งหมด (9)</h3>
+  <table class="small">
+    <tr><th style="width:26%">Enum</th><th>ค่า</th></tr>
+    <tr><td>AssetStatus</td><td>active, spare, repair, retired, lost</td></tr>
+    <tr><td>MovementType</td><td>receive, assign, return, repair_out, repair_in, retire, transfer, lost</td></tr>
+    <tr><td>OsLicenseType</td><td>OEM, FPP, HOME, HOME_OEM, PRO, VOLUME, LINUX, NONE</td></tr>
+    <tr><td>StockTxnType</td><td>receive, issue, return, adjust</td></tr>
+    <tr><td>RepairType / RepairStatus</td><td>repair, claim / open, in_progress, returned, cancelled</td></tr>
+    <tr><td>AlertType</td><td>warranty_expiry, ups_battery, sim_expiry, license_expiry, low_stock</td></tr>
+    <tr><td>AuditAction / UserRole</td><td>create, update, delete / admin, staff, viewer</td></tr>
+  </table>
+</section>
+
+<!-- 12 project structure -->
+<div class="sec"></div>
+<section>
+  <h2>12. โครงสร้างโปรเจกต์</h2>
+  <pre class="tree">Inventory-SEMed-IT/
+├─ prisma/
+│  ├─ schema.prisma            # โครงสร้าง DB (23 models, 9 enums)
+│  ├─ import-excel.ts          # นำเข้าข้อมูลจาก Excel (header-detect + เข้ารหัส)
+│  ├─ backfill.ts / renumber.ts / setup-storage.ts
+├─ src/
+│  ├─ app/
+│  │  ├─ login/                # หน้าเข้าสู่ระบบ
+│  │  ├─ (main)/               # หน้าใช้งาน (มี layout + auth)
+│  │  │  ├─ dashboard, alerts, reports, scan, pm, repairs,
+│  │  │  │  movements, stock, stock/[id], settings
+│  │  │  └─ assets/            # 15 หมวด + item/[assetId] (หน้ารายละเอียด)
+│  │  └─ auth/signout/
+│  ├─ components/
+│  │  ├─ ui/                   # data-table, dialog, input, select ... (ใช้ซ้ำ)
+│  │  ├─ layout/               # sidebar, topbar, global-search, alert-bell
+│  │  ├─ assets/               # asset-actions, edit/add dialog, photo, scanner...
+│  │  ├─ stock/ repairs/ pm/ reports/ settings/ scan/ dashboard/
+│  ├─ lib/
+│  │  ├─ actions/              # Server Actions 13 ไฟล์ (~55 ฟังก์ชัน)
+│  │  ├─ prisma.ts             # Prisma client
+│  │  ├─ crypto.ts             # AES-256-GCM เข้ารหัสข้อมูลลับ
+│  │  ├─ alerts.ts             # เครื่องคำนวณแจ้งเตือน
+│  │  ├─ media.ts              # สร้าง signed URL
+│  │  └─ supabase/             # client / server / admin (service-role)
+│  └─ middleware.ts            # ตรวจ auth ทุก request
+└─ docs/                       # เอกสารนี้</pre>
+</section>
+
+<!-- 13 server actions -->
+<section>
+  <h2>13. Server Actions (Backend Logic)</h2>
+  <p class="muted">ทุกฟังก์ชันเป็น "use server" — ตรวจสิทธิ์ (requireStaff/requireAdmin) + ทำงานใน transaction + เขียน audit log</p>
+  <table class="small">
+    <tr><th style="width:24%">ไฟล์</th><th>ฟังก์ชันหลัก</th></tr>
+    <tr><td>assets.ts</td><td>issueAsset, returnAsset, receiveAsset, createAsset, updateAsset, changeStatus, bulkChangeStatus, bulkInspect, updateComputerSpec/MobileDetail/NetworkDetail, sendToRepair, retireAsset</td></tr>
+    <tr><td>repairs.ts</td><td>openRepair, updateRepair, closeRepair, cancelRepair</td></tr>
+    <tr><td>stock.ts</td><td>createStockItem, receiveStock, issueStock, returnStock, adjustStock</td></tr>
+    <tr><td>links.ts</td><td>linkDeviceToComputer, unlinkDevice, searchLinkableDevices</td></tr>
+    <tr><td>inspections.ts</td><td>markInspection, removeInspection</td></tr>
+    <tr><td>media.ts</td><td>uploadAssetPhoto, uploadMovementAttachment, remove...</td></tr>
+    <tr><td>secrets.ts</td><td>revealSecret (ถอดรหัสข้อมูลลับตามสิทธิ์)</td></tr>
+    <tr><td>users.ts</td><td>createUser, setUserRole, setUserActive, resetUserPassword</td></tr>
+    <tr><td>masterdata.ts</td><td>mergeEmployees, mergeDepartments, rename... (รวมข้อมูลซ้ำ)</td></tr>
+    <tr><td>lookups.ts</td><td>searchAll (ค้นทั้งระบบ), resolveScan (สแกน), searchEmployees/AssetsByCategory</td></tr>
+    <tr><td>alerts.ts / audit.ts / _session.ts</td><td>getAlertCount / logAudit / getOperator, requireStaff, requireAdmin</td></tr>
+  </table>
+</section>
+
+<!-- 14 data flow -->
+<div class="sec"></div>
+<section>
+  <h2>14. ตัวอย่าง Data Flow</h2>
+  <h3>14.1 การเบิกอุปกรณ์</h3>
+  <pre class="flow">ผู้ใช้กด "เบิก" → กรอกผู้เบิก/แผนก
+   → Server Action issueAsset()
+      1. requireStaff()            // ตรวจสิทธิ์ (viewer ทำไม่ได้)
+      2. prisma.$transaction:
+         - สร้าง AssetMovement (type=assign, ผู้เบิก, วันที่)
+         - อัปเดต Asset (status=active, assigned_to=...)
+      3. logAudit(...)             // บันทึก log
+      4. revalidatePath(...)       // รีเฟรชหน้า
+   → ตารางอัปเดตอัตโนมัติ</pre>
+  <h3>14.2 การสแกนบาร์โค้ด</h3>
+  <pre class="flow">กล้องอ่านบาร์โค้ด (html5-qrcode)
+   → resolveScan(text)  // หา asset จาก asset_id / serial / label
+   → router.push(/assets/item/&lt;assetId&gt;)   // เปิดหน้าเครื่อง</pre>
+  <h3>14.3 การอัปโหลดรูป</h3>
+  <pre class="flow">เลือกไฟล์ → uploadAssetPhoto() (service-role) → เก็บใน Storage (private)
+   → บันทึก path ใน DB → หน้าแสดงผลสร้าง signed URL (หมดอายุ 1 ชม.)</pre>
+</section>
+
+<!-- 15 security -->
+<section>
+  <h2>15. สถาปัตยกรรมความปลอดภัย</h2>
+  <table class="small">
+    <tr><th style="width:26%">ด้าน</th><th>วิธีการ</th></tr>
+    <tr><td>ยืนยันตัวตน</td><td>Supabase Auth + middleware.ts redirect ไป /login ทุก request ที่ยังไม่ login</td></tr>
+    <tr><td>สิทธิ์ (RBAC)</td><td>ตาราง app_users (role) → requireStaff()/requireAdmin() ใน Server Action + ซ่อนเมนูตามสิทธิ์</td></tr>
+    <tr><td>เข้ารหัสข้อมูลลับ</td><td>AES-256-GCM (crypto.ts) — Windows/MS key, รหัส AnyDesk/Ubuntu/OM; เก็บ ciphertext prefix "v1:"; ถอดเฉพาะผ่าน revealSecret()</td></tr>
+    <tr><td>ไฟล์แนบ</td><td>Storage bucket ส่วนตัว — เข้าถึงผ่าน signed URL หมดอายุ, อัปโหลด/ลบผ่าน service-role ฝั่ง server</td></tr>
+    <tr><td>ตรวจสอบย้อนหลัง</td><td>audit_logs + asset_movements บันทึกผู้ทำ (email) ทุกครั้ง</td></tr>
+    <tr><td>คีย์เข้ารหัส</td><td>ENCRYPTION_KEY เก็บใน env — ต้องสำรองแยก (หายแล้วถอดรหัสไม่ได้)</td></tr>
+  </table>
+</section>
+
+<!-- 16 import -->
+<section>
+  <h2>16. การนำเข้าข้อมูล (Import Pipeline)</h2>
+  <pre class="flow">Excel (FM-IT-18)  →  prisma/import-excel.ts
+   1. ตรวจหัวคอลัมน์อัตโนมัติ (header detection) — รองรับไฟล์เวอร์ชันต่างกัน
+   2. แปลงค่า (วันที่ พ.ศ./ค.ศ., สถานะ, license)
+   3. เข้ารหัสข้อมูลลับก่อนเก็บ (AES-256)
+   4. สร้าง employee/department/vendor อัตโนมัติถ้ายังไม่มี
+   →  backfill.ts : เชื่อมคอม↔จอ/UPS จากคอลัมน์ Monitor ID/UPS ID
+   →  renumber.ts : ปรับเลข asset_id ตามต้องการ</pre>
+  <p class="muted">คำสั่ง: <code>npm run db:import</code> · <code>db:backfill</code> · idempotent (รันซ้ำได้ปลอดภัย)</p>
+</section>
+
+<!-- 17 deployment -->
+<section>
+  <h2>17. Deployment</h2>
+  <table class="small">
+    <tr><th style="width:30%">Environment Variable</th><th>ใช้ทำอะไร</th></tr>
+    <tr><td>DATABASE_URL</td><td>เชื่อม DB (production ใช้ pooler พอร์ต 6543)</td></tr>
+    <tr><td>DIRECT_URL</td><td>เชื่อมตรง (พอร์ต 5432) สำหรับ migration</td></tr>
+    <tr><td>NEXT_PUBLIC_SUPABASE_URL / ANON_KEY</td><td>เชื่อม Supabase (auth ฝั่ง client)</td></tr>
+    <tr><td>SUPABASE_SERVICE_ROLE_KEY</td><td>สร้างผู้ใช้ + Storage (ฝั่ง server เท่านั้น)</td></tr>
+    <tr><td>ENCRYPTION_KEY</td><td>คีย์เข้ารหัสข้อมูลลับ (สำรองแยก)</td></tr>
+  </table>
+  <p>Flow: Push GitHub → Vercel build (<code>next build</code>) → Deploy · ฐานข้อมูล/ไฟล์/auth อยู่ที่ Supabase · รายละเอียดใน <code>DEPLOY.md</code></p>
+</section>
+
+<div class="foot">ระบบจัดการทรัพย์สิน IT — บริษัท เซเมด จำกัด · เอกสารสรุประบบ + เทคนิค v2.0 · 6 ก.ค. 2569</div>
+
+</body>
+</html>
