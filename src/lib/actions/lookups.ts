@@ -25,3 +25,81 @@ export async function searchEmployees(query: string): Promise<
     department: e.department?.name ?? null,
   }));
 }
+
+/** ค้นหาอุปกรณ์ในหมวดหนึ่ง (ที่ยังไม่ได้ส่งซ่อม) สำหรับเปิดใบงานซ่อม */
+export async function searchAssetsByCategory(categoryCode: string, query: string): Promise<
+  { id: number; assetId: string; label: string }[]
+> {
+  if (!categoryCode) return [];
+  const rows = await prisma.asset.findMany({
+    where: {
+      category: { code: categoryCode },
+      status: { not: "repair" },
+      OR: query
+        ? [
+            { assetId: { contains: query, mode: "insensitive" } },
+            { deviceName: { contains: query, mode: "insensitive" } },
+            { brand: { contains: query, mode: "insensitive" } },
+            { serialNo: { contains: query, mode: "insensitive" } },
+          ]
+        : undefined,
+    },
+    orderBy: { assetId: "asc" },
+    take: 25,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    assetId: r.assetId,
+    label: [r.deviceName, r.brand, r.series].filter(Boolean).join(" ") || "-",
+  }));
+}
+
+/** หมวดอุปกรณ์ทั้งหมด (สำหรับ dropdown) */
+export async function listCategories(): Promise<{ code: string; nameTh: string }[]> {
+  return prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } });
+}
+
+/** แปลงค่าที่สแกนจากบาร์โค้ด → assetId (จับคู่ asset_id / serial / label) */
+export async function resolveScan(text: string): Promise<{ assetId: string | null }> {
+  const q = text.trim();
+  if (!q) return { assetId: null };
+  const asset = await prisma.asset.findFirst({
+    where: {
+      OR: [
+        { assetId: { equals: q, mode: "insensitive" } },
+        { serialNo: { equals: q, mode: "insensitive" } },
+        { assetCode: { equals: q, mode: "insensitive" } },
+        { networkDetails: { label: { equals: q, mode: "insensitive" } } },
+      ],
+    },
+    select: { assetId: true },
+  });
+  return { assetId: asset?.assetId ?? null };
+}
+
+/** ค้นหาทั้งระบบ (topbar) */
+export async function searchAll(query: string): Promise<
+  { assetId: string; label: string; category: string }[]
+> {
+  const q = query.trim();
+  if (q.length < 1) return [];
+  const rows = await prisma.asset.findMany({
+    where: {
+      OR: [
+        { assetId: { contains: q, mode: "insensitive" } },
+        { serialNo: { contains: q, mode: "insensitive" } },
+        { deviceName: { contains: q, mode: "insensitive" } },
+        { brand: { contains: q, mode: "insensitive" } },
+        { assignedEmployee: { fullName: { contains: q, mode: "insensitive" } } },
+      ],
+    },
+    include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } },
+    orderBy: { assetId: "asc" },
+    take: 15,
+  });
+  return rows.map((r) => ({
+    assetId: r.assetId,
+    label: [r.deviceName, r.brand, r.assignedEmployee?.fullName].filter(Boolean).join(" · ") || "-",
+    category: r.category.nameTh,
+  }));
+}

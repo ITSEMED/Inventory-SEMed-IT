@@ -56,7 +56,7 @@ export function StockTable({
       render: (r) => (
         <div>
           <p className="text-xs font-semibold text-foreground">{r.name}</p>
-          <p className="text-[10px] text-muted-foreground">{r.sku ?? "-"}{r.categoryName ? ` · ${r.categoryName}` : ""}</p>
+          <p className="text-[11px] text-muted-foreground">{r.sku ?? "-"}{r.categoryName ? ` · ${r.categoryName}` : ""}</p>
         </div>
       ),
     },
@@ -72,7 +72,7 @@ export function StockTable({
             <span className={`tabular-nums text-sm font-semibold ${st === "out" ? "text-red-500" : st === "low" ? "text-amber-500" : "text-foreground"}`}>
               {r.onHand}
             </span>
-            <span className="text-[10px] text-muted-foreground">{r.unit}</span>
+            <span className="text-[11px] text-muted-foreground">{r.unit}</span>
             {st !== "ok" && <AlertTriangle className={`h-3.5 w-3.5 ${st === "out" ? "text-red-500" : "text-amber-500"}`} />}
           </div>
         );

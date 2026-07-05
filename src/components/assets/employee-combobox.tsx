@@ -84,7 +84,7 @@ export function EmployeeCombobox({
                 >
                   <div>
                     <p className="text-xs font-medium">{emp.fullName}</p>
-                    {emp.department && <p className="text-[10px] text-muted-foreground">{emp.department}</p>}
+                    {emp.department && <p className="text-[11px] text-muted-foreground">{emp.department}</p>}
                   </div>
                   {value?.id === emp.id && <Check className="h-3.5 w-3.5 text-primary" />}
                 </Command.Item>

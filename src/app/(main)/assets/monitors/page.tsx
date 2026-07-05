@@ -14,6 +14,7 @@ export default async function MonitorsPage() {
           departments={departments}
           revalidatePath="/assets/monitors"
           variant="monitor"
+          categoryCode="02"
         />
       </div>
     </div>

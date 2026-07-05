@@ -1,5 +1,6 @@
 import { formatDate } from "@/lib/utils";
 import { ArrowRightLeft, Undo2, Wrench, PackageCheck, PackagePlus, Trash2, HelpCircle } from "lucide-react";
+import { MovementAttachments, type Attachment } from "./movement-attachments";
 
 const MOVEMENT_META: Record<string, { label: string; icon: typeof ArrowRightLeft; color: string }> = {
   receive:    { label: "รับเข้าคลัง", icon: PackagePlus,    color: "text-sky-500" },
@@ -23,6 +24,7 @@ export type MovementItem = {
   documentNo?: string | null;
   notes?: string | null;
   performedByEmail?: string | null;
+  attachments?: Attachment[];
 };
 
 export function MovementTimeline({ movements }: { movements: MovementItem[] }) {
@@ -41,9 +43,9 @@ export function MovementTimeline({ movements }: { movements: MovementItem[] }) {
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-foreground">{meta.label}</span>
-              <span className="text-[10px] text-muted-foreground">{formatDate(m.movementDate)}</span>
+              <span className="text-[11px] text-muted-foreground">{formatDate(m.movementDate)}</span>
               {m.documentNo && (
-                <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{m.documentNo}</span>
+                <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{m.documentNo}</span>
               )}
             </div>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -54,8 +56,9 @@ export function MovementTimeline({ movements }: { movements: MovementItem[] }) {
             </p>
             {m.notes && <p className="mt-0.5 text-[11px] text-muted-foreground/80">{m.notes}</p>}
             {m.performedByEmail && (
-              <p className="mt-0.5 text-[10px] text-muted-foreground/60">โดย {m.performedByEmail}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground/60">โดย {m.performedByEmail}</p>
             )}
+            <MovementAttachments movementId={m.id} attachments={m.attachments ?? []} />
           </li>
         );
       })}

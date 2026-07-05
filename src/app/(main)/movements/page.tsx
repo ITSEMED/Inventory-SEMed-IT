@@ -19,7 +19,7 @@ const STOCK_LABEL: Record<string, string> = {
 type Entry = {
   key: string;
   date: Date;
-  kind: "asset" | "stock";
+  kind: "asset" | "stock" | "audit";
   type: string;
   title: string;
   href: string;
@@ -29,7 +29,7 @@ type Entry = {
 };
 
 export default async function MovementsPage() {
-  const [assetMoves, stockTxns] = await Promise.all([
+  const [assetMoves, stockTxns, auditLogs] = await Promise.all([
     prisma.assetMovement.findMany({
       include: {
         asset: { select: { assetId: true, deviceName: true, brand: true } },
@@ -49,6 +49,7 @@ export default async function MovementsPage() {
       orderBy: [{ txnDate: "desc" }, { id: "desc" }],
       take: 150,
     }),
+    prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 100 }),
   ]);
 
   const entries: Entry[] = [
@@ -78,6 +79,19 @@ export default async function MovementsPage() {
       documentNo: t.documentNo,
       who: t.performedByEmail,
     })),
+    ...auditLogs
+      .filter((l) => l.action !== "update" || (l.summary && !l.summary.startsWith("แก้ไขข้อมูล")))
+      .map((l): Entry => ({
+        key: `l${l.id}`,
+        date: l.createdAt,
+        kind: "audit",
+        type: l.action,
+        title: l.summary ?? `${l.entity} ${l.action}`,
+        href: l.entity === "asset" && l.entityId ? `#` : "#",
+        detail: l.entityRef ?? "",
+        documentNo: null,
+        who: l.byEmail,
+      })),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return (
@@ -111,7 +125,7 @@ export default async function MovementsPage() {
                   </td>
                   <td className="px-4 py-2.5 text-[11px] text-muted-foreground">{e.detail || "-"}</td>
                   <td className="px-4 py-2.5">{e.documentNo ? <Badge variant="secondary">{e.documentNo}</Badge> : <span className="text-[11px] text-muted-foreground">-</span>}</td>
-                  <td className="px-4 py-2.5 text-[10px] text-muted-foreground">{e.who ?? "-"}</td>
+                  <td className="px-4 py-2.5 text-[11px] text-muted-foreground">{e.who ?? "-"}</td>
                 </tr>
               ))}
               {entries.length === 0 && (

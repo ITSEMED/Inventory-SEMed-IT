@@ -18,7 +18,7 @@ const TXN_META: Record<string, { label: string; icon: typeof ArrowDownToLine; co
 function Stat({ label, value, accent }: { label: string; value: React.ReactNode; accent?: string }) {
   return (
     <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className={`text-lg font-semibold tabular-nums ${accent ?? "text-foreground"}`}>{value}</p>
     </div>
   );

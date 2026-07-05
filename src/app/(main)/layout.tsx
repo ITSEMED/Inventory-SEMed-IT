@@ -1,7 +1,9 @@
 import { Sidebar } from "@/components/layout/sidebar";
 import { Toaster } from "sonner";
+import { getOperator } from "@/lib/actions/_session";
 
-export default function MainLayout({ children }: { children: React.ReactNode }) {
+export default async function MainLayout({ children }: { children: React.ReactNode }) {
+  const { role } = await getOperator();
   return (
     <div className="relative flex h-screen overflow-hidden bg-background">
       {/* Layered ambient background */}
@@ -14,8 +16,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       {/* subtle top vignette */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-0 h-40 bg-gradient-to-b from-primary/[0.04] to-transparent" />
 
-      <Sidebar />
-      <div className="relative z-10 ml-64 flex flex-1 flex-col overflow-hidden">
+      <Sidebar role={role} />
+      <div className="relative z-10 flex flex-1 flex-col overflow-hidden md:ml-64">
         <main className="flex-1 overflow-y-auto">{children}</main>
       </div>
       <Toaster theme="system" position="top-right" richColors closeButton />

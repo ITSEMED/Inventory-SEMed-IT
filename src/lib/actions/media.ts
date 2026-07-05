@@ -1,0 +1,118 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
+import { getOperator } from "./_session";
+
+type ActionResult = { ok: boolean; error?: string };
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+const DOC_TYPES = [...IMAGE_TYPES, "application/pdf"];
+const MB = 1024 * 1024;
+
+function extFor(file: File): string {
+  const fromName = file.name.includes(".") ? file.name.split(".").pop()! : "";
+  if (fromName) return fromName.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+  const map: Record<string, string> = {
+    "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp",
+    "image/gif": "gif", "application/pdf": "pdf",
+  };
+  return map[file.type] ?? "bin";
+}
+
+async function uploadObject(path: string, file: File): Promise<void> {
+  const admin = createAdminClient();
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, {
+    contentType: file.type || "application/octet-stream",
+    upsert: true,
+  });
+  if (error) throw new Error(error.message);
+}
+
+async function removeObjects(paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  const admin = createAdminClient();
+  await admin.storage.from(MEDIA_BUCKET).remove(paths);
+}
+
+// ─── รูปประจำเครื่อง ───────────────────────────────────────────────────────────
+export async function uploadAssetPhoto(assetId: number, formData: FormData): Promise<ActionResult> {
+  try {
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
+    if (file.size > 5 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 5MB" };
+
+    const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId }, select: { imageUrl: true } });
+    const path = `assets/${assetId}/primary-${Date.now()}.${extFor(file)}`;
+    await uploadObject(path, file);
+    // remove old object after successful upload
+    if (asset.imageUrl && asset.imageUrl !== path) await removeObjects([asset.imageUrl]).catch(() => {});
+    await prisma.asset.update({ where: { id: assetId }, data: { imageUrl: path } });
+
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeAssetPhoto(assetId: number): Promise<ActionResult> {
+  try {
+    const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId }, select: { imageUrl: true } });
+    if (asset.imageUrl) await removeObjects([asset.imageUrl]).catch(() => {});
+    await prisma.asset.update({ where: { id: assetId }, data: { imageUrl: null } });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+// ─── ไฟล์แนบต่อ movement ───────────────────────────────────────────────────────
+export async function uploadMovementAttachment(
+  movementId: number,
+  formData: FormData,
+  kind?: string
+): Promise<ActionResult> {
+  try {
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
+    if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
+
+    const { email } = await getOperator();
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
+    const path = `movements/${movementId}/${Date.now()}-${safeName}`;
+    await uploadObject(path, file);
+    await prisma.movementAttachment.create({
+      data: {
+        movementId,
+        filePath: path,
+        fileName: file.name.slice(0, 200),
+        contentType: file.type || null,
+        kind: kind ?? null,
+        uploadedByEmail: email,
+      },
+    });
+    revalidatePath("/assets/item/[assetId]", "page");
+    revalidatePath("/movements");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeMovementAttachment(id: number): Promise<ActionResult> {
+  try {
+    const att = await prisma.movementAttachment.findUniqueOrThrow({ where: { id } });
+    await removeObjects([att.filePath]).catch(() => {});
+    await prisma.movementAttachment.delete({ where: { id } });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

@@ -14,6 +14,7 @@ export default async function PeripheralsPage() {
           departments={departments}
           revalidatePath="/assets/peripherals"
           variant="peripheral"
+          categoryCode="03"
         />
       </div>
     </div>

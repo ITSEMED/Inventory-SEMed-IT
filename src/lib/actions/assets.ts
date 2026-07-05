@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getOperator } from "./_session";
+import { getOperator, requireStaff } from "./_session";
+import { logAudit } from "./audit";
+import { encrypt } from "@/lib/crypto";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -23,6 +25,7 @@ export async function issueAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
+    await requireStaff();
     if (!input.toEmployeeId && !input.toDepartmentId) {
       return { ok: false, error: "ต้องระบุผู้เบิกหรือแผนกอย่างน้อยหนึ่งอย่าง" };
     }
@@ -73,6 +76,7 @@ export async function returnAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
+    await requireStaff();
     const { email } = await getOperator();
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
@@ -201,7 +205,61 @@ async function simpleStatusMove(
   }
 }
 
-// ─── CRUD (lightweight) ───────────────────────────────────────────────────────
+// ─── CREATE ───────────────────────────────────────────────────────────────────
+export async function createAsset(input: {
+  assetId: string;
+  categoryCode: string;
+  data: {
+    deviceName?: string | null; itemType?: string | null; brand?: string | null; series?: string | null;
+    serialNo?: string | null; location?: string | null; departmentId?: number | null;
+    dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
+    vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
+  };
+  revalidatePaths?: string[];
+}): Promise<ActionResult & { assetId?: string }> {
+  try {
+    await requireStaff();
+    const assetId = input.assetId?.trim();
+    if (!assetId) return { ok: false, error: "ต้องระบุ Asset ID" };
+    const exists = await prisma.asset.findUnique({ where: { assetId } });
+    if (exists) return { ok: false, error: `Asset ID ${assetId} มีอยู่แล้ว` };
+    const category = await prisma.assetCategory.findUnique({ where: { code: input.categoryCode } });
+    if (!category) return { ok: false, error: "ไม่พบหมวดอุปกรณ์" };
+    const { email } = await getOperator();
+    const d = input.data;
+    let vendorId: number | null = null;
+    if (d.vendorName) {
+      const v = await prisma.vendor.findFirst({ where: { name: d.vendorName } }) ?? await prisma.vendor.create({ data: { name: d.vendorName } });
+      vendorId = v.id;
+    }
+    // site from asset id prefix (12→123, 13→111, else 115)
+    const prefix = assetId.substring(0, 2);
+    const siteCode = prefix === "12" ? "123" : prefix === "13" ? "111" : "115";
+    const site = await prisma.site.findUnique({ where: { code: siteCode } });
+
+    const created = await prisma.asset.create({
+      data: {
+        assetId, categoryId: category.id, siteId: site?.id ?? null,
+        deviceName: d.deviceName || null, itemType: d.itemType || null, brand: d.brand || null,
+        series: d.series || null, serialNo: d.serialNo || null, location: d.location || null,
+        departmentId: d.departmentId ?? null,
+        dateAdded: d.dateAdded ? new Date(d.dateAdded) : null,
+        warrantyEnd: d.warrantyEnd ? new Date(d.warrantyEnd) : null,
+        purchasePrice: d.purchasePrice ?? null, vendorId,
+        status: d.status ?? "spare", remark: d.remark || null,
+      },
+    });
+    if (input.categoryCode === "01") await prisma.assetComputerSpec.create({ data: { assetId: created.id } });
+    await prisma.assetMovement.create({ data: { assetId: created.id, movementType: "receive", movementDate: new Date(), performedByEmail: email, notes: "เพิ่มอุปกรณ์เข้าระบบ" } });
+    await logAudit({ entity: "asset", entityId: created.id, entityRef: assetId, action: "create", byEmail: email, summary: "เพิ่มอุปกรณ์ใหม่" });
+    revalidate(input.revalidatePaths ?? []);
+    return { ok: true, assetId };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+// ─── EDIT ─────────────────────────────────────────────────────────────────────
 export async function updateAsset(input: {
   assetId: number;
   data: {
@@ -209,15 +267,181 @@ export async function updateAsset(input: {
     brand?: string | null;
     series?: string | null;
     serialNo?: string | null;
+    itemType?: string | null;
     location?: string | null;
+    dateAdded?: string | null;      // ISO
+    warrantyEnd?: string | null;    // ISO
     warrantyAdvice?: string | null;
+    purchasePrice?: number | null;
+    vendorName?: string | null;
+    status?: "active" | "spare" | "repair" | "retired" | "lost";
     remark?: string | null;
   };
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await prisma.asset.update({ where: { id: input.assetId }, data: input.data });
+    await requireStaff();
+    const { email } = await getOperator();
+    const d = input.data;
+    let vendorId: number | undefined;
+    if (d.vendorName !== undefined) {
+      if (d.vendorName) {
+        const v = await prisma.vendor.findFirst({ where: { name: d.vendorName } })
+          ?? await prisma.vendor.create({ data: { name: d.vendorName } });
+        vendorId = v.id;
+      } else vendorId = undefined;
+    }
+    await prisma.asset.update({
+      where: { id: input.assetId },
+      data: {
+        deviceName: d.deviceName,
+        brand: d.brand,
+        series: d.series,
+        serialNo: d.serialNo,
+        itemType: d.itemType,
+        location: d.location,
+        dateAdded: d.dateAdded ? new Date(d.dateAdded) : d.dateAdded === "" ? null : undefined,
+        warrantyEnd: d.warrantyEnd ? new Date(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined,
+        warrantyAdvice: d.warrantyAdvice,
+        purchasePrice: d.purchasePrice,
+        vendorId,
+        status: d.status,
+        remark: d.remark,
+      },
+    });
+    await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: "แก้ไขข้อมูลอุปกรณ์" });
     revalidate(input.revalidatePaths ?? []);
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** เปลี่ยนสถานะหลายเครื่องพร้อมกัน */
+export async function bulkChangeStatus(input: {
+  assetIds: number[];
+  status: "active" | "spare" | "repair" | "retired" | "lost";
+  revalidatePaths?: string[];
+}): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    await prisma.asset.updateMany({ where: { id: { in: input.assetIds } }, data: { status: input.status } });
+    await logAudit({ entity: "asset", action: "update", byEmail: email, summary: `เปลี่ยนสถานะ ${input.assetIds.length} เครื่อง → ${input.status}` });
+    revalidate(input.revalidatePaths ?? []);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** บันทึกตรวจ PM หลายเครื่องพร้อมกัน */
+export async function bulkInspect(input: { assetIds: number[]; fiscalYear: number; revalidatePaths?: string[] }): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    await prisma.$transaction(
+      input.assetIds.map((id) =>
+        prisma.assetInspection.upsert({
+          where: { assetId_fiscalYear: { assetId: id, fiscalYear: input.fiscalYear } },
+          create: { assetId: id, fiscalYear: input.fiscalYear, inspectionDate: new Date(), result: "ผ่าน" },
+          update: { inspectionDate: new Date(), result: "ผ่าน" },
+        })
+      )
+    );
+    await logAudit({ entity: "asset", action: "update", byEmail: email, summary: `บันทึกตรวจ PM ${input.assetIds.length} เครื่อง ปี ${input.fiscalYear}` });
+    revalidate(input.revalidatePaths ?? []);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** เปลี่ยนสถานะเร็ว */
+export async function changeStatus(input: {
+  assetId: number;
+  status: "active" | "spare" | "repair" | "retired" | "lost";
+  revalidatePaths?: string[];
+}): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    await prisma.asset.update({ where: { id: input.assetId }, data: { status: input.status } });
+    await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `เปลี่ยนสถานะเป็น ${input.status}` });
+    revalidate(input.revalidatePaths ?? []);
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** แก้สเปคคอมพิวเตอร์ (ความลับเข้ารหัสก่อนเก็บ) */
+export async function updateComputerSpec(input: {
+  assetId: number; // Asset.id
+  data: {
+    deviceType?: string | null; cpu?: string | null; ram?: string | null; vga?: string | null;
+    monitorInfo?: string | null; edrInstalled?: boolean; anyDeskId?: string | null;
+    osProductKey?: string | null; msProductKey?: string | null; anyDeskPass?: string | null;
+    ubuntuPass?: string | null; omId?: string | null; omPass?: string | null;
+  };
+}): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    const d = input.data;
+    const enc = (v: string | null | undefined) => (v === undefined ? undefined : v ? encrypt(v) : null);
+    await prisma.assetComputerSpec.update({
+      where: { assetId: input.assetId },
+      data: {
+        deviceType: d.deviceType, cpu: d.cpu, ram: d.ram, vga: d.vga,
+        monitorInfo: d.monitorInfo, edrInstalled: d.edrInstalled, anyDeskId: d.anyDeskId,
+        osProductKey: enc(d.osProductKey), msProductKey: enc(d.msProductKey),
+        anyDeskPass: enc(d.anyDeskPass), ubuntuPass: enc(d.ubuntuPass),
+        omId: enc(d.omId), omPass: enc(d.omPass),
+      },
+    });
+    await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: "แก้ไขสเปคเครื่อง" });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** แก้รายละเอียดมือถือ/แท็บเล็ต (ซิม/IMEI) */
+export async function updateMobileDetail(input: {
+  assetId: number;
+  data: { phoneNumber?: string | null; imei?: string | null; simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null };
+}): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    await prisma.assetMobileDetail.upsert({
+      where: { assetId: input.assetId },
+      create: { assetId: input.assetId, ...input.data },
+      update: input.data,
+    });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** แก้รายละเอียดเครือข่าย/Access Control (ip/port) */
+export async function updateNetworkDetail(input: {
+  assetId: number;
+  data: { ipAddress?: string | null; port?: number | null; deviceNumber?: number | null; label?: string | null };
+}): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    await prisma.assetNetworkDetail.upsert({
+      where: { assetId: input.assetId },
+      create: { assetId: input.assetId, ...input.data },
+      update: input.data,
+    });
+    revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

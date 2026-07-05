@@ -64,7 +64,7 @@ export function WarrantyAlert({ assets }: Props) {
                       <p className="text-xs font-semibold tracking-tight text-foreground">
                         {item.deviceName ?? item.assetId}
                       </p>
-                      <p className="text-[10px] tracking-tight text-muted-foreground">
+                      <p className="text-[11px] tracking-tight text-muted-foreground">
                         {item.brand ?? item.category?.nameTh ?? "-"}
                         {item.vendor ? ` · ${item.vendor.name}` : ""}
                         {item.warrantyEnd ? ` · ${formatDate(item.warrantyEnd)}` : ""}

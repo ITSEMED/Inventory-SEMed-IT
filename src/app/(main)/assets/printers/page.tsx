@@ -14,6 +14,7 @@ export default async function PrintersPage() {
           departments={departments}
           revalidatePath="/assets/printers"
           variant="generic"
+          categoryCode="14"
         />
       </div>
     </div>

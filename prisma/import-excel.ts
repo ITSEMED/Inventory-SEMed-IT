@@ -276,6 +276,7 @@ async function upsertAsset(data: {
   categoryCode: string;
   assetCode?: string;
   itemType?: string;
+  screenSize?: string;
   deviceName?: string;
   brand?: string;
   series?: string;
@@ -310,6 +311,7 @@ async function upsertAsset(data: {
       assetCode: data.assetCode,
       categoryId,
       itemType: data.itemType || null,
+      screenSize: data.screenSize || null,
       deviceName: data.deviceName || null,
       brand: data.brand || null,
       series: data.series || null,
@@ -330,6 +332,7 @@ async function upsertAsset(data: {
       assetCode: data.assetCode,
       categoryId,
       itemType: data.itemType || null,
+      screenSize: data.screenSize || null,
       deviceName: data.deviceName || null,
       brand: data.brand || null,
       series: data.series || null,
@@ -472,7 +475,7 @@ async function importMonitors(rows: Row[]) {
         assetId, categoryCode: "02",
         departmentName: s(row[1]), location: s(row[2]), userName: s(row[3]),
         brand: s(row[4]), series: s(row[5]), serialNo: s(row[6]),
-        remark: s(row[7]), // monitor_size stored in remark
+        screenSize: s(row[7]), // ขนาดหน้าจอ (แยกจากหมายเหตุ)
         dateAdded: parseDate(row[8]),
         warrantyEnd: parseDate(row[9]),
         warrantyAdvice: s(row[10]),
@@ -733,6 +736,7 @@ async function importMobiles(rows: Row[]) {
             companyOwned,
             imei: s(row[10]) || null,
             simPackage: s(row[4]) || null,
+            simPackagePrice: n(row[3]),
             simType: typeof row[2] === "boolean" ? (row[2] ? "AIS" : null) : s(row[2]) || null,
           },
           update: {
@@ -740,6 +744,7 @@ async function importMobiles(rows: Row[]) {
             companyOwned,
             imei: s(row[10]) || null,
             simPackage: s(row[4]) || null,
+            simPackagePrice: n(row[3]),
           },
         });
       }
@@ -760,8 +765,9 @@ async function importAccessControl(rows: Row[]) {
     try {
       const siteCode = s(row[2]);
       const asset = await upsertAsset({
-        assetId, categoryCode: "10",
+        assetId, categoryCode: "10", itemType: s(row[6]),
         siteCode: siteCode || undefined,
+        location: s(row[2]), // site → สถานที่ (ตามที่ผู้ใช้ต้องการ)
         brand: s(row[4]), series: s(row[5]), serialNo: s(row[3]),
         dateAdded: parseDate(row[10]),
         warrantyEnd: parseDate(row[11]),

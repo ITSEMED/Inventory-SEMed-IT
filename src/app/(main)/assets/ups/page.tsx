@@ -14,6 +14,7 @@ export default async function UpsPage() {
           departments={departments}
           revalidatePath="/assets/ups"
           variant="ups"
+          categoryCode="05"
         />
       </div>
     </div>

@@ -94,6 +94,10 @@
   * {
     @apply border-border;
   }
+  /* Slightly larger, uniform scale across the whole app (rem-based zoom) */
+  html {
+    font-size: 17px;
+  }
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;

@@ -14,6 +14,7 @@ export default async function AccessoriesPage() {
           departments={departments}
           revalidatePath="/assets/accessories"
           variant="accessory"
+          categoryCode="04"
         />
       </div>
     </div>

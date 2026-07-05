@@ -13,7 +13,8 @@ export default async function NetworkPage() {
           data={rows}
           departments={departments}
           revalidatePath="/assets/network"
-          variant="generic"
+          variant="network"
+          categoryCode="13"
         />
       </div>
     </div>

@@ -1,0 +1,52 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { getOperator } from "./_session";
+import { logAudit } from "./audit";
+
+type ActionResult = { ok: boolean; error?: string };
+
+/** บันทึกการตรวจเช็คประจำปี (ปีงบประมาณ พ.ศ.) — upsert ต่อ (asset, ปี) */
+export async function markInspection(input: {
+  assetId: number;
+  fiscalYear: number; // e.g. 2568
+  result?: string | null; // ผ่าน | ชำรุด | ...
+  notes?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const { email } = await getOperator();
+    await prisma.assetInspection.upsert({
+      where: { assetId_fiscalYear: { assetId: input.assetId, fiscalYear: input.fiscalYear } },
+      create: {
+        assetId: input.assetId,
+        fiscalYear: input.fiscalYear,
+        inspectionDate: new Date(),
+        result: input.result ?? "ผ่าน",
+        notes: input.notes ?? null,
+      },
+      update: {
+        inspectionDate: new Date(),
+        result: input.result ?? "ผ่าน",
+        notes: input.notes ?? null,
+      },
+    });
+    await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `ตรวจเช็คประจำปี ${input.fiscalYear}` });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeInspection(input: { assetId: number; fiscalYear: number }): Promise<ActionResult> {
+  try {
+    await prisma.assetInspection.delete({
+      where: { assetId_fiscalYear: { assetId: input.assetId, fiscalYear: input.fiscalYear } },
+    });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

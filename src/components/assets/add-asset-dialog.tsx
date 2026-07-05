@@ -1,0 +1,101 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { createAsset } from "@/lib/actions/assets";
+
+type Dept = { id: number; name: string };
+
+export function AddAssetDialog({ categoryCode, departments }: { categoryCode: string; departments: Dept[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({
+    assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
+    location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", vendorName: "", status: "spare",
+  });
+  const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
+
+  function submit() {
+    start(async () => {
+      const res = await createAsset({
+        assetId: f.assetId.trim(),
+        categoryCode,
+        data: {
+          itemType: f.itemType || null, deviceName: f.deviceName || null, brand: f.brand || null,
+          series: f.series || null, serialNo: f.serialNo || null, location: f.location || null,
+          departmentId: f.departmentId ? Number(f.departmentId) : null,
+          dateAdded: f.dateAdded || null, warrantyEnd: f.warrantyEnd || null,
+          purchasePrice: f.purchasePrice ? Number(f.purchasePrice) : null,
+          vendorName: f.vendorName || null, status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
+        },
+      });
+      if (res.ok) { toast.success(`เพิ่มอุปกรณ์ ${res.assetId} แล้ว`); setOpen(false); router.refresh();
+        setF({ assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "", location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", vendorName: "", status: "spare" });
+      } else toast.error(res.error ?? "เพิ่มไม่สำเร็จ");
+    });
+  }
+
+  const field = (label: string, k: keyof typeof f, type = "text") => (
+    <div className="grid gap-1.5">
+      <Label>{label}</Label>
+      <Input type={type} value={f[k]} onChange={(e) => set(k, e.target.value)} />
+    </div>
+  );
+
+  return (
+    <>
+      <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+        <Plus className="h-3.5 w-3.5" /> เพิ่มอุปกรณ์
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogHeader><DialogTitle>เพิ่มอุปกรณ์ใหม่</DialogTitle></DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-1.5">
+              <Label>Asset ID *</Label>
+              <Input value={f.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder="เช่น 11001234" />
+            </div>
+            {field("ประเภท", "itemType")}
+            {field("ชื่ออุปกรณ์", "deviceName")}
+            {field("ยี่ห้อ", "brand")}
+            {field("รุ่น / Series", "series")}
+            {field("Serial No.", "serialNo")}
+            {field("สถานที่", "location")}
+            <div className="grid gap-1.5">
+              <Label>แผนก</Label>
+              <Select value={f.departmentId} onChange={(e) => set("departmentId", e.target.value)}>
+                <option value="">— เลือกแผนก —</option>
+                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </Select>
+            </div>
+            {field("วันที่เพิ่ม", "dateAdded", "date")}
+            {field("ประกันหมด", "warrantyEnd", "date")}
+            {field("ราคา", "purchasePrice", "number")}
+            {field("ผู้ขาย/Vendor", "vendorName")}
+            <div className="grid gap-1.5">
+              <Label>สถานะ</Label>
+              <Select value={f.status} onChange={(e) => set("status", e.target.value)}>
+                <option value="spare">สำรอง</option>
+                <option value="active">ใช้งาน</option>
+                <option value="repair">ส่งซ่อม</option>
+                <option value="retired">ยกเลิก</option>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="primary" onClick={submit} disabled={pending || !f.assetId.trim()}>{pending ? "กำลังบันทึก..." : "เพิ่ม"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

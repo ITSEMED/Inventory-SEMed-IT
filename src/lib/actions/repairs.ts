@@ -1,0 +1,153 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { getOperator } from "./_session";
+import { logAudit } from "./audit";
+
+type ActionResult = { ok: boolean; error?: string };
+
+function revalidateRepairs() {
+  revalidatePath("/repairs");
+  revalidatePath("/assets/item/[assetId]", "page");
+  revalidatePath("/movements");
+}
+
+async function nextTicketNo(): Promise<string> {
+  const count = await prisma.repairTicket.count();
+  const year = new Date().getFullYear() + 543; // พ.ศ.
+  return `RP-${year}-${String(count + 1).padStart(4, "0")}`;
+}
+
+/** เปิดใบงานซ่อม/เคลม → asset เข้าสถานะ repair + log movement repair_out */
+export async function openRepair(input: {
+  assetId: number;
+  type: "repair" | "claim";
+  vendorName?: string | null;
+  symptom?: string | null;
+  cost?: number | null;
+  claimRef?: string | null;
+  sentDate?: string | null;
+  expectedReturn?: string | null;
+}): Promise<ActionResult & { ticketNo?: string }> {
+  try {
+    const { email } = await getOperator();
+    const ticketNo = await nextTicketNo();
+    await prisma.$transaction(async (tx) => {
+      const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
+      await tx.repairTicket.create({
+        data: {
+          ticketNo,
+          assetId: input.assetId,
+          type: input.type,
+          status: "in_progress",
+          vendorName: input.vendorName ?? null,
+          symptom: input.symptom ?? null,
+          cost: input.cost ?? null,
+          claimRef: input.claimRef ?? null,
+          sentDate: input.sentDate ? new Date(input.sentDate) : new Date(),
+          expectedReturn: input.expectedReturn ? new Date(input.expectedReturn) : null,
+          createdByEmail: email,
+        },
+      });
+      await tx.assetMovement.create({
+        data: {
+          assetId: input.assetId,
+          movementType: "repair_out",
+          fromEmployeeId: asset.assignedTo,
+          fromLocation: asset.location,
+          movementDate: new Date(),
+          performedByEmail: email,
+          documentNo: ticketNo,
+          notes: input.symptom ?? null,
+        },
+      });
+      await tx.asset.update({ where: { id: input.assetId }, data: { status: "repair" } });
+    });
+    await logAudit({ entity: "repair", entityRef: ticketNo, action: "create", byEmail: email, summary: `เปิดใบงาน${input.type === "claim" ? "เคลม" : "ซ่อม"}` });
+    revalidateRepairs();
+    return { ok: true, ticketNo };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function updateRepair(input: {
+  id: number;
+  data: { vendorName?: string | null; symptom?: string | null; resolution?: string | null; cost?: number | null; claimRef?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "returned" | "cancelled" };
+}): Promise<ActionResult> {
+  try {
+    const { email } = await getOperator();
+    await prisma.repairTicket.update({
+      where: { id: input.id },
+      data: {
+        vendorName: input.data.vendorName,
+        symptom: input.data.symptom,
+        resolution: input.data.resolution,
+        cost: input.data.cost,
+        claimRef: input.data.claimRef,
+        expectedReturn: input.data.expectedReturn ? new Date(input.data.expectedReturn) : undefined,
+        status: input.data.status,
+      },
+    });
+    await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email });
+    revalidateRepairs();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** รับคืนจากซ่อม → ticket returned + asset กลับ spare + log repair_in */
+export async function closeRepair(input: {
+  id: number;
+  resolution?: string | null;
+  cost?: number | null;
+  backToStatus?: "spare" | "active";
+}): Promise<ActionResult> {
+  try {
+    const { email } = await getOperator();
+    await prisma.$transaction(async (tx) => {
+      const ticket = await tx.repairTicket.update({
+        where: { id: input.id },
+        data: {
+          status: "returned",
+          returnedDate: new Date(),
+          resolution: input.resolution ?? undefined,
+          cost: input.cost ?? undefined,
+        },
+      });
+      await tx.assetMovement.create({
+        data: {
+          assetId: ticket.assetId,
+          movementType: "repair_in",
+          movementDate: new Date(),
+          performedByEmail: email,
+          documentNo: ticket.ticketNo,
+          notes: input.resolution ?? null,
+        },
+      });
+      await tx.asset.update({ where: { id: ticket.assetId }, data: { status: input.backToStatus ?? "spare" } });
+    });
+    await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "รับคืนจากซ่อม" });
+    revalidateRepairs();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function cancelRepair(input: { id: number; backToStatus?: "spare" | "active" }): Promise<ActionResult> {
+  try {
+    const { email } = await getOperator();
+    await prisma.$transaction(async (tx) => {
+      const ticket = await tx.repairTicket.update({ where: { id: input.id }, data: { status: "cancelled" } });
+      await tx.asset.update({ where: { id: ticket.assetId }, data: { status: input.backToStatus ?? "spare" } });
+    });
+    await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "ยกเลิกใบงานซ่อม" });
+    revalidateRepairs();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

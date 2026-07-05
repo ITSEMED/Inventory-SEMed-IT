@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useMemo, type ReactNode } from "react";
+import { useState, useMemo, useEffect, type ReactNode } from "react";
+import * as XLSX from "xlsx";
 import { Card } from "@/components/ui/card";
-import { Search, ChevronUp, ChevronDown, Inbox } from "lucide-react";
+import { Search, ChevronUp, ChevronDown, Inbox, SlidersHorizontal, Columns3, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type Column<T> = {
@@ -11,6 +12,14 @@ export type Column<T> = {
   sortable?: boolean;
   /** Value used for sorting when sortable. */
   sortValue?: (row: T) => string | number;
+  /** Plain text used for per-column filtering + export. Falls back to sortValue. */
+  filterText?: (row: T) => string;
+  /** Plain value for Excel export (falls back to filterText/sortValue). */
+  exportValue?: (row: T) => string | number;
+  /** Set false to hide from the column-visibility menu and filters. */
+  fixed?: boolean;
+  /** Hidden by default (still available in the คอลัมน์ menu). */
+  defaultHidden?: boolean;
   render: (row: T) => ReactNode;
   className?: string;
   thClassName?: string;
@@ -34,6 +43,13 @@ interface DataTableProps<T> {
   emptyText?: string;
   emptyIcon?: ReactNode;
   perPage?: number;
+  /** Stable id → persists column visibility in localStorage. */
+  tableId?: string;
+  /** Enable Excel export with this file/sheet base name. */
+  exportName?: string;
+  /** Enable row selection; renders bulkActions bar when rows are selected. */
+  selectable?: boolean;
+  bulkActions?: (selected: T[], clear: () => void) => ReactNode;
 }
 
 export function DataTable<T>({
@@ -49,18 +65,75 @@ export function DataTable<T>({
   emptyText = "ไม่พบข้อมูล",
   emptyIcon,
   perPage = 20,
+  tableId,
+  exportName,
+  selectable,
+  bulkActions,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<Set<string | number>>(new Set());
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [showColMenu, setShowColMenu] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [colFilters, setColFilters] = useState<Record<string, string>>({});
+
+  // Load persisted column visibility, else fall back to columns' defaultHidden
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let loaded = false;
+    if (tableId) {
+      try {
+        const raw = localStorage.getItem(`cols:${tableId}`);
+        if (raw) { setHidden(new Set(JSON.parse(raw))); loaded = true; }
+      } catch {}
+    }
+    if (!loaded) {
+      const def = columns.filter((c) => c.defaultHidden).map((c) => c.key);
+      if (def.length) setHidden(new Set(def));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableId]);
+
+  function toggleCol(key: string) {
+    setHidden((prev) => {
+      const next = new Set(prev);
+      next.has(key) ? next.delete(key) : next.add(key);
+      if (tableId) try { localStorage.setItem(`cols:${tableId}`, JSON.stringify([...next])); } catch {}
+      return next;
+    });
+  }
+
+  const colText = (col: Column<T>, r: T): string =>
+    col.filterText ? col.filterText(r) : col.sortValue ? String(col.sortValue(r)) : "";
+  const filterableColumns = columns.filter((c) => !c.fixed && (c.filterText || c.sortValue));
+  const visibleColumns = columns.filter((c) => !hidden.has(c.key));
+
+  function exportXlsx(rows: T[]) {
+    const cols = visibleColumns.filter((c) => c.label && c.key !== "actions");
+    const header = cols.map((c) => c.label);
+    const body = rows.map((r) => cols.map((c) =>
+      c.exportValue ? c.exportValue(r) : c.filterText ? c.filterText(r) : c.sortValue ? c.sortValue(r) : ""
+    ));
+    const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "export");
+    XLSX.writeFile(wb, `${exportName ?? "export"}.xlsx`);
+  }
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
+    const activeFilters = Object.entries(colFilters).filter(([, v]) => v.trim());
     let rows = data.filter((r) => {
       if (statusFilter !== "all" && statusOf && statusOf(r) !== statusFilter) return false;
-      if (q && searchText) return searchText(r).toLowerCase().includes(q);
+      if (q && searchText && !searchText(r).toLowerCase().includes(q)) return false;
+      for (const [key, val] of activeFilters) {
+        const col = columns.find((c) => c.key === key);
+        if (col && !colText(col, r).toLowerCase().includes(val.toLowerCase())) return false;
+      }
       return true;
     });
     if (sortKey) {
@@ -79,7 +152,7 @@ export function DataTable<T>({
       }
     }
     return rows;
-  }, [data, search, statusFilter, statusOf, searchText, sortKey, sortDir, columns]);
+  }, [data, search, statusFilter, statusOf, searchText, sortKey, sortDir, columns, colFilters]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, totalPages);
@@ -109,7 +182,7 @@ export function DataTable<T>({
             >
               {f.label}
               <span className={cn(
-                "rounded-md px-1.5 py-0.5 text-[10px] tabular-nums",
+                "rounded-md px-1.5 py-0.5 text-[11px] tabular-nums",
                 statusFilter === f.key ? "bg-primary/20" : "bg-muted"
               )}>
                 {f.count}
@@ -130,9 +203,76 @@ export function DataTable<T>({
               />
             </div>
           )}
+          {filterableColumns.length > 0 && (
+            <button
+              onClick={() => setShowFilters((s) => !s)}
+              className={cn("flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-all",
+                showFilters ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-card/50 text-muted-foreground hover:text-foreground")}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" /> ตัวกรอง
+            </button>
+          )}
+          {exportName && (
+            <button
+              onClick={() => exportXlsx(filtered)}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card/50 px-3 text-xs text-muted-foreground transition-all hover:text-foreground"
+            >
+              <Download className="h-3.5 w-3.5" /> Export
+            </button>
+          )}
+          <div className="relative">
+            <button
+              onClick={() => setShowColMenu((s) => !s)}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card/50 px-3 text-xs text-muted-foreground transition-all hover:text-foreground"
+            >
+              <Columns3 className="h-3.5 w-3.5" /> คอลัมน์
+            </button>
+            {showColMenu && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowColMenu(false)} />
+                <div className="absolute right-0 z-50 mt-1 max-h-72 w-52 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-xl">
+                  {columns.filter((c) => !c.fixed && c.label).map((c) => (
+                    <label key={c.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-foreground/[0.05]">
+                      <input type="checkbox" checked={!hidden.has(c.key)} onChange={() => toggleCol(c.key)} />
+                      {c.label}
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
           {toolbar}
         </div>
       </div>
+
+      {/* Per-column filters */}
+      {showFilters && filterableColumns.length > 0 && (
+        <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-card/40 p-3">
+          {filterableColumns.filter((c) => !hidden.has(c.key)).map((c) => (
+            <div key={c.key} className="flex flex-col gap-1">
+              <span className="px-1 text-[11px] text-muted-foreground">{c.label}</span>
+              <input
+                value={colFilters[c.key] ?? ""}
+                onChange={(e) => { setColFilters((s) => ({ ...s, [c.key]: e.target.value })); setPage(1); }}
+                placeholder="กรอง..."
+                className="h-8 w-36 rounded-lg border border-border bg-card/60 px-2.5 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
+              />
+            </div>
+          ))}
+          {Object.values(colFilters).some((v) => v.trim()) && (
+            <button onClick={() => setColFilters({})} className="self-end text-[11px] text-muted-foreground hover:text-foreground">ล้างตัวกรอง</button>
+          )}
+        </div>
+      )}
+
+      {/* Bulk action bar */}
+      {selectable && selected.size > 0 && bulkActions && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5">
+          <span className="text-xs font-medium text-primary">เลือก {selected.size} รายการ</span>
+          {bulkActions(data.filter((r) => selected.has(getRowKey(r))), () => setSelected(new Set()))}
+          <button onClick={() => setSelected(new Set())} className="ml-auto text-[11px] text-muted-foreground hover:text-foreground">ยกเลิกเลือก</button>
+        </div>
+      )}
 
       {/* Empty state */}
       {filtered.length === 0 && (
@@ -149,7 +289,18 @@ export function DataTable<T>({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-foreground/[0.03]">
-                  {columns.map((col) => (
+                  {selectable && (
+                    <th className="w-10 px-4 py-3">
+                      <input type="checkbox"
+                        checked={paginated.length > 0 && paginated.every((r) => selected.has(getRowKey(r)))}
+                        onChange={(e) => {
+                          const next = new Set(selected);
+                          paginated.forEach((r) => e.target.checked ? next.add(getRowKey(r)) : next.delete(getRowKey(r)));
+                          setSelected(next);
+                        }} />
+                    </th>
+                  )}
+                  {visibleColumns.map((col) => (
                     <th
                       key={col.key}
                       onClick={() => col.sortable && toggleSort(col.key)}
@@ -180,10 +331,21 @@ export function DataTable<T>({
                     onClick={() => onRowClick?.(row)}
                     className={cn(
                       "group transition-colors hover:bg-foreground/[0.03]",
-                      onRowClick && "cursor-pointer"
+                      onRowClick && "cursor-pointer",
+                      selected.has(getRowKey(row)) && "bg-primary/[0.06]"
                     )}
                   >
-                    {columns.map((col) => (
+                    {selectable && (
+                      <td className="w-10 px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        <input type="checkbox" checked={selected.has(getRowKey(row))}
+                          onChange={(e) => {
+                            const next = new Set(selected);
+                            e.target.checked ? next.add(getRowKey(row)) : next.delete(getRowKey(row));
+                            setSelected(next);
+                          }} />
+                      </td>
+                    )}
+                    {visibleColumns.map((col) => (
                       <td key={col.key} className={cn("px-4 py-3", col.className)}>
                         {col.render(row)}
                       </td>
@@ -200,43 +362,53 @@ export function DataTable<T>({
               <p className="text-xs text-muted-foreground">
                 แสดง {Math.min((safePage - 1) * perPage + 1, filtered.length)}–{Math.min(safePage * perPage, filtered.length)} จาก {filtered.length} รายการ
               </p>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={safePage === 1}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] disabled:opacity-30"
-                >
-                  ‹
-                </button>
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  const p = i + 1;
-                  return (
-                    <button
-                      key={p}
-                      onClick={() => setPage(p)}
-                      className={cn(
-                        "flex h-7 w-7 items-center justify-center rounded-lg text-xs transition-colors",
-                        safePage === p
-                          ? "bg-primary/10 text-primary ring-1 ring-primary/30"
-                          : "text-muted-foreground hover:bg-foreground/[0.06]"
-                      )}
-                    >
-                      {p}
-                    </button>
-                  );
-                })}
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={safePage === totalPages}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] disabled:opacity-30"
-                >
-                  ›
-                </button>
-              </div>
+              <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
             </div>
           )}
         </Card>
       )}
+    </div>
+  );
+}
+
+/** Windowed page list: 1 … (p-1) p (p+1) … N */
+function pageWindow(current: number, total: number): (number | "…")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const out: (number | "…")[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) out.push("…");
+  for (let p = start; p <= end; p++) out.push(p);
+  if (end < total - 1) out.push("…");
+  out.push(total);
+  return out;
+}
+
+export function Pagination({
+  page, totalPages, onPage,
+}: { page: number; totalPages: number; onPage: (p: number) => void }) {
+  const btn = "flex h-7 min-w-7 items-center justify-center rounded-lg px-2 text-xs transition-colors disabled:opacity-30";
+  return (
+    <div className="flex items-center gap-1">
+      <button onClick={() => onPage(1)} disabled={page === 1} className={cn(btn, "text-muted-foreground hover:bg-foreground/[0.06]")} title="หน้าแรก">«</button>
+      <button onClick={() => onPage(Math.max(1, page - 1))} disabled={page === 1} className={cn(btn, "text-muted-foreground hover:bg-foreground/[0.06]")}>‹</button>
+      {pageWindow(page, totalPages).map((p, i) =>
+        p === "…" ? (
+          <span key={`e${i}`} className="px-1 text-xs text-muted-foreground">…</span>
+        ) : (
+          <button
+            key={p}
+            onClick={() => onPage(p)}
+            className={cn(btn, page === p
+              ? "bg-primary/10 text-primary ring-1 ring-primary/30"
+              : "text-muted-foreground hover:bg-foreground/[0.06]")}
+          >
+            {p}
+          </button>
+        )
+      )}
+      <button onClick={() => onPage(Math.min(totalPages, page + 1))} disabled={page === totalPages} className={cn(btn, "text-muted-foreground hover:bg-foreground/[0.06]")}>›</button>
+      <button onClick={() => onPage(totalPages)} disabled={page === totalPages} className={cn(btn, "text-muted-foreground hover:bg-foreground/[0.06]")} title="หน้าสุดท้าย">»</button>
     </div>
   );
 }

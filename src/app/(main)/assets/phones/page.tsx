@@ -13,7 +13,8 @@ export default async function PhonesPage() {
           data={rows}
           departments={departments}
           revalidatePath="/assets/phones"
-          variant="generic"
+          variant="phone"
+          categoryCode="06"
         />
       </div>
     </div>

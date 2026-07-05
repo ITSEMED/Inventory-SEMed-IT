@@ -56,13 +56,13 @@ export function RecentMovements({ movements }: Props) {
                       <p className="text-xs font-semibold tracking-tight text-foreground">
                         {m.asset?.deviceName ?? m.asset?.assetId ?? "-"}
                       </p>
-                      <p className="text-[10px] tracking-tight text-muted-foreground">
+                      <p className="text-[11px] tracking-tight text-muted-foreground">
                         {m.toEmployee?.fullName ? `${m.toEmployee.fullName} · ` : ""}
                         {m.toDepartment?.name ?? "-"}
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 text-[10px] text-muted-foreground">{formatDate(m.createdAt)}</span>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">{formatDate(m.createdAt)}</span>
                 </div>
               );
             })}

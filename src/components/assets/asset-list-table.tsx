@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { Plus, Download } from "lucide-react";
+import { Shield, ShieldOff } from "lucide-react";
 import { formatDate, formatCurrency } from "@/lib/utils";
-import { StatusBadge, buildStatusFilters } from "./asset-table-shared";
+import { StatusBadge, buildStatusFilters, statusConfig } from "./asset-table-shared";
 import { AssetActions } from "./asset-actions";
+import { AddAssetDialog } from "./add-asset-dialog";
+import { AssetBulkActions } from "./asset-bulk-actions";
 
 export type AssetRow = {
   id: number;
@@ -20,136 +21,145 @@ export type AssetRow = {
   status: string;
   warrantyEnd: string | Date | null;
   assignedDate: string | Date | null;
+  dateAdded?: string | Date | null;
   purchasePrice: number | null;
   remark: string | null;
+  screenSize?: string | null;
   assignedEmployee: { fullName: string } | null;
   department: { name: string } | null;
+  vendorName?: string | null;
+  siteName?: string | null;
   upsNextBattery?: string | Date | null;
   parentComputer?: { assetId: string } | null;
+  cpu?: string | null;
+  ram?: string | null;
+  deviceType?: string | null;
+  osLicenseType?: string | null;
+  edrInstalled?: boolean | null;
+  phoneNumber?: string | null;
+  imei?: string | null;
+  numberLabel?: string | null;
+  deskPhoneNumber?: string | null;
+  simPackage?: string | null;
+  simPackagePrice?: number | null;
+  simBillingCycle?: string | null;
+  ipAddress?: string | null;
+  port?: number | null;
+  deviceNumber?: number | null;
+  label?: string | null;
+  inspectedYears?: number[];
 };
 
 type Dept = { id: number; name: string };
-type Variant = "peripheral" | "accessory" | "monitor" | "ups" | "generic";
+type Variant =
+  | "computer" | "monitor" | "peripheral" | "accessory" | "ups"
+  | "mobile" | "phone" | "tablet" | "accesscontrol" | "network" | "ap" | "generic";
+
+// Columns visible by default per variant (everything else is in the คอลัมน์ menu)
+const VISIBLE: Record<Variant, string[]> = {
+  computer: ["assetId", "deviceName", "brand", "assignedEmployee", "department", "deviceType", "cpu", "ram", "os", "edr", "status", "warrantyEnd"],
+  monitor: ["assetId", "brand", "screenSize", "serialNo", "parent", "assignedEmployee", "department", "status", "warrantyEnd"],
+  peripheral: ["assetId", "itemType", "brand", "assignedEmployee", "department", "status", "warrantyEnd"],
+  accessory: ["assetId", "itemType", "brand", "assignedEmployee", "department", "status", "warrantyEnd"],
+  ups: ["assetId", "brand", "serialNo", "assignedEmployee", "department", "battery", "status", "warrantyEnd"],
+  mobile: ["assetId", "brand", "phone", "imei", "sim", "assignedEmployee", "status"],
+  phone: ["assetId", "deskPhone", "brand", "assignedEmployee", "department", "status"],
+  tablet: ["assetId", "numberLabel", "brand", "phone", "imei", "assignedEmployee", "status"],
+  accesscontrol: ["assetId", "itemType", "label", "brand", "location", "site", "ip", "status"],
+  network: ["assetId", "itemType", "brand", "location", "ip", "status", "warrantyEnd"],
+  ap: ["assetId", "deviceName", "brand", "site", "ip", "status", "warrantyEnd"],
+  generic: ["assetId", "itemType", "brand", "assignedEmployee", "department", "location", "status", "warrantyEnd"],
+};
 
 export function AssetListTable({
   data,
   departments,
   revalidatePath,
   variant,
+  categoryCode,
 }: {
   data: AssetRow[];
   departments: Dept[];
   revalidatePath: string;
   variant: Variant;
+  categoryCode: string;
 }) {
   const router = useRouter();
   const revalidatePaths = [revalidatePath];
+  const vis = VISIBLE[variant] ?? VISIBLE.generic;
+  const hiddenByDefault = (key: string) => !vis.includes(key);
 
-  const columns: Column<AssetRow>[] = [
-    {
-      key: "assetId",
-      label: "Asset ID",
-      sortable: true,
-      sortValue: (r) => r.assetId,
-      render: (r) => <span className="font-mono text-xs font-medium text-primary">{r.assetId}</span>,
-    },
+  // Full superset of columns — user toggles visibility via the คอลัมน์ menu
+  const raw: (Column<AssetRow> & { key: string })[] = [
+    { key: "assetId", label: "Asset ID", fixed: true, sortable: true, sortValue: (r) => r.assetId, filterText: (r) => r.assetId,
+      render: (r) => <span className="font-mono text-xs font-medium text-primary">{r.assetId}</span> },
+    { key: "itemType", label: "ประเภท", filterText: (r) => r.itemType ?? "",
+      render: (r) => <span className="text-xs text-foreground">{r.itemType ?? "-"}</span> },
+    { key: "deviceName", label: "ชื่ออุปกรณ์", filterText: (r) => r.deviceName ?? "",
+      render: (r) => <span className="text-xs text-foreground">{r.deviceName ?? "-"}</span> },
+    { key: "brand", label: "ยี่ห้อ / รุ่น", filterText: (r) => [r.brand, r.series].filter(Boolean).join(" "),
+      render: (r) => (<div><p className="text-xs font-medium text-foreground">{r.brand ?? "-"}</p><p className="max-w-[160px] truncate text-[11px] text-muted-foreground">{r.series ?? "-"}</p></div>) },
+    { key: "serialNo", label: "Serial No.", filterText: (r) => r.serialNo ?? "",
+      render: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.serialNo ?? "-"}</span> },
+    { key: "deviceType", label: "ชนิด", filterText: (r) => r.deviceType ?? "",
+      render: (r) => <span className="text-xs text-muted-foreground">{r.deviceType ?? "-"}</span> },
+    { key: "cpu", label: "CPU", filterText: (r) => r.cpu ?? "",
+      render: (r) => <span className="text-[11px] text-muted-foreground">{r.cpu ?? "-"}</span> },
+    { key: "ram", label: "RAM", filterText: (r) => r.ram ?? "",
+      render: (r) => <span className="text-[11px] text-muted-foreground">{r.ram ?? "-"}</span> },
+    { key: "os", label: "OS", filterText: (r) => r.osLicenseType ?? "",
+      render: (r) => <span className="text-[11px] text-muted-foreground">{r.osLicenseType ?? "-"}</span> },
+    { key: "edr", label: "EDR",
+      render: (r) => r.edrInstalled == null ? <span className="text-[11px] text-muted-foreground">-</span>
+        : r.edrInstalled ? <Shield className="h-3.5 w-3.5 text-emerald-500" /> : <ShieldOff className="h-3.5 w-3.5 text-red-500" /> },
+    { key: "screenSize", label: "ขนาดหน้าจอ", filterText: (r) => r.screenSize ?? "",
+      render: (r) => <span className="text-xs text-foreground">{r.screenSize ?? "-"}</span> },
+    { key: "parent", label: "ผูกกับคอม",
+      render: (r) => r.parentComputer ? <span className="font-mono text-[11px] text-primary">{r.parentComputer.assetId}</span> : <span className="text-[11px] text-muted-foreground">-</span> },
+    { key: "battery", label: "เปลี่ยนแบตถัดไป",
+      render: (r) => <span className="text-[11px] text-muted-foreground">{r.upsNextBattery ? formatDate(r.upsNextBattery) : "-"}</span> },
+    { key: "phone", label: "เบอร์โทร", filterText: (r) => r.phoneNumber ?? "",
+      render: (r) => <span className="text-xs text-foreground">{r.phoneNumber ?? "-"}</span> },
+    { key: "imei", label: "IMEI", filterText: (r) => r.imei ?? "",
+      render: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.imei ?? "-"}</span> },
+    { key: "deskPhone", label: "เบอร์โต๊ะ", filterText: (r) => r.deskPhoneNumber ?? "",
+      render: (r) => <span className="text-xs text-foreground">{r.deskPhoneNumber ?? "-"}</span> },
+    { key: "numberLabel", label: "NO", filterText: (r) => r.numberLabel ?? "",
+      render: (r) => <span className="text-xs text-foreground">{r.numberLabel ?? "-"}</span> },
+    { key: "sim", label: "แพ็คเกจซิม", filterText: (r) => r.simPackage ?? "",
+      render: (r) => (<div><p className="text-xs text-foreground">{r.simPackage ?? "-"}</p><p className="text-[11px] text-muted-foreground">{r.simPackagePrice != null ? formatCurrency(r.simPackagePrice) : ""}{r.simBillingCycle === "monthly" ? "/เดือน" : r.simBillingCycle === "yearly" ? "/ปี" : ""}</p></div>) },
+    { key: "ip", label: "IP / Port", filterText: (r) => [r.ipAddress, r.port].filter(Boolean).join(" "),
+      render: (r) => (<div><p className="font-mono text-xs text-foreground">{r.ipAddress ?? "-"}</p><p className="text-[11px] text-muted-foreground">{r.port != null ? `port ${r.port}` : ""}{r.deviceNumber != null ? ` · #${r.deviceNumber}` : ""}</p></div>) },
+    { key: "label", label: "Label", filterText: (r) => r.label ?? "",
+      render: (r) => <span className="text-xs text-foreground">{r.label ?? "-"}</span> },
+    { key: "assignedEmployee", label: variant === "peripheral" || variant === "accessory" ? "ผู้เบิก" : "ผู้ใช้งาน", sortable: true,
+      sortValue: (r) => r.assignedEmployee?.fullName ?? "", filterText: (r) => r.assignedEmployee?.fullName ?? "",
+      render: (r) => (<div><span className="text-xs text-foreground">{r.assignedEmployee?.fullName ?? <span className="text-muted-foreground">-</span>}</span>{(variant === "peripheral" || variant === "accessory") && r.assignedDate && <p className="text-[11px] text-muted-foreground">เบิก {formatDate(r.assignedDate)}</p>}</div>) },
+    { key: "department", label: "แผนก", filterText: (r) => r.department?.name ?? "",
+      render: (r) => <span className="text-xs text-foreground">{r.department?.name ?? "-"}</span> },
+    { key: "location", label: "สถานที่", filterText: (r) => r.location ?? "",
+      render: (r) => <span className="text-xs text-foreground">{r.location ?? "-"}</span> },
+    { key: "site", label: "อาคาร", filterText: (r) => r.siteName ?? "",
+      render: (r) => <span className="text-xs text-foreground">{r.siteName ?? "-"}</span> },
+    { key: "dateAdded", label: "วันที่เพิ่ม", sortable: true, sortValue: (r) => (r.dateAdded ? new Date(r.dateAdded).getTime() : 0),
+      render: (r) => <span className="text-[11px] text-muted-foreground">{r.dateAdded ? formatDate(r.dateAdded) : "-"}</span> },
+    { key: "warrantyEnd", label: "ประกันหมด", sortable: true, sortValue: (r) => (r.warrantyEnd ? new Date(r.warrantyEnd).getTime() : 0),
+      render: (r) => <span className="text-[11px] text-muted-foreground">{r.warrantyEnd ? formatDate(r.warrantyEnd) : "-"}</span> },
+    { key: "price", label: "ราคา", sortable: true, sortValue: (r) => r.purchasePrice ?? 0,
+      render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "-"}</span> },
+    { key: "vendor", label: "ผู้ขาย", filterText: (r) => r.vendorName ?? "",
+      render: (r) => <span className="text-[11px] text-muted-foreground">{r.vendorName ?? "-"}</span> },
+    { key: "status", label: "สถานะ", filterText: (r) => statusConfig[r.status]?.label ?? r.status,
+      render: (r) => <StatusBadge status={r.status} /> },
   ];
 
-  if (variant === "peripheral" || variant === "accessory") {
-    columns.push({
-      key: "itemType",
-      label: "ประเภท",
-      render: (r) => <span className="text-xs text-foreground">{r.itemType ?? "-"}</span>,
-    });
-  }
+  const columns: Column<AssetRow>[] = raw.map((c) => ({ ...c, defaultHidden: c.fixed ? false : hiddenByDefault(c.key) }));
 
   columns.push({
-    key: "brand",
-    label: "ยี่ห้อ / รุ่น",
-    render: (r) => (
-      <div>
-        <p className="text-xs font-medium text-foreground">{r.brand ?? "-"}</p>
-        <p className="max-w-[160px] truncate text-[10px] text-muted-foreground">{r.series ?? r.serialNo ?? "-"}</p>
-      </div>
-    ),
-  });
-
-  if (variant === "monitor") {
-    columns.push({
-      key: "size",
-      label: "ขนาด",
-      render: (r) => <span className="text-xs text-muted-foreground">{r.remark ?? "-"}</span>,
-    });
-    columns.push({
-      key: "parent",
-      label: "ผูกกับคอม",
-      render: (r) => r.parentComputer
-        ? <span className="font-mono text-[10px] text-primary">{r.parentComputer.assetId}</span>
-        : <span className="text-[10px] text-muted-foreground">-</span>,
-    });
-  }
-
-  if (variant === "ups") {
-    columns.push({
-      key: "battery",
-      label: "เปลี่ยนแบตครั้งถัดไป",
-      render: (r) => <span className="text-[10px] text-muted-foreground">{r.upsNextBattery ? formatDate(r.upsNextBattery) : "-"}</span>,
-    });
-  }
-
-  columns.push({
-    key: "assignedEmployee",
-    label: variant === "peripheral" || variant === "accessory" ? "ผู้เบิก" : "ผู้ใช้งาน",
-    sortable: true,
-    sortValue: (r) => r.assignedEmployee?.fullName ?? "",
-    render: (r) => (
-      <div>
-        <span className="text-xs text-foreground">{r.assignedEmployee?.fullName ?? <span className="text-muted-foreground">-</span>}</span>
-        {(variant === "peripheral" || variant === "accessory") && r.assignedDate && (
-          <p className="text-[10px] text-muted-foreground">เบิก {formatDate(r.assignedDate)}</p>
-        )}
-      </div>
-    ),
-  });
-
-  columns.push({
-    key: "department",
-    label: "แผนก / สถานที่",
-    render: (r) => (
-      <div>
-        <p className="text-xs text-foreground">{r.department?.name ?? "-"}</p>
-        <p className="text-[10px] text-muted-foreground">{r.location ?? "-"}</p>
-      </div>
-    ),
-  });
-
-  columns.push({
-    key: "status",
-    label: "สถานะ",
-    render: (r) => <StatusBadge status={r.status} />,
-  });
-
-  columns.push({
-    key: "warrantyEnd",
-    label: "ประกันหมด",
-    sortable: true,
-    sortValue: (r) => (r.warrantyEnd ? new Date(r.warrantyEnd).getTime() : 0),
-    render: (r) => <span className="text-[10px] text-muted-foreground">{r.warrantyEnd ? formatDate(r.warrantyEnd) : "-"}</span>,
-  });
-
-  columns.push({
-    key: "actions",
-    label: "",
-    thClassName: "text-right",
-    className: "text-right",
+    key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",
     render: (r) => (
       <div className="flex justify-end">
-        <AssetActions
-          assetId={r.id}
-          status={r.status}
-          departments={departments}
-          revalidatePaths={revalidatePaths}
-        />
+        <AssetActions assetId={r.id} status={r.status} departments={departments} revalidatePaths={revalidatePaths} />
       </div>
     ),
   });
@@ -159,21 +169,18 @@ export function AssetListTable({
       data={data}
       columns={columns}
       getRowKey={(r) => r.id}
-      searchText={(r) => [r.assetId, r.itemType, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.department?.name, r.location].filter(Boolean).join(" ")}
+      tableId={`assets-${variant}`}
+      exportName={`assets-${variant}`}
+      searchText={(r) => [r.assetId, r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.department?.name, r.location, r.phoneNumber, r.deskPhoneNumber, r.imei, r.ipAddress, r.label].filter(Boolean).join(" ")}
       searchPlaceholder="ค้นหา Asset ID, ยี่ห้อ, ผู้ใช้..."
       statusOf={(r) => r.status}
       statusFilters={buildStatusFilters(data)}
       onRowClick={(r) => router.push(`/assets/item/${r.assetId}`)}
-      toolbar={
-        <>
-          <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-            <Download className="h-3.5 w-3.5" /> Export
-          </Button>
-          <Button variant="primary" size="sm" className="gap-1.5 text-xs">
-            <Plus className="h-3.5 w-3.5" /> เพิ่มอุปกรณ์
-          </Button>
-        </>
-      }
+      selectable
+      bulkActions={(rows, clear) => (
+        <AssetBulkActions ids={rows.map((r) => r.id)} clear={clear} revalidatePath={revalidatePath} />
+      )}
+      toolbar={<AddAssetDialog categoryCode={categoryCode} departments={departments} />}
     />
   );
 }

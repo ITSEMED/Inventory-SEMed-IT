@@ -14,6 +14,7 @@ export default async function TvPage() {
           departments={departments}
           revalidatePath="/assets/tv"
           variant="generic"
+          categoryCode="08"
         />
       </div>
     </div>

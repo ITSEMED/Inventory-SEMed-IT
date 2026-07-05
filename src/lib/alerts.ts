@@ -1,0 +1,66 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
+
+export type AlertItem = { assetId?: string; name: string; sub: string; href: string; days?: number | null };
+export type Alerts = {
+  warranty: AlertItem[];      // ประกันหมดใน 90 วัน
+  upsBattery: AlertItem[];    // UPS เปลี่ยนแบตใน 30 วัน
+  sim: AlertItem[];           // SIM หมดใน 30 วัน
+  lowStock: AlertItem[];      // ของสิ้นเปลืองต่ำกว่า reorder
+  notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
+  urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
+};
+
+function daysTo(d: Date): number {
+  return Math.ceil((d.getTime() - Date.now()) / 86400000);
+}
+
+export async function getAlerts(): Promise<Alerts> {
+  const now = new Date();
+  const in90 = new Date(Date.now() + 90 * 86400000);
+  const in30 = new Date(Date.now() + 30 * 86400000);
+  const currentBE = now.getFullYear() + 543;
+
+  const [warrantyRows, upsRows, simRows, stockRows, activeCount, inspectedCount] = await Promise.all([
+    prisma.asset.findMany({
+      where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
+      include: { category: { select: { nameTh: true } } },
+      orderBy: { warrantyEnd: "asc" },
+    }),
+    prisma.assetUpsDetail.findMany({
+      where: { nextBatteryChangeDate: { lte: in30 } },
+      include: { asset: { select: { assetId: true, deviceName: true, brand: true, status: true } } },
+    }),
+    prisma.assetMobileDetail.findMany({
+      where: { simExpiry: { gte: now, lte: in30 } },
+      include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
+    }),
+    prisma.stockItem.findMany({ where: { isActive: true }, select: { id: true, name: true, onHand: true, reorderLevel: true, unit: true } }),
+    prisma.asset.count({ where: { status: { in: ["active", "spare"] } } }),
+    prisma.assetInspection.count({ where: { fiscalYear: currentBE } }),
+  ]);
+
+  const warranty: AlertItem[] = warrantyRows.map((a) => ({
+    assetId: a.assetId, name: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
+    sub: `ประกันหมดใน ${daysTo(a.warrantyEnd!)} วัน`, href: `/assets/item/${a.assetId}`, days: daysTo(a.warrantyEnd!),
+  }));
+  const upsBattery: AlertItem[] = upsRows.filter((u) => u.asset.status !== "retired").map((u) => ({
+    assetId: u.asset.assetId, name: `${u.asset.assetId} · ${u.asset.deviceName ?? u.asset.brand ?? "UPS"}`,
+    sub: u.nextBatteryChangeDate ? `เปลี่ยนแบตใน ${daysTo(u.nextBatteryChangeDate)} วัน` : "ถึงกำหนดเปลี่ยนแบต",
+    href: `/assets/item/${u.asset.assetId}`, days: u.nextBatteryChangeDate ? daysTo(u.nextBatteryChangeDate) : 0,
+  }));
+  const sim: AlertItem[] = simRows.map((m) => ({
+    assetId: m.asset.assetId, name: `${m.asset.assetId} · ${m.asset.deviceName ?? m.asset.brand ?? "มือถือ"}`,
+    sub: m.simExpiry ? `SIM หมดใน ${daysTo(m.simExpiry)} วัน` : "SIM ใกล้หมด", href: `/assets/item/${m.asset.assetId}`,
+    days: m.simExpiry ? daysTo(m.simExpiry) : 0,
+  }));
+  const lowStock: AlertItem[] = stockRows
+    .filter((s) => s.reorderLevel > 0 && s.onHand <= s.reorderLevel)
+    .map((s) => ({ name: s.name, sub: `คงเหลือ ${s.onHand}/${s.reorderLevel} ${s.unit}`, href: `/stock/${s.id}`, days: null }));
+
+  const notInspected = Math.max(0, activeCount - inspectedCount);
+  const urgentCount =
+    warranty.filter((w) => (w.days ?? 99) <= 30).length + upsBattery.length + sim.length + lowStock.length;
+
+  return { warranty, upsBattery, sim, lowStock, notInspected, urgentCount };
+}

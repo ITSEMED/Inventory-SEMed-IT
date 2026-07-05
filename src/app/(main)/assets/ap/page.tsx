@@ -13,7 +13,8 @@ export default async function ApPage() {
           data={rows}
           departments={departments}
           revalidatePath="/assets/ap"
-          variant="generic"
+          variant="ap"
+          categoryCode="11"
         />
       </div>
     </div>

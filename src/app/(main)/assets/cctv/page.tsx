@@ -14,6 +14,7 @@ export default async function CctvPage() {
           departments={departments}
           revalidatePath="/assets/cctv"
           variant="generic"
+          categoryCode="12"
         />
       </div>
     </div>

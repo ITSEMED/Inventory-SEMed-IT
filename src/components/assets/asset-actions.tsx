@@ -12,9 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { EmployeeCombobox } from "./employee-combobox";
-import {
-  issueAsset, returnAsset, sendToRepair, returnFromRepair,
-} from "@/lib/actions/assets";
+import { issueAsset, returnAsset, returnFromRepair } from "@/lib/actions/assets";
+import { openRepair } from "@/lib/actions/repairs";
 
 type Dept = { id: number; name: string };
 type Emp = { id: number; fullName: string; department: string | null };
@@ -42,9 +41,14 @@ export function AssetActions({
   const [documentNo, setDocumentNo] = useState("");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
+  // repair form state
+  const [repairType, setRepairType] = useState<"repair" | "claim">("repair");
+  const [vendorName, setVendorName] = useState("");
+  const [cost, setCost] = useState("");
 
   function reset() {
     setEmp(null); setDeptId(""); setLocation(""); setDocumentNo(""); setDate(""); setNote("");
+    setRepairType("repair"); setVendorName(""); setCost("");
   }
 
   function run(fn: () => Promise<{ ok: boolean; error?: string }>, successMsg: string) {
@@ -82,7 +86,7 @@ export function AssetActions({
           </Button>
         )}
         {!["spare", "active", "repair"].includes(status) && (
-          <span className="text-[10px] text-muted-foreground">—</span>
+          <span className="text-[11px] text-muted-foreground">—</span>
         )}
       </div>
 
@@ -193,20 +197,39 @@ export function AssetActions({
         </DialogContent>
       </Dialog>
 
-      {/* ส่งซ่อม */}
+      {/* ส่งซ่อม / เคลม — เปิดใบงานซ่อม */}
       <Dialog open={open === "repair"} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>ส่งซ่อมอุปกรณ์</DialogTitle>
-            <DialogDescription>บันทึกการส่งซ่อม สถานะจะเปลี่ยนเป็น “ส่งซ่อม”</DialogDescription>
+            <DialogTitle>เปิดใบงานซ่อม / เคลม</DialogTitle>
+            <DialogDescription>อุปกรณ์จะเปลี่ยนเป็นสถานะ “ส่งซ่อม” และไปแสดงในหน้าซ่อม</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
-            <div className="grid gap-1.5">
-              <Label>เลขที่เอกสาร</Label>
-              <Input value={documentNo} onChange={(e) => setDocumentNo(e.target.value)} />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label>ประเภท</Label>
+                <Select value={repairType} onChange={(e) => setRepairType(e.target.value as "repair" | "claim")}>
+                  <option value="repair">ซ่อม</option>
+                  <option value="claim">เคลมประกัน</option>
+                </Select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label>ร้าน / ศูนย์ซ่อม</Label>
+                <Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label>ค่าซ่อม (ประมาณ)</Label>
+                <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>คาดว่าจะได้คืน</Label>
+                <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </div>
             </div>
             <div className="grid gap-1.5">
-              <Label>อาการ / หมายเหตุ</Label>
+              <Label>อาการ / รายละเอียด</Label>
               <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
           </div>
@@ -215,11 +238,13 @@ export function AssetActions({
             <Button
               variant="primary"
               disabled={pending}
-              onClick={() => run(() => sendToRepair({
-                assetId, documentNo: documentNo || null, note: note || null, revalidatePaths,
-              }), "ส่งซ่อมเรียบร้อย")}
+              onClick={() => run(() => openRepair({
+                assetId, type: repairType, vendorName: vendorName || null,
+                symptom: note || null, cost: cost ? Number(cost) : null,
+                expectedReturn: date || null,
+              }), "เปิดใบงานซ่อมเรียบร้อย")}
             >
-              {pending ? "กำลังบันทึก..." : "ยืนยันส่งซ่อม"}
+              {pending ? "กำลังบันทึก..." : "เปิดใบงาน"}
             </Button>
           </DialogFooter>
         </DialogContent>

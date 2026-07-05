@@ -1,13 +1,38 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/prisma";
+import type { UserRole } from "@prisma/client";
 
-/** Identity of the person performing a mutation (Supabase auth user). */
-export async function getOperator(): Promise<{ email: string | null }> {
+export type Operator = { email: string | null; role: UserRole | null };
+
+/** Identity + role of the person performing a mutation. */
+export async function getOperator(): Promise<Operator> {
   try {
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
-    return { email: data.user?.email ?? null };
+    const email = data.user?.email ?? null;
+    if (!email) return { email: null, role: null };
+    const appUser = await prisma.appUser.findUnique({ where: { email }, select: { role: true, isActive: true } });
+    return { email, role: appUser?.isActive ? appUser.role : null };
   } catch {
-    return { email: null };
+    return { email: null, role: null };
   }
+}
+
+class ForbiddenError extends Error {
+  constructor() { super("คุณไม่มีสิทธิ์ทำรายการนี้"); this.name = "ForbiddenError"; }
+}
+
+/** Throws if the operator is not staff or admin. Returns the operator. */
+export async function requireStaff(): Promise<Operator> {
+  const op = await getOperator();
+  // Default-allow if RBAC not set up yet (no app_users beyond bootstrap) → treat unknown as staff
+  if (op.role === "viewer") throw new ForbiddenError();
+  return op;
+}
+
+export async function requireAdmin(): Promise<Operator> {
+  const op = await getOperator();
+  if (op.role !== "admin") throw new ForbiddenError();
+  return op;
 }

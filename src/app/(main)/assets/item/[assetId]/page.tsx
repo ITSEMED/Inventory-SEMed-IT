@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Cpu, Monitor, Package, Zap, Link2 } from "lucide-react";
+import { Cpu, Monitor, Package, Zap, Link2 } from "lucide-react";
+import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
@@ -10,6 +11,10 @@ import { LinkDeviceDialog } from "@/components/assets/link-device-dialog";
 import { UnlinkButton } from "@/components/assets/unlink-button";
 import { RevealField } from "@/components/assets/reveal-field";
 import { MovementTimeline, type MovementItem } from "@/components/assets/movement-timeline";
+import { AssetPhoto } from "@/components/assets/asset-photo";
+import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
+import { InspectionPanel } from "@/components/assets/inspection-panel";
+import { getSignedUrl, getSignedUrls } from "@/lib/media";
 import { formatDate, formatCurrency } from "@/lib/utils";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
@@ -19,7 +24,7 @@ const CAT_ICON: Record<string, typeof Cpu> = {
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="text-sm text-foreground">{value ?? "-"}</p>
     </div>
   );
@@ -46,8 +51,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         phoneDetails: true,
         parentAsset: { include: { category: true } },
         linkedChildren: { include: { category: true }, orderBy: { assetId: "asc" } },
+        inspections: { orderBy: { fiscalYear: "desc" } },
+        repairTickets: { orderBy: { createdAt: "desc" } },
         movements: {
-          include: { toEmployee: true, fromEmployee: true, toDepartment: true },
+          include: { toEmployee: true, fromEmployee: true, toDepartment: true, attachments: true },
           orderBy: [{ movementDate: "desc" }, { id: "desc" }],
         },
       },
@@ -58,6 +65,20 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   if (!asset) notFound();
 
   const isComputer = asset.category.code === "01";
+
+  // Sign media URLs (primary photo + all movement attachments) in batch
+  const photoUrl = await getSignedUrl(asset.imageUrl);
+  const attachmentPaths = asset.movements.flatMap((m) => m.attachments.map((a) => a.filePath));
+  const signed = await getSignedUrls(attachmentPaths);
+  const movementItems: MovementItem[] = asset.movements.map((m) => ({
+    ...m,
+    attachments: m.attachments.map((a) => ({
+      id: a.id,
+      fileName: a.fileName,
+      contentType: a.contentType,
+      url: signed[a.filePath] ?? null,
+    })),
+  })) as unknown as MovementItem[];
   const spec = asset.computerSpecs;
   const revalidatePath = `/assets/item/${assetId}`;
   const Icon = CAT_ICON[asset.category.code] ?? Package;
@@ -67,11 +88,24 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
       <TopBar title={`${asset.assetId} · ${asset.category.nameTh}`} subtitle={asset.deviceName ?? asset.brand ?? undefined} />
       <div className="flex-1 space-y-5 p-6">
         <div className="flex items-center justify-between">
-          <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-3.5 w-3.5" /> กลับ
-          </Link>
+          <BackButton />
           <div className="flex items-center gap-2">
             <StatusBadge status={asset.status} />
+            <AssetEditDialog init={{
+              id: asset.id, categoryCode: asset.category.code,
+              deviceName: asset.deviceName, brand: asset.brand, series: asset.series, serialNo: asset.serialNo,
+              itemType: asset.itemType, location: asset.location,
+              dateAdded: asset.dateAdded ? asset.dateAdded.toISOString() : null,
+              warrantyEnd: asset.warrantyEnd ? asset.warrantyEnd.toISOString() : null,
+              purchasePrice: asset.purchasePrice ? Number(asset.purchasePrice) : null,
+              vendorName: asset.vendor?.name ?? null, status: asset.status, remark: asset.remark,
+              cpu: spec?.cpu, ram: spec?.ram, vga: spec?.vga, deviceType: spec?.deviceType, edrInstalled: spec?.edrInstalled,
+              phoneNumber: asset.mobileDetails?.phoneNumber, imei: asset.mobileDetails?.imei,
+              simPackage: asset.mobileDetails?.simPackage,
+              simPackagePrice: asset.mobileDetails?.simPackagePrice ? Number(asset.mobileDetails.simPackagePrice) : null,
+              simBillingCycle: asset.mobileDetails?.simBillingCycle,
+              ipAddress: asset.networkDetails?.ipAddress, port: asset.networkDetails?.port, deviceNumber: asset.networkDetails?.deviceNumber,
+            }} />
             <AssetActions
               assetId={asset.id}
               status={asset.status}
@@ -103,12 +137,39 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <Field label="ประกันหมด" value={asset.warrantyEnd ? formatDate(asset.warrantyEnd) : "-"} />
               <Field label="ราคา" value={asset.purchasePrice ? formatCurrency(Number(asset.purchasePrice)) : "-"} />
               <Field label="ผู้ขาย" value={asset.vendor?.name} />
+              {(() => {
+                const repairCost = asset.repairTickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
+                const tco = Number(asset.purchasePrice ?? 0) + repairCost;
+                return tco > 0 ? <Field label="ต้นทุนรวม (TCO)" value={<span title={`ราคา + ค่าซ่อม ${formatCurrency(repairCost)}`}>{formatCurrency(tco)}</span>} /> : null;
+              })()}
+              {asset.category.code === "02" && <Field label="ขนาดหน้าจอ" value={asset.screenSize} />}
+              {/* มือถือ / แท็บเล็ต */}
+              {asset.mobileDetails && (
+                <>
+                  {asset.mobileDetails.numberLabel && <Field label="NO" value={asset.mobileDetails.numberLabel} />}
+                  <Field label="เบอร์โทรศัพท์" value={asset.mobileDetails.phoneNumber} />
+                  <Field label="IMEI" value={<span className="font-mono text-xs">{asset.mobileDetails.imei ?? "-"}</span>} />
+                  {asset.mobileDetails.simPackage && (
+                    <Field label="แพ็คเกจซิม" value={`${asset.mobileDetails.simPackage}${asset.mobileDetails.simPackagePrice ? ` · ${formatCurrency(Number(asset.mobileDetails.simPackagePrice))}` : ""}${asset.mobileDetails.simBillingCycle === "monthly" ? "/เดือน" : asset.mobileDetails.simBillingCycle === "yearly" ? "/ปี" : ""}`} />
+                  )}
+                </>
+              )}
+              {/* โทรศัพท์ตั้งโต๊ะ */}
+              {asset.phoneDetails?.phoneNumber && <Field label="เบอร์โทรศัพท์" value={asset.phoneDetails.phoneNumber} />}
+              {/* เครือข่าย / access control */}
+              {asset.networkDetails && (
+                <>
+                  {asset.networkDetails.label && <Field label="Label" value={asset.networkDetails.label} />}
+                  {asset.networkDetails.ipAddress && <Field label="IP Address" value={<span className="font-mono text-xs">{asset.networkDetails.ipAddress}</span>} />}
+                  {asset.networkDetails.port != null && <Field label="Port" value={asset.networkDetails.port} />}
+                </>
+              )}
             </div>
 
             {/* Parent computer (for monitor/ups/etc.) */}
             {asset.parentAsset && (
               <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-                <p className="mb-1 flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                <p className="mb-1 flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <Link2 className="h-3 w-3" /> ผูกกับคอมพิวเตอร์
                 </p>
                 <Link href={`/assets/item/${asset.parentAsset.assetId}`} className="font-mono text-sm text-primary hover:underline">
@@ -120,16 +181,53 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
             {asset.remark && (
               <div>
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">หมายเหตุ</p>
+                <p className="text-[11px] uppercase tracking-wider text-muted-foreground">หมายเหตุ</p>
                 <p className="text-sm text-foreground">{asset.remark}</p>
               </div>
             )}
           </Card>
 
-          {/* Movement history */}
-          <Card className="space-y-4 p-5">
-            <h2 className="font-manrope text-sm font-semibold">ประวัติเบิก-จ่าย / เคลื่อนไหว</h2>
-            <MovementTimeline movements={asset.movements as unknown as MovementItem[]} />
+          {/* Right column: photo + movement history */}
+          <div className="space-y-5">
+            <Card className="space-y-3 p-5">
+              <h2 className="font-manrope text-sm font-semibold">รูปประจำเครื่อง</h2>
+              <AssetPhoto assetId={asset.id} imageUrl={photoUrl} />
+            </Card>
+            <Card className="space-y-4 p-5">
+              <h2 className="font-manrope text-sm font-semibold">ประวัติเบิก-จ่าย / เคลื่อนไหว</h2>
+              <MovementTimeline movements={movementItems} />
+            </Card>
+          </div>
+        </div>
+
+        {/* ตรวจเช็คประจำปี + งานซ่อม */}
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card className="space-y-3 p-5">
+            <h2 className="font-manrope text-sm font-semibold">การตรวจเช็คประจำปี</h2>
+            <p className="text-[11px] text-muted-foreground">คลิกปีเพื่อบันทึกว่าตรวจแล้ว/ยกเลิก</p>
+            <InspectionPanel
+              assetId={asset.id}
+              inspections={asset.inspections.map((i) => ({ fiscalYear: i.fiscalYear, result: i.result, inspectionDate: i.inspectionDate }))}
+              currentBEYear={new Date().getFullYear() + 543}
+            />
+          </Card>
+          <Card className="space-y-3 p-5">
+            <h2 className="font-manrope text-sm font-semibold">งานซ่อม / เคลม</h2>
+            {asset.repairTickets.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground">ยังไม่มีประวัติซ่อม</p>
+            ) : (
+              <div className="space-y-2">
+                {asset.repairTickets.slice(0, 5).map((t) => (
+                  <div key={t.id} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-xs">
+                    <div>
+                      <span className="font-mono text-primary">{t.ticketNo}</span>
+                      <span className="ml-2 text-muted-foreground">{t.type === "claim" ? "เคลม" : "ซ่อม"} · {t.symptom ?? "-"}</span>
+                    </div>
+                    <span className="text-muted-foreground">{t.status === "returned" ? "คืนแล้ว" : t.status === "in_progress" ? "กำลังซ่อม" : t.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
         </div>
 
@@ -148,7 +246,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <Field label="AnyDesk ID" value={spec.anyDeskId} />
             </div>
             <div className="rounded-xl border border-border bg-foreground/[0.02] p-4">
-              <p className="mb-3 text-[10px] uppercase tracking-wider text-muted-foreground">ข้อมูลลับ (เข้ารหัส)</p>
+              <p className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">ข้อมูลลับ (เข้ารหัส)</p>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                 <Field label="Windows Key" value={<RevealField assetId={asset.id} field="osProductKey" hasValue={!!spec.osProductKey} />} />
                 <Field label="MS Product Key" value={<RevealField assetId={asset.id} field="msProductKey" hasValue={!!spec.msProductKey} />} />
@@ -176,7 +274,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                   <div key={c.id} className="flex items-center justify-between px-3 py-2">
                     <Link href={`/assets/item/${c.assetId}`} className="flex items-center gap-2">
                       <span className="font-mono text-xs text-primary">{c.assetId}</span>
-                      <span className="text-[10px] text-muted-foreground">{c.category.nameTh}</span>
+                      <span className="text-[11px] text-muted-foreground">{c.category.nameTh}</span>
                       <span className="text-xs text-foreground">{[c.brand, c.series].filter(Boolean).join(" ") || c.deviceName || ""}</span>
                     </Link>
                     <UnlinkButton childAssetId={c.id} revalidatePath={revalidatePath} />

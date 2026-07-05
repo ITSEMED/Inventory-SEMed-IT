@@ -1,13 +1,15 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import type { UserRole } from "@prisma/client";
 import {
   LayoutDashboard, Monitor, Cpu, Wifi, Printer,
   Smartphone, Tablet, Tv2, ShieldCheck, Camera,
   Network, Zap, Keyboard, Package, Phone, Settings, LogOut,
-  Boxes, History,
+  Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X,
 } from "lucide-react";
 
 const navGroups = [
@@ -15,12 +17,16 @@ const navGroups = [
     label: "ภาพรวม",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/alerts",    label: "การแจ้งเตือน", icon: BellRing },
+      { href: "/reports",   label: "รายงานผู้บริหาร", icon: BarChart3 },
     ],
   },
   {
     label: "คลังเบิก-จ่าย",
     items: [
       { href: "/stock",     label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
+      { href: "/repairs",   label: "งานซ่อม / เคลม",        icon: Wrench },
+      { href: "/pm",        label: "ตรวจเช็คประจำปี (PM)",   icon: ClipboardCheck },
       { href: "/movements", label: "ประวัติเบิก-จ่าย",       icon: History },
     ],
   },
@@ -55,11 +61,24 @@ const navGroups = [
   },
 ];
 
-export function Sidebar() {
+export function Sidebar({ role }: { role?: UserRole | null }) {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [pathname]); // close drawer on navigate
 
   return (
-    <aside className="fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card/70 backdrop-blur-xl">
+    <>
+      {/* Mobile hamburger */}
+      <button onClick={() => setOpen(true)} className="fixed left-3 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card/80 text-foreground backdrop-blur md:hidden" aria-label="เมนู">
+        <Menu className="h-4 w-4" />
+      </button>
+      {/* Backdrop */}
+      {open && <div className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm md:hidden" onClick={() => setOpen(false)} />}
+
+    <aside className={cn(
+      "fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card/95 backdrop-blur-xl transition-transform md:bg-card/70 md:translate-x-0",
+      open ? "translate-x-0" : "-translate-x-full"
+    )}>
       {/* Top accent beam */}
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
       {/* Right edge subtle glow */}
@@ -73,7 +92,7 @@ export function Sidebar() {
         </div>
         <div>
           <p className="font-manrope text-sm font-bold tracking-tight text-foreground">SEMed IT</p>
-          <p className="text-[10px] tracking-wide text-muted-foreground">Inventory System</p>
+          <p className="text-[11px] tracking-wide text-muted-foreground">Inventory System</p>
         </div>
       </div>
 
@@ -81,7 +100,7 @@ export function Sidebar() {
       <nav className="flex-1 overflow-y-auto px-3 py-4">
         {navGroups.map((group) => (
           <div key={group.label} className="mb-5">
-            <p className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
+            <p className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
               {group.label}
             </p>
             {group.items.map((item) => {
@@ -112,7 +131,7 @@ export function Sidebar() {
                   <span className="flex-1 truncate font-medium tracking-tight">{item.label}</span>
                   {"count" in item && (
                     <span className={cn(
-                      "rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums tracking-tight transition-colors",
+                      "rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums tracking-tight transition-colors",
                       active
                         ? "bg-primary/15 text-primary"
                         : "bg-muted text-muted-foreground group-hover:bg-foreground/[0.06]"
@@ -129,13 +148,15 @@ export function Sidebar() {
 
       {/* Footer */}
       <div className="space-y-0.5 border-t border-border p-3">
-        <Link
-          href="/settings"
-          className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
-        >
-          <Settings className="h-3.5 w-3.5" />
-          ตั้งค่า
-        </Link>
+        {(role === "admin" || role == null) && (
+          <Link
+            href="/settings"
+            className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+          >
+            <Settings className="h-3.5 w-3.5" />
+            ตั้งค่า
+          </Link>
+        )}
         <form action="/auth/signout" method="POST">
           <button
             type="submit"
@@ -146,6 +167,12 @@ export function Sidebar() {
           </button>
         </form>
       </div>
+
+      {/* Mobile close */}
+      <button onClick={() => setOpen(false)} className="absolute right-3 top-4 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground md:hidden" aria-label="ปิด">
+        <X className="h-4 w-4" />
+      </button>
     </aside>
+    </>
   );
 }

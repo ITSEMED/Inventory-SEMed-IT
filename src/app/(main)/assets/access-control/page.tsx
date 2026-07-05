@@ -13,7 +13,8 @@ export default async function AccessControlPage() {
           data={rows}
           departments={departments}
           revalidatePath="/assets/access-control"
-          variant="generic"
+          variant="accesscontrol"
+          categoryCode="10"
         />
       </div>
     </div>
