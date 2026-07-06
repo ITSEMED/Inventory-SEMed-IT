@@ -4,10 +4,23 @@ import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { IpamGrid } from "./ipam-grid";
 
+type IpEntry = {
+  last: number;
+  assetId: string;
+  deviceName: string | null;
+  category: string;
+  ip: string;
+  dept: string | null;
+  brand: string | null;
+  itemType: string | null;
+};
+
+const NO_SITE = "__none__";
+
 async function getIpamData() {
   const assets = await prisma.asset.findMany({
     where: { networkDetails: { isNot: null } },
-    include: { networkDetails: true, department: true, category: true },
+    include: { networkDetails: true, department: true, category: true, site: true },
     orderBy: { assetId: "asc" },
   });
 
@@ -16,19 +29,10 @@ async function getIpamData() {
     (a) => a.networkDetails?.ipAddress && a.networkDetails.ipAddress.trim() !== ""
   );
 
-  // Group by subnet (first 3 octets, e.g. "192.168.1")
-  const subnetMap = new Map<
+  // Group by site → subnet (first 3 octets)
+  const siteMap = new Map<
     string,
-    {
-      last: number;
-      assetId: string;
-      deviceName: string | null;
-      category: string;
-      ip: string;
-      dept: string | null;
-      brand: string | null;
-      itemType: string | null;
-    }[]
+    { siteKey: string; siteName: string; subnetMap: Map<string, IpEntry[]> }
   >();
 
   for (const asset of withIp) {
@@ -39,9 +43,13 @@ async function getIpamData() {
     if (isNaN(lastOctet) || lastOctet < 0 || lastOctet > 255) continue;
 
     const subnet = `${parts[0]}.${parts[1]}.${parts[2]}`;
+    const siteKey = asset.site?.code ?? NO_SITE;
+    const siteName = asset.site?.name ?? "ไม่ระบุสาขา";
 
-    if (!subnetMap.has(subnet)) subnetMap.set(subnet, []);
-    subnetMap.get(subnet)!.push({
+    if (!siteMap.has(siteKey)) siteMap.set(siteKey, { siteKey, siteName, subnetMap: new Map() });
+    const bucket = siteMap.get(siteKey)!.subnetMap;
+    if (!bucket.has(subnet)) bucket.set(subnet, []);
+    bucket.get(subnet)!.push({
       last: lastOctet,
       assetId: asset.assetId,
       deviceName: asset.deviceName,
@@ -53,25 +61,36 @@ async function getIpamData() {
     });
   }
 
-  // Convert to sorted array (most-populated subnet first)
-  const subnets = Array.from(subnetMap.entries())
-    .map(([subnet, ips]) => ({ subnet, ips }))
-    .sort((a, b) => b.ips.length - a.ips.length);
+  // Convert to site groups; subnets sorted by population within each site
+  const sites = Array.from(siteMap.values())
+    .map((s) => ({
+      siteKey: s.siteKey,
+      siteName: s.siteName,
+      count: Array.from(s.subnetMap.values()).reduce((n, ips) => n + ips.length, 0),
+      subnets: Array.from(s.subnetMap.entries())
+        .map(([subnet, ips]) => ({ subnet, ips }))
+        .sort((a, b) => b.ips.length - a.ips.length),
+    }))
+    // real sites first, "ไม่ระบุ" last; then by device count desc
+    .sort((a, b) => {
+      if ((a.siteKey === NO_SITE) !== (b.siteKey === NO_SITE)) return a.siteKey === NO_SITE ? 1 : -1;
+      return b.count - a.count;
+    });
 
-  return subnets;
+  return sites;
 }
 
 export default async function IpamPage() {
-  const subnets = await getIpamData();
+  const sites = await getIpamData();
 
   return (
     <div className="flex flex-col">
       <TopBar
         title="IPAM — แผนผัง IP Address"
-        subtitle="Visual IP Address Management"
+        subtitle="Visual IP Address Management · แยกตามสาขา"
       />
       <div className="flex-1 p-6">
-        <IpamGrid subnets={subnets} />
+        <IpamGrid sites={sites} />
       </div>
     </div>
   );

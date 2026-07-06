@@ -26,6 +26,12 @@ type Init = {
   phoneNumber?: string | null; imei?: string | null; simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null;
   // network / access-control
   ipAddress?: string | null; port?: number | null; deviceNumber?: number | null;
+  // clinic network / credentials
+  publicIp?: string | null; dhcpRange?: string | null; macAddress?: string | null; firmwareVersion?: string | null;
+  loginUser?: string | null; hasLoginPass?: boolean;
+  // router ISP
+  ispProvider?: string | null; ispPackage?: string | null; ispMonthlyPrice?: number | null;
+  ispContractMonths?: number | null; ispContractEnd?: string | null; ispSpeedDown?: string | null; ispSpeedUp?: string | null;
 };
 
 const STATUS = [
@@ -46,6 +52,8 @@ export function AssetEditDialog({ init }: { init: Init }) {
     ...init,
     dateAdded: toDateInput(init.dateAdded),
     warrantyEnd: toDateInput(init.warrantyEnd),
+    ispContractEnd: toDateInput(init.ispContractEnd ?? null),
+    loginPass: "", // ปล่อยว่าง = ไม่แก้รหัสเดิม
   }));
   const set = (k: keyof typeof f, v: unknown) => setF((s) => ({ ...s, [k]: v }));
 
@@ -75,7 +83,20 @@ export function AssetEditDialog({ init }: { init: Init }) {
         await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber, imei: f.imei, simPackage: f.simPackage, simPackagePrice: f.simPackagePrice != null && `${f.simPackagePrice}` !== "" ? Number(f.simPackagePrice) : null, simBillingCycle: f.simBillingCycle } });
       }
       if (isNet) {
-        await updateNetworkDetail({ assetId: init.id, data: { ipAddress: f.ipAddress, port: f.port != null && `${f.port}` !== "" ? Number(f.port) : null, deviceNumber: f.deviceNumber != null && `${f.deviceNumber}` !== "" ? Number(f.deviceNumber) : null } });
+        const num = (v: unknown) => (v != null && `${v}` !== "" ? Number(v) : null);
+        await updateNetworkDetail({
+          assetId: init.id,
+          data: {
+            ipAddress: f.ipAddress, port: num(f.port), deviceNumber: num(f.deviceNumber),
+            publicIp: f.publicIp, dhcpRange: f.dhcpRange, macAddress: f.macAddress, firmwareVersion: f.firmwareVersion,
+            loginUser: f.loginUser,
+            // ส่งเฉพาะเมื่อกรอกรหัสใหม่ (ว่าง = ไม่แตะของเดิม)
+            ...(f.loginPass ? { loginPass: f.loginPass } : {}),
+            ispProvider: f.ispProvider, ispPackage: f.ispPackage, ispMonthlyPrice: num(f.ispMonthlyPrice),
+            ispContractMonths: num(f.ispContractMonths), ispContractEnd: f.ispContractEnd || null,
+            ispSpeedDown: f.ispSpeedDown, ispSpeedUp: f.ispSpeedUp,
+          },
+        });
       }
       toast.success("บันทึกข้อมูลเรียบร้อย");
       setOpen(false);
@@ -149,12 +170,38 @@ export function AssetEditDialog({ init }: { init: Init }) {
           )}
 
           {isNet && (
-            <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-              <p className="col-span-2 text-xs font-semibold text-muted-foreground">เครือข่าย</p>
-              {field("IP Address", "ipAddress")}
-              {field("Port", "port", "number")}
-              {field("Device No.", "deviceNumber", "number")}
-            </div>
+            <>
+              <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
+                <p className="col-span-2 text-xs font-semibold text-muted-foreground">เครือข่าย</p>
+                {field("IP Address", "ipAddress")}
+                {field("Public IP", "publicIp")}
+                {field("DHCP Range", "dhcpRange")}
+                {field("MAC Address", "macAddress")}
+                {field("Firmware", "firmwareVersion")}
+                {field("Port", "port", "number")}
+                {field("Device No.", "deviceNumber", "number")}
+              </div>
+
+              <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
+                <p className="col-span-2 text-xs font-semibold text-muted-foreground">รหัสล็อกอินอุปกรณ์ (เข้ารหัสในฐานข้อมูล)</p>
+                {field("ผู้ใช้ (User)", "loginUser")}
+                <div className="grid gap-1.5">
+                  <Label>รหัสผ่าน {init.hasLoginPass ? "(เว้นว่าง = ไม่เปลี่ยน)" : ""}</Label>
+                  <Input type="text" value={f.loginPass} placeholder={init.hasLoginPass ? "●●●●●● (มีรหัสอยู่แล้ว)" : "กรอกรหัส"} onChange={(e) => set("loginPass", e.target.value)} />
+                </div>
+              </div>
+
+              <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
+                <p className="col-span-2 text-xs font-semibold text-muted-foreground">อินเทอร์เน็ต / ISP (สำหรับ Router)</p>
+                {field("ผู้ให้บริการ (ค่าย)", "ispProvider")}
+                {field("แพ็คเกจ", "ispPackage")}
+                {field("ราคา/เดือน (บาท)", "ispMonthlyPrice", "number")}
+                {field("ระยะสัญญา (เดือน)", "ispContractMonths", "number")}
+                {field("วันหมดสัญญา", "ispContractEnd", "date")}
+                {field("ความเร็ว Download", "ispSpeedDown")}
+                {field("ความเร็ว Upload", "ispSpeedUp")}
+              </div>
+            </>
           )}
 
           <div className="grid gap-1.5">

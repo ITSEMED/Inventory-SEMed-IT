@@ -6,6 +6,7 @@ export type Alerts = {
   warranty: AlertItem[];      // ประกันหมดใน 90 วัน
   upsBattery: AlertItem[];    // UPS เปลี่ยนแบตใน 30 วัน
   sim: AlertItem[];           // SIM หมดใน 30 วัน
+  software: AlertItem[];      // Software license หมดอายุใน 90 วัน
   lowStock: AlertItem[];      // ของสิ้นเปลืองต่ำกว่า reorder
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
@@ -21,7 +22,7 @@ export async function getAlerts(): Promise<Alerts> {
   const in30 = new Date(Date.now() + 30 * 86400000);
   const currentBE = now.getFullYear() + 543;
 
-  const [warrantyRows, upsRows, simRows, stockRows, activeCount, inspectedCount] = await Promise.all([
+  const [warrantyRows, upsRows, simRows, softwareRows, stockRows, activeCount, inspectedCount] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -34,6 +35,11 @@ export async function getAlerts(): Promise<Alerts> {
     prisma.assetMobileDetail.findMany({
       where: { simExpiry: { gte: now, lte: in30 } },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
+    }),
+    prisma.softwareLicense.findMany({
+      where: { expiryDate: { gte: now, lte: in90 } },
+      select: { id: true, softwareName: true, publisher: true, expiryDate: true },
+      orderBy: { expiryDate: "asc" },
     }),
     prisma.stockItem.findMany({ where: { isActive: true }, select: { id: true, name: true, onHand: true, reorderLevel: true, unit: true } }),
     prisma.asset.count({ where: { status: { in: ["active", "spare"] } } }),
@@ -54,13 +60,19 @@ export async function getAlerts(): Promise<Alerts> {
     sub: m.simExpiry ? `SIM หมดใน ${daysTo(m.simExpiry)} วัน` : "SIM ใกล้หมด", href: `/assets/item/${m.asset.assetId}`,
     days: m.simExpiry ? daysTo(m.simExpiry) : 0,
   }));
+  const software: AlertItem[] = softwareRows.map((s) => ({
+    name: s.softwareName ?? "Software",
+    sub: `${s.publisher ? s.publisher + " · " : ""}หมดอายุใน ${daysTo(s.expiryDate!)} วัน`,
+    href: `/software`, days: daysTo(s.expiryDate!),
+  }));
   const lowStock: AlertItem[] = stockRows
     .filter((s) => s.reorderLevel > 0 && s.onHand <= s.reorderLevel)
     .map((s) => ({ name: s.name, sub: `คงเหลือ ${s.onHand}/${s.reorderLevel} ${s.unit}`, href: `/stock/${s.id}`, days: null }));
 
   const notInspected = Math.max(0, activeCount - inspectedCount);
   const urgentCount =
-    warranty.filter((w) => (w.days ?? 99) <= 30).length + upsBattery.length + sim.length + lowStock.length;
+    warranty.filter((w) => (w.days ?? 99) <= 30).length + upsBattery.length + sim.length + lowStock.length +
+    software.filter((s) => (s.days ?? 99) <= 30).length;
 
-  return { warranty, upsBattery, sim, lowStock, notInspected, urgentCount };
+  return { warranty, upsBattery, sim, software, lowStock, notInspected, urgentCount };
 }

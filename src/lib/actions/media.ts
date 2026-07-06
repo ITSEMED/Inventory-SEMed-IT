@@ -105,6 +105,43 @@ export async function uploadMovementAttachment(
   }
 }
 
+// ─── ไฟล์แนบใบงานซ่อม/เคลม (audit) ─────────────────────────────────────────────
+export async function uploadRepairAttachment(
+  repairTicketId: number,
+  formData: FormData,
+  kind?: string
+): Promise<ActionResult> {
+  try {
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
+    if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
+    const { email } = await getOperator();
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
+    const path = `repairs/${repairTicketId}/${Date.now()}-${safeName}`;
+    await uploadObject(path, file);
+    await prisma.repairAttachment.create({
+      data: { repairTicketId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, kind: kind ?? null, uploadedByEmail: email },
+    });
+    revalidatePath("/repairs");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeRepairAttachment(id: number): Promise<ActionResult> {
+  try {
+    const att = await prisma.repairAttachment.findUniqueOrThrow({ where: { id } });
+    await removeObjects([att.filePath]).catch(() => {});
+    await prisma.repairAttachment.delete({ where: { id } });
+    revalidatePath("/repairs");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 export async function removeMovementAttachment(id: number): Promise<ActionResult> {
   try {
     const att = await prisma.movementAttachment.findUniqueOrThrow({ where: { id } });

@@ -1,26 +1,66 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { cn, formatDate } from "@/lib/utils";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { KeyRound, AlertTriangle, BarChart2, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Search, Trash2, Phone, Building2 } from "lucide-react";
+import { SoftwareDashboard } from "./software-dashboard";
+import { SoftwareFormDialog, type SoftwareFormInit } from "./software-form-dialog";
+import { deleteSoftware } from "@/lib/actions/software";
 
 export interface SamLicenseRow {
   id: number;
   assetId: string | null;
   softwareName: string | null;
   licenseType: string | null;
+  licenseKey: string | null;
   totalSeats: number | null;
   publisher: string | null;
   version: string | null;
-  expiryDate: Date | null;
-  purchaseDate: Date | null;
-  purchasePrice: string | null;
+  logoUrl: string | null;
+  vendorName: string | null;
+  vendorContact: string | null;
+  expiryDate: string | null;
+  purchaseDate: string | null;
+  purchasePrice: number | null;
   notes: string | null;
+  departmentId: number | null;
   department: { id: number; name: string } | null;
   usedSeats: number;
   daysToExpiry: number | null;
+}
+
+function toFormInit(r: SamLicenseRow): SoftwareFormInit {
+  return {
+    id: r.id, softwareName: r.softwareName, publisher: r.publisher, version: r.version,
+    licenseType: r.licenseType, licenseKey: r.licenseKey, totalSeats: r.totalSeats,
+    vendorName: r.vendorName, vendorContact: r.vendorContact, departmentId: r.departmentId,
+    purchaseDate: r.purchaseDate, expiryDate: r.expiryDate, purchasePrice: r.purchasePrice,
+    notes: r.notes, logoUrl: r.logoUrl,
+  };
+}
+
+function DeleteSoftwareButton({ id, name }: { id: number; name: string | null }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <Button
+      variant="ghost" size="sm" className="gap-1 text-[11px] text-destructive" disabled={pending}
+      onClick={() => {
+        if (!confirm(`ลบซอฟต์แวร์ "${name ?? ""}" ?`)) return;
+        start(async () => {
+          const r = await deleteSoftware(id);
+          if (r.ok) { toast.success("ลบแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+        });
+      }}
+    >
+      <Trash2 className="h-3.5 w-3.5" />
+    </Button>
+  );
 }
 
 type FilterMode = "all" | "expiring" | "over";
@@ -75,17 +115,9 @@ function StatusBadge({ days }: { days: number | null }) {
   return <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[11px]">Active</Badge>;
 }
 
-export function SamTable({ licenses }: { licenses: SamLicenseRow[] }) {
+export function SamTable({ licenses, departments }: { licenses: SamLicenseRow[]; departments: { id: number; name: string }[] }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
-
-  const totalCount = licenses.length;
-  const expiringSoon = licenses.filter(
-    (l) => l.daysToExpiry !== null && l.daysToExpiry >= 0 && l.daysToExpiry <= 30
-  ).length;
-  const overCapacity = licenses.filter(
-    (l) => l.totalSeats !== null && l.usedSeats > l.totalSeats
-  ).length;
 
   const filtered = useMemo(() => {
     let rows = licenses;
@@ -112,45 +144,14 @@ export function SamTable({ licenses }: { licenses: SamLicenseRow[] }) {
 
   return (
     <div className="flex flex-col gap-6 p-6">
-      {/* Stats */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="border border-border bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 pt-4 px-4">
-            <CardTitle className="text-[13px] font-medium text-muted-foreground">Total Licenses</CardTitle>
-            <KeyRound className="h-4 w-4 text-primary" />
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <p className="text-2xl font-bold text-foreground">{totalCount}</p>
-            <p className="text-[12px] text-muted-foreground">รายการลิขสิทธิ์ทั้งหมด</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 pt-4 px-4">
-            <CardTitle className="text-[13px] font-medium text-muted-foreground">หมดอายุภายใน 30 วัน</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-amber-400" />
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <p className={cn("text-2xl font-bold", expiringSoon > 0 ? "text-amber-400" : "text-foreground")}>
-              {expiringSoon}
-            </p>
-            <p className="text-[12px] text-muted-foreground">รายการที่ใกล้หมดอายุ</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 pt-4 px-4">
-            <CardTitle className="text-[13px] font-medium text-muted-foreground">Over Capacity</CardTitle>
-            <BarChart2 className="h-4 w-4 text-destructive" />
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <p className={cn("text-2xl font-bold", overCapacity > 0 ? "text-destructive" : "text-foreground")}>
-              {overCapacity}
-            </p>
-            <p className="text-[12px] text-muted-foreground">รายการที่เกินโควต้า</p>
-          </CardContent>
-        </Card>
+      {/* Header + Add */}
+      <div className="flex items-center justify-between">
+        <h2 className="font-manrope text-base font-semibold">แดชบอร์ดค่าใช้จ่ายซอฟต์แวร์</h2>
+        <SoftwareFormDialog departments={departments} />
       </div>
+
+      {/* Expense dashboard */}
+      <SoftwareDashboard licenses={licenses} />
 
       {/* Controls */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -190,19 +191,22 @@ export function SamTable({ licenses }: { licenses: SamLicenseRow[] }) {
             <thead>
               <tr className="border-b border-border">
                 <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Software Name
+                  Software
                 </th>
                 <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Publisher
                 </th>
                 <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Vendor
+                </th>
+                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Type
                 </th>
                 <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Seats (used/total)
+                  Seats
                 </th>
                 <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  แผนก
+                  ราคา
                 </th>
                 <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   วันหมดอายุ
@@ -210,12 +214,13 @@ export function SamTable({ licenses }: { licenses: SamLicenseRow[] }) {
                 <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   สถานะ
                 </th>
+                <th className="px-4 py-3" />
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">
                     ไม่พบข้อมูล
                   </td>
                 </tr>
@@ -226,15 +231,29 @@ export function SamTable({ licenses }: { licenses: SamLicenseRow[] }) {
                     className="border-b border-border/50 transition-colors hover:bg-foreground/[0.02]"
                   >
                     <td className="px-4 py-3">
-                      <div className="font-medium text-foreground">
-                        {row.softwareName ?? "—"}
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                          {row.logoUrl
+                            // eslint-disable-next-line @next/next/no-img-element
+                            ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
+                            : <span className="text-[11px] font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
+                        </div>
+                        <div>
+                          <div className="font-medium text-foreground">{row.softwareName ?? "—"}</div>
+                          {row.version && <div className="text-[11px] text-muted-foreground">v{row.version}</div>}
+                        </div>
                       </div>
-                      {row.version && (
-                        <div className="text-[11px] text-muted-foreground">v{row.version}</div>
-                      )}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {row.publisher ?? "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      {row.vendorName ? (
+                        <div>
+                          <div className="flex items-center gap-1 text-[12px] text-foreground"><Building2 className="h-3 w-3 text-muted-foreground" />{row.vendorName}</div>
+                          {row.vendorContact && <div className="flex items-center gap-1 text-[11px] text-muted-foreground"><Phone className="h-2.5 w-2.5" />{row.vendorContact}</div>}
+                        </div>
+                      ) : <span className="text-muted-foreground">—</span>}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {row.licenseType ?? "—"}
@@ -243,25 +262,27 @@ export function SamTable({ licenses }: { licenses: SamLicenseRow[] }) {
                       <div className="flex flex-col gap-1">
                         <SeatBar used={row.usedSeats} total={row.totalSeats} />
                         {row.totalSeats !== null && row.usedSeats > row.totalSeats && (
-                          <span className="text-[11px] font-semibold text-destructive">
-                            เกินโควต้า
-                          </span>
+                          <span className="text-[11px] font-semibold text-destructive">เกินโควต้า</span>
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {row.department?.name ?? "—"}
+                    <td className="px-4 py-3 tabular-nums text-muted-foreground">
+                      {row.purchasePrice != null ? `฿${row.purchasePrice.toLocaleString("th-TH", { maximumFractionDigits: 0 })}` : "—"}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-col gap-1">
-                        <span className="text-muted-foreground">
-                          {formatDate(row.expiryDate)}
-                        </span>
+                        <span className="text-muted-foreground">{formatDate(row.expiryDate)}</span>
                         <ExpiryBadge days={row.daysToExpiry} />
                       </div>
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge days={row.daysToExpiry} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <SoftwareFormDialog init={toFormInit(row)} departments={departments} trigger="edit" />
+                        <DeleteSoftwareButton id={row.id} name={row.softwareName} />
+                      </div>
                     </td>
                   </tr>
                 ))

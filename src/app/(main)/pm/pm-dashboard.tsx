@@ -21,8 +21,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn, formatDate } from "@/lib/utils";
 import { AddPmModal } from "./add-pm-modal";
+import { BulkPmModal } from "./bulk-pm-modal";
 import { RecordResult } from "./record-result";
 import { PmCalendar } from "./pm-calendar";
+import { Layers } from "lucide-react";
 
 export type PmDeviceTypeValue = "computer" | "printer" | "network" | "cctv" | "server" | "custom";
 export type PmStatusValue = "pending" | "in_progress" | "done";
@@ -50,6 +52,16 @@ export type PmScheduleRow = {
 };
 
 export type EmployeeOption = { id: number; fullName: string };
+
+export type PmAssetOption = {
+  id: number;
+  assetId: string;
+  deviceName: string;
+  location: string | null;
+  categoryCode: string;
+  categoryName: string;
+  deviceType: PmDeviceTypeValue;
+};
 
 const DEVICE_TYPE_META: Record<PmDeviceTypeValue, { label: string; icon: typeof Monitor }> = {
   computer: { label: "คอมพิวเตอร์", icon: Monitor },
@@ -85,14 +97,17 @@ function StatCard({ label, value, icon: Icon, tone }: { label: string; value: st
 export function PmDashboard({
   schedules,
   employees,
+  assetOptions = [],
   stats,
 }: {
   schedules: PmScheduleRow[];
   employees: EmployeeOption[];
+  assetOptions?: PmAssetOption[];
   stats: { total: number; completed: number; pending: number; completionRate: number };
 }) {
   const [tab, setTab] = useState<"list" | "calendar">("list");
   const [addOpen, setAddOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | PmStatusValue>("all");
   const [yearFilter, setYearFilter] = useState<"all" | number>("all");
@@ -147,9 +162,14 @@ export function PmDashboard({
           </button>
         </div>
 
-        <Button size="sm" onClick={() => setAddOpen(true)}>
-          <Plus className="h-4 w-4" /> เพิ่มแผน PM
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)}>
+            <Layers className="h-4 w-4" /> สร้างแผน PM (หลายเครื่อง)
+          </Button>
+          <Button size="sm" onClick={() => setAddOpen(true)}>
+            <Plus className="h-4 w-4" /> เพิ่มแผน PM
+          </Button>
+        </div>
       </div>
 
       <RecordResult
@@ -268,6 +288,7 @@ export function PmDashboard({
       {tab === "calendar" && <PmCalendar schedules={schedules} />}
 
       <AddPmModal open={addOpen} onOpenChange={setAddOpen} employees={employees} />
+      <BulkPmModal open={bulkOpen} onOpenChange={setBulkOpen} employees={employees} assetOptions={assetOptions} />
     </div>
   );
 }

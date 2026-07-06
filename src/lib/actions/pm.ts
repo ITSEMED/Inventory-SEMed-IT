@@ -49,6 +49,51 @@ export async function createPmSchedule(input: {
   }
 }
 
+/** สร้างแผน PM หลายเครื่องพร้อมกัน (เลือกหลายอุปกรณ์ทีเดียว) */
+export async function bulkCreatePmSchedules(input: {
+  assets: { assetId: number; deviceName: string; location?: string | null }[];
+  deviceType: PmDeviceType;
+  assignedToId: number;
+  dueDate: string; // ISO date
+  notes?: string | null;
+  checklistLabels: string[];
+}): Promise<ActionResult & { created?: number }> {
+  try {
+    if (!input.assets?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 เครื่อง" };
+    if (!input.assignedToId) return { success: false, error: "กรุณาเลือกผู้รับผิดชอบ" };
+    if (!input.dueDate) return { success: false, error: "กรุณาระบุวันที่กำหนด PM" };
+    if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
+
+    const due = new Date(input.dueDate);
+    let count = await prisma.pmSchedule.count();
+
+    // สร้างทีละเครื่องในทรานแซกชันเดียว เพื่อให้ pmNo ไม่ชนกัน
+    await prisma.$transaction(
+      input.assets.map((a) => {
+        count += 1;
+        return prisma.pmSchedule.create({
+          data: {
+            pmNo: `PM-${String(count).padStart(4, "0")}`,
+            deviceType: input.deviceType,
+            deviceName: a.deviceName.trim() || `Asset #${a.assetId}`,
+            location: a.location?.trim() || null,
+            assignedToId: input.assignedToId,
+            dueDate: due,
+            notes: input.notes?.trim() || null,
+            assetId: a.assetId,
+            checklistItems: { create: input.checklistLabels.map((label, i) => ({ label, sortOrder: i })) },
+          },
+        });
+      })
+    );
+
+    revalidatePath("/pm");
+    return { success: true, created: input.assets.length };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 /** ติ๊ก/ยกเลิก checklist item หนึ่งรายการ */
 export async function updatePmChecklistItem(itemId: number, checked: boolean): Promise<ActionResult> {
   try {

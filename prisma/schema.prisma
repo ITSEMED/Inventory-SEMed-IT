@@ -402,6 +402,21 @@ model AssetNetworkDetail {
   deviceNumber   Int?      @map("device_number")
   simNumber      String?   @map("sim_number") @db.VarChar(30)
   simRenewalDate DateTime? @map("sim_renewal_date") @db.Date
+  // ── network/clinic ──
+  publicIp        String?  @map("public_ip") @db.VarChar(45)
+  dhcpRange       String?  @map("dhcp_range") @db.VarChar(80)
+  macAddress      String?  @map("mac_address") @db.VarChar(30)
+  firmwareVersion String?  @map("firmware_version") @db.VarChar(60)
+  loginUser       String?  @map("login_user") @db.VarChar(60)
+  loginPassEnc    String?  @map("login_pass_enc") // เข้ารหัส
+  // ── Router ISP ──
+  ispProvider       String?  @map("isp_provider") @db.VarChar(60)
+  ispPackage        String?  @map("isp_package") @db.VarChar(120)
+  ispMonthlyPrice   Decimal? @map("isp_monthly_price") @db.Decimal(10, 2)
+  ispContractMonths Int?     @map("isp_contract_months")
+  ispContractEnd    DateTime? @map("isp_contract_end") @db.Date
+  ispSpeedDown      String?  @map("isp_speed_down") @db.VarChar(30)
+  ispSpeedUp        String?  @map("isp_speed_up") @db.VarChar(30)
   asset          Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@map("asset_network_details")
@@ -490,10 +505,27 @@ model RepairTicket {
   asset  Asset   @relation(fields: [assetId], references: [id], onDelete: Cascade)
   vendor Vendor? @relation(fields: [vendorId], references: [id])
   sourceRequest RepairRequest?
+  attachments   RepairAttachment[]
 
   @@index([assetId])
   @@index([status])
   @@map("repair_tickets")
+}
+
+model RepairAttachment {
+  id             Int      @id @default(autoincrement())
+  repairTicketId Int      @map("repair_ticket_id")
+  filePath       String   @map("file_path")
+  fileName       String?  @map("file_name") @db.VarChar(200)
+  contentType    String?  @map("content_type") @db.VarChar(100)
+  kind           String?  @db.VarChar(30) // receipt | photo | claim | doc
+  uploadedByEmail String? @map("uploaded_by_email") @db.VarChar(120)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  ticket RepairTicket @relation(fields: [repairTicketId], references: [id], onDelete: Cascade)
+
+  @@index([repairTicketId])
+  @@map("repair_attachments")
 }
 
 // ─── PUBLIC REPAIR REQUESTS (no-login intake form) ───────────────────────────
@@ -651,6 +683,9 @@ model SoftwareLicense {
   totalSeats    Int?        @map("total_seats")
   publisher     String?     @db.VarChar(100)
   version       String?     @db.VarChar(50)
+  logoUrl       String?     @map("logo_url")
+  vendorName    String?     @map("vendor_name") @db.VarChar(200)
+  vendorContact String?     @map("vendor_contact") @db.VarChar(120)
   departmentId  Int?        @map("department_id")
   assignedAsset Int?        @map("assigned_asset")
   expiryDate    DateTime?   @map("expiry_date") @db.Date

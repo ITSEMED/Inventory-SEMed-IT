@@ -45,3 +45,22 @@ export async function revealSecret(input: {
     return { ok: false, error: (e as Error).message };
   }
 }
+
+/** เผยรหัสล็อกอินอุปกรณ์เครือข่าย (คลินิก/router/AP) จาก AssetNetworkDetail */
+export async function revealNetworkLogin(input: {
+  assetId: number;
+}): Promise<{ ok: boolean; value?: string | null; error?: string }> {
+  try {
+    const { email } = await getOperator();
+    if (!email) return { ok: false, error: "ต้องเข้าสู่ระบบก่อน" };
+    const net = await prisma.assetNetworkDetail.findUnique({
+      where: { assetId: input.assetId },
+      select: { loginPassEnc: true },
+    });
+    if (!net) return { ok: false, error: "ไม่พบข้อมูล" };
+    console.info(`[reveal] ${email} viewed network login of asset ${input.assetId}`);
+    return { ok: true, value: decrypt(net.loginPassEnc) };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

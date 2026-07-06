@@ -1,8 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
-export async function POST() {
+export async function POST(request: Request) {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  return NextResponse.redirect(new URL("/login", process.env.NEXT_PUBLIC_SUPABASE_URL!.replace("supabase.co", "vercel.app") ?? "http://localhost:3000/login"));
+  // redirect to /login on the SAME origin as the request (works on localhost + any Vercel URL)
+  return NextResponse.redirect(new URL("/login", request.url), { status: 303 });
 }

@@ -64,6 +64,11 @@ const config: Config = {
         "float-orb":      "float-orb 12s ease-in-out infinite",
         shimmer:          "shimmer 2.5s linear infinite",
         pulse:            "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+        "particle-rise":  "particle-rise linear infinite",
+        "grid-pan":       "grid-pan 20s linear infinite",
+        "scan-line":      "scan-line 7s ease-in-out infinite",
+        "aurora":         "aurora 16s ease-in-out infinite",
+        "spin-slow":      "spin-slow 22s linear infinite",
       },
       keyframes: {
         "accordion-down": {
@@ -103,6 +108,30 @@ const config: Config = {
         shimmer: {
           "0%":   { backgroundPosition: "-200% 0" },
           "100%": { backgroundPosition: "200% 0" },
+        },
+        "particle-rise": {
+          "0%":   { transform: "translateY(0) scale(1)", opacity: "0" },
+          "10%":  { opacity: "0.9" },
+          "90%":  { opacity: "0.9" },
+          "100%": { transform: "translateY(-120vh) scale(1.3)", opacity: "0" },
+        },
+        "grid-pan": {
+          "0%":   { backgroundPosition: "0 0" },
+          "100%": { backgroundPosition: "32px 32px" },
+        },
+        "scan-line": {
+          "0%":   { transform: "translateY(-10%)", opacity: "0" },
+          "50%":  { opacity: "1" },
+          "100%": { transform: "translateY(110vh)", opacity: "0" },
+        },
+        "aurora": {
+          "0%, 100%": { transform: "translate(-10%, -5%) rotate(0deg) scale(1)", opacity: "0.6" },
+          "33%":      { transform: "translate(8%, 6%) rotate(120deg) scale(1.15)", opacity: "0.85" },
+          "66%":      { transform: "translate(-6%, 8%) rotate(240deg) scale(0.95)", opacity: "0.7" },
+        },
+        "spin-slow": {
+          "0%":   { transform: "rotate(0deg)" },
+          "100%": { transform: "rotate(360deg)" },
         },
       },
     },

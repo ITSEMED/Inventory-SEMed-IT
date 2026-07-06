@@ -9,10 +9,9 @@ const ASSET_LABEL: Record<string, string> = {
   repair_out: "ส่งซ่อม", repair_in: "รับกลับจากซ่อม", retire: "จำหน่าย",
 };
 const STOCK_LABEL: Record<string, string> = { receive: "รับเข้า", issue: "เบิก", return: "คืน", adjust: "ปรับยอด" };
-const REPAIR_STATUS: Record<string, string> = { open: "รอส่ง", in_progress: "กำลังซ่อม", returned: "รับคืนแล้ว", cancelled: "ยกเลิก" };
 
 export default async function MovementsPage() {
-  const [assetMoves, stockTxns, repairs, auditLogs] = await Promise.all([
+  const [assetMoves, stockTxns, auditLogs] = await Promise.all([
     prisma.assetMovement.findMany({
       where: { movementType: { in: ["assign", "return", "receive", "transfer", "lost"] } }, // ไม่รวมซ่อม (อยู่แท็บซ่อม)
       include: {
@@ -29,10 +28,6 @@ export default async function MovementsPage() {
         approver: { select: { fullName: true } },
       },
       orderBy: { createdAt: "desc" }, take: 200,
-    }),
-    prisma.repairTicket.findMany({
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
-      orderBy: { createdAt: "desc" }, take: 150,
     }),
     prisma.auditLog.findMany({ where: { entity: { not: "repair" } }, orderBy: { createdAt: "desc" }, take: 100 }),
   ]);
@@ -62,15 +57,6 @@ export default async function MovementsPage() {
         : [t.employee?.fullName ?? t.recipientName ?? "", t.department?.name ?? "", t.note ?? ""].filter(Boolean).join(" · "),
       documentNo: t.documentNo, who: t.performedByEmail,
     })),
-    // ── ซ่อม / เคลม: จาก RepairTicket (รายละเอียดครบ) ──
-    ...repairs.map((r): MovEntry => ({
-      key: `r${r.id}`, ts: r.createdAt.toISOString(), group: "repair",
-      type: `${r.type === "claim" ? "เคลม" : "ซ่อม"} · ${REPAIR_STATUS[r.status] ?? r.status}`,
-      title: `${r.ticketNo} · ${r.asset.assetId} ${r.asset.deviceName ?? r.asset.brand ?? ""}`,
-      href: `/assets/item/${r.asset.assetId}`,
-      detail: [r.symptom ?? "", r.vendorName ? `ร้าน: ${r.vendorName}` : "", r.cost ? `ค่าซ่อม ${Number(r.cost).toLocaleString("th-TH")}฿` : "", r.resolution ?? ""].filter(Boolean).join(" · "),
-      documentNo: r.ticketNo, who: r.createdByEmail,
-    })),
     // ── audit (แก้ไข/เพิ่ม/ลบ) → แท็บทั้งหมด ──
     ...auditLogs.map((l): MovEntry => ({
       key: `l${l.id}`, ts: l.createdAt.toISOString(), group: "audit",
@@ -81,7 +67,7 @@ export default async function MovementsPage() {
 
   return (
     <div className="flex flex-col">
-      <TopBar title="ประวัติเบิก-จ่าย / ซ่อม" subtitle="แยกหมวด เบิก-จ่าย และ ซ่อม/เคลม · กรองได้" />
+      <TopBar title="ประวัติเบิก-จ่าย" subtitle="รายการเบิก-จ่ายอุปกรณ์และสต๊อก · กรองได้ (ประวัติซ่อม/เคลมอยู่ที่เมนูงานซ่อม)" />
       <div className="flex-1 p-6">
         <MovementsView entries={entries} />
       </div>

@@ -5,6 +5,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
+import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
+import { getSignedUrls } from "@/lib/media";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { Wrench } from "lucide-react";
 
@@ -19,7 +21,10 @@ const STATUS_BADGE: Record<string, { label: string; variant: "active" | "spare" 
 
 export default async function RepairsPage() {
   const tickets = await prisma.repairTicket.findMany({
-    include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
+    include: {
+      asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } },
+      attachments: true,
+    },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
   });
 
@@ -27,6 +32,18 @@ export default async function RepairsPage() {
   const done = tickets.filter((t) => t.status === "returned" || t.status === "cancelled");
   const totalCost = tickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
   const categories = await prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } });
+
+  // sign attachment URLs in batch
+  const signed = await getSignedUrls(tickets.flatMap((t) => t.attachments.map((a) => a.filePath)));
+  const fullMap = new Map<number, RepairTicketFull>(tickets.map((t) => [t.id, {
+    id: t.id, ticketNo: t.ticketNo, type: t.type, status: t.status,
+    assetId: t.asset.assetId, assetName: t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh,
+    vendorName: t.vendorName, symptom: t.symptom, resolution: t.resolution,
+    cost: t.cost ? Number(t.cost) : null, claimRef: t.claimRef,
+    sentDate: t.sentDate?.toISOString() ?? null, expectedReturn: t.expectedReturn?.toISOString() ?? null, returnedDate: t.returnedDate?.toISOString() ?? null,
+    technicianName: t.technicianName, createdByEmail: t.createdByEmail, createdAt: t.createdAt.toISOString(),
+    attachments: t.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
+  }]));
 
   const Table = ({ rows, showActions }: { rows: typeof tickets; showActions: boolean }) => (
     <Card className="overflow-hidden">
@@ -42,7 +59,7 @@ export default async function RepairsPage() {
               <th className="px-4 py-2.5 text-left">ส่งซ่อม</th>
               <th className="px-4 py-2.5 text-right">ค่าซ่อม</th>
               <th className="px-4 py-2.5 text-left">สถานะ</th>
-              {showActions && <th className="px-4 py-2.5" />}
+              <th className="px-4 py-2.5" />
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -61,15 +78,16 @@ export default async function RepairsPage() {
                 <td className="px-4 py-2.5 text-[11px] text-muted-foreground">{t.sentDate ? formatDate(t.sentDate) : "-"}</td>
                 <td className="px-4 py-2.5 text-right text-xs tabular-nums">{t.cost ? formatCurrency(Number(t.cost)) : "-"}</td>
                 <td className="px-4 py-2.5"><Badge variant={STATUS_BADGE[t.status].variant}>{STATUS_BADGE[t.status].label}</Badge></td>
-                {showActions && (
-                  <td className="px-4 py-2.5 text-right">
-                    <RepairActions id={t.id} cost={t.cost ? Number(t.cost) : null} />
-                  </td>
-                )}
+                <td className="px-4 py-2.5 text-right">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <RepairDetailDialog ticket={fullMap.get(t.id)!} />
+                    {showActions && <RepairActions id={t.id} cost={t.cost ? Number(t.cost) : null} />}
+                  </div>
+                </td>
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={showActions ? 9 : 8} className="px-4 py-8 text-center text-xs text-muted-foreground">ไม่มีรายการ</td></tr>
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-xs text-muted-foreground">ไม่มีรายการ</td></tr>
             )}
           </tbody>
         </table>

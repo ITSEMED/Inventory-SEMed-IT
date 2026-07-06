@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { Network } from "lucide-react";
+import { Network, Building2 } from "lucide-react";
 
 interface IpEntry {
   last: number;
@@ -21,8 +21,15 @@ interface SubnetData {
   ips: IpEntry[];
 }
 
-interface IpamGridProps {
+interface SiteData {
+  siteKey: string;
+  siteName: string;
+  count: number;
   subnets: SubnetData[];
+}
+
+interface IpamGridProps {
+  sites: SiteData[];
 }
 
 const GATEWAY_OCTETS = new Set([1, 254]);
@@ -41,13 +48,22 @@ function getBlockStyle(octet: number, isUsed: boolean): string {
   return "bg-muted/30 border border-border/50 text-muted-foreground/40 cursor-default";
 }
 
-export function IpamGrid({ subnets }: IpamGridProps) {
+export function IpamGrid({ sites }: IpamGridProps) {
+  const [selectedSite, setSelectedSite] = useState<string>(
+    sites.length > 0 ? sites[0].siteKey : ""
+  );
   const [selectedSubnet, setSelectedSubnet] = useState<string>(
-    subnets.length > 0 ? subnets[0].subnet : ""
+    sites.length > 0 && sites[0].subnets.length > 0 ? sites[0].subnets[0].subnet : ""
   );
   const [selectedOctet, setSelectedOctet] = useState<number | null>(null);
 
-  if (subnets.length === 0) {
+  const currentSite = useMemo(
+    () => sites.find((s) => s.siteKey === selectedSite) ?? sites[0],
+    [sites, selectedSite]
+  );
+  const subnets = currentSite?.subnets ?? [];
+
+  if (sites.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card py-20 text-center">
         <Network className="mb-4 h-12 w-12 text-muted-foreground/40" />
@@ -81,7 +97,9 @@ export function IpamGrid({ subnets }: IpamGridProps) {
     );
   }
 
-  const currentSubnetData = subnets.find((s) => s.subnet === selectedSubnet);
+  const currentSubnetData =
+    subnets.find((s) => s.subnet === selectedSubnet) ?? subnets[0];
+  const activeSubnet = currentSubnetData?.subnet ?? "";
   const usedMap = new Map<number, IpEntry>(
     (currentSubnetData?.ips ?? []).map((ip) => [ip.last, ip])
   );
@@ -98,6 +116,39 @@ export function IpamGrid({ subnets }: IpamGridProps) {
 
   return (
     <div className="space-y-5">
+      {/* Site Selector */}
+      {sites.length > 1 && (
+        <div className="flex flex-wrap gap-2 border-b border-border pb-4">
+          {sites.map((s) => (
+            <button
+              key={s.siteKey}
+              onClick={() => {
+                setSelectedSite(s.siteKey);
+                setSelectedSubnet(s.subnets[0]?.subnet ?? "");
+                setSelectedOctet(null);
+              }}
+              className={cn(
+                "flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold font-manrope transition-all",
+                selectedSite === s.siteKey
+                  ? "border-primary/50 bg-primary/15 text-primary shadow-sm"
+                  : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
+              )}
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              {s.siteName}
+              <span
+                className={cn(
+                  "ml-0.5 rounded-md px-1.5 py-0.5 text-[10px] tabular-nums",
+                  selectedSite === s.siteKey ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"
+                )}
+              >
+                {s.count}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Subnet Selector */}
       <div className="flex flex-wrap gap-2">
         {subnets.map((s) => (
@@ -109,7 +160,7 @@ export function IpamGrid({ subnets }: IpamGridProps) {
             }}
             className={cn(
               "rounded-xl border px-3 py-1.5 text-xs font-medium font-manrope transition-all",
-              selectedSubnet === s.subnet
+              activeSubnet === s.subnet
                 ? "border-primary/40 bg-primary/15 text-primary"
                 : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
             )}
@@ -118,7 +169,7 @@ export function IpamGrid({ subnets }: IpamGridProps) {
             <span
               className={cn(
                 "ml-1.5 rounded-md px-1 py-0.5 text-[10px] tabular-nums",
-                selectedSubnet === s.subnet
+                activeSubnet === s.subnet
                   ? "bg-primary/20 text-primary"
                   : "bg-muted text-muted-foreground"
               )}
@@ -132,7 +183,7 @@ export function IpamGrid({ subnets }: IpamGridProps) {
       {/* Stats Bar */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Subnet", value: `${selectedSubnet}.0/24`, mono: true },
+          { label: "Subnet", value: `${activeSubnet}.0/24`, mono: true },
           {
             label: "ใช้งานอยู่",
             value: usedCount.toString(),
@@ -226,12 +277,12 @@ export function IpamGrid({ subnets }: IpamGridProps) {
                   onClick={() => setSelectedOctet(isUsed ? (selectedOctet === i ? null : i) : selectedOctet)}
                   title={
                     GATEWAY_OCTETS.has(i)
-                      ? `${selectedSubnet}.${i} — Gateway`
+                      ? `${activeSubnet}.${i} — Gateway`
                       : RESERVED_OCTETS.has(i)
-                      ? `${selectedSubnet}.${i} — Reserved`
+                      ? `${activeSubnet}.${i} — Reserved`
                       : isUsed
-                      ? `${selectedSubnet}.${i} — ${entry.deviceName ?? entry.assetId} (คลิกดูรายละเอียด)`
-                      : `${selectedSubnet}.${i} — ว่าง`
+                      ? `${activeSubnet}.${i} — ${entry.deviceName ?? entry.assetId} (คลิกดูรายละเอียด)`
+                      : `${activeSubnet}.${i} — ว่าง`
                   }
                 >
                   {i}
@@ -317,7 +368,7 @@ export function IpamGrid({ subnets }: IpamGridProps) {
       <div className="rounded-xl border border-border bg-card">
         <div className="border-b border-border px-5 py-3">
           <h3 className="font-manrope text-sm font-semibold text-foreground">
-            รายการ IP ที่ใช้งาน — {selectedSubnet}.0/24
+            รายการ IP ที่ใช้งาน — {activeSubnet}.0/24
           </h3>
         </div>
         <div className="divide-y divide-border">

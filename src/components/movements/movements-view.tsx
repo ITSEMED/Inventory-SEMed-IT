@@ -30,14 +30,14 @@ function within(ts: string, from: string, to: string): boolean {
   return true;
 }
 
-export function MovementsView({ entries }: { entries: MovEntry[] }) {
-  const [tab, setTab] = useState<"issue" | "repair" | "all">("issue");
+export function MovementsView({ entries, hideTabs = false }: { entries: MovEntry[]; hideTabs?: boolean }) {
+  const [tab, setTab] = useState<"issue" | "all">("issue");
   const [q, setQ] = useState("");
   const [typeF, setTypeF] = useState("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
-  const scoped = useMemo(() => entries.filter((e) => tab === "all" ? true : e.group === tab), [entries, tab]);
+  const scoped = useMemo(() => (hideTabs || tab === "all") ? entries : entries.filter((e) => e.group === tab), [entries, tab, hideTabs]);
   const types = useMemo(() => [...new Set(scoped.map((e) => e.type))], [scoped]);
 
   const filtered = useMemo(() => {
@@ -52,13 +52,13 @@ export function MovementsView({ entries }: { entries: MovEntry[] }) {
 
   const tabs = [
     { k: "issue", l: "เบิก-จ่าย", n: entries.filter((e) => e.group === "issue").length },
-    { k: "repair", l: "ซ่อม / เคลม", n: entries.filter((e) => e.group === "repair").length },
     { k: "all", l: "ทั้งหมด", n: entries.length },
   ] as const;
 
   return (
     <div className="space-y-4">
       {/* Tabs */}
+      {!hideTabs && (
       <div className="flex gap-1.5 border-b border-border">
         {tabs.map((t) => (
           <button key={t.k} onClick={() => { setTab(t.k); setTypeF("all"); }}
@@ -67,6 +67,7 @@ export function MovementsView({ entries }: { entries: MovEntry[] }) {
           </button>
         ))}
       </div>
+      )}
 
       {/* Filters */}
       <div className="flex flex-wrap items-end gap-2">

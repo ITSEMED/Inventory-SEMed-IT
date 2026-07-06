@@ -42,6 +42,7 @@ const navGroups = [
     label: "งานซ่อม / เคลม",
     items: [
       { href: "/repairs",          label: "งานซ่อม / เคลม",        icon: Wrench },
+      { href: "/repairs/history",  label: "ประวัติซ่อม / เคลม",     icon: History },
       { href: "/repairs/requests", label: "คำร้องแจ้งปัญหาใหม่",   icon: Inbox },
     ],
   },

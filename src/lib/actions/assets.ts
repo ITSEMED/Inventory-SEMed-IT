@@ -431,17 +431,52 @@ export async function updateMobileDetail(input: {
   }
 }
 
-/** แก้รายละเอียดเครือข่าย/Access Control (ip/port) */
+/** แก้รายละเอียดเครือข่าย/Access Control/คลินิก (ip/port/ISP/login) */
 export async function updateNetworkDetail(input: {
   assetId: number;
-  data: { ipAddress?: string | null; port?: number | null; deviceNumber?: number | null; label?: string | null };
+  data: {
+    ipAddress?: string | null;
+    port?: number | null;
+    deviceNumber?: number | null;
+    label?: string | null;
+    // clinic / network
+    publicIp?: string | null;
+    dhcpRange?: string | null;
+    macAddress?: string | null;
+    firmwareVersion?: string | null;
+    loginUser?: string | null;
+    loginPass?: string | null; // plaintext จากฟอร์ม → เข้ารหัสเป็น loginPassEnc; "" = ไม่แก้
+    // ISP
+    ispProvider?: string | null;
+    ispPackage?: string | null;
+    ispMonthlyPrice?: number | null;
+    ispContractMonths?: number | null;
+    ispContractEnd?: string | null; // ISO date
+    ispSpeedDown?: string | null;
+    ispSpeedUp?: string | null;
+  };
 }): Promise<ActionResult> {
   try {
     await requireStaff();
+    const { loginPass, ispContractEnd, ...rest } = input.data;
+
+    // เข้ารหัสรหัสล็อกอิน — ถ้าเว้นว่าง (undefined) จะไม่แตะของเดิม; ถ้าส่ง "" มา = ล้างรหัส
+    const passField: { loginPassEnc?: string | null } = {};
+    if (loginPass !== undefined) {
+      passField.loginPassEnc = loginPass ? encrypt(loginPass) : null;
+    }
+    const contractEnd = ispContractEnd ? new Date(ispContractEnd) : ispContractEnd === "" ? null : undefined;
+
+    const data = {
+      ...rest,
+      ...passField,
+      ...(contractEnd !== undefined ? { ispContractEnd: contractEnd } : {}),
+    };
+
     await prisma.assetNetworkDetail.upsert({
       where: { assetId: input.assetId },
-      create: { assetId: input.assetId, ...input.data },
-      update: input.data,
+      create: { assetId: input.assetId, ...data },
+      update: data,
     });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };

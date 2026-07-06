@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bot, User, Send, Sparkles, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FuturisticBackground } from "@/components/ui/futuristic-bg";
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -103,7 +104,9 @@ export function AssistantChat() {
   const empty = messages.length === 0;
 
   return (
-    <div ref={rootRef} onMouseMove={onMouseMove} className="group/chat relative flex min-h-0 flex-1 flex-col">
+    <div ref={rootRef} onMouseMove={onMouseMove} className="group/chat relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* เอฟเฟกต์ล้ำๆ เคลื่อนไหวต่อเนื่อง */}
+      <FuturisticBackground density={18} className="z-0 opacity-70" />
       {/* แสงตามเมาส์ */}
       <div
         className="pointer-events-none absolute inset-0 z-0 opacity-0 transition-opacity duration-300 group-hover/chat:opacity-100"

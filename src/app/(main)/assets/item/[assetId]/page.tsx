@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Cpu, Monitor, Package, Zap, Link2 } from "lucide-react";
+import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe } from "lucide-react";
 import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
@@ -117,6 +117,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               simPackagePrice: asset.mobileDetails?.simPackagePrice ? Number(asset.mobileDetails.simPackagePrice) : null,
               simBillingCycle: asset.mobileDetails?.simBillingCycle,
               ipAddress: asset.networkDetails?.ipAddress, port: asset.networkDetails?.port, deviceNumber: asset.networkDetails?.deviceNumber,
+              publicIp: asset.networkDetails?.publicIp, dhcpRange: asset.networkDetails?.dhcpRange,
+              macAddress: asset.networkDetails?.macAddress, firmwareVersion: asset.networkDetails?.firmwareVersion,
+              loginUser: asset.networkDetails?.loginUser, hasLoginPass: !!asset.networkDetails?.loginPassEnc,
+              ispProvider: asset.networkDetails?.ispProvider, ispPackage: asset.networkDetails?.ispPackage,
+              ispMonthlyPrice: asset.networkDetails?.ispMonthlyPrice ? Number(asset.networkDetails.ispMonthlyPrice) : null,
+              ispContractMonths: asset.networkDetails?.ispContractMonths,
+              ispContractEnd: asset.networkDetails?.ispContractEnd ? asset.networkDetails.ispContractEnd.toISOString() : null,
+              ispSpeedDown: asset.networkDetails?.ispSpeedDown, ispSpeedUp: asset.networkDetails?.ispSpeedUp,
             }} />
             <AssetActions
               assetId={asset.id}
@@ -173,10 +181,44 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 <>
                   {asset.networkDetails.label && <Field label="Label" value={asset.networkDetails.label} />}
                   {asset.networkDetails.ipAddress && <Field label="IP Address" value={<span className="font-mono text-xs">{asset.networkDetails.ipAddress}</span>} />}
+                  {asset.networkDetails.publicIp && <Field label="Public IP" value={<span className="font-mono text-xs">{asset.networkDetails.publicIp}</span>} />}
+                  {asset.networkDetails.dhcpRange && <Field label="DHCP Range" value={<span className="font-mono text-xs">{asset.networkDetails.dhcpRange}</span>} />}
+                  {asset.networkDetails.macAddress && <Field label="MAC" value={<span className="font-mono text-xs">{asset.networkDetails.macAddress}</span>} />}
+                  {asset.networkDetails.firmwareVersion && <Field label="Firmware" value={asset.networkDetails.firmwareVersion} />}
                   {asset.networkDetails.port != null && <Field label="Port" value={asset.networkDetails.port} />}
                 </>
               )}
             </div>
+
+            {/* รหัสล็อกอิน + ISP (คลินิก/เครือข่าย) */}
+            {asset.networkDetails && (asset.networkDetails.loginUser || asset.networkDetails.loginPassEnc || asset.networkDetails.ispProvider) && (
+              <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-foreground/[0.02] p-4 md:grid-cols-3">
+                {(asset.networkDetails.loginUser || asset.networkDetails.loginPassEnc) && (
+                  <>
+                    <p className="col-span-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
+                      <KeyRound className="h-3 w-3" /> รหัสล็อกอินอุปกรณ์
+                    </p>
+                    {asset.networkDetails.loginUser && <Field label="ผู้ใช้" value={<span className="font-mono text-xs">{asset.networkDetails.loginUser}</span>} />}
+                    <Field label="รหัสผ่าน" value={<RevealField assetId={asset.id} source="network" hasValue={!!asset.networkDetails.loginPassEnc} />} />
+                  </>
+                )}
+                {asset.networkDetails.ispProvider && (
+                  <>
+                    <p className="col-span-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
+                      <Globe className="h-3 w-3" /> อินเทอร์เน็ต / ISP
+                    </p>
+                    <Field label="ผู้ให้บริการ" value={asset.networkDetails.ispProvider} />
+                    {asset.networkDetails.ispPackage && <Field label="แพ็คเกจ" value={asset.networkDetails.ispPackage} />}
+                    {asset.networkDetails.ispMonthlyPrice != null && <Field label="ราคา/เดือน" value={formatCurrency(Number(asset.networkDetails.ispMonthlyPrice))} />}
+                    {(asset.networkDetails.ispSpeedDown || asset.networkDetails.ispSpeedUp) && (
+                      <Field label="ความเร็ว (DL/UL)" value={`${asset.networkDetails.ispSpeedDown ?? "-"} / ${asset.networkDetails.ispSpeedUp ?? "-"}`} />
+                    )}
+                    {asset.networkDetails.ispContractMonths != null && <Field label="ระยะสัญญา" value={`${asset.networkDetails.ispContractMonths} เดือน`} />}
+                    {asset.networkDetails.ispContractEnd && <Field label="หมดสัญญา" value={formatDate(asset.networkDetails.ispContractEnd)} />}
+                  </>
+                )}
+              </div>
+            )}
 
             {/* Parent computer (for monitor/ups/etc.) */}
             {asset.parentAsset && (

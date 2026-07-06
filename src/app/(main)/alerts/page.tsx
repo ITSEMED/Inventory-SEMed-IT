@@ -3,7 +3,7 @@ import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { getAlerts, type AlertItem } from "@/lib/alerts";
-import { ShieldAlert, BatteryWarning, Signal, Boxes, ClipboardCheck } from "lucide-react";
+import { ShieldAlert, BatteryWarning, Signal, Boxes, ClipboardCheck, AppWindow } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +39,7 @@ export default async function AlertsPage() {
           <Section icon={ShieldAlert} title="ประกันใกล้หมด (90 วัน)" items={a.warranty} color="text-amber-500" empty="ไม่มีอุปกรณ์ประกันใกล้หมด" />
           <Section icon={BatteryWarning} title="UPS ต้องเปลี่ยนแบต (30 วัน)" items={a.upsBattery} color="text-red-500" empty="ยังไม่มี UPS ที่ต้องเปลี่ยนแบต" />
           <Section icon={Signal} title="SIM ใกล้หมดอายุ (30 วัน)" items={a.sim} color="text-sky-500" empty="ไม่มี SIM ใกล้หมด" />
+          <Section icon={AppWindow} title="ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด (90 วัน)" items={a.software} color="text-fuchsia-500" empty="ไม่มีซอฟต์แวร์ใกล้หมดอายุ" />
           <Section icon={Boxes} title="ของสิ้นเปลืองใกล้หมด" items={a.lowStock} color="text-violet-500" empty="สต๊อกเพียงพอ" />
         </div>
         <Card className="flex items-center justify-between p-5">
