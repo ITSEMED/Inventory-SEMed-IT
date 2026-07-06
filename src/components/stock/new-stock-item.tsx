@@ -25,6 +25,7 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
   const [location, setLocation] = useState("");
   const [unitPrice, setUnitPrice] = useState("");
   const [initialQty, setInitialQty] = useState("");
+  const [canConvertToAsset, setCanConvertToAsset] = useState(false);
 
   function submit() {
     startTransition(async () => {
@@ -37,11 +38,12 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
         location: location || null,
         unitPrice: unitPrice ? Number(unitPrice) : null,
         initialQty: initialQty ? Number(initialQty) : 0,
+        canConvertToAsset,
       });
       if (res.ok) {
         toast.success("เพิ่มรายการสต๊อกเรียบร้อย");
         setOpen(false);
-        setName(""); setSku(""); setCategoryId(""); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty("");
+        setName(""); setSku(""); setCategoryId(""); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty(""); setCanConvertToAsset(false);
       } else toast.error(res.error ?? "เกิดข้อผิดพลาด");
     });
   }
@@ -97,6 +99,19 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
               <Label>ที่จัดเก็บ</Label>
               <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="เช่น ตู้ IT ชั้น 2" />
             </div>
+            <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/20 p-3">
+              <input
+                type="checkbox"
+                checked={canConvertToAsset}
+                onChange={(e) => setCanConvertToAsset(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-primary"
+              />
+              <span className="text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">แปลงเป็น Asset ได้เมื่อเบิกใช้ในองค์กร</span>
+                <br />
+                เหมาะกับของที่ใช้ซ้ำได้ เช่น แฟลชไดร์ฟ — เมื่อพนักงานเบิกไปใช้เอง (ไม่ใช่ให้ลูกค้า) ระบบจะสร้าง Asset ID ให้อัตโนมัติ
+              </span>
+            </label>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>

@@ -1,0 +1,45 @@
+import { prisma } from "@/lib/prisma";
+import { TopBar } from "@/components/layout/topbar";
+import { RepairRequestsReport } from "./repair-requests-report";
+
+export const dynamic = "force-dynamic";
+
+export default async function RepairRequestsReportPage() {
+  const [requests, departments] = await Promise.all([
+    prisma.repairRequest.findMany({
+      include: { department: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.department.findMany({ orderBy: { name: "asc" } }),
+  ]);
+
+  const rows = requests.map((r) => ({
+    id: r.id,
+    requestNo: r.requestNo,
+    reporterName: r.reporterName,
+    reporterPhone: r.reporterPhone,
+    departmentId: r.departmentId,
+    departmentName: r.department?.name ?? null,
+    problemTypes: r.problemTypes,
+    description: r.description,
+    incidentDate: r.incidentDate ? r.incidentDate.toISOString() : null,
+    location: r.location,
+    priority: r.priority,
+    status: r.status,
+    createdAt: r.createdAt.toISOString(),
+  }));
+
+  const departmentOptions = departments.map((d) => ({ id: d.id, name: d.name }));
+
+  return (
+    <div className="flex flex-col">
+      <TopBar
+        title="รายงานคำร้องแจ้งปัญหา"
+        subtitle="Filter แผนก / ประเภท / วันที่ + สรุปรายสัปดาห์ รายเดือน รายปี"
+      />
+      <div className="flex-1 space-y-6 p-6">
+        <RepairRequestsReport requests={rows} departments={departmentOptions} />
+      </div>
+    </div>
+  );
+}

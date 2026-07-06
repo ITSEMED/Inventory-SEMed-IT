@@ -1,0 +1,246 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Loader2, Monitor, Printer, Network, Camera, Server, FileEdit, Plus } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { createPmSchedule } from "@/lib/actions/pm";
+import type { EmployeeOption, PmDeviceTypeValue } from "./pm-dashboard";
+
+const DEVICE_TYPES: { value: PmDeviceTypeValue; label: string; icon: typeof Monitor }[] = [
+  { value: "computer", label: "คอมพิวเตอร์", icon: Monitor },
+  { value: "printer", label: "เครื่องพิมพ์", icon: Printer },
+  { value: "network", label: "อุปกรณ์เครือข่าย", icon: Network },
+  { value: "cctv", label: "กล้อง CCTV", icon: Camera },
+  { value: "server", label: "เซิร์ฟเวอร์", icon: Server },
+  { value: "custom", label: "กำหนดเอง", icon: FileEdit },
+];
+
+const CHECKLIST_TEMPLATES: Record<PmDeviceTypeValue, string[]> = {
+  computer: ["แสกนไวรัส", "ทำความสะอาดเครื่อง", "ตรวจสอบพื้นที่ Disk", "อัพเดท Windows", "อัพเดท Software", "ตรวจสอบ Hardware", "สำรองข้อมูล"],
+  printer: ["ทำความสะอาดหัวพิมพ์", "ตรวจสอบระดับหมึก/โทนเนอร์", "ทำความสะอาดลูกกลิ้ง", "ตรวจสอบการทำงานเครือข่าย"],
+  network: ["ตรวจสอบสัญญาณ/Signal", "รีสตาร์ทอุปกรณ์", "ตรวจสอบ Firmware", "ตรวจสอบสาย LAN"],
+  cctv: ["ตรวจสอบการบันทึก", "ตรวจสอบพื้นที่จัดเก็บ", "ทำความสะอาดเลนส์กล้อง", "ตรวจสอบมุมกล้อง"],
+  server: ["ตรวจสอบ Log", "ตรวจสอบพื้นที่จัดเก็บ", "สำรองข้อมูล", "ตรวจสอบอุณหภูมิ/พัดลม", "อัพเดท Security Patch"],
+  custom: [],
+};
+
+export function AddPmModal({
+  open,
+  onOpenChange,
+  employees,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  employees: EmployeeOption[];
+}) {
+  const router = useRouter();
+  const [deviceType, setDeviceType] = useState<PmDeviceTypeValue>("computer");
+  const [checkedItems, setCheckedItems] = useState<Set<string>>(new Set(CHECKLIST_TEMPLATES.computer));
+  const [customItems, setCustomItems] = useState<string[]>([]);
+  const [customInput, setCustomInput] = useState("");
+  const [deviceName, setDeviceName] = useState("");
+  const [location, setLocation] = useState("");
+  const [assignedToId, setAssignedToId] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [notes, setNotes] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const templateItems = CHECKLIST_TEMPLATES[deviceType];
+  const allItems = useMemo(() => [...templateItems, ...customItems], [templateItems, customItems]);
+  const selectedCount = allItems.filter((i) => checkedItems.has(i)).length;
+
+  function resetForm() {
+    setDeviceType("computer");
+    setCheckedItems(new Set(CHECKLIST_TEMPLATES.computer));
+    setCustomItems([]);
+    setCustomInput("");
+    setDeviceName("");
+    setLocation("");
+    setAssignedToId("");
+    setDueDate("");
+    setNotes("");
+  }
+
+  function handleSelectDeviceType(type: PmDeviceTypeValue) {
+    setDeviceType(type);
+    setCheckedItems(new Set(CHECKLIST_TEMPLATES[type]));
+    setCustomItems([]);
+  }
+
+  function toggleItem(item: string) {
+    setCheckedItems((prev) => {
+      const next = new Set(prev);
+      if (next.has(item)) next.delete(item);
+      else next.add(item);
+      return next;
+    });
+  }
+
+  function addCustomItem() {
+    const label = customInput.trim();
+    if (!label) return;
+    setCustomItems((prev) => [...prev, label]);
+    setCheckedItems((prev) => new Set(prev).add(label));
+    setCustomInput("");
+  }
+
+  async function handleSubmit() {
+    if (!deviceName.trim()) return toast.error("กรุณาระบุชื่ออุปกรณ์/พื้นที่");
+    if (!assignedToId) return toast.error("กรุณาเลือกผู้รับผิดชอบ");
+    if (!dueDate) return toast.error("กรุณาระบุวันที่กำหนด PM");
+    const checklistLabels = allItems.filter((i) => checkedItems.has(i));
+    if (checklistLabels.length === 0) return toast.error("กรุณาเลือกอย่างน้อย 1 รายการ");
+
+    setSubmitting(true);
+    const r = await createPmSchedule({
+      deviceType,
+      deviceName,
+      location: location || null,
+      assignedToId: Number(assignedToId),
+      dueDate,
+      notes: notes || null,
+      checklistLabels,
+    });
+    setSubmitting(false);
+
+    if (r.success) {
+      toast.success("สร้างแผน PM สำเร็จ");
+      resetForm();
+      onOpenChange(false);
+      router.refresh();
+    } else {
+      toast.error(r.error ?? "สร้างแผนไม่สำเร็จ");
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        onOpenChange(v);
+        if (!v) resetForm();
+      }}
+    >
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>เพิ่มแผน PM</DialogTitle>
+          <DialogDescription>กำหนดตารางบำรุงรักษาเชิงป้องกันสำหรับอุปกรณ์</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div>
+            <Label className="mb-2 block text-xs">ประเภทอุปกรณ์</Label>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {DEVICE_TYPES.map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => handleSelectDeviceType(value)}
+                  className={cn(
+                    "flex flex-col items-center gap-1.5 rounded-xl border p-3 text-center transition-all",
+                    deviceType === value ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground"
+                  )}
+                >
+                  <Icon className="h-5 w-5" />
+                  <span className="text-[10px] leading-tight">{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <Label className="mb-2 block text-xs">รายการตรวจสอบ (Checklist)</Label>
+            <div className="space-y-1.5 rounded-xl border border-border p-3">
+              {allItems.length === 0 && <p className="text-xs text-muted-foreground">ไม่มีรายการเทมเพลต — เพิ่มรายการเองด้านล่าง</p>}
+              {allItems.map((item) => (
+                <label key={item} className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={checkedItems.has(item)}
+                    onChange={() => toggleItem(item)}
+                    className="h-4 w-4 rounded border-border accent-primary"
+                  />
+                  <span className="text-foreground">{item}</span>
+                </label>
+              ))}
+              <div className="flex gap-2 pt-1">
+                <Input
+                  value={customInput}
+                  onChange={(e) => setCustomInput(e.target.value)}
+                  placeholder="เพิ่มรายการเอง..."
+                  className="h-8 text-xs"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addCustomItem();
+                    }
+                  }}
+                />
+                <Button type="button" size="sm" variant="outline" onClick={addCustomItem}>
+                  <Plus className="h-3.5 w-3.5" /> เพิ่ม
+                </Button>
+              </div>
+            </div>
+            <p className={cn("mt-1.5 text-[11px]", selectedCount === 0 ? "text-red-500" : "text-muted-foreground")}>
+              {selectedCount === 0 ? "กรุณาเลือกอย่างน้อย 1 รายการ" : `สรุป: เลือก ${selectedCount} รายการงาน`}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Label className="mb-1 block text-xs">ชื่ออุปกรณ์/พื้นที่ *</Label>
+              <Input value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder="เช่น คอมพิวเตอร์ห้องบัญชี" />
+            </div>
+            <div>
+              <Label className="mb-1 block text-xs">สถานที่</Label>
+              <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="เช่น อาคาร 111 ชั้น 2" />
+            </div>
+            <div>
+              <Label className="mb-1 block text-xs">ผู้รับผิดชอบ *</Label>
+              <Select value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}>
+                <option value="">-- เลือกผู้รับผิดชอบ --</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.fullName}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label className="mb-1 block text-xs">วันที่กำหนด PM *</Label>
+              <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <Label className="mb-1 block text-xs">หมายเหตุ</Label>
+              <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" />
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            ยกเลิก
+          </Button>
+          <Button disabled={submitting || selectedCount === 0} onClick={handleSubmit}>
+            {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึกแผน PM
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

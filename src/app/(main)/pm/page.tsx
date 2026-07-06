@@ -1,35 +1,49 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
-import { PmTable, type PmRow } from "@/components/pm/pm-table";
+import { PmDashboard, type PmScheduleRow, type EmployeeOption } from "./pm-dashboard";
 
 export const dynamic = "force-dynamic";
 
 export default async function PmPage() {
-  const assets = await prisma.asset.findMany({
-    where: { status: { notIn: ["retired", "lost"] } },
-    include: { category: { select: { nameTh: true, code: true } }, inspections: { select: { fiscalYear: true } } },
-    orderBy: { assetId: "asc" },
-  });
+  const [schedules, employees] = await Promise.all([
+    prisma.pmSchedule.findMany({
+      include: { assignedTo: true, checklistItems: { orderBy: { sortOrder: "asc" } }, asset: true },
+      orderBy: { dueDate: "desc" },
+    }),
+    prisma.employee.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" } }),
+  ]);
 
-  const rows: PmRow[] = assets.map((a) => ({
-    id: a.id,
-    assetId: a.assetId,
-    deviceName: a.deviceName,
-    brand: a.brand,
-    categoryName: a.category.nameTh,
-    categoryCode: a.category.code,
-    location: a.location,
-    inspectedYears: a.inspections.map((i) => i.fiscalYear),
+  const rows: PmScheduleRow[] = schedules.map((s) => ({
+    id: s.id,
+    pmNo: s.pmNo,
+    deviceType: s.deviceType,
+    deviceName: s.deviceName,
+    location: s.location,
+    assignedToId: s.assignedToId,
+    assignedToName: s.assignedTo?.fullName ?? null,
+    dueDate: s.dueDate.toISOString(),
+    completedDate: s.completedDate ? s.completedDate.toISOString() : null,
+    status: s.status,
+    notes: s.notes,
+    checklistItems: s.checklistItems.map((c) => ({ id: c.id, label: c.label, checked: c.checked, sortOrder: c.sortOrder })),
   }));
 
-  const nowBE = new Date().getFullYear() + 543;
-  const years = [nowBE, nowBE - 1, nowBE - 2, nowBE - 3];
+  const employeeOptions: EmployeeOption[] = employees.map((e) => ({ id: e.id, fullName: e.fullName }));
+
+  const total = rows.length;
+  const completed = rows.filter((r) => r.status === "done").length;
+  const pending = total - completed;
+  const completionRate = total ? Math.round((completed / total) * 100) : 0;
 
   return (
     <div className="flex flex-col">
-      <TopBar title="ตรวจเช็คประจำปี (PM)" subtitle={`${rows.length} อุปกรณ์ · บันทึกผลตรวจรายปี`} />
+      <TopBar title="แผนงานบำรุงรักษา (PM)" subtitle="จัดการและติดตามแผน Preventive Maintenance" />
       <div className="flex-1 p-6">
-        <PmTable rows={rows} years={years} />
+        <PmDashboard
+          schedules={rows}
+          employees={employeeOptions}
+          stats={{ total, completed, pending, completionRate }}
+        />
       </div>
     </div>
   );

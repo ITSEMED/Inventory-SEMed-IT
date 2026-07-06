@@ -1,0 +1,26 @@
+export const dynamic = "force-dynamic";
+
+import { TopBar } from "@/components/layout/topbar";
+import { prisma } from "@/lib/prisma";
+import { SiteCoordsForm } from "./site-coords-form";
+
+export default async function SettingsSitesPage() {
+  const sites = await prisma.site.findMany({ orderBy: { code: "asc" } });
+
+  return (
+    <div className="flex flex-col">
+      <TopBar title="จัดการสาขา/พิกัด GPS" subtitle="แก้ไขพิกัดที่ตั้งอาคารสำหรับแผนที่" />
+      <div className="flex-1 p-6">
+        <SiteCoordsForm
+          sites={sites.map((s) => ({
+            id: s.id,
+            code: s.code,
+            name: s.name,
+            latitude: s.latitude,
+            longitude: s.longitude,
+          }))}
+        />
+      </div>
+    </div>
+  );
+}

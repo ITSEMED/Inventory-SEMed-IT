@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getOperator } from "./_session";
+import { getOperator, requireStaff } from "./_session";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -22,6 +22,7 @@ export async function createStockItem(input: {
   location?: string | null;
   unitPrice?: number | null;
   initialQty?: number;
+  canConvertToAsset?: boolean;
 }): Promise<ActionResult & { id?: number }> {
   try {
     if (!input.name?.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
@@ -37,6 +38,7 @@ export async function createStockItem(input: {
           location: input.location || null,
           unitPrice: input.unitPrice ?? null,
           onHand: input.initialQty && input.initialQty > 0 ? input.initialQty : 0,
+          canConvertToAsset: input.canConvertToAsset ?? false,
         },
       });
       if (input.initialQty && input.initialQty > 0) {
@@ -62,7 +64,7 @@ export async function createStockItem(input: {
 
 export async function updateStockItem(input: {
   id: number;
-  data: { name?: string; sku?: string | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean };
+  data: { name?: string; sku?: string | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
 }): Promise<ActionResult> {
   try {
     await prisma.stockItem.update({ where: { id: input.id }, data: input.data });
@@ -91,6 +93,171 @@ export async function issueStock(input: {
   documentNo?: string | null; txnDate?: string | null; note?: string | null;
 }): Promise<ActionResult> {
   return moveStock({ ...input, txnType: "issue", delta: -Math.abs(input.quantity) });
+}
+
+// ─── เบิกของที่ "canConvertToAsset" (เช่น แฟลชไดร์ฟ) — 2 เส้นทางตามปลายทาง ─────────
+
+/**
+ * เบิกให้ลูกค้า — ของสิ้นเปลืองจริง ออกจากบริษัทถาวร ไม่มี Asset ID
+ * เก็บ recipientOrg + dataCategory ไว้เป็น log การเปิดเผยข้อมูล (PDPA)
+ */
+export async function issueStockToCustomer(input: {
+  stockItemId: number;
+  quantity: number;
+  recipientOrg: string;
+  dataCategory?: string | null;
+  employeeId?: number | null; // ผู้ดำเนินการส่งมอบภายใน
+  approvedById?: number | null; // ผู้อนุมัติ
+  documentNo?: string | null;
+  txnDate?: string | null;
+  note?: string | null;
+}): Promise<ActionResult> {
+  try {
+    if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
+    if (!input.recipientOrg?.trim()) return { ok: false, error: "ต้องระบุชื่อบริษัท/ลูกค้าที่รับ" };
+    await requireStaff();
+    const { email } = await getOperator();
+    await prisma.$transaction(async (tx) => {
+      const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
+      const newOnHand = item.onHand - input.quantity;
+      if (newOnHand < 0) throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
+      await tx.stockItem.update({ where: { id: item.id }, data: { onHand: newOnHand } });
+      await tx.stockTransaction.create({
+        data: {
+          stockItemId: item.id,
+          txnType: "issue",
+          quantity: input.quantity,
+          balanceAfter: newOnHand,
+          employeeId: input.employeeId ?? null,
+          performedByEmail: email,
+          documentNo: input.documentNo ?? null,
+          txnDate: input.txnDate ? new Date(input.txnDate) : new Date(),
+          note: input.note ?? null,
+          issueType: "customer",
+          recipientOrg: input.recipientOrg.trim(),
+          dataCategory: input.dataCategory || null,
+          approvedBy: input.approvedById ?? null,
+        },
+      });
+    });
+    await syncLowStockAlert(input.stockItemId);
+    revalidateStock(input.stockItemId);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * เบิกใช้ในองค์กร — แปลงเป็น Asset จริง (auto-gen asset_id ต่อจากเลขเดิมในหมวด 04)
+ * ยังอยู่ในบริษัท ใช้ซ้ำ/คืน/ยืมต่อได้ ต้องมี lifecycle เหมือนอุปกรณ์อื่น
+ */
+export async function issueStockToInternal(input: {
+  stockItemId: number;
+  employeeId: number;
+  departmentId?: number | null;
+  siteId?: number | null;
+  documentNo?: string | null;
+  txnDate?: string | null;
+  note?: string | null;
+}): Promise<ActionResult & { createdAssetId?: string }> {
+  try {
+    if (!input.employeeId) return { ok: false, error: "ต้องระบุผู้เบิก" };
+    await requireStaff();
+    const { email } = await getOperator();
+
+    const newAssetId = await prisma.$transaction(async (tx) => {
+      const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
+      if (!item.canConvertToAsset) throw new Error("รายการนี้ไม่ได้ตั้งค่าให้แปลงเป็น Asset ได้");
+      const newOnHand = item.onHand - 1;
+      if (newOnHand < 0) throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
+
+      const category = await tx.assetCategory.findUnique({ where: { code: "04" } });
+      if (!category) throw new Error("ไม่พบหมวดอุปกรณ์เสริม (04)");
+
+      // สร้าง asset_id ถัดไปในหมวดนี้: prefix = category code ตัด 0 นำหน้า (04 → "4")
+      const prefix = String(parseInt(category.code, 10));
+      const existing = await tx.asset.findMany({
+        where: { categoryId: category.id },
+        select: { assetId: true },
+      });
+      let maxSeq = 0;
+      for (const a of existing) {
+        if (a.assetId.startsWith(prefix)) {
+          const seq = parseInt(a.assetId.slice(prefix.length), 10);
+          if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+        }
+      }
+      const newAssetId = `${prefix}${maxSeq + 1}`;
+
+      await tx.stockItem.update({ where: { id: item.id }, data: { onHand: newOnHand } });
+
+      const asset = await tx.asset.create({
+        data: {
+          assetId: newAssetId,
+          categoryId: category.id,
+          deviceName: item.name,
+          departmentId: input.departmentId ?? null,
+          siteId: input.siteId ?? item.siteId ?? null,
+          assignedTo: input.employeeId,
+          assignedDate: input.txnDate ? new Date(input.txnDate) : new Date(),
+          dateAdded: input.txnDate ? new Date(input.txnDate) : new Date(),
+          purchasePrice: item.unitPrice,
+          status: "active",
+          remark: `แปลงจากคลังวัสดุสิ้นเปลือง (${item.name})`,
+        },
+      });
+
+      await tx.assetMovement.create({
+        data: {
+          assetId: asset.id,
+          movementType: "receive",
+          movementDate: new Date(),
+          performedByEmail: email,
+          notes: "เพิ่มอุปกรณ์เข้าระบบ (แปลงจากคลังวัสดุสิ้นเปลือง)",
+        },
+      });
+      await tx.assetMovement.create({
+        data: {
+          assetId: asset.id,
+          movementType: "assign",
+          toEmployeeId: input.employeeId,
+          toDepartmentId: input.departmentId ?? null,
+          movementDate: input.txnDate ? new Date(input.txnDate) : new Date(),
+          performedByEmail: email,
+          documentNo: input.documentNo ?? null,
+          notes: input.note ?? "เบิกใช้ในองค์กร",
+        },
+      });
+
+      await tx.stockTransaction.create({
+        data: {
+          stockItemId: item.id,
+          txnType: "issue",
+          quantity: 1,
+          balanceAfter: newOnHand,
+          employeeId: input.employeeId,
+          departmentId: input.departmentId ?? null,
+          performedByEmail: email,
+          documentNo: input.documentNo ?? null,
+          txnDate: input.txnDate ? new Date(input.txnDate) : new Date(),
+          note: input.note ?? null,
+          issueType: "internal",
+          createdAssetId: asset.id,
+          siteId: input.siteId ?? null,
+        },
+      });
+
+      return newAssetId;
+    });
+
+    await syncLowStockAlert(input.stockItemId);
+    revalidateStock(input.stockItemId);
+    revalidatePath(`/assets/item/${newAssetId}`);
+    return { ok: true, createdAssetId: newAssetId };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
 }
 
 /** Set an absolute on-hand count; logs the signed delta. */

@@ -3,7 +3,11 @@ import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
 import { BarReport } from "@/components/reports/report-charts";
 import { PeriodReport, type PeriodEvent } from "@/components/reports/period-report";
+import { DepreciationSummary } from "@/components/reports/depreciation-summary";
+import { BudgetForecastChart } from "@/components/reports/budget-forecast-chart";
+import { AssetDepreciationTable, type DepreciationRow } from "@/components/reports/asset-depreciation-table";
 import { formatCurrency } from "@/lib/utils";
+import { calcNBV, getUsefulLife, forecastBudget } from "@/lib/utils/depreciation";
 import { Wallet, Package, Wrench, TrendingUp } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -97,35 +101,144 @@ export default async function ReportsPage() {
   ];
   const years = [...new Set(events.map((e) => e.y))].sort((a, b) => b - a);
 
+  // ── Depreciation data ──
+  const depAssets = await prisma.asset.findMany({
+    where: {
+      purchasePrice: { not: null },
+      dateAdded: { not: null },
+      status: { in: ["active", "spare"] },
+    },
+    include: { category: true },
+  });
+
+  const depRows: DepreciationRow[] = [];
+  let totalNBV = 0;
+  let refreshCount = 0;
+  let warnCount = 0;
+
+  const nbvByCategory = new Map<string, { count: number; nbv: number }>();
+
+  for (const a of depAssets) {
+    const price = Number(a.purchasePrice!);
+    const date = a.dateAdded!;
+    const catCode = a.category.code;
+    const usefulLife = getUsefulLife(catCode, a.itemType);
+    const result = calcNBV(price, date, usefulLife);
+
+    totalNBV += result.nbv;
+    if (result.status === "refresh") refreshCount++;
+    if (result.status === "warn") warnCount++;
+
+    const catNameStr = a.category.nameTh;
+    const prev = nbvByCategory.get(catNameStr) ?? { count: 0, nbv: 0 };
+    nbvByCategory.set(catNameStr, { count: prev.count + 1, nbv: prev.nbv + result.nbv });
+
+    depRows.push({
+      assetId: a.assetId,
+      deviceName: a.deviceName,
+      categoryName: catNameStr,
+      brand: a.brand,
+      purchasePrice: price,
+      dateAdded: date,
+      nbv: result.nbv,
+      lifeRatio: result.lifeRatio,
+      status: result.status,
+    });
+  }
+
+  const byCategory = [...nbvByCategory.entries()]
+    .map(([name, v]) => ({ name, count: v.count, nbv: v.nbv }))
+    .sort((a, b) => b.nbv - a.nbv);
+
+  const forecastInput = depAssets.map((a) => ({
+    purchasePrice: Number(a.purchasePrice!),
+    dateAdded: a.dateAdded!,
+    categoryCode: a.category.code,
+    itemType: a.itemType,
+  }));
+  const forecast = forecastBudget(forecastInput, 3);
+  const forecastChartData = forecast.map((f) => ({ year: f.year, cost: f.totalRefreshCost }));
+
   return (
     <div className="flex flex-col">
-      <TopBar title="รายงานผู้บริหาร" subtitle="สรุปค่าใช้จ่ายและสถิติการใช้อุปกรณ์" />
-      <div className="flex-1 space-y-6 p-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat icon={Wallet} label="มูลค่าทรัพย์สินรวม" value={formatCurrency(totalValue)} sub={`${assets.length} ชิ้น`} />
-          <Stat icon={Wrench} label="ค่าซ่อม/เคลมสะสม" value={formatCurrency(repairCost)} sub={`${repairCount} ใบงาน`} />
-          <Stat icon={Package} label="หมวดที่เบิกมากสุด" value={topIssuedCategory[0]?.name ?? "-"} sub={topIssuedCategory[0] ? `${topIssuedCategory[0].value} ครั้ง` : ""} />
-          <Stat icon={TrendingUp} label="ของสิ้นเปลืองเบิกมากสุด" value={topIssuedStock[0]?.name ?? "-"} sub={topIssuedStock[0] ? `${topIssuedStock[0].value} หน่วย` : ""} />
-        </div>
+      <TopBar title="รายงานค่าเสื่อมราคา" subtitle="Depreciation & Budget Forecasting" />
+      <div className="flex-1 space-y-8 p-6">
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        {/* ── Executive summary ── */}
+        <section className="space-y-4">
+          <h2 className="font-manrope text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            สรุปภาพรวม
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat icon={Wallet} label="มูลค่าทรัพย์สินรวม" value={formatCurrency(totalValue)} sub={`${assets.length} ชิ้น`} />
+            <Stat icon={Wrench} label="ค่าซ่อม/เคลมสะสม" value={formatCurrency(repairCost)} sub={`${repairCount} ใบงาน`} />
+            <Stat icon={Package} label="หมวดที่เบิกมากสุด" value={topIssuedCategory[0]?.name ?? "-"} sub={topIssuedCategory[0] ? `${topIssuedCategory[0].value} ครั้ง` : ""} />
+            <Stat icon={TrendingUp} label="ของสิ้นเปลืองเบิกมากสุด" value={topIssuedStock[0]?.name ?? "-"} sub={topIssuedStock[0] ? `${topIssuedStock[0].value} หน่วย` : ""} />
+          </div>
+        </section>
+
+        {/* ── Depreciation summary ── */}
+        <section className="space-y-4">
+          <h2 className="font-manrope text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            ค่าเสื่อมราคา (Depreciation)
+          </h2>
+          <DepreciationSummary
+            totalNBV={totalNBV}
+            refreshCount={refreshCount}
+            warnCount={warnCount}
+            totalAssets={depAssets.length}
+            byCategory={byCategory}
+          />
+        </section>
+
+        {/* ── Budget forecast ── */}
+        <section className="space-y-4">
+          <h2 className="font-manrope text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            พยากรณ์งบประมาณจัดซื้อทดแทน
+          </h2>
           <Card className="p-5">
-            <h2 className="mb-3 font-manrope text-sm font-semibold">ค่าใช้จ่ายแยกตามหมวด</h2>
-            <BarReport data={spendByCategory} colorful />
+            <p className="mb-1 font-manrope text-sm font-semibold text-foreground">
+              งบประมาณทดแทนอุปกรณ์ที่หมดอายุ (3 ปีข้างหน้า)
+            </p>
+            <p className="mb-4 text-[11px] text-muted-foreground">
+              คำนวณจากอุปกรณ์ที่จะครบอายุการใช้งานในแต่ละปี
+            </p>
+            <BudgetForecastChart data={forecastChartData} />
           </Card>
-          <Card className="p-5">
-            <h2 className="mb-3 font-manrope text-sm font-semibold">ค่าใช้จ่ายแยกตามปีที่ซื้อ</h2>
-            <BarReport data={spendByYear} />
-          </Card>
-          <Card className="p-5">
-            <h2 className="mb-3 font-manrope text-sm font-semibold">หมวดอุปกรณ์ที่เบิกมากที่สุด</h2>
-            <BarReport data={topIssuedCategory} colorful />
-          </Card>
-          <Card className="p-5">
-            <h2 className="mb-3 font-manrope text-sm font-semibold">ของสิ้นเปลืองที่เบิกมากที่สุด</h2>
-            {topIssuedStock.length ? <BarReport data={topIssuedStock} /> : <p className="py-8 text-center text-xs text-muted-foreground">ยังไม่มีการเบิกของสิ้นเปลือง</p>}
-          </Card>
-        </div>
+        </section>
+
+        {/* ── Detailed asset table ── */}
+        <section className="space-y-4">
+          <h2 className="font-manrope text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            รายละเอียดค่าเสื่อมรายชิ้น
+          </h2>
+          <AssetDepreciationTable assets={depRows} />
+        </section>
+
+        {/* ── Spend charts ── */}
+        <section className="space-y-4">
+          <h2 className="font-manrope text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            ค่าใช้จ่ายและสถิติ
+          </h2>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card className="p-5">
+              <h3 className="mb-3 font-manrope text-sm font-semibold">ค่าใช้จ่ายแยกตามหมวด</h3>
+              <BarReport data={spendByCategory} colorful />
+            </Card>
+            <Card className="p-5">
+              <h3 className="mb-3 font-manrope text-sm font-semibold">ค่าใช้จ่ายแยกตามปีที่ซื้อ</h3>
+              <BarReport data={spendByYear} />
+            </Card>
+            <Card className="p-5">
+              <h3 className="mb-3 font-manrope text-sm font-semibold">หมวดอุปกรณ์ที่เบิกมากที่สุด</h3>
+              <BarReport data={topIssuedCategory} colorful />
+            </Card>
+            <Card className="p-5">
+              <h3 className="mb-3 font-manrope text-sm font-semibold">ของสิ้นเปลืองที่เบิกมากที่สุด</h3>
+              {topIssuedStock.length ? <BarReport data={topIssuedStock} /> : <p className="py-8 text-center text-xs text-muted-foreground">ยังไม่มีการเบิกของสิ้นเปลือง</p>}
+            </Card>
+          </div>
+        </section>
 
         {years.length > 0 && <PeriodReport events={events} years={years} />}
       </div>

@@ -1,0 +1,331 @@
+"use client";
+
+import Link from "next/link";
+import { cn, formatDate, formatCurrency } from "@/lib/utils";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ShieldCheck, AlertTriangle, Printer, Download } from "lucide-react";
+
+export interface ComplianceRow {
+  id: number;
+  softwareName: string | null;
+  licenseType: string | null;
+  publisher: string | null;
+  version: string | null;
+  totalSeats: number | null;
+  usedSeats: number;
+  complianceStatus: "compliant" | "over-deployed" | "untracked";
+  expired: boolean;
+  daysToExpiry: number | null;
+  expiryDate: Date | null;
+  purchasePrice: number | null;
+  department: { id: number; name: string } | null;
+}
+
+export interface ComplianceSummary {
+  totalLicenses: number;
+  compliantCount: number;
+  overDeployedCount: number;
+  expiredCount: number;
+  untrackedCount: number;
+  trackableCount: number;
+  totalSeatsOwned: number;
+  totalSeatsUsed: number;
+  totalSpend: number;
+  overallCompliancePct: number;
+}
+
+function pctColor(pct: number): string {
+  if (pct >= 95) return "text-emerald-500";
+  if (pct >= 80) return "text-amber-500";
+  return "text-red-500";
+}
+
+function SeatBar({ used, total }: { used: number; total: number | null }) {
+  if (total == null) {
+    return <span className="text-[12px] text-muted-foreground">{used} / —</span>;
+  }
+  const pct = total > 0 ? (used / total) * 100 : 0;
+  const barColor =
+    pct >= 100 ? "bg-red-500" : pct >= 80 ? "bg-amber-500" : "bg-emerald-500";
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted print:border print:border-zinc-300">
+        <div className={cn("h-full rounded-full", barColor)} style={{ width: `${Math.min(pct, 100)}%` }} />
+      </div>
+      <span className="tabular-nums text-[12px] text-muted-foreground">
+        {used} / {total}
+      </span>
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  hint,
+  tone = "default",
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+  tone?: "default" | "emerald" | "red";
+}) {
+  const valueColor =
+    tone === "emerald" ? "text-emerald-500" : tone === "red" ? "text-red-500" : "text-foreground";
+  return (
+    <Card className="rounded-xl border border-border bg-card">
+      <CardContent className="p-4">
+        <p className="text-[11px] font-medium tracking-tight text-muted-foreground">{label}</p>
+        <p className={cn("mt-1 font-manrope text-2xl font-bold tabular-nums", valueColor)}>{value}</p>
+        {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ComplianceBadge({ row }: { row: ComplianceRow }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {row.complianceStatus === "compliant" && (
+        <Badge variant="active">Compliant</Badge>
+      )}
+      {row.complianceStatus === "over-deployed" && (
+        <Badge variant="destructive">เกินสิทธิ์</Badge>
+      )}
+      {row.complianceStatus === "untracked" && (
+        <Badge variant="retired">ไม่จำกัด/ไม่ระบุ</Badge>
+      )}
+      {row.expired && <Badge variant="destructive">หมดอายุ</Badge>}
+    </div>
+  );
+}
+
+export function ComplianceReport({
+  summary,
+  rows,
+}: {
+  summary: ComplianceSummary;
+  rows: ComplianceRow[];
+}) {
+  const printDate = formatDate(new Date());
+
+  const riskRows = rows.filter((r) => r.complianceStatus === "over-deployed" || r.expired);
+
+  function handleExportCsv() {
+    const headers = [
+      "Software",
+      "Publisher",
+      "Version",
+      "License Type",
+      "Used Seats",
+      "Total Seats",
+      "Department",
+      "Expiry Date",
+      "Compliance Status",
+      "Expired",
+      "Purchase Price",
+    ];
+    const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const lines = rows.map((r) =>
+      [
+        r.softwareName ?? "",
+        r.publisher ?? "",
+        r.version ?? "",
+        r.licenseType ?? "",
+        String(r.usedSeats),
+        r.totalSeats != null ? String(r.totalSeats) : "",
+        r.department?.name ?? "",
+        r.expiryDate ? new Date(r.expiryDate).toISOString().slice(0, 10) : "",
+        r.complianceStatus,
+        r.expired ? "YES" : "NO",
+        r.purchasePrice != null ? String(r.purchasePrice) : "",
+      ]
+        .map((c) => escape(c))
+        .join(",")
+    );
+    const csv = "﻿" + [headers.map(escape).join(","), ...lines].join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `compliance-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  if (summary.totalLicenses === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 px-4 py-24 text-center">
+        <ShieldCheck className="h-10 w-10 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูล Software License ในระบบ</p>
+        <Link
+          href="/software"
+          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          ไปที่หน้า Software Asset Management
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6 p-4 md:p-6">
+      {/* Print-only header */}
+      <div className="hidden print:block">
+        <h1 className="text-lg font-bold">บริษัท เซเมด จำกัด — รายงาน Software Compliance</h1>
+        <p className="text-sm">สำหรับตรวจสอบ Software Audit / ISO 9001</p>
+        <p className="text-sm">วันที่ออกรายงาน: {printDate}</p>
+        <hr className="my-3" />
+      </div>
+
+      {/* Export toolbar */}
+      <div className="flex items-center justify-between gap-2 print:hidden">
+        <p className="text-sm text-muted-foreground">
+          ออกรายงาน ณ วันที่ {printDate}
+        </p>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Printer /> พิมพ์รายงาน
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportCsv}>
+            <Download /> ส่งออก CSV
+          </Button>
+        </div>
+      </div>
+
+      {/* Scorecard */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_1fr]">
+        <Card className="rounded-xl border border-border bg-card">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">คะแนน Compliance โดยรวม</CardTitle>
+          </CardHeader>
+          <CardContent className="flex items-center gap-4">
+            <div className="flex flex-col">
+              <span
+                className={cn(
+                  "font-manrope text-5xl font-bold tabular-nums",
+                  pctColor(summary.overallCompliancePct)
+                )}
+              >
+                {summary.overallCompliancePct}%
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                {summary.compliantCount} / {summary.trackableCount} license ที่ตรวจสอบได้
+              </span>
+            </div>
+            <ShieldCheck className={cn("ml-auto h-10 w-10", pctColor(summary.overallCompliancePct))} />
+          </CardContent>
+        </Card>
+
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+          <StatCard label="License ทั้งหมด" value={summary.totalLicenses} />
+          <StatCard label="Compliant" value={summary.compliantCount} tone="emerald" />
+          <StatCard
+            label="เกินสิทธิ์"
+            value={summary.overDeployedCount}
+            tone={summary.overDeployedCount > 0 ? "red" : "default"}
+            hint="Compliance Risk"
+          />
+          <StatCard
+            label="หมดอายุ"
+            value={summary.expiredCount}
+            tone={summary.expiredCount > 0 ? "red" : "default"}
+          />
+          <StatCard
+            label="Seats ที่ใช้ / มีสิทธิ์"
+            value={`${summary.totalSeatsUsed} / ${summary.totalSeatsOwned}`}
+          />
+          <StatCard label="มูลค่ารวม License" value={formatCurrency(summary.totalSpend)} />
+        </div>
+      </div>
+
+      {/* Risk alerts */}
+      {riskRows.length > 0 && (
+        <Card className="rounded-xl border border-red-500/30 bg-red-500/[0.06]">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm text-red-500">
+              <AlertTriangle className="h-4 w-4" /> พบความเสี่ยงด้าน Compliance ({riskRows.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            {riskRows.map((r) => (
+              <div
+                key={r.id}
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-red-500/20 bg-background/40 px-3 py-2 text-sm"
+              >
+                <AlertTriangle className="h-4 w-4 shrink-0 text-red-500" />
+                <span className="font-medium text-foreground">{r.softwareName ?? "—"}</span>
+                {r.complianceStatus === "over-deployed" && (
+                  <span className="text-red-500">
+                    ติดตั้ง {r.usedSeats} เกินสิทธิ์ {r.totalSeats}
+                  </span>
+                )}
+                {r.expired && (
+                  <span className="text-amber-500">
+                    หมดอายุแล้ว ({formatDate(r.expiryDate)})
+                  </span>
+                )}
+                {r.department && (
+                  <span className="text-muted-foreground">· {r.department.name}</span>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Full compliance table */}
+      <Card className="rounded-xl border border-border bg-card">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">ตารางรายละเอียด Compliance</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <th className="px-4 py-2 font-medium">Software</th>
+                  <th className="px-4 py-2 font-medium">Publisher</th>
+                  <th className="px-4 py-2 font-medium">Version</th>
+                  <th className="px-4 py-2 font-medium">สิทธิ์ (used/total)</th>
+                  <th className="px-4 py-2 font-medium">แผนก</th>
+                  <th className="px-4 py-2 font-medium">วันหมดอายุ</th>
+                  <th className="px-4 py-2 font-medium">สถานะ Compliance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr
+                    key={r.id}
+                    className={cn(
+                      "border-b border-border/60 last:border-0",
+                      (r.complianceStatus === "over-deployed" || r.expired) && "bg-red-500/[0.04]"
+                    )}
+                  >
+                    <td className="px-4 py-2 font-medium text-foreground">{r.softwareName ?? "—"}</td>
+                    <td className="px-4 py-2 text-muted-foreground">{r.publisher ?? "—"}</td>
+                    <td className="px-4 py-2 text-muted-foreground">{r.version ?? "—"}</td>
+                    <td className="px-4 py-2">
+                      <SeatBar used={r.usedSeats} total={r.totalSeats} />
+                    </td>
+                    <td className="px-4 py-2 text-muted-foreground">{r.department?.name ?? "—"}</td>
+                    <td className={cn("px-4 py-2", r.expired ? "text-red-500" : "text-muted-foreground")}>
+                      {formatDate(r.expiryDate)}
+                    </td>
+                    <td className="px-4 py-2">
+                      <ComplianceBadge row={r} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

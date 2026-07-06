@@ -18,10 +18,13 @@ export type StockRow = {
   reorderLevel: number;
   location: string | null;
   unitPrice: number | null;
+  canConvertToAsset: boolean;
 };
 
 type Dept = { id: number; name: string };
 type Category = { id: number; code: string; nameTh: string };
+type Emp = { id: number; fullName: string; department: string | null };
+type SiteOpt = { id: number; code: string; name: string };
 
 function stockStatus(r: StockRow): "out" | "low" | "ok" {
   if (r.onHand <= 0) return "out";
@@ -33,10 +36,14 @@ export function StockTable({
   data,
   departments,
   categories,
+  employees,
+  sites,
 }: {
   data: StockRow[];
   departments: Dept[];
   categories: Category[];
+  employees: Emp[];
+  sites: SiteOpt[];
 }) {
   const router = useRouter();
 
@@ -110,7 +117,17 @@ export function StockTable({
       label: "",
       thClassName: "text-right",
       className: "text-right",
-      render: (r) => <StockRowActions stockItemId={r.id} unit={r.unit} onHand={r.onHand} departments={departments} />,
+      render: (r) => (
+        <StockRowActions
+          stockItemId={r.id}
+          unit={r.unit}
+          onHand={r.onHand}
+          departments={departments}
+          canConvertToAsset={r.canConvertToAsset}
+          employees={employees}
+          sites={sites}
+        />
+      ),
     },
   ];
 

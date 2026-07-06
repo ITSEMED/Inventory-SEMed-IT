@@ -1,0 +1,134 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireStaff } from "./_session";
+import { logAudit } from "./audit";
+
+type ActionResult = { success: boolean; error?: string };
+
+/** บันทึกการเปลี่ยนแบตเตอรี่ UPS + อัปเดตสรุปล่าสุดใน AssetUpsDetail (ทำใน transaction เดียวกัน) */
+export async function addBatteryReplacement(input: {
+  assetId: number; // Asset.id (numeric PK)
+  replacedDate: string;
+  batteryBrand?: string | null;
+  batterySerialNo?: string | null;
+  price?: number | null;
+  vendorId?: number | null;
+  performedBy?: number | null;
+  nextDueDate?: string | null;
+  notes?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const { email } = await requireStaff();
+
+    const replacedDate = new Date(input.replacedDate);
+    if (Number.isNaN(replacedDate.getTime())) {
+      return { success: false, error: "วันที่เปลี่ยนแบตไม่ถูกต้อง" };
+    }
+
+    // Default next due date = replacedDate + 2 years, if not explicitly provided
+    let nextDueDate: Date;
+    if (input.nextDueDate) {
+      nextDueDate = new Date(input.nextDueDate);
+      if (Number.isNaN(nextDueDate.getTime())) {
+        return { success: false, error: "วันครบกำหนดครั้งถัดไปไม่ถูกต้อง" };
+      }
+    } else {
+      nextDueDate = new Date(replacedDate);
+      nextDueDate.setFullYear(nextDueDate.getFullYear() + 2);
+    }
+
+    const existing = await prisma.assetUpsDetail.findUnique({ where: { assetId: input.assetId } });
+
+    await prisma.$transaction([
+      prisma.upsBatteryReplacement.create({
+        data: {
+          assetId: input.assetId,
+          replacedDate,
+          batteryBrand: input.batteryBrand ?? null,
+          batterySerialNo: input.batterySerialNo ?? null,
+          price: input.price ?? null,
+          vendorId: input.vendorId ?? null,
+          performedBy: input.performedBy ?? null,
+          nextDueDate,
+          notes: input.notes ?? null,
+        },
+      }),
+      prisma.assetUpsDetail.upsert({
+        where: { assetId: input.assetId },
+        create: {
+          assetId: input.assetId,
+          batterySerialNo: input.batterySerialNo ?? null,
+          batteryReplacementCount: 1,
+          lastBatteryChangeDate: replacedDate,
+          nextBatteryChangeDate: nextDueDate,
+        },
+        update: {
+          batterySerialNo: input.batterySerialNo ?? existing?.batterySerialNo ?? null,
+          batteryReplacementCount: { increment: 1 },
+          lastBatteryChangeDate: replacedDate,
+          nextBatteryChangeDate: nextDueDate,
+        },
+      }),
+    ]);
+
+    await logAudit({
+      entity: "asset",
+      entityId: input.assetId,
+      action: "update",
+      byEmail: email,
+      summary: `บันทึกเปลี่ยนแบต UPS วันที่ ${input.replacedDate}`,
+    });
+
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * ลบประวัติการเปลี่ยนแบต 1 รายการ (เช่น บันทึกผิด/ซ้ำ)
+ *
+ * NOTE: เพื่อความถูกต้องสมบูรณ์ ควร recompute lastBatteryChangeDate /
+ * nextBatteryChangeDate / batteryReplacementCount ของ AssetUpsDetail ใหม่จาก
+ * ประวัติที่เหลือหลังลบ — ที่นี่เลือกทำแบบนั้น (derive จาก record ที่เหลือ,
+ * เรียงตาม replacedDate ล่าสุด) แทนการปล่อยให้ค่าสรุปเพี้ยนไปจากของจริง
+ */
+export async function deleteBatteryReplacement(id: number, assetId: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireStaff();
+
+    await prisma.upsBatteryReplacement.delete({ where: { id } });
+
+    const remaining = await prisma.upsBatteryReplacement.findMany({
+      where: { assetId },
+      orderBy: { replacedDate: "desc" },
+    });
+
+    const latest = remaining[0];
+    await prisma.assetUpsDetail.update({
+      where: { assetId },
+      data: {
+        batteryReplacementCount: remaining.length,
+        lastBatteryChangeDate: latest?.replacedDate ?? null,
+        nextBatteryChangeDate: latest?.nextDueDate ?? null,
+        batterySerialNo: latest?.batterySerialNo ?? null,
+      },
+    });
+
+    await logAudit({
+      entity: "asset",
+      entityId: assetId,
+      action: "delete",
+      byEmail: email,
+      summary: `ลบประวัติเปลี่ยนแบต UPS #${id}`,
+    });
+
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}

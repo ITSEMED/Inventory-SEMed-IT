@@ -8,6 +8,7 @@ import { StatusBadge, buildStatusFilters, statusConfig } from "./asset-table-sha
 import { AssetActions } from "./asset-actions";
 import { AddAssetDialog } from "./add-asset-dialog";
 import { AssetBulkActions } from "./asset-bulk-actions";
+import { ComputerCardGrid } from "./computer-card-grid";
 
 export type AssetRow = {
   id: number;
@@ -48,6 +49,8 @@ export type AssetRow = {
   deviceNumber?: number | null;
   label?: string | null;
   inspectedYears?: number[];
+  /** Signed Supabase Storage URL for the asset photo (card/grid view). */
+  photoUrl?: string | null;
 };
 
 type Dept = { id: number; name: string };
@@ -181,6 +184,7 @@ export function AssetListTable({
         <AssetBulkActions ids={rows.map((r) => r.id)} clear={clear} revalidatePath={revalidatePath} />
       )}
       toolbar={<AddAssetDialog categoryCode={categoryCode} departments={departments} />}
+      cardView={variant === "computer" ? (rows) => <ComputerCardGrid data={rows} /> : undefined}
     />
   );
 }

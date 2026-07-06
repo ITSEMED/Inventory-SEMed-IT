@@ -124,6 +124,33 @@ export default function LoginPage() {
               {loading ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ"}
             </button>
           </form>
+
+          {/* Divider */}
+          <div className="mt-6 flex items-center gap-3">
+            <div className="h-px flex-1 bg-border" />
+            <span className="text-[11px] tracking-wide text-muted-foreground">หรือ</span>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+
+          {/* Microsoft SSO */}
+          <div className="mt-4 space-y-2">
+            <a
+              href="/auth/sso"
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-muted/40 px-4 py-2.5 text-sm font-medium text-foreground transition-all hover:bg-muted/80"
+            >
+              {/* Microsoft logo — 4-square grid */}
+              <svg width="18" height="18" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <rect x="1" y="1" width="9" height="9" fill="#F25022" />
+                <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
+                <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
+                <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
+              </svg>
+              เข้าสู่ระบบด้วย Microsoft 365
+            </a>
+            <p className="text-center text-[11px] text-muted-foreground">
+              ต้องการ Microsoft Entra ID ที่ตั้งค่าใน Supabase ก่อน
+            </p>
+          </div>
         </div>
 
         {/* Footer */}

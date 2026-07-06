@@ -1,0 +1,21 @@
+import { TopBar } from "@/components/layout/topbar";
+import { listBackups, getCategoryBreakdown } from "@/lib/backup";
+import { BackupManager } from "./backup-manager";
+
+export const dynamic = "force-dynamic";
+
+export default async function BackupPage() {
+  const [backups, categoryBreakdown] = await Promise.all([
+    listBackups(),
+    getCategoryBreakdown(),
+  ]);
+
+  return (
+    <div className="flex flex-col">
+      <TopBar title="สำรองข้อมูล (Backup)" subtitle="สำรองข้อมูลทั้งระบบด้วยตนเอง หรือดูประวัติ backup อัตโนมัติรายวัน" />
+      <div className="flex-1 p-6">
+        <BackupManager initialBackups={backups} categoryBreakdown={categoryBreakdown} />
+      </div>
+    </div>
+  );
+}

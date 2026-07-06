@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getSignedUrls } from "@/lib/media";
 import type { AssetRow } from "@/components/assets/asset-list-table";
 
 /** Fetch assets of a category, mapped to the client table row shape, + departments. */
@@ -27,6 +28,11 @@ export async function getCategoryAssets(code: string): Promise<{
     }),
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
+
+  // Batch-sign photo URLs (used by the card/grid view) so the list page
+  // doesn't need one storage round-trip per asset.
+  const photoPaths = assets.map((a) => a.imageUrl).filter((p): p is string => !!p);
+  const signedPhotos = await getSignedUrls(photoPaths);
 
   const rows: AssetRow[] = assets.map((a) => ({
     id: a.id,
@@ -67,6 +73,7 @@ export async function getCategoryAssets(code: string): Promise<{
     deviceNumber: a.networkDetails?.deviceNumber ?? null,
     label: a.networkDetails?.label ?? null,
     inspectedYears: a.inspections.map((i) => i.fiscalYear),
+    photoUrl: a.imageUrl ? signedPhotos[a.imageUrl] ?? null : null,
   }));
 
   const stats = {

@@ -1,0 +1,540 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import * as XLSX from "xlsx";
+import QRCode from "qrcode";
+import {
+  QrCode,
+  Printer,
+  Download,
+  FileSpreadsheet,
+  CheckSquare,
+  Square,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn, formatDate } from "@/lib/utils";
+
+export interface LabelAssetRow {
+  assetId: string;
+  deviceName: string;
+  brand: string;
+  series: string;
+  serialNo: string;
+  location: string;
+  status: string;
+  warrantyEnd: string;
+  purchasePrice: number | null;
+  category: string;
+  department: string;
+  assignedTo: string;
+  site: string;
+}
+
+type FieldKey =
+  | "assetId"
+  | "deviceName"
+  | "brand"
+  | "series"
+  | "serialNo"
+  | "location"
+  | "department"
+  | "assignedTo"
+  | "warrantyEnd";
+
+const FIELD_DEFS: { key: FieldKey; label: string; default: boolean }[] = [
+  { key: "assetId", label: "รหัส (Code)", default: true },
+  { key: "deviceName", label: "ชื่ออุปกรณ์", default: true },
+  { key: "brand", label: "ยี่ห้อ", default: false },
+  { key: "series", label: "รุ่น", default: false },
+  { key: "serialNo", label: "S/N", default: true },
+  { key: "location", label: "สถานที่ตั้ง", default: false },
+  { key: "department", label: "แผนก", default: true },
+  { key: "assignedTo", label: "ผู้ใช้งาน", default: false },
+  { key: "warrantyEnd", label: "วันหมดประกัน", default: false },
+];
+
+const DEFAULT_FIELDS: FieldKey[] = FIELD_DEFS.filter((f) => f.default).map(
+  (f) => f.key
+);
+
+function fieldValue(row: LabelAssetRow, key: FieldKey): string {
+  if (key === "warrantyEnd") return row.warrantyEnd ? formatDate(row.warrantyEnd) : "";
+  return row[key] ?? "";
+}
+
+interface Props {
+  rows: LabelAssetRow[];
+  categories: string[];
+}
+
+export function LabelGenerator({ rows, categories }: Props) {
+  const [category, setCategory] = useState<string>("");
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const [qrSize, setQrSize] = useState(80);
+  const [fontSize, setFontSize] = useState(9);
+  const [spacing, setSpacing] = useState(6);
+  const [columns, setColumns] = useState<2 | 3>(3);
+  const [fields, setFields] = useState<FieldKey[]>(DEFAULT_FIELDS);
+  const [includeLogo, setIncludeLogo] = useState(true);
+
+  const [qrDataUrls, setQrDataUrls] = useState<Record<string, string>>({});
+
+  const filteredRows = useMemo(() => {
+    return rows.filter((r) => {
+      if (category && r.category !== category) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        if (
+          !r.assetId.toLowerCase().includes(q) &&
+          !r.deviceName.toLowerCase().includes(q) &&
+          !r.serialNo.toLowerCase().includes(q)
+        )
+          return false;
+      }
+      return true;
+    });
+  }, [rows, category, search]);
+
+  const selectedRows = useMemo(
+    () => rows.filter((r) => selected.has(r.assetId)),
+    [rows, selected]
+  );
+
+  function toggleRow(assetId: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(assetId)) next.delete(assetId);
+      else next.add(assetId);
+      return next;
+    });
+  }
+
+  function selectAllFiltered() {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const r of filteredRows) next.add(r.assetId);
+      return next;
+    });
+  }
+
+  function clearAll() {
+    setSelected(new Set());
+  }
+
+  function toggleField(key: FieldKey) {
+    setFields((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  }
+
+  // ── Generate QR data URLs whenever selection changes ──
+  useEffect(() => {
+    let cancelled = false;
+    async function generate() {
+      const entries = await Promise.all(
+        selectedRows.map(async (r) => {
+          try {
+            const url = await QRCode.toDataURL(r.assetId, {
+              margin: 0,
+              width: 200,
+            });
+            return [r.assetId, url] as const;
+          } catch {
+            return [r.assetId, ""] as const;
+          }
+        })
+      );
+      if (!cancelled) {
+        setQrDataUrls(Object.fromEntries(entries));
+      }
+    }
+    generate();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRows]);
+
+  function fileStamp() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function exportRows(): Record<string, string>[] {
+    const activeFields = FIELD_DEFS.filter((f) => fields.includes(f.key));
+    return selectedRows.map((row) => {
+      const obj: Record<string, string> = {};
+      for (const f of activeFields) {
+        obj[f.label] = fieldValue(row, f.key);
+      }
+      return obj;
+    });
+  }
+
+  function triggerDownload(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  function exportExcel() {
+    if (selectedRows.length === 0) return;
+    const ws = XLSX.utils.json_to_sheet(exportRows());
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Labels");
+    XLSX.writeFile(wb, `labels-${fileStamp()}.xlsx`);
+  }
+
+  function exportCSV() {
+    if (selectedRows.length === 0) return;
+    const activeFields = FIELD_DEFS.filter((f) => fields.includes(f.key));
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const lines = [activeFields.map((f) => esc(f.label)).join(",")];
+    for (const row of selectedRows) {
+      lines.push(activeFields.map((f) => esc(fieldValue(row, f.key))).join(","));
+    }
+    const bom = "﻿";
+    const blob = new Blob([bom + lines.join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    triggerDownload(blob, `labels-${fileStamp()}.csv`);
+  }
+
+  const activeFieldDefs = FIELD_DEFS.filter((f) => fields.includes(f.key));
+
+  return (
+    <div className="flex-1 space-y-6 p-6">
+      <style>{`
+        @media print {
+          @page { size: A4; margin: 10mm; }
+          body { background: #fff !important; }
+        }
+      `}</style>
+
+      {/* ── Toolbar ── */}
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <p className="text-xs text-muted-foreground">
+          เลือกแล้ว{" "}
+          <span className="font-semibold text-foreground tabular-nums">
+            {selectedRows.length}
+          </span>{" "}
+          รายการ · ทั้งหมด{" "}
+          <span className="font-semibold text-foreground tabular-nums">
+            {rows.length}
+          </span>{" "}
+          รายการ
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={exportCSV}
+            disabled={selectedRows.length === 0}
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={exportExcel}
+            disabled={selectedRows.length === 0}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" /> Export Excel (สำหรับ
+            P-touch)
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => window.print()}
+            disabled={selectedRows.length === 0}
+          >
+            <Printer className="h-3.5 w-3.5" /> พิมพ์
+          </Button>
+        </div>
+      </div>
+      <p className="-mt-3 text-[11px] text-muted-foreground print:hidden">
+        หมายเหตุ: การพิมพ์จากเบราว์เซอร์เหมาะสำหรับพิมพ์ลงกระดาษ A4
+        ทั่วไป สำหรับเทปฉลาก Brother แนะนำใช้ปุ่ม Export Excel ด้านล่าง
+        เพื่อนำเข้า P-touch Editor ด้วยฟีเจอร์ Database/Mail Merge
+      </p>
+
+      <div className="grid gap-6 lg:grid-cols-[320px_1fr] print:hidden">
+        {/* ── Left panel: Asset selection ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">
+              เลือกอุปกรณ์ ({selectedRows.length} รายการ)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 pt-0">
+            <select
+              className="h-9 w-full rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              <option value="">ทุกประเภท</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="text"
+              placeholder="ค้นหา รหัส / ชื่อ / S/N..."
+              className="h-9 w-full rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={selectAllFiltered}
+              >
+                <CheckSquare className="h-3.5 w-3.5" /> เลือกทั้งหมด
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={clearAll}
+              >
+                <Square className="h-3.5 w-3.5" /> ยกเลิกทั้งหมด
+              </Button>
+            </div>
+
+            <div className="max-h-[420px] space-y-0.5 overflow-y-auto rounded-lg border border-border">
+              {filteredRows.length === 0 ? (
+                <p className="py-8 text-center text-xs text-muted-foreground">
+                  ไม่พบอุปกรณ์
+                </p>
+              ) : (
+                filteredRows.map((r) => {
+                  const checked = selected.has(r.assetId);
+                  return (
+                    <label
+                      key={r.assetId}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-2.5 border-b border-border/50 px-2.5 py-2 text-xs last:border-b-0 hover:bg-muted/50",
+                        checked && "bg-primary/10"
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        className="h-3.5 w-3.5 accent-primary"
+                        checked={checked}
+                        onChange={() => toggleRow(r.assetId)}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium text-foreground">
+                          {r.assetId}
+                        </span>
+                        <span className="block truncate text-[11px] text-muted-foreground">
+                          {r.deviceName || "-"}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* ── Right panel: Label settings ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">ตั้งค่าป้าย</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-5 pt-0">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>ขนาด QR Code</span>
+                  <span className="tabular-nums text-foreground">{qrSize}px</span>
+                </label>
+                <input
+                  type="range"
+                  min={40}
+                  max={150}
+                  step={5}
+                  value={qrSize}
+                  onChange={(e) => setQrSize(Number(e.target.value))}
+                  className="w-full accent-primary"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>ขนาดตัวอักษร</span>
+                  <span className="tabular-nums text-foreground">{fontSize}px</span>
+                </label>
+                <input
+                  type="range"
+                  min={6}
+                  max={14}
+                  step={1}
+                  value={fontSize}
+                  onChange={(e) => setFontSize(Number(e.target.value))}
+                  className="w-full accent-primary"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>ระยะห่าง QR - ข้อความ</span>
+                  <span className="tabular-nums text-foreground">{spacing}px</span>
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={20}
+                  step={1}
+                  value={spacing}
+                  onChange={(e) => setSpacing(Number(e.target.value))}
+                  className="w-full accent-primary"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs text-muted-foreground">
+                  จำนวนคอลัมน์ต่อแถว
+                </label>
+                <div className="flex gap-2">
+                  {([2, 3] as const).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setColumns(n)}
+                      className={cn(
+                        "h-9 flex-1 rounded-lg border text-xs font-medium transition-colors",
+                        columns === n
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-muted/50 text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {n} คอลัมน์
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs text-muted-foreground">
+                ข้อมูลที่แสดงบนป้าย
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {FIELD_DEFS.map((f) => {
+                  const checked = fields.includes(f.key);
+                  return (
+                    <label
+                      key={f.key}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-foreground hover:bg-muted/50"
+                    >
+                      <input
+                        type="checkbox"
+                        className="h-3.5 w-3.5 accent-primary"
+                        checked={checked}
+                        onChange={() => toggleField(f.key)}
+                      />
+                      {f.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-foreground hover:bg-muted/50">
+              <input
+                type="checkbox"
+                className="h-3.5 w-3.5 accent-primary"
+                checked={includeLogo}
+                onChange={(e) => setIncludeLogo(e.target.checked)}
+              />
+              แสดงโลโก้ + ชื่อบริษัท (SEMed)
+            </label>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ── Preview / print grid ── */}
+      <Card className="print:border-0 print:bg-transparent print:shadow-none">
+        <CardHeader className="pb-3 print:hidden">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <QrCode className="h-4 w-4 text-primary" /> ตัวอย่างป้าย (
+            {selectedRows.length} ป้าย)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0 print:p-0">
+          {selectedRows.length === 0 ? (
+            <p className="py-16 text-center text-xs text-muted-foreground print:hidden">
+              เลือกอุปกรณ์อย่างน้อยหนึ่งรายการเพื่อดูตัวอย่างป้าย
+            </p>
+          ) : (
+            <div
+              className="grid gap-3"
+              style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+            >
+              {selectedRows.map((r) => (
+                <div
+                  key={r.assetId}
+                  className="flex items-center gap-2 rounded-lg border border-border bg-white p-2 text-black break-inside-avoid print:border-black/30"
+                  style={{ minHeight: 60 }}
+                >
+                  {qrDataUrls[r.assetId] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={qrDataUrls[r.assetId]}
+                      alt={r.assetId}
+                      width={qrSize}
+                      height={qrSize}
+                      style={{ width: qrSize, height: qrSize, flexShrink: 0 }}
+                    />
+                  ) : (
+                    <div
+                      className="shrink-0 animate-pulse bg-gray-200"
+                      style={{ width: qrSize, height: qrSize }}
+                    />
+                  )}
+                  <div
+                    className="min-w-0 flex-1 leading-tight"
+                    style={{ paddingLeft: spacing, fontSize }}
+                  >
+                    {includeLogo && (
+                      <div
+                        className="mb-0.5 font-bold tracking-tight text-cyan-700"
+                        style={{ fontSize: fontSize + 1 }}
+                      >
+                        SEMed
+                      </div>
+                    )}
+                    {activeFieldDefs.map((f) => {
+                      const val = fieldValue(r, f.key);
+                      if (!val) return null;
+                      return (
+                        <div key={f.key} className="truncate">
+                          {val}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

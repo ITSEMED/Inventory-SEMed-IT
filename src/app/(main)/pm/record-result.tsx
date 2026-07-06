@@ -1,0 +1,179 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { ClipboardCheck, Loader2 } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/utils";
+import { updatePmChecklistItem, savePmProgress, completePmSchedule } from "@/lib/actions/pm";
+import type { PmScheduleRow } from "./pm-dashboard";
+
+export function RecordResult({
+  schedules,
+  preselected,
+  onDoneSelect,
+}: {
+  schedules: PmScheduleRow[];
+  preselected: PmScheduleRow | null;
+  onDoneSelect?: () => void;
+}) {
+  const router = useRouter();
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [notes, setNotes] = useState("");
+  const [checkedMap, setCheckedMap] = useState<Record<number, boolean>>({});
+  const [expanded, setExpanded] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  const selected = schedules.find((s) => s.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (preselected) {
+      setSelectedId(preselected.id);
+      setNotes(preselected.notes ?? "");
+      setCheckedMap(Object.fromEntries(preselected.checklistItems.map((c) => [c.id, c.checked])));
+      setExpanded(true);
+    }
+  }, [preselected]);
+
+  useEffect(() => {
+    if (selected) {
+      setNotes(selected.notes ?? "");
+      setCheckedMap(Object.fromEntries(selected.checklistItems.map((c) => [c.id, c.checked])));
+    }
+  }, [selected?.id]);
+
+  function toggleItem(itemId: number, checked: boolean) {
+    setCheckedMap((m) => ({ ...m, [itemId]: checked }));
+    startTransition(async () => {
+      const r = await updatePmChecklistItem(itemId, checked);
+      if (!r.success) toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+      else router.refresh();
+    });
+  }
+
+  function handleSaveProgress() {
+    if (!selected) return;
+    startTransition(async () => {
+      const r = await savePmProgress(selected.id, notes);
+      if (r.success) {
+        toast.success("บันทึกความคืบหน้าแล้ว");
+        router.refresh();
+      } else {
+        toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+      }
+    });
+  }
+
+  function handleComplete() {
+    if (!selected) return;
+    startTransition(async () => {
+      const r = await completePmSchedule(selected.id, notes);
+      if (r.success) {
+        toast.success("ปิดงาน PM เรียบร้อย");
+        setSelectedId(null);
+        setExpanded(false);
+        onDoneSelect?.();
+        router.refresh();
+      } else {
+        toast.error(r.error ?? "ปิดงานไม่สำเร็จ");
+      }
+    });
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 pb-2">
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <ClipboardCheck className="h-4 w-4 text-primary" /> บันทึกผลการบำรุงรักษา
+        </CardTitle>
+        <button
+          onClick={() => setExpanded((v) => !v)}
+          className="text-xs text-muted-foreground hover:text-foreground"
+        >
+          {expanded ? "ย่อ" : "ขยาย"}
+        </button>
+      </CardHeader>
+
+      {expanded && (
+        <CardContent className="space-y-4 p-4 pt-2">
+          <div>
+            <label className="mb-1 block text-[11px] text-muted-foreground">เลือกงาน PM ที่ค้างอยู่</label>
+            <Select
+              value={selectedId ?? ""}
+              onChange={(e) => setSelectedId(e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">-- เลือกงาน PM --</option>
+              {schedules.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.pmNo} - {s.deviceName} (กำหนด: {formatDate(s.dueDate)})
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          {selected && (
+            <>
+              <div className="rounded-xl border border-border bg-muted/30 p-3 text-xs">
+                <p>
+                  <span className="text-muted-foreground">รายละเอียด: </span>
+                  {selected.deviceName}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">สถานที่: </span>
+                  {selected.location ?? "-"}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[11px] font-medium text-muted-foreground">รายการตรวจสอบ</p>
+                {selected.checklistItems.length === 0 && (
+                  <p className="text-xs text-muted-foreground">ไม่มีรายการงานสำหรับแผนนี้</p>
+                )}
+                {selected.checklistItems.map((item) => (
+                  <label key={item.id} className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={checkedMap[item.id] ?? item.checked}
+                      onChange={(e) => toggleItem(item.id, e.target.checked)}
+                      className="h-4 w-4 rounded border-border accent-primary"
+                    />
+                    <span className={checkedMap[item.id] ? "text-muted-foreground line-through" : "text-foreground"}>
+                      {item.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-muted-foreground">บันทึกรายละเอียด/อะไหล่ที่ใช้</label>
+                <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="รายละเอียดการดำเนินงาน อะไหล่ที่เปลี่ยน ฯลฯ" />
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" disabled={pending} onClick={handleSaveProgress}>
+                  {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึกความคืบหน้า
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={pending}
+                  onClick={handleComplete}
+                  className="bg-emerald-600 text-white hover:bg-emerald-500 hover:brightness-100"
+                >
+                  {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} ปิดงาน PM (เสร็จสิ้น)
+                </Button>
+              </div>
+            </>
+          )}
+
+          {!selected && schedules.length === 0 && (
+            <p className="text-xs text-muted-foreground">ไม่มีงาน PM ที่ค้างอยู่ในขณะนี้</p>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  );
+}

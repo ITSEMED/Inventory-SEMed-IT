@@ -10,6 +10,8 @@ import {
   Smartphone, Tablet, Tv2, ShieldCheck, Camera,
   Network, Zap, Keyboard, Package, Phone, Settings, LogOut,
   Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X,
+  KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
+  QrCode, MapPin, Inbox, DatabaseBackup,
 } from "lucide-react";
 
 const navGroups = [
@@ -17,17 +19,41 @@ const navGroups = [
     label: "ภาพรวม",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/assistant", label: "ผู้ช่วย AI", icon: Bot },
       { href: "/alerts",    label: "การแจ้งเตือน", icon: BellRing },
-      { href: "/reports",   label: "รายงานผู้บริหาร", icon: BarChart3 },
+    ],
+  },
+  {
+    label: "รายงาน",
+    items: [
+      { href: "/reports",             label: "รายงานผู้บริหาร",   icon: BarChart3 },
+      { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
+      { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },
+      { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา", icon: Inbox },
+    ],
+  },
+  {
+    label: "ซอฟต์แวร์",
+    items: [
+      { href: "/software",            label: "Software Licenses (SAM)", icon: KeyRound },
+      { href: "/software/compliance", label: "Compliance Report",       icon: ShieldAlert },
     ],
   },
   {
     label: "คลังเบิก-จ่าย",
     items: [
-      { href: "/stock",     label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
-      { href: "/repairs",   label: "งานซ่อม / เคลม",        icon: Wrench },
-      { href: "/pm",        label: "ตรวจเช็คประจำปี (PM)",   icon: ClipboardCheck },
-      { href: "/movements", label: "ประวัติเบิก-จ่าย",       icon: History },
+      { href: "/stock",            label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
+      { href: "/repairs",          label: "งานซ่อม / เคลม",        icon: Wrench },
+      { href: "/repairs/requests", label: "คำร้องแจ้งปัญหาใหม่",   icon: Inbox },
+      { href: "/pm",               label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },
+      { href: "/movements",        label: "ประวัติเบิก-จ่าย",       icon: History },
+    ],
+  },
+  {
+    label: "สาขา / อุปกรณ์",
+    items: [
+      { href: "/sites/map",     label: "แผนที่ทรัพย์สิน",        icon: MapPin },
+      { href: "/assets/labels", label: "พิมพ์ป้าย QR / Barcode", icon: QrCode },
     ],
   },
   {
@@ -57,6 +83,7 @@ const navGroups = [
       { href: "/assets/tv",              label: "โทรทัศน์",          icon: Tv2,        count: 21 },
       { href: "/assets/cctv",            label: "กล้องวงจรปิด",     icon: Camera,     count: 12 },
       { href: "/assets/access-control",  label: "ระบบเข้าออก",      icon: ShieldCheck, count: 20 },
+      { href: "/network/ipam",           label: "IPAM — แผนผัง IP",  icon: Globe },
     ],
   },
 ];
@@ -149,13 +176,36 @@ export function Sidebar({ role }: { role?: UserRole | null }) {
       {/* Footer */}
       <div className="space-y-0.5 border-t border-border p-3">
         {(role === "admin" || role == null) && (
-          <Link
-            href="/settings"
-            className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
-          >
-            <Settings className="h-3.5 w-3.5" />
-            ตั้งค่า
-          </Link>
+          <>
+            <Link
+              href="/sessions"
+              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+            >
+              <Users className="h-3.5 w-3.5" />
+              การจัดการเซสชัน
+            </Link>
+            <Link
+              href="/settings/backup"
+              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+            >
+              <DatabaseBackup className="h-3.5 w-3.5" />
+              สำรองข้อมูล
+            </Link>
+            <Link
+              href="/settings/sites"
+              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+            >
+              <MapPin className="h-3.5 w-3.5" />
+              พิกัด GPS สาขา
+            </Link>
+            <Link
+              href="/settings"
+              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+            >
+              <Settings className="h-3.5 w-3.5" />
+              ตั้งค่า
+            </Link>
+          </>
         )}
         <form action="/auth/signout" method="POST">
           <button

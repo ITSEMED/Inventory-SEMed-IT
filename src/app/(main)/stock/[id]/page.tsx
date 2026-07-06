@@ -29,19 +29,26 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const itemId = Number(id);
   if (Number.isNaN(itemId)) notFound();
 
-  const [item, departments] = await Promise.all([
+  const [item, departments, employees, sites] = await Promise.all([
     prisma.stockItem.findUnique({
       where: { id: itemId },
       include: {
         category: { select: { nameTh: true } },
         transactions: {
-          include: { employee: { select: { fullName: true } }, department: { select: { name: true } } },
+          include: {
+            employee: { select: { fullName: true } },
+            department: { select: { name: true } },
+            approver: { select: { fullName: true } },
+            createdAsset: { select: { assetId: true } },
+          },
           orderBy: [{ txnDate: "desc" }, { id: "desc" }],
           take: 200,
         },
       },
     }),
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true, department: { select: { name: true } } }, orderBy: { fullName: "asc" } }),
+    prisma.site.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
   ]);
 
   if (!item) notFound();
@@ -55,7 +62,15 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
           <Link href="/stock" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-3.5 w-3.5" /> กลับคลัง
           </Link>
-          <StockRowActions stockItemId={item.id} unit={item.unit} onHand={item.onHand} departments={departments} />
+          <StockRowActions
+            stockItemId={item.id}
+            unit={item.unit}
+            onHand={item.onHand}
+            departments={departments}
+            canConvertToAsset={item.canConvertToAsset}
+            employees={employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }))}
+            sites={sites}
+          />
         </div>
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -86,6 +101,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                   <th className="px-4 py-2 text-right">จำนวน</th>
                   <th className="px-4 py-2 text-right">คงเหลือ</th>
                   <th className="px-4 py-2 text-left">ผู้เบิก / แผนก</th>
+                  <th className="px-4 py-2 text-left">ปลายทาง</th>
                   <th className="px-4 py-2 text-left">เอกสาร / หมายเหตุ</th>
                 </tr>
               </thead>
@@ -105,6 +121,21 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                       <td className="px-4 py-2 text-right text-xs tabular-nums text-foreground">{t.balanceAfter}</td>
                       <td className="px-4 py-2 text-[11px] text-muted-foreground">
                         {t.employee?.fullName ?? "-"}{t.department ? ` · ${t.department.name}` : ""}
+                      </td>
+                      <td className="px-4 py-2 text-[11px]">
+                        {t.issueType === "customer" && (
+                          <span className="text-amber-600 dark:text-amber-400">
+                            ให้ลูกค้า: {t.recipientOrg ?? "-"}
+                            {t.dataCategory ? ` (${t.dataCategory})` : ""}
+                            {t.approver ? ` · อนุมัติโดย ${t.approver.fullName}` : ""}
+                          </span>
+                        )}
+                        {t.issueType === "internal" && t.createdAsset && (
+                          <Link href={`/assets/item/${t.createdAsset.assetId}`} className="text-primary hover:underline">
+                            → Asset {t.createdAsset.assetId}
+                          </Link>
+                        )}
+                        {!t.issueType && "-"}
                       </td>
                       <td className="px-4 py-2 text-[11px] text-muted-foreground">
                         {t.documentNo && <Badge variant="secondary" className="mr-1">{t.documentNo}</Badge>}

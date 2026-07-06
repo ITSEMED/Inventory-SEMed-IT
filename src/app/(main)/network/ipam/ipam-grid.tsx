@@ -1,0 +1,347 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+import { Network } from "lucide-react";
+
+interface IpEntry {
+  last: number;
+  assetId: string;
+  deviceName: string | null;
+  category: string;
+  ip: string;
+  dept: string | null;
+  brand: string | null;
+  itemType: string | null;
+}
+
+interface SubnetData {
+  subnet: string;
+  ips: IpEntry[];
+}
+
+interface IpamGridProps {
+  subnets: SubnetData[];
+}
+
+const GATEWAY_OCTETS = new Set([1, 254]);
+const RESERVED_OCTETS = new Set([0, 255]);
+
+function getBlockStyle(octet: number, isUsed: boolean): string {
+  if (RESERVED_OCTETS.has(octet)) {
+    return "bg-muted/20 border border-border/30 text-muted-foreground/25 cursor-default";
+  }
+  if (GATEWAY_OCTETS.has(octet)) {
+    return "bg-amber-500/20 border border-amber-500/40 text-amber-400 cursor-default";
+  }
+  if (isUsed) {
+    return "bg-primary/20 border border-primary/40 text-primary cursor-pointer hover:bg-primary/30 hover:border-primary/60 transition-colors";
+  }
+  return "bg-muted/30 border border-border/50 text-muted-foreground/40 cursor-default";
+}
+
+export function IpamGrid({ subnets }: IpamGridProps) {
+  const [selectedSubnet, setSelectedSubnet] = useState<string>(
+    subnets.length > 0 ? subnets[0].subnet : ""
+  );
+  const [hoveredOctet, setHoveredOctet] = useState<number | null>(null);
+
+  if (subnets.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card py-20 text-center">
+        <Network className="mb-4 h-12 w-12 text-muted-foreground/40" />
+        <h2 className="mb-2 font-manrope text-base font-semibold text-foreground">
+          ยังไม่มีข้อมูล IP Address ในระบบ
+        </h2>
+        <p className="mb-6 text-sm text-muted-foreground">
+          กรุณา import ข้อมูลก่อน หรือเพิ่ม IP Address ให้อุปกรณ์เครือข่าย
+        </p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link
+            href="/assets/network"
+            className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-all hover:bg-primary/15"
+          >
+            อุปกรณ์เครือข่าย
+          </Link>
+          <Link
+            href="/assets/ap"
+            className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-all hover:bg-primary/15"
+          >
+            Access Point
+          </Link>
+          <Link
+            href="/assets/access-control"
+            className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-all hover:bg-primary/15"
+          >
+            ระบบเข้าออก
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const currentSubnetData = subnets.find((s) => s.subnet === selectedSubnet);
+  const usedMap = new Map<number, IpEntry>(
+    (currentSubnetData?.ips ?? []).map((ip) => [ip.last, ip])
+  );
+
+  const totalIps = 254; // .1 to .254 usable
+  const usedCount = (currentSubnetData?.ips ?? []).filter(
+    (ip) => !RESERVED_OCTETS.has(ip.last) && !GATEWAY_OCTETS.has(ip.last)
+  ).length;
+  const freeCount = totalIps - usedCount;
+  const utilPct =
+    totalIps > 0 ? Math.round((usedCount / totalIps) * 100) : 0;
+
+  const hoveredEntry = hoveredOctet !== null ? usedMap.get(hoveredOctet) : null;
+
+  return (
+    <div className="space-y-5">
+      {/* Subnet Selector */}
+      <div className="flex flex-wrap gap-2">
+        {subnets.map((s) => (
+          <button
+            key={s.subnet}
+            onClick={() => {
+              setSelectedSubnet(s.subnet);
+              setHoveredOctet(null);
+            }}
+            className={cn(
+              "rounded-xl border px-3 py-1.5 text-xs font-medium font-manrope transition-all",
+              selectedSubnet === s.subnet
+                ? "border-primary/40 bg-primary/15 text-primary"
+                : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
+            )}
+          >
+            {s.subnet}.0/24
+            <span
+              className={cn(
+                "ml-1.5 rounded-md px-1 py-0.5 text-[10px] tabular-nums",
+                selectedSubnet === s.subnet
+                  ? "bg-primary/20 text-primary"
+                  : "bg-muted text-muted-foreground"
+              )}
+            >
+              {s.ips.length}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {/* Stats Bar */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: "Subnet", value: `${selectedSubnet}.0/24`, mono: true },
+          {
+            label: "ใช้งานอยู่",
+            value: usedCount.toString(),
+            accent: "text-primary",
+          },
+          { label: "ว่าง", value: freeCount.toString(), accent: "text-emerald-400" },
+          {
+            label: "Utilization",
+            value: `${utilPct}%`,
+            accent:
+              utilPct >= 80
+                ? "text-red-400"
+                : utilPct >= 60
+                ? "text-amber-400"
+                : "text-emerald-400",
+          },
+        ].map((stat) => (
+          <div
+            key={stat.label}
+            className="rounded-xl border border-border bg-card px-4 py-3"
+          >
+            <p className="text-[11px] text-muted-foreground">{stat.label}</p>
+            <p
+              className={cn(
+                "mt-0.5 font-manrope text-lg font-bold tabular-nums",
+                stat.accent ?? "text-foreground",
+                stat.mono && "text-sm font-mono font-semibold"
+              )}
+            >
+              {stat.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Utilization Bar */}
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/40">
+        <div
+          className={cn(
+            "h-full rounded-full transition-all duration-500",
+            utilPct >= 80
+              ? "bg-red-400"
+              : utilPct >= 60
+              ? "bg-amber-400"
+              : "bg-primary"
+          )}
+          style={{ width: `${utilPct}%` }}
+        />
+      </div>
+
+      {/* Legend */}
+      <div className="flex flex-wrap gap-4 text-[11px] text-muted-foreground">
+        {[
+          { color: "bg-primary/20 border border-primary/40", label: "ใช้งานอยู่" },
+          { color: "bg-amber-500/20 border border-amber-500/40", label: "Gateway (.1, .254)" },
+          { color: "bg-muted/30 border border-border/50", label: "ว่าง" },
+          { color: "bg-muted/20 border border-border/30", label: "Reserved (.0, .255)" },
+        ].map((l) => (
+          <span key={l.label} className="flex items-center gap-1.5">
+            <span className={cn("inline-block h-3 w-3 rounded-sm", l.color)} />
+            {l.label}
+          </span>
+        ))}
+      </div>
+
+      {/* Grid + Tooltip panel */}
+      <div className="flex gap-4">
+        {/* 16×16 IP Grid */}
+        <div className="flex-1 rounded-xl border border-border bg-card p-4">
+          <div
+            className="grid gap-0.5"
+            style={{
+              gridTemplateColumns: "repeat(16, minmax(0, 1fr))",
+            }}
+          >
+            {Array.from({ length: 256 }, (_, i) => {
+              const entry = usedMap.get(i);
+              const isUsed = !!entry && !RESERVED_OCTETS.has(i) && !GATEWAY_OCTETS.has(i);
+              const isHovered = hoveredOctet === i && isUsed;
+
+              return (
+                <div
+                  key={i}
+                  className={cn(
+                    "relative flex aspect-square items-center justify-center rounded text-[9px] font-mono font-semibold select-none",
+                    getBlockStyle(i, isUsed),
+                    isHovered && "ring-1 ring-primary/70 ring-offset-1 ring-offset-card"
+                  )}
+                  onMouseEnter={() => isUsed ? setHoveredOctet(i) : undefined}
+                  onMouseLeave={() => setHoveredOctet(null)}
+                  title={
+                    GATEWAY_OCTETS.has(i)
+                      ? `${selectedSubnet}.${i} — Gateway`
+                      : RESERVED_OCTETS.has(i)
+                      ? `${selectedSubnet}.${i} — Reserved`
+                      : isUsed
+                      ? `${selectedSubnet}.${i} — ${entry.deviceName ?? entry.assetId}`
+                      : `${selectedSubnet}.${i} — ว่าง`
+                  }
+                >
+                  {i}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* X-axis hint */}
+          <div className="mt-2 flex items-center justify-between px-0.5">
+            <span className="text-[10px] text-muted-foreground/50">.0</span>
+            <span className="text-[10px] text-muted-foreground/50">← last octet →</span>
+            <span className="text-[10px] text-muted-foreground/50">.255</span>
+          </div>
+        </div>
+
+        {/* Info Panel */}
+        <div className="w-64 shrink-0 rounded-xl border border-border bg-card p-4">
+          {hoveredEntry ? (
+            <div className="space-y-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  IP Address
+                </p>
+                <p className="mt-0.5 font-mono text-sm font-bold text-primary">
+                  {hoveredEntry.ip}
+                </p>
+              </div>
+              <div className="h-px bg-border" />
+              {[
+                { label: "Asset ID", value: hoveredEntry.assetId },
+                { label: "อุปกรณ์", value: hoveredEntry.deviceName },
+                { label: "ประเภท", value: hoveredEntry.category },
+                {
+                  label: "รุ่น",
+                  value: [hoveredEntry.brand, hoveredEntry.itemType]
+                    .filter(Boolean)
+                    .join(" ") || null,
+                },
+                { label: "แผนก", value: hoveredEntry.dept },
+              ].map(
+                ({ label, value }) =>
+                  value && (
+                    <div key={label}>
+                      <p className="text-[10px] text-muted-foreground">{label}</p>
+                      <p className="mt-0.5 text-xs font-medium text-foreground">
+                        {value}
+                      </p>
+                    </div>
+                  )
+              )}
+              <div className="h-px bg-border" />
+              <Link
+                href={`/assets/item/${hoveredEntry.assetId}`}
+                className="block rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-center text-xs font-medium text-primary transition-all hover:bg-primary/15"
+              >
+                ดูรายละเอียด →
+              </Link>
+            </div>
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center text-center">
+              <Network className="mb-2 h-8 w-8 text-muted-foreground/25" />
+              <p className="text-xs text-muted-foreground/50">
+                Hover บน IP ที่ใช้งานอยู่
+                <br />
+                เพื่อดูรายละเอียด
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* IP List Table */}
+      <div className="rounded-xl border border-border bg-card">
+        <div className="border-b border-border px-5 py-3">
+          <h3 className="font-manrope text-sm font-semibold text-foreground">
+            รายการ IP ที่ใช้งาน — {selectedSubnet}.0/24
+          </h3>
+        </div>
+        <div className="divide-y divide-border">
+          {(currentSubnetData?.ips ?? []).length === 0 ? (
+            <p className="px-5 py-4 text-sm text-muted-foreground">ไม่มีอุปกรณ์ใน subnet นี้</p>
+          ) : (
+            [...(currentSubnetData?.ips ?? [])]
+              .sort((a, b) => a.last - b.last)
+              .map((entry) => (
+                <Link
+                  key={entry.assetId}
+                  href={`/assets/item/${entry.assetId}`}
+                  className="flex items-center gap-4 px-5 py-3 text-sm transition-colors hover:bg-foreground/[0.02]"
+                >
+                  <span className="w-36 shrink-0 font-mono text-xs font-semibold text-primary">
+                    {entry.ip}
+                  </span>
+                  <span className="w-28 shrink-0 text-xs text-muted-foreground">
+                    {entry.assetId}
+                  </span>
+                  <span className="flex-1 truncate text-xs text-foreground">
+                    {entry.deviceName ?? "—"}
+                  </span>
+                  <span className="hidden w-32 shrink-0 truncate text-right text-xs text-muted-foreground sm:block">
+                    {entry.category}
+                  </span>
+                  <span className="hidden w-40 shrink-0 truncate text-right text-xs text-muted-foreground lg:block">
+                    {entry.dept ?? "—"}
+                  </span>
+                </Link>
+              ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

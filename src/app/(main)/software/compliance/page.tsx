@@ -1,0 +1,94 @@
+export const dynamic = "force-dynamic";
+
+import { prisma } from "@/lib/prisma";
+import { TopBar } from "@/components/layout/topbar";
+import { ComplianceReport } from "./compliance-report";
+import type { ComplianceRow, ComplianceSummary } from "./compliance-report";
+
+export default async function SoftwareCompliancePage() {
+  const licenses = await prisma.softwareLicense.findMany({
+    include: {
+      department: true,
+      installations: { include: { asset: true } },
+    },
+    orderBy: { softwareName: "asc" },
+  });
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const rows: ComplianceRow[] = licenses.map((lic) => {
+    const usedSeats = lic.installations.length;
+    const totalSeats = lic.totalSeats;
+
+    let complianceStatus: ComplianceRow["complianceStatus"];
+    if (totalSeats == null) {
+      complianceStatus = "untracked";
+    } else if (usedSeats > totalSeats) {
+      complianceStatus = "over-deployed";
+    } else {
+      complianceStatus = "compliant";
+    }
+
+    let expired = false;
+    let daysToExpiry: number | null = null;
+    if (lic.expiryDate) {
+      const exp = new Date(lic.expiryDate);
+      exp.setHours(0, 0, 0, 0);
+      daysToExpiry = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      expired = exp.getTime() < today.getTime();
+    }
+
+    return {
+      id: lic.id,
+      softwareName: lic.softwareName,
+      licenseType: lic.licenseType,
+      publisher: lic.publisher,
+      version: lic.version,
+      totalSeats,
+      usedSeats,
+      complianceStatus,
+      expired,
+      daysToExpiry,
+      expiryDate: lic.expiryDate,
+      purchasePrice: lic.purchasePrice != null ? Number(lic.purchasePrice) : null,
+      department: lic.department ? { id: lic.department.id, name: lic.department.name } : null,
+    };
+  });
+
+  const trackable = rows.filter((r) => r.complianceStatus !== "untracked");
+  const compliantCount = rows.filter((r) => r.complianceStatus === "compliant").length;
+  const overDeployedCount = rows.filter((r) => r.complianceStatus === "over-deployed").length;
+  const expiredCount = rows.filter((r) => r.expired).length;
+  const untrackedCount = rows.filter((r) => r.complianceStatus === "untracked").length;
+
+  const totalSeatsOwned = rows.reduce((sum, r) => sum + (r.totalSeats ?? 0), 0);
+  const totalSeatsUsed = rows.reduce((sum, r) => sum + r.usedSeats, 0);
+  const totalSpend = rows.reduce((sum, r) => sum + (r.purchasePrice ?? 0), 0);
+
+  const overallCompliancePct =
+    trackable.length > 0 ? Math.round((compliantCount / trackable.length) * 100) : 100;
+
+  const summary: ComplianceSummary = {
+    totalLicenses: rows.length,
+    compliantCount,
+    overDeployedCount,
+    expiredCount,
+    untrackedCount,
+    trackableCount: trackable.length,
+    totalSeatsOwned,
+    totalSeatsUsed,
+    totalSpend,
+    overallCompliancePct,
+  };
+
+  return (
+    <div className="flex flex-col">
+      <TopBar
+        title="รายงาน Software Compliance"
+        subtitle="สำหรับตรวจสอบ Software Audit / ISO 9001"
+      />
+      <ComplianceReport summary={summary} rows={rows} />
+    </div>
+  );
+}

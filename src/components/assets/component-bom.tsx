@@ -1,0 +1,400 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  Cpu, MemoryStick, HardDrive, CircuitBoard, Zap, Box, Fan, Monitor, Package,
+  Plus, Pencil, PackageMinus, PackagePlus, Trash2, Loader2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
+import {
+  addComponent, updateComponent, markComponentRemoved, reactivateComponent, deleteComponent,
+} from "@/lib/actions/asset-components";
+
+const TYPE_LABEL: Record<string, string> = {
+  cpu: "CPU/หน่วยประมวลผล",
+  ram: "RAM/หน่วยความจำ",
+  storage: "Storage/SSD-HDD",
+  gpu: "การ์ดจอ (GPU)",
+  motherboard: "เมนบอร์ด",
+  psu: "Power Supply",
+  case_chassis: "เคส",
+  cooler: "ระบบระบายความร้อน",
+  monitor: "จอมอนิเตอร์ (ผูกกับเครื่อง)",
+  other: "อื่นๆ",
+};
+
+const TYPE_ICON: Record<string, typeof Cpu> = {
+  cpu: Cpu,
+  ram: MemoryStick,
+  storage: HardDrive,
+  gpu: CircuitBoard,
+  motherboard: CircuitBoard,
+  psu: Zap,
+  case_chassis: Box,
+  cooler: Fan,
+  monitor: Monitor,
+  other: Package,
+};
+
+export type ComponentRow = {
+  id: number;
+  componentType: string;
+  brand: string | null;
+  model: string | null;
+  serialNo: string | null;
+  spec: string | null;
+  purchaseDate: string | null;
+  warrantyEnd: string | null;
+  warrantyAdvice: string | null;
+  price: number | null;
+  vendorName: string | null;
+  status: string;
+  installedDate: string;
+  removedDate: string | null;
+  notes: string | null;
+};
+
+type VendorOpt = { id: number; name: string };
+
+type FormState = {
+  id: number | null;
+  componentType: string;
+  brand: string;
+  model: string;
+  serialNo: string;
+  spec: string;
+  purchaseDate: string;
+  warrantyEnd: string;
+  warrantyAdvice: string;
+  price: string;
+  vendorId: string;
+  installedDate: string;
+  notes: string;
+};
+
+function toDateInput(v: string | null): string {
+  if (!v) return "";
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+}
+
+function emptyForm(): FormState {
+  return {
+    id: null,
+    componentType: "cpu",
+    brand: "",
+    model: "",
+    serialNo: "",
+    spec: "",
+    purchaseDate: "",
+    warrantyEnd: "",
+    warrantyAdvice: "",
+    price: "",
+    vendorId: "",
+    installedDate: new Date().toISOString().slice(0, 10),
+    notes: "",
+  };
+}
+
+function rowToForm(r: ComponentRow, vendors: VendorOpt[]): FormState {
+  const vendor = vendors.find((v) => v.name === r.vendorName);
+  return {
+    id: r.id,
+    componentType: r.componentType,
+    brand: r.brand ?? "",
+    model: r.model ?? "",
+    serialNo: r.serialNo ?? "",
+    spec: r.spec ?? "",
+    purchaseDate: toDateInput(r.purchaseDate),
+    warrantyEnd: toDateInput(r.warrantyEnd),
+    warrantyAdvice: r.warrantyAdvice ?? "",
+    price: r.price != null ? String(r.price) : "",
+    vendorId: vendor ? String(vendor.id) : "",
+    installedDate: toDateInput(r.installedDate) || new Date().toISOString().slice(0, 10),
+    notes: r.notes ?? "",
+  };
+}
+
+function warrantyBadgeClass(warrantyEnd: string | null): string {
+  if (!warrantyEnd) return "text-muted-foreground";
+  const days = daysUntil(warrantyEnd);
+  if (days == null) return "text-muted-foreground";
+  if (days < 0) return "text-red-600 dark:text-red-400 font-semibold";
+  if (days <= 30) return "text-red-600 dark:text-red-400 font-semibold";
+  if (days <= 90) return "text-amber-600 dark:text-amber-400 font-semibold";
+  return "text-foreground";
+}
+
+export function ComponentBom({
+  assetId,
+  components,
+  vendors,
+}: {
+  assetId: number;
+  assetIdStr: string;
+  components: ComponentRow[];
+  vendors: VendorOpt[];
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState<FormState>(emptyForm());
+  const [pending, startTransition] = useTransition();
+  const [showHistory, setShowHistory] = useState(false);
+
+  const active = useMemo(() => components.filter((c) => c.status === "active"), [components]);
+  const removed = useMemo(() => components.filter((c) => c.status !== "active"), [components]);
+
+  const set = (k: keyof FormState, v: string) => setForm((s) => ({ ...s, [k]: v }));
+
+  function openAdd() {
+    setForm(emptyForm());
+    setOpen(true);
+  }
+
+  function openEdit(row: ComponentRow) {
+    setForm(rowToForm(row, vendors));
+    setOpen(true);
+  }
+
+  function submit() {
+    const payload = {
+      componentType: form.componentType,
+      brand: form.brand || null,
+      model: form.model || null,
+      serialNo: form.serialNo || null,
+      spec: form.spec || null,
+      purchaseDate: form.purchaseDate || null,
+      warrantyEnd: form.warrantyEnd || null,
+      warrantyAdvice: form.warrantyAdvice || null,
+      price: form.price !== "" ? Number(form.price) : null,
+      vendorId: form.vendorId !== "" ? Number(form.vendorId) : null,
+      installedDate: form.installedDate || null,
+      notes: form.notes || null,
+    };
+    startTransition(async () => {
+      const res = form.id != null
+        ? await updateComponent(form.id, payload)
+        : await addComponent({ assetId, ...payload });
+      if (res.success) {
+        toast.success(form.id != null ? "แก้ไขชิ้นส่วนเรียบร้อย" : "เพิ่มชิ้นส่วนเรียบร้อย");
+        setOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error ?? "เกิดข้อผิดพลาด");
+      }
+    });
+  }
+
+  function remove(id: number) {
+    if (!confirm("ยืนยันว่าถอดชิ้นส่วนนี้ออกจากเครื่องแล้ว? ระบบจะเก็บประวัติไว้")) return;
+    startTransition(async () => {
+      const res = await markComponentRemoved(id);
+      if (res.success) { toast.success("บันทึกการถอดชิ้นส่วนแล้ว"); router.refresh(); }
+      else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+    });
+  }
+
+  function reactivate(id: number) {
+    startTransition(async () => {
+      const res = await reactivateComponent(id);
+      if (res.success) { toast.success("คืนสถานะชิ้นส่วนแล้ว"); router.refresh(); }
+      else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+    });
+  }
+
+  function remove_delete(id: number) {
+    if (!confirm("ลบข้อมูลชิ้นส่วนนี้ถาวร? ใช้เฉพาะกรณีบันทึกผิดพลาดเท่านั้น (ไม่สามารถกู้คืนได้)")) return;
+    startTransition(async () => {
+      const res = await deleteComponent(id);
+      if (res.success) { toast.success("ลบข้อมูลแล้ว"); router.refresh(); }
+      else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+    });
+  }
+
+  function Row({ row, isRemoved }: { row: ComponentRow; isRemoved: boolean }) {
+    const Icon = TYPE_ICON[row.componentType] ?? Package;
+    return (
+      <div
+        className={cn(
+          "grid grid-cols-12 items-center gap-2 px-3 py-2.5 text-xs",
+          isRemoved && "opacity-50"
+        )}
+      >
+        <div className="col-span-2 flex items-center gap-2">
+          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
+            <Icon className="h-3 w-3 text-muted-foreground" />
+          </div>
+          <span className={cn(isRemoved && "line-through")}>{TYPE_LABEL[row.componentType] ?? row.componentType}</span>
+        </div>
+        <div className={cn("col-span-2", isRemoved && "line-through")}>
+          {[row.brand, row.model].filter(Boolean).join(" ") || "-"}
+        </div>
+        <div className="col-span-1 font-mono text-[11px] text-muted-foreground">{row.serialNo ?? "-"}</div>
+        <div className="col-span-2 text-[11px] text-muted-foreground">{row.spec ?? "-"}</div>
+        <div className="col-span-1 text-[11px] text-muted-foreground">{formatDate(row.installedDate)}</div>
+        <div className={cn("col-span-1 text-[11px]", !isRemoved && warrantyBadgeClass(row.warrantyEnd))}>
+          {row.warrantyEnd ? formatDate(row.warrantyEnd) : "-"}
+        </div>
+        <div className="col-span-1 text-[11px] text-muted-foreground">{row.warrantyAdvice ?? "-"}</div>
+        <div className="col-span-1 text-[11px] text-muted-foreground">{row.price != null ? formatCurrency(row.price) : "-"}</div>
+        <div className="col-span-1 flex items-center justify-end gap-1.5">
+          {!isRemoved ? (
+            <>
+              <button title="แก้ไข" onClick={() => openEdit(row)} className="text-muted-foreground hover:text-primary" disabled={pending}>
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <button title="ถอดออก" onClick={() => remove(row.id)} className="text-muted-foreground hover:text-amber-500" disabled={pending}>
+                <PackageMinus className="h-3.5 w-3.5" />
+              </button>
+            </>
+          ) : (
+            <button title="คืนสถานะ" onClick={() => reactivate(row.id)} className="text-muted-foreground hover:text-emerald-500" disabled={pending}>
+              <PackagePlus className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button title="ลบถาวร (ข้อมูลผิดพลาด)" onClick={() => remove_delete(row.id)} className="text-muted-foreground/60 hover:text-destructive" disabled={pending}>
+            <Trash2 className="h-3 w-3" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="flex items-center justify-between">
+        <h2 className="font-manrope text-sm font-semibold">ชิ้นส่วนคอมพิวเตอร์ (BOM) ({active.length})</h2>
+        <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={openAdd}>
+          <Plus className="h-3.5 w-3.5" /> เพิ่มชิ้นส่วน
+        </Button>
+      </div>
+
+      {components.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          ยังไม่มีข้อมูลชิ้นส่วน — เหมาะสำหรับคอมพิวเตอร์ที่ประกอบเอง (custom build) ที่แต่ละชิ้นมีประกันและ Serial ต่างกัน กด &quot;+ เพิ่มชิ้นส่วน&quot; เพื่อเริ่มบันทึก
+        </p>
+      ) : (
+        <div className="rounded-xl border border-border">
+          <div className="grid grid-cols-12 gap-2 border-b border-border bg-foreground/[0.02] px-3 py-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+            <div className="col-span-2">ประเภท</div>
+            <div className="col-span-2">ยี่ห้อ/รุ่น</div>
+            <div className="col-span-1">Serial No.</div>
+            <div className="col-span-2">สเปค</div>
+            <div className="col-span-1">วันที่ติดตั้ง</div>
+            <div className="col-span-1">ประกันหมด</div>
+            <div className="col-span-1">Advice</div>
+            <div className="col-span-1">ราคา</div>
+            <div className="col-span-1 text-right">การกระทำ</div>
+          </div>
+          <div className="divide-y divide-border">
+            {active.length === 0 ? (
+              <p className="px-3 py-3 text-xs text-muted-foreground">ไม่มีชิ้นส่วนที่ใช้งานอยู่</p>
+            ) : (
+              active.map((r) => <Row key={r.id} row={r} isRemoved={false} />)
+            )}
+          </div>
+
+          {removed.length > 0 && (
+            <div className="border-t border-border">
+              <button
+                className="w-full px-3 py-2 text-left text-[11px] text-muted-foreground hover:text-foreground"
+                onClick={() => setShowHistory((s) => !s)}
+              >
+                {showHistory ? "▾" : "▸"} ประวัติชิ้นส่วนที่ถอดออก ({removed.length})
+              </button>
+              {showHistory && (
+                <div className="divide-y divide-border border-t border-border">
+                  {removed.map((r) => <Row key={r.id} row={r} isRemoved />)}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{form.id != null ? "แก้ไขชิ้นส่วน" : "เพิ่มชิ้นส่วนคอมพิวเตอร์"}</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-1.5">
+              <Label>ประเภทชิ้นส่วน</Label>
+              <Select value={form.componentType} onChange={(e) => set("componentType", e.target.value)}>
+                {Object.entries(TYPE_LABEL).map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label>ยี่ห้อ</Label>
+              <Input value={form.brand} onChange={(e) => set("brand", e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>รุ่น / Model</Label>
+              <Input value={form.model} onChange={(e) => set("model", e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>Serial No.</Label>
+              <Input value={form.serialNo} onChange={(e) => set("serialNo", e.target.value)} />
+            </div>
+            <div className="col-span-2 grid gap-1.5">
+              <Label>สเปค (เช่น 16GB DDR4 3200MHz, 1TB NVMe SSD)</Label>
+              <Input value={form.spec} onChange={(e) => set("spec", e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>วันที่ซื้อ</Label>
+              <Input type="date" value={form.purchaseDate} onChange={(e) => set("purchaseDate", e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>วันที่ติดตั้ง</Label>
+              <Input type="date" value={form.installedDate} onChange={(e) => set("installedDate", e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>ประกันหมด</Label>
+              <Input type="date" value={form.warrantyEnd} onChange={(e) => set("warrantyEnd", e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>Advice / รหัสเคลม</Label>
+              <Input value={form.warrantyAdvice} onChange={(e) => set("warrantyAdvice", e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>ราคา</Label>
+              <Input type="number" value={form.price} onChange={(e) => set("price", e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>ผู้จำหน่าย</Label>
+              <Select value={form.vendorId} onChange={(e) => set("vendorId", e.target.value)}>
+                <option value="">-</option>
+                {vendors.map((v) => (
+                  <option key={v.id} value={v.id}>{v.name}</option>
+                ))}
+              </Select>
+            </div>
+            <div className="col-span-2 grid gap-1.5">
+              <Label>หมายเหตุ</Label>
+              <Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="primary" onClick={submit} disabled={pending}>
+              {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              {pending ? "กำลังบันทึก..." : "บันทึก"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

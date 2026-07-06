@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect, type ReactNode } from "react";
 import * as XLSX from "xlsx";
 import { Card } from "@/components/ui/card";
-import { Search, ChevronUp, ChevronDown, Inbox, SlidersHorizontal, Columns3, Download } from "lucide-react";
+import { Search, ChevronUp, ChevronDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type Column<T> = {
@@ -50,6 +50,13 @@ interface DataTableProps<T> {
   /** Enable row selection; renders bulkActions bar when rows are selected. */
   selectable?: boolean;
   bulkActions?: (selected: T[], clear: () => void) => ReactNode;
+  /**
+   * Optional alternative renderer for the current page of rows (e.g. a
+   * photo card grid). When provided, a table/grid toggle appears in the
+   * toolbar; the grid receives the exact same filtered/sorted/paginated
+   * rows the table would show.
+   */
+  cardView?: (rows: T[]) => ReactNode;
 }
 
 export function DataTable<T>({
@@ -69,8 +76,10 @@ export function DataTable<T>({
   exportName,
   selectable,
   bulkActions,
+  cardView,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [selected, setSelected] = useState<Set<string | number>>(new Set());
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -220,6 +229,30 @@ export function DataTable<T>({
               <Download className="h-3.5 w-3.5" /> Export
             </button>
           )}
+          {cardView && (
+            <div className="flex items-center gap-0.5 rounded-xl border border-border bg-card/50 p-0.5">
+              <button
+                onClick={() => setViewMode("table")}
+                title="มุมมองตาราง"
+                className={cn(
+                  "flex h-8 w-8 items-center justify-center rounded-lg transition-all",
+                  viewMode === "table" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Table2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => setViewMode("grid")}
+                title="มุมมองการ์ด"
+                className={cn(
+                  "flex h-8 w-8 items-center justify-center rounded-lg transition-all",
+                  viewMode === "grid" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
           <div className="relative">
             <button
               onClick={() => setShowColMenu((s) => !s)}
@@ -282,8 +315,23 @@ export function DataTable<T>({
         </Card>
       )}
 
+      {/* Grid (card) view */}
+      {filtered.length > 0 && viewMode === "grid" && cardView && (
+        <div className="space-y-4">
+          {cardView(paginated)}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
+              <p className="text-xs text-muted-foreground">
+                แสดง {Math.min((safePage - 1) * perPage + 1, filtered.length)}–{Math.min(safePage * perPage, filtered.length)} จาก {filtered.length} รายการ
+              </p>
+              <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Table */}
-      {filtered.length > 0 && (
+      {filtered.length > 0 && viewMode === "table" && (
         <Card className="hairline-top overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

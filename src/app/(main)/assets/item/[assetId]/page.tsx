@@ -14,6 +14,8 @@ import { MovementTimeline, type MovementItem } from "@/components/assets/movemen
 import { AssetPhoto } from "@/components/assets/asset-photo";
 import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
 import { InspectionPanel } from "@/components/assets/inspection-panel";
+import { UpsBatteryHistory } from "@/components/assets/ups-battery-history";
+import { ComponentBom, type ComponentRow } from "@/components/assets/component-bom";
 import { getSignedUrl, getSignedUrls } from "@/lib/media";
 import { formatDate, formatCurrency } from "@/lib/utils";
 
@@ -33,7 +35,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await params;
 
-  const [asset, departments] = await Promise.all([
+  const [asset, departments, vendors, employees] = await Promise.all([
     prisma.asset.findUnique({
       where: { assetId },
       include: {
@@ -53,6 +55,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         linkedChildren: { include: { category: true }, orderBy: { assetId: "asc" } },
         inspections: { orderBy: { fiscalYear: "desc" } },
         repairTickets: { orderBy: { createdAt: "desc" } },
+        upsBatteryReplacements: {
+          orderBy: { replacedDate: "desc" },
+          include: { vendor: true, performer: true },
+        },
+        components: {
+          orderBy: [{ status: "asc" }, { installedDate: "desc" }],
+          include: { vendor: true },
+        },
         movements: {
           include: { toEmployee: true, fromEmployee: true, toDepartment: true, attachments: true },
           orderBy: [{ movementDate: "desc" }, { id: "desc" }],
@@ -60,6 +70,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
       },
     }),
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true }, orderBy: { fullName: "asc" } }),
   ]);
 
   if (!asset) notFound();
@@ -259,6 +271,34 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           </Card>
         )}
 
+        {/* Computer components / BOM (custom-build parts with per-part warranty & serial) */}
+        {isComputer && (
+          <Card className="space-y-4 p-5">
+            <ComponentBom
+              assetId={asset.id}
+              assetIdStr={asset.assetId}
+              components={asset.components.map((c) => ({
+                id: c.id,
+                componentType: c.componentType,
+                brand: c.brand,
+                model: c.model,
+                serialNo: c.serialNo,
+                spec: c.spec,
+                purchaseDate: c.purchaseDate ? c.purchaseDate.toISOString() : null,
+                warrantyEnd: c.warrantyEnd ? c.warrantyEnd.toISOString() : null,
+                warrantyAdvice: c.warrantyAdvice,
+                price: c.price ? Number(c.price) : null,
+                vendorName: c.vendor?.name ?? null,
+                status: c.status,
+                installedDate: c.installedDate.toISOString(),
+                removedDate: c.removedDate ? c.removedDate.toISOString() : null,
+                notes: c.notes,
+              })) satisfies ComponentRow[]}
+              vendors={vendors}
+            />
+          </Card>
+        )}
+
         {/* Linked devices (computer only) */}
         {isComputer && (
           <Card className="space-y-4 p-5">
@@ -282,6 +322,35 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 ))}
               </div>
             )}
+          </Card>
+        )}
+
+        {/* UPS Battery Replacement History */}
+        {asset.upsDetails && (
+          <Card className="p-5">
+            <UpsBatteryHistory
+              assetId={asset.id}
+              assetIdStr={asset.assetId}
+              currentDetail={{
+                batterySerialNo: asset.upsDetails.batterySerialNo,
+                batteryReplacementCount: asset.upsDetails.batteryReplacementCount,
+                lastBatteryChangeDate: asset.upsDetails.lastBatteryChangeDate ? asset.upsDetails.lastBatteryChangeDate.toISOString() : null,
+                nextBatteryChangeDate: asset.upsDetails.nextBatteryChangeDate ? asset.upsDetails.nextBatteryChangeDate.toISOString() : null,
+              }}
+              history={asset.upsBatteryReplacements.map((h) => ({
+                id: h.id,
+                replacedDate: h.replacedDate.toISOString(),
+                batteryBrand: h.batteryBrand,
+                batterySerialNo: h.batterySerialNo,
+                price: h.price ? Number(h.price) : null,
+                vendorName: h.vendor?.name ?? null,
+                performerName: h.performer?.fullName ?? null,
+                nextDueDate: h.nextDueDate ? h.nextDueDate.toISOString() : null,
+                notes: h.notes,
+              }))}
+              vendors={vendors}
+              employees={employees.map((e) => ({ id: e.id, name: e.fullName }))}
+            />
           </Card>
         )}
       </div>
