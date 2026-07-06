@@ -39,3 +39,6 @@ prisma/migrations/
 
 # excel source file (too large for git)
 *.xlsx
+
+.vercel
+.env*
