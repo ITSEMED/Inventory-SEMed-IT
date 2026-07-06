@@ -14,7 +14,7 @@ import { searchAssetsByCategory } from "@/lib/actions/lookups";
 import { openRepair } from "@/lib/actions/repairs";
 
 type Cat = { code: string; nameTh: string };
-type Found = { id: number; assetId: string; label: string };
+type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null };
 
 export function OpenRepairDialog({ categories }: { categories: Cat[] }) {
   const router = useRouter();
@@ -93,8 +93,13 @@ export function OpenRepairDialog({ categories }: { categories: Cat[] }) {
                   {loading && <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> กำลังค้นหา...</div>}
                   {!loading && results.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">ไม่พบอุปกรณ์</div>}
                   {results.map((r) => (
-                    <button key={r.id} onClick={() => setPicked(r)} className="flex w-full items-center justify-between border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
+                    <button key={r.id} onClick={() => setPicked(r)} className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
                       <span><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-[11px] text-muted-foreground">{r.label}</span></span>
+                      {(r.serialNo || r.ipAddress) && (
+                        <span className="text-[10px] text-muted-foreground/80">
+                          {r.serialNo ? `S/N: ${r.serialNo}` : ""}{r.serialNo && r.ipAddress ? " · " : ""}{r.ipAddress ? `IP: ${r.ipAddress}` : ""}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>

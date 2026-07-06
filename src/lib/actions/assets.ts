@@ -17,6 +17,7 @@ function revalidate(paths: (string | undefined)[]) {
 export async function issueAsset(input: {
   assetId: number;
   toEmployeeId?: number | null;
+  recipientName?: string | null; // ผู้เบิกแบบพิมพ์ชื่อเอง
   toDepartmentId?: number | null;
   toLocation?: string | null;
   documentNo?: string | null;
@@ -26,7 +27,7 @@ export async function issueAsset(input: {
 }): Promise<ActionResult> {
   try {
     await requireStaff();
-    if (!input.toEmployeeId && !input.toDepartmentId) {
+    if (!input.toEmployeeId && !input.recipientName && !input.toDepartmentId) {
       return { ok: false, error: "ต้องระบุผู้เบิกหรือแผนกอย่างน้อยหนึ่งอย่าง" };
     }
     const { email } = await getOperator();
@@ -38,6 +39,7 @@ export async function issueAsset(input: {
           movementType: "assign",
           fromEmployeeId: asset.assignedTo,
           toEmployeeId: input.toEmployeeId ?? null,
+          recipientName: input.toEmployeeId ? null : input.recipientName ?? null,
           fromDepartmentId: asset.departmentId,
           toDepartmentId: input.toDepartmentId ?? null,
           fromLocation: asset.location,

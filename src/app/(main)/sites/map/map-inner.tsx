@@ -1,132 +1,93 @@
 "use client";
 
-import { useEffect } from "react";
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import { useRef, useState } from "react";
+import { GoogleMap, Marker, InfoWindow, useJsApiLoader } from "@react-google-maps/api";
+import { MapPin, Building2 } from "lucide-react";
 import type { SiteMapData } from "./page";
 
-// react-leaflet + webpack does not resolve the default marker icon images correctly —
-// point them at the CDN copies instead.
-delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-});
-
-const STATUS_LABELS: { key: "active" | "spare" | "repair" | "retired" | "lost"; label: string; className: string }[] = [
-  { key: "active", label: "ใช้งาน", className: "text-emerald-600" },
-  { key: "spare", label: "สำรอง", className: "text-sky-600" },
-  { key: "repair", label: "ซ่อม", className: "text-amber-600" },
-  { key: "retired", label: "เลิกใช้", className: "text-zinc-500" },
-  { key: "lost", label: "สูญหาย", className: "text-red-600" },
-];
-
-const DEFAULT_CENTER: [number, number] = [13.7563, 100.5018];
-
-function FitBounds({ points }: { points: [number, number][] }) {
-  const map = useMap();
-
-  useEffect(() => {
-    if (points.length === 0) return;
-    if (points.length === 1) {
-      map.setView(points[0], 16);
-      return;
-    }
-    const bounds = L.latLngBounds(points);
-    map.fitBounds(bounds, { padding: [40, 40] });
-  }, [map, points]);
-
-  return null;
-}
-
-/** แถบปุ่มเลือกสาขา — กดแล้วแผนที่บินไปยังตำแหน่งของสาขานั้น */
-function SiteQuickJump({ sites }: { sites: (SiteMapData & { latitude: number; longitude: number })[] }) {
-  const map = useMap();
-  return (
-    <div className="absolute left-3 top-3 z-[1000] flex flex-wrap gap-1.5 max-w-[calc(100%-24px)]">
-      {sites.map((s) => (
-        <button
-          key={s.id}
-          type="button"
-          onClick={() => map.flyTo([s.latitude, s.longitude], 16, { duration: 1 })}
-          className="rounded-lg border border-gray-300 bg-white/95 px-2.5 py-1.5 text-xs font-medium text-gray-700 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-primary"
-        >
-          {s.name}
-        </button>
-      ))}
-    </div>
-  );
-}
+const STATUS_TH: Record<string, string> = { active: "ใช้งาน", spare: "สำรอง", repair: "ซ่อม", retired: "ยกเลิก", lost: "สูญหาย" };
+const DEFAULT_CENTER = { lat: 13.7563, lng: 100.5018 }; // กรุงเทพฯ
 
 export default function MapInner({ sites }: { sites: SiteMapData[] }) {
-  const validSites = sites.filter(
-    (s): s is SiteMapData & { latitude: number; longitude: number } =>
-      typeof s.latitude === "number" && typeof s.longitude === "number"
+  const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "";
+  const { isLoaded, loadError } = useJsApiLoader({ id: "gmap", googleMapsApiKey: key });
+  const mapRef = useRef<google.maps.Map | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+
+  const withCoords = sites.filter((s) => s.latitude != null && s.longitude != null);
+  const center = withCoords[0] ? { lat: withCoords[0].latitude!, lng: withCoords[0].longitude! } : DEFAULT_CENTER;
+
+  function focus(s: SiteMapData) {
+    if (s.latitude == null || s.longitude == null || !mapRef.current) return;
+    mapRef.current.panTo({ lat: s.latitude, lng: s.longitude });
+    mapRef.current.setZoom(16);
+    setSelected(s.id);
+  }
+
+  const notice = (msg: string) => (
+    <div className="flex h-[520px] flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card/40 text-center text-sm text-muted-foreground">
+      <MapPin className="h-8 w-8 text-muted-foreground/40" />
+      <p className="max-w-md px-6">{msg}</p>
+    </div>
   );
 
-  const points: [number, number][] = validSites.map((s) => [s.latitude, s.longitude]);
-  const center = points[0] ?? DEFAULT_CENTER;
+  if (!key) return notice("ยังไม่ได้ตั้งค่า NEXT_PUBLIC_GOOGLE_MAPS_API_KEY — เพิ่มคีย์ใน .env.local (และ Vercel) แล้ว restart");
+  if (loadError) return notice("โหลด Google Maps ไม่สำเร็จ — ตรวจสอบคีย์และการเปิด Maps JavaScript API + billing");
+  if (!isLoaded) return notice("กำลังโหลดแผนที่...");
+
+  const sel = selected != null ? sites.find((s) => s.id === selected) : null;
 
   return (
-    <MapContainer center={center} zoom={15} style={{ height: "100%", width: "100%" }}>
-      <TileLayer
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      />
-      <FitBounds points={points} />
-      <SiteQuickJump sites={validSites} />
-
-      {validSites.map((site) => (
-        <Marker key={site.id} position={[site.latitude, site.longitude]}>
-          <Popup>
-            <div className="min-w-[200px] space-y-2 text-sm">
-              <div>
-                <div className="font-semibold">{site.name}</div>
-                <div className="text-xs text-gray-500">รหัสอาคาร: {site.code}</div>
-              </div>
-
-              <div className="text-sm">
-                ทรัพย์สินทั้งหมด: <span className="font-semibold">{site.total}</span> ชิ้น
-              </div>
-
-              {site.topCategories.length > 0 && (
-                <div>
-                  <div className="text-xs font-medium text-gray-600">ประเภทหลัก</div>
-                  <ul className="mt-0.5 space-y-0.5">
-                    {site.topCategories.map((c) => (
-                      <li key={c.code} className="flex justify-between text-xs">
-                        <span>{c.nameTh}</span>
-                        <span className="font-medium">{c.count}</span>
-                      </li>
-                    ))}
-                  </ul>
+    <div className="space-y-4">
+      <div className="h-[520px] overflow-hidden rounded-xl border border-border">
+        <GoogleMap
+          mapContainerStyle={{ width: "100%", height: "100%" }}
+          center={center}
+          zoom={11}
+          onLoad={(m) => { mapRef.current = m; }}
+          options={{ streetViewControl: false, mapTypeControl: true, fullscreenControl: true }}
+        >
+          {withCoords.map((s) => (
+            <Marker key={s.id} position={{ lat: s.latitude!, lng: s.longitude! }} onClick={() => setSelected(s.id)} title={s.name} />
+          ))}
+          {sel && sel.latitude != null && (
+            <InfoWindow position={{ lat: sel.latitude, lng: sel.longitude! }} onCloseClick={() => setSelected(null)}>
+              <div style={{ minWidth: 180, color: "#111" }}>
+                <div style={{ fontWeight: 700, marginBottom: 4 }}>{sel.name} ({sel.code})</div>
+                <div style={{ fontSize: 12, marginBottom: 4 }}>อุปกรณ์ทั้งหมด: <b>{sel.total}</b> ชิ้น</div>
+                <div style={{ fontSize: 11, color: "#555" }}>
+                  {sel.topCategories.map((c) => `${c.nameTh} ${c.count}`).join(" · ") || "-"}
                 </div>
-              )}
-
-              <div>
-                <div className="text-xs font-medium text-gray-600">สถานะ</div>
-                <ul className="mt-0.5 grid grid-cols-2 gap-x-2 text-xs">
-                  {STATUS_LABELS.map(({ key, label, className }) => (
-                    <li key={key} className={`flex justify-between ${className}`}>
-                      <span>{label}</span>
-                      <span className="font-medium">{site.statusCounts[key]}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div style={{ fontSize: 11, color: "#555", marginTop: 3 }}>
+                  {Object.entries(sel.statusCounts).filter(([, v]) => v > 0).map(([k, v]) => `${STATUS_TH[k] ?? k} ${v}`).join(" · ")}
+                </div>
               </div>
+            </InfoWindow>
+          )}
+        </GoogleMap>
+      </div>
 
-              <a
-                href={`/assets/computers?site=${site.code}`}
-                className="mt-1 inline-block text-xs font-medium text-sky-600 underline"
-              >
-                ดูรายการทรัพย์สิน
-              </a>
-            </div>
-          </Popup>
-        </Marker>
-      ))}
-    </MapContainer>
+      {/* ปุ่มสถานที่ — ใต้แผนที่ */}
+      <div className="flex flex-wrap gap-2">
+        {sites.map((s) => {
+          const hasCoords = s.latitude != null && s.longitude != null;
+          return (
+            <button
+              key={s.id}
+              onClick={() => focus(s)}
+              disabled={!hasCoords}
+              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition-all ${
+                selected === s.id ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-card/50 text-foreground hover:border-primary/30"
+              } ${!hasCoords ? "opacity-40" : ""}`}
+              title={hasCoords ? "" : "ยังไม่ได้กำหนดพิกัด — ตั้งค่าที่หน้า ตั้งค่า → สาขา"}
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              <span className="font-medium">{s.name}</span>
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">{s.total}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

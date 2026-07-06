@@ -1,0 +1,76 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { updateStockItem } from "@/lib/actions/stock";
+
+export type EditableStock = {
+  id: number; name: string; brand: string | null; model: string | null; sku: string | null;
+  unit: string; reorderLevel: number; location: string | null; unitPrice: number | null; canConvertToAsset: boolean;
+};
+
+export function EditStockItem({ item }: { item: EditableStock }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({
+    name: item.name, brand: item.brand ?? "", model: item.model ?? "", sku: item.sku ?? "",
+    unit: item.unit, reorderLevel: String(item.reorderLevel), location: item.location ?? "",
+    unitPrice: item.unitPrice != null ? String(item.unitPrice) : "", canConvertToAsset: item.canConvertToAsset,
+  });
+  const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
+
+  function submit() {
+    start(async () => {
+      const res = await updateStockItem({
+        id: item.id,
+        data: {
+          name: f.name.trim(), brand: f.brand || null, model: f.model || null, sku: f.sku || null,
+          unit: f.unit || "ชิ้น", reorderLevel: f.reorderLevel ? Number(f.reorderLevel) : 0,
+          location: f.location || null, unitPrice: f.unitPrice ? Number(f.unitPrice) : null,
+          canConvertToAsset: f.canConvertToAsset,
+        },
+      });
+      if (res.ok) { toast.success("บันทึกแล้ว"); setOpen(false); router.refresh(); }
+      else toast.error(res.error ?? "ผิดพลาด");
+    });
+  }
+
+  const field = (label: string, k: keyof typeof f, type = "text") => (
+    <div className="grid gap-1.5"><Label>{label}</Label>
+      <Input type={type} value={f[k] as string} onChange={(e) => set(k, e.target.value)} /></div>
+  );
+
+  return (
+    <>
+      <Button variant="ghost" size="icon" className="h-8 w-8" title="แก้ไข" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
+        <Pencil className="h-3.5 w-3.5" />
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent onClick={(e) => e.stopPropagation()}>
+          <DialogHeader><DialogTitle>แก้ไขรายการสต๊อก</DialogTitle></DialogHeader>
+          <div className="grid gap-3">
+            {field("ชื่อรายการ", "name")}
+            <div className="grid grid-cols-2 gap-3">{field("ยี่ห้อ", "brand")}{field("รุ่น", "model")}</div>
+            <div className="grid grid-cols-2 gap-3">{field("รหัส (SKU)", "sku")}{field("หน่วย", "unit")}</div>
+            <div className="grid grid-cols-3 gap-3">{field("จุดสั่งซื้อ", "reorderLevel", "number")}{field("ราคา/หน่วย", "unitPrice", "number")}{field("ที่จัดเก็บ", "location")}</div>
+            <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/20 p-3">
+              <input type="checkbox" checked={f.canConvertToAsset} onChange={(e) => set("canConvertToAsset", e.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
+              <span className="text-xs text-muted-foreground">แปลงเป็นทรัพย์สินได้ (เบิกใช้ในองค์กรแล้วกลายเป็น Asset เช่น แฟลชไดร์ฟ)</span>
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="primary" onClick={submit} disabled={pending || !f.name.trim()}>{pending ? "กำลังบันทึก..." : "บันทึก"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

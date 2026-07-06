@@ -6,7 +6,7 @@ import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StockRowActions } from "@/components/stock/stock-row-actions";
-import { formatDate, formatCurrency } from "@/lib/utils";
+import { formatDateTime, formatCurrency } from "@/lib/utils";
 
 const TXN_META: Record<string, { label: string; icon: typeof ArrowDownToLine; color: string; sign: string }> = {
   receive: { label: "รับเข้า", icon: ArrowDownToLine, color: "text-sky-500", sign: "+" },
@@ -111,7 +111,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                   const Icon = meta.icon;
                   return (
                     <tr key={t.id} className="hover:bg-foreground/[0.02]">
-                      <td className="px-4 py-2 text-[11px] text-muted-foreground">{formatDate(t.txnDate)}</td>
+                      <td className="whitespace-nowrap px-4 py-2 text-[11px] text-muted-foreground">{formatDateTime(t.createdAt)}</td>
                       <td className="px-4 py-2">
                         <span className="inline-flex items-center gap-1.5 text-xs">
                           <Icon className={`h-3.5 w-3.5 ${meta.color}`} /> {meta.label}

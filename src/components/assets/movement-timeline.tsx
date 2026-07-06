@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatDateTime } from "@/lib/utils";
 import { ArrowRightLeft, Undo2, Wrench, PackageCheck, PackagePlus, Trash2, HelpCircle } from "lucide-react";
 import { MovementAttachments, type Attachment } from "./movement-attachments";
 
@@ -17,6 +17,7 @@ export type MovementItem = {
   id: number;
   movementType: string;
   movementDate: string | Date;
+  createdAt?: string | Date;
   toEmployee?: { fullName: string } | null;
   fromEmployee?: { fullName: string } | null;
   toDepartment?: { name: string } | null;
@@ -43,7 +44,7 @@ export function MovementTimeline({ movements }: { movements: MovementItem[] }) {
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-foreground">{meta.label}</span>
-              <span className="text-[11px] text-muted-foreground">{formatDate(m.movementDate)}</span>
+              <span className="text-[11px] text-muted-foreground">{m.createdAt ? formatDateTime(m.createdAt) : formatDate(m.movementDate)}</span>
               {m.documentNo && (
                 <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{m.documentNo}</span>
               )}

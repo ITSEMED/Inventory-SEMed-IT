@@ -11,12 +11,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { EmployeeCombobox } from "./employee-combobox";
+import { EmployeeCombobox, type Emp } from "./employee-combobox";
 import { issueAsset, returnAsset, returnFromRepair } from "@/lib/actions/assets";
 import { openRepair } from "@/lib/actions/repairs";
 
 type Dept = { id: number; name: string };
-type Emp = { id: number; fullName: string; department: string | null };
 
 export function AssetActions({
   assetId,
@@ -136,6 +135,7 @@ export function AssetActions({
               onClick={() => run(() => issueAsset({
                 assetId,
                 toEmployeeId: emp?.id ?? null,
+                recipientName: emp && emp.id == null ? emp.fullName : null,
                 toDepartmentId: deptId ? Number(deptId) : null,
                 toLocation: location || null,
                 documentNo: documentNo || null,

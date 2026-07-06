@@ -15,6 +15,8 @@ function revalidateStock(id?: number) {
 // ─── Create / update item ─────────────────────────────────────────────────────
 export async function createStockItem(input: {
   name: string;
+  brand?: string | null;
+  model?: string | null;
   sku?: string | null;
   categoryId?: number | null;
   unit?: string;
@@ -31,6 +33,8 @@ export async function createStockItem(input: {
       const created = await tx.stockItem.create({
         data: {
           name: input.name.trim(),
+          brand: input.brand || null,
+          model: input.model || null,
           sku: input.sku || null,
           categoryId: input.categoryId ?? null,
           unit: input.unit || "ชิ้น",
@@ -64,7 +68,7 @@ export async function createStockItem(input: {
 
 export async function updateStockItem(input: {
   id: number;
-  data: { name?: string; sku?: string | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
+  data: { name?: string; brand?: string | null; model?: string | null; sku?: string | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
 }): Promise<ActionResult> {
   try {
     await prisma.stockItem.update({ where: { id: input.id }, data: input.data });
@@ -89,7 +93,7 @@ export async function returnStock(input: {
 }
 
 export async function issueStock(input: {
-  stockItemId: number; quantity: number; employeeId?: number | null; departmentId?: number | null;
+  stockItemId: number; quantity: number; employeeId?: number | null; recipientName?: string | null; departmentId?: number | null;
   documentNo?: string | null; txnDate?: string | null; note?: string | null;
 }): Promise<ActionResult> {
   return moveStock({ ...input, txnType: "issue", delta: -Math.abs(input.quantity) });
@@ -293,7 +297,7 @@ export async function adjustStock(input: {
 async function moveStock(input: {
   stockItemId: number; quantity: number; delta: number;
   txnType: "receive" | "issue" | "return";
-  employeeId?: number | null; departmentId?: number | null;
+  employeeId?: number | null; recipientName?: string | null; departmentId?: number | null;
   documentNo?: string | null; txnDate?: string | null; note?: string | null;
 }): Promise<ActionResult> {
   try {
@@ -314,6 +318,7 @@ async function moveStock(input: {
           quantity: input.quantity,
           balanceAfter: newOnHand,
           employeeId: input.employeeId ?? null,
+          recipientName: input.employeeId ? null : input.recipientName ?? null,
           departmentId: input.departmentId ?? null,
           performedByEmail: email,
           documentNo: input.documentNo ?? null,

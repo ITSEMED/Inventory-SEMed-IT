@@ -18,6 +18,8 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [name, setName] = useState("");
+  const [brand, setBrand] = useState("");
+  const [model, setModel] = useState("");
   const [sku, setSku] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [unit, setUnit] = useState("ชิ้น");
@@ -31,6 +33,8 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
     startTransition(async () => {
       const res = await createStockItem({
         name,
+        brand: brand || null,
+        model: model || null,
         sku: sku || null,
         categoryId: categoryId ? Number(categoryId) : null,
         unit: unit || "ชิ้น",
@@ -43,7 +47,7 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
       if (res.ok) {
         toast.success("เพิ่มรายการสต๊อกเรียบร้อย");
         setOpen(false);
-        setName(""); setSku(""); setCategoryId(""); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty(""); setCanConvertToAsset(false);
+        setName(""); setBrand(""); setModel(""); setSku(""); setCategoryId(""); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty(""); setCanConvertToAsset(false);
       } else toast.error(res.error ?? "เกิดข้อผิดพลาด");
     });
   }
@@ -63,6 +67,16 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
             <div className="grid gap-1.5">
               <Label>ชื่อรายการ *</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น สาย HDMI 1.5m" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label>ยี่ห้อ</Label>
+                <Input value={brand} onChange={(e) => setBrand(e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>รุ่น</Label>
+                <Input value={model} onChange={(e) => setModel(e.target.value)} />
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">

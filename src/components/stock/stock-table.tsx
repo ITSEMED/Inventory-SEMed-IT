@@ -7,11 +7,14 @@ import { Boxes, AlertTriangle } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { NewStockItem } from "./new-stock-item";
 import { StockRowActions } from "./stock-row-actions";
+import { EditStockItem } from "./edit-stock-item";
 
 export type StockRow = {
   id: number;
   sku: string | null;
   name: string;
+  brand: string | null;
+  model: string | null;
   categoryName: string | null;
   unit: string;
   onHand: number;
@@ -68,6 +71,16 @@ export function StockTable({
       ),
     },
     {
+      key: "brand",
+      label: "ยี่ห้อ / รุ่น",
+      render: (r) => (
+        <div>
+          <p className="text-xs text-foreground">{r.brand ?? "-"}</p>
+          <p className="text-[11px] text-muted-foreground">{r.model ?? ""}</p>
+        </div>
+      ),
+    },
+    {
       key: "onHand",
       label: "คงเหลือ",
       sortable: true,
@@ -118,15 +131,18 @@ export function StockTable({
       thClassName: "text-right",
       className: "text-right",
       render: (r) => (
-        <StockRowActions
-          stockItemId={r.id}
-          unit={r.unit}
-          onHand={r.onHand}
-          departments={departments}
-          canConvertToAsset={r.canConvertToAsset}
-          employees={employees}
-          sites={sites}
-        />
+        <div className="flex items-center justify-end gap-1">
+          <StockRowActions
+            stockItemId={r.id}
+            unit={r.unit}
+            onHand={r.onHand}
+            departments={departments}
+            canConvertToAsset={r.canConvertToAsset}
+            employees={employees}
+            sites={sites}
+          />
+          <EditStockItem item={{ id: r.id, name: r.name, brand: r.brand, model: r.model, sku: r.sku, unit: r.unit, reorderLevel: r.reorderLevel, location: r.location, unitPrice: r.unitPrice, canConvertToAsset: r.canConvertToAsset }} />
+        </div>
       ),
     },
   ];

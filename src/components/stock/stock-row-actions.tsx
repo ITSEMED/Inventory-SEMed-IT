@@ -12,11 +12,10 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { EmployeeCombobox } from "@/components/assets/employee-combobox";
+import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { receiveStock, issueStock, adjustStock, issueStockToCustomer, issueStockToInternal } from "@/lib/actions/stock";
 
 type Dept = { id: number; name: string };
-type Emp = { id: number; fullName: string; department: string | null };
 type SiteOpt = { id: number; code: string; name: string };
 
 export function StockRowActions({
@@ -33,7 +32,7 @@ export function StockRowActions({
   onHand: number;
   departments: Dept[];
   canConvertToAsset?: boolean;
-  employees?: Emp[];
+  employees?: { id: number; fullName: string; department: string | null }[];
   sites?: SiteOpt[];
 }) {
   const [open, setOpen] = useState<null | "receive" | "issue" | "adjust">(null);
@@ -149,7 +148,9 @@ export function StockRowActions({
                 <Button variant="primary" disabled={pending || !qty}
                   onClick={() => run(() => issueStock({
                     stockItemId, quantity: Number(qty),
-                    employeeId: emp?.id ?? null, departmentId: deptId ? Number(deptId) : null,
+                    employeeId: emp?.id ?? null,
+                    recipientName: emp && emp.id == null ? emp.fullName : null,
+                    departmentId: deptId ? Number(deptId) : null,
                     documentNo: documentNo || null, note: note || null,
                   }), "เบิกของเรียบร้อย")}>
                   {pending ? "กำลังบันทึก..." : "ยืนยันเบิก"}
@@ -183,7 +184,7 @@ export function StockRowActions({
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-1.5">
                     <Label>ผู้ดำเนินการส่งมอบ</Label>
-                    <EmployeeCombobox value={emp} onChange={setEmp} />
+                    <EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} />
                   </div>
                   <div className="grid gap-1.5">
                     <Label>ผู้อนุมัติ</Label>
@@ -223,7 +224,7 @@ export function StockRowActions({
                 </p>
                 <div className="grid gap-1.5">
                   <Label>ผู้เบิก *</Label>
-                  <EmployeeCombobox value={emp} onChange={setEmp} />
+                  <EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-1.5">
@@ -252,9 +253,9 @@ export function StockRowActions({
               </div>
               <DialogFooter>
                 <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-                <Button variant="primary" disabled={pending || !emp}
-                  onClick={() => run(() => issueStockToInternal({
-                    stockItemId, employeeId: emp!.id,
+                <Button variant="primary" disabled={pending || !emp?.id}
+                  onClick={() => emp?.id && run(() => issueStockToInternal({
+                    stockItemId, employeeId: emp.id!,
                     departmentId: deptId ? Number(deptId) : null,
                     siteId: siteId ? Number(siteId) : null,
                     documentNo: documentNo || null, note: note || null,

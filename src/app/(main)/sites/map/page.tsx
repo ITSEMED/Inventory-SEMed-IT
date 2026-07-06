@@ -86,9 +86,7 @@ export default async function SiteMapPage() {
     <div className="flex flex-col">
       <TopBar title="แผนที่ทรัพย์สิน" subtitle="ภาพรวมอุปกรณ์ IT ตามสาขา/อาคาร" />
       <div className="flex-1 p-6">
-        <div className="h-[600px] rounded-xl overflow-hidden border border-border">
-          <SiteMap sites={data} />
-        </div>
+        <SiteMap sites={data} />
       </div>
     </div>
   );

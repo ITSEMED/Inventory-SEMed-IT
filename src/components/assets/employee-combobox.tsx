@@ -6,16 +6,18 @@ import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { searchEmployees } from "@/lib/actions/lookups";
 
-type Emp = { id: number; fullName: string; department: string | null };
+export type Emp = { id: number | null; fullName: string; department: string | null; custom?: boolean };
 
 export function EmployeeCombobox({
   value,
   onChange,
   placeholder = "เลือกผู้เบิก...",
+  allowCustom = true,
 }: {
   value: Emp | null;
   onChange: (emp: Emp | null) => void;
   placeholder?: string;
+  allowCustom?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -72,8 +74,18 @@ export function EmployeeCombobox({
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> กำลังค้นหา...
                 </div>
               )}
-              {!loading && results.length === 0 && (
-                <div className="px-3 py-2 text-xs text-muted-foreground">ไม่พบพนักงาน</div>
+              {!loading && results.length === 0 && !query.trim() && (
+                <div className="px-3 py-2 text-xs text-muted-foreground">พิมพ์ชื่อเพื่อค้นหา</div>
+              )}
+              {/* free-text: ใช้ชื่อที่พิมพ์เอง (ถ้าไม่มีในระบบ) */}
+              {allowCustom && query.trim() && !results.some((e) => e.fullName === query.trim()) && (
+                <Command.Item
+                  value={`__custom__${query}`}
+                  onSelect={() => { onChange({ id: null, fullName: query.trim(), department: null, custom: true }); setOpen(false); setQuery(""); }}
+                  className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-primary data-[selected=true]:bg-primary/10"
+                >
+                  <span className="text-xs">➕ ใช้ชื่อ “{query.trim()}”</span>
+                </Command.Item>
               )}
               {results.map((emp) => (
                 <Command.Item

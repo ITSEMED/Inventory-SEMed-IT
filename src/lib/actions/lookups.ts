@@ -28,7 +28,7 @@ export async function searchEmployees(query: string): Promise<
 
 /** ค้นหาอุปกรณ์ในหมวดหนึ่ง (ที่ยังไม่ได้ส่งซ่อม) สำหรับเปิดใบงานซ่อม */
 export async function searchAssetsByCategory(categoryCode: string, query: string): Promise<
-  { id: number; assetId: string; label: string }[]
+  { id: number; assetId: string; label: string; serialNo: string | null; ipAddress: string | null }[]
 > {
   if (!categoryCode) return [];
   const rows = await prisma.asset.findMany({
@@ -41,9 +41,11 @@ export async function searchAssetsByCategory(categoryCode: string, query: string
             { deviceName: { contains: query, mode: "insensitive" } },
             { brand: { contains: query, mode: "insensitive" } },
             { serialNo: { contains: query, mode: "insensitive" } },
+            { networkDetails: { ipAddress: { contains: query, mode: "insensitive" } } },
           ]
         : undefined,
     },
+    include: { networkDetails: { select: { ipAddress: true } } },
     orderBy: { assetId: "asc" },
     take: 25,
   });
@@ -51,6 +53,8 @@ export async function searchAssetsByCategory(categoryCode: string, query: string
     id: r.id,
     assetId: r.assetId,
     label: [r.deviceName, r.brand, r.series].filter(Boolean).join(" ") || "-",
+    serialNo: r.serialNo,
+    ipAddress: r.networkDetails?.ipAddress ?? null,
   }));
 }
 

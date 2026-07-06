@@ -446,6 +446,7 @@ model AssetMovement {
   fromLocation     String?      @map("from_location") @db.VarChar(100)
   toLocation       String?      @map("to_location") @db.VarChar(100)
   movementDate     DateTime     @default(now()) @map("movement_date") @db.Date
+  recipientName    String?      @map("recipient_name") @db.VarChar(120) // ผู้เบิกแบบพิมพ์ชื่อเอง
   performedBy      Int?         @map("performed_by")
   performedByEmail String?      @map("performed_by_email") @db.VarChar(120)
   documentNo       String?      @map("document_no") @db.VarChar(50)
@@ -686,6 +687,8 @@ model StockItem {
   id                Int      @id @default(autoincrement())
   sku               String?  @unique @db.VarChar(40)
   name              String   @db.VarChar(200)
+  brand             String?  @db.VarChar(100)
+  model             String?  @db.VarChar(100)
   categoryId        Int?     @map("category_id")
   unit              String   @default("ชิ้น") @db.VarChar(20)
   onHand            Int      @default(0) @map("on_hand")
@@ -715,7 +718,8 @@ model StockTransaction {
   txnType          StockTxnType    @map("txn_type")
   quantity         Int             // always positive; sign implied by txnType
   balanceAfter     Int             @map("balance_after")
-  employeeId       Int?            @map("employee_id")   // ผู้เบิก
+  employeeId       Int?            @map("employee_id")   // ผู้เบิก (FK)
+  recipientName    String?         @map("recipient_name") @db.VarChar(120) // ผู้เบิกแบบพิมพ์ชื่อเอง
   departmentId     Int?            @map("department_id") // แผนกที่เบิก
   performedBy      Int?            @map("performed_by")
   performedByEmail String?         @map("performed_by_email") @db.VarChar(120)

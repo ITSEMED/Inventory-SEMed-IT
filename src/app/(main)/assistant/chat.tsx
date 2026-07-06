@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, User, Send, Sparkles } from "lucide-react";
+import { Bot, User, Send, Sparkles, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type ChatMessage = {
@@ -22,6 +22,35 @@ export function AssistantChat() {
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const STORAGE_KEY = "assistant:chat";
+
+  // โหลดประวัติแชทที่บันทึกไว้ (คงอยู่เมื่อสลับหน้า)
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) setMessages(JSON.parse(raw));
+    } catch {}
+  }, []);
+  // บันทึกทุกครั้งที่แชทเปลี่ยน
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(messages)); } catch {}
+  }, [messages]);
+
+  function clearChat() {
+    setMessages([]);
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+  }
+
+  // แสงตามเมาส์
+  function onMouseMove(e: React.MouseEvent) {
+    const el = rootRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    el.style.setProperty("--my", `${e.clientY - r.top}px`);
+  }
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -74,9 +103,20 @@ export function AssistantChat() {
   const empty = messages.length === 0;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={rootRef} onMouseMove={onMouseMove} className="group/chat relative flex min-h-0 flex-1 flex-col">
+      {/* แสงตามเมาส์ */}
+      <div
+        className="pointer-events-none absolute inset-0 z-0 opacity-0 transition-opacity duration-300 group-hover/chat:opacity-100"
+        style={{ background: "radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), hsl(var(--primary) / 0.10), transparent 70%)" }}
+      />
+      {/* Clear */}
+      {!empty && (
+        <button onClick={clearChat} className="absolute right-4 top-2 z-10 flex items-center gap-1 rounded-lg border border-border bg-card/70 px-2.5 py-1 text-[11px] text-muted-foreground backdrop-blur hover:text-destructive">
+          <Trash2 className="h-3 w-3" /> ล้างแชท
+        </button>
+      )}
       {/* Messages */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 md:px-6">
+      <div ref={scrollRef} className="relative z-[1] flex-1 overflow-y-auto px-4 py-6 md:px-6">
         <div className="mx-auto flex max-w-3xl flex-col gap-4">
           {empty && (
             <div className="flex flex-col items-center gap-4 py-12 text-center">
