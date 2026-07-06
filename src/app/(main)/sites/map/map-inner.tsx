@@ -41,6 +41,25 @@ function FitBounds({ points }: { points: [number, number][] }) {
   return null;
 }
 
+/** แถบปุ่มเลือกสาขา — กดแล้วแผนที่บินไปยังตำแหน่งของสาขานั้น */
+function SiteQuickJump({ sites }: { sites: (SiteMapData & { latitude: number; longitude: number })[] }) {
+  const map = useMap();
+  return (
+    <div className="absolute left-3 top-3 z-[1000] flex flex-wrap gap-1.5 max-w-[calc(100%-24px)]">
+      {sites.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          onClick={() => map.flyTo([s.latitude, s.longitude], 16, { duration: 1 })}
+          className="rounded-lg border border-gray-300 bg-white/95 px-2.5 py-1.5 text-xs font-medium text-gray-700 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-primary"
+        >
+          {s.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function MapInner({ sites }: { sites: SiteMapData[] }) {
   const validSites = sites.filter(
     (s): s is SiteMapData & { latitude: number; longitude: number } =>
@@ -57,6 +76,7 @@ export default function MapInner({ sites }: { sites: SiteMapData[] }) {
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       />
       <FitBounds points={points} />
+      <SiteQuickJump sites={validSites} />
 
       {validSites.map((site) => (
         <Marker key={site.id} position={[site.latitude, site.longitude]}>

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Plus, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ type Dept = { id: number; name: string };
 export function AddAssetDialog({ categoryCode, departments }: { categoryCode: string; departments: Dept[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [createdAssetId, setCreatedAssetId] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [f, setF] = useState({
     assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
@@ -37,7 +38,11 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           vendorName: f.vendorName || null, status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
         },
       });
-      if (res.ok) { toast.success(`เพิ่มอุปกรณ์ ${res.assetId} แล้ว`); setOpen(false); router.refresh();
+      if (res.ok) {
+        toast.success(`เพิ่มอุปกรณ์ ${res.assetId} แล้ว`);
+        setOpen(false);
+        setCreatedAssetId(res.assetId ?? f.assetId.trim());
+        router.refresh();
         setF({ assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "", location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", vendorName: "", status: "spare" });
       } else toast.error(res.error ?? "เพิ่มไม่สำเร็จ");
     });
@@ -93,6 +98,29 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
             <Button variant="primary" onClick={submit} disabled={pending || !f.assetId.trim()}>{pending ? "กำลังบันทึก..." : "เพิ่ม"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!createdAssetId} onOpenChange={(o) => !o && setCreatedAssetId(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>เพิ่มอุปกรณ์สำเร็จ</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            เพิ่มอุปกรณ์ <span className="font-mono font-semibold text-foreground">{createdAssetId}</span> เรียบร้อยแล้ว
+            ต้องการพิมพ์สติกเกอร์ป้ายอุปกรณ์นี้เลยไหม?
+          </p>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setCreatedAssetId(null)}>ข้าม</Button>
+            <Button
+              variant="primary"
+              className="gap-1.5"
+              onClick={() => {
+                const id = createdAssetId;
+                setCreatedAssetId(null);
+                router.push(`/assets/labels?preselect=${encodeURIComponent(id ?? "")}`);
+              }}
+            >
+              <Printer className="h-3.5 w-3.5" /> พิมพ์ป้าย
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

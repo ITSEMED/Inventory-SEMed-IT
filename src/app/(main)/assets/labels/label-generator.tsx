@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import * as XLSX from "xlsx";
-import QRCode from "qrcode";
+import JsBarcode from "jsbarcode";
 import {
-  QrCode,
+  Barcode,
   Printer,
   Download,
   FileSpreadsheet,
@@ -69,18 +70,28 @@ interface Props {
 }
 
 export function LabelGenerator({ rows, categories }: Props) {
+  const searchParams = useSearchParams();
+  const preselectId = searchParams.get("preselect");
+
   const [category, setCategory] = useState<string>("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  const [qrSize, setQrSize] = useState(80);
+  // Pre-select a single asset (e.g. right after creating it) via ?preselect=<assetId>
+  useEffect(() => {
+    if (preselectId) setSelected(new Set([preselectId]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [barHeight, setBarHeight] = useState(40);
+  const [barWidth, setBarWidth] = useState(1.5);
   const [fontSize, setFontSize] = useState(9);
   const [spacing, setSpacing] = useState(6);
   const [columns, setColumns] = useState<2 | 3>(3);
   const [fields, setFields] = useState<FieldKey[]>(DEFAULT_FIELDS);
   const [includeLogo, setIncludeLogo] = useState(true);
 
-  const [qrDataUrls, setQrDataUrls] = useState<Record<string, string>>({});
+  const [barcodeDataUrls, setBarcodeDataUrls] = useState<Record<string, string>>({});
 
   const filteredRows = useMemo(() => {
     return rows.filter((r) => {
@@ -130,32 +141,27 @@ export function LabelGenerator({ rows, categories }: Props) {
     );
   }
 
-  // ── Generate QR data URLs whenever selection changes ──
+  // ── Generate Code39 barcode data URLs whenever selection or size changes ──
   useEffect(() => {
-    let cancelled = false;
-    async function generate() {
-      const entries = await Promise.all(
-        selectedRows.map(async (r) => {
-          try {
-            const url = await QRCode.toDataURL(r.assetId, {
-              margin: 0,
-              width: 200,
-            });
-            return [r.assetId, url] as const;
-          } catch {
-            return [r.assetId, ""] as const;
-          }
-        })
-      );
-      if (!cancelled) {
-        setQrDataUrls(Object.fromEntries(entries));
+    const canvas = document.createElement("canvas");
+    const entries = selectedRows.map((r) => {
+      try {
+        // Code39 only supports 0-9 A-Z - . space $ / + %
+        const sanitized = r.assetId.toUpperCase().replace(/[^0-9A-Z\-. $/+%]/g, "");
+        JsBarcode(canvas, sanitized || r.assetId, {
+          format: "CODE39",
+          width: barWidth,
+          height: barHeight,
+          displayValue: false,
+          margin: 0,
+        });
+        return [r.assetId, canvas.toDataURL("image/png")] as const;
+      } catch {
+        return [r.assetId, ""] as const;
       }
-    }
-    generate();
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedRows]);
+    });
+    setBarcodeDataUrls(Object.fromEntries(entries));
+  }, [selectedRows, barHeight, barWidth]);
 
   function fileStamp() {
     return new Date().toISOString().slice(0, 10);
@@ -214,6 +220,11 @@ export function LabelGenerator({ rows, categories }: Props) {
         @media print {
           @page { size: A4; margin: 10mm; }
           body { background: #fff !important; }
+          .label-item {
+            width: 1.57in;
+            height: 0.70in;
+            padding: 2px 4px !important;
+          }
         }
       `}</style>
 
@@ -360,16 +371,32 @@ export function LabelGenerator({ rows, categories }: Props) {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>ขนาด QR Code</span>
-                  <span className="tabular-nums text-foreground">{qrSize}px</span>
+                  <span>ความสูงบาร์โค้ด</span>
+                  <span className="tabular-nums text-foreground">{barHeight}px</span>
                 </label>
                 <input
                   type="range"
-                  min={40}
-                  max={150}
-                  step={5}
-                  value={qrSize}
-                  onChange={(e) => setQrSize(Number(e.target.value))}
+                  min={30}
+                  max={60}
+                  step={2}
+                  value={barHeight}
+                  onChange={(e) => setBarHeight(Number(e.target.value))}
+                  className="w-full accent-primary"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>ความกว้างเส้น</span>
+                  <span className="tabular-nums text-foreground">{barWidth}x</span>
+                </label>
+                <input
+                  type="range"
+                  min={1}
+                  max={3}
+                  step={0.5}
+                  value={barWidth}
+                  onChange={(e) => setBarWidth(Number(e.target.value))}
                   className="w-full accent-primary"
                 />
               </div>
@@ -392,7 +419,7 @@ export function LabelGenerator({ rows, categories }: Props) {
 
               <div>
                 <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>ระยะห่าง QR - ข้อความ</span>
+                  <span>ระยะห่าง บาร์โค้ด - ข้อความ</span>
                   <span className="tabular-nums text-foreground">{spacing}px</span>
                 </label>
                 <input
@@ -472,7 +499,7 @@ export function LabelGenerator({ rows, categories }: Props) {
       <Card className="print:border-0 print:bg-transparent print:shadow-none">
         <CardHeader className="pb-3 print:hidden">
           <CardTitle className="flex items-center gap-2 text-sm">
-            <QrCode className="h-4 w-4 text-primary" /> ตัวอย่างป้าย (
+            <Barcode className="h-4 w-4 text-primary" /> ตัวอย่างป้าย (
             {selectedRows.length} ป้าย)
           </CardTitle>
         </CardHeader>
@@ -489,31 +516,28 @@ export function LabelGenerator({ rows, categories }: Props) {
               {selectedRows.map((r) => (
                 <div
                   key={r.assetId}
-                  className="flex items-center gap-2 rounded-lg border border-border bg-white p-2 text-black break-inside-avoid print:border-black/30"
-                  style={{ minHeight: 60 }}
+                  className="label-item flex aspect-[1.57/0.70] w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border border-border bg-white p-2 text-black break-inside-avoid print:border-black/30"
                 >
-                  {qrDataUrls[r.assetId] ? (
+                  {barcodeDataUrls[r.assetId] ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={qrDataUrls[r.assetId]}
+                      src={barcodeDataUrls[r.assetId]}
                       alt={r.assetId}
-                      width={qrSize}
-                      height={qrSize}
-                      style={{ width: qrSize, height: qrSize, flexShrink: 0 }}
+                      style={{ height: barHeight, maxWidth: "100%" }}
                     />
                   ) : (
                     <div
-                      className="shrink-0 animate-pulse bg-gray-200"
-                      style={{ width: qrSize, height: qrSize }}
+                      className="w-full animate-pulse bg-gray-200"
+                      style={{ height: barHeight }}
                     />
                   )}
                   <div
-                    className="min-w-0 flex-1 leading-tight"
-                    style={{ paddingLeft: spacing, fontSize }}
+                    className="w-full min-w-0 flex-1 text-center leading-tight"
+                    style={{ paddingTop: spacing, fontSize }}
                   >
                     {includeLogo && (
                       <div
-                        className="mb-0.5 font-bold tracking-tight text-cyan-700"
+                        className="font-bold tracking-tight text-cyan-700"
                         style={{ fontSize: fontSize + 1 }}
                       >
                         SEMed

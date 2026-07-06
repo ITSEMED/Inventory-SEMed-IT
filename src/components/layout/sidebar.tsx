@@ -11,7 +11,7 @@ import {
   Network, Zap, Keyboard, Package, Phone, Settings, LogOut,
   Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X,
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
-  QrCode, MapPin, Inbox, DatabaseBackup,
+  Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown,
 } from "lucide-react";
 
 const navGroups = [
@@ -21,15 +21,6 @@ const navGroups = [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/assistant", label: "ผู้ช่วย AI", icon: Bot },
       { href: "/alerts",    label: "การแจ้งเตือน", icon: BellRing },
-    ],
-  },
-  {
-    label: "รายงาน",
-    items: [
-      { href: "/reports",             label: "รายงานผู้บริหาร",   icon: BarChart3 },
-      { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
-      { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },
-      { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา", icon: Inbox },
     ],
   },
   {
@@ -43,17 +34,22 @@ const navGroups = [
     label: "คลังเบิก-จ่าย",
     items: [
       { href: "/stock",            label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
-      { href: "/repairs",          label: "งานซ่อม / เคลม",        icon: Wrench },
-      { href: "/repairs/requests", label: "คำร้องแจ้งปัญหาใหม่",   icon: Inbox },
       { href: "/pm",               label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },
       { href: "/movements",        label: "ประวัติเบิก-จ่าย",       icon: History },
+    ],
+  },
+  {
+    label: "งานซ่อม / เคลม",
+    items: [
+      { href: "/repairs",          label: "งานซ่อม / เคลม",        icon: Wrench },
+      { href: "/repairs/requests", label: "คำร้องแจ้งปัญหาใหม่",   icon: Inbox },
     ],
   },
   {
     label: "สาขา / อุปกรณ์",
     items: [
       { href: "/sites/map",     label: "แผนที่ทรัพย์สิน",        icon: MapPin },
-      { href: "/assets/labels", label: "พิมพ์ป้าย QR / Barcode", icon: QrCode },
+      { href: "/assets/labels", label: "พิมพ์ป้าย Barcode",     icon: Barcode },
     ],
   },
   {
@@ -63,6 +59,8 @@ const navGroups = [
       { href: "/assets/monitors",    label: "จอมอนิเตอร์",    icon: Monitor,  count: 91  },
       { href: "/assets/peripherals", label: "คีย์บอร์ด/เมาส์", icon: Keyboard, count: 69  },
       { href: "/assets/accessories", label: "อุปกรณ์เสริม",   icon: Package,  count: 246 },
+      { href: "/assets/ups",         label: "เครื่องสำรองไฟ",   icon: Zap,        count: 62 },
+      { href: "/assets/printers",    label: "เครื่องพิมพ์",     icon: Printer,    count: 68 },
     ],
   },
   {
@@ -78,20 +76,48 @@ const navGroups = [
     items: [
       { href: "/assets/network",         label: "อุปกรณ์เครือข่าย", icon: Network,    count: 20 },
       { href: "/assets/ap",              label: "Access Point",      icon: Wifi,       count: 35 },
-      { href: "/assets/ups",             label: "เครื่องสำรองไฟ",   icon: Zap,        count: 62 },
-      { href: "/assets/printers",        label: "เครื่องพิมพ์",     icon: Printer,    count: 68 },
       { href: "/assets/tv",              label: "โทรทัศน์",          icon: Tv2,        count: 21 },
       { href: "/assets/cctv",            label: "กล้องวงจรปิด",     icon: Camera,     count: 12 },
       { href: "/assets/access-control",  label: "ระบบเข้าออก",      icon: ShieldCheck, count: 20 },
       { href: "/network/ipam",           label: "IPAM — แผนผัง IP",  icon: Globe },
     ],
   },
+  {
+    label: "รายงาน",
+    items: [
+      { href: "/reports",             label: "รายงานผู้บริหาร",   icon: BarChart3 },
+      { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
+      { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },
+      { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา", icon: Inbox },
+    ],
+  },
 ];
+
+/** เลือก item ที่ href ยาวที่สุดที่ match กับ pathname ปัจจุบัน (กัน parent route แอบ active ค้างตอนอยู่หน้าลูก) */
+function findActiveHref(pathname: string): string | null {
+  let best: string | null = null;
+  for (const group of navGroups) {
+    for (const item of group.items) {
+      const matches = pathname === item.href || pathname.startsWith(item.href + "/");
+      if (matches && (best === null || item.href.length > best.length)) {
+        best = item.href;
+      }
+    }
+  }
+  return best;
+}
 
 export function Sidebar({ role }: { role?: UserRole | null }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [pathname]); // close drawer on navigate
+
+  const activeHref = findActiveHref(pathname);
+
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  function toggleGroup(label: string) {
+    setCollapsed((prev) => ({ ...prev, [label]: !prev[label] }));
+  }
 
   return (
     <>
@@ -125,52 +151,63 @@ export function Sidebar({ role }: { role?: UserRole | null }) {
 
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto px-3 py-4">
-        {navGroups.map((group) => (
-          <div key={group.label} className="mb-5">
-            <p className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
-              {group.label}
-            </p>
-            {group.items.map((item) => {
-              const active = pathname === item.href || pathname.startsWith(item.href + "/");
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "group relative mb-0.5 flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] transition-all duration-200",
-                    active
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
-                  )}
-                >
-                  {active && (
-                    <>
-                      <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary glow-primary-sm" />
-                      <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/15" />
-                    </>
-                  )}
-                  <span className={cn(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all duration-200",
-                    active ? "text-primary" : "text-muted-foreground/80 group-hover:text-foreground"
-                  )}>
-                    <item.icon className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="flex-1 truncate font-medium tracking-tight">{item.label}</span>
-                  {"count" in item && (
-                    <span className={cn(
-                      "rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums tracking-tight transition-colors",
+        {navGroups.map((group) => {
+          const isCollapsed = !!collapsed[group.label];
+          const groupHasActive = group.items.some((item) => item.href === activeHref);
+          return (
+            <div key={group.label} className="mb-5">
+              <button
+                onClick={() => toggleGroup(group.label)}
+                className="mb-1.5 flex w-full items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+              >
+                <span>{group.label}</span>
+                <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform duration-200", isCollapsed && "-rotate-90")} />
+              </button>
+              {!isCollapsed && group.items.map((item) => {
+                const active = item.href === activeHref;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "group relative mb-0.5 flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] transition-all duration-200",
                       active
-                        ? "bg-primary/15 text-primary"
-                        : "bg-muted text-muted-foreground group-hover:bg-foreground/[0.06]"
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
+                    )}
+                  >
+                    {active && (
+                      <>
+                        <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary glow-primary-sm" />
+                        <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/15" />
+                      </>
+                    )}
+                    <span className={cn(
+                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all duration-200",
+                      active ? "text-primary" : "text-muted-foreground/80 group-hover:text-foreground"
                     )}>
-                      {item.count}
+                      <item.icon className="h-3.5 w-3.5" />
                     </span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+                    <span className="flex-1 truncate font-medium tracking-tight">{item.label}</span>
+                    {"count" in item && (
+                      <span className={cn(
+                        "rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums tracking-tight transition-colors",
+                        active
+                          ? "bg-primary/15 text-primary"
+                          : "bg-muted text-muted-foreground group-hover:bg-foreground/[0.06]"
+                      )}>
+                        {item.count}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+              {isCollapsed && groupHasActive && (
+                <p className="px-2 text-[10px] text-primary/70">• มีหน้าที่กำลังดูอยู่ในกลุ่มนี้</p>
+              )}
+            </div>
+          );
+        })}
       </nav>
 
       {/* Footer */}

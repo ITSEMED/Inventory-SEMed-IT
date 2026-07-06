@@ -39,8 +39,8 @@ export default async function AssetLabelsPage() {
   return (
     <div className="flex flex-col">
       <TopBar
-        title="พิมพ์ป้าย QR / Barcode"
-        subtitle="สร้าง QR Code สำหรับติดอุปกรณ์ + Export สำหรับ Brother P-touch"
+        title="พิมพ์ป้าย Barcode (Code 39)"
+        subtitle="สร้าง Barcode Code 39 สำหรับติดอุปกรณ์ + Export สำหรับ Brother P-touch"
       />
       <LabelGenerator rows={rows} categories={categoryOptions} />
     </div>

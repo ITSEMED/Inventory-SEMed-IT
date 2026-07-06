@@ -45,7 +45,7 @@ export function IpamGrid({ subnets }: IpamGridProps) {
   const [selectedSubnet, setSelectedSubnet] = useState<string>(
     subnets.length > 0 ? subnets[0].subnet : ""
   );
-  const [hoveredOctet, setHoveredOctet] = useState<number | null>(null);
+  const [selectedOctet, setSelectedOctet] = useState<number | null>(null);
 
   if (subnets.length === 0) {
     return (
@@ -94,7 +94,7 @@ export function IpamGrid({ subnets }: IpamGridProps) {
   const utilPct =
     totalIps > 0 ? Math.round((usedCount / totalIps) * 100) : 0;
 
-  const hoveredEntry = hoveredOctet !== null ? usedMap.get(hoveredOctet) : null;
+  const selectedEntry = selectedOctet !== null ? usedMap.get(selectedOctet) : null;
 
   return (
     <div className="space-y-5">
@@ -105,7 +105,7 @@ export function IpamGrid({ subnets }: IpamGridProps) {
             key={s.subnet}
             onClick={() => {
               setSelectedSubnet(s.subnet);
-              setHoveredOctet(null);
+              setSelectedOctet(null);
             }}
             className={cn(
               "rounded-xl border px-3 py-1.5 text-xs font-medium font-manrope transition-all",
@@ -211,30 +211,31 @@ export function IpamGrid({ subnets }: IpamGridProps) {
             {Array.from({ length: 256 }, (_, i) => {
               const entry = usedMap.get(i);
               const isUsed = !!entry && !RESERVED_OCTETS.has(i) && !GATEWAY_OCTETS.has(i);
-              const isHovered = hoveredOctet === i && isUsed;
+              const isSelected = selectedOctet === i && isUsed;
 
               return (
-                <div
+                <button
                   key={i}
+                  type="button"
+                  disabled={!isUsed}
                   className={cn(
                     "relative flex aspect-square items-center justify-center rounded text-[9px] font-mono font-semibold select-none",
                     getBlockStyle(i, isUsed),
-                    isHovered && "ring-1 ring-primary/70 ring-offset-1 ring-offset-card"
+                    isSelected && "ring-2 ring-primary ring-offset-1 ring-offset-card"
                   )}
-                  onMouseEnter={() => isUsed ? setHoveredOctet(i) : undefined}
-                  onMouseLeave={() => setHoveredOctet(null)}
+                  onClick={() => setSelectedOctet(isUsed ? (selectedOctet === i ? null : i) : selectedOctet)}
                   title={
                     GATEWAY_OCTETS.has(i)
                       ? `${selectedSubnet}.${i} — Gateway`
                       : RESERVED_OCTETS.has(i)
                       ? `${selectedSubnet}.${i} — Reserved`
                       : isUsed
-                      ? `${selectedSubnet}.${i} — ${entry.deviceName ?? entry.assetId}`
+                      ? `${selectedSubnet}.${i} — ${entry.deviceName ?? entry.assetId} (คลิกดูรายละเอียด)`
                       : `${selectedSubnet}.${i} — ว่าง`
                   }
                 >
                   {i}
-                </div>
+                </button>
               );
             })}
           </div>
@@ -249,28 +250,37 @@ export function IpamGrid({ subnets }: IpamGridProps) {
 
         {/* Info Panel */}
         <div className="w-64 shrink-0 rounded-xl border border-border bg-card p-4">
-          {hoveredEntry ? (
+          {selectedEntry ? (
             <div className="space-y-3">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                  IP Address
-                </p>
-                <p className="mt-0.5 font-mono text-sm font-bold text-primary">
-                  {hoveredEntry.ip}
-                </p>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                    IP Address
+                  </p>
+                  <p className="mt-0.5 font-mono text-sm font-bold text-primary">
+                    {selectedEntry.ip}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setSelectedOctet(null)}
+                  className="rounded-md p-1 text-muted-foreground/50 transition-colors hover:bg-muted hover:text-foreground"
+                  title="ปิด"
+                >
+                  ✕
+                </button>
               </div>
               <div className="h-px bg-border" />
               {[
-                { label: "Asset ID", value: hoveredEntry.assetId },
-                { label: "อุปกรณ์", value: hoveredEntry.deviceName },
-                { label: "ประเภท", value: hoveredEntry.category },
+                { label: "Asset ID", value: selectedEntry.assetId },
+                { label: "อุปกรณ์", value: selectedEntry.deviceName },
+                { label: "ประเภท", value: selectedEntry.category },
                 {
                   label: "รุ่น",
-                  value: [hoveredEntry.brand, hoveredEntry.itemType]
+                  value: [selectedEntry.brand, selectedEntry.itemType]
                     .filter(Boolean)
                     .join(" ") || null,
                 },
-                { label: "แผนก", value: hoveredEntry.dept },
+                { label: "แผนก", value: selectedEntry.dept },
               ].map(
                 ({ label, value }) =>
                   value && (
@@ -284,7 +294,7 @@ export function IpamGrid({ subnets }: IpamGridProps) {
               )}
               <div className="h-px bg-border" />
               <Link
-                href={`/assets/item/${hoveredEntry.assetId}`}
+                href={`/assets/item/${selectedEntry.assetId}`}
                 className="block rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-center text-xs font-medium text-primary transition-all hover:bg-primary/15"
               >
                 ดูรายละเอียด →
@@ -294,7 +304,7 @@ export function IpamGrid({ subnets }: IpamGridProps) {
             <div className="flex h-full flex-col items-center justify-center text-center">
               <Network className="mb-2 h-8 w-8 text-muted-foreground/25" />
               <p className="text-xs text-muted-foreground/50">
-                Hover บน IP ที่ใช้งานอยู่
+                คลิกที่ IP ซึ่งใช้งานอยู่
                 <br />
                 เพื่อดูรายละเอียด
               </p>
