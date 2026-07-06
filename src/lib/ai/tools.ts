@@ -1,6 +1,16 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
+
+// Tool definition shape (provider-agnostic; JSON-Schema input)
+type AssetTool = {
+  name: string;
+  description: string;
+  input_schema: {
+    type: "object";
+    properties: Record<string, unknown>;
+    required?: string[];
+  };
+};
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -31,7 +41,7 @@ function daysUntil(d: Date | null | undefined): number | null {
 
 // ─── Tool Definitions ────────────────────────────────────────────────────────
 
-export const assetTools: Anthropic.Tool[] = [
+export const assetTools: AssetTool[] = [
   {
     name: "search_assets",
     description:
