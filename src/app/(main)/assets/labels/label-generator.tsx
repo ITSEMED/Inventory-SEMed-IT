@@ -43,16 +43,21 @@ type FieldKey =
   | "assignedTo"
   | "warrantyEnd";
 
-const FIELD_DEFS: { key: FieldKey; label: string; default: boolean }[] = [
-  { key: "assetId", label: "รหัส (Code)", default: true },
-  { key: "deviceName", label: "ชื่ออุปกรณ์", default: true },
-  { key: "brand", label: "ยี่ห้อ", default: false },
-  { key: "series", label: "รุ่น", default: false },
-  { key: "serialNo", label: "S/N", default: true },
-  { key: "location", label: "สถานที่ตั้ง", default: false },
-  { key: "department", label: "แผนก", default: true },
-  { key: "assignedTo", label: "ผู้ใช้งาน", default: false },
-  { key: "warrantyEnd", label: "วันหมดประกัน", default: false },
+const FIELD_DEFS: {
+  key: FieldKey;
+  label: string;    // Thai label — used for the settings checkboxes + CSV/Excel export headers
+  tagLabel: string; // English label printed on the physical tag (e.g. "Name : ...")
+  default: boolean;
+}[] = [
+  { key: "deviceName", label: "ชื่ออุปกรณ์", tagLabel: "Name", default: true },
+  { key: "department", label: "แผนก", tagLabel: "Department", default: true },
+  { key: "assetId", label: "รหัส (Code)", tagLabel: "Asset Num", default: true },
+  { key: "warrantyEnd", label: "วันหมดประกัน", tagLabel: "Warranty End", default: true },
+  { key: "brand", label: "ยี่ห้อ", tagLabel: "Brand", default: false },
+  { key: "series", label: "รุ่น", tagLabel: "Model", default: false },
+  { key: "serialNo", label: "S/N", tagLabel: "S/N", default: false },
+  { key: "location", label: "สถานที่ตั้ง", tagLabel: "Location", default: false },
+  { key: "assignedTo", label: "ผู้ใช้งาน", tagLabel: "User", default: false },
 ];
 
 const DEFAULT_FIELDS: FieldKey[] = FIELD_DEFS.filter((f) => f.default).map(
@@ -62,6 +67,45 @@ const DEFAULT_FIELDS: FieldKey[] = FIELD_DEFS.filter((f) => f.default).map(
 function fieldValue(row: LabelAssetRow, key: FieldKey): string {
   if (key === "warrantyEnd") return row.warrantyEnd ? formatDate(row.warrantyEnd) : "";
   return row[key] ?? "";
+}
+
+/**
+ * Hospital logo on the tag. Loads /semed-logo.png from the public folder if the
+ * user has added it; otherwise falls back to a styled "SEMed" text mark so the
+ * label still looks clean without a logo file present.
+ */
+function LogoMark({ size }: { size: number }) {
+  const [errored, setErrored] = useState(false);
+  if (!errored) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src="/semed-logo.png"
+        alt="SEMed"
+        className="label-logo-img"
+        onError={() => setErrored(true)}
+        style={{ height: size, width: "auto", objectFit: "contain" }}
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col items-center justify-center leading-none" style={{ height: size }}>
+      <div className="flex items-center gap-0.5">
+        <span
+          className="flex items-center justify-center rounded-sm bg-green-600 font-bold text-white"
+          style={{ height: size * 0.5, width: size * 0.5, fontSize: size * 0.35 }}
+        >
+          +
+        </span>
+        <span className="font-extrabold tracking-tight text-green-700" style={{ fontSize: size * 0.42 }}>
+          SEMed
+        </span>
+      </div>
+      <span className="text-green-700/80" style={{ fontSize: size * 0.15 }}>
+        Living Care Hospital
+      </span>
+    </div>
+  );
 }
 
 interface Props {
@@ -85,9 +129,10 @@ export function LabelGenerator({ rows, categories }: Props) {
 
   const [barHeight, setBarHeight] = useState(40);
   const [barWidth, setBarWidth] = useState(1.5);
-  const [fontSize, setFontSize] = useState(9);
-  const [spacing, setSpacing] = useState(6);
-  const [columns, setColumns] = useState<2 | 3>(3);
+  const [fontSize, setFontSize] = useState(11);
+  const [logoSize, setLogoSize] = useState(38);
+  const [spacing, setSpacing] = useState(4);
+  const [columns, setColumns] = useState<2 | 3>(2);
   const [fields, setFields] = useState<FieldKey[]>(DEFAULT_FIELDS);
   const [includeLogo, setIncludeLogo] = useState(true);
 
@@ -218,13 +263,36 @@ export function LabelGenerator({ rows, categories }: Props) {
     <div className="flex-1 space-y-6 p-6">
       <style>{`
         @media print {
-          @page { size: A4; margin: 10mm; }
-          body { background: #fff !important; }
+          /* เทป Brother 0.70" — ป้ายกว้าง 1.57" สูง 0.70" แนวนอน */
+          @page { size: 1.57in 0.70in; margin: 0; }
+          html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+
+          /* ซ่อนทุกอย่าง แล้วโชว์เฉพาะพื้นที่ป้าย */
+          body * { visibility: hidden !important; }
+          .print-area, .print-area * { visibility: visible !important; }
+          .print-area { position: absolute; left: 0; top: 0; width: 1.57in; }
+
+          /* กริดกลายเป็น block — แต่ละป้ายอยู่หน้าตัวเอง */
+          .label-grid { display: block !important; gap: 0 !important; }
           .label-item {
-            width: 1.57in;
-            height: 0.70in;
-            padding: 2px 4px !important;
+            width: 1.57in !important;
+            height: 0.70in !important;
+            padding: 0.035in 0.06in !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            overflow: hidden !important;
+            gap: 0 !important;
+            page-break-after: always;
+            break-after: page;
           }
+          .label-item:last-child { page-break-after: auto; break-after: auto; }
+
+          /* ขนาดเนื้อหาเป็นหน่วยจริง เพื่อให้พอดี 0.70" เสมอ (ไม่อิงสไลเดอร์ px) */
+          .label-fields { font-size: 6.5pt !important; line-height: 1.18 !important; }
+          .label-logo-img { height: 0.34in !important; width: auto !important; }
+          .label-barcode { padding-top: 0.02in !important; }
+          .label-barcode-img { width: 88% !important; height: auto !important; }
         }
       `}</style>
 
@@ -272,7 +340,9 @@ export function LabelGenerator({ rows, categories }: Props) {
       <p className="-mt-3 text-[11px] text-muted-foreground print:hidden">
         หมายเหตุ: การพิมพ์จากเบราว์เซอร์เหมาะสำหรับพิมพ์ลงกระดาษ A4
         ทั่วไป สำหรับเทปฉลาก Brother แนะนำใช้ปุ่ม Export Excel ด้านล่าง
-        เพื่อนำเข้า P-touch Editor ด้วยฟีเจอร์ Database/Mail Merge
+        เพื่อนำเข้า P-touch Editor ด้วยฟีเจอร์ Database/Mail Merge · หากต้องการโลโก้จริง
+        ให้วางไฟล์รูปโลโก้ชื่อ <span className="font-mono text-foreground">semed-logo.png</span> ไว้ในโฟลเดอร์{" "}
+        <span className="font-mono text-foreground">public/</span> ของโปรเจกต์ (ถ้ายังไม่มีจะแสดงข้อความ SEMed แทน)
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[320px_1fr] print:hidden">
@@ -408,11 +478,27 @@ export function LabelGenerator({ rows, categories }: Props) {
                 </label>
                 <input
                   type="range"
-                  min={6}
-                  max={14}
+                  min={7}
+                  max={16}
                   step={1}
                   value={fontSize}
                   onChange={(e) => setFontSize(Number(e.target.value))}
+                  className="w-full accent-primary"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>ขนาดโลโก้</span>
+                  <span className="tabular-nums text-foreground">{logoSize}px</span>
+                </label>
+                <input
+                  type="range"
+                  min={24}
+                  max={60}
+                  step={2}
+                  value={logoSize}
+                  onChange={(e) => setLogoSize(Number(e.target.value))}
                   className="w-full accent-primary"
                 />
               </div>
@@ -510,48 +596,50 @@ export function LabelGenerator({ rows, categories }: Props) {
             </p>
           ) : (
             <div
-              className="grid gap-3"
+              className="label-grid print-area grid gap-3"
               style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
             >
               {selectedRows.map((r) => (
                 <div
                   key={r.assetId}
-                  className="label-item flex aspect-[1.57/0.70] w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border border-border bg-white p-2 text-black break-inside-avoid print:border-black/30"
+                  className="label-item flex aspect-[1.57/0.70] w-full flex-col justify-between overflow-hidden rounded-lg border border-border bg-white p-2 text-black break-inside-avoid print:border-black/30"
                 >
-                  {barcodeDataUrls[r.assetId] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={barcodeDataUrls[r.assetId]}
-                      alt={r.assetId}
-                      style={{ height: barHeight, maxWidth: "100%" }}
-                    />
-                  ) : (
-                    <div
-                      className="w-full animate-pulse bg-gray-200"
-                      style={{ height: barHeight }}
-                    />
-                  )}
-                  <div
-                    className="w-full min-w-0 flex-1 text-center leading-tight"
-                    style={{ paddingTop: spacing, fontSize }}
-                  >
+                  {/* ── Top: logo (left) + fields (right) ── */}
+                  <div className="flex min-h-0 flex-1 items-start gap-2">
                     {includeLogo && (
-                      <div
-                        className="font-bold tracking-tight text-cyan-700"
-                        style={{ fontSize: fontSize + 1 }}
-                      >
-                        SEMed
+                      <div className="label-logo flex shrink-0 items-center" style={{ minWidth: logoSize }}>
+                        <LogoMark size={logoSize} />
                       </div>
                     )}
-                    {activeFieldDefs.map((f) => {
-                      const val = fieldValue(r, f.key);
-                      if (!val) return null;
-                      return (
-                        <div key={f.key} className="truncate">
-                          {val}
-                        </div>
-                      );
-                    })}
+                    <div className="label-fields min-w-0 flex-1 leading-tight" style={{ fontSize }}>
+                      {activeFieldDefs.map((f) => {
+                        const val = fieldValue(r, f.key);
+                        if (!val) return null;
+                        return (
+                          <div key={f.key} className="truncate">
+                            <span className="font-semibold">{f.tagLabel} :</span> {val}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* ── Bottom: barcode centered ── */}
+                  <div className="label-barcode flex justify-center" style={{ paddingTop: spacing }}>
+                    {barcodeDataUrls[r.assetId] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={barcodeDataUrls[r.assetId]}
+                        alt={r.assetId}
+                        className="label-barcode-img"
+                        style={{ maxHeight: barHeight, maxWidth: "88%", width: "auto", height: "auto" }}
+                      />
+                    ) : (
+                      <div
+                        className="w-3/4 animate-pulse bg-gray-200"
+                        style={{ height: barHeight }}
+                      />
+                    )}
                   </div>
                 </div>
               ))}
