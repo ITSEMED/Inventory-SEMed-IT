@@ -93,8 +93,8 @@ export default function LoginPage() {
             <img
               src="/semed-logo.png"
               alt="SEMed Living Care Hospital"
-              width={104}
-              height={40}
+              width={120}
+              height={46}
               onError={() => setLogoOk(false)}
             />
           ) : (
@@ -104,7 +104,7 @@ export default function LoginPage() {
 
         <h1 className="sr-only">SEMed IT Inventory — เข้าสู่ระบบ</h1>
         <div className="eyebrow">Intelligent Inventory</div>
-        <div className="h-title" aria-hidden="true">เข้าสู่ระบบคลัง IT</div>
+        <div className="h-title" aria-hidden="true">เข้าสู่ระบบทรัพย์สินสารสนเทศ</div>
         <p className="h-sub">จัดการอุปกรณ์อย่างอัจฉริยะ · SEMed IT</p>
 
         <form onSubmit={handleLogin}>
@@ -224,7 +224,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <p className="footer-note">บริษัท เซเมด จำกัด · IT Department</p>
+        <p className="footer-note">SEMed Living Care Hospital</p>
       </div>
     </div>
   );
