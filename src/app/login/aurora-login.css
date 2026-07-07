@@ -77,7 +77,7 @@
 }
 
 /* ---- faint grid + mouse spotlight ---- */
-.aurora-scene .grid-lines::after {
+.aurora-scene.grid-lines::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -91,12 +91,12 @@
   -webkit-mask-image: radial-gradient(140% 130% at 50% 45%, #000 68%, transparent 100%);
   mask-image: radial-gradient(140% 130% at 50% 45%, #000 68%, transparent 100%);
 }
-.dark .aurora-scene .grid-lines::after {
+.dark .aurora-scene.grid-lines::after {
   background-image:
     linear-gradient(hsl(0 0% 100% / 0.11) 1px, transparent 1px),
     linear-gradient(90deg, hsl(0 0% 100% / 0.11) 1px, transparent 1px);
 }
-.aurora-scene .spot::before {
+.aurora-scene.spot::before {
   content: "";
   position: absolute;
   inset: 0;
