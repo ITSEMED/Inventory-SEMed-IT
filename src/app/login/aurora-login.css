@@ -66,7 +66,7 @@
   background: hsl(var(--primary-soft));
   box-shadow: 0 0 10px 2px hsl(var(--primary) / 0.7);
   animation: aurora-rise 9s linear infinite;
-  z-index: 1;
+  z-index: 2;
   pointer-events: none;
 }
 @keyframes aurora-rise {
@@ -82,19 +82,19 @@
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(hsl(var(--primary) / 0.1) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(var(--primary) / 0.1) 1px, transparent 1px);
+    linear-gradient(hsl(var(--primary) / 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--primary) / 0.16) 1px, transparent 1px);
   background-size: 46px 46px;
   pointer-events: none;
-  z-index: 0;
+  z-index: 1; /* อยู่เหนือ blob ไม่ให้ถูกกลบ */
   /* เต็มหน้า จางเฉพาะขอบไกลๆ */
-  -webkit-mask-image: radial-gradient(135% 120% at 50% 45%, #000 62%, transparent 100%);
-  mask-image: radial-gradient(135% 120% at 50% 45%, #000 62%, transparent 100%);
+  -webkit-mask-image: radial-gradient(140% 130% at 50% 45%, #000 68%, transparent 100%);
+  mask-image: radial-gradient(140% 130% at 50% 45%, #000 68%, transparent 100%);
 }
 .dark .aurora-scene .grid-lines::after {
   background-image:
-    linear-gradient(hsl(0 0% 100% / 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(0 0% 100% / 0.05) 1px, transparent 1px);
+    linear-gradient(hsl(0 0% 100% / 0.11) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(0 0% 100% / 0.11) 1px, transparent 1px);
 }
 .aurora-scene .spot::before {
   content: "";
@@ -129,30 +129,31 @@
 /* ---- logo (transparent + เรืองแสงพื้นหลัง) ---- */
 .aurora-scene .logochip {
   position: relative;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px 6px;
+  width: 100%;
+  padding: 6px 0;
   background: transparent;
 }
 .aurora-scene .logochip::before {
   content: "";
   position: absolute;
-  inset: -22px -14px;
+  inset: -34px -10px;
   z-index: -1;
   border-radius: 50%;
   background:
-    radial-gradient(50% 58% at 50% 50%, hsl(0 0% 100% / 0.12), transparent 70%),
-    radial-gradient(72% 82% at 50% 50%, hsl(var(--primary) / 0.42), transparent 72%);
-  filter: blur(14px);
+    radial-gradient(48% 60% at 50% 50%, hsl(0 0% 100% / 0.13), transparent 70%),
+    radial-gradient(74% 84% at 50% 50%, hsl(var(--primary) / 0.45), transparent 72%);
+  filter: blur(16px);
   animation: breathe 6s ease-in-out infinite;
 }
 .aurora-scene .logochip img {
-  height: 46px;
-  width: auto;
+  height: auto;
+  width: min(72%, 240px);
   display: block;
   object-fit: contain;
-  filter: drop-shadow(0 3px 14px hsl(var(--primary) / 0.3));
+  filter: drop-shadow(0 4px 16px hsl(var(--primary) / 0.32));
 }
 
 /* ---- headings ---- */
