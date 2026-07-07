@@ -54,7 +54,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         parentAsset: { include: { category: true } },
         linkedChildren: { include: { category: true }, orderBy: { assetId: "asc" } },
         inspections: { orderBy: { fiscalYear: "desc" } },
-        repairTickets: { orderBy: { createdAt: "desc" } },
+        repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "desc" } },
         upsBatteryReplacements: {
           orderBy: { replacedDate: "desc" },
           include: { vendor: true, performer: true },

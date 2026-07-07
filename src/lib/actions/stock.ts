@@ -211,7 +211,11 @@ export async function issueStockToInternal(input: {
         data: {
           assetId: newAssetId,
           categoryId: category.id,
-          deviceName: item.name,
+          // ชื่อรายการในคลัง → ประเภทของทรัพย์สิน (itemType); ยี่ห้อ/รุ่น → ช่องยี่ห้อ/รุ่น
+          itemType: item.name,
+          deviceName: [item.brand, item.model].filter(Boolean).join(" ") || item.name,
+          brand: item.brand,
+          series: item.model,
           departmentId: input.departmentId ?? null,
           siteId: input.siteId ?? item.siteId ?? null,
           assignedTo: input.employeeId,

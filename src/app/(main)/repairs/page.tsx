@@ -31,9 +31,21 @@ export default async function RepairsPage() {
   });
 
   const active = tickets.filter((t) => t.status === "open" || t.status === "in_progress");
-  const done = tickets.filter((t) => t.status === "returned" || t.status === "cancelled");
-  const totalCost = tickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
-  const categories = await prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } });
+  // งานยกเลิกไม่นับค่าใช้จ่าย และไม่โชว์ในประวัติ
+  const notCancelled = tickets.filter((t) => t.status !== "cancelled");
+  const totalCost = notCancelled.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
+  const [categories, employees] = await Promise.all([
+    prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
+    prisma.employee.findMany({ where: { isActive: true }, select: { fullName: true }, orderBy: { fullName: "asc" } }),
+  ]);
+  // รายชื่อสำหรับ dropdown "ผู้รับคืน" = พนักงาน + ชื่อที่เคยกรอกไว้
+  const receiverNames = Array.from(
+    new Set([
+      ...employees.map((e) => e.fullName),
+      ...tickets.map((t) => t.receivedBy).filter((v): v is string => !!v),
+      ...tickets.map((t) => t.technicianName).filter((v): v is string => !!v),
+    ])
+  ).sort();
 
   // ── สรุปแดชบอร์ดงานซ่อม ──
   const now = new Date();
@@ -69,7 +81,7 @@ export default async function RepairsPage() {
     overdue: active.filter((t) => t.expectedReturn && new Date(t.expectedReturn) < now).map(toItem),
     returned: tickets.filter((t) => t.status === "returned" && t.returnedDate && new Date(t.returnedDate) >= monthStart)
       .map((t) => ({ ...toItem(t), meta: t.returnedDate ? formatDate(t.returnedDate) : null })),
-    costed: tickets.filter((t) => t.cost && Number(t.cost) > 0)
+    costed: notCancelled.filter((t) => t.cost && Number(t.cost) > 0)
       .sort((a, b) => Number(b.cost) - Number(a.cost))
       .map((t) => ({ ...toItem(t), meta: formatCurrency(Number(t.cost)) })),
   };
@@ -122,7 +134,7 @@ export default async function RepairsPage() {
                 <td className="px-4 py-2.5 text-right">
                   <div className="flex items-center justify-end gap-1.5">
                     <RepairDetailDialog ticket={fullMap.get(t.id)!} />
-                    {showActions && <RepairActions id={t.id} cost={t.cost ? Number(t.cost) : null} />}
+                    {showActions && <RepairActions id={t.id} cost={t.cost ? Number(t.cost) : null} receiverNames={receiverNames} />}
                   </div>
                 </td>
               </tr>
@@ -140,20 +152,37 @@ export default async function RepairsPage() {
     <div className="flex flex-col">
       <TopBar title="งานซ่อม / เคลม" subtitle={`กำลังซ่อม ${active.length} รายการ · ค่าซ่อมสะสม ${formatCurrency(totalCost)}`} />
       <div className="flex-1 space-y-6 p-6">
-        <div className="flex justify-end gap-2">
-          <Link href="/repairs/report" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
-            <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
-          </Link>
-          <OpenRepairDialog categories={categories} />
+        {/* Hero banner — เทคโนโลยี/ล้ำ */}
+        <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.12] via-card to-card p-5">
+          <div className="pointer-events-none absolute inset-0 grid-bg opacity-40" />
+          <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-primary/15 blur-3xl animate-float-orb" />
+          <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
+          <div className="relative flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
+                <Wrench className="h-6 w-6" />
+              </div>
+              <div>
+                <h1 className="font-manrope text-lg font-bold tracking-tight text-foreground">ศูนย์งานซ่อม / เคลม</h1>
+                <p className="text-xs text-muted-foreground">ติดตามสถานะการซ่อม · เก็บใบเสร็จ/หลักฐานครบสำหรับ Audit</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link href="/repairs/report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
+                <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
+              </Link>
+              <OpenRepairDialog categories={categories} />
+            </div>
+          </div>
         </div>
         <RepairsDashboard stats={repairStats} lists={repairLists} />
         <div>
-          <h2 className="mb-2 flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-amber-500" /> กำลังซ่อม / รอส่ง ({active.length})</h2>
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-amber-500" /> กำลังซ่อม / รอส่ง ({active.length})</h2>
+            <Link href="/repairs/history" className="text-[11px] text-primary hover:underline">ดูประวัติซ่อม/เคลมทั้งหมด →</Link>
+          </div>
           <Table rows={active} showActions />
-        </div>
-        <div>
-          <h2 className="mb-2 font-manrope text-sm font-semibold text-muted-foreground">ประวัติ ({done.length})</h2>
-          <Table rows={done} showActions={false} />
+          <p className="mt-2 text-[11px] text-muted-foreground">ประวัติงานที่รับคืน/ยกเลิกแล้ว ดูได้ที่เมนู “ประวัติซ่อม / เคลม”</p>
         </div>
       </div>
     </div>

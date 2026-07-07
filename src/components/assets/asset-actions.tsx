@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowRightLeft, Undo2, Wrench, PackageCheck } from "lucide-react";
+import { ArrowRightLeft, Undo2, Wrench, PackageCheck, AlertTriangle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { EmployeeCombobox, type Emp } from "./employee-combobox";
-import { issueAsset, returnAsset, returnFromRepair } from "@/lib/actions/assets";
+import { issueAsset, returnAsset, returnFromRepair, markAssetLost } from "@/lib/actions/assets";
 import { openRepair } from "@/lib/actions/repairs";
 
 type Dept = { id: number; name: string };
@@ -30,7 +30,7 @@ export function AssetActions({
   revalidatePaths: string[];
   compact?: boolean;
 }) {
-  const [open, setOpen] = useState<null | "issue" | "return" | "repair">(null);
+  const [open, setOpen] = useState<null | "issue" | "return" | "repair" | "lost">(null);
   const [pending, startTransition] = useTransition();
 
   // issue form state
@@ -73,10 +73,21 @@ export function AssetActions({
             <Button variant="outline" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("return")}>
               <Undo2 className="h-3.5 w-3.5" /> คืน
             </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setOpen("repair")}>
+            <Button variant="outline" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("issue")} title="จ่ายให้ผู้ใช้คนใหม่">
+              <RotateCcw className="h-3.5 w-3.5" /> เบิกใหม่
+            </Button>
+            <Button variant="ghost" size={btnSize} className="gap-1 text-xs text-muted-foreground hover:text-destructive" onClick={() => setOpen("lost")}>
+              <AlertTriangle className="h-3.5 w-3.5" /> สูญหาย
+            </Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setOpen("repair")} title="ส่งซ่อม/เคลม">
               <Wrench className="h-3.5 w-3.5" />
             </Button>
           </>
+        )}
+        {status === "spare" && (
+          <Button variant="ghost" size={btnSize} className="gap-1 text-xs text-muted-foreground hover:text-destructive" onClick={() => setOpen("lost")}>
+            <AlertTriangle className="h-3.5 w-3.5" /> สูญหาย
+          </Button>
         )}
         {status === "repair" && (
           <Button variant="outline" size={btnSize} className="gap-1 text-xs"
@@ -84,8 +95,10 @@ export function AssetActions({
             <PackageCheck className="h-3.5 w-3.5" /> รับกลับ
           </Button>
         )}
-        {!["spare", "active", "repair"].includes(status) && (
-          <span className="text-[11px] text-muted-foreground">—</span>
+        {(status === "lost" || status === "retired") && (
+          <Button variant="outline" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("issue")} title="นำกลับมาใช้ + จ่ายให้ผู้ใช้">
+            <RotateCcw className="h-3.5 w-3.5" /> เบิกใหม่
+          </Button>
         )}
       </div>
 
@@ -245,6 +258,33 @@ export function AssetActions({
               }), "เปิดใบงานซ่อมเรียบร้อย")}
             >
               {pending ? "กำลังบันทึก..." : "เปิดใบงาน"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* แจ้งสูญหาย */}
+      <Dialog open={open === "lost"} onOpenChange={(o) => !o && setOpen(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive"><AlertTriangle className="h-4 w-4" /> แจ้งอุปกรณ์สูญหาย</DialogTitle>
+            <DialogDescription>อุปกรณ์จะเปลี่ยนเป็นสถานะ “สูญหาย” และบันทึกในรายงานชำรุด/สูญหาย</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label>วันที่สูญหาย</Label>
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>รายละเอียด / สาเหตุ</Label>
+              <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น พนักงานทำหาย, หายระหว่างขนย้าย" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="destructive" disabled={pending}
+              onClick={() => run(() => markAssetLost({ assetId, movementDate: date || null, note: note || null, revalidatePaths }), "บันทึกอุปกรณ์สูญหายแล้ว")}>
+              {pending ? "กำลังบันทึก..." : "ยืนยันสูญหาย"}
             </Button>
           </DialogFooter>
         </DialogContent>

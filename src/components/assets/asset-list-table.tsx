@@ -31,7 +31,9 @@ export type AssetRow = {
   vendorName?: string | null;
   siteName?: string | null;
   upsNextBattery?: string | Date | null;
-  parentComputer?: { assetId: string } | null;
+  parentComputer?: { assetId: string; deviceName?: string | null } | null;
+  /** จอที่ผูกกับคอมเครื่องนี้ (สำหรับหน้าคอมพิวเตอร์) */
+  linkedMonitors?: { assetId: string; brand: string | null; series: string | null; screenSize: string | null }[];
   cpu?: string | null;
   ram?: string | null;
   deviceType?: string | null;
@@ -60,7 +62,7 @@ type Variant =
 
 // Columns visible by default per variant (everything else is in the คอลัมน์ menu)
 const VISIBLE: Record<Variant, string[]> = {
-  computer: ["assetId", "deviceName", "brand", "assignedEmployee", "department", "deviceType", "cpu", "ram", "os", "edr", "status", "warrantyEnd"],
+  computer: ["assetId", "deviceName", "brand", "assignedEmployee", "department", "deviceType", "monitors", "os", "edr", "status", "warrantyEnd"],
   monitor: ["assetId", "brand", "screenSize", "serialNo", "parent", "assignedEmployee", "department", "status", "warrantyEnd"],
   peripheral: ["assetId", "itemType", "brand", "assignedEmployee", "department", "status", "warrantyEnd"],
   accessory: ["assetId", "itemType", "brand", "assignedEmployee", "department", "status", "warrantyEnd"],
@@ -117,9 +119,26 @@ export function AssetListTable({
         : r.edrInstalled ? <Shield className="h-3.5 w-3.5 text-emerald-500" /> : <ShieldOff className="h-3.5 w-3.5 text-red-500" /> },
     { key: "screenSize", label: "ขนาดหน้าจอ", filterText: (r) => r.screenSize ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.screenSize ?? "-"}</span> },
-    { key: "parent", label: "ผูกกับคอม",
-      render: (r) => r.parentComputer ? <span className="font-mono text-[11px] text-primary">{r.parentComputer.assetId}</span> : <span className="text-[11px] text-muted-foreground">-</span> },
-    { key: "battery", label: "เปลี่ยนแบตถัดไป",
+    { key: "parent", label: "ผูกกับคอม", filterText: (r) => r.parentComputer ? [r.parentComputer.assetId, r.parentComputer.deviceName].filter(Boolean).join(" ") : "",
+      render: (r) => r.parentComputer
+        ? (<div><p className="font-mono text-[11px] text-primary">{r.parentComputer.assetId}</p>{r.parentComputer.deviceName && <p className="max-w-[150px] truncate text-[11px] text-muted-foreground">{r.parentComputer.deviceName}</p>}</div>)
+        : <span className="text-[11px] text-muted-foreground">-</span> },
+    { key: "monitors", label: "จอที่ผูก", filterText: (r) => (r.linkedMonitors ?? []).map((m) => [m.assetId, m.brand, m.series, m.screenSize].filter(Boolean).join(" ")).join(" "),
+      render: (r) => {
+        const ms = r.linkedMonitors ?? [];
+        if (ms.length === 0) return <span className="text-[11px] text-muted-foreground">-</span>;
+        return (
+          <div className="space-y-0.5">
+            {ms.map((m) => (
+              <div key={m.assetId} className="text-[11px]">
+                <span className="font-mono text-primary">{m.assetId}</span>
+                <span className="ml-1 text-muted-foreground">{[m.brand, m.series].filter(Boolean).join(" ")}{m.screenSize ? ` · ${m.screenSize}` : ""}</span>
+              </div>
+            ))}
+          </div>
+        );
+      } },
+    { key: "battery", label: "เปลี่ยนแบตถัดไป", filterText: (r) => r.upsNextBattery ? formatDate(r.upsNextBattery) : "",
       render: (r) => <span className="text-[11px] text-muted-foreground">{r.upsNextBattery ? formatDate(r.upsNextBattery) : "-"}</span> },
     { key: "phone", label: "เบอร์โทร", filterText: (r) => r.phoneNumber ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.phoneNumber ?? "-"}</span> },
@@ -145,8 +164,10 @@ export function AssetListTable({
     { key: "site", label: "อาคาร", filterText: (r) => r.siteName ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.siteName ?? "-"}</span> },
     { key: "dateAdded", label: "วันที่เพิ่ม", sortable: true, sortValue: (r) => (r.dateAdded ? new Date(r.dateAdded).getTime() : 0),
+      filterText: (r) => r.dateAdded ? formatDate(r.dateAdded) : "",
       render: (r) => <span className="text-[11px] text-muted-foreground">{r.dateAdded ? formatDate(r.dateAdded) : "-"}</span> },
     { key: "warrantyEnd", label: "ประกันหมด", sortable: true, sortValue: (r) => (r.warrantyEnd ? new Date(r.warrantyEnd).getTime() : 0),
+      filterText: (r) => r.warrantyEnd ? formatDate(r.warrantyEnd) : "",
       render: (r) => <span className="text-[11px] text-muted-foreground">{r.warrantyEnd ? formatDate(r.warrantyEnd) : "-"}</span> },
     { key: "price", label: "ราคา", sortable: true, sortValue: (r) => r.purchasePrice ?? 0,
       render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "-"}</span> },

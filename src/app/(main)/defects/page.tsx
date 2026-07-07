@@ -41,11 +41,11 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
     .sort((a, b) => a.sort - b.sort);
   const maxMonth = Math.max(1, ...byMonth.map((m) => m.n));
 
-  const summary = [
-    { label: "อุปกรณ์เสีย/สูญหายรวม", value: `${events.length}` },
-    { label: "ชำรุด (retired)", value: `${retired}` },
-    { label: "สูญหาย (lost)", value: `${lost}` },
-    { label: "ประเภทที่พบมากสุด", value: byCat[0]?.name ?? "-" },
+  const summary: { label: string; value: string; accent: string }[] = [
+    { label: "อุปกรณ์เสีย/สูญหายรวม", value: `${events.length}`, accent: "#6366f1" },
+    { label: "ชำรุด (retired)", value: `${retired}`, accent: "#f59e0b" },
+    { label: "สูญหาย (lost)", value: `${lost}`, accent: "#ef4444" },
+    { label: "ประเภทที่พบมากสุด", value: byCat[0]?.name ?? "-", accent: "#10b981" },
   ];
 
   return (
@@ -57,26 +57,34 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
           <ReportDefectDialog />
         </div>
 
-        <div className="print-root rounded-xl border border-border bg-card p-6 text-foreground print:border-0">
-          <div className="mb-4 border-b border-border pb-3">
-            <div className="flex items-start justify-between">
-              <div>
-                <h1 className="font-manrope text-lg font-bold">รายงานอุปกรณ์ชำรุด / สูญหาย</h1>
-                <p className="text-sm text-muted-foreground">บริษัท เซเมด จำกัด · ระบบทรัพย์สิน IT</p>
+        <div className="print-root overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">
+          {/* Header band */}
+          <div className="relative overflow-hidden border-b-4 border-red-500/70 bg-gradient-to-r from-red-500/10 via-card to-card px-6 py-5">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-500/15 text-red-500 print:border print:border-red-300">
+                  <span className="text-xl">⚠️</span>
+                </div>
+                <div>
+                  <h1 className="font-manrope text-xl font-bold tracking-tight">รายงานอุปกรณ์ชำรุด / สูญหาย</h1>
+                  <p className="text-xs text-muted-foreground">บริษัท เซเมด จำกัด · ระบบทรัพย์สิน IT</p>
+                </div>
               </div>
               <div className="text-right text-xs text-muted-foreground">
-                <p>ช่วง: <b className="text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</b></p>
-                <p>{range.label}</p>
-                <p className="mt-1">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
+                <p className="inline-block rounded-md bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</p>
+                <p className="mt-1">{range.label}</p>
+                <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
               </div>
             </div>
           </div>
 
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="p-6">
+          <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {summary.map((s) => (
-              <div key={s.label} className="rounded-lg border border-border p-3">
+              <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
+                <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
                 <p className="text-[11px] text-muted-foreground">{s.label}</p>
-                <p className="font-manrope text-lg font-bold">{s.value}</p>
+                <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
               </div>
             ))}
           </div>
@@ -113,26 +121,33 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
           </div>
 
           <h2 className="mb-2 text-sm font-semibold">รายการ ({events.length})</h2>
-          <table className="w-full text-[11px]">
-            <thead><tr className="border-b border-border text-left text-muted-foreground">
-              <th className="py-1.5">วันที่</th><th className="py-1.5">Asset ID</th><th className="py-1.5">อุปกรณ์</th>
-              <th className="py-1.5">ประเภท</th><th className="py-1.5">สถานะ</th><th className="py-1.5">แผนก/ผู้ใช้เดิม</th><th className="py-1.5">สาเหตุ</th>
-            </tr></thead>
-            <tbody>
-              {events.map((e) => (
-                <tr key={e.id} className="border-b border-border/60 align-top">
-                  <td className="py-1.5">{formatDate(e.movementDate)}</td>
-                  <td className="py-1.5 font-mono text-primary">{e.asset.assetId}</td>
-                  <td className="py-1.5">{e.asset.deviceName ?? e.asset.brand ?? "-"}</td>
-                  <td className="py-1.5">{e.asset.category.nameTh}</td>
-                  <td className="py-1.5">{e.movementType === "lost" ? "สูญหาย" : "ชำรุด"}</td>
-                  <td className="py-1.5">{[e.fromDepartment?.name, e.fromEmployee?.fullName].filter(Boolean).join(" · ") || "-"}</td>
-                  <td className="py-1.5 max-w-[180px]">{e.notes ?? "-"}</td>
-                </tr>
-              ))}
-              {events.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-muted-foreground">ไม่มีอุปกรณ์เสียในช่วงนี้</td></tr>}
-            </tbody>
-          </table>
+          <div className="overflow-hidden rounded-xl border border-border">
+            <table className="w-full text-[11px]">
+              <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+                <th className="px-3 py-2">วันที่</th><th className="px-3 py-2">Asset ID</th><th className="px-3 py-2">อุปกรณ์</th>
+                <th className="px-3 py-2">ประเภท</th><th className="px-3 py-2">สถานะ</th><th className="px-3 py-2">แผนก/ผู้ใช้เดิม</th><th className="px-3 py-2">สาเหตุ</th>
+              </tr></thead>
+              <tbody>
+                {events.map((e, i) => (
+                  <tr key={e.id} className={`align-top ${i % 2 ? "bg-foreground/[0.015]" : ""}`}>
+                    <td className="px-3 py-2 whitespace-nowrap">{formatDate(e.movementDate)}</td>
+                    <td className="px-3 py-2 font-mono text-primary">{e.asset.assetId}</td>
+                    <td className="px-3 py-2">{e.asset.deviceName ?? e.asset.brand ?? "-"}</td>
+                    <td className="px-3 py-2">{e.asset.category.nameTh}</td>
+                    <td className="px-3 py-2">
+                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${e.movementType === "lost" ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600"}`}>
+                        {e.movementType === "lost" ? "สูญหาย" : "ชำรุด"}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2">{[e.fromDepartment?.name, e.fromEmployee?.fullName].filter(Boolean).join(" · ") || "-"}</td>
+                    <td className="px-3 py-2 max-w-[180px]">{e.notes ?? "-"}</td>
+                  </tr>
+                ))}
+                {events.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-muted-foreground">ไม่มีอุปกรณ์เสียในช่วงนี้</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          </div>
         </div>
       </div>
     </div>

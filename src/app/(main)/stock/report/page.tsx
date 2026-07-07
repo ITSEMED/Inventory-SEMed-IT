@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
-import { formatDate, formatDateTime } from "@/lib/utils";
+import { formatDate, formatDateTime, formatCurrency } from "@/lib/utils";
 
 const TXN_TH: Record<string, string> = { receive: "รับเข้า", issue: "เบิกออก", return: "คืน", adjust: "ปรับยอด" };
 
@@ -16,13 +16,17 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
   const txns = await prisma.stockTransaction.findMany({
     where: { txnDate: { gte: range.from, lte: range.to } },
     include: {
-      stockItem: { select: { name: true, unit: true } },
+      stockItem: { select: { name: true, unit: true, brand: true, model: true, unitPrice: true } },
       employee: { select: { fullName: true } },
       department: { select: { name: true } },
       createdAsset: { select: { assetId: true } },
     },
-    orderBy: { txnDate: "desc" },
+    orderBy: { createdAt: "desc" },
   });
+
+  function fmtTime(d: Date) {
+    return new Date(d).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+  }
 
   const issues = txns.filter((t) => t.txnType === "issue");
   const internal = issues.filter((t) => t.issueType !== "customer").length;
@@ -35,12 +39,12 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
   for (const t of issues) { const k = t.stockItem?.name ?? "-"; itemMap.set(k, (itemMap.get(k) ?? 0) + t.quantity); }
   const byItem = Array.from(itemMap.entries()).map(([name, qty]) => ({ name, qty })).sort((a, b) => b.qty - a.qty);
 
-  const summary = [
-    { label: "รายการเคลื่อนไหว", value: `${txns.length}` },
-    { label: "เบิกออก (ครั้ง)", value: `${issues.length}` },
-    { label: "ใช้ในองค์กร", value: `${internal}` },
-    { label: "ให้ลูกค้า", value: `${customer}` },
-    { label: "รับเข้า (หน่วย)", value: `${received}` },
+  const summary: { label: string; value: string; accent: string }[] = [
+    { label: "รายการเคลื่อนไหว", value: `${txns.length}`, accent: "#6366f1" },
+    { label: "เบิกออก (ครั้ง)", value: `${issues.length}`, accent: "#f59e0b" },
+    { label: "ใช้ในองค์กร", value: `${internal}`, accent: "#10b981" },
+    { label: "ให้ลูกค้า", value: `${customer}`, accent: "#ec4899" },
+    { label: "รับเข้า (หน่วย)", value: `${received}`, accent: "#06b6d4" },
   ];
 
   return (
@@ -50,64 +54,89 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
       </Link>
       <ReportToolbar basePath="/stock/report" period={range.period} from={sp.from} to={sp.to} />
 
-      <div className="print-root mt-4 rounded-xl border border-border bg-card p-6 text-foreground print:border-0">
-        <div className="mb-4 border-b border-border pb-3">
-          <div className="flex items-start justify-between">
-            <div>
-              <h1 className="font-manrope text-lg font-bold">รายงานคลังอุปกรณ์สิ้นเปลือง</h1>
-              <p className="text-sm text-muted-foreground">บริษัท เซเมด จำกัด · ระบบทรัพย์สิน IT</p>
+      <div className="print-root mt-4 overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">
+        {/* Header band */}
+        <div className="relative overflow-hidden border-b-4 border-primary/60 bg-gradient-to-r from-primary/10 via-card to-card px-6 py-5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary print:border print:border-primary/30">
+                <span className="text-xl">📦</span>
+              </div>
+              <div>
+                <h1 className="font-manrope text-xl font-bold tracking-tight">รายงานคลังอุปกรณ์สิ้นเปลือง</h1>
+                <p className="text-xs text-muted-foreground">บริษัท เซเมด จำกัด · ระบบทรัพย์สิน IT</p>
+              </div>
             </div>
             <div className="text-right text-xs text-muted-foreground">
-              <p>ช่วง: <b className="text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</b></p>
-              <p>{range.label}</p>
-              <p className="mt-1">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
+              <p className="inline-block rounded-md bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</p>
+              <p className="mt-1">{range.label}</p>
+              <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
             </div>
           </div>
         </div>
 
-        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="p-6">
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
           {summary.map((s) => (
-            <div key={s.label} className="rounded-lg border border-border p-3">
+            <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
+              <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
               <p className="text-[11px] text-muted-foreground">{s.label}</p>
-              <p className="font-manrope text-lg font-bold tabular-nums">{s.value}</p>
+              <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
             </div>
           ))}
         </div>
 
         {byItem.length > 0 && (
-          <div className="mb-4">
+          <div className="mb-5">
             <h2 className="mb-2 text-sm font-semibold">เบิกออกมากสุด (รวม {issuedQty} หน่วย)</h2>
-            <table className="w-full text-xs">
-              <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-1.5">รายการ</th><th className="py-1.5 text-right">จำนวนเบิก</th></tr></thead>
-              <tbody>
-                {byItem.slice(0, 15).map((i) => (
-                  <tr key={i.name} className="border-b border-border/60"><td className="py-1.5">{i.name}</td><td className="py-1.5 text-right tabular-nums">{i.qty}</td></tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-hidden rounded-xl border border-border">
+              <table className="w-full text-xs">
+                <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-[10px] uppercase tracking-wider text-muted-foreground"><th className="px-3 py-2">รายการ</th><th className="px-3 py-2 text-right">จำนวนเบิก</th></tr></thead>
+                <tbody>
+                  {byItem.slice(0, 15).map((i, idx) => (
+                    <tr key={i.name} className={idx % 2 ? "bg-foreground/[0.015]" : ""}><td className="px-3 py-2">{i.name}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{i.qty}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
         <h2 className="mb-2 text-sm font-semibold">รายการเคลื่อนไหว ({txns.length})</h2>
-        <table className="w-full text-[11px]">
-          <thead><tr className="border-b border-border text-left text-muted-foreground">
-            <th className="py-1.5">วันที่</th><th className="py-1.5">รายการ</th><th className="py-1.5">ประเภท</th>
-            <th className="py-1.5 text-right">จำนวน</th><th className="py-1.5">ผู้รับ/ปลายทาง</th><th className="py-1.5">Asset ID</th>
-          </tr></thead>
-          <tbody>
-            {txns.map((t) => (
-              <tr key={t.id} className="border-b border-border/60">
-                <td className="py-1.5">{formatDate(t.txnDate)}</td>
-                <td className="py-1.5">{t.stockItem?.name ?? "-"}</td>
-                <td className="py-1.5">{TXN_TH[t.txnType] ?? t.txnType}{t.txnType === "issue" ? (t.issueType === "customer" ? " (ลูกค้า)" : " (ในองค์กร)") : ""}</td>
-                <td className="py-1.5 text-right tabular-nums">{t.quantity} {t.stockItem?.unit ?? ""}</td>
-                <td className="py-1.5">{t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-")}</td>
-                <td className="py-1.5 font-mono text-primary">{t.createdAsset?.assetId ?? "-"}</td>
-              </tr>
-            ))}
-            {txns.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-muted-foreground">ไม่มีการเคลื่อนไหวในช่วงนี้</td></tr>}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto rounded-xl border border-border">
+          <table className="w-full text-[11px]">
+            <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+              <th className="px-3 py-2 whitespace-nowrap">วันที่ / เวลา</th>
+              <th className="px-3 py-2">รายการ</th>
+              <th className="px-3 py-2">ยี่ห้อ / รุ่น</th>
+              <th className="px-3 py-2">ประเภท</th>
+              <th className="px-3 py-2 text-center">จำนวน</th>
+              <th className="px-3 py-2 text-right">ราคา/หน่วย</th>
+              <th className="px-3 py-2">ผู้รับ / ปลายทาง</th>
+              <th className="px-3 py-2">Asset ID</th>
+            </tr></thead>
+            <tbody>
+              {txns.map((t, idx) => (
+                <tr key={t.id} className={`align-top ${idx % 2 ? "bg-foreground/[0.015]" : ""}`}>
+                  <td className="px-3 py-2 whitespace-nowrap">{formatDate(t.txnDate)}<span className="ml-1 text-muted-foreground">{fmtTime(t.createdAt)}</span></td>
+                  <td className="px-3 py-2 font-medium">{t.stockItem?.name ?? "-"}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{[t.stockItem?.brand, t.stockItem?.model].filter(Boolean).join(" ") || "-"}</td>
+                  <td className="px-3 py-2">
+                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${t.txnType === "issue" ? "bg-amber-500/15 text-amber-600" : t.txnType === "receive" ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"}`}>
+                      {TXN_TH[t.txnType] ?? t.txnType}{t.txnType === "issue" ? (t.issueType === "customer" ? " · ลูกค้า" : " · ในองค์กร") : ""}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-center font-semibold tabular-nums">{t.quantity} <span className="font-normal text-muted-foreground">{t.stockItem?.unit ?? ""}</span></td>
+                  <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{t.stockItem?.unitPrice != null ? formatCurrency(Number(t.stockItem.unitPrice)) : "-"}</td>
+                  <td className="px-3 py-2">{t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-")}</td>
+                  <td className="px-3 py-2 font-mono text-primary">{t.createdAsset?.assetId ?? "-"}</td>
+                </tr>
+              ))}
+              {txns.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-muted-foreground">ไม่มีการเคลื่อนไหวในช่วงนี้</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        </div>
       </div>
     </div>
   );

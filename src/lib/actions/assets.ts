@@ -113,6 +113,42 @@ export async function returnAsset(input: {
   }
 }
 
+// ─── แจ้งสูญหาย (lost) ─────────────────────────────────────────────────────────
+export async function markAssetLost(input: {
+  assetId: number;
+  movementDate?: string | null;
+  note?: string | null;
+  revalidatePaths?: string[];
+}): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    await prisma.$transaction(async (tx) => {
+      const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
+      await tx.assetMovement.create({
+        data: {
+          assetId: asset.id,
+          movementType: "lost",
+          fromEmployeeId: asset.assignedTo,
+          fromDepartmentId: asset.departmentId,
+          fromLocation: asset.location,
+          movementDate: input.movementDate ? new Date(input.movementDate) : new Date(),
+          performedByEmail: email,
+          notes: input.note ?? "แจ้งสูญหาย",
+        },
+      });
+      await tx.asset.update({
+        where: { id: asset.id },
+        data: { status: "lost", assignedTo: null, assignedDate: null },
+      });
+    });
+    revalidate(input.revalidatePaths ?? []);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 // ─── รับเข้าคลัง (receive) ─────────────────────────────────────────────────────
 export async function receiveAsset(input: {
   assetId: number;

@@ -141,14 +141,25 @@ export async function closeRepair(input: {
   }
 }
 
+/**
+ * ยกเลิกใบงานซ่อม (soft-cancel):
+ * - ตั้งสถานะ cancelled + ล้างค่าซ่อม (ไม่ให้ถูกนับเป็นค่าใช้จ่าย)
+ * - ลบ movement ที่ผูกกับใบงานนี้ (repair_out/repair_in) เพื่อไม่ให้ค้างในประวัติของเครื่อง
+ * - คง record ใบงานไว้เพื่อ audit
+ */
 export async function cancelRepair(input: { id: number; backToStatus?: "spare" | "active" }): Promise<ActionResult> {
   try {
     const { email } = await getOperator();
     await prisma.$transaction(async (tx) => {
-      const ticket = await tx.repairTicket.update({ where: { id: input.id }, data: { status: "cancelled" } });
+      const ticket = await tx.repairTicket.update({
+        where: { id: input.id },
+        data: { status: "cancelled", cost: null },
+      });
+      // ลบร่องรอยการเคลื่อนไหวของใบงานที่ยกเลิก (ไม่บันทึกในประวัติเครื่อง)
+      await tx.assetMovement.deleteMany({ where: { documentNo: ticket.ticketNo } });
       await tx.asset.update({ where: { id: ticket.assetId }, data: { status: input.backToStatus ?? "spare" } });
     });
-    await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "ยกเลิกใบงานซ่อม" });
+    await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "ยกเลิกใบงานซ่อม (ไม่นับค่าใช้จ่าย)" });
     revalidateRepairs();
     return { ok: true };
   } catch (e) {

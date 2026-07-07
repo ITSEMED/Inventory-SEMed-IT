@@ -117,7 +117,19 @@ export function DataTable<T>({
 
   const colText = (col: Column<T>, r: T): string =>
     col.filterText ? col.filterText(r) : col.sortValue ? String(col.sortValue(r)) : "";
-  const filterableColumns = columns.filter((c) => !c.fixed && (c.filterText || c.sortValue));
+  // เฉพาะคอลัมน์ที่มี filterText เท่านั้นที่ให้กรองได้ (sortValue อย่างเดียว เช่น วันที่เป็น epoch จะกรองเพี้ยน)
+  const filterableColumns = columns.filter((c) => !c.fixed && !!c.filterText);
+  // ตัวเลือกสำหรับ dropdown (combobox) ของแต่ละคอลัมน์ — ค่าที่มีจริงในข้อมูล
+  const colOptions = useMemo(() => {
+    const m: Record<string, string[]> = {};
+    for (const c of filterableColumns) {
+      const set = new Set<string>();
+      for (const r of data) { const v = (c.filterText!(r) ?? "").trim(); if (v && v !== "-") set.add(v); }
+      m[c.key] = Array.from(set).sort((a, b) => a.localeCompare(b, "th")).slice(0, 200);
+    }
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, columns]);
   const visibleColumns = columns.filter((c) => !hidden.has(c.key));
 
   const [exporting, setExporting] = useState(false);
@@ -293,11 +305,15 @@ export function DataTable<T>({
             <div key={c.key} className="flex flex-col gap-1">
               <span className="px-1 text-[11px] text-muted-foreground">{c.label}</span>
               <input
+                list={`filter-opts-${tableId}-${c.key}`}
                 value={colFilters[c.key] ?? ""}
                 onChange={(e) => { setColFilters((s) => ({ ...s, [c.key]: e.target.value })); setPage(1); }}
-                placeholder="กรอง..."
-                className="h-8 w-36 rounded-lg border border-border bg-card/60 px-2.5 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
+                placeholder="เลือกหรือพิมพ์..."
+                className="h-8 w-40 rounded-lg border border-border bg-card/60 px-2.5 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
               />
+              <datalist id={`filter-opts-${tableId}-${c.key}`}>
+                {(colOptions[c.key] ?? []).map((v) => <option key={v} value={v} />)}
+              </datalist>
             </div>
           ))}
           {Object.values(colFilters).some((v) => v.trim()) && (

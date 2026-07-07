@@ -9,6 +9,7 @@ const REPAIR_STATUS: Record<string, string> = { open: "รอส่ง", in_prog
 export default async function RepairHistoryPage() {
   const [repairs, repairAudit] = await Promise.all([
     prisma.repairTicket.findMany({
+      where: { status: { not: "cancelled" } },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { createdAt: "desc" }, take: 300,
     }),
