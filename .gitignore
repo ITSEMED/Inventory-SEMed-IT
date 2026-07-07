@@ -36,6 +36,7 @@ next-env.d.ts
 
 # prisma
 prisma/migrations/
+prisma/_snapshots/
 
 # excel source file (too large for git)
 *.xlsx
