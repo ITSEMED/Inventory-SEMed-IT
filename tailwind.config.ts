@@ -68,6 +68,8 @@ const config: Config = {
         "grid-pan":       "grid-pan 20s linear infinite",
         "scan-line":      "scan-line 7s ease-in-out infinite",
         "aurora":         "aurora 16s ease-in-out infinite",
+        "aurora-drift":   "aurora-drift 28s ease-in-out infinite",
+        "breathe":        "breathe 6s ease-in-out infinite",
         "spin-slow":      "spin-slow 22s linear infinite",
       },
       keyframes: {
@@ -132,6 +134,15 @@ const config: Config = {
         "spin-slow": {
           "0%":   { transform: "rotate(0deg)" },
           "100%": { transform: "rotate(360deg)" },
+        },
+        "aurora-drift": {
+          "0%, 100%": { transform: "translate(0, 0) scale(1)", opacity: "0.55" },
+          "33%":      { transform: "translate(6%, -4%) scale(1.12)", opacity: "0.8" },
+          "66%":      { transform: "translate(-5%, 5%) scale(0.94)", opacity: "0.65" },
+        },
+        "breathe": {
+          "0%, 100%": { opacity: "0.35", transform: "scale(1)" },
+          "50%":      { opacity: "0.7", transform: "scale(1.08)" },
         },
       },
     },
