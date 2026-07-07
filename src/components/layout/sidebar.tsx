@@ -11,7 +11,7 @@ import {
   Network, Zap, Keyboard, Package, Phone, Settings, LogOut,
   Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X,
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
-  Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown,
+  Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers,
 } from "lucide-react";
 
 const navGroups = [
@@ -44,6 +44,7 @@ const navGroups = [
       { href: "/repairs",          label: "งานซ่อม / เคลม",        icon: Wrench },
       { href: "/repairs/history",  label: "ประวัติซ่อม / เคลม",     icon: History },
       { href: "/repairs/requests", label: "คำร้องแจ้งปัญหาใหม่",   icon: Inbox },
+      { href: "/defects",          label: "อุปกรณ์ชำรุด / เสีย",    icon: TrendingDown },
     ],
   },
   {
@@ -81,6 +82,7 @@ const navGroups = [
       { href: "/assets/cctv",            label: "กล้องวงจรปิด",     icon: Camera,     count: 12 },
       { href: "/assets/access-control",  label: "ระบบเข้าออก",      icon: ShieldCheck, count: 20 },
       { href: "/network/ipam",           label: "IPAM — แผนผัง IP",  icon: Globe },
+      { href: "/network/floorplan",      label: "แผนผัง 3D อาคาร",   icon: Layers },
     ],
   },
   {
@@ -228,6 +230,13 @@ export function Sidebar({ role }: { role?: UserRole | null }) {
             >
               <DatabaseBackup className="h-3.5 w-3.5" />
               สำรองข้อมูล
+            </Link>
+            <Link
+              href="/settings/employees"
+              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+            >
+              <Users className="h-3.5 w-3.5" />
+              รายชื่อพนักงาน
             </Link>
             <Link
               href="/settings/sites"

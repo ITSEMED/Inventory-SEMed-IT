@@ -4,7 +4,12 @@ import { NextResponse, type NextRequest } from "next/server";
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
 export async function middleware(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+  // กัน client ปลอม header — ลบทิ้งก่อน แล้วค่อยเซ็ตจาก user ที่ตรวจแล้ว
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete("x-user-email");
+
+  // เก็บ cookie ที่ Supabase สั่ง refresh ไว้ แล้วค่อยแปะให้ response สุดท้ายทีเดียว
+  const pendingCookies: CookieToSet[] = [];
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -14,16 +19,21 @@ export async function middleware(request: NextRequest) {
         getAll() { return request.cookies.getAll(); },
         setAll(cookiesToSet: CookieToSet[]) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          );
+          pendingCookies.push(...cookiesToSet);
         },
       },
     }
   );
 
   const { data: { user } } = await supabase.auth.getUser();
+
+  // ส่ง email ที่ตรวจแล้วผ่าน header → หน้าเพจ/action ไม่ต้องเรียก getUser() ซ้ำ (ลดยิงเน็ต 1 รอบ/คลิก)
+  if (user?.email) requestHeaders.set("x-user-email", user.email);
+
+  const applyCookies = (res: NextResponse) => {
+    pendingCookies.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
+    return res;
+  };
 
   // Public routes — no login required (public repair-request intake form + tracking + Vercel Cron)
   const isPublicRoute =
@@ -35,15 +45,15 @@ export async function middleware(request: NextRequest) {
 
   // ถ้าไม่ได้ login และไม่ได้อยู่ที่หน้า /login หรือ public route → redirect ไป /login
   if (!user && !request.nextUrl.pathname.startsWith("/login") && !isPublicRoute) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return applyCookies(NextResponse.redirect(new URL("/login", request.url)));
   }
 
   // ถ้า login แล้วแต่อยู่ที่ /login → redirect ไป /dashboard
   if (user && request.nextUrl.pathname.startsWith("/login")) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    return applyCookies(NextResponse.redirect(new URL("/dashboard", request.url)));
   }
 
-  return supabaseResponse;
+  return applyCookies(NextResponse.next({ request: { headers: requestHeaders } }));
 }
 
 export const config = {

@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import * as XLSX from "xlsx";
 import JsBarcode from "jsbarcode";
 import {
   Barcode,
@@ -234,8 +233,9 @@ export function LabelGenerator({ rows, categories }: Props) {
     URL.revokeObjectURL(url);
   }
 
-  function exportExcel() {
+  async function exportExcel() {
     if (selectedRows.length === 0) return;
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet(exportRows());
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Labels");

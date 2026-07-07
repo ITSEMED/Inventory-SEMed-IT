@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Cpu, CheckCircle2, Wrench, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -45,16 +46,18 @@ export function StatsGrid({ statusMap, total, warrantyCount = 0 }: Props) {
   const repair = statusMap["repair"] ?? 0;
 
   const stats = [
-    { label: "ทรัพย์สินทั้งหมด", value: total, sub: `${Object.keys(statusMap).length} สถานะ`, icon: Cpu, accent: accents.green },
-    { label: "ใช้งานอยู่", value: active, sub: total > 0 ? `${((active / total) * 100).toFixed(1)}% ของทั้งหมด` : "—", icon: CheckCircle2, accent: accents.emerald },
-    { label: "ส่งซ่อม", value: repair, sub: repair > 0 ? "รอรับคืน" : "ไม่มีรายการ", icon: Wrench, accent: accents.amber },
-    { label: "ประกันหมดใน 90 วัน", value: warrantyCount, sub: warrantyCount > 0 ? "ดูรายละเอียดด้านล่าง" : "ไม่มีรายการ", icon: AlertTriangle, accent: accents.red },
+    { label: "ทรัพย์สินทั้งหมด", value: total, sub: `${Object.keys(statusMap).length} สถานะ`, icon: Cpu, accent: accents.green, href: undefined as string | undefined },
+    { label: "ใช้งานอยู่", value: active, sub: total > 0 ? `${((active / total) * 100).toFixed(1)}% ของทั้งหมด` : "—", icon: CheckCircle2, accent: accents.emerald, href: undefined as string | undefined },
+    { label: "ส่งซ่อม", value: repair, sub: repair > 0 ? "รอรับคืน" : "ไม่มีรายการ", icon: Wrench, accent: accents.amber, href: "/repairs" },
+    { label: "ประกันหมดใน 90 วัน", value: warrantyCount, sub: warrantyCount > 0 ? "คลิกดูรายการ" : "ไม่มีรายการ", icon: AlertTriangle, accent: accents.red, href: "/alerts" },
   ];
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {stats.map((stat) => (
-        <div key={stat.label} className="surface surface-interactive group relative overflow-hidden p-5">
+      {stats.map((stat) => {
+        const cls = cn("surface surface-interactive group relative block overflow-hidden p-5", stat.href && "cursor-pointer");
+        const inner = (
+          <>
           {/* Top beam */}
           <div className={cn("absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent", stat.accent.beam)} />
           {/* Hover glow */}
@@ -75,8 +78,12 @@ export function StatsGrid({ statusMap, total, warrantyCount = 0 }: Props) {
               <stat.icon className={cn("h-[18px] w-[18px]", stat.accent.icon)} />
             </div>
           </div>
-        </div>
-      ))}
+          </>
+        );
+        return stat.href
+          ? <Link key={stat.label} href={stat.href} className={cls}>{inner}</Link>
+          : <div key={stat.label} className={cls}>{inner}</div>;
+      })}
     </div>
   );
 }

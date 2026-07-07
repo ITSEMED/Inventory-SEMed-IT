@@ -21,7 +21,10 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   const [f, setF] = useState({
     assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
     location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", vendorName: "", status: "spare",
+    ipAddress: "",
   });
+  // หมวดที่มักมี IP (เครื่องพิมพ์เครือข่าย, network, AP, CCTV, access control)
+  const showIp = ["10", "11", "12", "13", "14"].includes(categoryCode);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
 
   function submit() {
@@ -36,6 +39,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           dateAdded: f.dateAdded || null, warrantyEnd: f.warrantyEnd || null,
           purchasePrice: f.purchasePrice ? Number(f.purchasePrice) : null,
           vendorName: f.vendorName || null, status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
+          ipAddress: f.ipAddress || null,
         },
       });
       if (res.ok) {
@@ -43,7 +47,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
         setOpen(false);
         setCreatedAssetId(res.assetId ?? f.assetId.trim());
         router.refresh();
-        setF({ assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "", location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", vendorName: "", status: "spare" });
+        setF({ assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "", location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", vendorName: "", status: "spare", ipAddress: "" });
       } else toast.error(res.error ?? "เพิ่มไม่สำเร็จ");
     });
   }
@@ -73,6 +77,12 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
             {field("ยี่ห้อ", "brand")}
             {field("รุ่น / Series", "series")}
             {field("Serial No.", "serialNo")}
+            {showIp && (
+              <div className="grid gap-1.5">
+                <Label>IP Address</Label>
+                <Input value={f.ipAddress} onChange={(e) => set("ipAddress", e.target.value)} placeholder="เช่น 192.168.1.50" className="font-mono" />
+              </div>
+            )}
             {field("สถานที่", "location")}
             <div className="grid gap-1.5">
               <Label>แผนก</Label>

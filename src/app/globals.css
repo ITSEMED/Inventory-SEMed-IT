@@ -270,3 +270,13 @@
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
+
+/* ── Print / Save-as-PDF ── */
+@media print {
+  body * { visibility: hidden !important; }
+  .print-root, .print-root * { visibility: visible !important; }
+  .print-root { position: absolute; left: 0; top: 0; width: 100%; padding: 0; }
+  .no-print { display: none !important; }
+  body { background: #fff !important; }
+  @page { margin: 14mm; size: A4; }
+}

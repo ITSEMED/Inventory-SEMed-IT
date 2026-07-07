@@ -104,15 +104,19 @@ export async function closeRepair(input: {
   resolution?: string | null;
   cost?: number | null;
   backToStatus?: "spare" | "active";
+  returnedDate?: string | null;   // ISO — วันรับคืนจริง (default วันนี้)
+  receivedBy?: string | null;     // ชื่อผู้รับคืน
 }): Promise<ActionResult> {
   try {
     const { email } = await getOperator();
+    const returned = input.returnedDate ? new Date(input.returnedDate) : new Date();
     await prisma.$transaction(async (tx) => {
       const ticket = await tx.repairTicket.update({
         where: { id: input.id },
         data: {
           status: "returned",
-          returnedDate: new Date(),
+          returnedDate: returned,
+          receivedBy: input.receivedBy?.trim() || undefined,
           resolution: input.resolution ?? undefined,
           cost: input.cost ?? undefined,
         },
@@ -121,10 +125,10 @@ export async function closeRepair(input: {
         data: {
           assetId: ticket.assetId,
           movementType: "repair_in",
-          movementDate: new Date(),
+          movementDate: returned,
           performedByEmail: email,
           documentNo: ticket.ticketNo,
-          notes: input.resolution ?? null,
+          notes: [input.resolution, input.receivedBy ? `ผู้รับคืน: ${input.receivedBy}` : null].filter(Boolean).join(" · ") || null,
         },
       });
       await tx.asset.update({ where: { id: ticket.assetId }, data: { status: input.backToStatus ?? "spare" } });

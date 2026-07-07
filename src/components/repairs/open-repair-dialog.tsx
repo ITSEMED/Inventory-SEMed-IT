@@ -3,7 +3,7 @@
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Loader2, Check } from "lucide-react";
+import { Plus, Loader2, Check, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,18 @@ import { searchAssetsByCategory } from "@/lib/actions/lookups";
 import { openRepair } from "@/lib/actions/repairs";
 
 type Cat = { code: string; nameTh: string };
-type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null };
+type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null; user?: string | null; repairCount?: number };
+
+// ป้ายจำนวนครั้งที่เคยซ่อม — ดูง่ายว่าเครื่องนี้ซ่อมมากี่รอบแล้ว
+function RepairCountBadge({ n }: { n: number }) {
+  if (!n) return <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500"><Wrench className="h-2.5 w-2.5" /> ยังไม่เคยซ่อม</span>;
+  const hot = n >= 3;
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${hot ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}>
+      <Wrench className="h-2.5 w-2.5" /> เคยซ่อม {n} ครั้ง{hot ? " ⚠" : ""}
+    </span>
+  );
+}
 
 export function OpenRepairDialog({ categories }: { categories: Cat[] }) {
   const router = useRouter();
@@ -94,10 +105,13 @@ export function OpenRepairDialog({ categories }: { categories: Cat[] }) {
                   {!loading && results.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">ไม่พบอุปกรณ์</div>}
                   {results.map((r) => (
                     <button key={r.id} onClick={() => setPicked(r)} className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
-                      <span><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-[11px] text-muted-foreground">{r.label}</span></span>
-                      {(r.serialNo || r.ipAddress) && (
+                      <span className="flex w-full items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate"><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-[11px] text-muted-foreground">{r.label}</span></span>
+                        <RepairCountBadge n={r.repairCount ?? 0} />
+                      </span>
+                      {(r.serialNo || r.ipAddress || r.user) && (
                         <span className="text-[10px] text-muted-foreground/80">
-                          {r.serialNo ? `S/N: ${r.serialNo}` : ""}{r.serialNo && r.ipAddress ? " · " : ""}{r.ipAddress ? `IP: ${r.ipAddress}` : ""}
+                          {[r.serialNo && `S/N: ${r.serialNo}`, r.ipAddress && `IP: ${r.ipAddress}`, r.user && `ผู้ใช้: ${r.user}`].filter(Boolean).join(" · ")}
                         </span>
                       )}
                     </button>
@@ -108,11 +122,21 @@ export function OpenRepairDialog({ categories }: { categories: Cat[] }) {
 
             {picked && (
               <>
-                <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
-                  <Check className="h-4 w-4 text-primary" />
-                  <span className="font-mono text-xs text-primary">{picked.assetId}</span>
-                  <span className="text-[11px] text-muted-foreground">{picked.label}</span>
-                  <button onClick={() => setPicked(null)} className="ml-auto text-[11px] text-muted-foreground hover:text-foreground">เปลี่ยน</button>
+                <div className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs text-primary">{picked.assetId}</span>
+                      <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{picked.label}</span>
+                      <RepairCountBadge n={picked.repairCount ?? 0} />
+                    </div>
+                    {(picked.serialNo || picked.ipAddress || picked.user) && (
+                      <p className="mt-0.5 text-[10px] text-muted-foreground/80">
+                        {[picked.serialNo && `S/N: ${picked.serialNo}`, picked.ipAddress && `IP: ${picked.ipAddress}`, picked.user && `ผู้ใช้: ${picked.user}`].filter(Boolean).join("  ·  ")}
+                      </p>
+                    )}
+                  </div>
+                  <button onClick={() => setPicked(null)} className="shrink-0 text-[11px] text-muted-foreground hover:text-foreground">เปลี่ยน</button>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-1.5"><Label>ร้าน / ศูนย์ซ่อม</Label><Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} /></div>

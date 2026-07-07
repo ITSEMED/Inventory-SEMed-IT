@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Search, Trash2, Phone, Building2 } from "lucide-react";
 import { SoftwareDashboard } from "./software-dashboard";
 import { SoftwareFormDialog, type SoftwareFormInit } from "./software-form-dialog";
+import { LicenseKeysDialog, type KeyLite } from "./license-keys-dialog";
 import { deleteSoftware } from "@/lib/actions/software";
 
 export interface SamLicenseRow {
@@ -32,7 +33,10 @@ export interface SamLicenseRow {
   department: { id: number; name: string } | null;
   usedSeats: number;
   daysToExpiry: number | null;
+  keys: KeyLite[];
 }
+
+type Computer = { id: number; assetId: string; deviceName: string | null };
 
 function toFormInit(r: SamLicenseRow): SoftwareFormInit {
   return {
@@ -115,7 +119,7 @@ function StatusBadge({ days }: { days: number | null }) {
   return <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[11px]">Active</Badge>;
 }
 
-export function SamTable({ licenses, departments }: { licenses: SamLicenseRow[]; departments: { id: number; name: string }[] }) {
+export function SamTable({ licenses, departments, computers }: { licenses: SamLicenseRow[]; departments: { id: number; name: string }[]; computers: Computer[] }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
 
@@ -280,6 +284,7 @@ export function SamTable({ licenses, departments }: { licenses: SamLicenseRow[];
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
+                        <LicenseKeysDialog licenseId={row.id} softwareName={row.softwareName} keys={row.keys} computers={computers} />
                         <SoftwareFormDialog init={toFormInit(row)} departments={departments} trigger="edit" />
                         <DeleteSoftwareButton id={row.id} name={row.softwareName} />
                       </div>

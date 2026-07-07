@@ -1,9 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Network, Building2 } from "lucide-react";
+import { Network, Building2, Pencil, Plus, Check, X, Layers } from "lucide-react";
+import { renameSite, createSite } from "@/lib/actions/sites";
 
 interface IpEntry {
   last: number;
@@ -14,7 +18,10 @@ interface IpEntry {
   dept: string | null;
   brand: string | null;
   itemType: string | null;
+  siteName: string;
 }
+
+interface SiteRecord { id: number; code: string; name: string }
 
 interface SubnetData {
   subnet: string;
@@ -30,6 +37,73 @@ interface SiteData {
 
 interface IpamGridProps {
   sites: SiteData[];
+  siteRecords: SiteRecord[];
+}
+
+const ALL_KEY = "__all__";
+
+/** แถบจัดการอาคาร/คลินิก — แก้ชื่อ + เพิ่มใหม่ */
+function SiteManager({ siteRecords, activeSiteName }: { siteRecords: SiteRecord[]; activeSiteName: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [mode, setMode] = useState<null | "rename" | "add">(null);
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+
+  const active = siteRecords.find((s) => s.name === activeSiteName) ?? null;
+
+  const doRename = () => {
+    if (!active) return;
+    start(async () => {
+      const r = await renameSite(active.id, name);
+      if (r.success) { toast.success("เปลี่ยนชื่อแล้ว"); setMode(null); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  };
+  const doAdd = () => {
+    start(async () => {
+      const r = await createSite(code, name);
+      if (r.success) { toast.success("เพิ่มอาคาร/คลินิกแล้ว"); setMode(null); setCode(""); setName(""); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {mode === null && (
+        <>
+          {active && (
+            <button onClick={() => { setName(active.name); setMode("rename"); }}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground">
+              <Pencil className="h-3 w-3" /> แก้ชื่อ “{active.name}”
+            </button>
+          )}
+          <button onClick={() => { setCode(""); setName(""); setMode("add"); }}
+            className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-[11px] font-medium text-primary hover:bg-primary/15">
+            <Plus className="h-3 w-3" /> เพิ่มอาคาร/คลินิก
+          </button>
+        </>
+      )}
+      {mode === "rename" && (
+        <div className="flex items-center gap-1.5">
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") doRename(); if (e.key === "Escape") setMode(null); }}
+            className="h-8 w-56 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
+          <button onClick={doRename} disabled={pending} className="rounded-lg bg-primary/15 p-1.5 text-primary hover:bg-primary/25"><Check className="h-3.5 w-3.5" /></button>
+          <button onClick={() => setMode(null)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="h-3.5 w-3.5" /></button>
+        </div>
+      )}
+      {mode === "add" && (
+        <div className="flex items-center gap-1.5">
+          <input autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="รหัส เช่น LKB"
+            className="h-8 w-24 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อคลินิก/อาคาร"
+            onKeyDown={(e) => { if (e.key === "Enter") doAdd(); if (e.key === "Escape") setMode(null); }}
+            className="h-8 w-52 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
+          <button onClick={doAdd} disabled={pending || !code.trim() || !name.trim()} className="rounded-lg bg-primary/15 p-1.5 text-primary hover:bg-primary/25 disabled:opacity-40"><Check className="h-3.5 w-3.5" /></button>
+          <button onClick={() => setMode(null)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="h-3.5 w-3.5" /></button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 const GATEWAY_OCTETS = new Set([1, 254]);
@@ -48,7 +122,7 @@ function getBlockStyle(octet: number, isUsed: boolean): string {
   return "bg-muted/30 border border-border/50 text-muted-foreground/40 cursor-default";
 }
 
-export function IpamGrid({ sites }: IpamGridProps) {
+export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
   const [selectedSite, setSelectedSite] = useState<string>(
     sites.length > 0 ? sites[0].siteKey : ""
   );
@@ -114,8 +188,18 @@ export function IpamGrid({ sites }: IpamGridProps) {
 
   const selectedEntry = selectedOctet !== null ? usedMap.get(selectedOctet) : null;
 
+  const isCombined = selectedSite === ALL_KEY;
+
   return (
     <div className="space-y-5">
+      {/* Site Manager */}
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] text-muted-foreground">
+          {isCombined ? "รวม IP ทุกอาคาร/คลินิกในวงเดียวกัน" : "แยกตามอาคาร/คลินิก"}
+        </p>
+        <SiteManager siteRecords={siteRecords} activeSiteName={currentSite?.siteName ?? ""} />
+      </div>
+
       {/* Site Selector */}
       {sites.length > 1 && (
         <div className="flex flex-wrap gap-2 border-b border-border pb-4">
@@ -131,10 +215,12 @@ export function IpamGrid({ sites }: IpamGridProps) {
                 "flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold font-manrope transition-all",
                 selectedSite === s.siteKey
                   ? "border-primary/50 bg-primary/15 text-primary shadow-sm"
+                  : s.siteKey === ALL_KEY
+                  ? "border-cyan-500/40 bg-cyan-500/5 text-cyan-500 hover:bg-cyan-500/10"
                   : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
               )}
             >
-              <Building2 className="h-3.5 w-3.5" />
+              {s.siteKey === ALL_KEY ? <Layers className="h-3.5 w-3.5" /> : <Building2 className="h-3.5 w-3.5" />}
               {s.siteName}
               <span
                 className={cn(
@@ -323,6 +409,7 @@ export function IpamGrid({ sites }: IpamGridProps) {
               <div className="h-px bg-border" />
               {[
                 { label: "Asset ID", value: selectedEntry.assetId },
+                { label: "อาคาร", value: selectedEntry.siteName },
                 { label: "อุปกรณ์", value: selectedEntry.deviceName },
                 { label: "ประเภท", value: selectedEntry.category },
                 {
@@ -391,6 +478,11 @@ export function IpamGrid({ sites }: IpamGridProps) {
                   </span>
                   <span className="flex-1 truncate text-xs text-foreground">
                     {entry.deviceName ?? "—"}
+                    {isCombined && (
+                      <span className="ml-2 inline-flex items-center gap-0.5 rounded bg-cyan-500/10 px-1.5 py-0.5 align-middle text-[10px] font-medium text-cyan-500">
+                        <Building2 className="h-2.5 w-2.5" />{entry.siteName}
+                      </span>
+                    )}
                   </span>
                   <span className="hidden w-32 shrink-0 truncate text-right text-xs text-muted-foreground sm:block">
                     {entry.category}

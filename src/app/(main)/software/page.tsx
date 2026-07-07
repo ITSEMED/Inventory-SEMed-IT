@@ -7,12 +7,22 @@ import { SamTable } from "./sam-table";
 import type { SamLicenseRow } from "./sam-table";
 
 export default async function SoftwarePage() {
-  const [licenses, departments] = await Promise.all([
+  const [licenses, departments, computers] = await Promise.all([
     prisma.softwareLicense.findMany({
-      include: { department: true, installations: { include: { asset: true } } },
+      include: {
+        department: true,
+        installations: { include: { asset: true } },
+        keys: { include: { asset: { select: { assetId: true, deviceName: true } } }, orderBy: { id: "asc" } },
+      },
       orderBy: { softwareName: "asc" },
     }),
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    // เครื่องคอมพิวเตอร์ (หมวด 01) สำหรับผูกคีย์
+    prisma.asset.findMany({
+      where: { category: { code: "01" } },
+      select: { id: true, assetId: true, deviceName: true },
+      orderBy: { assetId: "asc" },
+    }),
   ]);
 
   const today = new Date();
@@ -52,6 +62,13 @@ export default async function SoftwarePage() {
       department: lic.department ? { id: lic.department.id, name: lic.department.name } : null,
       usedSeats,
       daysToExpiry,
+      keys: lic.keys.map((k) => ({
+        id: k.id,
+        masked: k.keyMasked ?? "•••••",
+        status: k.status as "available" | "assigned",
+        assetId: k.asset?.assetId ?? null,
+        deviceName: k.asset?.deviceName ?? null,
+      })),
     };
   });
 
@@ -64,7 +81,7 @@ export default async function SoftwarePage() {
   return (
     <div className="flex flex-col">
       <TopBar title="Software Asset Management" subtitle={subtitle} />
-      <SamTable licenses={rows} departments={departments} />
+      <SamTable licenses={rows} departments={departments} computers={computers} />
     </div>
   );
 }

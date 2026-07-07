@@ -266,18 +266,37 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             />
           </Card>
           <Card className="space-y-3 p-5">
-            <h2 className="font-manrope text-sm font-semibold">งานซ่อม / เคลม</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="font-manrope text-sm font-semibold">งานซ่อม / เคลม</h2>
+              {asset.repairTickets.length > 0 && (() => {
+                const n = asset.repairTickets.length;
+                const cost = asset.repairTickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
+                const hot = n >= 3;
+                return (
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${hot ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}>
+                    ซ่อมมาแล้ว {n} ครั้ง{hot ? " ⚠" : ""}{cost > 0 ? ` · รวม ${formatCurrency(cost)}` : ""}
+                  </span>
+                );
+              })()}
+            </div>
             {asset.repairTickets.length === 0 ? (
               <p className="text-[11px] text-muted-foreground">ยังไม่มีประวัติซ่อม</p>
             ) : (
               <div className="space-y-2">
-                {asset.repairTickets.slice(0, 5).map((t) => (
-                  <div key={t.id} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-xs">
-                    <div>
-                      <span className="font-mono text-primary">{t.ticketNo}</span>
-                      <span className="ml-2 text-muted-foreground">{t.type === "claim" ? "เคลม" : "ซ่อม"} · {t.symptom ?? "-"}</span>
+                {asset.repairTickets.map((t) => (
+                  <div key={t.id} className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="font-mono text-primary">{t.ticketNo}</span>
+                        <span className={`rounded px-1.5 py-0.5 text-[10px] ${t.type === "claim" ? "bg-sky-500/15 text-sky-500" : "bg-muted text-muted-foreground"}`}>{t.type === "claim" ? "เคลม" : "ซ่อม"}</span>
+                        <span className="text-muted-foreground">{t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt)}</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-muted-foreground">{[t.symptom, t.vendorName].filter(Boolean).join(" · ") || "-"}</p>
                     </div>
-                    <span className="text-muted-foreground">{t.status === "returned" ? "คืนแล้ว" : t.status === "in_progress" ? "กำลังซ่อม" : t.status}</span>
+                    <div className="shrink-0 text-right">
+                      <p className="text-muted-foreground">{t.status === "returned" ? "คืนแล้ว" : t.status === "in_progress" ? "กำลังซ่อม" : t.status === "open" ? "รอส่ง" : t.status}</p>
+                      {t.cost != null && <p className="tabular-nums text-foreground">{formatCurrency(Number(t.cost))}</p>}
+                    </div>
                   </div>
                 ))}
               </div>

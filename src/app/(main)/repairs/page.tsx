@@ -6,9 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
+import { RepairsDashboard, type RepairStats, type RepairLists } from "@/components/repairs/repairs-dashboard";
+import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { getSignedUrls } from "@/lib/media";
 import { formatDate, formatCurrency } from "@/lib/utils";
-import { Wrench } from "lucide-react";
+import { Wrench, FileBarChart } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +34,45 @@ export default async function RepairsPage() {
   const done = tickets.filter((t) => t.status === "returned" || t.status === "cancelled");
   const totalCost = tickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
   const categories = await prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } });
+
+  // ── สรุปแดชบอร์ดงานซ่อม ──
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const durations = tickets
+    .filter((t) => t.status === "returned" && t.sentDate && t.returnedDate)
+    .map((t) => (new Date(t.returnedDate!).getTime() - new Date(t.sentDate!).getTime()) / 86400000)
+    .filter((d) => d >= 0);
+  const catMap = new Map<string, number>();
+  for (const t of active) { const n = t.asset.category.nameTh; catMap.set(n, (catMap.get(n) ?? 0) + 1); }
+  const repairStats: RepairStats = {
+    active: active.length,
+    claimsActive: active.filter((t) => t.type === "claim").length,
+    returnedThisMonth: tickets.filter((t) => t.status === "returned" && t.returnedDate && new Date(t.returnedDate) >= monthStart).length,
+    totalCost,
+    overdue: active.filter((t) => t.expectedReturn && new Date(t.expectedReturn) < now).length,
+    avgDays: durations.length ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length) : null,
+    byCategory: Array.from(catMap.entries()).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 6),
+  };
+
+  // รายการเบื้องหลังตัวเลขแต่ละ block (คลิกการ์ด → popup)
+  const toItem = (t: (typeof tickets)[number]): StatItem => ({
+    id: t.id,
+    href: `/assets/item/${t.asset.assetId}`,
+    primary: `${t.ticketNo} · ${t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh}`,
+    secondary: [t.vendorName, t.symptom].filter(Boolean).join(" · ") || t.asset.assetId,
+    badge: STATUS_BADGE[t.status]?.label,
+    meta: t.sentDate ? formatDate(t.sentDate) : null,
+  });
+  const repairLists: RepairLists = {
+    active: active.map(toItem),
+    claims: active.filter((t) => t.type === "claim").map(toItem),
+    overdue: active.filter((t) => t.expectedReturn && new Date(t.expectedReturn) < now).map(toItem),
+    returned: tickets.filter((t) => t.status === "returned" && t.returnedDate && new Date(t.returnedDate) >= monthStart)
+      .map((t) => ({ ...toItem(t), meta: t.returnedDate ? formatDate(t.returnedDate) : null })),
+    costed: tickets.filter((t) => t.cost && Number(t.cost) > 0)
+      .sort((a, b) => Number(b.cost) - Number(a.cost))
+      .map((t) => ({ ...toItem(t), meta: formatCurrency(Number(t.cost)) })),
+  };
 
   // sign attachment URLs in batch
   const signed = await getSignedUrls(tickets.flatMap((t) => t.attachments.map((a) => a.filePath)));
@@ -99,9 +140,13 @@ export default async function RepairsPage() {
     <div className="flex flex-col">
       <TopBar title="งานซ่อม / เคลม" subtitle={`กำลังซ่อม ${active.length} รายการ · ค่าซ่อมสะสม ${formatCurrency(totalCost)}`} />
       <div className="flex-1 space-y-6 p-6">
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          <Link href="/repairs/report" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+            <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
+          </Link>
           <OpenRepairDialog categories={categories} />
         </div>
+        <RepairsDashboard stats={repairStats} lists={repairLists} />
         <div>
           <h2 className="mb-2 flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-amber-500" /> กำลังซ่อม / รอส่ง ({active.length})</h2>
           <Table rows={active} showActions />

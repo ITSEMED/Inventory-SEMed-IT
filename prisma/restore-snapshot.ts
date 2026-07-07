@@ -29,10 +29,10 @@ const INSERT_ORDER = [
   "departments", "employees", "stockItems", "assets",
   "assetComputerSpecs", "assetUpsDetails", "assetMobileDetails", "assetNetworkDetails",
   "assetPhoneDetails", "assetTvDetails", "assetPrinterDetails",
-  "assetMovements", "movementAttachments", "repairTickets", "repairRequests",
+  "assetMovements", "movementAttachments", "repairTickets", "repairAttachments", "repairRequests",
   "assetInspections", "pmSchedules", "pmChecklistItems", "alertNotifications",
   "softwareLicenses", "licenseInstallations", "upsBatteryReplacements", "assetComponents",
-  "stockTransactions",
+  "stockTransactions", "floorPlans", "devicePlacements", "licenseKeys",
 ] as const;
 
 type Key = (typeof INSERT_ORDER)[number];
@@ -58,6 +58,7 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   assetMovements: { delegate: prisma.assetMovement, table: "asset_movements", hasSeq: true },
   movementAttachments: { delegate: prisma.movementAttachment, table: "movement_attachments", hasSeq: true },
   repairTickets: { delegate: prisma.repairTicket, table: "repair_tickets", hasSeq: true },
+  repairAttachments: { delegate: prisma.repairAttachment, table: "repair_attachments", hasSeq: true },
   repairRequests: { delegate: prisma.repairRequest, table: "repair_requests", hasSeq: true },
   assetInspections: { delegate: prisma.assetInspection, table: "asset_inspections", hasSeq: true },
   pmSchedules: { delegate: prisma.pmSchedule, table: "pm_schedules", hasSeq: true },
@@ -68,6 +69,9 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   upsBatteryReplacements: { delegate: prisma.upsBatteryReplacement, table: "ups_battery_replacements", hasSeq: true },
   assetComponents: { delegate: prisma.assetComponent, table: "asset_components", hasSeq: true },
   stockTransactions: { delegate: prisma.stockTransaction, table: "stock_transactions", hasSeq: true },
+  floorPlans: { delegate: prisma.floorPlan, table: "floor_plans", hasSeq: true },
+  devicePlacements: { delegate: prisma.devicePlacement, table: "device_placements", hasSeq: true },
+  licenseKeys: { delegate: prisma.licenseKey, table: "license_keys", hasSeq: true },
 };
 
 async function safetySnapshot() {
@@ -155,10 +159,12 @@ function modelProp(key: Key): string {
     assetMobileDetails: "assetMobileDetail", assetNetworkDetails: "assetNetworkDetail",
     assetPhoneDetails: "assetPhoneDetail", assetTvDetails: "assetTvDetail", assetPrinterDetails: "assetPrinterDetail",
     assetMovements: "assetMovement", movementAttachments: "movementAttachment", repairTickets: "repairTicket",
+    repairAttachments: "repairAttachment",
     repairRequests: "repairRequest", assetInspections: "assetInspection", pmSchedules: "pmSchedule",
     pmChecklistItems: "pmChecklistItem", alertNotifications: "alertNotification", softwareLicenses: "softwareLicense",
     licenseInstallations: "licenseInstallation", upsBatteryReplacements: "upsBatteryReplacement",
     assetComponents: "assetComponent", stockTransactions: "stockTransaction",
+    floorPlans: "floorPlan", devicePlacements: "devicePlacement", licenseKeys: "licenseKey",
   };
   return map[key];
 }

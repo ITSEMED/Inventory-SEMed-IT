@@ -8,7 +8,7 @@ import { StatusBadge, buildStatusFilters, statusConfig } from "./asset-table-sha
 import { AssetActions } from "./asset-actions";
 import { AddAssetDialog } from "./add-asset-dialog";
 import { AssetBulkActions } from "./asset-bulk-actions";
-import { ComputerCardGrid } from "./computer-card-grid";
+import { AssetCardGrid } from "./asset-card-grid";
 
 export type AssetRow = {
   id: number;
@@ -184,7 +184,7 @@ export function AssetListTable({
         <AssetBulkActions ids={rows.map((r) => r.id)} clear={clear} revalidatePath={revalidatePath} />
       )}
       toolbar={<AddAssetDialog categoryCode={categoryCode} departments={departments} />}
-      cardView={variant === "computer" ? (rows) => <ComputerCardGrid data={rows} /> : undefined}
+      cardView={(rows, keys) => <AssetCardGrid data={rows} variant={variant} fields={keys} />}
     />
   );
 }

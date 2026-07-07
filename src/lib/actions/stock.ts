@@ -111,7 +111,9 @@ export async function issueStockToCustomer(input: {
   recipientOrg: string;
   dataCategory?: string | null;
   employeeId?: number | null; // ผู้ดำเนินการส่งมอบภายใน
-  approvedById?: number | null; // ผู้อนุมัติ
+  departmentId?: number | null; // แผนกของผู้ดำเนินการ
+  approvedById?: number | null; // ผู้อนุมัติ (FK employee — ถ้ามี)
+  approverName?: string | null; // ผู้อนุมัติ (รายชื่อประจำ)
   documentNo?: string | null;
   txnDate?: string | null;
   note?: string | null;
@@ -137,10 +139,12 @@ export async function issueStockToCustomer(input: {
           documentNo: input.documentNo ?? null,
           txnDate: input.txnDate ? new Date(input.txnDate) : new Date(),
           note: input.note ?? null,
+          departmentId: input.departmentId ?? null,
           issueType: "customer",
           recipientOrg: input.recipientOrg.trim(),
           dataCategory: input.dataCategory || null,
           approvedBy: input.approvedById ?? null,
+          approverName: input.approverName?.trim() || null,
         },
       });
     });
@@ -161,9 +165,13 @@ export async function issueStockToInternal(input: {
   employeeId: number;
   departmentId?: number | null;
   siteId?: number | null;
+  approverName?: string | null;
   documentNo?: string | null;
   txnDate?: string | null;
   note?: string | null;
+  // รับคืนของเก่าที่เสีย พร้อมเบิกของใหม่ → ตั้งของเก่าเป็นชำรุดอัตโนมัติ
+  returnedOldAssetId?: number | null;
+  returnedOldNote?: string | null;
 }): Promise<ActionResult & { createdAssetId?: string }> {
   try {
     if (!input.employeeId) return { ok: false, error: "ต้องระบุผู้เบิก" };
@@ -172,12 +180,15 @@ export async function issueStockToInternal(input: {
 
     const newAssetId = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
-      if (!item.canConvertToAsset) throw new Error("รายการนี้ไม่ได้ตั้งค่าให้แปลงเป็น Asset ได้");
+      // เบิกใช้ในองค์กร = สร้าง Asset เสมอ (ไม่ต้องตั้งค่า canConvertToAsset ล่วงหน้า)
       const newOnHand = item.onHand - 1;
       if (newOnHand < 0) throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
 
-      const category = await tx.assetCategory.findUnique({ where: { code: "04" } });
-      if (!category) throw new Error("ไม่พบหมวดอุปกรณ์เสริม (04)");
+      // ใช้หมวดของรายการคลัง ถ้ามี ไม่งั้น default เป็นอุปกรณ์เสริม (04)
+      const category = item.categoryId
+        ? await tx.assetCategory.findUnique({ where: { id: item.categoryId } })
+        : await tx.assetCategory.findUnique({ where: { code: "04" } });
+      if (!category) throw new Error("ไม่พบหมวดอุปกรณ์สำหรับสร้าง Asset");
 
       // สร้าง asset_id ถัดไปในหมวดนี้: prefix = category code ตัด 0 นำหน้า (04 → "4")
       const prefix = String(parseInt(category.code, 10));
@@ -249,8 +260,30 @@ export async function issueStockToInternal(input: {
           issueType: "internal",
           createdAssetId: asset.id,
           siteId: input.siteId ?? null,
+          approverName: input.approverName?.trim() || null,
         },
       });
+
+      // รับคืนของเก่าที่เสีย → ตั้งเป็นชำรุด (retired) + บันทึกประวัติ
+      if (input.returnedOldAssetId) {
+        const old = await tx.asset.findUnique({ where: { id: input.returnedOldAssetId } });
+        if (old) {
+          await tx.assetMovement.create({
+            data: {
+              assetId: old.id,
+              movementType: "retire",
+              fromEmployeeId: old.assignedTo,
+              fromDepartmentId: old.departmentId,
+              fromLocation: old.location,
+              movementDate: input.txnDate ? new Date(input.txnDate) : new Date(),
+              performedByEmail: email,
+              documentNo: input.documentNo ?? null,
+              notes: `นำมาคืน (เสีย) พร้อมเบิกของใหม่ ${asset.assetId}${input.returnedOldNote ? ` · ${input.returnedOldNote}` : ""}`,
+            },
+          });
+          await tx.asset.update({ where: { id: old.id }, data: { status: "retired", assignedTo: null, assignedDate: null } });
+        }
+      }
 
       return newAssetId;
     });
@@ -258,6 +291,7 @@ export async function issueStockToInternal(input: {
     await syncLowStockAlert(input.stockItemId);
     revalidateStock(input.stockItemId);
     revalidatePath(`/assets/item/${newAssetId}`);
+    revalidatePath("/defects");
     return { ok: true, createdAssetId: newAssetId };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

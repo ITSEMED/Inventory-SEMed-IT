@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import * as XLSX from "xlsx";
 import { Plus, Trash2, Printer, FileSpreadsheet, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -216,8 +215,9 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
     triggerDownload(blob, `report-${fileStamp()}.csv`);
   }
 
-  function exportExcel() {
+  async function exportExcel() {
     if (activeColumns.length === 0) return;
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet(exportRows());
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Report");

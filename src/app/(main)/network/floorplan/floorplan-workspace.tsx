@@ -1,0 +1,68 @@
+"use client";
+
+import { useState } from "react";
+import { Building2, Network, Layers } from "lucide-react";
+import { FloorPlanViewer } from "./floorplan-viewer";
+import { TopologyBoard } from "./topology-board";
+import type { BuildingDTO } from "./page";
+import type { PlaceAsset } from "./page";
+
+export function FloorPlanWorkspace({
+  buildings, pickable, canEdit,
+}: {
+  buildings: BuildingDTO[];
+  pickable: PlaceAsset[];
+  canEdit: boolean;
+}) {
+  const firstWithFloors = buildings.find((b) => b.floors.length > 0) ?? buildings[0];
+  const [view, setView] = useState<number | "topology">(
+    buildings.length > 1 ? "topology" : (firstWithFloors?.siteId ?? "topology")
+  );
+
+  const active = typeof view === "number" ? buildings.find((b) => b.siteId === view) ?? null : null;
+
+  return (
+    <div className="flex flex-col">
+      {/* แถบเลือกอาคาร */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-[#070b16] px-4 py-2.5">
+        <span className="mr-1 text-[11px] font-medium uppercase tracking-wider text-slate-500">อาคาร</span>
+        {buildings.map((b) => (
+          <button
+            key={b.siteId}
+            onClick={() => setView(b.siteId)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              view === b.siteId ? "border-cyan-400/50 bg-cyan-400/15 text-cyan-100" : "border-slate-700/60 bg-slate-800/50 text-slate-300 hover:bg-slate-700/50"
+            }`}
+          >
+            <Building2 className="h-3.5 w-3.5" /> {b.name}
+            <span className="rounded bg-slate-900/70 px-1.5 py-0.5 text-[10px] text-slate-400">{b.counts.total}</span>
+            {b.floors.length === 0 && <span className="text-[10px] text-amber-400/80">ยังไม่มีแปลน</span>}
+          </button>
+        ))}
+        <button
+          onClick={() => setView("topology")}
+          className={`ml-auto inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            view === "topology" ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-100" : "border-slate-700/60 bg-slate-800/50 text-slate-300 hover:bg-slate-700/50"
+          }`}
+        >
+          <Network className="h-3.5 w-3.5" /> แผนผังรวม (Topology)
+        </button>
+      </div>
+
+      {view === "topology" ? (
+        <TopologyBoard buildings={buildings} onOpen={(id) => setView(id)} />
+      ) : active && active.floors.length > 0 ? (
+        <FloorPlanViewer key={active.siteId} floors={active.floors} pickable={pickable} canEdit={canEdit} />
+      ) : (
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 bg-[#070b16] text-center">
+          <Layers className="h-12 w-12 text-slate-700" />
+          <p className="text-sm text-slate-400">อาคาร <b className="text-slate-200">{active?.name}</b> ยังไม่มีแปลนในระบบ</p>
+          <p className="max-w-md text-xs text-slate-500">
+            แปลนเวกเตอร์ตอนนี้มีของอาคาร 115 · เมื่อมีแปลนอาคารนี้ ผมเพิ่มให้เหมือนกันได้เลย
+            (โครงสร้างรองรับหลายอาคารแล้ว) — ระหว่างนี้ดูภาพรวมได้ที่ “แผนผังรวม”
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

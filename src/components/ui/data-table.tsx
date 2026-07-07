@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useMemo, useEffect, type ReactNode } from "react";
-import * as XLSX from "xlsx";
 import { Card } from "@/components/ui/card";
 import { Search, ChevronUp, ChevronDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -56,7 +55,7 @@ interface DataTableProps<T> {
    * toolbar; the grid receives the exact same filtered/sorted/paginated
    * rows the table would show.
    */
-  cardView?: (rows: T[]) => ReactNode;
+  cardView?: (rows: T[], visibleKeys: Set<string>) => ReactNode;
 }
 
 export function DataTable<T>({
@@ -121,16 +120,24 @@ export function DataTable<T>({
   const filterableColumns = columns.filter((c) => !c.fixed && (c.filterText || c.sortValue));
   const visibleColumns = columns.filter((c) => !hidden.has(c.key));
 
-  function exportXlsx(rows: T[]) {
-    const cols = visibleColumns.filter((c) => c.label && c.key !== "actions");
-    const header = cols.map((c) => c.label);
-    const body = rows.map((r) => cols.map((c) =>
-      c.exportValue ? c.exportValue(r) : c.filterText ? c.filterText(r) : c.sortValue ? c.sortValue(r) : ""
-    ));
-    const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "export");
-    XLSX.writeFile(wb, `${exportName ?? "export"}.xlsx`);
+  const [exporting, setExporting] = useState(false);
+  async function exportXlsx(rows: T[]) {
+    setExporting(true);
+    try {
+      // โหลด xlsx เฉพาะตอนกด Export (ลดขนาด bundle หน้ารายการ ~150kB)
+      const XLSX = await import("xlsx");
+      const cols = visibleColumns.filter((c) => c.label && c.key !== "actions");
+      const header = cols.map((c) => c.label);
+      const body = rows.map((r) => cols.map((c) =>
+        c.exportValue ? c.exportValue(r) : c.filterText ? c.filterText(r) : c.sortValue ? c.sortValue(r) : ""
+      ));
+      const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "export");
+      XLSX.writeFile(wb, `${exportName ?? "export"}.xlsx`);
+    } finally {
+      setExporting(false);
+    }
   }
 
   const filtered = useMemo(() => {
@@ -224,9 +231,10 @@ export function DataTable<T>({
           {exportName && (
             <button
               onClick={() => exportXlsx(filtered)}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card/50 px-3 text-xs text-muted-foreground transition-all hover:text-foreground"
+              disabled={exporting}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card/50 px-3 text-xs text-muted-foreground transition-all hover:text-foreground disabled:opacity-60"
             >
-              <Download className="h-3.5 w-3.5" /> Export
+              <Download className="h-3.5 w-3.5" /> {exporting ? "กำลังส่งออก..." : "Export"}
             </button>
           )}
           {cardView && (
@@ -318,7 +326,7 @@ export function DataTable<T>({
       {/* Grid (card) view */}
       {filtered.length > 0 && viewMode === "grid" && cardView && (
         <div className="space-y-4">
-          {cardView(paginated)}
+          {cardView(paginated, new Set(visibleColumns.map((c) => c.key)))}
           {totalPages > 1 && (
             <div className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
               <p className="text-xs text-muted-foreground">
@@ -376,7 +384,11 @@ export function DataTable<T>({
                 {paginated.map((row) => (
                   <tr
                     key={getRowKey(row)}
-                    onClick={() => onRowClick?.(row)}
+                    onClick={(e) => {
+                      // อย่าให้ปุ่ม/อินพุตในแถว (เช่น เบิก/คืน) ทำให้เด้งไปหน้ารายละเอียด
+                      if ((e.target as HTMLElement).closest("button,a,input,select,textarea,label,[role=dialog],[data-no-row-click]")) return;
+                      onRowClick?.(row);
+                    }}
                     className={cn(
                       "group transition-colors hover:bg-foreground/[0.03]",
                       onRowClick && "cursor-pointer",

@@ -30,6 +30,73 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+// ── Timeline การซ่อม (สไตล์ติดตามพัสดุ / ClickUp) ──
+type Step = { key: string; label: string; date: string | null; hint?: string | null };
+function buildSteps(t: RepairTicketFull): { steps: Step[]; reached: number; done: boolean; cancelled: boolean } {
+  const isClaim = t.type === "claim";
+  if (t.status === "cancelled") {
+    return {
+      cancelled: true, done: false, reached: 1,
+      steps: [
+        { key: "open", label: "เปิดใบงาน", date: t.createdAt },
+        { key: "cancel", label: "ยกเลิกใบงาน", date: t.returnedDate ?? null },
+      ],
+    };
+  }
+  const steps: Step[] = [
+    { key: "open", label: "เปิดใบงาน", date: t.createdAt },
+    { key: "sent", label: isClaim ? "ส่งเคลม" : "ส่งซ่อม", date: t.sentDate, hint: t.vendorName },
+    { key: "progress", label: "กำลังดำเนินการ", date: null, hint: t.technicianName },
+    { key: "done", label: "รับคืน / เสร็จสิ้น", date: t.returnedDate, hint: t.returnedDate ? null : (t.expectedReturn ? `คาดว่าจะคืน ${formatDate(t.expectedReturn)}` : null) },
+  ];
+  const reached =
+    t.status === "returned" ? 3 :
+    t.status === "in_progress" ? 2 :
+    t.sentDate ? 1 : 0;
+  return { steps, reached, done: t.status === "returned", cancelled: false };
+}
+
+function RepairTimeline({ ticket }: { ticket: RepairTicketFull }) {
+  const { steps, reached, done, cancelled } = buildSteps(ticket);
+  return (
+    <div className="rounded-xl border border-border p-3">
+      <p className="mb-3 text-xs font-semibold text-foreground">สถานะการซ่อม</p>
+      <ol className="relative ml-1">
+        {steps.map((s, i) => {
+          const isDone = cancelled ? i === 0 : i < reached || (done && i <= reached);
+          const isCurrent = !done && !cancelled && i === reached;
+          const isCancelNode = cancelled && s.key === "cancel";
+          const active = isDone || isCurrent || isCancelNode;
+          const color = isCancelNode ? "bg-destructive border-destructive"
+            : isDone ? "bg-emerald-500 border-emerald-500"
+            : isCurrent ? "bg-amber-500 border-amber-500"
+            : "bg-muted border-border";
+          return (
+            <li key={s.key} className="relative flex gap-3 pb-4 last:pb-0">
+              {i < steps.length - 1 && (
+                <span className={`absolute left-[7px] top-4 h-full w-0.5 ${isDone ? "bg-emerald-500/50" : "bg-border"}`} />
+              )}
+              <span className={`relative z-10 mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${color}`}>
+                {isCurrent && <span className="absolute h-4 w-4 animate-ping rounded-full bg-amber-400/60" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className={`text-xs font-medium ${active ? "text-foreground" : "text-muted-foreground"}`}>{s.label}</span>
+                  {isCurrent && <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-500">ตอนนี้</span>}
+                </div>
+                <div className="text-[10px] text-muted-foreground">
+                  {s.date ? formatDateTime(s.date) : isCurrent ? "กำลังดำเนินการ…" : "—"}
+                  {s.hint ? ` · ${s.hint}` : ""}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -78,6 +145,8 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
             <Row label="ช่างซ่อม" value={ticket.technicianName} />
             <Row label="เปิดใบงานโดย" value={`${ticket.createdByEmail ?? "-"} · ${formatDateTime(ticket.createdAt)}`} />
           </div>
+
+          <RepairTimeline ticket={ticket} />
 
           <div>
             <div className="mb-2 flex items-center justify-between">

@@ -1,0 +1,162 @@
+export const dynamic = "force-dynamic";
+
+import { prisma } from "@/lib/prisma";
+import { TopBar } from "@/components/layout/topbar";
+import { getOperator } from "@/lib/actions/_session";
+import { FloorPlanWorkspace } from "./floorplan-workspace";
+import { roomsForFloor, type Room } from "./floor-config";
+
+const MAIN_SITE_CODES = ["115", "111", "123"];
+// หมวดอุปกรณ์ network/infra ที่วางบนแปลนได้: IP Phone, Access Control, Access Point, CCTV, Network
+const PLACEABLE_CATEGORY_CODES = ["06", "10", "11", "12", "13"];
+
+export type PlaceAsset = {
+  id: number;
+  assetId: string;
+  deviceName: string | null;
+  categoryCode: string;
+  categoryName: string;
+  brand: string | null;
+  itemType: string | null;
+  status: string;
+  ip: string | null;
+  mac: string | null;
+  dept: string | null;
+  phone: string | null;      // เบอร์โทร (IP Phone / โทรศัพท์)
+  netLabel: string | null;   // ป้ายกำกับอุปกรณ์เครือข่าย (เช่น ZKTeco)
+  location: string | null;   // ชื่อสถานที่ติดตั้ง
+};
+
+export type PlacementDTO = {
+  id: number;
+  assetId: number;
+  x: number;
+  y: number;
+  label: string | null;
+  asset: PlaceAsset;
+};
+
+export type FloorDTO = {
+  id: number;
+  floorNo: number;
+  name: string;
+  imageUrl: string;
+  imageW: number;
+  imageH: number;
+  rooms: Room[];
+  placements: PlacementDTO[];
+};
+
+function toAsset(a: {
+  id: number; assetId: string; deviceName: string | null; status: string;
+  brand: string | null; itemType: string | null; location: string | null;
+  category: { code: string; nameTh: string };
+  department: { name: string } | null;
+  site: { name: string } | null;
+  networkDetails: { ipAddress: string | null; macAddress: string | null; label: string | null } | null;
+  phoneDetails: { phoneNumber: string | null } | null;
+}): PlaceAsset {
+  return {
+    id: a.id,
+    assetId: a.assetId,
+    deviceName: a.deviceName,
+    categoryCode: a.category.code,
+    categoryName: a.category.nameTh,
+    brand: a.brand,
+    itemType: a.itemType,
+    status: a.status,
+    ip: a.networkDetails?.ipAddress ?? null,
+    mac: a.networkDetails?.macAddress ?? null,
+    dept: a.department?.name ?? null,
+    phone: a.phoneDetails?.phoneNumber ?? null,
+    netLabel: a.networkDetails?.label ?? null,
+    location: a.location ?? a.site?.name ?? null,
+  };
+}
+
+export type BuildingCounts = { ap: number; sw: number; cctv: number; acc: number; phone: number; total: number };
+export type BuildingDTO = {
+  siteId: number;
+  code: string;
+  name: string;
+  floors: FloorDTO[];
+  counts: BuildingCounts;
+};
+
+const include = {
+  category: { select: { code: true, nameTh: true } },
+  department: { select: { name: true } },
+  site: { select: { name: true } },
+  networkDetails: { select: { ipAddress: true, macAddress: true, label: true } },
+  phoneDetails: { select: { phoneNumber: true } },
+} as const;
+
+const CODE_TO_COUNT: Record<string, keyof BuildingCounts> = { "11": "ap", "13": "sw", "12": "cctv", "10": "acc", "06": "phone" };
+
+async function getData() {
+  // อาคารหลัก + อาคารใดๆ ที่มีแปลนแล้ว
+  const sites = await prisma.site.findMany({
+    where: { OR: [{ code: { in: MAIN_SITE_CODES } }, { floorPlans: { some: {} } }] },
+    orderBy: { code: "asc" },
+    include: {
+      floorPlans: {
+        orderBy: { floorNo: "asc" },
+        include: { placements: { orderBy: { id: "asc" }, include: { asset: { include } } } },
+      },
+    },
+  });
+
+  // นับอุปกรณ์เครือข่ายต่ออาคาร (ตามหมวด)
+  const catRows = await prisma.assetCategory.findMany({ where: { code: { in: PLACEABLE_CATEGORY_CODES } }, select: { id: true, code: true } });
+  const catCode = new Map(catRows.map((c) => [c.id, c.code]));
+  const grouped = await prisma.asset.groupBy({
+    by: ["siteId", "categoryId"],
+    where: { categoryId: { in: catRows.map((c) => c.id) }, siteId: { not: null } },
+    _count: { _all: true },
+  });
+
+  const buildings: BuildingDTO[] = sites.map((site) => {
+    const counts: BuildingCounts = { ap: 0, sw: 0, cctv: 0, acc: 0, phone: 0, total: 0 };
+    for (const g of grouped) {
+      if (g.siteId !== site.id) continue;
+      const code = catCode.get(g.categoryId);
+      const key = code ? CODE_TO_COUNT[code] : undefined;
+      if (key) { counts[key] += g._count._all; counts.total += g._count._all; }
+    }
+    const floors: FloorDTO[] = site.floorPlans.map((f) => {
+      const overrides = (f.labelOverrides as Record<string, string> | null) ?? {};
+      const rooms: Room[] = roomsForFloor(f.floorNo).map((r, i) => (overrides[String(i)] ? { ...r, label: overrides[String(i)] } : r));
+      return {
+        id: f.id, floorNo: f.floorNo, name: f.name, imageUrl: f.imageUrl, imageW: f.imageW, imageH: f.imageH, rooms,
+        placements: f.placements.map((p) => ({ id: p.id, assetId: p.assetId, x: p.x, y: p.y, label: p.label, asset: toAsset(p.asset) })),
+      };
+    });
+    return { siteId: site.id, code: site.code, name: site.name, floors, counts };
+  });
+
+  const pickRows = await prisma.asset.findMany({
+    where: { category: { code: { in: PLACEABLE_CATEGORY_CODES } } },
+    orderBy: [{ categoryId: "asc" }, { assetId: "asc" }],
+    include,
+  });
+  const pickable = pickRows.map(toAsset);
+
+  return { buildings, pickable };
+}
+
+export default async function FloorPlanPage() {
+  const [{ buildings, pickable }, op] = await Promise.all([getData(), getOperator()]);
+  const canEdit = op.role !== "viewer";
+
+  return (
+    <div className="flex flex-col">
+      <TopBar
+        title="แผนผังเครือข่าย 3D"
+        subtitle="ผังตำแหน่งอุปกรณ์เครือข่ายรายอาคาร · มุมมองรวมแบบ Network Topology"
+      />
+      <div className="flex-1">
+        <FloorPlanWorkspace buildings={buildings} pickable={pickable} canEdit={canEdit} />
+      </div>
+    </div>
+  );
+}

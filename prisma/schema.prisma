@@ -144,6 +144,7 @@ model Site {
   assets      Asset[]
   stockItems  StockItem[]
   stockTransactions StockTransaction[]
+  floorPlans  FloorPlan[]
 
   @@map("sites")
 }
@@ -270,6 +271,8 @@ model Asset {
   components       AssetComponent[]
   upsBatteryReplacements UpsBatteryReplacement[]
   stockOrigin      StockTransaction?
+  placements       DevicePlacement[]
+  licenseKeys      LicenseKey[]
 
   @@index([categoryId])
   @@index([departmentId])
@@ -496,6 +499,7 @@ model RepairTicket {
   sentDate       DateTime?    @map("sent_date") @db.Date
   expectedReturn DateTime?    @map("expected_return") @db.Date
   returnedDate   DateTime?    @map("returned_date") @db.Date
+  receivedBy     String?      @map("received_by") @db.VarChar(100) // ชื่อผู้รับคืนอุปกรณ์
   createdByEmail String?      @map("created_by_email") @db.VarChar(120)
   technicianName String?      @map("technician_name") @db.VarChar(100)
   technicianSignature String? @map("technician_signature") // base64 PNG data URL
@@ -696,8 +700,34 @@ model SoftwareLicense {
   updatedAt     DateTime    @updatedAt @map("updated_at")
   department    Department? @relation(fields: [departmentId], references: [id])
   installations LicenseInstallation[]
+  keys          LicenseKey[]
 
   @@map("software_licenses")
+}
+
+enum LicenseKeyStatus {
+  available
+  assigned
+}
+
+// คลังคีย์ (Key Pool) — เก็บ product key รายอันก่อนนำไปลงเครื่อง (คีย์เข้ารหัส AES-256)
+model LicenseKey {
+  id         Int              @id @default(autoincrement())
+  licenseId  Int              @map("license_id")
+  keyEnc     String           @map("key_enc")              // product key (เข้ารหัส)
+  keyMasked  String?          @map("key_masked") @db.VarChar(40) // 5 ตัวท้ายไว้โชว์โดยไม่ต้องถอดรหัส
+  status     LicenseKeyStatus @default(available)
+  assetDbId  Int?             @map("asset_db_id")           // เครื่องที่ผูกคีย์ (null = ยังอยู่ในคลัง)
+  assignedAt DateTime?        @map("assigned_at")
+  note       String?
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  license SoftwareLicense @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  asset   Asset?          @relation(fields: [assetDbId], references: [id], onDelete: SetNull)
+
+  @@index([licenseId])
+  @@index([assetDbId])
+  @@map("license_keys")
 }
 
 model LicenseInstallation {
@@ -768,6 +798,7 @@ model StockTransaction {
   recipientOrg   String?         @map("recipient_org") @db.VarChar(200) // ชื่อลูกค้า/บริษัทที่รับ (customer)
   dataCategory   String?         @map("data_category") @db.VarChar(200) // ประเภทข้อมูลที่ส่ง — PDPA log (customer)
   approvedBy     Int?            @map("approved_by") // ผู้อนุมัติส่งมอบให้ลูกค้า
+  approverName   String?         @map("approver_name") @db.VarChar(120) // ผู้อนุมัติ (รายชื่อประจำ)
   createdAssetId Int?            @unique @map("created_asset_id") // asset ที่ถูกสร้างจากการเบิกใช้ในองค์กร (internal)
   siteId         Int?            @map("site_id") // อาคาร/สาขา ใช้ตอน generate asset id (internal)
 
@@ -782,4 +813,43 @@ model StockTransaction {
   @@index([stockItemId])
   @@index([txnDate])
   @@map("stock_transactions")
+}
+
+// ── แปลนอาคาร (Network Floor Plan) ─────────────────────────────
+model FloorPlan {
+  id         Int      @id @default(autoincrement())
+  siteId     Int      @map("site_id")
+  floorNo    Int      @map("floor_no")          // ชั้นที่ (1..N)
+  name       String   @db.VarChar(60)           // "ชั้น 1", "ชั้น 3 (Server Room)"
+  imageUrl   String   @map("image_url")         // /floorplans/115/floor-1.png
+  imageW     Int      @map("image_w")           // px กว้างจริงของรูป
+  imageH     Int      @map("image_h")           // px สูงจริงของรูป
+  labelOverrides Json? @map("label_overrides")  // แก้ชื่อห้อง: { "<roomIndex>": "ชื่อใหม่" }
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  site       Site              @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  placements DevicePlacement[]
+
+  @@unique([siteId, floorNo])
+  @@index([siteId])
+  @@map("floor_plans")
+}
+
+// ── หมุดอุปกรณ์บนแปลน (โยงกับ asset จริง) ───────────────────────
+model DevicePlacement {
+  id          Int      @id @default(autoincrement())
+  floorPlanId Int      @map("floor_plan_id")
+  assetId     Int      @map("asset_id")
+  x           Float                              // 0..1 สัดส่วนแนวนอนบนรูป
+  y           Float                              // 0..1 สัดส่วนแนวตั้งบนรูป
+  label       String?  @db.VarChar(60)           // override ป้ายกำกับ (ไม่ใส่ = ใช้ชื่อ asset)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  floorPlan   FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
+  asset       Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([floorPlanId])
+  @@index([assetId])
+  @@map("device_placements")
 }

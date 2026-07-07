@@ -216,6 +216,7 @@ export async function createAsset(input: {
     serialNo?: string | null; location?: string | null; departmentId?: number | null;
     dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
     vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
+    ipAddress?: string | null;
   };
   revalidatePaths?: string[];
 }): Promise<ActionResult & { assetId?: string }> {
@@ -252,6 +253,10 @@ export async function createAsset(input: {
       },
     });
     if (input.categoryCode === "01") await prisma.assetComputerSpec.create({ data: { assetId: created.id } });
+    // IP address (เช่น เครื่องพิมพ์เครือข่าย/Kyocera) — เก็บใน networkDetails เพื่อให้โผล่ในใบซ่อม + IPAM
+    if (d.ipAddress?.trim()) {
+      await prisma.assetNetworkDetail.create({ data: { assetId: created.id, ipAddress: d.ipAddress.trim() } });
+    }
     await prisma.assetMovement.create({ data: { assetId: created.id, movementType: "receive", movementDate: new Date(), performedByEmail: email, notes: "เพิ่มอุปกรณ์เข้าระบบ" } });
     await logAudit({ entity: "asset", entityId: created.id, entityRef: assetId, action: "create", byEmail: email, summary: "เพิ่มอุปกรณ์ใหม่" });
     revalidate(input.revalidatePaths ?? []);

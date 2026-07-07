@@ -26,9 +26,40 @@ export async function searchEmployees(query: string): Promise<
   }));
 }
 
+/** ค้นหาอุปกรณ์ทุกหมวดที่ยังใช้งานอยู่ (สำหรับแจ้งชำรุด/รับคืนของเก่า) */
+export async function searchAssetsAny(query: string): Promise<
+  { id: number; assetId: string; label: string; category: string; status: string; user: string | null }[]
+> {
+  const rows = await prisma.asset.findMany({
+    where: {
+      status: { in: ["active", "spare", "repair"] },
+      OR: query
+        ? [
+            { assetId: { contains: query, mode: "insensitive" } },
+            { deviceName: { contains: query, mode: "insensitive" } },
+            { brand: { contains: query, mode: "insensitive" } },
+            { serialNo: { contains: query, mode: "insensitive" } },
+            { assignedEmployee: { fullName: { contains: query, mode: "insensitive" } } },
+          ]
+        : undefined,
+    },
+    include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } },
+    orderBy: { assetId: "asc" },
+    take: 25,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    assetId: r.assetId,
+    label: [r.deviceName, r.brand, r.series].filter(Boolean).join(" ") || "-",
+    category: r.category.nameTh,
+    status: r.status,
+    user: r.assignedEmployee?.fullName ?? null,
+  }));
+}
+
 /** ค้นหาอุปกรณ์ในหมวดหนึ่ง (ที่ยังไม่ได้ส่งซ่อม) สำหรับเปิดใบงานซ่อม */
 export async function searchAssetsByCategory(categoryCode: string, query: string): Promise<
-  { id: number; assetId: string; label: string; serialNo: string | null; ipAddress: string | null }[]
+  { id: number; assetId: string; label: string; serialNo: string | null; ipAddress: string | null; user: string | null; repairCount: number }[]
 > {
   if (!categoryCode) return [];
   const rows = await prisma.asset.findMany({
@@ -42,10 +73,15 @@ export async function searchAssetsByCategory(categoryCode: string, query: string
             { brand: { contains: query, mode: "insensitive" } },
             { serialNo: { contains: query, mode: "insensitive" } },
             { networkDetails: { ipAddress: { contains: query, mode: "insensitive" } } },
+            { assignedEmployee: { fullName: { contains: query, mode: "insensitive" } } },
           ]
         : undefined,
     },
-    include: { networkDetails: { select: { ipAddress: true } } },
+    include: {
+      networkDetails: { select: { ipAddress: true } },
+      assignedEmployee: { select: { fullName: true } },
+      _count: { select: { repairTickets: true } },
+    },
     orderBy: { assetId: "asc" },
     take: 25,
   });
@@ -55,6 +91,8 @@ export async function searchAssetsByCategory(categoryCode: string, query: string
     label: [r.deviceName, r.brand, r.series].filter(Boolean).join(" ") || "-",
     serialNo: r.serialNo,
     ipAddress: r.networkDetails?.ipAddress ?? null,
+    user: r.assignedEmployee?.fullName ?? null,
+    repairCount: r._count.repairTickets,
   }));
 }
 

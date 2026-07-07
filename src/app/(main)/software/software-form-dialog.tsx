@@ -62,6 +62,8 @@ export function SoftwareFormDialog({
     expiryDate: toDateInput(base.expiryDate),
   }));
   const set = (k: keyof typeof f, v: unknown) => setF((s) => ({ ...s, [k]: v }));
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
   function submit() {
     if (!f.softwareName?.trim()) { toast.error("กรุณาระบุชื่อซอฟต์แวร์"); return; }
@@ -76,21 +78,28 @@ export function SoftwareFormDialog({
     };
     start(async () => {
       const r = editing ? await updateSoftware(init!.id!, payload) : await createSoftware(payload);
-      if (r.ok) { toast.success(editing ? "บันทึกแล้ว" : "เพิ่มซอฟต์แวร์แล้ว"); setOpen(false); router.refresh(); }
-      else toast.error(r.error ?? "ผิดพลาด");
+      if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
+      const id = editing ? init!.id! : r.id;
+      // อัปโหลดโลโก้ (ถ้าเลือกไฟล์ไว้) หลังบันทึกได้ id แล้ว
+      if (logoFile && id) {
+        const fd = new FormData();
+        fd.append("file", logoFile);
+        const up = await uploadSoftwareLogo(id, fd);
+        if (!up.ok) toast.error(up.error ?? "อัปโหลดโลโก้ไม่สำเร็จ");
+      }
+      toast.success(editing ? "บันทึกแล้ว" : "เพิ่มซอฟต์แวร์แล้ว");
+      setOpen(false);
+      setLogoFile(null); setLogoPreview(null);
+      router.refresh();
     });
   }
 
   function onPickLogo(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file || !init?.id) return;
-    const fd = new FormData();
-    fd.append("file", file);
-    start(async () => {
-      const r = await uploadSoftwareLogo(init.id!, fd);
-      if (r.ok) { toast.success("อัปโหลดโลโก้แล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
-      if (inputRef.current) inputRef.current.value = "";
-    });
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { toast.error("ไฟล์ต้องไม่เกิน 2MB"); return; }
+    setLogoFile(file);
+    setLogoPreview(URL.createObjectURL(file));
   }
 
   return (
@@ -108,32 +117,33 @@ export function SoftwareFormDialog({
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>{editing ? "แก้ไขซอฟต์แวร์" : "เพิ่มซอฟต์แวร์"}</DialogTitle></DialogHeader>
 
-          {/* Logo (only when editing — needs an id to attach to) */}
-          {editing && (
-            <div className="flex items-center gap-3 rounded-xl border border-border p-3">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
-                {init?.logoUrl
-                  // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={init.logoUrl} alt="logo" className="h-full w-full object-contain" />
-                  : <ImagePlus className="h-5 w-5 text-muted-foreground" />}
-              </div>
-              <div className="flex flex-col gap-1">
-                <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onPickLogo} />
-                <div className="flex gap-1.5">
-                  <Button variant="outline" size="sm" className="gap-1 text-[11px]" disabled={pending} onClick={() => inputRef.current?.click()}>
-                    {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />} โลโก้
-                  </Button>
-                  {init?.logoUrl && (
-                    <Button variant="ghost" size="sm" className="gap-1 text-[11px] text-destructive" disabled={pending}
-                      onClick={() => start(async () => { const r = await removeSoftwareLogo(init.id!); if (r.ok) router.refresh(); })}>
-                      <Trash2 className="h-3 w-3" /> ลบ
-                    </Button>
-                  )}
-                </div>
-                <p className="text-[10px] text-muted-foreground">PNG/JPG/SVG ไม่เกิน 2MB</p>
-              </div>
+          {/* Logo — ใส่ได้ทั้งตอนเพิ่มและแก้ไข */}
+          <div className="flex items-center gap-3 rounded-xl border border-border p-3">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+              {logoPreview || init?.logoUrl
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={logoPreview ?? init?.logoUrl ?? ""} alt="logo" className="h-full w-full object-contain" />
+                : <ImagePlus className="h-5 w-5 text-muted-foreground" />}
             </div>
-          )}
+            <div className="flex flex-col gap-1">
+              <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onPickLogo} />
+              <div className="flex gap-1.5">
+                <Button variant="outline" size="sm" className="gap-1 text-[11px]" disabled={pending} onClick={() => inputRef.current?.click()}>
+                  {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />} เลือกโลโก้
+                </Button>
+                {(logoPreview || init?.logoUrl) && (
+                  <Button variant="ghost" size="sm" className="gap-1 text-[11px] text-destructive" disabled={pending}
+                    onClick={() => {
+                      if (logoPreview) { setLogoFile(null); setLogoPreview(null); if (inputRef.current) inputRef.current.value = ""; return; }
+                      if (init?.id) start(async () => { const r = await removeSoftwareLogo(init.id!); if (r.ok) router.refresh(); });
+                    }}>
+                    <Trash2 className="h-3 w-3" /> ลบ
+                  </Button>
+                )}
+              </div>
+              <p className="text-[10px] text-muted-foreground">PNG/JPG/SVG ไม่เกิน 2MB{!editing ? " · บันทึกแล้วโลโก้จะถูกอัปโหลด" : ""}</p>
+            </div>
+          </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 grid gap-1.5">

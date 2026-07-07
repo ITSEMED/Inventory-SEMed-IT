@@ -1,0 +1,644 @@
+"use client";
+
+import { useMemo, useState, useRef, useEffect, useTransition, useCallback } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Wifi, Network, Camera, ShieldCheck, Phone, Cpu,
+  Layers, ArrowLeft, Pencil, Check, Trash2, X, Search,
+  Tag, MapPin, Plus, ZoomIn, ZoomOut, Maximize2, Type as TypeIcon, List,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { FuturisticBackground } from "@/components/ui/futuristic-bg";
+import { addPlacement, movePlacement, removePlacement, renameRoom } from "@/lib/actions/floorplan";
+import { FloorSchematic } from "./floor-schematic";
+import { BUILDING } from "./floor-config";
+import type { FloorDTO, PlaceAsset, PlacementDTO } from "./page";
+
+type CatStyle = { label: string; color: string; Icon: LucideIcon };
+const CAT: Record<string, CatStyle> = {
+  "11": { label: "Access Point", color: "#22d3ee", Icon: Wifi },
+  "13": { label: "Switch / Network", color: "#34d399", Icon: Network },
+  "12": { label: "กล้องวงจรปิด", color: "#60a5fa", Icon: Camera },
+  "10": { label: "Access Control", color: "#fbbf24", Icon: ShieldCheck },
+  "06": { label: "IP Phone", color: "#a78bfa", Icon: Phone },
+};
+const FALLBACK: CatStyle = { label: "อุปกรณ์", color: "#94a3b8", Icon: Cpu };
+const styleOf = (code: string) => CAT[code] ?? FALLBACK;
+
+// ป้ายหลักบนหมุด — โทรศัพท์เน้นเบอร์, Access Control เน้น label
+function nameOf(p: PlacementDTO): string {
+  const a = p.asset;
+  if (p.label) return p.label;
+  if (a.categoryCode === "06") return a.deviceName || a.phone || a.assetId;
+  if (a.categoryCode === "10") return a.netLabel || a.deviceName || a.assetId;
+  return a.deviceName || a.assetId;
+}
+// บรรทัดรอง — เบอร์โทร (06) · สถานที่+label (10) · IP (อื่นๆ)
+function subOf(a: PlaceAsset): string | null {
+  if (a.categoryCode === "06" && a.phone) return `☎ ${a.phone}`;
+  if (a.categoryCode === "10") {
+    const t = [a.location, a.netLabel].filter(Boolean).join(" · ");
+    if (t) return t;
+  }
+  return a.ip;
+}
+
+const STATUS_TH: Record<string, string> = {
+  active: "ใช้งาน", spare: "สำรอง", repair: "ซ่อม", retired: "ปลดระวาง", lost: "สูญหาย",
+};
+
+const ASPECT = BUILDING.w / BUILDING.h;
+const BOARD_W = 1040;
+const BOARD_H = Math.round(BOARD_W / ASPECT);
+const ZMIN = 0.3, ZMAX = 4;
+const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
+
+export function FloorPlanViewer({
+  floors: propFloors,
+  pickable,
+  canEdit,
+}: {
+  floors: FloorDTO[];
+  pickable: PlaceAsset[];
+  canEdit: boolean;
+}) {
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  const [floors, setFloors] = useState(propFloors);
+  useEffect(() => setFloors(propFloors), [propFloors]);
+
+  const [mode, setMode] = useState<"stack" | "focus">("stack");
+  const [exploded, setExploded] = useState(false); // มุมมอง 3 มิติแบบกางออก
+  const [focusId, setFocusId] = useState<number | null>(propFloors[0]?.id ?? null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [edit, setEdit] = useState(false);
+  const [roomEdit, setRoomEdit] = useState(false);
+  const [editingRoom, setEditingRoom] = useState<{ index: number; value: string } | null>(null);
+  const [pickAsset, setPickAsset] = useState<PlaceAsset | null>(null);
+  const [pickQuery, setPickQuery] = useState("");
+
+  const tempIdRef = useRef(-1);
+  const focusFloor = floors.find((f) => f.id === focusId) ?? floors[0] ?? null;
+  const selectedP = focusFloor?.placements.find((p) => p.id === selected) ?? null;
+  const placedIds = useMemo(
+    () => new Set(floors.flatMap((f) => f.placements.map((p) => p.assetId))),
+    [floors]
+  );
+
+  // ── focus artboard: zoom + pan ─────────────────────────
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const panRef = useRef<{ sx: number; sy: number; px: number; py: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [drag, setDrag] = useState<{ id: number; x: number; y: number } | null>(null);
+  const movedRef = useRef(false);
+
+  const fit = useCallback(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const z = clamp((vp.clientWidth - 32) / BOARD_W, 0.4, 1.4);
+    setZoom(z);
+    setPan({ x: (vp.clientWidth - BOARD_W * z) / 2, y: 20 });
+  }, []);
+
+  useEffect(() => { if (mode === "focus") fit(); }, [mode, focusId, fit]);
+
+  // wheel zoom (focus)
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp || mode !== "focus") return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = vp.getBoundingClientRect();
+      const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+      setZoom((z) => {
+        const nz = clamp(z * (1 - e.deltaY * 0.0016), ZMIN, ZMAX);
+        const k = nz / z;
+        setPan((p) => ({ x: cx - (cx - p.x) * k, y: cy - (cy - p.y) * k }));
+        return nz;
+      });
+    };
+    vp.addEventListener("wheel", onWheel, { passive: false });
+    return () => vp.removeEventListener("wheel", onWheel);
+  }, [mode, focusId]);
+
+  const zoomBy = (factor: number) => {
+    const vp = viewportRef.current;
+    const cx = (vp?.clientWidth ?? BOARD_W) / 2, cy = (vp?.clientHeight ?? BOARD_H) / 2;
+    setZoom((z) => {
+      const nz = clamp(z * factor, ZMIN, ZMAX);
+      const k = nz / z;
+      setPan((p) => ({ x: cx - (cx - p.x) * k, y: cy - (cy - p.y) * k }));
+      return nz;
+    });
+  };
+
+  const fractionFromEvent = (e: { clientX: number; clientY: number }) => {
+    const rect = boardRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+    return {
+      x: clamp((e.clientX - rect.left) / rect.width, 0, 1),
+      y: clamp((e.clientY - rect.top) / rect.height, 0, 1),
+    };
+  };
+
+  // ── stack artboard: zoom + pan ─────────────────────────
+  const stackVpRef = useRef<HTMLDivElement>(null);
+  const [sZoom, setSZoom] = useState(0.85);
+  const [sPan, setSPan] = useState({ x: 0, y: 0 });
+  const sPanRef = useRef<{ sx: number; sy: number; px: number; py: number; moved: boolean } | null>(null);
+  const sMovedRef = useRef(false);
+
+  useEffect(() => {
+    const vp = stackVpRef.current;
+    if (!vp || mode !== "stack") return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setSZoom((z) => clamp(z * (1 - e.deltaY * 0.0016), 0.4, 2.2));
+    };
+    vp.addEventListener("wheel", onWheel, { passive: false });
+    return () => vp.removeEventListener("wheel", onWheel);
+  }, [mode]);
+
+  // ── mutations (optimistic) ─────────────────────────────
+  const patchPlacements = (floorId: number, fn: (ps: PlacementDTO[]) => PlacementDTO[]) =>
+    setFloors((fs) => fs.map((f) => (f.id === floorId ? { ...f, placements: fn(f.placements) } : f)));
+
+  const doPlace = (x: number, y: number) => {
+    if (!edit || !pickAsset || !focusFloor) return;
+    const picked = pickAsset;
+    const tempId = tempIdRef.current--;
+    patchPlacements(focusFloor.id, (ps) => [...ps, { id: tempId, assetId: picked.id, x, y, label: null, asset: picked }]);
+    setPickAsset(null);
+    const floorId = focusFloor.id;
+    startTransition(async () => {
+      const res = await addPlacement(floorId, picked.id, x, y);
+      if (res.success) router.refresh();
+      else { patchPlacements(floorId, (ps) => ps.filter((p) => p.id !== tempId)); alert(res.error ?? "วางไม่สำเร็จ"); }
+    });
+  };
+
+  const doDelete = (id: number) => {
+    if (!focusFloor) return;
+    const floorId = focusFloor.id;
+    patchPlacements(floorId, (ps) => ps.filter((p) => p.id !== id));
+    setSelected(null);
+    startTransition(async () => {
+      const res = await removePlacement(id);
+      if (!res.success) alert(res.error ?? "ลบไม่สำเร็จ");
+      router.refresh();
+    });
+  };
+
+  const doMove = (id: number, x: number, y: number) => {
+    if (!focusFloor) return;
+    const floorId = focusFloor.id;
+    patchPlacements(floorId, (ps) => ps.map((p) => (p.id === id ? { ...p, x, y } : p)));
+    startTransition(async () => {
+      const res = await movePlacement(id, x, y);
+      if (!res.success) alert(res.error ?? "ย้ายไม่สำเร็จ");
+      router.refresh();
+    });
+  };
+
+  const doRename = (index: number, label: string) => {
+    if (!focusFloor) return;
+    const floorId = focusFloor.id;
+    setFloors((fs) => fs.map((f) => f.id === floorId
+      ? { ...f, rooms: f.rooms.map((r, i) => (i === index ? { ...r, label } : r)) } : f));
+    setEditingRoom(null);
+    startTransition(async () => {
+      const res = await renameRoom(floorId, index, label);
+      if (!res.success) alert(res.error ?? "แก้ชื่อไม่สำเร็จ");
+      router.refresh();
+    });
+  };
+
+  // ── focus viewport pointer (pan + marker drag) ─────────
+  const onVpDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 || dragRef.current) return;
+    panRef.current = { sx: e.clientX, sy: e.clientY, px: pan.x, py: pan.y, moved: false };
+    movedRef.current = false;
+  };
+  const onVpMove = (e: React.PointerEvent) => {
+    if (dragRef.current) {
+      const f = fractionFromEvent(e);
+      if (f) { const nd = { id: dragRef.current.id, ...f }; dragRef.current = nd; setDrag(nd); }
+      return;
+    }
+    const p = panRef.current;
+    if (!p) return;
+    const dx = e.clientX - p.sx, dy = e.clientY - p.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 4) p.moved = true;
+    setPan({ x: p.px + dx, y: p.py + dy });
+  };
+  const onVpUp = () => {
+    if (dragRef.current) { const d = dragRef.current; dragRef.current = null; setDrag(null); doMove(d.id, d.x, d.y); return; }
+    if (panRef.current) { movedRef.current = panRef.current.moved; panRef.current = null; }
+  };
+  const onBoardClick = (e: React.MouseEvent) => {
+    if (movedRef.current) { movedRef.current = false; return; }
+    if (edit && pickAsset) { const f = fractionFromEvent(e); if (f) doPlace(f.x, f.y); }
+  };
+
+  // ── stack viewport pointer (pan) ───────────────────────
+  const onSDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    sPanRef.current = { sx: e.clientX, sy: e.clientY, px: sPan.x, py: sPan.y, moved: false };
+    sMovedRef.current = false;
+  };
+  const onSMove = (e: React.PointerEvent) => {
+    const p = sPanRef.current;
+    if (!p) return;
+    const dx = e.clientX - p.sx, dy = e.clientY - p.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 4) p.moved = true;
+    setSPan({ x: p.px + dx, y: p.py + dy });
+  };
+  const onSUp = () => { if (sPanRef.current) { sMovedRef.current = sPanRef.current.moved; sPanRef.current = null; } };
+
+  const goFocus = (id: number) => { setFocusId(id); setSelected(null); setMode("focus"); };
+  const resetStack = () => { setSZoom(0.85); setSPan({ x: 0, y: 0 }); };
+
+  // ═══════════ STACK (3D artboard) ═══════════
+  if (mode === "stack") {
+    return (
+      <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden bg-[#070b16]">
+        <FuturisticBackground density={22} />
+        <div className="relative z-10 flex flex-wrap items-center gap-3 px-6 pt-6">
+          <span className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-medium text-cyan-200">
+            <Layers className="h-3.5 w-3.5" /> โมเดล 3 มิติ · {floors.length} ชั้น
+          </span>
+          <div className="flex rounded-lg border border-slate-700/60 bg-slate-800/50 p-0.5 text-xs">
+            <button onClick={() => setExploded(false)} className={`rounded-md px-2.5 py-1 font-medium transition-colors ${!exploded ? "bg-cyan-400/20 text-cyan-100" : "text-slate-400 hover:text-slate-200"}`}>ซ้อนชั้น</button>
+            <button onClick={() => setExploded(true)} className={`rounded-md px-2.5 py-1 font-medium transition-colors ${exploded ? "bg-cyan-400/20 text-cyan-100" : "text-slate-400 hover:text-slate-200"}`}>กางออก</button>
+          </div>
+          <span className="hidden text-xs text-slate-400 sm:inline">คลิกชั้นเพื่อซูม · เลื่อนล้อซูม · ลากเพื่อเลื่อน</span>
+        </div>
+
+        <div
+          ref={stackVpRef}
+          onPointerDown={onSDown}
+          onPointerMove={onSMove}
+          onPointerUp={onSUp}
+          onPointerLeave={onSUp}
+          className="relative z-10 h-[calc(100vh-11rem)] overflow-hidden"
+          style={{ cursor: sPanRef.current ? "grabbing" : "grab", touchAction: "none" }}
+        >
+          {/* ปุ่มซูม */}
+          <div className="absolute right-4 top-4 z-20 flex flex-col gap-1">
+            <ZoomBtn onClick={() => setSZoom((z) => clamp(z * 1.2, 0.4, 2.2))}><ZoomIn className="h-4 w-4" /></ZoomBtn>
+            <ZoomBtn onClick={() => setSZoom((z) => clamp(z * 0.83, 0.4, 2.2))}><ZoomOut className="h-4 w-4" /></ZoomBtn>
+            <ZoomBtn onClick={resetStack} title="รีเซ็ต"><Maximize2 className="h-4 w-4" /></ZoomBtn>
+          </div>
+
+          <div className="flex h-full w-full items-center justify-center">
+            <div style={{ transform: `translate(${sPan.x}px, ${sPan.y}px) scale(${sZoom})` }}>
+              <div style={{ perspective: "2000px" }}>
+                <div className="relative" style={{ transformStyle: "preserve-3d", transform: "rotateX(56deg) rotateZ(-45deg)" }}>
+                  {floors.map((f, i) => {
+                    const w = 360, h = w / ASPECT;
+                    return (
+                      <button
+                        key={f.id}
+                        onClick={() => { if (!sMovedRef.current) goFocus(f.id); }}
+                        className="group absolute left-1/2 top-1/2 cursor-pointer"
+                        style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, transform: `translateZ(${i * (exploded ? 230 : 122)}px)`, transformStyle: "preserve-3d", transition: "transform .4s cubic-bezier(.4,0,.2,1)" }}
+                      >
+                        <span className="pointer-events-none absolute inset-0 rounded-lg opacity-60 blur-lg transition-opacity group-hover:opacity-100" style={{ background: "radial-gradient(ellipse at center, rgba(34,211,238,.3), transparent 70%)" }} />
+                        <span className="absolute inset-0 overflow-hidden rounded-lg border border-cyan-300/30 bg-[#0a1424] shadow-[0_10px_40px_-8px_rgba(34,211,238,.45)] transition-all duration-300 group-hover:border-cyan-200/70">
+                          <FloorSchematic floorNo={f.floorNo} rooms={f.rooms} variant="stack" />
+                          {f.placements.map((p) => {
+                            const s = styleOf(p.asset.categoryCode);
+                            return <span key={p.id} className="absolute h-2 w-2 rounded-full ring-1 ring-white/40" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, marginLeft: -4, marginTop: -4, background: s.color, boxShadow: `0 0 8px ${s.color}` }} />;
+                          })}
+                        </span>
+                        <span className="absolute -right-2 top-1/2 flex items-center gap-2 whitespace-nowrap rounded-md border border-cyan-300/30 bg-[#0b1220]/90 px-2.5 py-1 shadow-lg backdrop-blur" style={{ transform: "translateX(100%) translateY(-50%) rotateZ(45deg) rotateX(-56deg)" }}>
+                          <span className="text-[13px] font-bold text-cyan-200">{f.name.split(" · ")[0]}</span>
+                          <span className="rounded bg-cyan-400/15 px-1.5 py-0.5 text-[11px] font-semibold text-cyan-100">{f.placements.length} จุด</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="relative z-10 flex flex-wrap items-center justify-center gap-3 pb-6">
+          {Object.entries(CAT).map(([code, s]) => (
+            <span key={code} className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color, boxShadow: `0 0 6px ${s.color}` }} />
+              {s.label}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ═══════════ FOCUS (2D artboard) ═══════════
+  const filteredPick = pickable.filter((a) => {
+    const q = pickQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [a.assetId, a.deviceName, a.brand, a.ip, a.phone, a.netLabel, a.location].some((v) => (v ?? "").toLowerCase().includes(q));
+  });
+  const rooms = focusFloor?.rooms ?? [];
+
+  return (
+    <div className="relative min-h-[calc(100vh-4rem)] bg-[#070b16]">
+      <div className="relative z-10 p-4 md:p-6">
+        {/* แถบควบคุมบน */}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <button onClick={() => { setMode("stack"); setEdit(false); setRoomEdit(false); setPickAsset(null); }}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-600/60 bg-slate-800/60 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700/60">
+            <ArrowLeft className="h-3.5 w-3.5" /> มุมมอง 3 มิติ
+          </button>
+          <div className="mx-1 h-5 w-px bg-slate-700" />
+          {floors.map((f) => (
+            <button key={f.id} onClick={() => { setFocusId(f.id); setSelected(null); }}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${f.id === focusId ? "bg-cyan-400/20 text-cyan-100 ring-1 ring-cyan-400/50" : "text-slate-300 hover:bg-slate-800/60"}`}>
+              {f.name.split(" · ")[0]}<span className="ml-1.5 text-[10px] text-slate-400">{f.placements.length}</span>
+            </button>
+          ))}
+          {canEdit && (
+            <div className="ml-auto flex items-center gap-2">
+              <button onClick={() => { setRoomEdit((v) => !v); setEditingRoom(null); setEdit(false); setPickAsset(null); }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${roomEdit ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50" : "border border-slate-600/60 bg-slate-800/60 text-slate-200 hover:bg-slate-700/60"}`}>
+                <TypeIcon className="h-3.5 w-3.5" /> แก้ชื่อห้อง
+              </button>
+              <button onClick={() => { setEdit((v) => !v); setRoomEdit(false); setPickAsset(null); setSelected(null); }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${edit ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50" : "border border-slate-600/60 bg-slate-800/60 text-slate-200 hover:bg-slate-700/60"}`}>
+                {edit ? <><Check className="h-3.5 w-3.5" /> กำลังแก้ไข</> : <><Pencil className="h-3.5 w-3.5" /> วางอุปกรณ์</>}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+          {/* ── artboard ── */}
+          <div className="rounded-xl border border-cyan-400/20 bg-[#0b1220] p-3 shadow-[0_0_50px_-20px_rgba(34,211,238,.5)]">
+            <div className="mb-2 flex items-center justify-between px-1">
+              <span className="text-sm font-semibold text-cyan-100">{focusFloor?.name}</span>
+              <span className="text-[11px] text-slate-400">
+                {roomEdit ? "คลิกที่ห้องเพื่อแก้ชื่อ" : edit ? (pickAsset ? "คลิกบนแปลนเพื่อวาง" : "เลือกอุปกรณ์ · ลากหมุดเพื่อย้าย") : "เลื่อนล้อซูม · ลากเพื่อเลื่อน"}
+              </span>
+            </div>
+
+            <div
+              ref={viewportRef}
+              onPointerDown={onVpDown} onPointerMove={onVpMove} onPointerUp={onVpUp} onPointerLeave={onVpUp}
+              className="relative h-[64vh] overflow-hidden rounded-lg border border-slate-800 bg-[#060a12]"
+              style={{ cursor: panRef.current ? "grabbing" : "default", touchAction: "none" }}
+            >
+              <div className="absolute right-3 top-3 z-20 flex flex-col gap-1">
+                <ZoomBtn onClick={() => zoomBy(1.25)}><ZoomIn className="h-4 w-4" /></ZoomBtn>
+                <ZoomBtn onClick={() => zoomBy(0.8)}><ZoomOut className="h-4 w-4" /></ZoomBtn>
+                <ZoomBtn onClick={fit} title="พอดีจอ"><Maximize2 className="h-4 w-4" /></ZoomBtn>
+              </div>
+              <span className="pointer-events-none absolute left-3 top-3 z-20 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">{Math.round(zoom * 100)}%</span>
+
+              <div
+                ref={boardRef}
+                onClick={onBoardClick}
+                className="absolute left-0 top-0 origin-top-left"
+                style={{ width: BOARD_W, height: BOARD_H, transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, cursor: edit && pickAsset ? "crosshair" : panRef.current ? "grabbing" : "grab" }}
+              >
+                {focusFloor && <FloorSchematic floorNo={focusFloor.floorNo} rooms={rooms} variant="flat" />}
+                <span className="pointer-events-none absolute inset-x-0 top-0 h-px animate-[scan_5s_linear_infinite] bg-cyan-400/40 shadow-[0_0_12px_2px_rgba(34,211,238,.5)]" />
+
+                {/* room hotspots (แก้ชื่อห้อง) */}
+                {roomEdit && rooms.map((r, i) => r.kind === "label" ? null : (
+                  <button
+                    key={i}
+                    onClick={(e) => { e.stopPropagation(); setEditingRoom({ index: i, value: r.label }); }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className="absolute rounded border border-dashed border-amber-400/50 bg-amber-400/5 hover:bg-amber-400/15"
+                    style={{ left: `${(r.x / BUILDING.w) * 100}%`, top: `${(r.y / BUILDING.h) * 100}%`, width: `${(r.w / BUILDING.w) * 100}%`, height: `${(r.h / BUILDING.h) * 100}%` }}
+                    title={`แก้ชื่อ: ${r.label}`}
+                  />
+                ))}
+
+                {/* markers */}
+                {focusFloor?.placements.map((p) => {
+                  const s = styleOf(p.asset.categoryCode);
+                  const Icon = s.Icon;
+                  const isDragging = drag?.id === p.id;
+                  const px = isDragging ? drag!.x : p.x;
+                  const py = isDragging ? drag!.y : p.y;
+                  const isSel = selected === p.id;
+                  const name = nameOf(p);
+                  const sub = subOf(p.asset);
+                  return (
+                    <div key={p.id} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${px * 100}%`, top: `${py * 100}%`, zIndex: isSel ? 15 : 10 }}>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); if (!drag) setSelected(isSel ? null : p.id); }}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          if (edit && !pickAsset) { dragRef.current = { id: p.id, x: p.x, y: p.y }; setDrag({ id: p.id, x: p.x, y: p.y }); }
+                        }}
+                        className="group relative block"
+                        style={{ cursor: edit && !pickAsset ? "grab" : "pointer" }}
+                        title={name}
+                      >
+                        <span className="absolute inset-0 -m-1.5 animate-ping rounded-full opacity-30" style={{ background: s.color }} />
+                        <span className={`relative flex h-6 w-6 items-center justify-center rounded-full border-2 text-white shadow transition-transform group-hover:scale-110 ${isSel ? "scale-110 ring-2 ring-white" : ""}`}
+                          style={{ background: s.color, borderColor: "rgba(255,255,255,.75)", boxShadow: `0 0 10px ${s.color}` }}>
+                          <Icon className="h-3.5 w-3.5" strokeWidth={2.5} />
+                        </span>
+                      </button>
+                      <span className="pointer-events-none absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded border border-white/10 bg-black/75 px-1.5 py-0.5 text-center leading-tight backdrop-blur-sm" style={{ zIndex: 16 }}>
+                        <span className="block max-w-[150px] truncate text-[10px] font-semibold text-white">{name}</span>
+                        {sub && <span className="block max-w-[150px] truncate font-mono text-[9px]" style={{ color: s.color }}>{sub}</span>}
+                      </span>
+                    </div>
+                  );
+                })}
+
+                {/* inline rename input */}
+                {editingRoom && rooms[editingRoom.index] && (
+                  <div
+                    className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
+                    style={{ left: `${((rooms[editingRoom.index].x + rooms[editingRoom.index].w / 2) / BUILDING.w) * 100}%`, top: `${((rooms[editingRoom.index].y + rooms[editingRoom.index].h / 2) / BUILDING.h) * 100}%` }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      autoFocus
+                      value={editingRoom.value}
+                      onChange={(e) => setEditingRoom({ index: editingRoom.index, value: e.target.value })}
+                      onKeyDown={(e) => { if (e.key === "Enter") doRename(editingRoom.index, editingRoom.value); if (e.key === "Escape") setEditingRoom(null); }}
+                      onBlur={() => doRename(editingRoom.index, editingRoom.value)}
+                      className="w-40 rounded-md border border-amber-400/70 bg-slate-900 px-2 py-1 text-center text-xs text-amber-100 shadow-xl outline-none"
+                      style={{ transform: `scale(${1 / zoom})` }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* ── side panel ── */}
+          <div className="space-y-3">
+            {roomEdit ? (
+              <div className="rounded-xl border border-amber-400/25 bg-[#0b1220] p-4">
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-200"><TypeIcon className="h-4 w-4" /> แก้ชื่อห้อง</p>
+                <p className="mt-1 text-xs text-slate-400">คลิกที่ห้องบนแปลน (กรอบเส้นประเหลือง) แล้วพิมพ์ชื่อใหม่ · Enter บันทึก · Esc ยกเลิก</p>
+                <p className="mt-2 text-[11px] text-slate-500">{rooms.length} ห้องในชั้นนี้</p>
+              </div>
+            ) : edit ? (
+              <div className="rounded-xl border border-emerald-400/25 bg-[#0b1220] p-4">
+                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-emerald-200"><Plus className="h-4 w-4" /> เลือกอุปกรณ์ไปวาง</p>
+                <div className="relative mb-2">
+                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                  <input value={pickQuery} onChange={(e) => setPickQuery(e.target.value)} placeholder="ค้นหา เลข/ชื่อ/IP..."
+                    className="w-full rounded-md border border-slate-700 bg-slate-900/70 py-1.5 pl-8 pr-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none" />
+                </div>
+                <div className="max-h-[52vh] space-y-1 overflow-y-auto pr-1">
+                  {filteredPick.map((a) => {
+                    const s = styleOf(a.categoryCode);
+                    const isPicked = pickAsset?.id === a.id;
+                    return (
+                      <button key={a.id} onClick={() => setPickAsset(isPicked ? null : a)}
+                        className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${isPicked ? "border-emerald-400/60 bg-emerald-400/10" : "border-slate-700/60 bg-slate-900/40 hover:bg-slate-800/60"}`}>
+                        <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-medium text-slate-100">{a.deviceName || (a.categoryCode === "06" ? a.phone : a.netLabel) || a.assetId}</span>
+                          <span className="block truncate text-[10px] text-slate-400">{a.assetId} · {a.brand ?? s.label}{subOf(a) ? ` · ${subOf(a)}` : ""}</span>
+                        </span>
+                        {placedIds.has(a.id) && <Check className="h-3.5 w-3.5 flex-none text-emerald-400" />}
+                      </button>
+                    );
+                  })}
+                  {filteredPick.length === 0 && <p className="py-6 text-center text-xs text-slate-500">ไม่พบอุปกรณ์</p>}
+                </div>
+              </div>
+            ) : selectedP ? (
+              <DetailPanel p={selectedP} onClose={() => setSelected(null)} canEdit={canEdit} onDelete={doDelete} />
+            ) : (
+              <>
+                {/* สรุปตามหมวด */}
+                <div className="rounded-xl border border-slate-700/50 bg-[#0b1220] p-4">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-200"><MapPin className="h-4 w-4 text-cyan-300" /> {focusFloor?.name}</p>
+                  <div className="mt-3 space-y-1.5">
+                    {summarize(focusFloor?.placements ?? []).map(({ code, count }) => {
+                      const s = styleOf(code);
+                      return (
+                        <div key={code} className="flex items-center gap-2 text-xs">
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
+                          <span className="flex-1 text-slate-300">{s.label}</span>
+                          <span className="font-semibold text-slate-100">{count}</span>
+                        </div>
+                      );
+                    })}
+                    {(focusFloor?.placements.length ?? 0) === 0 && (
+                      <p className="py-3 text-center text-xs text-slate-500">ชั้นนี้ยังไม่มีการวางอุปกรณ์{canEdit ? " — กด “วางอุปกรณ์”" : ""}</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* รายการอุปกรณ์แยกชิ้น (scroll) */}
+                {(focusFloor?.placements.length ?? 0) > 0 && (
+                  <div className="rounded-xl border border-slate-700/50 bg-[#0b1220] p-3">
+                    <p className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold text-slate-300"><List className="h-3.5 w-3.5 text-cyan-300" /> อุปกรณ์บนชั้นนี้ ({focusFloor?.placements.length})</p>
+                    <div className="max-h-[40vh] space-y-1 overflow-y-auto pr-1">
+                      {focusFloor?.placements.map((p) => {
+                        const s = styleOf(p.asset.categoryCode);
+                        const name = nameOf(p);
+                        const sub = subOf(p.asset);
+                        return (
+                          <button key={p.id} onClick={() => setSelected(p.id)}
+                            className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${selected === p.id ? "border-cyan-400/50 bg-cyan-400/10" : "border-slate-700/50 bg-slate-900/40 hover:bg-slate-800/60"}`}>
+                            <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-xs font-medium text-slate-100">{name}</span>
+                              <span className="block truncate text-[10px] text-slate-400">{p.asset.assetId}{sub ? ` · ${sub}` : ""}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <style jsx global>{`
+        @keyframes scan { 0% { top: 0%; opacity: 0 } 10% { opacity: 1 } 90% { opacity: 1 } 100% { top: 100%; opacity: 0 } }
+      `}</style>
+    </div>
+  );
+}
+
+function ZoomBtn({ children, onClick, title }: { children: React.ReactNode; onClick: () => void; title?: string }) {
+  return (
+    <button onClick={onClick} title={title} onPointerDown={(e) => e.stopPropagation()}
+      className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-700 bg-slate-900/80 text-slate-200 shadow-lg backdrop-blur hover:bg-slate-800 hover:text-cyan-200">
+      {children}
+    </button>
+  );
+}
+
+function summarize(placements: PlacementDTO[]) {
+  const m = new Map<string, number>();
+  for (const p of placements) m.set(p.asset.categoryCode, (m.get(p.asset.categoryCode) ?? 0) + 1);
+  return Array.from(m.entries()).map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count);
+}
+
+function DetailPanel({ p, onClose, canEdit, onDelete }: { p: PlacementDTO; onClose: () => void; canEdit: boolean; onDelete: (id: number) => void }) {
+  const s = styleOf(p.asset.categoryCode);
+  const a = p.asset;
+  const rows: [string, string | null][] = [
+    ["ประเภท", s.label],
+    ["ยี่ห้อ / รุ่น", [a.brand, a.itemType].filter(Boolean).join(" ") || null],
+    ...(a.categoryCode === "06" ? [["เบอร์โทร", a.phone] as [string, string | null]] : []),
+    ...(a.categoryCode === "10" ? [
+      ["ป้ายกำกับ", a.netLabel] as [string, string | null],
+      ["สถานที่", a.location] as [string, string | null],
+    ] : []),
+    ["IP Address", a.ip],
+    ["MAC", a.mac],
+    ["แผนก", a.dept],
+    ["สถานะ", STATUS_TH[a.status] ?? a.status],
+  ];
+  return (
+    <div className="rounded-xl border-2 bg-[#0b1220] p-4" style={{ borderColor: s.color + "80" }}>
+      <div className="flex items-start gap-2">
+        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg text-white" style={{ background: s.color, boxShadow: `0 0 14px ${s.color}` }}>
+          <s.Icon className="h-5 w-5" strokeWidth={2.4} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-bold text-slate-100">{nameOf(p)}</p>
+          <p className="font-mono text-[11px] text-cyan-300">{a.assetId}</p>
+        </div>
+        <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"><X className="h-4 w-4" /></button>
+      </div>
+      <dl className="mt-3 space-y-1.5">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex items-baseline justify-between gap-2 text-xs">
+            <dt className="flex-none text-slate-400">{k}</dt>
+            <dd className="min-w-0 truncate text-right font-medium text-slate-200">{v ?? "—"}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-4 flex items-center gap-2">
+        <Link href={`/assets/labels?preselect=${encodeURIComponent(a.assetId)}`}
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-cyan-400/40 bg-cyan-400/10 px-2 py-1.5 text-xs font-medium text-cyan-100 hover:bg-cyan-400/20">
+          <Tag className="h-3.5 w-3.5" /> พิมพ์ป้าย
+        </Link>
+        {canEdit && (
+          <button onClick={() => onDelete(p.id)}
+            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-red-400/40 bg-red-500/10 px-2.5 py-1.5 text-xs font-medium text-red-200 hover:bg-red-500/20">
+            <Trash2 className="h-3.5 w-3.5" /> ลบหมุด
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

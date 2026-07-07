@@ -1,10 +1,15 @@
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { ArrowRightLeft } from "lucide-react";
-import { formatDate } from "@/lib/utils";
-import type { AssetMovement, Asset, Employee, Department } from "@prisma/client";
+import { formatDateTime } from "@/lib/utils";
+import type { AssetMovement, Asset, AssetCategory, Employee, Department } from "@prisma/client";
 
 type MovementWithRels = AssetMovement & {
-  asset: Asset | null;
+  asset: (Asset & {
+    category: AssetCategory | null;
+    networkDetails: { ipAddress: string | null } | null;
+    assignedEmployee: { fullName: string } | null;
+  }) | null;
   toEmployee: Employee | null;
   toDepartment: Department | null;
 };
@@ -45,25 +50,38 @@ export function RecentMovements({ movements }: Props) {
           <>
             {movements.map((m) => {
               const cfg = typeConfig[m.movementType] ?? { label: m.movementType, variant: "spare" as const };
+              const title = m.asset?.deviceName || m.asset?.category?.nameTh || m.asset?.assetId || "-";
+              const sn = m.asset?.serialNo;
+              const ip = m.asset?.networkDetails?.ipAddress;
+              const user = m.asset?.assignedEmployee?.fullName;
+              // บรรทัดที่ 2: SN / IP / ผู้ใช้ (ถ้ามี) แล้วตามด้วยบริบท
+              const meta = [sn && `SN: ${sn}`, ip && `IP: ${ip}`, user && `ผู้ใช้: ${user}`].filter(Boolean).join(" · ");
+              const who = m.toEmployee?.fullName || m.toDepartment?.name || null;
+              const context = m.movementType === "repair_out" ? (m.toLocation || m.notes || "ส่งซ่อม") : (who || m.toLocation || null);
+              const href = m.asset ? `/assets/item/${m.asset.assetId}` : "#";
               return (
-                <div
+                <Link
                   key={m.id}
-                  className="flex items-center justify-between rounded-xl border border-border bg-background/40 px-3 py-2.5 transition-all duration-200 hover:border-primary/20 hover:bg-foreground/[0.03]"
+                  href={href}
+                  className="flex items-start justify-between gap-2 rounded-xl border border-border bg-background/40 px-3 py-2.5 transition-all duration-200 hover:border-primary/30 hover:bg-foreground/[0.04]"
                 >
-                  <div className="flex items-center gap-3">
-                    <Badge variant={cfg.variant} className="shrink-0">{cfg.label}</Badge>
-                    <div>
-                      <p className="text-xs font-semibold tracking-tight text-foreground">
-                        {m.asset?.deviceName ?? m.asset?.assetId ?? "-"}
+                  <div className="flex min-w-0 items-start gap-3">
+                    <Badge variant={cfg.variant} className="mt-0.5 shrink-0">{cfg.label}</Badge>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold tracking-tight text-foreground">
+                        {title}
+                        {m.asset?.assetId && (
+                          <span className="ml-1.5 font-mono text-[10px] font-normal text-primary/70">{m.asset.assetId}</span>
+                        )}
                       </p>
-                      <p className="text-[11px] tracking-tight text-muted-foreground">
-                        {m.toEmployee?.fullName ? `${m.toEmployee.fullName} · ` : ""}
-                        {m.toDepartment?.name ?? "-"}
+                      {meta && <p className="truncate text-[11px] tracking-tight text-muted-foreground">{meta}</p>}
+                      <p className="truncate text-[11px] tracking-tight text-muted-foreground">
+                        {m.asset?.category?.nameTh ?? ""}{context ? ` · ${context}` : ""}
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 text-[11px] text-muted-foreground">{formatDate(m.createdAt)}</span>
-                </div>
+                  <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">{formatDateTime(m.createdAt)}</span>
+                </Link>
               );
             })}
             <button className="w-full pt-2 text-center text-xs font-medium tracking-tight text-primary transition-colors hover:text-primary/80">

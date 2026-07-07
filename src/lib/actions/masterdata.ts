@@ -45,6 +45,105 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
+export async function createEmployee(input: {
+  fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null;
+}): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    if (!input.fullName.trim()) return { ok: false, error: "ต้องระบุชื่อ" };
+    await prisma.employee.create({
+      data: {
+        fullName: input.fullName.trim(),
+        employeeCode: input.employeeCode?.trim() || null,
+        email: input.email?.trim() || null,
+        departmentId: input.departmentId ?? null,
+      },
+    });
+    revalidatePath("/settings/employees");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+export async function updateEmployee(input: {
+  id: number; fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; isActive?: boolean;
+}): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    await prisma.employee.update({
+      where: { id: input.id },
+      data: {
+        fullName: input.fullName.trim(),
+        employeeCode: input.employeeCode?.trim() || null,
+        email: input.email?.trim() || null,
+        departmentId: input.departmentId ?? null,
+        ...(input.isActive != null ? { isActive: input.isActive } : {}),
+      },
+    });
+    revalidatePath("/settings/employees");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+export async function setEmployeeActive(id: number, isActive: boolean): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    await prisma.employee.update({ where: { id }, data: { isActive } });
+    revalidatePath("/settings/employees");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+export async function deleteEmployee(id: number): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    await prisma.employee.delete({ where: { id } });
+    revalidatePath("/settings/employees");
+    return { ok: true };
+  } catch {
+    // มี asset/ประวัติผูกอยู่ → ลบไม่ได้ ให้ปิดใช้งานแทน
+    return { ok: false, error: "ลบไม่ได้เพราะมีอุปกรณ์/ประวัติผูกอยู่ — ใช้ “ปิดใช้งาน” แทน" };
+  }
+}
+
+/** นำเข้าพนักงานจาก Excel — จับคู่แผนกตามชื่อ, ข้ามชื่อ/รหัสที่ซ้ำ */
+export async function importEmployees(
+  rows: { fullName: string; employeeCode?: string | null; email?: string | null; department?: string | null }[]
+): Promise<{ ok: boolean; created?: number; skipped?: number; error?: string }> {
+  try {
+    await requireStaff();
+    const depts = await prisma.department.findMany({ select: { id: true, name: true } });
+    const deptByName = new Map(depts.map((d) => [d.name.trim().toLowerCase(), d.id]));
+    const existing = await prisma.employee.findMany({ select: { fullName: true, employeeCode: true } });
+    const nameSet = new Set(existing.map((e) => e.fullName.trim().toLowerCase()));
+    const codeSet = new Set(existing.map((e) => e.employeeCode?.trim().toLowerCase()).filter(Boolean));
+
+    let created = 0, skipped = 0;
+    const toCreate: { fullName: string; employeeCode: string | null; email: string | null; departmentId: number | null }[] = [];
+    for (const r of rows) {
+      const name = (r.fullName ?? "").trim();
+      if (!name) { skipped++; continue; }
+      const code = r.employeeCode?.trim() || null;
+      if (nameSet.has(name.toLowerCase()) || (code && codeSet.has(code.toLowerCase()))) { skipped++; continue; }
+      nameSet.add(name.toLowerCase());
+      if (code) codeSet.add(code.toLowerCase());
+      toCreate.push({
+        fullName: name,
+        employeeCode: code,
+        email: r.email?.trim() || null,
+        departmentId: r.department ? (deptByName.get(r.department.trim().toLowerCase()) ?? null) : null,
+      });
+      created++;
+    }
+    if (toCreate.length) {
+      // createMany ข้าม unique conflict ที่หลุดรอด (skipDuplicates)
+      const res = await prisma.employee.createMany({ data: toCreate, skipDuplicates: true });
+      created = res.count;
+    }
+    revalidatePath("/settings/employees");
+    return { ok: true, created, skipped };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
 // ── Departments ──
 export async function listDepartments() {
   return prisma.department.findMany({

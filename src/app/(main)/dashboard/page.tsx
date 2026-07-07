@@ -43,12 +43,12 @@ async function getDashboardData() {
     // การเคลื่อนไหวล่าสุด
     prisma.assetMovement.findMany({
       include: {
-        asset: true,
+        asset: { include: { category: true, networkDetails: { select: { ipAddress: true } }, assignedEmployee: { select: { fullName: true } } } },
         toEmployee: true,
         toDepartment: true,
       },
       orderBy: { createdAt: "desc" },
-      take: 5,
+      take: 6,
     }),
   ]);
 
@@ -62,6 +62,7 @@ async function getDashboardData() {
   const categoryData = categoryCounts.map((c) => ({
     name: categoryMap[c.categoryId]?.nameTh ?? "-",
     nameEn: categoryMap[c.categoryId]?.nameEn ?? "-",
+    code: categoryMap[c.categoryId]?.code ?? "",
     value: c._count.categoryId,
   }));
 

@@ -1,40 +1,64 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 
 const COLORS = ["#22c55e","#3b82f6","#8b5cf6","#10b981","#f59e0b","#f97316","#ec4899","#14b8a6","#84cc16","#a855f7","#f43f5e","#0ea5e9","#eab308","#6366f1","#22d3ee"];
 
+// code หมวด → หน้ารายการอุปกรณ์
+const CODE_ROUTE: Record<string, string> = {
+  "01": "/assets/computers", "02": "/assets/monitors", "03": "/assets/peripherals",
+  "04": "/assets/accessories", "05": "/assets/ups", "06": "/assets/phones",
+  "07": "/assets/tablets", "08": "/assets/tv", "09": "/assets/mobiles",
+  "10": "/assets/access-control", "11": "/assets/ap", "12": "/assets/cctv",
+  "13": "/assets/network", "14": "/assets/printers", "15": "/software",
+};
+
 interface Props {
-  data: { name: string; nameEn: string; value: number }[];
+  data: { name: string; nameEn: string; code?: string; value: number }[];
 }
 
-const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: { value: number }[]; label?: string }) => {
+type Row = { name: string; nameEn: string; code?: string; value: number };
+
+const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: { value: number; payload: Row }[] }) => {
   if (active && payload?.length) {
+    const r = payload[0].payload;
     return (
       <div className="surface rounded-xl px-3 py-2">
-        <p className="text-[11px] tracking-tight text-muted-foreground">{label}</p>
-        <p className="font-manrope text-xl font-bold tabular-nums text-primary">{payload[0].value}</p>
+        <p className="text-xs font-semibold tracking-tight text-foreground">{r.name}</p>
+        {r.nameEn && r.nameEn !== "-" && <p className="text-[10px] tracking-tight text-muted-foreground">{r.nameEn}</p>}
+        <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums text-primary">{payload[0].value} <span className="text-[11px] font-normal text-muted-foreground">ชิ้น</span></p>
       </div>
     );
   }
   return null;
 };
 
+// ตัดชื่อยาวเป็นบรรทัดสั้นๆ แบบเต็มคำมากขึ้น (ไม่จมหาย)
+function AngledTick({ x, y, payload, fill }: { x?: number; y?: number; payload?: { value: string }; fill?: string }) {
+  const text = payload?.value ?? "";
+  const short = text.length > 12 ? text.slice(0, 11) + "…" : text;
+  return (
+    <text x={x} y={y} dy={4} dx={-4} textAnchor="end" transform={`rotate(-35, ${x}, ${y})`} fontSize={10} fill={fill}>
+      {short}
+    </text>
+  );
+}
+
 export function CategoryChart({ data }: Props) {
+  const router = useRouter();
   const { resolvedTheme } = useTheme();
   const tick = resolvedTheme === "light" ? "#52525b" : "#a1a1aa";
 
-  const display = data.slice(0, 10).map((d) => ({
-    ...d,
-    shortName: d.name.length > 6 ? d.name.slice(0, 6) + "…" : d.name,
-  }));
+  const display = data.slice(0, 10);
+  const go = (row?: Row) => { const r = row?.code ? CODE_ROUTE[row.code] : null; if (r) router.push(r); };
 
   return (
     <div className="surface hairline-top relative col-span-2 overflow-hidden">
       <div className="border-b border-border px-5 py-4">
         <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">อุปกรณ์ตามประเภท</p>
-        <p className="text-[11px] tracking-tight text-muted-foreground">จำนวนอุปกรณ์แยกตาม category (top 10)</p>
+        <p className="text-[11px] tracking-tight text-muted-foreground">จำนวนอุปกรณ์แยกตาม category (top 10) · คลิกที่แท่งเพื่อดูรายการ</p>
       </div>
 
       <div className="p-5">
@@ -43,12 +67,15 @@ export function CategoryChart({ data }: Props) {
             <p className="text-xs text-muted-foreground">ยังไม่มีข้อมูล</p>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={display} barSize={18} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-              <XAxis dataKey="shortName" tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} />
+          <ResponsiveContainer width="100%" height={280}>
+            <BarChart data={display} barSize={18} margin={{ top: 4, right: 8, left: -18, bottom: 64 }}>
+              <XAxis
+                dataKey="name" interval={0} height={70} axisLine={false} tickLine={false}
+                tick={(props) => <AngledTick {...props} fill={tick} />}
+              />
+              <YAxis tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} allowDecimals={false} />
               <Tooltip content={<CustomTooltip />} cursor={{ fill: "hsl(var(--muted-foreground) / 0.08)", radius: 6 }} />
-              <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+              <Bar dataKey="value" radius={[6, 6, 0, 0]} className="cursor-pointer" onClick={(d) => go(d as unknown as Row)}>
                 {display.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} fillOpacity={0.88} />)}
               </Bar>
             </BarChart>

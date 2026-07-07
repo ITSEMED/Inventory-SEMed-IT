@@ -32,6 +32,7 @@ async function collect() {
     assetPrinterDetails: await prisma.assetPrinterDetail.findMany(),
     assetMovements: await prisma.assetMovement.findMany(),
     repairTickets: await prisma.repairTicket.findMany(),
+    repairAttachments: await prisma.repairAttachment.findMany(),
     repairRequests: await prisma.repairRequest.findMany(),
     appUsers: await prisma.appUser.findMany(),
     auditLogs: await prisma.auditLog.findMany(),
@@ -42,10 +43,13 @@ async function collect() {
     alertNotifications: await prisma.alertNotification.findMany(),
     softwareLicenses: await prisma.softwareLicense.findMany(),
     licenseInstallations: await prisma.licenseInstallation.findMany(),
+    licenseKeys: await prisma.licenseKey.findMany(),
     upsBatteryReplacements: await prisma.upsBatteryReplacement.findMany(),
     assetComponents: await prisma.assetComponent.findMany(),
     stockItems: await prisma.stockItem.findMany(),
     stockTransactions: await prisma.stockTransaction.findMany(),
+    floorPlans: await prisma.floorPlan.findMany(),
+    devicePlacements: await prisma.devicePlacement.findMany(),
   };
 }
 

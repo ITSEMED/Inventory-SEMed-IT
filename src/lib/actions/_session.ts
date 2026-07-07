@@ -1,4 +1,5 @@
 import "server-only";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import type { UserRole } from "@prisma/client";
@@ -8,9 +9,14 @@ export type Operator = { email: string | null; role: UserRole | null };
 /** Identity + role of the person performing a mutation. */
 export async function getOperator(): Promise<Operator> {
   try {
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    const email = data.user?.email ?? null;
+    // ใช้ email ที่ middleware ตรวจ+เซ็ตให้แล้ว (เร็ว ไม่ยิงเน็ต) — ถ้าไม่มีค่อย fallback ไป getUser()
+    let email: string | null = null;
+    try { email = (await headers()).get("x-user-email"); } catch {}
+    if (!email) {
+      const supabase = await createClient();
+      const { data } = await supabase.auth.getUser();
+      email = data.user?.email ?? null;
+    }
     if (!email) return { email: null, role: null };
     const appUser = await prisma.appUser.findUnique({ where: { email }, select: { role: true, isActive: true } });
     return { email, role: appUser?.isActive ? appUser.role : null };

@@ -1,0 +1,120 @@
+"use client";
+
+import Link from "next/link";
+import {
+  Cpu, Monitor, Keyboard, HardDrive, BatteryCharging, Phone, Smartphone,
+  Tablet, ShieldCheck, Network, Wifi, Tv, Printer, Package, MapPin,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
+import { StatusBadge } from "@/components/assets/asset-table-shared";
+import type { AssetRow } from "@/components/assets/asset-list-table";
+
+type Variant =
+  | "computer" | "monitor" | "peripheral" | "accessory" | "ups"
+  | "mobile" | "phone" | "tablet" | "accesscontrol" | "network" | "ap" | "generic";
+
+const ICON: Record<Variant, LucideIcon> = {
+  computer: Cpu, monitor: Monitor, peripheral: Keyboard, accessory: HardDrive,
+  ups: BatteryCharging, mobile: Smartphone, phone: Phone, tablet: Tablet,
+  accesscontrol: ShieldCheck, network: Network, ap: Wifi, generic: Package,
+};
+
+// อุปกรณ์พกพา — ใช้กรอบแนวตั้งแบบมือถือ/แท็บเล็ต
+const PORTRAIT = new Set<Variant>(["mobile", "tablet"]);
+
+export function AssetCardGrid({ data, variant, fields }: { data: AssetRow[]; variant: Variant; fields?: Set<string> }) {
+  const portrait = PORTRAIT.has(variant);
+  return (
+    <div className={portrait
+      ? "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
+      : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
+      {data.map((r) => (
+        <AssetCard key={r.id} asset={r} variant={variant} portrait={portrait} fields={fields} />
+      ))}
+      {data.length === 0 && (
+        <p className="col-span-full py-12 text-center text-sm text-muted-foreground">ไม่มีรายการ</p>
+      )}
+    </div>
+  );
+}
+
+function AssetCard({ asset: r, variant, portrait, fields }: { asset: AssetRow; variant: Variant; portrait: boolean; fields?: Set<string> }) {
+  const Icon = ICON[variant] ?? Package;
+  const brandSeries = [r.brand, r.series].filter(Boolean).join(" ");
+  // แสดง field ตาม "คอลัมน์" ที่ผู้ใช้เปิดไว้ (ถ้าไม่ได้ส่ง fields มา = แสดงชุดมาตรฐาน)
+  const show = (key: string) => !fields || fields.has(key);
+
+  // บรรทัดเด่นบนรูปตามชนิด
+  const highlight =
+    (variant === "mobile" || variant === "tablet") && show("phone") ? r.phoneNumber :
+    variant === "phone" && show("deskPhone") ? r.deskPhoneNumber :
+    (variant === "accesscontrol" || variant === "network" || variant === "ap") && show("ip") ? r.ipAddress :
+    null;
+
+  // meta lines ประกอบตาม field ที่เปิด
+  const loc = [show("department") && r.department?.name, show("site") && r.siteName, show("location") && r.location]
+    .filter(Boolean).join(" · ");
+  const metaRows: { label: string; value: string }[] = [];
+  if (show("serialNo") && r.serialNo) metaRows.push({ label: "SN", value: r.serialNo });
+  if (show("ip") && !highlight && r.ipAddress) metaRows.push({ label: "IP", value: r.ipAddress });
+  if (show("phone") && variant !== "mobile" && variant !== "tablet" && r.phoneNumber) metaRows.push({ label: "เบอร์", value: r.phoneNumber });
+  if (show("imei") && r.imei) metaRows.push({ label: "IMEI", value: r.imei });
+  if (show("warrantyEnd") && r.warrantyEnd) metaRows.push({ label: "ประกัน", value: fmtDate(r.warrantyEnd) });
+
+  return (
+    <Link
+      href={`/assets/item/${r.assetId}`}
+      className="group block overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-primary/30 hover:shadow-lg"
+    >
+      <div className={`relative w-full bg-gradient-to-br from-muted to-muted/40 ${portrait ? "aspect-[3/4]" : "aspect-video"}`}>
+        {r.photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={r.photoUrl} alt={r.deviceName ?? r.assetId} className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-muted-foreground/30">
+            <Icon className={portrait ? "h-10 w-10" : "h-9 w-9"} />
+          </div>
+        )}
+        {show("status") && <div className="absolute right-2 top-2"><StatusBadge status={r.status} /></div>}
+        {highlight && (
+          <div className="absolute bottom-2 left-2 rounded-md bg-black/65 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white backdrop-blur-sm">
+            {highlight}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-2 p-3">
+        <div>
+          <p className="truncate text-sm font-semibold text-foreground">{r.deviceName ?? r.itemType ?? (brandSeries || "-")}</p>
+          <p className="font-mono text-xs font-medium text-primary">{r.assetId}</p>
+          {show("brand") && !portrait && <p className="truncate text-[11px] text-muted-foreground">{brandSeries || "-"}</p>}
+        </div>
+        <div className="space-y-1 border-t border-border pt-2 text-[11px] text-muted-foreground">
+          {loc && (
+            <div className="flex items-center gap-1.5 truncate">
+              <MapPin className="h-3 w-3 shrink-0" /><span className="truncate">{loc}</span>
+            </div>
+          )}
+          {metaRows.map((m) => (
+            <div key={m.label} className="flex items-center justify-between gap-2">
+              <span className="shrink-0 text-muted-foreground/70">{m.label}</span>
+              <span className="truncate font-mono text-foreground/90">{m.value}</span>
+            </div>
+          ))}
+          {(show("assignedEmployee") || (show("price") && !portrait)) && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate">{show("assignedEmployee") ? (r.assignedEmployee?.fullName ?? "—") : ""}</span>
+              {show("price") && !portrait && <span className="shrink-0 tabular-nums text-foreground">{r.purchasePrice != null ? formatCurrency(r.purchasePrice) : ""}</span>}
+            </div>
+          )}
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function fmtDate(d: string | Date): string {
+  try { return new Date(d).toLocaleDateString("th-TH", { year: "2-digit", month: "short", day: "numeric" }); }
+  catch { return String(d); }
+}

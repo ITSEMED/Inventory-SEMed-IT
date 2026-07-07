@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, Calendar } from "lucide-react";
 import { cn, formatDate, daysUntil } from "@/lib/utils";
@@ -47,9 +48,10 @@ export function WarrantyAlert({ assets }: Props) {
               const days = item.warrantyEnd ? (daysUntil(item.warrantyEnd) ?? 999) : 999;
               const badge = getDaysBadge(days);
               return (
-                <div
+                <Link
                   key={item.id}
-                  className="flex items-center justify-between rounded-xl border border-border bg-background/40 px-3 py-2.5 transition-all duration-200 hover:border-primary/20 hover:bg-foreground/[0.03]"
+                  href={`/assets/item/${item.assetId}`}
+                  className="flex items-center justify-between rounded-xl border border-border bg-background/40 px-3 py-2.5 transition-all duration-200 hover:border-primary/30 hover:bg-foreground/[0.04]"
                 >
                   <div className="flex items-center gap-3">
                     <div className={cn(
@@ -63,16 +65,18 @@ export function WarrantyAlert({ assets }: Props) {
                     <div>
                       <p className="text-xs font-semibold tracking-tight text-foreground">
                         {item.deviceName ?? item.assetId}
+                        <span className="ml-1.5 font-mono text-[10px] font-normal text-primary/70">{item.assetId}</span>
                       </p>
                       <p className="text-[11px] tracking-tight text-muted-foreground">
-                        {item.brand ?? item.category?.nameTh ?? "-"}
+                        <span className="text-foreground/70">{item.category?.nameTh ?? "-"}</span>
+                        {item.brand ? ` · ${item.brand}` : ""}
                         {item.vendor ? ` · ${item.vendor.name}` : ""}
                         {item.warrantyEnd ? ` · ${formatDate(item.warrantyEnd)}` : ""}
                       </p>
                     </div>
                   </div>
                   <Badge variant={badge.variant}>{badge.label}</Badge>
-                </div>
+                </Link>
               );
             })}
             <button className="w-full pt-2 text-center text-xs font-medium tracking-tight text-primary transition-colors hover:text-primary/80">
