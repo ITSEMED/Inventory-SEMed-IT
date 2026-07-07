@@ -70,6 +70,7 @@ const config: Config = {
         "aurora":         "aurora 16s ease-in-out infinite",
         "aurora-drift":   "aurora-drift 28s ease-in-out infinite",
         "breathe":        "breathe 6s ease-in-out infinite",
+        "sheen":          "sheen 5s ease-in-out infinite",
         "spin-slow":      "spin-slow 22s linear infinite",
       },
       keyframes: {
@@ -143,6 +144,13 @@ const config: Config = {
         "breathe": {
           "0%, 100%": { opacity: "0.35", transform: "scale(1)" },
           "50%":      { opacity: "0.7", transform: "scale(1.08)" },
+        },
+        "sheen": {
+          "0%":   { transform: "translateX(-140%) skewX(-20deg)", opacity: "0" },
+          "12%":  { opacity: "0.85" },
+          "32%":  { opacity: "0.85" },
+          "46%":  { transform: "translateX(140%) skewX(-20deg)", opacity: "0" },
+          "100%": { transform: "translateX(140%) skewX(-20deg)", opacity: "0" },
         },
       },
     },

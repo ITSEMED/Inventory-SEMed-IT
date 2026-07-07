@@ -217,6 +217,39 @@
   .glow-primary-sm {
     box-shadow: 0 0 14px hsl(var(--primary) / var(--glow-strength));
   }
+
+  /* Rotating conic glow border — เส้นขอบเรืองแสงวิ่งรอบ */
+  .aurora-ring {
+    position: relative;
+    border-radius: 28px;
+  }
+  .aurora-ring::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      hsl(var(--primary) / 0.7) 40deg,
+      transparent 110deg,
+      transparent 200deg,
+      hsl(var(--primary) / 0.45) 250deg,
+      transparent 320deg
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    animation: spin-slow 8s linear infinite;
+    pointer-events: none;
+  }
 }
 
 /* ============================================================
@@ -280,6 +313,17 @@
 @keyframes breathe {
   0%, 100% { opacity: 0.35; transform: scale(1); }
   50% { opacity: 0.7; transform: scale(1.08); }
+}
+@keyframes sheen {
+  0% { transform: translateX(-140%) skewX(-20deg); opacity: 0; }
+  12% { opacity: 0.85; }
+  32% { opacity: 0.85; }
+  46% { transform: translateX(140%) skewX(-20deg); opacity: 0; }
+  100% { transform: translateX(140%) skewX(-20deg); opacity: 0; }
+}
+/* keep spin-slow available even if no utility class references it */
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
 }
 
 /* ── Accessibility: respect reduced-motion ── */

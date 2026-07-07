@@ -1,12 +1,36 @@
 "use client";
 
+import { useMemo } from "react";
+
 /**
- * พื้นหลังสไตล์ "Aurora พรีเมียม" — เนียนหรูแบบ Apple/Linear
- * เน้นความสงบ: aurora ไล่สีนุ่ม drift ช้าๆ + mesh gradient ชั้นล่าง + grain + vignette
- * ไม่มี particle/grid/scan line (คนละแนวกับ FuturisticBackground)
+ * พื้นหลังสไตล์ "Aurora พรีเมียม" — เนียนหรูแบบ Apple/Linear + ชั้น particle บางๆ ให้มิติ tech
+ * aurora ไล่สีนุ่ม drift ช้าๆ + mesh gradient ชั้นล่าง + particle ลอย + grain + vignette
  * CSS ล้วน · pointer-events-none · เคารพ prefers-reduced-motion (ปิดจาก globals.css)
  */
-export function AuroraBackground({ className = "" }: { className?: string }) {
+export function AuroraBackground({
+  particleDensity = 18,
+  className = "",
+}: {
+  particleDensity?: number;
+  className?: string;
+}) {
+  // ตำแหน่ง/ดีเลย์ particle — seed คงที่ (ไม่ใช้ Math.random ใน render)
+  const particles = useMemo(
+    () =>
+      Array.from({ length: particleDensity }, (_, i) => {
+        const rnd = ((i * 9301 + 49297) % 233280) / 233280;
+        const rnd2 = ((i * 4451 + 7919) % 104729) / 104729;
+        return {
+          left: `${(rnd * 100).toFixed(2)}%`,
+          size: 1 + rnd2 * 2,
+          duration: 18 + rnd * 20,
+          delay: -(rnd2 * 30),
+          opacity: 0.15 + rnd2 * 0.3,
+        };
+      }),
+    [particleDensity]
+  );
+
   return (
     <div
       className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
@@ -34,6 +58,23 @@ export function AuroraBackground({ className = "" }: { className?: string }) {
         className="absolute left-1/2 top-1/2 h-[55vh] w-[55vh] -translate-x-1/2 -translate-y-1/2 rounded-full bg-fuchsia-500/[0.12] blur-[150px] animate-aurora-drift"
         style={{ animationDelay: "-18s" }}
       />
+
+      {/* Particle layer — จุดเรืองแสงลอยขึ้นช้าๆ บางๆ ให้มิติ tech (ไม่กลบ aurora) */}
+      {particles.map((p, i) => (
+        <span
+          key={i}
+          className="absolute bottom-[-4px] rounded-full bg-primary animate-particle-rise"
+          style={{
+            left: p.left,
+            width: p.size,
+            height: p.size,
+            opacity: p.opacity,
+            animationDuration: `${p.duration}s`,
+            animationDelay: `${p.delay}s`,
+            boxShadow: "0 0 6px hsl(var(--primary) / 0.7)",
+          }}
+        />
+      ))}
 
       {/* Grain overlay — เนื้อฟิล์มบางๆ ลด banding ของ gradient */}
       <div className="noise-overlay absolute inset-0 opacity-[0.02] mix-blend-overlay" />
