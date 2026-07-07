@@ -1,0 +1,385 @@
+/* ============================================================
+   Aurora Glass login (เทมเพลต 1b) — โทนเขียว SEMed · theme-aware
+   ทุก selector scope ใต้ .aurora-scene เพื่อกันชนกับคลาสอื่นในแอป
+   ============================================================ */
+
+.aurora-scene {
+  --a-neon: hsl(var(--primary));
+  --a-neon-soft: hsl(var(--primary-soft));
+  --a-stroke: hsl(var(--primary) / 0.22);
+  --a-disp: var(--font-manrope), "Manrope", sans-serif;
+  --a-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --a-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 24px;
+  background: hsl(var(--background));
+  /* spotlight + parallax vars (set by JS) */
+  --mx: 50%;
+  --my: 30%;
+  --dx: 0;
+  --dy: 0;
+}
+
+/* ---- background: aurora blobs ---- */
+.aurora-scene .blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.4;
+  pointer-events: none;
+  z-index: 0;
+}
+.dark .aurora-scene .blob { opacity: 0.5; }
+.aurora-scene .b1 {
+  width: 460px; height: 460px; background: hsl(142 64% 42%);
+  top: -120px; left: -80px; animation: aurora-float1 13s ease-in-out infinite;
+}
+.aurora-scene .b2 {
+  width: 420px; height: 420px; background: hsl(160 70% 42%);
+  bottom: -140px; right: -90px; animation: aurora-float2 15s ease-in-out infinite;
+}
+.aurora-scene .b3 {
+  width: 340px; height: 340px; background: hsl(172 66% 45%);
+  top: 40%; left: 44%; opacity: 0.24; animation: aurora-float1 18s ease-in-out infinite reverse;
+}
+@keyframes aurora-float1 {
+  0%, 100% { transform: translate(calc(var(--dx) * -40px), calc(var(--dy) * -40px)); }
+  50% { transform: translate(calc(var(--dx) * -40px + 30px), calc(var(--dy) * -40px + 40px)); }
+}
+@keyframes aurora-float2 {
+  0%, 100% { transform: translate(calc(var(--dx) * 36px), calc(var(--dy) * 36px)); }
+  50% { transform: translate(calc(var(--dx) * 36px - 34px), calc(var(--dy) * 36px - 30px)); }
+}
+
+/* ---- rising particles ---- */
+.aurora-scene .particle {
+  position: absolute;
+  bottom: 12%;
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: hsl(var(--primary-soft));
+  box-shadow: 0 0 10px 2px hsl(var(--primary) / 0.7);
+  animation: aurora-rise 9s linear infinite;
+  z-index: 1;
+  pointer-events: none;
+}
+@keyframes aurora-rise {
+  0% { transform: translateY(60px); opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translateY(-420px); opacity: 0; }
+}
+
+/* ---- faint grid + mouse spotlight ---- */
+.aurora-scene .grid-lines::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(hsl(var(--primary) / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--primary) / 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+  pointer-events: none;
+  z-index: 0;
+  -webkit-mask-image: radial-gradient(120% 120% at 50% 0%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(120% 120% at 50% 0%, #000 40%, transparent 100%);
+}
+.aurora-scene .spot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(360px 360px at var(--mx) var(--my), hsl(var(--primary) / 0.16), transparent 70%);
+  transition: background 0.12s;
+  z-index: 1;
+}
+
+/* ---- glass card ---- */
+.aurora-scene .glass {
+  position: relative;
+  z-index: 5;
+  width: min(430px, 100%);
+  padding: 44px 42px;
+  border-radius: 26px;
+  background: hsl(var(--card) / 0.72);
+  border: 1px solid hsl(var(--border));
+  box-shadow:
+    0 30px 90px -30px rgba(0, 0, 0, 0.55),
+    0 0 0 1px hsl(var(--primary) / 0.1) inset;
+  backdrop-filter: blur(26px) saturate(140%);
+  -webkit-backdrop-filter: blur(26px) saturate(140%);
+  transform: perspective(1400px) rotateY(calc(var(--dx) * 4deg)) rotateX(calc(var(--dy) * -4deg));
+  transition: transform 0.18s ease-out;
+}
+.dark .aurora-scene .glass { background: hsl(var(--card) / 0.55); }
+
+/* ---- logo chip (white, fits dark-text logo in both themes) ---- */
+.aurora-scene .logochip {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 15px;
+  padding: 10px 16px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 10px 34px -10px hsl(var(--primary) / 0.55);
+}
+.aurora-scene .logochip img { height: 40px; width: auto; display: block; }
+
+/* ---- headings ---- */
+.aurora-scene .eyebrow {
+  font: 600 11px/1 var(--a-mono);
+  letter-spacing: 0.28em;
+  color: var(--a-neon);
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.aurora-scene .eyebrow::before {
+  content: "";
+  width: 26px; height: 1px;
+  background: linear-gradient(90deg, var(--a-neon), transparent);
+}
+.aurora-scene .h-title {
+  font: 700 26px/1.15 var(--a-disp);
+  margin: 16px 0 8px;
+  letter-spacing: -0.01em;
+  color: hsl(var(--foreground));
+}
+.aurora-scene .h-sub {
+  font: 400 14px/1.5 var(--a-sans);
+  color: hsl(var(--muted-foreground));
+  margin: 0 0 22px;
+}
+
+/* ---- fields ---- */
+.aurora-scene .field { margin-bottom: 15px; }
+.aurora-scene .lab {
+  font: 500 11px/1 var(--a-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+  margin-bottom: 8px;
+  display: block;
+}
+.aurora-scene .inp {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 52px;
+  padding: 0 15px;
+  border-radius: 13px;
+  background: hsl(var(--foreground) / 0.03);
+  border: 1px solid hsl(var(--border));
+  transition: border-color 0.25s, background-color 0.25s, box-shadow 0.25s;
+}
+.aurora-scene .inp:focus-within {
+  border-color: var(--a-neon);
+  background: hsl(var(--primary) / 0.06);
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.14), 0 0 30px -6px hsl(var(--primary) / 0.55);
+}
+.aurora-scene .inp svg.pre { color: hsl(var(--muted-foreground)); flex: none; }
+.aurora-scene .inp input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  color: hsl(var(--foreground));
+  font: 500 16px/1 var(--a-sans); /* ≥16px กัน iOS zoom ตอน focus */
+}
+.aurora-scene .inp input::placeholder { color: hsl(var(--muted-foreground) / 0.7); }
+.aurora-scene .eyebtn {
+  border: none;
+  background: none;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  border-radius: 8px;
+  touch-action: manipulation;
+}
+.aurora-scene .eyebtn:hover { color: var(--a-neon); }
+.aurora-scene .eyebtn:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--primary) / 0.4); }
+.aurora-scene .eyebtn .slash { opacity: 0; transition: opacity 0.15s; }
+.aurora-scene .eyebtn[data-showing="true"] .slash { opacity: 1; }
+.aurora-scene .eyebtn[data-showing="true"] { color: var(--a-neon); }
+
+/* ---- remember / forgot ---- */
+.aurora-scene .row-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 0 22px;
+}
+.aurora-scene .remember {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  font: 400 13px var(--a-sans);
+  color: hsl(var(--muted-foreground));
+}
+.aurora-scene .remember .box {
+  width: 19px; height: 19px;
+  border-radius: 6px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--foreground) / 0.03);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.aurora-scene .remember input { position: absolute; opacity: 0; width: 0; height: 0; }
+.aurora-scene .remember input:checked + .box {
+  background: linear-gradient(120deg, var(--a-neon-soft), var(--a-neon));
+  border-color: transparent;
+  box-shadow: 0 0 14px -2px hsl(var(--primary) / 0.8);
+}
+.aurora-scene .remember .box svg { opacity: 0; transition: opacity 0.15s; }
+.aurora-scene .remember input:checked + .box svg { opacity: 1; }
+.aurora-scene .remember input:focus-visible + .box { box-shadow: 0 0 0 2px hsl(var(--primary) / 0.4); }
+.aurora-scene .forgot { font: 500 13px var(--a-sans); color: var(--a-neon); }
+.aurora-scene .forgot:hover { text-decoration: underline; }
+.aurora-scene .forgot:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--primary) / 0.4); border-radius: 4px; }
+
+/* ---- primary button ---- */
+.aurora-scene .btn-primary {
+  width: 100%;
+  height: 54px;
+  border: none;
+  border-radius: 13px;
+  color: hsl(var(--primary-foreground));
+  font: 600 15px/1 var(--a-disp);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(120deg, hsl(var(--primary)), hsl(var(--primary-soft)) 55%, hsl(160 65% 45%));
+  box-shadow: 0 10px 34px -8px hsl(var(--primary) / 0.6);
+  transition: transform 0.22s, box-shadow 0.22s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  touch-action: manipulation;
+}
+.aurora-scene .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 44px -8px hsl(var(--primary) / 0.75); }
+.aurora-scene .btn-primary:active { transform: translateY(0); }
+.aurora-scene .btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px hsl(var(--background)), 0 0 0 5px hsl(var(--primary) / 0.5); }
+.aurora-scene .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.aurora-scene .btn-primary::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-18deg);
+  animation: aurora-sheen 4.5s ease-in-out infinite;
+}
+@keyframes aurora-sheen {
+  0%, 60% { left: -60%; }
+  80%, 100% { left: 130%; }
+}
+
+/* ---- divider ---- */
+.aurora-scene .divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 24px 0;
+  color: hsl(var(--muted-foreground));
+  font: 400 12px var(--a-mono);
+  letter-spacing: 0.06em;
+}
+.aurora-scene .divider::before,
+.aurora-scene .divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.28), transparent);
+}
+
+/* ---- SSO ---- */
+.aurora-scene .sso {
+  width: 100%;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 12px;
+  background: hsl(var(--foreground) / 0.04);
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
+  font: 500 13px/1 var(--a-sans);
+  cursor: pointer;
+  transition: transform 0.2s, background-color 0.2s, border-color 0.2s;
+  touch-action: manipulation;
+}
+.aurora-scene .sso:hover { background: hsl(var(--primary) / 0.1); border-color: hsl(var(--primary) / 0.4); transform: translateY(-1px); }
+.aurora-scene .sso:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--primary) / 0.35); }
+
+/* ---- error ---- */
+.aurora-scene .err {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 15px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid hsl(var(--destructive) / 0.28);
+  background: hsl(var(--destructive) / 0.1);
+  color: hsl(var(--destructive));
+  font: 500 12.5px/1.4 var(--a-sans);
+}
+
+/* ---- brand chips (แทนแถบสถิติมั่ว) ---- */
+.aurora-scene .brand-chips {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+.aurora-scene .brand-chips .chip {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+  padding: 12px 6px;
+  border-radius: 12px;
+  background: hsl(var(--foreground) / 0.03);
+  border: 1px solid hsl(var(--primary) / 0.14);
+}
+.aurora-scene .brand-chips .chip svg { color: var(--a-neon); }
+.aurora-scene .brand-chips .chip span {
+  font: 600 10px/1.2 var(--a-mono);
+  letter-spacing: 0.08em;
+  color: hsl(var(--muted-foreground));
+  text-transform: uppercase;
+}
+
+/* ---- footer note ---- */
+.aurora-scene .footer-note {
+  margin-top: 22px;
+  font: 400 11.5px/1.5 var(--a-sans);
+  color: hsl(var(--muted-foreground) / 0.8);
+  text-align: center;
+}
+
+/* ---- entrance ---- */
+.aurora-scene .glass { animation: fade-in 0.5s ease-out backwards; }
+
+/* ---- responsive ---- */
+@media (max-width: 480px) {
+  .aurora-scene .glass { padding: 34px 24px; }
+  .aurora-scene .brand-chips { flex-wrap: wrap; }
+}
