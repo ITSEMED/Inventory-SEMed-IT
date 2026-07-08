@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SEMed 3D Visual Management</title>
+    <!-- Tailwind CSS สำหรับตกแต่ง UI ชั้นนอก -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #020813;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 10;
+            pointer-events: none; /* ให้คลิกทะลุ UI ไปโดน 3D Canvas ได้ */
+        }
+        /* แผง UI ด้านข้าง */
+        .hud-panel {
+            pointer-events: auto;
+            background: linear-gradient(135deg, rgba(4, 15, 35, 0.8) 0%, rgba(2, 8, 20, 0.9) 100%);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5), inset 0 0 15px rgba(56, 189, 248, 0.05);
+            backdrop-filter: blur(10px);
+        }
+        .tech-font {
+            font-family: 'Orbitron', 'Courier New', Courier, monospace;
+            letter-spacing: 1px;
+        }
+        .glowing-text {
+            color: #e0f2fe;
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+        }
+        .title-italic {
+            font-style: italic;
+            font-weight: 900;
+            transform: skewX(-10deg);
+        }
+        /* Custom Scrollbar for panels if needed */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #0ea5e9; border-radius: 2px; }
+
+        /* ป้าย Tooltip แบบลอยใน 3D */
+        #tooltip {
+            position: absolute;
+            background: rgba(4, 15, 35, 0.9);
+            border: 1px solid #38bdf8;
+            border-left: 4px solid #38bdf8;
+            color: white;
+            padding: 10px 15px;
+            pointer-events: none;
+            display: none;
+            z-index: 20;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+            transform: translate(15px, -50%);
+        }
+        #tooltip::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: -15px;
+            width: 15px;
+            height: 1px;
+            background: #38bdf8;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <!-- ป้ายแสดงข้อมูลเมื่อเอาเมาส์ชี้ตึก -->
+    <div id="tooltip">
+        <div id="tt-title" class="text-sm font-bold text-sky-400 uppercase tracking-widest mb-1">Building</div>
+        <div class="grid grid-cols-2 gap-x-6 gap-y-1 text-[10px] text-slate-300 tech-font">
+            <div>Machine: <span class="text-white" id="tt-m">0</span></div>
+            <div>IT-set: <span class="text-white" id="tt-it">0</span></div>
+            <div>Serve: <span class="text-white" id="tt-s">0</span></div>
+            <div>Space: <span class="text-sky-300" id="tt-sp">0%</span></div>
+        </div>
+    </div>
+
+    <div id="ui-layer" class="flex flex-col justify-between p-6">
+        
+        <!-- Header Bar -->
+        <header class="flex justify-between items-start pointer-events-auto">
+            <div class="flex items-center gap-4">
+                <h1 class="text-2xl text-white title-italic tracking-wider">
+                    <span class="text-sky-400">SEMED</span> visual management
+                </h1>
+            </div>
+            <div class="flex gap-6 text-xs text-sky-200 uppercase font-bold tracking-widest tech-font">
+                <span class="hover:text-white cursor-pointer transition-colors border-b-2 border-sky-400 pb-1">View</span>
+                <span class="hover:text-white cursor-pointer transition-colors pb-1">Tips</span>
+                <span class="hover:text-white cursor-pointer transition-colors pb-1">Zoom</span>
+                <span class="hover:text-white cursor-pointer transition-colors pb-1">Layer</span>
+                <span class="hover:text-white cursor-pointer transition-colors pb-1">Admin ▾</span>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Widgets -->
+        <div class="flex justify-between items-stretch flex-1 mt-6 h-full pointer-events-none">
+            
+            <!-- Left Panel -->
+            <aside class="w-72 flex flex-col gap-6 pointer-events-auto">
+                <!-- Overview -->
+                <div class="hud-panel p-4 rounded-lg">
+                    <h2 class="text-xs text-white uppercase title-italic mb-4 border-l-2 border-sky-400 pl-2">Overview</h2>
+                    <div class="flex justify-between items-center text-center">
+                        <div>
+                            <div class="text-[9px] text-slate-400 uppercase">Machine</div>
+                            <div class="text-xl tech-font glowing-text">12</div>
+                        </div>
+                        <div class="relative w-12 h-20 flex justify-center items-center">
+                            <!-- CSS Hexagon/Server icon illusion -->
+                            <div class="absolute inset-0 border border-sky-500/50 rounded-full animate-pulse"></div>
+                            <div class="w-8 h-16 border border-sky-400 bg-sky-900/50 flex flex-col justify-between p-1">
+                                <div class="h-1 bg-sky-400 w-full"></div><div class="h-1 bg-sky-400 w-full"></div><div class="h-1 bg-sky-400 w-full"></div>
+                                <div class="h-1 bg-sky-400 w-full"></div><div class="h-1 bg-sky-400 w-full"></div><div class="h-1 bg-sky-400 w-full"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] text-slate-400 uppercase">Equipment</div>
+                            <div class="text-xl tech-font text-white">45</div>
+                        </div>
+                    </div>
+                    <div class="flex justify-between mt-4 border-t border-slate-700/50 pt-2 text-center">
+                        <div>
+                            <div class="text-[9px] text-slate-400 uppercase">Serve</div>
+                            <div class="text-sm tech-font text-white">2342</div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] text-slate-400 uppercase">IT-set</div>
+                            <div class="text-sm tech-font text-sky-400">925</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Classification -->
+                <div class="hud-panel p-4 rounded-lg flex-1">
+                    <h2 class="text-xs text-white uppercase title-italic mb-4 border-l-2 border-sky-400 pl-2">Classification</h2>
+                    <div class="flex items-center justify-center relative my-6">
+                        <!-- CSS Donut chart -->
+                        <div class="w-24 h-24 rounded-full border-[6px] border-slate-800 relative">
+                            <div class="absolute inset-[-6px] rounded-full border-[6px] border-transparent border-t-sky-400 border-r-sky-400 transform rotate-45"></div>
+                            <div class="absolute inset-[-6px] rounded-full border-[6px] border-transparent border-l-amber-500 transform -rotate-12"></div>
+                            <div class="absolute inset-[-6px] rounded-full border-[6px] border-transparent border-b-red-500 transform rotate-12"></div>
+                        </div>
+                        <div class="absolute left-0 text-[10px] tech-font text-white">12.21%</div>
+                        <div class="absolute right-0 text-[10px] tech-font text-sky-400">48.08%</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 text-[10px] text-slate-300 mt-8">
+                        <div class="flex items-center gap-2"><span class="w-2 h-2 bg-sky-400"></span> Network</div>
+                        <div class="flex items-center gap-2"><span class="w-2 h-2 bg-blue-600"></span> Servers</div>
+                        <div class="flex items-center gap-2"><span class="w-2 h-2 bg-amber-500"></span> Endpoints</div>
+                        <div class="flex items-center gap-2"><span class="w-2 h-2 bg-red-500"></span> CCTV/IoT</div>
+                    </div>
+                </div>
+
+                 <!-- Statistics -->
+                 <div class="hud-panel p-4 rounded-lg">
+                    <h2 class="text-xs text-white uppercase title-italic mb-4 border-l-2 border-sky-400 pl-2">Performance</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-[9px] text-slate-300 mb-1 uppercase"><span>Rack Capacity</span> <span class="tech-font text-white">72%</span></div>
+                            <div class="w-full h-1 bg-slate-800"><div class="h-full bg-sky-400 w-[72%] shadow-[0_0_5px_#38bdf8]"></div></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[9px] text-slate-300 mb-1 uppercase"><span>Core Load</span> <span class="tech-font text-white">54%</span></div>
+                            <div class="w-full h-1 bg-slate-800"><div class="h-full bg-blue-500 w-[54%]"></div></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[9px] text-slate-300 mb-1 uppercase"><span>Bandwidth</span> <span class="tech-font text-white">37%</span></div>
+                            <div class="w-full h-1 bg-slate-800 flex">
+                                <div class="h-full bg-sky-300 w-[37%]"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Right Panel -->
+            <aside class="w-72 flex flex-col gap-6 pointer-events-auto">
+                <!-- Consumption -->
+                <div class="hud-panel p-4 rounded-lg">
+                    <h2 class="text-xs text-white uppercase title-italic mb-4 border-l-2 border-sky-400 pl-2">Consumption</h2>
+                    <div class="flex justify-end mb-2">
+                        <div class="w-16 h-16 rounded-full border-2 border-sky-400 flex flex-col items-center justify-center shadow-[0_0_10px_#38bdf8_inset]">
+                            <span class="text-lg text-white tech-font">1.4</span>
+                            <span class="text-[8px] text-sky-400 uppercase">PUE</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center text-center mt-4">
+                        <div class="w-20 h-20 rounded-full border border-slate-600 flex flex-col items-center justify-center relative">
+                            <svg class="absolute inset-0 w-full h-full -rotate-90"><circle cx="40" cy="40" r="38" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="238" stroke-dashoffset="60"/></svg>
+                            <span class="text-sm text-white tech-font">865</span>
+                            <span class="text-[8px] text-slate-400">kW/h</span>
+                            <div class="mt-2 text-[9px] text-white uppercase">IT-set</div>
+                        </div>
+                        <div class="w-20 h-20 rounded-full border border-slate-600 flex flex-col items-center justify-center relative">
+                            <svg class="absolute inset-0 w-full h-full -rotate-90"><circle cx="40" cy="40" r="38" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="238" stroke-dashoffset="30"/></svg>
+                            <span class="text-sm text-white tech-font">1231</span>
+                            <span class="text-[8px] text-slate-400">kW/h</span>
+                            <div class="mt-2 text-[9px] text-white uppercase">Total</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Device Status Array -->
+                <div class="hud-panel p-4 rounded-lg flex-1">
+                    <h2 class="text-xs text-white uppercase title-italic mb-4 border-l-2 border-sky-400 pl-2">Node Status</h2>
+                    <div class="grid grid-cols-4 gap-2 text-center mb-6">
+                        <div class="bg-red-900/40 border border-red-500/50 rounded py-2">
+                            <div class="text-lg text-red-400 tech-font">5</div>
+                            <div class="text-[8px] text-white uppercase mt-1">Alert</div>
+                        </div>
+                        <div class="bg-amber-900/40 border border-amber-500/50 rounded py-2">
+                            <div class="text-lg text-amber-400 tech-font">12</div>
+                            <div class="text-[8px] text-white uppercase mt-1">Warning</div>
+                        </div>
+                        <div class="bg-blue-900/40 border border-blue-500/50 rounded py-2">
+                            <div class="text-lg text-sky-400 tech-font">18</div>
+                            <div class="text-[8px] text-white uppercase mt-1">Standby</div>
+                        </div>
+                        <div class="bg-green-900/40 border border-green-500/50 rounded py-2">
+                            <div class="text-lg text-green-400 tech-font">890</div>
+                            <div class="text-[8px] text-white uppercase mt-1">Online</div>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3 mt-4">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[9px] text-slate-400 w-12 text-right">Power</span>
+                            <div class="flex-1 h-[2px] bg-slate-800"><div class="h-full bg-sky-400 w-[80%]"></div></div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[9px] text-slate-400 w-12 text-right">Network</span>
+                            <div class="flex-1 h-[2px] bg-slate-800"><div class="h-full bg-sky-400 w-[95%]"></div></div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[9px] text-slate-400 w-12 text-right">Storage</span>
+                            <div class="flex-1 h-[2px] bg-slate-800"><div class="h-full bg-sky-400 w-[60%]"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- Bottom Controls -->
+        <div class="flex justify-center mt-2 pointer-events-auto">
+            <div class="flex gap-1 bg-slate-900/80 backdrop-blur-md border border-sky-500/30 rounded-full p-1 shadow-[0_0_15px_rgba(56,189,248,0.2)]">
+                <button class="px-6 py-2 text-xs font-bold uppercase text-white bg-sky-600/40 rounded-full border border-sky-400 shadow-[0_0_10px_#38bdf8_inset]">⚡ Power</button>
+                <button class="px-6 py-2 text-xs font-bold uppercase text-slate-400 hover:text-white hover:bg-slate-800 rounded-full transition">❄️ HVAC</button>
+                <button class="px-6 py-2 text-xs font-bold uppercase text-slate-400 hover:text-white hover:bg-slate-800 rounded-full transition">🚨 Alarm</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <script>
+        window.onload = function() {
+            // 1. Scene Setup
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            // สีหมอกพื้นหลังให้กลืนกับท้องฟ้า
+            scene.fog = new THREE.FogExp2(0x020813, 0.0015);
+
+            const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
+            // มุมกล้องแบบนกมอง (Bird's eye / Isometric feel)
+            camera.position.set(-60, 45, 60);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            // สีพื้นหลังเป็นโปร่งใส เพื่อให้เห็น gradient ของ CSS
+            renderer.setClearColor(0x000000, 0); 
+            container.appendChild(renderer.domElement);
+
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 - 0.05; // ห้ามมองต่ำกว่าพื้น
+            controls.target.set(0, 0, 0);
+
+            // 2. Lighting
+            const ambientLight = new THREE.AmbientLight(0x112244, 1.5);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xaaddff, 1.5);
+            dirLight.position.set(50, 100, 20);
+            scene.add(dirLight);
+
+            const blueLight = new THREE.PointLight(0x0066ff, 2, 100);
+            blueLight.position.set(-20, 10, 20);
+            scene.add(blueLight);
+
+            const cyanLight = new THREE.PointLight(0x00ffff, 1, 100);
+            cyanLight.position.set(20, 5, -20);
+            scene.add(cyanLight);
+
+            // 3. Ground Plane & Grid
+            const gridHelper = new THREE.GridHelper(200, 100, 0x003366, 0x001122);
+            gridHelper.position.y = -0.1;
+            scene.add(gridHelper);
+
+            // พื้นถนนและสนามกีฬา (ตกแต่ง)
+            const groundMat = new THREE.MeshBasicMaterial({ color: 0x020813, depthWrite: false });
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -0.2;
+            scene.add(ground);
+
+            // 4. สร้างวัสดุสไตล์ Hologram Glass
+            const glassMaterial = new THREE.MeshPhysicalMaterial({
+                color: 0x0a3366,
+                metalness: 0.8,
+                roughness: 0.2,
+                transmission: 0.8, // โปร่งแสงแบบกระจก
+                transparent: true,
+                opacity: 0.6,
+                side: THREE.DoubleSide
+            });
+
+            const wireframeMaterial = new THREE.LineBasicMaterial({ 
+                color: 0x38bdf8, 
+                transparent: true, 
+                opacity: 0.5,
+                depthTest: true
+            });
+
+            // อาร์เรย์เก็บตึกสำหรับระบบ Hover
+            const buildings = [];
+
+            // ฟังก์ชันช่วยสร้างตึกรูปทรงซับซ้อน (Holographic Blueprint Style)
+            function createBuildingComplex(name, position, parts, data) {
+                const buildingGroup = new THREE.Group();
+                buildingGroup.position.set(...position);
+                buildingGroup.userData = { name: name, data: data, isHovered: false };
+
+                parts.forEach(part => {
+                    const geometry = new THREE.BoxGeometry(part.w, part.h, part.d);
+                    
+                    // ตัวกระจกทึบ
+                    const mesh = new THREE.Mesh(geometry, glassMaterial.clone());
+                    mesh.position.set(part.x, part.h/2 + part.y, part.z);
+                    buildingGroup.add(mesh);
+
+                    // เส้นโครงลวด (Wireframe Edges)
+                    const edges = new THREE.EdgesGeometry(geometry);
+                    const line = new THREE.LineSegments(edges, wireframeMaterial.clone());
+                    line.position.copy(mesh.position);
+                    buildingGroup.add(line);
+
+                    // เพิ่มแสงนีออนประดับตามชั้น
+                    if(part.h > 2) {
+                        const floors = Math.floor(part.h / 1.5);
+                        for(let i=1; i<floors; i++) {
+                            const floorGeom = new THREE.PlaneGeometry(part.w + 0.1, part.d + 0.1);
+                            const floorEdges = new THREE.EdgesGeometry(floorGeom);
+                            const floorLine = new THREE.LineSegments(floorEdges, new THREE.LineBasicMaterial({ color: 0x0ea5e9, transparent:true, opacity: 0.2}));
+                            floorLine.rotation.x = Math.PI / 2;
+                            floorLine.position.set(part.x, part.y + (i * 1.5), part.z);
+                            buildingGroup.add(floorLine);
+                        }
+                    }
+                });
+
+                scene.add(buildingGroup);
+                buildings.push(buildingGroup);
+                return buildingGroup;
+            }
+
+            // สร้าง อาคาร 1 (ตึกยาวด้านซ้าย ตัว U shape)
+            createBuildingComplex("Main Hospital (B111)", [-20, 0, -10], [
+                {w: 30, h: 8, d: 8, x: 0, y: 0, z: 0},   // แกนหลัก
+                {w: 8, h: 8, d: 15, x: -11, y: 0, z: 11.5}, // ปีกซ้าย
+                {w: 8, h: 8, d: 15, x: 11, y: 0, z: 11.5},  // ปีกขวา
+                {w: 12, h: 2, d: 6, x: 0, y: 8, z: 0}       // ห้องเครื่องบนดาดฟ้า
+            ], { machine: 10, it: 356, serve: 156, space: 28 });
+
+            // สร้าง อาคาร 2 (ตึกกลางรูปตัว T)
+            createBuildingComplex("OPD Clinic (B115)", [15, 0, -15], [
+                {w: 25, h: 12, d: 10, x: 0, y: 0, z: 0},
+                {w: 10, h: 10, d: 12, x: 0, y: 0, z: 11}
+            ], { machine: 5, it: 180, serve: 80, space: 45 });
+
+            // สร้าง อาคาร 3 (ตึกด้านหน้าขวา สี่เหลี่ยมเรียบๆ)
+            createBuildingComplex("IPD Wards (B123)", [25, 0, 15], [
+                {w: 18, h: 15, d: 12, x: 0, y: 0, z: 0},
+                {w: 16, h: 3, d: 10, x: 0, y: 15, z: 0}
+            ], { machine: 8, it: 210, serve: 120, space: 60 });
+
+            // สนามกีฬาจำลองตรงกลาง
+            const fieldGeom = new THREE.PlaneGeometry(30, 20);
+            const fieldEdges = new THREE.EdgesGeometry(fieldGeom);
+            const fieldLine = new THREE.LineSegments(fieldEdges, new THREE.LineBasicMaterial({ color: 0x475569 }));
+            fieldLine.rotation.x = Math.PI / 2;
+            fieldLine.position.set(-10, 0.1, 20);
+            scene.add(fieldLine);
+
+            const fieldInnerGeom = new THREE.PlaneGeometry(26, 16);
+            const fieldInnerEdges = new THREE.EdgesGeometry(fieldInnerGeom);
+            const fieldInnerLine = new THREE.LineSegments(fieldInnerEdges, new THREE.LineBasicMaterial({ color: 0x475569 }));
+            fieldInnerLine.rotation.x = Math.PI / 2;
+            fieldInnerLine.position.set(-10, 0.1, 20);
+            scene.add(fieldInnerLine);
+
+
+            const raycaster = new THREE.Raycaster();
+            const mouse = new THREE.Vector2();
+            const tooltip = document.getElementById('tooltip');
+            let hoveredBuilding = null;
+
+            window.addEventListener('mousemove', (event) => {
+                // Update mouse position
+                mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+                raycaster.setFromCamera(mouse, camera);
+
+                // หา object ที่ถูกชน
+                const intersects = raycaster.intersectObjects(scene.children, true);
+                let foundBuilding = null;
+
+                for (let i = 0; i < intersects.length; i++) {
+                    let obj = intersects[i].object;
+                    // หา Parent Group ที่เป็น Building
+                    while (obj.parent && obj.parent.type === "Group") {
+                        if (obj.parent.userData && obj.parent.userData.name) {
+                            foundBuilding = obj.parent;
+                            break;
+                        }
+                        obj = obj.parent;
+                    }
+                    if (foundBuilding) break;
+                }
+
+                // สลับสถานะ Highlight
+                if (foundBuilding !== hoveredBuilding) {
+                    // Reset ตึกเก่า
+                    if (hoveredBuilding) {
+                        hoveredBuilding.children.forEach(child => {
+                            if (child.type === "Mesh") {
+                                child.material.opacity = 0.6;
+                                child.material.color.setHex(0x0a3366);
+                                child.material.emissive.setHex(0x000000);
+                            } else if (child.type === "LineSegments") {
+                                child.material.color.setHex(0x38bdf8);
+                                child.material.opacity = 0.5;
+                            }
+                        });
+                        tooltip.style.display = 'none';
+                    }
+
+                    // Highlight ตึกใหม่
+                    if (foundBuilding) {
+                        foundBuilding.children.forEach(child => {
+                            if (child.type === "Mesh") {
+                                child.material.opacity = 0.8;
+                                child.material.color.setHex(0x0284c7);
+                                child.material.emissive.setHex(0x002244);
+                            } else if (child.type === "LineSegments") {
+                                child.material.color.setHex(0x7dd3fc);
+                                child.material.opacity = 1.0;
+                            }
+                        });
+                        
+                        // อัปเดตข้อมูล Tooltip
+                        document.getElementById('tt-title').innerText = foundBuilding.userData.name;
+                        document.getElementById('tt-m').innerText = foundBuilding.userData.data.machine;
+                        document.getElementById('tt-it').innerText = foundBuilding.userData.data.it;
+                        document.getElementById('tt-s').innerText = foundBuilding.userData.data.serve;
+                        document.getElementById('tt-sp').innerText = foundBuilding.userData.data.space + '%';
+                        tooltip.style.display = 'block';
+                    }
+                    hoveredBuilding = foundBuilding;
+                }
+
+                // ขยับ Tooltip ตามเมาส์
+                if (hoveredBuilding) {
+                    tooltip.style.left = event.clientX + 'px';
+                    tooltip.style.top = event.clientY + 'px';
+                }
+            });
+
+            // Handle Resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // 5. Animation Loop
+            const clock = new THREE.Clock();
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                const time = clock.getElapsedTime();
+
+                // ขยับตึกเบาๆ เหมือนลอยอยู่นิดๆ (Sci-fi feel)
+                buildings.forEach((b, index) => {
+                    b.position.y = Math.sin(time * 1 + index) * 0.5;
+                });
+
+                controls.update();
+                renderer.render(scene, camera);
+            }
+
+            animate();
+        };
+    </script>
+</body>
+</html>

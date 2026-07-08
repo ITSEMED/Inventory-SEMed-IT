@@ -13,7 +13,11 @@ import { createAsset } from "@/lib/actions/assets";
 
 type Dept = { id: number; name: string };
 
+// ชนิดคอมพิวเตอร์ (ตายตัว) — ใช้เป็น dropdown ในหมวดคอมพิวเตอร์
+const DEVICE_TYPES = ["PC", "Notebook", "AIO", "Mini PC", "SERVER"];
+
 export function AddAssetDialog({ categoryCode, departments }: { categoryCode: string; departments: Dept[] }) {
+  const isComputer = categoryCode === "01";
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [createdAssetId, setCreatedAssetId] = useState<string | null>(null);
@@ -40,6 +44,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           purchasePrice: f.purchasePrice ? Number(f.purchasePrice) : null,
           vendorName: f.vendorName || null, status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
           ipAddress: f.ipAddress || null,
+          deviceType: isComputer ? (f.itemType || null) : null,
         },
       });
       if (res.ok) {
@@ -72,7 +77,17 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
               <Label>Asset ID *</Label>
               <Input value={f.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder="เช่น 11001234" />
             </div>
-            {field("ประเภท", "itemType")}
+            {isComputer ? (
+              <div className="grid gap-1.5">
+                <Label>ประเภท</Label>
+                <Select value={f.itemType} onChange={(e) => set("itemType", e.target.value)}>
+                  <option value="">— เลือกชนิด —</option>
+                  {DEVICE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                </Select>
+              </div>
+            ) : (
+              field("ประเภท", "itemType")
+            )}
             {field("ชื่ออุปกรณ์", "deviceName")}
             {field("ยี่ห้อ", "brand")}
             {field("รุ่น / Series", "series")}

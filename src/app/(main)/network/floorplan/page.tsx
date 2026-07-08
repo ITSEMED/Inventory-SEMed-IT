@@ -74,7 +74,7 @@ function toAsset(a: {
   };
 }
 
-export type BuildingCounts = { ap: number; sw: number; cctv: number; acc: number; phone: number; total: number };
+export type BuildingCounts = { ap: number; sw: number; cctv: number; acc: number; phone: number; total: number; active: number };
 export type BuildingDTO = {
   siteId: number;
   code: string;
@@ -114,14 +114,23 @@ async function getData() {
     where: { categoryId: { in: catRows.map((c) => c.id) }, siteId: { not: null } },
     _count: { _all: true },
   });
+  // สถานะ online (active) ต่ออาคาร — สำหรับแผง HUD
+  const groupedStatus = await prisma.asset.groupBy({
+    by: ["siteId", "status"],
+    where: { categoryId: { in: catRows.map((c) => c.id) }, siteId: { not: null } },
+    _count: { _all: true },
+  });
 
   const buildings: BuildingDTO[] = sites.map((site) => {
-    const counts: BuildingCounts = { ap: 0, sw: 0, cctv: 0, acc: 0, phone: 0, total: 0 };
+    const counts: BuildingCounts = { ap: 0, sw: 0, cctv: 0, acc: 0, phone: 0, total: 0, active: 0 };
     for (const g of grouped) {
       if (g.siteId !== site.id) continue;
       const code = catCode.get(g.categoryId);
       const key = code ? CODE_TO_COUNT[code] : undefined;
       if (key) { counts[key] += g._count._all; counts.total += g._count._all; }
+    }
+    for (const g of groupedStatus) {
+      if (g.siteId === site.id && g.status === "active") counts.active += g._count._all;
     }
     const floors: FloorDTO[] = site.floorPlans.map((f) => {
       const overrides = (f.labelOverrides as Record<string, string> | null) ?? {};

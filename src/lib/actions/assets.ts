@@ -253,6 +253,7 @@ export async function createAsset(input: {
     dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
     vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
     ipAddress?: string | null;
+    deviceType?: string | null; // ชนิดคอมพิวเตอร์ (PC/Notebook/AIO/Mini PC/SERVER)
   };
   revalidatePaths?: string[];
 }): Promise<ActionResult & { assetId?: string }> {
@@ -288,7 +289,7 @@ export async function createAsset(input: {
         status: d.status ?? "spare", remark: d.remark || null,
       },
     });
-    if (input.categoryCode === "01") await prisma.assetComputerSpec.create({ data: { assetId: created.id } });
+    if (input.categoryCode === "01") await prisma.assetComputerSpec.create({ data: { assetId: created.id, deviceType: d.deviceType || null } });
     // IP address (เช่น เครื่องพิมพ์เครือข่าย/Kyocera) — เก็บใน networkDetails เพื่อให้โผล่ในใบซ่อม + IPAM
     if (d.ipAddress?.trim()) {
       await prisma.assetNetworkDetail.create({ data: { assetId: created.id, ipAddress: d.ipAddress.trim() } });

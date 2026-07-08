@@ -22,6 +22,10 @@ type Init = {
   vendorName: string | null; status: string; remark: string | null;
   // computer
   cpu?: string | null; ram?: string | null; vga?: string | null; deviceType?: string | null; edrInstalled?: boolean;
+  anyDeskId?: string | null;
+  // computer secrets (write-only) — ส่งเฉพาะ has* flag ไม่ส่งค่าจริงมา client
+  hasOsProductKey?: boolean; hasMsProductKey?: boolean; hasAnyDeskPass?: boolean;
+  hasUbuntuPass?: boolean; hasOmId?: boolean; hasOmPass?: boolean;
   // mobile
   phoneNumber?: string | null; imei?: string | null; simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null;
   // network / access-control
@@ -39,6 +43,9 @@ const STATUS = [
   { v: "retired", l: "ยกเลิก" }, { v: "lost", l: "สูญหาย" },
 ];
 
+// ชนิดคอมพิวเตอร์ (ตายตัว)
+const DEVICE_TYPES = ["PC", "Notebook", "AIO", "Mini PC", "SERVER"];
+
 function toDateInput(v: string | null): string {
   if (!v) return "";
   const d = new Date(v);
@@ -54,6 +61,9 @@ export function AssetEditDialog({ init }: { init: Init }) {
     warrantyEnd: toDateInput(init.warrantyEnd),
     ispContractEnd: toDateInput(init.ispContractEnd ?? null),
     loginPass: "", // ปล่อยว่าง = ไม่แก้รหัสเดิม
+    anyDeskId: init.anyDeskId ?? "",
+    // ความลับ (write-only) — ปล่อยว่าง = ไม่แก้ของเดิม
+    osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
   }));
   const set = (k: keyof typeof f, v: unknown) => setF((s) => ({ ...s, [k]: v }));
 
@@ -77,7 +87,20 @@ export function AssetEditDialog({ init }: { init: Init }) {
       });
       if (!r1.ok) { toast.error(r1.error ?? "บันทึกไม่สำเร็จ"); return; }
       if (isComputer) {
-        await updateComputerSpec({ assetId: init.id, data: { deviceType: f.deviceType, cpu: f.cpu, ram: f.ram, vga: f.vga, edrInstalled: f.edrInstalled } });
+        await updateComputerSpec({
+          assetId: init.id,
+          data: {
+            deviceType: f.deviceType, cpu: f.cpu, ram: f.ram, vga: f.vga, edrInstalled: f.edrInstalled,
+            anyDeskId: f.anyDeskId || null,
+            // ความลับ: ส่งเฉพาะที่กรอกใหม่ (ว่าง = ไม่แตะของเดิม)
+            ...(f.osProductKey ? { osProductKey: f.osProductKey } : {}),
+            ...(f.msProductKey ? { msProductKey: f.msProductKey } : {}),
+            ...(f.anyDeskPass ? { anyDeskPass: f.anyDeskPass } : {}),
+            ...(f.ubuntuPass ? { ubuntuPass: f.ubuntuPass } : {}),
+            ...(f.omId ? { omId: f.omId } : {}),
+            ...(f.omPass ? { omPass: f.omPass } : {}),
+          },
+        });
       }
       if (isMobile) {
         await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber, imei: f.imei, simPackage: f.simPackage, simPackagePrice: f.simPackagePrice != null && `${f.simPackagePrice}` !== "" ? Number(f.simPackagePrice) : null, simBillingCycle: f.simBillingCycle } });
@@ -110,6 +133,14 @@ export function AssetEditDialog({ init }: { init: Init }) {
     </div>
   );
 
+  // ช่องความลับ (write-only) — โชว์ placeholder ว่ามีค่าอยู่แล้วไหม, เว้นว่าง = ไม่เปลี่ยน
+  const secretField = (label: string, k: keyof typeof f, has?: boolean) => (
+    <div className="grid gap-1.5">
+      <Label>{label}{has ? <span className="ml-1 text-[10px] font-normal text-muted-foreground">· เว้นว่าง = ไม่เปลี่ยน</span> : ""}</Label>
+      <Input type="text" value={(f[k] as string) ?? ""} placeholder={has ? "●●●●●● (มีค่าอยู่แล้ว)" : "กรอกค่า"} onChange={(e) => set(k, e.target.value)} />
+    </div>
+  );
+
   return (
     <>
       <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
@@ -138,17 +169,40 @@ export function AssetEditDialog({ init }: { init: Init }) {
           </div>
 
           {isComputer && (
-            <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-              <p className="col-span-2 text-xs font-semibold text-muted-foreground">สเปคเครื่อง</p>
-              {field("ประเภท (PC/NB/...)", "deviceType")}
-              {field("CPU", "cpu")}
-              {field("RAM", "ram")}
-              {field("VGA", "vga")}
-              <div className="col-span-2 flex items-center gap-2">
-                <input id="edr" type="checkbox" checked={!!f.edrInstalled} onChange={(e) => set("edrInstalled", e.target.checked)} />
-                <Label>ติดตั้ง EDR แล้ว</Label>
+            <>
+              <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
+                <p className="col-span-2 text-xs font-semibold text-muted-foreground">สเปคเครื่อง</p>
+                <div className="grid gap-1.5">
+                  <Label>ชนิด (PC/Notebook/...)</Label>
+                  <Select value={f.deviceType ?? ""} onChange={(e) => set("deviceType", e.target.value)}>
+                    <option value="">— เลือกชนิด —</option>
+                    {DEVICE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                    {/* เผื่อค่าที่มีอยู่ไม่ตรงลิสต์ */}
+                    {f.deviceType && !DEVICE_TYPES.includes(f.deviceType) && <option value={f.deviceType}>{f.deviceType}</option>}
+                  </Select>
+                </div>
+                {field("CPU", "cpu")}
+                {field("RAM", "ram")}
+                {field("VGA", "vga")}
+                <div className="col-span-2 flex items-center gap-2">
+                  <input id="edr" type="checkbox" checked={!!f.edrInstalled} onChange={(e) => set("edrInstalled", e.target.checked)} />
+                  <Label>ติดตั้ง EDR แล้ว</Label>
+                </div>
               </div>
-            </div>
+
+              <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
+                <p className="col-span-2 text-xs font-semibold text-muted-foreground">
+                  ลิขสิทธิ์ / รหัสเข้าถึง <span className="font-normal text-muted-foreground/70">(เข้ารหัสในฐานข้อมูล)</span>
+                </p>
+                {secretField("Windows Product Key", "osProductKey", init.hasOsProductKey)}
+                {secretField("MS Product Key", "msProductKey", init.hasMsProductKey)}
+                {field("AnyDesk ID", "anyDeskId")}
+                {secretField("AnyDesk Password", "anyDeskPass", init.hasAnyDeskPass)}
+                {secretField("Ubuntu Password", "ubuntuPass", init.hasUbuntuPass)}
+                {secretField("OM ID", "omId", init.hasOmId)}
+                {secretField("OM Password", "omPass", init.hasOmPass)}
+              </div>
+            </>
           )}
 
           {isMobile && (
