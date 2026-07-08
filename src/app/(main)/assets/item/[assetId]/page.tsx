@@ -268,8 +268,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           <Card className="space-y-3 p-5">
             <div className="flex items-center justify-between">
               <h2 className="font-manrope text-sm font-semibold">งานซ่อม / เคลม</h2>
-              {asset.repairTickets.length > 0 && (() => {
-                const n = asset.repairTickets.length;
+              {(() => {
+                // นับเฉพาะที่ซ่อมจบแล้ว (รับคืน) — ยกเลิกถูกกรองออกจาก query แล้ว
+                const n = asset.repairTickets.filter((t) => t.status === "returned").length;
+                if (n === 0) return null;
                 const cost = asset.repairTickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
                 const hot = n >= 3;
                 return (

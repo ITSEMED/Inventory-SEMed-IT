@@ -1,0 +1,143 @@
+export const dynamic = "force-dynamic";
+
+import Link from "next/link";
+import { ArrowLeft, Wrench, Calendar, Coins, RotateCcw } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { TopBar } from "@/components/layout/topbar";
+import { DeviceReportPicker } from "@/components/repairs/device-report-picker";
+import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
+
+const STATUS_TH: Record<string, string> = { open: "รอส่ง", in_progress: "กำลังซ่อม", returned: "รับคืนแล้ว", cancelled: "ยกเลิก" };
+
+export default async function DeviceRepairReportPage({ searchParams }: { searchParams: Promise<{ assetId?: string }> }) {
+  const sp = await searchParams;
+  const assetId = sp.assetId ? Number(sp.assetId) : null;
+
+  const asset = assetId
+    ? await prisma.asset.findUnique({
+        where: { id: assetId },
+        include: {
+          category: { select: { nameTh: true } },
+          department: { select: { name: true } },
+          assignedEmployee: { select: { fullName: true } },
+          repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "asc" } },
+        },
+      })
+    : null;
+
+  const tickets = asset?.repairTickets ?? [];
+  const returnedCount = tickets.filter((t) => t.status === "returned").length;
+  const totalCost = tickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
+  const firstDate = tickets.length
+    ? new Date(Math.min(...tickets.map((t) => new Date(t.sentDate ?? t.createdAt).getTime())))
+    : null;
+  const claims = tickets.filter((t) => t.type === "claim").length;
+
+  const summary = [
+    { Icon: Wrench, label: "ซ่อมจบแล้ว", value: `${returnedCount} ครั้ง`, accent: "#22c55e" },
+    { Icon: RotateCcw, label: "งานทั้งหมด", value: `${tickets.length} (เคลม ${claims})`, accent: "#3b82f6" },
+    { Icon: Calendar, label: "ซ่อมครั้งแรก", value: firstDate ? formatDate(firstDate) : "-", accent: "#a855f7" },
+    { Icon: Coins, label: "ค่าซ่อมรวม", value: formatCurrency(totalCost), accent: "#f59e0b" },
+  ];
+
+  return (
+    <div className="flex flex-col">
+      <TopBar title="รายงานประวัติซ่อมรายเครื่อง" subtitle="เลือกอุปกรณ์เพื่อดูประวัติการซ่อมทั้งหมด — พิมพ์เป็น PDF ได้" />
+      <div className="flex-1 space-y-4 p-6">
+        <Link href="/repairs" className="no-print inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-3.5 w-3.5" /> กลับหน้างานซ่อม
+        </Link>
+
+        <DeviceReportPicker current={asset ? { id: asset.id, assetId: asset.assetId, label: asset.deviceName ?? asset.brand ?? "-", category: asset.category.nameTh } : null} />
+
+        {!asset ? (
+          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border py-20 text-center">
+            <Wrench className="h-10 w-10 text-muted-foreground/30" />
+            <p className="text-sm text-muted-foreground">เลือกอุปกรณ์ด้านบนเพื่อดูประวัติการซ่อม</p>
+          </div>
+        ) : (
+          <div className="print-root overflow-hidden rounded-xl border border-border bg-card">
+            {/* header band */}
+            <div className="relative overflow-hidden border-b-4 border-primary/60 bg-gradient-to-r from-primary/10 via-card to-card px-6 py-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h1 className="font-manrope text-xl font-bold tracking-tight">ประวัติการซ่อม — {asset.assetId}</h1>
+                  <p className="text-sm text-muted-foreground">
+                    {asset.deviceName ?? asset.brand ?? asset.category.nameTh} · {asset.category.nameTh}
+                    {asset.assignedEmployee?.fullName ? ` · ผู้ใช้ ${asset.assignedEmployee.fullName}` : ""}
+                    {asset.department?.name ? ` · ${asset.department.name}` : ""}
+                  </p>
+                </div>
+                <div className="text-right text-xs text-muted-foreground">
+                  <p>บริษัท เซเมด จำกัด · ระบบทรัพย์สิน IT</p>
+                  <p className="mt-1">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6">
+              {/* summary tiles */}
+              <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {summary.map((s) => (
+                  <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
+                    <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
+                    <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><s.Icon className="h-3.5 w-3.5" /> {s.label}</p>
+                    <p className="mt-0.5 font-manrope text-lg font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
+                  </div>
+                ))}
+              </div>
+
+              {returnedCount >= 3 && (
+                <p className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-500">
+                  ⚠ เครื่องนี้ซ่อมมาแล้ว {returnedCount} ครั้ง — ควรพิจารณาเปลี่ยนทดแทน
+                </p>
+              )}
+
+              <h2 className="mb-2 text-sm font-semibold">รายการซ่อมทั้งหมด ({tickets.length})</h2>
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full text-[11px]">
+                  <thead>
+                    <tr className="border-b border-border bg-foreground/[0.03] text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <th className="px-3 py-2">ครั้งที่</th>
+                      <th className="px-3 py-2">เลขที่</th>
+                      <th className="px-3 py-2">วันส่งซ่อม</th>
+                      <th className="px-3 py-2">ประเภท</th>
+                      <th className="px-3 py-2">อาการ</th>
+                      <th className="px-3 py-2">ผลการซ่อม / ร้าน</th>
+                      <th className="px-3 py-2 text-right">ค่าซ่อม</th>
+                      <th className="px-3 py-2">สถานะ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tickets.map((t, i) => (
+                      <tr key={t.id} className={`align-top ${i % 2 ? "bg-foreground/[0.015]" : ""}`}>
+                        <td className="px-3 py-2 font-semibold tabular-nums">{i + 1}</td>
+                        <td className="px-3 py-2 font-mono text-primary">{t.ticketNo}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt)}</td>
+                        <td className="px-3 py-2">{t.type === "claim" ? "เคลม" : "ซ่อม"}</td>
+                        <td className="px-3 py-2 max-w-[180px]">{t.symptom ?? "-"}</td>
+                        <td className="px-3 py-2 max-w-[200px]">{[t.resolution, t.vendorName].filter(Boolean).join(" · ") || "-"}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{t.cost != null ? formatCurrency(Number(t.cost)) : "-"}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{STATUS_TH[t.status] ?? t.status}</td>
+                      </tr>
+                    ))}
+                    {tickets.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">เครื่องนี้ยังไม่มีประวัติการซ่อม</td></tr>}
+                  </tbody>
+                  {tickets.length > 0 && (
+                    <tfoot>
+                      <tr className="border-t-2 border-border font-semibold">
+                        <td className="px-3 py-2" colSpan={6}>รวมค่าซ่อมทั้งหมด</td>
+                        <td className="px-3 py-2 text-right tabular-nums text-primary">{formatCurrency(totalCost)}</td>
+                        <td className="px-3 py-2" />
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -5,10 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@prisma/client";
+import { ProfileMenu } from "@/components/layout/profile-menu";
 import {
   LayoutDashboard, Monitor, Cpu, Wifi, Printer,
   Smartphone, Tablet, Tv2, ShieldCheck, Camera,
-  Network, Zap, Keyboard, Package, Phone, Settings, LogOut,
+  Network, Zap, Keyboard, Package, Phone, Settings,
   Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X,
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers,
@@ -111,7 +112,7 @@ function findActiveHref(pathname: string): string | null {
   return best;
 }
 
-export function Sidebar({ role }: { role?: UserRole | null }) {
+export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: UserRole | null; email?: string | null; name?: string | null; jobTitle?: string | null; photoUrl?: string | null }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [pathname]); // close drawer on navigate
@@ -255,15 +256,7 @@ export function Sidebar({ role }: { role?: UserRole | null }) {
             </Link>
           </>
         )}
-        <form action="/auth/signout" method="POST">
-          <button
-            type="submit"
-            className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-destructive/10 hover:text-destructive"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            ออกจากระบบ
-          </button>
-        </form>
+        <ProfileMenu email={email} name={name} role={role} jobTitle={jobTitle} photoUrl={photoUrl} />
       </div>
 
       {/* Mobile close */}

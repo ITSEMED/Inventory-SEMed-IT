@@ -4,10 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import type { UserRole } from "@prisma/client";
 
-export type Operator = { email: string | null; role: UserRole | null };
+export type Operator = { email: string | null; role: UserRole | null; name: string | null; jobTitle: string | null; photoPath: string | null };
 
 /** Identity + role of the person performing a mutation. */
 export async function getOperator(): Promise<Operator> {
+  const empty: Operator = { email: null, role: null, name: null, jobTitle: null, photoPath: null };
   try {
     // ใช้ email ที่ middleware ตรวจ+เซ็ตให้แล้ว (เร็ว ไม่ยิงเน็ต) — ถ้าไม่มีค่อย fallback ไป getUser()
     let email: string | null = null;
@@ -17,11 +18,15 @@ export async function getOperator(): Promise<Operator> {
       const { data } = await supabase.auth.getUser();
       email = data.user?.email ?? null;
     }
-    if (!email) return { email: null, role: null };
-    const appUser = await prisma.appUser.findUnique({ where: { email }, select: { role: true, isActive: true } });
-    return { email, role: appUser?.isActive ? appUser.role : null };
+    if (!email) return empty;
+    const appUser = await prisma.appUser.findUnique({
+      where: { email },
+      select: { role: true, isActive: true, fullName: true, firstName: true, lastName: true, jobTitle: true, photoPath: true },
+    });
+    const name = [appUser?.firstName, appUser?.lastName].filter(Boolean).join(" ").trim() || appUser?.fullName || null;
+    return { email, role: appUser?.isActive ? appUser.role : null, name, jobTitle: appUser?.jobTitle ?? null, photoPath: appUser?.photoPath ?? null };
   } catch {
-    return { email: null, role: null };
+    return empty;
   }
 }
 

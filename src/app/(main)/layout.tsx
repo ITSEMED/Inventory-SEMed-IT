@@ -1,9 +1,11 @@
 import { Sidebar } from "@/components/layout/sidebar";
 import { Toaster } from "sonner";
 import { getOperator } from "@/lib/actions/_session";
+import { getSignedUrl } from "@/lib/media";
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
-  const { role } = await getOperator();
+  const { role, email, name, jobTitle, photoPath } = await getOperator();
+  const photoUrl = await getSignedUrl(photoPath);
   return (
     <div className="relative flex h-screen overflow-hidden bg-background">
       {/* Layered ambient background */}
@@ -16,7 +18,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       {/* subtle top vignette */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-0 h-40 bg-gradient-to-b from-primary/[0.04] to-transparent" />
 
-      <Sidebar role={role} />
+      <Sidebar role={role} email={email} name={name} jobTitle={jobTitle} photoUrl={photoUrl} />
       <div className="relative z-10 flex flex-1 flex-col overflow-hidden md:ml-64">
         <main className="flex-1 overflow-y-auto">{children}</main>
       </div>

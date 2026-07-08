@@ -2,19 +2,25 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { requireAdmin } from "./_session";
 import { logAudit } from "./audit";
 import type { UserRole } from "@prisma/client";
 
 type ActionResult = { ok: boolean; error?: string };
 
+/** รวมชื่อจริง+นามสกุล → fullName (sync ไว้เพื่อ backward-compat) */
+function combineName(first?: string | null, last?: string | null): string | null {
+  const n = [first?.trim(), last?.trim()].filter(Boolean).join(" ");
+  return n || null;
+}
+
 export async function listUsers() {
   return prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] });
 }
 
 /** สร้างผู้ใช้ใหม่ (Supabase auth + AppUser) */
-export async function createUser(input: { email: string; password: string; fullName?: string; role: UserRole }): Promise<ActionResult> {
+export async function createUser(input: { email: string; password: string; firstName?: string; lastName?: string; jobTitle?: string; role: UserRole }): Promise<ActionResult> {
   try {
     const op = await requireAdmin();
     const email = input.email.trim().toLowerCase();
@@ -22,12 +28,64 @@ export async function createUser(input: { email: string; password: string; fullN
     const admin = createAdminClient();
     const { error } = await admin.auth.admin.createUser({ email, password: input.password, email_confirm: true });
     if (error && !/already been registered/i.test(error.message)) return { ok: false, error: error.message };
+    const firstName = input.firstName?.trim() || null;
+    const lastName = input.lastName?.trim() || null;
+    const jobTitle = input.jobTitle?.trim() || null;
+    const fullName = combineName(firstName, lastName);
     await prisma.appUser.upsert({
       where: { email },
-      create: { email, fullName: input.fullName || null, role: input.role },
-      update: { fullName: input.fullName || null, role: input.role, isActive: true },
+      create: { email, firstName, lastName, jobTitle, fullName, role: input.role },
+      update: { firstName, lastName, jobTitle, fullName, role: input.role, isActive: true },
     });
     await logAudit({ entity: "user", entityRef: email, action: "create", byEmail: op.email, summary: `เพิ่มผู้ใช้ (${input.role})` });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** แก้ไขข้อมูลผู้ใช้ (ชื่อ-สกุล/ตำแหน่ง/สิทธิ์) */
+export async function updateUser(input: { id: number; firstName?: string; lastName?: string; jobTitle?: string; role?: UserRole }): Promise<ActionResult> {
+  try {
+    const op = await requireAdmin();
+    const firstName = input.firstName?.trim() || null;
+    const lastName = input.lastName?.trim() || null;
+    const u = await prisma.appUser.update({
+      where: { id: input.id },
+      data: {
+        firstName, lastName,
+        jobTitle: input.jobTitle?.trim() || null,
+        fullName: combineName(firstName, lastName),
+        ...(input.role ? { role: input.role } : {}),
+      },
+    });
+    await logAudit({ entity: "user", entityRef: u.email, action: "update", byEmail: op.email, summary: "แก้ไขข้อมูลผู้ใช้" });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** ลบผู้ใช้ (AppUser + Supabase auth + รูป) — ลบตัวเองไม่ได้ */
+export async function deleteUser(input: { id: number }): Promise<ActionResult> {
+  try {
+    const op = await requireAdmin();
+    const u = await prisma.appUser.findUnique({ where: { id: input.id } });
+    if (!u) return { ok: false, error: "ไม่พบผู้ใช้" };
+    if (op.email && u.email.toLowerCase() === op.email.toLowerCase()) return { ok: false, error: "ลบบัญชีตัวเองไม่ได้" };
+
+    const admin = createAdminClient();
+    // ลบ auth user (หาโดย email)
+    const { data } = await admin.auth.admin.listUsers();
+    const authUser = data.users.find((x) => x.email?.toLowerCase() === u.email.toLowerCase());
+    if (authUser) await admin.auth.admin.deleteUser(authUser.id).catch(() => {});
+    // ลบรูปใน storage
+    if (u.photoPath) await admin.storage.from(MEDIA_BUCKET).remove([u.photoPath]).catch(() => {});
+
+    await prisma.appUser.delete({ where: { id: input.id } });
+    await logAudit({ entity: "user", entityRef: u.email, action: "delete", byEmail: op.email, summary: "ลบผู้ใช้" });
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) {

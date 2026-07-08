@@ -71,6 +71,39 @@ export async function removeAssetPhoto(assetId: number): Promise<ActionResult> {
   }
 }
 
+// ─── รูปบุคคลของผู้ใช้งาน (AppUser) ───────────────────────────────────────────
+export async function uploadUserPhoto(userId: number, formData: FormData): Promise<ActionResult> {
+  try {
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
+    if (file.size > 5 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 5MB" };
+
+    const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true } });
+    const path = `users/${userId}/photo-${Date.now()}.${extFor(file)}`;
+    await uploadObject(path, file);
+    if (user.photoPath && user.photoPath !== path) await removeObjects([user.photoPath]).catch(() => {});
+    await prisma.appUser.update({ where: { id: userId }, data: { photoPath: path } });
+
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeUserPhoto(userId: number): Promise<ActionResult> {
+  try {
+    const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true } });
+    if (user.photoPath) await removeObjects([user.photoPath]).catch(() => {});
+    await prisma.appUser.update({ where: { id: userId }, data: { photoPath: null } });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 // ─── ไฟล์แนบต่อ movement ───────────────────────────────────────────────────────
 export async function uploadMovementAttachment(
   movementId: number,

@@ -342,6 +342,7 @@ export function FloorPlanViewer({
 
   // ═══════════ FOCUS (2D artboard) ═══════════
   const filteredPick = pickable.filter((a) => {
+    if (placedIds.has(a.id)) return false; // วางแล้ว = ตัดออกจากลิสต์ (1 ชิ้นวางได้ครั้งเดียว)
     const q = pickQuery.trim().toLowerCase();
     if (!q) return true;
     return [a.assetId, a.deviceName, a.brand, a.ip, a.phone, a.netLabel, a.location].some((v) => (v ?? "").toLowerCase().includes(q));
@@ -450,6 +451,16 @@ export function FloorPlanViewer({
                           <Icon className="h-3.5 w-3.5" strokeWidth={2.5} />
                         </span>
                       </button>
+                      {edit && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); doDelete(p.id); }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          className="absolute -right-2 -top-2 z-20 flex h-4 w-4 items-center justify-center rounded-full border border-white/70 bg-red-500 text-white shadow-lg transition-colors hover:bg-red-600"
+                          title="ลบหมุดนี้"
+                        >
+                          <X className="h-2.5 w-2.5" strokeWidth={3} />
+                        </button>
+                      )}
                       <span className="pointer-events-none absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded border border-white/10 bg-black/75 px-1.5 py-0.5 text-center leading-tight backdrop-blur-sm" style={{ zIndex: 16 }}>
                         <span className="block max-w-[150px] truncate text-[10px] font-semibold text-white">{name}</span>
                         {sub && <span className="block max-w-[150px] truncate font-mono text-[9px]" style={{ color: s.color }}>{sub}</span>}
@@ -509,11 +520,10 @@ export function FloorPlanViewer({
                           <span className="block truncate text-xs font-medium text-slate-100">{a.deviceName || (a.categoryCode === "06" ? a.phone : a.netLabel) || a.assetId}</span>
                           <span className="block truncate text-[10px] text-slate-400">{a.assetId} · {a.brand ?? s.label}{subOf(a) ? ` · ${subOf(a)}` : ""}</span>
                         </span>
-                        {placedIds.has(a.id) && <Check className="h-3.5 w-3.5 flex-none text-emerald-400" />}
                       </button>
                     );
                   })}
-                  {filteredPick.length === 0 && <p className="py-6 text-center text-xs text-slate-500">ไม่พบอุปกรณ์</p>}
+                  {filteredPick.length === 0 && <p className="py-6 text-center text-xs text-slate-500">ไม่พบอุปกรณ์ที่ยังไม่ได้วาง</p>}
                 </div>
               </div>
             ) : selectedP ? (

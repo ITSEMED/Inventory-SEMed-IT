@@ -3,7 +3,8 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { FileText, Paperclip, X, Loader2, ScrollText } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { FileText, Paperclip, X, Loader2, ScrollText, ClipboardList, Truck, Wrench, PackageCheck, Ban, Store, Stethoscope, Receipt, ShieldCheck, User2, Hash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
@@ -19,72 +20,70 @@ export type RepairTicketFull = {
   attachments: { id: number; fileName: string | null; contentType: string | null; url: string | null }[];
 };
 
-const STATUS_TH: Record<string, string> = { open: "รอส่ง", in_progress: "กำลังซ่อม", returned: "รับคืนแล้ว", cancelled: "ยกเลิก" };
+const STATUS: Record<string, { label: string; cls: string; dot: string }> = {
+  open:        { label: "รอส่งซ่อม",  cls: "border-slate-500/30 bg-slate-500/15 text-slate-300", dot: "bg-slate-400" },
+  in_progress: { label: "กำลังซ่อม",  cls: "border-amber-500/30 bg-amber-500/15 text-amber-500", dot: "bg-amber-500" },
+  returned:    { label: "รับคืนแล้ว", cls: "border-emerald-500/30 bg-emerald-500/15 text-emerald-500", dot: "bg-emerald-500" },
+  cancelled:   { label: "ยกเลิก",     cls: "border-red-500/30 bg-red-500/15 text-red-500", dot: "bg-red-500" },
+};
 
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex gap-2 py-1 text-xs">
-      <span className="w-28 shrink-0 text-muted-foreground">{label}</span>
-      <span className="text-foreground">{value ?? "-"}</span>
-    </div>
-  );
-}
-
-// ── Timeline การซ่อม (สไตล์ติดตามพัสดุ / ClickUp) ──
-type Step = { key: string; label: string; date: string | null; hint?: string | null };
+// ── Tracking timeline ──
+type Step = { key: string; label: string; date: string | null; hint?: string | null; Icon: LucideIcon };
 function buildSteps(t: RepairTicketFull): { steps: Step[]; reached: number; done: boolean; cancelled: boolean } {
   const isClaim = t.type === "claim";
   if (t.status === "cancelled") {
     return {
       cancelled: true, done: false, reached: 1,
       steps: [
-        { key: "open", label: "เปิดใบงาน", date: t.createdAt },
-        { key: "cancel", label: "ยกเลิกใบงาน", date: t.returnedDate ?? null },
+        { key: "open", label: "เปิดใบงาน", date: t.createdAt, Icon: ClipboardList },
+        { key: "cancel", label: "ยกเลิกใบงาน", date: t.returnedDate ?? null, Icon: Ban },
       ],
     };
   }
   const steps: Step[] = [
-    { key: "open", label: "เปิดใบงาน", date: t.createdAt },
-    { key: "sent", label: isClaim ? "ส่งเคลม" : "ส่งซ่อม", date: t.sentDate, hint: t.vendorName },
-    { key: "progress", label: "กำลังดำเนินการ", date: null, hint: t.technicianName },
-    { key: "done", label: "รับคืน / เสร็จสิ้น", date: t.returnedDate, hint: t.returnedDate ? null : (t.expectedReturn ? `คาดว่าจะคืน ${formatDate(t.expectedReturn)}` : null) },
+    { key: "open", label: "เปิดใบงาน", date: t.createdAt, Icon: ClipboardList },
+    { key: "sent", label: isClaim ? "ส่งเคลม" : "ส่งซ่อม", date: t.sentDate, hint: t.vendorName, Icon: Truck },
+    { key: "progress", label: "กำลังดำเนินการ", date: null, hint: t.technicianName, Icon: Wrench },
+    { key: "done", label: "รับคืน / เสร็จสิ้น", date: t.returnedDate, hint: t.returnedDate ? null : (t.expectedReturn ? `คาดว่าจะคืน ${formatDate(t.expectedReturn)}` : null), Icon: PackageCheck },
   ];
-  const reached =
-    t.status === "returned" ? 3 :
-    t.status === "in_progress" ? 2 :
-    t.sentDate ? 1 : 0;
+  const reached = t.status === "returned" ? 3 : t.status === "in_progress" ? 2 : t.sentDate ? 1 : 0;
   return { steps, reached, done: t.status === "returned", cancelled: false };
 }
 
 function RepairTimeline({ ticket }: { ticket: RepairTicketFull }) {
   const { steps, reached, done, cancelled } = buildSteps(ticket);
   return (
-    <div className="rounded-xl border border-border p-3">
-      <p className="mb-3 text-xs font-semibold text-foreground">สถานะการซ่อม</p>
-      <ol className="relative ml-1">
+    <div className="surface hairline-top relative overflow-hidden p-4">
+      <p className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className={`h-1.5 w-1.5 rounded-full ${done ? "bg-emerald-500" : cancelled ? "bg-red-500" : "bg-amber-500 animate-pulse"}`} />
+        สถานะการซ่อม (Tracking)
+      </p>
+      <ol className="relative">
         {steps.map((s, i) => {
           const isDone = cancelled ? i === 0 : i < reached || (done && i <= reached);
           const isCurrent = !done && !cancelled && i === reached;
           const isCancelNode = cancelled && s.key === "cancel";
           const active = isDone || isCurrent || isCancelNode;
-          const color = isCancelNode ? "bg-destructive border-destructive"
-            : isDone ? "bg-emerald-500 border-emerald-500"
-            : isCurrent ? "bg-amber-500 border-amber-500"
-            : "bg-muted border-border";
+          const ring = isCancelNode ? "border-red-500 bg-red-500 text-white shadow-[0_0_14px_hsl(0_72%_50%/.7)]"
+            : isDone ? "border-emerald-500 bg-emerald-500 text-white shadow-[0_0_14px_hsl(var(--primary)/var(--glow-strength))]"
+            : isCurrent ? "border-amber-500 bg-amber-500 text-white shadow-[0_0_16px_hsl(38_92%_50%/.7)]"
+            : "border-border bg-card text-muted-foreground/50";
           return (
-            <li key={s.key} className="relative flex gap-3 pb-4 last:pb-0">
+            <li key={s.key} className="relative flex gap-3.5 pb-6 last:pb-0">
               {i < steps.length - 1 && (
-                <span className={`absolute left-[7px] top-4 h-full w-0.5 ${isDone ? "bg-emerald-500/50" : "bg-border"}`} />
+                <span className={`absolute left-[15px] top-8 h-[calc(100%-1.5rem)] w-0.5 rounded ${isDone ? "bg-gradient-to-b from-emerald-500/70 to-emerald-500/20" : "bg-border"}`} />
               )}
-              <span className={`relative z-10 mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${color}`}>
-                {isCurrent && <span className="absolute h-4 w-4 animate-ping rounded-full bg-amber-400/60" />}
+              <span className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 transition-all ${ring}`}>
+                {isCurrent && <span className="absolute inset-0 animate-ping rounded-full bg-amber-400/50" />}
+                <s.Icon className="relative h-4 w-4" strokeWidth={2.4} />
               </span>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 pt-1">
                 <div className="flex items-center gap-2">
-                  <span className={`text-xs font-medium ${active ? "text-foreground" : "text-muted-foreground"}`}>{s.label}</span>
-                  {isCurrent && <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-500">ตอนนี้</span>}
+                  <span className={`text-sm font-semibold ${active ? "text-foreground" : "text-muted-foreground/60"}`}>{s.label}</span>
+                  {isCurrent && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-500">ตอนนี้</span>}
+                  {isDone && !isCancelNode && <span className="text-emerald-500">✓</span>}
                 </div>
-                <div className="text-[10px] text-muted-foreground">
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
                   {s.date ? formatDateTime(s.date) : isCurrent ? "กำลังดำเนินการ…" : "—"}
                   {s.hint ? ` · ${s.hint}` : ""}
                 </div>
@@ -93,6 +92,15 @@ function RepairTimeline({ ticket }: { ticket: RepairTicketFull }) {
           );
         })}
       </ol>
+    </div>
+  );
+}
+
+function InfoTile({ Icon, label, value }: { Icon: LucideIcon; label: string; value: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border border-border bg-foreground/[0.02] p-2.5">
+      <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground"><Icon className="h-3 w-3" /> {label}</p>
+      <p className="mt-0.5 truncate text-xs font-medium text-foreground">{value ?? "-"}</p>
     </div>
   );
 }
@@ -128,27 +136,46 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
         <ScrollText className="h-3.5 w-3.5" /> รายละเอียด
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
-          <DialogHeader><DialogTitle>ใบงาน {ticket.ticketNo} · {ticket.type === "claim" ? "เคลม" : "ซ่อม"}</DialogTitle></DialogHeader>
-
-          <div className="rounded-xl border border-border p-3">
-            <Row label="อุปกรณ์" value={`${ticket.assetId} · ${ticket.assetName}`} />
-            <Row label="สถานะ" value={STATUS_TH[ticket.status] ?? ticket.status} />
-            <Row label="ร้าน/ศูนย์" value={ticket.vendorName} />
-            <Row label="อาการ" value={ticket.symptom} />
-            <Row label="ผลการซ่อม" value={ticket.resolution} />
-            <Row label="ค่าซ่อม" value={ticket.cost != null ? formatCurrency(ticket.cost) : "-"} />
-            <Row label="เลขเคลม/RMA" value={ticket.claimRef} />
-            <Row label="วันส่งซ่อม" value={ticket.sentDate ? formatDate(ticket.sentDate) : "-"} />
-            <Row label="คาดว่าจะคืน" value={ticket.expectedReturn ? formatDate(ticket.expectedReturn) : "-"} />
-            <Row label="วันรับคืน" value={ticket.returnedDate ? formatDate(ticket.returnedDate) : "-"} />
-            <Row label="ช่างซ่อม" value={ticket.technicianName} />
-            <Row label="เปิดใบงานโดย" value={`${ticket.createdByEmail ?? "-"} · ${formatDateTime(ticket.createdAt)}`} />
+        <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto p-0">
+          {/* Header band */}
+          <div className="relative overflow-hidden border-b border-border bg-gradient-to-br from-primary/12 via-card to-card px-6 pb-4 pt-5">
+            <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
+            <DialogHeader>
+              <DialogTitle className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-lg tracking-tight text-primary">{ticket.ticketNo}</span>
+                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${ticket.type === "claim" ? "border-sky-500/30 bg-sky-500/15 text-sky-500" : "border-border bg-muted text-muted-foreground"}`}>
+                  {ticket.type === "claim" ? "เคลมประกัน" : "ซ่อม"}
+                </span>
+                <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${STATUS[ticket.status]?.cls ?? ""}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${STATUS[ticket.status]?.dot ?? "bg-muted"}`} />
+                  {STATUS[ticket.status]?.label ?? ticket.status}
+                </span>
+              </DialogTitle>
+            </DialogHeader>
+            <p className="mt-1 text-sm text-foreground">
+              <span className="font-mono text-primary/90">{ticket.assetId}</span>
+              <span className="mx-1.5 text-muted-foreground">·</span>
+              <span className="text-muted-foreground">{ticket.assetName}</span>
+            </p>
           </div>
 
-          <RepairTimeline ticket={ticket} />
+          <div className="space-y-4 p-6 pt-4">
+            {/* info tiles */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <InfoTile Icon={Store} label="ร้าน/ศูนย์" value={ticket.vendorName} />
+              <InfoTile Icon={Receipt} label="ค่าซ่อม" value={ticket.cost != null ? formatCurrency(ticket.cost) : "-"} />
+              <InfoTile Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
+              <InfoTile Icon={Stethoscope} label="อาการ" value={ticket.symptom} />
+              <InfoTile Icon={Wrench} label="ผลการซ่อม" value={ticket.resolution} />
+              <InfoTile Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
+            </div>
+            <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <Hash className="h-3 w-3" /> เปิดใบงานโดย {ticket.createdByEmail ?? "-"} · {formatDateTime(ticket.createdAt)}
+            </p>
 
-          <div>
+            <RepairTimeline ticket={ticket} />
+
+            <div>
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs font-semibold text-foreground">ไฟล์แนบ (ใบเสร็จ/รูปซ่อม) — {ticket.attachments.length}</p>
               <input ref={inputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={onPick} />
@@ -175,6 +202,7 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
                   </div>
                 );
               })}
+            </div>
             </div>
           </div>
         </DialogContent>

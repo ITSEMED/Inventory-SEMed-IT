@@ -10,7 +10,7 @@ import { RepairsDashboard, type RepairStats, type RepairLists } from "@/componen
 import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { getSignedUrls } from "@/lib/media";
 import { formatDate, formatCurrency } from "@/lib/utils";
-import { Wrench, FileBarChart } from "lucide-react";
+import { Wrench, FileBarChart, MonitorCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -168,6 +168,9 @@ export default async function RepairsPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Link href="/repairs/device-report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
+                <MonitorCheck className="h-3.5 w-3.5" /> รายงานรายเครื่อง
+              </Link>
               <Link href="/repairs/report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
                 <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
               </Link>

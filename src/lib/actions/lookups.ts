@@ -80,7 +80,8 @@ export async function searchAssetsByCategory(categoryCode: string, query: string
     include: {
       networkDetails: { select: { ipAddress: true } },
       assignedEmployee: { select: { fullName: true } },
-      _count: { select: { repairTickets: true } },
+      // นับเฉพาะที่ซ่อมจบแล้ว (รับคืน) — ยกเลิก/กำลังซ่อม ไม่นับ
+      repairTickets: { where: { status: "returned" }, select: { id: true } },
     },
     orderBy: { assetId: "asc" },
     take: 25,
@@ -92,7 +93,7 @@ export async function searchAssetsByCategory(categoryCode: string, query: string
     serialNo: r.serialNo,
     ipAddress: r.networkDetails?.ipAddress ?? null,
     user: r.assignedEmployee?.fullName ?? null,
-    repairCount: r._count.repairTickets,
+    repairCount: r.repairTickets.length,
   }));
 }
 

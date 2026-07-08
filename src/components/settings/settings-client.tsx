@@ -1,19 +1,23 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useRef, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { UserPlus, Merge, KeyRound } from "lucide-react";
+import { UserPlus, Merge, KeyRound, Pencil, Trash2, Camera, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { createUser, setUserRole, setUserActive, resetUserPassword } from "@/lib/actions/users";
+import { createUser, updateUser, deleteUser, setUserRole, setUserActive, resetUserPassword } from "@/lib/actions/users";
+import { uploadUserPhoto } from "@/lib/actions/media";
 import { mergeEmployees, mergeDepartments } from "@/lib/actions/masterdata";
+import { initials, roleBadgeClass } from "@/lib/user-display";
+import { cn } from "@/lib/utils";
 import type { UserRole } from "@prisma/client";
 
-type AppUser = { id: number; email: string; fullName: string | null; role: UserRole; isActive: boolean };
+type AppUser = { id: number; email: string; firstName: string | null; lastName: string | null; jobTitle: string | null; photoUrl: string | null; role: UserRole; isActive: boolean };
 type NamedItem = { id: number; name: string; sub?: string };
 
 const ROLE_LABEL: Record<UserRole, string> = { admin: "ผู้ดูแล", staff: "เจ้าหน้าที่", viewer: "ดูอย่างเดียว" };
@@ -31,58 +35,54 @@ function Tabs({ tabs, active, onChange }: { tabs: { k: string; l: string }[]; ac
   );
 }
 
+const EMPTY_ADD = { email: "", password: "", firstName: "", lastName: "", jobTitle: "", role: "staff" as UserRole };
+
 function UsersTab({ users, isAdmin }: { users: AppUser[]; isAdmin: boolean }) {
+  const router = useRouter();
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
-  const [nf, setNf] = useState({ email: "", password: "", fullName: "", role: "staff" as UserRole });
+  const [nf, setNf] = useState(EMPTY_ADD);
+  const [editUser, setEditUser] = useState<AppUser | null>(null);
+  const [ef, setEf] = useState({ firstName: "", lastName: "", jobTitle: "", role: "staff" as UserRole });
   const [pwFor, setPwFor] = useState<string | null>(null);
   const [pw, setPw] = useState("");
 
   if (!isAdmin) return <p className="p-4 text-sm text-muted-foreground">เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการผู้ใช้ได้</p>;
+
+  const openEdit = (u: AppUser) => {
+    setEditUser(u);
+    setEf({ firstName: u.firstName ?? "", lastName: u.lastName ?? "", jobTitle: u.jobTitle ?? "", role: u.role });
+  };
+  const del = (u: AppUser) => {
+    if (!confirm(`ลบผู้ใช้ "${u.email}"? การลบจะเอาบัญชีออกจากระบบถาวร`)) return;
+    start(async () => { const r = await deleteUser({ id: u.id }); if (r.ok) { toast.success("ลบผู้ใช้แล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); });
+  };
 
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
         <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}><UserPlus className="h-3.5 w-3.5" /> เพิ่มผู้ใช้</Button>
       </div>
-      <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead><tr className="border-b border-border bg-foreground/[0.03] text-[11px] uppercase text-muted-foreground">
-            <th className="px-4 py-2 text-left">อีเมล</th><th className="px-4 py-2 text-left">ชื่อ</th>
-            <th className="px-4 py-2 text-left">สิทธิ์</th><th className="px-4 py-2 text-left">สถานะ</th><th className="px-4 py-2" />
-          </tr></thead>
-          <tbody className="divide-y divide-border">
-            {users.map((u) => (
-              <tr key={u.id} className="hover:bg-foreground/[0.02]">
-                <td className="px-4 py-2 text-xs">{u.email}</td>
-                <td className="px-4 py-2 text-xs">{u.fullName ?? "-"}</td>
-                <td className="px-4 py-2">
-                  <Select value={u.role} className="h-8 w-32 text-xs" disabled={pending}
-                    onChange={(e) => start(async () => { const r = await setUserRole({ id: u.id, role: e.target.value as UserRole }); r.ok ? toast.success("เปลี่ยนสิทธิ์แล้ว") : toast.error(r.error ?? "ผิดพลาด"); })}>
-                    {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                  </Select>
-                </td>
-                <td className="px-4 py-2">
-                  <button className={`text-xs ${u.isActive ? "text-emerald-500" : "text-muted-foreground"}`} disabled={pending}
-                    onClick={() => start(async () => { const r = await setUserActive({ id: u.id, isActive: !u.isActive }); if (!r.ok) toast.error(r.error ?? "ผิดพลาด"); })}>
-                    {u.isActive ? "ใช้งาน" : "ปิด"}
-                  </button>
-                </td>
-                <td className="px-4 py-2 text-right">
-                  <Button variant="ghost" size="sm" className="gap-1 text-[11px]" onClick={() => { setPwFor(u.email); setPw(""); }}><KeyRound className="h-3 w-3" /> รีเซ็ตรหัส</Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
 
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {users.map((u) => (
+          <UserCard key={u.id} u={u} pending={pending} start={start}
+            onEdit={() => openEdit(u)} onResetPw={() => { setPwFor(u.email); setPw(""); }} onDelete={() => del(u)} />
+        ))}
+        {users.length === 0 && <p className="col-span-full py-10 text-center text-sm text-muted-foreground">ยังไม่มีผู้ใช้งาน</p>}
+      </div>
+
+      {/* เพิ่มผู้ใช้ */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>เพิ่มผู้ใช้ใหม่</DialogTitle></DialogHeader>
           <div className="grid gap-3">
             <div className="grid gap-1.5"><Label>อีเมล</Label><Input type="email" value={nf.email} onChange={(e) => setNf({ ...nf, email: e.target.value })} placeholder="name@semed.co.th" /></div>
-            <div className="grid gap-1.5"><Label>ชื่อ</Label><Input value={nf.fullName} onChange={(e) => setNf({ ...nf, fullName: e.target.value })} /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5"><Label>ชื่อจริง</Label><Input value={nf.firstName} onChange={(e) => setNf({ ...nf, firstName: e.target.value })} /></div>
+              <div className="grid gap-1.5"><Label>นามสกุล</Label><Input value={nf.lastName} onChange={(e) => setNf({ ...nf, lastName: e.target.value })} /></div>
+            </div>
+            <div className="grid gap-1.5"><Label>ตำแหน่งงาน</Label><Input value={nf.jobTitle} onChange={(e) => setNf({ ...nf, jobTitle: e.target.value })} placeholder="เช่น เจ้าหน้าที่เทคโนโลยีสารสนเทศ" /></div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5"><Label>รหัสผ่านเริ่มต้น</Label><Input value={nf.password} onChange={(e) => setNf({ ...nf, password: e.target.value })} /></div>
               <div className="grid gap-1.5"><Label>สิทธิ์</Label>
@@ -91,16 +91,43 @@ function UsersTab({ users, isAdmin }: { users: AppUser[]; isAdmin: boolean }) {
                 </Select>
               </div>
             </div>
+            <p className="text-[11px] text-muted-foreground">เพิ่มรูปบุคคลได้หลังสร้างผู้ใช้ (กดปุ่มกล้องบนการ์ด)</p>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
             <Button variant="primary" disabled={pending} onClick={() => start(async () => {
-              const r = await createUser(nf); if (r.ok) { toast.success("เพิ่มผู้ใช้แล้ว"); setOpen(false); setNf({ email: "", password: "", fullName: "", role: "staff" }); } else toast.error(r.error ?? "ผิดพลาด");
+              const r = await createUser(nf); if (r.ok) { toast.success("เพิ่มผู้ใช้แล้ว"); setOpen(false); setNf(EMPTY_ADD); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
             })}>เพิ่ม</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
+      {/* แก้ไขผู้ใช้ */}
+      <Dialog open={!!editUser} onOpenChange={(o) => !o && setEditUser(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>แก้ไขผู้ใช้ — {editUser?.email}</DialogTitle></DialogHeader>
+          <div className="grid gap-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5"><Label>ชื่อจริง</Label><Input value={ef.firstName} onChange={(e) => setEf({ ...ef, firstName: e.target.value })} /></div>
+              <div className="grid gap-1.5"><Label>นามสกุล</Label><Input value={ef.lastName} onChange={(e) => setEf({ ...ef, lastName: e.target.value })} /></div>
+            </div>
+            <div className="grid gap-1.5"><Label>ตำแหน่งงาน</Label><Input value={ef.jobTitle} onChange={(e) => setEf({ ...ef, jobTitle: e.target.value })} /></div>
+            <div className="grid gap-1.5"><Label>สิทธิ์</Label>
+              <Select value={ef.role} onChange={(e) => setEf({ ...ef, role: e.target.value as UserRole })}>
+                {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditUser(null)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="primary" disabled={pending} onClick={() => editUser && start(async () => {
+              const r = await updateUser({ id: editUser.id, ...ef }); if (r.ok) { toast.success("บันทึกแล้ว"); setEditUser(null); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+            })}>บันทึก</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* รีเซ็ตรหัส */}
       <Dialog open={!!pwFor} onOpenChange={(o) => !o && setPwFor(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>รีเซ็ตรหัสผ่าน — {pwFor}</DialogTitle></DialogHeader>
@@ -114,6 +141,74 @@ function UsersTab({ users, isAdmin }: { users: AppUser[]; isAdmin: boolean }) {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function UserCard({ u, pending, start, onEdit, onResetPw, onDelete }: {
+  u: AppUser; pending: boolean; start: (fn: () => Promise<void>) => void;
+  onEdit: () => void; onResetPw: () => void; onDelete: () => void;
+}) {
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || u.email.split("@")[0];
+
+  function onPickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData(); fd.append("file", file);
+    setUploading(true);
+    (async () => {
+      const r = await uploadUserPhoto(u.id, fd);
+      if (r.ok) { toast.success("อัปโหลดรูปแล้ว"); router.refresh(); } else toast.error(r.error ?? "อัปโหลดไม่สำเร็จ");
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    })();
+  }
+
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <div className="flex items-start gap-3">
+        {/* avatar + ปุ่มกล้อง */}
+        <div className="relative shrink-0">
+          {u.photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={u.photoUrl} alt={name} className="h-14 w-14 rounded-2xl border border-primary/25 object-cover" />
+          ) : (
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-base font-bold text-primary">{initials(name, u.email)}</div>
+          )}
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
+            className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow hover:text-primary"
+            title="อัปโหลดรูป">
+            {uploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Camera className="h-3 w-3" />}
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPickPhoto} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-foreground">{name}</p>
+          {u.jobTitle && <p className="truncate text-[11px] text-primary/80">{u.jobTitle}</p>}
+          <p className="truncate text-[11px] text-muted-foreground">{u.email}</p>
+        </div>
+        <span className={cn("inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-medium", roleBadgeClass(u.role))}>{ROLE_LABEL[u.role]}</span>
+      </div>
+
+      <div className="flex items-center gap-2 border-t border-border pt-3">
+        <Select value={u.role} className="h-8 flex-1 text-xs" disabled={pending}
+          onChange={(e) => start(async () => { const r = await setUserRole({ id: u.id, role: e.target.value as UserRole }); r.ok ? toast.success("เปลี่ยนสิทธิ์แล้ว") : toast.error(r.error ?? "ผิดพลาด"); })}>
+          {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+        </Select>
+        <button className={`shrink-0 rounded-lg border px-2 py-1.5 text-[11px] ${u.isActive ? "border-emerald-500/30 text-emerald-500" : "border-border text-muted-foreground"}`} disabled={pending}
+          onClick={() => start(async () => { const r = await setUserActive({ id: u.id, isActive: !u.isActive }); if (!r.ok) toast.error(r.error ?? "ผิดพลาด"); })}>
+          {u.isActive ? "ใช้งาน" : "ปิด"}
+        </button>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <Button variant="outline" size="sm" className="flex-1 gap-1 text-[11px]" onClick={onEdit}><Pencil className="h-3 w-3" /> แก้ไข</Button>
+        <Button variant="ghost" size="sm" className="gap-1 text-[11px]" onClick={onResetPw}><KeyRound className="h-3 w-3" /> รหัส</Button>
+        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={onDelete} title="ลบผู้ใช้"><Trash2 className="h-3.5 w-3.5" /></Button>
+      </div>
+    </Card>
   );
 }
 

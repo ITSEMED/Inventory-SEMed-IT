@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, User, Send, Sparkles, Trash2 } from "lucide-react";
+import { Bot, User, Send, Sparkles, Trash2, Plus, Mic, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FuturisticBackground } from "@/components/ui/futuristic-bg";
 
@@ -24,6 +24,35 @@ export function AssistantChat() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  // ── Voice (Web Speech API) ──
+  const [listening, setListening] = useState(false);
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recRef = useRef<any>(null);
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (SR) setVoiceSupported(true);
+  }, []);
+  function toggleVoice() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) return;
+    if (listening) { recRef.current?.stop(); return; }
+    const rec = new SR();
+    rec.lang = "th-TH"; rec.interimResults = false; rec.continuous = false;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rec.onresult = (e: any) => {
+      const t = e.results?.[0]?.[0]?.transcript ?? "";
+      if (t) setInput((p) => (p ? p + " " : "") + t);
+      textareaRef.current?.focus();
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recRef.current = rec;
+    try { rec.start(); setListening(true); } catch { setListening(false); }
+  }
 
   const STORAGE_KEY = "assistant:chat";
 
@@ -161,26 +190,65 @@ export function AssistantChat() {
         </div>
       </div>
 
-      {/* Input */}
-      <div className="border-t border-border bg-background/70 px-4 py-3 backdrop-blur-xl md:px-6">
-        <div className="mx-auto flex max-w-3xl items-end gap-2">
-          <textarea
-            ref={textareaRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            rows={1}
-            placeholder="พิมพ์คำถามเกี่ยวกับทรัพย์สิน IT... (Enter เพื่อส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"
-            className="max-h-40 flex-1 resize-none rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/40"
-          />
-          <button
-            onClick={() => send(input)}
-            disabled={loading || !input.trim()}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/15 text-primary transition-all hover:bg-primary/25 disabled:cursor-not-allowed disabled:opacity-40"
-            title="ส่ง"
-          >
-            <Send className="h-4 w-4" />
-          </button>
+      {/* Input — prompt box พรีเมียม (ขอบเรืองเขียวโทนเว็บ) */}
+      <div className="relative z-[1] px-4 pb-4 pt-2 md:px-6">
+        <div className="mx-auto max-w-3xl">
+          <div className="rounded-[20px] bg-gradient-to-br from-primary/50 via-primary/10 to-primary/45 p-px shadow-[0_0_30px_-10px_hsl(var(--primary)/.55)] transition-shadow duration-300 focus-within:shadow-[0_0_36px_-4px_hsl(var(--primary)/.85)]">
+            <div className="rounded-[19px] bg-card/90 backdrop-blur-xl">
+              <textarea
+                ref={textareaRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                rows={1}
+                placeholder="ถามอะไรก็ได้เกี่ยวกับทรัพย์สิน IT…"
+                className="max-h-40 w-full resize-none bg-transparent px-4 pb-1.5 pt-3.5 text-sm text-foreground outline-none placeholder:text-muted-foreground/70"
+              />
+              <div className="flex items-center gap-1.5 px-2.5 pb-2.5 pt-1">
+                {/* เริ่มแชทใหม่ */}
+                <button
+                  onClick={clearChat}
+                  title="เริ่มแชทใหม่"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+                {/* ป้ายผู้ช่วย */}
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary">
+                  <Sparkles className="h-3 w-3" /> ผู้ช่วย IT
+                </span>
+
+                <div className="ml-auto flex items-center gap-1.5">
+                  {/* Voice */}
+                  {voiceSupported && (
+                    <button
+                      onClick={toggleVoice}
+                      title={listening ? "หยุดฟัง" : "พูดเพื่อพิมพ์"}
+                      className={cn(
+                        "flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-all",
+                        listening
+                          ? "border-red-500/40 bg-red-500/15 text-red-500"
+                          : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                      )}
+                    >
+                      {listening ? <><Square className="h-3 w-3 fill-current" /> กำลังฟัง…</> : <><Mic className="h-3.5 w-3.5" /> Voice</>}
+                    </button>
+                  )}
+                  {/* Send */}
+                  <button
+                    onClick={() => send(input)}
+                    disabled={loading || !input.trim()}
+                    title="ส่ง"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-[0_0_16px_-4px_hsl(var(--primary)/.8)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+                    style={{ background: "linear-gradient(135deg, hsl(var(--primary-soft)), hsl(var(--primary)))" }}
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p className="mt-1.5 text-center text-[10px] text-muted-foreground/70">Enter เพื่อส่ง · Shift+Enter ขึ้นบรรทัดใหม่</p>
         </div>
       </div>
     </div>
