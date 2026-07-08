@@ -1,30 +1,35 @@
 export const dynamic = "force-dynamic";
 
-import { LogOut, Mail, ShieldCheck, User, Briefcase } from "lucide-react";
+import { LogOut, Mail, ShieldCheck, User, Briefcase, BadgeCheck, CircleDot, CalendarDays } from "lucide-react";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
+import { Avatar } from "@/components/ui/avatar";
+import { prisma } from "@/lib/prisma";
 import { getOperator } from "@/lib/actions/_session";
 import { getSignedUrl } from "@/lib/media";
-import { initials, roleLabel, roleDescription, roleBadgeClass } from "@/lib/user-display";
-import { cn } from "@/lib/utils";
+import { roleLabel, roleDescription } from "@/lib/user-display";
+import { formatDate } from "@/lib/utils";
 
 export default async function ProfilePage() {
   const { email, name, role, jobTitle, photoPath } = await getOperator();
   const photoUrl = await getSignedUrl(photoPath);
   const display = name?.trim() || email?.split("@")[0] || "ผู้ใช้งาน";
 
+  // ข้อมูลเพิ่ม (สถานะ/วันที่เข้าร่วม) — getOperator ไม่มี createdAt
+  const meta = email
+    ? await prisma.appUser.findUnique({ where: { email }, select: { isActive: true, createdAt: true } })
+    : null;
+
+  const stats: { icon: typeof ShieldCheck; label: string; value: string; valueClass?: string }[] = [
+    { icon: ShieldCheck, label: "สิทธิ์", value: role ? roleLabel(role) : "-", valueClass: role === "admin" ? "text-primary" : undefined },
+    { icon: CircleDot, label: "สถานะ", value: meta?.isActive === false ? "ปิดใช้งาน" : "ใช้งาน", valueClass: meta?.isActive === false ? "text-muted-foreground" : "text-emerald-500" },
+    { icon: CalendarDays, label: "เข้าร่วมเมื่อ", value: meta?.createdAt ? formatDate(meta.createdAt) : "-" },
+  ];
+
   const rows: { icon: typeof Mail; label: string; value: React.ReactNode }[] = [
     { icon: User, label: "ชื่อ-สกุล", value: name?.trim() || <span className="text-muted-foreground">— ยังไม่ได้ตั้งชื่อ —</span> },
     { icon: Briefcase, label: "ตำแหน่งงาน", value: jobTitle?.trim() || <span className="text-muted-foreground">-</span> },
     { icon: Mail, label: "อีเมล", value: email ?? "-" },
-    {
-      icon: ShieldCheck, label: "สิทธิ์การใช้งาน",
-      value: (
-        <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium", roleBadgeClass(role))}>
-          {roleLabel(role)}
-        </span>
-      ),
-    },
   ];
 
   return (
@@ -32,29 +37,36 @@ export default async function ProfilePage() {
       <TopBar title="โปรไฟล์" subtitle="ข้อมูลบัญชีผู้ใช้งานของคุณ" />
       <div className="flex-1 p-6">
         <div className="mx-auto max-w-2xl space-y-5">
-          <Card className="overflow-hidden">
-            {/* header */}
-            <div className="flex items-center gap-4 border-b border-border bg-gradient-to-r from-primary/[0.07] via-card to-card p-6">
-              {photoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photoUrl} alt={display} className="h-16 w-16 shrink-0 rounded-2xl border border-primary/25 object-cover" />
-              ) : (
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-xl font-bold text-primary">
-                  {initials(name, email)}
-                </div>
-              )}
+          <Card className="overflow-hidden p-0">
+            {/* hero */}
+            <div className="flex items-center gap-4 border-b border-border bg-gradient-to-br from-primary/[0.1] via-card to-card p-6">
+              <Avatar src={photoUrl} name={name} email={email} size={72} className="text-2xl" />
               <div className="min-w-0">
-                <h2 className="truncate font-manrope text-xl font-bold tracking-tight text-foreground">{display}</h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="truncate font-manrope text-xl font-bold tracking-tight text-foreground">{display}</h2>
+                  <BadgeCheck className={`h-5 w-5 shrink-0 ${role === "admin" ? "text-primary" : "text-muted-foreground/60"}`} aria-hidden="true" />
+                </div>
                 {jobTitle?.trim() && <p className="truncate text-sm text-primary/80">{jobTitle}</p>}
                 {email && <p className="truncate text-sm text-muted-foreground">{email}</p>}
               </div>
+            </div>
+
+            {/* stat row */}
+            <div className="grid grid-cols-3 divide-x divide-border border-b border-border">
+              {stats.map((s) => (
+                <div key={s.label} className="flex flex-col items-center justify-center gap-1 px-3 py-4 text-center">
+                  <s.icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span className={`text-sm font-semibold ${s.valueClass ?? "text-foreground"}`}>{s.value}</span>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{s.label}</span>
+                </div>
+              ))}
             </div>
 
             {/* details */}
             <div className="divide-y divide-border">
               {rows.map((r) => (
                 <div key={r.label} className="flex items-center gap-3 px-6 py-3.5">
-                  <r.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <r.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="w-32 shrink-0 text-xs text-muted-foreground">{r.label}</span>
                   <span className="min-w-0 flex-1 text-sm text-foreground">{r.value}</span>
                 </div>
@@ -63,11 +75,11 @@ export default async function ProfilePage() {
 
             {/* role description + logout */}
             <div className="flex flex-col gap-3 border-t border-border bg-foreground/[0.02] p-6 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-muted-foreground">{roleDescription(role)}</p>
+              <p className="text-xs text-muted-foreground">{role ? roleDescription(role) : ""}</p>
               <form action="/auth/signout" method="POST">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/20"
+                  className="inline-flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
                 >
                   <LogOut className="h-4 w-4" /> ออกจากระบบ
                 </button>

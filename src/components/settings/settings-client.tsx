@@ -3,21 +3,21 @@
 import { useState, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { UserPlus, Merge, KeyRound, Pencil, Trash2, Camera, Loader2 } from "lucide-react";
+import { UserPlus, Merge, KeyRound, Pencil, Trash2, Camera, Loader2, BadgeCheck, ShieldCheck, CircleDot, CalendarDays } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Avatar } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { createUser, updateUser, deleteUser, setUserRole, setUserActive, resetUserPassword } from "@/lib/actions/users";
 import { uploadUserPhoto } from "@/lib/actions/media";
 import { mergeEmployees, mergeDepartments } from "@/lib/actions/masterdata";
-import { initials, roleBadgeClass } from "@/lib/user-display";
-import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import type { UserRole } from "@prisma/client";
 
-type AppUser = { id: number; email: string; firstName: string | null; lastName: string | null; jobTitle: string | null; photoUrl: string | null; role: UserRole; isActive: boolean };
+type AppUser = { id: number; email: string; firstName: string | null; lastName: string | null; jobTitle: string | null; photoUrl: string | null; role: UserRole; isActive: boolean; createdAt: string };
 type NamedItem = { id: number; name: string; sub?: string };
 
 const ROLE_LABEL: Record<UserRole, string> = { admin: "ผู้ดูแล", staff: "เจ้าหน้าที่", viewer: "ดูอย่างเดียว" };
@@ -144,6 +144,16 @@ function UsersTab({ users, isAdmin }: { users: AppUser[]; isAdmin: boolean }) {
   );
 }
 
+function Stat({ icon: Icon, label, value, valueClass }: { icon: typeof ShieldCheck; label: string; value: string; valueClass?: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-0.5 px-2 py-2.5 text-center">
+      <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+      <span className={`truncate text-[11px] font-semibold ${valueClass ?? "text-foreground"}`}>{value}</span>
+      <span className="text-[9px] uppercase tracking-wider text-muted-foreground">{label}</span>
+    </div>
+  );
+}
+
 function UserCard({ u, pending, start, onEdit, onResetPw, onDelete }: {
   u: AppUser; pending: boolean; start: (fn: () => Promise<void>) => void;
   onEdit: () => void; onResetPw: () => void; onDelete: () => void;
@@ -167,46 +177,53 @@ function UserCard({ u, pending, start, onEdit, onResetPw, onDelete }: {
   }
 
   return (
-    <Card className="flex flex-col gap-3 p-4">
-      <div className="flex items-start gap-3">
-        {/* avatar + ปุ่มกล้อง */}
+    <Card className="surface-interactive flex flex-col overflow-hidden p-0">
+      {/* hero */}
+      <div className="flex items-start gap-3 border-b border-border bg-gradient-to-br from-primary/[0.07] via-card to-card p-4">
         <div className="relative shrink-0">
-          {u.photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={u.photoUrl} alt={name} className="h-14 w-14 rounded-2xl border border-primary/25 object-cover" />
-          ) : (
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-base font-bold text-primary">{initials(name, u.email)}</div>
-          )}
+          <Avatar src={u.photoUrl} name={name} email={u.email} size={56} className="text-base" />
           <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
-            className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow hover:text-primary"
-            title="อัปโหลดรูป">
+            className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            title="อัปโหลดรูป" aria-label="อัปโหลดรูปผู้ใช้">
             {uploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Camera className="h-3 w-3" />}
           </button>
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPickPhoto} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-foreground">{name}</p>
+          <div className="flex items-center gap-1.5">
+            <p className="truncate text-sm font-semibold text-foreground">{name}</p>
+            <BadgeCheck className={`h-4 w-4 shrink-0 ${u.role === "admin" ? "text-primary" : "text-muted-foreground/60"}`} aria-hidden="true" />
+          </div>
           {u.jobTitle && <p className="truncate text-[11px] text-primary/80">{u.jobTitle}</p>}
           <p className="truncate text-[11px] text-muted-foreground">{u.email}</p>
         </div>
-        <span className={cn("inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-medium", roleBadgeClass(u.role))}>{ROLE_LABEL[u.role]}</span>
       </div>
 
-      <div className="flex items-center gap-2 border-t border-border pt-3">
-        <Select value={u.role} className="h-8 flex-1 text-xs" disabled={pending}
-          onChange={(e) => start(async () => { const r = await setUserRole({ id: u.id, role: e.target.value as UserRole }); r.ok ? toast.success("เปลี่ยนสิทธิ์แล้ว") : toast.error(r.error ?? "ผิดพลาด"); })}>
-          {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-        </Select>
-        <button className={`shrink-0 rounded-lg border px-2 py-1.5 text-[11px] ${u.isActive ? "border-emerald-500/30 text-emerald-500" : "border-border text-muted-foreground"}`} disabled={pending}
-          onClick={() => start(async () => { const r = await setUserActive({ id: u.id, isActive: !u.isActive }); if (!r.ok) toast.error(r.error ?? "ผิดพลาด"); })}>
-          {u.isActive ? "ใช้งาน" : "ปิด"}
-        </button>
+      {/* stat row */}
+      <div className="grid grid-cols-3 divide-x divide-border border-b border-border">
+        <Stat icon={ShieldCheck} label="สิทธิ์" value={ROLE_LABEL[u.role]} valueClass={u.role === "admin" ? "text-primary" : undefined} />
+        <Stat icon={CircleDot} label="สถานะ" value={u.isActive ? "ใช้งาน" : "ปิด"} valueClass={u.isActive ? "text-emerald-500" : "text-muted-foreground"} />
+        <Stat icon={CalendarDays} label="เข้าร่วม" value={formatDate(u.createdAt)} />
       </div>
 
-      <div className="flex items-center gap-1.5">
-        <Button variant="outline" size="sm" className="flex-1 gap-1 text-[11px]" onClick={onEdit}><Pencil className="h-3 w-3" /> แก้ไข</Button>
-        <Button variant="ghost" size="sm" className="gap-1 text-[11px]" onClick={onResetPw}><KeyRound className="h-3 w-3" /> รหัส</Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={onDelete} title="ลบผู้ใช้"><Trash2 className="h-3.5 w-3.5" /></Button>
+      {/* controls */}
+      <div className="flex flex-col gap-2 p-4">
+        <div className="flex items-center gap-2">
+          <Select value={u.role} className="h-8 flex-1 text-xs" disabled={pending}
+            onChange={(e) => start(async () => { const r = await setUserRole({ id: u.id, role: e.target.value as UserRole }); r.ok ? toast.success("เปลี่ยนสิทธิ์แล้ว") : toast.error(r.error ?? "ผิดพลาด"); })}>
+            {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+          </Select>
+          <button className={`shrink-0 rounded-lg border px-2 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${u.isActive ? "border-emerald-500/30 text-emerald-500" : "border-border text-muted-foreground"}`} disabled={pending}
+            aria-pressed={u.isActive}
+            onClick={() => start(async () => { const r = await setUserActive({ id: u.id, isActive: !u.isActive }); if (!r.ok) toast.error(r.error ?? "ผิดพลาด"); })}>
+            {u.isActive ? "ใช้งาน" : "ปิด"}
+          </button>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Button variant="outline" size="sm" className="flex-1 gap-1 text-[11px]" onClick={onEdit}><Pencil className="h-3 w-3" /> แก้ไข</Button>
+          <Button variant="ghost" size="sm" className="gap-1 text-[11px]" onClick={onResetPw}><KeyRound className="h-3 w-3" /> รหัส</Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={onDelete} title="ลบผู้ใช้"><Trash2 className="h-3.5 w-3.5" /></Button>
+        </div>
       </div>
     </Card>
   );

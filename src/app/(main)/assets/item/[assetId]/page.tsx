@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe } from "lucide-react";
+import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound } from "lucide-react";
 import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
@@ -92,6 +92,31 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     })),
   })) as unknown as MovementItem[];
   const spec = asset.computerSpecs;
+
+  // ── ผู้เคยใช้งาน (past users) — สรุปช่วงการถือครองจาก movements ──
+  // movements เรียง desc อยู่แล้ว → กลับเป็น asc เพื่อไล่ timeline
+  type UserSegment = { name: string; dept: string | null; start: Date; end: Date | null };
+  const usageSegments: UserSegment[] = [];
+  {
+    let cur: UserSegment | null = null;
+    for (let i = asset.movements.length - 1; i >= 0; i--) {
+      const m = asset.movements[i];
+      if (m.movementType === "assign") {
+        if (cur) { cur.end = m.movementDate; usageSegments.push(cur); }
+        cur = {
+          name: m.toEmployee?.fullName ?? m.recipientName ?? "-",
+          dept: m.toDepartment?.name ?? null,
+          start: m.movementDate,
+          end: null,
+        };
+      } else if (["return", "lost", "retire", "repair_out", "transfer"].includes(m.movementType)) {
+        if (cur) { cur.end = m.movementDate; usageSegments.push(cur); cur = null; }
+      }
+    }
+    if (cur) usageSegments.push(cur); // ยังถือครองอยู่ (end = null → ปัจจุบัน)
+  }
+  usageSegments.reverse(); // ล่าสุดขึ้นก่อน
+
   const revalidatePath = `/assets/item/${assetId}`;
   const Icon = CAT_ICON[asset.category.code] ?? Package;
 
@@ -129,6 +154,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <AssetActions
               assetId={asset.id}
               status={asset.status}
+              hasUser={!!asset.assignedEmployee}
               departments={departments}
               revalidatePaths={[revalidatePath]}
             />
@@ -247,6 +273,39 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <h2 className="font-manrope text-sm font-semibold">รูปประจำเครื่อง</h2>
               <AssetPhoto assetId={asset.id} imageUrl={photoUrl} />
             </Card>
+            {/* ผู้เคยใช้งาน — ไทม์ไลน์ว่าเครื่องนี้ผ่านใครมาบ้าง */}
+            <Card className="space-y-3 p-5">
+              <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
+                <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ผู้เคยใช้งาน
+                <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
+                  {usageSegments.length}
+                </span>
+              </h2>
+              {usageSegments.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground">ยังไม่มีประวัติการเบิกจ่ายให้ผู้ใช้</p>
+              ) : (
+                <ol className="space-y-2">
+                  {usageSegments.map((s, i) => (
+                    <li key={i} className="flex items-start gap-2.5">
+                      <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${s.end == null ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
+                        <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm text-foreground">
+                          {s.name}
+                          {s.end == null && <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">ปัจจุบัน</span>}
+                        </p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {s.dept ? `${s.dept} · ` : ""}
+                          {formatDate(s.start)} – {s.end ? formatDate(s.end) : "ปัจจุบัน"}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Card>
+
             <Card className="space-y-4 p-5">
               <h2 className="font-manrope text-sm font-semibold">ประวัติเบิก-จ่าย / เคลื่อนไหว</h2>
               <MovementTimeline movements={movementItems} />

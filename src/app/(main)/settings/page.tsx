@@ -21,6 +21,7 @@ export default async function SettingsPage() {
     firstName: u.firstName, lastName: u.lastName, jobTitle: u.jobTitle,
     photoUrl: u.photoPath ? signed[u.photoPath] ?? null : null,
     role: u.role, isActive: u.isActive,
+    createdAt: u.createdAt.toISOString(),
   }));
 
   return (

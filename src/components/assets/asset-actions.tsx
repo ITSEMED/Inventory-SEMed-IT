@@ -20,12 +20,15 @@ type Dept = { id: number; name: string };
 export function AssetActions({
   assetId,
   status,
+  hasUser = false,
   departments,
   revalidatePaths,
   compact = false,
 }: {
   assetId: number;
   status: string;
+  /** อุปกรณ์ยังมีผู้ใช้งานอยู่ (assignedTo != null) — ใช้ล็อกปุ่ม "เบิกใหม่" จนกว่าจะคืน */
+  hasUser?: boolean;
   departments: Dept[];
   revalidatePaths: string[];
   compact?: boolean;
@@ -73,7 +76,14 @@ export function AssetActions({
             <Button variant="outline" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("return")}>
               <Undo2 className="h-3.5 w-3.5" /> คืน
             </Button>
-            <Button variant="outline" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("issue")} title="จ่ายให้ผู้ใช้คนใหม่">
+            <Button
+              variant="outline"
+              size={btnSize}
+              className="gap-1 text-xs"
+              onClick={() => setOpen("issue")}
+              disabled={hasUser}
+              title={hasUser ? "ต้องคืนอุปกรณ์ก่อนจึงเบิกใหม่ได้" : "จ่ายให้ผู้ใช้คนใหม่"}
+            >
               <RotateCcw className="h-3.5 w-3.5" /> เบิกใหม่
             </Button>
             <Button variant="ghost" size={btnSize} className="gap-1 text-xs text-muted-foreground hover:text-destructive" onClick={() => setOpen("lost")}>

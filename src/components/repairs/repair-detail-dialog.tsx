@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { LucideIcon } from "lucide-react";
-import { FileText, Paperclip, X, Loader2, ScrollText, ClipboardList, Truck, Wrench, PackageCheck, Ban, Store, Stethoscope, Receipt, ShieldCheck, User2, Hash } from "lucide-react";
+import { FileText, Paperclip, X, Loader2, ScrollText, ClipboardList, Truck, Wrench, PackageCheck, Ban, Store, Stethoscope, Receipt, ShieldCheck, User2, Hash, UserRound, Network } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { uploadRepairAttachment, removeRepairAttachment } from "@/lib/actions/me
 export type RepairTicketFull = {
   id: number; ticketNo: string; type: string; status: string;
   assetId: string; assetName: string;
+  assignedUser: string | null; serialNo: string | null; ipAddress: string | null;
   vendorName: string | null; symptom: string | null; resolution: string | null;
   cost: number | null; claimRef: string | null;
   sentDate: string | null; expectedReturn: string | null; returnedDate: string | null;
@@ -157,6 +158,19 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
               <span className="mx-1.5 text-muted-foreground">·</span>
               <span className="text-muted-foreground">{ticket.assetName}</span>
             </p>
+            {(ticket.assignedUser || ticket.serialNo || ticket.ipAddress) && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                {ticket.assignedUser && (
+                  <span className="inline-flex items-center gap-1"><UserRound className="h-3 w-3" aria-hidden="true" /> {ticket.assignedUser}</span>
+                )}
+                {ticket.serialNo && (
+                  <span className="inline-flex items-center gap-1"><Hash className="h-3 w-3" aria-hidden="true" /> SN: <span className="font-mono text-foreground/80">{ticket.serialNo}</span></span>
+                )}
+                {ticket.ipAddress && (
+                  <span className="inline-flex items-center gap-1"><Network className="h-3 w-3" aria-hidden="true" /> <span className="font-mono text-foreground/80">{ticket.ipAddress}</span></span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="space-y-4 p-6 pt-4">

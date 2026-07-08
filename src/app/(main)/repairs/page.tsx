@@ -24,7 +24,14 @@ const STATUS_BADGE: Record<string, { label: string; variant: "active" | "spare" 
 export default async function RepairsPage() {
   const tickets = await prisma.repairTicket.findMany({
     include: {
-      asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } },
+      asset: {
+        select: {
+          assetId: true, deviceName: true, brand: true, serialNo: true,
+          category: { select: { nameTh: true } },
+          assignedEmployee: { select: { fullName: true } },
+          networkDetails: { select: { ipAddress: true } },
+        },
+      },
       attachments: true,
     },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
@@ -91,6 +98,8 @@ export default async function RepairsPage() {
   const fullMap = new Map<number, RepairTicketFull>(tickets.map((t) => [t.id, {
     id: t.id, ticketNo: t.ticketNo, type: t.type, status: t.status,
     assetId: t.asset.assetId, assetName: t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh,
+    assignedUser: t.asset.assignedEmployee?.fullName ?? null,
+    serialNo: t.asset.serialNo, ipAddress: t.asset.networkDetails?.ipAddress ?? null,
     vendorName: t.vendorName, symptom: t.symptom, resolution: t.resolution,
     cost: t.cost ? Number(t.cost) : null, claimRef: t.claimRef,
     sentDate: t.sentDate?.toISOString() ?? null, expectedReturn: t.expectedReturn?.toISOString() ?? null, returnedDate: t.returnedDate?.toISOString() ?? null,
