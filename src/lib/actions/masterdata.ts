@@ -46,7 +46,7 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
 }
 
 export async function createEmployee(input: {
-  fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null;
+  fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; phone?: string | null; jobTitle?: string | null;
 }): Promise<ActionResult> {
   try {
     await requireStaff();
@@ -57,6 +57,8 @@ export async function createEmployee(input: {
         employeeCode: input.employeeCode?.trim() || null,
         email: input.email?.trim() || null,
         departmentId: input.departmentId ?? null,
+        phone: input.phone?.trim() || null,
+        jobTitle: input.jobTitle?.trim() || null,
       },
     });
     revalidatePath("/settings/employees");
@@ -65,7 +67,7 @@ export async function createEmployee(input: {
 }
 
 export async function updateEmployee(input: {
-  id: number; fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; isActive?: boolean;
+  id: number; fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; isActive?: boolean; phone?: string | null; jobTitle?: string | null;
 }): Promise<ActionResult> {
   try {
     await requireStaff();
@@ -76,12 +78,33 @@ export async function updateEmployee(input: {
         employeeCode: input.employeeCode?.trim() || null,
         email: input.email?.trim() || null,
         departmentId: input.departmentId ?? null,
+        ...(input.phone !== undefined ? { phone: input.phone?.trim() || null } : {}),
+        ...(input.jobTitle !== undefined ? { jobTitle: input.jobTitle?.trim() || null } : {}),
         ...(input.isActive != null ? { isActive: input.isActive } : {}),
       },
     });
     revalidatePath("/settings/employees");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** ประวัติเบิก-จ่ายของพนักงาน (สำหรับ drawer โปรไฟล์) */
+export async function getEmployeeHistory(employeeId: number): Promise<{ action: string; item: string; date: string }[]> {
+  try {
+    await requireStaff();
+    const moves = await prisma.assetMovement.findMany({
+      where: { OR: [{ toEmployeeId: employeeId }, { fromEmployeeId: employeeId }] },
+      include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
+      orderBy: [{ movementDate: "desc" }, { id: "desc" }],
+      take: 40,
+    });
+    const LABEL: Record<string, string> = { assign: "เบิก", return: "คืน", receive: "รับเข้า", transfer: "โอนย้าย", lost: "สูญหาย", repair_out: "ส่งซ่อม", repair_in: "รับจากซ่อม", retire: "ปลดระวาง" };
+    return moves.map((m) => ({
+      action: LABEL[m.movementType] ?? m.movementType,
+      item: [m.asset.assetId, m.asset.deviceName ?? m.asset.brand].filter(Boolean).join(" · "),
+      date: m.movementDate ? new Date(m.movementDate).toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric" }) : "",
+    }));
+  } catch { return []; }
 }
 
 export async function setEmployeeActive(id: number, isActive: boolean): Promise<ActionResult> {

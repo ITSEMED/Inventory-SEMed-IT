@@ -1,11 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { Building2, Network, Layers } from "lucide-react";
 import { FloorPlanViewer } from "./floorplan-viewer";
 import { TopologyBoard } from "./topology-board";
 import type { BuildingDTO } from "./page";
 import type { PlaceAsset } from "./page";
+
+// WebGL 3D campus — โหลดฝั่ง client เท่านั้น (three.js)
+const Campus3DMap = dynamic(() => import("@/components/network/campus-3d/campus-3d-map"), {
+  ssr: false,
+  loading: () => <div className="flex min-h-[60vh] items-center justify-center bg-[#04140d] text-sm text-slate-500">กำลังโหลดฉาก 3 มิติ…</div>,
+});
 
 export function FloorPlanWorkspace({
   buildings, pickable, canEdit,
@@ -50,7 +57,11 @@ export function FloorPlanWorkspace({
       </div>
 
       {view === "topology" ? (
-        <TopologyBoard buildings={buildings} onOpen={(id) => setView(id)} />
+        <Campus3DMap
+          buildings={buildings}
+          onEdit2D={(siteId) => setView(siteId)}
+          fallback={<TopologyBoard buildings={buildings} onOpen={(id) => setView(id)} />}
+        />
       ) : active && active.floors.length > 0 ? (
         <FloorPlanViewer key={active.siteId} floors={active.floors} pickable={pickable} canEdit={canEdit} />
       ) : (

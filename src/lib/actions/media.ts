@@ -92,6 +92,26 @@ export async function uploadUserPhoto(userId: number, formData: FormData): Promi
   }
 }
 
+export async function uploadEmployeePhoto(employeeId: number, formData: FormData): Promise<ActionResult> {
+  try {
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
+    if (file.size > 5 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 5MB" };
+
+    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { photoPath: true } });
+    const path = `employees/${employeeId}/photo-${Date.now()}.${extFor(file)}`;
+    await uploadObject(path, file);
+    if (emp.photoPath && emp.photoPath !== path) await removeObjects([emp.photoPath]).catch(() => {});
+    await prisma.employee.update({ where: { id: employeeId }, data: { photoPath: path } });
+
+    revalidatePath("/settings/employees");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 export async function removeUserPhoto(userId: number): Promise<ActionResult> {
   try {
     const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true } });
