@@ -199,9 +199,9 @@ export function LogsView({ logs, nowMs }: { logs: LogRow[]; nowMs: number }) {
                 </button>
               ))}
               <div className="flex items-center gap-1">
-                <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPreset("custom"); }} className={cn(selCls, "px-2")} />
+                <input type="date" aria-label="ตั้งแต่วันที่" value={from} onChange={(e) => { setFrom(e.target.value); setPreset("custom"); }} className={cn(selCls, "px-2")} />
                 <span className="text-xs text-muted-foreground">–</span>
-                <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPreset("custom"); }} className={cn(selCls, "px-2")} />
+                <input type="date" aria-label="ถึงวันที่" value={to} onChange={(e) => { setTo(e.target.value); setPreset("custom"); }} className={cn(selCls, "px-2")} />
               </div>
             </div>
           </div>
@@ -209,7 +209,7 @@ export function LogsView({ logs, nowMs }: { logs: LogRow[]; nowMs: number }) {
           {/* การกระทำ */}
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-medium text-muted-foreground">การกระทำ</span>
-            <select value={action} onChange={(e) => setAction(e.target.value)} className={selCls}>
+            <select aria-label="กรองตามการกระทำ" value={action} onChange={(e) => setAction(e.target.value)} className={selCls}>
               <option value="all">ทั้งหมด</option>
               <option value="create">เพิ่ม</option>
               <option value="update">แก้ไข</option>
@@ -220,7 +220,7 @@ export function LogsView({ logs, nowMs }: { logs: LogRow[]; nowMs: number }) {
           {/* ประเภท */}
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-medium text-muted-foreground">ประเภท</span>
-            <select value={entity} onChange={(e) => setEntity(e.target.value)} className={selCls}>
+            <select aria-label="กรองตามประเภท" value={entity} onChange={(e) => setEntity(e.target.value)} className={selCls}>
               <option value="all">ทั้งหมด</option>
               {entityOptions.map((e) => <option key={e} value={e}>{entityMeta(e).label}</option>)}
             </select>

@@ -114,7 +114,7 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
         <div className="mx-2 flex flex-wrap gap-1">
           {buildings.map((bd) => (
             <button key={bd.siteId} onClick={() => { setSiteId(bd.siteId); setFloorId(bd.floors[0]?.id ?? null); setSelRoom(null); }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${bd.siteId === siteId ? "bg-primary/20 text-primary ring-1 ring-primary/40" : "bg-slate-800/60 text-slate-300 hover:bg-slate-700/60"}`}>
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${bd.siteId === siteId ? "bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-400/50" : "bg-slate-800/60 text-slate-300 hover:bg-slate-700/60"}`}>
               {bd.name}
             </button>
           ))}
@@ -137,8 +137,8 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
             <div className="space-y-1">
               {b.floors.map((f) => (
                 <button key={f.id} onClick={() => { setFloorId(f.id); setSelRoom(null); }}
-                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors ${f.id === floorId ? "bg-primary/15 text-primary ring-1 ring-primary/30" : "text-slate-300 hover:bg-slate-800/60"}`}>
-                  <span className="truncate">{f.name}</span>
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors ${f.id === floorId ? "bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-400/40" : "text-slate-300 hover:bg-slate-800/60"}`}>
+                  <span className="min-w-0 truncate">{f.name}</span>
                   <span className="shrink-0 text-[10px] text-slate-500">{f.roomsRaw.length} ห้อง</span>
                 </button>
               ))}
@@ -147,7 +147,7 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
             {floor && (
               <div className="mt-2 flex gap-1.5">
                 <button onClick={renameFloorPrompt} className="flex-1 rounded-md border border-slate-600/60 py-1 text-[11px] text-slate-300 hover:bg-slate-800/60">เปลี่ยนชื่อ</button>
-                <button onClick={removeFloor} className="rounded-md border border-red-500/40 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/10"><Trash2 className="h-3 w-3" /></button>
+                <button onClick={removeFloor} aria-label="ลบชั้นนี้" title="ลบชั้นนี้" className="rounded-md border border-red-500/40 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/10"><Trash2 className="h-3 w-3" /></button>
               </div>
             )}
           </div>
@@ -160,31 +160,50 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
           <p className="mb-2 flex items-center gap-1.5 text-[11px] text-slate-400"><MousePointer2 className="h-3.5 w-3.5" /> ลากเมาส์บนพื้นที่เพื่อวาดห้อง · คลิกห้องเพื่อเลือก/แก้ไข</p>
           {floor ? (
             <div className="mx-auto w-full max-w-3xl">
-              <div ref={boardRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
-                className="relative w-full touch-none select-none overflow-hidden rounded-xl border-2 border-cyan-400/40 bg-[#0a1626]"
-                style={{ aspectRatio: String(aspect), backgroundImage: "linear-gradient(#22d3ee14 1px,transparent 1px),linear-gradient(90deg,#22d3ee14 1px,transparent 1px)", backgroundSize: "5% 5%" }}>
-                {rooms.map((r) => {
-                  const c = colorOf(r);
-                  const sel = r.id === selRoom;
-                  return (
-                    <div key={r.id}
-                      onPointerDown={(e) => { e.stopPropagation(); setSelRoom(r.id); }}
-                      className="absolute cursor-pointer rounded-sm border text-center"
-                      style={{
-                        left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`,
-                        borderColor: c, borderWidth: sel ? 2.5 : 1.5, background: `${c}1f`,
-                        boxShadow: sel ? `0 0 0 2px ${c}80` : "none",
-                      }}>
-                      <span className="pointer-events-none absolute inset-0 flex items-center justify-center px-1 text-[10px] font-medium leading-tight" style={{ color: c }}>
-                        {r.label ?? ""}
+              {/* โต๊ะเขียนแบบ (blueprint table) */}
+              <div className="relative rounded-2xl bg-[#050d18] p-3 shadow-[0_0_44px_-14px_rgba(34,211,238,0.45)] ring-1 ring-cyan-400/20">
+                <div className="absolute left-4 top-4 z-10 rounded-md bg-cyan-400/10 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-cyan-200 ring-1 ring-cyan-400/30">
+                  {b.name} · {floor.name}
+                </div>
+                <div ref={boardRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
+                  className="relative w-full cursor-crosshair touch-none select-none overflow-hidden rounded-lg border-2 border-cyan-400/40 bg-[#0a1626]"
+                  style={{ aspectRatio: String(aspect), backgroundImage: "linear-gradient(#22d3ee14 1px,transparent 1px),linear-gradient(90deg,#22d3ee14 1px,transparent 1px)", backgroundSize: "5% 5%" }}>
+                  {/* มุมตัดเรืองแสง */}
+                  <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+                    {[["2%", "2%", 1, 1], ["98%", "2%", -1, 1], ["2%", "98%", 1, -1], ["98%", "98%", -1, -1]].map(([px, py, sx, sy], i) => (
+                      <g key={i} stroke="#38e1ff" strokeWidth="1.5" opacity="0.7">
+                        <line x1={px as string} y1={py as string} x2={`calc(${px} + ${(sx as number) * 16}px)`} y2={py as string} />
+                        <line x1={px as string} y1={py as string} x2={px as string} y2={`calc(${py} + ${(sy as number) * 16}px)`} />
+                      </g>
+                    ))}
+                  </svg>
+                  {rooms.map((r) => {
+                    const c = colorOf(r);
+                    const sel = r.id === selRoom;
+                    return (
+                      <div key={r.id}
+                        onPointerDown={(e) => { e.stopPropagation(); setSelRoom(r.id); }}
+                        className="absolute cursor-pointer rounded-sm border text-center transition-[filter,box-shadow] duration-150 hover:brightness-125"
+                        style={{
+                          left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`,
+                          borderColor: c, borderWidth: sel ? 2.5 : 1.5, background: `${c}1f`,
+                          boxShadow: sel ? `0 0 0 2px ${c}80, 0 0 18px -4px ${c}` : "none",
+                        }}>
+                        <span className="pointer-events-none absolute inset-0 flex items-center justify-center px-1 text-[10px] font-medium leading-tight" style={{ color: c }}>
+                          {r.label ?? ""}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {draft && (
+                    <div className="absolute rounded-sm border-2 border-dashed border-amber-400 bg-amber-400/10"
+                      style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%`, width: `${draft.w * 100}%`, height: `${draft.h * 100}%` }}>
+                      <span className="absolute -top-5 left-0 whitespace-nowrap rounded bg-amber-400/90 px-1.5 py-0.5 font-mono text-[9px] font-bold tabular-nums text-slate-900">
+                        {(draft.w * (b.buildingW || 26)).toFixed(1)}×{(draft.h * (b.buildingH || 15)).toFixed(1)} ม.
                       </span>
                     </div>
-                  );
-                })}
-                {draft && (
-                  <div className="absolute rounded-sm border-2 border-dashed border-amber-400 bg-amber-400/10"
-                    style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%`, width: `${draft.w * 100}%`, height: `${draft.h * 100}%` }} />
-                )}
+                  )}
+                </div>
               </div>
             </div>
           ) : (
@@ -218,16 +237,16 @@ function RoomRowEditor({ r, selected, onSelect, onChange, onDelete, pending }: {
   return (
     <div onClick={onSelect} className={`rounded-lg border p-2 ${selected ? "border-primary/50 bg-primary/[0.06]" : "border-slate-700/50 bg-slate-800/30"}`}>
       <div className="flex items-center gap-1.5">
-        <input value={label} onChange={(e) => setLabel(e.target.value)} onBlur={() => label !== (r.label ?? "") && onChange({ label })}
+        <input value={label} aria-label="ชื่อห้อง" onChange={(e) => setLabel(e.target.value)} onBlur={() => label !== (r.label ?? "") && onChange({ label })}
           onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-          className="h-7 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-2 text-xs text-slate-100 focus:border-primary/40 focus:outline-none" placeholder="ชื่อห้อง" />
-        <button onClick={onDelete} disabled={pending} className="rounded-md p-1 text-red-400 hover:bg-red-500/10 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
+          className="h-7 min-w-0 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-2 text-xs text-slate-100 focus:border-primary/40 focus:outline-none" placeholder="ชื่อห้อง" />
+        <button onClick={onDelete} disabled={pending} aria-label="ลบห้องนี้" title="ลบห้องนี้" className="rounded-md p-1 text-red-400 hover:bg-red-500/10 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
       </div>
       <div className="mt-1.5 flex gap-1.5">
-        <select value={r.kind ?? "room"} onChange={(e) => onChange({ kind: e.target.value })} className="h-7 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-[11px] text-slate-200">
+        <select value={r.kind ?? "room"} aria-label="ชนิดห้อง" onChange={(e) => onChange({ kind: e.target.value })} className="h-7 min-w-0 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-[11px] text-slate-200">
           {KINDS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
         </select>
-        <select value={r.accent ?? ""} onChange={(e) => onChange({ accent: e.target.value })} className="h-7 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-[11px] text-slate-200">
+        <select value={r.accent ?? ""} aria-label="สีห้อง" onChange={(e) => onChange({ accent: e.target.value })} className="h-7 min-w-0 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-[11px] text-slate-200">
           {ACCENTS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
         </select>
       </div>
