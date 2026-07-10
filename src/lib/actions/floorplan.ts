@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "./_session";
+import { requireStaff, getOperator } from "./_session";
+import { logAudit } from "./audit";
 
 type ActionResult = { success: boolean; error?: string; id?: number };
 
@@ -71,6 +73,161 @@ export async function removePlacement(id: number): Promise<ActionResult> {
   try {
     await requireStaff();
     await prisma.devicePlacement.delete({ where: { id } });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  จัดการชั้น (Floor) + ห้อง/ผนัง (FloorRoom) + รูปทรงอาคาร — วาดผังเอง
+// ═══════════════════════════════════════════════════════════════════
+
+export type RoomInput = {
+  x: number; y: number; w: number; h: number;
+  label?: string | null; kind?: string | null; accent?: string | null;
+};
+
+/** เพิ่มชั้นใหม่ให้อาคาร (auto floorNo ถัดไป) */
+export async function createFloor(siteId: number, name?: string | null): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    const last = await prisma.floorPlan.findFirst({ where: { siteId }, orderBy: { floorNo: "desc" }, select: { floorNo: true } });
+    const floorNo = (last?.floorNo ?? 0) + 1;
+    const row = await prisma.floorPlan.create({
+      data: { siteId, floorNo, name: name?.trim() || `ชั้น ${floorNo}`, imageUrl: "", imageW: 0, imageH: 0 },
+    });
+    await logAudit({ entity: "floorplan", entityId: row.id, entityRef: `ชั้น ${floorNo}`, action: "create", byEmail: email, summary: `เพิ่มชั้น ${floorNo}` });
+    revalidatePath("/network/floorplan");
+    return { success: true, id: row.id };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** เปลี่ยนชื่อชั้น */
+export async function updateFloor(id: number, name: string): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    await prisma.floorPlan.update({ where: { id }, data: { name: name.trim() || "ชั้น" } });
+    await logAudit({ entity: "floorplan", entityId: id, action: "update", byEmail: email, summary: `เปลี่ยนชื่อชั้นเป็น "${name.trim()}"` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ลบชั้น (ลบห้อง + หมุด cascade) */
+export async function deleteFloor(id: number): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    const fp = await prisma.floorPlan.findUnique({ where: { id }, select: { name: true } });
+    await prisma.floorPlan.delete({ where: { id } });
+    await logAudit({ entity: "floorplan", entityId: id, entityRef: fp?.name, action: "delete", byEmail: email, summary: `ลบชั้น ${fp?.name ?? id}` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** วาดห้อง/ผนังใหม่ (สี่เหลี่ยม normalized 0..1) */
+export async function createRoom(floorPlanId: number, r: RoomInput): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    const last = await prisma.floorRoom.findFirst({ where: { floorPlanId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
+    const row = await prisma.floorRoom.create({
+      data: {
+        floorPlanId,
+        x: clamp01(r.x), y: clamp01(r.y), w: clamp01(r.w), h: clamp01(r.h),
+        label: r.label?.trim() || null, kind: r.kind || null, accent: r.accent || null,
+        sortOrder: (last?.sortOrder ?? 0) + 1,
+      },
+    });
+    await logAudit({ entity: "floorplan", entityId: floorPlanId, action: "update", byEmail: email, summary: `วาดห้อง "${r.label ?? "-"}"` });
+    revalidatePath("/network/floorplan");
+    return { success: true, id: row.id };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** แก้ไขห้อง (ตำแหน่ง/ขนาด/ชื่อ/ชนิด/สี) */
+export async function updateRoom(id: number, r: Partial<RoomInput>): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    await prisma.floorRoom.update({
+      where: { id },
+      data: {
+        x: r.x !== undefined ? clamp01(r.x) : undefined,
+        y: r.y !== undefined ? clamp01(r.y) : undefined,
+        w: r.w !== undefined ? clamp01(r.w) : undefined,
+        h: r.h !== undefined ? clamp01(r.h) : undefined,
+        label: r.label !== undefined ? (r.label?.trim() || null) : undefined,
+        kind: r.kind !== undefined ? (r.kind || null) : undefined,
+        accent: r.accent !== undefined ? (r.accent || null) : undefined,
+      },
+    });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ลบห้อง */
+export async function deleteRoom(id: number): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    await prisma.floorRoom.delete({ where: { id } });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ตั้งเส้นรอบอาคารของชั้น (polygon normalized) — ส่ง null = สี่เหลี่ยมเต็ม */
+export async function setFloorOutline(floorPlanId: number, points: [number, number][] | null): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const clean = points && points.length >= 3
+      ? points.map(([x, y]) => [clamp01(x), clamp01(y)] as [number, number])
+      : null;
+    await prisma.floorPlan.update({
+      where: { id: floorPlanId },
+      data: { outline: clean === null ? Prisma.DbNull : (clean as unknown as Prisma.InputJsonValue) },
+    });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ตั้งค่ารูปทรง/ตำแหน่งอาคาร (กว้าง×ลึก, จำนวนชั้น, ตำแหน่งบนแผนผังรวม) */
+export async function updateBuildingShape(
+  siteId: number,
+  data: { buildingW?: number; buildingH?: number; campusX?: number; campusZ?: number; defaultFloors?: number },
+): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    await prisma.site.update({
+      where: { id: siteId },
+      data: {
+        buildingW: data.buildingW, buildingH: data.buildingH,
+        campusX: data.campusX, campusZ: data.campusZ,
+        defaultFloors: data.defaultFloors,
+      },
+    });
+    await logAudit({ entity: "site", entityId: siteId, action: "update", byEmail: email, summary: "ปรับรูปทรง/ตำแหน่งอาคาร (แผนผัง 3D)" });
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {

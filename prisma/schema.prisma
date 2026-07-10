@@ -139,6 +139,12 @@ model Site {
   address     String?
   latitude    Float?
   longitude   Float?
+  // ── รูปทรง/ตำแหน่งอาคารสำหรับแผนผัง 3D (แก้ไขได้เอง) ──
+  buildingW     Float?  @map("building_w")      // ความกว้างอาคาร (เมตร) — อัตราส่วนผัง (default 26)
+  buildingH     Float?  @map("building_h")      // ความลึกอาคาร (เมตร) (default 15)
+  campusX       Float?  @map("campus_x")        // ตำแหน่ง X บนแผนผังรวม (topology)
+  campusZ       Float?  @map("campus_z")        // ตำแหน่ง Z บนแผนผังรวม
+  defaultFloors Int?    @map("default_floors")  // จำนวนชั้น (ถ้ายังไม่มีแปลน)
   createdAt   DateTime     @default(now()) @map("created_at")
   departments Department[]
   assets      Asset[]
@@ -833,15 +839,37 @@ model FloorPlan {
   imageUrl   String   @map("image_url")         // /floorplans/115/floor-1.png
   imageW     Int      @map("image_w")           // px กว้างจริงของรูป
   imageH     Int      @map("image_h")           // px สูงจริงของรูป
-  labelOverrides Json? @map("label_overrides")  // แก้ชื่อห้อง: { "<roomIndex>": "ชื่อใหม่" }
+  labelOverrides Json? @map("label_overrides")  // แก้ชื่อห้อง (legacy — index-based override)
+  outline    Json?                              // เส้นรอบอาคารของชั้น: [[x,y],...] normalized 0..1 (null = สี่เหลี่ยมเต็ม)
   createdAt  DateTime @default(now()) @map("created_at")
 
   site       Site              @relation(fields: [siteId], references: [id], onDelete: Cascade)
   placements DevicePlacement[]
+  rooms      FloorRoom[]
 
   @@unique([siteId, floorNo])
   @@index([siteId])
   @@map("floor_plans")
+}
+
+// ── ห้อง/ผนัง ที่ผู้ใช้วาดเอง (สี่เหลี่ยม normalized 0..1) ───────────
+model FloorRoom {
+  id          Int      @id @default(autoincrement())
+  floorPlanId Int      @map("floor_plan_id")
+  x           Float                              // มุมซ้ายบน (0..1 ของความกว้างอาคาร)
+  y           Float
+  w           Float                              // ความกว้าง (สัดส่วน 0..1)
+  h           Float
+  label       String?  @db.VarChar(60)
+  kind        String?  @db.VarChar(20)           // room | stair | lift | open | void | label
+  accent      String?  @db.VarChar(20)           // server | it | cctv | control | meeting | net
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  floorPlan   FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
+
+  @@index([floorPlanId])
+  @@map("floor_rooms")
 }
 
 // ── หมุดอุปกรณ์บนแปลน (โยงกับ asset จริง) ───────────────────────

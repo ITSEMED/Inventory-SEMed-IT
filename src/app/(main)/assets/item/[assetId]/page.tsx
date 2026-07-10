@@ -17,6 +17,8 @@ import { InspectionPanel } from "@/components/assets/inspection-panel";
 import { UpsBatteryHistory } from "@/components/assets/ups-battery-history";
 import { ComponentBom, type ComponentRow } from "@/components/assets/component-bom";
 import { DeleteRepairHistoryButton } from "@/components/repairs/delete-history-button";
+import { RepairActions } from "@/components/repairs/repair-actions";
+import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
 import { getSignedUrl, getSignedUrls } from "@/lib/media";
 import { formatDate, formatCurrency } from "@/lib/utils";
 
@@ -55,7 +57,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         parentAsset: { include: { category: true } },
         linkedChildren: { include: { category: true }, orderBy: { assetId: "asc" } },
         inspections: { orderBy: { fiscalYear: "desc" } },
-        repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "desc" } },
+        repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "desc" }, include: { attachments: true } },
         upsBatteryReplacements: {
           orderBy: { replacedDate: "desc" },
           include: { vendor: true, performer: true },
@@ -93,6 +95,26 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     })),
   })) as unknown as MovementItem[];
   const spec = asset.computerSpecs;
+
+  // ── ข้อมูลใบซ่อมแบบเต็ม (สำหรับปุ่มรับคืน/ดูรายละเอียด/ลบ ในหน้าอุปกรณ์) ──
+  const repairAttachPaths = asset.repairTickets.flatMap((t) => t.attachments.map((a) => a.filePath));
+  const repairSigned = await getSignedUrls(repairAttachPaths);
+  const repairFull = new Map<number, RepairTicketFull>(asset.repairTickets.map((t) => [t.id, {
+    id: t.id, ticketNo: t.ticketNo, type: t.type, status: t.status,
+    assetId: asset.assetId, assetName: asset.deviceName ?? asset.brand ?? asset.category.nameTh,
+    assignedUser: asset.assignedEmployee?.fullName ?? null,
+    serialNo: asset.serialNo, ipAddress: asset.networkDetails?.ipAddress ?? null,
+    vendorName: t.vendorName, symptom: t.symptom, resolution: t.resolution,
+    cost: t.cost ? Number(t.cost) : null, claimRef: t.claimRef,
+    sentDate: t.sentDate?.toISOString() ?? null, expectedReturn: t.expectedReturn?.toISOString() ?? null, returnedDate: t.returnedDate?.toISOString() ?? null,
+    technicianName: t.technicianName, createdByEmail: t.createdByEmail, createdAt: t.createdAt.toISOString(),
+    attachments: t.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: repairSigned[a.filePath] ?? null })),
+  }]));
+  const receiverNames = Array.from(new Set([
+    ...employees.map((e) => e.fullName),
+    ...asset.repairTickets.map((t) => t.receivedBy).filter((v): v is string => !!v),
+    ...asset.repairTickets.map((t) => t.technicianName).filter((v): v is string => !!v),
+  ])).sort();
 
   // ── ผู้เคยใช้งาน (past users) — สรุปช่วงการถือครองจาก movements ──
   // movements เรียง desc อยู่แล้ว → กลับเป็น asc เพื่อไล่ timeline
@@ -352,22 +374,32 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <p className="text-[11px] text-muted-foreground">ยังไม่มีประวัติซ่อม</p>
             ) : (
               <div className="space-y-2">
-                {asset.repairTickets.map((t) => (
-                  <div key={t.id} className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-2 text-xs">
+                {asset.repairTickets.map((t) => {
+                  const active = t.status === "open" || t.status === "in_progress";
+                  return (
+                  <div key={t.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border px-3 py-2 text-xs">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="font-mono text-primary">{t.ticketNo}</span>
                         <span className={`rounded px-1.5 py-0.5 text-[10px] ${t.type === "claim" ? "bg-sky-500/15 text-sky-500" : "bg-muted text-muted-foreground"}`}>{t.type === "claim" ? "เคลม" : "ซ่อม"}</span>
                         <span className="text-muted-foreground">{t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt)}</span>
+                        {active && <span className="rounded px-1.5 py-0.5 text-[10px] bg-amber-500/15 text-amber-600 dark:text-amber-400">รอรับคืน</span>}
                       </div>
                       <p className="mt-0.5 truncate text-muted-foreground">{[t.symptom, t.vendorName].filter(Boolean).join(" · ") || "-"}</p>
                     </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-muted-foreground">{t.status === "returned" ? "คืนแล้ว" : t.status === "in_progress" ? "กำลังซ่อม" : t.status === "open" ? "รอส่ง" : t.status}</p>
-                      {t.cost != null && <p className="tabular-nums text-foreground">{formatCurrency(Number(t.cost))}</p>}
+                    <div className="flex shrink-0 items-center gap-2">
+                      <div className="text-right">
+                        <p className="text-muted-foreground">{t.status === "returned" ? "คืนแล้ว" : t.status === "in_progress" ? "กำลังซ่อม" : t.status === "open" ? "รอส่ง" : t.status}</p>
+                        {t.cost != null && <p className="tabular-nums text-foreground">{formatCurrency(Number(t.cost))}</p>}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <RepairDetailDialog ticket={repairFull.get(t.id)!} />
+                        {active && <RepairActions id={t.id} cost={t.cost != null ? Number(t.cost) : null} receiverNames={receiverNames} />}
+                      </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </Card>

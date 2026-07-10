@@ -58,22 +58,36 @@ export function toSceneBuildings(buildings: BuildingDTO[]): SceneBuilding[] {
   let fallbackX = -24;
   return buildings.map((b) => {
     const lay = LAYOUT[b.code];
-    const pos = lay?.pos ?? ([(fallbackX += 26) - 26, 0, 0] as [number, number, number]);
+    const pos: [number, number, number] =
+      b.campusX != null && b.campusZ != null
+        ? [b.campusX, 0, b.campusZ]
+        : lay?.pos ?? ([(fallbackX += 26) - 26, 0, 0] as [number, number, number]);
     const foot = lay?.foot ?? [{ w: 20, d: 12, x: 0, z: 0 }];
     const sub = lay?.sub ?? "10.0";
-    const floors = b.floors.length || lay?.defFloors || 4;
+    const floors = b.defaultFloors ?? (b.floors.length || lay?.defFloors || 4);
 
-    // ผังห้องต่อชั้น (มี geometry เฉพาะอาคาร 115) — normalize 0..1
-    const hasGeo = b.code === "115";
-    const floorRooms: NormRoom[][] = b.floors.map((f) =>
-      hasGeo
-        ? roomsForFloor(f.floorNo).map((r) => ({
-            x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h,
-            label: r.label, kind: r.kind, accent: r.accent ? ROOM_ACCENT[r.accent] : undefined,
-          }))
-        : []
-    );
-    const outline: [number, number][] = hasGeo ? OUTLINE.map(([x, y]) => [x / BUILDING.w, y / BUILDING.h]) : [];
+    // ผังห้องต่อชั้น — ใช้ห้องที่วาดเอง (DB) ถ้ามี ไม่งั้น fallback ผัง hardcode ของ 115
+    const floorRooms: NormRoom[][] = b.floors.map((f) => {
+      if (f.rooms.length > 0) {
+        return f.rooms.map((r) => ({
+          x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h,
+          label: r.label, kind: r.kind, accent: r.accent ? ROOM_ACCENT[r.accent] : undefined,
+        }));
+      }
+      if (b.code === "115") {
+        return roomsForFloor(f.floorNo).map((r) => ({
+          x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h,
+          label: r.label, kind: r.kind, accent: r.accent ? ROOM_ACCENT[r.accent] : undefined,
+        }));
+      }
+      return [];
+    });
+    const anyGeo = floorRooms.some((fr) => fr.length > 0);
+    const outline: [number, number][] = anyGeo
+      ? (b.code === "115"
+          ? OUTLINE.map(([x, y]) => [x / BUILDING.w, y / BUILDING.h])
+          : ([[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][]))
+      : [];
 
     const devices: SceneDevice[] = [];
     b.floors.forEach((f, fi) => {

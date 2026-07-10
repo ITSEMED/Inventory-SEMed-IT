@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { Building2, Network, Layers } from "lucide-react";
+import { Building2, Network, Layers, Pencil } from "lucide-react";
 import { FloorPlanViewer } from "./floorplan-viewer";
+import { FloorEditor } from "./floor-editor";
 import { TopologyBoard } from "./topology-board";
 import type { BuildingDTO } from "./page";
 import type { PlaceAsset } from "./page";
@@ -27,6 +28,15 @@ export function FloorPlanWorkspace({
   );
 
   const active = typeof view === "number" ? buildings.find((b) => b.siteId === view) ?? null : null;
+  const [editing, setEditing] = useState(false);
+
+  if (editing) {
+    return (
+      <div className="flex min-h-[calc(100vh-8rem)] flex-col">
+        <FloorEditor buildings={buildings} onClose={() => setEditing(false)} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col">
@@ -46,9 +56,17 @@ export function FloorPlanWorkspace({
             {b.floors.length === 0 && <span className="text-[10px] text-amber-400/80">ยังไม่มีแปลน</span>}
           </button>
         ))}
+        {canEdit && (
+          <button
+            onClick={() => setEditing(true)}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-100 transition-colors hover:bg-amber-400/25"
+          >
+            <Pencil className="h-3.5 w-3.5" /> แก้ไขผัง / วาดเอง
+          </button>
+        )}
         <button
           onClick={() => setView("topology")}
-          className={`ml-auto inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+          className={`${canEdit ? "" : "ml-auto"} inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
             view === "topology" ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-100" : "border-slate-700/60 bg-slate-800/50 text-slate-300 hover:bg-slate-700/50"
           }`}
         >
@@ -69,9 +87,13 @@ export function FloorPlanWorkspace({
           <Layers className="h-12 w-12 text-slate-700" />
           <p className="text-sm text-slate-400">อาคาร <b className="text-slate-200">{active?.name}</b> ยังไม่มีแปลนในระบบ</p>
           <p className="max-w-md text-xs text-slate-500">
-            แปลนเวกเตอร์ตอนนี้มีของอาคาร 115 · เมื่อมีแปลนอาคารนี้ ผมเพิ่มให้เหมือนกันได้เลย
-            (โครงสร้างรองรับหลายอาคารแล้ว) — ระหว่างนี้ดูภาพรวมได้ที่ “แผนผังรวม”
+            วาดผังอาคารนี้เองได้เลย — เพิ่มชั้น แล้วลากเมาส์วาดห้อง/ผนัง บันทึกลงระบบอัตโนมัติ
           </p>
+          {canEdit && (
+            <button onClick={() => setEditing(true)} className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-400/25">
+              <Pencil className="h-3.5 w-3.5" /> เริ่มวาดผัง
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -48,9 +48,28 @@ export async function middleware(request: NextRequest) {
     return applyCookies(NextResponse.redirect(new URL("/login", request.url)));
   }
 
-  // ถ้า login แล้วแต่อยู่ที่ /login → redirect ไป /dashboard
+  // ถ้า login แล้วแต่อยู่ที่ /login → redirect ไป /dashboard (พร้อมรีเซ็ตนาฬิกา idle)
   if (user && request.nextUrl.pathname.startsWith("/login")) {
-    return applyCookies(NextResponse.redirect(new URL("/dashboard", request.url)));
+    const res = NextResponse.redirect(new URL("/dashboard", request.url));
+    res.cookies.set("last_activity", String(Date.now()), { path: "/", sameSite: "lax", maxAge: 60 * 60 });
+    return applyCookies(res);
+  }
+
+  // ── Idle timeout 5 นาที (backstop ฝั่ง server) ──
+  // client IdleLogout จะอัปเดต cookie last_activity ระหว่างมีการใช้งาน
+  if (user && !isPublicRoute && !request.nextUrl.pathname.startsWith("/login")) {
+    const IDLE_MS = 5 * 60 * 1000;
+    const la = request.cookies.get("last_activity")?.value;
+    const last = la ? parseInt(la, 10) : NaN;
+    const now = Date.now();
+    if (!Number.isNaN(last) && now - last > IDLE_MS) {
+      await supabase.auth.signOut();
+      const res = NextResponse.redirect(new URL("/login?timeout=1", request.url));
+      res.cookies.set("last_activity", "", { path: "/", maxAge: 0 });
+      return applyCookies(res);
+    }
+    // ต่ออายุ timestamp เมื่อมี navigation
+    pendingCookies.push({ name: "last_activity", value: String(now), options: { path: "/", sameSite: "lax", maxAge: 60 * 60 } });
   }
 
   return applyCookies(NextResponse.next({ request: { headers: requestHeaders } }));

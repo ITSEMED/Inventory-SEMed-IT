@@ -2,8 +2,10 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
+import { Card } from "@/components/ui/card";
 import { getOperator } from "@/lib/actions/_session";
 import { LogsView, type LogRow } from "@/components/logs/logs-view";
+import { Activity, Plus, Pencil, Trash2 } from "lucide-react";
 
 export default async function LogsPage() {
   const op = await getOperator();
@@ -24,11 +26,32 @@ export default async function LogsPage() {
     action: l.action, summary: l.summary, byEmail: l.byEmail, createdAt: l.createdAt.toISOString(),
   }));
 
+  const count = (a: string) => rows.filter((r) => r.action === a).length;
+  const stats = [
+    { label: "ทั้งหมด", value: rows.length, icon: Activity, cls: "text-primary bg-primary/10 border-primary/25" },
+    { label: "เพิ่ม", value: count("create"), icon: Plus, cls: "text-emerald-500 bg-emerald-500/10 border-emerald-500/25" },
+    { label: "แก้ไข", value: count("update"), icon: Pencil, cls: "text-amber-500 bg-amber-500/10 border-amber-500/25" },
+    { label: "ลบ", value: count("delete"), icon: Trash2, cls: "text-red-500 bg-red-500/10 border-red-500/25" },
+  ];
+
   return (
     <div className="flex flex-col">
       <TopBar title="บันทึกการใช้งาน (Log)" subtitle={`ประวัติการกระทำทั้งหมดบนระบบ · ${rows.length} รายการล่าสุด`} />
-      <div className="flex-1 p-6">
-        <LogsView logs={rows} />
+      <div className="flex-1 space-y-5 p-6">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {stats.map((s) => (
+            <Card key={s.label} className="surface-interactive flex items-center gap-3 p-5">
+              <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${s.cls}`}>
+                <s.icon className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{s.label}</p>
+                <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">{s.value.toLocaleString("th-TH")}</p>
+              </div>
+            </Card>
+          ))}
+        </div>
+        <LogsView logs={rows} nowMs={Date.now()} />
       </div>
     </div>
   );

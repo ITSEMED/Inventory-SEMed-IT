@@ -95,7 +95,7 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
               </Select>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="grid gap-1.5">
                 <Label>ยอดเริ่มต้น</Label>
                 <Input type="number" min={0} value={initialQty} onChange={(e) => setInitialQty(e.target.value)} />

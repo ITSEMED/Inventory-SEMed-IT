@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { getOperator } from "@/lib/actions/_session";
 import { FloorPlanWorkspace } from "./floorplan-workspace";
-import { roomsForFloor, type Room } from "./floor-config";
+import { roomsForFloor, BUILDING, type Room } from "./floor-config";
 
 const MAIN_SITE_CODES = ["115", "111", "123"];
 // หมวดอุปกรณ์ network/infra ที่วางบนแปลนได้: IP Phone, Access Control, Access Point, CCTV, Network
@@ -36,6 +36,14 @@ export type PlacementDTO = {
   asset: PlaceAsset;
 };
 
+export type RoomRow = {
+  id: number;
+  x: number; y: number; w: number; h: number; // normalized 0..1
+  label: string | null;
+  kind: string | null;
+  accent: string | null;
+};
+
 export type FloorDTO = {
   id: number;
   floorNo: number;
@@ -43,7 +51,8 @@ export type FloorDTO = {
   imageUrl: string;
   imageW: number;
   imageH: number;
-  rooms: Room[];
+  rooms: Room[];       // เมตร (สำหรับ renderer เดิม)
+  roomsRaw: RoomRow[]; // normalized (สำหรับ editor)
   placements: PlacementDTO[];
 };
 
@@ -81,6 +90,11 @@ export type BuildingDTO = {
   name: string;
   floors: FloorDTO[];
   counts: BuildingCounts;
+  buildingW: number;
+  buildingH: number;
+  campusX: number | null;
+  campusZ: number | null;
+  defaultFloors: number | null;
 };
 
 const include = {
@@ -101,7 +115,10 @@ async function getData() {
     include: {
       floorPlans: {
         orderBy: { floorNo: "asc" },
-        include: { placements: { orderBy: { id: "asc" }, include: { asset: { include } } } },
+        include: {
+          placements: { orderBy: { id: "asc" }, include: { asset: { include } } },
+          rooms: { orderBy: { sortOrder: "asc" } },
+        },
       },
     },
   });
@@ -132,15 +149,34 @@ async function getData() {
     for (const g of groupedStatus) {
       if (g.siteId === site.id && g.status === "active") counts.active += g._count._all;
     }
+    // ขนาดอาคาร (เมตร) — ใช้แปลง normalized → เมตร ให้ renderer เดิม
+    const bW = site.buildingW ?? BUILDING.w;
+    const bH = site.buildingH ?? BUILDING.h;
     const floors: FloorDTO[] = site.floorPlans.map((f) => {
-      const overrides = (f.labelOverrides as Record<string, string> | null) ?? {};
-      const rooms: Room[] = roomsForFloor(f.floorNo).map((r, i) => (overrides[String(i)] ? { ...r, label: overrides[String(i)] } : r));
+      const roomsRaw: RoomRow[] = f.rooms.map((r) => ({ id: r.id, x: r.x, y: r.y, w: r.w, h: r.h, label: r.label, kind: r.kind, accent: r.accent }));
+      let rooms: Room[];
+      if (roomsRaw.length > 0) {
+        // ห้องที่วาดเอง (normalized) → เมตร ตามระบบพิกัดของ renderer เดิม (BUILDING 26×15)
+        rooms = roomsRaw.map((r) => ({
+          x: r.x * BUILDING.w, y: r.y * BUILDING.h, w: r.w * BUILDING.w, h: r.h * BUILDING.h,
+          label: r.label ?? "", kind: (r.kind as Room["kind"]) ?? undefined, accent: (r.accent as Room["accent"]) ?? undefined,
+        }));
+      } else if (site.code === "115") {
+        // อาคาร 115 เดิม — ใช้ผัง hardcode + label override
+        const overrides = (f.labelOverrides as Record<string, string> | null) ?? {};
+        rooms = roomsForFloor(f.floorNo).map((r, i) => (overrides[String(i)] ? { ...r, label: overrides[String(i)] } : r));
+      } else {
+        rooms = [];
+      }
       return {
-        id: f.id, floorNo: f.floorNo, name: f.name, imageUrl: f.imageUrl, imageW: f.imageW, imageH: f.imageH, rooms,
+        id: f.id, floorNo: f.floorNo, name: f.name, imageUrl: f.imageUrl, imageW: f.imageW, imageH: f.imageH, rooms, roomsRaw,
         placements: f.placements.map((p) => ({ id: p.id, assetId: p.assetId, x: p.x, y: p.y, label: p.label, asset: toAsset(p.asset) })),
       };
     });
-    return { siteId: site.id, code: site.code, name: site.name, floors, counts };
+    return {
+      siteId: site.id, code: site.code, name: site.name, floors, counts,
+      buildingW: bW, buildingH: bH, campusX: site.campusX, campusZ: site.campusZ, defaultFloors: site.defaultFloors,
+    };
   });
 
   const pickRows = await prisma.asset.findMany({

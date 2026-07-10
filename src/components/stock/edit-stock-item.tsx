@@ -59,7 +59,7 @@ export function EditStockItem({ item }: { item: EditableStock }) {
             {field("ชื่อรายการ", "name")}
             <div className="grid grid-cols-2 gap-3">{field("ยี่ห้อ", "brand")}{field("รุ่น", "model")}</div>
             <div className="grid grid-cols-2 gap-3">{field("รหัส (SKU)", "sku")}{field("หน่วย", "unit")}</div>
-            <div className="grid grid-cols-3 gap-3">{field("จุดสั่งซื้อ", "reorderLevel", "number")}{field("ราคา/หน่วย", "unitPrice", "number")}{field("ที่จัดเก็บ", "location")}</div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{field("จุดสั่งซื้อ", "reorderLevel", "number")}{field("ราคา/หน่วย", "unitPrice", "number")}{field("ที่จัดเก็บ", "location")}</div>
             <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/20 p-3">
               <input type="checkbox" checked={f.canConvertToAsset} onChange={(e) => set("canConvertToAsset", e.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
               <span className="text-xs text-muted-foreground">แปลงเป็นทรัพย์สินได้ (เบิกใช้ในองค์กรแล้วกลายเป็น Asset เช่น แฟลชไดร์ฟ)</span>

@@ -37,7 +37,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
   const [assets, categories, issueByCat, stockIssues, repairAgg, repairCount] = await Promise.all([
     prisma.asset.findMany({ select: { purchasePrice: true, categoryId: true, dateAdded: true, status: true } }),
-    prisma.assetCategory.findMany({ select: { id: true, nameTh: true } }),
+    prisma.assetCategory.findMany({ select: { id: true, nameTh: true, code: true } }),
     prisma.assetMovement.groupBy({ by: ["assetId"], where: { movementType: "assign" }, _count: true }),
     prisma.stockTransaction.groupBy({ by: ["stockItemId"], where: { txnType: "issue" }, _sum: { quantity: true } }),
     prisma.repairTicket.aggregate({ where: { createdAt: { gte: range.from, lte: range.to } }, _sum: { cost: true } }),
@@ -45,6 +45,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   ]);
 
   const catName = new Map(categories.map((c) => [c.id, c.nameTh]));
+  const catCodeOf = new Map(categories.map((c) => [c.id, c.code]));
   const totalValue = assets.reduce((s, a) => s + (a.purchasePrice ? Number(a.purchasePrice) : 0), 0);
 
   // spend by category
@@ -113,7 +114,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       dateAdded: { not: null },
       status: { in: ["active", "spare"] },
     },
-    include: { category: true },
+    select: {
+      assetId: true, deviceName: true, brand: true, purchasePrice: true,
+      dateAdded: true, status: true, itemType: true, categoryId: true,
+    },
   });
 
   const depRows: DepreciationRow[] = [];
@@ -126,7 +130,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   for (const a of depAssets) {
     const price = Number(a.purchasePrice!);
     const date = a.dateAdded!;
-    const catCode = a.category.code;
+    const catCode = catCodeOf.get(a.categoryId) ?? "";
     const usefulLife = getUsefulLife(catCode, a.itemType);
     const result = calcNBV(price, date, usefulLife);
 
@@ -134,7 +138,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     if (result.status === "refresh") refreshCount++;
     if (result.status === "warn") warnCount++;
 
-    const catNameStr = a.category.nameTh;
+    const catNameStr = catName.get(a.categoryId) ?? "อื่นๆ";
     const prev = nbvByCategory.get(catNameStr) ?? { count: 0, nbv: 0 };
     nbvByCategory.set(catNameStr, { count: prev.count + 1, nbv: prev.nbv + result.nbv });
 
@@ -158,7 +162,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const forecastInput = depAssets.map((a) => ({
     purchasePrice: Number(a.purchasePrice!),
     dateAdded: a.dateAdded!,
-    categoryCode: a.category.code,
+    categoryCode: catCodeOf.get(a.categoryId) ?? "",
     itemType: a.itemType,
   }));
   const forecast = forecastBudget(forecastInput, 3);

@@ -55,7 +55,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
   const tickets = await prisma.repairTicket.findMany({
-    where: { createdAt: { gte: range.from, lte: range.to } },
+    where: { status: { not: "cancelled" }, createdAt: { gte: range.from, lte: range.to } },
     include: { asset: { include: { category: true, networkDetails: { select: { ipAddress: true } } } }, vendor: true },
     orderBy: { createdAt: "desc" },
   });

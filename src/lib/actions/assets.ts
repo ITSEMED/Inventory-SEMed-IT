@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireStaff } from "./_session";
-import { logAudit } from "./audit";
+import { logAudit, diffFields } from "./audit";
 import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId } from "@/lib/asset-id";
 
@@ -351,6 +351,11 @@ export async function updateAsset(input: {
     await requireStaff();
     const { email } = await getOperator();
     const d = input.data;
+    // อ่านค่าเดิมก่อนแก้ เพื่อทำ diff ลง audit
+    const before = await prisma.asset.findUnique({
+      where: { id: input.assetId },
+      include: { vendor: { select: { name: true } } },
+    });
     let vendorId: number | undefined;
     if (d.vendorName !== undefined) {
       if (d.vendorName) {
@@ -377,7 +382,23 @@ export async function updateAsset(input: {
         remark: d.remark,
       },
     });
-    await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: "แก้ไขข้อมูลอุปกรณ์" });
+    const changes = before ? diffFields(
+      {
+        deviceName: before.deviceName, brand: before.brand, series: before.series, serialNo: before.serialNo,
+        itemType: before.itemType, location: before.location,
+        dateAdded: before.dateAdded, warrantyEnd: before.warrantyEnd, warrantyAdvice: before.warrantyAdvice,
+        purchasePrice: before.purchasePrice != null ? Number(before.purchasePrice) : null,
+        vendorName: before.vendor?.name ?? null, status: before.status, remark: before.remark,
+      },
+      { ...d, dateAdded: d.dateAdded ? new Date(d.dateAdded) : d.dateAdded === "" ? null : undefined,
+        warrantyEnd: d.warrantyEnd ? new Date(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined },
+      {
+        deviceName: "ชื่ออุปกรณ์", brand: "ยี่ห้อ", series: "รุ่น", serialNo: "S/N", itemType: "ชนิด",
+        location: "ที่ตั้ง", dateAdded: "วันที่ได้มา", warrantyEnd: "หมดประกัน", warrantyAdvice: "หมายเหตุประกัน",
+        purchasePrice: "ราคา", vendorName: "ผู้ขาย", status: "สถานะ", remark: "หมายเหตุ",
+      },
+    ) : "";
+    await logAudit({ entity: "asset", entityId: input.assetId, entityRef: before?.assetId, action: "update", byEmail: email, summary: changes ? `แก้ไข: ${changes}` : "แก้ไขข้อมูลอุปกรณ์" });
     revalidate(input.revalidatePaths ?? []);
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };

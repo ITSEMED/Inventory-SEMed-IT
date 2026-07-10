@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireStaff } from "./_session";
-import { logAudit } from "./audit";
+import { logAudit, diffFields } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -79,6 +79,7 @@ export async function updateRepair(input: {
 }): Promise<ActionResult> {
   try {
     const { email } = await getOperator();
+    const before = await prisma.repairTicket.findUnique({ where: { id: input.id } });
     await prisma.repairTicket.update({
       where: { id: input.id },
       data: {
@@ -91,7 +92,14 @@ export async function updateRepair(input: {
         status: input.data.status,
       },
     });
-    await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email });
+    const d = input.data;
+    const changes = before ? diffFields(
+      { vendorName: before.vendorName, symptom: before.symptom, resolution: before.resolution,
+        cost: before.cost != null ? Number(before.cost) : null, claimRef: before.claimRef, status: before.status },
+      { ...d, cost: d.cost },
+      { vendorName: "ผู้ให้บริการ", symptom: "อาการ", resolution: "ผลซ่อม", cost: "ค่าซ่อม", claimRef: "เลขเคลม", status: "สถานะ" },
+    ) : "";
+    await logAudit({ entity: "repair", entityId: input.id, entityRef: before?.ticketNo, action: "update", byEmail: email, summary: changes ? `แก้ไขใบซ่อม: ${changes}` : "แก้ไขใบซ่อม" });
     revalidateRepairs();
     return { ok: true };
   } catch (e) {

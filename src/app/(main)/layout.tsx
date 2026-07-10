@@ -2,6 +2,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Toaster } from "sonner";
 import { getOperator } from "@/lib/actions/_session";
 import { getSignedUrl } from "@/lib/media";
+import { IdleLogout } from "@/components/layout/idle-logout";
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
   const { role, email, name, jobTitle, photoPath } = await getOperator();
@@ -20,8 +21,9 @@ export default async function MainLayout({ children }: { children: React.ReactNo
 
       <Sidebar role={role} email={email} name={name} jobTitle={jobTitle} photoUrl={photoUrl} />
       <div className="print-content relative z-10 flex flex-1 flex-col overflow-hidden md:ml-64">
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <main className="flex-1 overflow-y-auto overflow-x-hidden">{children}</main>
       </div>
+      <IdleLogout />
       <Toaster theme="system" position="top-right" richColors closeButton />
     </div>
   );

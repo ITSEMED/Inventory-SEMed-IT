@@ -22,7 +22,14 @@ export default function LoginPage() {
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [logoOk, setLogoOk] = useState(true);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("timeout") === "1") {
+      setNotice("เซสชันหมดเวลา (ไม่มีการใช้งานเกิน 5 นาที) กรุณาเข้าสู่ระบบใหม่");
+    }
+  }, []);
 
   const sceneRef = useRef<HTMLDivElement>(null);
   const interactiveRef = useRef(false);
@@ -180,6 +187,14 @@ export default function LoginPage() {
               ลืมรหัสผ่าน?
             </a>
           </div>
+
+          {/* Session-timeout notice */}
+          {notice && !error && (
+            <div className="err" role="status" aria-live="polite" style={{ background: "rgba(245,158,11,0.12)", borderColor: "rgba(245,158,11,0.4)", color: "#d97706" }}>
+              <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {notice}
+            </div>
+          )}
 
           {/* Error */}
           {error && (

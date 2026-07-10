@@ -1,7 +1,14 @@
 "use client";
 
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { formatDateTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import {
+  Plus, Pencil, Trash2, Package, Wrench, User, Boxes, Building2, MapPin,
+  AppWindow, Store, ArrowLeftRight, FileText, Filter, X, CalendarDays,
+} from "lucide-react";
 
 export type LogRow = {
   id: number;
@@ -14,42 +21,155 @@ export type LogRow = {
   createdAt: string;
 };
 
-const ACTION: Record<string, { label: string; cls: string }> = {
-  create: { label: "เพิ่ม", cls: "bg-emerald-500/15 text-emerald-500" },
-  update: { label: "แก้ไข", cls: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
-  delete: { label: "ลบ", cls: "bg-red-500/15 text-red-500" },
+const ACTION: Record<string, { label: string; cls: string; dot: string; icon: typeof Plus }> = {
+  create: { label: "เพิ่ม", cls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-emerald-500/25", dot: "bg-emerald-500", icon: Plus },
+  update: { label: "แก้ไข", cls: "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-amber-500/25", dot: "bg-amber-500", icon: Pencil },
+  delete: { label: "ลบ", cls: "bg-red-500/15 text-red-600 dark:text-red-400 ring-red-500/25", dot: "bg-red-500", icon: Trash2 },
 };
 
-const ENTITY: Record<string, string> = {
-  asset: "อุปกรณ์", stock_item: "คลังวัสดุ", stock: "คลังวัสดุ", repair: "งานซ่อม",
-  user: "ผู้ใช้งาน", employee: "พนักงาน", department: "แผนก", site: "สาขา",
-  software: "ซอฟต์แวร์", vendor: "ผู้ขาย", movement: "การเคลื่อนไหว",
+const ENTITY: Record<string, { label: string; icon: typeof Package }> = {
+  asset: { label: "อุปกรณ์", icon: Package },
+  stock_item: { label: "คลังวัสดุ", icon: Boxes },
+  stock: { label: "คลังวัสดุ", icon: Boxes },
+  repair: { label: "งานซ่อม", icon: Wrench },
+  user: { label: "ผู้ใช้งาน", icon: User },
+  employee: { label: "พนักงาน", icon: User },
+  department: { label: "แผนก", icon: Building2 },
+  site: { label: "สาขา", icon: MapPin },
+  software: { label: "ซอฟต์แวร์", icon: AppWindow },
+  vendor: { label: "ผู้ขาย", icon: Store },
+  movement: { label: "การเคลื่อนไหว", icon: ArrowLeftRight },
 };
-const entityLabel = (e: string) => ENTITY[e] ?? e;
+const entityMeta = (e: string) => ENTITY[e] ?? { label: e, icon: FileText };
 
-export function LogsView({ logs }: { logs: LogRow[] }) {
+function relativeTime(iso: string, now: number): string {
+  const diff = now - new Date(iso).getTime();
+  const s = Math.floor(diff / 1000);
+  if (s < 60) return "เมื่อสักครู่";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} นาทีที่แล้ว`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} ชั่วโมงที่แล้ว`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `${d} วันที่แล้ว`;
+  const mo = Math.floor(d / 30);
+  if (mo < 12) return `${mo} เดือนที่แล้ว`;
+  return `${Math.floor(mo / 12)} ปีที่แล้ว`;
+}
+
+/** yyyy-mm-dd ตามเวลาท้องถิ่น (สำหรับเทียบช่วงวันที่) */
+function localDay(iso: string): string {
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+type DatePreset = "all" | "today" | "7d" | "30d" | "custom";
+
+export function LogsView({ logs, nowMs }: { logs: LogRow[]; nowMs: number }) {
+  const [action, setAction] = useState<string>("all");
+  const [entity, setEntity] = useState<string>("all");
+  const [preset, setPreset] = useState<DatePreset>("all");
+  const [from, setFrom] = useState<string>("");
+  const [to, setTo] = useState<string>("");
+
+  // entity ที่มีจริงในข้อมูล → ตัวเลือก dropdown
+  const entityOptions = useMemo(() => {
+    const set = new Set(logs.map((l) => l.entity));
+    return Array.from(set).sort((a, b) => entityMeta(a).label.localeCompare(entityMeta(b).label, "th"));
+  }, [logs]);
+
+  // ช่วงวันที่ที่ใช้จริง (จาก preset หรือ custom)
+  const activeRange = useMemo(() => {
+    if (preset === "custom") return { from: from || null, to: to || null };
+    if (preset === "all") return { from: null, to: null };
+    const now = new Date(nowMs);
+    const end = localDay(now.toISOString());
+    if (preset === "today") return { from: end, to: end };
+    const days = preset === "7d" ? 6 : 29;
+    const start = new Date(nowMs - days * 86400000);
+    return { from: localDay(start.toISOString()), to: end };
+  }, [preset, from, to, nowMs]);
+
+  const filtered = useMemo(() => {
+    return logs.filter((l) => {
+      if (action !== "all" && l.action !== action) return false;
+      if (entity !== "all" && l.entity !== entity) return false;
+      if (activeRange.from || activeRange.to) {
+        const day = localDay(l.createdAt);
+        if (activeRange.from && day < activeRange.from) return false;
+        if (activeRange.to && day > activeRange.to) return false;
+      }
+      return true;
+    });
+  }, [logs, action, entity, activeRange]);
+
+  const hasFilter = action !== "all" || entity !== "all" || preset !== "all";
+  const clearAll = () => { setAction("all"); setEntity("all"); setPreset("all"); setFrom(""); setTo(""); };
+
+  const presets: { key: DatePreset; label: string }[] = [
+    { key: "all", label: "ทั้งหมด" },
+    { key: "today", label: "วันนี้" },
+    { key: "7d", label: "7 วัน" },
+    { key: "30d", label: "30 วัน" },
+  ];
+
   const columns: Column<LogRow>[] = [
     {
       key: "createdAt", label: "เวลา", sortable: true, fixed: true,
       sortValue: (r) => new Date(r.createdAt).getTime(),
       exportValue: (r) => formatDateTime(r.createdAt),
-      render: (r) => <span className="whitespace-nowrap text-[11px] text-muted-foreground">{formatDateTime(r.createdAt)}</span>,
+      render: (r) => (
+        <div className="whitespace-nowrap">
+          <p className="text-[11px] text-foreground">{formatDateTime(r.createdAt)}</p>
+          <p className="text-[10px] text-muted-foreground">{relativeTime(r.createdAt, nowMs)}</p>
+        </div>
+      ),
     },
     {
       key: "action", label: "การกระทำ", filterText: (r) => ACTION[r.action]?.label ?? r.action,
-      render: (r) => <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${ACTION[r.action]?.cls ?? "bg-muted text-muted-foreground"}`}>{ACTION[r.action]?.label ?? r.action}</span>,
+      render: (r) => {
+        const a = ACTION[r.action];
+        const Icon = a?.icon ?? FileText;
+        return (
+          <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset", a?.cls ?? "bg-muted text-muted-foreground ring-border")}>
+            <Icon className="h-3 w-3" /> {a?.label ?? r.action}
+          </span>
+        );
+      },
     },
     {
-      key: "entity", label: "ประเภท", filterText: (r) => entityLabel(r.entity),
-      render: (r) => <span className="text-xs text-foreground">{entityLabel(r.entity)}</span>,
+      key: "entity", label: "ประเภท", filterText: (r) => entityMeta(r.entity).label,
+      render: (r) => {
+        const m = entityMeta(r.entity);
+        const Icon = m.icon;
+        return (
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-2 py-0.5 text-[11px] text-foreground">
+            <Icon className="h-3.5 w-3.5 text-muted-foreground" /> {m.label}
+          </span>
+        );
+      },
     },
     {
       key: "summary", label: "รายละเอียด", filterText: (r) => r.summary ?? "",
+      className: "max-w-md",
       render: (r) => <span className="text-xs text-foreground">{r.summary ?? "-"}</span>,
     },
     {
       key: "entityRef", label: "อ้างอิง", filterText: (r) => r.entityRef ?? "",
-      render: (r) => <span className="font-mono text-[11px] text-primary">{r.entityRef ?? "-"}</span>,
+      render: (r) => {
+        if (!r.entityRef) return <span className="text-[11px] text-muted-foreground">-</span>;
+        if (r.entity === "asset") {
+          return (
+            <Link href={`/assets/item/${r.entityRef}`} className="font-mono text-[11px] text-primary underline-offset-2 hover:underline" onClick={(e) => e.stopPropagation()}>
+              {r.entityRef}
+            </Link>
+          );
+        }
+        return <span className="font-mono text-[11px] text-primary">{r.entityRef}</span>;
+      },
     },
     {
       key: "byEmail", label: "ผู้ใช้", sortable: true, sortValue: (r) => r.byEmail ?? "", filterText: (r) => r.byEmail ?? "",
@@ -57,27 +177,79 @@ export function LogsView({ logs }: { logs: LogRow[] }) {
     },
   ];
 
-  const counts = (a: string) => logs.filter((l) => l.action === a).length;
-  const statusFilters = [
-    { key: "all", label: "ทั้งหมด", count: logs.length },
-    { key: "create", label: "เพิ่ม", count: counts("create") },
-    { key: "update", label: "แก้ไข", count: counts("update") },
-    { key: "delete", label: "ลบ", count: counts("delete") },
-  ];
+  const selCls = "h-9 rounded-xl border border-border bg-card/50 px-3 text-xs text-foreground backdrop-blur-sm transition-all focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15";
 
   return (
-    <DataTable
-      data={logs}
-      columns={columns}
-      getRowKey={(r) => r.id}
-      tableId="audit-logs"
-      exportName="audit-logs"
-      searchText={(r) => [r.summary, r.entityRef, r.byEmail, entityLabel(r.entity)].filter(Boolean).join(" ")}
-      searchPlaceholder="ค้นหารายละเอียด, อ้างอิง, ผู้ใช้..."
-      statusOf={(r) => r.action}
-      statusFilters={statusFilters}
-      perPage={30}
-      emptyText="ยังไม่มีบันทึกการใช้งาน"
-    />
+    <div className="space-y-4">
+      {/* แถบตัวกรอง */}
+      <div className="rounded-2xl border border-border bg-card/40 p-4 backdrop-blur-sm">
+        <div className="flex flex-wrap items-end gap-4">
+          {/* ช่วงวันที่ */}
+          <div className="flex flex-col gap-1.5">
+            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" /> ช่วงเวลา</span>
+            <div className="flex items-center gap-1.5">
+              {presets.map((p) => (
+                <button
+                  key={p.key}
+                  onClick={() => setPreset(p.key)}
+                  className={cn("rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all",
+                    preset === p.key ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-card/50 text-muted-foreground hover:text-foreground")}
+                >
+                  {p.label}
+                </button>
+              ))}
+              <div className="flex items-center gap-1">
+                <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPreset("custom"); }} className={cn(selCls, "px-2")} />
+                <span className="text-xs text-muted-foreground">–</span>
+                <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPreset("custom"); }} className={cn(selCls, "px-2")} />
+              </div>
+            </div>
+          </div>
+
+          {/* การกระทำ */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium text-muted-foreground">การกระทำ</span>
+            <select value={action} onChange={(e) => setAction(e.target.value)} className={selCls}>
+              <option value="all">ทั้งหมด</option>
+              <option value="create">เพิ่ม</option>
+              <option value="update">แก้ไข</option>
+              <option value="delete">ลบ</option>
+            </select>
+          </div>
+
+          {/* ประเภท */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium text-muted-foreground">ประเภท</span>
+            <select value={entity} onChange={(e) => setEntity(e.target.value)} className={selCls}>
+              <option value="all">ทั้งหมด</option>
+              {entityOptions.map((e) => <option key={e} value={e}>{entityMeta(e).label}</option>)}
+            </select>
+          </div>
+
+          <div className="ml-auto flex items-center gap-3">
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Filter className="h-3.5 w-3.5" /> พบ <b className="text-foreground tabular-nums">{filtered.length}</b> รายการ
+            </span>
+            {hasFilter && (
+              <button onClick={clearAll} className="flex items-center gap-1 rounded-lg border border-border bg-card/50 px-2.5 py-1.5 text-[11px] text-muted-foreground transition-all hover:text-foreground">
+                <X className="h-3 w-3" /> ล้างตัวกรอง
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowKey={(r) => r.id}
+        tableId="audit-logs"
+        exportName="audit-logs"
+        searchText={(r) => [r.summary, r.entityRef, r.byEmail, entityMeta(r.entity).label].filter(Boolean).join(" ")}
+        searchPlaceholder="ค้นหารายละเอียด, อ้างอิง, ผู้ใช้..."
+        perPage={30}
+        emptyText="ไม่พบบันทึกตามตัวกรองที่เลือก"
+      />
+    </div>
   );
 }
