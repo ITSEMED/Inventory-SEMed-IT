@@ -61,7 +61,7 @@ export async function createEmployee(input: {
         jobTitle: input.jobTitle?.trim() || null,
       },
     });
-    revalidatePath("/settings/employees");
+    revalidatePath("/settings");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -83,7 +83,7 @@ export async function updateEmployee(input: {
         ...(input.isActive != null ? { isActive: input.isActive } : {}),
       },
     });
-    revalidatePath("/settings/employees");
+    revalidatePath("/settings");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -111,7 +111,7 @@ export async function setEmployeeActive(id: number, isActive: boolean): Promise<
   try {
     await requireStaff();
     await prisma.employee.update({ where: { id }, data: { isActive } });
-    revalidatePath("/settings/employees");
+    revalidatePath("/settings");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -120,7 +120,7 @@ export async function deleteEmployee(id: number): Promise<ActionResult> {
   try {
     await requireStaff();
     await prisma.employee.delete({ where: { id } });
-    revalidatePath("/settings/employees");
+    revalidatePath("/settings");
     return { ok: true };
   } catch {
     // มี asset/ประวัติผูกอยู่ → ลบไม่ได้ ให้ปิดใช้งานแทน
@@ -162,7 +162,7 @@ export async function importEmployees(
       const res = await prisma.employee.createMany({ data: toCreate, skipDuplicates: true });
       created = res.count;
     }
-    revalidatePath("/settings/employees");
+    revalidatePath("/settings");
     return { ok: true, created, skipped };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }

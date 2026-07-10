@@ -105,7 +105,7 @@ export async function uploadEmployeePhoto(employeeId: number, formData: FormData
     if (emp.photoPath && emp.photoPath !== path) await removeObjects([emp.photoPath]).catch(() => {});
     await prisma.employee.update({ where: { id: employeeId }, data: { photoPath: path } });
 
-    revalidatePath("/settings/employees");
+    revalidatePath("/settings");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

@@ -234,13 +234,6 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
               สำรองข้อมูล
             </Link>
             <Link
-              href="/settings/employees"
-              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
-            >
-              <Users className="h-3.5 w-3.5" />
-              รายชื่อพนักงาน
-            </Link>
-            <Link
               href="/settings/sites"
               className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
             >

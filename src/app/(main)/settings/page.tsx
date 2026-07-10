@@ -10,28 +10,75 @@ export default async function SettingsPage() {
   const op = await getOperator();
   const [users, employees, departments] = await Promise.all([
     prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] }),
-    prisma.employee.findMany({ include: { department: { select: { name: true } }, _count: { select: { assignedAssets: true } } }, orderBy: { fullName: "asc" } }),
+    prisma.employee.findMany({
+      include: {
+        department: { select: { name: true } },
+        _count: { select: { assignedAssets: true, stockTransactions: { where: { txnType: "issue" } } } },
+        assignedAssets: {
+          select: { assetId: true, deviceName: true, brand: true, series: true, serialNo: true, category: { select: { nameTh: true } } },
+          orderBy: { assetId: "asc" },
+        },
+      },
+      orderBy: [{ isActive: "desc" }, { fullName: "asc" }],
+    }),
     prisma.department.findMany({ include: { _count: { select: { assets: true, employees: true } } }, orderBy: { name: "asc" } }),
   ]);
 
-  // sign รูปผู้ใช้แบบ batch
-  const signed = await getSignedUrls(users.map((u) => u.photoPath).filter((p): p is string => !!p));
-  const userCards = users.map((u) => ({
-    id: u.id, email: u.email,
-    firstName: u.firstName, lastName: u.lastName, jobTitle: u.jobTitle,
-    photoUrl: u.photoPath ? signed[u.photoPath] ?? null : null,
-    role: u.role, isActive: u.isActive,
-    createdAt: u.createdAt.toISOString(),
+  // sign รูป (ผู้ใช้ + พนักงาน) แบบ batch เดียว
+  const photoPaths = [
+    ...users.map((u) => u.photoPath),
+    ...employees.map((e) => e.photoPath),
+  ].filter((p): p is string => !!p);
+  const signed = await getSignedUrls(photoPaths);
+
+  // ผูก AppUser → Employee ด้วย email (ไม่มี FK) เพื่อโชว์อุปกรณ์/การเบิกของแอดมิน
+  const empByEmail = new Map(
+    employees.filter((e) => e.email).map((e) => [e.email!.toLowerCase(), e])
+  );
+
+  const userCards = users.map((u) => {
+    const emp = empByEmail.get(u.email.toLowerCase());
+    return {
+      id: u.id, email: u.email,
+      firstName: u.firstName, lastName: u.lastName, jobTitle: u.jobTitle,
+      photoUrl: u.photoPath ? signed[u.photoPath] ?? null : null,
+      role: u.role, isActive: u.isActive,
+      createdAt: u.createdAt.toISOString(),
+      ownedAssets: emp ? emp._count.assignedAssets : null,
+      disbursed: emp ? emp._count.stockTransactions : null,
+    };
+  });
+
+  const empCards = employees.map((e) => ({
+    id: e.id,
+    empId: e.employeeCode ?? `EMP-${String(e.id).padStart(5, "0")}`,
+    name: e.fullName,
+    code: e.employeeCode,
+    email: e.email,
+    phone: e.phone,
+    jobTitle: e.jobTitle,
+    departmentId: e.departmentId,
+    departmentName: e.department?.name ?? null,
+    photoUrl: e.photoPath ? signed[e.photoPath] ?? null : null,
+    isActive: e.isActive,
+    assetCount: e._count.assignedAssets,
+    issueCount: e._count.stockTransactions,
+    assets: e.assignedAssets.map((a) => ({
+      tag: a.assetId,
+      type: a.category?.nameTh ?? "อุปกรณ์",
+      model: [a.brand, a.series].filter(Boolean).join(" ") || a.deviceName || a.assetId,
+      serial: a.serialNo ?? "-",
+    })),
   }));
 
   return (
     <div className="flex flex-col">
-      <TopBar title="ตั้งค่าระบบ" subtitle="จัดการผู้ใช้งาน สิทธิ์ และข้อมูลหลัก" />
+      <TopBar title="ตั้งค่าระบบ" subtitle="จัดการผู้ใช้งาน พนักงาน สิทธิ์ และข้อมูลหลัก" />
       <div className="flex-1 p-6">
         <SettingsClient
           role={op.role}
           users={userCards}
-          employees={employees.map((e) => ({ id: e.id, name: e.fullName, sub: `${e.department?.name ?? "-"} · ${e._count.assignedAssets} ชิ้น` }))}
+          employees={empCards}
           departments={departments.map((d) => ({ id: d.id, name: d.name, sub: `${d._count.assets} ชิ้น · ${d._count.employees} คน` }))}
         />
       </div>

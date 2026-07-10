@@ -1,9 +1,13 @@
+"use client";
+
+import { useState } from "react";
 import { initials } from "@/lib/user-display";
 import { cn } from "@/lib/utils";
 
 /**
  * Avatar — รูปบุคคล (photo) หรือ fallback เป็นอักษรย่อ
  * ใช้ร่วมกันทั้งการ์ดผู้ใช้ (settings) และหน้าโปรไฟล์
+ * ถ้ารูปโหลดไม่ได้ (signed URL หมดอายุ/พัง) จะ fallback เป็นอักษรย่ออัตโนมัติ
  */
 export function Avatar({
   src,
@@ -18,14 +22,17 @@ export function Avatar({
   size?: number;
   className?: string;
 }) {
+  const [broken, setBroken] = useState(false);
   const dim = { width: size, height: size };
-  if (src) {
+
+  if (src && !broken) {
     // eslint-disable-next-line @next/next/no-img-element
     return (
       <img
         src={src}
         alt={name ?? email ?? "avatar"}
         style={dim}
+        onError={() => setBroken(true)}
         className={cn("shrink-0 rounded-2xl border border-primary/25 object-cover", className)}
       />
     );
