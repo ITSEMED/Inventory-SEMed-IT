@@ -1,0 +1,579 @@
+"use client";
+
+/**
+ * PeopleDirectory — การ์ดรูปเต็ม + drawer โปรไฟล์ (ดีไซน์ SEMed IT dark+green)
+ * ใช้ได้ทั้งแท็บ "พนักงาน" (kind=employee) และ "ผู้ใช้งาน" (kind=user)
+ * เชื่อมกับ server actions จริง + อัปโหลดรูป + เพิ่ม/แก้ไข/ลบ/เปิด-ปิด
+ */
+
+import React, { useMemo, useRef, useState, useEffect, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import type { UserRole } from "@prisma/client";
+import {
+  createEmployee, updateEmployee, deleteEmployee, setEmployeeActive, getEmployeeHistory,
+} from "@/lib/actions/masterdata";
+import { createUser, updateUser, deleteUser, setUserActive, resetUserPassword } from "@/lib/actions/users";
+import { uploadEmployeePhoto, uploadUserPhoto } from "@/lib/actions/media";
+
+const ACCENT = "#23c552";
+
+export type DirAsset = { tag: string; type: string; model: string; serial: string };
+export type Person = {
+  id: number;
+  code: string;
+  name: string;
+  subtitle: string;       // ตำแหน่ง · แผนก
+  role: string;           // jobTitle / ตำแหน่ง
+  dept: string;
+  departmentId: number | null;
+  email: string;
+  phone: string;
+  permLabel: string;      // "ผู้ดูแล" / "เจ้าหน้าที่" / "ผู้ใช้งาน"
+  isAdmin: boolean;
+  isActive: boolean;
+  deviceCount: number;
+  disbursed: number | null;
+  photoUrl: string | null;
+  assets: DirAsset[];
+  userRole?: UserRole;
+  firstName?: string | null;
+  lastName?: string | null;
+};
+
+type HistoryItem = { action: string; item: string; date: string };
+type Dept = { id: number; name: string };
+
+const ROLE_LABEL: Record<string, string> = { admin: "ผู้ดูแล", staff: "เจ้าหน้าที่", viewer: "ดูอย่างเดียว" };
+
+/* --------------------------- Icons -------------------------------- */
+const Verified = ({ size = 17 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={{ flex: "none" }}>
+    <path d="M12 2l2.4 1.8 3 .1 1 2.8 2.4 1.7-.9 2.9.9 2.9-2.4 1.7-1 2.8-3 .1L12 22l-2.4-1.8-3-.1-1-2.8L3.2 15.6l.9-2.9-.9-2.9 2.4-1.7 1-2.8 3-.1L12 2z" fill={ACCENT} />
+    <path d="M8.5 12.2l2.3 2.3 4.7-4.7" stroke="#04140a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const Ic = ({ d, s = "#7bb691", w = 14, sw = 1.8 }: { d: string; s?: string; w?: number; sw?: number }) => (
+  <svg width={w} height={w} viewBox="0 0 24 24" fill="none" stroke={s} strokeWidth={sw} style={{ flex: "none" }}>
+    <path d={d} />
+  </svg>
+);
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
+}
+
+function Photo({ photo, name, fit }: { photo?: string | null; name: string; fit: "cover" | "contain" }) {
+  const [broken, setBroken] = useState(false);
+  if (photo && !broken) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={photo} alt={name} onError={() => setBroken(true)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: fit, objectPosition: "center top" }} />;
+  }
+  return (
+    <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "radial-gradient(120% 90% at 50% 32%,#16241b,#0b130e)" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 92, height: 92, borderRadius: 24, background: "linear-gradient(145deg,#1e3a29,#12241a)", border: "1px solid rgba(35,197,82,.25)", color: "#8fe6a9", fontSize: 30, fontWeight: 700 }}>{initials(name)}</div>
+    </div>
+  );
+}
+
+const statusStyle = (on: boolean) =>
+  on ? { label: "ใช้งาน", dot: ACCENT, text: "#8fe6a9", border: "rgba(35,197,82,.35)", anim: true }
+     : { label: "ปิดใช้งาน", dot: "#6b7d72", text: "#9bb0a4", border: "rgba(255,255,255,.1)", anim: false };
+
+/* --------------------------- Component ---------------------------- */
+export function PeopleDirectory({ kind, people, departments }: { kind: "employee" | "user"; people: Person[]; departments: Dept[] }) {
+  const router = useRouter();
+  const [, startTx] = useTransition();
+  const [query, setQuery] = useState("");
+  const [dept, setDept] = useState("ทั้งหมด");
+  const [status, setStatus] = useState<"all" | "on" | "off">("all");
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [editMode, setEditMode] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [pending, setPending] = useState<Person | null>(null); // delete-with-devices warning
+
+  const deptNames = useMemo(() => Array.from(new Set(people.map((p) => p.dept).filter(Boolean))), [people]);
+  const total = people.length;
+  const online = people.filter((m) => m.isActive).length;
+
+  const q = query.trim().toLowerCase();
+  const team = people
+    .filter((m) => dept === "ทั้งหมด" || m.dept === dept)
+    .filter((m) => status === "all" || (status === "on") === m.isActive)
+    .filter((m) => !q || [m.name, m.code, m.role, m.dept, m.email].some((f) => (f ?? "").toLowerCase().includes(q)));
+  const filtering = q !== "" || dept !== "ทั้งหมด" || status !== "all";
+
+  const openMember = openId != null ? people.find((m) => m.id === openId) ?? null : null;
+
+  const doDelete = (m: Person, force = false) => {
+    setPending(null); setOpenId(null); setEditMode(false);
+    startTx(async () => {
+      const r = kind === "employee" ? await deleteEmployee(m.id) : await deleteUser({ id: m.id });
+      if (r.ok) { toast.success(`ลบ ${m.name} แล้ว`); router.refresh(); }
+      else toast.error(r.error ?? "ลบไม่สำเร็จ");
+    });
+    void force;
+  };
+  const requestRemove = (m: Person) => { if (kind === "employee" && m.deviceCount > 0) setPending(m); else doDelete(m); };
+  const toggleActive = (m: Person) => startTx(async () => {
+    const r = kind === "employee" ? await setEmployeeActive(m.id, !m.isActive) : await setUserActive({ id: m.id, isActive: !m.isActive });
+    if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
+  });
+
+  return (
+    <div style={{ fontFamily: "inherit", color: "#eaf2ec" }}>
+      <style>{KEYFRAMES}</style>
+
+      {/* Header */}
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 20, flexWrap: "wrap", marginBottom: 18 }}>
+        <div>
+          <p style={{ margin: 0, fontSize: 13.5, color: "#89a094" }}>
+            {kind === "employee" ? "พนักงาน" : "ผู้ใช้งาน"}ทั้งหมด <span style={{ color: "#c3d4c9", fontWeight: 600 }}>{total}</span> คน ·{" "}
+            <span style={{ color: "#8fe6a9", fontWeight: 600 }}>{online}</span> คนเปิดใช้งาน
+          </p>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "0 14px", height: 42, background: "#0e1712", border: "1px solid rgba(35,197,82,.16)", borderRadius: 12, width: 280, maxWidth: "60vw" }}>
+            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#5f9c76" strokeWidth={1.9}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาชื่อ, รหัส, แผนก, อีเมล..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#eaf2ec", fontFamily: "inherit", fontSize: 13, minWidth: 0 }} />
+          </div>
+          <button onClick={() => setAddOpen(true)} style={{ display: "flex", alignItems: "center", gap: 8, height: 42, padding: "0 18px", background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(35,197,82,.6)", whiteSpace: "nowrap" }}>
+            <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="#04140a" strokeWidth={2.2}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg>
+            {kind === "employee" ? "เพิ่มพนักงาน" : "เพิ่มผู้ใช้"}
+          </button>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {["ทั้งหมด", ...deptNames].map((name) => {
+            const active = dept === name;
+            return <button key={name} onClick={() => setDept(name)} style={{ padding: "8px 15px", borderRadius: 10, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${active ? ACCENT : "rgba(255,255,255,.08)"}`, background: active ? ACCENT : "#0c1610", color: active ? "#04140a" : "#a7bcae" }}>{name}</button>;
+          })}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 5, padding: 4, background: "#0c1610", border: "1px solid rgba(255,255,255,.06)", borderRadius: 11 }}>
+          {([["all", "ทั้งหมด"], ["on", "ใช้งาน"], ["off", "ปิด"]] as const).map(([k, label]) => {
+            const active = status === k;
+            return <button key={k} onClick={() => setStatus(k)} style={{ padding: "7px 13px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", fontFamily: "inherit", background: active ? ACCENT : "transparent", color: active ? "#04140a" : "#a7bcae" }}>{label}</button>;
+          })}
+        </div>
+      </div>
+      <p style={{ margin: "0 0 20px", fontSize: 12, color: "#6f8478" }}>แสดง <span style={{ color: "#a7bcae", fontWeight: 600 }}>{team.length}</span> จาก <span style={{ color: "#a7bcae", fontWeight: 600 }}>{total}</span> คน</p>
+
+      {/* Grid / Empty */}
+      {team.length > 0 ? (
+        <div style={{ display: "grid", gap: 22, gridTemplateColumns: "repeat(auto-fill,minmax(290px,1fr))" }}>
+          {team.map((m) => (
+            <PersonCard key={m.id} m={m} kind={kind} onOpen={() => { setOpenId(m.id); setEditMode(false); }} onEdit={() => { setOpenId(m.id); setEditMode(true); }} onRemove={() => requestRemove(m)} />
+          ))}
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "70px 20px", background: "#0b130e", border: "1px dashed rgba(35,197,82,.2)", borderRadius: 22 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 64, height: 64, borderRadius: 18, background: "rgba(35,197,82,.08)", border: "1px solid rgba(35,197,82,.2)", marginBottom: 18 }}>
+            <svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke="#5f9c76" strokeWidth={1.7}><circle cx="9" cy="8" r="3.5" /><path d="M2 20c0-3.3 3-6 7-6s7 2.7 7 6" /><path d="M17 8h5M19.5 5.5v5" /></svg>
+          </div>
+          <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: "#e6efe9" }}>{total > 0 && filtering ? "ไม่พบรายชื่อที่ตรงกับเงื่อนไข" : "ยังไม่มีรายชื่อในระบบ"}</h3>
+          <p style={{ margin: "8px 0 20px", fontSize: 13, color: "#89a094", maxWidth: 340 }}>{total > 0 && filtering ? "ลองล้างตัวกรองหรือแก้คำค้นหา" : "เริ่มด้วยการเพิ่มรายชื่อคนแรก"}</p>
+          <button onClick={() => (filtering ? (setQuery(""), setDept("ทั้งหมด"), setStatus("all")) : setAddOpen(true))} style={{ height: 42, padding: "0 20px", background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(35,197,82,.6)" }}>{total > 0 && filtering ? "ล้างตัวกรอง" : "+ เพิ่มรายชื่อ"}</button>
+        </div>
+      )}
+
+      {/* Drawer */}
+      {openMember && (
+        <>
+          <div onClick={() => { setOpenId(null); setEditMode(false); }} style={{ position: "fixed", inset: 0, background: "rgba(3,7,5,.66)", backdropFilter: "blur(3px)", zIndex: 60, animation: "fadeIn .2s ease" }} />
+          <div className="drawer-scroll" style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 452, maxWidth: "92vw", background: "#0b130e", borderLeft: "1px solid rgba(35,197,82,.18)", boxShadow: "-30px 0 80px -30px rgba(0,0,0,.9)", zIndex: 61, overflowY: "auto", animation: "drawerIn .3s cubic-bezier(.2,.8,.25,1)" }}>
+            <ProfileDrawer key={openMember.id} m={openMember} kind={kind} departments={departments} editMode={editMode}
+              onClose={() => { setOpenId(null); setEditMode(false); }} onEnterEdit={() => setEditMode(true)} onCancelEdit={() => setEditMode(false)}
+              onRemove={() => requestRemove(openMember)} onSaved={() => { setEditMode(false); router.refresh(); }} onToggle={() => toggleActive(openMember)} />
+          </div>
+        </>
+      )}
+
+      {/* Add dialog */}
+      {addOpen && <AddDialog kind={kind} departments={departments} onClose={() => setAddOpen(false)} onDone={() => { setAddOpen(false); router.refresh(); }} />}
+
+      {/* Delete-with-devices warning (employee) */}
+      {pending && (
+        <div onClick={() => setPending(null)} style={{ position: "fixed", inset: 0, background: "rgba(3,7,5,.7)", backdropFilter: "blur(3px)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: 400, maxWidth: "100%", background: "#101a13", border: "1px solid rgba(239,68,68,.28)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 52, height: 52, borderRadius: 14, background: "rgba(239,68,68,.1)", border: "1px solid rgba(239,68,68,.3)", marginBottom: 16 }}>
+              <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth={1.8}><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+            </div>
+            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#f4faf6" }}>ยังถือครองอุปกรณ์อยู่</h3>
+            <p style={{ margin: "10px 0 0", fontSize: 13, lineHeight: 1.6, color: "#a7bcae" }}>
+              <b style={{ color: "#f4faf6" }}>{pending.name}</b> ยังถือครอง <b style={{ color: "#f87171" }}>{pending.deviceCount} อุปกรณ์</b> ควรคืนอุปกรณ์เข้าคลังก่อน — ระบบอาจไม่อนุญาตให้ลบจนกว่าจะคืนครบ
+            </p>
+            <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
+              <button onClick={() => setPending(null)} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#cbdcd1", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
+              <button onClick={() => doDelete(pending, true)} style={{ flex: 1, padding: 12, background: "#ef4444", border: "none", borderRadius: 12, color: "#fff", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ลองลบ</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------- Card --------------------------- */
+function PersonCard({ m, kind, onOpen, onEdit, onRemove }: { m: Person; kind: "employee" | "user"; onOpen: () => void; onEdit: () => void; onRemove: () => void }) {
+  const s = statusStyle(m.isActive);
+  const hasDv = m.deviceCount > 0;
+  return (
+    <div className="empcard" style={{ position: "relative", height: 472, background: "#0e1712", border: "1px solid rgba(255,255,255,.06)", borderRadius: 22, overflow: "hidden", boxShadow: "0 20px 46px -28px rgba(0,0,0,.8)", ["--accent" as string]: ACCENT }}>
+      <Photo photo={m.photoUrl} name={m.name} fit="cover" />
+      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 26%,rgba(14,23,18,.4) 50%,rgba(14,23,18,.9) 74%,#0e1712 96%)" }} />
+      <div style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${s.border}`, borderRadius: 999, pointerEvents: "none" }}>
+        <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.dot, animation: s.anim ? "pulseDot 2s infinite" : undefined }} />
+        <span style={{ fontSize: 10, fontWeight: 600, color: s.text }}>{s.label}</span>
+      </div>
+      <div style={{ position: "absolute", top: 12, right: 12, padding: "5px 9px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 999, font: "600 10px 'IBM Plex Mono',monospace", color: "#cdddd3", pointerEvents: "none" }}>{m.code}</div>
+
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "0 18px 18px", pointerEvents: "none" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+          <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: "#f4faf6", textShadow: "0 1px 12px rgba(0,0,0,.5)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.name}</h3>
+          {m.isAdmin && <Verified />}
+        </div>
+        <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#a7bcae", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.subtitle || "—"}</p>
+
+        <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(6,14,9,.5)", backdropFilter: "blur(6px)", border: `1px solid ${hasDv ? "rgba(35,197,82,.22)" : "rgba(255,255,255,.08)"}`, borderRadius: 999 }}>
+            <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={hasDv ? "#8fe6a9" : "#7d9285"} strokeWidth={1.8}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
+            <span style={{ fontSize: 11, fontWeight: 600, color: hasDv ? "#8fe6a9" : "#7d9285" }}>{hasDv ? `ถือครอง ${m.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
+          </span>
+          {m.disbursed != null && m.disbursed > 0 && (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(6,14,9,.5)", backdropFilter: "blur(6px)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 999 }}>
+              <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#7bb691" strokeWidth={1.8}><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+              <span style={{ fontSize: 11, fontWeight: 600, color: "#a7bcae" }}>เบิก {m.disbursed}</span>
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 12 }}>
+          {m.email && <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Ic d="M3 5h18v14H3zM3 7l9 6 9-6" /><span style={{ fontSize: 12, color: "#cbdcd1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.email}</span></div>}
+          {m.phone && <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Ic d="M4 5c0 9 6 15 15 15l1.5-3.5-4-2-2 2c-2-1-4-3-5-5l2-2-2-4L4 5z" /><span style={{ fontSize: 12, color: "#cbdcd1" }}>{m.phone}</span></div>}
+        </div>
+
+        <div style={{ display: "flex", gap: 9, marginTop: 16, pointerEvents: "auto" }}>
+          <button onClick={onOpen} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 11, background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: "0 8px 20px -8px rgba(0,0,0,.6)" }}>
+            <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#04140a" strokeWidth={2}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg>
+            ดูโปรไฟล์เต็ม
+          </button>
+          <button title="แก้ไข" onClick={onEdit} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 44, padding: 11, background: "rgba(6,14,9,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(35,197,82,.3)", borderRadius: 12, cursor: "pointer" }}>
+            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.9}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
+          </button>
+          <button title="ลบ" onClick={onRemove} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 44, padding: 11, background: "rgba(40,10,10,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(239,68,68,.4)", borderRadius: 12, cursor: "pointer" }}>
+            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth={1.9}><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M10 11v6M14 11v6" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------- Drawer --------------------------- */
+const FIELD: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "11px 13px", background: "#0e1712", border: "1px solid rgba(35,197,82,.18)", borderRadius: 11, color: "#eaf2ec", fontFamily: "inherit", fontSize: 13, outline: "none" };
+const LBL: React.CSSProperties = { display: "block", fontSize: 11, color: "#7d9285", marginBottom: 6 };
+const CARD: React.CSSProperties = { padding: "12px 14px", background: "#0e1712", border: "1px solid rgba(255,255,255,.06)", borderRadius: 13 };
+
+function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, onCancelEdit, onRemove, onSaved, onToggle }: {
+  m: Person; kind: "employee" | "user"; departments: Dept[]; editMode: boolean;
+  onClose: () => void; onEnterEdit: () => void; onCancelEdit: () => void; onRemove: () => void; onSaved: () => void; onToggle: () => void;
+}) {
+  const router = useRouter();
+  const [, startTx] = useTransition();
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const [history, setHistory] = useState<HistoryItem[] | null>(null);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pw, setPw] = useState("");
+  const s = statusStyle(m.isActive);
+
+  // edit form
+  const [f, setF] = useState({
+    firstName: m.firstName ?? "", lastName: m.lastName ?? "", name: m.name, role: m.role,
+    email: m.email, phone: m.phone, departmentId: m.departmentId ? String(m.departmentId) : "",
+    userRole: (m.userRole ?? "staff") as UserRole,
+  });
+
+  useEffect(() => {
+    if (kind !== "employee") { setHistory([]); return; }
+    let active = true;
+    getEmployeeHistory(m.id).then((h) => { if (active) setHistory(h); }).catch(() => { if (active) setHistory([]); });
+    return () => { active = false; };
+  }, [m.id, kind]);
+
+  const uploadPhoto = (file: File) => {
+    const fd = new FormData(); fd.append("file", file); setUploading(true);
+    startTx(async () => {
+      const r = kind === "employee" ? await uploadEmployeePhoto(m.id, fd) : await uploadUserPhoto(m.id, fd);
+      if (r.ok) { toast.success("อัปโหลดรูปแล้ว"); router.refresh(); } else toast.error(r.error ?? "อัปโหลดไม่สำเร็จ");
+      setUploading(false);
+    });
+  };
+
+  const save = () => {
+    setSaving(true);
+    startTx(async () => {
+      const r = kind === "employee"
+        ? await updateEmployee({ id: m.id, fullName: f.name.trim(), employeeCode: m.code.startsWith("EMP-") ? null : m.code, email: f.email || null, phone: f.phone || null, jobTitle: f.role || null, departmentId: f.departmentId ? Number(f.departmentId) : null })
+        : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, role: f.userRole });
+      setSaving(false);
+      if (r.ok) { toast.success("บันทึกแล้ว"); onSaved(); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  };
+
+  const resetPw = () => {
+    if (pw.length < 6) return;
+    startTx(async () => {
+      const r = await resetUserPassword({ email: m.email, password: pw });
+      if (r.ok) { toast.success("รีเซ็ตรหัสแล้ว"); setPwOpen(false); setPw(""); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  };
+
+  return (
+    <>
+      {/* Photo */}
+      <div style={{ position: "relative", width: "100%", height: 344, background: "radial-gradient(120% 90% at 50% 32%,#16241b,#0b130e)" }}>
+        <Photo photo={m.photoUrl} name={m.name} fit="contain" />
+        <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,rgba(11,19,14,.4) 0%,transparent 20%,transparent 84%,#0b130e 100%)" }} />
+        <button onClick={onClose} title="ปิด" style={{ position: "absolute", top: 14, right: 14, display: "flex", alignItems: "center", justifyContent: "center", width: 34, height: 34, background: "rgba(6,14,9,.7)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,.12)", borderRadius: 10, cursor: "pointer" }}>
+          <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#dbe8df" strokeWidth={2}><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+        {/* upload photo */}
+        <input ref={photoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadPhoto(file); if (photoRef.current) photoRef.current.value = ""; }} />
+        <button onClick={() => photoRef.current?.click()} disabled={uploading} title="อัปโหลดรูป" style={{ position: "absolute", bottom: 14, right: 14, display: "flex", alignItems: "center", gap: 7, padding: "8px 12px", background: "rgba(6,14,9,.7)", backdropFilter: "blur(8px)", border: "1px solid rgba(35,197,82,.3)", borderRadius: 10, color: "#8fe6a9", fontFamily: "inherit", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+          <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.9}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
+          {uploading ? "กำลังอัปโหลด..." : "อัปโหลดรูป"}
+        </button>
+        <div style={{ position: "absolute", top: 14, left: 14, display: "flex", alignItems: "center", gap: 6, padding: "5px 11px 5px 8px", background: "rgba(6,14,9,.66)", backdropFilter: "blur(8px)", border: `1px solid ${s.border}`, borderRadius: 999 }}>
+          <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.dot }} />
+          <span style={{ fontSize: 10.5, fontWeight: 600, color: s.text }}>{s.label}</span>
+        </div>
+      </div>
+
+      {/* Name header */}
+      <div style={{ padding: "18px 22px 2px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <h2 style={{ margin: 0, fontSize: 23, fontWeight: 700, color: "#f4faf6" }}>{m.name}</h2>
+          {m.isAdmin && <Verified size={19} />}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 7, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 13, color: "#b7c8bd" }}>{m.subtitle || "—"}</span>
+          <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10.5, fontWeight: 600, background: m.isAdmin ? "rgba(35,197,82,.12)" : "rgba(255,255,255,.05)", border: `1px solid ${m.isAdmin ? "rgba(35,197,82,.3)" : "rgba(255,255,255,.1)"}`, color: m.isAdmin ? "#8fe6a9" : "#a7bcae" }}>{m.permLabel}</span>
+          <button onClick={onToggle} style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10.5, fontWeight: 600, background: "transparent", border: "1px solid rgba(255,255,255,.12)", color: "#a7bcae", cursor: "pointer", fontFamily: "inherit" }}>{m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}</button>
+        </div>
+      </div>
+
+      <div style={{ padding: "20px 22px 28px" }}>
+        {!editMode ? (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 22 }}>
+              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#6f8478" }}>{kind === "employee" ? "รหัสพนักงาน" : "บัญชี"}</p><p style={{ margin: "5px 0 0", font: "600 13px 'IBM Plex Mono',monospace", color: "#dbe8df" }}>{m.code}</p></div>
+              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#6f8478" }}>เบอร์โทร</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#dbe8df" }}>{m.phone || "-"}</p></div>
+              <div style={{ ...CARD, gridColumn: "1 / -1" }}><p style={{ margin: 0, fontSize: 10.5, color: "#6f8478" }}>อีเมล</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#dbe8df" }}>{m.email || "-"}</p></div>
+            </div>
+
+            {/* Devices */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+              <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "#e6efe9" }}>อุปกรณ์ที่ถือครอง</h4>
+              <span style={{ padding: "3px 10px", borderRadius: 999, fontSize: 11, fontWeight: 600, background: "rgba(35,197,82,.1)", border: "1px solid rgba(35,197,82,.25)", color: "#8fe6a9" }}>{m.deviceCount} รายการ</span>
+            </div>
+            {kind === "user" && m.assets.length === 0 ? (
+              <div style={{ padding: 16, textAlign: "center", background: "#0e1712", border: "1px dashed rgba(255,255,255,.08)", borderRadius: 13, marginBottom: 24, fontSize: 12.5, color: "#7d9285" }}>
+                {m.deviceCount > 0 ? "ดูรายการอุปกรณ์ได้ที่แท็บ “พนักงาน”" : "ไม่มีอุปกรณ์ที่ถือครอง"}
+              </div>
+            ) : m.assets.length > 0 ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 9, marginBottom: 24 }}>
+                {m.assets.map((a) => (
+                  <div key={a.tag} style={{ display: "flex", alignItems: "center", gap: 12, ...CARD }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 38, height: 38, flex: "none", borderRadius: 10, background: "rgba(35,197,82,.08)", border: "1px solid rgba(35,197,82,.18)" }}>
+                      <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.7}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#e6efe9", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.model}</p>
+                      <p style={{ margin: "3px 0 0", fontSize: 11, color: "#7d9285" }}>{a.type} · SN {a.serial}</p>
+                    </div>
+                    <span style={{ font: "600 10.5px 'IBM Plex Mono',monospace", color: "#8fe6a9", flex: "none" }}>{a.tag}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ padding: 16, textAlign: "center", background: "#0e1712", border: "1px dashed rgba(255,255,255,.08)", borderRadius: 13, marginBottom: 24, fontSize: 12.5, color: "#7d9285" }}>ไม่มีอุปกรณ์ที่ถือครอง</div>
+            )}
+
+            {/* History (employee) */}
+            {kind === "employee" && (
+              <>
+                <h4 style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600, color: "#e6efe9" }}>ประวัติเบิก-จ่าย</h4>
+                <div style={{ display: "flex", flexDirection: "column", marginBottom: 26 }}>
+                  {history == null ? <p style={{ fontSize: 12, color: "#6f8478" }}>กำลังโหลด...</p>
+                    : history.length === 0 ? <p style={{ fontSize: 12, color: "#6f8478" }}>ยังไม่มีประวัติ</p>
+                    : history.map((h, i) => (
+                    <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "11px 0", borderBottom: "1px solid rgba(255,255,255,.05)" }}>
+                      <span style={{ marginTop: 2, padding: "2px 8px", borderRadius: 6, fontSize: 10.5, fontWeight: 600, background: "rgba(35,197,82,.14)", color: "#8fe6a9", flex: "none" }}>{h.action}</span>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ margin: 0, fontSize: 12.5, color: "#cbdcd1" }}>{h.item}</p>
+                        {h.date && <p style={{ margin: "3px 0 0", fontSize: 11, color: "#6f8478" }}>{h.date}</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* User controls */}
+            {kind === "user" && (
+              <div style={{ marginBottom: 24 }}>
+                <button onClick={() => setPwOpen((v) => !v)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 11, background: "rgba(35,197,82,.08)", border: "1px solid rgba(35,197,82,.25)", borderRadius: 12, color: "#8fe6a9", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                  <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.9}><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                  รีเซ็ตรหัสผ่าน
+                </button>
+                {pwOpen && (
+                  <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                    <input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="รหัสผ่านใหม่ (≥6)" style={{ ...FIELD, flex: 1 }} />
+                    <button onClick={resetPw} disabled={pw.length < 6} style={{ padding: "0 16px", background: ACCENT, border: "none", borderRadius: 11, color: "#04140a", fontWeight: 600, fontSize: 12.5, cursor: pw.length < 6 ? "not-allowed" : "pointer", opacity: pw.length < 6 ? 0.5 : 1 }}>ตั้ง</button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div style={{ display: "flex", gap: 10 }}>
+              <button onClick={onEnterEdit} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 12, background: "rgba(35,197,82,.1)", border: "1px solid rgba(35,197,82,.3)", borderRadius: 12, color: "#8fe6a9", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.9}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
+                แก้ไขข้อมูล
+              </button>
+              <button onClick={onRemove} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "12px 16px", background: "rgba(40,10,10,.5)", border: "1px solid rgba(239,68,68,.4)", borderRadius: 12, color: "#f87171", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth={1.9}><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M10 11v6M14 11v6" /></svg>
+                ลบ
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h4 style={{ margin: "0 0 18px", fontSize: 15, fontWeight: 700, color: "#f0f6f2" }}>แก้ไขข้อมูล</h4>
+            <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
+              {kind === "employee" ? (
+                <div><label style={LBL}>ชื่อ-สกุล</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} style={FIELD} /></div>
+              ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                  <div><label style={LBL}>ชื่อจริง</label><input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} style={FIELD} /></div>
+                  <div><label style={LBL}>นามสกุล</label><input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} style={FIELD} /></div>
+                </div>
+              )}
+              <div><label style={LBL}>ตำแหน่งงาน</label><input value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} style={FIELD} /></div>
+              {kind === "employee" ? (
+                <>
+                  <div><label style={LBL}>แผนก</label>
+                    <select value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} style={FIELD}>
+                      <option value="">— เลือกแผนก —</option>
+                      {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    </select>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                    <div><label style={LBL}>อีเมล</label><input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={FIELD} /></div>
+                    <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
+                  </div>
+                </>
+              ) : (
+                <div><label style={LBL}>สิทธิ์</label>
+                  <select value={f.userRole} onChange={(e) => setF({ ...f, userRole: e.target.value as UserRole })} style={FIELD}>
+                    {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                  </select>
+                </div>
+              )}
+            </div>
+            <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
+              <button onClick={save} disabled={saving} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 12, background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: "0 8px 20px -8px rgba(35,197,82,.6)" }}>
+                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#04140a" strokeWidth={2.2}><path d="M20 6 9 17l-5-5" /></svg>
+                {saving ? "กำลังบันทึก..." : "บันทึก"}
+              </button>
+              <button onClick={onCancelEdit} style={{ padding: "12px 18px", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#cbdcd1", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+/* ------------------------- Add dialog --------------------------- */
+function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | "user"; departments: Dept[]; onClose: () => void; onDone: () => void }) {
+  const [, startTx] = useTransition();
+  const [saving, setSaving] = useState(false);
+  const [f, setF] = useState({ name: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", role: "staff" as UserRole });
+
+  const valid = kind === "employee" ? f.name.trim() : (f.email.trim() && f.password.length >= 6);
+
+  const submit = () => {
+    setSaving(true);
+    startTx(async () => {
+      const r = kind === "employee"
+        ? await createEmployee({ fullName: f.name.trim(), employeeCode: f.code || null, email: f.email || null, phone: f.phone || null, jobTitle: f.jobTitle || null, departmentId: f.departmentId ? Number(f.departmentId) : null })
+        : await createUser({ email: f.email.trim(), password: f.password, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.jobTitle || undefined, role: f.role });
+      setSaving(false);
+      if (r.ok) { toast.success(kind === "employee" ? "เพิ่มพนักงานแล้ว" : "เพิ่มผู้ใช้แล้ว"); onDone(); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  };
+
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(3,7,5,.7)", backdropFilter: "blur(3px)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: 440, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", background: "#101a13", border: "1px solid rgba(35,197,82,.22)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+        <h3 style={{ margin: "0 0 18px", fontSize: 18, fontWeight: 700, color: "#f4faf6" }}>{kind === "employee" ? "เพิ่มพนักงานใหม่" : "เพิ่มผู้ใช้ใหม่"}</h3>
+        <div style={{ display: "flex", flexDirection: "column", gap: 13 }}>
+          {kind === "employee" ? (
+            <>
+              <div><label style={LBL}>ชื่อ-สกุล *</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} style={FIELD} placeholder="เช่น รัชชานนท์ เสือสิงห์" /></div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <div><label style={LBL}>รหัสพนักงาน</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} style={FIELD} /></div>
+                <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
+              </div>
+              <div><label style={LBL}>อีเมล</label><input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={FIELD} /></div>
+              <div><label style={LBL}>ตำแหน่งงาน</label><input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} style={FIELD} /></div>
+              <div><label style={LBL}>แผนก</label>
+                <select value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} style={FIELD}>
+                  <option value="">— เลือกแผนก —</option>
+                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              </div>
+            </>
+          ) : (
+            <>
+              <div><label style={LBL}>อีเมล *</label><input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={FIELD} placeholder="name@semed.co.th" /></div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <div><label style={LBL}>ชื่อจริง</label><input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} style={FIELD} /></div>
+                <div><label style={LBL}>นามสกุล</label><input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} style={FIELD} /></div>
+              </div>
+              <div><label style={LBL}>ตำแหน่งงาน</label><input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} style={FIELD} /></div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <div><label style={LBL}>รหัสผ่านเริ่มต้น * (≥6)</label><input value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} style={FIELD} /></div>
+                <div><label style={LBL}>สิทธิ์</label>
+                  <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as UserRole })} style={FIELD}>
+                    {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                  </select>
+                </div>
+              </div>
+            </>
+          )}
+          <p style={{ margin: 0, fontSize: 11, color: "#6f8478" }}>เพิ่มรูปได้หลังบันทึก (ปุ่มอัปโหลดในโปรไฟล์)</p>
+        </div>
+        <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
+          <button onClick={onClose} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#cbdcd1", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
+          <button onClick={submit} disabled={!valid || saving} style={{ flex: 1, padding: 12, background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: !valid || saving ? "not-allowed" : "pointer", opacity: !valid || saving ? 0.5 : 1 }}>{saving ? "กำลังบันทึก..." : "เพิ่ม"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const KEYFRAMES = `
+@keyframes pulseDot{0%{box-shadow:0 0 0 0 rgba(35,197,82,.5)}70%{box-shadow:0 0 0 5px rgba(35,197,82,0)}100%{box-shadow:0 0 0 0 rgba(35,197,82,0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes drawerIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@keyframes popIn{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
+.empcard{transition:transform .22s cubic-bezier(.2,.7,.3,1),box-shadow .22s,border-color .22s}
+.empcard:hover{transform:translateY(-4px);box-shadow:0 30px 60px -30px rgba(0,0,0,.85),0 0 0 1px var(--accent,#23c552) inset;border-color:var(--accent,#23c552)}
+.drawer-scroll::-webkit-scrollbar{width:8px}.drawer-scroll::-webkit-scrollbar-thumb{background:rgba(35,197,82,.25);border-radius:4px}
+`;
