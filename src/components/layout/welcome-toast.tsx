@@ -70,7 +70,7 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
         className="wt-card"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 330, maxWidth: "90vw", background: "#0e1712", border: "1px solid rgba(255,255,255,.07)",
+          width: 340, maxWidth: "90vw", background: "#0e1712", border: "1px solid rgba(255,255,255,.07)",
           borderRadius: 24, overflow: "hidden", boxShadow: "0 30px 70px -24px rgba(0,0,0,.85), 0 0 0 1px rgba(35,197,82,.12)",
           animation: leaving ? "wtFade .38s ease reverse forwards" : "wtPop .5s cubic-bezier(.22,1,.36,1)",
           fontFamily: "inherit", color: "#eaf2ec",
@@ -83,14 +83,14 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
         </div>
 
         {/* รูป + overlay ข้อมูล */}
-        <div style={{ position: "relative", height: 300 }}>
+        <div style={{ position: "relative", height: 440 }}>
           {card.photoUrl
             ? // eslint-disable-next-line @next/next/no-img-element
               <img src={card.photoUrl} alt={name} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top" }} />
             : <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "radial-gradient(120% 90% at 50% 32%,#16241b,#0b130e)" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 92, height: 92, borderRadius: 24, background: "linear-gradient(145deg,#1e3a29,#12241a)", border: "1px solid rgba(35,197,82,.25)", color: "#8fe6a9", fontSize: 30, fontWeight: 700 }}>{initials(name)}</div>
               </div>}
-          <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 30%,rgba(14,23,18,.55) 56%,rgba(14,23,18,.94) 80%,#0e1712 98%)" }} />
+          <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 42%,rgba(14,23,18,.55) 64%,rgba(14,23,18,.94) 84%,#0e1712 99%)" }} />
 
           {/* status badge */}
           <div style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${status.border}`, borderRadius: 999 }}>

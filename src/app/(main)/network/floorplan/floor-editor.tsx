@@ -228,7 +228,7 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
             )}
           </div>
 
-          <BuildingSettings b={b} onSave={(data) => run(() => updateBuildingShape(b.siteId, data), "บันทึกแล้ว")} pending={pending} />
+          <BuildingSettings key={b.siteId} b={b} onSave={(data) => run(() => updateBuildingShape(b.siteId, data), "บันทึกแล้ว")} pending={pending} />
         </div>
 
         {/* Center: canvas */}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Loader2, AlertCircle, ShieldCheck, Zap, Clock } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import TerminalIntro from "@/components/auth/terminal-intro";
 import "./aurora-login.css";
 
 const PARTICLES = [
@@ -24,11 +25,14 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [logoOk, setLogoOk] = useState(true);
+  // แอนิเมชัน boot terminal เล่นก่อนทุกครั้ง (ยกเว้นผู้ใช้ตั้ง reduced-motion)
+  const [intro, setIntro] = useState(true);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("timeout") === "1") {
       setNotice("เซสชันหมดเวลา (ไม่มีการใช้งานเกิน 5 นาที) กรุณาเข้าสู่ระบบใหม่");
     }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setIntro(false);
   }, []);
 
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -78,6 +82,13 @@ export default function LoginPage() {
   };
 
   return (
+    <>
+      {intro && (
+        <TerminalIntro
+          onComplete={(em, pw) => { setEmail(em); setPassword(pw); }}
+          onExit={() => setIntro(false)}
+        />
+      )}
     <div ref={sceneRef} className="aurora-scene grid-lines spot" onMouseMove={handleMove} onMouseLeave={handleLeave}>
       {/* aurora blobs */}
       <div className="blob b1" aria-hidden="true" />
@@ -243,5 +254,6 @@ export default function LoginPage() {
         <p className="footer-note">SEMed Living Care Hospital</p>
       </div>
     </div>
+    </>
   );
 }

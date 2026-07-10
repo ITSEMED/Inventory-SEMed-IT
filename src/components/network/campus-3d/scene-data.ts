@@ -66,7 +66,8 @@ export function toSceneBuildings(buildings: BuildingDTO[]): SceneBuilding[] {
     // ถ้าเลือกโมเดลตึกเอง (shape) → ใช้ preset เสมอ (มีผลกับกว้าง/ลึกจริง); ไม่งั้น fallback LAYOUT เดิม
     const foot = b.shape ? footFor(b.shape, b.buildingW, b.buildingH) : (lay?.foot ?? footFor(null, b.buildingW, b.buildingH));
     const sub = lay?.sub ?? "10.0";
-    const floors = b.defaultFloors ?? (b.floors.length || lay?.defFloors || 4);
+    // ให้จำนวนแปลนจริง (floorPlans) ชนะ defaultFloors เสมอ → 3D ตรงกับมุมมอง 2D
+    const floors = b.floors.length || b.defaultFloors || lay?.defFloors || 4;
 
     // ผังห้องต่อชั้น — ใช้ห้องที่วาดเอง (DB) ถ้ามี ไม่งั้น fallback ผัง hardcode ของ 115
     const floorRooms: NormRoom[][] = b.floors.map((f) => {
