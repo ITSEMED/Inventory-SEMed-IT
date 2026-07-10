@@ -140,6 +140,7 @@ model Site {
   latitude    Float?
   longitude   Float?
   // ── รูปทรง/ตำแหน่งอาคารสำหรับแผนผัง 3D (แก้ไขได้เอง) ──
+  shape         String? @map("shape")           // โมเดลตึก: tower|block|long|L|U|T|house
   buildingW     Float?  @map("building_w")      // ความกว้างอาคาร (เมตร) — อัตราส่วนผัง (default 26)
   buildingH     Float?  @map("building_h")      // ความลึกอาคาร (เมตร) (default 15)
   campusX       Float?  @map("campus_x")        // ตำแหน่ง X บนแผนผังรวม (topology)

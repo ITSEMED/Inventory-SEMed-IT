@@ -47,3 +47,7 @@ _Avoid_: Zone, Space, Area.
 
 **Outline**:
 The wall-boundary polygon of a Floor. Absent = the Floor is a full rectangle.
+
+**Shape** (building preset):
+A named 3D massing model for a Site — `tower | block | long | L | U | T | house` — that generates the building's footprint in the campus view. Scaled by the Site's width×depth.
+_Avoid_: Model, Type (those are overloaded elsewhere).

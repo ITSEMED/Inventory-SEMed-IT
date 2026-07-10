@@ -1,6 +1,7 @@
 import type { BuildingDTO } from "@/app/(main)/network/floorplan/page";
 import { nameOf, subOf } from "@/app/(main)/network/floorplan/floor-shared";
 import { BUILDING, OUTLINE, ROOM_ACCENT, roomsForFloor } from "@/app/(main)/network/floorplan/floor-config";
+import { footFor } from "./building-presets";
 
 // ── device types (สี/ป้าย) — อิงจากไฟล์ต้นฉบับ ──
 export type DeviceType = "ap" | "switch" | "router" | "firewall" | "server" | "cctv" | "rack" | "nvr" | "ipphone";
@@ -62,7 +63,8 @@ export function toSceneBuildings(buildings: BuildingDTO[]): SceneBuilding[] {
       b.campusX != null && b.campusZ != null
         ? [b.campusX, 0, b.campusZ]
         : lay?.pos ?? ([(fallbackX += 26) - 26, 0, 0] as [number, number, number]);
-    const foot = lay?.foot ?? [{ w: 20, d: 12, x: 0, z: 0 }];
+    // ถ้าเลือกโมเดลตึกเอง (shape) → ใช้ preset เสมอ (มีผลกับกว้าง/ลึกจริง); ไม่งั้น fallback LAYOUT เดิม
+    const foot = b.shape ? footFor(b.shape, b.buildingW, b.buildingH) : (lay?.foot ?? footFor(null, b.buildingW, b.buildingH));
     const sub = lay?.sub ?? "10.0";
     const floors = b.defaultFloors ?? (b.floors.length || lay?.defFloors || 4);
 

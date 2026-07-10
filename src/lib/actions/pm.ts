@@ -6,6 +6,18 @@ import type { PmDeviceType } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
 
+/** เลขลำดับ PM สูงสุดที่มีจริง (max-based) — กันเลขซ้ำหลังลบ (count-based พัง) */
+async function maxPmSeq(): Promise<number> {
+  const rows = await prisma.pmSchedule.findMany({ where: { pmNo: { startsWith: "PM-" } }, select: { pmNo: true } });
+  let max = 0;
+  for (const r of rows) {
+    const n = parseInt(r.pmNo.slice(3), 10);
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  return max;
+}
+const pmNoOf = (n: number) => `PM-${String(n).padStart(4, "0")}`;
+
 /** สร้างแผน PM ใหม่ พร้อม checklist items */
 export async function createPmSchedule(input: {
   deviceType: PmDeviceType;
@@ -23,8 +35,7 @@ export async function createPmSchedule(input: {
     if (!input.dueDate) return { success: false, error: "กรุณาระบุวันที่กำหนด PM" };
     if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
 
-    const count = await prisma.pmSchedule.count();
-    const pmNo = `PM-${String(count + 1).padStart(4, "0")}`;
+    const pmNo = pmNoOf((await maxPmSeq()) + 1);
 
     await prisma.pmSchedule.create({
       data: {
@@ -65,15 +76,15 @@ export async function bulkCreatePmSchedules(input: {
     if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
 
     const due = new Date(input.dueDate);
-    let count = await prisma.pmSchedule.count();
+    let seq = await maxPmSeq();
 
     // สร้างทีละเครื่องในทรานแซกชันเดียว เพื่อให้ pmNo ไม่ชนกัน
     await prisma.$transaction(
       input.assets.map((a) => {
-        count += 1;
+        seq += 1;
         return prisma.pmSchedule.create({
           data: {
-            pmNo: `PM-${String(count).padStart(4, "0")}`,
+            pmNo: pmNoOf(seq),
             deviceType: input.deviceType,
             deviceName: a.deviceName.trim() || `Asset #${a.assetId}`,
             location: a.location?.trim() || null,

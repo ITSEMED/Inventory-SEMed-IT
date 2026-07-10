@@ -95,6 +95,7 @@ export type BuildingDTO = {
   campusX: number | null;
   campusZ: number | null;
   defaultFloors: number | null;
+  shape: string | null;
 };
 
 const include = {
@@ -175,7 +176,7 @@ async function getData() {
     });
     return {
       siteId: site.id, code: site.code, name: site.name, floors, counts,
-      buildingW: bW, buildingH: bH, campusX: site.campusX, campusZ: site.campusZ, defaultFloors: site.defaultFloors,
+      buildingW: bW, buildingH: bH, campusX: site.campusX, campusZ: site.campusZ, defaultFloors: site.defaultFloors, shape: site.shape,
     };
   });
 

@@ -8,7 +8,7 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --test src/lib/*.test.ts",
+    "test": "tsx --test src/**/*.test.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
@@ -19,7 +19,8 @@
     "db:backfill": "tsx prisma/backfill.ts",
     "db:backfill:dry": "tsx prisma/backfill.ts --all --dry-run",
     "db:storage": "tsx prisma/setup-storage.ts",
-    "db:backup-bucket": "tsx prisma/setup-backup-bucket.ts"
+    "db:backup-bucket": "tsx prisma/setup-backup-bucket.ts",
+    "db:reset:repairs": "tsx prisma/reset-repairs.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

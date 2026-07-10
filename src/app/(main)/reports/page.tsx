@@ -40,8 +40,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     prisma.assetCategory.findMany({ select: { id: true, nameTh: true, code: true } }),
     prisma.assetMovement.groupBy({ by: ["assetId"], where: { movementType: "assign" }, _count: true }),
     prisma.stockTransaction.groupBy({ by: ["stockItemId"], where: { txnType: "issue" }, _sum: { quantity: true } }),
-    prisma.repairTicket.aggregate({ where: { createdAt: { gte: range.from, lte: range.to } }, _sum: { cost: true } }),
-    prisma.repairTicket.count({ where: { createdAt: { gte: range.from, lte: range.to } } }),
+    prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, createdAt: { gte: range.from, lte: range.to } }, _sum: { cost: true } }),
+    prisma.repairTicket.count({ where: { status: { not: "cancelled" }, createdAt: { gte: range.from, lte: range.to } } }),
   ]);
 
   const catName = new Map(categories.map((c) => [c.id, c.nameTh]));

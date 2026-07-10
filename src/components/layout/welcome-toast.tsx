@@ -1,0 +1,138 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+const ACCENT = "#23c552";
+
+export type WelcomeCard = {
+  name: string | null;
+  jobTitle: string | null;
+  department: string | null;
+  email: string | null;
+  permLabel: string;
+  isAdmin: boolean;
+  isActive: boolean;
+  deviceCount: number;
+  photoUrl: string | null;
+};
+
+function initials(name: string): string {
+  const p = name.trim().split(/\s+/);
+  return ((p[0]?.[0] ?? "") + (p[1]?.[0] ?? "")).toUpperCase() || "?";
+}
+
+/** Popup ยินดีต้อนรับหลังล็อกอิน — แสดงการ์ดโปรไฟล์ครั้งเดียวต่อการล็อกอิน แล้วปิดเอง */
+export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
+  const [show, setShow] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  useEffect(() => {
+    if (!card) return;
+    if (sessionStorage.getItem("show_welcome") !== "1") return;
+    sessionStorage.removeItem("show_welcome"); // แสดงครั้งเดียวต่อการล็อกอิน
+    setShow(true);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const tLeave = setTimeout(() => setLeaving(true), 4300);
+    const tEnd = setTimeout(() => setShow(false), reduce ? 4300 : 4800);
+    return () => { clearTimeout(tLeave); clearTimeout(tEnd); };
+  }, [card]);
+
+  if (!show || !card) return null;
+
+  const name = card.name || "ผู้ใช้งาน";
+  const subtitle = [card.jobTitle, card.department].filter(Boolean).join(" · ") || "—";
+  const hasDv = card.deviceCount > 0;
+  const status = card.isActive
+    ? { label: "ใช้งาน", dot: ACCENT, text: "#8fe6a9", border: "rgba(35,197,82,.35)" }
+    : { label: "ปิดใช้งาน", dot: "#6b7d72", text: "#9bb0a4", border: "rgba(255,255,255,.1)" };
+
+  const close = () => { setLeaving(true); setTimeout(() => setShow(false), 380); };
+
+  return (
+    <div
+      role="dialog"
+      aria-label="ยินดีต้อนรับ"
+      onClick={close}
+      style={{
+        position: "fixed", inset: 0, zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center",
+        background: "rgba(3,8,5,.55)", backdropFilter: "blur(6px)",
+        animation: `wtFade .3s ease ${leaving ? "reverse forwards" : ""}`,
+      }}
+    >
+      <style>{`
+        @keyframes wtFade { from { opacity: 0 } to { opacity: 1 } }
+        @keyframes wtPop { from { opacity: 0; transform: translateY(14px) scale(.96) } to { opacity: 1; transform: none } }
+        @keyframes wtPulse { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+        @media (prefers-reduced-motion: reduce) { .wt-card, .wt-overlay { animation: none !important } }
+      `}</style>
+
+      <div
+        className="wt-card"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: 330, maxWidth: "90vw", background: "#0e1712", border: "1px solid rgba(255,255,255,.07)",
+          borderRadius: 24, overflow: "hidden", boxShadow: "0 30px 70px -24px rgba(0,0,0,.85), 0 0 0 1px rgba(35,197,82,.12)",
+          animation: leaving ? "wtFade .38s ease reverse forwards" : "wtPop .5s cubic-bezier(.22,1,.36,1)",
+          fontFamily: "inherit", color: "#eaf2ec",
+        }}
+      >
+        {/* แถบยินดีต้อนรับ */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "11px 14px", background: "linear-gradient(90deg,rgba(35,197,82,.16),rgba(35,197,82,.05))", borderBottom: "1px solid rgba(35,197,82,.18)" }}>
+          <span style={{ fontSize: 15 }}>👋</span>
+          <span style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: .3, color: "#a7f0bf" }}>ยินดีต้อนรับเข้าสู่ระบบ</span>
+        </div>
+
+        {/* รูป + overlay ข้อมูล */}
+        <div style={{ position: "relative", height: 300 }}>
+          {card.photoUrl
+            ? // eslint-disable-next-line @next/next/no-img-element
+              <img src={card.photoUrl} alt={name} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top" }} />
+            : <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "radial-gradient(120% 90% at 50% 32%,#16241b,#0b130e)" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 92, height: 92, borderRadius: 24, background: "linear-gradient(145deg,#1e3a29,#12241a)", border: "1px solid rgba(35,197,82,.25)", color: "#8fe6a9", fontSize: 30, fontWeight: 700 }}>{initials(name)}</div>
+              </div>}
+          <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 30%,rgba(14,23,18,.55) 56%,rgba(14,23,18,.94) 80%,#0e1712 98%)" }} />
+
+          {/* status badge */}
+          <div style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${status.border}`, borderRadius: 999 }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: status.dot, animation: card.isActive ? "wtPulse 2s infinite" : undefined }} />
+            <span style={{ fontSize: 10, fontWeight: 600, color: status.text }}>{status.label}</span>
+          </div>
+          {/* permission badge */}
+          <div style={{ position: "absolute", top: 12, right: 12, display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${card.isAdmin ? "rgba(35,197,82,.35)" : "rgba(255,255,255,.1)"}`, borderRadius: 999, fontSize: 10, fontWeight: 600, color: card.isAdmin ? "#8fe6a9" : "#cdddd3" }}>
+            <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+            {card.permLabel}
+          </div>
+
+          {/* ชื่อ + รายละเอียด */}
+          <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "0 18px 16px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+              <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: "#f4faf6", textShadow: "0 1px 12px rgba(0,0,0,.5)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</h3>
+              {card.isAdmin && (
+                <svg width={16} height={16} viewBox="0 0 24 24" fill={ACCENT} aria-label="ผู้ดูแลระบบ"><path d="M12 2l2.4 1.8 3-.2 1 2.8 2.6 1.5-.9 2.9.9 2.9-2.6 1.5-1 2.8-3-.2L12 22l-2.4-1.8-3 .2-1-2.8L3 16.3l.9-2.9L3 10.5l2.6-1.5 1-2.8 3 .2L12 2z" /><path d="M9.5 12.5l1.8 1.8 3.4-3.6" fill="none" stroke="#04140a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              )}
+            </div>
+            <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#a7bcae", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{subtitle}</p>
+
+            <div style={{ marginTop: 10 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(6,14,9,.5)", backdropFilter: "blur(6px)", border: `1px solid ${hasDv ? "rgba(35,197,82,.22)" : "rgba(255,255,255,.08)"}`, borderRadius: 999 }}>
+                <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={hasDv ? "#8fe6a9" : "#7d9285"} strokeWidth={1.8}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
+                <span style={{ fontSize: 11, fontWeight: 600, color: hasDv ? "#8fe6a9" : "#7d9285" }}>{hasDv ? `ถือครอง ${card.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
+              </span>
+            </div>
+
+            {card.email && (
+              <div style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 12 }}>
+                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#6f8a7c" strokeWidth={1.7}><path d="M3 5h18v14H3zM3 7l9 6 9-6" /></svg>
+                <span style={{ fontSize: 12, color: "#cbdcd1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{card.email}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <button onClick={close} style={{ display: "block", width: "100%", padding: "11px", background: "rgba(35,197,82,.12)", border: "none", borderTop: "1px solid rgba(35,197,82,.16)", color: "#a7f0bf", fontFamily: "inherit", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}>
+          เริ่มใช้งาน
+        </button>
+      </div>
+    </div>
+  );
+}

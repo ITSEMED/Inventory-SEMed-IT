@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   createFloor, updateFloor, deleteFloor,
-  createRoom, updateRoom, deleteRoom, updateBuildingShape,
+  createRoom, updateRoom, deleteRoom, updateBuildingShape, createBuilding,
 } from "@/lib/actions/floorplan";
 import { ROOM_ACCENT } from "./floor-config";
+import { SHAPES } from "@/components/network/campus-3d/building-presets";
 import type { BuildingDTO, RoomRow } from "./page";
-import { Plus, Trash2, Pencil, Check, Building2, Ruler, MousePointer2 } from "lucide-react";
+import { Plus, Trash2, Pencil, Check, Building2, Ruler, MousePointer2, X } from "lucide-react";
 
 const KINDS = [
   { v: "room", l: "ห้อง" },
@@ -31,6 +32,18 @@ const ACCENTS = [
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const colorOf = (r: RoomRow) => (r.accent && ROOM_ACCENT[r.accent as keyof typeof ROOM_ACCENT]) || "#4a708c";
 
+// จุดจับยืด/หด 8 ทิศ (ตำแหน่ง % บนกรอบห้อง + เคอร์เซอร์)
+const HANDLES: { mode: string; left: string; top: string; cursor: string }[] = [
+  { mode: "nw", left: "0%", top: "0%", cursor: "nwse-resize" },
+  { mode: "n", left: "50%", top: "0%", cursor: "ns-resize" },
+  { mode: "ne", left: "100%", top: "0%", cursor: "nesw-resize" },
+  { mode: "e", left: "100%", top: "50%", cursor: "ew-resize" },
+  { mode: "se", left: "100%", top: "100%", cursor: "nwse-resize" },
+  { mode: "s", left: "50%", top: "100%", cursor: "ns-resize" },
+  { mode: "sw", left: "0%", top: "100%", cursor: "nesw-resize" },
+  { mode: "w", left: "0%", top: "50%", cursor: "ew-resize" },
+];
+
 export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -41,9 +54,12 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
   const rooms = floor?.roomsRaw ?? [];
 
   const [selRoom, setSelRoom] = useState<number | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<{ x: number; y: number } | null>(null);
   const [draft, setDraft] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const editRef = useRef<{ id: number; mode: string; start: { x: number; y: number }; rect: { x: number; y: number; w: number; h: number } } | null>(null);
+  const [editDraft, setEditDraft] = useState<{ id: number; x: number; y: number; w: number; h: number } | null>(null);
 
   const aspect = b ? (b.buildingW || 26) / (b.buildingH || 15) : 26 / 15;
 
@@ -82,6 +98,48 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
     run(() => createRoom(floor.id, { x: d.x, y: d.y, w: d.w, h: d.h, label: "ห้องใหม่", kind: "room" }), "วาดห้องแล้ว");
   }
 
+  // ── ย้าย/ยืด/หด ห้องที่วาดแล้ว ──
+  function editDown(e: React.PointerEvent, r: RoomRow, mode: string) {
+    e.stopPropagation();
+    setSelRoom(r.id);
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    editRef.current = { id: r.id, mode, start: frac(e), rect: { x: r.x, y: r.y, w: r.w, h: r.h } };
+    setEditDraft({ id: r.id, x: r.x, y: r.y, w: r.w, h: r.h });
+  }
+  function editMove(e: React.PointerEvent) {
+    const ed = editRef.current;
+    if (!ed) return;
+    const p = frac(e);
+    const dx = p.x - ed.start.x, dy = p.y - ed.start.y;
+    const R = ed.rect;
+    let x: number, y: number, w: number, h: number;
+    if (ed.mode === "move") {
+      w = R.w; h = R.h;
+      x = clamp01(Math.min(R.x + dx, 1 - w));
+      y = clamp01(Math.min(R.y + dy, 1 - h));
+    } else {
+      let x1 = R.x, y1 = R.y, x2 = R.x + R.w, y2 = R.y + R.h;
+      if (ed.mode.includes("w")) x1 = clamp01(R.x + dx);
+      if (ed.mode.includes("e")) x2 = clamp01(R.x + R.w + dx);
+      if (ed.mode.includes("n")) y1 = clamp01(R.y + dy);
+      if (ed.mode.includes("s")) y2 = clamp01(R.y + R.h + dy);
+      x = Math.min(x1, x2); y = Math.min(y1, y2);
+      w = Math.max(0.02, Math.abs(x2 - x1)); h = Math.max(0.02, Math.abs(y2 - y1));
+    }
+    setEditDraft({ id: ed.id, x, y, w, h });
+  }
+  function editUp() {
+    const ed = editRef.current;
+    const d = editDraft;
+    editRef.current = null;
+    if (ed && d && d.id === ed.id) {
+      const R = ed.rect;
+      const moved = Math.abs(d.x - R.x) > 0.001 || Math.abs(d.y - R.y) > 0.001 || Math.abs(d.w - R.w) > 0.001 || Math.abs(d.h - R.h) > 0.001;
+      if (moved) run(() => updateRoom(ed.id, { x: d.x, y: d.y, w: d.w, h: d.h }));
+    }
+    setEditDraft(null);
+  }
+
   const addFloor = () => {
     if (!b) return;
     run(() => createFloor(b.siteId), "เพิ่มชั้นแล้ว");
@@ -98,10 +156,23 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
     setFloorId(b?.floors.find((f) => f.id !== floor.id)?.id ?? null);
   };
 
+  const doCreateBuilding = (data: { code: string; name: string; shape: string; defaultFloors: number }) =>
+    start(async () => {
+      const r = await createBuilding(data);
+      if (!r.success) { toast.error(r.error ?? "เพิ่มอาคารไม่สำเร็จ"); return; }
+      toast.success("เพิ่มอาคารแล้ว");
+      setAddOpen(false);
+      if (r.id) { setSiteId(r.id); setFloorId(null); }
+      router.refresh();
+    });
+
   if (!b) {
     return (
       <div className="p-10 text-center text-sm text-muted-foreground">
-        ไม่มีอาคาร <button onClick={onClose} className="text-primary underline">กลับ</button>
+        ยังไม่มีอาคาร ·{" "}
+        <button onClick={() => setAddOpen(true)} className="text-cyan-300 underline">เพิ่มอาคารแรก</button>{" · "}
+        <button onClick={onClose} className="text-primary underline">กลับ</button>
+        {addOpen && <AddBuildingDialog pending={pending} onCancel={() => setAddOpen(false)} onCreate={doCreateBuilding} />}
       </div>
     );
   }
@@ -118,11 +189,16 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
               {bd.name}
             </button>
           ))}
+          <button onClick={() => setAddOpen(true)} className="flex items-center gap-1 rounded-lg border border-dashed border-cyan-400/40 px-2.5 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-400/10">
+            <Plus className="h-3.5 w-3.5" /> เพิ่มอาคาร
+          </button>
         </div>
         <button onClick={onClose} className="ml-auto flex items-center gap-1.5 rounded-lg border border-slate-600/60 bg-slate-800/60 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700/60">
           <Check className="h-3.5 w-3.5" /> เสร็จสิ้น
         </button>
       </div>
+
+      {addOpen && <AddBuildingDialog pending={pending} onCancel={() => setAddOpen(false)} onCreate={doCreateBuilding} />}
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Left: floors + building settings */}
@@ -180,18 +256,35 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
                   {rooms.map((r) => {
                     const c = colorOf(r);
                     const sel = r.id === selRoom;
+                    const eff = editDraft?.id === r.id ? editDraft : r; // ตำแหน่ง optimistic ระหว่างลาก
                     return (
                       <div key={r.id}
-                        onPointerDown={(e) => { e.stopPropagation(); setSelRoom(r.id); }}
-                        className="absolute cursor-pointer rounded-sm border text-center transition-[filter,box-shadow] duration-150 hover:brightness-125"
+                        role="button" aria-label={`ห้อง ${r.label ?? ""} — ลากเพื่อย้าย`}
+                        onPointerDown={(e) => editDown(e, r, "move")}
+                        onPointerMove={editMove}
+                        onPointerUp={editUp}
+                        className="absolute rounded-sm border text-center transition-[filter,box-shadow] duration-150 hover:brightness-125"
                         style={{
-                          left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`,
+                          left: `${eff.x * 100}%`, top: `${eff.y * 100}%`, width: `${eff.w * 100}%`, height: `${eff.h * 100}%`,
                           borderColor: c, borderWidth: sel ? 2.5 : 1.5, background: `${c}1f`,
                           boxShadow: sel ? `0 0 0 2px ${c}80, 0 0 18px -4px ${c}` : "none",
+                          cursor: sel ? "move" : "pointer", touchAction: "none",
                         }}>
                         <span className="pointer-events-none absolute inset-0 flex items-center justify-center px-1 text-[10px] font-medium leading-tight" style={{ color: c }}>
                           {r.label ?? ""}
                         </span>
+                        {/* handle ยืด/หด (โชว์เมื่อเลือก) */}
+                        {sel && HANDLES.map((hd) => (
+                          <span key={hd.mode} aria-hidden="true"
+                            onPointerDown={(e) => editDown(e, r, hd.mode)}
+                            onPointerMove={editMove}
+                            onPointerUp={editUp}
+                            style={{
+                              position: "absolute", width: 14, height: 14, borderRadius: 3,
+                              background: c, border: "1.5px solid #0a1626", boxShadow: "0 0 6px rgba(0,0,0,.5)",
+                              left: hd.left, top: hd.top, transform: "translate(-50%,-50%)", cursor: hd.cursor, touchAction: "none",
+                            }} />
+                        ))}
                       </div>
                     );
                   })}
@@ -255,8 +348,9 @@ function RoomRowEditor({ r, selected, onSelect, onChange, onDelete, pending }: {
 }
 
 function BuildingSettings({ b, onSave, pending }: {
-  b: BuildingDTO; onSave: (d: { buildingW?: number; buildingH?: number; campusX?: number; campusZ?: number; defaultFloors?: number }) => void; pending: boolean;
+  b: BuildingDTO; onSave: (d: { shape?: string; buildingW?: number; buildingH?: number; campusX?: number; campusZ?: number; defaultFloors?: number }) => void; pending: boolean;
 }) {
+  const [shape, setShape] = useState(b.shape ?? "block");
   const [w, setW] = useState(String(b.buildingW || 26));
   const [h, setH] = useState(String(b.buildingH || 15));
   const [floors, setFloors] = useState(String(b.defaultFloors ?? (b.floors.length || 1)));
@@ -264,21 +358,74 @@ function BuildingSettings({ b, onSave, pending }: {
   return (
     <div className="rounded-lg border border-slate-700/50 bg-slate-800/30 p-3">
       <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><Building2 className="h-3.5 w-3.5" /> รูปทรงอาคาร</span>
+      <label className="mt-2 block text-[11px] text-slate-400">โมเดลตึก
+        <select value={shape} aria-label="โมเดลตึก" onChange={(e) => setShape(e.target.value)} className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-1.5 text-xs text-slate-100">
+          {SHAPES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+        </select>
+      </label>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <label className="text-[11px] text-slate-400">กว้าง (ม.)
-          <input value={w} onChange={(e) => setW(e.target.value)} type="number" className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-2 text-xs text-slate-100" />
+          <input value={w} aria-label="ความกว้างอาคาร (เมตร)" onChange={(e) => setW(e.target.value)} type="number" className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-2 text-xs text-slate-100" />
         </label>
         <label className="text-[11px] text-slate-400">ลึก (ม.)
-          <input value={h} onChange={(e) => setH(e.target.value)} type="number" className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-2 text-xs text-slate-100" />
+          <input value={h} aria-label="ความลึกอาคาร (เมตร)" onChange={(e) => setH(e.target.value)} type="number" className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-2 text-xs text-slate-100" />
         </label>
         <label className="col-span-2 text-[11px] text-slate-400">จำนวนชั้น (3D)
-          <input value={floors} onChange={(e) => setFloors(e.target.value)} type="number" className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-2 text-xs text-slate-100" />
+          <input value={floors} aria-label="จำนวนชั้น" onChange={(e) => setFloors(e.target.value)} type="number" className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-2 text-xs text-slate-100" />
         </label>
       </div>
-      <button onClick={() => onSave({ buildingW: num(w), buildingH: num(h), defaultFloors: num(floors) })} disabled={pending}
-        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-primary/15 py-1.5 text-[11px] text-primary hover:bg-primary/25 disabled:opacity-50">
+      <button onClick={() => onSave({ shape, buildingW: num(w), buildingH: num(h), defaultFloors: num(floors) })} disabled={pending}
+        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-cyan-400/15 py-1.5 text-[11px] text-cyan-200 hover:bg-cyan-400/25 disabled:opacity-50">
         <Ruler className="h-3 w-3" /> บันทึกรูปทรง
       </button>
+    </div>
+  );
+}
+
+function AddBuildingDialog({ pending, onCancel, onCreate }: {
+  pending: boolean; onCancel: () => void;
+  onCreate: (d: { code: string; name: string; shape: string; defaultFloors: number }) => void;
+}) {
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [shape, setShape] = useState("block");
+  const [floors, setFloors] = useState("4");
+  const inCls = "mt-0.5 h-8 w-full rounded-md border border-slate-600/60 bg-slate-900/70 px-2.5 text-xs text-slate-100 focus:border-cyan-400/50 focus:outline-none";
+  return (
+    <div role="dialog" aria-label="เพิ่มอาคารใหม่" onClick={onCancel} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-2xl border border-cyan-400/25 bg-[#0b1420] p-5 shadow-2xl">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-100"><Building2 className="h-4 w-4 text-cyan-300" /> เพิ่มอาคารใหม่</h3>
+          <button onClick={onCancel} aria-label="ปิด" className="rounded-md p-1 text-slate-400 hover:bg-slate-800"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="space-y-2.5">
+          <label className="block text-[11px] text-slate-400">รหัสอาคาร
+            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="เช่น 130" className={inCls} />
+          </label>
+          <label className="block text-[11px] text-slate-400">ชื่ออาคาร
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น อาคาร 130" className={inCls} />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block text-[11px] text-slate-400">โมเดลตึก
+              <select value={shape} aria-label="โมเดลตึก" onChange={(e) => setShape(e.target.value)} className={inCls}>
+                {SHAPES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+              </select>
+            </label>
+            <label className="block text-[11px] text-slate-400">จำนวนชั้น
+              <input value={floors} onChange={(e) => setFloors(e.target.value)} type="number" min={1} className={inCls} />
+            </label>
+          </div>
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <button onClick={onCancel} className="rounded-lg border border-slate-600/60 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800">ยกเลิก</button>
+          <button
+            onClick={() => onCreate({ code, name, shape, defaultFloors: Math.max(1, Number(floors) || 4) })}
+            disabled={pending || !code.trim() || !name.trim()}
+            className="rounded-lg bg-cyan-400/20 px-4 py-1.5 text-xs font-semibold text-cyan-100 ring-1 ring-cyan-400/40 hover:bg-cyan-400/30 disabled:opacity-50">
+            เพิ่มอาคาร
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

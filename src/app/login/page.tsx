@@ -71,6 +71,7 @@ export default function LoginPage() {
       setError("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
       setLoading(false);
     } else {
+      try { sessionStorage.setItem("show_welcome", "1"); } catch { /* ignore */ }
       router.push("/dashboard");
       router.refresh();
     }

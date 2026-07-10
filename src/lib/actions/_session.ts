@@ -2,9 +2,23 @@ import "server-only";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
+import { getSignedUrl } from "@/lib/media";
+import { roleLabel } from "@/lib/user-display";
 import type { UserRole } from "@prisma/client";
 
 export type Operator = { email: string | null; role: UserRole | null; name: string | null; jobTitle: string | null; photoPath: string | null };
+
+export type OperatorCard = {
+  name: string | null;
+  jobTitle: string | null;
+  department: string | null;
+  email: string | null;
+  permLabel: string;
+  isAdmin: boolean;
+  isActive: boolean;
+  deviceCount: number;
+  photoUrl: string | null;
+};
 
 /** Identity + role of the person performing a mutation. */
 export async function getOperator(): Promise<Operator> {
@@ -28,6 +42,27 @@ export async function getOperator(): Promise<Operator> {
   } catch {
     return empty;
   }
+}
+
+/** ข้อมูลการ์ดโปรไฟล์ของผู้ที่ล็อกอิน (สำหรับ popup ยินดีต้อนรับ) */
+export async function getOperatorCard(): Promise<OperatorCard | null> {
+  const op = await getOperator();
+  if (!op.email) return null;
+  const emp = await prisma.employee.findUnique({
+    where: { email: op.email },
+    select: { department: { select: { name: true } }, _count: { select: { assignedAssets: true } } },
+  });
+  return {
+    name: op.name,
+    jobTitle: op.jobTitle,
+    department: emp?.department?.name ?? null,
+    email: op.email,
+    permLabel: roleLabel(op.role),
+    isAdmin: op.role === "admin",
+    isActive: op.role != null,
+    deviceCount: emp?._count.assignedAssets ?? 0,
+    photoUrl: await getSignedUrl(op.photoPath),
+  };
 }
 
 class ForbiddenError extends Error {

@@ -1,5 +1,11 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { TYPES, type SceneBuilding, type SceneDevice, type DeviceType, type DeviceStatus } from "./scene-data";
 
 export type SceneView = "campus" | "building" | "floor";
@@ -49,6 +55,10 @@ export class CampusScene {
   private transition: { fp: THREE.Vector3; tp: THREE.Vector3; ft: THREE.Vector3; tt: THREE.Vector3; t: number } | null = null;
   private _hoverDev: string | null = null;
   private _raf = 0;
+  private composer?: EffectComposer;
+  private bloom?: UnrealBloomPass;
+  private envRT?: THREE.WebGLRenderTarget;
+  private reflector?: Reflector;
   private _onResize = () => {};
   private _iconTex: Partial<Record<DeviceType, THREE.CanvasTexture>> = {};
   private _ringTex: THREE.CanvasTexture | null = null;
@@ -80,29 +90,65 @@ export class CampusScene {
     const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x03140c, 0.0042);
     const cam = new THREE.PerspectiveCamera(45, W / H, 0.5, 2000); cam.position.set(-58, 46, 66);
     const rend = new THREE.WebGLRenderer({ antialias: true, alpha: true }); rend.setSize(W, H); rend.setPixelRatio(Math.min(devicePixelRatio, 2)); rend.setClearColor(0x000000, 0);
+    // ── premium output: sRGB + ACES filmic tone mapping + soft shadows ──
+    rend.outputColorSpace = THREE.SRGBColorSpace;
+    rend.toneMapping = THREE.ACESFilmicToneMapping;
+    rend.toneMappingExposure = 1.15;
+    rend.shadowMap.enabled = true;
+    rend.shadowMap.type = THREE.PCFSoftShadowMap;
     cont.appendChild(rend.domElement);
     const ctr = new OrbitControls(cam, rend.domElement); ctr.enableDamping = true; ctr.dampingFactor = 0.07; ctr.maxPolarAngle = Math.PI / 2 - 0.04; ctr.minDistance = 14; ctr.maxDistance = 180; ctr.target.set(0, 6, 0);
-    scene.add(new THREE.AmbientLight(0x1e4a32, 1.6));
-    const d1 = new THREE.DirectionalLight(0xcfffe0, 1.4); d1.position.set(40, 90, 30); scene.add(d1);
+    scene.add(new THREE.AmbientLight(0x1e4a32, 1.0));
+    scene.add(new THREE.HemisphereLight(0x2a5a3e, 0x02100a, 0.7));
+    const d1 = new THREE.DirectionalLight(0xdfffe8, 1.5); d1.position.set(40, 90, 30);
+    d1.castShadow = true; d1.shadow.mapSize.set(2048, 2048);
+    const sc = d1.shadow.camera as THREE.OrthographicCamera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 1; sc.far = 320;
+    d1.shadow.bias = -0.0004; d1.shadow.normalBias = 0.6; scene.add(d1);
     const p1 = new THREE.PointLight(0x16a34a, 2.2, 160); p1.position.set(-30, 20, 20); scene.add(p1);
     const p2 = new THREE.PointLight(0x22c55e, 1.4, 140); p2.position.set(30, 10, -20); scene.add(p2);
     const grid = new THREE.GridHelper(300, 120, 0x14532d, 0x0a2e1a); grid.position.y = -0.05; scene.add(grid); this.grid = grid;
-    const gp = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshBasicMaterial({ color: 0x03140c, transparent: true, opacity: 0.85, depthWrite: false })); gp.rotation.x = -Math.PI / 2; gp.position.y = -0.1; scene.add(gp);
+    // ── พื้นสะท้อน (wet-floor) + ตัวรับเงานุ่ม ──
+    try {
+      const refl = new Reflector(new THREE.PlaneGeometry(300, 300), {
+        color: 0x0a1f16, textureWidth: 1024, textureHeight: 1024, clipBias: 0.003,
+      });
+      refl.rotation.x = -Math.PI / 2; refl.position.y = -0.16; scene.add(refl); this.reflector = refl;
+    } catch {
+      const gp = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshBasicMaterial({ color: 0x03140c, transparent: true, opacity: 0.85, depthWrite: false })); gp.rotation.x = -Math.PI / 2; gp.position.y = -0.16; scene.add(gp);
+    }
+    const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: 0.34 })); shadowCatcher.rotation.x = -Math.PI / 2; shadowCatcher.position.y = -0.08; shadowCatcher.receiveShadow = true; scene.add(shadowCatcher);
 
     this.scene = scene; this.camera = cam; this.renderer = rend; this.controls = ctr;
+
+    // ── environment reflections (PMREM) + bloom composer ──
+    try {
+      const pmrem = new THREE.PMREMGenerator(rend);
+      this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      scene.environment = this.envRT.texture;
+      pmrem.dispose();
+    } catch { /* env ไม่รองรับ → ข้าม */ }
+    try {
+      const composer = new EffectComposer(rend);
+      composer.addPass(new RenderPass(scene, cam));
+      const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.9, 0.55, 0.78);
+      composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+      this.composer = composer; this.bloom = bloom;
+    } catch { /* postprocessing ไม่รองรับ → ใช้ renderer ปกติ */ }
+
     this.buildBuildings();
     this.buildCampusExtras();
 
     rend.domElement.addEventListener("mousemove", this.onMove);
     rend.domElement.addEventListener("click", this.onClick);
-    this._onResize = () => { const w = cont.clientWidth, h = cont.clientHeight; if (!w || !h) return; cam.aspect = w / h; cam.updateProjectionMatrix(); rend.setSize(w, h); };
+    this._onResize = () => { const w = cont.clientWidth, h = cont.clientHeight; if (!w || !h) return; cam.aspect = w / h; cam.updateProjectionMatrix(); rend.setSize(w, h); this.composer?.setSize(w, h); this.bloom?.setSize(w, h); };
     window.addEventListener("resize", this._onResize);
     this.animate();
   }
 
   private buildBuildings() {
     const { thick } = CFG;
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a3a28, metalness: 0.4, roughness: 0.35, transmission: 0.55, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a3a28, metalness: 0.3, roughness: 0.16, transmission: 0.5, transparent: true, opacity: 0.55, ior: 1.35, clearcoat: 0.6, clearcoatRoughness: 0.22, envMapIntensity: 1.25, side: THREE.DoubleSide });
     const edgeMat = () => new THREE.LineBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.5 });
     const facMat = () => new THREE.LineBasicMaterial({ color: 0x16a34a, transparent: true, opacity: 0.22 });
     this.buildings.forEach((def) => {
@@ -113,7 +159,7 @@ export class CampusScene {
         const boxes: THREE.Mesh[] = [], edges: THREE.Object3D[] = [];
         def.foot.forEach((part) => {
           const geo = new THREE.BoxGeometry(part.w, thick * 0.92, part.d);
-          const m = new THREE.Mesh(geo, glass.clone()); m.position.set(part.x, thick * 0.5, part.z); m.userData = { buildingId: def.id, floorId: f, pick: true }; sg.add(m); boxes.push(m);
+          const m = new THREE.Mesh(geo, glass.clone()); m.position.set(part.x, thick * 0.5, part.z); m.castShadow = true; m.receiveShadow = true; m.userData = { buildingId: def.id, floorId: f, pick: true }; sg.add(m); boxes.push(m);
           const eg = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat()); eg.position.copy(m.position); sg.add(eg); edges.push(eg);
           const fac = this.facadeLines(part, thick * 0.92); (fac.material as THREE.Material).dispose?.(); fac.material = facMat(); fac.position.copy(m.position); sg.add(fac); edges.push(fac);
         });
@@ -387,7 +433,8 @@ export class CampusScene {
     this.packets.forEach((p) => { const tt = idle ? (t * p.speed + p.off) % 1 : p.off; p.s.position.copy(p.curve.getPointAt(tt)); const m = p.s.material as THREE.SpriteMaterial; m.opacity += (camVis - m.opacity) * 0.1; });
     this.buildingLabels.forEach((s) => { const m = s.material as THREE.SpriteMaterial; m.opacity += ((v === "campus" ? 1 : 0) - m.opacity) * 0.12; });
     if (this.transition) { const tr = this.transition; tr.t = Math.min(1, tr.t + 0.028); const e = tr.t < 0.5 ? 2 * tr.t * tr.t : 1 - Math.pow(-2 * tr.t + 2, 2) / 2; this.camera.position.lerpVectors(tr.fp, tr.tp, e); this.controls.target.lerpVectors(tr.ft, tr.tt, e); if (tr.t >= 1) { this.controls.target.copy(tr.tt); this.controls.enabled = true; this.transition = null; } }
-    this.controls.update(); this.renderer.render(this.scene, this.camera);
+    this.controls.update();
+    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
   };
 
   resize() { this._onResize(); }
@@ -408,6 +455,9 @@ export class CampusScene {
     this._persistTex.forEach((t) => t.dispose());
     this._ringTex?.dispose();
     this._packetTex?.dispose();
+    this.reflector?.dispose?.();
+    this.composer?.dispose?.();
+    this.envRT?.dispose();
     this.controls?.dispose();
     this.renderer?.dispose();
     if (this.renderer?.domElement.parentNode) this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);

@@ -1,12 +1,13 @@
 import { Sidebar } from "@/components/layout/sidebar";
 import { Toaster } from "sonner";
-import { getOperator } from "@/lib/actions/_session";
+import { getOperator, getOperatorCard } from "@/lib/actions/_session";
 import { getSignedUrl } from "@/lib/media";
 import { IdleLogout } from "@/components/layout/idle-logout";
+import { WelcomeToast } from "@/components/layout/welcome-toast";
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
   const { role, email, name, jobTitle, photoPath } = await getOperator();
-  const photoUrl = await getSignedUrl(photoPath);
+  const [photoUrl, welcomeCard] = await Promise.all([getSignedUrl(photoPath), getOperatorCard()]);
   return (
     <div className="app-root relative flex h-screen overflow-hidden bg-background">
       {/* Layered ambient background */}
@@ -24,6 +25,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         <main className="flex-1 overflow-y-auto overflow-x-hidden">{children}</main>
       </div>
       <IdleLogout />
+      <WelcomeToast card={welcomeCard} />
       <Toaster theme="system" position="top-right" richColors closeButton />
     </div>
   );

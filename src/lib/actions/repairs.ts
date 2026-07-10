@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireStaff } from "./_session";
 import { logAudit, diffFields } from "./audit";
@@ -14,10 +15,20 @@ function revalidateRepairs() {
   revalidatePath("/movements");
 }
 
-async function nextTicketNo(): Promise<string> {
-  const count = await prisma.repairTicket.count();
+/**
+ * เลขใบซ่อมถัดไป — อิงเลข "สูงสุด" ที่มีจริงของปีนั้น (ไม่ใช้ count ที่พังเมื่อมีการลบ)
+ * รับ tx ได้ เพื่ออ่านค่าภายในทรานแซกชันเดียวกับตอน create → กัน race
+ */
+async function nextTicketNo(client: Prisma.TransactionClient | typeof prisma = prisma): Promise<string> {
   const year = new Date().getFullYear() + 543; // พ.ศ.
-  return `RP-${year}-${String(count + 1).padStart(4, "0")}`;
+  const prefix = `RP-${year}-`;
+  const rows = await client.repairTicket.findMany({ where: { ticketNo: { startsWith: prefix } }, select: { ticketNo: true } });
+  let max = 0;
+  for (const r of rows) {
+    const n = parseInt(r.ticketNo.slice(prefix.length), 10);
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  return `${prefix}${String(max + 1).padStart(4, "0")}`;
 }
 
 /** เปิดใบงานซ่อม/เคลม → asset เข้าสถานะ repair + log movement repair_out */
@@ -33,38 +44,49 @@ export async function openRepair(input: {
 }): Promise<ActionResult & { ticketNo?: string }> {
   try {
     const { email } = await getOperator();
-    const ticketNo = await nextTicketNo();
-    await prisma.$transaction(async (tx) => {
-      const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
-      await tx.repairTicket.create({
-        data: {
-          ticketNo,
-          assetId: input.assetId,
-          type: input.type,
-          status: "in_progress",
-          vendorName: input.vendorName ?? null,
-          symptom: input.symptom ?? null,
-          cost: input.cost ?? null,
-          claimRef: input.claimRef ?? null,
-          sentDate: input.sentDate ? new Date(input.sentDate) : new Date(),
-          expectedReturn: input.expectedReturn ? new Date(input.expectedReturn) : null,
-          createdByEmail: email,
-        },
-      });
-      await tx.assetMovement.create({
-        data: {
-          assetId: input.assetId,
-          movementType: "repair_out",
-          fromEmployeeId: asset.assignedTo,
-          fromLocation: asset.location,
-          movementDate: new Date(),
-          performedByEmail: email,
-          documentNo: ticketNo,
-          notes: input.symptom ?? null,
-        },
-      });
-      await tx.asset.update({ where: { id: input.assetId }, data: { status: "repair" } });
-    });
+    let ticketNo = "";
+    // สร้างเลขภายในทรานแซกชัน + retry ถ้าเลขชนกัน (P2002) จาก race ที่หลงเหลือ
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await prisma.$transaction(async (tx) => {
+          const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
+          ticketNo = await nextTicketNo(tx);
+          await tx.repairTicket.create({
+            data: {
+              ticketNo,
+              assetId: input.assetId,
+              type: input.type,
+              status: "in_progress",
+              vendorName: input.vendorName ?? null,
+              symptom: input.symptom ?? null,
+              cost: input.cost ?? null,
+              claimRef: input.claimRef ?? null,
+              sentDate: input.sentDate ? new Date(input.sentDate) : new Date(),
+              expectedReturn: input.expectedReturn ? new Date(input.expectedReturn) : null,
+              createdByEmail: email,
+            },
+          });
+          await tx.assetMovement.create({
+            data: {
+              assetId: input.assetId,
+              movementType: "repair_out",
+              fromEmployeeId: asset.assignedTo,
+              fromLocation: asset.location,
+              movementDate: new Date(),
+              performedByEmail: email,
+              documentNo: ticketNo,
+              notes: input.symptom ?? null,
+            },
+          });
+          await tx.asset.update({ where: { id: input.assetId }, data: { status: "repair" } });
+        });
+        break; // สำเร็จ
+      } catch (e) {
+        const dup = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+        if (dup && attempt < 4) continue; // เลขชน → ลองใหม่ (สูงสุด 5 ครั้ง)
+        throw e;
+      }
+    }
     await logAudit({ entity: "repair", entityRef: ticketNo, action: "create", byEmail: email, summary: `เปิดใบงาน${input.type === "claim" ? "เคลม" : "ซ่อม"}` });
     revalidateRepairs();
     return { ok: true, ticketNo };

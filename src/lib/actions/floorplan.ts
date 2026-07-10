@@ -211,10 +211,10 @@ export async function setFloorOutline(floorPlanId: number, points: [number, numb
   }
 }
 
-/** ตั้งค่ารูปทรง/ตำแหน่งอาคาร (กว้าง×ลึก, จำนวนชั้น, ตำแหน่งบนแผนผังรวม) */
+/** ตั้งค่ารูปทรง/ตำแหน่งอาคาร (โมเดลตึก, กว้าง×ลึก, จำนวนชั้น, ตำแหน่งบนแผนผังรวม) */
 export async function updateBuildingShape(
   siteId: number,
-  data: { buildingW?: number; buildingH?: number; campusX?: number; campusZ?: number; defaultFloors?: number },
+  data: { shape?: string; buildingW?: number; buildingH?: number; campusX?: number; campusZ?: number; defaultFloors?: number },
 ): Promise<ActionResult> {
   try {
     await requireStaff();
@@ -222,6 +222,7 @@ export async function updateBuildingShape(
     await prisma.site.update({
       where: { id: siteId },
       data: {
+        shape: data.shape,
         buildingW: data.buildingW, buildingH: data.buildingH,
         campusX: data.campusX, campusZ: data.campusZ,
         defaultFloors: data.defaultFloors,
@@ -230,6 +231,39 @@ export async function updateBuildingShape(
     await logAudit({ entity: "site", entityId: siteId, action: "update", byEmail: email, summary: "ปรับรูปทรง/ตำแหน่งอาคาร (แผนผัง 3D)" });
     revalidatePath("/network/floorplan");
     return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** เพิ่มอาคารใหม่ (สร้าง Site + โมเดลตึก + วางตำแหน่งบน campus ไม่ให้ทับของเดิม) */
+export async function createBuilding(input: {
+  code: string; name: string; shape?: string; defaultFloors?: number; buildingW?: number; buildingH?: number;
+}): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    const code = input.code.trim();
+    const name = input.name.trim();
+    if (!code || !name) return { success: false, error: "กรุณากรอกรหัสและชื่ออาคาร" };
+    const dup = await prisma.site.findUnique({ where: { code }, select: { id: true } });
+    if (dup) return { success: false, error: `มีรหัสอาคาร "${code}" อยู่แล้ว` };
+    // วางอาคารใหม่ไล่ตามจำนวนอาคารที่มี (เว้นระยะ ~34 หน่วยตามแกน X)
+    const existing = await prisma.site.count();
+    const row = await prisma.site.create({
+      data: {
+        code, name,
+        shape: input.shape ?? "block",
+        defaultFloors: input.defaultFloors ?? 4,
+        buildingW: input.buildingW ?? 26,
+        buildingH: input.buildingH ?? 15,
+        campusX: -24 + (existing % 5) * 34,
+        campusZ: 24 * Math.floor(existing / 5),
+      },
+    });
+    await logAudit({ entity: "site", entityId: row.id, entityRef: code, action: "create", byEmail: email, summary: `เพิ่มอาคาร ${code} · ${name}` });
+    revalidatePath("/network/floorplan");
+    return { success: true, id: row.id };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }
