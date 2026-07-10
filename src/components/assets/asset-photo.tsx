@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ImagePlus, Trash2, Loader2, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { uploadAssetPhoto, removeAssetPhoto } from "@/lib/actions/media";
+import { CropDialog } from "@/components/ui/crop-dialog";
 
 export function AssetPhoto({
   assetId,
@@ -18,19 +19,22 @@ export function AssetPhoto({
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
   const [preview, setPreview] = useState<string | null>(imageUrl);
+  const [cropFile, setCropFile] = useState<File | null>(null);
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const localUrl = URL.createObjectURL(file);
-    setPreview(localUrl);
+    if (file) setCropFile(file);
+    if (inputRef.current) inputRef.current.value = "";
+  }
+
+  function doUpload(file: File) {
+    setPreview(URL.createObjectURL(file));
     const fd = new FormData();
     fd.append("file", file);
     startTransition(async () => {
       const res = await uploadAssetPhoto(assetId, fd);
       if (res.ok) { toast.success("อัปโหลดรูปเรียบร้อย"); router.refresh(); }
       else { toast.error(res.error ?? "อัปโหลดไม่สำเร็จ"); setPreview(imageUrl); }
-      if (inputRef.current) inputRef.current.value = "";
     });
   }
 
@@ -72,6 +76,7 @@ export function AssetPhoto({
           </Button>
         )}
       </div>
+      {cropFile && <CropDialog file={cropFile} aspect={4 / 3} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); doUpload(f); }} />}
     </div>
   );
 }

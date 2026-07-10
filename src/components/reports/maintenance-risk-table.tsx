@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -11,6 +12,8 @@ export interface RiskRow {
   deviceName: string | null;
   brand: string | null;
   category: string;
+  serialNo: string | null;
+  ip: string | null;
   repairCount: number;
   totalRepairCost: number;
   ageYears: number;
@@ -97,6 +100,8 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
           r.assetId.toLowerCase().includes(q) ||
           (r.deviceName ?? "").toLowerCase().includes(q) ||
           (r.brand ?? "").toLowerCase().includes(q) ||
+          (r.serialNo ?? "").toLowerCase().includes(q) ||
+          (r.ip ?? "").toLowerCase().includes(q) ||
           r.category.toLowerCase().includes(q),
       );
     }
@@ -190,12 +195,14 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
                 >
                   <td className="px-4 py-2.5">
                     <div>
-                      <p className="text-[13px] text-foreground">
+                      <Link href={`/assets/item/${row.assetId}`} className="text-[13px] font-medium text-foreground hover:text-primary hover:underline">
                         {row.deviceName ?? row.assetId}
-                      </p>
+                      </Link>
                       <p className="text-[11px] text-muted-foreground">
-                        {row.assetId}
+                        <span className="font-mono text-primary/80">{row.assetId}</span>
                         {row.brand ? ` · ${row.brand}` : ""}
+                        {row.serialNo ? ` · SN ${row.serialNo}` : ""}
+                        {row.ip ? ` · IP ${row.ip}` : ""}
                       </p>
                     </div>
                   </td>

@@ -9,7 +9,9 @@ import { AssetDepreciationTable, type DepreciationRow } from "@/components/repor
 import { formatCurrency } from "@/lib/utils";
 import { calcNBV, getUsefulLife, forecastBudget } from "@/lib/utils/depreciation";
 import { Wallet, Package, Wrench, TrendingUp } from "lucide-react";
-import { ReportExportButtons } from "@/components/reports/report-export-buttons";
+import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
+import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -30,14 +32,16 @@ function Stat({ icon: Icon, label, value, sub }: { icon: typeof Wallet; label: s
   );
 }
 
-export default async function ReportsPage() {
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
+  const sp = await searchParams;
+  const range = resolveRange({ ...sp, period: sp.period ?? "year" });
   const [assets, categories, issueByCat, stockIssues, repairAgg, repairCount] = await Promise.all([
     prisma.asset.findMany({ select: { purchasePrice: true, categoryId: true, dateAdded: true, status: true } }),
     prisma.assetCategory.findMany({ select: { id: true, nameTh: true } }),
     prisma.assetMovement.groupBy({ by: ["assetId"], where: { movementType: "assign" }, _count: true }),
     prisma.stockTransaction.groupBy({ by: ["stockItemId"], where: { txnType: "issue" }, _sum: { quantity: true } }),
-    prisma.repairTicket.aggregate({ _sum: { cost: true } }),
-    prisma.repairTicket.count(),
+    prisma.repairTicket.aggregate({ where: { createdAt: { gte: range.from, lte: range.to } }, _sum: { cost: true } }),
+    prisma.repairTicket.count({ where: { createdAt: { gte: range.from, lte: range.to } } }),
   ]);
 
   const catName = new Map(categories.map((c) => [c.id, c.nameTh]));
@@ -86,9 +90,9 @@ export default async function ReportsPage() {
 
   // ── Time-based events (ซื้อเข้า/จ่ายออก/รับเข้า/เสีย) ──
   const [buyAssets, moves, stockTx] = await Promise.all([
-    prisma.asset.findMany({ where: { dateAdded: { not: null } }, select: { assetId: true, deviceName: true, brand: true, purchasePrice: true, dateAdded: true } }),
-    prisma.assetMovement.findMany({ where: { movementType: { in: ["assign", "receive", "retire", "repair_out"] } }, include: { asset: { select: { assetId: true, deviceName: true, brand: true } } } }),
-    prisma.stockTransaction.findMany({ where: { txnType: { in: ["issue", "receive"] } }, include: { stockItem: { select: { name: true, unit: true } } } }),
+    prisma.asset.findMany({ where: { dateAdded: { gte: range.from, lte: range.to } }, select: { assetId: true, deviceName: true, brand: true, purchasePrice: true, dateAdded: true } }),
+    prisma.assetMovement.findMany({ where: { movementType: { in: ["assign", "receive", "retire", "repair_out"] }, movementDate: { gte: range.from, lte: range.to } }, include: { asset: { select: { assetId: true, deviceName: true, brand: true } } } }),
+    prisma.stockTransaction.findMany({ where: { txnType: { in: ["issue", "receive"] }, txnDate: { gte: range.from, lte: range.to } }, include: { stockItem: { select: { name: true, unit: true } } } }),
   ]);
   const be = (d: Date) => d.getFullYear() + 543;
   const events: PeriodEvent[] = [
@@ -168,10 +172,10 @@ export default async function ReportsPage() {
 
   return (
     <div className="flex flex-col">
-      <TopBar title="รายงานค่าเสื่อมราคา" subtitle="Depreciation & Budget Forecasting" />
-      <div className="flex-1 space-y-8 p-6">
-        <div className="flex justify-end"><ReportExportButtons rows={excelRows} name="depreciation-report" /></div>
-        <div className="print-root space-y-8">
+      <div className="no-print"><TopBar title="รายงานค่าเสื่อมราคา / ผู้บริหาร" subtitle="Depreciation & Budget Forecasting" /></div>
+      <div className="flex-1 space-y-6 p-6">
+        <ReportToolbar basePath="/reports" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="depreciation-report" />
+        <div className="screen-only space-y-8">
 
         {/* ── Executive summary ── */}
         <section className="space-y-4">
@@ -251,7 +255,84 @@ export default async function ReportsPage() {
 
         {years.length > 0 && <PeriodReport events={events} years={years} />}
         </div>
+
+        {/* ── เวอร์ชันพิมพ์ PDF (ตารางล้วน ไม่มีกราฟ) ── */}
+        <div className="print-only print-root">
+          <div className="mb-4 border-b-2 border-primary/50 pb-3">
+            <div className="flex items-start justify-between">
+              <div>
+                <h1 className="font-manrope text-lg font-bold">รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา</h1>
+                <p className="text-sm text-muted-foreground">บริษัท เซเมด จำกัด · ระบบทรัพย์สิน IT</p>
+              </div>
+              <div className="text-right text-xs text-muted-foreground">
+                <p>ช่วง: <b className="text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</b> · {range.label}</p>
+                <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mb-4 grid grid-cols-4 gap-2 text-center text-xs">
+            {[
+              { l: "มูลค่าทรัพย์สินรวม", v: formatCurrency(totalValue) },
+              { l: "มูลค่าคงเหลือ (NBV)", v: formatCurrency(totalNBV) },
+              { l: "ค่าซ่อมช่วงนี้", v: `${formatCurrency(repairCost)} (${repairCount})` },
+              { l: "ควรเปลี่ยน/เตือน", v: `${refreshCount} / ${warnCount}` },
+            ].map((s) => (
+              <div key={s.l} className="rounded-lg border border-border p-2">
+                <p className="text-[10px] text-muted-foreground">{s.l}</p>
+                <p className="font-manrope text-sm font-bold">{s.v}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mb-4 grid grid-cols-2 gap-4">
+            <PrintTable title="มูลค่าคงเหลือแยกตามหมวด" head={["หมวด", "จำนวน", "NBV"]}
+              rows={byCategory.map((c) => [c.name, String(c.count), formatCurrency(c.nbv)])} />
+            <PrintTable title="พยากรณ์งบเปลี่ยนทดแทน (3 ปี)" head={["ปี", "งบประมาณ"]}
+              rows={forecast.map((f) => [String(f.year), formatCurrency(f.totalRefreshCost)])} />
+            <PrintTable title="มูลค่าซื้อแยกตามหมวด" head={["หมวด", "มูลค่า"]}
+              rows={spendByCategory.map((s) => [s.name, formatCurrency(s.value)])} />
+            <PrintTable title="มูลค่าซื้อแยกตามปี" head={["ปี", "มูลค่า"]}
+              rows={spendByYear.map((s) => [s.name, formatCurrency(s.value)])} />
+          </div>
+
+          <h2 className="mb-2 text-sm font-semibold">ตารางค่าเสื่อมราคารายชิ้น ({depRows.length})</h2>
+          <table className="w-full text-[10px]">
+            <thead><tr className="border-b border-border text-left text-muted-foreground">
+              <th className="py-1">Asset ID</th><th className="py-1">อุปกรณ์</th><th className="py-1">หมวด</th>
+              <th className="py-1 text-right">ราคาซื้อ</th><th className="py-1 text-right">NBV</th><th className="py-1 text-right">อายุใช้ไป</th><th className="py-1">สถานะ</th>
+            </tr></thead>
+            <tbody>
+              {depRows.map((r) => (
+                <tr key={r.assetId} className="border-b border-border/50">
+                  <td className="py-1 font-mono text-primary">{r.assetId}</td>
+                  <td className="py-1">{r.deviceName ?? r.brand ?? "-"}</td>
+                  <td className="py-1">{r.categoryName}</td>
+                  <td className="py-1 text-right tabular-nums">{r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "-"}</td>
+                  <td className="py-1 text-right tabular-nums">{formatCurrency(r.nbv)}</td>
+                  <td className="py-1 text-right tabular-nums">{Math.round(r.lifeRatio * 100)}%</td>
+                  <td className="py-1">{r.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
+    </div>
+  );
+}
+
+function PrintTable({ title, head, rows }: { title: string; head: string[]; rows: string[][] }) {
+  return (
+    <div>
+      <h3 className="mb-1 text-xs font-semibold">{title}</h3>
+      <table className="w-full text-[10px]">
+        <thead><tr className="border-b border-border text-left text-muted-foreground">{head.map((h, i) => <th key={i} className={`py-1 ${i > 0 ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
+        <tbody>
+          {rows.length === 0 ? <tr><td colSpan={head.length} className="py-2 text-center text-muted-foreground">-</td></tr>
+            : rows.map((r, ri) => <tr key={ri} className="border-b border-border/50">{r.map((c, ci) => <td key={ci} className={`py-1 ${ci > 0 ? "text-right tabular-nums" : ""}`}>{c}</td>)}</tr>)}
+        </tbody>
+      </table>
     </div>
   );
 }

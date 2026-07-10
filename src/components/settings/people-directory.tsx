@@ -15,6 +15,7 @@ import {
 } from "@/lib/actions/masterdata";
 import { createUser, updateUser, deleteUser, setUserActive, resetUserPassword } from "@/lib/actions/users";
 import { uploadEmployeePhoto, uploadUserPhoto } from "@/lib/actions/media";
+import { CropDialog } from "@/components/ui/crop-dialog";
 
 const ACCENT = "#23c552";
 
@@ -224,12 +225,14 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove }: { m: Person; kind: "e
     <div className="empcard" onClick={onOpen} title="คลิกเพื่อดูโปรไฟล์เต็ม" style={{ position: "relative", height: 472, background: "#0e1712", border: "1px solid rgba(255,255,255,.06)", borderRadius: 22, overflow: "hidden", boxShadow: "0 20px 46px -28px rgba(0,0,0,.8)", cursor: "pointer", ["--accent" as string]: ACCENT }}>
       <Photo photo={m.photoUrl} name={m.name} fit="cover" />
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 26%,rgba(14,23,18,.4) 50%,rgba(14,23,18,.9) 74%,#0e1712 96%)" }} />
-      <div className="empcard-hint"><span style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 14px", background: "rgba(6,14,9,.7)", backdropFilter: "blur(8px)", border: `1px solid ${ACCENT}`, borderRadius: 999, color: "#8fe6a9", fontSize: 12.5, fontWeight: 600 }}><svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={2}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg> ดูโปรไฟล์เต็ม</span></div>
       <div style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${s.border}`, borderRadius: 999, pointerEvents: "none" }}>
         <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.dot, animation: s.anim ? "pulseDot 2s infinite" : undefined }} />
         <span style={{ fontSize: 10, fontWeight: 600, color: s.text }}>{s.label}</span>
       </div>
-      <div style={{ position: "absolute", top: 12, right: 12, padding: "5px 9px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 999, font: "600 10px 'IBM Plex Mono',monospace", color: "#cdddd3", pointerEvents: "none" }}>{m.code}</div>
+      <div style={{ position: "absolute", top: 12, right: 12, display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${m.isAdmin ? "rgba(35,197,82,.35)" : "rgba(255,255,255,.1)"}`, borderRadius: 999, fontSize: 10, fontWeight: 600, color: m.isAdmin ? "#8fe6a9" : "#cdddd3", pointerEvents: "none" }}>
+        <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+        {m.permLabel}
+      </div>
 
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "0 18px 18px", pointerEvents: "none" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
@@ -256,12 +259,11 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove }: { m: Person; kind: "e
           {m.phone && <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Ic d="M4 5c0 9 6 15 15 15l1.5-3.5-4-2-2 2c-2-1-4-3-5-5l2-2-2-4L4 5z" /><span style={{ fontSize: 12, color: "#cbdcd1" }}>{m.phone}</span></div>}
         </div>
 
-        <div style={{ display: "flex", gap: 9, marginTop: 16, pointerEvents: "auto" }}>
-          <button title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 11, background: "rgba(6,14,9,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(35,197,82,.3)", borderRadius: 12, color: "#8fe6a9", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 16, pointerEvents: "auto" }}>
+          <button title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, background: "rgba(6,14,9,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(35,197,82,.3)", borderRadius: 12, cursor: "pointer", padding: 0 }}>
             <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.9}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
-            แก้ไข
           </button>
-          <button title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 44, padding: 11, background: "rgba(40,10,10,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(239,68,68,.4)", borderRadius: 12, cursor: "pointer" }}>
+          <button title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, background: "rgba(40,10,10,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(239,68,68,.4)", borderRadius: 12, cursor: "pointer", padding: 0 }}>
             <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth={1.9}><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M10 11v6M14 11v6" /></svg>
           </button>
         </div>
@@ -287,6 +289,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
   const [history, setHistory] = useState<HistoryItem[] | null>(null);
   const [pwOpen, setPwOpen] = useState(false);
   const [pw, setPw] = useState("");
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const s = statusStyle(m.isActive);
 
   // edit form
@@ -341,7 +344,8 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
           <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#dbe8df" strokeWidth={2}><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
         {/* upload photo */}
-        <input ref={photoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadPhoto(file); if (photoRef.current) photoRef.current.value = ""; }} />
+        <input ref={photoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
+        {cropFile && <CropDialog file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadPhoto(f); }} />}
         <button onClick={() => photoRef.current?.click()} disabled={uploading} title="อัปโหลดรูป" style={{ position: "absolute", bottom: 14, right: 14, display: "flex", alignItems: "center", gap: 7, padding: "8px 12px", background: "rgba(6,14,9,.7)", backdropFilter: "blur(8px)", border: "1px solid rgba(35,197,82,.3)", borderRadius: 10, color: "#8fe6a9", fontFamily: "inherit", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
           <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.9}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
           {uploading ? "กำลังอัปโหลด..." : "อัปโหลดรูป"}
@@ -507,6 +511,7 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
   const [f, setF] = useState({ name: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", role: "staff" as UserRole });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const photoRef = useRef<HTMLInputElement>(null);
 
   const valid = kind === "employee" ? f.name.trim() : (f.email.trim() && f.password.length >= 6);
@@ -538,7 +543,8 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
         {/* photo picker */}
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 18 }}>
           <input ref={photoRef} type="file" accept="image/*" style={{ display: "none" }}
-            onChange={(e) => { const file = e.target.files?.[0]; if (file) { setPhotoFile(file); setPhotoPreview(URL.createObjectURL(file)); } }} />
+            onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
+          {cropFile && <CropDialog file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); setPhotoFile(f); setPhotoPreview(URL.createObjectURL(f)); }} />}
           <button type="button" onClick={() => photoRef.current?.click()} style={{ position: "relative", width: 96, height: 96, borderRadius: 24, border: `1px dashed ${ACCENT}`, background: "rgba(35,197,82,.06)", cursor: "pointer", overflow: "hidden", padding: 0 }}>
             {photoPreview ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -608,7 +614,5 @@ const KEYFRAMES = `
 @keyframes popIn{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
 .empcard{transition:transform .22s cubic-bezier(.2,.7,.3,1),box-shadow .22s,border-color .22s}
 .empcard:hover{transform:translateY(-6px) scale(1.012);box-shadow:0 44px 74px -30px rgba(0,0,0,.9),0 0 0 1px var(--accent,#23c552) inset,0 0 46px -8px rgba(35,197,82,.45);border-color:var(--accent,#23c552)}
-.empcard-hint{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:flex-start;justify-content:center;padding-top:34%;opacity:0;transition:opacity .22s;pointer-events:none;z-index:5}
-.empcard:hover .empcard-hint{opacity:1}
 .drawer-scroll::-webkit-scrollbar{width:8px}.drawer-scroll::-webkit-scrollbar-thumb{background:rgba(35,197,82,.25);border-radius:4px}
 `;

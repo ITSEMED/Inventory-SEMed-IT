@@ -134,7 +134,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
       {open && <div className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm md:hidden" onClick={() => setOpen(false)} />}
 
     <aside className={cn(
-      "fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card/95 backdrop-blur-xl transition-transform md:bg-card/70 md:translate-x-0",
+      "no-print fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card/95 backdrop-blur-xl transition-transform md:bg-card/70 md:translate-x-0",
       open ? "translate-x-0" : "-translate-x-full"
     )}>
       {/* Top accent beam */}
@@ -239,6 +239,13 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
             >
               <MapPin className="h-3.5 w-3.5" />
               พิกัด GPS สาขา
+            </Link>
+            <Link
+              href="/logs"
+              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+            >
+              <History className="h-3.5 w-3.5" />
+              บันทึกการใช้งาน (Log)
             </Link>
             <Link
               href="/settings"

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireStaff } from "./_session";
+import { computeNextAssetId } from "@/lib/asset-id";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -190,20 +191,13 @@ export async function issueStockToInternal(input: {
         : await tx.assetCategory.findUnique({ where: { code: "04" } });
       if (!category) throw new Error("ไม่พบหมวดอุปกรณ์สำหรับสร้าง Asset");
 
-      // สร้าง asset_id ถัดไปในหมวดนี้: prefix = category code ตัด 0 นำหน้า (04 → "4")
+      // สร้าง asset_id ถัดไปในหมวดนี้: prefix = category code ตัด 0 นำหน้า (04 → "4") + คง zero-pad
       const prefix = String(parseInt(category.code, 10));
       const existing = await tx.asset.findMany({
         where: { categoryId: category.id },
         select: { assetId: true },
       });
-      let maxSeq = 0;
-      for (const a of existing) {
-        if (a.assetId.startsWith(prefix)) {
-          const seq = parseInt(a.assetId.slice(prefix.length), 10);
-          if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
-        }
-      }
-      const newAssetId = `${prefix}${maxSeq + 1}`;
+      const newAssetId = computeNextAssetId(prefix, existing.map((a) => a.assetId));
 
       await tx.stockItem.update({ where: { id: item.id }, data: { onHand: newOnHand } });
 

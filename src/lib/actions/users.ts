@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
-import { requireAdmin } from "./_session";
+import { createClient } from "@/lib/supabase/server";
+import { requireAdmin, getOperator } from "./_session";
 import { logAudit } from "./audit";
 import type { UserRole } from "@prisma/client";
 
@@ -129,6 +130,22 @@ export async function resetUserPassword(input: { email: string; password: string
     if (!user) return { ok: false, error: "ไม่พบผู้ใช้ในระบบ auth" };
     const { error } = await admin.auth.admin.updateUserById(user.id, { password: input.password });
     if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** ผู้ใช้เปลี่ยนรหัสผ่านของตัวเอง (ไม่ต้องพึ่ง admin) */
+export async function changeOwnPassword(input: { password: string }): Promise<ActionResult> {
+  try {
+    const op = await getOperator();
+    if (!op.email) return { ok: false, error: "ไม่พบเซสชัน กรุณาเข้าสู่ระบบใหม่" };
+    if (input.password.length < 6) return { ok: false, error: "รหัสผ่านต้อง ≥ 6 ตัว" };
+    const supabase = await createClient(); // session-scoped → อัปเดตของผู้ใช้ปัจจุบัน
+    const { error } = await supabase.auth.updateUser({ password: input.password });
+    if (error) return { ok: false, error: error.message };
+    await logAudit({ entity: "user", entityRef: op.email, action: "update", byEmail: op.email, summary: "เปลี่ยนรหัสผ่านตนเอง" });
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

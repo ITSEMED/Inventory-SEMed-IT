@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getOperator, requireStaff } from "./_session";
 import { logAudit } from "./audit";
 import { encrypt } from "@/lib/crypto";
+import { computeNextAssetId } from "@/lib/asset-id";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -320,14 +321,7 @@ export async function nextAssetId(categoryCode: string): Promise<string> {
     if (!category) return "";
     const prefix = String(parseInt(category.code, 10));
     const rows = await prisma.asset.findMany({ where: { categoryId: category.id }, select: { assetId: true } });
-    let maxSeq = 0;
-    for (const a of rows) {
-      if (a.assetId.startsWith(prefix)) {
-        const seq = parseInt(a.assetId.slice(prefix.length), 10);
-        if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
-      }
-    }
-    return `${prefix}${maxSeq + 1}`;
+    return computeNextAssetId(prefix, rows.map((a) => a.assetId));
   } catch {
     return "";
   }

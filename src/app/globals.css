@@ -338,12 +338,18 @@
   }
 }
 
-/* ── Print / Save-as-PDF ── */
+/* ── Print / Save-as-PDF ── (display-based → รองรับหลายหน้า ไม่ตัด) */
+.print-only { display: none; }
 @media print {
-  body * { visibility: hidden !important; }
-  .print-root, .print-root * { visibility: visible !important; }
-  .print-root { position: absolute; left: 0; top: 0; width: 100%; padding: 0; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  /* ซ่อน chrome ของแอป + องค์ประกอบที่ทำเครื่องหมายไว้ */
   .no-print { display: none !important; }
-  body { background: #fff !important; }
-  @page { margin: 14mm; size: A4; }
+  .screen-only { display: none !important; }
+  .print-only { display: block !important; }
+  /* คลาย constraint ความสูง/ระยะขอบของ layout เพื่อให้เนื้อหาไหลข้ามหน้าได้ */
+  .app-root, .print-content, .print-content > main { height: auto !important; max-height: none !important; overflow: visible !important; margin-left: 0 !important; }
+  .print-root { position: static !important; width: 100% !important; padding: 0 !important; }
+  /* กันตัดกลางแถว/บล็อก */
+  tr, .avoid-break, section { break-inside: avoid; }
+  @page { margin: 12mm; size: A4; }
 }

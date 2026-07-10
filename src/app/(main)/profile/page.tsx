@@ -4,6 +4,7 @@ import { LogOut, Mail, ShieldCheck, User, Briefcase, BadgeCheck, CircleDot, Cale
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
+import { ChangePasswordCard } from "@/components/profile/change-password-card";
 import { prisma } from "@/lib/prisma";
 import { getOperator } from "@/lib/actions/_session";
 import { getSignedUrl } from "@/lib/media";
@@ -86,6 +87,8 @@ export default async function ProfilePage() {
               </form>
             </div>
           </Card>
+
+          <ChangePasswordCard />
 
           <p className="text-center text-[11px] text-muted-foreground">
             ต้องการเปลี่ยนชื่อที่แสดงหรือสิทธิ์การใช้งาน? ติดต่อผู้ดูแลระบบ (Admin) ที่หน้า “ตั้งค่า”

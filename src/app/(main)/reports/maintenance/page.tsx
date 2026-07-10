@@ -6,7 +6,7 @@ import {
   type RiskRow,
 } from "@/components/reports/maintenance-risk-table";
 import { MaintenanceForecastChart } from "@/components/reports/maintenance-forecast-chart";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { getUsefulLife } from "@/lib/utils/depreciation";
 import {
   calcRiskScore,
@@ -15,7 +15,7 @@ import {
   getMaintenanceRecommendation,
 } from "@/lib/utils/maintenance";
 import { ShieldAlert, Wrench, AlertTriangle, TrendingUp } from "lucide-react";
-import { resolveRange } from "@/lib/report-range";
+import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 
 export const dynamic = "force-dynamic";
@@ -56,7 +56,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
   const tickets = await prisma.repairTicket.findMany({
     where: { createdAt: { gte: range.from, lte: range.to } },
-    include: { asset: { include: { category: true } }, vendor: true },
+    include: { asset: { include: { category: true, networkDetails: { select: { ipAddress: true } } } }, vendor: true },
     orderBy: { createdAt: "desc" },
   });
   const toolbar = <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} />;
@@ -99,6 +99,8 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
     warrantyEnd: Date | null;
     status: string;
     dateAdded: Date | null;
+    serialNo: string | null;
+    ip: string | null;
     repairCount: number;
     totalRepairCost: number;
     lastRepairDate: Date | null;
@@ -130,6 +132,8 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
         warrantyEnd: a.warrantyEnd,
         status: a.status,
         dateAdded: a.dateAdded,
+        serialNo: a.serialNo,
+        ip: a.networkDetails?.ipAddress ?? null,
         repairCount: 1,
         totalRepairCost: cost,
         lastRepairDate: t.createdAt,
@@ -165,6 +169,8 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
       deviceName: agg.deviceName,
       brand: agg.brand,
       category: agg.category,
+      serialNo: agg.serialNo,
+      ip: agg.ip,
       repairCount: agg.repairCount,
       totalRepairCost: agg.totalRepairCost,
       ageYears,
@@ -193,15 +199,17 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
     "คะแนนเสี่ยง": r.riskScore, "ระดับ": r.riskLevel, "คำแนะนำ": r.recommendation,
   }));
 
+  const riskSorted = [...riskRows].sort((a, b) => b.riskScore - a.riskScore);
+
   return (
     <div className="flex flex-col">
-      <TopBar
+      <div className="no-print"><TopBar
         title="Predictive Maintenance"
         subtitle="วิเคราะห์ความเสี่ยง + พยากรณ์ค่าซ่อมบำรุง"
-      />
+      /></div>
       <div className="flex-1 space-y-6 p-6">
         <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="predictive-maintenance" />
-        <div className="print-root space-y-6">
+        <div className="screen-only space-y-6">
         {/* ── Summary ── */}
         <section className="space-y-4">
           <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">
@@ -256,6 +264,73 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
           </h2>
           <MaintenanceRiskTable assets={riskRows} />
         </section>
+        </div>
+
+        {/* ── เวอร์ชันพิมพ์ PDF (ตารางล้วน ไม่มีกราฟ) ── */}
+        <div className="print-only print-root">
+          <div className="mb-4 border-b-2 border-primary/50 pb-3">
+            <div className="flex items-start justify-between">
+              <div>
+                <h1 className="font-manrope text-lg font-bold">รายงาน Predictive Maintenance · วิเคราะห์ความเสี่ยง</h1>
+                <p className="text-sm text-muted-foreground">บริษัท เซเมด จำกัด · ระบบทรัพย์สิน IT</p>
+              </div>
+              <div className="text-right text-xs text-muted-foreground">
+                <p>ช่วง: <b className="text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</b> · {range.label}</p>
+                <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mb-4 grid grid-cols-4 gap-2 text-center text-xs">
+            {[
+              { l: "อุปกรณ์ที่เคยซ่อม", v: `${byAsset.size} (${tickets.length} ใบงาน)` },
+              { l: "ค่าซ่อมสะสม", v: formatCurrency(totalRepairCost) },
+              { l: "เสี่ยงสูง (≥60)", v: `${highCount} · วิกฤต ${criticalCount}` },
+              { l: "ค่าซ่อมเฉลี่ย/ปี", v: formatCurrency(histAvg) },
+            ].map((s) => (
+              <div key={s.l} className="rounded-lg border border-border p-2">
+                <p className="text-[10px] text-muted-foreground">{s.l}</p>
+                <p className="font-manrope text-sm font-bold">{s.v}</p>
+              </div>
+            ))}
+          </div>
+
+          <h2 className="mb-2 text-sm font-semibold">พยากรณ์ค่าซ่อมบำรุง (3 ปีข้างหน้า)</h2>
+          <table className="mb-4 w-1/2 text-[10px]">
+            <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-1">ปี</th><th className="py-1 text-right">ค่าซ่อมที่คาดการณ์</th></tr></thead>
+            <tbody>
+              {forecast.map((f) => (
+                <tr key={f.year} className="border-b border-border/50">
+                  <td className="py-1">{f.year}</td>
+                  <td className="py-1 text-right tabular-nums">{formatCurrency(f.projectedCost)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <h2 className="mb-2 text-sm font-semibold">วิเคราะห์ความเสี่ยงรายชิ้น ({riskSorted.length})</h2>
+          <table className="w-full text-[10px]">
+            <thead><tr className="border-b border-border text-left text-muted-foreground">
+              <th className="py-1">Asset ID</th><th className="py-1">อุปกรณ์</th><th className="py-1">SN / IP</th><th className="py-1">หมวด</th>
+              <th className="py-1 text-right">ซ่อม</th><th className="py-1 text-right">ค่าซ่อม</th><th className="py-1 text-right">อายุ(ปี)</th><th className="py-1 text-right">คะแนน</th><th className="py-1">ระดับ</th><th className="py-1">คำแนะนำ</th>
+            </tr></thead>
+            <tbody>
+              {riskSorted.map((r) => (
+                <tr key={r.assetId} className="border-b border-border/50">
+                  <td className="py-1 font-mono text-primary">{r.assetId}</td>
+                  <td className="py-1">{r.deviceName ?? r.brand ?? "-"}</td>
+                  <td className="py-1">{r.serialNo ?? r.ip ?? "-"}</td>
+                  <td className="py-1">{r.category}</td>
+                  <td className="py-1 text-right tabular-nums">{r.repairCount}</td>
+                  <td className="py-1 text-right tabular-nums">{formatCurrency(r.totalRepairCost)}</td>
+                  <td className="py-1 text-right tabular-nums">{Math.round(r.ageYears * 10) / 10}</td>
+                  <td className="py-1 text-right tabular-nums">{r.riskScore}</td>
+                  <td className="py-1">{r.riskLevel}</td>
+                  <td className="py-1">{r.recommendation}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
