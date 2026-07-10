@@ -23,6 +23,7 @@ export type DirAsset = { tag: string; type: string; model: string; serial: strin
 export type Person = {
   id: number;
   code: string;
+  employeeCode?: string | null;   // รหัสจริง (nullable) — สำหรับแก้ไข
   name: string;
   subtitle: string;       // ตำแหน่ง · แผนก
   role: string;           // jobTitle / ตำแหน่ง
@@ -295,6 +296,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
   // edit form
   const [f, setF] = useState({
     firstName: m.firstName ?? "", lastName: m.lastName ?? "", name: m.name, role: m.role,
+    code: m.employeeCode ?? "",
     email: m.email, phone: m.phone, departmentId: m.departmentId ? String(m.departmentId) : "",
     userRole: (m.userRole ?? "staff") as UserRole,
   });
@@ -319,7 +321,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
     setSaving(true);
     startTx(async () => {
       const r = kind === "employee"
-        ? await updateEmployee({ id: m.id, fullName: f.name.trim(), employeeCode: m.code.startsWith("EMP-") ? null : m.code, email: f.email || null, phone: f.phone || null, jobTitle: f.role || null, departmentId: f.departmentId ? Number(f.departmentId) : null })
+        ? await updateEmployee({ id: m.id, fullName: f.name.trim(), employeeCode: f.code.trim() || null, email: f.email || null, phone: f.phone || null, jobTitle: f.role || null, departmentId: f.departmentId ? Number(f.departmentId) : null })
         : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, phone: f.phone || undefined, role: f.userRole });
       setSaving(false);
       if (r.ok) { toast.success("บันทึกแล้ว"); onSaved(); } else toast.error(r.error ?? "ผิดพลาด");
@@ -468,11 +470,14 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
               <div><label style={LBL}>ตำแหน่งงาน</label><input value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} style={FIELD} /></div>
               {kind === "employee" ? (
                 <>
-                  <div><label style={LBL}>แผนก</label>
-                    <select value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} style={FIELD}>
-                      <option value="">— เลือกแผนก —</option>
-                      {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                    </select>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                    <div><label style={LBL}>รหัสพนักงาน</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="เว้นว่าง = ออกอัตโนมัติ" style={{ ...FIELD, fontFamily: "'IBM Plex Mono',monospace" }} /></div>
+                    <div><label style={LBL}>แผนก</label>
+                      <select value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} style={FIELD}>
+                        <option value="">— เลือกแผนก —</option>
+                        {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                      </select>
+                    </div>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                     <div><label style={LBL}>อีเมล</label><input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={FIELD} /></div>

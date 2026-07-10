@@ -85,7 +85,10 @@ export async function updateEmployee(input: {
     });
     revalidatePath("/settings");
     return { ok: true };
-  } catch (e) { return { ok: false, error: (e as Error).message }; }
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") return { ok: false, error: "รหัสพนักงานหรืออีเมลนี้ถูกใช้แล้ว" };
+    return { ok: false, error: (e as Error).message };
+  }
 }
 
 /** ประวัติเบิก-จ่ายของพนักงาน (สำหรับ drawer โปรไฟล์) */
@@ -181,7 +184,44 @@ export async function renameDepartment(input: { id: number; name: string; code?:
     await prisma.department.update({ where: { id: input.id }, data: { name: input.name.trim(), ...(input.code ? { code: input.code.trim() } : {}) } });
     revalidatePath("/settings");
     return { ok: true };
-  } catch (e) { return { ok: false, error: (e as Error).message }; }
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") return { ok: false, error: "รหัสแผนกนี้ถูกใช้แล้ว" };
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function createDepartment(input: { name: string; code: string; siteId?: number | null }): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const name = input.name.trim();
+    const code = input.code.trim();
+    if (!name || !code) return { ok: false, error: "ต้องระบุชื่อและรหัสแผนก" };
+    await prisma.department.create({ data: { name, code, siteId: input.siteId ?? null } });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") return { ok: false, error: "รหัสแผนกนี้ถูกใช้แล้ว" };
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function deleteDepartment(id: number): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    const dep = await prisma.department.findUnique({
+      where: { id },
+      include: { _count: { select: { assets: true, employees: true } } },
+    });
+    if (!dep) return { ok: false, error: "ไม่พบแผนก" };
+    if (dep._count.assets > 0 || dep._count.employees > 0)
+      return { ok: false, error: "ลบไม่ได้เพราะมีอุปกรณ์/พนักงานผูกอยู่ — ใช้ “รวมแผนก” แทน" };
+    await prisma.department.delete({ where: { id } });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch {
+    // ยังมี movement/license/stock/repair ผูกอยู่ → ลบไม่ได้
+    return { ok: false, error: "ลบไม่ได้เพราะมีข้อมูลผูกอยู่ — ใช้ “รวมแผนก” แทน" };
+  }
 }
 
 export async function mergeDepartments(input: { fromId: number; toId: number }): Promise<ActionResult> {

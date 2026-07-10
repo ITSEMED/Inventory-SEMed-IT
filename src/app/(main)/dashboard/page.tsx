@@ -103,7 +103,7 @@ export default async function DashboardPage() {
           ))}
         </div>
 
-        <StatsGrid statusMap={statusMap} total={total} warrantyCount={warrantyAlerts.length} />
+        <StatsGrid statusMap={statusMap} total={total} warrantyCount={alerts.warranty.length} />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <StatusChart statusMap={statusMap} />
           <CategoryChart data={categoryData} />

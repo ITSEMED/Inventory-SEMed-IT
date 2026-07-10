@@ -12,6 +12,7 @@ import { UnlinkButton } from "@/components/assets/unlink-button";
 import { RevealField } from "@/components/assets/reveal-field";
 import { MovementTimeline, type MovementItem } from "@/components/assets/movement-timeline";
 import { AssetPhoto } from "@/components/assets/asset-photo";
+import { AssignedEmployeeCard } from "@/components/assets/assigned-employee-card";
 import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
 import { InspectionPanel } from "@/components/assets/inspection-panel";
 import { UpsBatteryHistory } from "@/components/assets/ups-battery-history";
@@ -45,7 +46,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         category: true,
         department: true,
         site: true,
-        assignedEmployee: true,
+        assignedEmployee: { include: { department: true, _count: { select: { assignedAssets: true } } } },
         vendor: true,
         computerSpecs: true,
         upsDetails: true,
@@ -83,6 +84,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
   // Sign media URLs (primary photo + all movement attachments) in batch
   const photoUrl = await getSignedUrl(asset.imageUrl);
+  const empPhotoUrl = asset.assignedEmployee?.photoPath ? await getSignedUrl(asset.assignedEmployee.photoPath) : null;
   const attachmentPaths = asset.movements.flatMap((m) => m.attachments.map((a) => a.filePath));
   const signed = await getSignedUrls(attachmentPaths);
   const movementItems: MovementItem[] = asset.movements.map((m) => ({
@@ -188,9 +190,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           </div>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid gap-5 lg:grid-cols-5">
           {/* Main info */}
-          <Card className="space-y-4 p-5 lg:col-span-2">
+          <Card className="space-y-4 p-5 lg:col-span-3">
             <div className="flex items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted">
                 <Icon className="h-4 w-4 text-muted-foreground" />
@@ -295,11 +297,26 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           </Card>
 
           {/* Right column: photo + movement history */}
-          <div className="space-y-5">
+          <div className="space-y-5 lg:col-span-2">
             <Card className="space-y-3 p-5">
               <h2 className="font-manrope text-sm font-semibold">รูปประจำเครื่อง</h2>
               <AssetPhoto assetId={asset.id} imageUrl={photoUrl} />
             </Card>
+            {asset.assignedEmployee && (
+              <AssignedEmployeeCard
+                emp={{
+                  fullName: asset.assignedEmployee.fullName,
+                  jobTitle: asset.assignedEmployee.jobTitle,
+                  department: asset.assignedEmployee.department?.name ?? null,
+                  employeeCode: asset.assignedEmployee.employeeCode,
+                  phone: asset.assignedEmployee.phone,
+                  email: asset.assignedEmployee.email,
+                  deviceCount: asset.assignedEmployee._count.assignedAssets,
+                  isActive: asset.assignedEmployee.isActive,
+                  photoUrl: empPhotoUrl,
+                }}
+              />
+            )}
             {/* ผู้เคยใช้งาน — ไทม์ไลน์ว่าเครื่องนี้ผ่านใครมาบ้าง */}
             <Card className="space-y-3 p-5">
               <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">

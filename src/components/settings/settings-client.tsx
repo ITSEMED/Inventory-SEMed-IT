@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Merge } from "lucide-react";
+import { Merge, Plus, Pencil, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { mergeDepartments } from "@/lib/actions/masterdata";
+import { mergeDepartments, createDepartment, renameDepartment, deleteDepartment } from "@/lib/actions/masterdata";
 import { roleLabel } from "@/lib/user-display";
 import { PeopleDirectory, type Person } from "./people-directory";
 import type { UserRole } from "@prisma/client";
@@ -24,7 +24,7 @@ export type EmpCard = {
   photoUrl: string | null; isActive: boolean; assetCount: number; issueCount: number;
   assets: { tag: string; type: string; model: string; serial: string }[];
 };
-type NamedItem = { id: number; name: string; sub?: string };
+type NamedItem = { id: number; name: string; sub?: string; code?: string; assetCount?: number; employeeCount?: number };
 
 function Tabs({ tabs, active, onChange }: { tabs: { k: string; l: string }[]; active: string; onChange: (k: string) => void }) {
   return (
@@ -52,7 +52,7 @@ function userToPerson(u: AppUser): Person {
 }
 function empToPerson(e: EmpCard): Person {
   return {
-    id: e.id, code: e.empId, name: e.name,
+    id: e.id, code: e.empId, employeeCode: e.code, name: e.name,
     subtitle: [e.jobTitle, e.departmentName].filter(Boolean).join(" · "),
     role: e.jobTitle ?? "", dept: e.departmentName ?? "", departmentId: e.departmentId,
     email: e.email ?? "", phone: e.phone ?? "", permLabel: "พนักงาน", isAdmin: false, isActive: e.isActive,
@@ -64,22 +64,38 @@ function empToPerson(e: EmpCard): Person {
 function MergeTab({ items }: { items: NamedItem[] }) {
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
-  const [from, setFrom] = useState<NamedItem | null>(null);
+  const [from, setFrom] = useState<NamedItem | null>(null);   // รวม (merge) — ต้นทาง
   const [toId, setToId] = useState("");
-  const filtered = items.filter((i) => i.name.toLowerCase().includes(q.toLowerCase()));
+  const [edit, setEdit] = useState<NamedItem | null>(null);   // แก้ไข (null = ปิด)
+  const [adding, setAdding] = useState(false);                // เพิ่มแผนก
+  const [form, setForm] = useState({ name: "", code: "" });
+  const [del, setDel] = useState<NamedItem | null>(null);     // ยืนยันลบ
+  const filtered = items.filter((i) => i.name.toLowerCase().includes(q.toLowerCase()) || (i.code ?? "").toLowerCase().includes(q.toLowerCase()));
+
+  const openAdd = () => { setForm({ name: "", code: "" }); setAdding(true); };
+  const openEdit = (i: NamedItem) => { setForm({ name: i.name, code: i.code ?? "" }); setEdit(i); };
+  const closeForm = () => { setAdding(false); setEdit(null); };
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">รวมรายการซ้ำ: เลือกตัวที่ต้องการยุบ แล้วเลือกปลายทางที่จะรวมเข้าไป (ย้ายอุปกรณ์/ประวัติทั้งหมดให้อัตโนมัติ)</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">จัดการแผนก: เพิ่ม แก้ไข ลบ หรือรวมแผนกซ้ำ (การรวมจะย้ายอุปกรณ์/ประวัติทั้งหมดให้อัตโนมัติ)</p>
+        <Button size="sm" className="shrink-0 gap-1" onClick={openAdd}><Plus className="h-4 w-4" /> เพิ่มแผนก</Button>
+      </div>
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา..." className="max-w-xs" />
       <Card className="max-h-96 overflow-y-auto">
         <table className="w-full text-sm">
           <tbody className="divide-y divide-border">
             {filtered.map((i) => (
               <tr key={i.id} className="hover:bg-foreground/[0.02]">
-                <td className="px-4 py-2 text-xs">{i.name}{i.sub && <span className="ml-2 text-[11px] text-muted-foreground">{i.sub}</span>}</td>
-                <td className="px-4 py-2 text-right">
+                <td className="px-4 py-2 text-xs">
+                  {i.code && <span className="mr-2 font-mono text-[11px] text-primary">{i.code}</span>}
+                  {i.name}{i.sub && <span className="ml-2 text-[11px] text-muted-foreground">{i.sub}</span>}
+                </td>
+                <td className="whitespace-nowrap px-4 py-2 text-right">
+                  <Button variant="ghost" size="sm" className="gap-1 text-[11px]" onClick={() => openEdit(i)}><Pencil className="h-3 w-3" /> แก้ไข</Button>
                   <Button variant="ghost" size="sm" className="gap-1 text-[11px]" onClick={() => { setFrom(i); setToId(""); }}><Merge className="h-3 w-3" /> รวม</Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-[11px] text-red-500 hover:text-red-500" onClick={() => setDel(i)}><Trash2 className="h-3 w-3" /> ลบ</Button>
                 </td>
               </tr>
             ))}
@@ -87,6 +103,52 @@ function MergeTab({ items }: { items: NamedItem[] }) {
         </table>
       </Card>
 
+      {/* เพิ่ม / แก้ไข แผนก */}
+      <Dialog open={adding || !!edit} onOpenChange={(o) => !o && closeForm()}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{edit ? `แก้ไขแผนก “${edit.name}”` : "เพิ่มแผนกใหม่"}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">รหัสแผนก</label>
+              <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="เช่น 10, 21" maxLength={10} className="font-mono" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">ชื่อแผนก</label>
+              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="ชื่อแผนก" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={closeForm} disabled={pending}>ยกเลิก</Button>
+            <Button disabled={pending || !form.name.trim() || !form.code.trim()} onClick={() => start(async () => {
+              const r = edit
+                ? await renameDepartment({ id: edit.id, name: form.name, code: form.code })
+                : await createDepartment({ name: form.name, code: form.code });
+              if (r.ok) { toast.success(edit ? "บันทึกแล้ว" : "เพิ่มแผนกแล้ว"); closeForm(); } else toast.error(r.error ?? "ผิดพลาด");
+            })}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ยืนยันลบ */}
+      <Dialog open={!!del} onOpenChange={(o) => !o && setDel(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>ลบแผนก “{del?.name}”?</DialogTitle></DialogHeader>
+          <p className="text-[11px] text-muted-foreground">
+            {del && ((del.assetCount ?? 0) > 0 || (del.employeeCount ?? 0) > 0)
+              ? `แผนกนี้มี ${del.assetCount ?? 0} อุปกรณ์ · ${del.employeeCount ?? 0} พนักงาน — ต้องย้าย/รวมออกก่อนจึงจะลบได้`
+              : "การลบนี้ย้อนกลับไม่ได้"}
+          </p>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setDel(null)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="destructive" disabled={pending} onClick={() => start(async () => {
+              const r = await deleteDepartment(del!.id);
+              if (r.ok) { toast.success("ลบแล้ว"); setDel(null); } else toast.error(r.error ?? "ผิดพลาด");
+            })}>ยืนยันลบ</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* รวมแผนกซ้ำ */}
       <Dialog open={!!from} onOpenChange={(o) => !o && setFrom(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>รวม “{from?.name}” เข้ากับ</DialogTitle></DialogHeader>

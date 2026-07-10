@@ -79,7 +79,7 @@ export default async function SettingsPage() {
           role={op.role}
           users={userCards}
           employees={empCards}
-          departments={departments.map((d) => ({ id: d.id, name: d.name, sub: `${d._count.assets} ชิ้น · ${d._count.employees} คน` }))}
+          departments={departments.map((d) => ({ id: d.id, name: d.name, code: d.code, assetCount: d._count.assets, employeeCount: d._count.employees, sub: `${d._count.assets} ชิ้น · ${d._count.employees} คน` }))}
         />
       </div>
     </div>
