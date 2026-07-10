@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Printer } from "lucide-react";
@@ -9,27 +9,36 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { createAsset } from "@/lib/actions/assets";
+import { createAsset, nextAssetId } from "@/lib/actions/assets";
+import { assetFieldFlags } from "./asset-field-flags";
 
 type Dept = { id: number; name: string };
 
 // ชนิดคอมพิวเตอร์ (ตายตัว) — ใช้เป็น dropdown ในหมวดคอมพิวเตอร์
 const DEVICE_TYPES = ["PC", "Notebook", "AIO", "Mini PC", "SERVER"];
 
+const BLANK = {
+  assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
+  location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", vendorName: "", status: "spare",
+  ipAddress: "", loginUser: "", loginPass: "", hikconnectPass: "",
+};
+
 export function AddAssetDialog({ categoryCode, departments }: { categoryCode: string; departments: Dept[] }) {
-  const isComputer = categoryCode === "01";
+  const { isComputer, showIp, showLogin, showHik } = assetFieldFlags(categoryCode);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [createdAssetId, setCreatedAssetId] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const [f, setF] = useState({
-    assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
-    location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", vendorName: "", status: "spare",
-    ipAddress: "",
-  });
-  // หมวดที่มักมี IP (เครื่องพิมพ์เครือข่าย, network, AP, CCTV, access control)
-  const showIp = ["10", "11", "12", "13", "14"].includes(categoryCode);
+  const [f, setF] = useState({ ...BLANK });
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
+
+  // เปิดฟอร์ม → เติม asset_id เลขล่าสุด+1 อัตโนมัติ (แก้ไขได้)
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    nextAssetId(categoryCode).then((id) => { if (active && id) setF((s) => (s.assetId ? s : { ...s, assetId: id })); });
+    return () => { active = false; };
+  }, [open, categoryCode]);
 
   function submit() {
     start(async () => {
@@ -44,6 +53,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           purchasePrice: f.purchasePrice ? Number(f.purchasePrice) : null,
           vendorName: f.vendorName || null, status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
           ipAddress: f.ipAddress || null,
+          loginUser: f.loginUser || null, loginPass: f.loginPass || null, hikconnectPass: f.hikconnectPass || null,
           deviceType: isComputer ? (f.itemType || null) : null,
         },
       });
@@ -52,7 +62,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
         setOpen(false);
         setCreatedAssetId(res.assetId ?? f.assetId.trim());
         router.refresh();
-        setF({ assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "", location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", vendorName: "", status: "spare", ipAddress: "" });
+        setF({ ...BLANK });
       } else toast.error(res.error ?? "เพิ่มไม่สำเร็จ");
     });
   }
@@ -96,6 +106,19 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
               <div className="grid gap-1.5">
                 <Label>IP Address</Label>
                 <Input value={f.ipAddress} onChange={(e) => set("ipAddress", e.target.value)} placeholder="เช่น 192.168.1.50" className="font-mono" />
+              </div>
+            )}
+            {showLogin && field("Username", "loginUser")}
+            {showLogin && (
+              <div className="grid gap-1.5">
+                <Label>Password</Label>
+                <Input type="password" value={f.loginPass} onChange={(e) => set("loginPass", e.target.value)} placeholder="รหัสเข้าอุปกรณ์ (เข้ารหัสเก็บ)" />
+              </div>
+            )}
+            {showHik && (
+              <div className="grid gap-1.5">
+                <Label>Hikconnect Password</Label>
+                <Input type="password" value={f.hikconnectPass} onChange={(e) => set("hikconnectPass", e.target.value)} placeholder="รหัส Hik-Connect (เข้ารหัสเก็บ)" />
               </div>
             )}
             {field("สถานที่", "location")}

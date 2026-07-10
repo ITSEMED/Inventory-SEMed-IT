@@ -16,6 +16,7 @@ import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
 import { InspectionPanel } from "@/components/assets/inspection-panel";
 import { UpsBatteryHistory } from "@/components/assets/ups-battery-history";
 import { ComponentBom, type ComponentRow } from "@/components/assets/component-bom";
+import { DeleteRepairHistoryButton } from "@/components/repairs/delete-history-button";
 import { getSignedUrl, getSignedUrls } from "@/lib/media";
 import { formatDate, formatCurrency } from "@/lib/utils";
 
@@ -148,7 +149,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               ipAddress: asset.networkDetails?.ipAddress, port: asset.networkDetails?.port, deviceNumber: asset.networkDetails?.deviceNumber,
               publicIp: asset.networkDetails?.publicIp, dhcpRange: asset.networkDetails?.dhcpRange,
               macAddress: asset.networkDetails?.macAddress, firmwareVersion: asset.networkDetails?.firmwareVersion,
-              loginUser: asset.networkDetails?.loginUser, hasLoginPass: !!asset.networkDetails?.loginPassEnc,
+              loginUser: asset.networkDetails?.loginUser, hasLoginPass: !!asset.networkDetails?.loginPassEnc, hasHikconnectPass: !!asset.networkDetails?.hikconnectPassEnc,
               ispProvider: asset.networkDetails?.ispProvider, ispPackage: asset.networkDetails?.ispPackage,
               ispMonthlyPrice: asset.networkDetails?.ispMonthlyPrice ? Number(asset.networkDetails.ispMonthlyPrice) : null,
               ispContractMonths: asset.networkDetails?.ispContractMonths,
@@ -329,20 +330,23 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             />
           </Card>
           <Card className="space-y-3 p-5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="font-manrope text-sm font-semibold">งานซ่อม / เคลม</h2>
-              {(() => {
-                // นับเฉพาะที่ซ่อมจบแล้ว (รับคืน) — ยกเลิกถูกกรองออกจาก query แล้ว
-                const n = asset.repairTickets.filter((t) => t.status === "returned").length;
-                if (n === 0) return null;
-                const cost = asset.repairTickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
-                const hot = n >= 3;
-                return (
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${hot ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}>
-                    ซ่อมมาแล้ว {n} ครั้ง{hot ? " ⚠" : ""}{cost > 0 ? ` · รวม ${formatCurrency(cost)}` : ""}
-                  </span>
-                );
-              })()}
+              <div className="flex items-center gap-2">
+                {(() => {
+                  // นับเฉพาะที่ซ่อมจบแล้ว (รับคืน) — ยกเลิกถูกกรองออกจาก query แล้ว
+                  const n = asset.repairTickets.filter((t) => t.status === "returned").length;
+                  if (n === 0) return null;
+                  const cost = asset.repairTickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
+                  const hot = n >= 3;
+                  return (
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${hot ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}>
+                      ซ่อมมาแล้ว {n} ครั้ง{hot ? " ⚠" : ""}{cost > 0 ? ` · รวม ${formatCurrency(cost)}` : ""}
+                    </span>
+                  );
+                })()}
+                {asset.repairTickets.length > 0 && <DeleteRepairHistoryButton assetId={asset.id} label={asset.assetId} />}
+              </div>
             </div>
             {asset.repairTickets.length === 0 ? (
               <p className="text-[11px] text-muted-foreground">ยังไม่มีประวัติซ่อม</p>

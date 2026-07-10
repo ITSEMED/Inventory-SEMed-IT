@@ -14,7 +14,7 @@ import { PeopleDirectory, type Person } from "./people-directory";
 import type { UserRole } from "@prisma/client";
 
 type AppUser = {
-  id: number; email: string; firstName: string | null; lastName: string | null; jobTitle: string | null;
+  id: number; email: string; firstName: string | null; lastName: string | null; jobTitle: string | null; phone: string | null;
   photoUrl: string | null; role: UserRole; isActive: boolean; createdAt: string;
   ownedAssets: number | null; disbursed: number | null;
 };
@@ -45,7 +45,7 @@ function userToPerson(u: AppUser): Person {
   return {
     id: u.id, code: u.email.split("@")[0], name,
     subtitle: u.jobTitle || roleLabel(u.role), role: u.jobTitle ?? "", dept: "", departmentId: null,
-    email: u.email, phone: "", permLabel: roleLabel(u.role), isAdmin: u.role === "admin", isActive: u.isActive,
+    email: u.email, phone: u.phone ?? "", permLabel: roleLabel(u.role), isAdmin: u.role === "admin", isActive: u.isActive,
     deviceCount: u.ownedAssets ?? 0, disbursed: u.disbursed, photoUrl: u.photoUrl, assets: [],
     userRole: u.role, firstName: u.firstName, lastName: u.lastName,
   };

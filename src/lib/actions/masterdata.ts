@@ -47,11 +47,11 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
 
 export async function createEmployee(input: {
   fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; phone?: string | null; jobTitle?: string | null;
-}): Promise<ActionResult> {
+}): Promise<ActionResult & { id?: number }> {
   try {
     await requireStaff();
     if (!input.fullName.trim()) return { ok: false, error: "ต้องระบุชื่อ" };
-    await prisma.employee.create({
+    const row = await prisma.employee.create({
       data: {
         fullName: input.fullName.trim(),
         employeeCode: input.employeeCode?.trim() || null,
@@ -62,7 +62,7 @@ export async function createEmployee(input: {
       },
     });
     revalidatePath("/settings");
-    return { ok: true };
+    return { ok: true, id: row.id };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 

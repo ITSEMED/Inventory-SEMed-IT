@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { uploadRepairAttachment, removeRepairAttachment } from "@/lib/actions/media";
+import { deleteRepairTicket } from "@/lib/actions/repairs";
+import { Trash2 } from "lucide-react";
 
 export type RepairTicketFull = {
   id: number; ticketNo: string; type: string; status: string;
@@ -124,6 +126,14 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
       if (inputRef.current) inputRef.current.value = "";
     });
   }
+  function onDeleteTicket() {
+    if (!confirm(`ลบใบงานซ่อม ${ticket.ticketNo} ถาวร?\nประวัติซ่อมนี้จะหายจากระบบและกู้คืนไม่ได้`)) return;
+    start(async () => {
+      const r = await deleteRepairTicket({ id: ticket.id });
+      if (r.ok) { toast.success("ลบประวัติซ่อมแล้ว"); setOpen(false); router.refresh(); }
+      else toast.error(r.error ?? "ลบไม่สำเร็จ");
+    });
+  }
   function onRemove(id: number) {
     start(async () => {
       const r = await removeRepairAttachment(id);
@@ -217,6 +227,14 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
                 );
               })}
             </div>
+            </div>
+
+            {/* ลบประวัติซ่อมถาวร */}
+            <div className="flex justify-end border-t border-border pt-3">
+              <button onClick={onDeleteTicket} disabled={pending}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-[11px] font-medium text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-50">
+                <Trash2 className="h-3.5 w-3.5" /> ลบประวัติซ่อมนี้ถาวร
+              </button>
             </div>
           </div>
         </DialogContent>

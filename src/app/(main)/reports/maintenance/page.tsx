@@ -15,6 +15,8 @@ import {
   getMaintenanceRecommendation,
 } from "@/lib/utils/maintenance";
 import { ShieldAlert, Wrench, AlertTriangle, TrendingUp } from "lucide-react";
+import { resolveRange } from "@/lib/report-range";
+import { ReportToolbar } from "@/components/reports/report-toolbar";
 
 export const dynamic = "force-dynamic";
 
@@ -49,11 +51,15 @@ function Stat({
   );
 }
 
-export default async function MaintenanceReportPage() {
+export default async function MaintenanceReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
+  const sp = await searchParams;
+  const range = resolveRange({ ...sp, period: sp.period ?? "year" });
   const tickets = await prisma.repairTicket.findMany({
+    where: { createdAt: { gte: range.from, lte: range.to } },
     include: { asset: { include: { category: true } }, vendor: true },
     orderBy: { createdAt: "desc" },
   });
+  const toolbar = <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} />;
 
   // ── Empty state: no repair history to analyse ──
   if (tickets.length === 0) {
@@ -64,12 +70,13 @@ export default async function MaintenanceReportPage() {
           subtitle="วิเคราะห์ความเสี่ยง + พยากรณ์ค่าซ่อมบำรุง"
         />
         <div className="flex-1 space-y-6 p-6">
+          {toolbar}
           <Card className="flex flex-col items-center justify-center gap-3 p-16 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
               <Wrench className="h-6 w-6 text-primary" />
             </div>
             <p className="font-manrope text-sm font-semibold text-foreground">
-              ยังไม่มีข้อมูลประวัติการซ่อม
+              ยังไม่มีข้อมูลประวัติการซ่อมในช่วงที่เลือก
             </p>
             <p className="max-w-md text-xs text-muted-foreground">
               ระบบจะวิเคราะห์ความเสี่ยงเมื่อมีข้อมูลการซ่อมสะสม
@@ -180,6 +187,12 @@ export default async function MaintenanceReportPage() {
   const forecastChartData = forecast.map((f) => ({ year: f.year, cost: f.projectedCost }));
   const histAvg = historicalAnnualAvg(forecastInput);
 
+  const excelRows = riskRows.map((r) => ({
+    "Asset ID": r.assetId, "อุปกรณ์": r.deviceName ?? r.brand ?? "", "หมวด": r.category,
+    "จำนวนซ่อม": r.repairCount, "ค่าซ่อมรวม": r.totalRepairCost, "อายุ(ปี)": Math.round(r.ageYears * 10) / 10,
+    "คะแนนเสี่ยง": r.riskScore, "ระดับ": r.riskLevel, "คำแนะนำ": r.recommendation,
+  }));
+
   return (
     <div className="flex flex-col">
       <TopBar
@@ -187,6 +200,8 @@ export default async function MaintenanceReportPage() {
         subtitle="วิเคราะห์ความเสี่ยง + พยากรณ์ค่าซ่อมบำรุง"
       />
       <div className="flex-1 space-y-6 p-6">
+        <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="predictive-maintenance" />
+        <div className="print-root space-y-6">
         {/* ── Summary ── */}
         <section className="space-y-4">
           <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">
@@ -241,6 +256,7 @@ export default async function MaintenanceReportPage() {
           </h2>
           <MaintenanceRiskTable assets={riskRows} />
         </section>
+        </div>
       </div>
     </div>
   );

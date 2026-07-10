@@ -9,6 +9,7 @@ import { AssetDepreciationTable, type DepreciationRow } from "@/components/repor
 import { formatCurrency } from "@/lib/utils";
 import { calcNBV, getUsefulLife, forecastBudget } from "@/lib/utils/depreciation";
 import { Wallet, Package, Wrench, TrendingUp } from "lucide-react";
+import { ReportExportButtons } from "@/components/reports/report-export-buttons";
 
 export const dynamic = "force-dynamic";
 
@@ -159,10 +160,18 @@ export default async function ReportsPage() {
   const forecast = forecastBudget(forecastInput, 3);
   const forecastChartData = forecast.map((f) => ({ year: f.year, cost: f.totalRefreshCost }));
 
+  const excelRows = depRows.map((r) => ({
+    "Asset ID": r.assetId, "อุปกรณ์": r.deviceName ?? r.brand ?? "", "หมวด": r.categoryName,
+    "ราคาซื้อ": r.purchasePrice ?? "", "วันที่ได้มา": r.dateAdded ? new Date(r.dateAdded).toLocaleDateString("th-TH") : "",
+    "มูลค่าคงเหลือ(NBV)": Math.round(r.nbv), "อายุใช้ไป(%)": Math.round(r.lifeRatio * 100), "สถานะ": r.status,
+  }));
+
   return (
     <div className="flex flex-col">
       <TopBar title="รายงานค่าเสื่อมราคา" subtitle="Depreciation & Budget Forecasting" />
       <div className="flex-1 space-y-8 p-6">
+        <div className="flex justify-end"><ReportExportButtons rows={excelRows} name="depreciation-report" /></div>
+        <div className="print-root space-y-8">
 
         {/* ── Executive summary ── */}
         <section className="space-y-4">
@@ -241,6 +250,7 @@ export default async function ReportsPage() {
         </section>
 
         {years.length > 0 && <PeriodReport events={events} years={years} />}
+        </div>
       </div>
     </div>
   );

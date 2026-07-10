@@ -8,7 +8,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn, formatDate } from "@/lib/utils";
-import { Download, CalendarRange, Building2, Wrench } from "lucide-react";
+import { Download, CalendarRange, Building2, Wrench, FileSpreadsheet, Printer } from "lucide-react";
 
 export interface RepairRequestRow {
   id: number;
@@ -172,10 +172,30 @@ export function RepairRequestsReport({ requests, departments }: Props) {
     URL.revokeObjectURL(url);
   }
 
+  async function exportXlsx() {
+    const XLSX = await import("xlsx");
+    const rows = filtered.map((r) => ({
+      "เลขที่คำร้อง": r.requestNo,
+      "ผู้แจ้ง": r.reporterName,
+      "เบอร์โทร": r.reporterPhone ?? "",
+      "แผนก": r.departmentName ?? "",
+      "ประเภทปัญหา": r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join("; "),
+      "รายละเอียด": r.description,
+      "สถานที่": r.location,
+      "ความเร่งด่วน": PRIORITY_META[r.priority]?.label ?? r.priority,
+      "สถานะ": STATUS_META[r.status]?.label ?? r.status,
+      "วันที่แจ้ง": formatDate(r.createdAt),
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "requests");
+    XLSX.writeFile(wb, `repair-requests-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="print-root space-y-6">
       {/* Filters */}
-      <Card>
+      <Card className="no-print">
         <CardContent className="flex flex-wrap items-end gap-3 p-4">
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-medium text-muted-foreground">แผนก</label>
@@ -241,12 +261,17 @@ export function RepairRequestsReport({ requests, departments }: Props) {
             />
           </div>
 
-          <button
-            onClick={exportCsv}
-            className="ml-auto flex h-9 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70"
-          >
-            <Download className="h-3.5 w-3.5" /> Export CSV
-          </button>
+          <div className="ml-auto flex items-center gap-2">
+            <button onClick={exportCsv} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70">
+              <Download className="h-3.5 w-3.5" /> CSV
+            </button>
+            <button onClick={exportXlsx} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70">
+              <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
+            </button>
+            <button onClick={() => window.print()} className="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:brightness-110">
+              <Printer className="h-3.5 w-3.5" /> พิมพ์ / PDF
+            </button>
+          </div>
         </CardContent>
       </Card>
 

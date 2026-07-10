@@ -253,6 +253,7 @@ export async function createAsset(input: {
     dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
     vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
     ipAddress?: string | null;
+    loginUser?: string | null; loginPass?: string | null; hikconnectPass?: string | null;
     deviceType?: string | null; // ชนิดคอมพิวเตอร์ (PC/Notebook/AIO/Mini PC/SERVER)
   };
   revalidatePaths?: string[];
@@ -290,9 +291,18 @@ export async function createAsset(input: {
       },
     });
     if (input.categoryCode === "01") await prisma.assetComputerSpec.create({ data: { assetId: created.id, deviceType: d.deviceType || null } });
-    // IP address (เช่น เครื่องพิมพ์เครือข่าย/Kyocera) — เก็บใน networkDetails เพื่อให้โผล่ในใบซ่อม + IPAM
-    if (d.ipAddress?.trim()) {
-      await prisma.assetNetworkDetail.create({ data: { assetId: created.id, ipAddress: d.ipAddress.trim() } });
+    // IP / Username / Password / Hikconnect — เก็บใน networkDetails (เข้ารหัสรหัสผ่าน) เพื่อโผล่ในใบซ่อม + IPAM
+    const hasNet = d.ipAddress?.trim() || d.loginUser?.trim() || d.loginPass?.trim() || d.hikconnectPass?.trim();
+    if (hasNet) {
+      await prisma.assetNetworkDetail.create({
+        data: {
+          assetId: created.id,
+          ipAddress: d.ipAddress?.trim() || null,
+          loginUser: d.loginUser?.trim() || null,
+          loginPassEnc: d.loginPass?.trim() ? encrypt(d.loginPass.trim()) : null,
+          hikconnectPassEnc: d.hikconnectPass?.trim() ? encrypt(d.hikconnectPass.trim()) : null,
+        },
+      });
     }
     await prisma.assetMovement.create({ data: { assetId: created.id, movementType: "receive", movementDate: new Date(), performedByEmail: email, notes: "เพิ่มอุปกรณ์เข้าระบบ" } });
     await logAudit({ entity: "asset", entityId: created.id, entityRef: assetId, action: "create", byEmail: email, summary: "เพิ่มอุปกรณ์ใหม่" });
@@ -300,6 +310,26 @@ export async function createAsset(input: {
     return { ok: true, assetId };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** เลข asset_id ถัดไปของหมวด (prefix = code ตัด 0 นำหน้า + maxSeq+1) — ไว้ pre-fill ในฟอร์มเพิ่ม */
+export async function nextAssetId(categoryCode: string): Promise<string> {
+  try {
+    const category = await prisma.assetCategory.findUnique({ where: { code: categoryCode }, select: { id: true, code: true } });
+    if (!category) return "";
+    const prefix = String(parseInt(category.code, 10));
+    const rows = await prisma.asset.findMany({ where: { categoryId: category.id }, select: { assetId: true } });
+    let maxSeq = 0;
+    for (const a of rows) {
+      if (a.assetId.startsWith(prefix)) {
+        const seq = parseInt(a.assetId.slice(prefix.length), 10);
+        if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+      }
+    }
+    return `${prefix}${maxSeq + 1}`;
+  } catch {
+    return "";
   }
 }
 
@@ -488,6 +518,7 @@ export async function updateNetworkDetail(input: {
     firmwareVersion?: string | null;
     loginUser?: string | null;
     loginPass?: string | null; // plaintext จากฟอร์ม → เข้ารหัสเป็น loginPassEnc; "" = ไม่แก้
+    hikconnectPass?: string | null; // plaintext → hikconnectPassEnc; undefined = ไม่แก้
     // ISP
     ispProvider?: string | null;
     ispPackage?: string | null;
@@ -500,13 +531,12 @@ export async function updateNetworkDetail(input: {
 }): Promise<ActionResult> {
   try {
     await requireStaff();
-    const { loginPass, ispContractEnd, ...rest } = input.data;
+    const { loginPass, hikconnectPass, ispContractEnd, ...rest } = input.data;
 
-    // เข้ารหัสรหัสล็อกอิน — ถ้าเว้นว่าง (undefined) จะไม่แตะของเดิม; ถ้าส่ง "" มา = ล้างรหัส
-    const passField: { loginPassEnc?: string | null } = {};
-    if (loginPass !== undefined) {
-      passField.loginPassEnc = loginPass ? encrypt(loginPass) : null;
-    }
+    // เข้ารหัสรหัส — undefined = ไม่แตะของเดิม; "" = ล้างรหัส
+    const passField: { loginPassEnc?: string | null; hikconnectPassEnc?: string | null } = {};
+    if (loginPass !== undefined) passField.loginPassEnc = loginPass ? encrypt(loginPass) : null;
+    if (hikconnectPass !== undefined) passField.hikconnectPassEnc = hikconnectPass ? encrypt(hikconnectPass) : null;
     const contractEnd = ispContractEnd ? new Date(ispContractEnd) : ispContractEnd === "" ? null : undefined;
 
     const data = {

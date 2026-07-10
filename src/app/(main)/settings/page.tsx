@@ -40,7 +40,7 @@ export default async function SettingsPage() {
     const emp = empByEmail.get(u.email.toLowerCase());
     return {
       id: u.id, email: u.email,
-      firstName: u.firstName, lastName: u.lastName, jobTitle: u.jobTitle,
+      firstName: u.firstName, lastName: u.lastName, jobTitle: u.jobTitle, phone: u.phone,
       photoUrl: u.photoPath ? signed[u.photoPath] ?? null : null,
       role: u.role, isActive: u.isActive,
       createdAt: u.createdAt.toISOString(),

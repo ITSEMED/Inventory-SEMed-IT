@@ -20,7 +20,7 @@ export async function listUsers() {
 }
 
 /** สร้างผู้ใช้ใหม่ (Supabase auth + AppUser) */
-export async function createUser(input: { email: string; password: string; firstName?: string; lastName?: string; jobTitle?: string; role: UserRole }): Promise<ActionResult> {
+export async function createUser(input: { email: string; password: string; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role: UserRole }): Promise<ActionResult & { id?: number }> {
   try {
     const op = await requireAdmin();
     const email = input.email.trim().toLowerCase();
@@ -31,22 +31,23 @@ export async function createUser(input: { email: string; password: string; first
     const firstName = input.firstName?.trim() || null;
     const lastName = input.lastName?.trim() || null;
     const jobTitle = input.jobTitle?.trim() || null;
+    const phone = input.phone?.trim() || null;
     const fullName = combineName(firstName, lastName);
-    await prisma.appUser.upsert({
+    const row = await prisma.appUser.upsert({
       where: { email },
-      create: { email, firstName, lastName, jobTitle, fullName, role: input.role },
-      update: { firstName, lastName, jobTitle, fullName, role: input.role, isActive: true },
+      create: { email, firstName, lastName, jobTitle, phone, fullName, role: input.role },
+      update: { firstName, lastName, jobTitle, phone, fullName, role: input.role, isActive: true },
     });
     await logAudit({ entity: "user", entityRef: email, action: "create", byEmail: op.email, summary: `เพิ่มผู้ใช้ (${input.role})` });
     revalidatePath("/settings");
-    return { ok: true };
+    return { ok: true, id: row.id };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
 }
 
 /** แก้ไขข้อมูลผู้ใช้ (ชื่อ-สกุล/ตำแหน่ง/สิทธิ์) */
-export async function updateUser(input: { id: number; firstName?: string; lastName?: string; jobTitle?: string; role?: UserRole }): Promise<ActionResult> {
+export async function updateUser(input: { id: number; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role?: UserRole }): Promise<ActionResult> {
   try {
     const op = await requireAdmin();
     const firstName = input.firstName?.trim() || null;
@@ -56,6 +57,7 @@ export async function updateUser(input: { id: number; firstName?: string; lastNa
       data: {
         firstName, lastName,
         jobTitle: input.jobTitle?.trim() || null,
+        phone: input.phone?.trim() || null,
         fullName: combineName(firstName, lastName),
         ...(input.role ? { role: input.role } : {}),
       },

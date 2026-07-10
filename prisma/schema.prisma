@@ -415,6 +415,7 @@ model AssetNetworkDetail {
   firmwareVersion String?  @map("firmware_version") @db.VarChar(60)
   loginUser       String?  @map("login_user") @db.VarChar(60)
   loginPassEnc    String?  @map("login_pass_enc") // เข้ารหัส
+  hikconnectPassEnc String? @map("hikconnect_pass_enc") // เข้ารหัส (กล้อง/CCTV)
   // ── Router ISP ──
   ispProvider       String?  @map("isp_provider") @db.VarChar(60)
   ispPackage        String?  @map("isp_package") @db.VarChar(120)
@@ -573,6 +574,7 @@ model AppUser {
   firstName String?  @map("first_name") @db.VarChar(60)
   lastName  String?  @map("last_name") @db.VarChar(60)
   jobTitle  String?  @map("job_title") @db.VarChar(120)
+  phone     String?  @db.VarChar(30)
   photoPath String?  @map("photo_path")                 // storage path รูปบุคคล (แบบเดียวกับ Asset.imageUrl)
   role      UserRole @default(staff)
   isActive  Boolean  @default(true) @map("is_active")

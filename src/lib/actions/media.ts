@@ -1,5 +1,6 @@
 "use server";
 
+import sharp from "sharp";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
@@ -21,11 +22,35 @@ function extFor(file: File): string {
   return map[file.type] ?? "bin";
 }
 
+/**
+ * บีบ/ย่อรูปก่อนอัปโหลด (ประหยัดพื้นที่ storage)
+ * - รูปภาพ (ยกเว้น GIF) → resize ยาวสุด 1024px + แปลงเป็น WebP q80
+ * - PDF / GIF → ส่งผ่านเดิม (ไม่แตะ)
+ */
+async function prepareUpload(file: File): Promise<{ buffer: Buffer; contentType: string }> {
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const type = file.type || "application/octet-stream";
+  if (!type.startsWith("image/") || type === "image/gif") {
+    return { buffer, contentType: type };
+  }
+  try {
+    const out = await sharp(buffer)
+      .rotate() // เคารพ EXIF orientation ก่อน strip metadata
+      .resize(1024, 1024, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
+    return { buffer: out, contentType: "image/webp" };
+  } catch {
+    // ถ้าบีบไม่ได้ (ไฟล์แปลก) ใช้ต้นฉบับ กันอัปโหลดล้มเหลว
+    return { buffer, contentType: type };
+  }
+}
+
 async function uploadObject(path: string, file: File): Promise<void> {
   const admin = createAdminClient();
-  const buffer = Buffer.from(await file.arrayBuffer());
+  const { buffer, contentType } = await prepareUpload(file);
   const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, {
-    contentType: file.type || "application/octet-stream",
+    contentType,
     upsert: true,
   });
   if (error) throw new Error(error.message);

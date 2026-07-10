@@ -221,9 +221,10 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove }: { m: Person; kind: "e
   const s = statusStyle(m.isActive);
   const hasDv = m.deviceCount > 0;
   return (
-    <div className="empcard" style={{ position: "relative", height: 472, background: "#0e1712", border: "1px solid rgba(255,255,255,.06)", borderRadius: 22, overflow: "hidden", boxShadow: "0 20px 46px -28px rgba(0,0,0,.8)", ["--accent" as string]: ACCENT }}>
+    <div className="empcard" onClick={onOpen} title="คลิกเพื่อดูโปรไฟล์เต็ม" style={{ position: "relative", height: 472, background: "#0e1712", border: "1px solid rgba(255,255,255,.06)", borderRadius: 22, overflow: "hidden", boxShadow: "0 20px 46px -28px rgba(0,0,0,.8)", cursor: "pointer", ["--accent" as string]: ACCENT }}>
       <Photo photo={m.photoUrl} name={m.name} fit="cover" />
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 26%,rgba(14,23,18,.4) 50%,rgba(14,23,18,.9) 74%,#0e1712 96%)" }} />
+      <div className="empcard-hint"><span style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 14px", background: "rgba(6,14,9,.7)", backdropFilter: "blur(8px)", border: `1px solid ${ACCENT}`, borderRadius: 999, color: "#8fe6a9", fontSize: 12.5, fontWeight: 600 }}><svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={2}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg> ดูโปรไฟล์เต็ม</span></div>
       <div style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${s.border}`, borderRadius: 999, pointerEvents: "none" }}>
         <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.dot, animation: s.anim ? "pulseDot 2s infinite" : undefined }} />
         <span style={{ fontSize: 10, fontWeight: 600, color: s.text }}>{s.label}</span>
@@ -256,14 +257,11 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove }: { m: Person; kind: "e
         </div>
 
         <div style={{ display: "flex", gap: 9, marginTop: 16, pointerEvents: "auto" }}>
-          <button onClick={onOpen} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 11, background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: "0 8px 20px -8px rgba(0,0,0,.6)" }}>
-            <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#04140a" strokeWidth={2}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg>
-            ดูโปรไฟล์เต็ม
-          </button>
-          <button title="แก้ไข" onClick={onEdit} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 44, padding: 11, background: "rgba(6,14,9,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(35,197,82,.3)", borderRadius: 12, cursor: "pointer" }}>
+          <button title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 11, background: "rgba(6,14,9,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(35,197,82,.3)", borderRadius: 12, color: "#8fe6a9", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
             <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.9}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
+            แก้ไข
           </button>
-          <button title="ลบ" onClick={onRemove} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 44, padding: 11, background: "rgba(40,10,10,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(239,68,68,.4)", borderRadius: 12, cursor: "pointer" }}>
+          <button title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 44, padding: 11, background: "rgba(40,10,10,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(239,68,68,.4)", borderRadius: 12, cursor: "pointer" }}>
             <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth={1.9}><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M10 11v6M14 11v6" /></svg>
           </button>
         </div>
@@ -319,7 +317,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
     startTx(async () => {
       const r = kind === "employee"
         ? await updateEmployee({ id: m.id, fullName: f.name.trim(), employeeCode: m.code.startsWith("EMP-") ? null : m.code, email: f.email || null, phone: f.phone || null, jobTitle: f.role || null, departmentId: f.departmentId ? Number(f.departmentId) : null })
-        : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, role: f.userRole });
+        : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, phone: f.phone || undefined, role: f.userRole });
       setSaving(false);
       if (r.ok) { toast.success("บันทึกแล้ว"); onSaved(); } else toast.error(r.error ?? "ผิดพลาด");
     });
@@ -478,11 +476,14 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                   </div>
                 </>
               ) : (
+                <>
+                <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
                 <div><label style={LBL}>สิทธิ์</label>
                   <select value={f.userRole} onChange={(e) => setF({ ...f, userRole: e.target.value as UserRole })} style={FIELD}>
                     {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                   </select>
                 </div>
+                </>
               )}
             </div>
             <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
@@ -504,6 +505,9 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
   const [, startTx] = useTransition();
   const [saving, setSaving] = useState(false);
   const [f, setF] = useState({ name: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", role: "staff" as UserRole });
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
 
   const valid = kind === "employee" ? f.name.trim() : (f.email.trim() && f.password.length >= 6);
 
@@ -512,9 +516,17 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
     startTx(async () => {
       const r = kind === "employee"
         ? await createEmployee({ fullName: f.name.trim(), employeeCode: f.code || null, email: f.email || null, phone: f.phone || null, jobTitle: f.jobTitle || null, departmentId: f.departmentId ? Number(f.departmentId) : null })
-        : await createUser({ email: f.email.trim(), password: f.password, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.jobTitle || undefined, role: f.role });
-      setSaving(false);
-      if (r.ok) { toast.success(kind === "employee" ? "เพิ่มพนักงานแล้ว" : "เพิ่มผู้ใช้แล้ว"); onDone(); } else toast.error(r.error ?? "ผิดพลาด");
+        : await createUser({ email: f.email.trim(), password: f.password, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.jobTitle || undefined, phone: f.phone || undefined, role: f.role });
+      if (r.ok) {
+        // อัปโหลดรูปที่แนบมา (ถ้ามี) ทันทีหลังสร้าง
+        if (photoFile && r.id) {
+          const fd = new FormData(); fd.append("file", photoFile);
+          const up = kind === "employee" ? await uploadEmployeePhoto(r.id, fd) : await uploadUserPhoto(r.id, fd);
+          if (!up.ok) toast.error(up.error ?? "อัปโหลดรูปไม่สำเร็จ (แต่บันทึกข้อมูลแล้ว)");
+        }
+        setSaving(false);
+        toast.success(kind === "employee" ? "เพิ่มพนักงานแล้ว" : "เพิ่มผู้ใช้แล้ว"); onDone();
+      } else { setSaving(false); toast.error(r.error ?? "ผิดพลาด"); }
     });
   };
 
@@ -522,6 +534,24 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(3,7,5,.7)", backdropFilter: "blur(3px)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: 440, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", background: "#101a13", border: "1px solid rgba(35,197,82,.22)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
         <h3 style={{ margin: "0 0 18px", fontSize: 18, fontWeight: 700, color: "#f4faf6" }}>{kind === "employee" ? "เพิ่มพนักงานใหม่" : "เพิ่มผู้ใช้ใหม่"}</h3>
+
+        {/* photo picker */}
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 18 }}>
+          <input ref={photoRef} type="file" accept="image/*" style={{ display: "none" }}
+            onChange={(e) => { const file = e.target.files?.[0]; if (file) { setPhotoFile(file); setPhotoPreview(URL.createObjectURL(file)); } }} />
+          <button type="button" onClick={() => photoRef.current?.click()} style={{ position: "relative", width: 96, height: 96, borderRadius: 24, border: `1px dashed ${ACCENT}`, background: "rgba(35,197,82,.06)", cursor: "pointer", overflow: "hidden", padding: 0 }}>
+            {photoPreview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoPreview} alt="preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            ) : (
+              <span style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 5, width: "100%", height: "100%", color: "#8fe6a9" }}>
+                <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.8}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
+                <span style={{ fontSize: 10 }}>แนบรูป</span>
+              </span>
+            )}
+          </button>
+        </div>
+
         <div style={{ display: "flex", flexDirection: "column", gap: 13 }}>
           {kind === "employee" ? (
             <>
@@ -546,7 +576,10 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
                 <div><label style={LBL}>ชื่อจริง</label><input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} style={FIELD} /></div>
                 <div><label style={LBL}>นามสกุล</label><input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} style={FIELD} /></div>
               </div>
-              <div><label style={LBL}>ตำแหน่งงาน</label><input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} style={FIELD} /></div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <div><label style={LBL}>ตำแหน่งงาน</label><input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} style={FIELD} /></div>
+                <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
+              </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 <div><label style={LBL}>รหัสผ่านเริ่มต้น * (≥6)</label><input value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} style={FIELD} /></div>
                 <div><label style={LBL}>สิทธิ์</label>
@@ -557,7 +590,7 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
               </div>
             </>
           )}
-          <p style={{ margin: 0, fontSize: 11, color: "#6f8478" }}>เพิ่มรูปได้หลังบันทึก (ปุ่มอัปโหลดในโปรไฟล์)</p>
+          {kind === "employee" && <p style={{ margin: 0, fontSize: 11, color: "#6f8478" }}>แผนก: ปล่อยว่างได้ ไปเพิ่ม/แก้ไขภายหลังในหน้า ตั้งค่า → แผนก</p>}
         </div>
         <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
           <button onClick={onClose} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#cbdcd1", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
@@ -574,6 +607,8 @@ const KEYFRAMES = `
 @keyframes drawerIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
 @keyframes popIn{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
 .empcard{transition:transform .22s cubic-bezier(.2,.7,.3,1),box-shadow .22s,border-color .22s}
-.empcard:hover{transform:translateY(-4px);box-shadow:0 30px 60px -30px rgba(0,0,0,.85),0 0 0 1px var(--accent,#23c552) inset;border-color:var(--accent,#23c552)}
+.empcard:hover{transform:translateY(-6px) scale(1.012);box-shadow:0 44px 74px -30px rgba(0,0,0,.9),0 0 0 1px var(--accent,#23c552) inset,0 0 46px -8px rgba(35,197,82,.45);border-color:var(--accent,#23c552)}
+.empcard-hint{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:flex-start;justify-content:center;padding-top:34%;opacity:0;transition:opacity .22s;pointer-events:none;z-index:5}
+.empcard:hover .empcard-hint{opacity:1}
 .drawer-scroll::-webkit-scrollbar{width:8px}.drawer-scroll::-webkit-scrollbar-thumb{background:rgba(35,197,82,.25);border-radius:4px}
 `;

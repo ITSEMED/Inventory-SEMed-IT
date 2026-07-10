@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getOperator } from "./_session";
+import { getOperator, requireStaff } from "./_session";
 import { logAudit } from "./audit";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -162,6 +163,62 @@ export async function cancelRepair(input: { id: number; backToStatus?: "spare" |
     await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "ยกเลิกใบงานซ่อม (ไม่นับค่าใช้จ่าย)" });
     revalidateRepairs();
     return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+async function purgeStorage(paths: string[]) {
+  const clean = paths.filter(Boolean);
+  if (clean.length === 0) return;
+  try { await createAdminClient().storage.from(MEDIA_BUCKET).remove(clean); } catch {}
+}
+
+/** ลบใบงานซ่อมถาวร (หายจาก DB จริง) — ลบไฟล์แนบ + ร่องรอย movement + คืนสถานะเครื่อง */
+export async function deleteRepairTicket(input: { id: number }): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    const ticket = await prisma.repairTicket.findUnique({
+      where: { id: input.id },
+      include: { attachments: { select: { filePath: true } } },
+    });
+    if (!ticket) return { ok: false, error: "ไม่พบใบงานซ่อม" };
+    const paths = ticket.attachments.map((a) => a.filePath);
+    await prisma.$transaction(async (tx) => {
+      await tx.assetMovement.deleteMany({ where: { documentNo: ticket.ticketNo } });
+      const asset = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true } });
+      if (asset?.status === "repair") await tx.asset.update({ where: { id: ticket.assetId }, data: { status: "spare" } });
+      await tx.repairTicket.delete({ where: { id: input.id } }); // cascade แถวไฟล์แนบ + set null คำร้องต้นทาง
+    });
+    await purgeStorage(paths);
+    await logAudit({ entity: "repair", entityId: input.id, action: "delete", byEmail: email, summary: `ลบใบงานซ่อม ${ticket.ticketNo}` });
+    revalidateRepairs();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** ลบประวัติซ่อมทั้งหมดของเครื่อง (ถาวร) */
+export async function deleteAssetRepairHistory(assetId: number): Promise<ActionResult & { deleted?: number }> {
+  try {
+    await requireStaff();
+    const { email } = await getOperator();
+    const tickets = await prisma.repairTicket.findMany({ where: { assetId }, include: { attachments: { select: { filePath: true } } } });
+    if (tickets.length === 0) return { ok: true, deleted: 0 };
+    const paths = tickets.flatMap((t) => t.attachments.map((a) => a.filePath));
+    const nos = tickets.map((t) => t.ticketNo);
+    await prisma.$transaction(async (tx) => {
+      await tx.assetMovement.deleteMany({ where: { documentNo: { in: nos } } });
+      const asset = await tx.asset.findUnique({ where: { id: assetId }, select: { status: true } });
+      if (asset?.status === "repair") await tx.asset.update({ where: { id: assetId }, data: { status: "spare" } });
+      await tx.repairTicket.deleteMany({ where: { assetId } });
+    });
+    await purgeStorage(paths);
+    await logAudit({ entity: "asset", entityId: assetId, action: "delete", byEmail: email, summary: `ลบประวัติซ่อมทั้งหมด (${tickets.length} ใบ)` });
+    revalidateRepairs();
+    return { ok: true, deleted: tickets.length };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

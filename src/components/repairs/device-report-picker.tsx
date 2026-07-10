@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, Printer, RefreshCw, Monitor } from "lucide-react";
-import { searchAssetsAny } from "@/lib/actions/lookups";
+import { searchAssetsWithRepairs } from "@/lib/actions/lookups";
 
 type Found = { id: number; assetId: string; label: string; category: string; status: string; user: string | null };
 
@@ -19,7 +19,7 @@ export function DeviceReportPicker({ current }: { current?: { id: number; assetI
     let active = true;
     setLoading(true);
     const t = setTimeout(async () => {
-      const r = await searchAssetsAny(query);
+      const r = await searchAssetsWithRepairs(query);
       if (active) { setResults(r); setLoading(false); }
     }, 200);
     return () => { active = false; clearTimeout(t); };
@@ -49,7 +49,7 @@ export function DeviceReportPicker({ current }: { current?: { id: number; assetI
         </div>
       ) : (
         <div>
-          <p className="mb-2 text-xs font-medium text-muted-foreground">เลือกอุปกรณ์ที่ต้องการดูประวัติซ่อม</p>
+          <p className="mb-2 text-xs font-medium text-muted-foreground">เลือกอุปกรณ์ที่ต้องการดูประวัติซ่อม <span className="text-muted-foreground/60">(แสดงเฉพาะเครื่องที่เคยซ่อม)</span></p>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหา Asset ID, ชื่อ, serial, ผู้ใช้..."
