@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Loader2, AlertCircle, ShieldCheck, Zap, Clock } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import TerminalIntro from "@/components/auth/terminal-intro";
+import TerminalLogin from "@/components/auth/terminal-login";
 import "./aurora-login.css";
 
 const PARTICLES = [
@@ -25,14 +25,15 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [logoOk, setLogoOk] = useState(true);
-  // แอนิเมชัน boot terminal เล่นก่อนทุกครั้ง (ยกเว้นผู้ใช้ตั้ง reduced-motion)
-  const [intro, setIntro] = useState(true);
+  // หน้า login หลัก = เทอร์มินัล · ESC/ปุ่ม → ฟอร์ม aurora (สำรอง/a11y)
+  const [mode, setMode] = useState<"terminal" | "form">("terminal");
+  const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("timeout") === "1") {
-      setNotice("เซสชันหมดเวลา (ไม่มีการใช้งานเกิน 5 นาที) กรุณาเข้าสู่ระบบใหม่");
-    }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setIntro(false);
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("timeout") === "1") setNotice("เซสชันหมดเวลา (ไม่มีการใช้งานเกิน 5 นาที) กรุณาเข้าสู่ระบบใหม่");
+    if (q.get("reset") === "1") setNotice("ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบด้วยรหัสใหม่ได้เลย");
+    setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, []);
 
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -63,32 +64,55 @@ export default function LoginPage() {
     el.style.setProperty("--dy", "0");
   };
 
+  /** เข้าสู่ระบบ — ใช้ร่วมกันทั้งเทอร์มินัลและฟอร์ม (คืนผลให้ผู้เรียกแสดง) */
+  const doSignIn = async (em: string, pw: string): Promise<{ ok: boolean; error?: string }> => {
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithPassword({ email: em, password: pw });
+    if (error) return { ok: false, error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" };
+    try { sessionStorage.setItem("show_welcome", "1"); } catch { /* ignore */ }
+    router.push("/dashboard");
+    router.refresh();
+    return { ok: true };
+  };
+
+  /** ส่งลิงก์รีเซ็ตรหัสทางอีเมล */
+  const doReset = async (em: string): Promise<{ ok: boolean; error?: string }> => {
+    const supabase = createClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(em, {
+      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+    });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError("");
-
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-
-    if (error) {
-      setError("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
-      setLoading(false);
-    } else {
-      try { sessionStorage.setItem("show_welcome", "1"); } catch { /* ignore */ }
-      router.push("/dashboard");
-      router.refresh();
-    }
+    const res = await doSignIn(email, password);
+    if (!res.ok) { setError(res.error ?? "เข้าสู่ระบบไม่สำเร็จ"); setLoading(false); }
   };
 
+  const handleForgot = async () => {
+    setError(""); setNotice("");
+    if (!email.trim()) { setError("กรอกอีเมลก่อน แล้วกด “ลืมรหัสผ่าน?”"); return; }
+    const res = await doReset(email.trim());
+    if (res.ok) setNotice(`ส่งลิงก์รีเซ็ตไปที่ ${email.trim()} แล้ว — เช็คอีเมล (รวมสแปม)`);
+    else setError(res.error ?? "ส่งลิงก์ไม่สำเร็จ");
+  };
+
+  if (mode === "terminal") {
+    return (
+      <TerminalLogin
+        reduced={reduced}
+        onSubmit={doSignIn}
+        onReset={doReset}
+        onFallback={() => setMode("form")}
+      />
+    );
+  }
+
   return (
-    <>
-      {intro && (
-        <TerminalIntro
-          onComplete={(em, pw) => { setEmail(em); setPassword(pw); }}
-          onExit={() => setIntro(false)}
-        />
-      )}
     <div ref={sceneRef} className="aurora-scene grid-lines spot" onMouseMove={handleMove} onMouseLeave={handleLeave}>
       {/* aurora blobs */}
       <div className="blob b1" aria-hidden="true" />
@@ -195,9 +219,9 @@ export default function LoginPage() {
               </span>
               จำฉันไว้
             </label>
-            <a className="forgot" href="mailto:itsemed@semed.co.th?subject=ลืมรหัสผ่าน%20SEMed%20IT%20Inventory">
+            <button type="button" className="forgot" onClick={handleForgot} style={{ background: "none", border: 0, cursor: "pointer", font: "inherit" }}>
               ลืมรหัสผ่าน?
-            </a>
+            </button>
           </div>
 
           {/* Session-timeout notice */}
@@ -254,6 +278,5 @@ export default function LoginPage() {
         <p className="footer-note">SEMed Living Care Hospital</p>
       </div>
     </div>
-    </>
   );
 }

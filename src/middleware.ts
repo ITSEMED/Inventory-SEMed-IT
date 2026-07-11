@@ -41,7 +41,10 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/api/report-issue") ||
     request.nextUrl.pathname.startsWith("/track") ||
     request.nextUrl.pathname.startsWith("/api/track") ||
-    request.nextUrl.pathname.startsWith("/api/cron/");
+    request.nextUrl.pathname.startsWith("/api/cron/") ||
+    // ลิงก์ recovery/SSO ต้องเข้าถึงได้ตอนยังไม่ล็อกอิน (ไม่งั้น code หาย)
+    request.nextUrl.pathname.startsWith("/auth/callback") ||
+    request.nextUrl.pathname.startsWith("/reset-password");
 
   // ถ้าไม่ได้ login และไม่ได้อยู่ที่หน้า /login หรือ public route → redirect ไป /login
   if (!user && !request.nextUrl.pathname.startsWith("/login") && !isPublicRoute) {

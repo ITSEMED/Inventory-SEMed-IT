@@ -2,12 +2,16 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
+import type { EmailOtpType } from "@supabase/supabase-js";
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
+  const tokenHash = searchParams.get("token_hash");
+  const type = searchParams.get("type") as EmailOtpType | null;
   const next = searchParams.get("next") ?? "/dashboard";
 
-  if (code) {
+  if (code || (tokenHash && type)) {
     const cookieStore = await cookies();
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -22,7 +26,9 @@ export async function GET(request: NextRequest) {
         },
       }
     );
-    await supabase.auth.exchangeCodeForSession(code);
+    // PKCE (?code=) หรือ recovery/OTP (?token_hash=&type=) — รองรับทั้งสองแบบ
+    if (code) await supabase.auth.exchangeCodeForSession(code);
+    else if (tokenHash && type) await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   }
 
   return NextResponse.redirect(new URL(next, request.url));
