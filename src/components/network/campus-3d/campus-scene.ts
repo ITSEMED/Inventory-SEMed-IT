@@ -22,13 +22,25 @@ export type SceneSnapshot = {
 };
 export type HoverPayload = { title: string; lines: string[] } | null;
 
+export type QualityTier = "high" | "balanced" | "low";
+export type QualitySetting = QualityTier | "auto";
+
 type Opts = {
   reduced: boolean;
+  quality?: QualitySetting;
   onState: (s: SceneSnapshot) => void;
   onHover: (p: HoverPayload, clientX: number, clientY: number) => void;
+  onQuality?: (t: QualityTier) => void;
 };
 
 const CFG = { thick: 1.7, gap: 3.1 };
+
+/** เดาระดับคุณภาพเริ่มต้นจากสเปกเครื่อง (เครื่องแรง+จอไม่ retina → high, ไม่งั้น balanced) */
+function detectTier(): QualityTier {
+  const dpr = (typeof devicePixelRatio !== "undefined" ? devicePixelRatio : 1) || 1;
+  const cores = (typeof navigator !== "undefined" ? navigator.hardwareConcurrency : 4) || 4;
+  return cores >= 8 && dpr <= 1.5 ? "high" : "balanced";
+}
 
 /** three.js digital-twin campus — port จากไฟล์ต้นฉบับ, ป้อนข้อมูลจริง, ดูอย่างเดียว */
 export class CampusScene {
@@ -59,7 +71,15 @@ export class CampusScene {
   private bloom?: UnrealBloomPass;
   private envRT?: THREE.WebGLRenderTarget;
   private reflector?: Reflector;
+  private flatGround?: THREE.Mesh;
+  private d1?: THREE.DirectionalLight;
+  private quality: QualityTier = "balanced";
+  private autoQuality = true;
+  private _lastT = 0;
+  private _frameEMA = 16;
+  private _slowMs = 0;
   private _onResize = () => {};
+  private _onVis = () => {};
   private _iconTex: Partial<Record<DeviceType, THREE.CanvasTexture>> = {};
   private _ringTex: THREE.CanvasTexture | null = null;
   private _packetTex: THREE.CanvasTexture | null = null;
@@ -76,6 +96,9 @@ export class CampusScene {
     this.opts = opts;
     const t: Record<string, boolean> = {}; Object.keys(TYPES).forEach((k) => (t[k] = true));
     this.state = { view: "campus", buildingId: null, floorId: null, deviceId: null, search: "", types: t, statuses: { online: true, warning: true, offline: true }, showPaths: false, showLabels: true };
+    const setting = opts.quality ?? "auto";
+    this.autoQuality = setting === "auto";
+    this.quality = setting === "auto" ? detectTier() : setting;
     this.init();
   }
 
@@ -96,6 +119,7 @@ export class CampusScene {
     rend.toneMappingExposure = 1.15;
     rend.shadowMap.enabled = true;
     rend.shadowMap.type = THREE.PCFSoftShadowMap;
+    rend.shadowMap.autoUpdate = false; // เงา static — คำนวณเมื่อจำเป็นเท่านั้น (setQuality/ตอนสร้าง)
     cont.appendChild(rend.domElement);
     const ctr = new OrbitControls(cam, rend.domElement); ctr.enableDamping = true; ctr.dampingFactor = 0.07; ctr.maxPolarAngle = Math.PI / 2 - 0.04; ctr.minDistance = 14; ctr.maxDistance = 180; ctr.target.set(0, 6, 0);
     scene.add(new THREE.AmbientLight(0x1e4a32, 1.0));
@@ -103,19 +127,18 @@ export class CampusScene {
     const d1 = new THREE.DirectionalLight(0xdfffe8, 1.5); d1.position.set(40, 90, 30);
     d1.castShadow = true; d1.shadow.mapSize.set(2048, 2048);
     const sc = d1.shadow.camera as THREE.OrthographicCamera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 1; sc.far = 320;
-    d1.shadow.bias = -0.0004; d1.shadow.normalBias = 0.6; scene.add(d1);
+    d1.shadow.bias = -0.0004; d1.shadow.normalBias = 0.6; scene.add(d1); this.d1 = d1;
     const p1 = new THREE.PointLight(0x16a34a, 2.2, 160); p1.position.set(-30, 20, 20); scene.add(p1);
     const p2 = new THREE.PointLight(0x22c55e, 1.4, 140); p2.position.set(30, 10, -20); scene.add(p2);
     const grid = new THREE.GridHelper(300, 120, 0x14532d, 0x0a2e1a); grid.position.y = -0.05; scene.add(grid); this.grid = grid;
-    // ── พื้นสะท้อน (wet-floor) + ตัวรับเงานุ่ม ──
+    // ── พื้นเรียบ (ถาวร) + พื้นสะท้อน (เปิดเฉพาะ high) + ตัวรับเงานุ่ม ──
+    const gp = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshBasicMaterial({ color: 0x03140c, transparent: true, opacity: 0.85, depthWrite: false })); gp.rotation.x = -Math.PI / 2; gp.position.y = -0.17; scene.add(gp); this.flatGround = gp;
     try {
       const refl = new Reflector(new THREE.PlaneGeometry(300, 300), {
-        color: 0x0a1f16, textureWidth: 1024, textureHeight: 1024, clipBias: 0.003,
+        color: 0x0a1f16, textureWidth: 512, textureHeight: 512, clipBias: 0.003,
       });
       refl.rotation.x = -Math.PI / 2; refl.position.y = -0.16; scene.add(refl); this.reflector = refl;
-    } catch {
-      const gp = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshBasicMaterial({ color: 0x03140c, transparent: true, opacity: 0.85, depthWrite: false })); gp.rotation.x = -Math.PI / 2; gp.position.y = -0.16; scene.add(gp);
-    }
+    } catch { /* Reflector ไม่รองรับ → ใช้พื้นเรียบอย่างเดียว */ }
     const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: 0.34 })); shadowCatcher.rotation.x = -Math.PI / 2; shadowCatcher.position.y = -0.08; shadowCatcher.receiveShadow = true; scene.add(shadowCatcher);
 
     this.scene = scene; this.camera = cam; this.renderer = rend; this.controls = ctr;
@@ -138,12 +161,53 @@ export class CampusScene {
 
     this.buildBuildings();
     this.buildCampusExtras();
+    this.setQuality(this.quality, true); // ปรับตามระดับที่เลือก + คำนวณเงาครั้งแรก
 
     rend.domElement.addEventListener("mousemove", this.onMove);
     rend.domElement.addEventListener("click", this.onClick);
-    this._onResize = () => { const w = cont.clientWidth, h = cont.clientHeight; if (!w || !h) return; cam.aspect = w / h; cam.updateProjectionMatrix(); rend.setSize(w, h); this.composer?.setSize(w, h); this.bloom?.setSize(w, h); };
+    this._onResize = () => { const w = cont.clientWidth, h = cont.clientHeight; if (!w || !h) return; cam.aspect = w / h; cam.updateProjectionMatrix(); rend.setSize(w, h); this.composer?.setSize(w, h); this.bloom?.setSize(w, h); rend.shadowMap.needsUpdate = true; };
     window.addEventListener("resize", this._onResize);
+    // หยุดเรนเดอร์เมื่อสลับแท็บ (ประหยัด + กันกระตุกตอนกลับมา)
+    this._onVis = () => {
+      if (document.hidden) { cancelAnimationFrame(this._raf); this._raf = 0; }
+      else if (!this._raf) { this._lastT = this.clock.getElapsedTime(); this.animate(); }
+    };
+    document.addEventListener("visibilitychange", this._onVis);
+    this._lastT = this.clock.getElapsedTime();
     this.animate();
+  }
+
+  /** ปรับระดับคุณภาพแบบ toggle ถูกๆ (ไม่ teardown) */
+  setQuality(tier: QualityTier, silent = false) {
+    this.quality = tier;
+    const rend = this.renderer;
+    const dprCap = tier === "high" ? 2 : tier === "balanced" ? 1.5 : 1;
+    rend.setPixelRatio(Math.min(typeof devicePixelRatio !== "undefined" ? devicePixelRatio : 1, dprCap));
+    const w = this.cont.clientWidth || 800, h = this.cont.clientHeight || 600;
+    rend.setSize(w, h); this.composer?.setSize(w, h); this.bloom?.setSize(w, h);
+    // เงา
+    rend.shadowMap.enabled = tier !== "low";
+    if (this.d1) {
+      const size = tier === "high" ? 2048 : 1024;
+      if (this.d1.shadow.mapSize.width !== size) {
+        this.d1.shadow.mapSize.set(size, size);
+        this.d1.shadow.map?.dispose();
+        this.d1.shadow.map = null as unknown as THREE.WebGLRenderTarget;
+      }
+    }
+    rend.shadowMap.needsUpdate = true;
+    // พื้นสะท้อน — เปิดเฉพาะ high (culled = ไม่เรนเดอร์กระจก)
+    if (this.reflector) this.reflector.visible = tier === "high";
+    // bloom
+    if (this.bloom) { this.bloom.enabled = tier !== "low"; this.bloom.strength = tier === "high" ? 0.9 : 0.6; }
+    if (!silent) this.opts.onQuality?.(tier);
+  }
+
+  /** ตั้งค่าที่ผู้ใช้เลือก: auto (เปิด auto-degrade) หรือระดับตายตัว */
+  applySetting(setting: QualitySetting) {
+    this.autoQuality = setting === "auto";
+    this._slowMs = 0; this._frameEMA = 16;
+    this.setQuality(setting === "auto" ? detectTier() : setting);
   }
 
   private buildBuildings() {
@@ -391,6 +455,13 @@ export class CampusScene {
   private animate = () => {
     this._raf = requestAnimationFrame(this.animate);
     const t = this.clock.getElapsedTime(); const { thick, gap } = CFG;
+    // auto-degrade: วัดเวลาเฟรม ถ้าช้าต่อเนื่อง (โหมด auto) ลดคุณภาพลงเอง
+    const ms = (t - this._lastT) * 1000; this._lastT = t;
+    if (this.autoQuality && this.quality !== "low" && ms > 0 && ms < 500) {
+      this._frameEMA = this._frameEMA * 0.9 + ms * 0.1;
+      if (this._frameEMA > 30) { this._slowMs += ms; if (this._slowMs > 2000) { this.setQuality(this.quality === "high" ? "balanced" : "low"); this._slowMs = 0; } }
+      else this._slowMs = Math.max(0, this._slowMs - ms);
+    }
     const v = this.state.view, selB = this.state.buildingId, selF = this.state.floorId; const idle = !this.opts.reduced;
     Object.values(this.buildings3d).forEach((b, bi) => {
       const isSel = b.def.id === selB; const tExp = v !== "campus" && isSel ? 1 : 0; b.explode += (tExp - b.explode) * 0.1;
@@ -442,6 +513,7 @@ export class CampusScene {
   dispose() {
     cancelAnimationFrame(this._raf);
     window.removeEventListener("resize", this._onResize);
+    document.removeEventListener("visibilitychange", this._onVis);
     this.renderer?.domElement.removeEventListener("mousemove", this.onMove);
     this.renderer?.domElement.removeEventListener("click", this.onClick);
     this.scene?.traverse((o) => {

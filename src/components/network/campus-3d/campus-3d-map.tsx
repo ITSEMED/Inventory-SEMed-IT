@@ -5,7 +5,15 @@ import Link from "next/link";
 import { Search, Pencil, ExternalLink, Building2, Layers, Tag, Tags, ArrowLeft } from "lucide-react";
 import type { BuildingDTO } from "@/app/(main)/network/floorplan/page";
 import { toSceneBuildings, TYPES, STATUS_COLOR, type SceneBuilding, type SceneDevice } from "./scene-data";
-import { CampusScene, type SceneSnapshot, type HoverPayload } from "./campus-scene";
+import { CampusScene, type SceneSnapshot, type HoverPayload, type QualitySetting, type QualityTier } from "./campus-scene";
+
+const QKEY = "campus3d_quality";
+const QUALITY_OPTS: { v: QualitySetting; label: string }[] = [
+  { v: "auto", label: "อัตโนมัติ" },
+  { v: "high", label: "สูง" },
+  { v: "balanced", label: "สมดุล" },
+  { v: "low", label: "ประหยัด" },
+];
 
 function hasWebGL() {
   try { const c = document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl"))); }
@@ -31,16 +39,22 @@ export default function Campus3DMap({
   const [ok, setOk] = useState<boolean | null>(null);
   const [snap, setSnap] = useState<SceneSnapshot | null>(null);
   const [hover, setHover] = useState<{ p: HoverPayload; x: number; y: number } | null>(null);
+  const [qSetting, setQSetting] = useState<QualitySetting>("auto");
+  const [qActive, setQActive] = useState<QualityTier>("balanced");
 
   useEffect(() => {
     if (!hasWebGL()) { setOk(false); return; }
     setOk(true);
     const cont = contRef.current!;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const saved = (localStorage.getItem(QKEY) as QualitySetting | null) ?? "auto";
+    setQSetting(saved);
     const s = new CampusScene(cont, scene, {
       reduced,
+      quality: saved,
       onState: (st) => setSnap({ ...st }),
       onHover: (p, x, y) => setHover(p ? { p, x, y } : null),
+      onQuality: (t) => setQActive(t),
     });
     sceneRef.current = s;
     setSnap({ ...s.state });
@@ -48,6 +62,12 @@ export default function Campus3DMap({
     ro.observe(cont);
     return () => { ro.disconnect(); s.dispose(); sceneRef.current = null; };
   }, [scene]);
+
+  const changeQuality = (v: QualitySetting) => {
+    setQSetting(v);
+    try { localStorage.setItem(QKEY, v); } catch { /* ignore */ }
+    sceneRef.current?.applySetting(v);
+  };
 
   if (ok === false) {
     return <div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 bg-[#04140d] p-8 text-center text-slate-400">
@@ -99,6 +119,15 @@ export default function Campus3DMap({
             <button onClick={() => S?.backToCampus()} className={view === "campus" ? "text-[#4ade80]" : "text-[#94a3b8] hover:text-[#e8f7ee]"}>CAMPUS</button>
             {curB && <><span className="text-[#475569]">/</span><button onClick={() => S?.backToBuilding()} className={view === "building" ? "text-[#4ade80]" : "text-[#94a3b8] hover:text-[#e8f7ee]"}>อาคาร {curB.code}</button></>}
             {view === "floor" && snap?.floorId != null && <><span className="text-[#475569]">/</span><span className="text-[#e8f7ee]">ชั้น {snap.floorId + 1}</span></>}
+          </div>
+          {/* quality selector */}
+          <div className={`pointer-events-auto flex items-center gap-1.5 border border-[#4ade80]/25 bg-[rgba(3,20,12,0.7)] px-2.5 py-1.5 text-[10px] backdrop-blur ${ORB}`}>
+            <span className="tracking-[1.5px] text-[#4ade80]">คุณภาพ</span>
+            <select aria-label="คุณภาพภาพ 3D" value={qSetting} onChange={(e) => changeQuality(e.target.value as QualitySetting)}
+              className="cursor-pointer border border-[#4ade80]/30 bg-[rgba(3,20,12,0.92)] px-1.5 py-0.5 text-[#e8f7ee] outline-none">
+              {QUALITY_OPTS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+            </select>
+            {qSetting === "auto" && <span className="text-[#64748b]">({qActive === "high" ? "สูง" : qActive === "balanced" ? "สมดุล" : "ประหยัด"})</span>}
           </div>
         </header>
 
