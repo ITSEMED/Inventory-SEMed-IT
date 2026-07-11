@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { getSignedUrl } from "@/lib/media";
 import { roleLabel } from "@/lib/user-display";
+import { DEFAULT_ROLE_CAPS, type Capability } from "@/lib/permissions";
 import type { UserRole } from "@prisma/client";
 
 export type Operator = { email: string | null; role: UserRole | null; name: string | null; jobTitle: string | null; photoPath: string | null };
@@ -80,5 +81,22 @@ export async function requireStaff(): Promise<Operator> {
 export async function requireAdmin(): Promise<Operator> {
   const op = await getOperator();
   if (op.role !== "admin") throw new ForbiddenError();
+  return op;
+}
+
+/**
+ * RBAC ราย capability — ปฏิเสธถ้า role ไม่มีสิทธิ์ตาม RolePermission
+ * (ถ้า role ยังไม่ตั้งค่าเลย → ใช้ DEFAULT_ROLE_CAPS = พฤติกรรมเดิม) · admin ได้ทุกอย่างเสมอ
+ */
+export async function requireCap(cap: Capability): Promise<Operator> {
+  const op = await getOperator();
+  const role = op.role;
+  if (!role) throw new ForbiddenError();
+  if (role === "admin") return op;
+  const rows = await prisma.rolePermission.findMany({ where: { role }, select: { capability: true } });
+  const granted = rows.length > 0
+    ? new Set(rows.map((r) => r.capability))
+    : new Set<string>(DEFAULT_ROLE_CAPS[role]);
+  if (!granted.has(cap)) throw new ForbiddenError();
   return op;
 }

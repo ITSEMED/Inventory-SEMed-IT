@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "./_session";
+import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { encrypt, decrypt } from "@/lib/crypto";
 
@@ -17,7 +17,7 @@ function maskTail(key: string): string {
 /** เพิ่มคีย์เข้าคลัง — วางได้หลายคีย์ (บรรทัดละคีย์) */
 export async function addLicenseKeys(licenseId: number, keysText: string): Promise<Result> {
   try {
-    await requireStaff();
+    await requireCap("software:write");
     const lic = await prisma.softwareLicense.findUnique({ where: { id: licenseId }, select: { id: true } });
     if (!lic) return { ok: false, error: "ไม่พบรายการซอฟต์แวร์" };
 
@@ -44,7 +44,7 @@ export async function addLicenseKeys(licenseId: number, keysText: string): Promi
 /** ผูกคีย์กับคอมพิวเตอร์ (assign) */
 export async function assignLicenseKey(keyId: number, assetDbId: number): Promise<Result> {
   try {
-    await requireStaff();
+    await requireCap("software:write");
     const asset = await prisma.asset.findUnique({ where: { id: assetDbId }, select: { id: true } });
     if (!asset) return { ok: false, error: "ไม่พบเครื่อง" };
     await prisma.licenseKey.update({
@@ -61,7 +61,7 @@ export async function assignLicenseKey(keyId: number, assetDbId: number): Promis
 /** ถอดคีย์กลับเข้าคลัง (unassign) */
 export async function unassignLicenseKey(keyId: number): Promise<Result> {
   try {
-    await requireStaff();
+    await requireCap("software:write");
     await prisma.licenseKey.update({
       where: { id: keyId },
       data: { status: "available", assetDbId: null, assignedAt: null },
@@ -76,7 +76,7 @@ export async function unassignLicenseKey(keyId: number): Promise<Result> {
 /** ลบคีย์ออกจากคลัง */
 export async function deleteLicenseKey(keyId: number): Promise<Result> {
   try {
-    await requireStaff();
+    await requireCap("software:write");
     await prisma.licenseKey.delete({ where: { id: keyId } });
     revalidatePath("/software");
     return { ok: true };
@@ -88,7 +88,7 @@ export async function deleteLicenseKey(keyId: number): Promise<Result> {
 /** ถอดรหัสดูคีย์เต็ม (staff เท่านั้น) */
 export async function revealLicenseKey(keyId: number): Promise<{ ok: boolean; key?: string; error?: string }> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("secret:reveal");
     const row = await prisma.licenseKey.findUnique({ where: { id: keyId }, select: { keyEnc: true } });
     if (!row) return { ok: false, error: "ไม่พบคีย์" };
     await logAudit({ entity: "software", entityId: keyId, action: "view", summary: "เปิดดู license key", byEmail: email });

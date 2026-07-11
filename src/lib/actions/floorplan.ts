@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireStaff, getOperator } from "./_session";
+import { requireCap, getOperator } from "./_session";
 import { logAudit } from "./audit";
 
 type ActionResult = { success: boolean; error?: string; id?: number };
@@ -19,7 +19,7 @@ export async function addPlacement(
   label?: string | null
 ): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     if (!Number.isFinite(x) || !Number.isFinite(y)) return { success: false, error: "พิกัดไม่ถูกต้อง" };
 
     const floor = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { id: true } });
@@ -40,7 +40,7 @@ export async function addPlacement(
 /** ย้ายตำแหน่งหมุด */
 export async function movePlacement(id: number, x: number, y: number): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     if (!Number.isFinite(x) || !Number.isFinite(y)) return { success: false, error: "พิกัดไม่ถูกต้อง" };
     await prisma.devicePlacement.update({ where: { id }, data: { x: clamp01(x), y: clamp01(y) } });
     revalidatePath("/network/floorplan");
@@ -53,7 +53,7 @@ export async function movePlacement(id: number, x: number, y: number): Promise<A
 /** แก้ชื่อห้องบนแปลน (เก็บเป็น override ตาม index) */
 export async function renameRoom(floorPlanId: number, roomIndex: number, label: string): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     const fp = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { labelOverrides: true } });
     if (!fp) return { success: false, error: "ไม่พบแปลนชั้นนี้" };
     const ov: Record<string, string> = { ...((fp.labelOverrides as Record<string, string> | null) ?? {}) };
@@ -71,7 +71,7 @@ export async function renameRoom(floorPlanId: number, roomIndex: number, label: 
 /** ลบหมุด (ไม่ลบ asset) */
 export async function removePlacement(id: number): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     await prisma.devicePlacement.delete({ where: { id } });
     revalidatePath("/network/floorplan");
     return { success: true };
@@ -92,7 +92,7 @@ export type RoomInput = {
 /** เพิ่มชั้นใหม่ให้อาคาร (auto floorNo ถัดไป) */
 export async function createFloor(siteId: number, name?: string | null): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     const { email } = await getOperator();
     const last = await prisma.floorPlan.findFirst({ where: { siteId }, orderBy: { floorNo: "desc" }, select: { floorNo: true } });
     const floorNo = (last?.floorNo ?? 0) + 1;
@@ -110,7 +110,7 @@ export async function createFloor(siteId: number, name?: string | null): Promise
 /** เปลี่ยนชื่อชั้น */
 export async function updateFloor(id: number, name: string): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     const { email } = await getOperator();
     await prisma.floorPlan.update({ where: { id }, data: { name: name.trim() || "ชั้น" } });
     await logAudit({ entity: "floorplan", entityId: id, action: "update", byEmail: email, summary: `เปลี่ยนชื่อชั้นเป็น "${name.trim()}"` });
@@ -124,7 +124,7 @@ export async function updateFloor(id: number, name: string): Promise<ActionResul
 /** ลบชั้น (ลบห้อง + หมุด cascade) */
 export async function deleteFloor(id: number): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     const { email } = await getOperator();
     const fp = await prisma.floorPlan.findUnique({ where: { id }, select: { name: true } });
     await prisma.floorPlan.delete({ where: { id } });
@@ -139,7 +139,7 @@ export async function deleteFloor(id: number): Promise<ActionResult> {
 /** วาดห้อง/ผนังใหม่ (สี่เหลี่ยม normalized 0..1) */
 export async function createRoom(floorPlanId: number, r: RoomInput): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     const { email } = await getOperator();
     const last = await prisma.floorRoom.findFirst({ where: { floorPlanId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
     const row = await prisma.floorRoom.create({
@@ -161,7 +161,7 @@ export async function createRoom(floorPlanId: number, r: RoomInput): Promise<Act
 /** แก้ไขห้อง (ตำแหน่ง/ขนาด/ชื่อ/ชนิด/สี) */
 export async function updateRoom(id: number, r: Partial<RoomInput>): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     await prisma.floorRoom.update({
       where: { id },
       data: {
@@ -184,7 +184,7 @@ export async function updateRoom(id: number, r: Partial<RoomInput>): Promise<Act
 /** ลบห้อง */
 export async function deleteRoom(id: number): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     await prisma.floorRoom.delete({ where: { id } });
     revalidatePath("/network/floorplan");
     return { success: true };
@@ -196,7 +196,7 @@ export async function deleteRoom(id: number): Promise<ActionResult> {
 /** ตั้งเส้นรอบอาคารของชั้น (polygon normalized) — ส่ง null = สี่เหลี่ยมเต็ม */
 export async function setFloorOutline(floorPlanId: number, points: [number, number][] | null): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     const clean = points && points.length >= 3
       ? points.map(([x, y]) => [clamp01(x), clamp01(y)] as [number, number])
       : null;
@@ -217,7 +217,7 @@ export async function updateBuildingShape(
   data: { shape?: string; buildingW?: number; buildingH?: number; campusX?: number; campusZ?: number; defaultFloors?: number },
 ): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     const { email } = await getOperator();
     await prisma.site.update({
       where: { id: siteId },
@@ -241,7 +241,7 @@ export async function createBuilding(input: {
   code: string; name: string; shape?: string; defaultFloors?: number; buildingW?: number; buildingH?: number;
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     const { email } = await getOperator();
     const code = input.code.trim();
     const name = input.name.trim();

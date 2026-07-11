@@ -1,0 +1,28 @@
+export const dynamic = "force-dynamic";
+
+import { TopBar } from "@/components/layout/topbar";
+import { getOperator } from "@/lib/actions/_session";
+import { getRolePermissions } from "@/lib/actions/permissions";
+import { PermissionMatrix } from "@/components/settings/permission-matrix";
+
+export default async function PermissionsPage() {
+  const op = await getOperator();
+  if (op.role !== "admin") {
+    return (
+      <div className="flex flex-col">
+        <TopBar title="สิทธิ์การใช้งาน (RBAC)" subtitle="กำหนดว่าแต่ละบทบาททำอะไรได้บ้าง" />
+        <div className="flex-1 p-6"><p className="text-sm text-muted-foreground">เฉพาะผู้ดูแลระบบเท่านั้น</p></div>
+      </div>
+    );
+  }
+  const initial = await getRolePermissions();
+
+  return (
+    <div className="flex flex-col">
+      <TopBar title="สิทธิ์การใช้งาน (RBAC)" subtitle="กำหนดว่าแต่ละบทบาท (เจ้าหน้าที่/ผู้ดูอย่างเดียว) ทำอะไรได้บ้าง" />
+      <div className="flex-1 p-6">
+        <PermissionMatrix initial={initial} />
+      </div>
+    </div>
+  );
+}

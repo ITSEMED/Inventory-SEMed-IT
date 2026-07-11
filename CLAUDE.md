@@ -266,7 +266,18 @@ SUPABASE_SERVICE_ROLE_KEY=
 DATABASE_URL=          # Supabase PostgreSQL connection string (สำหรับ Prisma)
 DIRECT_URL=            # Supabase Direct URL (สำหรับ Prisma migrations)
 ENCRYPTION_KEY=        # AES-256 key สำหรับ sensitive fields
+CRON_SECRET=           # Bearer token สำหรับ Vercel Cron (/api/cron/*) — ต้องตั้ง ไม่งั้น cron ถูกปฏิเสธ
+DISCORD_WEBHOOK_URL=   # Discord webhook สำหรับแจ้งเตือนรายวัน (/api/cron/notify)
+NEXT_PUBLIC_SITE_URL=  # URL เว็บ (เช่น https://xxx.vercel.app) — ทำลิงก์ใน Discord/reset ให้กดได้
+GEMINI_API_KEY=        # (ออปชัน) สำหรับ AI assistant
 ```
+
+### Database Workflow (Prisma Migrate)
+ระบบใช้ **`prisma migrate`** แล้ว (เลิกใช้ `db push`) — มี migration history ใน `prisma/migrations/`
+- **dev local:** แก้ `schema.prisma` → `npm run db:migrate` (`prisma migrate dev --name xxx`) สร้าง migration + apply
+- **prod/Vercel:** `build` รัน `prisma migrate deploy` อัตโนมัติ (apply เท่านั้น ไม่ reset)
+- **⚠️ ห้าม** รัน `prisma migrate dev` / `migrate reset` ใส่ DB prod (จะ reset ข้อมูล) — prod ใช้ `migrate deploy` เท่านั้น
+- baseline แรก = `0000_init` (mark applied แล้ว)
 
 ---
 

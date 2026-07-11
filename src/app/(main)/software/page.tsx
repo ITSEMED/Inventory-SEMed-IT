@@ -9,6 +9,7 @@ import type { SamLicenseRow } from "./sam-table";
 export default async function SoftwarePage() {
   const [licenses, departments, computers] = await Promise.all([
     prisma.softwareLicense.findMany({
+      where: { deletedAt: null },
       include: {
         department: true,
         installations: { include: { asset: true } },

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireStaff, requireAdmin } from "./_session";
+import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -10,6 +10,7 @@ type ActionResult = { ok: boolean; error?: string };
 // ── Employees ──
 export async function listEmployees() {
   return prisma.employee.findMany({
+    where: { deletedAt: null },
     include: { department: { select: { name: true } }, _count: { select: { assignedAssets: true } } },
     orderBy: { fullName: "asc" },
   });
@@ -17,7 +18,7 @@ export async function listEmployees() {
 
 export async function renameEmployee(input: { id: number; fullName: string }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("masterdata:write");
     await prisma.employee.update({ where: { id: input.id }, data: { fullName: input.fullName.trim() } });
     revalidatePath("/settings");
     return { ok: true };
@@ -27,7 +28,7 @@ export async function renameEmployee(input: { id: number; fullName: string }): P
 /** รวมพนักงานซ้ำ: ย้ายทุกอย่างจาก fromId → toId แล้วลบ fromId */
 export async function mergeEmployees(input: { fromId: number; toId: number }): Promise<ActionResult> {
   try {
-    const op = await requireAdmin();
+    const op = await requireCap("masterdata:manage");
     if (input.fromId === input.toId) return { ok: false, error: "เลือกคนละคน" };
     await prisma.$transaction([
       prisma.asset.updateMany({ where: { assignedTo: input.fromId }, data: { assignedTo: input.toId } }),
@@ -52,7 +53,7 @@ export async function createEmployee(input: {
   fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; phone?: string | null; jobTitle?: string | null;
 }): Promise<ActionResult & { id?: number }> {
   try {
-    await requireStaff();
+    await requireCap("masterdata:write");
     if (!input.fullName.trim()) return { ok: false, error: "ต้องระบุชื่อ" };
     const row = await prisma.employee.create({
       data: {
@@ -73,7 +74,7 @@ export async function updateEmployee(input: {
   id: number; fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; isActive?: boolean; phone?: string | null; jobTitle?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("masterdata:write");
     await prisma.employee.update({
       where: { id: input.id },
       data: {
@@ -97,7 +98,7 @@ export async function updateEmployee(input: {
 /** ประวัติเบิก-จ่ายของพนักงาน (สำหรับ drawer โปรไฟล์) */
 export async function getEmployeeHistory(employeeId: number): Promise<{ action: string; item: string; date: string }[]> {
   try {
-    await requireStaff();
+    await requireCap("masterdata:write");
     const moves = await prisma.assetMovement.findMany({
       where: { OR: [{ toEmployeeId: employeeId }, { fromEmployeeId: employeeId }] },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
@@ -115,7 +116,7 @@ export async function getEmployeeHistory(employeeId: number): Promise<{ action: 
 
 export async function setEmployeeActive(id: number, isActive: boolean): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("masterdata:write");
     await prisma.employee.update({ where: { id }, data: { isActive } });
     revalidatePath("/settings");
     return { ok: true };
@@ -124,14 +125,12 @@ export async function setEmployeeActive(id: number, isActive: boolean): Promise<
 
 export async function deleteEmployee(id: number): Promise<ActionResult> {
   try {
-    await requireStaff();
-    await prisma.employee.delete({ where: { id } });
+    await requireCap("masterdata:write");
+    // soft-delete: ซ่อน + ปิดใช้งาน (ให้ picker ที่กรอง isActive ตัดออกด้วย) — กู้คืนได้จากถังขยะ
+    await prisma.employee.update({ where: { id }, data: { deletedAt: new Date(), isActive: false } });
     revalidatePath("/settings");
     return { ok: true };
-  } catch {
-    // มี asset/ประวัติผูกอยู่ → ลบไม่ได้ ให้ปิดใช้งานแทน
-    return { ok: false, error: "ลบไม่ได้เพราะมีอุปกรณ์/ประวัติผูกอยู่ — ใช้ “ปิดใช้งาน” แทน" };
-  }
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
 /** นำเข้าพนักงานจาก Excel — จับคู่แผนกตามชื่อ, ข้ามชื่อ/รหัสที่ซ้ำ */
@@ -139,7 +138,7 @@ export async function importEmployees(
   rows: { fullName: string; employeeCode?: string | null; email?: string | null; department?: string | null }[]
 ): Promise<{ ok: boolean; created?: number; skipped?: number; error?: string }> {
   try {
-    await requireStaff();
+    await requireCap("masterdata:write");
     const depts = await prisma.department.findMany({ select: { id: true, name: true } });
     const deptByName = new Map(depts.map((d) => [d.name.trim().toLowerCase(), d.id]));
     const existing = await prisma.employee.findMany({ select: { fullName: true, employeeCode: true } });
@@ -176,6 +175,7 @@ export async function importEmployees(
 // ── Departments ──
 export async function listDepartments() {
   return prisma.department.findMany({
+    where: { deletedAt: null },
     include: { _count: { select: { assets: true, employees: true } } },
     orderBy: { name: "asc" },
   });
@@ -183,7 +183,7 @@ export async function listDepartments() {
 
 export async function renameDepartment(input: { id: number; name: string; code?: string }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("masterdata:write");
     await prisma.department.update({ where: { id: input.id }, data: { name: input.name.trim(), ...(input.code ? { code: input.code.trim() } : {}) } });
     revalidatePath("/settings");
     return { ok: true };
@@ -195,7 +195,7 @@ export async function renameDepartment(input: { id: number; name: string; code?:
 
 export async function createDepartment(input: { name: string; code: string; siteId?: number | null }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("masterdata:write");
     const name = input.name.trim();
     const code = input.code.trim();
     if (!name || !code) return { ok: false, error: "ต้องระบุชื่อและรหัสแผนก" };
@@ -210,7 +210,7 @@ export async function createDepartment(input: { name: string; code: string; site
 
 export async function deleteDepartment(id: number): Promise<ActionResult> {
   try {
-    await requireAdmin();
+    await requireCap("masterdata:manage");
     const dep = await prisma.department.findUnique({
       where: { id },
       include: { _count: { select: { assets: true, employees: true } } },
@@ -218,18 +218,16 @@ export async function deleteDepartment(id: number): Promise<ActionResult> {
     if (!dep) return { ok: false, error: "ไม่พบแผนก" };
     if (dep._count.assets > 0 || dep._count.employees > 0)
       return { ok: false, error: "ลบไม่ได้เพราะมีอุปกรณ์/พนักงานผูกอยู่ — ใช้ “รวมแผนก” แทน" };
-    await prisma.department.delete({ where: { id } });
+    // soft-delete: ซ่อน (กู้คืนได้จากถังขยะ)
+    await prisma.department.update({ where: { id }, data: { deletedAt: new Date() } });
     revalidatePath("/settings");
     return { ok: true };
-  } catch {
-    // ยังมี movement/license/stock/repair ผูกอยู่ → ลบไม่ได้
-    return { ok: false, error: "ลบไม่ได้เพราะมีข้อมูลผูกอยู่ — ใช้ “รวมแผนก” แทน" };
-  }
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
 export async function mergeDepartments(input: { fromId: number; toId: number }): Promise<ActionResult> {
   try {
-    const op = await requireAdmin();
+    const op = await requireCap("masterdata:manage");
     if (input.fromId === input.toId) return { ok: false, error: "เลือกคนละแผนก" };
     await prisma.$transaction([
       prisma.asset.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
@@ -253,7 +251,7 @@ export async function listVendors() {
 }
 export async function renameVendor(input: { id: number; name: string }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("masterdata:write");
     await prisma.vendor.update({ where: { id: input.id }, data: { name: input.name.trim() } });
     revalidatePath("/settings");
     return { ok: true };

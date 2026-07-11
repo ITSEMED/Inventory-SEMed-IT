@@ -1,0 +1,46 @@
+import type { UserRole } from "@prisma/client";
+
+/**
+ * RBAC ราย action (domain-level capabilities)
+ * - มีแถวใน RolePermission = อนุญาต · ถ้า role ยังไม่ตั้งค่าเลย → ใช้ DEFAULT_ROLE_CAPS (พฤติกรรมเดิม)
+ * - admin ได้ทุก capability เสมอ (กันล็อกตัวเอง)
+ */
+export type Capability =
+  | "asset:write"
+  | "stock:write"
+  | "repair:write"
+  | "pm:write"
+  | "software:write"
+  | "network:write"
+  | "secret:reveal"
+  | "import:run"
+  | "masterdata:write"
+  | "masterdata:manage"
+  | "users:manage"
+  | "backup:manage"
+  | "sessions:manage";
+
+export const CAPABILITIES: { key: Capability; label: string; adminDefault?: boolean }[] = [
+  { key: "asset:write", label: "จัดการอุปกรณ์ (เพิ่ม/แก้/เบิก/คืน/สถานะ/รูป/เอกสาร)" },
+  { key: "stock:write", label: "จัดการคลังวัสดุสิ้นเปลือง" },
+  { key: "repair:write", label: "จัดการใบซ่อม/เคลม/คำร้องแจ้งซ่อม" },
+  { key: "pm:write", label: "จัดการแผน PM" },
+  { key: "software:write", label: "จัดการซอฟต์แวร์/License key" },
+  { key: "network:write", label: "จัดการแปลน/สาขา/เครือข่าย" },
+  { key: "secret:reveal", label: "เปิดดูรหัสลับ (Windows key/AnyDesk/รหัสอุปกรณ์)" },
+  { key: "import:run", label: "นำเข้าข้อมูลจาก Excel" },
+  { key: "masterdata:write", label: "จัดการพนักงาน/แผนก/ผู้ขาย" },
+  { key: "masterdata:manage", label: "รวมพนักงาน/แผนกซ้ำ", adminDefault: true },
+  { key: "users:manage", label: "จัดการผู้ใช้และสิทธิ์", adminDefault: true },
+  { key: "backup:manage", label: "สำรอง/กู้คืนฐานข้อมูล", adminDefault: true },
+  { key: "sessions:manage", label: "จัดการเซสชันผู้ใช้", adminDefault: true },
+];
+
+export const ALL_CAPS: Capability[] = CAPABILITIES.map((c) => c.key);
+
+/** ค่าเริ่มต้น = พฤติกรรมเดิม (admin ทั้งหมด · staff งาน write ทั่วไป · viewer อ่านอย่างเดียว) */
+export const DEFAULT_ROLE_CAPS: Record<UserRole, Capability[]> = {
+  admin: ALL_CAPS,
+  staff: CAPABILITIES.filter((c) => !c.adminDefault).map((c) => c.key),
+  viewer: [],
+};

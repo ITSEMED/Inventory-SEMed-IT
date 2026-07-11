@@ -11,6 +11,7 @@ export default async function SettingsPage() {
   const [users, employees, departments] = await Promise.all([
     prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] }),
     prisma.employee.findMany({
+      where: { deletedAt: null },
       include: {
         department: { select: { name: true } },
         _count: { select: { assignedAssets: true, stockTransactions: { where: { txnType: "issue" } } } },
@@ -21,7 +22,7 @@ export default async function SettingsPage() {
       },
       orderBy: [{ isActive: "desc" }, { fullName: "asc" }],
     }),
-    prisma.department.findMany({ include: { _count: { select: { assets: true, employees: true } } }, orderBy: { name: "asc" } }),
+    prisma.department.findMany({ where: { deletedAt: null }, include: { _count: { select: { assets: true, employees: true } } }, orderBy: { name: "asc" } }),
   ]);
 
   // sign รูป (ผู้ใช้ + พนักงาน) แบบ batch เดียว

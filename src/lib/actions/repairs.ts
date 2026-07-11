@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getOperator, requireStaff } from "./_session";
+import { getOperator, requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 
@@ -39,11 +39,14 @@ export async function openRepair(input: {
   symptom?: string | null;
   cost?: number | null;
   claimRef?: string | null;
+  claimOutcome?: string | null;
+  replacementSerial?: string | null;
+  assetComponentId?: number | null;
   sentDate?: string | null;
   expectedReturn?: string | null;
 }): Promise<ActionResult & { ticketNo?: string }> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("repair:write");
     let ticketNo = "";
     // สร้างเลขภายในทรานแซกชัน + retry ถ้าเลขชนกัน (P2002) จาก race ที่หลงเหลือ
     for (let attempt = 0; ; attempt++) {
@@ -61,6 +64,9 @@ export async function openRepair(input: {
               symptom: input.symptom ?? null,
               cost: input.cost ?? null,
               claimRef: input.claimRef ?? null,
+              claimOutcome: input.claimOutcome ?? (input.type === "claim" ? "pending" : null),
+              replacementSerial: input.replacementSerial ?? null,
+              assetComponentId: input.assetComponentId ?? null,
               sentDate: input.sentDate ? new Date(input.sentDate) : new Date(),
               expectedReturn: input.expectedReturn ? new Date(input.expectedReturn) : null,
               createdByEmail: email,
@@ -97,10 +103,10 @@ export async function openRepair(input: {
 
 export async function updateRepair(input: {
   id: number;
-  data: { vendorName?: string | null; symptom?: string | null; resolution?: string | null; cost?: number | null; claimRef?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "returned" | "cancelled" };
+  data: { vendorName?: string | null; symptom?: string | null; resolution?: string | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "returned" | "cancelled" };
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("repair:write");
     const before = await prisma.repairTicket.findUnique({ where: { id: input.id } });
     await prisma.repairTicket.update({
       where: { id: input.id },
@@ -110,6 +116,8 @@ export async function updateRepair(input: {
         resolution: input.data.resolution,
         cost: input.data.cost,
         claimRef: input.data.claimRef,
+        claimOutcome: input.data.claimOutcome,
+        replacementSerial: input.data.replacementSerial,
         expectedReturn: input.data.expectedReturn ? new Date(input.data.expectedReturn) : undefined,
         status: input.data.status,
       },
@@ -139,7 +147,7 @@ export async function closeRepair(input: {
   receivedBy?: string | null;     // ชื่อผู้รับคืน
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("repair:write");
     const returned = input.returnedDate ? new Date(input.returnedDate) : new Date();
     await prisma.$transaction(async (tx) => {
       const ticket = await tx.repairTicket.update({
@@ -182,7 +190,7 @@ export async function closeRepair(input: {
  */
 export async function cancelRepair(input: { id: number; backToStatus?: "spare" | "active" }): Promise<ActionResult> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("repair:write");
     await prisma.$transaction(async (tx) => {
       const ticket = await tx.repairTicket.update({
         where: { id: input.id },
@@ -210,7 +218,7 @@ async function purgeStorage(paths: string[]) {
 /** ลบใบงานซ่อมถาวร (หายจาก DB จริง) — ลบไฟล์แนบ + ร่องรอย movement + คืนสถานะเครื่อง */
 export async function deleteRepairTicket(input: { id: number }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("repair:write");
     const { email } = await getOperator();
     const ticket = await prisma.repairTicket.findUnique({
       where: { id: input.id },
@@ -236,7 +244,7 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
 /** ลบประวัติซ่อมทั้งหมดของเครื่อง (ถาวร) */
 export async function deleteAssetRepairHistory(assetId: number): Promise<ActionResult & { deleted?: number }> {
   try {
-    await requireStaff();
+    await requireCap("repair:write");
     const { email } = await getOperator();
     const tickets = await prisma.repairTicket.findMany({ where: { assetId }, include: { attachments: { select: { filePath: true } } } });
     if (tickets.length === 0) return { ok: true, deleted: 0 };

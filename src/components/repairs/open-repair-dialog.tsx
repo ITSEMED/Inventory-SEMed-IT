@@ -27,7 +27,12 @@ function RepairCountBadge({ n }: { n: number }) {
   );
 }
 
-export function OpenRepairDialog({ categories }: { categories: Cat[] }) {
+export function OpenRepairDialog({ categories, prefillAsset, defaultType, triggerLabel }: {
+  categories: Cat[];
+  prefillAsset?: { id: number; assetId: string; label: string };
+  defaultType?: "repair" | "claim";
+  triggerLabel?: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -35,12 +40,15 @@ export function OpenRepairDialog({ categories }: { categories: Cat[] }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Found[]>([]);
   const [loading, setLoading] = useState(false);
-  const [picked, setPicked] = useState<Found | null>(null);
-  const [type, setType] = useState<"repair" | "claim">("repair");
+  const [picked, setPicked] = useState<Found | null>(prefillAsset ?? null);
+  const [type, setType] = useState<"repair" | "claim">(defaultType ?? "repair");
   const [vendorName, setVendorName] = useState("");
   const [cost, setCost] = useState("");
   const [expected, setExpected] = useState("");
   const [symptom, setSymptom] = useState("");
+  const [claimRef, setClaimRef] = useState("");
+  const [claimOutcome, setClaimOutcome] = useState("pending");
+  const [replacementSerial, setReplacementSerial] = useState("");
 
   useEffect(() => {
     if (!cat) { setResults([]); return; }
@@ -54,8 +62,9 @@ export function OpenRepairDialog({ categories }: { categories: Cat[] }) {
   }, [cat, query]);
 
   function reset() {
-    setCat(""); setQuery(""); setResults([]); setPicked(null); setType("repair");
+    setCat(""); setQuery(""); setResults([]); setPicked(prefillAsset ?? null); setType(defaultType ?? "repair");
     setVendorName(""); setCost(""); setExpected(""); setSymptom("");
+    setClaimRef(""); setClaimOutcome("pending"); setReplacementSerial("");
   }
 
   function submit() {
@@ -64,6 +73,7 @@ export function OpenRepairDialog({ categories }: { categories: Cat[] }) {
       const r = await openRepair({
         assetId: picked.id, type, vendorName: vendorName || null, symptom: symptom || null,
         cost: cost ? Number(cost) : null, expectedReturn: expected || null,
+        ...(type === "claim" ? { claimRef: claimRef || null, claimOutcome, replacementSerial: replacementSerial || null } : {}),
       });
       if (r.ok) { toast.success(`เปิดใบงาน ${r.ticketNo}`); setOpen(false); reset(); router.refresh(); }
       else toast.error(r.error ?? "ผิดพลาด");
@@ -73,7 +83,7 @@ export function OpenRepairDialog({ categories }: { categories: Cat[] }) {
   return (
     <>
       <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <Plus className="h-3.5 w-3.5" /> เปิดใบงานซ่อม
+        <Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "เปิดใบงานซ่อม"}
       </Button>
       <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
@@ -144,6 +154,22 @@ export function OpenRepairDialog({ categories }: { categories: Cat[] }) {
                   <div className="grid gap-1.5"><Label>คาดว่าจะได้คืน</Label><Input type="date" value={expected} onChange={(e) => setExpected(e.target.value)} /></div>
                 </div>
                 <div className="grid gap-1.5"><Label>อาการ / รายละเอียด</Label><Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} /></div>
+                {type === "claim" && (
+                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-sky-500/25 bg-sky-500/[0.04] p-3">
+                    <div className="col-span-2 text-[11px] font-semibold uppercase tracking-wider text-sky-500">ข้อมูลการเคลมประกัน</div>
+                    <div className="grid gap-1.5"><Label>เลขอ้างอิงเคลม (Claim Ref)</Label><Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} /></div>
+                    <div className="grid gap-1.5"><Label>ผลการเคลม</Label>
+                      <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value)}>
+                        <option value="pending">รอผล</option>
+                        <option value="approved">อนุมัติ</option>
+                        <option value="rejected">ปฏิเสธ</option>
+                        <option value="replaced">เปลี่ยนเครื่อง/ชิ้นส่วน</option>
+                        <option value="repaired">ซ่อมภายใต้ประกัน</option>
+                      </Select>
+                    </div>
+                    <div className="col-span-2 grid gap-1.5"><Label>S/N เครื่อง/ชิ้นส่วนที่ได้เปลี่ยนมา (ถ้ามี)</Label><Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)} /></div>
+                  </div>
+                )}
               </>
             )}
           </div>

@@ -7,14 +7,17 @@ export async function searchEmployees(query: string): Promise<
   { id: number; fullName: string; department: string | null }[]
 > {
   const rows = await prisma.employee.findMany({
-    where: query
-      ? {
-          OR: [
-            { fullName: { contains: query, mode: "insensitive" } },
-            { employeeCode: { contains: query, mode: "insensitive" } },
-          ],
-        }
-      : undefined,
+    where: {
+      deletedAt: null,
+      ...(query
+        ? {
+            OR: [
+              { fullName: { contains: query, mode: "insensitive" } },
+              { employeeCode: { contains: query, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    },
     include: { department: true },
     orderBy: { fullName: "asc" },
     take: 25,

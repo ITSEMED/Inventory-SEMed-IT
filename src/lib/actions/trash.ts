@@ -1,0 +1,63 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireStaff, requireAdmin } from "./_session";
+import { logAudit } from "./audit";
+
+type ActionResult = { ok: boolean; error?: string };
+export type TrashKind = "employee" | "department" | "software";
+
+/** รายการที่ถูกลบ (soft-delete) แยกตามชนิด */
+export async function listTrash() {
+  await requireStaff();
+  const [employees, departments, software] = await Promise.all([
+    prisma.employee.findMany({
+      where: { deletedAt: { not: null } },
+      select: { id: true, fullName: true, employeeCode: true, deletedAt: true, _count: { select: { assignedAssets: true } } },
+      orderBy: { deletedAt: "desc" },
+    }),
+    prisma.department.findMany({
+      where: { deletedAt: { not: null } },
+      select: { id: true, name: true, code: true, deletedAt: true },
+      orderBy: { deletedAt: "desc" },
+    }),
+    prisma.softwareLicense.findMany({
+      where: { deletedAt: { not: null } },
+      select: { id: true, softwareName: true, deletedAt: true },
+      orderBy: { deletedAt: "desc" },
+    }),
+  ]);
+  return {
+    employees: employees.map((e) => ({ id: e.id, label: e.fullName, sub: [e.employeeCode, e._count.assignedAssets > 0 ? `${e._count.assignedAssets} อุปกรณ์` : null].filter(Boolean).join(" · "), deletedAt: e.deletedAt!.toISOString() })),
+    departments: departments.map((d) => ({ id: d.id, label: d.name, sub: d.code, deletedAt: d.deletedAt!.toISOString() })),
+    software: software.map((s) => ({ id: s.id, label: s.softwareName ?? `#${s.id}`, sub: "", deletedAt: s.deletedAt!.toISOString() })),
+  };
+}
+
+export async function restoreItem(kind: TrashKind, id: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireStaff();
+    if (kind === "employee") await prisma.employee.update({ where: { id }, data: { deletedAt: null, isActive: true } });
+    else if (kind === "department") await prisma.department.update({ where: { id }, data: { deletedAt: null } });
+    else await prisma.softwareLicense.update({ where: { id }, data: { deletedAt: null } });
+    await logAudit({ entity: kind, entityId: id, action: "update", byEmail: email, summary: "กู้คืนจากถังขยะ" });
+    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** ลบถาวร (admin เท่านั้น) — ถ้ามีข้อมูลผูกอยู่จะลบไม่ได้ */
+export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireAdmin();
+    if (kind === "employee") await prisma.employee.delete({ where: { id } });
+    else if (kind === "department") await prisma.department.delete({ where: { id } });
+    else await prisma.softwareLicense.delete({ where: { id } });
+    await logAudit({ entity: kind, entityId: id, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });
+    revalidatePath("/settings/trash");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "ลบถาวรไม่ได้ — ยังมีข้อมูล/ประวัติผูกอยู่ (กู้คืนหรือรวมก่อน)" };
+  }
+}

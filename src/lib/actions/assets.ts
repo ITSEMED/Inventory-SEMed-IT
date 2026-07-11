@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getOperator, requireStaff } from "./_session";
+import { getOperator, requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId } from "@/lib/asset-id";
@@ -39,7 +39,7 @@ export async function issueAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("asset:write");
     if (!input.toEmployeeId && !input.recipientName && !input.toDepartmentId) {
       return { ok: false, error: "ต้องระบุผู้เบิกหรือแผนกอย่างน้อยหนึ่งอย่าง" };
     }
@@ -91,7 +91,7 @@ export async function returnAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("asset:write");
     const { email } = await getOperator();
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
@@ -134,7 +134,7 @@ export async function markAssetLost(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("asset:write");
     const { email } = await getOperator();
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
@@ -171,7 +171,7 @@ export async function receiveAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("asset:write");
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
       await tx.assetMovement.create({
@@ -222,7 +222,7 @@ async function simpleStatusMove(
   newStatus: "repair" | "spare" | "retired" | "lost"
 ): Promise<ActionResult> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("asset:write");
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
       await tx.assetMovement.create({
@@ -270,7 +270,7 @@ export async function createAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult & { assetId?: string }> {
   try {
-    await requireStaff();
+    await requireCap("asset:write");
     const assetId = input.assetId?.trim();
     if (!assetId) return { ok: false, error: "ต้องระบุ Asset ID" };
     const exists = await prisma.asset.findUnique({ where: { assetId } });
@@ -358,7 +358,7 @@ export async function updateAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("asset:write");
     const { email } = await getOperator();
     const d = input.data;
     // อ่านค่าเดิมก่อนแก้ เพื่อทำ diff ลง audit
@@ -450,7 +450,7 @@ export async function bulkChangeStatus(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("asset:write");
     // Rule 2: ตั้ง active เป็นกลุ่มไม่ได้ (การเป็น active = การเบิกให้บุคคล ต้องทำทีละเครื่อง)
     if (input.status === "active") {
       return { ok: false, error: "ตั้งสถานะ active เป็นกลุ่มไม่ได้ — ใช้การเบิกทีละเครื่อง" };
@@ -490,7 +490,7 @@ export async function bulkChangeStatus(input: {
 /** บันทึกตรวจ PM หลายเครื่องพร้อมกัน */
 export async function bulkInspect(input: { assetIds: number[]; fiscalYear: number; revalidatePaths?: string[] }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("asset:write");
     const { email } = await getOperator();
     await prisma.$transaction(
       input.assetIds.map((id) =>
@@ -516,7 +516,7 @@ export async function changeStatus(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("asset:write");
     const asset = await prisma.asset.findUnique({
       where: { id: input.assetId },
       select: { id: true, assetId: true, assignedTo: true, departmentId: true, location: true },
@@ -564,7 +564,7 @@ export async function updateComputerSpec(input: {
   };
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("asset:write");
     const { email } = await getOperator();
     const d = input.data;
     const enc = (v: string | null | undefined) => (v === undefined ? undefined : v ? encrypt(v) : null);
@@ -592,7 +592,7 @@ export async function updateMobileDetail(input: {
   data: { phoneNumber?: string | null; imei?: string | null; simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null };
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("asset:write");
     await prisma.assetMobileDetail.upsert({
       where: { assetId: input.assetId },
       create: { assetId: input.assetId, ...input.data },
@@ -632,7 +632,7 @@ export async function updateNetworkDetail(input: {
   };
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("asset:write");
     const { loginPass, hikconnectPass, ispContractEnd, ...rest } = input.data;
 
     // เข้ารหัสรหัส — undefined = ไม่แตะของเดิม; "" = ล้างรหัส

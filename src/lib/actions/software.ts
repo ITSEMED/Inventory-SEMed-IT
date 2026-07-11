@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "./_session";
+import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 
@@ -47,7 +47,7 @@ function toData(input: SoftwareInput) {
 
 export async function createSoftware(input: SoftwareInput): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("software:write");
     if (!input.softwareName?.trim()) return { ok: false, error: "กรุณาระบุชื่อซอฟต์แวร์" };
     const lic = await prisma.softwareLicense.create({ data: toData(input) });
     await logAudit({ action: "create", entity: "software", entityRef: lic.softwareName ?? `#${lic.id}`, summary: `เพิ่มซอฟต์แวร์ ${lic.softwareName ?? ""}` });
@@ -60,7 +60,7 @@ export async function createSoftware(input: SoftwareInput): Promise<ActionResult
 
 export async function updateSoftware(id: number, input: SoftwareInput): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("software:write");
     if (!input.softwareName?.trim()) return { ok: false, error: "กรุณาระบุชื่อซอฟต์แวร์" };
     const lic = await prisma.softwareLicense.update({ where: { id }, data: toData(input) });
     await logAudit({ action: "update", entity: "software", entityRef: lic.softwareName ?? `#${lic.id}`, summary: `แก้ไขซอฟต์แวร์ ${lic.softwareName ?? ""}` });
@@ -73,14 +73,11 @@ export async function updateSoftware(id: number, input: SoftwareInput): Promise<
 
 export async function deleteSoftware(id: number): Promise<ActionResult> {
   try {
-    await requireStaff();
-    const lic = await prisma.softwareLicense.findUnique({ where: { id }, select: { softwareName: true, logoUrl: true } });
-    if (lic?.logoUrl) {
-      const admin = createAdminClient();
-      await admin.storage.from(MEDIA_BUCKET).remove([lic.logoUrl]).catch(() => {});
-    }
-    await prisma.softwareLicense.delete({ where: { id } });
-    await logAudit({ action: "delete", entity: "software", entityRef: lic?.softwareName ?? `#${id}`, summary: `ลบซอฟต์แวร์ ${lic?.softwareName ?? ""}` });
+    await requireCap("software:write");
+    const lic = await prisma.softwareLicense.findUnique({ where: { id }, select: { softwareName: true } });
+    // soft-delete: ซ่อน (กู้คืนได้จากถังขยะ) — คงโลโก้ไว้เผื่อกู้
+    await prisma.softwareLicense.update({ where: { id }, data: { deletedAt: new Date() } });
+    await logAudit({ action: "delete", entity: "software", entityRef: lic?.softwareName ?? `#${id}`, summary: `ลบซอฟต์แวร์ ${lic?.softwareName ?? ""} (ถังขยะ)` });
     revalidatePath("/software");
     return { ok: true };
   } catch (e) {
@@ -91,7 +88,7 @@ export async function deleteSoftware(id: number): Promise<ActionResult> {
 /** อัปโหลดโลโก้ซอฟต์แวร์ — เก็บ path ใน logoUrl */
 export async function uploadSoftwareLogo(id: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("software:write");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)" };
@@ -118,7 +115,7 @@ export async function uploadSoftwareLogo(id: number, formData: FormData): Promis
 
 export async function removeSoftwareLogo(id: number): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("software:write");
     const prev = await prisma.softwareLicense.findUnique({ where: { id }, select: { logoUrl: true } });
     if (prev?.logoUrl) {
       const admin = createAdminClient();

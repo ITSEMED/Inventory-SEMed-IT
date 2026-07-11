@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "./_session";
+import { requireCap } from "./_session";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -17,7 +17,7 @@ export async function linkDeviceToComputer(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("asset:write");
     if (input.childAssetId === input.computerAssetId) {
       return { ok: false, error: "ไม่สามารถผูกอุปกรณ์กับตัวเองได้" };
     }
@@ -44,7 +44,7 @@ export async function unlinkDevice(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("asset:write");
     await prisma.asset.update({
       where: { id: input.childAssetId },
       data: { parentAssetId: null },

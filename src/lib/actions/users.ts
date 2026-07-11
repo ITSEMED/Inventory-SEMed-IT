@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { requireAdmin, getOperator } from "./_session";
+import { requireCap, getOperator } from "./_session";
 import { logAudit } from "./audit";
 import type { UserRole } from "@prisma/client";
 
@@ -23,7 +23,7 @@ export async function listUsers() {
 /** สร้างผู้ใช้ใหม่ (Supabase auth + AppUser) */
 export async function createUser(input: { email: string; password: string; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role: UserRole }): Promise<ActionResult & { id?: number }> {
   try {
-    const op = await requireAdmin();
+    const op = await requireCap("users:manage");
     const email = input.email.trim().toLowerCase();
     if (!email || !input.password || input.password.length < 12) return { ok: false, error: "อีเมล/รหัสผ่านไม่ถูกต้อง (รหัส ≥ 12 ตัว)" };
     const admin = createAdminClient();
@@ -50,7 +50,7 @@ export async function createUser(input: { email: string; password: string; first
 /** แก้ไขข้อมูลผู้ใช้ (ชื่อ-สกุล/ตำแหน่ง/สิทธิ์) */
 export async function updateUser(input: { id: number; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role?: UserRole }): Promise<ActionResult> {
   try {
-    const op = await requireAdmin();
+    const op = await requireCap("users:manage");
     const firstName = input.firstName?.trim() || null;
     const lastName = input.lastName?.trim() || null;
     const u = await prisma.appUser.update({
@@ -74,7 +74,7 @@ export async function updateUser(input: { id: number; firstName?: string; lastNa
 /** ลบผู้ใช้ (AppUser + Supabase auth + รูป) — ลบตัวเองไม่ได้ */
 export async function deleteUser(input: { id: number }): Promise<ActionResult> {
   try {
-    const op = await requireAdmin();
+    const op = await requireCap("users:manage");
     const u = await prisma.appUser.findUnique({ where: { id: input.id } });
     if (!u) return { ok: false, error: "ไม่พบผู้ใช้" };
     if (op.email && u.email.toLowerCase() === op.email.toLowerCase()) return { ok: false, error: "ลบบัญชีตัวเองไม่ได้" };
@@ -98,7 +98,7 @@ export async function deleteUser(input: { id: number }): Promise<ActionResult> {
 
 export async function setUserRole(input: { id: number; role: UserRole }): Promise<ActionResult> {
   try {
-    const op = await requireAdmin();
+    const op = await requireCap("users:manage");
     const u = await prisma.appUser.update({ where: { id: input.id }, data: { role: input.role } });
     await logAudit({ entity: "user", entityRef: u.email, action: "update", byEmail: op.email, summary: `เปลี่ยนสิทธิ์เป็น ${input.role}` });
     revalidatePath("/settings");
@@ -110,7 +110,7 @@ export async function setUserRole(input: { id: number; role: UserRole }): Promis
 
 export async function setUserActive(input: { id: number; isActive: boolean }): Promise<ActionResult> {
   try {
-    await requireAdmin();
+    await requireCap("users:manage");
     await prisma.appUser.update({ where: { id: input.id }, data: { isActive: input.isActive } });
     revalidatePath("/settings");
     return { ok: true };
@@ -122,7 +122,7 @@ export async function setUserActive(input: { id: number; isActive: boolean }): P
 /** รีเซ็ตรหัสผ่านผู้ใช้ */
 export async function resetUserPassword(input: { email: string; password: string }): Promise<ActionResult> {
   try {
-    await requireAdmin();
+    await requireCap("users:manage");
     if (input.password.length < 12) return { ok: false, error: "รหัสผ่านต้อง ≥ 12 ตัว" };
     const admin = createAdminClient();
     const { data } = await admin.auth.admin.listUsers();

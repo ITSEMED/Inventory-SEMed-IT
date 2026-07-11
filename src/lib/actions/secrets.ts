@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { decrypt } from "@/lib/crypto";
-import { requireStaff } from "./_session";
+import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 
 type SecretField =
@@ -29,7 +29,7 @@ export async function revealSecret(input: {
     if (!ALLOWED.includes(input.field)) {
       return { ok: false, error: "ฟิลด์ไม่ถูกต้อง" };
     }
-    const { email } = await requireStaff();
+    const { email } = await requireCap("secret:reveal");
 
     const spec = await prisma.assetComputerSpec.findUnique({
       where: { assetId: input.assetId },
@@ -51,7 +51,7 @@ export async function revealNetworkLogin(input: {
   assetId: number;
 }): Promise<{ ok: boolean; value?: string | null; error?: string }> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("secret:reveal");
     const net = await prisma.assetNetworkDetail.findUnique({
       where: { assetId: input.assetId },
       select: { loginPassEnc: true },

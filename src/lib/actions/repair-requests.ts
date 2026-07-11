@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "./_session";
+import { requireCap } from "./_session";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -10,7 +10,7 @@ type RequestStatusValue = "new" | "reviewing" | "converted" | "closed";
 
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("repair:write");
     await prisma.repairRequest.update({ where: { id }, data: { status } });
     revalidatePath("/repairs/requests");
     return { success: true };

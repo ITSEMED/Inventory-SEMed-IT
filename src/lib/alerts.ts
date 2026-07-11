@@ -26,7 +26,7 @@ export async function getAlerts(): Promise<Alerts> {
   const in30 = new Date(Date.now() + 30 * 86400000);
   const currentBE = currentFiscalYearBE(now);
 
-  const [warrantyRows, upsRows, simRows, softwareRows, stockRows, activeCount, inspectedCount] = await Promise.all([
+  const [warrantyRows, upsRows, simRows, netSimRows, softwareRows, stockRows, activeCount, inspectedCount] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -39,6 +39,11 @@ export async function getAlerts(): Promise<Alerts> {
     prisma.assetMobileDetail.findMany({
       where: { simExpiry: { gte: now, lte: in30 } },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
+    }),
+    // SIM ของอุปกรณ์เครือข่าย (router 4G ฯลฯ) — ใช้ simRenewalDate (category 13)
+    prisma.assetNetworkDetail.findMany({
+      where: { simRenewalDate: { gte: now, lte: in30 } },
+      include: { asset: { select: { assetId: true, deviceName: true, brand: true, status: true } } },
     }),
     prisma.softwareLicense.findMany({
       where: { expiryDate: { gte: now, lte: in90 } },
@@ -60,11 +65,18 @@ export async function getAlerts(): Promise<Alerts> {
     sub: u.nextBatteryChangeDate ? `เปลี่ยนแบตใน ${daysTo(u.nextBatteryChangeDate)} วัน` : "ถึงกำหนดเปลี่ยนแบต",
     href: `/assets/item/${u.asset.assetId}`, days: u.nextBatteryChangeDate ? daysTo(u.nextBatteryChangeDate) : 0,
   }));
-  const sim: AlertItem[] = simRows.map((m) => ({
-    assetId: m.asset.assetId, name: `${m.asset.assetId} · ${m.asset.deviceName ?? m.asset.brand ?? "มือถือ"}`,
-    sub: m.simExpiry ? `SIM หมดใน ${daysTo(m.simExpiry)} วัน` : "SIM ใกล้หมด", href: `/assets/item/${m.asset.assetId}`,
-    days: m.simExpiry ? daysTo(m.simExpiry) : 0,
-  }));
+  const sim: AlertItem[] = [
+    ...simRows.map((m) => ({
+      assetId: m.asset.assetId, name: `${m.asset.assetId} · ${m.asset.deviceName ?? m.asset.brand ?? "มือถือ"}`,
+      sub: m.simExpiry ? `SIM หมดใน ${daysTo(m.simExpiry)} วัน` : "SIM ใกล้หมด", href: `/assets/item/${m.asset.assetId}`,
+      days: m.simExpiry ? daysTo(m.simExpiry) : 0,
+    })),
+    ...netSimRows.filter((nrow) => nrow.asset.status !== "retired").map((nrow) => ({
+      assetId: nrow.asset.assetId, name: `${nrow.asset.assetId} · ${nrow.asset.deviceName ?? nrow.asset.brand ?? "อุปกรณ์เครือข่าย"}`,
+      sub: nrow.simRenewalDate ? `SIM หมดใน ${daysTo(nrow.simRenewalDate)} วัน` : "SIM ใกล้หมด", href: `/assets/item/${nrow.asset.assetId}`,
+      days: nrow.simRenewalDate ? daysTo(nrow.simRenewalDate) : 0,
+    })),
+  ];
   const software: AlertItem[] = softwareRows.map((s) => ({
     name: s.softwareName ?? "Software",
     sub: `${s.publisher ? s.publisher + " · " : ""}หมดอายุใน ${daysTo(s.expiryDate!)} วัน`,

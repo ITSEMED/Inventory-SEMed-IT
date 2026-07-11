@@ -12,7 +12,7 @@ import {
   Network, Zap, Keyboard, Package, Phone, Settings,
   Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X,
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
-  Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers,
+  Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
 } from "lucide-react";
 
 const navGroups = [
@@ -248,6 +248,20 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
               บันทึกการใช้งาน (Log)
             </Link>
             <Link
+              href="/settings/trash"
+              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              ถังขยะ (กู้คืน)
+            </Link>
+            <Link
+              href="/settings/permissions"
+              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              สิทธิ์การใช้งาน
+            </Link>
+            <Link
               href="/settings"
               className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
             >
@@ -255,6 +269,15 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
               ตั้งค่า
             </Link>
           </>
+        )}
+        {(role === "admin" || role === "staff") && (
+          <Link
+            href="/assets/import"
+            className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+          >
+            <UploadCloud className="h-3.5 w-3.5" />
+            นำเข้า Excel
+          </Link>
         )}
         <ProfileMenu email={email} name={name} role={role} jobTitle={jobTitle} photoUrl={photoUrl} />
       </div>

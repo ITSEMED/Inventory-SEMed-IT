@@ -13,18 +13,24 @@ import { RevealField } from "@/components/assets/reveal-field";
 import { MovementTimeline, type MovementItem } from "@/components/assets/movement-timeline";
 import { AssetPhoto } from "@/components/assets/asset-photo";
 import { AssignedEmployeeCard } from "@/components/assets/assigned-employee-card";
+import { AssetDocuments } from "@/components/assets/asset-documents";
 import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
 import { InspectionPanel } from "@/components/assets/inspection-panel";
 import { UpsBatteryHistory } from "@/components/assets/ups-battery-history";
 import { ComponentBom, type ComponentRow } from "@/components/assets/component-bom";
 import { DeleteRepairHistoryButton } from "@/components/repairs/delete-history-button";
 import { RepairActions } from "@/components/repairs/repair-actions";
+import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
 import { getSignedUrl, getSignedUrls } from "@/lib/media";
 import { formatDate, formatCurrency, currentFiscalYearBE } from "@/lib/utils";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
   "01": Cpu, "02": Monitor, "05": Zap,
+};
+
+const CLAIM_OUTCOME_LABEL: Record<string, string> = {
+  pending: "รอผล", approved: "อนุมัติ", rejected: "ปฏิเสธ", replaced: "เปลี่ยนของ", repaired: "ซ่อมประกัน",
 };
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -39,7 +45,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await params;
 
-  const [asset, departments, vendors, employees] = await Promise.all([
+  const [asset, departments, vendors, employees, repairCats] = await Promise.all([
     prisma.asset.findUnique({
       where: { assetId },
       include: {
@@ -47,6 +53,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         department: true,
         site: true,
         assignedEmployee: { include: { department: true, _count: { select: { assignedAssets: true } } } },
+        attachments: { orderBy: { createdAt: "desc" } },
         vendor: true,
         computerSpecs: true,
         upsDetails: true,
@@ -76,6 +83,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true }, orderBy: { fullName: "asc" } }),
+    prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
   ]);
 
   if (!asset) notFound();
@@ -85,6 +93,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   // Sign media URLs (primary photo + all movement attachments) in batch
   const photoUrl = await getSignedUrl(asset.imageUrl);
   const empPhotoUrl = asset.assignedEmployee?.photoPath ? await getSignedUrl(asset.assignedEmployee.photoPath) : null;
+  const docSigned = await getSignedUrls(asset.attachments.map((a) => a.filePath));
+  const assetDocs = asset.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, kind: a.kind, url: docSigned[a.filePath] ?? null }));
   const attachmentPaths = asset.movements.flatMap((m) => m.attachments.map((a) => a.filePath));
   const signed = await getSignedUrls(attachmentPaths);
   const movementItems: MovementItem[] = asset.movements.map((m) => ({
@@ -317,6 +327,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 }}
               />
             )}
+            <AssetDocuments assetId={asset.id} docs={assetDocs} />
             {/* ผู้เคยใช้งาน — ไทม์ไลน์ว่าเครื่องนี้ผ่านใครมาบ้าง */}
             <Card className="space-y-3 p-5">
               <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
@@ -384,6 +395,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                     </span>
                   );
                 })()}
+                <OpenRepairDialog
+                  categories={repairCats}
+                  prefillAsset={{ id: asset.id, assetId: asset.assetId, label: asset.deviceName ?? asset.brand ?? asset.category.nameTh }}
+                  defaultType="claim"
+                  triggerLabel="เปิดเคลมประกัน"
+                />
                 {asset.repairTickets.length > 0 && <DeleteRepairHistoryButton assetId={asset.id} label={asset.assetId} />}
               </div>
             </div>
@@ -399,6 +416,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="font-mono text-primary">{t.ticketNo}</span>
                         <span className={`rounded px-1.5 py-0.5 text-[10px] ${t.type === "claim" ? "bg-sky-500/15 text-sky-500" : "bg-muted text-muted-foreground"}`}>{t.type === "claim" ? "เคลม" : "ซ่อม"}</span>
+                        {t.type === "claim" && t.claimOutcome && (
+                          <span className="rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] text-sky-500">{CLAIM_OUTCOME_LABEL[t.claimOutcome] ?? t.claimOutcome}</span>
+                        )}
                         <span className="text-muted-foreground">{t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt)}</span>
                         {active && <span className="rounded px-1.5 py-0.5 text-[10px] bg-amber-500/15 text-amber-600 dark:text-amber-400">รอรับคืน</span>}
                       </div>

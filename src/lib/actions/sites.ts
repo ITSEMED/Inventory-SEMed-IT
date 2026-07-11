@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "./_session";
+import { requireCap } from "./_session";
 
 type ActionResult = { success: boolean; error?: string };
 
 /** เปลี่ยนชื่ออาคาร/คลินิก */
 export async function renameSite(siteId: number, name: string): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     if (!name.trim()) return { success: false, error: "ต้องระบุชื่อ" };
     await prisma.site.update({ where: { id: siteId }, data: { name: name.trim() } });
     revalidatePath("/network/ipam");
@@ -24,7 +24,7 @@ export async function renameSite(siteId: number, name: string): Promise<ActionRe
 /** เพิ่มอาคาร/คลินิกใหม่ */
 export async function createSite(code: string, name: string): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
     if (!code.trim() || !name.trim()) return { success: false, error: "ต้องระบุรหัสและชื่อ" };
     const dup = await prisma.site.findUnique({ where: { code: code.trim() } });
     if (dup) return { success: false, error: `รหัส ${code.trim()} มีอยู่แล้ว` };
@@ -45,7 +45,7 @@ export async function updateSiteCoords(
   longitude: number
 ): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("network:write");
 
     if (Number.isNaN(latitude) || Number.isNaN(longitude)) {
       return { success: false, error: "พิกัดไม่ถูกต้อง" };

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getOperator, requireStaff } from "./_session";
+import { getOperator, requireCap } from "./_session";
 import { computeNextAssetId } from "@/lib/asset-id";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -29,7 +29,7 @@ export async function createStockItem(input: {
 }): Promise<ActionResult & { id?: number }> {
   try {
     if (!input.name?.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
-    const { email } = await requireStaff();
+    const { email } = await requireCap("stock:write");
     const item = await prisma.$transaction(async (tx) => {
       const created = await tx.stockItem.create({
         data: {
@@ -72,7 +72,7 @@ export async function updateStockItem(input: {
   data: { name?: string; brand?: string | null; model?: string | null; sku?: string | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
+    await requireCap("stock:write");
     await prisma.stockItem.update({ where: { id: input.id }, data: input.data });
     revalidateStock(input.id);
     return { ok: true };
@@ -123,7 +123,7 @@ export async function issueStockToCustomer(input: {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
     if (!input.recipientOrg?.trim()) return { ok: false, error: "ต้องระบุชื่อบริษัท/ลูกค้าที่รับ" };
-    await requireStaff();
+    await requireCap("stock:write");
     const { email } = await getOperator();
     await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
@@ -177,7 +177,7 @@ export async function issueStockToInternal(input: {
 }): Promise<ActionResult & { createdAssetId?: string }> {
   try {
     if (!input.employeeId) return { ok: false, error: "ต้องระบุผู้เบิก" };
-    await requireStaff();
+    await requireCap("stock:write");
     const { email } = await getOperator();
 
     const newAssetId = await prisma.$transaction(async (tx) => {
@@ -303,7 +303,7 @@ export async function adjustStock(input: {
 }): Promise<ActionResult> {
   try {
     if (input.newOnHand < 0) return { ok: false, error: "ยอดคงเหลือต้องไม่ติดลบ" };
-    const { email } = await requireStaff();
+    const { email } = await requireCap("stock:write");
     await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       const delta = input.newOnHand - item.onHand;
@@ -335,7 +335,7 @@ async function moveStock(input: {
 }): Promise<ActionResult> {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
-    const { email } = await requireStaff();
+    const { email } = await requireCap("stock:write");
     await prisma.$transaction(async (tx) => {
       // Re-read on-hand INSIDE the transaction to prevent oversell
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });

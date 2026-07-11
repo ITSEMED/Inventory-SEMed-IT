@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "./_session";
+import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 
 type ActionResult = { success: boolean; error?: string };
@@ -20,7 +20,7 @@ export async function addBatteryReplacement(input: {
   notes?: string | null;
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("asset:write");
 
     const replacedDate = new Date(input.replacedDate);
     if (Number.isNaN(replacedDate.getTime())) {
@@ -98,7 +98,7 @@ export async function addBatteryReplacement(input: {
  */
 export async function deleteBatteryReplacement(id: number, assetId: number): Promise<ActionResult> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("asset:write");
 
     await prisma.upsBatteryReplacement.delete({ where: { id } });
 
