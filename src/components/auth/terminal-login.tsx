@@ -37,8 +37,6 @@ const STYLE = `
 .tl-input::placeholder{color:rgba(134,239,172,.35)}
 .tl-input:focus,.tl-input:focus-visible{outline:none}
 @keyframes tlSpin{to{transform:rotate(360deg)}}
-@keyframes tlPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
-@keyframes tlRing{0%,100%{box-shadow:0 0 0 0 rgba(52,214,122,.5)}50%{box-shadow:0 0 0 10px rgba(52,214,122,0)}}
 `;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -65,7 +63,6 @@ const BOOT_LINES = [
 export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced = false, emailDomain = "semed.co.th" }: TerminalLoginProps) {
   const [phase, setPhase] = useState<Phase>(reduced ? "login" : "idle");
   const [lines, setLines] = useState<Line[]>(reduced ? [{ html: w("SEMed IT — เข้าสู่ระบบ") }] : []);
-  const [success, setSuccess] = useState(false);
   const [emailVal, setEmailVal] = useState("");
   const [pwVal, setPwVal] = useState("");
   const [busy, setBusy] = useState(false);
@@ -118,10 +115,11 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
     return () => list.forEach((t) => { window.clearTimeout(t); window.clearInterval(t); });
   }, []);
 
-  const reveal = () => {
-    // ไม่จางจอเป็นโปร่งใส (จะเผยพื้นหลังดำระหว่าง layout โหลด) — โชว์ overlay success ทึบแทน
-    // page นำทางเอง หลัง onSubmit สำเร็จ · overlay ค้างจนหน้า unmount ตอน navigate
-    setSuccess(true);
+  // ต่อ log แบบบูตหลัง login ผ่าน — คงหน้าต่าง terminal ไว้ (root เขียวทึบบังจอดำ) จนหน้า unmount ตอน navigate
+  const successTail = () => {
+    timers.current.push(window.setTimeout(() => push(OK + "authenticating session … " + g("done")), 200));
+    timers.current.push(window.setTimeout(() => push(OK + "loading workspace … " + g("done")), 460));
+    timers.current.push(window.setTimeout(() => push(d("[  ok  ]") + " redirecting → /dashboard"), 720));
   };
 
   const submitLogin = async () => {
@@ -147,7 +145,7 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
     setBusy(false);
     if (res.ok) {
       push(g("&gt; ยินดีต้อนรับ, " + esc(emailKept.current.split("@")[0]) + " — เข้าสู่ระบบสำเร็จ"));
-      setPhase("done"); setPwVal(""); window.setTimeout(reveal, 500);
+      setPhase("done"); setPwVal(""); successTail();
     } else {
       push(r("&gt; " + esc(res.error || "อีเมลหรือรหัสผ่านไม่ถูกต้อง") + " — ลองใหม่อีกครั้ง"));
       setPwVal(""); setPhase("password");
@@ -201,7 +199,7 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
       {/* terminal window */}
       <div onClick={() => { if (phase === "idle") boot(); else inputRef.current?.focus(); }}
         style={{ position: "absolute", left: "50%", top: "50%", width: "min(880px,94vw)", height: "min(600px,90vh)", zIndex: 30, cursor: phase === "idle" ? "pointer" : "text",
-          transform: success ? "translate(-50%,-50%) scale(.96)" : "translate(-50%,-50%)", transition: "transform .6s cubic-bezier(.22,.61,.36,1)" }}>
+          transform: "translate(-50%,-50%)" }}>
         <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", borderRadius: 14, overflow: "hidden", background: "#020c07", border: "1px solid rgba(52,214,122,.25)", boxShadow: "0 30px 90px rgba(0,0,0,.65),0 0 70px rgba(34,197,94,.1)" }}>
           {/* title bar */}
           <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", background: "rgba(52,214,122,.05)", borderBottom: "1px solid rgba(52,214,122,.14)", zIndex: 6 }}>
@@ -219,6 +217,13 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
           <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflow: "auto", padding: "22px 24px", fontFamily: MONO, fontSize: 14, lineHeight: 1.7, color: "#7ef0a8", whiteSpace: "pre-wrap", wordBreak: "break-word", textShadow: "0 0 6px rgba(126,240,168,.35)", zIndex: 2, animation: reduced ? undefined : "tlFlicker 6s linear infinite" }}>
             {lines.map((l, i) => <div key={i} dangerouslySetInnerHTML={{ __html: l.html }} />)}
             {phase === "idle" && <div style={{ color: "rgba(134,239,172,.6)" }}>{PROMPT.replace(/<[^>]+>/g, "")}<span style={{ display: "inline-block", width: 8, height: 15, background: "#7ef0a8", verticalAlign: "-3px", animation: "tlCur 1s steps(1) infinite" }} /></div>}
+            {phase === "done" && (
+              <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#a3e635", marginTop: 2 }}>
+                {!reduced && <span style={{ display: "inline-block", width: 12, height: 12, border: "2px solid rgba(126,240,168,.3)", borderTopColor: "#7ef0a8", borderRadius: "50%", animation: "tlSpin .7s linear infinite" }} />}
+                <span>กำลังโหลดแดชบอร์ด …</span>
+                <span style={{ display: "inline-block", width: 8, height: 15, background: "#7ef0a8", verticalAlign: "-3px", animation: reduced ? undefined : "tlCur 1s steps(1) infinite" }} />
+              </div>
+            )}
             {inputRow && (
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ color: "#4ade80", whiteSpace: "nowrap" }}>{inputRow.label}</span>
@@ -249,40 +254,6 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
         </div>
       </div>
 
-      {/* success + loading interstitial — ทึบ ค้างจนหน้า unmount กันจอดำระหว่างโหลดแดชบอร์ด */}
-      {success && (
-        <div
-          role="status"
-          aria-label="เข้าสู่ระบบสำเร็จ กำลังโหลด"
-          style={{
-            position: "absolute", inset: 0, zIndex: 80, display: "flex", flexDirection: "column",
-            alignItems: "center", justifyContent: "center", gap: 22, textAlign: "center",
-            background: "radial-gradient(ellipse 90% 70% at 50% 40%, #072016 0%, #04100a 52%, #020a06 100%)",
-            animation: reduced ? undefined : "tlPop .4s cubic-bezier(.22,1,.36,1)",
-          }}
-        >
-          <div
-            style={{
-              display: "flex", alignItems: "center", justifyContent: "center", width: 84, height: 84,
-              borderRadius: "50%", background: "rgba(52,214,122,.12)", border: "1.5px solid rgba(52,214,122,.5)",
-              animation: reduced ? undefined : "tlRing 1.8s ease-out infinite",
-            }}
-          >
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#7ef0a8" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20 6 9 17l-5-5" />
-            </svg>
-          </div>
-          <div>
-            <p style={{ margin: 0, fontFamily: SANS, fontSize: 19, fontWeight: 700, color: "#eafff2", letterSpacing: .3 }}>เข้าสู่ระบบสำเร็จ</p>
-            <p style={{ margin: "8px 0 0", fontFamily: MONO, fontSize: 12.5, color: "rgba(134,239,172,.7)", display: "flex", alignItems: "center", justifyContent: "center", gap: 9 }}>
-              {!reduced && (
-                <span style={{ display: "inline-block", width: 13, height: 13, border: "2px solid rgba(126,240,168,.3)", borderTopColor: "#7ef0a8", borderRadius: "50%", animation: "tlSpin .7s linear infinite" }} />
-              )}
-              กำลังโหลดแดชบอร์ด …
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
