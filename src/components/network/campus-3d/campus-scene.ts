@@ -153,7 +153,7 @@ export class CampusScene {
     try {
       const composer = new EffectComposer(rend);
       composer.addPass(new RenderPass(scene, cam));
-      const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.9, 0.55, 0.78);
+      const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.55, 0.55, 0.78);
       composer.addPass(bloom);
       composer.addPass(new OutputPass());
       this.composer = composer; this.bloom = bloom;
@@ -199,7 +199,7 @@ export class CampusScene {
     // พื้นสะท้อน — เปิดเฉพาะ high (culled = ไม่เรนเดอร์กระจก)
     if (this.reflector) this.reflector.visible = tier === "high";
     // bloom
-    if (this.bloom) { this.bloom.enabled = tier !== "low"; this.bloom.strength = tier === "high" ? 0.9 : 0.6; }
+    if (this.bloom) { this.bloom.enabled = tier !== "low"; this.bloom.strength = tier === "high" ? 0.55 : 0.4; }
     if (!silent) this.opts.onQuality?.(tier);
   }
 
@@ -212,7 +212,8 @@ export class CampusScene {
 
   private buildBuildings() {
     const { thick } = CFG;
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a3a28, metalness: 0.3, roughness: 0.16, transmission: 0.5, transparent: true, opacity: 0.55, ior: 1.35, clearcoat: 0.6, clearcoatRoughness: 0.22, envMapIntensity: 1.25, side: THREE.DoubleSide });
+    // ผิวด้าน (matte) ลดการสะท้อน/แสงวาบ เพื่อให้เห็นเส้นกรอบ/เส้นห้อง/หมุดชัดขึ้น
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a3a28, metalness: 0.0, roughness: 0.55, transmission: 0.3, transparent: true, opacity: 0.5, ior: 1.3, clearcoat: 0, envMapIntensity: 0.25, side: THREE.DoubleSide });
     const edgeMat = () => new THREE.LineBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.5 });
     const facMat = () => new THREE.LineBasicMaterial({ color: 0x16a34a, transparent: true, opacity: 0.22 });
     this.buildings.forEach((def) => {

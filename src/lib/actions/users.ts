@@ -25,7 +25,7 @@ export async function createUser(input: { email: string; password: string; first
   try {
     const op = await requireAdmin();
     const email = input.email.trim().toLowerCase();
-    if (!email || !input.password || input.password.length < 6) return { ok: false, error: "อีเมล/รหัสผ่านไม่ถูกต้อง (รหัส ≥ 6 ตัว)" };
+    if (!email || !input.password || input.password.length < 12) return { ok: false, error: "อีเมล/รหัสผ่านไม่ถูกต้อง (รหัส ≥ 12 ตัว)" };
     const admin = createAdminClient();
     const { error } = await admin.auth.admin.createUser({ email, password: input.password, email_confirm: true });
     if (error && !/already been registered/i.test(error.message)) return { ok: false, error: error.message };
@@ -123,7 +123,7 @@ export async function setUserActive(input: { id: number; isActive: boolean }): P
 export async function resetUserPassword(input: { email: string; password: string }): Promise<ActionResult> {
   try {
     await requireAdmin();
-    if (input.password.length < 6) return { ok: false, error: "รหัสผ่านต้อง ≥ 6 ตัว" };
+    if (input.password.length < 12) return { ok: false, error: "รหัสผ่านต้อง ≥ 12 ตัว" };
     const admin = createAdminClient();
     const { data } = await admin.auth.admin.listUsers();
     const user = data.users.find((u) => u.email?.toLowerCase() === input.email.toLowerCase());
@@ -141,7 +141,7 @@ export async function changeOwnPassword(input: { password: string }): Promise<Ac
   try {
     const op = await getOperator();
     if (!op.email) return { ok: false, error: "ไม่พบเซสชัน กรุณาเข้าสู่ระบบใหม่" };
-    if (input.password.length < 6) return { ok: false, error: "รหัสผ่านต้อง ≥ 6 ตัว" };
+    if (input.password.length < 12) return { ok: false, error: "รหัสผ่านต้อง ≥ 12 ตัว" };
     const supabase = await createClient(); // session-scoped → อัปเดตของผู้ใช้ปัจจุบัน
     const { error } = await supabase.auth.updateUser({ password: input.password });
     if (error) return { ok: false, error: error.message };

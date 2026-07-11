@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
-import { getOperator } from "./_session";
+import { requireStaff } from "./_session";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -65,6 +65,7 @@ async function removeObjects(paths: string[]): Promise<void> {
 // ─── รูปประจำเครื่อง ───────────────────────────────────────────────────────────
 export async function uploadAssetPhoto(assetId: number, formData: FormData): Promise<ActionResult> {
   try {
+    await requireStaff();
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
@@ -86,6 +87,7 @@ export async function uploadAssetPhoto(assetId: number, formData: FormData): Pro
 
 export async function removeAssetPhoto(assetId: number): Promise<ActionResult> {
   try {
+    await requireStaff();
     const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId }, select: { imageUrl: true } });
     if (asset.imageUrl) await removeObjects([asset.imageUrl]).catch(() => {});
     await prisma.asset.update({ where: { id: assetId }, data: { imageUrl: null } });
@@ -99,6 +101,7 @@ export async function removeAssetPhoto(assetId: number): Promise<ActionResult> {
 // ─── รูปบุคคลของผู้ใช้งาน (AppUser) ───────────────────────────────────────────
 export async function uploadUserPhoto(userId: number, formData: FormData): Promise<ActionResult> {
   try {
+    await requireStaff();
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
@@ -119,6 +122,7 @@ export async function uploadUserPhoto(userId: number, formData: FormData): Promi
 
 export async function uploadEmployeePhoto(employeeId: number, formData: FormData): Promise<ActionResult> {
   try {
+    await requireStaff();
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
@@ -139,6 +143,7 @@ export async function uploadEmployeePhoto(employeeId: number, formData: FormData
 
 export async function removeUserPhoto(userId: number): Promise<ActionResult> {
   try {
+    await requireStaff();
     const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true } });
     if (user.photoPath) await removeObjects([user.photoPath]).catch(() => {});
     await prisma.appUser.update({ where: { id: userId }, data: { photoPath: null } });
@@ -161,7 +166,7 @@ export async function uploadMovementAttachment(
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
 
-    const { email } = await getOperator();
+    const { email } = await requireStaff();
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `movements/${movementId}/${Date.now()}-${safeName}`;
     await uploadObject(path, file);
@@ -194,7 +199,7 @@ export async function uploadRepairAttachment(
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
-    const { email } = await getOperator();
+    const { email } = await requireStaff();
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `repairs/${repairTicketId}/${Date.now()}-${safeName}`;
     await uploadObject(path, file);
@@ -210,6 +215,7 @@ export async function uploadRepairAttachment(
 
 export async function removeRepairAttachment(id: number): Promise<ActionResult> {
   try {
+    await requireStaff();
     const att = await prisma.repairAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.repairAttachment.delete({ where: { id } });
@@ -222,6 +228,7 @@ export async function removeRepairAttachment(id: number): Promise<ActionResult> 
 
 export async function removeMovementAttachment(id: number): Promise<ActionResult> {
   try {
+    await requireStaff();
     const att = await prisma.movementAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.movementAttachment.delete({ where: { id } });

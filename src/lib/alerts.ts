@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { currentFiscalYearBE } from "@/lib/utils";
 
 export type AlertItem = { assetId?: string; name: string; sub: string; href: string; days?: number | null };
 export type Alerts = {
@@ -12,15 +13,18 @@ export type Alerts = {
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
 };
 
+/** วันคงเหลือ (นับจากเที่ยงคืนวันนี้) — ให้ตรงกับ daysUntil ที่ dashboard ใช้ */
 function daysTo(d: Date): number {
-  return Math.ceil((d.getTime() - Date.now()) / 86400000);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.ceil((d.getTime() - today.getTime()) / 86400000);
 }
 
 export async function getAlerts(): Promise<Alerts> {
   const now = new Date();
   const in90 = new Date(Date.now() + 90 * 86400000);
   const in30 = new Date(Date.now() + 30 * 86400000);
-  const currentBE = now.getFullYear() + 543;
+  const currentBE = currentFiscalYearBE(now);
 
   const [warrantyRows, upsRows, simRows, softwareRows, stockRows, activeCount, inspectedCount] = await Promise.all([
     prisma.asset.findMany({
@@ -29,7 +33,7 @@ export async function getAlerts(): Promise<Alerts> {
       orderBy: { warrantyEnd: "asc" },
     }),
     prisma.assetUpsDetail.findMany({
-      where: { nextBatteryChangeDate: { lte: in30 } },
+      where: { nextBatteryChangeDate: { gte: now, lte: in30 } },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true, status: true } } },
     }),
     prisma.assetMobileDetail.findMany({
@@ -43,7 +47,8 @@ export async function getAlerts(): Promise<Alerts> {
     }),
     prisma.stockItem.findMany({ where: { isActive: true }, select: { id: true, name: true, onHand: true, reorderLevel: true, unit: true } }),
     prisma.asset.count({ where: { status: { in: ["active", "spare"] } } }),
-    prisma.assetInspection.count({ where: { fiscalYear: currentBE } }),
+    // นับเฉพาะการตรวจของเครื่องที่ยัง active/spare (กัน undercount จากเครื่องที่ตรวจแล้วภายหลัง retire)
+    prisma.assetInspection.count({ where: { fiscalYear: currentBE, asset: { status: { in: ["active", "spare"] } } } }),
   ]);
 
   const warranty: AlertItem[] = warrantyRows.map((a) => ({

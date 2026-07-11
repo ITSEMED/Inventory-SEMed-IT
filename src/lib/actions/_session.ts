@@ -69,11 +69,11 @@ class ForbiddenError extends Error {
   constructor() { super("คุณไม่มีสิทธิ์ทำรายการนี้"); this.name = "ForbiddenError"; }
 }
 
-/** Throws if the operator is not staff or admin. Returns the operator. */
+/** Throws unless the operator is provisioned staff or admin. Returns the operator. */
 export async function requireStaff(): Promise<Operator> {
   const op = await getOperator();
-  // Default-allow if RBAC not set up yet (no app_users beyond bootstrap) → treat unknown as staff
-  if (op.role === "viewer") throw new ForbiddenError();
+  // Allow-list (fail-closed): เฉพาะ staff/admin ที่ active เท่านั้น — role=null (ไม่มี AppUser / SSO / ปิดใช้งาน) และ viewer ถูกปฏิเสธ
+  if (op.role !== "staff" && op.role !== "admin") throw new ForbiddenError();
   return op;
 }
 

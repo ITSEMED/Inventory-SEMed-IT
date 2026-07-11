@@ -6,13 +6,14 @@ import { toast } from "sonner";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { bulkChangeStatus, bulkInspect } from "@/lib/actions/assets";
+import { currentFiscalYearBE } from "@/lib/utils";
 
 export function AssetBulkActions({
   ids, clear, revalidatePath,
 }: { ids: number[]; clear: () => void; revalidatePath: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const be = new Date().getFullYear() + 543;
+  const be = currentFiscalYearBE();
 
   return (
     <div className="flex flex-wrap items-center gap-2">

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { requireStaff } from "./_session";
 import type { PmDeviceType } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
@@ -30,6 +31,7 @@ export async function createPmSchedule(input: {
   checklistLabels: string[];
 }): Promise<ActionResult> {
   try {
+    await requireStaff();
     if (!input.deviceName?.trim()) return { success: false, error: "กรุณาระบุชื่ออุปกรณ์/พื้นที่" };
     if (!input.assignedToId) return { success: false, error: "กรุณาเลือกผู้รับผิดชอบ" };
     if (!input.dueDate) return { success: false, error: "กรุณาระบุวันที่กำหนด PM" };
@@ -70,6 +72,7 @@ export async function bulkCreatePmSchedules(input: {
   checklistLabels: string[];
 }): Promise<ActionResult & { created?: number }> {
   try {
+    await requireStaff();
     if (!input.assets?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 เครื่อง" };
     if (!input.assignedToId) return { success: false, error: "กรุณาเลือกผู้รับผิดชอบ" };
     if (!input.dueDate) return { success: false, error: "กรุณาระบุวันที่กำหนด PM" };
@@ -108,6 +111,7 @@ export async function bulkCreatePmSchedules(input: {
 /** ติ๊ก/ยกเลิก checklist item หนึ่งรายการ */
 export async function updatePmChecklistItem(itemId: number, checked: boolean): Promise<ActionResult> {
   try {
+    await requireStaff();
     await prisma.pmChecklistItem.update({
       where: { id: itemId },
       data: { checked },
@@ -122,6 +126,7 @@ export async function updatePmChecklistItem(itemId: number, checked: boolean): P
 /** บันทึกความคืบหน้า (ยังไม่ปิดงาน) */
 export async function savePmProgress(scheduleId: number, notes?: string): Promise<ActionResult> {
   try {
+    await requireStaff();
     const schedule = await prisma.pmSchedule.findUnique({ where: { id: scheduleId }, select: { status: true } });
     if (!schedule) return { success: false, error: "ไม่พบแผน PM นี้" };
 
@@ -143,6 +148,7 @@ export async function savePmProgress(scheduleId: number, notes?: string): Promis
 /** ปิดงาน PM (เสร็จสมบูรณ์) */
 export async function completePmSchedule(scheduleId: number, notes?: string): Promise<ActionResult> {
   try {
+    await requireStaff();
     await prisma.pmSchedule.update({
       where: { id: scheduleId },
       data: {

@@ -21,7 +21,7 @@ import { DeleteRepairHistoryButton } from "@/components/repairs/delete-history-b
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
 import { getSignedUrl, getSignedUrls } from "@/lib/media";
-import { formatDate, formatCurrency } from "@/lib/utils";
+import { formatDate, formatCurrency, currentFiscalYearBE } from "@/lib/utils";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
   "01": Cpu, "02": Monitor, "05": Zap,
@@ -365,7 +365,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <InspectionPanel
               assetId={asset.id}
               inspections={asset.inspections.map((i) => ({ fiscalYear: i.fiscalYear, result: i.result, inspectionDate: i.inspectionDate }))}
-              currentBEYear={new Date().getFullYear() + 543}
+              currentBEYear={currentFiscalYearBE()}
             />
           </Card>
           <Card className="space-y-3 p-5">

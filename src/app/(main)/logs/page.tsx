@@ -5,7 +5,7 @@ import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
 import { getOperator } from "@/lib/actions/_session";
 import { LogsView, type LogRow } from "@/components/logs/logs-view";
-import { Activity, Plus, Pencil, Trash2 } from "lucide-react";
+import { Activity, Plus, Pencil, Trash2, Eye } from "lucide-react";
 
 export default async function LogsPage() {
   const op = await getOperator();
@@ -32,6 +32,7 @@ export default async function LogsPage() {
     { label: "เพิ่ม", value: count("create"), icon: Plus, cls: "text-emerald-500 bg-emerald-500/10 border-emerald-500/25" },
     { label: "แก้ไข", value: count("update"), icon: Pencil, cls: "text-amber-500 bg-amber-500/10 border-amber-500/25" },
     { label: "ลบ", value: count("delete"), icon: Trash2, cls: "text-red-500 bg-red-500/10 border-red-500/25" },
+    { label: "เปิดดูความลับ", value: count("view"), icon: Eye, cls: "text-violet-500 bg-violet-500/10 border-violet-500/25" },
   ];
 
   return (

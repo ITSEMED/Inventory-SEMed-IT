@@ -37,6 +37,9 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
       prisma.assetInspection.updateMany({ where: { inspectedBy: input.fromId }, data: { inspectedBy: input.toId } }),
       prisma.stockTransaction.updateMany({ where: { employeeId: input.fromId }, data: { employeeId: input.toId } }),
       prisma.stockTransaction.updateMany({ where: { performedBy: input.fromId }, data: { performedBy: input.toId } }),
+      prisma.stockTransaction.updateMany({ where: { approvedBy: input.fromId }, data: { approvedBy: input.toId } }),
+      prisma.upsBatteryReplacement.updateMany({ where: { performedBy: input.fromId }, data: { performedBy: input.toId } }),
+      prisma.pmSchedule.updateMany({ where: { assignedToId: input.fromId }, data: { assignedToId: input.toId } }),
       prisma.employee.delete({ where: { id: input.fromId } }),
     ]);
     await logAudit({ entity: "employee", entityId: input.toId, action: "update", byEmail: op.email, summary: "รวมพนักงานซ้ำ" });
@@ -235,6 +238,7 @@ export async function mergeDepartments(input: { fromId: number; toId: number }):
       prisma.assetMovement.updateMany({ where: { toDepartmentId: input.fromId }, data: { toDepartmentId: input.toId } }),
       prisma.stockTransaction.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
       prisma.softwareLicense.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+      prisma.repairRequest.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
       prisma.department.delete({ where: { id: input.fromId } }),
     ]);
     await logAudit({ entity: "department", entityId: input.toId, action: "update", byEmail: op.email, summary: "รวมแผนกซ้ำ" });

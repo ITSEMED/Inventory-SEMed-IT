@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "./_session";
+import { logAudit } from "./audit";
 import { encrypt, decrypt } from "@/lib/crypto";
 
 type Result = { ok: boolean; error?: string; added?: number };
@@ -87,9 +88,10 @@ export async function deleteLicenseKey(keyId: number): Promise<Result> {
 /** ถอดรหัสดูคีย์เต็ม (staff เท่านั้น) */
 export async function revealLicenseKey(keyId: number): Promise<{ ok: boolean; key?: string; error?: string }> {
   try {
-    await requireStaff();
+    const { email } = await requireStaff();
     const row = await prisma.licenseKey.findUnique({ where: { id: keyId }, select: { keyEnc: true } });
     if (!row) return { ok: false, error: "ไม่พบคีย์" };
+    await logAudit({ entity: "software", entityId: keyId, action: "view", summary: "เปิดดู license key", byEmail: email });
     return { ok: true, key: decrypt(row.keyEnc) ?? "" };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

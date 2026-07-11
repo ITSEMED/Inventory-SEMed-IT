@@ -41,3 +41,9 @@ export function daysUntil(date: Date | string | null | undefined): number | null
   today.setHours(0, 0, 0, 0);
   return Math.ceil((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
+
+/** ปีงบประมาณไทย (พ.ศ.) — ขึ้นปีใหม่ 1 ต.ค. (เดือน index ≥ 9) */
+export function currentFiscalYearBE(now: Date = new Date()): number {
+  const greg = now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
+  return greg + 543;
+}

@@ -2,7 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { decrypt } from "@/lib/crypto";
-import { getOperator } from "./_session";
+import { requireStaff } from "./_session";
+import { logAudit } from "./audit";
 
 type SecretField =
   | "osProductKey"
@@ -28,8 +29,7 @@ export async function revealSecret(input: {
     if (!ALLOWED.includes(input.field)) {
       return { ok: false, error: "ฟิลด์ไม่ถูกต้อง" };
     }
-    const { email } = await getOperator();
-    if (!email) return { ok: false, error: "ต้องเข้าสู่ระบบก่อน" };
+    const { email } = await requireStaff();
 
     const spec = await prisma.assetComputerSpec.findUnique({
       where: { assetId: input.assetId },
@@ -38,8 +38,8 @@ export async function revealSecret(input: {
     if (!spec) return { ok: false, error: "ไม่พบข้อมูล" };
 
     const raw = (spec as Record<string, string | null>)[input.field];
-    // Audit trail
-    console.info(`[reveal] ${email} viewed ${input.field} of asset ${input.assetId}`);
+    // Audit trail (durable) — บันทึกการเปิดดูความลับลง audit log
+    await logAudit({ entity: "asset", entityId: input.assetId, action: "view", summary: `เปิดดูความลับ: ${input.field}`, byEmail: email });
     return { ok: true, value: decrypt(raw) };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -51,14 +51,13 @@ export async function revealNetworkLogin(input: {
   assetId: number;
 }): Promise<{ ok: boolean; value?: string | null; error?: string }> {
   try {
-    const { email } = await getOperator();
-    if (!email) return { ok: false, error: "ต้องเข้าสู่ระบบก่อน" };
+    const { email } = await requireStaff();
     const net = await prisma.assetNetworkDetail.findUnique({
       where: { assetId: input.assetId },
       select: { loginPassEnc: true },
     });
     if (!net) return { ok: false, error: "ไม่พบข้อมูล" };
-    console.info(`[reveal] ${email} viewed network login of asset ${input.assetId}`);
+    await logAudit({ entity: "asset", entityId: input.assetId, action: "view", summary: "เปิดดูรหัสล็อกอินอุปกรณ์เครือข่าย", byEmail: email });
     return { ok: true, value: decrypt(net.loginPassEnc) };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

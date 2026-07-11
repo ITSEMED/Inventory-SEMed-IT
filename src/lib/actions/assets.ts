@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireStaff } from "./_session";
 import { logAudit, diffFields } from "./audit";
@@ -8,6 +9,17 @@ import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId } from "@/lib/asset-id";
 
 type ActionResult = { ok: boolean; error?: string };
+
+type StatusValue = "active" | "spare" | "repair" | "retired" | "lost";
+type MoveType = "assign" | "return" | "receive" | "lost" | "repair_out" | "repair_in" | "retire";
+/** สถานะ → ชนิด movement (ให้ทุกการเปลี่ยนสถานะลงประวัติเสมอ — Business Rule 3) */
+const STATUS_MOVE: Record<StatusValue, MoveType> = {
+  active: "assign", spare: "return", repair: "repair_out", retired: "retire", lost: "lost",
+};
+/** สถานะที่ "ไม่มีผู้ถือครอง" → ต้องล้าง assignedTo (Business Rule 2) */
+function clearsOwner(status: StatusValue): boolean {
+  return status === "spare" || status === "retired" || status === "lost";
+}
 
 /** Revalidate the list page + (optional) detail page. */
 function revalidate(paths: (string | undefined)[]) {
@@ -159,7 +171,7 @@ export async function receiveAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    const { email } = await getOperator();
+    const { email } = await requireStaff();
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
       await tx.assetMovement.create({
@@ -210,7 +222,7 @@ async function simpleStatusMove(
   newStatus: "repair" | "spare" | "retired" | "lost"
 ): Promise<ActionResult> {
   try {
-    const { email } = await getOperator();
+    const { email } = await requireStaff();
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
       await tx.assetMovement.create({
@@ -230,10 +242,8 @@ async function simpleStatusMove(
         where: { id: asset.id },
         data: {
           status: newStatus,
-          ...(newStatus !== "spare" ? {} : {}),
-          ...(newStatus === "retired" || newStatus === "lost"
-            ? { assignedTo: null, assignedDate: null }
-            : {}),
+          // spare/retired/lost = ไม่มีผู้ถือครอง → ล้าง assignedTo (รวมถึงรับกลับจากซ่อม → spare)
+          ...(clearsOwner(newStatus) ? { assignedTo: null, assignedDate: null } : {}),
         },
       });
     });
@@ -364,24 +374,50 @@ export async function updateAsset(input: {
         vendorId = v.id;
       } else vendorId = undefined;
     }
-    await prisma.asset.update({
-      where: { id: input.assetId },
-      data: {
-        deviceName: d.deviceName,
-        brand: d.brand,
-        series: d.series,
-        serialNo: d.serialNo,
-        itemType: d.itemType,
-        location: d.location,
-        dateAdded: d.dateAdded ? new Date(d.dateAdded) : d.dateAdded === "" ? null : undefined,
-        warrantyEnd: d.warrantyEnd ? new Date(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined,
-        warrantyAdvice: d.warrantyAdvice,
-        purchasePrice: d.purchasePrice,
-        vendorId,
-        status: d.status,
-        remark: d.remark,
-      },
-    });
+    // สถานะเปลี่ยนผ่านการแก้ไข → ต้องลง movement + คุมกติกาผู้ถือครอง (Rule 2, 3)
+    const statusChanged = d.status !== undefined && !!before && d.status !== before.status;
+    if (statusChanged && d.status === "active" && before && !before.assignedTo) {
+      return { ok: false, error: "ตั้งเป็น active ไม่ได้เพราะยังไม่มีผู้เบิก — ใช้ปุ่ม “เบิก”" };
+    }
+    const ownerReconcile = statusChanged && d.status && clearsOwner(d.status) ? { assignedTo: null, assignedDate: null } : {};
+    const ops: Prisma.PrismaPromise<unknown>[] = [
+      prisma.asset.update({
+        where: { id: input.assetId },
+        data: {
+          deviceName: d.deviceName,
+          brand: d.brand,
+          series: d.series,
+          serialNo: d.serialNo,
+          itemType: d.itemType,
+          location: d.location,
+          dateAdded: d.dateAdded ? new Date(d.dateAdded) : d.dateAdded === "" ? null : undefined,
+          warrantyEnd: d.warrantyEnd ? new Date(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined,
+          warrantyAdvice: d.warrantyAdvice,
+          purchasePrice: d.purchasePrice,
+          vendorId,
+          status: d.status,
+          remark: d.remark,
+          ...ownerReconcile,
+        },
+      }),
+    ];
+    if (statusChanged && d.status && before) {
+      ops.push(
+        prisma.assetMovement.create({
+          data: {
+            assetId: input.assetId,
+            movementType: STATUS_MOVE[d.status],
+            fromEmployeeId: before.assignedTo,
+            fromDepartmentId: before.departmentId,
+            fromLocation: before.location,
+            movementDate: new Date(),
+            performedByEmail: email,
+            notes: `แก้ไขสถานะเป็น ${d.status}`,
+          },
+        })
+      );
+    }
+    await prisma.$transaction(ops);
     const changes = before ? diffFields(
       {
         deviceName: before.deviceName, brand: before.brand, series: before.series, serialNo: before.serialNo,
@@ -407,16 +443,42 @@ export async function updateAsset(input: {
   }
 }
 
-/** เปลี่ยนสถานะหลายเครื่องพร้อมกัน */
+/** เปลี่ยนสถานะหลายเครื่องพร้อมกัน — ลง movement ต่อเครื่อง + คุมกติกาผู้ถือครอง */
 export async function bulkChangeStatus(input: {
   assetIds: number[];
-  status: "active" | "spare" | "repair" | "retired" | "lost";
+  status: StatusValue;
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
-    const { email } = await getOperator();
-    await prisma.asset.updateMany({ where: { id: { in: input.assetIds } }, data: { status: input.status } });
+    const { email } = await requireStaff();
+    // Rule 2: ตั้ง active เป็นกลุ่มไม่ได้ (การเป็น active = การเบิกให้บุคคล ต้องทำทีละเครื่อง)
+    if (input.status === "active") {
+      return { ok: false, error: "ตั้งสถานะ active เป็นกลุ่มไม่ได้ — ใช้การเบิกทีละเครื่อง" };
+    }
+    const assets = await prisma.asset.findMany({
+      where: { id: { in: input.assetIds } },
+      select: { id: true, assignedTo: true, departmentId: true, location: true },
+    });
+    await prisma.$transaction([
+      prisma.asset.updateMany({
+        where: { id: { in: input.assetIds } },
+        data: { status: input.status, ...(clearsOwner(input.status) ? { assignedTo: null, assignedDate: null } : {}) },
+      }),
+      ...assets.map((a) =>
+        prisma.assetMovement.create({
+          data: {
+            assetId: a.id,
+            movementType: STATUS_MOVE[input.status],
+            fromEmployeeId: a.assignedTo,
+            fromDepartmentId: a.departmentId,
+            fromLocation: a.location,
+            movementDate: new Date(),
+            performedByEmail: email,
+            notes: `เปลี่ยนสถานะเป็น ${input.status} (กลุ่ม)`,
+          },
+        })
+      ),
+    ]);
     await logAudit({ entity: "asset", action: "update", byEmail: email, summary: `เปลี่ยนสถานะ ${input.assetIds.length} เครื่อง → ${input.status}` });
     revalidate(input.revalidatePaths ?? []);
     return { ok: true };
@@ -447,17 +509,42 @@ export async function bulkInspect(input: { assetIds: number[]; fiscalYear: numbe
   }
 }
 
-/** เปลี่ยนสถานะเร็ว */
+/** เปลี่ยนสถานะเร็ว — ลง movement เสมอ + คุมกติกาผู้ถือครอง */
 export async function changeStatus(input: {
   assetId: number;
-  status: "active" | "spare" | "repair" | "retired" | "lost";
+  status: StatusValue;
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireStaff();
-    const { email } = await getOperator();
-    await prisma.asset.update({ where: { id: input.assetId }, data: { status: input.status } });
-    await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `เปลี่ยนสถานะเป็น ${input.status}` });
+    const { email } = await requireStaff();
+    const asset = await prisma.asset.findUnique({
+      where: { id: input.assetId },
+      select: { id: true, assetId: true, assignedTo: true, departmentId: true, location: true },
+    });
+    if (!asset) return { ok: false, error: "ไม่พบอุปกรณ์" };
+    // Rule 2: active ต้องมีผู้ถือครอง — เปลี่ยนตรงๆ เป็น active โดยไม่มีผู้เบิกไม่ได้
+    if (input.status === "active" && !asset.assignedTo) {
+      return { ok: false, error: "ตั้งเป็น active ไม่ได้เพราะยังไม่มีผู้เบิก — ใช้ปุ่ม “เบิก”" };
+    }
+    await prisma.$transaction([
+      prisma.asset.update({
+        where: { id: asset.id },
+        data: { status: input.status, ...(clearsOwner(input.status) ? { assignedTo: null, assignedDate: null } : {}) },
+      }),
+      prisma.assetMovement.create({
+        data: {
+          assetId: asset.id,
+          movementType: STATUS_MOVE[input.status],
+          fromEmployeeId: asset.assignedTo,
+          fromDepartmentId: asset.departmentId,
+          fromLocation: asset.location,
+          movementDate: new Date(),
+          performedByEmail: email,
+          notes: `เปลี่ยนสถานะเป็น ${input.status}`,
+        },
+      }),
+    ]);
+    await logAudit({ entity: "asset", entityId: input.assetId, entityRef: asset.assetId, action: "update", byEmail: email, summary: `เปลี่ยนสถานะเป็น ${input.status}` });
     revalidate(input.revalidatePaths ?? []);
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };

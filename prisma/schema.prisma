@@ -122,6 +122,7 @@ enum AuditAction {
   create
   update
   delete
+  view
 }
 
 enum UserRole {

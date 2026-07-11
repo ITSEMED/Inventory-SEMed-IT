@@ -6,7 +6,7 @@ import { DataTable, type Column } from "@/components/ui/data-table";
 import { formatDateTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import {
-  Plus, Pencil, Trash2, Package, Wrench, User, Boxes, Building2, MapPin,
+  Plus, Pencil, Trash2, Eye, Package, Wrench, User, Boxes, Building2, MapPin,
   AppWindow, Store, ArrowLeftRight, FileText, Filter, X, CalendarDays,
 } from "lucide-react";
 
@@ -15,7 +15,7 @@ export type LogRow = {
   entity: string;
   entityId: number | null;
   entityRef: string | null;
-  action: "create" | "update" | "delete";
+  action: "create" | "update" | "delete" | "view";
   summary: string | null;
   byEmail: string | null;
   createdAt: string;
@@ -25,6 +25,7 @@ const ACTION: Record<string, { label: string; cls: string; dot: string; icon: ty
   create: { label: "เพิ่ม", cls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-emerald-500/25", dot: "bg-emerald-500", icon: Plus },
   update: { label: "แก้ไข", cls: "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-amber-500/25", dot: "bg-amber-500", icon: Pencil },
   delete: { label: "ลบ", cls: "bg-red-500/15 text-red-600 dark:text-red-400 ring-red-500/25", dot: "bg-red-500", icon: Trash2 },
+  view: { label: "เปิดดูความลับ", cls: "bg-violet-500/15 text-violet-600 dark:text-violet-400 ring-violet-500/25", dot: "bg-violet-500", icon: Eye },
 };
 
 const ENTITY: Record<string, { label: string; icon: typeof Package }> = {
@@ -214,6 +215,7 @@ export function LogsView({ logs, nowMs }: { logs: LogRow[]; nowMs: number }) {
               <option value="create">เพิ่ม</option>
               <option value="update">แก้ไข</option>
               <option value="delete">ลบ</option>
+              <option value="view">เปิดดูความลับ</option>
             </select>
           </div>
 

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getOperator } from "./_session";
+import { requireStaff } from "./_session";
 import { logAudit } from "./audit";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -15,7 +15,7 @@ export async function markInspection(input: {
   notes?: string | null;
 }): Promise<ActionResult> {
   try {
-    const { email } = await getOperator();
+    const { email } = await requireStaff();
     await prisma.assetInspection.upsert({
       where: { assetId_fiscalYear: { assetId: input.assetId, fiscalYear: input.fiscalYear } },
       create: {
@@ -41,6 +41,7 @@ export async function markInspection(input: {
 
 export async function removeInspection(input: { assetId: number; fiscalYear: number }): Promise<ActionResult> {
   try {
+    await requireStaff();
     await prisma.assetInspection.delete({
       where: { assetId_fiscalYear: { assetId: input.assetId, fiscalYear: input.fiscalYear } },
     });

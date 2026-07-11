@@ -29,7 +29,7 @@ export async function createStockItem(input: {
 }): Promise<ActionResult & { id?: number }> {
   try {
     if (!input.name?.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
-    const { email } = await getOperator();
+    const { email } = await requireStaff();
     const item = await prisma.$transaction(async (tx) => {
       const created = await tx.stockItem.create({
         data: {
@@ -72,6 +72,7 @@ export async function updateStockItem(input: {
   data: { name?: string; brand?: string | null; model?: string | null; sku?: string | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
 }): Promise<ActionResult> {
   try {
+    await requireStaff();
     await prisma.stockItem.update({ where: { id: input.id }, data: input.data });
     revalidateStock(input.id);
     return { ok: true };
@@ -302,7 +303,7 @@ export async function adjustStock(input: {
 }): Promise<ActionResult> {
   try {
     if (input.newOnHand < 0) return { ok: false, error: "ยอดคงเหลือต้องไม่ติดลบ" };
-    const { email } = await getOperator();
+    const { email } = await requireStaff();
     await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       const delta = input.newOnHand - item.onHand;
@@ -334,7 +335,7 @@ async function moveStock(input: {
 }): Promise<ActionResult> {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
-    const { email } = await getOperator();
+    const { email } = await requireStaff();
     await prisma.$transaction(async (tx) => {
       // Re-read on-hand INSIDE the transaction to prevent oversell
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });

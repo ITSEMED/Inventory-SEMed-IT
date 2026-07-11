@@ -9,7 +9,11 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
-  const next = searchParams.get("next") ?? "/dashboard";
+  // กัน open redirect: อนุญาตเฉพาะ path ภายในเว็บ (ขึ้นต้น "/" แต่ไม่ใช่ "//" หรือ "/\")
+  const nextParam = searchParams.get("next");
+  const next = nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") && !nextParam.startsWith("/\\")
+    ? nextParam
+    : "/dashboard";
 
   if (code || (tokenHash && type)) {
     const cookieStore = await cookies();

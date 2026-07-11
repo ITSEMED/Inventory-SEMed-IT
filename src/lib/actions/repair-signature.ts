@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { requireStaff } from "./_session";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -11,6 +12,7 @@ export async function saveTechnicianSignature(
   technicianName: string
 ): Promise<ActionResult> {
   try {
+    await requireStaff();
     if (!signatureDataUrl.startsWith("data:image/png;base64,")) {
       return { success: false, error: "รูปแบบลายเซ็นไม่ถูกต้อง" };
     }

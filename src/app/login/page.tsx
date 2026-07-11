@@ -78,10 +78,12 @@ export default function LoginPage() {
   /** ส่งลิงก์รีเซ็ตรหัสทางอีเมล */
   const doReset = async (em: string): Promise<{ ok: boolean; error?: string }> => {
     const supabase = createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(em, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
-    });
-    if (error) return { ok: false, error: error.message };
+    // ส่งลิงก์รีเซ็ต แต่ไม่เปิดเผยว่าอีเมลมีอยู่จริงหรือไม่ (กัน account enumeration) — คืน ok เสมอ
+    try {
+      await supabase.auth.resetPasswordForEmail(em, {
+        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      });
+    } catch { /* swallow */ }
     return { ok: true };
   };
 
@@ -96,9 +98,8 @@ export default function LoginPage() {
   const handleForgot = async () => {
     setError(""); setNotice("");
     if (!email.trim()) { setError("กรอกอีเมลก่อน แล้วกด “ลืมรหัสผ่าน?”"); return; }
-    const res = await doReset(email.trim());
-    if (res.ok) setNotice(`ส่งลิงก์รีเซ็ตไปที่ ${email.trim()} แล้ว — เช็คอีเมล (รวมสแปม)`);
-    else setError(res.error ?? "ส่งลิงก์ไม่สำเร็จ");
+    await doReset(email.trim());
+    setNotice("ถ้าอีเมลนี้มีอยู่ในระบบ จะได้รับลิงก์รีเซ็ตรหัส — เช็คอีเมล (รวมสแปม)");
   };
 
   if (mode === "terminal") {

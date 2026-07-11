@@ -161,13 +161,11 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
     setBusy(true); push(d("&gt; กำลังส่งลิงก์รีเซ็ต …"));
     const res = await onReset(em);
     setBusy(false); setEmailVal("");
-    if (res.ok) {
-      push(g("&gt; ส่งลิงก์รีเซ็ตไปที่ " + esc(em) + " แล้ว — เช็คกล่องจดหมาย (รวมสแปม)"));
-      push(d("&gt; คลิกลิงก์ในอีเมลเพื่อตั้งรหัสใหม่ · กด ESC เพื่อกลับไปฟอร์มปกติ"));
-      setPhase("sent");
-    } else {
-      push(r("&gt; " + esc(res.error || "ส่งลิงก์ไม่สำเร็จ") + " — ลองใหม่")); setPhase("reset");
-    }
+    // คืน ok เสมอ (กัน account enumeration) — ข้อความไม่ยืนยันว่าอีเมลมีจริง
+    void res;
+    push(g("&gt; ถ้าอีเมลนี้มีอยู่ในระบบ จะได้รับลิงก์รีเซ็ตรหัส — เช็คกล่องจดหมาย (รวมสแปม)"));
+    push(d("&gt; คลิกลิงก์ในอีเมลเพื่อตั้งรหัสใหม่ · กด ESC เพื่อกลับไปฟอร์มปกติ"));
+    setPhase("sent");
   };
 
   const onInputKey = (e: React.KeyboardEvent) => {
