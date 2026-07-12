@@ -22,6 +22,8 @@ export interface TerminalLoginProps {
   onFallback: () => void;
   reduced?: boolean;
   emailDomain?: string;
+  /** ทำพื้นหลัง .tl-root โปร่งใส + ซ่อน glow ในตัว — ให้ HUD ด้านหลัง (InventoryHud) โผล่รอบกรอบเทอร์มินัล */
+  rootTransparent?: boolean;
 }
 
 const MONO = "'IBM Plex Mono', ui-monospace, Menlo, monospace";
@@ -60,7 +62,7 @@ const BOOT_LINES = [
   g("&gt; SEMed IT พร้อมใช้งาน"),
 ];
 
-export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced = false, emailDomain = "semed.co.th" }: TerminalLoginProps) {
+export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced = false, emailDomain = "semed.co.th", rootTransparent = false }: TerminalLoginProps) {
   const [phase, setPhase] = useState<Phase>(reduced ? "login" : "idle");
   const [lines, setLines] = useState<Line[]>(reduced ? [{ html: w("SEMed IT — เข้าสู่ระบบ") }] : []);
   const [emailVal, setEmailVal] = useState("");
@@ -187,12 +189,16 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
   return (
     <div className="tl-root" role="dialog" aria-label="เข้าสู่ระบบ SEMed IT (เทอร์มินัล)"
       style={{ position: "fixed", inset: 0, zIndex: 60, overflow: "hidden", fontFamily: SANS,
-        background: "radial-gradient(ellipse 90% 70% at 50% 34%, #061710 0%, #04100a 48%, #020a06 100%)" }}>
+        background: rootTransparent ? "transparent" : "radial-gradient(ellipse 90% 70% at 50% 34%, #061710 0%, #04100a 48%, #020a06 100%)" }}>
       <style dangerouslySetInnerHTML={{ __html: STYLE }} />
 
-      {/* glows */}
-      <div style={{ position: "absolute", left: "-6%", top: "0%", width: 640, height: 640, borderRadius: "50%", background: "radial-gradient(circle,rgba(34,197,94,.3),transparent 62%)", filter: "blur(46px)", pointerEvents: "none", opacity: 0.6, animation: reduced ? undefined : "tlDrift 22s ease-in-out infinite" }} />
-      <div style={{ position: "absolute", right: "-8%", bottom: "-6%", width: 620, height: 620, borderRadius: "50%", background: "radial-gradient(circle,rgba(163,230,53,.2),transparent 60%)", filter: "blur(50px)", pointerEvents: "none", opacity: 0.5, animation: reduced ? undefined : "tlDrift2 26s ease-in-out infinite" }} />
+      {/* glows — ซ่อนเมื่อมี HUD ด้านหลัง (กัน ambient ซ้อนสองชั้น) */}
+      {!rootTransparent && (
+        <>
+          <div style={{ position: "absolute", left: "-6%", top: "0%", width: 640, height: 640, borderRadius: "50%", background: "radial-gradient(circle,rgba(34,197,94,.3),transparent 62%)", filter: "blur(46px)", pointerEvents: "none", opacity: 0.6, animation: reduced ? undefined : "tlDrift 22s ease-in-out infinite" }} />
+          <div style={{ position: "absolute", right: "-8%", bottom: "-6%", width: 620, height: 620, borderRadius: "50%", background: "radial-gradient(circle,rgba(163,230,53,.2),transparent 60%)", filter: "blur(50px)", pointerEvents: "none", opacity: 0.5, animation: reduced ? undefined : "tlDrift2 26s ease-in-out infinite" }} />
+        </>
+      )}
 
       {/* terminal window */}
       <div onClick={() => { if (phase === "idle") boot(); else inputRef.current?.focus(); }}
