@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap, getOperator } from "./_session";
 import { logAudit } from "./audit";
+import { roomsForFloor, BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 
 type ActionResult = { success: boolean; error?: string; id?: number };
 
@@ -153,6 +154,32 @@ export async function createRoom(floorPlanId: number, r: RoomInput): Promise<Act
     await logAudit({ entity: "floorplan", entityId: floorPlanId, action: "update", byEmail: email, summary: `วาดห้อง "${r.label ?? "-"}"` });
     revalidatePath("/network/floorplan");
     return { success: true, id: row.id };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** นำเข้าผังห้องจากแบบเดิม (floor-config อาคาร 115) → สร้าง FloorRoom ใน DB (เฉพาะเมื่อยังว่าง) */
+export async function seedFloorRoomsFromConfig(floorPlanId: number, floorNo: number): Promise<ActionResult & { count?: number }> {
+  try {
+    await requireCap("network:write");
+    const { email } = await getOperator();
+    const existing = await prisma.floorRoom.count({ where: { floorPlanId } });
+    if (existing > 0) return { success: false, error: "ชั้นนี้มีห้องอยู่แล้ว" };
+    const src = roomsForFloor(floorNo);
+    if (!src.length) return { success: false, error: "ไม่มีผังต้นแบบของชั้นนี้" };
+    await prisma.floorRoom.createMany({
+      data: src.map((r, i) => ({
+        floorPlanId,
+        x: clamp01(r.x / BUILDING.w), y: clamp01(r.y / BUILDING.h),
+        w: clamp01(r.w / BUILDING.w), h: clamp01(r.h / BUILDING.h),
+        label: r.label || null, kind: r.kind || null, accent: r.accent || null,
+        sortOrder: i + 1,
+      })),
+    });
+    await logAudit({ entity: "floorplan", entityId: floorPlanId, action: "create", byEmail: email, summary: `นำเข้าผังจากแบบเดิม (${src.length} ห้อง)` });
+    revalidatePath("/network/floorplan");
+    return { success: true, count: src.length };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }

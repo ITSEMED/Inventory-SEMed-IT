@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Merge, Plus, Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,9 @@ import type { UserRole } from "@prisma/client";
 type AppUser = {
   id: number; email: string; firstName: string | null; lastName: string | null; jobTitle: string | null; phone: string | null;
   photoUrl: string | null; role: UserRole; isActive: boolean; createdAt: string;
+  employeeCode: string | null;
   ownedAssets: number | null; disbursed: number | null;
+  assets: { tag: string; type: string; model: string; serial: string }[];
 };
 export type EmpCard = {
   id: number; empId: string; name: string; code: string | null; email: string | null; phone: string | null;
@@ -43,10 +46,10 @@ function Tabs({ tabs, active, onChange }: { tabs: { k: string; l: string }[]; ac
 function userToPerson(u: AppUser): Person {
   const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || u.email.split("@")[0];
   return {
-    id: u.id, code: u.email.split("@")[0], name,
+    id: u.id, code: u.employeeCode ?? u.email.split("@")[0], employeeCode: u.employeeCode, name,
     subtitle: u.jobTitle || roleLabel(u.role), role: u.jobTitle ?? "", dept: "", departmentId: null,
     email: u.email, phone: u.phone ?? "", permLabel: roleLabel(u.role), isAdmin: u.role === "admin", isActive: u.isActive,
-    deviceCount: u.ownedAssets ?? 0, disbursed: u.disbursed, photoUrl: u.photoUrl, assets: [],
+    deviceCount: u.ownedAssets ?? 0, disbursed: u.disbursed, photoUrl: u.photoUrl, assets: u.assets,
     userRole: u.role, firstName: u.firstName, lastName: u.lastName,
   };
 }
@@ -182,12 +185,40 @@ export function SettingsClient({ role, users, employees, departments }: {
 
   return (
     <div className="space-y-4">
-      <Tabs active={tab} onChange={setTab} tabs={[{ k: "users", l: "ผู้ใช้งาน" }, { k: "emp", l: "พนักงาน" }, { k: "dept", l: "แผนก" }]} />
+      <Tabs active={tab} onChange={setTab} tabs={[{ k: "users", l: "ผู้ใช้งาน" }, { k: "emp", l: "พนักงาน" }, { k: "dept", l: "แผนก" }, ...(isAdmin ? [{ k: "system", l: "ระบบ" }] : [])]} />
       {tab === "users" && (isAdmin
         ? <PeopleDirectory kind="user" people={users.map(userToPerson)} departments={deptOpts} />
         : <p className="p-4 text-sm text-muted-foreground">เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการผู้ใช้ได้</p>)}
       {tab === "emp" && <PeopleDirectory kind="employee" people={employees.map(empToPerson)} departments={deptOpts} />}
       {tab === "dept" && <MergeTab items={departments} />}
+      {tab === "system" && isAdmin && <SystemTab />}
+    </div>
+  );
+}
+
+const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof ShieldCheck }[] = [
+  { href: "/settings/permissions", label: "สิทธิ์การใช้งาน", desc: "กำหนดว่าแต่ละบทบาททำอะไรได้", icon: ShieldCheck },
+  { href: "/settings/trash", label: "ถังขยะ (กู้คืน)", desc: "กู้คืนพนักงาน/แผนก/ซอฟต์แวร์ที่ลบ", icon: Trash2 },
+  { href: "/settings/backup", label: "สำรองข้อมูล", desc: "สำรอง/กู้คืนฐานข้อมูล + Discord", icon: DatabaseBackup },
+  { href: "/settings/sites", label: "พิกัด GPS สาขา", desc: "ตำแหน่งอาคารบนแผนที่", icon: MapPin },
+  { href: "/sessions", label: "การจัดการเซสชัน", desc: "ดู/เตะเซสชันผู้ใช้", icon: MonitorSmartphone },
+  { href: "/logs", label: "บันทึกการใช้งาน (Log)", desc: "ประวัติการกระทำทั้งระบบ", icon: ScrollText },
+];
+
+function SystemTab() {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {SYSTEM_LINKS.map((l) => (
+        <Link key={l.href} href={l.href} className="group flex items-start gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/40">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-primary/10 text-primary">
+            <l.icon className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground group-hover:text-primary">{l.label}</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">{l.desc}</p>
+          </div>
+        </Link>
+      ))}
     </div>
   );
 }

@@ -74,6 +74,7 @@ export class CampusScene {
   private flatGround?: THREE.Mesh;
   private d1?: THREE.DirectionalLight;
   private quality: QualityTier = "balanced";
+  private labelScale = 1;  // ขนาดตัวอักษรชื่อห้อง (ผู้ใช้ปรับได้)
   private autoQuality = true;
   private _lastT = 0;
   private _frameEMA = 16;
@@ -323,14 +324,18 @@ export class CampusScene {
     ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
     const drawLine = (t: string, y: number, fill: string, font: string) => {
       ctx.font = font;
-      if (!box) { ctx.lineWidth = 4; ctx.strokeStyle = "rgba(2,14,8,0.92)"; ctx.strokeText(t, cw / 2, y); } // halo อ่านออกบนพื้นเข้ม
+      if (!box) { ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(2,14,8,0.7)"; ctx.strokeText(t, cw / 2, y); } // halo บางลง อ่านคมขึ้น
       ctx.fillStyle = fill; ctx.fillText(t, cw / 2, y);
     };
     drawLine(text, pad, color, `700 ${fs}px 'Chakra Petch', sans-serif`);
     if (opts.sub) drawLine(opts.sub, pad + fs + 6, "#86efac", `500 ${subFs}px monospace`);
     const tex = new THREE.CanvasTexture(canvas); tex.anisotropy = 4; (opts.persist ? this._persistTex : this.floorLabelTex).push(tex);
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false })); spr.renderOrder = 20;
-    const worldH = 1.35 * (opts.scale ?? 1); spr.scale.set(worldH * (cw / ch), worldH, 1);
+    const worldH = 1.35 * (opts.scale ?? 1); const bw = worldH * (cw / ch);
+    // room labels (box:false) ปรับขนาดตามที่ผู้ใช้เลือก · building labels (box) คงเดิม
+    const sc = box ? 1 : this.labelScale;
+    spr.userData.baseW = bw; spr.userData.baseH = worldH;
+    spr.scale.set(bw * sc, worldH * sc, 1);
     return spr;
   }
   private drawGlyph(x: CanvasRenderingContext2D, type: DeviceType) {
@@ -395,8 +400,8 @@ export class CampusScene {
       rooms.forEach((r) => {
         if (r.kind === "label") return;
         const corners = ([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h], [r.x, r.y]] as [number, number][]).map(([nx, nz]) => { const p = toXZ(nx, nz); return new THREE.Vector3(p.x, oy, p.z); });
-        const col = r.accent ? new THREE.Color(r.accent) : new THREE.Color(0x2f9e6a);
-        layer.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(corners), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: r.accent ? 0.7 : 0.42 })));
+        const col = r.accent ? new THREE.Color(r.accent) : new THREE.Color(0x4ade80);
+        layer.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(corners), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: r.accent ? 0.9 : 0.72 })));
         const c = toXZ(r.x + r.w / 2, r.y + r.h / 2);
         const rl = this.makeTextSprite(r.label, { color: r.accent ?? "#bfe8cf", scale: 0.5, box: false }); rl.position.set(c.x, oy + 0.25, c.z); rl.renderOrder = 18; rl.userData = { floorId: fid };
         layer.add(rl); this.roomLabels.push(rl);
@@ -421,6 +426,16 @@ export class CampusScene {
   toggleStatus(k: string) { this.setState({ statuses: { ...this.state.statuses, [k]: !this.state.statuses[k] } }); }
   toggleShowPaths() { this.setState({ showPaths: !this.state.showPaths }); }
   toggleLabels() { this.setState({ showLabels: !this.state.showLabels }); }
+  /** ปรับขนาดชื่อห้อง (live — ไม่ rebuild) */
+  setLabelScale(v: number) {
+    this.labelScale = v;
+    for (const s of this.roomLabels) {
+      const bw = (s.userData.baseW as number) ?? s.scale.x;
+      const bh = (s.userData.baseH as number) ?? s.scale.y;
+      s.scale.set(bw * v, bh * v, 1);
+    }
+  }
+  getLabelScale() { return this.labelScale; }
 
   // ── raycast interaction ──
   private ndc(e: MouseEvent) { const r = this.renderer.domElement.getBoundingClientRect(); this.mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1; this.mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1; }

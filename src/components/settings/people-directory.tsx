@@ -97,13 +97,16 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
   const deptNames = useMemo(() => Array.from(new Set(people.map((p) => p.dept).filter(Boolean))), [people]);
   const total = people.length;
   const online = people.filter((m) => m.isActive).length;
+  const [suspOnly, setSuspOnly] = useState(false);
+  const suspCount = useMemo(() => (kind === "employee" ? people.filter(isSuspicious).length : 0), [people, kind]);
 
   const q = query.trim().toLowerCase();
   const team = people
     .filter((m) => dept === "ทั้งหมด" || m.dept === dept)
     .filter((m) => status === "all" || (status === "on") === m.isActive)
+    .filter((m) => !suspOnly || isSuspicious(m))
     .filter((m) => !q || [m.name, m.code, m.role, m.dept, m.email].some((f) => (f ?? "").toLowerCase().includes(q)));
-  const filtering = q !== "" || dept !== "ทั้งหมด" || status !== "all";
+  const filtering = q !== "" || dept !== "ทั้งหมด" || status !== "all" || suspOnly;
 
   const openMember = openId != null ? people.find((m) => m.id === openId) ?? null : null;
 
@@ -154,11 +157,19 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
             return <button key={name} onClick={() => setDept(name)} style={{ padding: "8px 15px", borderRadius: 10, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${active ? ACCENT : "rgba(255,255,255,.08)"}`, background: active ? ACCENT : "#0c1610", color: active ? "#04140a" : "#a7bcae" }}>{name}</button>;
           })}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 5, padding: 4, background: "#0c1610", border: "1px solid rgba(255,255,255,.06)", borderRadius: 11 }}>
-          {([["all", "ทั้งหมด"], ["on", "ใช้งาน"], ["off", "ปิด"]] as const).map(([k, label]) => {
-            const active = status === k;
-            return <button key={k} onClick={() => setStatus(k)} style={{ padding: "7px 13px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", fontFamily: "inherit", background: active ? ACCENT : "transparent", color: active ? "#04140a" : "#a7bcae" }}>{label}</button>;
-          })}
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {kind === "employee" && suspCount > 0 && (
+            <button onClick={() => setSuspOnly((v) => !v)} title="แสดงเฉพาะแถวที่อาจเป็นอุปกรณ์ใส่ผิด (รหัสคล้าย asset id / ไม่มีอีเมล+แผนก)"
+              style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 13px", borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${suspOnly ? "rgba(217,160,60,.7)" : "rgba(217,160,60,.35)"}`, background: suspOnly ? "rgba(180,120,20,.3)" : "#0c1610", color: "#f0d9a8" }}>
+              ⚠ น่าสงสัย <span style={{ padding: "1px 6px", borderRadius: 999, background: "rgba(217,160,60,.25)", fontSize: 10.5 }}>{suspCount}</span>
+            </button>
+          )}
+          <div style={{ display: "flex", alignItems: "center", gap: 5, padding: 4, background: "#0c1610", border: "1px solid rgba(255,255,255,.06)", borderRadius: 11 }}>
+            {([["all", "ทั้งหมด"], ["on", "ใช้งาน"], ["off", "ปิด"]] as const).map(([k, label]) => {
+              const active = status === k;
+              return <button key={k} onClick={() => setStatus(k)} style={{ padding: "7px 13px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", fontFamily: "inherit", background: active ? ACCENT : "transparent", color: active ? "#04140a" : "#a7bcae" }}>{label}</button>;
+            })}
+          </div>
         </div>
       </div>
       <p style={{ margin: "0 0 20px", fontSize: 12, color: "#6f8478" }}>แสดง <span style={{ color: "#a7bcae", fontWeight: 600 }}>{team.length}</span> จาก <span style={{ color: "#a7bcae", fontWeight: 600 }}>{total}</span> คน</p>
@@ -167,7 +178,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
       {team.length > 0 ? (
         <div style={{ display: "grid", gap: 22, gridTemplateColumns: "repeat(auto-fill,minmax(290px,1fr))" }}>
           {team.map((m) => (
-            <PersonCard key={m.id} m={m} kind={kind} onOpen={() => { setOpenId(m.id); setEditMode(false); }} onEdit={() => { setOpenId(m.id); setEditMode(true); }} onRemove={() => requestRemove(m)} />
+            <PersonCard key={m.id} m={m} kind={kind} onOpen={() => { setOpenId(m.id); setEditMode(false); }} onEdit={() => { setOpenId(m.id); setEditMode(true); }} onRemove={() => requestRemove(m)} onToggle={() => toggleActive(m)} />
           ))}
         </div>
       ) : (
@@ -177,7 +188,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
           </div>
           <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: "#e6efe9" }}>{total > 0 && filtering ? "ไม่พบรายชื่อที่ตรงกับเงื่อนไข" : "ยังไม่มีรายชื่อในระบบ"}</h3>
           <p style={{ margin: "8px 0 20px", fontSize: 13, color: "#89a094", maxWidth: 340 }}>{total > 0 && filtering ? "ลองล้างตัวกรองหรือแก้คำค้นหา" : "เริ่มด้วยการเพิ่มรายชื่อคนแรก"}</p>
-          <button onClick={() => (filtering ? (setQuery(""), setDept("ทั้งหมด"), setStatus("all")) : setAddOpen(true))} style={{ height: 42, padding: "0 20px", background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(35,197,82,.6)" }}>{total > 0 && filtering ? "ล้างตัวกรอง" : "+ เพิ่มรายชื่อ"}</button>
+          <button onClick={() => (filtering ? (setQuery(""), setDept("ทั้งหมด"), setStatus("all"), setSuspOnly(false)) : setAddOpen(true))} style={{ height: 42, padding: "0 20px", background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(35,197,82,.6)" }}>{total > 0 && filtering ? "ล้างตัวกรอง" : "+ เพิ่มรายชื่อ"}</button>
         </div>
       )}
 
@@ -219,21 +230,34 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
 }
 
 /* ------------------------- Card --------------------------- */
-function PersonCard({ m, kind, onOpen, onEdit, onRemove }: { m: Person; kind: "employee" | "user"; onOpen: () => void; onEdit: () => void; onRemove: () => void }) {
+/** แถวที่น่าจะเป็นอุปกรณ์ใส่ผิดช่องพนักงาน: รหัสเป็นตัวเลขล้วน 6-8 หลัก (คล้าย asset id) หรือ ไม่มีอีเมล+ไม่มีแผนก */
+function isSuspicious(m: Person): boolean {
+  const codeLikeAsset = /^\d{6,8}$/.test((m.employeeCode ?? "").trim());
+  const noContactNoDept = !m.email && !m.dept;
+  return codeLikeAsset || noContactNoDept;
+}
+
+function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person; kind: "employee" | "user"; onOpen: () => void; onEdit: () => void; onRemove: () => void; onToggle: () => void }) {
   const s = statusStyle(m.isActive);
   const hasDv = m.deviceCount > 0;
+  const susp = kind === "employee" && isSuspicious(m);
   return (
     <div className="empcard" onClick={onOpen} title="คลิกเพื่อดูโปรไฟล์เต็ม" style={{ position: "relative", height: 472, background: "#0e1712", border: "1px solid rgba(255,255,255,.06)", borderRadius: 22, overflow: "hidden", boxShadow: "0 20px 46px -28px rgba(0,0,0,.8)", cursor: "pointer", ["--accent" as string]: ACCENT }}>
       <Photo photo={m.photoUrl} name={m.name} fit="cover" />
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 26%,rgba(14,23,18,.4) 50%,rgba(14,23,18,.9) 74%,#0e1712 96%)" }} />
-      <div style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${s.border}`, borderRadius: 999, pointerEvents: "none" }}>
+      <button type="button" title={m.isActive ? "คลิกเพื่อปิดใช้งาน" : "คลิกเพื่อเปิดใช้งาน"} onClick={(e) => { e.stopPropagation(); onToggle(); }} style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${s.border}`, borderRadius: 999, cursor: "pointer", fontFamily: "inherit" }}>
         <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.dot, animation: s.anim ? "pulseDot 2s infinite" : undefined }} />
         <span style={{ fontSize: 10, fontWeight: 600, color: s.text }}>{s.label}</span>
-      </div>
+      </button>
       <div style={{ position: "absolute", top: 12, right: 12, display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${m.isAdmin ? "rgba(35,197,82,.35)" : "rgba(255,255,255,.1)"}`, borderRadius: 999, fontSize: 10, fontWeight: 600, color: m.isAdmin ? "#8fe6a9" : "#cdddd3", pointerEvents: "none" }}>
         <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
         {m.permLabel}
       </div>
+      {susp && (
+        <div title="อาจเป็นอุปกรณ์ที่ใส่ผิดช่องพนักงาน — ตรวจสอบและย้าย/ลบ" style={{ position: "absolute", top: 44, right: 12, display: "flex", alignItems: "center", gap: 4, padding: "4px 9px", background: "rgba(180,120,20,.35)", backdropFilter: "blur(8px)", border: "1px solid rgba(217,160,60,.5)", borderRadius: 999, fontSize: 9.5, fontWeight: 700, color: "#f0d9a8", pointerEvents: "none" }}>
+          ⚠ น่าสงสัย
+        </div>
+      )}
 
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "0 18px 18px", pointerEvents: "none" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
@@ -375,7 +399,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
         {!editMode ? (
           <>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 22 }}>
-              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#6f8478" }}>{kind === "employee" ? "รหัสพนักงาน" : "บัญชี"}</p><p style={{ margin: "5px 0 0", font: "600 13px 'IBM Plex Mono',monospace", color: "#dbe8df" }}>{m.code}</p></div>
+              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#6f8478" }}>{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</p><p style={{ margin: "5px 0 0", font: "600 13px 'IBM Plex Mono',monospace", color: "#dbe8df" }}>{m.code}</p></div>
               <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#6f8478" }}>เบอร์โทร</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#dbe8df" }}>{m.phone || "-"}</p></div>
               <div style={{ ...CARD, gridColumn: "1 / -1" }}><p style={{ margin: 0, fontSize: 10.5, color: "#6f8478" }}>อีเมล</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#dbe8df" }}>{m.email || "-"}</p></div>
             </div>

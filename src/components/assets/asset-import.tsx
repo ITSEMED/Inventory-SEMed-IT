@@ -6,10 +6,34 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { UploadCloud, Loader2, CheckCircle2, AlertTriangle, FileSpreadsheet } from "lucide-react";
+import { UploadCloud, Loader2, CheckCircle2, AlertTriangle, FileSpreadsheet, Download } from "lucide-react";
 import { importAssets, type ImportAssetRow } from "@/lib/actions/import-assets";
 
 type Cat = { code: string; nameTh: string };
+
+// แถวตัวอย่างสำหรับ template (หัวคอลัมน์ = คีย์ ตรงกับ FIELD_ALIASES)
+async function downloadTemplate() {
+  const XLSX = await import("xlsx");
+  const example = {
+    "รหัสอุปกรณ์": "13000001",
+    "หมวด": "PC",
+    "ชื่ออุปกรณ์": "คอมพิวเตอร์ตัวอย่าง",
+    "ยี่ห้อ": "DELL",
+    "รุ่น": "OptiPlex 5000",
+    "Serial": "SN-EXAMPLE-001",
+    "แผนก": "สารสนเทศ",
+    "ที่ตั้ง": "อาคาร 111 ชั้น 1",
+    "ผู้ขาย": "ร้านตัวอย่าง",
+    "วันที่รับเข้า": "2025-01-15",
+    "วันหมดประกัน": "2028-01-15",
+    "ราคา": 25000,
+    "สถานะ": "spare",
+  };
+  const ws = XLSX.utils.json_to_sheet([example]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "assets");
+  XLSX.writeFile(wb, "asset-import-template.xlsx");
+}
 
 // alias หัวคอลัมน์ → field
 const FIELD_ALIASES: Record<keyof ImportAssetRow, string[]> = {
@@ -120,6 +144,9 @@ export function AssetImport({ categories }: { categories: Cat[] }) {
             <UploadCloud className="h-4 w-4" /> เลือกไฟล์ Excel/CSV
             <input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={onFile} />
           </label>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => downloadTemplate().catch(() => toast.error("โหลด template ไม่สำเร็จ"))}>
+            <Download className="h-3.5 w-3.5" /> ดาวน์โหลด template
+          </Button>
           {fileName && <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><FileSpreadsheet className="h-3.5 w-3.5" /> {fileName} · {rows.length} แถว</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

@@ -33,53 +33,70 @@ const ALL_MODULES: { key: ModuleKey; title: string }[] = [
 ];
 
 const STORAGE_KEY = "alerts:hidden";
+const WIDE_KEY = "alerts:wide";
 
-function Section({ icon: Icon, title, items, color, empty }: { icon: typeof ShieldAlert; title: string; items: AlertItem[]; color: string; empty: string }) {
+function Section({ icon: Icon, title, items, color }: { icon: typeof ShieldAlert; title: string; items: AlertItem[]; color: string }) {
   return (
     <Card className="p-5">
       <h2 className="mb-3 flex items-center gap-2 font-manrope text-sm font-semibold">
         <Icon className={`h-4 w-4 ${color}`} /> {title} <Badge variant="secondary">{items.length}</Badge>
       </h2>
-      {items.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{empty}</p>
-      ) : (
-        <div className="divide-y divide-border">
-          {items.map((it, i) => (
-            <Link key={i} href={it.href} className="flex items-center justify-between py-2 hover:bg-foreground/[0.02]">
-              <span className="text-xs text-foreground">{it.name}</span>
-              <span className={`shrink-0 text-[11px] ${it.days != null && it.days <= 30 ? "text-amber-500" : "text-muted-foreground"}`}>{it.sub}</span>
-            </Link>
-          ))}
-        </div>
-      )}
+      <div className="divide-y divide-border">
+        {items.map((it, i) => (
+          <Link key={i} href={it.href} className="flex items-center justify-between py-2 hover:bg-foreground/[0.02]">
+            <span className="text-xs text-foreground">{it.name}</span>
+            <span className={`shrink-0 text-[11px] ${it.days != null && it.days <= 30 ? "text-amber-500" : "text-muted-foreground"}`}>{it.sub}</span>
+          </Link>
+        ))}
+      </div>
     </Card>
   );
 }
 
 export function AlertsBoard({ data }: { data: AlertsData }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [wide, setWide] = useState<Set<string>>(new Set());
   const [customizing, setCustomizing] = useState(false);
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) setHidden(new Set(JSON.parse(raw) as string[]));
+      const rw = localStorage.getItem(WIDE_KEY);
+      if (rw) setWide(new Set(JSON.parse(rw) as string[]));
     } catch {}
   }, []);
 
   function toggle(key: ModuleKey) {
     setHidden((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      if (next.has(key)) next.delete(key); else next.add(key);
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify([...next])); } catch {}
+      return next;
+    });
+  }
+  function toggleWide(key: ListKey) {
+    setWide((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      try { localStorage.setItem(WIDE_KEY, JSON.stringify([...next])); } catch {}
       return next;
     });
   }
 
   const visibleLists = LIST_MODULES.filter((m) => !hidden.has(m.key));
+  const nonEmpty = visibleLists.filter((m) => data[m.key].length > 0);
+  const emptyOnes = visibleLists.filter((m) => data[m.key].length === 0);
   const pmVisible = !hidden.has("pm");
+  const pmHasWork = pmVisible && data.notInspected > 0;
   const hiddenCount = ALL_MODULES.filter((m) => hidden.has(m.key)).length;
+
+  // แถบ "ปกติ" รวมหมวดที่ว่าง + PM ที่ครบแล้ว (ไม่กินพื้นที่เป็นการ์ดใหญ่)
+  const clearNames = [
+    ...emptyOnes.map((m) => m.title.replace(/\s*\(.*\)/, "")),
+    ...(pmVisible && data.notInspected === 0 ? ["ตรวจ PM ปีนี้"] : []),
+  ];
+  const nothingVisible = nonEmpty.length === 0 && !pmHasWork && clearNames.length === 0;
 
   return (
     <div className="space-y-5">
@@ -98,42 +115,54 @@ export function AlertsBoard({ data }: { data: AlertsData }) {
 
       {customizing && (
         <Card className="p-4">
-          <p className="mb-3 text-xs font-semibold text-foreground">เลือกการ์ดที่ต้องการแสดง</p>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <p className="mb-3 text-xs font-semibold text-foreground">เลือกการ์ดที่แสดง · ติ๊ก “กว้าง” เพื่อขยายเต็มแถว</p>
+          <div className="grid gap-2 sm:grid-cols-2">
             {ALL_MODULES.map((m) => (
-              <label key={m.key} className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border p-2.5 text-xs hover:bg-foreground/[0.02]">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-[hsl(var(--primary))]"
-                  checked={!hidden.has(m.key)}
-                  onChange={() => toggle(m.key)}
-                />
-                <span className="truncate text-foreground">{m.title}</span>
-              </label>
+              <div key={m.key} className="flex items-center gap-2.5 rounded-lg border border-border p-2.5 text-xs">
+                <label className="flex flex-1 cursor-pointer items-center gap-2.5 truncate">
+                  <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={!hidden.has(m.key)} onChange={() => toggle(m.key)} />
+                  <span className="truncate text-foreground">{m.title}</span>
+                </label>
+                {m.key !== "pm" && (
+                  <label className={`flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] ${wide.has(m.key) ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}>
+                    <input type="checkbox" className="h-3 w-3 accent-[hsl(var(--primary))]" checked={wide.has(m.key)} onChange={() => toggleWide(m.key as ListKey)} disabled={hidden.has(m.key)} />
+                    กว้าง
+                  </label>
+                )}
+              </div>
             ))}
           </div>
         </Card>
       )}
 
-      {/* modules */}
-      {visibleLists.length === 0 && !pmVisible ? (
-        <Card className="p-8 text-center text-xs text-muted-foreground">
-          ไม่มีการ์ดที่แสดง — กด “ปรับแต่ง” เพื่อเปิดการ์ดที่ต้องการ
-        </Card>
+      {nothingVisible ? (
+        <Card className="p-8 text-center text-xs text-muted-foreground">ไม่มีการแจ้งเตือน — ทุกอย่างปกติ ✓</Card>
       ) : (
         <>
-          <div className="grid gap-5 lg:grid-cols-2">
-            {visibleLists.map((m) => (
-              <Section key={m.key} icon={m.icon} title={m.title} items={data[m.key]} color={m.color} empty={m.empty} />
-            ))}
-          </div>
-          {pmVisible && (
+          {nonEmpty.length > 0 && (
+            <div className="grid gap-5 lg:grid-cols-2">
+              {nonEmpty.map((m) => (
+                <div key={m.key} className={wide.has(m.key) ? "lg:col-span-2" : ""}>
+                  <Section icon={m.icon} title={m.title} items={data[m.key]} color={m.color} />
+                </div>
+              ))}
+            </div>
+          )}
+          {pmHasWork && (
             <Card className="flex items-center justify-between p-5">
               <div className="flex items-center gap-2">
                 <ClipboardCheck className="h-4 w-4 text-emerald-500" />
                 <span className="text-sm text-foreground">ยังไม่ตรวจ PM ปีนี้</span>
               </div>
               <Link href="/pm" className="text-xs text-primary hover:underline">{data.notInspected} เครื่อง — ไปหน้าตรวจ PM →</Link>
+            </Card>
+          )}
+          {clearNames.length > 0 && (
+            <Card className="flex flex-wrap items-center gap-x-2 gap-y-1 p-3.5 text-[11px] text-muted-foreground">
+              <span className="font-medium text-emerald-500">✓ ปกติ:</span>
+              {clearNames.map((n, i) => (
+                <span key={i}>{n}{i < clearNames.length - 1 ? " ·" : ""}</span>
+              ))}
             </Card>
           )}
         </>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   createFloor, updateFloor, deleteFloor,
-  createRoom, updateRoom, deleteRoom, updateBuildingShape, createBuilding,
+  createRoom, updateRoom, deleteRoom, updateBuildingShape, createBuilding, seedFloorRoomsFromConfig,
 } from "@/lib/actions/floorplan";
 import { ROOM_ACCENT } from "./floor-config";
 import { SHAPES } from "@/components/network/campus-3d/building-presets";
@@ -233,7 +233,15 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
 
         {/* Center: canvas */}
         <div className="flex min-h-0 flex-1 flex-col p-4">
-          <p className="mb-2 flex items-center gap-1.5 text-[11px] text-slate-400"><MousePointer2 className="h-3.5 w-3.5" /> ลากเมาส์บนพื้นที่เพื่อวาดห้อง · คลิกห้องเพื่อเลือก/แก้ไข</p>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <p className="flex items-center gap-1.5 text-[11px] text-slate-400"><MousePointer2 className="h-3.5 w-3.5" /> ลากเมาส์บนพื้นที่เพื่อวาดห้อง · คลิกห้องเพื่อเลือก/แก้ไข</p>
+            {floor && rooms.length === 0 && b?.code === "115" && (
+              <button onClick={() => run(() => seedFloorRoomsFromConfig(floor.id, floor.floorNo), "นำเข้าผังจากแบบเดิมแล้ว")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[11px] text-emerald-200 hover:bg-emerald-400/20">
+                <Plus className="h-3 w-3" /> นำเข้าผังจากแบบเดิม (2D)
+              </button>
+            )}
+          </div>
           {floor ? (
             <div className="mx-auto w-full max-w-3xl">
               {/* โต๊ะเขียนแบบ (blueprint table) */}

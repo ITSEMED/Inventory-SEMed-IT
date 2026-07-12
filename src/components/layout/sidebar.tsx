@@ -218,57 +218,13 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
       {/* Footer */}
       <div className="space-y-0.5 border-t border-border p-3">
         {(role === "admin" || role == null) && (
-          <>
-            <Link
-              href="/sessions"
-              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
-            >
-              <Users className="h-3.5 w-3.5" />
-              การจัดการเซสชัน
-            </Link>
-            <Link
-              href="/settings/backup"
-              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
-            >
-              <DatabaseBackup className="h-3.5 w-3.5" />
-              สำรองข้อมูล
-            </Link>
-            <Link
-              href="/settings/sites"
-              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
-            >
-              <MapPin className="h-3.5 w-3.5" />
-              พิกัด GPS สาขา
-            </Link>
-            <Link
-              href="/logs"
-              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
-            >
-              <History className="h-3.5 w-3.5" />
-              บันทึกการใช้งาน (Log)
-            </Link>
-            <Link
-              href="/settings/trash"
-              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              ถังขยะ (กู้คืน)
-            </Link>
-            <Link
-              href="/settings/permissions"
-              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              สิทธิ์การใช้งาน
-            </Link>
-            <Link
-              href="/settings"
-              className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              ตั้งค่า
-            </Link>
-          </>
+          <Link
+            href="/settings"
+            className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+          >
+            <Settings className="h-3.5 w-3.5" />
+            ตั้งค่า
+          </Link>
         )}
         {(role === "admin" || role === "staff") && (
           <Link

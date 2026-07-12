@@ -20,6 +20,23 @@ export async function listUsers() {
   return prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] });
 }
 
+/** ผูก AppUser กับ Employee (จับคู่อีเมลก่อน สร้างใหม่ถ้าไม่มี) + sync ข้อมูล → คืน employeeId
+ *  ทำให้ user ถือ/โอนอุปกรณ์ได้ผ่านระบบ Employee เดิม */
+async function ensureEmployeeLink(appUserId: number, d: { email: string; fullName: string | null; phone: string | null; jobTitle: string | null }): Promise<void> {
+  const cur = await prisma.appUser.findUnique({ where: { id: appUserId }, select: { employeeId: true } });
+  if (cur?.employeeId) {
+    await prisma.employee.update({ where: { id: cur.employeeId }, data: { fullName: d.fullName ?? d.email, phone: d.phone, jobTitle: d.jobTitle, deletedAt: null, isActive: true } }).catch(() => {});
+    return;
+  }
+  let emp = d.email ? await prisma.employee.findUnique({ where: { email: d.email } }) : null;
+  if (!emp) {
+    emp = await prisma.employee.create({ data: { fullName: d.fullName ?? d.email, email: d.email, phone: d.phone, jobTitle: d.jobTitle } });
+  } else if (emp.deletedAt) {
+    await prisma.employee.update({ where: { id: emp.id }, data: { deletedAt: null, isActive: true } });
+  }
+  await prisma.appUser.update({ where: { id: appUserId }, data: { employeeId: emp.id } });
+}
+
 /** สร้างผู้ใช้ใหม่ (Supabase auth + AppUser) */
 export async function createUser(input: { email: string; password: string; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role: UserRole }): Promise<ActionResult & { id?: number }> {
   try {
@@ -39,6 +56,7 @@ export async function createUser(input: { email: string; password: string; first
       create: { email, firstName, lastName, jobTitle, phone, fullName, role: input.role },
       update: { firstName, lastName, jobTitle, phone, fullName, role: input.role, isActive: true },
     });
+    await ensureEmployeeLink(row.id, { email, fullName, phone, jobTitle });
     await logAudit({ entity: "user", entityRef: email, action: "create", byEmail: op.email, summary: `เพิ่มผู้ใช้ (${input.role})` });
     revalidatePath("/settings");
     return { ok: true, id: row.id };
@@ -63,6 +81,7 @@ export async function updateUser(input: { id: number; firstName?: string; lastNa
         ...(input.role ? { role: input.role } : {}),
       },
     });
+    await ensureEmployeeLink(u.id, { email: u.email, fullName: u.fullName, phone: u.phone, jobTitle: u.jobTitle });
     await logAudit({ entity: "user", entityRef: u.email, action: "update", byEmail: op.email, summary: "แก้ไขข้อมูลผู้ใช้" });
     revalidatePath("/settings");
     return { ok: true };

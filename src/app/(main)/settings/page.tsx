@@ -32,21 +32,29 @@ export default async function SettingsPage() {
   ].filter((p): p is string => !!p);
   const signed = await getSignedUrls(photoPaths);
 
-  // ผูก AppUser → Employee ด้วย email (ไม่มี FK) เพื่อโชว์อุปกรณ์/การเบิกของแอดมิน
+  // ผูก AppUser → Employee ด้วย FK (employeeId) ก่อน แล้ว fallback email — โชว์รหัสพนักงาน/อุปกรณ์ของแอดมิน
+  const empById = new Map(employees.map((e) => [e.id, e]));
   const empByEmail = new Map(
     employees.filter((e) => e.email).map((e) => [e.email!.toLowerCase(), e])
   );
 
   const userCards = users.map((u) => {
-    const emp = empByEmail.get(u.email.toLowerCase());
+    const emp = (u.employeeId ? empById.get(u.employeeId) : undefined) ?? empByEmail.get(u.email.toLowerCase());
     return {
       id: u.id, email: u.email,
       firstName: u.firstName, lastName: u.lastName, jobTitle: u.jobTitle, phone: u.phone,
       photoUrl: u.photoPath ? signed[u.photoPath] ?? null : null,
       role: u.role, isActive: u.isActive,
       createdAt: u.createdAt.toISOString(),
+      employeeCode: emp?.employeeCode ?? null,
       ownedAssets: emp ? emp._count.assignedAssets : null,
       disbursed: emp ? emp._count.stockTransactions : null,
+      assets: emp ? emp.assignedAssets.map((a) => ({
+        tag: a.assetId,
+        type: a.category?.nameTh ?? "อุปกรณ์",
+        model: [a.brand, a.series].filter(Boolean).join(" ") || a.deviceName || a.assetId,
+        serial: a.serialNo ?? "-",
+      })) : [],
     };
   });
 

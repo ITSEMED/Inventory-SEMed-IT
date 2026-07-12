@@ -41,6 +41,7 @@ export default function Campus3DMap({
   const [hover, setHover] = useState<{ p: HoverPayload; x: number; y: number } | null>(null);
   const [qSetting, setQSetting] = useState<QualitySetting>("auto");
   const [qActive, setQActive] = useState<QualityTier>("balanced");
+  const [labelScale, setLabelScaleState] = useState(1);
 
   useEffect(() => {
     if (!hasWebGL()) { setOk(false); return; }
@@ -58,6 +59,8 @@ export default function Campus3DMap({
     });
     sceneRef.current = s;
     setSnap({ ...s.state });
+    const ls = Number(localStorage.getItem("campus3d_labelscale")) || 1;
+    setLabelScaleState(ls); s.setLabelScale(ls);
     const ro = new ResizeObserver(() => s.resize());
     ro.observe(cont);
     return () => { ro.disconnect(); s.dispose(); sceneRef.current = null; };
@@ -67,6 +70,13 @@ export default function Campus3DMap({
     setQSetting(v);
     try { localStorage.setItem(QKEY, v); } catch { /* ignore */ }
     sceneRef.current?.applySetting(v);
+  };
+
+  const changeLabelScale = (v: number) => {
+    const clamped = Math.round(Math.max(0.5, Math.min(2, v)) * 100) / 100;
+    setLabelScaleState(clamped);
+    try { localStorage.setItem("campus3d_labelscale", String(clamped)); } catch { /* ignore */ }
+    sceneRef.current?.setLabelScale(clamped);
   };
 
   if (ok === false) {
@@ -175,6 +185,12 @@ export default function Campus3DMap({
                     className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[9px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4ade80] ${ORB} ${snap.showLabels ? "border-[#4ade80]/50 bg-[#4ade80]/15 text-[#bbf7d0]" : "border-[#4ade80]/20 text-[#64748b] hover:text-[#bbf7d0]"}`}>
                     {snap.showLabels ? <Tags className="h-3 w-3" /> : <Tag className="h-3 w-3" />} ป้าย
                   </button>
+                  {snap.showLabels && (
+                    <div className="flex items-center gap-0.5 rounded border border-[#4ade80]/20 px-0.5" title="ขนาดตัวอักษรชื่อห้อง">
+                      <button onClick={() => changeLabelScale(labelScale - 0.15)} aria-label="ตัวอักษรเล็กลง" className="px-1.5 py-1 text-[9px] text-[#bbf7d0] hover:text-white">A−</button>
+                      <button onClick={() => changeLabelScale(labelScale + 0.15)} aria-label="ตัวอักษรใหญ่ขึ้น" className="px-1.5 py-1 text-[11px] font-bold text-[#bbf7d0] hover:text-white">A+</button>
+                    </div>
+                  )}
                   <button onClick={() => onEdit2D(curB.siteId, snap.floorId!)}
                     className={`inline-flex items-center gap-1 rounded border border-emerald-400/40 bg-emerald-400/10 px-2 py-1 text-[9px] text-emerald-200 hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${ORB}`}>
                     <Pencil className="h-3 w-3" /> แก้ไขแปลน 2D
