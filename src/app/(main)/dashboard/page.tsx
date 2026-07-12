@@ -11,7 +11,7 @@ import Link from "next/link";
 import { ShieldAlert, Wrench, ClipboardCheck, Boxes } from "lucide-react";
 
 async function getDashboardData() {
-  const [statusCounts, categoryCounts, warrantyAlerts, recentMovements] = await Promise.all([
+  const [statusCounts, categoryCounts, warrantyAlerts, recentMovements, categories] = await Promise.all([
     // นับตามสถานะ
     prisma.asset.groupBy({
       by: ["status"],
@@ -49,13 +49,15 @@ async function getDashboardData() {
       orderBy: { createdAt: "desc" },
       take: 6,
     }),
+
+    // หมวดหมู่ (ยิงพร้อมกันได้ ไม่ต้องรอ query อื่น)
+    prisma.assetCategory.findMany(),
   ]);
 
   const statusMap = Object.fromEntries(
     statusCounts.map((s) => [s.status, s._count.status])
   );
 
-  const categories = await prisma.assetCategory.findMany();
   const categoryMap = Object.fromEntries(categories.map((c) => [c.id, c]));
 
   const categoryData = categoryCounts.map((c) => ({

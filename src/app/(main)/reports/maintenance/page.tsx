@@ -5,7 +5,7 @@ import {
   MaintenanceRiskTable,
   type RiskRow,
 } from "@/components/reports/maintenance-risk-table";
-import { MaintenanceForecastChart } from "@/components/reports/maintenance-forecast-chart";
+import { MaintenanceForecastChart } from "@/components/reports/lazy-charts";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { getUsefulLife } from "@/lib/utils/depreciation";
 import {

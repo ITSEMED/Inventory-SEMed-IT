@@ -13,10 +13,17 @@ export default async function AlertsPage() {
         <AlertsBoard
           data={{
             warranty: a.warranty,
+            warrantyExpired: a.warrantyExpired,
             upsBattery: a.upsBattery,
             sim: a.sim,
             software: a.software,
             lowStock: a.lowStock,
+            outOfStock: a.outOfStock,
+            noOwner: a.noOwner,
+            overdueRepair: a.overdueRepair,
+            pendingRequests: a.pendingRequests,
+            pmOverdue: a.pmOverdue,
+            ispContract: a.ispContract,
             notInspected: a.notInspected,
           }}
         />

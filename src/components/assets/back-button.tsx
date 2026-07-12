@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
-export function BackButton({ fallback = "/dashboard" }: { fallback?: string }) {
+export function BackButton({ fallback = "/dashboard", label = "กลับ" }: { fallback?: string; label?: string }) {
   const router = useRouter();
   return (
     <button
@@ -14,7 +14,7 @@ export function BackButton({ fallback = "/dashboard" }: { fallback?: string }) {
       }}
       className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
     >
-      <ArrowLeft className="h-4 w-4" /> กลับ
+      <ArrowLeft className="h-4 w-4" /> {label}
     </button>
   );
 }

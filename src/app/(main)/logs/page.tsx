@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
+import { BackButton } from "@/components/assets/back-button";
 import { Card } from "@/components/ui/card";
 import { getOperator } from "@/lib/actions/_session";
 import { LogsView, type LogRow } from "@/components/logs/logs-view";
@@ -13,6 +14,7 @@ export default async function LogsPage() {
     return (
       <div className="flex flex-col">
         <TopBar title="บันทึกการใช้งาน (Log)" subtitle="ประวัติการกระทำทั้งหมดบนระบบ" />
+        <div className="px-6 pt-4"><BackButton fallback="/settings" label="กลับหน้าตั้งค่า" /></div>
         <div className="flex-1 p-6">
           <p className="text-sm text-muted-foreground">เฉพาะผู้ดูแลระบบเท่านั้นที่ดูบันทึกการใช้งานได้</p>
         </div>
@@ -38,6 +40,7 @@ export default async function LogsPage() {
   return (
     <div className="flex flex-col">
       <TopBar title="บันทึกการใช้งาน (Log)" subtitle={`ประวัติการกระทำทั้งหมดบนระบบ · ${rows.length} รายการล่าสุด`} />
+      <div className="px-6 pt-4"><BackButton fallback="/settings" label="กลับหน้าตั้งค่า" /></div>
       <div className="flex-1 space-y-5 p-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {stats.map((s) => (

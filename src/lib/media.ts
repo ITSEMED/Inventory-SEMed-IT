@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 
 /**
@@ -8,7 +9,8 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
  */
 const TTL = 60 * 60; // 1 hour
 
-export async function getSignedUrl(path: string | null | undefined): Promise<string | null> {
+// ครอบ cache() → เซ็น path เดียวกันซ้ำใน request เดียว (เช่น layout + welcome card) ยิงครั้งเดียว
+export const getSignedUrl = cache(async function getSignedUrl(path: string | null | undefined): Promise<string | null> {
   if (!path) return null;
   try {
     const admin = createAdminClient();
@@ -19,7 +21,7 @@ export async function getSignedUrl(path: string | null | undefined): Promise<str
     console.error("getSignedUrl failed:", (e as Error).message);
     return null;
   }
-}
+});
 
 /** Batch sign many paths → map of path → signed URL. */
 export async function getSignedUrls(paths: string[]): Promise<Record<string, string>> {

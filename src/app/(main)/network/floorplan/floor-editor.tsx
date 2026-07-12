@@ -7,7 +7,7 @@ import {
   createFloor, updateFloor, deleteFloor,
   createRoom, updateRoom, deleteRoom, updateBuildingShape, createBuilding, seedFloorRoomsFromConfig,
 } from "@/lib/actions/floorplan";
-import { ROOM_ACCENT } from "./floor-config";
+import { ROOM_ACCENT, roomsForFloor, BUILDING } from "./floor-config";
 import { SHAPES } from "@/components/network/campus-3d/building-presets";
 import type { BuildingDTO, RoomRow } from "./page";
 import { Plus, Trash2, Pencil, Check, Building2, Ruler, MousePointer2, X } from "lucide-react";
@@ -52,6 +52,15 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
   const [floorId, setFloorId] = useState<number | null>(b?.floors[0]?.id ?? null);
   const floor = b?.floors.find((f) => f.id === floorId) ?? b?.floors[0] ?? null;
   const rooms = floor?.roomsRaw ?? [];
+
+  // ผัง 2D ต้นแบบ (จาก floor-config) — โชว์เป็น preview จางๆ เมื่อชั้นยังว่าง เพื่อไม่ให้แคนวาสว่างเปล่า
+  const showPreview = !!floor && rooms.length === 0 && b?.code === "115";
+  const previewRooms = showPreview && floor
+    ? roomsForFloor(floor.floorNo).map((r) => ({
+        x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h,
+        label: r.label, color: (r.accent && ROOM_ACCENT[r.accent]) || "#4a708c",
+      }))
+    : [];
 
   const [selRoom, setSelRoom] = useState<number | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -235,12 +244,6 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
         <div className="flex min-h-0 flex-1 flex-col p-4">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <p className="flex items-center gap-1.5 text-[11px] text-slate-400"><MousePointer2 className="h-3.5 w-3.5" /> ลากเมาส์บนพื้นที่เพื่อวาดห้อง · คลิกห้องเพื่อเลือก/แก้ไข</p>
-            {floor && rooms.length === 0 && b?.code === "115" && (
-              <button onClick={() => run(() => seedFloorRoomsFromConfig(floor.id, floor.floorNo), "นำเข้าผังจากแบบเดิมแล้ว")}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[11px] text-emerald-200 hover:bg-emerald-400/20">
-                <Plus className="h-3 w-3" /> นำเข้าผังจากแบบเดิม (2D)
-              </button>
-            )}
           </div>
           {floor ? (
             <div className="mx-auto w-full max-w-3xl">
@@ -261,6 +264,29 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
                       </g>
                     ))}
                   </svg>
+                  {/* preview ผัง 2D ต้นแบบ (read-only จางๆ) เมื่อชั้นยังไม่มีห้อง */}
+                  {previewRooms.map((r, i) => (
+                    <div key={`pv-${i}`} aria-hidden="true"
+                      className="pointer-events-none absolute rounded-sm border border-dashed"
+                      style={{
+                        left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`,
+                        borderColor: `${r.color}66`, background: `${r.color}12`,
+                      }}>
+                      <span className="absolute inset-0 flex items-center justify-center px-1 text-[9px] font-medium leading-tight opacity-50" style={{ color: r.color }}>
+                        {r.label}
+                      </span>
+                    </div>
+                  ))}
+                  {showPreview && (
+                    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-[#050d18]/55 backdrop-blur-[1px]">
+                      <p className="text-xs font-medium text-cyan-100/90">ผังนี้มาจากแบบเดิม (2D) — นำเข้าเพื่อเริ่มแก้ไข</p>
+                      <button onClick={(e) => { e.stopPropagation(); if (floor) run(() => seedFloorRoomsFromConfig(floor.id, floor.floorNo), "นำเข้าผังจากแบบเดิมแล้ว"); }}
+                        disabled={pending}
+                        className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-400/15 px-4 py-2 text-xs font-semibold text-emerald-100 shadow-[0_0_20px_-6px_rgba(52,211,153,0.6)] hover:bg-emerald-400/25 disabled:opacity-50">
+                        <Plus className="h-3.5 w-3.5" /> นำเข้าแปลนนี้เพื่อแก้ไข
+                      </button>
+                    </div>
+                  )}
                   {rooms.map((r) => {
                     const c = colorOf(r);
                     const sel = r.id === selRoom;

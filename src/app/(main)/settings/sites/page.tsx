@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { TopBar } from "@/components/layout/topbar";
+import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
 import { SiteCoordsForm } from "./site-coords-form";
 
@@ -10,6 +11,7 @@ export default async function SettingsSitesPage() {
   return (
     <div className="flex flex-col">
       <TopBar title="จัดการสาขา/พิกัด GPS" subtitle="แก้ไขพิกัดที่ตั้งอาคารสำหรับแผนที่" />
+      <div className="px-6 pt-4"><BackButton fallback="/settings" label="กลับหน้าตั้งค่า" /></div>
       <div className="flex-1 p-6">
         <SiteCoordsForm
           sites={sites.map((s) => ({

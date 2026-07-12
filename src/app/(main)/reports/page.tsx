@@ -1,10 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
-import { BarReport } from "@/components/reports/report-charts";
+import { BarReport, BudgetForecastChart } from "@/components/reports/lazy-charts";
 import { PeriodReport, type PeriodEvent } from "@/components/reports/period-report";
 import { DepreciationSummary } from "@/components/reports/depreciation-summary";
-import { BudgetForecastChart } from "@/components/reports/budget-forecast-chart";
 import { AssetDepreciationTable, type DepreciationRow } from "@/components/reports/asset-depreciation-table";
 import { formatCurrency } from "@/lib/utils";
 import { calcNBV, getUsefulLife, forecastBudget } from "@/lib/utils/depreciation";

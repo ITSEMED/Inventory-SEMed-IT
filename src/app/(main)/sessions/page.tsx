@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { TopBar } from "@/components/layout/topbar";
+import { BackButton } from "@/components/assets/back-button";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { SessionsTable } from "./sessions-table";
@@ -51,6 +52,7 @@ export default async function SessionsPage() {
         title="การจัดการเซสชัน"
         subtitle="Session Management & Device Tracking"
       />
+      <div className="px-6 pt-4"><BackButton fallback="/settings" label="กลับหน้าตั้งค่า" /></div>
       <SessionsTable users={users} currentUserId={currentUser?.id ?? ""} />
     </div>
   );

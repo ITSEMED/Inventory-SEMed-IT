@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { UserRole } from "@prisma/client";
 import {
-  createEmployee, updateEmployee, deleteEmployee, setEmployeeActive, getEmployeeHistory,
+  createEmployee, updateEmployee, deleteEmployee, setEmployeeActive, getEmployeeHistory, mergeEmployees,
 } from "@/lib/actions/masterdata";
 import { createUser, updateUser, deleteUser, setUserActive, resetUserPassword } from "@/lib/actions/users";
 import { uploadEmployeePhoto, uploadUserPhoto } from "@/lib/actions/media";
@@ -93,6 +93,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
   const [editMode, setEditMode] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [pending, setPending] = useState<Person | null>(null); // delete-with-devices warning
+  const [mergeFrom, setMergeFrom] = useState<Person | null>(null); // รวมโปรไฟล์ซ้ำ (employee)
 
   const deptNames = useMemo(() => Array.from(new Set(people.map((p) => p.dept).filter(Boolean))), [people]);
   const total = people.length;
@@ -199,13 +200,17 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
           <div className="drawer-scroll" style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 452, maxWidth: "92vw", background: "#0b130e", borderLeft: "1px solid rgba(35,197,82,.18)", boxShadow: "-30px 0 80px -30px rgba(0,0,0,.9)", zIndex: 61, overflowY: "auto", animation: "drawerIn .3s cubic-bezier(.2,.8,.25,1)" }}>
             <ProfileDrawer key={openMember.id} m={openMember} kind={kind} departments={departments} editMode={editMode}
               onClose={() => { setOpenId(null); setEditMode(false); }} onEnterEdit={() => setEditMode(true)} onCancelEdit={() => setEditMode(false)}
-              onRemove={() => requestRemove(openMember)} onSaved={() => { setEditMode(false); router.refresh(); }} onToggle={() => toggleActive(openMember)} />
+              onRemove={() => requestRemove(openMember)} onSaved={() => { setEditMode(false); router.refresh(); }} onToggle={() => toggleActive(openMember)}
+              onMerge={kind === "employee" ? () => { setMergeFrom(openMember); setOpenId(null); } : undefined} />
           </div>
         </>
       )}
 
       {/* Add dialog */}
       {addOpen && <AddDialog kind={kind} departments={departments} onClose={() => setAddOpen(false)} onDone={() => { setAddOpen(false); router.refresh(); }} />}
+
+      {/* Merge duplicate profiles (employee) */}
+      {mergeFrom && <MergeEmployeeDialog from={mergeFrom} people={people} onClose={() => setMergeFrom(null)} onDone={() => { setMergeFrom(null); router.refresh(); }} />}
 
       {/* Delete-with-devices warning (employee) */}
       {pending && (
@@ -265,6 +270,12 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
           {m.isAdmin && <Verified />}
         </div>
         <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#a7bcae", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.subtitle || "—"}</p>
+        {m.code && (
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 8, padding: "3px 9px", background: "rgba(6,14,9,.5)", backdropFilter: "blur(6px)", border: "1px solid rgba(35,197,82,.2)", borderRadius: 999 }}>
+            <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.8}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9h4M7 13h7M7 17h5" /></svg>
+            <span style={{ fontSize: 11, fontWeight: 600, color: "#a7cbb3", fontFamily: "ui-monospace,Menlo,monospace", letterSpacing: ".02em" }}>{m.code}</span>
+          </div>
+        )}
 
         <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(6,14,9,.5)", backdropFilter: "blur(6px)", border: `1px solid ${hasDv ? "rgba(35,197,82,.22)" : "rgba(255,255,255,.08)"}`, borderRadius: 999 }}>
@@ -302,9 +313,10 @@ const FIELD: React.CSSProperties = { width: "100%", boxSizing: "border-box", pad
 const LBL: React.CSSProperties = { display: "block", fontSize: 11, color: "#7d9285", marginBottom: 6 };
 const CARD: React.CSSProperties = { padding: "12px 14px", background: "#0e1712", border: "1px solid rgba(255,255,255,.06)", borderRadius: 13 };
 
-function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, onCancelEdit, onRemove, onSaved, onToggle }: {
+function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, onCancelEdit, onRemove, onSaved, onToggle, onMerge }: {
   m: Person; kind: "employee" | "user"; departments: Dept[]; editMode: boolean;
   onClose: () => void; onEnterEdit: () => void; onCancelEdit: () => void; onRemove: () => void; onSaved: () => void; onToggle: () => void;
+  onMerge?: () => void;
 }) {
   const router = useRouter();
   const [, startTx] = useTransition();
@@ -468,6 +480,12 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
               </div>
             )}
 
+            {onMerge && (
+              <button onClick={onMerge} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 11, marginBottom: 12, background: "rgba(120,90,200,.1)", border: "1px solid rgba(150,120,230,.3)", borderRadius: 12, color: "#c4b5fd", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" strokeWidth={1.9}><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3M12 8v8M8 12h8" /></svg>
+                รวมโปรไฟล์ซ้ำ (ย้ายอุปกรณ์ไปคนเดียว)
+              </button>
+            )}
             <div style={{ display: "flex", gap: 10 }}>
               <button onClick={onEnterEdit} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 12, background: "rgba(35,197,82,.1)", border: "1px solid rgba(35,197,82,.3)", borderRadius: 12, color: "#8fe6a9", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
                 <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.9}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
@@ -530,6 +548,66 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
         )}
       </div>
     </>
+  );
+}
+
+/* ------------------- Merge duplicate employees ------------------- */
+function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; people: Person[]; onClose: () => void; onDone: () => void }) {
+  const [, startTx] = useTransition();
+  const [saving, setSaving] = useState(false);
+  const [q, setQ] = useState("");
+  const [toId, setToId] = useState<number | null>(null);
+  const targets = people.filter((p) => p.id !== from.id)
+    .filter((p) => !q.trim() || [p.name, p.code, p.email].some((x) => (x ?? "").toLowerCase().includes(q.trim().toLowerCase())));
+  const to = toId != null ? people.find((p) => p.id === toId) ?? null : null;
+
+  const submit = () => {
+    if (toId == null) return;
+    setSaving(true);
+    startTx(async () => {
+      const r = await mergeEmployees({ fromId: from.id, toId });
+      setSaving(false);
+      if (r.ok) { toast.success(`รวม “${from.name}” เข้ากับ “${to?.name}” แล้ว`); onDone(); }
+      else toast.error(r.error ?? "รวมไม่สำเร็จ");
+    });
+  };
+
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(3,7,5,.7)", backdropFilter: "blur(3px)", zIndex: 80, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: 460, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", background: "#101a13", border: "1px solid rgba(150,120,230,.28)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+        <h3 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 700, color: "#f4faf6" }}>รวมโปรไฟล์ซ้ำ</h3>
+        <p style={{ margin: "0 0 16px", fontSize: 12.5, lineHeight: 1.6, color: "#a7bcae" }}>
+          รวม <b style={{ color: "#c4b5fd" }}>{from.name}</b>{from.code ? <span style={{ font: "600 11px 'IBM Plex Mono',monospace", color: "#8f80c0" }}> ({from.code})</span> : null} — ถือครอง <b style={{ color: "#f4faf6" }}>{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b style={{ color: "#f87171" }}>ลบโปรไฟล์นี้ถาวร</b>
+        </p>
+
+        <label style={LBL}>เลือกโปรไฟล์ปลายทาง (คนที่จะเก็บไว้)</label>
+        <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "0 12px", height: 40, background: "#0e1712", border: "1px solid rgba(150,120,230,.2)", borderRadius: 11, marginBottom: 10 }}>
+          <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8f86c0" strokeWidth={1.9}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ / รหัส / อีเมล..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#eaf2ec", fontFamily: "inherit", fontSize: 13, minWidth: 0 }} />
+        </div>
+        <div style={{ maxHeight: 240, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6, marginBottom: 20 }}>
+          {targets.length === 0 && <p style={{ fontSize: 12, color: "#6f8478", textAlign: "center", padding: 14 }}>ไม่พบโปรไฟล์อื่น</p>}
+          {targets.map((p) => {
+            const sel = p.id === toId;
+            return (
+              <button key={p.id} onClick={() => setToId(p.id)} style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 12px", textAlign: "left", background: sel ? "rgba(120,90,200,.14)" : "#0e1712", border: `1px solid ${sel ? "rgba(150,120,230,.5)" : "rgba(255,255,255,.06)"}`, borderRadius: 12, cursor: "pointer", fontFamily: "inherit" }}>
+                <div style={{ position: "relative", width: 38, height: 38, flex: "none", borderRadius: 10, overflow: "hidden", background: "#16241b" }}><Photo photo={p.photoUrl} name={p.name} fit="cover" /></div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#e6efe9", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</p>
+                  <p style={{ margin: "2px 0 0", fontSize: 11, color: "#7d9285" }}>{[p.code, p.dept || p.email].filter(Boolean).join(" · ") || "—"} · ถือครอง {p.deviceCount}</p>
+                </div>
+                {sel && <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" strokeWidth={2.2}><path d="M20 6 9 17l-5-5" /></svg>}
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ display: "flex", gap: 10 }}>
+          <button onClick={onClose} disabled={saving} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#cbdcd1", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
+          <button onClick={submit} disabled={saving || toId == null} style={{ flex: 1, padding: 12, background: toId == null ? "rgba(150,120,230,.3)" : "#8b5cf6", border: "none", borderRadius: 12, color: "#fff", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: toId == null ? "not-allowed" : "pointer", opacity: toId == null ? 0.6 : 1 }}>{saving ? "กำลังรวม..." : "ยืนยันรวมโปรไฟล์"}</button>
+        </div>
+      </div>
+    </div>
   );
 }
 

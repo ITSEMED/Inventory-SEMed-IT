@@ -109,35 +109,47 @@ const include = {
 const CODE_TO_COUNT: Record<string, keyof BuildingCounts> = { "11": "ap", "13": "sw", "12": "cctv", "10": "acc", "06": "phone" };
 
 async function getData() {
-  // อาคารหลัก + อาคารใดๆ ที่มีแปลนแล้ว
-  const sites = await prisma.site.findMany({
-    where: { OR: [{ code: { in: MAIN_SITE_CODES } }, { floorPlans: { some: {} } }] },
-    orderBy: { code: "asc" },
-    include: {
-      floorPlans: {
-        orderBy: { floorNo: "asc" },
-        include: {
-          placements: { orderBy: { id: "asc" }, include: { asset: { include } } },
-          rooms: { orderBy: { sortOrder: "asc" } },
+  // wave 1 — query ที่ไม่ขึ้นต่อกัน ยิงพร้อมกัน (sites + หมวด + รายการอุปกรณ์ที่วางได้)
+  const [sites, catRows, pickRows] = await Promise.all([
+    // อาคารหลัก + อาคารใดๆ ที่มีแปลนแล้ว
+    prisma.site.findMany({
+      where: { OR: [{ code: { in: MAIN_SITE_CODES } }, { floorPlans: { some: {} } }] },
+      orderBy: { code: "asc" },
+      include: {
+        floorPlans: {
+          orderBy: { floorNo: "asc" },
+          include: {
+            placements: { orderBy: { id: "asc" }, include: { asset: { include } } },
+            rooms: { orderBy: { sortOrder: "asc" } },
+          },
         },
       },
-    },
-  });
+    }),
+    // นับอุปกรณ์เครือข่ายต่ออาคาร (ตามหมวด)
+    prisma.assetCategory.findMany({ where: { code: { in: PLACEABLE_CATEGORY_CODES } }, select: { id: true, code: true } }),
+    prisma.asset.findMany({
+      where: { category: { code: { in: PLACEABLE_CATEGORY_CODES } } },
+      orderBy: [{ categoryId: "asc" }, { assetId: "asc" }],
+      include,
+    }),
+  ]);
 
-  // นับอุปกรณ์เครือข่ายต่ออาคาร (ตามหมวด)
-  const catRows = await prisma.assetCategory.findMany({ where: { code: { in: PLACEABLE_CATEGORY_CODES } }, select: { id: true, code: true } });
   const catCode = new Map(catRows.map((c) => [c.id, c.code]));
-  const grouped = await prisma.asset.groupBy({
-    by: ["siteId", "categoryId"],
-    where: { categoryId: { in: catRows.map((c) => c.id) }, siteId: { not: null } },
-    _count: { _all: true },
-  });
-  // สถานะ online (active) ต่ออาคาร — สำหรับแผง HUD
-  const groupedStatus = await prisma.asset.groupBy({
-    by: ["siteId", "status"],
-    where: { categoryId: { in: catRows.map((c) => c.id) }, siteId: { not: null } },
-    _count: { _all: true },
-  });
+  const catIds = catRows.map((c) => c.id);
+  // wave 2 — groupBy ที่ต้องใช้ catIds จาก wave 1 (ยิงคู่พร้อมกัน)
+  const [grouped, groupedStatus] = await Promise.all([
+    prisma.asset.groupBy({
+      by: ["siteId", "categoryId"],
+      where: { categoryId: { in: catIds }, siteId: { not: null } },
+      _count: { _all: true },
+    }),
+    // สถานะ online (active) ต่ออาคาร — สำหรับแผง HUD
+    prisma.asset.groupBy({
+      by: ["siteId", "status"],
+      where: { categoryId: { in: catIds }, siteId: { not: null } },
+      _count: { _all: true },
+    }),
+  ]);
 
   const buildings: BuildingDTO[] = sites.map((site) => {
     const counts: BuildingCounts = { ap: 0, sw: 0, cctv: 0, acc: 0, phone: 0, total: 0, active: 0 };
@@ -180,11 +192,6 @@ async function getData() {
     };
   });
 
-  const pickRows = await prisma.asset.findMany({
-    where: { category: { code: { in: PLACEABLE_CATEGORY_CODES } } },
-    orderBy: [{ categoryId: "asc" }, { assetId: "asc" }],
-    include,
-  });
   const pickable = pickRows.map(toAsset);
 
   return { buildings, pickable };

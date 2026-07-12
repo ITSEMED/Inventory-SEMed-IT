@@ -3,13 +3,14 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
-import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText } from "lucide-react";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { mergeDepartments, createDepartment, renameDepartment, deleteDepartment } from "@/lib/actions/masterdata";
+import { backfillUserEmployees } from "@/lib/actions/users";
 import { roleLabel } from "@/lib/user-display";
 import { PeopleDirectory, type Person } from "./people-directory";
 import type { UserRole } from "@prisma/client";
@@ -187,12 +188,31 @@ export function SettingsClient({ role, users, employees, departments }: {
     <div className="space-y-4">
       <Tabs active={tab} onChange={setTab} tabs={[{ k: "users", l: "ผู้ใช้งาน" }, { k: "emp", l: "พนักงาน" }, { k: "dept", l: "แผนก" }, ...(isAdmin ? [{ k: "system", l: "ระบบ" }] : [])]} />
       {tab === "users" && (isAdmin
-        ? <PeopleDirectory kind="user" people={users.map(userToPerson)} departments={deptOpts} />
+        ? <div className="space-y-3"><BackfillBar /><PeopleDirectory kind="user" people={users.map(userToPerson)} departments={deptOpts} /></div>
         : <p className="p-4 text-sm text-muted-foreground">เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการผู้ใช้ได้</p>)}
       {tab === "emp" && <PeopleDirectory kind="employee" people={employees.map(empToPerson)} departments={deptOpts} />}
       {tab === "dept" && <MergeTab items={departments} />}
       {tab === "system" && isAdmin && <SystemTab />}
     </div>
+  );
+}
+
+function BackfillBar() {
+  const [pending, start] = useTransition();
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-3 p-3.5">
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <UserCog className="h-4 w-4 text-primary" />
+        ผูกผู้ใช้เว็บทุกคนเข้ากับทะเบียนพนักงาน และออกรหัสพนักงาน (EMP-#####) ให้อัตโนมัติ — ทำให้พวกเขาปรากฏในแท็บพนักงานพร้อมรหัส
+      </p>
+      <Button size="sm" className="shrink-0 gap-1" disabled={pending} onClick={() => start(async () => {
+        const r = await backfillUserEmployees();
+        if (r.ok) toast.success(`เรียบร้อย — ผูกใหม่ ${r.linked ?? 0} ราย · ออกรหัส ${r.coded ?? 0} รหัส`);
+        else toast.error(r.error ?? "ผิดพลาด");
+      })}>
+        <UserCog className="h-4 w-4" /> ผูกผู้ใช้↔พนักงาน + ออกรหัส
+      </Button>
+    </Card>
   );
 }
 

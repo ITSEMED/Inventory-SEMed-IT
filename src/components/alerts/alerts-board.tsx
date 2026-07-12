@@ -4,27 +4,41 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ShieldAlert, BatteryWarning, Signal, Boxes, ClipboardCheck, AppWindow, SlidersHorizontal } from "lucide-react";
+import { ShieldAlert, BatteryWarning, Signal, Boxes, ClipboardCheck, AppWindow, SlidersHorizontal, UserX, ShieldOff, Wrench, Inbox, CalendarClock, Wifi, PackageX } from "lucide-react";
 import type { AlertItem } from "@/lib/alerts";
 
 export type AlertsData = {
   warranty: AlertItem[];
+  warrantyExpired: AlertItem[];
   upsBattery: AlertItem[];
   sim: AlertItem[];
   software: AlertItem[];
   lowStock: AlertItem[];
+  outOfStock: AlertItem[];
+  noOwner: AlertItem[];
+  overdueRepair: AlertItem[];
+  pendingRequests: AlertItem[];
+  pmOverdue: AlertItem[];
+  ispContract: AlertItem[];
   notInspected: number;
 };
 
-type ListKey = "warranty" | "upsBattery" | "sim" | "software" | "lowStock";
+type ListKey = "warranty" | "warrantyExpired" | "upsBattery" | "sim" | "software" | "lowStock" | "outOfStock" | "noOwner" | "overdueRepair" | "pendingRequests" | "pmOverdue" | "ispContract";
 type ModuleKey = ListKey | "pm";
 
 const LIST_MODULES: { key: ListKey; title: string; icon: typeof ShieldAlert; color: string; empty: string }[] = [
   { key: "warranty", title: "ประกันใกล้หมด (90 วัน)", icon: ShieldAlert, color: "text-amber-500", empty: "ไม่มีอุปกรณ์ประกันใกล้หมด" },
+  { key: "warrantyExpired", title: "ประกันหมดแล้ว", icon: ShieldOff, color: "text-rose-500", empty: "ไม่มีอุปกรณ์ประกันหมด" },
   { key: "upsBattery", title: "UPS ต้องเปลี่ยนแบต (30 วัน)", icon: BatteryWarning, color: "text-red-500", empty: "ยังไม่มี UPS ที่ต้องเปลี่ยนแบต" },
   { key: "sim", title: "SIM ใกล้หมดอายุ (30 วัน)", icon: Signal, color: "text-sky-500", empty: "ไม่มี SIM ใกล้หมด" },
+  { key: "ispContract", title: "สัญญา ISP ใกล้หมด (90 วัน)", icon: Wifi, color: "text-cyan-500", empty: "ไม่มีสัญญา ISP ใกล้หมด" },
   { key: "software", title: "ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด (90 วัน)", icon: AppWindow, color: "text-fuchsia-500", empty: "ไม่มีซอฟต์แวร์ใกล้หมดอายุ" },
   { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", icon: Boxes, color: "text-violet-500", empty: "สต๊อกเพียงพอ" },
+  { key: "outOfStock", title: "ของสิ้นเปลืองหมด (0)", icon: PackageX, color: "text-red-500", empty: "ไม่มีของที่หมด" },
+  { key: "noOwner", title: "ใช้งานอยู่แต่ไม่มีผู้ถือครอง", icon: UserX, color: "text-orange-500", empty: "ทุกเครื่องที่ใช้งานมีผู้ถือครอง" },
+  { key: "overdueRepair", title: "ส่งซ่อมเกินกำหนดคืน", icon: Wrench, color: "text-amber-600", empty: "ไม่มีงานซ่อมเกินกำหนด" },
+  { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, color: "text-blue-500", empty: "ไม่มีใบแจ้งซ่อมค้าง" },
+  { key: "pmOverdue", title: "PM เกินกำหนด", icon: CalendarClock, color: "text-emerald-600", empty: "ไม่มี PM เกินกำหนด" },
 ];
 
 const ALL_MODULES: { key: ModuleKey; title: string }[] = [

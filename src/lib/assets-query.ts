@@ -11,7 +11,11 @@ export async function getCategoryAssets(code: string): Promise<{
   const [assets, departments] = await Promise.all([
     prisma.asset.findMany({
       where: { category: { code } },
-      include: {
+      select: {
+        // เฉพาะคอลัมน์ที่ตารางใช้จริง (เดิม include ดึงทุกคอลัมน์ของ Asset)
+        id: true, assetId: true, itemType: true, deviceName: true, brand: true, series: true,
+        serialNo: true, location: true, status: true, warrantyEnd: true, assignedDate: true,
+        purchasePrice: true, remark: true, screenSize: true, dateAdded: true, imageUrl: true,
         department: { select: { name: true } },
         assignedEmployee: { select: { fullName: true } },
         site: { select: { name: true, code: true } },

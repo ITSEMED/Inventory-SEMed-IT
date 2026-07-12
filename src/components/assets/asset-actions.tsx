@@ -81,10 +81,9 @@ export function AssetActions({
               size={btnSize}
               className="gap-1 text-xs"
               onClick={() => setOpen("issue")}
-              disabled={hasUser}
-              title={hasUser ? "ต้องคืนอุปกรณ์ก่อนจึงเบิกใหม่ได้" : "จ่ายให้ผู้ใช้คนใหม่"}
+              title="ย้ายอุปกรณ์ไปให้ผู้ใช้คนใหม่ในคลิกเดียว (ไม่ต้องคืนก่อน)"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> เบิกใหม่
+              <ArrowRightLeft className="h-3.5 w-3.5" /> โอนให้คนอื่น
             </Button>
             <Button variant="ghost" size={btnSize} className="gap-1 text-xs text-muted-foreground hover:text-destructive" onClick={() => setOpen("lost")}>
               <AlertTriangle className="h-3.5 w-3.5" /> สูญหาย
@@ -116,8 +115,8 @@ export function AssetActions({
       <Dialog open={open === "issue"} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>เบิกอุปกรณ์</DialogTitle>
-            <DialogDescription>จ่ายอุปกรณ์ให้พนักงาน/แผนก และบันทึกประวัติการเบิก</DialogDescription>
+            <DialogTitle>{status === "active" && hasUser ? "โอนอุปกรณ์ให้ผู้ใช้คนใหม่" : "เบิกอุปกรณ์"}</DialogTitle>
+            <DialogDescription>{status === "active" && hasUser ? "ย้ายผู้ถือครองไปยังพนักงานคนใหม่ทันที (ไม่ต้องคืนเข้าคลังก่อน) — ระบบบันทึกประวัติจากคนเดิม→คนใหม่ให้อัตโนมัติ" : "จ่ายอุปกรณ์ให้พนักงาน/แผนก และบันทึกประวัติการเบิก"}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
             <div className="grid gap-1.5">
@@ -165,9 +164,9 @@ export function AssetActions({
                 movementDate: date || null,
                 note: note || null,
                 revalidatePaths,
-              }), "เบิกอุปกรณ์เรียบร้อย")}
+              }), status === "active" && hasUser ? "โอนอุปกรณ์เรียบร้อย" : "เบิกอุปกรณ์เรียบร้อย")}
             >
-              {pending ? "กำลังบันทึก..." : "ยืนยันเบิก"}
+              {pending ? "กำลังบันทึก..." : (status === "active" && hasUser ? "ยืนยันโอน" : "ยืนยันเบิก")}
             </Button>
           </DialogFooter>
         </DialogContent>

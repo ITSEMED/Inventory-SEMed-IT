@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
@@ -21,8 +22,9 @@ export type OperatorCard = {
   photoUrl: string | null;
 };
 
-/** Identity + role of the person performing a mutation. */
-export async function getOperator(): Promise<Operator> {
+/** Identity + role of the person performing a mutation.
+ *  ครอบด้วย React cache() → ทุก call ใน request เดียว (layout + card + requireCap หลายจุด) รวมเป็น query เดียว */
+export const getOperator = cache(async function getOperator(): Promise<Operator> {
   const empty: Operator = { email: null, role: null, name: null, jobTitle: null, photoPath: null };
   try {
     // ใช้ email ที่ middleware ตรวจ+เซ็ตให้แล้ว (เร็ว ไม่ยิงเน็ต) — ถ้าไม่มีค่อย fallback ไป getUser()
@@ -43,7 +45,7 @@ export async function getOperator(): Promise<Operator> {
   } catch {
     return empty;
   }
-}
+});
 
 /** ข้อมูลการ์ดโปรไฟล์ของผู้ที่ล็อกอิน (สำหรับ popup ยินดีต้อนรับ) */
 export async function getOperatorCard(): Promise<OperatorCard | null> {
