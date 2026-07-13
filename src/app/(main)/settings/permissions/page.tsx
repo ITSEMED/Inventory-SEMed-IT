@@ -12,7 +12,7 @@ export default async function PermissionsPage() {
     return (
       <div className="flex flex-col">
         <TopBar title="สิทธิ์การใช้งาน (RBAC)" subtitle="กำหนดว่าแต่ละบทบาททำอะไรได้บ้าง" />
-        <div className="px-6 pt-4"><BackButton fallback="/settings" label="กลับหน้าตั้งค่า" /></div>
+        <div className="px-6 pt-4"><BackButton fallback="/settings?tab=system" label="กลับหน้าตั้งค่า" /></div>
         <div className="flex-1 p-6"><p className="text-sm text-muted-foreground">เฉพาะผู้ดูแลระบบเท่านั้น</p></div>
       </div>
     );
@@ -22,7 +22,7 @@ export default async function PermissionsPage() {
   return (
     <div className="flex flex-col">
       <TopBar title="สิทธิ์การใช้งาน (RBAC)" subtitle="กำหนดว่าแต่ละบทบาท (เจ้าหน้าที่/ผู้ดูอย่างเดียว) ทำอะไรได้บ้าง" />
-      <div className="px-6 pt-4"><BackButton fallback="/settings" label="กลับหน้าตั้งค่า" /></div>
+      <div className="px-6 pt-4"><BackButton fallback="/settings?tab=system" label="กลับหน้าตั้งค่า" /></div>
       <div className="flex-1 p-6">
         <PermissionMatrix initial={initial} />
       </div>

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { ReportBuilder, type ReportRow } from "./report-builder";
+import { ageYearsOf, warrantyDaysOf } from "@/lib/report-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export default async function ReportBuilderPage() {
         site: true,
         assignedEmployee: true,
         vendor: true,
+        computerSpecs: { select: { ram: true, cpu: true, vga: true, deviceType: true, osLicenseType: true, edrInstalled: true } },
       },
       orderBy: { assetId: "asc" },
     }),
@@ -21,6 +23,7 @@ export default async function ReportBuilderPage() {
     prisma.site.findMany({ orderBy: { code: "asc" } }),
   ]);
 
+  const now = Date.now();
   const rows: ReportRow[] = assets.map((a) => ({
     assetId: a.assetId,
     deviceName: a.deviceName ?? "",
@@ -28,6 +31,7 @@ export default async function ReportBuilderPage() {
     series: a.series ?? "",
     serialNo: a.serialNo ?? "",
     category: a.category?.nameTh ?? "",
+    itemType: a.itemType ?? "",
     department: a.department?.name ?? "",
     site: a.site?.name ?? "",
     location: a.location ?? "",
@@ -38,6 +42,14 @@ export default async function ReportBuilderPage() {
     warrantyEnd: a.warrantyEnd ? a.warrantyEnd.toISOString().slice(0, 10) : "",
     dateAdded: a.dateAdded ? a.dateAdded.toISOString().slice(0, 10) : "",
     remark: a.remark ?? "",
+    // สเปคคอมพิวเตอร์ + ตัวเลขที่กรองได้
+    ram: a.computerSpecs?.ram ?? "",
+    cpu: a.computerSpecs?.cpu ?? "",
+    vga: a.computerSpecs?.vga ?? "",
+    osLicense: a.computerSpecs?.osLicenseType ?? "",
+    edr: a.computerSpecs ? (a.computerSpecs.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง") : "",
+    ageYears: ageYearsOf(a.dateAdded, now),
+    warrantyDays: warrantyDaysOf(a.warrantyEnd, now),
   }));
 
   const categoryOptions = categories.map((c) => c.nameTh);

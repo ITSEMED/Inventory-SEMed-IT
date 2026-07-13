@@ -24,6 +24,7 @@ import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
 import { getSignedUrl, getSignedUrls } from "@/lib/media";
 import { formatDate, formatCurrency, currentFiscalYearBE } from "@/lib/utils";
+import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
   "01": Cpu, "02": Monitor, "05": Zap,
@@ -32,6 +33,22 @@ const CAT_ICON: Record<string, typeof Cpu> = {
 const CLAIM_OUTCOME_LABEL: Record<string, string> = {
   pending: "รอผล", approved: "อนุมัติ", rejected: "ปฏิเสธ", replaced: "เปลี่ยนของ", repaired: "ซ่อมประกัน",
 };
+
+/** ป้ายภาพรวมด่วน — สี tone: neutral/good/warn/bad */
+function Chip({ label, value, tone = "neutral" }: { label: string; value: React.ReactNode; tone?: "neutral" | "good" | "warn" | "bad" }) {
+  const cls = {
+    neutral: "border-border bg-foreground/[0.03] text-foreground",
+    good: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    warn: "border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    bad: "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400",
+  }[tone];
+  return (
+    <div className={`rounded-xl border px-3 py-2 ${cls}`}>
+      <p className="text-[10px] uppercase tracking-wider opacity-70">{label}</p>
+      <p className="mt-0.5 font-manrope text-sm font-bold tabular-nums">{value}</p>
+    </div>
+  );
+}
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -107,6 +124,17 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     })),
   })) as unknown as MovementItem[];
   const spec = asset.computerSpecs;
+
+  // ── ภาพรวมด่วน: อายุการใช้งาน / เหลือประกัน / ค่าเสื่อม (สำหรับเติมการ์ดข้อมูล) ──
+  const repairCostTotal = asset.repairTickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
+  const tco = Number(asset.purchasePrice ?? 0) + repairCostTotal;
+  const dep = asset.purchasePrice != null && asset.dateAdded
+    ? calcNBV(Number(asset.purchasePrice), asset.dateAdded, getUsefulLife(asset.category.code, asset.itemType))
+    : null;
+  const ageYears = asset.dateAdded ? (Date.now() - new Date(asset.dateAdded).getTime()) / (365.25 * 86400000) : null;
+  const warrantyDays = asset.warrantyEnd
+    ? Math.round((new Date(new Date(asset.warrantyEnd).toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000)
+    : null;
 
   // ── ข้อมูลใบซ่อมแบบเต็ม (สำหรับปุ่มรับคืน/ดูรายละเอียด/ลบ ในหน้าอุปกรณ์) ──
   const repairAttachPaths = asset.repairTickets.flatMap((t) => t.attachments.map((a) => a.filePath));
@@ -200,7 +228,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           </div>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-5">
+        <div className="grid items-start gap-5 lg:grid-cols-5">
           {/* Main info */}
           <Card className="space-y-4 p-5 lg:col-span-3">
             <div className="flex items-center gap-2">
@@ -217,16 +245,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <Field label="Serial No." value={asset.serialNo} />
               <Field label="ผู้ใช้งาน / ผู้เบิก" value={asset.assignedEmployee?.fullName} />
               <Field label="แผนก" value={asset.department?.name} />
+              <Field label="สาขา / อาคาร" value={asset.site?.name} />
               <Field label="สถานที่" value={asset.location} />
               <Field label="วันที่รับเข้า" value={asset.dateAdded ? formatDate(asset.dateAdded) : "-"} />
               <Field label="ประกันหมด" value={asset.warrantyEnd ? formatDate(asset.warrantyEnd) : "-"} />
               <Field label="ราคา" value={asset.purchasePrice ? formatCurrency(Number(asset.purchasePrice)) : "-"} />
               <Field label="ผู้ขาย" value={asset.vendor?.name} />
-              {(() => {
-                const repairCost = asset.repairTickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
-                const tco = Number(asset.purchasePrice ?? 0) + repairCost;
-                return tco > 0 ? <Field label="ต้นทุนรวม (TCO)" value={<span title={`ราคา + ค่าซ่อม ${formatCurrency(repairCost)}`}>{formatCurrency(tco)}</span>} /> : null;
-              })()}
               {asset.category.code === "02" && <Field label="ขนาดหน้าจอ" value={asset.screenSize} />}
               {/* มือถือ / แท็บเล็ต */}
               {asset.mobileDetails && (
@@ -254,6 +278,28 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 </>
               )}
             </div>
+
+            {/* ภาพรวมด่วน — อายุ / ประกัน / ค่าเสื่อม / ต้นทุน */}
+            {(ageYears != null || warrantyDays != null || dep || tco > 0) && (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {ageYears != null && (
+                  <Chip label="อายุใช้งาน" value={`${ageYears.toFixed(1)} ปี`} tone={dep?.status === "refresh" ? "bad" : dep?.status === "warn" ? "warn" : "neutral"} />
+                )}
+                {warrantyDays != null && (
+                  <Chip label="เหลือประกัน" value={warrantyDays < 0 ? "หมดแล้ว" : `${warrantyDays} วัน`} tone={warrantyDays < 0 ? "bad" : warrantyDays < 90 ? "warn" : "good"} />
+                )}
+                {dep && <Chip label="มูลค่าคงเหลือ (NBV)" value={formatCurrency(dep.nbv)} />}
+                {tco > 0 && <Chip label="ต้นทุนรวม (TCO)" value={formatCurrency(tco)} />}
+              </div>
+            )}
+
+            {/* คอมพิวเตอร์ที่ยังไม่มีสเปค */}
+            {isComputer && !spec && (
+              <div className="rounded-xl border border-dashed border-border bg-foreground/[0.02] p-3 text-center">
+                <p className="text-xs text-muted-foreground">ยังไม่มีข้อมูลสเปคเครื่อง (CPU / RAM / VGA / OS)</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">กด “แก้ไข” ด้านบนเพื่อเพิ่มสเปค — ช่วยให้รายงานอัปเกรด/ตรวจสอบครบถ้วน</p>
+              </div>
+            )}
 
             {/* รหัสล็อกอิน + ISP (คลินิก/เครือข่าย) */}
             {asset.networkDetails && (asset.networkDetails.loginUser || asset.networkDetails.loginPassEnc || asset.networkDetails.ispProvider) && (

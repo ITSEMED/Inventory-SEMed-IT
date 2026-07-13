@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
 import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog } from "lucide-react";
@@ -180,8 +181,14 @@ export function SettingsClient({ role, users, employees, departments }: {
   employees: EmpCard[];
   departments: NamedItem[];
 }) {
-  const [tab, setTab] = useState("users");
+  const router = useRouter();
+  const params = useSearchParams();
   const isAdmin = role === "admin";
+  const VALID = ["users", "emp", "dept", "system"];
+  const urlTab = params.get("tab");
+  const tab = urlTab && VALID.includes(urlTab) ? urlTab : "users";
+  // ผูก tab กับ URL (?tab=) → กดย้อนกลับจากหน้าย่อยระบบแล้วกลับมาแท็บเดิม
+  const setTab = (k: string) => router.replace(`/settings?tab=${k}`, { scroll: false });
   const deptOpts = departments.map((d) => ({ id: d.id, name: d.name }));
 
   return (
