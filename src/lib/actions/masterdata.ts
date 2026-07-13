@@ -87,6 +87,21 @@ export async function updateEmployee(input: {
         ...(input.isActive != null ? { isActive: input.isActive } : {}),
       },
     });
+    // ซิงก์ชื่อ/ตำแหน่ง/เบอร์กลับไปยังผู้ใช้ที่ผูกกัน (กันข้อมูล drift)
+    const linkedUser = await prisma.appUser.findFirst({ where: { employeeId: input.id }, select: { id: true } });
+    if (linkedUser) {
+      const parts = input.fullName.trim().split(/\s+/);
+      const firstName = parts[0] ?? null;
+      const lastName = parts.slice(1).join(" ") || null;
+      await prisma.appUser.update({
+        where: { id: linkedUser.id },
+        data: {
+          fullName: input.fullName.trim(), firstName, lastName,
+          ...(input.jobTitle !== undefined ? { jobTitle: input.jobTitle?.trim() || null } : {}),
+          ...(input.phone !== undefined ? { phone: input.phone?.trim() || null } : {}),
+        },
+      }).catch(() => {});
+    }
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) {

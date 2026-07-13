@@ -112,6 +112,9 @@ export async function uploadUserPhoto(userId: number, formData: FormData): Promi
     await uploadObject(path, file);
     if (user.photoPath && user.photoPath !== path) await removeObjects([user.photoPath]).catch(() => {});
     await prisma.appUser.update({ where: { id: userId }, data: { photoPath: path } });
+    // ซิงก์รูปไปยังพนักงานที่ผูกกัน (ใช้รูปเดียวกันทั้งสองการ์ด)
+    const linkedEmp = await prisma.appUser.findUnique({ where: { id: userId }, select: { employeeId: true } });
+    if (linkedEmp?.employeeId) await prisma.employee.update({ where: { id: linkedEmp.employeeId }, data: { photoPath: path } }).catch(() => {});
 
     revalidatePath("/settings");
     return { ok: true };
@@ -133,6 +136,8 @@ export async function uploadEmployeePhoto(employeeId: number, formData: FormData
     await uploadObject(path, file);
     if (emp.photoPath && emp.photoPath !== path) await removeObjects([emp.photoPath]).catch(() => {});
     await prisma.employee.update({ where: { id: employeeId }, data: { photoPath: path } });
+    // ซิงก์รูปไปยังผู้ใช้ที่ผูกกัน
+    await prisma.appUser.updateMany({ where: { employeeId }, data: { photoPath: path } }).catch(() => {});
 
     revalidatePath("/settings");
     return { ok: true };

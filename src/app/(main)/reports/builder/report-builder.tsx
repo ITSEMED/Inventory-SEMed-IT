@@ -56,6 +56,7 @@ type Preset = { name: string; columns: ColumnKey[]; filters: Omit<FilterRow, "id
 type PageOpts = { size: "A4" | "A5"; orient: "portrait" | "landscape"; fontPt: number };
 
 const PRESET_KEY = "report:presets";
+const PREVIEW_CAP = 200; // แสดงบนจอสูงสุด (export/print ใช้ครบ)
 const inputCls = "h-9 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none";
 
 /** ค่าตัวเลขของฟิลด์ (สำหรับ filter/aggregate) */
@@ -154,6 +155,12 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
     return rows.filter((row) => matchMode === "all" ? active.every((f) => testFilter(row, f)) : active.some((f) => testFilter(row, f)));
   }, [rows, filters, matchMode]);
 
+  // สรุปเงื่อนไขที่ใช้ (โชว์ในหัว PDF)
+  const activeFilterSummary = filters
+    .filter((f) => f.value !== "")
+    .map((f) => `${COLUMN_DEFS[f.field]} ${OPERATORS.find((o) => o.value === f.operator)?.label ?? ""} ${f.value}`)
+    .join(matchMode === "all" ? " และ " : " หรือ ");
+
   // ── สรุปแบบจัดกลุ่ม ──
   const summary = useMemo(() => {
     const m = new Map<string, { count: number; sum: number }>();
@@ -224,7 +231,12 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
 
   return (
     <div className="flex-1 space-y-5 p-6">
-      <style media="print">{`@page { size: ${page.size} ${page.orient}; margin: 12mm; } .rpt-print { font-size: ${page.fontPt}pt; }`}</style>
+      <style media="print">{`@page { size: ${page.size} ${page.orient}; margin: 12mm; }
+        .rpt-print { font-size: ${page.fontPt}pt; }
+        .rpt-print td, .rpt-print th { white-space: normal !important; word-break: break-word; max-width: none !important; }
+        .rpt-scroll { max-height: none !important; overflow: visible !important; }
+        .rpt-print tbody tr:nth-child(even) { background: #f4f7f5; }
+        .rpt-brand { display: block !important; }`}</style>
 
       {/* ── Toolbar ── */}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -427,9 +439,19 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
             <h3 className="font-manrope text-sm font-semibold text-foreground">{view === "summary" ? "สรุปแบบจัดกลุ่ม" : "ตัวอย่างรายงาน"}</h3>
             <span className="text-[11px] tabular-nums text-muted-foreground">{filteredRows.length} / {rows.length}</span>
           </div>
-          <div className="hidden px-4 pt-4 print:block">
-            <p className="text-sm font-semibold">รายงานทรัพย์สิน IT · SEMed{view === "summary" ? ` — สรุปตาม${COLUMN_DEFS[groupBy]}` : ""}</p>
-            <p className="text-xs text-muted-foreground">พิมพ์เมื่อ {formatDate(new Date().toISOString())} · {filteredRows.length} รายการ</p>
+          {/* หัวรายงานแบรนด์ (เฉพาะตอนพิมพ์ PDF) */}
+          <div className="rpt-brand hidden px-4 pt-4 print:block">
+            <div className="mb-3 flex items-start justify-between border-b-2 border-primary/50 pb-2">
+              <div>
+                <p className="font-manrope text-base font-bold">รายงานทรัพย์สินสารสนเทศ (IT)</p>
+                <p className="text-[11px] text-muted-foreground">บริษัท เซเมด จำกัด · SEMed IT Inventory</p>
+              </div>
+              <div className="text-right text-[10px] text-muted-foreground">
+                <p className="text-xs font-semibold text-foreground">{view === "summary" ? `สรุปตาม${COLUMN_DEFS[groupBy]}` : "รายการอุปกรณ์"}</p>
+                <p>พิมพ์เมื่อ {formatDate(new Date().toISOString())}</p>
+                <p>ทั้งหมด {filteredRows.length.toLocaleString("th-TH")} รายการ{activeFilterSummary ? ` · กรอง: ${activeFilterSummary}` : ""}</p>
+              </div>
+            </div>
           </div>
 
           {view === "summary" ? (
@@ -476,30 +498,37 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
           ) : activeColumns.length === 0 ? (
             <p className="py-16 text-center text-xs text-muted-foreground">เลือกอย่างน้อยหนึ่งคอลัมน์เพื่อแสดงรายงาน</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="rpt-print w-full min-w-max text-xs">
-                <thead>
-                  <tr className="border-b border-border text-left text-muted-foreground">
-                    {activeColumns.map((c) => <th key={c.key} className="whitespace-nowrap px-3 py-2.5 font-medium">{c.label}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredRows.length === 0 ? (
-                    <tr><td colSpan={activeColumns.length} className="py-12 text-center text-muted-foreground">ไม่พบรายการที่ตรงกับเงื่อนไข</td></tr>
-                  ) : (
-                    filteredRows.map((row) => (
-                      <tr key={row.assetId} className="avoid-break border-b border-border/50 text-foreground hover:bg-muted/30">
-                        {activeColumns.map((c) => (
-                          <td key={c.key} className={cn("whitespace-nowrap px-3 py-2", c.key === "purchasePrice" && "text-right tabular-nums", c.key === "assetId" && "font-mono text-primary")}>
-                            {cellValue(row, c.key) || <span className="text-muted-foreground/50">-</span>}
-                          </td>
-                        ))}
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <>
+              {filteredRows.length > PREVIEW_CAP && (
+                <div className="border-b border-amber-500/20 bg-amber-500/[0.06] px-4 py-2 text-[11px] text-amber-600 dark:text-amber-400 print:hidden">
+                  แสดง {PREVIEW_CAP} จาก {filteredRows.length.toLocaleString("th-TH")} รายการบนจอ — กด “Excel/CSV” หรือ “พิมพ์” เพื่อดู/บันทึกครบทุกรายการ
+                </div>
+              )}
+              <div className="rpt-scroll max-h-[65vh] overflow-auto print:max-h-none print:overflow-visible">
+                <table className="rpt-print w-full min-w-max text-xs">
+                  <thead className="sticky top-0 z-10 bg-card">
+                    <tr className="border-b border-border text-left text-muted-foreground">
+                      {activeColumns.map((c) => <th key={c.key} className="whitespace-nowrap bg-card px-3 py-2.5 font-medium">{c.label}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredRows.length === 0 ? (
+                      <tr><td colSpan={activeColumns.length} className="py-12 text-center text-muted-foreground">ไม่พบรายการที่ตรงกับเงื่อนไข</td></tr>
+                    ) : (
+                      filteredRows.slice(0, PREVIEW_CAP).map((row) => (
+                        <tr key={row.assetId} className="avoid-break border-b border-border/50 text-foreground hover:bg-muted/30">
+                          {activeColumns.map((c) => (
+                            <td key={c.key} title={cellValue(row, c.key)} className={cn("max-w-[240px] truncate px-3 py-2 print:max-w-none print:whitespace-normal", c.key === "purchasePrice" && "text-right tabular-nums", c.key === "assetId" && "font-mono text-primary")}>
+                              {cellValue(row, c.key) || <span className="text-muted-foreground/50">-</span>}
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </div>

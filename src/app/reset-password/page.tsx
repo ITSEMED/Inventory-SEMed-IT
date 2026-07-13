@@ -25,7 +25,7 @@ export default function ResetPasswordPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (pw.length < 6) { setError("รหัสผ่านต้องยาวอย่างน้อย 6 ตัวอักษร"); return; }
+    if (pw.length < 8) { setError("รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร"); return; }
     if (pw !== confirm) { setError("รหัสผ่านทั้งสองช่องไม่ตรงกัน"); return; }
     setLoading(true);
     const supabase = createClient();
@@ -80,7 +80,7 @@ export default function ResetPasswordPage() {
           <form onSubmit={submit} style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
             <label style={{ fontSize: 12, color: "rgba(134,239,172,.7)" }}>รหัสผ่านใหม่
               <input type={show ? "text" : "password"} value={pw} onChange={(e) => setPw(e.target.value)}
-                aria-label="รหัสผ่านใหม่" autoComplete="new-password" placeholder="อย่างน้อย 6 ตัวอักษร" required style={{ ...inp, marginTop: 5 }} />
+                aria-label="รหัสผ่านใหม่" autoComplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร" required style={{ ...inp, marginTop: 5 }} />
             </label>
             <label style={{ fontSize: 12, color: "rgba(134,239,172,.7)" }}>ยืนยันรหัสผ่านใหม่
               <input type={show ? "text" : "password"} value={confirm} onChange={(e) => setConfirm(e.target.value)}

@@ -13,7 +13,7 @@ import type { UserRole } from "@prisma/client";
 import {
   createEmployee, updateEmployee, deleteEmployee, setEmployeeActive, getEmployeeHistory, mergeEmployees,
 } from "@/lib/actions/masterdata";
-import { createUser, updateUser, deleteUser, setUserActive, resetUserPassword } from "@/lib/actions/users";
+import { createUser, updateUser, deleteUser, setUserActive, resetUserPassword, grantUserFromEmployee } from "@/lib/actions/users";
 import { uploadEmployeePhoto, uploadUserPhoto } from "@/lib/actions/media";
 import { CropDialog } from "@/components/ui/crop-dialog";
 
@@ -326,6 +326,17 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
   const [history, setHistory] = useState<HistoryItem[] | null>(null);
   const [pwOpen, setPwOpen] = useState(false);
   const [pw, setPw] = useState("");
+  const [grantOpen, setGrantOpen] = useState(false);
+  const [grantPw, setGrantPw] = useState("");
+  const [grantRole, setGrantRole] = useState<UserRole>("staff");
+  const doGrant = () => {
+    if (grantPw.length < 8) return;
+    startTx(async () => {
+      const r = await grantUserFromEmployee({ employeeId: m.id, password: grantPw, role: grantRole });
+      if (r.ok) { toast.success("ให้สิทธิ์ผู้ใช้แล้ว — เข้าสู่ระบบด้วยอีเมลพนักงาน"); setGrantOpen(false); setGrantPw(""); onSaved(); }
+      else toast.error(r.error ?? "ผิดพลาด");
+    });
+  };
   const [cropFile, setCropFile] = useState<File | null>(null);
   const s = statusStyle(m.isActive);
 
@@ -358,14 +369,14 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
     startTx(async () => {
       const r = kind === "employee"
         ? await updateEmployee({ id: m.id, fullName: f.name.trim(), employeeCode: f.code.trim() || null, email: f.email || null, phone: f.phone || null, jobTitle: f.role || null, departmentId: f.departmentId ? Number(f.departmentId) : null })
-        : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, phone: f.phone || undefined, role: f.userRole });
+        : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, phone: f.phone || undefined, role: f.userRole, employeeCode: f.code });
       setSaving(false);
       if (r.ok) { toast.success("บันทึกแล้ว"); onSaved(); } else toast.error(r.error ?? "ผิดพลาด");
     });
   };
 
   const resetPw = () => {
-    if (pw.length < 6) return;
+    if (pw.length < 8) return;
     startTx(async () => {
       const r = await resetUserPassword({ email: m.email, password: pw });
       if (r.ok) { toast.success("รีเซ็ตรหัสแล้ว"); setPwOpen(false); setPw(""); } else toast.error(r.error ?? "ผิดพลาด");
@@ -473,8 +484,30 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                 </button>
                 {pwOpen && (
                   <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                    <input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="รหัสผ่านใหม่ (≥6)" style={{ ...FIELD, flex: 1 }} />
-                    <button onClick={resetPw} disabled={pw.length < 6} style={{ padding: "0 16px", background: ACCENT, border: "none", borderRadius: 11, color: "#04140a", fontWeight: 600, fontSize: 12.5, cursor: pw.length < 6 ? "not-allowed" : "pointer", opacity: pw.length < 6 ? 0.5 : 1 }}>ตั้ง</button>
+                    <input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="รหัสผ่านใหม่ (≥8)" style={{ ...FIELD, flex: 1 }} />
+                    <button onClick={resetPw} disabled={pw.length < 8} style={{ padding: "0 16px", background: ACCENT, border: "none", borderRadius: 11, color: "#04140a", fontWeight: 600, fontSize: 12.5, cursor: pw.length < 8 ? "not-allowed" : "pointer", opacity: pw.length < 8 ? 0.5 : 1 }}>ตั้ง</button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Employee → grant user access */}
+            {kind === "employee" && (
+              <div style={{ marginBottom: 12 }}>
+                <button onClick={() => setGrantOpen((v) => !v)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 11, background: "rgba(35,197,82,.08)", border: "1px solid rgba(35,197,82,.25)", borderRadius: 12, color: "#8fe6a9", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                  <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8fe6a9" strokeWidth={1.9}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg>
+                  ให้สิทธิ์ผู้ใช้งาน (สร้างบัญชีล็อกอิน)
+                </button>
+                {grantOpen && (
+                  <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                    {!m.email && <p style={{ margin: 0, fontSize: 11, color: "#e0b13a" }}>พนักงานคนนี้ยังไม่มีอีเมล — เพิ่มอีเมลก่อน (แก้ไขข้อมูล)</p>}
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <input type="password" autoComplete="new-password" value={grantPw} onChange={(e) => setGrantPw(e.target.value)} placeholder="รหัสผ่านเริ่มต้น (≥8)" style={{ ...FIELD, flex: 1 }} />
+                      <select value={grantRole} onChange={(e) => setGrantRole(e.target.value as UserRole)} style={{ ...FIELD, width: 120 }}>
+                        {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                      </select>
+                      <button onClick={doGrant} disabled={grantPw.length < 8 || !m.email} style={{ padding: "0 16px", background: ACCENT, border: "none", borderRadius: 11, color: "#04140a", fontWeight: 600, fontSize: 12.5, cursor: grantPw.length < 8 || !m.email ? "not-allowed" : "pointer", opacity: grantPw.length < 8 || !m.email ? 0.5 : 1 }}>ให้สิทธิ์</button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -528,12 +561,16 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                 </>
               ) : (
                 <>
-                <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                  <div><label style={LBL}>รหัสพนักงาน</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} style={FIELD} placeholder="EMP-00000" /></div>
+                  <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
+                </div>
                 <div><label style={LBL}>สิทธิ์</label>
                   <select value={f.userRole} onChange={(e) => setF({ ...f, userRole: e.target.value as UserRole })} style={FIELD}>
                     {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                   </select>
                 </div>
+                <p style={{ margin: 0, fontSize: 11, color: "#6f8478" }}>รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
                 </>
               )}
             </div>
@@ -621,7 +658,14 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
   const [cropFile, setCropFile] = useState<File | null>(null);
   const photoRef = useRef<HTMLInputElement>(null);
 
-  const valid = kind === "employee" ? f.name.trim() : (f.email.trim() && f.password.length >= 6);
+  // ปิดด้วย ESC (คลิกนอกกรอบไม่ปิด — กันข้อมูลหาย)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const valid = kind === "employee" ? f.name.trim() : (f.email.trim() && f.password.length >= 8);
 
   const submit = () => {
     setSaving(true);
@@ -643,8 +687,9 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
   };
 
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(3,7,5,.7)", backdropFilter: "blur(3px)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: 440, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", background: "#101a13", border: "1px solid rgba(35,197,82,.22)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+    <div style={{ position: "fixed", inset: 0, background: "rgba(3,7,5,.7)", backdropFilter: "blur(3px)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
+      {/* ไม่ปิดเมื่อคลิกนอกกรอบ — กันข้อมูลที่กรอกหาย (ปิดได้ด้วยปุ่มยกเลิก/ESC) */}
+      <div style={{ width: 440, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", background: "#101a13", border: "1px solid rgba(35,197,82,.22)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
         <h3 style={{ margin: "0 0 18px", fontSize: 18, fontWeight: 700, color: "#f4faf6" }}>{kind === "employee" ? "เพิ่มพนักงานใหม่" : "เพิ่มผู้ใช้ใหม่"}</h3>
 
         {/* photo picker */}
@@ -694,7 +739,7 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
                 <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                <div><label style={LBL}>รหัสผ่านเริ่มต้น * (≥6)</label><input value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} style={FIELD} /></div>
+                <div><label style={LBL}>รหัสผ่านเริ่มต้น * (≥8)</label><input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} style={FIELD} /></div>
                 <div><label style={LBL}>สิทธิ์</label>
                   <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as UserRole })} style={FIELD}>
                     {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}

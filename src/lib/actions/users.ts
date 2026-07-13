@@ -54,12 +54,19 @@ async function ensureEmployeeCode(employeeId: number): Promise<void> {
 export async function backfillUserEmployees(): Promise<ActionResult & { linked?: number; coded?: number }> {
   try {
     const op = await requireCap("users:manage");
-    const users = await prisma.appUser.findMany({ select: { id: true, email: true, fullName: true, phone: true, jobTitle: true } });
+    const users = await prisma.appUser.findMany({ select: { id: true, email: true, fullName: true, phone: true, jobTitle: true, photoPath: true } });
     let linked = 0;
     for (const u of users) {
       const before = await prisma.appUser.findUnique({ where: { id: u.id }, select: { employeeId: true } });
       await ensureEmployeeLink(u.id, { email: u.email, fullName: u.fullName, phone: u.phone, jobTitle: u.jobTitle });
       if (!before?.employeeId) linked++;
+      // ซิงก์รูประหว่างผู้ใช้↔พนักงานที่ผูกกัน (เติมฝั่งที่ยังไม่มีรูป)
+      const link = await prisma.appUser.findUnique({ where: { id: u.id }, select: { employeeId: true } });
+      if (link?.employeeId) {
+        const emp = await prisma.employee.findUnique({ where: { id: link.employeeId }, select: { photoPath: true } });
+        if (u.photoPath && !emp?.photoPath) await prisma.employee.update({ where: { id: link.employeeId }, data: { photoPath: u.photoPath } }).catch(() => {});
+        else if (!u.photoPath && emp?.photoPath) await prisma.appUser.update({ where: { id: u.id }, data: { photoPath: emp.photoPath } }).catch(() => {});
+      }
     }
     // ออกรหัสให้พนักงานที่เหลือ (รวมพนักงานที่ไม่ได้ผูกกับ user) ที่ยังไม่มีรหัส
     const noCode = await prisma.employee.findMany({ where: { employeeCode: null, deletedAt: null }, select: { id: true } });
@@ -72,12 +79,40 @@ export async function backfillUserEmployees(): Promise<ActionResult & { linked?:
   }
 }
 
+/** ให้สิทธิ์ผู้ใช้จากพนักงานที่มีอยู่ — สร้าง AppUser ผูกกับพนักงาน + สืบทอดรูป/ชื่อ/ตำแหน่ง */
+export async function grantUserFromEmployee(input: { employeeId: number; password: string; role: UserRole }): Promise<ActionResult & { id?: number }> {
+  try {
+    const op = await requireCap("users:manage");
+    const emp = await prisma.employee.findUnique({ where: { id: input.employeeId } });
+    if (!emp) return { ok: false, error: "ไม่พบพนักงาน" };
+    const email = emp.email?.trim().toLowerCase();
+    if (!email) return { ok: false, error: "พนักงานคนนี้ยังไม่มีอีเมล — เพิ่มอีเมลก่อนจึงจะให้สิทธิ์ได้" };
+    if (!input.password || input.password.length < 8) return { ok: false, error: "รหัสผ่านต้อง ≥ 8 ตัว" };
+    const admin = createAdminClient();
+    const { error } = await admin.auth.admin.createUser({ email, password: input.password, email_confirm: true });
+    if (error && !/already been registered/i.test(error.message)) return { ok: false, error: error.message };
+    const parts = emp.fullName.trim().split(/\s+/);
+    const firstName = parts[0] ?? null;
+    const lastName = parts.slice(1).join(" ") || null;
+    const row = await prisma.appUser.upsert({
+      where: { email },
+      create: { email, firstName, lastName, jobTitle: emp.jobTitle, phone: emp.phone, fullName: emp.fullName, photoPath: emp.photoPath, role: input.role, employeeId: emp.id },
+      update: { role: input.role, isActive: true, employeeId: emp.id, ...(emp.photoPath ? { photoPath: emp.photoPath } : {}) },
+    });
+    await logAudit({ entity: "user", entityRef: email, action: "create", byEmail: op.email, summary: `ให้สิทธิ์ผู้ใช้จากพนักงาน (${input.role})` });
+    revalidatePath("/settings");
+    return { ok: true, id: row.id };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 /** สร้างผู้ใช้ใหม่ (Supabase auth + AppUser) */
 export async function createUser(input: { email: string; password: string; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role: UserRole }): Promise<ActionResult & { id?: number }> {
   try {
     const op = await requireCap("users:manage");
     const email = input.email.trim().toLowerCase();
-    if (!email || !input.password || input.password.length < 12) return { ok: false, error: "อีเมล/รหัสผ่านไม่ถูกต้อง (รหัส ≥ 12 ตัว)" };
+    if (!email || !input.password || input.password.length < 8) return { ok: false, error: "อีเมล/รหัสผ่านไม่ถูกต้อง (รหัส ≥ 8 ตัว)" };
     const admin = createAdminClient();
     const { error } = await admin.auth.admin.createUser({ email, password: input.password, email_confirm: true });
     if (error && !/already been registered/i.test(error.message)) return { ok: false, error: error.message };
@@ -100,8 +135,8 @@ export async function createUser(input: { email: string; password: string; first
   }
 }
 
-/** แก้ไขข้อมูลผู้ใช้ (ชื่อ-สกุล/ตำแหน่ง/สิทธิ์) */
-export async function updateUser(input: { id: number; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role?: UserRole }): Promise<ActionResult> {
+/** แก้ไขข้อมูลผู้ใช้ (ชื่อ-สกุล/ตำแหน่ง/สิทธิ์/รหัสพนักงาน) */
+export async function updateUser(input: { id: number; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role?: UserRole; employeeCode?: string }): Promise<ActionResult> {
   try {
     const op = await requireCap("users:manage");
     const firstName = input.firstName?.trim() || null;
@@ -117,6 +152,11 @@ export async function updateUser(input: { id: number; firstName?: string; lastNa
       },
     });
     await ensureEmployeeLink(u.id, { email: u.email, fullName: u.fullName, phone: u.phone, jobTitle: u.jobTitle });
+    // แก้รหัสพนักงานจากฝั่งผู้ใช้ → เขียนลง Employee ที่ผูกกัน
+    if (input.employeeCode !== undefined) {
+      const link = await prisma.appUser.findUnique({ where: { id: input.id }, select: { employeeId: true } });
+      if (link?.employeeId) await prisma.employee.update({ where: { id: link.employeeId }, data: { employeeCode: input.employeeCode.trim() || null } }).catch(() => {});
+    }
     await logAudit({ entity: "user", entityRef: u.email, action: "update", byEmail: op.email, summary: "แก้ไขข้อมูลผู้ใช้" });
     revalidatePath("/settings");
     return { ok: true };
@@ -177,7 +217,7 @@ export async function setUserActive(input: { id: number; isActive: boolean }): P
 export async function resetUserPassword(input: { email: string; password: string }): Promise<ActionResult> {
   try {
     await requireCap("users:manage");
-    if (input.password.length < 12) return { ok: false, error: "รหัสผ่านต้อง ≥ 12 ตัว" };
+    if (input.password.length < 8) return { ok: false, error: "รหัสผ่านต้อง ≥ 8 ตัว" };
     const admin = createAdminClient();
     const { data } = await admin.auth.admin.listUsers();
     const user = data.users.find((u) => u.email?.toLowerCase() === input.email.toLowerCase());
@@ -195,7 +235,7 @@ export async function changeOwnPassword(input: { password: string }): Promise<Ac
   try {
     const op = await getOperator();
     if (!op.email) return { ok: false, error: "ไม่พบเซสชัน กรุณาเข้าสู่ระบบใหม่" };
-    if (input.password.length < 12) return { ok: false, error: "รหัสผ่านต้อง ≥ 12 ตัว" };
+    if (input.password.length < 8) return { ok: false, error: "รหัสผ่านต้อง ≥ 8 ตัว" };
     const supabase = await createClient(); // session-scoped → อัปเดตของผู้ใช้ปัจจุบัน
     const { error } = await supabase.auth.updateUser({ password: input.password });
     if (error) return { ok: false, error: error.message };

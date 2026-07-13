@@ -38,12 +38,16 @@ export default async function SettingsPage() {
     employees.filter((e) => e.email).map((e) => [e.email!.toLowerCase(), e])
   );
 
+  // แผนที่ AppUser ตาม employeeId — ให้การ์ดพนักงาน fallback รูปจากผู้ใช้ที่ผูกกัน
+  const userByEmpId = new Map(users.filter((u) => u.employeeId).map((u) => [u.employeeId!, u]));
+
   const userCards = users.map((u) => {
     const emp = (u.employeeId ? empById.get(u.employeeId) : undefined) ?? empByEmail.get(u.email.toLowerCase());
+    const photoPath = u.photoPath ?? emp?.photoPath ?? null; // fallback รูปจากพนักงานที่ผูกกัน
     return {
       id: u.id, email: u.email,
       firstName: u.firstName, lastName: u.lastName, jobTitle: u.jobTitle, phone: u.phone,
-      photoUrl: u.photoPath ? signed[u.photoPath] ?? null : null,
+      photoUrl: photoPath ? signed[photoPath] ?? null : null,
       role: u.role, isActive: u.isActive,
       createdAt: u.createdAt.toISOString(),
       employeeCode: emp?.employeeCode ?? null,
@@ -68,7 +72,7 @@ export default async function SettingsPage() {
     jobTitle: e.jobTitle,
     departmentId: e.departmentId,
     departmentName: e.department?.name ?? null,
-    photoUrl: e.photoPath ? signed[e.photoPath] ?? null : null,
+    photoUrl: (() => { const p = e.photoPath ?? userByEmpId.get(e.id)?.photoPath ?? null; return p ? signed[p] ?? null : null; })(),
     isActive: e.isActive,
     assetCount: e._count.assignedAssets,
     issueCount: e._count.stockTransactions,
