@@ -43,3 +43,7 @@ prisma/_snapshots/
 
 .vercel
 .env*
+
+# generated report artifacts
+scripts/asset-stats.json
+scripts/_preview.png
