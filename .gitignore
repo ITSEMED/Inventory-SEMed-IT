@@ -47,3 +47,4 @@ prisma/_snapshots/
 # generated report artifacts
 scripts/asset-stats.json
 scripts/_preview.png
+scripts/asset-details.json
