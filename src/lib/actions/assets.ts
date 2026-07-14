@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Prisma } from "@prisma/client";
+import { Prisma, type OsLicenseType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
@@ -352,6 +352,7 @@ export async function updateAsset(input: {
     warrantyAdvice?: string | null;
     purchasePrice?: number | null;
     vendorName?: string | null;
+    screenSize?: string | null;
     status?: "active" | "spare" | "repair" | "retired" | "lost";
     remark?: string | null;
   };
@@ -395,6 +396,7 @@ export async function updateAsset(input: {
           warrantyAdvice: d.warrantyAdvice,
           purchasePrice: d.purchasePrice,
           vendorId,
+          screenSize: d.screenSize,
           status: d.status,
           remark: d.remark,
           ...ownerReconcile,
@@ -558,7 +560,7 @@ export async function updateComputerSpec(input: {
   assetId: number; // Asset.id
   data: {
     deviceType?: string | null; cpu?: string | null; ram?: string | null; vga?: string | null;
-    monitorInfo?: string | null; edrInstalled?: boolean; anyDeskId?: string | null;
+    monitorInfo?: string | null; osLicenseType?: OsLicenseType | null; edrInstalled?: boolean; anyDeskId?: string | null;
     osProductKey?: string | null; msProductKey?: string | null; anyDeskPass?: string | null;
     ubuntuPass?: string | null; omId?: string | null; omPass?: string | null;
   };
@@ -572,7 +574,7 @@ export async function updateComputerSpec(input: {
       where: { assetId: input.assetId },
       data: {
         deviceType: d.deviceType, cpu: d.cpu, ram: d.ram, vga: d.vga,
-        monitorInfo: d.monitorInfo, edrInstalled: d.edrInstalled, anyDeskId: d.anyDeskId,
+        monitorInfo: d.monitorInfo, osLicenseType: d.osLicenseType, edrInstalled: d.edrInstalled, anyDeskId: d.anyDeskId,
         osProductKey: enc(d.osProductKey), msProductKey: enc(d.msProductKey),
         anyDeskPass: enc(d.anyDeskPass), ubuntuPass: enc(d.ubuntuPass),
         omId: enc(d.omId), omPass: enc(d.omPass),

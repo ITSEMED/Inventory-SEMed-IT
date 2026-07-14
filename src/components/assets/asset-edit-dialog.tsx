@@ -21,8 +21,10 @@ type Init = {
   itemType: string | null; location: string | null;
   dateAdded: string | null; warrantyEnd: string | null; purchasePrice: number | null;
   vendorName: string | null; status: string; remark: string | null;
+  screenSize?: string | null;   // จอ (02) / ทีวี (08)
   // computer
   cpu?: string | null; ram?: string | null; vga?: string | null; deviceType?: string | null; edrInstalled?: boolean;
+  monitorInfo?: string | null; osLicenseType?: string | null;
   anyDeskId?: string | null;
   // computer secrets (write-only) — ส่งเฉพาะ has* flag ไม่ส่งค่าจริงมา client
   hasOsProductKey?: boolean; hasMsProductKey?: boolean; hasAnyDeskPass?: boolean;
@@ -46,6 +48,21 @@ const STATUS = [
 
 // ชนิดคอมพิวเตอร์ (ตายตัว)
 const DEVICE_TYPES = ["PC", "Notebook", "AIO", "Mini PC", "SERVER"];
+
+// ลิขสิทธิ์ Windows (enum OsLicenseType)
+const OS_LICENSE: { v: string; l: string }[] = [
+  { v: "", l: "— ไม่ระบุ —" },
+  { v: "OEM", l: "OEM (ติดมากับเครื่อง)" },
+  { v: "FPP", l: "FPP (กล่อง)" },
+  { v: "HOME", l: "Home" },
+  { v: "HOME_OEM", l: "Home OEM" },
+  { v: "PRO", l: "Pro" },
+  { v: "VOLUME", l: "Volume License" },
+  { v: "LINUX", l: "Linux" },
+  { v: "NONE", l: "ไม่มีลิขสิทธิ์" },
+];
+
+const SCREEN_CATS = ["02", "08"];   // จอมอนิเตอร์ / ทีวี
 
 function toDateInput(v: string | null): string {
   if (!v) return "";
@@ -71,6 +88,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
 
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(init.categoryCode);
   const isRouter = ["10", "11", "13"].includes(init.categoryCode); // มีบล็อก ISP
+  const showScreen = SCREEN_CATS.includes(init.categoryCode);      // จอ/ทีวี → ช่องขนาดหน้าจอ
   const hasNetSection = showIp || showLogin || showHik;
 
   function submit() {
@@ -83,6 +101,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
           dateAdded: f.dateAdded || "", warrantyEnd: f.warrantyEnd || "",
           purchasePrice: f.purchasePrice != null && `${f.purchasePrice}` !== "" ? Number(f.purchasePrice) : null,
           vendorName: f.vendorName || null,
+          ...(showScreen ? { screenSize: f.screenSize || null } : {}),
           status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
           remark: f.remark || null,
         },
@@ -93,6 +112,8 @@ export function AssetEditDialog({ init }: { init: Init }) {
           assetId: init.id,
           data: {
             deviceType: f.deviceType, cpu: f.cpu, ram: f.ram, vga: f.vga, edrInstalled: f.edrInstalled,
+            monitorInfo: f.monitorInfo || null,
+            osLicenseType: (f.osLicenseType || null) as "OEM" | "FPP" | "HOME" | "HOME_OEM" | "PRO" | "VOLUME" | "LINUX" | "NONE" | null,
             anyDeskId: f.anyDeskId || null,
             // ความลับ: ส่งเฉพาะที่กรอกใหม่ (ว่าง = ไม่แตะของเดิม)
             ...(f.osProductKey ? { osProductKey: f.osProductKey } : {}),
@@ -166,6 +187,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
             {field("ประกันหมด", "warrantyEnd", "date")}
             {field("ราคา", "purchasePrice", "number")}
             {field("ผู้ขาย/Vendor", "vendorName")}
+            {showScreen && field("ขนาดหน้าจอ (นิ้ว)", "screenSize")}
             <div className="grid gap-1.5">
               <Label>สถานะ</Label>
               <Select value={f.status} onChange={(e) => set("status", e.target.value)}>
@@ -190,6 +212,14 @@ export function AssetEditDialog({ init }: { init: Init }) {
                 {field("CPU", "cpu")}
                 {field("RAM", "ram")}
                 {field("VGA", "vga")}
+                {field("จอ / ข้อความ", "monitorInfo")}
+                <div className="grid gap-1.5">
+                  <Label>OS License</Label>
+                  <Select value={f.osLicenseType ?? ""} onChange={(e) => set("osLicenseType", e.target.value)}>
+                    {OS_LICENSE.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+                    {f.osLicenseType && !OS_LICENSE.some((o) => o.v === f.osLicenseType) && <option value={f.osLicenseType}>{f.osLicenseType}</option>}
+                  </Select>
+                </div>
                 <div className="col-span-2 flex items-center gap-2">
                   <input id="edr" type="checkbox" checked={!!f.edrInstalled} onChange={(e) => set("edrInstalled", e.target.checked)} />
                   <Label>ติดตั้ง EDR แล้ว</Label>

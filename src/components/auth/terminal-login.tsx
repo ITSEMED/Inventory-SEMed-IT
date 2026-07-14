@@ -101,9 +101,12 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
     timers.current.push(li);
   };
 
+  // เก็บ onFallback (ฟอร์ม aurora) ไว้เผื่อเปิดใช้ภายหลัง — ปัจจุบันปิดการเรียกจาก ESC/ปุ่มไว้
+  void onFallback;
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); onFallback(); return; }
+      // ESC ถูกปิด (เดิมสลับไปฟอร์มปกติ) — ตอนนี้ไม่ทำอะไร
       if (phase === "idle" && e.key === "Enter") { e.preventDefault(); boot(); }
     };
     document.addEventListener("keydown", onKey);
@@ -211,10 +214,6 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
             <span style={{ width: 11, height: 11, borderRadius: "50%", background: "#e0b13a" }} />
             <span style={{ width: 11, height: 11, borderRadius: "50%", background: "#34d67a" }} />
             <span style={{ marginLeft: 10, fontFamily: MONO, fontSize: 12, color: "rgba(134,239,172,.6)", letterSpacing: 1 }}>semed-it@inventory: ~/login</span>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onFallback(); }}
-              style={{ marginLeft: "auto", cursor: "pointer", background: "transparent", border: "1px solid rgba(52,214,122,.3)", borderRadius: 6, color: "rgba(134,239,172,.7)", fontFamily: MONO, fontSize: 11, padding: "3px 9px" }}>
-              ใช้ฟอร์มปกติ (ESC)
-            </button>
           </div>
 
           {/* body */}
@@ -242,10 +241,10 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
           {/* hint bar */}
           <div style={{ padding: "12px 24px", borderTop: "1px solid rgba(52,214,122,.12)", fontFamily: MONO, fontSize: 12, color: "rgba(134,239,172,.7)", display: "flex", alignItems: "center", gap: 9, zIndex: 6, flexWrap: "wrap" }}>
             <span style={{ padding: "3px 9px", border: "1px solid rgba(52,214,122,.4)", borderRadius: 6, fontSize: 10.5, background: "rgba(52,214,122,.06)" }}>ENTER</span>
-            {phase === "idle" && <span>กด ENTER หรือคลิกเพื่อบูตระบบ · ESC เพื่อข้ามไปฟอร์มปกติ</span>}
-            {phase === "login" && <span>กรอกอีเมลแล้ว ENTER · พิมพ์ <b style={{ color: "#a3e635" }}>reset</b> เพื่อรีเซ็ตรหัส · ESC ใช้ฟอร์มปกติ</span>}
-            {phase === "password" && <span>กรอกรหัสผ่านแล้ว ENTER · ESC ใช้ฟอร์มปกติ</span>}
-            {phase === "reset" && <span>กรอกอีเมลเพื่อรับลิงก์รีเซ็ต แล้ว ENTER · ESC ยกเลิก</span>}
+            {phase === "idle" && <span>กด ENTER หรือคลิกเพื่อบูตระบบ</span>}
+            {phase === "login" && <span>กรอกอีเมลแล้ว ENTER · พิมพ์ <b style={{ color: "#a3e635" }}>reset</b> เพื่อรีเซ็ตรหัส</span>}
+            {phase === "password" && <span>กรอกรหัสผ่านแล้ว ENTER</span>}
+            {phase === "reset" && <span>กรอกอีเมลเพื่อรับลิงก์รีเซ็ต แล้ว ENTER</span>}
             {(phase === "sent" || phase === "done" || phase === "working" || phase === "booting") && <span>โปรดรอสักครู่ …</span>}
           </div>
 

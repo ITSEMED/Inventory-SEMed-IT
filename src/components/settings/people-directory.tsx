@@ -7,6 +7,7 @@
  */
 
 import React, { useMemo, useRef, useState, useEffect, useTransition } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { UserRole } from "@prisma/client";
@@ -68,8 +69,17 @@ function initials(name: string): string {
 function Photo({ photo, name, fit }: { photo?: string | null; name: string; fit: "cover" | "contain" }) {
   const [broken, setBroken] = useState(false);
   if (photo && !broken) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={photo} alt={name} onError={() => setBroken(true)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: fit, objectPosition: "center top" }} />;
+    // next/image: lazy-load (โหลดเฉพาะที่เลื่อนเห็น) + ย่อขนาดตามที่แสดงจริง (AVIF/WebP) → หน้าตั้งค่าเบา/เร็วขึ้น
+    return (
+      <Image
+        src={photo}
+        alt={name}
+        fill
+        sizes="(max-width: 640px) 50vw, 320px"
+        onError={() => setBroken(true)}
+        style={{ objectFit: fit, objectPosition: "center top" }}
+      />
+    );
   }
   return (
     <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "radial-gradient(120% 90% at 50% 32%,#16241b,#0b130e)" }}>

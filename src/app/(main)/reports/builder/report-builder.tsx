@@ -349,7 +349,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
                       {keys.map((k) => {
                         const checked = selected.includes(k);
                         return (
-                          <label key={k} className={cn("flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-muted/50", checked ? "text-foreground" : "text-muted-foreground")}>
+                          <label key={k} className={cn("relative flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-muted/50", checked ? "text-foreground" : "text-muted-foreground")}>
                             <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors", checked ? "border-primary bg-primary text-background" : "border-border bg-muted/50")}>
                               {checked && <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none"><path d="M2.5 6.5L5 9L9.5 3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                             </span>
