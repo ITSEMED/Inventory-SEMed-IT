@@ -35,19 +35,19 @@ const STYLE = `
 @keyframes tlDrift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-50px,40px)}}
 @keyframes tlScan{0%{transform:translateY(-140px)}100%{transform:translateY(560px)}}
 @keyframes tlFlicker{0%,100%{opacity:1}47%{opacity:.98}48%{opacity:.93}49%{opacity:.99}92%{opacity:.95}}
-.tl-input{background:transparent;border:0;outline:0;color:#eafff2;font-family:${MONO};font-size:16px;caret-color:#7ef0a8;flex:1;min-width:0;padding:2px 0}
-.tl-input::placeholder{color:rgba(134,239,172,.35)}
+.tl-input{background:transparent;border:0;outline:0;color:#eafff2;font-family:${MONO};font-size:16px;caret-color:#8fb6ff;flex:1;min-width:0;padding:2px 0}
+.tl-input::placeholder{color:rgba(165,195,255,.35)}
 .tl-input:focus,.tl-input:focus-visible{outline:none}
 @keyframes tlSpin{to{transform:rotate(360deg)}}
 `;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const d = (s: string) => `<span style="color:rgba(134,239,172,.45)">${s}</span>`;
+const d = (s: string) => `<span style="color:rgba(165,195,255,.45)">${s}</span>`;
 const w = (s: string) => `<span style="color:#dcfce7">${s}</span>`;
-const g = (s: string) => `<span style="color:#a3e635">${s}</span>`;
+const g = (s: string) => `<span style="color:#6f9dff">${s}</span>`;
 const r = (s: string) => `<span style="color:#fb7185">${s}</span>`;
-const OK = `<span style="color:#a3e635">[  ok  ]</span> `;
-const PROMPT = '<span style="color:rgba(134,239,172,.45)">semed-it@inventory:~$</span> ';
+const OK = `<span style="color:#6f9dff">[  ok  ]</span> `;
+const PROMPT = '<span style="color:rgba(165,195,255,.45)">semed-it@inventory:~$</span> ';
 
 const BOOT_LINES = [
   d("[ 0.00 ]") + " SEMed IT · Intelligent Inventory  " + d("v4.2.1 (build 20260710)"),
@@ -131,12 +131,12 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
     const val = emailVal.trim();
     if (!val) return;
     if (val.toLowerCase() === "reset") {
-      setEmailVal(""); push('<span style="color:#4ade80">login as:</span> reset');
+      setEmailVal(""); push('<span style="color:#5b9dff">login as:</span> reset');
       push(d("&gt; โหมดรีเซ็ตรหัสผ่าน — กรอกอีเมลที่ลงทะเบียนไว้")); setPhase("reset"); return;
     }
     const em = val.includes("@") ? val : val + "@" + emailDomain;
     emailKept.current = em;
-    push('<span style="color:#4ade80">login as:</span> ' + w(esc(em)));
+    push('<span style="color:#5b9dff">login as:</span> ' + w(esc(em)));
     setEmailVal(""); setPhase("password");
   };
 
@@ -144,7 +144,7 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
     if (busy) return;
     const pw = pwVal;
     if (!pw) return;
-    push('<span style="color:#4ade80">password:</span> ' + w("•".repeat(Math.min(pw.length, 24))));
+    push('<span style="color:#5b9dff">password:</span> ' + w("•".repeat(Math.min(pw.length, 24))));
     setBusy(true); setPhase("working"); push(d("&gt; กำลังตรวจสอบสิทธิ์ …"));
     const res = await onSubmit(emailKept.current, pw);
     setBusy(false);
@@ -162,7 +162,7 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
     const val = emailVal.trim();
     if (!val) return;
     const em = val.includes("@") ? val : val + "@" + emailDomain;
-    push('<span style="color:#4ade80">reset email:</span> ' + w(esc(em)));
+    push('<span style="color:#5b9dff">reset email:</span> ' + w(esc(em)));
     setBusy(true); push(d("&gt; กำลังส่งลิงก์รีเซ็ต …"));
     const res = await onReset(em);
     setBusy(false); setEmailVal("");
@@ -192,14 +192,14 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
   return (
     <div className="tl-root" role="dialog" aria-label="เข้าสู่ระบบ SEMed IT (เทอร์มินัล)"
       style={{ position: "fixed", inset: 0, zIndex: 60, overflow: "hidden", fontFamily: SANS,
-        background: rootTransparent ? "transparent" : "radial-gradient(ellipse 90% 70% at 50% 34%, #061710 0%, #04100a 48%, #020a06 100%)" }}>
+        background: rootTransparent ? "transparent" : "radial-gradient(ellipse 90% 70% at 50% 34%, #081428 0%, #060d1c 48%, #050a16 100%)" }}>
       <style dangerouslySetInnerHTML={{ __html: STYLE }} />
 
       {/* glows — ซ่อนเมื่อมี HUD ด้านหลัง (กัน ambient ซ้อนสองชั้น) */}
       {!rootTransparent && (
         <>
-          <div style={{ position: "absolute", left: "-6%", top: "0%", width: 640, height: 640, borderRadius: "50%", background: "radial-gradient(circle,rgba(34,197,94,.3),transparent 62%)", filter: "blur(46px)", pointerEvents: "none", opacity: 0.6, animation: reduced ? undefined : "tlDrift 22s ease-in-out infinite" }} />
-          <div style={{ position: "absolute", right: "-8%", bottom: "-6%", width: 620, height: 620, borderRadius: "50%", background: "radial-gradient(circle,rgba(163,230,53,.2),transparent 60%)", filter: "blur(50px)", pointerEvents: "none", opacity: 0.5, animation: reduced ? undefined : "tlDrift2 26s ease-in-out infinite" }} />
+          <div style={{ position: "absolute", left: "-6%", top: "0%", width: 640, height: 640, borderRadius: "50%", background: "radial-gradient(circle,rgba(60,120,255,.3),transparent 62%)", filter: "blur(46px)", pointerEvents: "none", opacity: 0.6, animation: reduced ? undefined : "tlDrift 22s ease-in-out infinite" }} />
+          <div style={{ position: "absolute", right: "-8%", bottom: "-6%", width: 620, height: 620, borderRadius: "50%", background: "radial-gradient(circle,rgba(124,157,255,.2),transparent 60%)", filter: "blur(50px)", pointerEvents: "none", opacity: 0.5, animation: reduced ? undefined : "tlDrift2 26s ease-in-out infinite" }} />
         </>
       )}
 
@@ -207,29 +207,29 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
       <div onClick={() => { if (phase === "idle") boot(); else inputRef.current?.focus(); }}
         style={{ position: "absolute", left: "50%", top: "50%", width: "min(880px,94vw)", height: "min(600px,90vh)", zIndex: 30, cursor: phase === "idle" ? "pointer" : "text",
           transform: "translate(-50%,-50%)" }}>
-        <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", borderRadius: 14, overflow: "hidden", background: "#020c07", border: "1px solid rgba(52,214,122,.25)", boxShadow: "0 30px 90px rgba(0,0,0,.65),0 0 70px rgba(34,197,94,.1)" }}>
+        <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", borderRadius: 14, overflow: "hidden", background: "#050a16", border: "1px solid rgba(60,120,255,.25)", boxShadow: "0 30px 90px rgba(0,0,0,.65),0 0 70px rgba(60,120,255,.1)" }}>
           {/* title bar */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", background: "rgba(52,214,122,.05)", borderBottom: "1px solid rgba(52,214,122,.14)", zIndex: 6 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", background: "rgba(60,120,255,.05)", borderBottom: "1px solid rgba(60,120,255,.14)", zIndex: 6 }}>
             <span style={{ width: 11, height: 11, borderRadius: "50%", background: "#e0533a" }} />
             <span style={{ width: 11, height: 11, borderRadius: "50%", background: "#e0b13a" }} />
             <span style={{ width: 11, height: 11, borderRadius: "50%", background: "#34d67a" }} />
-            <span style={{ marginLeft: 10, fontFamily: MONO, fontSize: 12, color: "rgba(134,239,172,.6)", letterSpacing: 1 }}>semed-it@inventory: ~/login</span>
+            <span style={{ marginLeft: 10, fontFamily: MONO, fontSize: 12, color: "rgba(165,195,255,.6)", letterSpacing: 1 }}>semed-it@inventory: ~/login</span>
           </div>
 
           {/* body */}
-          <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflow: "auto", padding: "22px 24px", fontFamily: MONO, fontSize: 14, lineHeight: 1.7, color: "#7ef0a8", whiteSpace: "pre-wrap", wordBreak: "break-word", textShadow: "0 0 6px rgba(126,240,168,.35)", zIndex: 2, animation: reduced ? undefined : "tlFlicker 6s linear infinite" }}>
+          <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflow: "auto", padding: "22px 24px", fontFamily: MONO, fontSize: 14, lineHeight: 1.7, color: "#8fb6ff", whiteSpace: "pre-wrap", wordBreak: "break-word", textShadow: "0 0 6px rgba(126,240,168,.35)", zIndex: 2, animation: reduced ? undefined : "tlFlicker 6s linear infinite" }}>
             {lines.map((l, i) => <div key={i} dangerouslySetInnerHTML={{ __html: l.html }} />)}
-            {phase === "idle" && <div style={{ color: "rgba(134,239,172,.6)" }}>{PROMPT.replace(/<[^>]+>/g, "")}<span style={{ display: "inline-block", width: 8, height: 15, background: "#7ef0a8", verticalAlign: "-3px", animation: "tlCur 1s steps(1) infinite" }} /></div>}
+            {phase === "idle" && <div style={{ color: "rgba(165,195,255,.6)" }}>{PROMPT.replace(/<[^>]+>/g, "")}<span style={{ display: "inline-block", width: 8, height: 15, background: "#8fb6ff", verticalAlign: "-3px", animation: "tlCur 1s steps(1) infinite" }} /></div>}
             {phase === "done" && (
-              <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#a3e635", marginTop: 2 }}>
-                {!reduced && <span style={{ display: "inline-block", width: 12, height: 12, border: "2px solid rgba(126,240,168,.3)", borderTopColor: "#7ef0a8", borderRadius: "50%", animation: "tlSpin .7s linear infinite" }} />}
+              <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#6f9dff", marginTop: 2 }}>
+                {!reduced && <span style={{ display: "inline-block", width: 12, height: 12, border: "2px solid rgba(126,240,168,.3)", borderTopColor: "#8fb6ff", borderRadius: "50%", animation: "tlSpin .7s linear infinite" }} />}
                 <span>กำลังโหลดแดชบอร์ด …</span>
-                <span style={{ display: "inline-block", width: 8, height: 15, background: "#7ef0a8", verticalAlign: "-3px", animation: reduced ? undefined : "tlCur 1s steps(1) infinite" }} />
+                <span style={{ display: "inline-block", width: 8, height: 15, background: "#8fb6ff", verticalAlign: "-3px", animation: reduced ? undefined : "tlCur 1s steps(1) infinite" }} />
               </div>
             )}
             {inputRow && (
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ color: "#4ade80", whiteSpace: "nowrap" }}>{inputRow.label}</span>
+                <span style={{ color: "#5b9dff", whiteSpace: "nowrap" }}>{inputRow.label}</span>
                 <input ref={inputRef} className="tl-input" type={inputRow.type} value={inputRow.val}
                   onChange={(e) => inputRow.set(e.target.value)} onKeyDown={onInputKey}
                   placeholder={inputRow.ph} aria-label={inputRow.aria} autoComplete={inputRow.ac}
@@ -239,10 +239,10 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
           </div>
 
           {/* hint bar */}
-          <div style={{ padding: "12px 24px", borderTop: "1px solid rgba(52,214,122,.12)", fontFamily: MONO, fontSize: 12, color: "rgba(134,239,172,.7)", display: "flex", alignItems: "center", gap: 9, zIndex: 6, flexWrap: "wrap" }}>
-            <span style={{ padding: "3px 9px", border: "1px solid rgba(52,214,122,.4)", borderRadius: 6, fontSize: 10.5, background: "rgba(52,214,122,.06)" }}>ENTER</span>
+          <div style={{ padding: "12px 24px", borderTop: "1px solid rgba(60,120,255,.12)", fontFamily: MONO, fontSize: 12, color: "rgba(165,195,255,.7)", display: "flex", alignItems: "center", gap: 9, zIndex: 6, flexWrap: "wrap" }}>
+            <span style={{ padding: "3px 9px", border: "1px solid rgba(60,120,255,.4)", borderRadius: 6, fontSize: 10.5, background: "rgba(60,120,255,.06)" }}>ENTER</span>
             {phase === "idle" && <span>กด ENTER หรือคลิกเพื่อบูตระบบ</span>}
-            {phase === "login" && <span>กรอกอีเมลแล้ว ENTER · พิมพ์ <b style={{ color: "#a3e635" }}>reset</b> เพื่อรีเซ็ตรหัส</span>}
+            {phase === "login" && <span>กรอกอีเมลแล้ว ENTER · พิมพ์ <b style={{ color: "#6f9dff" }}>reset</b> เพื่อรีเซ็ตรหัส</span>}
             {phase === "password" && <span>กรอกรหัสผ่านแล้ว ENTER</span>}
             {phase === "reset" && <span>กรอกอีเมลเพื่อรับลิงก์รีเซ็ต แล้ว ENTER</span>}
             {(phase === "sent" || phase === "done" || phase === "working" || phase === "booting") && <span>โปรดรอสักครู่ …</span>}
@@ -250,8 +250,8 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
 
           {/* CRT overlay */}
           <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 4, borderRadius: 14, overflow: "hidden" }}>
-            <div style={{ position: "absolute", inset: 0, background: "repeating-linear-gradient(rgba(2,10,6,0) 0 2px, rgba(0,0,0,.20) 2px 4px)" }} />
-            {!reduced && <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 140, background: "linear-gradient(rgba(163,230,53,0), rgba(163,230,53,.05), rgba(163,230,53,0))", animation: "tlScan 5.5s linear infinite" }} />}
+            <div style={{ position: "absolute", inset: 0, background: "repeating-linear-gradient(rgba(4,10,24,0) 0 2px, rgba(0,0,0,.20) 2px 4px)" }} />
+            {!reduced && <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 140, background: "linear-gradient(rgba(124,157,255,0), rgba(124,157,255,.05), rgba(124,157,255,0))", animation: "tlScan 5.5s linear infinite" }} />}
             <div style={{ position: "absolute", inset: 0, boxShadow: "inset 0 0 120px rgba(0,0,0,.55)" }} />
           </div>
         </div>

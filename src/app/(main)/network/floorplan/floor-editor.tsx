@@ -282,7 +282,7 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
                       <p className="text-xs font-medium text-cyan-100/90">ผังนี้มาจากแบบเดิม (2D) — นำเข้าเพื่อเริ่มแก้ไข</p>
                       <button onClick={(e) => { e.stopPropagation(); if (floor) run(() => seedFloorRoomsFromConfig(floor.id, floor.floorNo), "นำเข้าผังจากแบบเดิมแล้ว"); }}
                         disabled={pending}
-                        className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-400/15 px-4 py-2 text-xs font-semibold text-emerald-100 shadow-[0_0_20px_-6px_rgba(52,211,153,0.6)] hover:bg-emerald-400/25 disabled:opacity-50">
+                        className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-blue-400/50 bg-blue-400/15 px-4 py-2 text-xs font-semibold text-blue-100 shadow-[0_0_20px_-6px_rgba(91,157,255,0.6)] hover:bg-blue-400/25 disabled:opacity-50">
                         <Plus className="h-3.5 w-3.5" /> นำเข้าแปลนนี้เพื่อแก้ไข
                       </button>
                     </div>

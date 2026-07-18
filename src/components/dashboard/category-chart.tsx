@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 
-const COLORS = ["#22c55e","#3b82f6","#8b5cf6","#10b981","#f59e0b","#f97316","#ec4899","#14b8a6","#84cc16","#a855f7","#f43f5e","#0ea5e9","#eab308","#6366f1","#22d3ee"];
+// พาเลตต์ Nebula (น้ำเงิน→ม่วง→cyan→ส้ม→ชมพู) — เข้าชุดกับธีมอวกาศ
+const COLORS = ["#3c78ff","#7c6bff","#22d3ee","#a06bff","#ff7a2d","#4f8bff","#c084fc","#38bdf8","#fb923c","#818cf8","#f472b6","#60a5fa","#a78bfa","#2dd4bf","#f59e0b"];
 
 // code หมวด → หน้ารายการอุปกรณ์
 const CODE_ROUTE: Record<string, string> = {

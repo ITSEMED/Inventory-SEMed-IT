@@ -11,6 +11,13 @@ interface Props {
 }
 
 const accents = {
+  blue: {
+    beam: "via-blue-500/70",
+    text: "text-blue-500 dark:text-blue-400",
+    iconWrap: "border-blue-500/25 bg-blue-500/10",
+    icon: "text-blue-500 dark:text-blue-400",
+    glow: "rgba(60,120,255,0.22)",
+  },
   green: {
     beam: "via-green-500/60",
     text: "text-green-600 dark:text-green-400",
@@ -46,7 +53,7 @@ export function StatsGrid({ statusMap, total, warrantyCount = 0 }: Props) {
   const repair = statusMap["repair"] ?? 0;
 
   const stats = [
-    { label: "ทรัพย์สินทั้งหมด", value: total, sub: `${Object.keys(statusMap).length} สถานะ`, icon: Cpu, accent: accents.green, href: undefined as string | undefined },
+    { label: "ทรัพย์สินทั้งหมด", value: total, sub: `${Object.keys(statusMap).length} สถานะ`, icon: Cpu, accent: accents.blue, href: undefined as string | undefined },
     { label: "ใช้งานอยู่", value: active, sub: total > 0 ? `${((active / total) * 100).toFixed(1)}% ของทั้งหมด` : "—", icon: CheckCircle2, accent: accents.emerald, href: undefined as string | undefined },
     { label: "ส่งซ่อม", value: repair, sub: repair > 0 ? "รอรับคืน" : "ไม่มีรายการ", icon: Wrench, accent: accents.amber, href: "/repairs" },
     { label: "ประกันหมดใน 90 วัน", value: warrantyCount, sub: warrantyCount > 0 ? "คลิกดูรายการ" : "ไม่มีรายการ", icon: AlertTriangle, accent: accents.red, href: "/alerts" },
@@ -69,7 +76,7 @@ export function StatsGrid({ statusMap, total, warrantyCount = 0 }: Props) {
           <div className="relative z-10 flex items-start justify-between">
             <div className="flex-1">
               <p className="mb-2 text-[11px] font-medium tracking-tight text-muted-foreground">{stat.label}</p>
-              <p className={cn("font-manrope text-3xl font-bold tabular-nums tracking-tight", stat.accent.text)}>
+              <p className={cn("font-manrope text-3xl font-bold tabular-nums tracking-tight", stat.accent.text)} style={{ textShadow: `0 0 22px ${stat.accent.glow}` }}>
                 {stat.value.toLocaleString()}
               </p>
               <p className="mt-1.5 text-[11px] tracking-tight text-muted-foreground/80">{stat.sub}</p>

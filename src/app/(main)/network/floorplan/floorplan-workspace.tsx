@@ -67,7 +67,7 @@ export function FloorPlanWorkspace({
         <button
           onClick={() => setView("topology")}
           className={`${canEdit ? "" : "ml-auto"} inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-            view === "topology" ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-100" : "border-slate-700/60 bg-slate-800/50 text-slate-300 hover:bg-slate-700/50"
+            view === "topology" ? "border-blue-400/50 bg-blue-400/15 text-blue-100" : "border-slate-700/60 bg-slate-800/50 text-slate-300 hover:bg-slate-700/50"
           }`}
         >
           <Network className="h-3.5 w-3.5" /> แผนผังรวม (Topology)

@@ -128,7 +128,7 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
         {/* ── CENTER: 3D stage ── */}
         <div className="animate-fade-in relative min-h-[52vh]" style={{ animationDelay: "120ms", animationFillMode: "backwards" }}>
           <div className="mb-2 flex items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-200">
+            <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-400/10 px-3 py-1 text-xs font-medium text-blue-200">
               <Network className="h-3.5 w-3.5" /> Network Topology 3D · {n} อาคาร · {totalDevices} อุปกรณ์
             </span>
             <span className="hidden text-[11px] text-slate-500 sm:inline">วง 192.168.1.0/24 · คลิกอาคารเพื่อดูแปลน 3 มิติ</span>
@@ -188,11 +188,11 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
             {/* core node */}
             <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${CORE.x}%`, top: `${CORE.y}%` }}>
               <div className="flex flex-col items-center gap-1">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-400/50 bg-[#0b1a1a] shadow-[0_0_30px_-4px_rgba(52,211,153,.7)]">
-                  <Cloud className="h-6 w-6 text-emerald-300" />
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-blue-400/50 bg-[#0b1220] shadow-[0_0_30px_-4px_rgba(91,157,255,.7)]">
+                  <Cloud className="h-6 w-6 text-blue-300" />
                 </div>
-                <div className="rounded-md border border-emerald-400/30 bg-[#0b1220]/90 px-2 py-0.5 text-center backdrop-blur">
-                  <p className="text-[11px] font-bold text-emerald-200">Internet · Core</p>
+                <div className="rounded-md border border-blue-400/30 bg-[#0b1220]/90 px-2 py-0.5 text-center backdrop-blur">
+                  <p className="text-[11px] font-bold text-blue-200">Internet · Core</p>
                   <p className="flex items-center justify-center gap-1 text-[9px] text-slate-400"><ShieldAlert className="h-2.5 w-2.5" /> FortiGate · 192.168.1.0/24</p>
                 </div>
               </div>

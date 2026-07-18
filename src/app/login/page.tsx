@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/client";
 import { Loader2, AlertCircle, ShieldCheck, Zap, Clock } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import TerminalLogin from "@/components/auth/terminal-login";
-import InventoryHud from "@/components/auth/inventory-hud";
 import "./aurora-login.css";
 
 const PARTICLES = [
@@ -105,18 +104,12 @@ export default function LoginPage() {
 
   if (mode === "terminal") {
     return (
-      <>
-        {/* พื้นหลัง HUD (z-40) — decorative, อยู่หลังกรอบเทอร์มินัล */}
-        <InventoryHud reduced={reduced} />
-        {/* กรอบเทอร์มินัลจริง (z-60) พื้นหลังโปร่งใสให้ HUD ทะลุขึ้นมารอบๆ */}
-        <TerminalLogin
-          reduced={reduced}
-          rootTransparent
-          onSubmit={doSignIn}
-          onReset={doReset}
-          onFallback={() => setMode("form")}
-        />
-      </>
+      <TerminalLogin
+        reduced={reduced}
+        onSubmit={doSignIn}
+        onReset={doReset}
+        onFallback={() => setMode("form")}
+      />
     );
   }
 

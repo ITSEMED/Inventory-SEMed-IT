@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const ACCENT = "#23c552";
+const ACCENT = "#3c78ff";
 
 export type WelcomeCard = {
   name: string | null;
@@ -43,7 +43,7 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
   const subtitle = [card.jobTitle, card.department].filter(Boolean).join(" · ") || "—";
   const hasDv = card.deviceCount > 0;
   const status = card.isActive
-    ? { label: "ใช้งาน", dot: ACCENT, text: "#8fe6a9", border: "rgba(35,197,82,.35)" }
+    ? { label: "ใช้งาน", dot: ACCENT, text: "#9fc0ff", border: "rgba(60,120,255,.35)" }
     : { label: "ปิดใช้งาน", dot: "#6b7d72", text: "#9bb0a4", border: "rgba(255,255,255,.1)" };
 
   const close = () => { setLeaving(true); setTimeout(() => setShow(false), 380); };
@@ -70,16 +70,16 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
         className="wt-card"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 340, maxWidth: "90vw", background: "#0e1712", border: "1px solid rgba(255,255,255,.07)",
-          borderRadius: 24, overflow: "hidden", boxShadow: "0 30px 70px -24px rgba(0,0,0,.85), 0 0 0 1px rgba(35,197,82,.12)",
+          width: 340, maxWidth: "90vw", background: "#0d1526", border: "1px solid rgba(255,255,255,.07)",
+          borderRadius: 24, overflow: "hidden", boxShadow: "0 30px 70px -24px rgba(0,0,0,.85), 0 0 0 1px rgba(60,120,255,.12)",
           animation: leaving ? "wtFade .38s ease reverse forwards" : "wtPop .5s cubic-bezier(.22,1,.36,1)",
           fontFamily: "inherit", color: "#eaf2ec",
         }}
       >
         {/* แถบยินดีต้อนรับ */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "11px 14px", background: "linear-gradient(90deg,rgba(35,197,82,.16),rgba(35,197,82,.05))", borderBottom: "1px solid rgba(35,197,82,.18)" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "11px 14px", background: "linear-gradient(90deg,rgba(60,120,255,.16),rgba(60,120,255,.05))", borderBottom: "1px solid rgba(60,120,255,.18)" }}>
           <span style={{ fontSize: 15 }}>👋</span>
-          <span style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: .3, color: "#a7f0bf" }}>ยินดีต้อนรับเข้าสู่ระบบ</span>
+          <span style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: .3, color: "#a7c8ff" }}>ยินดีต้อนรับเข้าสู่ระบบ</span>
         </div>
 
         {/* รูป + overlay ข้อมูล */}
@@ -87,18 +87,18 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
           {card.photoUrl
             ? // eslint-disable-next-line @next/next/no-img-element
               <img src={card.photoUrl} alt={name} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top" }} />
-            : <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "radial-gradient(120% 90% at 50% 32%,#16241b,#0b130e)" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 92, height: 92, borderRadius: 24, background: "linear-gradient(145deg,#1e3a29,#12241a)", border: "1px solid rgba(35,197,82,.25)", color: "#8fe6a9", fontSize: 30, fontWeight: 700 }}>{initials(name)}</div>
+            : <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "radial-gradient(120% 90% at 50% 32%,#16203a,#0a1020)" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 92, height: 92, borderRadius: 24, background: "linear-gradient(145deg,#1e2e5a,#121e36)", border: "1px solid rgba(60,120,255,.25)", color: "#9fc0ff", fontSize: 30, fontWeight: 700 }}>{initials(name)}</div>
               </div>}
-          <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 42%,rgba(14,23,18,.55) 64%,rgba(14,23,18,.94) 84%,#0e1712 99%)" }} />
+          <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 42%,rgba(14,23,18,.55) 64%,rgba(14,23,18,.94) 84%,#0d1526 99%)" }} />
 
           {/* status badge */}
-          <div style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${status.border}`, borderRadius: 999 }}>
+          <div style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${status.border}`, borderRadius: 999 }}>
             <span style={{ width: 6, height: 6, borderRadius: "50%", background: status.dot, animation: card.isActive ? "wtPulse 2s infinite" : undefined }} />
             <span style={{ fontSize: 10, fontWeight: 600, color: status.text }}>{status.label}</span>
           </div>
           {/* permission badge */}
-          <div style={{ position: "absolute", top: 12, right: 12, display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: "rgba(6,14,9,.62)", backdropFilter: "blur(8px)", border: `1px solid ${card.isAdmin ? "rgba(35,197,82,.35)" : "rgba(255,255,255,.1)"}`, borderRadius: 999, fontSize: 10, fontWeight: 600, color: card.isAdmin ? "#8fe6a9" : "#cdddd3" }}>
+          <div style={{ position: "absolute", top: 12, right: 12, display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${card.isAdmin ? "rgba(60,120,255,.35)" : "rgba(255,255,255,.1)"}`, borderRadius: 999, fontSize: 10, fontWeight: 600, color: card.isAdmin ? "#9fc0ff" : "#cdddd3" }}>
             <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
             {card.permLabel}
           </div>
@@ -114,9 +114,9 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
             <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#a7bcae", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{subtitle}</p>
 
             <div style={{ marginTop: 10 }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(6,14,9,.5)", backdropFilter: "blur(6px)", border: `1px solid ${hasDv ? "rgba(35,197,82,.22)" : "rgba(255,255,255,.08)"}`, borderRadius: 999 }}>
-                <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={hasDv ? "#8fe6a9" : "#7d9285"} strokeWidth={1.8}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
-                <span style={{ fontSize: 11, fontWeight: 600, color: hasDv ? "#8fe6a9" : "#7d9285" }}>{hasDv ? `ถือครอง ${card.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(8,12,26,.5)", backdropFilter: "blur(6px)", border: `1px solid ${hasDv ? "rgba(60,120,255,.22)" : "rgba(255,255,255,.08)"}`, borderRadius: 999 }}>
+                <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={hasDv ? "#9fc0ff" : "#7d9285"} strokeWidth={1.8}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
+                <span style={{ fontSize: 11, fontWeight: 600, color: hasDv ? "#9fc0ff" : "#7d9285" }}>{hasDv ? `ถือครอง ${card.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
               </span>
             </div>
 
@@ -129,7 +129,7 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
           </div>
         </div>
 
-        <button onClick={close} style={{ display: "block", width: "100%", padding: "11px", background: "rgba(35,197,82,.12)", border: "none", borderTop: "1px solid rgba(35,197,82,.16)", color: "#a7f0bf", fontFamily: "inherit", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}>
+        <button onClick={close} style={{ display: "block", width: "100%", padding: "11px", background: "rgba(60,120,255,.12)", border: "none", borderTop: "1px solid rgba(60,120,255,.16)", color: "#a7c8ff", fontFamily: "inherit", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}>
           เริ่มใช้งาน
         </button>
       </div>

@@ -8,86 +8,91 @@
 @layer base {
   :root {
     color-scheme: light;
-    /* ---------- LIGHT MODE ---------- */
-    --background: 160 24% 98%;
-    --foreground: 240 12% 10%;
+    /* ---------- LIGHT MODE (Nebula) ---------- */
+    --background: 226 50% 96%;
+    --foreground: 230 30% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 240 12% 10%;
+    --card-foreground: 230 30% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 12% 10%;
+    --popover-foreground: 230 30% 12%;
 
-    --primary: 142 64% 34%;
+    --primary: 222 90% 54%;
     --primary-foreground: 0 0% 100%;
-    --primary-soft: 142 50% 45%;
+    --primary-soft: 217 92% 62%;
+    /* accent สี Nebula เพิ่มเติม */
+    --warm: 22 92% 52%;
+    --violet: 257 68% 56%;
 
-    --secondary: 240 12% 96%;
-    --secondary-foreground: 240 12% 14%;
-    --muted: 240 14% 95%;
-    --muted-foreground: 240 5% 42%;
-    --accent: 142 40% 94%;
-    --accent-foreground: 142 64% 24%;
+    --secondary: 226 30% 95%;
+    --secondary-foreground: 230 25% 16%;
+    --muted: 226 26% 95%;
+    --muted-foreground: 228 14% 42%;
+    --accent: 222 60% 94%;
+    --accent-foreground: 222 80% 38%;
     --destructive: 0 72% 48%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 240 10% 90%;
-    --input: 240 10% 88%;
-    --ring: 142 64% 40%;
-    --radius: 0.85rem;
+    --border: 224 32% 87%;
+    --input: 224 32% 85%;
+    --ring: 222 90% 55%;
+    --radius: 1rem;
 
     /* surfaces & effects */
     --surface-alpha: 0.7;
     --shadow-soft:
       inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      0 14px 32px -12px rgba(16, 24, 40, 0.14),
-      0 2px 6px -2px rgba(16, 24, 40, 0.06);
+      0 14px 32px -12px rgba(40, 70, 160, 0.16),
+      0 2px 6px -2px rgba(40, 70, 160, 0.08);
     --shadow-pop:
       inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      0 24px 48px -16px rgba(16, 24, 40, 0.22);
-    --glow-strength: 0.18;
-    --grid-line: 240 12% 12%;
-    --grid-alpha: 0.035;
+      0 24px 48px -16px rgba(40, 70, 160, 0.24);
+    --glow-strength: 0.2;
+    --grid-line: 224 40% 30%;
+    --grid-alpha: 0.04;
     --noise-alpha: 0.015;
   }
 
   .dark {
     color-scheme: dark;
-    /* ---------- DARK MODE ---------- */
-    --background: 240 10% 4%;
-    --foreground: 0 0% 98%;
+    /* ---------- DARK MODE (Nebula deep space) ---------- */
+    --background: 228 44% 4%;
+    --foreground: 220 40% 97%;
 
-    --card: 240 8% 8%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 8% 8%;
-    --popover-foreground: 0 0% 98%;
+    --card: 230 34% 9%;
+    --card-foreground: 220 40% 97%;
+    --popover: 230 34% 9%;
+    --popover-foreground: 220 40% 97%;
 
-    --primary: 142 71% 46%;
-    --primary-foreground: 144 80% 5%;
-    --primary-soft: 142 60% 55%;
+    --primary: 222 100% 62%;
+    --primary-foreground: 0 0% 100%;
+    --primary-soft: 217 100% 74%;
+    --warm: 22 100% 60%;
+    --violet: 257 72% 64%;
 
-    --secondary: 240 5% 14%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 5% 12%;
-    --muted-foreground: 240 5% 56%;
-    --accent: 240 5% 15%;
-    --accent-foreground: 142 60% 60%;
+    --secondary: 230 24% 14%;
+    --secondary-foreground: 220 40% 97%;
+    --muted: 230 24% 12%;
+    --muted-foreground: 224 22% 62%;
+    --accent: 230 32% 16%;
+    --accent-foreground: 217 100% 74%;
     --destructive: 0 72% 58%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 240 5% 16%;
-    --input: 240 5% 18%;
-    --ring: 142 71% 46%;
+    --border: 226 34% 18%;
+    --input: 226 34% 20%;
+    --ring: 222 100% 62%;
 
     --surface-alpha: 0.5;
     --shadow-soft:
-      inset 0 1px 0 rgba(255, 255, 255, 0.04),
-      0 16px 40px -12px rgba(0, 0, 0, 0.7);
+      inset 0 1px 0 rgba(150, 180, 255, 0.06),
+      0 16px 44px -12px rgba(0, 0, 0, 0.72);
     --shadow-pop:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 28px 60px -16px rgba(0, 0, 0, 0.8);
-    --glow-strength: 0.28;
-    --grid-line: 0 0% 100%;
-    --grid-alpha: 0.03;
+      inset 0 1px 0 rgba(150, 180, 255, 0.08),
+      0 28px 62px -16px rgba(0, 0, 0, 0.82);
+    --glow-strength: 0.32;
+    --grid-line: 220 100% 75%;
+    --grid-alpha: 0.035;
     --noise-alpha: 0.02;
   }
 }
@@ -141,15 +146,23 @@
    LUXURY COMPONENT UTILITIES
    ============================================================ */
 @layer components {
-  /* Glass surface — adapts to theme */
+  /* Glass surface — Nebula: การ์ดกระจกไล่ฟ้า→ม่วง โปร่งแสง */
   .surface {
     position: relative;
     border-radius: var(--radius);
     background-color: hsl(var(--card) / var(--surface-alpha));
+    background-image: linear-gradient(
+      150deg,
+      hsl(222 90% 60% / 0.07) 0%,
+      hsl(257 70% 60% / 0.05) 42%,
+      hsl(230 40% 20% / 0.02) 74%,
+      hsl(230 40% 8% / 0.02) 100%
+    );
+    background-repeat: no-repeat;
     border: 1px solid hsl(var(--border));
-    backdrop-filter: blur(16px) saturate(140%);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
-    box-shadow: var(--shadow-soft);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    box-shadow: var(--shadow-soft), inset 0 1px 0 hsl(217 100% 80% / 0.08);
   }
   .surface-interactive {
     transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
@@ -325,6 +338,54 @@
 @keyframes spin-slow {
   to { transform: rotate(360deg); }
 }
+
+/* ── Nebula ambient (orbs + starfield) ── */
+@keyframes neb-pulseGlow { 0%,100% { opacity: 0.85; } 50% { opacity: 1; } }
+@keyframes neb-floatA { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-4%, 3%); } }
+@keyframes neb-floatB { 0%,100% { transform: translate(0,0); } 50% { transform: translate(5%, -3%); } }
+@keyframes neb-floatC { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-3%, -4%); } }
+@keyframes neb-twinkle { 0%,100% { opacity: 0.55; } 50% { opacity: 0.8; } }
+@keyframes neb-twinkleFast { 0%,100% { opacity: 0.6; } 50% { opacity: 0.95; } }
+@keyframes neb-starScroll1 { from { background-position: 0 0; } to { background-position: 0 -1400px; } }
+@keyframes neb-starScroll2 { from { background-position: 0 0; } to { background-position: 0 1400px; } }
+
+.neb-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.neb-orb { position: fixed; border-radius: 50%; pointer-events: none; z-index: 0; }
+.neb-stars {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.6;
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,0.85), transparent 60%),
+    radial-gradient(1.4px 1.4px at 78% 12%, rgba(255,255,255,0.8), transparent 60%),
+    radial-gradient(1px 1px at 28% 82%, rgba(255,255,255,0.7), transparent 60%),
+    radial-gradient(1.2px 1.2px at 92% 58%, rgba(200,220,255,0.75), transparent 60%),
+    radial-gradient(0.8px 0.8px at 84% 40%, rgba(220,230,255,0.6), transparent 60%),
+    radial-gradient(1px 1px at 40% 8%, rgba(255,255,255,0.7), transparent 60%),
+    radial-gradient(1px 1px at 60% 46%, rgba(210,225,255,0.68), transparent 60%),
+    radial-gradient(0.9px 0.9px at 16% 66%, rgba(255,245,240,0.6), transparent 60%),
+    radial-gradient(1.1px 1.1px at 70% 90%, rgba(255,255,255,0.65), transparent 60%),
+    radial-gradient(0.8px 0.8px at 4% 34%, rgba(220,230,255,0.6), transparent 60%);
+  background-size: 230px 205px; background-repeat: repeat;
+  animation: neb-twinkle 3.6s ease-in-out infinite, neb-starScroll1 90s linear infinite;
+}
+.neb-stars-2 {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.5;
+  background-image:
+    radial-gradient(1px 1px at 48% 34%, rgba(190,215,255,0.75), transparent 60%),
+    radial-gradient(1px 1px at 66% 72%, rgba(200,220,255,0.75), transparent 60%),
+    radial-gradient(1px 1px at 5% 55%, rgba(255,255,255,0.65), transparent 60%),
+    radial-gradient(0.8px 0.8px at 35% 55%, rgba(255,230,220,0.6), transparent 60%),
+    radial-gradient(1px 1px at 88% 24%, rgba(255,255,255,0.68), transparent 60%),
+    radial-gradient(1.1px 1.1px at 30% 40%, rgba(255,255,255,0.6), transparent 60%),
+    radial-gradient(0.8px 0.8px at 74% 52%, rgba(255,245,240,0.58), transparent 60%),
+    radial-gradient(1px 1px at 10% 88%, rgba(220,230,255,0.6), transparent 60%);
+  background-size: 270px 250px; background-repeat: repeat;
+  animation: neb-twinkleFast 5s ease-in-out infinite -2.6s, neb-starScroll2 118s linear infinite;
+}
+/* โหมดสว่าง: ซ่อนสนามดาว (ให้พื้นสว่างสะอาด) */
+:root:not(.dark) .neb-stars, :root:not(.dark) .neb-stars-2 { display: none; }
+/* vignette เฉพาะ dark */
+.neb-vignette { background: radial-gradient(120% 100% at 50% 42%, transparent 52%, rgba(3,5,12,0.5) 100%); }
+:root:not(.dark) .neb-vignette { display: none; }
 
 /* ── Accessibility: respect reduced-motion ── */
 @media (prefers-reduced-motion: reduce) {

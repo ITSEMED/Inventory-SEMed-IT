@@ -410,7 +410,7 @@ export function FloorPlanViewer({
                 <TypeIcon className="h-3.5 w-3.5" /> แก้ชื่อห้อง
               </button>
               <button onClick={() => { setEdit((v) => !v); setRoomEdit(false); setPickAsset(null); setSelected(null); }}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${edit ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50" : "border border-slate-600/60 bg-slate-800/60 text-slate-200 hover:bg-slate-700/60"}`}>
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${edit ? "bg-blue-500/20 text-blue-200 ring-1 ring-blue-400/50" : "border border-slate-600/60 bg-slate-800/60 text-slate-200 hover:bg-slate-700/60"}`}>
                 {edit ? <><Check className="h-3.5 w-3.5" /> กำลังแก้ไข</> : <><Pencil className="h-3.5 w-3.5" /> วางอุปกรณ์</>}
               </button>
             </div>
@@ -547,8 +547,8 @@ export function FloorPlanViewer({
                 <p className="mt-2 text-[11px] text-slate-500">{rooms.length} ห้องในชั้นนี้</p>
               </div>
             ) : edit ? (
-              <div className="rounded-xl border border-emerald-400/25 bg-[#0b1220] p-4">
-                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-emerald-200"><Plus className="h-4 w-4" /> เลือกอุปกรณ์ไปวาง</p>
+              <div className="rounded-xl border border-blue-400/25 bg-[#0b1220] p-4">
+                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-blue-200"><Plus className="h-4 w-4" /> เลือกอุปกรณ์ไปวาง</p>
                 <div className="relative mb-2">
                   <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                   <input value={pickQuery} onChange={(e) => setPickQuery(e.target.value)} placeholder="ค้นหา เลข/ชื่อ/IP..."
@@ -560,7 +560,7 @@ export function FloorPlanViewer({
                     const isPicked = pickAsset?.id === a.id;
                     return (
                       <button key={a.id} onClick={() => setPickAsset(isPicked ? null : a)}
-                        className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${isPicked ? "border-emerald-400/60 bg-emerald-400/10" : "border-slate-700/60 bg-slate-900/40 hover:bg-slate-800/60"}`}>
+                        className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${isPicked ? "border-blue-400/60 bg-blue-400/10" : "border-slate-700/60 bg-slate-900/40 hover:bg-slate-800/60"}`}>
                         <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-xs font-medium text-slate-100">{a.deviceName || (a.categoryCode === "06" ? a.phone : a.netLabel) || a.assetId}</span>
