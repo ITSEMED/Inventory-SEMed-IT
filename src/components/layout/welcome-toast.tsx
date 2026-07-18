@@ -44,7 +44,7 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
   const hasDv = card.deviceCount > 0;
   const status = card.isActive
     ? { label: "ใช้งาน", dot: ACCENT, text: "#9fc0ff", border: "rgba(60,120,255,.35)" }
-    : { label: "ปิดใช้งาน", dot: "#6b7d72", text: "#9bb0a4", border: "rgba(255,255,255,.1)" };
+    : { label: "ปิดใช้งาน", dot: "#5a6b85", text: "#9fb2d8", border: "rgba(255,255,255,.1)" };
 
   const close = () => { setLeaving(true); setTimeout(() => setShow(false), 380); };
 
@@ -55,7 +55,7 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
       onClick={close}
       style={{
         position: "fixed", inset: 0, zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center",
-        background: "rgba(3,8,5,.55)", backdropFilter: "blur(6px)",
+        background: "rgba(4,6,16,.55)", backdropFilter: "blur(6px)",
         animation: `wtFade .3s ease ${leaving ? "reverse forwards" : ""}`,
       }}
     >
@@ -73,7 +73,7 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
           width: 340, maxWidth: "90vw", background: "#0d1526", border: "1px solid rgba(255,255,255,.07)",
           borderRadius: 24, overflow: "hidden", boxShadow: "0 30px 70px -24px rgba(0,0,0,.85), 0 0 0 1px rgba(60,120,255,.12)",
           animation: leaving ? "wtFade .38s ease reverse forwards" : "wtPop .5s cubic-bezier(.22,1,.36,1)",
-          fontFamily: "inherit", color: "#eaf2ec",
+          fontFamily: "inherit", color: "#e3ecff",
         }}
       >
         {/* แถบยินดีต้อนรับ */}
@@ -90,7 +90,7 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
             : <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "radial-gradient(120% 90% at 50% 32%,#16203a,#0a1020)" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 92, height: 92, borderRadius: 24, background: "linear-gradient(145deg,#1e2e5a,#121e36)", border: "1px solid rgba(60,120,255,.25)", color: "#9fc0ff", fontSize: 30, fontWeight: 700 }}>{initials(name)}</div>
               </div>}
-          <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 42%,rgba(14,23,18,.55) 64%,rgba(14,23,18,.94) 84%,#0d1526 99%)" }} />
+          <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 42%,rgba(10,16,34,.55) 64%,rgba(10,16,34,.94) 84%,#0d1526 99%)" }} />
 
           {/* status badge */}
           <div style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${status.border}`, borderRadius: 999 }}>
@@ -98,7 +98,7 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
             <span style={{ fontSize: 10, fontWeight: 600, color: status.text }}>{status.label}</span>
           </div>
           {/* permission badge */}
-          <div style={{ position: "absolute", top: 12, right: 12, display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${card.isAdmin ? "rgba(60,120,255,.35)" : "rgba(255,255,255,.1)"}`, borderRadius: 999, fontSize: 10, fontWeight: 600, color: card.isAdmin ? "#9fc0ff" : "#cdddd3" }}>
+          <div style={{ position: "absolute", top: 12, right: 12, display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${card.isAdmin ? "rgba(60,120,255,.35)" : "rgba(255,255,255,.1)"}`, borderRadius: 999, fontSize: 10, fontWeight: 600, color: card.isAdmin ? "#9fc0ff" : "#b8c6e6" }}>
             <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
             {card.permLabel}
           </div>
@@ -106,24 +106,24 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
           {/* ชื่อ + รายละเอียด */}
           <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "0 18px 16px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-              <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: "#f4faf6", textShadow: "0 1px 12px rgba(0,0,0,.5)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</h3>
+              <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: "#eef3ff", textShadow: "0 1px 12px rgba(0,0,0,.5)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</h3>
               {card.isAdmin && (
-                <svg width={16} height={16} viewBox="0 0 24 24" fill={ACCENT} aria-label="ผู้ดูแลระบบ"><path d="M12 2l2.4 1.8 3-.2 1 2.8 2.6 1.5-.9 2.9.9 2.9-2.6 1.5-1 2.8-3-.2L12 22l-2.4-1.8-3 .2-1-2.8L3 16.3l.9-2.9L3 10.5l2.6-1.5 1-2.8 3 .2L12 2z" /><path d="M9.5 12.5l1.8 1.8 3.4-3.6" fill="none" stroke="#04140a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                <svg width={16} height={16} viewBox="0 0 24 24" fill={ACCENT} aria-label="ผู้ดูแลระบบ"><path d="M12 2l2.4 1.8 3-.2 1 2.8 2.6 1.5-.9 2.9.9 2.9-2.6 1.5-1 2.8-3-.2L12 22l-2.4-1.8-3 .2-1-2.8L3 16.3l.9-2.9L3 10.5l2.6-1.5 1-2.8 3 .2L12 2z" /><path d="M9.5 12.5l1.8 1.8 3.4-3.6" fill="none" stroke="#050a1a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
               )}
             </div>
-            <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#a7bcae", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{subtitle}</p>
+            <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#9fb2d8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{subtitle}</p>
 
             <div style={{ marginTop: 10 }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(8,12,26,.5)", backdropFilter: "blur(6px)", border: `1px solid ${hasDv ? "rgba(60,120,255,.22)" : "rgba(255,255,255,.08)"}`, borderRadius: 999 }}>
-                <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={hasDv ? "#9fc0ff" : "#7d9285"} strokeWidth={1.8}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
-                <span style={{ fontSize: 11, fontWeight: 600, color: hasDv ? "#9fc0ff" : "#7d9285" }}>{hasDv ? `ถือครอง ${card.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
+                <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={hasDv ? "#9fc0ff" : "#5a6b85"} strokeWidth={1.8}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
+                <span style={{ fontSize: 11, fontWeight: 600, color: hasDv ? "#9fc0ff" : "#5a6b85" }}>{hasDv ? `ถือครอง ${card.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
               </span>
             </div>
 
             {card.email && (
               <div style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 12 }}>
-                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#6f8a7c" strokeWidth={1.7}><path d="M3 5h18v14H3zM3 7l9 6 9-6" /></svg>
-                <span style={{ fontSize: 12, color: "#cbdcd1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{card.email}</span>
+                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#5a6b85" strokeWidth={1.7}><path d="M3 5h18v14H3zM3 7l9 6 9-6" /></svg>
+                <span style={{ fontSize: 12, color: "#b8c6e6", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{card.email}</span>
               </div>
             )}
           </div>

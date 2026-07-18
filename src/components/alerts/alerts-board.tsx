@@ -57,9 +57,9 @@ function Section({ icon: Icon, title, items, color }: { icon: typeof ShieldAlert
       </h2>
       <div className="divide-y divide-border">
         {items.map((it, i) => (
-          <Link key={i} href={it.href} className="flex items-center justify-between py-2 hover:bg-foreground/[0.02]">
-            <span className="text-xs text-foreground">{it.name}</span>
-            <span className={`shrink-0 text-[11px] ${it.days != null && it.days <= 30 ? "text-amber-500" : "text-muted-foreground"}`}>{it.sub}</span>
+          <Link key={i} href={it.href} className="flex items-center gap-3 py-2 hover:bg-foreground/[0.02]">
+            <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
+            <span className={`shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums ${it.days != null && it.days <= 30 ? "font-medium text-amber-500" : "text-muted-foreground"}`}>{it.sub}</span>
           </Link>
         ))}
       </div>

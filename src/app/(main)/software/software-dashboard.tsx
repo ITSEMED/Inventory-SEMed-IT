@@ -7,7 +7,8 @@ import { Wallet, CalendarClock, PackageX, Building2 } from "lucide-react";
 import type { SamLicenseRow } from "./sam-table";
 
 const BAHT = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
-const COLORS = ["#6366f1", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#06b6d4", "#ef4444", "#84cc16"];
+// พาเลตต์ Nebula (น้ำเงิน→ม่วง→cyan→ส้ม→ชมพู)
+const COLORS = ["#3c78ff", "#7c6bff", "#22d3ee", "#a06bff", "#ff7a2d", "#60a5fa", "#f472b6", "#818cf8"];
 
 export function SoftwareDashboard({ licenses }: { licenses: SamLicenseRow[] }) {
   const stats = useMemo(() => {
@@ -71,7 +72,7 @@ export function SoftwareDashboard({ licenses }: { licenses: SamLicenseRow[] }) {
                 <XAxis type="number" tick={{ fontSize: 11, fill: "currentColor" }} tickFormatter={BAHT} className="text-muted-foreground" />
                 <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "currentColor" }} className="text-muted-foreground" />
                 <Tooltip
-                  cursor={{ fill: "rgba(99,102,241,0.08)" }}
+                  cursor={{ fill: "rgba(60,120,255,0.08)" }}
                   contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
                   formatter={(v: number) => [BAHT(v), "ค่าใช้จ่าย"]}
                 />

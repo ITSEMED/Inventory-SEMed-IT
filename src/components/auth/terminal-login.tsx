@@ -29,16 +29,47 @@ export interface TerminalLoginProps {
 const MONO = "'IBM Plex Mono', ui-monospace, Menlo, monospace";
 const SANS = "'IBM Plex Sans Thai', system-ui, sans-serif";
 
+const STARS_A = `
+  radial-gradient(1.1px 1.1px at 12% 18%, rgba(255,255,255,.9), transparent 60%),
+  radial-gradient(1.4px 1.4px at 78% 12%, rgba(200,220,255,.85), transparent 60%),
+  radial-gradient(1px 1px at 28% 82%, rgba(255,255,255,.75), transparent 60%),
+  radial-gradient(1.2px 1.2px at 92% 58%, rgba(190,210,255,.8), transparent 60%),
+  radial-gradient(0.9px 0.9px at 84% 40%, rgba(220,230,255,.65), transparent 60%),
+  radial-gradient(1px 1px at 40% 8%, rgba(255,255,255,.75), transparent 60%),
+  radial-gradient(1px 1px at 60% 46%, rgba(210,225,255,.7), transparent 60%),
+  radial-gradient(0.9px 0.9px at 16% 66%, rgba(255,240,235,.6), transparent 60%),
+  radial-gradient(1.2px 1.2px at 70% 90%, rgba(255,255,255,.7), transparent 60%),
+  radial-gradient(0.8px 0.8px at 4% 34%, rgba(200,180,255,.62), transparent 60%)`;
+const STARS_B = `
+  radial-gradient(1px 1px at 48% 34%, rgba(190,215,255,.8), transparent 60%),
+  radial-gradient(1px 1px at 66% 72%, rgba(200,220,255,.8), transparent 60%),
+  radial-gradient(1px 1px at 5% 55%, rgba(255,255,255,.7), transparent 60%),
+  radial-gradient(0.9px 0.9px at 35% 55%, rgba(255,225,215,.6), transparent 60%),
+  radial-gradient(1px 1px at 88% 24%, rgba(255,255,255,.72), transparent 60%),
+  radial-gradient(1.1px 1.1px at 30% 40%, rgba(210,190,255,.65), transparent 60%),
+  radial-gradient(0.9px 0.9px at 74% 52%, rgba(255,245,240,.6), transparent 60%),
+  radial-gradient(1px 1px at 10% 88%, rgba(200,220,255,.62), transparent 60%)`;
+
 const STYLE = `
 @keyframes tlCur{0%,49%{opacity:1}50%,100%{opacity:0}}
 @keyframes tlDrift{0%,100%{transform:translate(0,0)}50%{transform:translate(40px,-30px)}}
 @keyframes tlDrift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-50px,40px)}}
-@keyframes tlScan{0%{transform:translateY(-140px)}100%{transform:translateY(560px)}}
+@keyframes tlDrift3{0%,100%{transform:translate(0,0)}50%{transform:translate(34px,44px)}}
 @keyframes tlFlicker{0%,100%{opacity:1}47%{opacity:.98}48%{opacity:.93}49%{opacity:.99}92%{opacity:.95}}
+@keyframes tlTwinkle{0%,100%{opacity:.55}50%{opacity:.95}}
+@keyframes tlTwinkle2{0%,100%{opacity:.4}50%{opacity:.8}}
+@keyframes tlStar1{from{background-position:0 0}to{background-position:0 -1200px}}
+@keyframes tlStar2{from{background-position:0 0}to{background-position:160px 1200px}}
+@keyframes tlMarquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .tl-input{background:transparent;border:0;outline:0;color:#eafff2;font-family:${MONO};font-size:16px;caret-color:#8fb6ff;flex:1;min-width:0;padding:2px 0}
 .tl-input::placeholder{color:rgba(165,195,255,.35)}
 .tl-input:focus,.tl-input:focus-visible{outline:none}
 @keyframes tlSpin{to{transform:rotate(360deg)}}
+.tl-stars,.tl-stars2{position:absolute;inset:0;pointer-events:none;background-repeat:repeat}
+.tl-stars{background-size:210px 190px;background-image:${STARS_A};animation:tlTwinkle 3.6s ease-in-out infinite, tlStar1 120s linear infinite}
+.tl-stars2{background-size:270px 250px;background-image:${STARS_B};animation:tlTwinkle2 5s ease-in-out infinite -2s, tlStar2 165s linear infinite}
+.tl-mask{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.tl-marquee{display:inline-block;white-space:nowrap;animation:tlMarquee 28s linear infinite;will-change:transform}
 `;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -61,6 +92,9 @@ const BOOT_LINES = [
   d("[  ok  ]") + " system ready in " + w("1.84s"),
   g("&gt; SEMed IT พร้อมใช้งาน"),
 ];
+
+const HEAD_TICKER = "SEMED IT · INTELLIGENT INVENTORY MANAGEMENT · SECURE ACCESS TERMINAL · TLS 1.3 ENCRYPTED · ASSET DATABASE ONLINE · v4.2.1 ·    ";
+const FOOT_TICKER = "STATUS: OPERATIONAL · 3 SITES · 12,480 DEVICES · PostgreSQL CONNECTED · UPTIME 99.9% · SECURE CHANNEL ·    ";
 
 export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced = false, emailDomain = "semed.co.th", rootTransparent = false }: TerminalLoginProps) {
   const [phase, setPhase] = useState<Phase>(reduced ? "login" : "idle");
@@ -192,14 +226,22 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
   return (
     <div className="tl-root" role="dialog" aria-label="เข้าสู่ระบบ SEMed IT (เทอร์มินัล)"
       style={{ position: "fixed", inset: 0, zIndex: 60, overflow: "hidden", fontFamily: SANS,
-        background: rootTransparent ? "transparent" : "radial-gradient(ellipse 90% 70% at 50% 34%, #081428 0%, #060d1c 48%, #050a16 100%)" }}>
+        background: rootTransparent ? "transparent" : "radial-gradient(ellipse 120% 80% at 72% 12%, #12163a 0%, transparent 52%), radial-gradient(ellipse 100% 70% at 20% 96%, #241541 0%, transparent 55%), radial-gradient(ellipse 90% 70% at 50% 40%, #0a1330 0%, #070c22 46%, #04050f 100%)" }}>
       <style dangerouslySetInnerHTML={{ __html: STYLE }} />
 
-      {/* glows — ซ่อนเมื่อมี HUD ด้านหลัง (กัน ambient ซ้อนสองชั้น) */}
+      {/* nebula glows + starfield — ซ่อนเมื่อมี HUD ด้านหลัง (กัน ambient ซ้อนสองชั้น) */}
       {!rootTransparent && (
         <>
-          <div style={{ position: "absolute", left: "-6%", top: "0%", width: 640, height: 640, borderRadius: "50%", background: "radial-gradient(circle,rgba(60,120,255,.3),transparent 62%)", filter: "blur(46px)", pointerEvents: "none", opacity: 0.6, animation: reduced ? undefined : "tlDrift 22s ease-in-out infinite" }} />
-          <div style={{ position: "absolute", right: "-8%", bottom: "-6%", width: 620, height: 620, borderRadius: "50%", background: "radial-gradient(circle,rgba(124,157,255,.2),transparent 60%)", filter: "blur(50px)", pointerEvents: "none", opacity: 0.5, animation: reduced ? undefined : "tlDrift2 26s ease-in-out infinite" }} />
+          {/* เหลือบแก๊ส nebula: น้ำเงิน · ม่วง · ส้ม · cyan */}
+          <div style={{ position: "absolute", left: "-6%", top: "-4%", width: 680, height: 680, borderRadius: "50%", background: "radial-gradient(circle,rgba(60,120,255,.34),transparent 62%)", filter: "blur(52px)", pointerEvents: "none", opacity: 0.65, animation: reduced ? undefined : "tlDrift 22s ease-in-out infinite" }} />
+          <div style={{ position: "absolute", right: "-8%", top: "-6%", width: 560, height: 560, borderRadius: "50%", background: "radial-gradient(circle,rgba(255,120,45,.22),transparent 60%)", filter: "blur(70px)", pointerEvents: "none", opacity: 0.55, animation: reduced ? undefined : "tlDrift2 30s ease-in-out infinite" }} />
+          <div style={{ position: "absolute", left: "-10%", bottom: "-12%", width: 640, height: 640, borderRadius: "50%", background: "radial-gradient(circle,rgba(120,80,220,.30),transparent 62%)", filter: "blur(64px)", pointerEvents: "none", opacity: 0.6, animation: reduced ? undefined : "tlDrift3 34s ease-in-out infinite" }} />
+          <div style={{ position: "absolute", right: "-6%", bottom: "-8%", width: 560, height: 560, borderRadius: "50%", background: "radial-gradient(circle,rgba(60,200,220,.16),transparent 60%)", filter: "blur(72px)", pointerEvents: "none", opacity: 0.5, animation: reduced ? undefined : "tlDrift2 26s ease-in-out infinite" }} />
+          {/* ดาวระยิบระยับลอยไปมา (2 ชั้น) */}
+          <div className="tl-stars" style={{ zIndex: 1, opacity: 0.75 }} />
+          <div className="tl-stars2" style={{ zIndex: 1, opacity: 0.6 }} />
+          {/* vignette ให้ terminal เด่น */}
+          <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1, background: "radial-gradient(120% 100% at 50% 45%, transparent 48%, rgba(3,4,12,0.6) 100%)" }} />
         </>
       )}
 
@@ -207,17 +249,23 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
       <div onClick={() => { if (phase === "idle") boot(); else inputRef.current?.focus(); }}
         style={{ position: "absolute", left: "50%", top: "50%", width: "min(880px,94vw)", height: "min(600px,90vh)", zIndex: 30, cursor: phase === "idle" ? "pointer" : "text",
           transform: "translate(-50%,-50%)" }}>
-        <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", borderRadius: 14, overflow: "hidden", background: "#050a16", border: "1px solid rgba(60,120,255,.25)", boxShadow: "0 30px 90px rgba(0,0,0,.65),0 0 70px rgba(60,120,255,.1)" }}>
+        <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", borderRadius: 14, overflow: "hidden", background: "rgba(10,16,34,0.45)", backdropFilter: "blur(20px) saturate(140%)", WebkitBackdropFilter: "blur(20px) saturate(140%)", border: "1px solid rgba(120,160,255,.28)", boxShadow: "0 30px 90px rgba(0,0,0,.6),0 0 90px rgba(60,120,255,.16), inset 0 1px 0 rgba(160,190,255,.1)" }}>
+          {/* ดาวลอยจางๆ ในตัว terminal (กระจก) */}
+          <div className="tl-stars" style={{ zIndex: 0, opacity: 0.22 }} />
           {/* title bar */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", background: "rgba(60,120,255,.05)", borderBottom: "1px solid rgba(60,120,255,.14)", zIndex: 6 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", background: "rgba(60,120,255,.06)", borderBottom: "1px solid rgba(120,160,255,.16)", zIndex: 6 }}>
             <span style={{ width: 11, height: 11, borderRadius: "50%", background: "#e0533a" }} />
             <span style={{ width: 11, height: 11, borderRadius: "50%", background: "#e0b13a" }} />
             <span style={{ width: 11, height: 11, borderRadius: "50%", background: "#34d67a" }} />
-            <span style={{ marginLeft: 10, fontFamily: MONO, fontSize: 12, color: "rgba(165,195,255,.6)", letterSpacing: 1 }}>semed-it@inventory: ~/login</span>
+            <span style={{ marginLeft: 10, fontFamily: MONO, fontSize: 12, color: "rgba(165,195,255,.6)", letterSpacing: 1, whiteSpace: "nowrap" }}>semed-it@inventory: ~/login</span>
+            {/* ข้อความวิ่ง header */}
+            <div className="tl-mask" style={{ flex: 1, minWidth: 0, marginLeft: 14 }} aria-hidden>
+              <span className="tl-marquee" style={{ fontFamily: MONO, fontSize: 11, letterSpacing: 2, color: "rgba(130,165,255,.5)" }}>{HEAD_TICKER + HEAD_TICKER}</span>
+            </div>
           </div>
 
           {/* body */}
-          <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflow: "auto", padding: "22px 24px", fontFamily: MONO, fontSize: 14, lineHeight: 1.7, color: "#8fb6ff", whiteSpace: "pre-wrap", wordBreak: "break-word", textShadow: "0 0 6px rgba(126,240,168,.35)", zIndex: 2, animation: reduced ? undefined : "tlFlicker 6s linear infinite" }}>
+          <div ref={bodyRef} aria-live="polite" style={{ position: "relative", flex: 1, overflow: "auto", padding: "22px 24px", fontFamily: MONO, fontSize: 14, lineHeight: 1.7, color: "#8fb6ff", whiteSpace: "pre-wrap", wordBreak: "break-word", textShadow: "0 0 6px rgba(124,157,255,.32)", zIndex: 2, animation: reduced ? undefined : "tlFlicker 6s linear infinite" }}>
             {lines.map((l, i) => <div key={i} dangerouslySetInnerHTML={{ __html: l.html }} />)}
             {phase === "idle" && <div style={{ color: "rgba(165,195,255,.6)" }}>{PROMPT.replace(/<[^>]+>/g, "")}<span style={{ display: "inline-block", width: 8, height: 15, background: "#8fb6ff", verticalAlign: "-3px", animation: "tlCur 1s steps(1) infinite" }} /></div>}
             {phase === "done" && (
@@ -239,20 +287,25 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
           </div>
 
           {/* hint bar */}
-          <div style={{ padding: "12px 24px", borderTop: "1px solid rgba(60,120,255,.12)", fontFamily: MONO, fontSize: 12, color: "rgba(165,195,255,.7)", display: "flex", alignItems: "center", gap: 9, zIndex: 6, flexWrap: "wrap" }}>
-            <span style={{ padding: "3px 9px", border: "1px solid rgba(60,120,255,.4)", borderRadius: 6, fontSize: 10.5, background: "rgba(60,120,255,.06)" }}>ENTER</span>
-            {phase === "idle" && <span>กด ENTER หรือคลิกเพื่อบูตระบบ</span>}
-            {phase === "login" && <span>กรอกอีเมลแล้ว ENTER · พิมพ์ <b style={{ color: "#6f9dff" }}>reset</b> เพื่อรีเซ็ตรหัส</span>}
-            {phase === "password" && <span>กรอกรหัสผ่านแล้ว ENTER</span>}
-            {phase === "reset" && <span>กรอกอีเมลเพื่อรับลิงก์รีเซ็ต แล้ว ENTER</span>}
-            {(phase === "sent" || phase === "done" || phase === "working" || phase === "booting") && <span>โปรดรอสักครู่ …</span>}
+          <div style={{ padding: "12px 24px", borderTop: "1px solid rgba(120,160,255,.14)", fontFamily: MONO, fontSize: 12, color: "rgba(165,195,255,.7)", display: "flex", alignItems: "center", gap: 9, zIndex: 6, flexWrap: "nowrap" }}>
+            <span style={{ padding: "3px 9px", border: "1px solid rgba(60,120,255,.4)", borderRadius: 6, fontSize: 10.5, background: "rgba(60,120,255,.06)", flexShrink: 0 }}>ENTER</span>
+            <span style={{ flexShrink: 0 }}>
+              {phase === "idle" && "กด ENTER หรือคลิกเพื่อบูตระบบ"}
+              {phase === "login" && <>กรอกอีเมลแล้ว ENTER · พิมพ์ <b style={{ color: "#6f9dff" }}>reset</b> เพื่อรีเซ็ตรหัส</>}
+              {phase === "password" && "กรอกรหัสผ่านแล้ว ENTER"}
+              {phase === "reset" && "กรอกอีเมลเพื่อรับลิงก์รีเซ็ต แล้ว ENTER"}
+              {(phase === "sent" || phase === "done" || phase === "working" || phase === "booting") && "โปรดรอสักครู่ …"}
+            </span>
+            {/* ข้อความวิ่ง footer */}
+            <div className="tl-mask" style={{ flex: 1, minWidth: 0, marginLeft: 6 }} aria-hidden>
+              <span className="tl-marquee" style={{ fontFamily: MONO, fontSize: 10.5, letterSpacing: 1.5, color: "rgba(120,155,255,.42)", animationDuration: "34s" }}>{FOOT_TICKER + FOOT_TICKER}</span>
+            </div>
           </div>
 
-          {/* CRT overlay */}
+          {/* CRT overlay (นิ่ง — ไม่มีแสงสแกน) */}
           <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 4, borderRadius: 14, overflow: "hidden" }}>
-            <div style={{ position: "absolute", inset: 0, background: "repeating-linear-gradient(rgba(4,10,24,0) 0 2px, rgba(0,0,0,.20) 2px 4px)" }} />
-            {!reduced && <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 140, background: "linear-gradient(rgba(124,157,255,0), rgba(124,157,255,.05), rgba(124,157,255,0))", animation: "tlScan 5.5s linear infinite" }} />}
-            <div style={{ position: "absolute", inset: 0, boxShadow: "inset 0 0 120px rgba(0,0,0,.55)" }} />
+            <div style={{ position: "absolute", inset: 0, background: "repeating-linear-gradient(rgba(4,10,24,0) 0 2px, rgba(0,0,0,.14) 2px 4px)" }} />
+            <div style={{ position: "absolute", inset: 0, boxShadow: "inset 0 0 120px rgba(0,0,0,.5)" }} />
           </div>
         </div>
       </div>

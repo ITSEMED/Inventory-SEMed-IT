@@ -2,9 +2,10 @@
 
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
+// คงสีสถานะเชิงความหมาย — spare ปรับเป็นน้ำเงิน Nebula ให้เข้าโทน
 const colorMap: Record<string, string> = {
   active:  "#22c55e",
-  spare:   "#3b82f6",
+  spare:   "#3c78ff",
   repair:  "#f59e0b",
   retired: "#71717a",
   lost:    "#ef4444",

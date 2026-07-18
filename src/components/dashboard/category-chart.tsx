@@ -50,7 +50,7 @@ function AngledTick({ x, y, payload, fill }: { x?: number; y?: number; payload?:
 export function CategoryChart({ data }: Props) {
   const router = useRouter();
   const { resolvedTheme } = useTheme();
-  const tick = resolvedTheme === "light" ? "#52525b" : "#a1a1aa";
+  const tick = resolvedTheme === "light" ? "#5b6b90" : "#8ea6d8"; // tint น้ำเงินอ่อนให้เข้าโทน nebula
 
   const display = data.slice(0, 10);
   const go = (row?: Row) => { const r = row?.code ? CODE_ROUTE[row.code] : null; if (r) router.push(r); };
