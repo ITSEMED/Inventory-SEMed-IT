@@ -182,12 +182,12 @@
   }
   /* hover → เรืองแสง nebula ฟ้า-ม่วง (จาก reference) ทุกการ์ด */
   .surface:hover {
-    border-color: hsl(250 100% 80% / 0.5);
+    border-color: hsl(250 100% 80% / 0.45);
     box-shadow:
-      0 22px 54px rgba(0, 0, 0, 0.5),
-      inset 0 1px 0 rgba(160, 170, 255, 0.2),
-      0 0 34px rgba(120, 110, 235, 0.4),
-      0 0 80px rgba(150, 90, 210, 0.22);
+      0 20px 48px -8px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(160, 170, 255, 0.18),
+      0 0 20px rgba(120, 110, 235, 0.32),
+      0 0 44px rgba(150, 90, 210, 0.16);
   }
   :root:not(.dark) .surface:hover {
     box-shadow:
@@ -241,13 +241,13 @@
       box-shadow 0.4s ease, border-color 0.4s ease, background-color 0.4s ease;
   }
   .surface-interactive:hover {
-    border-color: rgba(150, 150, 255, 0.5);
+    border-color: rgba(150, 150, 255, 0.45);
     box-shadow:
-      0 22px 54px rgba(0, 0, 0, 0.5),
-      inset 0 1px 0 rgba(160, 170, 255, 0.2),
-      0 0 34px rgba(120, 110, 235, 0.4),
-      0 0 80px rgba(150, 90, 210, 0.22);
-    transform: translateY(-5px) scale(1.012);
+      0 20px 48px -8px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(160, 170, 255, 0.18),
+      0 0 20px rgba(120, 110, 235, 0.32),
+      0 0 44px rgba(150, 90, 210, 0.16);
+    transform: translateY(-4px) scale(1.01);
   }
   :root:not(.dark) .surface-interactive:hover {
     box-shadow:

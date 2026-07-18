@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { ShieldAlert, BatteryWarning, Signal, Boxes, ClipboardCheck, AppWindow, SlidersHorizontal, UserX, ShieldOff, Wrench, Inbox, CalendarClock, Wifi, PackageX } from "lucide-react";
+import {
+  ShieldAlert, BatteryWarning, Signal, Boxes, ClipboardCheck, AppWindow, SlidersHorizontal,
+  UserX, ShieldOff, Wrench, Inbox, CalendarClock, Wifi, PackageX, ChevronDown, CheckCircle2, ArrowRight,
+} from "lucide-react";
 import type { AlertItem } from "@/lib/alerts";
 
 export type AlertsData = {
@@ -23,22 +25,26 @@ export type AlertsData = {
   notInspected: number;
 };
 
-type ListKey = "warranty" | "warrantyExpired" | "upsBattery" | "sim" | "software" | "lowStock" | "outOfStock" | "noOwner" | "overdueRepair" | "pendingRequests" | "pmOverdue" | "ispContract";
+type ListKey = keyof Omit<AlertsData, "notInspected">;
 type ModuleKey = ListKey | "pm";
+type Severity = "critical" | "warning" | "info";
 
-const LIST_MODULES: { key: ListKey; title: string; icon: typeof ShieldAlert; color: string; empty: string }[] = [
-  { key: "warranty", title: "ประกันใกล้หมด (90 วัน)", icon: ShieldAlert, color: "text-amber-500", empty: "ไม่มีอุปกรณ์ประกันใกล้หมด" },
-  { key: "warrantyExpired", title: "ประกันหมดแล้ว", icon: ShieldOff, color: "text-rose-500", empty: "ไม่มีอุปกรณ์ประกันหมด" },
-  { key: "upsBattery", title: "UPS ต้องเปลี่ยนแบต (30 วัน)", icon: BatteryWarning, color: "text-red-500", empty: "ยังไม่มี UPS ที่ต้องเปลี่ยนแบต" },
-  { key: "sim", title: "SIM ใกล้หมดอายุ (30 วัน)", icon: Signal, color: "text-sky-500", empty: "ไม่มี SIM ใกล้หมด" },
-  { key: "ispContract", title: "สัญญา ISP ใกล้หมด (90 วัน)", icon: Wifi, color: "text-cyan-500", empty: "ไม่มีสัญญา ISP ใกล้หมด" },
-  { key: "software", title: "ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด (90 วัน)", icon: AppWindow, color: "text-fuchsia-500", empty: "ไม่มีซอฟต์แวร์ใกล้หมดอายุ" },
-  { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", icon: Boxes, color: "text-violet-500", empty: "สต๊อกเพียงพอ" },
-  { key: "outOfStock", title: "ของสิ้นเปลืองหมด (0)", icon: PackageX, color: "text-red-500", empty: "ไม่มีของที่หมด" },
-  { key: "noOwner", title: "ใช้งานอยู่แต่ไม่มีผู้ถือครอง", icon: UserX, color: "text-orange-500", empty: "ทุกเครื่องที่ใช้งานมีผู้ถือครอง" },
-  { key: "overdueRepair", title: "ส่งซ่อมเกินกำหนดคืน", icon: Wrench, color: "text-amber-600", empty: "ไม่มีงานซ่อมเกินกำหนด" },
-  { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, color: "text-blue-500", empty: "ไม่มีใบแจ้งซ่อมค้าง" },
-  { key: "pmOverdue", title: "PM เกินกำหนด", icon: CalendarClock, color: "text-emerald-600", empty: "ไม่มี PM เกินกำหนด" },
+type ModuleMeta = { key: ListKey; title: string; icon: typeof ShieldAlert; empty: string; severity: Severity };
+
+// ── module registry: จัดกลุ่มตามความเร่งด่วน ──
+const LIST_MODULES: ModuleMeta[] = [
+  { key: "warrantyExpired", title: "ประกันหมดแล้ว", icon: ShieldOff, severity: "critical", empty: "ไม่มีอุปกรณ์ประกันหมด" },
+  { key: "noOwner", title: "ใช้งานอยู่แต่ไม่มีผู้ถือครอง", icon: UserX, severity: "critical", empty: "ทุกเครื่องที่ใช้งานมีผู้ถือครอง" },
+  { key: "overdueRepair", title: "ส่งซ่อมเกินกำหนดคืน", icon: Wrench, severity: "critical", empty: "ไม่มีงานซ่อมเกินกำหนด" },
+  { key: "outOfStock", title: "ของสิ้นเปลืองหมด (0)", icon: PackageX, severity: "critical", empty: "ไม่มีของที่หมด" },
+  { key: "pmOverdue", title: "PM เกินกำหนด", icon: CalendarClock, severity: "critical", empty: "ไม่มี PM เกินกำหนด" },
+  { key: "upsBattery", title: "UPS ต้องเปลี่ยนแบต (30 วัน)", icon: BatteryWarning, severity: "critical", empty: "ยังไม่มี UPS ที่ต้องเปลี่ยนแบต" },
+  { key: "warranty", title: "ประกันใกล้หมด (90 วัน)", icon: ShieldAlert, severity: "warning", empty: "ไม่มีอุปกรณ์ประกันใกล้หมด" },
+  { key: "sim", title: "SIM ใกล้หมดอายุ (30 วัน)", icon: Signal, severity: "warning", empty: "ไม่มี SIM ใกล้หมด" },
+  { key: "ispContract", title: "สัญญา ISP ใกล้หมด (90 วัน)", icon: Wifi, severity: "warning", empty: "ไม่มีสัญญา ISP ใกล้หมด" },
+  { key: "software", title: "ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด (90 วัน)", icon: AppWindow, severity: "warning", empty: "ไม่มีซอฟต์แวร์ใกล้หมดอายุ" },
+  { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", icon: Boxes, severity: "warning", empty: "สต๊อกเพียงพอ" },
+  { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีใบแจ้งซ่อมค้าง" },
 ];
 
 const ALL_MODULES: { key: ModuleKey; title: string }[] = [
@@ -46,24 +52,81 @@ const ALL_MODULES: { key: ModuleKey; title: string }[] = [
   { key: "pm", title: "ยังไม่ตรวจ PM ปีนี้" },
 ];
 
+const SEV_META: Record<Severity, { label: string; dot: string; text: string; ring: string; bar: string; chipBg: string }> = {
+  critical: { label: "เร่งด่วน", dot: "bg-rose-500", text: "text-rose-400", ring: "border-rose-500/25", bar: "bg-rose-500", chipBg: "bg-rose-500/10 text-rose-400 border-rose-500/25" },
+  warning: { label: "เตือน", dot: "bg-amber-500", text: "text-amber-400", ring: "border-amber-500/25", bar: "bg-amber-500", chipBg: "bg-amber-500/10 text-amber-300 border-amber-500/25" },
+  info: { label: "งานค้าง", dot: "bg-sky-500", text: "text-sky-400", ring: "border-sky-500/25", bar: "bg-sky-500", chipBg: "bg-sky-500/10 text-sky-400 border-sky-500/25" },
+};
+
 const STORAGE_KEY = "alerts:hidden";
 const WIDE_KEY = "alerts:wide";
+const TOP = 5;
 
-function Section({ icon: Icon, title, items, color }: { icon: typeof ShieldAlert; title: string; items: AlertItem[]; color: string }) {
+// ── row: ชื่อ … วันคงเหลือ (แดงถ้าใกล้ครบ/เกิน) ──
+function AlertRow({ it }: { it: AlertItem }) {
+  const urgent = it.days != null && it.days <= 7;
   return (
-    <Card className="p-5">
-      <h2 className="mb-3 flex items-center gap-2 font-manrope text-sm font-semibold">
-        <Icon className={`h-4 w-4 ${color}`} /> {title} <Badge variant="secondary">{items.length}</Badge>
-      </h2>
-      <div className="divide-y divide-border">
-        {items.map((it, i) => (
-          <Link key={i} href={it.href} className="flex items-center gap-3 py-2 hover:bg-foreground/[0.02]">
-            <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
-            <span className={`shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums ${it.days != null && it.days <= 30 ? "font-medium text-amber-500" : "text-muted-foreground"}`}>{it.sub}</span>
-          </Link>
-        ))}
+    <Link
+      href={it.href}
+      className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+    >
+      <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
+      <span className={`shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums ${urgent ? "font-semibold text-rose-400" : "text-muted-foreground"}`}>
+        {it.sub}
+      </span>
+    </Link>
+  );
+}
+
+// ── one alert module card (compound-ish: header + rows + expander) ──
+function AlertCard({ m, items }: { m: ModuleMeta; items: AlertItem[] }) {
+  const [showAll, setShowAll] = useState(false);
+  const sev = SEV_META[m.severity];
+  const shown = showAll ? items : items.slice(0, TOP);
+  const rest = items.length - shown.length;
+  const Icon = m.icon;
+  return (
+    <Card className="relative overflow-hidden p-0">
+      <span className={`absolute inset-y-0 left-0 w-1 ${sev.bar}`} aria-hidden="true" />
+      <div className="p-4 pl-5">
+        <div className="mb-2.5 flex items-center gap-2.5">
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${sev.ring} bg-foreground/[0.03]`}>
+            <Icon className={`h-4 w-4 ${sev.text}`} aria-hidden="true" />
+          </span>
+          <h3 className="min-w-0 flex-1 truncate font-manrope text-sm font-semibold text-foreground">{m.title}</h3>
+          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${sev.chipBg}`}>{items.length}</span>
+        </div>
+        <div className="-mx-2 divide-y divide-border/60">
+          {shown.map((it, i) => <AlertRow key={`${it.href}-${i}`} it={it} />)}
+        </div>
+        {items.length > TOP && (
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            {showAll ? "ย่อ" : `ดูทั้งหมด (+${rest})`}
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAll ? "rotate-180" : ""}`} aria-hidden="true" />
+          </button>
+        )}
       </div>
     </Card>
+  );
+}
+
+// ── severity group: heading + grid of cards ──
+function SeverityGroup({ severity, children, count }: { severity: Severity; children: React.ReactNode; count: number }) {
+  const sev = SEV_META[severity];
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center gap-2">
+        <span className={`h-2 w-2 rounded-full ${sev.dot}`} aria-hidden="true" />
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{sev.label}</h2>
+        <span className="text-[11px] tabular-nums text-muted-foreground">{count} รายการ</span>
+        <span className="ml-1 h-px flex-1 bg-border/60" aria-hidden="true" />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">{children}</div>
+    </section>
   );
 }
 
@@ -98,38 +161,70 @@ export function AlertsBoard({ data }: { data: AlertsData }) {
     });
   }
 
-  const visibleLists = LIST_MODULES.filter((m) => !hidden.has(m.key));
-  const nonEmpty = visibleLists.filter((m) => data[m.key].length > 0);
-  const emptyOnes = visibleLists.filter((m) => data[m.key].length === 0);
-  const pmVisible = !hidden.has("pm");
-  const pmHasWork = pmVisible && data.notInspected > 0;
-  const hiddenCount = ALL_MODULES.filter((m) => hidden.has(m.key)).length;
+  // ── derived (memoized) ──
+  const { groups, groupCounts, clearNames, pmHasWork, totals, nothingVisible } = useMemo(() => {
+    const visible = LIST_MODULES.filter((m) => !hidden.has(m.key));
+    const active = visible.filter((m) => data[m.key].length > 0).sort((a, b) => data[b.key].length - data[a.key].length);
+    const empties = visible.filter((m) => data[m.key].length === 0);
+    const pmVisible = !hidden.has("pm");
+    const pmWork = pmVisible && data.notInspected > 0;
 
-  // แถบ "ปกติ" รวมหมวดที่ว่าง + PM ที่ครบแล้ว (ไม่กินพื้นที่เป็นการ์ดใหญ่)
-  const clearNames = [
-    ...emptyOnes.map((m) => m.title.replace(/\s*\(.*\)/, "")),
-    ...(pmVisible && data.notInspected === 0 ? ["ตรวจ PM ปีนี้"] : []),
-  ];
-  const nothingVisible = nonEmpty.length === 0 && !pmHasWork && clearNames.length === 0;
+    const g: Record<Severity, ModuleMeta[]> = { critical: [], warning: [], info: [] };
+    for (const m of active) g[m.severity].push(m);
+
+    const count = (arr: ModuleMeta[]) => arr.reduce((s, m) => s + data[m.key].length, 0);
+    const gc: Record<Severity, number> = {
+      critical: count(g.critical),
+      warning: count(g.warning),
+      info: count(g.info) + (pmWork ? data.notInspected : 0),
+    };
+    const names = [
+      ...empties.map((m) => m.title.replace(/\s*\(.*\)/, "")),
+      ...(pmVisible && data.notInspected === 0 ? ["ตรวจ PM ปีนี้"] : []),
+    ];
+    return {
+      groups: g,
+      groupCounts: gc,
+      clearNames: names,
+      pmHasWork: pmWork,
+      totals: { critical: gc.critical, warning: gc.warning, info: gc.info, all: gc.critical + gc.warning + gc.info },
+      nothingVisible: active.length === 0 && !pmWork,
+    };
+  }, [data, hidden]);
+
+  const hiddenCount = ALL_MODULES.filter((m) => hidden.has(m.key)).length;
+  const ORDER: Severity[] = ["critical", "warning", "info"];
 
   return (
-    <div className="space-y-5">
-      {/* customize bar */}
-      <div className="flex items-center justify-end">
+    <div className="space-y-6">
+      {/* ── summary bar ── */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5" aria-live="polite">
+          <span className="font-manrope text-sm font-semibold text-foreground">
+            {totals.all > 0 ? <>ต้องจัดการ <span className="tabular-nums text-primary">{totals.all}</span> รายการ</> : "ไม่มีรายการต้องจัดการ"}
+          </span>
+          {ORDER.map((s) => totals[s] > 0 && (
+            <span key={s} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${SEV_META[s].chipBg}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${SEV_META[s].dot}`} aria-hidden="true" />
+              {SEV_META[s].label} {totals[s]}
+            </span>
+          ))}
+        </div>
         <button
           type="button"
           onClick={() => setCustomizing((v) => !v)}
           aria-expanded={customizing}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           <SlidersHorizontal className="h-3.5 w-3.5" /> ปรับแต่ง
           {hiddenCount > 0 && <span className="rounded-full bg-primary/15 px-1.5 text-[10px] text-primary">ซ่อน {hiddenCount}</span>}
         </button>
       </div>
 
+      {/* ── customize panel ── */}
       {customizing && (
         <Card className="p-4">
-          <p className="mb-3 text-xs font-semibold text-foreground">เลือกการ์ดที่แสดง · ติ๊ก “กว้าง” เพื่อขยายเต็มแถว</p>
+          <p className="mb-3 text-xs font-semibold text-foreground">เลือกหมวดที่แสดง · ติ๊ก “กว้าง” เพื่อขยายเต็มแถว</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {ALL_MODULES.map((m) => (
               <div key={m.key} className="flex items-center gap-2.5 rounded-lg border border-border p-2.5 text-xs">
@@ -149,37 +244,53 @@ export function AlertsBoard({ data }: { data: AlertsData }) {
         </Card>
       )}
 
+      {/* ── nothing to do ── */}
       {nothingVisible ? (
-        <Card className="p-8 text-center text-xs text-muted-foreground">ไม่มีการแจ้งเตือน — ทุกอย่างปกติ ✓</Card>
+        <Card className="flex flex-col items-center justify-center gap-2 p-10 text-center">
+          <CheckCircle2 className="h-9 w-9 text-emerald-500" aria-hidden="true" />
+          <p className="text-sm font-semibold text-foreground">ทุกอย่างปกติ</p>
+          <p className="text-xs text-muted-foreground">ไม่มีรายการที่ต้องจัดการในตอนนี้</p>
+        </Card>
       ) : (
-        <>
-          {nonEmpty.length > 0 && (
-            <div className="grid gap-5 lg:grid-cols-2">
-              {nonEmpty.map((m) => (
-                <div key={m.key} className={wide.has(m.key) ? "lg:col-span-2" : ""}>
-                  <Section icon={m.icon} title={m.title} items={data[m.key]} color={m.color} />
-                </div>
-              ))}
-            </div>
+        <div className="space-y-7">
+          {ORDER.map((s) =>
+            groups[s].length > 0 || (s === "info" && pmHasWork) ? (
+              <SeverityGroup key={s} severity={s} count={groupCounts[s]}>
+                {groups[s].map((m) => (
+                  <div key={m.key} className={wide.has(m.key) ? "lg:col-span-2" : ""}>
+                    <AlertCard m={m} items={data[m.key]} />
+                  </div>
+                ))}
+                {s === "info" && pmHasWork && (
+                  <Card className="relative flex items-center justify-between gap-3 overflow-hidden p-4 pl-5">
+                    <span className={`absolute inset-y-0 left-0 w-1 ${SEV_META.info.bar}`} aria-hidden="true" />
+                    <div className="flex items-center gap-2.5">
+                      <span className={`flex h-8 w-8 items-center justify-center rounded-lg border ${SEV_META.info.ring} bg-foreground/[0.03]`}>
+                        <ClipboardCheck className={`h-4 w-4 ${SEV_META.info.text}`} aria-hidden="true" />
+                      </span>
+                      <span className="text-sm font-medium text-foreground">ยังไม่ตรวจ PM ปีนี้ <span className="tabular-nums text-muted-foreground">· {data.notInspected} เครื่อง</span></span>
+                    </div>
+                    <Link href="/pm" className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                      ไปตรวจ PM <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Card>
+                )}
+              </SeverityGroup>
+            ) : null
           )}
-          {pmHasWork && (
-            <Card className="flex items-center justify-between p-5">
-              <div className="flex items-center gap-2">
-                <ClipboardCheck className="h-4 w-4 text-emerald-500" />
-                <span className="text-sm text-foreground">ยังไม่ตรวจ PM ปีนี้</span>
-              </div>
-              <Link href="/pm" className="text-xs text-primary hover:underline">{data.notInspected} เครื่อง — ไปหน้าตรวจ PM →</Link>
-            </Card>
-          )}
+
+          {/* ── normal strip ── */}
           {clearNames.length > 0 && (
-            <Card className="flex flex-wrap items-center gap-x-2 gap-y-1 p-3.5 text-[11px] text-muted-foreground">
-              <span className="font-medium text-emerald-500">✓ ปกติ:</span>
+            <Card className="flex flex-wrap items-center gap-2 p-3.5">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-500">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> ปกติ
+              </span>
               {clearNames.map((n, i) => (
-                <span key={i}>{n}{i < clearNames.length - 1 ? " ·" : ""}</span>
+                <span key={i} className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-0.5 text-[11px] text-muted-foreground">{n}</span>
               ))}
             </Card>
           )}
-        </>
+        </div>
       )}
     </div>
   );
