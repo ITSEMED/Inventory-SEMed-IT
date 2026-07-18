@@ -183,7 +183,7 @@ export function LogsView({ logs, nowMs }: { logs: LogRow[]; nowMs: number }) {
   return (
     <div className="space-y-4">
       {/* แถบตัวกรอง */}
-      <div className="rounded-2xl border border-border bg-card/40 p-4 backdrop-blur-sm">
+      <div className="surface rounded-2xl p-4">
         <div className="flex flex-wrap items-end gap-4">
           {/* ช่วงวันที่ */}
           <div className="flex flex-col gap-1.5">
@@ -194,7 +194,7 @@ export function LogsView({ logs, nowMs }: { logs: LogRow[]; nowMs: number }) {
                   key={p.key}
                   onClick={() => setPreset(p.key)}
                   className={cn("rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all",
-                    preset === p.key ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-card/50 text-muted-foreground hover:text-foreground")}
+                    preset === p.key ? "neb-pill-active" : "neb-pill")}
                 >
                   {p.label}
                 </button>

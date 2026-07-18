@@ -203,9 +203,7 @@ export function DataTable<T>({
               onClick={() => { setStatusFilter(f.key); setPage(1); }}
               className={cn(
                 "flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium tracking-tight transition-all",
-                statusFilter === f.key
-                  ? "border-primary/40 bg-primary/10 text-primary glow-primary-sm"
-                  : "border-border bg-card/50 text-muted-foreground hover:border-primary/20 hover:text-foreground"
+                statusFilter === f.key ? "neb-pill-active" : "neb-pill"
               )}
             >
               {f.label}
@@ -235,7 +233,7 @@ export function DataTable<T>({
             <button
               onClick={() => setShowFilters((s) => !s)}
               className={cn("flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-all",
-                showFilters ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-card/50 text-muted-foreground hover:text-foreground")}
+                showFilters ? "neb-pill-active" : "neb-toolbar-btn")}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" /> ตัวกรอง
             </button>
@@ -244,7 +242,7 @@ export function DataTable<T>({
             <button
               onClick={() => exportXlsx(filtered)}
               disabled={exporting}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card/50 px-3 text-xs text-muted-foreground transition-all hover:text-foreground disabled:opacity-60"
+              className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-all disabled:opacity-60"
             >
               <Download className="h-3.5 w-3.5" /> {exporting ? "กำลังส่งออก..." : "Export"}
             </button>
@@ -276,14 +274,14 @@ export function DataTable<T>({
           <div className="relative">
             <button
               onClick={() => setShowColMenu((s) => !s)}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card/50 px-3 text-xs text-muted-foreground transition-all hover:text-foreground"
+              className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-all"
             >
               <Columns3 className="h-3.5 w-3.5" /> คอลัมน์
             </button>
             {showColMenu && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowColMenu(false)} />
-                <div className="absolute right-0 z-50 mt-1 max-h-72 w-52 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-xl">
+                <div className="surface absolute right-0 z-50 mt-1 max-h-72 w-52 overflow-y-auto rounded-xl p-1.5 shadow-xl">
                   {columns.filter((c) => !c.fixed && c.label).map((c) => (
                     <label key={c.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-foreground/[0.05]">
                       <input type="checkbox" checked={!hidden.has(c.key)} onChange={() => toggleCol(c.key)} />
@@ -300,7 +298,7 @@ export function DataTable<T>({
 
       {/* Per-column filters */}
       {showFilters && filterableColumns.length > 0 && (
-        <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-card/40 p-3">
+        <div className="surface flex flex-wrap gap-2 rounded-xl p-3">
           {filterableColumns.filter((c) => !hidden.has(c.key)).map((c) => (
             <div key={c.key} className="flex flex-col gap-1">
               <span className="px-1 text-[11px] text-muted-foreground">{c.label}</span>
@@ -334,7 +332,9 @@ export function DataTable<T>({
       {/* Empty state */}
       {filtered.length === 0 && (
         <Card className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-          {emptyIcon ?? <Inbox className="h-10 w-10 text-muted-foreground/30" />}
+          <span style={{ filter: "drop-shadow(0 0 14px hsl(var(--primary) / 0.5))" }}>
+            {emptyIcon ?? <Inbox className="h-10 w-10 text-primary/35" />}
+          </span>
           <p className="text-sm text-muted-foreground">{emptyText}</p>
         </Card>
       )}
@@ -360,7 +360,7 @@ export function DataTable<T>({
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border bg-foreground/[0.03]">
+                <tr className="border-b border-primary/15 bg-gradient-to-b from-primary/[0.07] to-transparent">
                   {selectable && (
                     <th className="w-10 px-4 py-3">
                       <input type="checkbox"
@@ -406,9 +406,9 @@ export function DataTable<T>({
                       onRowClick?.(row);
                     }}
                     className={cn(
-                      "group transition-colors hover:bg-foreground/[0.03]",
+                      "group transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]",
                       onRowClick && "cursor-pointer",
-                      selected.has(getRowKey(row)) && "bg-primary/[0.06]"
+                      selected.has(getRowKey(row)) && "bg-primary/[0.08]"
                     )}
                   >
                     {selectable && (
@@ -476,7 +476,7 @@ export function Pagination({
             key={p}
             onClick={() => onPage(p)}
             className={cn(btn, page === p
-              ? "bg-primary/10 text-primary ring-1 ring-primary/30"
+              ? "bg-gradient-to-r from-primary/25 to-violet-500/15 text-primary ring-1 ring-primary/40 shadow-[0_0_14px_-4px_hsl(var(--primary)/0.7)]"
               : "text-muted-foreground hover:bg-foreground/[0.06]")}
           >
             {p}

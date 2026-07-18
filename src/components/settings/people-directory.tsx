@@ -53,10 +53,10 @@ const ROLE_LABEL: Record<string, string> = { admin: "ผู้ดูแล", sta
 const Verified = ({ size = 17 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={{ flex: "none" }}>
     <path d="M12 2l2.4 1.8 3 .1 1 2.8 2.4 1.7-.9 2.9.9 2.9-2.4 1.7-1 2.8-3 .1L12 22l-2.4-1.8-3-.1-1-2.8L3.2 15.6l.9-2.9-.9-2.9 2.4-1.7 1-2.8 3-.1L12 2z" fill={ACCENT} />
-    <path d="M8.5 12.2l2.3 2.3 4.7-4.7" stroke="#04140a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M8.5 12.2l2.3 2.3 4.7-4.7" stroke="#04102a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
-const Ic = ({ d, s = "#7bb691", w = 14, sw = 1.8 }: { d: string; s?: string; w?: number; sw?: number }) => (
+const Ic = ({ d, s = "#7c94c8", w = 14, sw = 1.8 }: { d: string; s?: string; w?: number; sw?: number }) => (
   <svg width={w} height={w} viewBox="0 0 24 24" fill="none" stroke={s} strokeWidth={sw} style={{ flex: "none" }}>
     <path d={d} />
   </svg>
@@ -90,7 +90,7 @@ function Photo({ photo, name, fit }: { photo?: string | null; name: string; fit:
 
 const statusStyle = (on: boolean) =>
   on ? { label: "ใช้งาน", dot: ACCENT, text: "#9fc0ff", border: "rgba(60,120,255,.35)", anim: true }
-     : { label: "ปิดใช้งาน", dot: "#6b7d72", text: "#9bb0a4", border: "rgba(255,255,255,.1)", anim: false };
+     : { label: "ปิดใช้งาน", dot: "#5a6b85", text: "#9fb2d8", border: "rgba(255,255,255,.1)", anim: false };
 
 /* --------------------------- Component ---------------------------- */
 export function PeopleDirectory({ kind, people, departments }: { kind: "employee" | "user"; people: Person[]; departments: Dept[] }) {
@@ -137,24 +137,24 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
   });
 
   return (
-    <div style={{ fontFamily: "inherit", color: "#eaf2ec" }}>
+    <div style={{ fontFamily: "inherit", color: "#e3ecff" }}>
       <style>{KEYFRAMES}</style>
 
       {/* Header */}
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 20, flexWrap: "wrap", marginBottom: 18 }}>
         <div>
-          <p style={{ margin: 0, fontSize: 13.5, color: "#89a094" }}>
-            {kind === "employee" ? "พนักงาน" : "ผู้ใช้งาน"}ทั้งหมด <span style={{ color: "#c3d4c9", fontWeight: 600 }}>{total}</span> คน ·{" "}
+          <p style={{ margin: 0, fontSize: 13.5, color: "#7f93bf" }}>
+            {kind === "employee" ? "พนักงาน" : "ผู้ใช้งาน"}ทั้งหมด <span style={{ color: "#bcd2ff", fontWeight: 600 }}>{total}</span> คน ·{" "}
             <span style={{ color: "#9fc0ff", fontWeight: 600 }}>{online}</span> คนเปิดใช้งาน
           </p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "0 14px", height: 42, background: "#0d1526", border: "1px solid rgba(60,120,255,.16)", borderRadius: 12, width: 280, maxWidth: "60vw" }}>
-            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#5f9c76" strokeWidth={1.9}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาชื่อ, รหัส, แผนก, อีเมล..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#eaf2ec", fontFamily: "inherit", fontSize: 13, minWidth: 0 }} />
+            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#5f86c6" strokeWidth={1.9}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาชื่อ, รหัส, แผนก, อีเมล..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#e3ecff", fontFamily: "inherit", fontSize: 13, minWidth: 0 }} />
           </div>
-          <button onClick={() => setAddOpen(true)} style={{ display: "flex", alignItems: "center", gap: 8, height: 42, padding: "0 18px", background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(60,120,255,.6)", whiteSpace: "nowrap" }}>
-            <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="#04140a" strokeWidth={2.2}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg>
+          <button onClick={() => setAddOpen(true)} style={{ display: "flex", alignItems: "center", gap: 8, height: 42, padding: "0 18px", background: ACCENT, border: "none", borderRadius: 12, color: "#04102a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(60,120,255,.6)", whiteSpace: "nowrap" }}>
+            <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="#04102a" strokeWidth={2.2}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg>
             {kind === "employee" ? "เพิ่มพนักงาน" : "เพิ่มผู้ใช้"}
           </button>
         </div>
@@ -165,7 +165,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {["ทั้งหมด", ...deptNames].map((name) => {
             const active = dept === name;
-            return <button key={name} onClick={() => setDept(name)} style={{ padding: "8px 15px", borderRadius: 10, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${active ? ACCENT : "rgba(255,255,255,.08)"}`, background: active ? ACCENT : "#0c1424", color: active ? "#04140a" : "#a7bcae" }}>{name}</button>;
+            return <button key={name} onClick={() => setDept(name)} style={{ padding: "8px 15px", borderRadius: 10, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${active ? ACCENT : "rgba(255,255,255,.08)"}`, background: active ? ACCENT : "#0c1424", color: active ? "#04102a" : "#9fb2d8" }}>{name}</button>;
           })}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -178,12 +178,12 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
           <div style={{ display: "flex", alignItems: "center", gap: 5, padding: 4, background: "#0c1424", border: "1px solid rgba(255,255,255,.06)", borderRadius: 11 }}>
             {([["all", "ทั้งหมด"], ["on", "ใช้งาน"], ["off", "ปิด"]] as const).map(([k, label]) => {
               const active = status === k;
-              return <button key={k} onClick={() => setStatus(k)} style={{ padding: "7px 13px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", fontFamily: "inherit", background: active ? ACCENT : "transparent", color: active ? "#04140a" : "#a7bcae" }}>{label}</button>;
+              return <button key={k} onClick={() => setStatus(k)} style={{ padding: "7px 13px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", fontFamily: "inherit", background: active ? ACCENT : "transparent", color: active ? "#04102a" : "#9fb2d8" }}>{label}</button>;
             })}
           </div>
         </div>
       </div>
-      <p style={{ margin: "0 0 20px", fontSize: 12, color: "#6f8478" }}>แสดง <span style={{ color: "#a7bcae", fontWeight: 600 }}>{team.length}</span> จาก <span style={{ color: "#a7bcae", fontWeight: 600 }}>{total}</span> คน</p>
+      <p style={{ margin: "0 0 20px", fontSize: 12, color: "#5f6f92" }}>แสดง <span style={{ color: "#9fb2d8", fontWeight: 600 }}>{team.length}</span> จาก <span style={{ color: "#9fb2d8", fontWeight: 600 }}>{total}</span> คน</p>
 
       {/* Grid / Empty */}
       {team.length > 0 ? (
@@ -195,11 +195,11 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
       ) : (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "70px 20px", background: "#0a1020", border: "1px dashed rgba(60,120,255,.2)", borderRadius: 22 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 64, height: 64, borderRadius: 18, background: "rgba(60,120,255,.08)", border: "1px solid rgba(60,120,255,.2)", marginBottom: 18 }}>
-            <svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke="#5f9c76" strokeWidth={1.7}><circle cx="9" cy="8" r="3.5" /><path d="M2 20c0-3.3 3-6 7-6s7 2.7 7 6" /><path d="M17 8h5M19.5 5.5v5" /></svg>
+            <svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke="#5f86c6" strokeWidth={1.7}><circle cx="9" cy="8" r="3.5" /><path d="M2 20c0-3.3 3-6 7-6s7 2.7 7 6" /><path d="M17 8h5M19.5 5.5v5" /></svg>
           </div>
-          <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: "#e6efe9" }}>{total > 0 && filtering ? "ไม่พบรายชื่อที่ตรงกับเงื่อนไข" : "ยังไม่มีรายชื่อในระบบ"}</h3>
-          <p style={{ margin: "8px 0 20px", fontSize: 13, color: "#89a094", maxWidth: 340 }}>{total > 0 && filtering ? "ลองล้างตัวกรองหรือแก้คำค้นหา" : "เริ่มด้วยการเพิ่มรายชื่อคนแรก"}</p>
-          <button onClick={() => (filtering ? (setQuery(""), setDept("ทั้งหมด"), setStatus("all"), setSuspOnly(false)) : setAddOpen(true))} style={{ height: 42, padding: "0 20px", background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(60,120,255,.6)" }}>{total > 0 && filtering ? "ล้างตัวกรอง" : "+ เพิ่มรายชื่อ"}</button>
+          <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: "#dfe8ff" }}>{total > 0 && filtering ? "ไม่พบรายชื่อที่ตรงกับเงื่อนไข" : "ยังไม่มีรายชื่อในระบบ"}</h3>
+          <p style={{ margin: "8px 0 20px", fontSize: 13, color: "#7f93bf", maxWidth: 340 }}>{total > 0 && filtering ? "ลองล้างตัวกรองหรือแก้คำค้นหา" : "เริ่มด้วยการเพิ่มรายชื่อคนแรก"}</p>
+          <button onClick={() => (filtering ? (setQuery(""), setDept("ทั้งหมด"), setStatus("all"), setSuspOnly(false)) : setAddOpen(true))} style={{ height: 42, padding: "0 20px", background: ACCENT, border: "none", borderRadius: 12, color: "#04102a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(60,120,255,.6)" }}>{total > 0 && filtering ? "ล้างตัวกรอง" : "+ เพิ่มรายชื่อ"}</button>
         </div>
       )}
 
@@ -229,12 +229,12 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
             <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 52, height: 52, borderRadius: 14, background: "rgba(239,68,68,.1)", border: "1px solid rgba(239,68,68,.3)", marginBottom: 16 }}>
               <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth={1.8}><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
             </div>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#f4faf6" }}>ยังถือครองอุปกรณ์อยู่</h3>
-            <p style={{ margin: "10px 0 0", fontSize: 13, lineHeight: 1.6, color: "#a7bcae" }}>
-              <b style={{ color: "#f4faf6" }}>{pending.name}</b> ยังถือครอง <b style={{ color: "#f87171" }}>{pending.deviceCount} อุปกรณ์</b> ควรคืนอุปกรณ์เข้าคลังก่อน — ระบบอาจไม่อนุญาตให้ลบจนกว่าจะคืนครบ
+            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#eef3ff" }}>ยังถือครองอุปกรณ์อยู่</h3>
+            <p style={{ margin: "10px 0 0", fontSize: 13, lineHeight: 1.6, color: "#9fb2d8" }}>
+              <b style={{ color: "#eef3ff" }}>{pending.name}</b> ยังถือครอง <b style={{ color: "#f87171" }}>{pending.deviceCount} อุปกรณ์</b> ควรคืนอุปกรณ์เข้าคลังก่อน — ระบบอาจไม่อนุญาตให้ลบจนกว่าจะคืนครบ
             </p>
             <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
-              <button onClick={() => setPending(null)} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#cbdcd1", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
+              <button onClick={() => setPending(null)} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#b8c6e6", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
               <button onClick={() => doDelete(pending, true)} style={{ flex: 1, padding: 12, background: "#ef4444", border: "none", borderRadius: 12, color: "#fff", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ลองลบ</button>
             </div>
           </div>
@@ -259,12 +259,12 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
   return (
     <div className="empcard" onClick={onOpen} title="คลิกเพื่อดูโปรไฟล์เต็ม" style={{ position: "relative", height: 472, background: "#0d1526", border: "1px solid rgba(255,255,255,.06)", borderRadius: 22, overflow: "hidden", boxShadow: "0 20px 46px -28px rgba(0,0,0,.8)", cursor: "pointer", ["--accent" as string]: ACCENT }}>
       <Photo photo={m.photoUrl} name={m.name} fit="cover" />
-      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 26%,rgba(14,23,18,.4) 50%,rgba(14,23,18,.9) 74%,#0d1526 96%)" }} />
+      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 26%,rgba(10,16,34,.4) 50%,rgba(10,16,34,.9) 74%,#0d1526 96%)" }} />
       <button type="button" title={m.isActive ? "คลิกเพื่อปิดใช้งาน" : "คลิกเพื่อเปิดใช้งาน"} onClick={(e) => { e.stopPropagation(); onToggle(); }} style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${s.border}`, borderRadius: 999, cursor: "pointer", fontFamily: "inherit" }}>
         <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.dot, animation: s.anim ? "pulseDot 2s infinite" : undefined }} />
         <span style={{ fontSize: 10, fontWeight: 600, color: s.text }}>{s.label}</span>
       </button>
-      <div style={{ position: "absolute", top: 12, right: 12, display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${m.isAdmin ? "rgba(60,120,255,.35)" : "rgba(255,255,255,.1)"}`, borderRadius: 999, fontSize: 10, fontWeight: 600, color: m.isAdmin ? "#9fc0ff" : "#cdddd3", pointerEvents: "none" }}>
+      <div style={{ position: "absolute", top: 12, right: 12, display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${m.isAdmin ? "rgba(60,120,255,.35)" : "rgba(255,255,255,.1)"}`, borderRadius: 999, fontSize: 10, fontWeight: 600, color: m.isAdmin ? "#9fc0ff" : "#b8c6e6", pointerEvents: "none" }}>
         <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
         {m.permLabel}
       </div>
@@ -276,33 +276,33 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
 
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "0 18px 18px", pointerEvents: "none" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-          <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: "#f4faf6", textShadow: "0 1px 12px rgba(0,0,0,.5)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.name}</h3>
+          <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: "#eef3ff", textShadow: "0 1px 12px rgba(0,0,0,.5)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.name}</h3>
           {m.isAdmin && <Verified />}
         </div>
-        <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#a7bcae", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.subtitle || "—"}</p>
+        <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#9fb2d8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.subtitle || "—"}</p>
         {m.code && (
           <div style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 8, padding: "3px 9px", background: "rgba(8,12,26,.5)", backdropFilter: "blur(6px)", border: "1px solid rgba(60,120,255,.2)", borderRadius: 999 }}>
             <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.8}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9h4M7 13h7M7 17h5" /></svg>
-            <span style={{ fontSize: 11, fontWeight: 600, color: "#a7cbb3", fontFamily: "ui-monospace,Menlo,monospace", letterSpacing: ".02em" }}>{m.code}</span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: "#9fc0ff", fontFamily: "ui-monospace,Menlo,monospace", letterSpacing: ".02em" }}>{m.code}</span>
           </div>
         )}
 
         <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(8,12,26,.5)", backdropFilter: "blur(6px)", border: `1px solid ${hasDv ? "rgba(60,120,255,.22)" : "rgba(255,255,255,.08)"}`, borderRadius: 999 }}>
-            <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={hasDv ? "#9fc0ff" : "#7d9285"} strokeWidth={1.8}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
-            <span style={{ fontSize: 11, fontWeight: 600, color: hasDv ? "#9fc0ff" : "#7d9285" }}>{hasDv ? `ถือครอง ${m.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
+            <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={hasDv ? "#9fc0ff" : "#6b7ea6"} strokeWidth={1.8}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
+            <span style={{ fontSize: 11, fontWeight: 600, color: hasDv ? "#9fc0ff" : "#6b7ea6" }}>{hasDv ? `ถือครอง ${m.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
           </span>
           {m.disbursed != null && m.disbursed > 0 && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(8,12,26,.5)", backdropFilter: "blur(6px)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 999 }}>
-              <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#7bb691" strokeWidth={1.8}><path d="M12 19V5M5 12l7-7 7 7" /></svg>
-              <span style={{ fontSize: 11, fontWeight: 600, color: "#a7bcae" }}>เบิก {m.disbursed}</span>
+              <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#7c94c8" strokeWidth={1.8}><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+              <span style={{ fontSize: 11, fontWeight: 600, color: "#9fb2d8" }}>เบิก {m.disbursed}</span>
             </span>
           )}
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 12 }}>
-          {m.email && <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Ic d="M3 5h18v14H3zM3 7l9 6 9-6" /><span style={{ fontSize: 12, color: "#cbdcd1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.email}</span></div>}
-          {m.phone && <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Ic d="M4 5c0 9 6 15 15 15l1.5-3.5-4-2-2 2c-2-1-4-3-5-5l2-2-2-4L4 5z" /><span style={{ fontSize: 12, color: "#cbdcd1" }}>{m.phone}</span></div>}
+          {m.email && <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Ic d="M3 5h18v14H3zM3 7l9 6 9-6" /><span style={{ fontSize: 12, color: "#b8c6e6", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.email}</span></div>}
+          {m.phone && <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Ic d="M4 5c0 9 6 15 15 15l1.5-3.5-4-2-2 2c-2-1-4-3-5-5l2-2-2-4L4 5z" /><span style={{ fontSize: 12, color: "#b8c6e6" }}>{m.phone}</span></div>}
         </div>
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 16, pointerEvents: "auto" }}>
@@ -319,8 +319,8 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
 }
 
 /* ------------------------- Drawer --------------------------- */
-const FIELD: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "11px 13px", background: "#0d1526", border: "1px solid rgba(60,120,255,.18)", borderRadius: 11, color: "#eaf2ec", fontFamily: "inherit", fontSize: 13, outline: "none" };
-const LBL: React.CSSProperties = { display: "block", fontSize: 11, color: "#7d9285", marginBottom: 6 };
+const FIELD: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "11px 13px", background: "#0d1526", border: "1px solid rgba(60,120,255,.18)", borderRadius: 11, color: "#e3ecff", fontFamily: "inherit", fontSize: 13, outline: "none" };
+const LBL: React.CSSProperties = { display: "block", fontSize: 11, color: "#6b7ea6", marginBottom: 6 };
 const CARD: React.CSSProperties = { padding: "12px 14px", background: "#0d1526", border: "1px solid rgba(255,255,255,.06)", borderRadius: 13 };
 
 function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, onCancelEdit, onRemove, onSaved, onToggle, onMerge }: {
@@ -400,7 +400,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
         <Photo photo={m.photoUrl} name={m.name} fit="contain" />
         <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,rgba(11,19,14,.4) 0%,transparent 20%,transparent 84%,#0a1020 100%)" }} />
         <button onClick={onClose} title="ปิด" style={{ position: "absolute", top: 14, right: 14, display: "flex", alignItems: "center", justifyContent: "center", width: 34, height: 34, background: "rgba(8,12,26,.7)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,.12)", borderRadius: 10, cursor: "pointer" }}>
-          <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#dbe8df" strokeWidth={2}><path d="M18 6 6 18M6 6l12 12" /></svg>
+          <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#cdd8f0" strokeWidth={2}><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
         {/* upload photo */}
         <input ref={photoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
@@ -418,13 +418,13 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
       {/* Name header */}
       <div style={{ padding: "18px 22px 2px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 23, fontWeight: 700, color: "#f4faf6" }}>{m.name}</h2>
+          <h2 style={{ margin: 0, fontSize: 23, fontWeight: 700, color: "#eef3ff" }}>{m.name}</h2>
           {m.isAdmin && <Verified size={19} />}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 7, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 13, color: "#b7c8bd" }}>{m.subtitle || "—"}</span>
-          <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10.5, fontWeight: 600, background: m.isAdmin ? "rgba(60,120,255,.12)" : "rgba(255,255,255,.05)", border: `1px solid ${m.isAdmin ? "rgba(60,120,255,.3)" : "rgba(255,255,255,.1)"}`, color: m.isAdmin ? "#9fc0ff" : "#a7bcae" }}>{m.permLabel}</span>
-          <button onClick={onToggle} style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10.5, fontWeight: 600, background: "transparent", border: "1px solid rgba(255,255,255,.12)", color: "#a7bcae", cursor: "pointer", fontFamily: "inherit" }}>{m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}</button>
+          <span style={{ fontSize: 13, color: "#a9bce0" }}>{m.subtitle || "—"}</span>
+          <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10.5, fontWeight: 600, background: m.isAdmin ? "rgba(60,120,255,.12)" : "rgba(255,255,255,.05)", border: `1px solid ${m.isAdmin ? "rgba(60,120,255,.3)" : "rgba(255,255,255,.1)"}`, color: m.isAdmin ? "#9fc0ff" : "#9fb2d8" }}>{m.permLabel}</span>
+          <button onClick={onToggle} style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10.5, fontWeight: 600, background: "transparent", border: "1px solid rgba(255,255,255,.12)", color: "#9fb2d8", cursor: "pointer", fontFamily: "inherit" }}>{m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}</button>
         </div>
       </div>
 
@@ -432,18 +432,18 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
         {!editMode ? (
           <>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 22 }}>
-              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#6f8478" }}>{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</p><p style={{ margin: "5px 0 0", font: "600 13px 'IBM Plex Mono',monospace", color: "#dbe8df" }}>{m.code}</p></div>
-              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#6f8478" }}>เบอร์โทร</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#dbe8df" }}>{m.phone || "-"}</p></div>
-              <div style={{ ...CARD, gridColumn: "1 / -1" }}><p style={{ margin: 0, fontSize: 10.5, color: "#6f8478" }}>อีเมล</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#dbe8df" }}>{m.email || "-"}</p></div>
+              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</p><p style={{ margin: "5px 0 0", font: "600 13px 'IBM Plex Mono',monospace", color: "#cdd8f0" }}>{m.code}</p></div>
+              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>เบอร์โทร</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#cdd8f0" }}>{m.phone || "-"}</p></div>
+              <div style={{ ...CARD, gridColumn: "1 / -1" }}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>อีเมล</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#cdd8f0" }}>{m.email || "-"}</p></div>
             </div>
 
             {/* Devices */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "#e6efe9" }}>อุปกรณ์ที่ถือครอง</h4>
+              <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "#dfe8ff" }}>อุปกรณ์ที่ถือครอง</h4>
               <span style={{ padding: "3px 10px", borderRadius: 999, fontSize: 11, fontWeight: 600, background: "rgba(60,120,255,.1)", border: "1px solid rgba(60,120,255,.25)", color: "#9fc0ff" }}>{m.deviceCount} รายการ</span>
             </div>
             {kind === "user" && m.assets.length === 0 ? (
-              <div style={{ padding: 16, textAlign: "center", background: "#0d1526", border: "1px dashed rgba(255,255,255,.08)", borderRadius: 13, marginBottom: 24, fontSize: 12.5, color: "#7d9285" }}>
+              <div style={{ padding: 16, textAlign: "center", background: "#0d1526", border: "1px dashed rgba(255,255,255,.08)", borderRadius: 13, marginBottom: 24, fontSize: 12.5, color: "#6b7ea6" }}>
                 {m.deviceCount > 0 ? "ดูรายการอุปกรณ์ได้ที่แท็บ “พนักงาน”" : "ไม่มีอุปกรณ์ที่ถือครอง"}
               </div>
             ) : m.assets.length > 0 ? (
@@ -454,30 +454,30 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                       <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.7}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#e6efe9", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.model}</p>
-                      <p style={{ margin: "3px 0 0", fontSize: 11, color: "#7d9285" }}>{a.type} · SN {a.serial}</p>
+                      <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#dfe8ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.model}</p>
+                      <p style={{ margin: "3px 0 0", fontSize: 11, color: "#6b7ea6" }}>{a.type} · SN {a.serial}</p>
                     </div>
                     <span style={{ font: "600 10.5px 'IBM Plex Mono',monospace", color: "#9fc0ff", flex: "none" }}>{a.tag}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <div style={{ padding: 16, textAlign: "center", background: "#0d1526", border: "1px dashed rgba(255,255,255,.08)", borderRadius: 13, marginBottom: 24, fontSize: 12.5, color: "#7d9285" }}>ไม่มีอุปกรณ์ที่ถือครอง</div>
+              <div style={{ padding: 16, textAlign: "center", background: "#0d1526", border: "1px dashed rgba(255,255,255,.08)", borderRadius: 13, marginBottom: 24, fontSize: 12.5, color: "#6b7ea6" }}>ไม่มีอุปกรณ์ที่ถือครอง</div>
             )}
 
             {/* History (employee) */}
             {kind === "employee" && (
               <>
-                <h4 style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600, color: "#e6efe9" }}>ประวัติเบิก-จ่าย</h4>
+                <h4 style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600, color: "#dfe8ff" }}>ประวัติเบิก-จ่าย</h4>
                 <div style={{ display: "flex", flexDirection: "column", marginBottom: 26 }}>
-                  {history == null ? <p style={{ fontSize: 12, color: "#6f8478" }}>กำลังโหลด...</p>
-                    : history.length === 0 ? <p style={{ fontSize: 12, color: "#6f8478" }}>ยังไม่มีประวัติ</p>
+                  {history == null ? <p style={{ fontSize: 12, color: "#5f6f92" }}>กำลังโหลด...</p>
+                    : history.length === 0 ? <p style={{ fontSize: 12, color: "#5f6f92" }}>ยังไม่มีประวัติ</p>
                     : history.map((h, i) => (
                     <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "11px 0", borderBottom: "1px solid rgba(255,255,255,.05)" }}>
                       <span style={{ marginTop: 2, padding: "2px 8px", borderRadius: 6, fontSize: 10.5, fontWeight: 600, background: "rgba(60,120,255,.14)", color: "#9fc0ff", flex: "none" }}>{h.action}</span>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <p style={{ margin: 0, fontSize: 12.5, color: "#cbdcd1" }}>{h.item}</p>
-                        {h.date && <p style={{ margin: "3px 0 0", fontSize: 11, color: "#6f8478" }}>{h.date}</p>}
+                        <p style={{ margin: 0, fontSize: 12.5, color: "#b8c6e6" }}>{h.item}</p>
+                        {h.date && <p style={{ margin: "3px 0 0", fontSize: 11, color: "#5f6f92" }}>{h.date}</p>}
                       </div>
                     </div>
                   ))}
@@ -495,7 +495,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                 {pwOpen && (
                   <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                     <input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="รหัสผ่านใหม่ (≥8)" style={{ ...FIELD, flex: 1 }} />
-                    <button onClick={resetPw} disabled={pw.length < 8} style={{ padding: "0 16px", background: ACCENT, border: "none", borderRadius: 11, color: "#04140a", fontWeight: 600, fontSize: 12.5, cursor: pw.length < 8 ? "not-allowed" : "pointer", opacity: pw.length < 8 ? 0.5 : 1 }}>ตั้ง</button>
+                    <button onClick={resetPw} disabled={pw.length < 8} style={{ padding: "0 16px", background: ACCENT, border: "none", borderRadius: 11, color: "#04102a", fontWeight: 600, fontSize: 12.5, cursor: pw.length < 8 ? "not-allowed" : "pointer", opacity: pw.length < 8 ? 0.5 : 1 }}>ตั้ง</button>
                   </div>
                 )}
               </div>
@@ -516,7 +516,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                       <select value={grantRole} onChange={(e) => setGrantRole(e.target.value as UserRole)} style={{ ...FIELD, width: 120 }}>
                         {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                       </select>
-                      <button onClick={doGrant} disabled={grantPw.length < 8 || !m.email} style={{ padding: "0 16px", background: ACCENT, border: "none", borderRadius: 11, color: "#04140a", fontWeight: 600, fontSize: 12.5, cursor: grantPw.length < 8 || !m.email ? "not-allowed" : "pointer", opacity: grantPw.length < 8 || !m.email ? 0.5 : 1 }}>ให้สิทธิ์</button>
+                      <button onClick={doGrant} disabled={grantPw.length < 8 || !m.email} style={{ padding: "0 16px", background: ACCENT, border: "none", borderRadius: 11, color: "#04102a", fontWeight: 600, fontSize: 12.5, cursor: grantPw.length < 8 || !m.email ? "not-allowed" : "pointer", opacity: grantPw.length < 8 || !m.email ? 0.5 : 1 }}>ให้สิทธิ์</button>
                     </div>
                   </div>
                 )}
@@ -542,7 +542,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
           </>
         ) : (
           <>
-            <h4 style={{ margin: "0 0 18px", fontSize: 15, fontWeight: 700, color: "#f0f6f2" }}>แก้ไขข้อมูล</h4>
+            <h4 style={{ margin: "0 0 18px", fontSize: 15, fontWeight: 700, color: "#eef3ff" }}>แก้ไขข้อมูล</h4>
             <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
               {kind === "employee" ? (
                 <div><label style={LBL}>ชื่อ-สกุล</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} style={FIELD} /></div>
@@ -580,16 +580,16 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                     {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                   </select>
                 </div>
-                <p style={{ margin: 0, fontSize: 11, color: "#6f8478" }}>รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
+                <p style={{ margin: 0, fontSize: 11, color: "#5f6f92" }}>รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
                 </>
               )}
             </div>
             <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
-              <button onClick={save} disabled={saving} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 12, background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: "0 8px 20px -8px rgba(60,120,255,.6)" }}>
-                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#04140a" strokeWidth={2.2}><path d="M20 6 9 17l-5-5" /></svg>
+              <button onClick={save} disabled={saving} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 12, background: ACCENT, border: "none", borderRadius: 12, color: "#04102a", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: "0 8px 20px -8px rgba(60,120,255,.6)" }}>
+                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#04102a" strokeWidth={2.2}><path d="M20 6 9 17l-5-5" /></svg>
                 {saving ? "กำลังบันทึก..." : "บันทึก"}
               </button>
-              <button onClick={onCancelEdit} style={{ padding: "12px 18px", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#cbdcd1", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
+              <button onClick={onCancelEdit} style={{ padding: "12px 18px", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#b8c6e6", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
             </div>
           </>
         )}
@@ -622,26 +622,26 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(4,8,20,.7)", backdropFilter: "blur(3px)", zIndex: 80, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: 460, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", background: "#101a2e", border: "1px solid rgba(150,120,230,.28)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
-        <h3 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 700, color: "#f4faf6" }}>รวมโปรไฟล์ซ้ำ</h3>
-        <p style={{ margin: "0 0 16px", fontSize: 12.5, lineHeight: 1.6, color: "#a7bcae" }}>
-          รวม <b style={{ color: "#c4b5fd" }}>{from.name}</b>{from.code ? <span style={{ font: "600 11px 'IBM Plex Mono',monospace", color: "#8f80c0" }}> ({from.code})</span> : null} — ถือครอง <b style={{ color: "#f4faf6" }}>{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b style={{ color: "#f87171" }}>ลบโปรไฟล์นี้ถาวร</b>
+        <h3 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 700, color: "#eef3ff" }}>รวมโปรไฟล์ซ้ำ</h3>
+        <p style={{ margin: "0 0 16px", fontSize: 12.5, lineHeight: 1.6, color: "#9fb2d8" }}>
+          รวม <b style={{ color: "#c4b5fd" }}>{from.name}</b>{from.code ? <span style={{ font: "600 11px 'IBM Plex Mono',monospace", color: "#8f80c0" }}> ({from.code})</span> : null} — ถือครอง <b style={{ color: "#eef3ff" }}>{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b style={{ color: "#f87171" }}>ลบโปรไฟล์นี้ถาวร</b>
         </p>
 
         <label style={LBL}>เลือกโปรไฟล์ปลายทาง (คนที่จะเก็บไว้)</label>
         <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "0 12px", height: 40, background: "#0d1526", border: "1px solid rgba(150,120,230,.2)", borderRadius: 11, marginBottom: 10 }}>
           <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8f86c0" strokeWidth={1.9}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ / รหัส / อีเมล..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#eaf2ec", fontFamily: "inherit", fontSize: 13, minWidth: 0 }} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ / รหัส / อีเมล..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#e3ecff", fontFamily: "inherit", fontSize: 13, minWidth: 0 }} />
         </div>
         <div style={{ maxHeight: 240, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6, marginBottom: 20 }}>
-          {targets.length === 0 && <p style={{ fontSize: 12, color: "#6f8478", textAlign: "center", padding: 14 }}>ไม่พบโปรไฟล์อื่น</p>}
+          {targets.length === 0 && <p style={{ fontSize: 12, color: "#5f6f92", textAlign: "center", padding: 14 }}>ไม่พบโปรไฟล์อื่น</p>}
           {targets.map((p) => {
             const sel = p.id === toId;
             return (
               <button key={p.id} onClick={() => setToId(p.id)} style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 12px", textAlign: "left", background: sel ? "rgba(120,90,200,.14)" : "#0d1526", border: `1px solid ${sel ? "rgba(150,120,230,.5)" : "rgba(255,255,255,.06)"}`, borderRadius: 12, cursor: "pointer", fontFamily: "inherit" }}>
                 <div style={{ position: "relative", width: 38, height: 38, flex: "none", borderRadius: 10, overflow: "hidden", background: "#16203a" }}><Photo photo={p.photoUrl} name={p.name} fit="cover" /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#e6efe9", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</p>
-                  <p style={{ margin: "2px 0 0", fontSize: 11, color: "#7d9285" }}>{[p.code, p.dept || p.email].filter(Boolean).join(" · ") || "—"} · ถือครอง {p.deviceCount}</p>
+                  <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#dfe8ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</p>
+                  <p style={{ margin: "2px 0 0", fontSize: 11, color: "#6b7ea6" }}>{[p.code, p.dept || p.email].filter(Boolean).join(" · ") || "—"} · ถือครอง {p.deviceCount}</p>
                 </div>
                 {sel && <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" strokeWidth={2.2}><path d="M20 6 9 17l-5-5" /></svg>}
               </button>
@@ -650,7 +650,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
         </div>
 
         <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={onClose} disabled={saving} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#cbdcd1", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
+          <button onClick={onClose} disabled={saving} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#b8c6e6", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
           <button onClick={submit} disabled={saving || toId == null} style={{ flex: 1, padding: 12, background: toId == null ? "rgba(150,120,230,.3)" : "#8b5cf6", border: "none", borderRadius: 12, color: "#fff", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: toId == null ? "not-allowed" : "pointer", opacity: toId == null ? 0.6 : 1 }}>{saving ? "กำลังรวม..." : "ยืนยันรวมโปรไฟล์"}</button>
         </div>
       </div>
@@ -700,7 +700,7 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
     <div style={{ position: "fixed", inset: 0, background: "rgba(4,8,20,.7)", backdropFilter: "blur(3px)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
       {/* ไม่ปิดเมื่อคลิกนอกกรอบ — กันข้อมูลที่กรอกหาย (ปิดได้ด้วยปุ่มยกเลิก/ESC) */}
       <div style={{ width: 440, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", background: "#101a2e", border: "1px solid rgba(60,120,255,.22)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
-        <h3 style={{ margin: "0 0 18px", fontSize: 18, fontWeight: 700, color: "#f4faf6" }}>{kind === "employee" ? "เพิ่มพนักงานใหม่" : "เพิ่มผู้ใช้ใหม่"}</h3>
+        <h3 style={{ margin: "0 0 18px", fontSize: 18, fontWeight: 700, color: "#eef3ff" }}>{kind === "employee" ? "เพิ่มพนักงานใหม่" : "เพิ่มผู้ใช้ใหม่"}</h3>
 
         {/* photo picker */}
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 18 }}>
@@ -758,11 +758,11 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
               </div>
             </>
           )}
-          {kind === "employee" && <p style={{ margin: 0, fontSize: 11, color: "#6f8478" }}>แผนก: ปล่อยว่างได้ ไปเพิ่ม/แก้ไขภายหลังในหน้า ตั้งค่า → แผนก</p>}
+          {kind === "employee" && <p style={{ margin: 0, fontSize: 11, color: "#5f6f92" }}>แผนก: ปล่อยว่างได้ ไปเพิ่ม/แก้ไขภายหลังในหน้า ตั้งค่า → แผนก</p>}
         </div>
         <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#cbdcd1", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
-          <button onClick={submit} disabled={!valid || saving} style={{ flex: 1, padding: 12, background: ACCENT, border: "none", borderRadius: 12, color: "#04140a", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: !valid || saving ? "not-allowed" : "pointer", opacity: !valid || saving ? 0.5 : 1 }}>{saving ? "กำลังบันทึก..." : "เพิ่ม"}</button>
+          <button onClick={onClose} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#b8c6e6", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
+          <button onClick={submit} disabled={!valid || saving} style={{ flex: 1, padding: 12, background: ACCENT, border: "none", borderRadius: 12, color: "#04102a", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: !valid || saving ? "not-allowed" : "pointer", opacity: !valid || saving ? 0.5 : 1 }}>{saving ? "กำลังบันทึก..." : "เพิ่ม"}</button>
         </div>
       </div>
     </div>

@@ -62,7 +62,7 @@ export function MovementsView({ entries, hideTabs = false }: { entries: MovEntry
       <div className="flex gap-1.5 border-b border-border">
         {tabs.map((t) => (
           <button key={t.k} onClick={() => { setTab(t.k); setTypeF("all"); }}
-            className={`flex items-center gap-1.5 px-4 py-2 text-sm transition-all ${tab === t.k ? "border-b-2 border-primary font-semibold text-primary" : "text-muted-foreground hover:text-foreground"}`}>
+            className={`flex items-center gap-1.5 px-4 py-2 text-sm transition-all ${tab === t.k ? "neb-tab-active" : "neb-tab"}`}>
             {t.l} <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">{t.n}</span>
           </button>
         ))}

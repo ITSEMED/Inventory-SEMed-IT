@@ -32,7 +32,24 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       </div>
       <IdleLogout />
       <WelcomeToast card={welcomeCard} />
-      <Toaster theme="system" position="top-right" richColors closeButton />
+      <Toaster
+        theme="dark"
+        position="top-right"
+        closeButton
+        toastOptions={{
+          classNames: {
+            toast:
+              "!rounded-xl !border !border-primary/20 !bg-card/85 !backdrop-blur-xl !text-foreground !shadow-[0_18px_46px_-12px_rgba(0,0,0,0.6),0_0_34px_-10px_hsl(var(--primary)/0.5)]",
+            title: "!text-foreground !font-semibold",
+            description: "!text-muted-foreground",
+            closeButton: "!bg-card/70 !border-border !text-muted-foreground hover:!text-foreground",
+            success: "!text-emerald-400",
+            error: "!text-red-400",
+            warning: "!text-amber-400",
+            info: "!text-primary",
+          },
+        }}
+      />
     </div>
   );
 }

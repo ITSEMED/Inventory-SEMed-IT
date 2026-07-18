@@ -15,14 +15,14 @@ export function TopBar({ title, subtitle }: TopBarProps) {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent" />
 
       <div className="min-w-0 pl-12 md:pl-0">
-        <h1 className="truncate font-manrope text-base font-semibold tracking-tight text-foreground">{title}</h1>
+        <h1 className="text-gradient truncate font-manrope text-base font-semibold tracking-tight">{title}</h1>
         {subtitle && <p className="truncate text-[11px] tracking-tight text-muted-foreground">{subtitle}</p>}
       </div>
 
       <div className="flex items-center gap-2">
         <GlobalSearch />
 
-        <Link href="/scan" className="flex h-8 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 text-xs font-medium text-primary transition-all hover:bg-primary/15" title="สแกนบาร์โค้ด">
+        <Link href="/scan" className="flex h-8 items-center gap-1.5 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/20 to-violet-500/10 px-3 text-xs font-medium text-primary transition-all hover:from-primary/30 hover:shadow-[0_0_18px_-6px_hsl(var(--primary)/0.7)]" title="สแกนบาร์โค้ด">
           <ScanLine className="h-3.5 w-3.5" /> <span className="hidden sm:inline">สแกน</span>
         </Link>
 

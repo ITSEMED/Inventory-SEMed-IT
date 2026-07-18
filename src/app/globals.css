@@ -131,11 +131,13 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: hsl(var(--muted-foreground) / 0.3);
+    background: linear-gradient(hsl(var(--primary) / 0.45), hsl(var(--violet) / 0.45));
     border-radius: 9999px;
+    border: 1px solid transparent;
+    background-clip: padding-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground) / 0.5);
+    background: linear-gradient(hsl(var(--primary) / 0.7), hsl(var(--violet) / 0.7));
   }
   ::selection {
     background: hsl(var(--primary) / 0.25);
@@ -325,6 +327,90 @@
     animation: spin-slow 8s linear infinite;
     pointer-events: none;
   }
+
+  /* ── Nebula reusable bits: pills · tabs · toolbar buttons · section titles · skeleton ── */
+  .neb-pill {
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--card) / 0.5);
+    color: hsl(var(--muted-foreground));
+    transition: border-color 0.25s ease, box-shadow 0.25s ease,
+      color 0.25s ease, background-color 0.25s ease;
+  }
+  .neb-pill:hover {
+    color: hsl(var(--foreground));
+    border-color: hsl(var(--primary) / 0.35);
+  }
+  .neb-pill-active {
+    border-color: hsl(var(--primary) / 0.45);
+    color: hsl(var(--primary));
+    background: linear-gradient(120deg, hsl(var(--primary) / 0.18), hsl(var(--violet) / 0.12));
+    box-shadow: 0 0 16px -6px hsl(var(--primary) / 0.7);
+  }
+
+  .neb-tab {
+    position: relative;
+    color: hsl(var(--muted-foreground));
+    transition: color 0.25s ease;
+  }
+  .neb-tab:hover { color: hsl(var(--foreground)); }
+  .neb-tab-active {
+    position: relative;
+    color: hsl(var(--primary));
+    font-weight: 600;
+  }
+  .neb-tab-active::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: -1px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--violet)));
+    box-shadow: 0 0 10px hsl(var(--primary) / 0.6);
+  }
+
+  .neb-toolbar-btn {
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--card) / 0.5);
+    color: hsl(var(--muted-foreground));
+    transition: border-color 0.25s ease, color 0.25s ease,
+      box-shadow 0.25s ease, background-color 0.25s ease;
+  }
+  .neb-toolbar-btn:hover {
+    color: hsl(var(--foreground));
+    border-color: hsl(var(--primary) / 0.4);
+    box-shadow: 0 0 16px -6px hsl(var(--primary) / 0.55);
+  }
+
+  .section-title {
+    position: relative;
+    padding-left: 0.7rem;
+  }
+  .section-title::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 0.9em;
+    width: 3px;
+    border-radius: 3px;
+    background: linear-gradient(hsl(var(--primary)), hsl(var(--violet)));
+    box-shadow: 0 0 8px hsl(var(--primary) / 0.6);
+  }
+
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background: hsl(var(--foreground) / 0.06);
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.14), transparent);
+    animation: neb-shimmer 1.6s ease-in-out infinite;
+  }
 }
 
 /* ============================================================
@@ -411,6 +497,7 @@
 @keyframes neb-starScroll1 { from { background-position: 0 0; } to { background-position: 0 -1400px; } }
 @keyframes neb-starScroll2 { from { background-position: 0 0; } to { background-position: 0 1400px; } }
 @keyframes neb-starScroll3 { from { background-position: 0 0; } to { background-position: 300px -600px; } }
+@keyframes neb-shimmer { 100% { transform: translateX(100%); } }
 
 .neb-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
 .neb-orb { position: fixed; border-radius: 50%; pointer-events: none; z-index: 0; }

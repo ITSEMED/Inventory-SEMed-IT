@@ -45,7 +45,7 @@ export function PermissionMatrix({ initial }: { initial: Record<UserRole, string
     <Card className="overflow-x-auto p-0">
       <table className="w-full min-w-[560px] text-sm">
         <thead>
-          <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
+          <tr className="border-b border-primary/15 bg-gradient-to-b from-primary/[0.07] to-transparent text-[11px] uppercase tracking-wider text-muted-foreground">
             <th className="px-4 py-3 text-left font-medium">ความสามารถ (Capability)</th>
             <th className="px-3 py-3 text-center font-medium">ผู้ดูแล</th>
             <th className="px-3 py-3 text-center font-medium">เจ้าหน้าที่</th>
@@ -54,7 +54,7 @@ export function PermissionMatrix({ initial }: { initial: Record<UserRole, string
         </thead>
         <tbody className="divide-y divide-border">
           {CAPABILITIES.map((c) => (
-            <tr key={c.key} className="hover:bg-foreground/[0.02]">
+            <tr key={c.key} className="transition-colors hover:bg-primary/[0.05]">
               <td className="px-4 py-2.5">
                 <p className="text-[13px] text-foreground">{c.label}</p>
                 <p className="font-mono text-[10px] text-muted-foreground">{c.key}</p>

@@ -36,7 +36,7 @@ function Tabs({ tabs, active, onChange }: { tabs: { k: string; l: string }[]; ac
     <div className="flex gap-1.5 border-b border-border">
       {tabs.map((t) => (
         <button key={t.k} onClick={() => onChange(t.k)}
-          className={`px-4 py-2 text-sm transition-all ${active === t.k ? "border-b-2 border-primary font-semibold text-primary" : "text-muted-foreground hover:text-foreground"}`}>
+          className={`px-4 py-2 text-sm transition-all ${active === t.k ? "neb-tab-active" : "neb-tab"}`}>
           {t.l}
         </button>
       ))}
@@ -92,7 +92,7 @@ function MergeTab({ items }: { items: NamedItem[] }) {
         <table className="w-full text-sm">
           <tbody className="divide-y divide-border">
             {filtered.map((i) => (
-              <tr key={i.id} className="hover:bg-foreground/[0.02]">
+              <tr key={i.id} className="transition-colors hover:bg-primary/[0.05] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.5)]">
                 <td className="px-4 py-2 text-xs">
                   {i.code && <span className="mr-2 font-mono text-[11px] text-primary">{i.code}</span>}
                   {i.name}{i.sub && <span className="ml-2 text-[11px] text-muted-foreground">{i.sub}</span>}
@@ -236,8 +236,8 @@ function SystemTab() {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {SYSTEM_LINKS.map((l) => (
-        <Link key={l.href} href={l.href} className="group flex items-start gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/40">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-primary/10 text-primary">
+        <Link key={l.href} href={l.href} className="surface surface-interactive group flex items-start gap-3 rounded-2xl p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet-500/5 text-primary shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
             <l.icon className="h-5 w-5" />
           </div>
           <div className="min-w-0">

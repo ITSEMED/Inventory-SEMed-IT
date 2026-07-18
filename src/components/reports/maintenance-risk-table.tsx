@@ -126,9 +126,7 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
               onClick={() => setFilter(p.key)}
               className={cn(
                 "rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors",
-                filter === p.key
-                  ? "border-primary/40 bg-primary/10 text-primary"
-                  : "border-border text-muted-foreground hover:text-foreground",
+                filter === p.key ? "neb-pill-active" : "neb-pill",
               )}
             >
               {p.label}
@@ -151,7 +149,7 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-border bg-muted/30">
+            <tr className="border-b border-primary/15 bg-gradient-to-b from-primary/[0.07] to-transparent">
               <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 อุปกรณ์
               </th>
@@ -189,7 +187,7 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
                 <tr
                   key={row.assetId}
                   className={cn(
-                    "border-b border-border/60 transition-colors hover:bg-muted/20",
+                    "border-b border-border/60 transition-colors hover:bg-primary/[0.05]",
                     rowAccent(row.riskLevel),
                   )}
                 >

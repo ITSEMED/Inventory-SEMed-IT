@@ -182,7 +182,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
         {/* ── Executive summary ── */}
         <section className="space-y-4">
-          <h2 className="font-manrope text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
             สรุปภาพรวม
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -195,7 +195,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
         {/* ── Depreciation summary ── */}
         <section className="space-y-4">
-          <h2 className="font-manrope text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
             ค่าเสื่อมราคา (Depreciation)
           </h2>
           <DepreciationSummary
@@ -209,7 +209,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
         {/* ── Budget forecast ── */}
         <section className="space-y-4">
-          <h2 className="font-manrope text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
             พยากรณ์งบประมาณจัดซื้อทดแทน
           </h2>
           <Card className="p-5">
@@ -225,7 +225,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
         {/* ── Detailed asset table ── */}
         <section className="space-y-4">
-          <h2 className="font-manrope text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
             รายละเอียดค่าเสื่อมรายชิ้น
           </h2>
           <AssetDepreciationTable assets={depRows} />
@@ -233,7 +233,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
         {/* ── Spend charts ── */}
         <section className="space-y-4">
-          <h2 className="font-manrope text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
             ค่าใช้จ่ายและสถิติ
           </h2>
           <div className="grid gap-6 lg:grid-cols-2">

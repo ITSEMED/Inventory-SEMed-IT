@@ -177,19 +177,19 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                     className={cn(
                       "group relative mb-0.5 flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] transition-all duration-200",
                       active
-                        ? "bg-primary/10 text-primary"
+                        ? "bg-gradient-to-r from-primary/25 via-violet-500/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
                         : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
                     )}
                   >
                     {active && (
                       <>
-                        <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary glow-primary-sm" />
-                        <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/15" />
+                        <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet-500 glow-primary-sm" />
+                        <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/20" />
                       </>
                     )}
                     <span className={cn(
                       "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all duration-200",
-                      active ? "text-primary" : "text-muted-foreground/80 group-hover:text-foreground"
+                      active ? "border border-primary/30 bg-primary/15 text-primary" : "text-muted-foreground/80 group-hover:text-foreground"
                     )}>
                       <item.icon className="h-3.5 w-3.5" />
                     </span>

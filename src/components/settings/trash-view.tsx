@@ -49,11 +49,11 @@ export function TrashView({ data, isAdmin }: { data: TrashData; isAdmin: boolean
           <Card key={kind} className="space-y-3 p-5">
             <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
               <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {title}
-              <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[11px] font-normal text-muted-foreground">{items.length}</span>
+              <span className="ml-auto rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-normal text-primary">{items.length}</span>
             </h2>
             <div className="divide-y divide-border">
               {items.map((it) => (
-                <div key={it.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <div key={it.id} className="-mx-2 flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-primary/[0.05]">
                   <div className="min-w-0">
                     <p className="truncate text-sm text-foreground">{it.label}</p>
                     <p className="truncate text-[11px] text-muted-foreground">{[it.sub, `ลบเมื่อ ${fmt(it.deletedAt)}`].filter(Boolean).join(" · ")}</p>

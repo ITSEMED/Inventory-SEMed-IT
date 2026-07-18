@@ -81,9 +81,7 @@ export function RequestsInbox({ requests }: { requests: RequestWithDept[] }) {
             onClick={() => setFilter(f.value)}
             className={cn(
               "rounded-xl border px-3.5 py-1.5 text-xs font-medium tracking-tight transition-all",
-              filter === f.value
-                ? "border-primary/40 bg-primary/10 text-primary"
-                : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40"
+              filter === f.value ? "neb-pill-active" : "neb-pill"
             )}
           >
             {f.label} <span className="ml-1 opacity-70">({counts[f.value] ?? 0})</span>
