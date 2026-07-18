@@ -172,6 +172,7 @@ model Department {
   softwareLicenses SoftwareLicense[]
   stockTransactions StockTransaction[] @relation("StockTxnDept")
   repairRequests RepairRequest[]
+  pmBatches      PmBatch[]
 
   @@map("departments")
 }
@@ -196,6 +197,7 @@ model Employee {
   movementsBy    AssetMovement[]   @relation("MovementBy")
   inspections    AssetInspection[]
   pmSchedules    PmSchedule[]
+  pmBatches      PmBatch[]
   stockTransactions   StockTransaction[]
   stockTransactionsBy StockTransaction[] @relation("StockTxnBy")
   stockTransactionsApproved StockTransaction[] @relation("StockTxnApprover")
@@ -680,9 +682,32 @@ model AssetInspection {
 
 // ─── PM SCHEDULING (checklist templates, calendar, assignment) ───────────────
 
+/// รอบ/โปรเจค PM (parent) — 1 รอบมีหลาย task รายเครื่อง (มาตรฐาน CMMS work-order)
+model PmBatch {
+  id            Int          @id @default(autoincrement())
+  batchNo       String       @unique @map("batch_no") @db.VarChar(30)
+  title         String       @db.VarChar(200)
+  deviceType    PmDeviceType @map("device_type")
+  departmentId  Int?         @map("department_id")
+  assignedToId  Int?         @map("assigned_to")
+  scheduledDate DateTime     @map("scheduled_date") @db.Date
+  fiscalYear    Int          @map("fiscal_year")
+  notes         String?
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  department Department? @relation(fields: [departmentId], references: [id])
+  assignedTo Employee?   @relation(fields: [assignedToId], references: [id])
+  tasks      PmSchedule[]
+
+  @@index([fiscalYear])
+  @@map("pm_batches")
+}
+
 model PmSchedule {
   id            Int          @id @default(autoincrement())
   pmNo          String       @unique @map("pm_no") @db.VarChar(30)
+  batchId       Int?         @map("batch_id")
   deviceType    PmDeviceType @map("device_type")
   assetId       Int?         @map("asset_id")
   deviceName    String       @map("device_name") @db.VarChar(150)
@@ -695,12 +720,14 @@ model PmSchedule {
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
 
+  batch          PmBatch?          @relation(fields: [batchId], references: [id], onDelete: Cascade)
   asset          Asset?            @relation(fields: [assetId], references: [id])
   assignedTo     Employee?         @relation(fields: [assignedToId], references: [id])
   checklistItems PmChecklistItem[]
 
   @@index([status])
   @@index([dueDate])
+  @@index([batchId])
   @@map("pm_schedules")
 }
 

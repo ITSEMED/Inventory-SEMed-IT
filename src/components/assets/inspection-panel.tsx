@@ -1,13 +1,17 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Circle, Loader2 } from "lucide-react";
+import { CheckCircle2, Circle, Loader2, ChevronDown } from "lucide-react";
 import { markInspection, removeInspection } from "@/lib/actions/inspections";
+import { formatDate } from "@/lib/utils";
 
-type Insp = { fiscalYear: number; result: string | null; inspectionDate: string | Date | null };
+type Insp = { fiscalYear: number; result: string | null; inspectionDate: string | null; notes: string | null };
 
-/** ปีงบประมาณ พ.ศ. ที่แสดง (ปีนี้ + ย้อนหลัง 2 ปี) — currentBEYear ส่งจาก server */
+/**
+ * แผงการตรวจประจำปี — โชว์ทุกปีที่มีบันทึก (ปีล่าสุดก่อน) พร้อมผล/วันที่/หมายเหตุ (checklist ที่เช็คจาก PM)
+ * ปีปัจจุบัน + ย้อนหลัง 2 ปี กดเพื่อบันทึก/ยกเลิกด้วยมือได้ · currentBEYear ส่งจาก server
+ */
 export function InspectionPanel({
   assetId,
   inspections,
@@ -18,8 +22,12 @@ export function InspectionPanel({
   currentBEYear: number;
 }) {
   const [pending, start] = useTransition();
-  const years = [currentBEYear, currentBEYear - 1, currentBEYear - 2];
+  const [openYear, setOpenYear] = useState<number | null>(null);
   const byYear = new Map(inspections.map((i) => [i.fiscalYear, i]));
+
+  // ปีที่จะให้กด toggle ด้วยมือ (ปีนี้ + ย้อนหลัง 2) รวมกับปีอื่นที่มีบันทึกอยู่แล้ว
+  const toggleYears = [currentBEYear, currentBEYear - 1, currentBEYear - 2];
+  const allYears = Array.from(new Set([...toggleYears, ...inspections.map((i) => i.fiscalYear)])).sort((a, b) => b - a);
 
   function toggle(year: number, done: boolean) {
     start(async () => {
@@ -31,25 +39,63 @@ export function InspectionPanel({
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
-      {years.map((year) => {
+    <div className="space-y-1.5">
+      {allYears.map((year) => {
         const insp = byYear.get(year);
         const done = !!insp;
+        const canToggle = toggleYears.includes(year);
+        const hasDetail = !!(insp && (insp.notes || insp.inspectionDate || insp.result));
+        const expanded = openYear === year;
         return (
-          <button
+          <div
             key={year}
-            disabled={pending}
-            onClick={() => toggle(year, done)}
-            className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs transition-all disabled:opacity-50 ${
-              done
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                : "border-border bg-card/50 text-muted-foreground hover:border-primary/30"
-            }`}
-            title={done ? "คลิกเพื่อยกเลิก" : "คลิกเพื่อบันทึกว่าตรวจแล้ว"}
+            className={`rounded-xl border ${done ? "border-emerald-500/25 bg-emerald-500/[0.06]" : "border-border bg-card/40"}`}
           >
-            {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : done ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5" />}
-            ปี {year}
-          </button>
+            <div className="flex items-center gap-2 px-3 py-2">
+              {/* toggle (เฉพาะปีปัจจุบัน/ย้อนหลัง) */}
+              {canToggle ? (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => toggle(year, done)}
+                  title={done ? "คลิกเพื่อยกเลิกบันทึก" : "คลิกเพื่อบันทึกว่าตรวจแล้ว"}
+                  aria-label={done ? `ยกเลิกบันทึกตรวจปี ${year}` : `บันทึกตรวจปี ${year}`}
+                  className="flex items-center gap-1.5 rounded-lg text-xs text-foreground transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : done ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
+                </button>
+              ) : (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden />
+              )}
+
+              <span className="text-xs font-semibold tabular-nums text-foreground">ปี {year}</span>
+
+              {done && insp?.result && (
+                <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                  {insp.result}
+                </span>
+              )}
+              {done && insp?.inspectionDate && (
+                <span className="text-[10px] text-muted-foreground">{formatDate(insp.inspectionDate)}</span>
+              )}
+              {!done && <span className="text-[10px] text-muted-foreground">ยังไม่ตรวจ</span>}
+
+              {hasDetail && insp?.notes && (
+                <button
+                  type="button"
+                  onClick={() => setOpenYear(expanded ? null : year)}
+                  aria-expanded={expanded}
+                  aria-label={`รายละเอียดการตรวจปี ${year}`}
+                  className="ml-auto flex items-center gap-0.5 rounded-lg text-[10px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  รายละเอียด <ChevronDown className={`h-3 w-3 transition-transform ${expanded ? "rotate-180" : ""}`} />
+                </button>
+              )}
+            </div>
+            {expanded && insp?.notes && (
+              <p className="border-t border-border/60 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">{insp.notes}</p>
+            )}
+          </div>
         );
       })}
     </div>

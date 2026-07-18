@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   Plus,
   ListChecks,
@@ -13,18 +15,23 @@ import {
   Camera,
   Server,
   FileEdit,
+  Trash2,
+  Building2,
+  User,
+  Layers,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { cn, formatDate } from "@/lib/utils";
+import { deletePmSchedule, deletePmBatch } from "@/lib/actions/pm";
 import { AddPmModal } from "./add-pm-modal";
 import { BulkPmModal } from "./bulk-pm-modal";
 import { RecordResult } from "./record-result";
 import { PmCalendar } from "./pm-calendar";
-import { Layers } from "lucide-react";
 
 export type PmDeviceTypeValue = "computer" | "printer" | "network" | "cctv" | "server" | "custom";
 export type PmStatusValue = "pending" | "in_progress" | "done";
@@ -39,6 +46,7 @@ export type PmChecklistItemRow = {
 export type PmScheduleRow = {
   id: number;
   pmNo: string;
+  batchId: number | null;
   deviceType: PmDeviceTypeValue;
   deviceName: string;
   location: string | null;
@@ -51,7 +59,21 @@ export type PmScheduleRow = {
   checklistItems: PmChecklistItemRow[];
 };
 
+export type PmBatchRow = {
+  id: number;
+  batchNo: string;
+  title: string;
+  deviceType: PmDeviceTypeValue;
+  deptName: string | null;
+  assignedToName: string | null;
+  scheduledDate: string;
+  fiscalYear: number;
+  taskTotal: number;
+  taskDone: number;
+};
+
 export type EmployeeOption = { id: number; fullName: string };
+export type DepartmentOption = { id: number; name: string };
 
 export type PmAssetOption = {
   id: number;
@@ -96,15 +118,21 @@ function StatCard({ label, value, icon: Icon, tone }: { label: string; value: st
 
 export function PmDashboard({
   schedules,
+  batches = [],
   employees,
   assetOptions = [],
+  departments = [],
   stats,
 }: {
   schedules: PmScheduleRow[];
+  batches?: PmBatchRow[];
   employees: EmployeeOption[];
   assetOptions?: PmAssetOption[];
+  departments?: DepartmentOption[];
   stats: { total: number; completed: number; pending: number; completionRate: number };
 }) {
+  const router = useRouter();
+  const [deleting, startDelete] = useTransition();
   const [tab, setTab] = useState<"list" | "calendar">("list");
   const [addOpen, setAddOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -113,6 +141,17 @@ export function PmDashboard({
   const [yearFilter, setYearFilter] = useState<"all" | number>("all");
   const [monthFilter, setMonthFilter] = useState<"all" | number>("all");
   const [recordTarget, setRecordTarget] = useState<PmScheduleRow | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ kind: "task" | "batch"; id: number; label: string; count?: number } | null>(null);
+
+  function confirmDelete() {
+    const d = pendingDelete;
+    if (!d) return;
+    startDelete(async () => {
+      const r = d.kind === "task" ? await deletePmSchedule(d.id) : await deletePmBatch(d.id);
+      if (r.success) { toast.success(d.kind === "task" ? "ลบแผน PM แล้ว" : "ลบรอบ PM แล้ว"); setPendingDelete(null); router.refresh(); }
+      else toast.error(r.error ?? "ลบไม่สำเร็จ");
+    });
+  }
 
   const years = useMemo(() => {
     const set = new Set<number>();
@@ -163,11 +202,11 @@ export function PmDashboard({
         </div>
 
         <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)}>
-            <Layers className="h-4 w-4" /> สร้างแผน PM (หลายเครื่อง)
+          <Button size="sm" onClick={() => setBulkOpen(true)}>
+            <Layers className="h-4 w-4" /> สร้างรอบ PM (โปรเจค)
           </Button>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="h-4 w-4" /> เพิ่มแผน PM
+          <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
+            <Plus className="h-4 w-4" /> PM เดี่ยว
           </Button>
         </div>
       </div>
@@ -217,70 +256,42 @@ export function PmDashboard({
               <p className="text-sm text-muted-foreground">ยังไม่มีแผน PM ที่ตรงกับเงื่อนไข</p>
             </Card>
           ) : (
-            <Card className="overflow-x-auto p-0">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-border text-[11px] text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">รหัส PM</th>
-                    <th className="px-4 py-3 font-medium">ประเภท</th>
-                    <th className="px-4 py-3 font-medium">อุปกรณ์/สถานที่</th>
-                    <th className="px-4 py-3 font-medium">วันที่กำหนด</th>
-                    <th className="px-4 py-3 font-medium">วันที่เสร็จ</th>
-                    <th className="px-4 py-3 font-medium">ผู้รับผิดชอบ</th>
-                    <th className="px-4 py-3 font-medium">งาน</th>
-                    <th className="px-4 py-3 font-medium">สถานะ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((s) => {
-                    const Icon = DEVICE_TYPE_META[s.deviceType].icon;
-                    const doneCount = s.checklistItems.filter((c) => c.checked).length;
-                    const totalCount = s.checklistItems.length;
-                    const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
-                    const clickable = s.status !== "done";
-                    return (
-                      <tr
-                        key={s.id}
-                        onClick={() => clickable && setRecordTarget(s)}
-                        className={cn("border-b border-border/60 last:border-0", clickable && "cursor-pointer hover:bg-foreground/[0.03]")}
-                      >
-                        <td className="px-4 py-3 font-mono text-primary">{s.pmNo}</td>
-                        <td className="px-4 py-3">
-                          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary" title={DEVICE_TYPE_META[s.deviceType].label}>
-                            <Icon className="h-3.5 w-3.5" />
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="text-foreground">{s.deviceName}</p>
-                          <p className="text-[11px] text-muted-foreground">{s.location ?? "-"}</p>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">{formatDate(s.dueDate)}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{s.completedDate ? formatDate(s.completedDate) : "-"}</td>
-                        <td className="px-4 py-3">
-                          <Badge>{s.assignedToName ?? "-"}</Badge>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <span className="tabular-nums text-muted-foreground">
-                              {doneCount}/{totalCount}
-                            </span>
-                            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-                              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge variant="outline" className={STATUS_META[s.status].className}>
-                            {s.status === "done" ? <CheckCircle2 className="mr-1 inline h-3 w-3" /> : <Clock className="mr-1 inline h-3 w-3" />}
-                            {STATUS_META[s.status].label}
-                          </Badge>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </Card>
+            <div className="space-y-4">
+              {/* รอบ/โปรเจค PM (batch) */}
+              {batches
+                .map((b) => ({ b, tasks: filtered.filter((t) => t.batchId === b.id) }))
+                .filter((g) => g.tasks.length > 0)
+                .map(({ b, tasks }) => (
+                  <BatchCard
+                    key={b.id}
+                    batch={b}
+                    tasks={tasks}
+                    onRecord={setRecordTarget}
+                    onDeleteTask={(t) => setPendingDelete({ kind: "task", id: t.id, label: t.pmNo })}
+                    onDeleteBatch={() => setPendingDelete({ kind: "batch", id: b.id, label: b.title, count: b.taskTotal })}
+                  />
+                ))}
+
+              {/* PM เดี่ยว (ไม่อยู่ในรอบ) */}
+              {(() => {
+                const standalone = filtered.filter((t) => t.batchId == null);
+                if (standalone.length === 0) return null;
+                return (
+                  <Card className="overflow-hidden p-0">
+                    <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+                      <FileEdit className="h-4 w-4 text-muted-foreground" aria-hidden />
+                      <h3 className="font-manrope text-sm font-semibold text-foreground">PM เดี่ยว (ไม่อยู่ในรอบ)</h3>
+                      <span className="text-[11px] text-muted-foreground">· {standalone.length} รายการ</span>
+                    </div>
+                    <TaskTable
+                      tasks={standalone}
+                      onRecord={setRecordTarget}
+                      onDelete={(t) => setPendingDelete({ kind: "task", id: t.id, label: t.pmNo })}
+                    />
+                  </Card>
+                );
+              })()}
+            </div>
           )}
         </>
       )}
@@ -288,8 +299,167 @@ export function PmDashboard({
       {tab === "calendar" && <PmCalendar schedules={schedules} />}
 
       <AddPmModal open={addOpen} onOpenChange={setAddOpen} employees={employees} />
-      <BulkPmModal open={bulkOpen} onOpenChange={setBulkOpen} employees={employees} assetOptions={assetOptions} />
+      <BulkPmModal open={bulkOpen} onOpenChange={setBulkOpen} employees={employees} assetOptions={assetOptions} departments={departments} />
+
+      {/* ยืนยันการลบ */}
+      <Dialog open={!!pendingDelete} onOpenChange={(v) => !v && setPendingDelete(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" /> ยืนยันการลบ</DialogTitle>
+            <DialogDescription>
+              {pendingDelete?.kind === "batch"
+                ? `ลบรอบ PM "${pendingDelete?.label}" และงานทั้งหมด ${pendingDelete?.count ?? 0} เครื่องในรอบนี้? การลบนี้กู้คืนไม่ได้`
+                : `ลบแผน PM ${pendingDelete?.label}? การลบนี้กู้คืนไม่ได้`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setPendingDelete(null)} disabled={deleting}>ยกเลิก</Button>
+            <Button variant="destructive" loading={deleting} onClick={confirmDelete}>ลบ</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+/** ตารางงาน PM รายเครื่อง (ใช้ทั้งในรอบและ PM เดี่ยว) */
+function TaskTable({
+  tasks,
+  onRecord,
+  onDelete,
+}: {
+  tasks: PmScheduleRow[];
+  onRecord: (t: PmScheduleRow) => void;
+  onDelete: (t: PmScheduleRow) => void;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-xs">
+        <thead className="border-b border-border text-[11px] text-muted-foreground">
+          <tr>
+            <th className="px-4 py-3 font-medium">รหัส PM</th>
+            <th className="px-4 py-3 font-medium">อุปกรณ์/สถานที่</th>
+            <th className="px-4 py-3 font-medium">วันที่กำหนด</th>
+            <th className="px-4 py-3 font-medium">วันที่เสร็จ</th>
+            <th className="px-4 py-3 font-medium">ผู้รับผิดชอบ</th>
+            <th className="px-4 py-3 font-medium">งาน</th>
+            <th className="px-4 py-3 font-medium">สถานะ</th>
+            <th className="px-4 py-3 font-medium text-right">จัดการ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tasks.map((s) => {
+            const Icon = DEVICE_TYPE_META[s.deviceType].icon;
+            const doneCount = s.checklistItems.filter((c) => c.checked).length;
+            const totalCount = s.checklistItems.length;
+            const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+            const clickable = s.status !== "done";
+            return (
+              <tr
+                key={s.id}
+                onClick={() => clickable && onRecord(s)}
+                className={cn("border-b border-border/60 last:border-0", clickable && "cursor-pointer hover:bg-foreground/[0.03]")}
+              >
+                <td className="px-4 py-3 font-mono text-primary">{s.pmNo}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary" title={DEVICE_TYPE_META[s.deviceType].label}>
+                      <Icon className="h-3.5 w-3.5" aria-hidden />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-foreground">{s.deviceName}</span>
+                      <span className="block text-[11px] text-muted-foreground">{s.location ?? "-"}</span>
+                    </span>
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-muted-foreground">{formatDate(s.dueDate)}</td>
+                <td className="px-4 py-3 text-muted-foreground">{s.completedDate ? formatDate(s.completedDate) : "-"}</td>
+                <td className="px-4 py-3"><Badge>{s.assignedToName ?? "-"}</Badge></td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="tabular-nums text-muted-foreground">{doneCount}/{totalCount}</span>
+                    <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                </td>
+                <td className="px-4 py-3">
+                  <Badge variant="outline" className={STATUS_META[s.status].className}>
+                    {s.status === "done" ? <CheckCircle2 className="mr-1 inline h-3 w-3" /> : <Clock className="mr-1 inline h-3 w-3" />}
+                    {STATUS_META[s.status].label}
+                  </Badge>
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    aria-label={`ลบแผน PM ${s.pmNo}`}
+                    title="ลบแผน PM"
+                    onClick={(e) => { e.stopPropagation(); onDelete(s); }}
+                    className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** การ์ดรอบ/โปรเจค PM (parent) — หัวรอบ + ตารางงานรายเครื่อง */
+function BatchCard({
+  batch,
+  tasks,
+  onRecord,
+  onDeleteTask,
+  onDeleteBatch,
+}: {
+  batch: PmBatchRow;
+  tasks: PmScheduleRow[];
+  onRecord: (t: PmScheduleRow) => void;
+  onDeleteTask: (t: PmScheduleRow) => void;
+  onDeleteBatch: () => void;
+}) {
+  const Icon = DEVICE_TYPE_META[batch.deviceType].icon;
+  const pct = batch.taskTotal ? Math.round((batch.taskDone / batch.taskTotal) * 100) : 0;
+  return (
+    <Card className="overflow-hidden p-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary" title={DEVICE_TYPE_META[batch.deviceType].label}>
+          <Icon className="h-4 w-4" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h3 className="truncate font-manrope text-sm font-semibold text-foreground">{batch.title}</h3>
+            <span className="shrink-0 font-mono text-[10px] text-primary/70">{batch.batchNo}</span>
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" aria-hidden /> {formatDate(batch.scheduledDate)} · ปีงบ {batch.fiscalYear}</span>
+            {batch.deptName && <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3" aria-hidden /> {batch.deptName}</span>}
+            {batch.assignedToName && <span className="inline-flex items-center gap-1"><User className="h-3 w-3" aria-hidden /> {batch.assignedToName}</span>}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="tabular-nums text-[11px] text-muted-foreground">{batch.taskDone}/{batch.taskTotal} เครื่อง</span>
+          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+            <div className={cn("h-full rounded-full", pct === 100 ? "bg-emerald-500" : "bg-primary")} style={{ width: `${pct}%` }} />
+          </div>
+          <button
+            type="button"
+            aria-label={`ลบรอบ PM ${batch.title}`}
+            title="ลบทั้งรอบ"
+            onClick={onDeleteBatch}
+            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      <TaskTable tasks={tasks} onRecord={onRecord} onDelete={onDeleteTask} />
+    </Card>
   );
 }
 

@@ -454,7 +454,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <p className="text-[11px] text-muted-foreground">คลิกปีเพื่อบันทึกว่าตรวจแล้ว/ยกเลิก</p>
             <InspectionPanel
               assetId={asset.id}
-              inspections={asset.inspections.map((i) => ({ fiscalYear: i.fiscalYear, result: i.result, inspectionDate: i.inspectionDate }))}
+              inspections={asset.inspections.map((i) => ({ fiscalYear: i.fiscalYear, result: i.result, inspectionDate: i.inspectionDate ? i.inspectionDate.toISOString() : null, notes: i.notes }))}
               currentBEYear={currentFiscalYearBE()}
             />
           </Card>

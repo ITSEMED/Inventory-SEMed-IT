@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
-import type { PmDeviceType } from "@prisma/client";
+import { currentFiscalYearBE } from "@/lib/utils";
+import type { PmDeviceType, Prisma } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -18,6 +19,48 @@ async function maxPmSeq(): Promise<number> {
   return max;
 }
 const pmNoOf = (n: number) => `PM-${String(n).padStart(4, "0")}`;
+
+async function maxBatchSeq(): Promise<number> {
+  const rows = await prisma.pmBatch.findMany({ where: { batchNo: { startsWith: "PMB-" } }, select: { batchNo: true } });
+  let max = 0;
+  for (const r of rows) {
+    const n = parseInt(r.batchNo.slice(4), 10);
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  return max;
+}
+const batchNoOf = (n: number) => `PMB-${String(n).padStart(4, "0")}`;
+
+/**
+ * เชื่อม PM ที่ปิดงานแล้ว → บันทึกการตรวจประจำปี (AssetInspection) ของเครื่องนั้น
+ * เขียนเฉพาะ task ที่ผูกกับ asset จริง; upsert ตาม (assetId, fiscalYear) เหมือน markInspection
+ */
+async function writeInspectionFromPm(
+  tx: Prisma.TransactionClient,
+  task: {
+    assetId: number | null;
+    assignedToId: number | null;
+    dueDate: Date;
+    notes: string | null;
+    checklistItems: { label: string; checked: boolean }[];
+    batch: { fiscalYear: number } | null;
+    completedDate: Date | null;
+  }
+): Promise<void> {
+  if (task.assetId == null) return;
+  const fiscalYear = task.batch?.fiscalYear ?? currentFiscalYearBE(task.dueDate);
+  const done = task.checklistItems.filter((c) => c.checked).map((c) => c.label);
+  const parts: string[] = [];
+  if (done.length) parts.push(`เช็ค: ${done.join(", ")}`);
+  if (task.notes?.trim()) parts.push(`หมายเหตุ: ${task.notes.trim()}`);
+  const notes = parts.join(" · ") || null;
+  const inspectionDate = task.completedDate ?? new Date();
+  await tx.assetInspection.upsert({
+    where: { assetId_fiscalYear: { assetId: task.assetId, fiscalYear } },
+    update: { inspectionDate, result: "ผ่าน", notes, inspectedBy: task.assignedToId ?? undefined },
+    create: { assetId: task.assetId, fiscalYear, inspectionDate, result: "ผ่าน", notes, inspectedBy: task.assignedToId },
+  });
+}
 
 /** สร้างแผน PM ใหม่ พร้อม checklist items */
 export async function createPmSchedule(input: {
@@ -145,19 +188,107 @@ export async function savePmProgress(scheduleId: number, notes?: string): Promis
   }
 }
 
-/** ปิดงาน PM (เสร็จสมบูรณ์) */
+/** ปิดงาน PM (เสร็จสมบูรณ์) + บันทึกการตรวจประจำปีให้เครื่องนั้นอัตโนมัติ */
 export async function completePmSchedule(scheduleId: number, notes?: string): Promise<ActionResult> {
   try {
     await requireCap("pm:write");
-    await prisma.pmSchedule.update({
-      where: { id: scheduleId },
-      data: {
-        status: "done",
-        completedDate: new Date(),
-        notes: notes !== undefined ? notes : undefined,
-      },
+    const completedDate = new Date();
+    await prisma.$transaction(async (tx) => {
+      const task = await tx.pmSchedule.update({
+        where: { id: scheduleId },
+        data: { status: "done", completedDate, notes: notes !== undefined ? notes : undefined },
+        include: { checklistItems: { select: { label: true, checked: true } }, batch: { select: { fiscalYear: true } } },
+      });
+      await writeInspectionFromPm(tx, task);
     });
 
+    revalidatePath("/pm");
+    if (typeof scheduleId === "number") revalidatePath("/assets/item/[assetId]", "page");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** สร้างรอบ/โปรเจค PM (batch) พร้อม task รายเครื่อง (มาตรฐาน CMMS) */
+export async function createPmBatch(input: {
+  title: string;
+  deviceType: PmDeviceType;
+  departmentId?: number | null;
+  assignedToId: number;
+  scheduledDate: string; // ISO date
+  fiscalYear: number;
+  notes?: string | null;
+  checklistLabels: string[];
+  assets: { assetId: number; deviceName: string; location?: string | null }[];
+}): Promise<ActionResult & { created?: number }> {
+  try {
+    await requireCap("pm:write");
+    if (!input.title?.trim()) return { success: false, error: "กรุณาระบุชื่อรอบ PM" };
+    if (!input.assets?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 เครื่อง" };
+    if (!input.assignedToId) return { success: false, error: "กรุณาเลือกผู้รับผิดชอบ" };
+    if (!input.scheduledDate) return { success: false, error: "กรุณาระบุวันที่ทำ PM" };
+    if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
+
+    const due = new Date(input.scheduledDate);
+    await prisma.$transaction(async (tx) => {
+      const batchNo = batchNoOf((await maxBatchSeq()) + 1);
+      const batch = await tx.pmBatch.create({
+        data: {
+          batchNo,
+          title: input.title.trim(),
+          deviceType: input.deviceType,
+          departmentId: input.departmentId ?? null,
+          assignedToId: input.assignedToId,
+          scheduledDate: due,
+          fiscalYear: input.fiscalYear,
+          notes: input.notes?.trim() || null,
+        },
+      });
+      let seq = await maxPmSeq();
+      for (const a of input.assets) {
+        seq += 1;
+        await tx.pmSchedule.create({
+          data: {
+            pmNo: pmNoOf(seq),
+            batchId: batch.id,
+            deviceType: input.deviceType,
+            deviceName: a.deviceName.trim() || `Asset #${a.assetId}`,
+            location: a.location?.trim() || null,
+            assignedToId: input.assignedToId,
+            dueDate: due,
+            notes: input.notes?.trim() || null,
+            assetId: a.assetId,
+            checklistItems: { create: input.checklistLabels.map((label, i) => ({ label, sortOrder: i })) },
+          },
+        });
+      }
+    });
+
+    revalidatePath("/pm");
+    return { success: true, created: input.assets.length };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ลบแผน PM รายเครื่อง (checklist cascade) */
+export async function deletePmSchedule(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("pm:write");
+    await prisma.pmSchedule.delete({ where: { id } });
+    revalidatePath("/pm");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ลบทั้งรอบ/โปรเจค PM (task + checklist cascade) */
+export async function deletePmBatch(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("pm:write");
+    await prisma.pmBatch.delete({ where: { id } });
     revalidatePath("/pm");
     return { success: true };
   } catch (e) {

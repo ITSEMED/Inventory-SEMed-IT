@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Plus, Search, Layers } from "lucide-react";
+import { Plus, Search, Layers } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
@@ -12,9 +12,9 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { bulkCreatePmSchedules } from "@/lib/actions/pm";
-import type { EmployeeOption, PmAssetOption, PmDeviceTypeValue } from "./pm-dashboard";
+import { cn, currentFiscalYearBE } from "@/lib/utils";
+import { createPmBatch } from "@/lib/actions/pm";
+import type { EmployeeOption, PmAssetOption, PmDeviceTypeValue, DepartmentOption } from "./pm-dashboard";
 import type { PmDeviceType } from "@prisma/client";
 
 const CHECKLIST_TEMPLATES: Record<PmDeviceTypeValue, string[]> = {
@@ -35,13 +35,18 @@ export function BulkPmModal({
   onOpenChange,
   employees,
   assetOptions,
+  departments,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   employees: EmployeeOption[];
   assetOptions: PmAssetOption[];
+  departments: DepartmentOption[];
 }) {
   const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [departmentId, setDepartmentId] = useState("");
+  const [fiscalYear, setFiscalYear] = useState(String(currentFiscalYearBE()));
   const [deviceType, setDeviceType] = useState<PmDeviceTypeValue>("computer");
   const [checkedItems, setCheckedItems] = useState<Set<string>>(new Set(CHECKLIST_TEMPLATES.computer));
   const [customItems, setCustomItems] = useState<string[]>([]);
@@ -74,6 +79,7 @@ export function BulkPmModal({
   }, [assetOptions, search, catFilter]);
 
   function reset() {
+    setTitle(""); setDepartmentId(""); setFiscalYear(String(currentFiscalYearBE()));
     setDeviceType("computer");
     setCheckedItems(new Set(CHECKLIST_TEMPLATES.computer));
     setCustomItems([]); setCustomInput("");
@@ -120,30 +126,36 @@ export function BulkPmModal({
   }
 
   async function handleSubmit() {
+    if (!title.trim()) return toast.error("กรุณาตั้งชื่อรอบ PM");
     if (selected.size === 0) return toast.error("กรุณาเลือกอย่างน้อย 1 เครื่อง");
     if (!assignedToId) return toast.error("กรุณาเลือกผู้รับผิดชอบ");
-    if (!dueDate) return toast.error("กรุณาระบุวันที่กำหนด PM");
+    if (!dueDate) return toast.error("กรุณาระบุวันที่ทำ PM");
+    const fy = Number(fiscalYear);
+    if (!Number.isFinite(fy) || fy < 2500) return toast.error("กรุณาระบุปีงบประมาณ (พ.ศ.)");
     const checklistLabels = allItems.filter((i) => checkedItems.has(i));
     if (checklistLabels.length === 0) return toast.error("กรุณาเลือกอย่างน้อย 1 รายการงาน");
 
     const chosen = assetOptions.filter((a) => selected.has(a.id));
     setSubmitting(true);
-    const r = await bulkCreatePmSchedules({
+    const r = await createPmBatch({
+      title: title.trim(),
+      departmentId: departmentId ? Number(departmentId) : null,
+      fiscalYear: fy,
+      scheduledDate: dueDate,
       assets: chosen.map((a) => ({ assetId: a.id, deviceName: `${a.assetId} · ${a.deviceName}`, location: a.location })),
       deviceType: deviceType as PmDeviceType,
       assignedToId: Number(assignedToId),
-      dueDate,
       notes: notes || null,
       checklistLabels,
     });
     setSubmitting(false);
     if (r.success) {
-      toast.success(`สร้างแผน PM ${r.created ?? chosen.length} เครื่องสำเร็จ`);
+      toast.success(`สร้างรอบ PM "${title.trim()}" (${r.created ?? chosen.length} เครื่อง) สำเร็จ`);
       reset();
       onOpenChange(false);
       router.refresh();
     } else {
-      toast.error(r.error ?? "สร้างแผนไม่สำเร็จ");
+      toast.error(r.error ?? "สร้างรอบ PM ไม่สำเร็จ");
     }
   }
 
@@ -153,11 +165,31 @@ export function BulkPmModal({
     <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) reset(); }}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> สร้างแผน PM หลายเครื่อง</DialogTitle>
-          <DialogDescription>เลือกอุปกรณ์หลายเครื่อง แล้วสร้างแผน PM พร้อมกันด้วย checklist และกำหนดการเดียวกัน</DialogDescription>
+          <DialogTitle className="flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> สร้างรอบ PM (โปรเจค)</DialogTitle>
+          <DialogDescription>1 รอบ = วันที่/แผนก/ผู้รับผิดชอบเดียวกัน + list เครื่องที่จะ PM · จบงานแต่ละเครื่องจะบันทึกการตรวจประจำปีให้อัตโนมัติ</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
+          {/* Batch header: title / department / fiscal year */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Label className="mb-1 block text-xs">ชื่อรอบ PM *</Label>
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น PM คอมพิวเตอร์ แผนกไอที ประจำปี 2569" />
+            </div>
+            <div>
+              <Label className="mb-1 block text-xs">แผนกเป้าหมาย</Label>
+              <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+                <option value="">— ทุกแผนก / ไม่ระบุ —</option>
+                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </Select>
+            </div>
+            <div>
+              <Label className="mb-1 block text-xs">ปีงบประมาณ (พ.ศ.) *</Label>
+              <Input type="number" inputMode="numeric" value={fiscalYear} onChange={(e) => setFiscalYear(e.target.value)} placeholder="2569" />
+              <p className="mt-1 text-[10px] text-muted-foreground">ใช้บันทึกการตรวจประจำปีให้เครื่องในรอบนี้</p>
+            </div>
+          </div>
+
           {/* Asset picker */}
           <div>
             <div className="mb-2 flex items-center justify-between">
@@ -236,11 +268,11 @@ export function BulkPmModal({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <Label className="mb-1 block text-xs">วันที่กำหนด PM *</Label>
+              <Label className="mb-1 block text-xs">วันที่ทำ PM *</Label>
               <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             </div>
             <div>
-              <Label className="mb-1 block text-xs">หมายเหตุ (ใช้กับทุกแผน)</Label>
+              <Label className="mb-1 block text-xs">หมายเหตุ (ใช้กับทุกเครื่อง)</Label>
               <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={1} placeholder="ถ้ามี" />
             </div>
           </div>
@@ -248,8 +280,8 @@ export function BulkPmModal({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
-          <Button disabled={submitting || selected.size === 0 || selectedCount === 0} onClick={handleSubmit}>
-            {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />} สร้าง {selected.size} แผน PM
+          <Button loading={submitting} disabled={selected.size === 0 || selectedCount === 0 || !title.trim()} onClick={handleSubmit}>
+            สร้างรอบ PM ({selected.size} เครื่อง)
           </Button>
         </DialogFooter>
       </DialogContent>
