@@ -72,17 +72,17 @@ async function getDashboardData() {
   return { statusMap, categoryData, warrantyAlerts, recentMovements, total };
 }
 
-const ACTION_STYLE = "flex items-center justify-between rounded-2xl border p-4 transition-all hover:brightness-105";
+const ACTION_STYLE = "surface surface-interactive flex items-center justify-between rounded-[22px] p-4";
 
 export default async function DashboardPage() {
   const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total }, alerts] =
     await Promise.all([getDashboardData(), getAlerts()]);
 
   const actions = [
-    { href: "/alerts", icon: ShieldAlert, label: "ประกันใกล้หมด", count: alerts.warranty.length, cls: "border-amber-500/25 bg-amber-500/[0.07] text-amber-500" },
-    { href: "/repairs", icon: Wrench, label: "กำลังซ่อม/เคลม", count: statusMap["repair"] ?? 0, cls: "border-red-500/25 bg-red-500/[0.07] text-red-500" },
-    { href: "/pm", icon: ClipboardCheck, label: "ยังไม่ตรวจ PM ปีนี้", count: alerts.notInspected, cls: "border-emerald-500/25 bg-emerald-500/[0.07] text-emerald-500" },
-    { href: "/stock", icon: Boxes, label: "ของสิ้นเปลืองใกล้หมด", count: alerts.lowStock.length, cls: "border-violet-500/25 bg-violet-500/[0.07] text-violet-500" },
+    { href: "/alerts", icon: ShieldAlert, label: "ประกันใกล้หมด", count: alerts.warranty.length, chip: "border-amber-500/30 bg-amber-500/10 text-amber-400" },
+    { href: "/repairs", icon: Wrench, label: "กำลังซ่อม/เคลม", count: statusMap["repair"] ?? 0, chip: "border-red-500/30 bg-red-500/10 text-red-400" },
+    { href: "/pm", icon: ClipboardCheck, label: "ยังไม่ตรวจ PM ปีนี้", count: alerts.notInspected, chip: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" },
+    { href: "/stock", icon: Boxes, label: "ของสิ้นเปลืองใกล้หมด", count: alerts.lowStock.length, chip: "border-violet-500/30 bg-violet-500/10 text-violet-400" },
   ];
 
   return (
@@ -95,9 +95,11 @@ export default async function DashboardPage() {
         {/* ต้องดำเนินการ */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {actions.map((a) => (
-            <Link key={a.href} href={a.href} className={`${ACTION_STYLE} ${a.cls}`}>
+            <Link key={a.href} href={a.href} className={ACTION_STYLE}>
               <div className="flex items-center gap-3">
-                <a.icon className="h-5 w-5" />
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${a.chip}`}>
+                  <a.icon className="h-[18px] w-[18px]" />
+                </span>
                 <span className="text-xs font-medium text-foreground">{a.label}</span>
               </div>
               <span className="font-manrope text-2xl font-bold tabular-nums text-foreground">{a.count}</span>

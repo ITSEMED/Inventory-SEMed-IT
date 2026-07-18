@@ -775,6 +775,6 @@ const KEYFRAMES = `
 @keyframes drawerIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
 @keyframes popIn{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
 .empcard{transition:transform .22s cubic-bezier(.2,.7,.3,1),box-shadow .22s,border-color .22s}
-.empcard:hover{transform:translateY(-6px) scale(1.012);box-shadow:0 44px 74px -30px rgba(0,0,0,.9),0 0 0 1px var(--accent,#3c78ff) inset,0 0 46px -8px rgba(60,120,255,.45);border-color:var(--accent,#3c78ff)}
+.empcard:hover{transform:translateY(-5px) scale(1.012);box-shadow:0 22px 54px -22px rgba(0,0,0,.82),0 0 0 1px var(--accent,#3c78ff) inset,0 0 30px -8px rgba(120,110,235,.4),0 0 60px -14px rgba(150,90,210,.24);border-color:rgba(150,150,255,.5)}
 .drawer-scroll::-webkit-scrollbar{width:8px}.drawer-scroll::-webkit-scrollbar-thumb{background:rgba(60,120,255,.25);border-radius:4px}
 `;

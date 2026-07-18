@@ -152,7 +152,7 @@
   .surface {
     position: relative;
     isolation: isolate;
-    border-radius: var(--radius);
+    border-radius: 22px;
     background-color: hsl(var(--card) / var(--surface-alpha));
     /* Nebula glass gradient (จาก Nebula Dashboard reference) — ฟ้า→ม่วง→ลึก */
     background-image: linear-gradient(
@@ -195,7 +195,8 @@
       0 0 0 1px hsl(var(--primary) / 0.18),
       0 12px 48px -14px hsl(var(--primary) / 0.28);
   }
-  /* ดาวระยิบระยับลอยจางๆ ในการ์ด (dark เท่านั้น) — อยู่เหนือพื้นการ์ด ใต้เนื้อหา */
+  /* ดาวลอย 2 ชั้นในการ์ด (dark เท่านั้น) — ตามต้นฉบับ Nebula Dashboard · ใต้เนื้อหา */
+  .surface::before,
   .surface::after {
     content: "";
     position: absolute;
@@ -203,33 +204,50 @@
     z-index: -1;
     border-radius: inherit;
     pointer-events: none;
-    opacity: 0.62;
-    background-image:
-      radial-gradient(1px 1px at 14% 22%, rgba(255, 255, 255, 0.85), transparent 60%),
-      radial-gradient(1.2px 1.2px at 72% 16%, rgba(200, 220, 255, 0.75), transparent 60%),
-      radial-gradient(0.9px 0.9px at 40% 70%, rgba(220, 230, 255, 0.7), transparent 60%),
-      radial-gradient(1px 1px at 88% 54%, rgba(255, 255, 255, 0.7), transparent 60%),
-      radial-gradient(0.8px 0.8px at 24% 88%, rgba(210, 200, 255, 0.6), transparent 60%),
-      radial-gradient(1px 1px at 60% 40%, rgba(255, 240, 230, 0.55), transparent 60%),
-      radial-gradient(0.8px 0.8px at 6% 58%, rgba(220, 230, 255, 0.6), transparent 60%),
-      radial-gradient(1px 1px at 92% 86%, rgba(255, 255, 255, 0.6), transparent 60%);
-    background-size: 150px 135px;
     background-repeat: repeat;
-    animation: neb-twinkle 4s ease-in-out infinite, neb-starScroll3 60s linear infinite;
   }
+  .surface::before {
+    background-image:
+      radial-gradient(1.5px 1.5px at 20% 30%, rgba(255, 255, 255, 0.9), transparent 55%),
+      radial-gradient(1px 1px at 82% 68%, rgba(255, 255, 255, 0.75), transparent 55%),
+      radial-gradient(1px 1px at 90% 42%, rgba(255, 255, 255, 0.65), transparent 55%),
+      radial-gradient(1.4px 1.4px at 48% 48%, rgba(255, 255, 255, 0.6), transparent 55%),
+      radial-gradient(1px 1px at 8% 12%, rgba(255, 255, 255, 0.7), transparent 55%),
+      radial-gradient(1px 1px at 58% 88%, rgba(210, 225, 255, 0.7), transparent 55%),
+      radial-gradient(1.2px 1.2px at 96% 22%, rgba(255, 255, 255, 0.7), transparent 55%),
+      radial-gradient(0.9px 0.9px at 30% 60%, rgba(255, 240, 235, 0.6), transparent 55%),
+      radial-gradient(1px 1px at 70% 8%, rgba(220, 230, 255, 0.65), transparent 55%);
+    background-size: 230px 190px;
+    animation: neb-twinkleFast 3.4s ease-in-out infinite, neb-starScrollCard 55s linear infinite;
+  }
+  .surface::after {
+    background-image:
+      radial-gradient(1px 1px at 62% 18%, rgba(180, 210, 255, 0.85), transparent 55%),
+      radial-gradient(1.3px 1.3px at 35% 82%, rgba(200, 220, 255, 0.8), transparent 55%),
+      radial-gradient(1px 1px at 12% 62%, rgba(200, 220, 255, 0.65), transparent 55%),
+      radial-gradient(0.9px 0.9px at 72% 40%, rgba(255, 240, 230, 0.7), transparent 55%),
+      radial-gradient(1px 1px at 44% 14%, rgba(255, 255, 255, 0.7), transparent 55%),
+      radial-gradient(1px 1px at 88% 78%, rgba(210, 225, 255, 0.65), transparent 55%),
+      radial-gradient(1.1px 1.1px at 22% 44%, rgba(255, 255, 255, 0.65), transparent 55%),
+      radial-gradient(0.9px 0.9px at 54% 62%, rgba(220, 230, 255, 0.6), transparent 55%),
+      radial-gradient(1px 1px at 6% 90%, rgba(255, 245, 240, 0.6), transparent 55%);
+    background-size: 260px 210px;
+    animation: neb-twinkle 5.4s ease-in-out infinite -2.4s, neb-starScrollCard2 74s linear infinite;
+  }
+  :root:not(.dark) .surface::before,
   :root:not(.dark) .surface::after { display: none; }
   .surface-interactive {
     transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
       box-shadow 0.4s ease, border-color 0.4s ease, background-color 0.4s ease;
   }
   .surface-interactive:hover {
-    border-color: hsl(250 100% 80% / 0.55);
+    border-color: rgba(150, 150, 255, 0.5);
     box-shadow:
-      0 26px 60px rgba(0, 0, 0, 0.52),
-      inset 0 1px 0 rgba(160, 170, 255, 0.22),
-      0 0 40px rgba(120, 110, 235, 0.45),
-      0 0 92px rgba(150, 90, 210, 0.26);
-    transform: translateY(-4px) scale(1.008);
+      0 22px 54px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(160, 170, 255, 0.2),
+      0 0 34px rgba(120, 110, 235, 0.4),
+      0 0 80px rgba(150, 90, 210, 0.22);
+    transform: translateY(-5px) scale(1.012);
   }
   :root:not(.dark) .surface-interactive:hover {
     box-shadow:
@@ -488,15 +506,17 @@
 }
 
 /* ── Nebula ambient (orbs + starfield) ── */
-@keyframes neb-pulseGlow { 0%,100% { opacity: 0.85; } 50% { opacity: 1; } }
-@keyframes neb-floatA { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-4%, 3%); } }
-@keyframes neb-floatB { 0%,100% { transform: translate(0,0); } 50% { transform: translate(5%, -3%); } }
-@keyframes neb-floatC { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-3%, -4%); } }
-@keyframes neb-twinkle { 0%,100% { opacity: 0.55; } 50% { opacity: 0.8; } }
-@keyframes neb-twinkleFast { 0%,100% { opacity: 0.6; } 50% { opacity: 0.95; } }
-@keyframes neb-starScroll1 { from { background-position: 0 0; } to { background-position: 0 -1400px; } }
-@keyframes neb-starScroll2 { from { background-position: 0 0; } to { background-position: 0 1400px; } }
+@keyframes neb-pulseGlow { 0%,100% { opacity: 0.6; } 50% { opacity: 1; } }
+@keyframes neb-floatA { 0%,100% { transform: translate(0,0); } 50% { transform: translate(50px,-36px); } }
+@keyframes neb-floatB { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-44px,30px); } }
+@keyframes neb-floatC { 0%,100% { transform: translate(0,0); } 50% { transform: translate(34px,42px); } }
+@keyframes neb-twinkle { 0%,100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes neb-twinkleFast { 0%,100% { opacity: 0.2; } 45% { opacity: 1; } 70% { opacity: 0.5; } }
+@keyframes neb-starScroll1 { from { background-position: 0 0; } to { background-position: 260px 230px; } }
+@keyframes neb-starScroll2 { from { background-position: 0 0; } to { background-position: -620px 560px; } }
 @keyframes neb-starScroll3 { from { background-position: 0 0; } to { background-position: 300px -600px; } }
+@keyframes neb-starScrollCard { from { background-position: 0 0; } to { background-position: 230px 190px; } }
+@keyframes neb-starScrollCard2 { from { background-position: 0 0; } to { background-position: -260px 210px; } }
 @keyframes neb-shimmer { 100% { transform: translateX(100%); } }
 
 .neb-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
@@ -518,7 +538,7 @@
   animation: neb-twinkle 3.6s ease-in-out infinite, neb-starScroll1 90s linear infinite;
 }
 .neb-stars-2 {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.5;
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.7;
   background-image:
     radial-gradient(1px 1px at 48% 34%, rgba(190,215,255,0.75), transparent 60%),
     radial-gradient(1px 1px at 66% 72%, rgba(200,220,255,0.75), transparent 60%),
@@ -531,8 +551,29 @@
   background-size: 270px 250px; background-repeat: repeat;
   animation: neb-twinkleFast 5s ease-in-out infinite -2.6s, neb-starScroll2 118s linear infinite;
 }
-/* โหมดสว่าง: ซ่อนสนามดาว (ให้พื้นสว่างสะอาด) */
-:root:not(.dark) .neb-stars, :root:not(.dark) .neb-stars-2 { display: none; }
+/* ชั้นดาวสว่าง (ดวงใหญ่ มีรัศมีสี) — "ระยิบระยับลอยชัด" ตามต้นฉบับ */
+.neb-stars-bright {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.9;
+  background-image:
+    radial-gradient(2px 2px at 22% 28%, rgba(255,255,255,1), rgba(180,210,255,0.5) 40%, transparent 70%),
+    radial-gradient(2.4px 2.4px at 70% 66%, rgba(255,245,235,1), rgba(255,200,180,0.4) 40%, transparent 70%),
+    radial-gradient(2px 2px at 88% 20%, rgba(210,230,255,1), rgba(150,190,255,0.5) 40%, transparent 70%),
+    radial-gradient(2px 2px at 44% 84%, rgba(255,255,255,1), rgba(200,180,255,0.45) 40%, transparent 70%);
+  background-size: 620px 560px; background-repeat: repeat;
+  animation: neb-twinkleFast 2.6s ease-in-out infinite, neb-starScroll2 130s linear infinite;
+}
+/* แถบทางช้างเผือกทแยง (nebula band) */
+.neb-band {
+  position: fixed; top: -10%; left: -10%; width: 120%; height: 120%; z-index: 0;
+  pointer-events: none; transform: rotate(-24deg); transform-origin: center;
+  background: linear-gradient(90deg, transparent 30%, rgba(150,140,255,0.10) 47%, rgba(120,180,255,0.13) 53%, transparent 70%);
+  filter: blur(30px);
+}
+/* โหมดสว่าง: ซ่อนสนามดาว + band (ให้พื้นสว่างสะอาด) */
+:root:not(.dark) .neb-stars,
+:root:not(.dark) .neb-stars-2,
+:root:not(.dark) .neb-stars-bright,
+:root:not(.dark) .neb-band { display: none; }
 /* vignette เฉพาะ dark */
 .neb-vignette { background: radial-gradient(120% 100% at 50% 42%, transparent 52%, rgba(3,5,12,0.5) 100%); }
 :root:not(.dark) .neb-vignette { display: none; }
