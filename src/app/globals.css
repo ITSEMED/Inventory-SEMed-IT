@@ -157,8 +157,8 @@
     /* Nebula glass gradient (จาก Nebula Dashboard reference) — ฟ้า→ม่วง→ลึก */
     background-image: linear-gradient(
       150deg,
-      hsl(222 100% 62% / 0.16) 0%,
-      hsl(257 74% 60% / 0.10) 40%,
+      hsl(222 100% 62% / 0.12) 0%,
+      hsl(257 74% 60% / 0.08) 40%,
       hsl(230 40% 24% / 0.05) 72%,
       hsl(230 40% 8% / 0.04) 100%
     );
@@ -208,30 +208,34 @@
   }
   .surface::before {
     background-image:
-      radial-gradient(1.5px 1.5px at 20% 30%, rgba(255, 255, 255, 0.9), transparent 55%),
-      radial-gradient(1px 1px at 82% 68%, rgba(255, 255, 255, 0.75), transparent 55%),
-      radial-gradient(1px 1px at 90% 42%, rgba(255, 255, 255, 0.65), transparent 55%),
-      radial-gradient(1.4px 1.4px at 48% 48%, rgba(255, 255, 255, 0.6), transparent 55%),
-      radial-gradient(1px 1px at 8% 12%, rgba(255, 255, 255, 0.7), transparent 55%),
-      radial-gradient(1px 1px at 58% 88%, rgba(210, 225, 255, 0.7), transparent 55%),
-      radial-gradient(1.2px 1.2px at 96% 22%, rgba(255, 255, 255, 0.7), transparent 55%),
-      radial-gradient(0.9px 0.9px at 30% 60%, rgba(255, 240, 235, 0.6), transparent 55%),
-      radial-gradient(1px 1px at 70% 8%, rgba(220, 230, 255, 0.65), transparent 55%);
-    background-size: 230px 190px;
+      /* ดวงเด่นมีรัศมีสี (ระยิบระยับ) */
+      radial-gradient(2.4px 2.4px at 20% 30%, rgba(255, 255, 255, 1), rgba(170, 205, 255, 0.5) 42%, transparent 72%),
+      radial-gradient(2.2px 2.2px at 82% 68%, rgba(255, 245, 235, 1), rgba(255, 205, 170, 0.45) 42%, transparent 72%),
+      /* ดวงรอง */
+      radial-gradient(1.4px 1.4px at 90% 42%, rgba(255, 255, 255, 0.9), transparent 58%),
+      radial-gradient(2px 2px at 48% 48%, rgba(255, 255, 255, 0.85), transparent 58%),
+      radial-gradient(1.4px 1.4px at 8% 12%, rgba(255, 255, 255, 0.9), transparent 58%),
+      radial-gradient(1.4px 1.4px at 58% 88%, rgba(210, 225, 255, 0.85), transparent 58%),
+      radial-gradient(1.6px 1.6px at 96% 22%, rgba(255, 255, 255, 0.9), transparent 58%),
+      radial-gradient(1.2px 1.2px at 30% 60%, rgba(255, 240, 235, 0.8), transparent 58%),
+      radial-gradient(1.4px 1.4px at 70% 8%, rgba(220, 230, 255, 0.85), transparent 58%);
+    background-size: 200px 170px;
     animation: neb-twinkleFast 3.4s ease-in-out infinite, neb-starScrollCard 55s linear infinite;
   }
   .surface::after {
     background-image:
-      radial-gradient(1px 1px at 62% 18%, rgba(180, 210, 255, 0.85), transparent 55%),
-      radial-gradient(1.3px 1.3px at 35% 82%, rgba(200, 220, 255, 0.8), transparent 55%),
-      radial-gradient(1px 1px at 12% 62%, rgba(200, 220, 255, 0.65), transparent 55%),
-      radial-gradient(0.9px 0.9px at 72% 40%, rgba(255, 240, 230, 0.7), transparent 55%),
-      radial-gradient(1px 1px at 44% 14%, rgba(255, 255, 255, 0.7), transparent 55%),
-      radial-gradient(1px 1px at 88% 78%, rgba(210, 225, 255, 0.65), transparent 55%),
-      radial-gradient(1.1px 1.1px at 22% 44%, rgba(255, 255, 255, 0.65), transparent 55%),
-      radial-gradient(0.9px 0.9px at 54% 62%, rgba(220, 230, 255, 0.6), transparent 55%),
-      radial-gradient(1px 1px at 6% 90%, rgba(255, 245, 240, 0.6), transparent 55%);
-    background-size: 260px 210px;
+      /* ดวงเด่นมีรัศมีสี (สลับตำแหน่งกับ ::before) */
+      radial-gradient(2.4px 2.4px at 62% 18%, rgba(210, 230, 255, 1), rgba(150, 190, 255, 0.5) 42%, transparent 72%),
+      radial-gradient(2.2px 2.2px at 35% 82%, rgba(255, 255, 255, 1), rgba(200, 180, 255, 0.45) 42%, transparent 72%),
+      /* ดวงรอง */
+      radial-gradient(1.4px 1.4px at 12% 62%, rgba(200, 220, 255, 0.85), transparent 58%),
+      radial-gradient(1.2px 1.2px at 72% 40%, rgba(255, 240, 230, 0.85), transparent 58%),
+      radial-gradient(1.4px 1.4px at 44% 14%, rgba(255, 255, 255, 0.9), transparent 58%),
+      radial-gradient(1.4px 1.4px at 88% 78%, rgba(210, 225, 255, 0.85), transparent 58%),
+      radial-gradient(1.5px 1.5px at 22% 44%, rgba(255, 255, 255, 0.85), transparent 58%),
+      radial-gradient(1.2px 1.2px at 54% 62%, rgba(220, 230, 255, 0.8), transparent 58%),
+      radial-gradient(1.3px 1.3px at 6% 90%, rgba(255, 245, 240, 0.8), transparent 58%);
+    background-size: 230px 195px;
     animation: neb-twinkle 5.4s ease-in-out infinite -2.4s, neb-starScrollCard2 74s linear infinite;
   }
   :root:not(.dark) .surface::before,
@@ -553,12 +557,14 @@
 }
 /* ชั้นดาวสว่าง (ดวงใหญ่ มีรัศมีสี) — "ระยิบระยับลอยชัด" ตามต้นฉบับ */
 .neb-stars-bright {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.9;
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 1;
   background-image:
-    radial-gradient(2px 2px at 22% 28%, rgba(255,255,255,1), rgba(180,210,255,0.5) 40%, transparent 70%),
-    radial-gradient(2.4px 2.4px at 70% 66%, rgba(255,245,235,1), rgba(255,200,180,0.4) 40%, transparent 70%),
-    radial-gradient(2px 2px at 88% 20%, rgba(210,230,255,1), rgba(150,190,255,0.5) 40%, transparent 70%),
-    radial-gradient(2px 2px at 44% 84%, rgba(255,255,255,1), rgba(200,180,255,0.45) 40%, transparent 70%);
+    radial-gradient(2.8px 2.8px at 22% 28%, rgba(255,255,255,1), rgba(180,210,255,0.55) 40%, transparent 70%),
+    radial-gradient(3px 3px at 70% 66%, rgba(255,245,235,1), rgba(255,200,180,0.45) 40%, transparent 70%),
+    radial-gradient(2.6px 2.6px at 88% 20%, rgba(210,230,255,1), rgba(150,190,255,0.55) 40%, transparent 70%),
+    radial-gradient(2.8px 2.8px at 44% 84%, rgba(255,255,255,1), rgba(200,180,255,0.5) 40%, transparent 70%),
+    radial-gradient(2.6px 2.6px at 12% 72%, rgba(230,235,255,1), rgba(160,195,255,0.5) 40%, transparent 70%),
+    radial-gradient(2.6px 2.6px at 58% 34%, rgba(255,250,240,1), rgba(255,210,190,0.45) 40%, transparent 70%);
   background-size: 620px 560px; background-repeat: repeat;
   animation: neb-twinkleFast 2.6s ease-in-out infinite, neb-starScroll2 130s linear infinite;
 }
