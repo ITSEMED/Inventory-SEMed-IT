@@ -83,7 +83,7 @@
     --input: 226 34% 20%;
     --ring: 222 100% 62%;
 
-    --surface-alpha: 0.42;
+    --surface-alpha: 0.36;
     --shadow-soft:
       inset 0 1px 0 rgba(150, 180, 255, 0.06),
       0 16px 44px -12px rgba(0, 0, 0, 0.72);
@@ -164,6 +164,17 @@
     backdrop-filter: blur(18px) saturate(160%);
     -webkit-backdrop-filter: blur(18px) saturate(160%);
     box-shadow: var(--shadow-soft), inset 0 1px 0 hsl(217 100% 80% / 0.08);
+    transition: box-shadow 0.4s ease, border-color 0.4s ease, background-color 0.4s ease;
+  }
+  /* hover → เรืองแสง nebula (ฟ้า-ม่วง) ทุกการ์ด */
+  .surface:hover {
+    border-color: hsl(var(--primary) / 0.4);
+    box-shadow:
+      var(--shadow-soft),
+      inset 0 1px 0 hsl(217 100% 80% / 0.1),
+      0 0 0 1px hsl(var(--primary) / 0.22),
+      0 12px 54px -12px hsl(var(--primary) / 0.32),
+      0 0 64px -16px hsl(var(--violet) / 0.3);
   }
   /* ดาวระยิบระยับลอยจางๆ ในการ์ด (dark เท่านั้น) — อยู่เหนือพื้นการ์ด ใต้เนื้อหา */
   .surface::after {
@@ -193,8 +204,12 @@
       box-shadow 0.4s ease, border-color 0.4s ease, background-color 0.4s ease;
   }
   .surface-interactive:hover {
-    border-color: hsl(var(--primary) / 0.35);
-    box-shadow: var(--shadow-pop), 0 0 0 1px hsl(var(--primary) / 0.08);
+    border-color: hsl(var(--primary) / 0.45);
+    box-shadow:
+      var(--shadow-pop),
+      0 0 0 1px hsl(var(--primary) / 0.24),
+      0 14px 58px -12px hsl(var(--primary) / 0.34),
+      0 0 68px -16px hsl(var(--violet) / 0.32);
     transform: translateY(-2px);
   }
 

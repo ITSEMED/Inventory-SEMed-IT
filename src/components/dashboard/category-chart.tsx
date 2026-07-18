@@ -68,19 +68,30 @@ export function CategoryChart({ data }: Props) {
             <p className="text-xs text-muted-foreground">ยังไม่มีข้อมูล</p>
           </div>
         ) : (
+          <div style={{ filter: "drop-shadow(0 6px 14px rgba(60,120,255,0.16))" }}>
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={display} barSize={18} margin={{ top: 4, right: 8, left: -18, bottom: 64 }}>
+              <defs>
+                {COLORS.map((c, i) => (
+                  <linearGradient key={i} id={`catGrad${i}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={c} stopOpacity={0.98} />
+                    <stop offset="55%" stopColor={c} stopOpacity={0.72} />
+                    <stop offset="100%" stopColor={c} stopOpacity={0.32} />
+                  </linearGradient>
+                ))}
+              </defs>
               <XAxis
                 dataKey="name" interval={0} height={70} axisLine={false} tickLine={false}
                 tick={(props) => <AngledTick {...props} fill={tick} />}
               />
               <YAxis tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} allowDecimals={false} />
               <Tooltip content={<CustomTooltip />} cursor={{ fill: "hsl(var(--muted-foreground) / 0.08)", radius: 6 }} />
-              <Bar dataKey="value" radius={[6, 6, 0, 0]} className="cursor-pointer" onClick={(d) => go(d as unknown as Row)}>
-                {display.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} fillOpacity={0.88} />)}
+              <Bar dataKey="value" radius={[8, 8, 2, 2]} className="cursor-pointer" onClick={(d) => go(d as unknown as Row)}>
+                {display.map((_, i) => <Cell key={i} fill={`url(#catGrad${i % COLORS.length})`} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+          </div>
         )}
       </div>
     </div>

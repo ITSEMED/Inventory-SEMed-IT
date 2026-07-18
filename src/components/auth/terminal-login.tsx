@@ -140,13 +140,14 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // ESC ถูกปิด (เดิมสลับไปฟอร์มปกติ) — ตอนนี้ไม่ทำอะไร
       if (phase === "idle" && e.key === "Enter") { e.preventDefault(); boot(); }
+      // ESC = ย้อนกลับ 1 ขั้น (เผื่อ input ไม่ได้โฟกัส) — onInputKey จัดการตอนโฟกัสอยู่แล้ว
+      else if (e.key === "Escape" && (phase === "password" || phase === "reset")) { e.preventDefault(); goBack(); }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
+  }, [phase, busy]);
 
   // เคลียร์ timer เฉพาะตอน unmount (ไม่ใช่ทุกครั้งที่ phase เปลี่ยน — กันบูตถูกหยุดกลางคัน)
   useEffect(() => {
@@ -207,12 +208,29 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
     setPhase("sent");
   };
 
-  const onInputKey = (e: React.KeyboardEvent) => {
+  // ย้อนกลับ 1 ขั้น (แก้ไขอีเมล/ยกเลิกรีเซ็ต) — ไม่ต้องรีเฟรชหน้า
+  const goBack = () => {
+    if (busy) return;
+    if (phase === "password") {
+      setLines((ls) => ls.slice(0, -1));           // ลบ echo "login as:" ล่าสุด
+      setEmailVal(emailKept.current);              // เติมอีเมลเดิมกลับให้แก้
+      setPwVal(""); setPhase("login");
+    } else if (phase === "reset") {
+      setLines((ls) => ls.slice(0, -2));           // ลบ echo "reset" + บรรทัดโหมดรีเซ็ต
+      setEmailVal(""); setPhase("login");
+    }
+  };
+
+  const onInputKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       e.preventDefault();
       if (phase === "login") submitLogin();
       else if (phase === "password") submitPassword();
       else if (phase === "reset") submitReset();
+    } else if (e.key === "Escape") {
+      e.preventDefault(); goBack();
+    } else if (e.key === "Backspace" && e.currentTarget.value === "") {
+      e.preventDefault(); goBack();               // Backspace ตอนช่องว่าง → ย้อนกลับ
     }
   };
 
@@ -242,6 +260,13 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
           <div className="tl-stars2" style={{ zIndex: 1, opacity: 0.6 }} />
           {/* vignette ให้ terminal เด่น */}
           <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1, background: "radial-gradient(120% 100% at 50% 45%, transparent 48%, rgba(3,4,12,0.6) 100%)" }} />
+          {/* ข้อความวิ่ง — wallpaper บน/ล่างจอ (นอกกรอบ terminal) */}
+          <div className="tl-mask" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2, padding: "12px 0", pointerEvents: "none" }} aria-hidden>
+            <span className="tl-marquee" style={{ fontFamily: MONO, fontSize: 13, letterSpacing: 5, color: "rgba(130,165,255,.26)", textTransform: "uppercase" }}>{HEAD_TICKER + HEAD_TICKER}</span>
+          </div>
+          <div className="tl-mask" style={{ position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 2, padding: "12px 0", pointerEvents: "none" }} aria-hidden>
+            <span className="tl-marquee" style={{ fontFamily: MONO, fontSize: 12, letterSpacing: 4, color: "rgba(120,155,255,.22)", textTransform: "uppercase", animationDuration: "38s" }}>{FOOT_TICKER + FOOT_TICKER}</span>
+          </div>
         </>
       )}
 
@@ -249,7 +274,7 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
       <div onClick={() => { if (phase === "idle") boot(); else inputRef.current?.focus(); }}
         style={{ position: "absolute", left: "50%", top: "50%", width: "min(880px,94vw)", height: "min(600px,90vh)", zIndex: 30, cursor: phase === "idle" ? "pointer" : "text",
           transform: "translate(-50%,-50%)" }}>
-        <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", borderRadius: 14, overflow: "hidden", background: "rgba(10,16,34,0.45)", backdropFilter: "blur(20px) saturate(140%)", WebkitBackdropFilter: "blur(20px) saturate(140%)", border: "1px solid rgba(120,160,255,.28)", boxShadow: "0 30px 90px rgba(0,0,0,.6),0 0 90px rgba(60,120,255,.16), inset 0 1px 0 rgba(160,190,255,.1)" }}>
+        <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", borderRadius: 16, overflow: "hidden", background: "rgba(12,18,38,0.40)", backdropFilter: "blur(26px) saturate(150%)", WebkitBackdropFilter: "blur(26px) saturate(150%)", border: "1px solid rgba(140,175,255,.3)", boxShadow: "0 40px 110px rgba(0,0,0,.6),0 0 110px rgba(60,120,255,.18), inset 0 1px 0 rgba(180,205,255,.14)" }}>
           {/* ดาวลอยจางๆ ในตัว terminal (กระจก) */}
           <div className="tl-stars" style={{ zIndex: 0, opacity: 0.22 }} />
           {/* title bar */}
@@ -258,10 +283,6 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
             <span style={{ width: 11, height: 11, borderRadius: "50%", background: "#e0b13a" }} />
             <span style={{ width: 11, height: 11, borderRadius: "50%", background: "#34d67a" }} />
             <span style={{ marginLeft: 10, fontFamily: MONO, fontSize: 12, color: "rgba(165,195,255,.6)", letterSpacing: 1, whiteSpace: "nowrap" }}>semed-it@inventory: ~/login</span>
-            {/* ข้อความวิ่ง header */}
-            <div className="tl-mask" style={{ flex: 1, minWidth: 0, marginLeft: 14 }} aria-hidden>
-              <span className="tl-marquee" style={{ fontFamily: MONO, fontSize: 11, letterSpacing: 2, color: "rgba(130,165,255,.5)" }}>{HEAD_TICKER + HEAD_TICKER}</span>
-            </div>
           </div>
 
           {/* body */}
@@ -287,25 +308,22 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
           </div>
 
           {/* hint bar */}
-          <div style={{ padding: "12px 24px", borderTop: "1px solid rgba(120,160,255,.14)", fontFamily: MONO, fontSize: 12, color: "rgba(165,195,255,.7)", display: "flex", alignItems: "center", gap: 9, zIndex: 6, flexWrap: "nowrap" }}>
+          <div style={{ padding: "12px 24px", borderTop: "1px solid rgba(120,160,255,.14)", fontFamily: MONO, fontSize: 12, color: "rgba(165,195,255,.7)", display: "flex", alignItems: "center", gap: 9, zIndex: 6, flexWrap: "wrap" }}>
             <span style={{ padding: "3px 9px", border: "1px solid rgba(60,120,255,.4)", borderRadius: 6, fontSize: 10.5, background: "rgba(60,120,255,.06)", flexShrink: 0 }}>ENTER</span>
-            <span style={{ flexShrink: 0 }}>
+            <span>
               {phase === "idle" && "กด ENTER หรือคลิกเพื่อบูตระบบ"}
               {phase === "login" && <>กรอกอีเมลแล้ว ENTER · พิมพ์ <b style={{ color: "#6f9dff" }}>reset</b> เพื่อรีเซ็ตรหัส</>}
-              {phase === "password" && "กรอกรหัสผ่านแล้ว ENTER"}
-              {phase === "reset" && "กรอกอีเมลเพื่อรับลิงก์รีเซ็ต แล้ว ENTER"}
+              {phase === "password" && <>กรอกรหัสผ่านแล้ว ENTER · <b style={{ color: "#6f9dff" }}>ESC</b> ย้อนกลับแก้อีเมล</>}
+              {phase === "reset" && <>กรอกอีเมลเพื่อรับลิงก์รีเซ็ต แล้ว ENTER · <b style={{ color: "#6f9dff" }}>ESC</b> ยกเลิก</>}
               {(phase === "sent" || phase === "done" || phase === "working" || phase === "booting") && "โปรดรอสักครู่ …"}
             </span>
-            {/* ข้อความวิ่ง footer */}
-            <div className="tl-mask" style={{ flex: 1, minWidth: 0, marginLeft: 6 }} aria-hidden>
-              <span className="tl-marquee" style={{ fontFamily: MONO, fontSize: 10.5, letterSpacing: 1.5, color: "rgba(120,155,255,.42)", animationDuration: "34s" }}>{FOOT_TICKER + FOOT_TICKER}</span>
-            </div>
           </div>
 
-          {/* CRT overlay (นิ่ง — ไม่มีแสงสแกน) */}
+          {/* premium glass overlay — vignette + top highlight + diagonal sheen (ไม่มีเส้นขวาง) */}
           <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 4, borderRadius: 14, overflow: "hidden" }}>
-            <div style={{ position: "absolute", inset: 0, background: "repeating-linear-gradient(rgba(4,10,24,0) 0 2px, rgba(0,0,0,.14) 2px 4px)" }} />
-            <div style={{ position: "absolute", inset: 0, boxShadow: "inset 0 0 120px rgba(0,0,0,.5)" }} />
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(120deg, rgba(160,190,255,.06) 0%, transparent 30%, transparent 68%, rgba(120,90,220,.05) 100%)" }} />
+            <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 90, background: "linear-gradient(rgba(180,205,255,.08), transparent)" }} />
+            <div style={{ position: "absolute", inset: 0, boxShadow: "inset 0 1px 0 rgba(180,205,255,.14), inset 0 0 120px rgba(0,0,0,.42)" }} />
           </div>
         </div>
       </div>

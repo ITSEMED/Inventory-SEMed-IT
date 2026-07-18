@@ -63,6 +63,14 @@ export function BudgetForecastChart({ data }: BudgetForecastChartProps) {
         margin={{ left: 12, right: 16, top: 24, bottom: 4 }}
         barCategoryGap="30%"
       >
+        <defs>
+          {COLORS.map((c, i) => (
+            <linearGradient key={i} id={`budGrad${i}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={c} stopOpacity={0.98} />
+              <stop offset="100%" stopColor={c} stopOpacity={0.35} />
+            </linearGradient>
+          ))}
+        </defs>
         <CartesianGrid
           vertical={false}
           stroke="hsl(var(--border))"
@@ -97,7 +105,7 @@ export function BudgetForecastChart({ data }: BudgetForecastChartProps) {
             style={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
           />
           {chartData.map((_, i) => (
-            <Cell key={i} fill={COLORS[i % COLORS.length]} />
+            <Cell key={i} fill={`url(#budGrad${i % COLORS.length})`} />
           ))}
         </Bar>
       </BarChart>

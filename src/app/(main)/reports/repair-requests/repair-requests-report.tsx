@@ -321,6 +321,12 @@ export function RepairRequestsReport({ requests, departments }: Props) {
           ) : (
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={trendData} margin={{ left: 4, right: 16, top: 8, bottom: 4 }}>
+                <defs>
+                  <linearGradient id="rrTrend" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={CYAN} stopOpacity={0.98} />
+                    <stop offset="100%" stopColor={CYAN} stopOpacity={0.35} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
                 <XAxis dataKey="period" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" width={32} />
@@ -328,7 +334,7 @@ export function RepairRequestsReport({ requests, departments }: Props) {
                   contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
                   cursor={{ fill: "hsl(var(--primary) / 0.06)" }}
                 />
-                <Bar dataKey="count" name="จำนวนคำร้อง" radius={[6, 6, 0, 0]} fill={CYAN} />
+                <Bar dataKey="count" name="จำนวนคำร้อง" radius={[6, 6, 0, 0]} fill="url(#rrTrend)" />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -349,6 +355,12 @@ export function RepairRequestsReport({ requests, departments }: Props) {
             ) : (
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={byDepartment} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
+                  <defs>
+                    <linearGradient id="rrDept" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor={BLUE} stopOpacity={0.95} />
+                      <stop offset="100%" stopColor={BLUE} stopOpacity={0.4} />
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid horizontal={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
                   <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
                   <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
@@ -356,7 +368,7 @@ export function RepairRequestsReport({ requests, departments }: Props) {
                     contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
                     cursor={{ fill: "hsl(var(--primary) / 0.06)" }}
                   />
-                  <Bar dataKey="count" name="จำนวนคำร้อง" radius={[0, 6, 6, 0]} fill={BLUE} />
+                  <Bar dataKey="count" name="จำนวนคำร้อง" radius={[0, 6, 6, 0]} fill="url(#rrDept)" />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -376,9 +388,17 @@ export function RepairRequestsReport({ requests, departments }: Props) {
             ) : (
               <ResponsiveContainer width="100%" height={260}>
                 <PieChart>
-                  <Pie data={byProblemType} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={85} paddingAngle={2}>
+                  <defs>
+                    {CATEGORY_COLORS.map((c, i) => (
+                      <linearGradient key={i} id={`rrCat${i}`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={c} stopOpacity={1} />
+                        <stop offset="100%" stopColor={c} stopOpacity={0.55} />
+                      </linearGradient>
+                    ))}
+                  </defs>
+                  <Pie data={byProblemType} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={85} paddingAngle={3} cornerRadius={6}>
                     {byProblemType.map((_, i) => (
-                      <Cell key={i} fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]} />
+                      <Cell key={i} fill={`url(#rrCat${i % CATEGORY_COLORS.length})`} />
                     ))}
                   </Pie>
                   <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }} />

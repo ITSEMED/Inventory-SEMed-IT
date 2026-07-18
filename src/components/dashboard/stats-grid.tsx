@@ -14,37 +14,37 @@ const accents = {
   blue: {
     beam: "via-blue-500/70",
     text: "text-blue-500 dark:text-blue-400",
-    iconWrap: "border-blue-500/25 bg-blue-500/10",
+    iconWrap: "border-blue-500/30 bg-gradient-to-br from-blue-500/30 to-violet-500/5",
     icon: "text-blue-500 dark:text-blue-400",
-    glow: "rgba(60,120,255,0.22)",
+    glow: "rgba(60,120,255,0.30)",
   },
   green: {
     beam: "via-green-500/60",
     text: "text-green-600 dark:text-green-400",
-    iconWrap: "border-green-500/20 bg-green-500/10",
+    iconWrap: "border-green-500/25 bg-gradient-to-br from-green-500/30 to-emerald-500/5",
     icon: "text-green-600 dark:text-green-400",
-    glow: "rgba(34,197,94,0.18)",
+    glow: "rgba(34,197,94,0.26)",
   },
   emerald: {
     beam: "via-emerald-500/60",
     text: "text-emerald-600 dark:text-emerald-400",
-    iconWrap: "border-emerald-500/20 bg-emerald-500/10",
+    iconWrap: "border-emerald-500/25 bg-gradient-to-br from-emerald-500/30 to-teal-500/5",
     icon: "text-emerald-600 dark:text-emerald-400",
-    glow: "rgba(16,185,129,0.18)",
+    glow: "rgba(16,185,129,0.26)",
   },
   amber: {
     beam: "via-amber-500/60",
     text: "text-amber-600 dark:text-amber-400",
-    iconWrap: "border-amber-500/20 bg-amber-500/10",
+    iconWrap: "border-amber-500/25 bg-gradient-to-br from-amber-500/30 to-orange-500/5",
     icon: "text-amber-600 dark:text-amber-400",
-    glow: "rgba(245,158,11,0.16)",
+    glow: "rgba(245,158,11,0.24)",
   },
   red: {
     beam: "via-red-500/60",
     text: "text-red-600 dark:text-red-400",
-    iconWrap: "border-red-500/20 bg-red-500/10",
+    iconWrap: "border-red-500/25 bg-gradient-to-br from-red-500/30 to-rose-500/5",
     icon: "text-red-600 dark:text-red-400",
-    glow: "rgba(239,68,68,0.16)",
+    glow: "rgba(239,68,68,0.24)",
   },
 } as const;
 
@@ -81,7 +81,7 @@ export function StatsGrid({ statusMap, total, warrantyCount = 0 }: Props) {
               </p>
               <p className="mt-1.5 text-[11px] tracking-tight text-muted-foreground/80">{stat.sub}</p>
             </div>
-            <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border", stat.accent.iconWrap)}>
+            <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border", stat.accent.iconWrap)} style={{ boxShadow: `0 0 18px -4px ${stat.accent.glow}, inset 0 1px 0 rgba(255,255,255,0.08)` }}>
               <stat.icon className={cn("h-[18px] w-[18px]", stat.accent.icon)} />
             </div>
           </div>

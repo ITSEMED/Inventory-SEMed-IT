@@ -69,6 +69,14 @@ export function SoftwareDashboard({ licenses }: { licenses: SamLicenseRow[] }) {
           ) : (
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={stats.publisherData} layout="vertical" margin={{ left: 8, right: 16 }}>
+                <defs>
+                  {COLORS.map((c, i) => (
+                    <linearGradient key={i} id={`swGradH${i}`} x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor={c} stopOpacity={0.95} />
+                      <stop offset="100%" stopColor={c} stopOpacity={0.4} />
+                    </linearGradient>
+                  ))}
+                </defs>
                 <XAxis type="number" tick={{ fontSize: 11, fill: "currentColor" }} tickFormatter={BAHT} className="text-muted-foreground" />
                 <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "currentColor" }} className="text-muted-foreground" />
                 <Tooltip
@@ -77,7 +85,7 @@ export function SoftwareDashboard({ licenses }: { licenses: SamLicenseRow[] }) {
                   formatter={(v: number) => [BAHT(v), "ค่าใช้จ่าย"]}
                 />
                 <Bar dataKey="value" radius={[0, 6, 6, 0]}>
-                  {stats.publisherData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                  {stats.publisherData.map((_, i) => <Cell key={i} fill={`url(#swGradH${i % COLORS.length})`} />)}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
@@ -92,8 +100,16 @@ export function SoftwareDashboard({ licenses }: { licenses: SamLicenseRow[] }) {
           ) : (
             <ResponsiveContainer width="100%" height={240}>
               <PieChart>
-                <Pie data={stats.typeData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={80} paddingAngle={2}>
-                  {stats.typeData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                <defs>
+                  {COLORS.map((c, i) => (
+                    <linearGradient key={i} id={`swGradV${i}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={c} stopOpacity={1} />
+                      <stop offset="100%" stopColor={c} stopOpacity={0.55} />
+                    </linearGradient>
+                  ))}
+                </defs>
+                <Pie data={stats.typeData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={80} paddingAngle={3} cornerRadius={6}>
+                  {stats.typeData.map((_, i) => <Cell key={i} fill={`url(#swGradV${i % COLORS.length})`} />)}
                 </Pie>
                 <Tooltip
                   contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}

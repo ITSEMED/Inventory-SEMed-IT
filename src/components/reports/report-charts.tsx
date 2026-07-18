@@ -21,6 +21,18 @@ export function BarReport({
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16, top: 4, bottom: 4 }}>
+        <defs>
+          <linearGradient id="repGradSolid" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={color} stopOpacity={0.95} />
+            <stop offset="100%" stopColor={color} stopOpacity={0.4} />
+          </linearGradient>
+          {PALETTE.map((c, i) => (
+            <linearGradient key={i} id={`repGrad${i}`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor={c} stopOpacity={0.95} />
+              <stop offset="100%" stopColor={c} stopOpacity={0.4} />
+            </linearGradient>
+          ))}
+        </defs>
         <CartesianGrid horizontal={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
         <XAxis type="number" tickFormatter={fmt} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
         <YAxis type="category" dataKey={nameKey} width={120} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
@@ -29,7 +41,7 @@ export function BarReport({
           contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
         />
         <Bar dataKey={dataKey} radius={[0, 6, 6, 0]}>
-          {data.map((_, i) => <Cell key={i} fill={colorful ? PALETTE[i % PALETTE.length] : color} />)}
+          {data.map((_, i) => <Cell key={i} fill={colorful ? `url(#repGrad${i % PALETTE.length})` : "url(#repGradSolid)"} />)}
         </Bar>
       </BarChart>
     </ResponsiveContainer>

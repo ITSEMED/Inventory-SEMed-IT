@@ -49,15 +49,25 @@ export function StatusChart({ statusMap }: Props) {
           </div>
         ) : (
           <>
+            <div style={{ filter: "drop-shadow(0 0 14px rgba(60,120,255,0.22))" }}>
             <ResponsiveContainer width="100%" height={200}>
               <PieChart>
-                <Pie data={data} cx="50%" cy="50%" innerRadius={52} outerRadius={76} paddingAngle={3} dataKey="value" strokeWidth={0}>
-                  {data.map((entry, i) => <Cell key={i} fill={entry.color} fillOpacity={0.92} />)}
+                <defs>
+                  {data.map((entry, i) => (
+                    <linearGradient key={i} id={`stGrad${i}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={entry.color} stopOpacity={1} />
+                      <stop offset="100%" stopColor={entry.color} stopOpacity={0.55} />
+                    </linearGradient>
+                  ))}
+                </defs>
+                <Pie data={data} cx="50%" cy="50%" innerRadius={52} outerRadius={78} paddingAngle={4} cornerRadius={8} dataKey="value" strokeWidth={0}>
+                  {data.map((entry, i) => <Cell key={i} fill={`url(#stGrad${i})`} />)}
                 </Pie>
                 <Tooltip content={<CustomTooltip />} />
                 <Legend iconType="circle" iconSize={7} formatter={(v) => <span className="text-[11px] tracking-tight text-muted-foreground">{v}</span>} />
               </PieChart>
             </ResponsiveContainer>
+            </div>
             <div className="mt-3 space-y-1.5">
               {data.map((item) => (
                 <div key={item.name} className="flex items-center justify-between">
