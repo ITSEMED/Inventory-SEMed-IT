@@ -206,7 +206,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
       {openMember && (
         <>
           <div onClick={() => { setOpenId(null); setEditMode(false); }} style={{ position: "fixed", inset: 0, background: "rgba(4,8,20,.66)", backdropFilter: "blur(3px)", zIndex: 60, animation: "fadeIn .2s ease" }} />
-          <div className="drawer-scroll" style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 452, maxWidth: "92vw", background: "#0a1020", borderLeft: "1px solid rgba(60,120,255,.18)", boxShadow: "-30px 0 80px -30px rgba(0,0,0,.9)", zIndex: 61, overflowY: "auto", animation: "drawerIn .3s cubic-bezier(.2,.8,.25,1)" }}>
+          <div className="drawer-scroll" style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 452, maxWidth: "92vw", background: "#0a1020", borderLeft: "1px solid rgba(60,120,255,.18)", boxShadow: "-30px 0 80px -30px rgba(0,0,0,.9)", zIndex: 61, overflowY: "auto", overscrollBehavior: "contain", animation: "drawerIn .3s cubic-bezier(.2,.8,.25,1)" }}>
             <ProfileDrawer key={openMember.id} m={openMember} kind={kind} departments={departments} editMode={editMode}
               onClose={() => { setOpenId(null); setEditMode(false); }} onEnterEdit={() => setEditMode(true)} onCancelEdit={() => setEditMode(false)}
               onRemove={() => requestRemove(openMember)} onSaved={() => { setEditMode(false); router.refresh(); }} onToggle={() => toggleActive(openMember)}
@@ -622,7 +622,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
 
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(4,8,20,.7)", backdropFilter: "blur(3px)", zIndex: 80, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: 460, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", background: "#101a2e", border: "1px solid rgba(150,120,230,.28)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: 460, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", overscrollBehavior: "contain", background: "#101a2e", border: "1px solid rgba(150,120,230,.28)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
         <h3 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 700, color: "#eef3ff" }}>รวมโปรไฟล์ซ้ำ</h3>
         <p style={{ margin: "0 0 16px", fontSize: 12.5, lineHeight: 1.6, color: "#9fb2d8" }}>
           รวม <b style={{ color: "#c4b5fd" }}>{from.name}</b>{from.code ? <span style={{ font: "600 11px 'IBM Plex Mono',monospace", color: "#8f80c0" }}> ({from.code})</span> : null} — ถือครอง <b style={{ color: "#eef3ff" }}>{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b style={{ color: "#f87171" }}>ลบโปรไฟล์นี้ถาวร</b>
@@ -633,7 +633,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
           <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8f86c0" strokeWidth={1.9}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ / รหัส / อีเมล..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#e3ecff", fontFamily: "inherit", fontSize: 13, minWidth: 0 }} />
         </div>
-        <div style={{ maxHeight: 240, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6, marginBottom: 20 }}>
+        <div style={{ maxHeight: 240, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: 6, marginBottom: 20 }}>
           {targets.length === 0 && <p style={{ fontSize: 12, color: "#5f6f92", textAlign: "center", padding: 14 }}>ไม่พบโปรไฟล์อื่น</p>}
           {targets.map((p) => {
             const sel = p.id === toId;
@@ -700,7 +700,7 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(4,8,20,.7)", backdropFilter: "blur(3px)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
       {/* ไม่ปิดเมื่อคลิกนอกกรอบ — กันข้อมูลที่กรอกหาย (ปิดได้ด้วยปุ่มยกเลิก/ESC) */}
-      <div style={{ width: 440, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", background: "#101a2e", border: "1px solid rgba(60,120,255,.22)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+      <div style={{ width: 440, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", overscrollBehavior: "contain", background: "#101a2e", border: "1px solid rgba(60,120,255,.22)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
         <h3 style={{ margin: "0 0 18px", fontSize: 18, fontWeight: 700, color: "#eef3ff" }}>{kind === "employee" ? "เพิ่มพนักงานใหม่" : "เพิ่มผู้ใช้ใหม่"}</h3>
 
         {/* photo picker */}

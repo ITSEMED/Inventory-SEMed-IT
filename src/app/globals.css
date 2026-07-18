@@ -83,7 +83,7 @@
     --input: 226 34% 20%;
     --ring: 222 100% 62%;
 
-    --surface-alpha: 0.18;
+    --surface-alpha: 0.26;
     --shadow-soft:
       inset 0 1px 0 rgba(150, 180, 255, 0.06),
       0 16px 44px -12px rgba(0, 0, 0, 0.72);
@@ -510,8 +510,8 @@
 @keyframes neb-floatA { 0%,100% { transform: translate(0,0); } 50% { transform: translate(50px,-36px); } }
 @keyframes neb-floatB { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-44px,30px); } }
 @keyframes neb-floatC { 0%,100% { transform: translate(0,0); } 50% { transform: translate(34px,42px); } }
-@keyframes neb-twinkle { 0%,100% { opacity: 0.35; } 50% { opacity: 1; } }
-@keyframes neb-twinkleFast { 0%,100% { opacity: 0.2; } 45% { opacity: 1; } 70% { opacity: 0.5; } }
+@keyframes neb-twinkle { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes neb-twinkleFast { 0%,100% { opacity: 0.45; } 45% { opacity: 1; } 70% { opacity: 0.65; } }
 @keyframes neb-starScroll1 { from { background-position: 0 0; } to { background-position: 260px 230px; } }
 @keyframes neb-starScroll2 { from { background-position: 0 0; } to { background-position: -620px 560px; } }
 @keyframes neb-starScroll3 { from { background-position: 0 0; } to { background-position: 300px -600px; } }
@@ -522,7 +522,7 @@
 .neb-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
 .neb-orb { position: fixed; border-radius: 50%; pointer-events: none; z-index: 0; }
 .neb-stars {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.6;
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.85;
   background-image:
     radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,0.85), transparent 60%),
     radial-gradient(1.4px 1.4px at 78% 12%, rgba(255,255,255,0.8), transparent 60%),
@@ -538,7 +538,7 @@
   animation: neb-twinkle 3.6s ease-in-out infinite, neb-starScroll1 90s linear infinite;
 }
 .neb-stars-2 {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.7;
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.9;
   background-image:
     radial-gradient(1px 1px at 48% 34%, rgba(190,215,255,0.75), transparent 60%),
     radial-gradient(1px 1px at 66% 72%, rgba(200,220,255,0.75), transparent 60%),

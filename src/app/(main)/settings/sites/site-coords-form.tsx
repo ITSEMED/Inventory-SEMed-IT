@@ -83,11 +83,11 @@ function SiteCoordRow({ site }: { site: SiteRow }) {
           onClick={handleSave}
           disabled={isPending}
           className={cn(
-            "rounded-lg border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary transition-all hover:bg-primary/15",
+            "rounded-lg border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
             isPending && "opacity-60"
           )}
         >
-          {isPending ? "กำลังบันทึก..." : "บันทึก"}
+          {isPending ? "กำลังบันทึก…" : "บันทึก"}
         </button>
 
         {saved && (

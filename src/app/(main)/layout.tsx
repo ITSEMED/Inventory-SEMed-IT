@@ -12,12 +12,12 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     <div className="app-root relative flex h-screen overflow-hidden bg-background">
       {/* ── Nebula ambient background (ทุกหน้า) — ตามต้นฉบับ Nebula Dashboard ── */}
       {/* deep-space color wash */}
-      <div className="no-print fixed inset-0 z-0" style={{ pointerEvents: "none", background: "radial-gradient(1000px 720px at 102% -6%, rgba(60,120,255,0.30), transparent 54%), radial-gradient(720px 1000px at 112% 58%, rgba(255,120,45,0.24), transparent 50%)" }} />
+      <div className="no-print fixed inset-0 z-0" style={{ pointerEvents: "none", background: "radial-gradient(1000px 720px at 88% 0%, rgba(60,120,255,0.18), transparent 54%), radial-gradient(720px 1000px at 96% 60%, rgba(255,120,45,0.14), transparent 50%)" }} />
       {/* diagonal milky-way band */}
       <div className="no-print neb-band" />
       {/* floating nebula orbs */}
-      <div className="no-print neb-orb" style={{ top: "-220px", right: "-160px", width: 620, height: 620, background: "radial-gradient(circle, rgba(60,120,255,0.50), transparent 66%)", filter: "blur(60px)", animation: "neb-pulseGlow 11s ease-in-out infinite, neb-floatA 46s ease-in-out infinite" }} />
-      <div className="no-print neb-orb" style={{ top: "42%", right: "-140px", width: 520, height: 620, background: "radial-gradient(circle, rgba(255,120,45,0.42), transparent 62%)", filter: "blur(80px)", animation: "neb-pulseGlow 14s ease-in-out infinite, neb-floatB 58s ease-in-out infinite" }} />
+      <div className="no-print neb-orb" style={{ top: "-220px", right: "-160px", width: 620, height: 620, background: "radial-gradient(circle, rgba(60,120,255,0.30), transparent 66%)", filter: "blur(60px)", animation: "neb-pulseGlow 11s ease-in-out infinite, neb-floatA 46s ease-in-out infinite" }} />
+      <div className="no-print neb-orb" style={{ top: "42%", right: "-140px", width: 520, height: 620, background: "radial-gradient(circle, rgba(255,120,45,0.24), transparent 62%)", filter: "blur(80px)", animation: "neb-pulseGlow 14s ease-in-out infinite, neb-floatB 58s ease-in-out infinite" }} />
       <div className="no-print neb-orb" style={{ bottom: "-180px", left: "-140px", width: 560, height: 560, background: "radial-gradient(circle, rgba(120,80,220,0.30), rgba(70,90,210,0.10) 45%, transparent 70%)", filter: "blur(75px)", animation: "neb-pulseGlow 18s ease-in-out infinite, neb-floatC 72s ease-in-out infinite" }} />
       <div className="no-print neb-orb" style={{ top: "48%", left: "24%", width: 620, height: 520, background: "radial-gradient(circle, rgba(200,70,190,0.20), rgba(150,60,200,0.08) 45%, transparent 70%)", filter: "blur(90px)", animation: "neb-pulseGlow 20s ease-in-out infinite, neb-floatB 80s ease-in-out infinite" }} />
       <div className="no-print neb-orb" style={{ top: "10%", left: "40%", width: 540, height: 460, background: "radial-gradient(circle, rgba(60,200,220,0.14), transparent 66%)", filter: "blur(90px)", animation: "neb-pulseGlow 17s ease-in-out infinite, neb-floatC 68s ease-in-out infinite" }} />

@@ -67,7 +67,7 @@ export function EditStockItem({ item }: { item: EditableStock }) {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} disabled={pending || !f.name.trim()}>{pending ? "กำลังบันทึก..." : "บันทึก"}</Button>
+            <Button variant="primary" onClick={submit} loading={pending} disabled={!f.name.trim()}>บันทึก</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -8,10 +8,10 @@ import { RecentMovements } from "@/components/dashboard/recent-movements";
 import { getAlerts } from "@/lib/alerts";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
-import { ShieldAlert, Wrench, ClipboardCheck, Boxes } from "lucide-react";
+import { Inbox, Wrench, ClipboardCheck, Boxes } from "lucide-react";
 
 async function getDashboardData() {
-  const [statusCounts, categoryCounts, warrantyAlerts, recentMovements, categories] = await Promise.all([
+  const [statusCounts, categoryCounts, warrantyAlerts, recentMovements, categories, reportedTotal, reportedDone] = await Promise.all([
     // นับตามสถานะ
     prisma.asset.groupBy({
       by: ["status"],
@@ -52,6 +52,10 @@ async function getDashboardData() {
 
     // หมวดหมู่ (ยิงพร้อมกันได้ ไม่ต้องรอ query อื่น)
     prisma.assetCategory.findMany(),
+
+    // Ticket แจ้งปัญหา (RepairRequest): ทั้งหมด + ที่ดำเนินการเสร็จแล้ว (closed/converted)
+    prisma.repairRequest.count(),
+    prisma.repairRequest.count({ where: { status: { in: ["closed", "converted"] } } }),
   ]);
 
   const statusMap = Object.fromEntries(
@@ -68,21 +72,22 @@ async function getDashboardData() {
   }));
 
   const total = Object.values(statusMap).reduce((a, b) => a + b, 0);
+  const reportedOpen = Math.max(0, reportedTotal - reportedDone);
 
-  return { statusMap, categoryData, warrantyAlerts, recentMovements, total };
+  return { statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen };
 }
 
 const ACTION_STYLE = "surface surface-interactive flex items-center justify-between rounded-[22px] p-4";
 
 export default async function DashboardPage() {
-  const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total }, alerts] =
+  const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen }, alerts] =
     await Promise.all([getDashboardData(), getAlerts()]);
 
   const actions = [
-    { href: "/alerts", icon: ShieldAlert, label: "ประกันใกล้หมด", count: alerts.warranty.length, chip: "border-amber-500/30 bg-amber-500/10 text-amber-400" },
-    { href: "/repairs", icon: Wrench, label: "กำลังซ่อม/เคลม", count: statusMap["repair"] ?? 0, chip: "border-red-500/30 bg-red-500/10 text-red-400" },
-    { href: "/pm", icon: ClipboardCheck, label: "ยังไม่ตรวจ PM ปีนี้", count: alerts.notInspected, chip: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" },
-    { href: "/stock", icon: Boxes, label: "ของสิ้นเปลืองใกล้หมด", count: alerts.lowStock.length, chip: "border-violet-500/30 bg-violet-500/10 text-violet-400" },
+    { href: "/repairs/requests", icon: Inbox, label: "คำร้องแจ้งปัญหา (รอดำเนินการ)", count: reportedOpen, sub: undefined as string | undefined, chip: "border-amber-500/30 bg-amber-500/10 text-amber-400" },
+    { href: "/repairs/requests", icon: ClipboardCheck, label: "ดำเนินการแล้ว", count: reportedDone, sub: `เหลือ ${reportedOpen.toLocaleString()} · ทั้งหมด ${reportedTotal.toLocaleString()}`, chip: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" },
+    { href: "/repairs", icon: Wrench, label: "กำลังซ่อม/เคลม", count: statusMap["repair"] ?? 0, sub: undefined as string | undefined, chip: "border-red-500/30 bg-red-500/10 text-red-400" },
+    { href: "/stock", icon: Boxes, label: "ของสิ้นเปลืองใกล้หมด", count: alerts.lowStock.length, sub: undefined as string | undefined, chip: "border-violet-500/30 bg-violet-500/10 text-violet-400" },
   ];
 
   return (
@@ -104,7 +109,10 @@ export default async function DashboardPage() {
                 </span>
                 <span className="text-xs font-medium text-foreground">{a.label}</span>
               </div>
-              <span className="font-manrope text-2xl font-bold tabular-nums text-foreground">{a.count}</span>
+              <div className="flex flex-col items-end">
+                <span className="font-manrope text-2xl font-bold tabular-nums text-foreground">{a.count.toLocaleString()}</span>
+                {a.sub && <span className="mt-0.5 text-[10px] tabular-nums text-muted-foreground">{a.sub}</span>}
+              </div>
             </Link>
           ))}
         </div>

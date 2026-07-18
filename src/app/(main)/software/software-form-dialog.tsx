@@ -174,7 +174,7 @@ export function SoftwareFormDialog({
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} disabled={pending}>{pending ? "กำลังบันทึก..." : "บันทึก"}</Button>
+            <Button variant="primary" onClick={submit} loading={pending}>บันทึก</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Cpu, MemoryStick, HardDrive, CircuitBoard, Zap, Box, Fan, Monitor, Package,
-  Plus, Pencil, PackageMinus, PackagePlus, Trash2, Loader2,
+  Plus, Pencil, PackageMinus, PackagePlus, Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -388,9 +388,8 @@ export function ComponentBom({
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} disabled={pending}>
-              {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-              {pending ? "กำลังบันทึก..." : "บันทึก"}
+            <Button variant="primary" onClick={submit} loading={pending}>
+              บันทึก
             </Button>
           </DialogFooter>
         </DialogContent>

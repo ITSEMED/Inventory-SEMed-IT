@@ -82,7 +82,7 @@ export function RepairActions({ id, cost, receiverNames = [] }: { id: number; co
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" disabled={pending}
+            <Button variant="primary" loading={pending}
               onClick={() => start(async () => {
                 const r = await closeRepair({ id, resolution: resolution || null, cost: finalCost ? Number(finalCost) : null, returnedDate: returnedDate || null, receivedBy: receivedBy || null });
                 if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
@@ -98,7 +98,7 @@ export function RepairActions({ id, cost, receiverNames = [] }: { id: number; co
                 setOpen(false);
                 router.refresh();
               })}>
-              {pending ? "กำลังบันทึก..." : "ยืนยันรับคืน"}
+              ยืนยันรับคืน
             </Button>
           </DialogFooter>
         </DialogContent>

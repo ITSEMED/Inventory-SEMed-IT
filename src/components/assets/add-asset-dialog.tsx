@@ -145,7 +145,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} disabled={pending || !f.assetId.trim()}>{pending ? "กำลังบันทึก..." : "เพิ่ม"}</Button>
+            <Button variant="primary" onClick={submit} loading={pending} disabled={!f.assetId.trim()}>เพิ่ม</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

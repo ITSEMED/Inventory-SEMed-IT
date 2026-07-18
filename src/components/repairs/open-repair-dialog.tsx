@@ -175,7 +175,7 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} disabled={pending || !picked}>{pending ? "กำลังบันทึก..." : "เปิดใบงาน"}</Button>
+            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked}>เปิดใบงาน</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

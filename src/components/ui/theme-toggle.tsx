@@ -27,13 +27,13 @@ export function ThemeToggle({ className }: { className?: string }) {
     >
       {/* ป้าย OFF (ซ้าย) / ON (ขวา) */}
       <span
-        className="pointer-events-none absolute left-2 text-[9px] font-bold tracking-wider transition-all"
+        className="pointer-events-none absolute left-2 text-[9px] font-bold tracking-wider transition-[color,opacity]"
         style={{ color: isDark ? "rgba(148,163,184,.4)" : "hsl(var(--destructive))", textShadow: isDark ? "none" : "0 0 8px hsl(var(--destructive))" }}
       >
         OFF
       </span>
       <span
-        className="pointer-events-none absolute right-2.5 text-[9px] font-bold tracking-wider transition-all"
+        className="pointer-events-none absolute right-2.5 text-[9px] font-bold tracking-wider transition-[color,opacity]"
         style={{ color: isDark ? "hsl(var(--primary))" : "rgba(148,163,184,.4)", textShadow: isDark ? "0 0 8px hsl(var(--primary))" : "none" }}
       >
         ON

@@ -51,8 +51,8 @@ export function ChangePasswordCard() {
         </div>
       </div>
       <div className="mt-4 flex justify-end">
-        <Button variant="primary" size="sm" className="gap-1.5" disabled={pending || !valid} onClick={submit}>
-          <Check className="h-3.5 w-3.5" /> {pending ? "กำลังบันทึก..." : "บันทึกรหัสใหม่"}
+        <Button variant="primary" size="sm" className="gap-1.5" loading={pending} disabled={!valid} onClick={submit}>
+          {!pending && <Check className="h-3.5 w-3.5" />} บันทึกรหัสใหม่
         </Button>
       </div>
     </Card>

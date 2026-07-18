@@ -129,8 +129,8 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" disabled={pending || !name.trim()} onClick={submit}>
-              {pending ? "กำลังบันทึก..." : "เพิ่มรายการ"}
+            <Button variant="primary" loading={pending} disabled={!name.trim()} onClick={submit}>
+              เพิ่มรายการ
             </Button>
           </DialogFooter>
         </DialogContent>

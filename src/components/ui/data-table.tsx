@@ -202,7 +202,7 @@ export function DataTable<T>({
               key={f.key}
               onClick={() => { setStatusFilter(f.key); setPage(1); }}
               className={cn(
-                "flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium tracking-tight transition-all",
+                "flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium tracking-tight transition-colors",
                 statusFilter === f.key ? "neb-pill-active" : "neb-pill"
               )}
             >
@@ -225,14 +225,14 @@ export function DataTable<T>({
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 placeholder={searchPlaceholder}
-                className="h-9 w-56 rounded-xl border border-border bg-card/50 pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground/70 backdrop-blur-sm transition-all focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
+                className="h-9 w-56 rounded-xl border border-border bg-card/50 pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground/70 backdrop-blur-sm transition-colors focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
               />
             </div>
           )}
           {filterableColumns.length > 0 && (
             <button
               onClick={() => setShowFilters((s) => !s)}
-              className={cn("flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-all",
+              className={cn("flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors",
                 showFilters ? "neb-pill-active" : "neb-toolbar-btn")}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" /> ตัวกรอง
@@ -242,7 +242,7 @@ export function DataTable<T>({
             <button
               onClick={() => exportXlsx(filtered)}
               disabled={exporting}
-              className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-all disabled:opacity-60"
+              className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors disabled:opacity-60"
             >
               <Download className="h-3.5 w-3.5" /> {exporting ? "กำลังส่งออก..." : "Export"}
             </button>
@@ -253,7 +253,7 @@ export function DataTable<T>({
                 onClick={() => setViewMode("table")}
                 title="มุมมองตาราง"
                 className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-lg transition-all",
+                  "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
                   viewMode === "table" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -263,7 +263,7 @@ export function DataTable<T>({
                 onClick={() => setViewMode("grid")}
                 title="มุมมองการ์ด"
                 className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-lg transition-all",
+                  "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
                   viewMode === "grid" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -274,7 +274,7 @@ export function DataTable<T>({
           <div className="relative">
             <button
               onClick={() => setShowColMenu((s) => !s)}
-              className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-all"
+              className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors"
             >
               <Columns3 className="h-3.5 w-3.5" /> คอลัมน์
             </button>
