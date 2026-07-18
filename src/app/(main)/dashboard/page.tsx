@@ -91,8 +91,10 @@ export default async function DashboardPage() {
         title="Dashboard"
         subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด — บริษัท เซเมด จำกัด"
       />
-      <div className="flex-1 space-y-6 p-6">
+      <div className="flex-1 space-y-7 p-6">
         {/* ต้องดำเนินการ */}
+        <section className="space-y-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">ต้องดำเนินการ</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {actions.map((a) => (
             <Link key={a.href} href={a.href} className={ACTION_STYLE}>
@@ -106,8 +108,12 @@ export default async function DashboardPage() {
             </Link>
           ))}
         </div>
+        </section>
 
+        <section className="space-y-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">ภาพรวมทรัพย์สิน</h2>
         <StatsGrid statusMap={statusMap} total={total} warrantyCount={alerts.warranty.length} />
+        </section>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <StatusChart statusMap={statusMap} />
           <CategoryChart data={categoryData} />

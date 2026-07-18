@@ -375,23 +375,28 @@ export function DataTable<T>({
                   {visibleColumns.map((col) => (
                     <th
                       key={col.key}
-                      onClick={() => col.sortable && toggleSort(col.key)}
+                      aria-sort={col.sortable ? (sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
                       className={cn(
                         "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
-                        col.sortable && "cursor-pointer transition-colors hover:text-foreground",
                         col.thClassName
                       )}
                     >
-                      <div className="flex items-center gap-1">
-                        {col.label}
-                        {col.sortable && (
-                          sortKey === col.key
+                      {col.sortable ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleSort(col.key)}
+                          className="flex items-center gap-1 rounded uppercase tracking-wider transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        >
+                          {col.label}
+                          {sortKey === col.key
                             ? sortDir === "asc"
                               ? <ChevronUp className="h-3 w-3" />
                               : <ChevronDown className="h-3 w-3" />
-                            : <ChevronUp className="h-3 w-3 opacity-20" />
-                        )}
-                      </div>
+                            : <ChevronUp className="h-3 w-3 opacity-20" />}
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-1">{col.label}</div>
+                      )}
                     </th>
                   ))}
                 </tr>

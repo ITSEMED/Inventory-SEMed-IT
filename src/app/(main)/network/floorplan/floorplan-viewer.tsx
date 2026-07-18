@@ -11,7 +11,7 @@ import { FuturisticBackground } from "@/components/ui/futuristic-bg";
 import { HudPanel } from "@/components/network/hud-panel";
 import { addPlacement, movePlacement, removePlacement, renameRoom } from "@/lib/actions/floorplan";
 import { FloorSchematic } from "./floor-schematic";
-import { FloorSchematic3D } from "./floor-schematic-3d";
+import { FloorSchematic3D, RECT_OUTLINE } from "./floor-schematic-3d";
 import { CAT, styleOf, nameOf, subOf, STATUS_TH } from "./floor-shared";
 import { BUILDING } from "./floor-config";
 import type { FloorDTO, PlaceAsset, PlacementDTO } from "./page";
@@ -26,8 +26,10 @@ export function FloorPlanViewer({
   floors: propFloors,
   pickable,
   canEdit,
+  buildingCode,
 }: {
   floors: FloorDTO[];
+  buildingCode?: string;
   pickable: PlaceAsset[];
   canEdit: boolean;
 }) {
@@ -435,7 +437,7 @@ export function FloorPlanViewer({
             >
               {render3d ? (
                 <div className="absolute inset-0 p-3">
-                  <FloorSchematic3D rooms={rooms} placements={focusFloor?.placements ?? []} selected={selected} onSelect={(id) => setSelected(id)} />
+                  <FloorSchematic3D rooms={rooms} placements={focusFloor?.placements ?? []} selected={selected} onSelect={(id) => setSelected(id)} outline={buildingCode && buildingCode !== "115" ? RECT_OUTLINE : undefined} />
                 </div>
               ) : (
               <>

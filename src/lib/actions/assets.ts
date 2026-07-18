@@ -46,10 +46,15 @@ export async function issueAsset(input: {
     const { email } = await getOperator();
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
+      // ถ้าอุปกรณ์มีเจ้าของเดิมอยู่แล้ว และย้ายให้พนักงานคนใหม่ (คนละคน) → เป็น "โอนย้าย" ไม่ใช่ "เบิก"
+      const isTransfer =
+        asset.assignedTo != null &&
+        input.toEmployeeId != null &&
+        input.toEmployeeId !== asset.assignedTo;
       await tx.assetMovement.create({
         data: {
           assetId: asset.id,
-          movementType: "assign",
+          movementType: isTransfer ? "transfer" : "assign",
           fromEmployeeId: asset.assignedTo,
           toEmployeeId: input.toEmployeeId ?? null,
           recipientName: input.toEmployeeId ? null : input.recipientName ?? null,

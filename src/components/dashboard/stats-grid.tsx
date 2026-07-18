@@ -62,16 +62,21 @@ export function StatsGrid({ statusMap, total, warrantyCount = 0 }: Props) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {stats.map((stat) => {
-        const cls = cn("surface surface-interactive group relative block overflow-hidden p-5", stat.href && "cursor-pointer");
+        const cls = cn(
+          "surface group relative block overflow-hidden p-5",
+          stat.href && "surface-interactive cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        );
         const inner = (
           <>
           {/* Top beam */}
           <div className={cn("absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent", stat.accent.beam)} />
-          {/* Hover glow */}
-          <div
-            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-            style={{ background: `radial-gradient(ellipse at top left, ${stat.accent.glow} 0%, transparent 65%)`, borderRadius: "inherit" }}
-          />
+          {/* Hover glow — เฉพาะการ์ดที่กดได้ (สื่อว่าคลิกได้) */}
+          {stat.href && (
+            <div
+              className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+              style={{ background: `radial-gradient(ellipse at top left, ${stat.accent.glow} 0%, transparent 65%)`, borderRadius: "inherit" }}
+            />
+          )}
 
           <div className="relative z-10 flex items-start justify-between">
             <div className="flex-1">

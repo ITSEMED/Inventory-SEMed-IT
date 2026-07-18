@@ -22,7 +22,7 @@ export function ComingSoon({ title, subtitle, icon }: ComingSoonProps) {
 
         {/* Text */}
         <div className="max-w-xs">
-          <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">กำลังพัฒนา</p>
+          <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">กำลังพัฒนา</h2>
           <p className="mt-1.5 text-xs leading-relaxed tracking-tight text-muted-foreground">
             หน้านี้อยู่ระหว่างการพัฒนา จะเปิดใช้งานเร็วๆ นี้
           </p>

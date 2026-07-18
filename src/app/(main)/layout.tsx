@@ -35,7 +35,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       <IdleLogout />
       <WelcomeToast card={welcomeCard} />
       <Toaster
-        theme="dark"
+        theme="system"
         position="top-right"
         closeButton
         toastOptions={{

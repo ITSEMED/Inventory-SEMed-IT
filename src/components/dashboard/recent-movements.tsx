@@ -34,7 +34,7 @@ export function RecentMovements({ movements }: Props) {
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
         <div>
-          <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">การเคลื่อนไหวล่าสุด</p>
+          <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">การเคลื่อนไหวล่าสุด</h2>
           <p className="text-[11px] tracking-tight text-muted-foreground">Transaction ล่าสุด 5 รายการ</p>
         </div>
         <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-primary/20 bg-primary/10">
@@ -63,7 +63,7 @@ export function RecentMovements({ movements }: Props) {
                 <Link
                   key={m.id}
                   href={href}
-                  className="flex items-start justify-between gap-2 rounded-xl border border-border bg-background/40 px-3 py-2.5 transition-all duration-200 hover:border-primary/30 hover:bg-foreground/[0.04]"
+                  className="flex items-start justify-between gap-2 rounded-xl border border-border bg-background/40 px-3 py-2.5 transition-colors duration-200 hover:border-primary/30 hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     <Badge variant={cfg.variant} className="mt-0.5 shrink-0">{cfg.label}</Badge>
@@ -84,9 +84,9 @@ export function RecentMovements({ movements }: Props) {
                 </Link>
               );
             })}
-            <button className="w-full pt-2 text-center text-xs font-medium tracking-tight text-primary transition-colors hover:text-primary/80">
+            <Link href="/reports" className="block w-full rounded-lg pt-2 text-center text-xs font-medium tracking-tight text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
               ดูประวัติทั้งหมด →
-            </button>
+            </Link>
           </>
         )}
       </div>

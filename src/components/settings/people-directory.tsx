@@ -124,11 +124,10 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
   const doDelete = (m: Person, force = false) => {
     setPending(null); setOpenId(null); setEditMode(false);
     startTx(async () => {
-      const r = kind === "employee" ? await deleteEmployee(m.id) : await deleteUser({ id: m.id });
+      const r = kind === "employee" ? await deleteEmployee(m.id, force) : await deleteUser({ id: m.id });
       if (r.ok) { toast.success(`ลบ ${m.name} แล้ว`); router.refresh(); }
       else toast.error(r.error ?? "ลบไม่สำเร็จ");
     });
-    void force;
   };
   const requestRemove = (m: Person) => { if (kind === "employee" && m.deviceCount > 0) setPending(m); else doDelete(m); };
   const toggleActive = (m: Person) => startTx(async () => {
@@ -257,10 +256,12 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
   const hasDv = m.deviceCount > 0;
   const susp = kind === "employee" && isSuspicious(m);
   return (
-    <div className="empcard" onClick={onOpen} title="คลิกเพื่อดูโปรไฟล์เต็ม" style={{ position: "relative", height: 472, background: "#0d1526", border: "1px solid rgba(255,255,255,.06)", borderRadius: 22, overflow: "hidden", boxShadow: "0 20px 46px -28px rgba(0,0,0,.8)", cursor: "pointer", ["--accent" as string]: ACCENT }}>
+    <div className="empcard" onClick={onOpen} role="button" tabIndex={0} aria-label={`ดูโปรไฟล์ ${m.name}`}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
+      title="คลิกเพื่อดูโปรไฟล์เต็ม" style={{ position: "relative", height: 472, background: "#0d1526", border: "1px solid rgba(255,255,255,.06)", borderRadius: 22, overflow: "hidden", boxShadow: "0 20px 46px -28px rgba(0,0,0,.8)", cursor: "pointer", ["--accent" as string]: ACCENT }}>
       <Photo photo={m.photoUrl} name={m.name} fit="cover" />
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 26%,rgba(10,16,34,.4) 50%,rgba(10,16,34,.9) 74%,#0d1526 96%)" }} />
-      <button type="button" title={m.isActive ? "คลิกเพื่อปิดใช้งาน" : "คลิกเพื่อเปิดใช้งาน"} onClick={(e) => { e.stopPropagation(); onToggle(); }} style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${s.border}`, borderRadius: 999, cursor: "pointer", fontFamily: "inherit" }}>
+      <button type="button" aria-label={m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"} title={m.isActive ? "คลิกเพื่อปิดใช้งาน" : "คลิกเพื่อเปิดใช้งาน"} onClick={(e) => { e.stopPropagation(); onToggle(); }} style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${s.border}`, borderRadius: 999, cursor: "pointer", fontFamily: "inherit" }}>
         <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.dot, animation: s.anim ? "pulseDot 2s infinite" : undefined }} />
         <span style={{ fontSize: 10, fontWeight: 600, color: s.text }}>{s.label}</span>
       </button>
@@ -306,10 +307,10 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
         </div>
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 16, pointerEvents: "auto" }}>
-          <button title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, background: "rgba(8,12,26,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(60,120,255,.3)", borderRadius: 12, cursor: "pointer", padding: 0 }}>
+          <button aria-label="แก้ไข" title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, background: "rgba(8,12,26,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(60,120,255,.3)", borderRadius: 12, cursor: "pointer", padding: 0 }}>
             <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.9}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
           </button>
-          <button title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, background: "rgba(40,10,10,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(239,68,68,.4)", borderRadius: 12, cursor: "pointer", padding: 0 }}>
+          <button aria-label="ลบ" title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, background: "rgba(40,10,10,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(239,68,68,.4)", borderRadius: 12, cursor: "pointer", padding: 0 }}>
             <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth={1.9}><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M10 11v6M14 11v6" /></svg>
           </button>
         </div>
@@ -776,5 +777,6 @@ const KEYFRAMES = `
 @keyframes popIn{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
 .empcard{transition:transform .22s cubic-bezier(.2,.7,.3,1),box-shadow .22s,border-color .22s}
 .empcard:hover{transform:translateY(-4px) scale(1.01);box-shadow:0 20px 48px -20px rgba(0,0,0,.8),0 0 0 1px var(--accent,#3c78ff) inset,0 0 18px -8px rgba(120,110,235,.32),0 0 40px -16px rgba(150,90,210,.16);border-color:rgba(150,150,255,.45)}
+.empcard:focus-visible{outline:2px solid #6ea0ff;outline-offset:2px}
 .drawer-scroll::-webkit-scrollbar{width:8px}.drawer-scroll::-webkit-scrollbar-thumb{background:rgba(60,120,255,.25);border-radius:4px}
 `;

@@ -72,6 +72,15 @@ class ForbiddenError extends Error {
   constructor() { super("คุณไม่มีสิทธิ์ทำรายการนี้"); this.name = "ForbiddenError"; }
 }
 
+/** Throws unless the caller is a provisioned, active app-user (viewer/staff/admin).
+ *  Defense-in-depth for read/lookup server actions so authorization never depends on
+ *  middleware alone (which is bypassable — see CVE-2025-29927). */
+export async function requireAuth(): Promise<Operator> {
+  const op = await getOperator();
+  if (!op.role) throw new ForbiddenError();
+  return op;
+}
+
 /** Throws unless the operator is provisioned staff or admin. Returns the operator. */
 export async function requireStaff(): Promise<Operator> {
   const op = await getOperator();

@@ -178,6 +178,9 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
 
   // ── Presets ──
   function applyPreset(p: Preset) {
+    // preset ที่เป็น summary จะ unmount แผงเลือกคอลัมน์ → หน้าเตี้ยลง สกอร์ลเด้งขึ้นบน
+    // เก็บตำแหน่งสกอร์ลไว้แล้วคืนหลัง DOM อัปเดต กันการเด้ง
+    const y = typeof window !== "undefined" ? window.scrollY : 0;
     setSelected(p.columns.length ? p.columns : DEFAULT_COLUMNS);
     setFilters(p.filters.map((f, i) => ({ ...f, id: i + 1 })));
     setNextId(p.filters.length + 1);
@@ -185,6 +188,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
     setView(p.view ?? "rows");
     if (p.groupBy) setGroupBy(p.groupBy);
     if (p.agg) setAgg(p.agg);
+    if (typeof window !== "undefined") requestAnimationFrame(() => window.scrollTo({ top: y }));
   }
   function savePreset() {
     const name = presetName.trim(); if (!name) return;

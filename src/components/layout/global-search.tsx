@@ -42,6 +42,8 @@ export function GlobalSearch() {
         onChange={(e) => setQ(e.target.value)}
         onFocus={() => results.length && setOpen(true)}
         onKeyDown={(e) => { if (e.key === "Enter" && results[0]) go(results[0].assetId); }}
+        aria-label="ค้นหาอุปกรณ์"
+        type="search"
         placeholder="ค้นหาอุปกรณ์ รหัส Asset, serial, ผู้ใช้..."
         className="h-9 w-72 rounded-xl border border-border bg-card/60 pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground/70 backdrop-blur-sm transition-all focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)]"
       />

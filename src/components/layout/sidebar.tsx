@@ -163,7 +163,8 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
             <div key={group.label} className="mb-5">
               <button
                 onClick={() => toggleGroup(group.label)}
-                className="mb-1.5 flex w-full items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+                aria-expanded={!isCollapsed}
+                className="mb-1.5 flex w-full items-center justify-between rounded px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70 transition-colors hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 <span>{group.label}</span>
                 <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform duration-200", isCollapsed && "-rotate-90")} />
@@ -174,8 +175,9 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={active ? "page" : undefined}
                     className={cn(
-                      "group relative mb-0.5 flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] transition-all duration-200",
+                      "group relative mb-0.5 flex items-center gap-2.5 rounded-xl px-2 py-2 text-[13px] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                       active
                         ? "bg-gradient-to-r from-primary/25 via-violet-500/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
                         : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"

@@ -1,11 +1,13 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "./_session";
 
 /** Search employees by name/code for issue pickers. */
 export async function searchEmployees(query: string): Promise<
   { id: number; fullName: string; department: string | null }[]
 > {
+  await requireAuth();
   const rows = await prisma.employee.findMany({
     where: {
       deletedAt: null,
@@ -33,6 +35,7 @@ export async function searchEmployees(query: string): Promise<
 export async function searchAssetsAny(query: string): Promise<
   { id: number; assetId: string; label: string; category: string; status: string; user: string | null }[]
 > {
+  await requireAuth();
   const rows = await prisma.asset.findMany({
     where: {
       status: { in: ["active", "spare", "repair"] },
@@ -64,6 +67,7 @@ export async function searchAssetsAny(query: string): Promise<
 export async function searchAssetsWithRepairs(query: string): Promise<
   { id: number; assetId: string; label: string; category: string; status: string; user: string | null }[]
 > {
+  await requireAuth();
   const rows = await prisma.asset.findMany({
     where: {
       repairTickets: { some: { status: { not: "cancelled" } } },
@@ -96,6 +100,7 @@ export async function searchAssetsByCategory(categoryCode: string, query: string
   { id: number; assetId: string; label: string; serialNo: string | null; ipAddress: string | null; user: string | null; repairCount: number }[]
 > {
   if (!categoryCode) return [];
+  await requireAuth();
   const rows = await prisma.asset.findMany({
     where: {
       category: { code: categoryCode },
@@ -133,6 +138,7 @@ export async function searchAssetsByCategory(categoryCode: string, query: string
 
 /** หมวดอุปกรณ์ทั้งหมด (สำหรับ dropdown) */
 export async function listCategories(): Promise<{ code: string; nameTh: string }[]> {
+  await requireAuth();
   return prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } });
 }
 
@@ -140,6 +146,7 @@ export async function listCategories(): Promise<{ code: string; nameTh: string }
 export async function resolveScan(text: string): Promise<{ assetId: string | null }> {
   const q = text.trim();
   if (!q) return { assetId: null };
+  await requireAuth();
   const asset = await prisma.asset.findFirst({
     where: {
       OR: [
@@ -160,6 +167,7 @@ export async function searchAll(query: string): Promise<
 > {
   const q = query.trim();
   if (q.length < 1) return [];
+  await requireAuth();
   const rows = await prisma.asset.findMany({
     where: {
       OR: [

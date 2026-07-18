@@ -81,7 +81,7 @@ export function FloorPlanWorkspace({
           fallback={<TopologyBoard buildings={buildings} onOpen={(id) => setView(id)} />}
         />
       ) : active && active.floors.length > 0 ? (
-        <FloorPlanViewer key={active.siteId} floors={active.floors} pickable={pickable} canEdit={canEdit} />
+        <FloorPlanViewer key={active.siteId} floors={active.floors} pickable={pickable} canEdit={canEdit} buildingCode={active.code} />
       ) : (
         <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 bg-[#070b16] text-center">
           <Layers className="h-12 w-12 text-slate-700" />

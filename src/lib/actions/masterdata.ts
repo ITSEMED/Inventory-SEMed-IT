@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap } from "./_session";
+import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
 
 type ActionResult = { ok: boolean; error?: string };
 
 // ── Employees ──
 export async function listEmployees() {
+  await requireStaff();
   return prisma.employee.findMany({
     where: { deletedAt: null },
     include: { department: { select: { name: true } }, _count: { select: { assignedAssets: true } } },
@@ -30,7 +31,17 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
   try {
     const op = await requireCap("masterdata:manage");
     if (input.fromId === input.toId) return { ok: false, error: "เลือกคนละคน" };
+    // ถ้าทั้งสองฝั่งมีบัญชีผู้ใช้ผูกอยู่ → ห้าม merge เงียบ (จะทำให้บัญชีหนึ่งหลุด)
+    const [fromUser, toUser] = await Promise.all([
+      prisma.appUser.findFirst({ where: { employeeId: input.fromId }, select: { id: true } }),
+      prisma.appUser.findFirst({ where: { employeeId: input.toId }, select: { id: true } }),
+    ]);
+    if (fromUser && toUser) {
+      return { ok: false, error: "ทั้งสองโปรไฟล์มีบัญชีผู้ใช้ผูกอยู่ — โปรดยกเลิกการผูกบัญชีหนึ่งก่อนรวม" };
+    }
     await prisma.$transaction([
+      // ย้ายบัญชีผู้ใช้ที่ผูกกับ from → to ก่อนลบ employee (ไม่งั้น FK ON DELETE SET NULL จะทำให้ user กำพร้า)
+      prisma.appUser.updateMany({ where: { employeeId: input.fromId }, data: { employeeId: input.toId } }),
       prisma.asset.updateMany({ where: { assignedTo: input.fromId }, data: { assignedTo: input.toId } }),
       prisma.assetMovement.updateMany({ where: { fromEmployeeId: input.fromId }, data: { fromEmployeeId: input.toId } }),
       prisma.assetMovement.updateMany({ where: { toEmployeeId: input.fromId }, data: { toEmployeeId: input.toId } }),
@@ -138,9 +149,16 @@ export async function setEmployeeActive(id: number, isActive: boolean): Promise<
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
-export async function deleteEmployee(id: number): Promise<ActionResult> {
+export async function deleteEmployee(id: number, force = false): Promise<ActionResult> {
   try {
     await requireCap("masterdata:write");
+    // ถ้ายังถืออุปกรณ์อยู่และไม่ได้ยืนยันบังคับ → บล็อก (กัน asset ชี้ไปที่เจ้าของที่ถูกซ่อน)
+    if (!force) {
+      const held = await prisma.asset.count({ where: { assignedTo: id } });
+      if (held > 0) {
+        return { ok: false, error: `พนักงานนี้ยังถืออุปกรณ์อยู่ ${held} ชิ้น กรุณาคืนก่อน หรือยืนยันเพื่อบังคับลบ` };
+      }
+    }
     // soft-delete: ซ่อน + ปิดใช้งาน (ให้ picker ที่กรอง isActive ตัดออกด้วย) — กู้คืนได้จากถังขยะ
     await prisma.employee.update({ where: { id }, data: { deletedAt: new Date(), isActive: false } });
     revalidatePath("/settings");
@@ -189,6 +207,7 @@ export async function importEmployees(
 
 // ── Departments ──
 export async function listDepartments() {
+  await requireStaff();
   return prisma.department.findMany({
     where: { deletedAt: null },
     include: { _count: { select: { assets: true, employees: true } } },
@@ -262,6 +281,7 @@ export async function mergeDepartments(input: { fromId: number; toId: number }):
 
 // ── Vendors ──
 export async function listVendors() {
+  await requireStaff();
   return prisma.vendor.findMany({ include: { _count: { select: { assets: true } } }, orderBy: { name: "asc" } });
 }
 export async function renameVendor(input: { id: number; name: string }): Promise<ActionResult> {

@@ -12,6 +12,25 @@ const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const DOC_TYPES = [...IMAGE_TYPES, "application/pdf"];
 const MB = 1024 * 1024;
 
+type UploadKind = "image" | "doc";
+
+/** ตรวจชนิดไฟล์จาก magic bytes จริง (กัน client ปลอม file.type) → คืนชนิดที่ตรวจได้ หรือ null */
+function sniffKind(buf: Buffer): "png" | "jpeg" | "gif" | "webp" | "pdf" | null {
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "png";
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg";
+  if (buf.length >= 4 && buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return "gif";
+  if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return "webp";
+  if (buf.length >= 5 && buf.toString("ascii", 0, 5) === "%PDF-") return "pdf";
+  return null;
+}
+
+/** ยืนยันว่าเนื้อหาไฟล์ตรงกับชนิดที่อนุญาต — โยน error ถ้าไม่ตรง */
+function assertContentAllowed(buf: Buffer, allow: UploadKind): void {
+  const kind = sniffKind(buf);
+  const ok = allow === "image" ? kind !== null && kind !== "pdf" : kind !== null;
+  if (!ok) throw new Error("ชนิดไฟล์ไม่ถูกต้อง (เนื้อหาไฟล์ไม่ตรงกับที่อนุญาต)");
+}
+
 function extFor(file: File): string {
   const fromName = file.name.includes(".") ? file.name.split(".").pop()! : "";
   if (fromName) return fromName.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
@@ -27,8 +46,10 @@ function extFor(file: File): string {
  * - รูปภาพ (ยกเว้น GIF) → resize ยาวสุด 1024px + แปลงเป็น WebP q80
  * - PDF / GIF → ส่งผ่านเดิม (ไม่แตะ)
  */
-async function prepareUpload(file: File): Promise<{ buffer: Buffer; contentType: string }> {
+async function prepareUpload(file: File, allow: UploadKind): Promise<{ buffer: Buffer; contentType: string }> {
   const buffer = Buffer.from(await file.arrayBuffer());
+  // ตรวจ magic bytes ก่อนเสมอ — กัน client ปลอม MIME แล้ว upload ไฟล์อันตราย
+  assertContentAllowed(buffer, allow);
   const type = file.type || "application/octet-stream";
   if (!type.startsWith("image/") || type === "image/gif") {
     return { buffer, contentType: type };
@@ -46,9 +67,9 @@ async function prepareUpload(file: File): Promise<{ buffer: Buffer; contentType:
   }
 }
 
-async function uploadObject(path: string, file: File): Promise<void> {
+async function uploadObject(path: string, file: File, allow: UploadKind): Promise<void> {
   const admin = createAdminClient();
-  const { buffer, contentType } = await prepareUpload(file);
+  const { buffer, contentType } = await prepareUpload(file, allow);
   const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, {
     contentType,
     upsert: true,
@@ -73,7 +94,7 @@ export async function uploadAssetPhoto(assetId: number, formData: FormData): Pro
 
     const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId }, select: { imageUrl: true } });
     const path = `assets/${assetId}/primary-${Date.now()}.${extFor(file)}`;
-    await uploadObject(path, file);
+    await uploadObject(path, file, "image");
     // remove old object after successful upload
     if (asset.imageUrl && asset.imageUrl !== path) await removeObjects([asset.imageUrl]).catch(() => {});
     await prisma.asset.update({ where: { id: assetId }, data: { imageUrl: path } });
@@ -109,7 +130,7 @@ export async function uploadUserPhoto(userId: number, formData: FormData): Promi
 
     const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true } });
     const path = `users/${userId}/photo-${Date.now()}.${extFor(file)}`;
-    await uploadObject(path, file);
+    await uploadObject(path, file, "image");
     if (user.photoPath && user.photoPath !== path) await removeObjects([user.photoPath]).catch(() => {});
     await prisma.appUser.update({ where: { id: userId }, data: { photoPath: path } });
     // ซิงก์รูปไปยังพนักงานที่ผูกกัน (ใช้รูปเดียวกันทั้งสองการ์ด)
@@ -133,7 +154,7 @@ export async function uploadEmployeePhoto(employeeId: number, formData: FormData
 
     const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { photoPath: true } });
     const path = `employees/${employeeId}/photo-${Date.now()}.${extFor(file)}`;
-    await uploadObject(path, file);
+    await uploadObject(path, file, "image");
     if (emp.photoPath && emp.photoPath !== path) await removeObjects([emp.photoPath]).catch(() => {});
     await prisma.employee.update({ where: { id: employeeId }, data: { photoPath: path } });
     // ซิงก์รูปไปยังผู้ใช้ที่ผูกกัน
@@ -174,7 +195,7 @@ export async function uploadMovementAttachment(
     const { email } = await requireCap("asset:write");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `movements/${movementId}/${Date.now()}-${safeName}`;
-    await uploadObject(path, file);
+    await uploadObject(path, file, "doc");
     await prisma.movementAttachment.create({
       data: {
         movementId,
@@ -207,7 +228,7 @@ export async function uploadRepairAttachment(
     const { email } = await requireCap("asset:write");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `repairs/${repairTicketId}/${Date.now()}-${safeName}`;
-    await uploadObject(path, file);
+    await uploadObject(path, file, "doc");
     await prisma.repairAttachment.create({
       data: { repairTicketId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, kind: kind ?? null, uploadedByEmail: email },
     });
@@ -251,16 +272,15 @@ export async function uploadAssetAttachment(
   kind?: string
 ): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    const { email } = await requireCap("asset:write");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
 
-    const { email } = await requireCap("asset:write");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `assets/${assetId}/docs/${Date.now()}-${safeName}`;
-    await uploadObject(path, file);
+    await uploadObject(path, file, "doc");
     await prisma.assetAttachment.create({
       data: {
         assetId,

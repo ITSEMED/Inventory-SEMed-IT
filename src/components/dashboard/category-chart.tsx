@@ -58,7 +58,7 @@ export function CategoryChart({ data }: Props) {
   return (
     <div className="surface hairline-top relative col-span-2 overflow-hidden">
       <div className="border-b border-border px-5 py-4">
-        <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">อุปกรณ์ตามประเภท</p>
+        <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">อุปกรณ์ตามประเภท</h2>
         <p className="text-[11px] tracking-tight text-muted-foreground">จำนวนอุปกรณ์แยกตาม category (top 10) · คลิกที่แท่งเพื่อดูรายการ</p>
       </div>
 

@@ -16,7 +16,7 @@ export function ChangePasswordCard() {
 
   const tooShort = pw.length > 0 && pw.length < 8;
   const mismatch = confirm.length > 0 && pw !== confirm;
-  const valid = pw.length >= 6 && pw === confirm;
+  const valid = pw.length >= 8 && pw === confirm;
 
   function submit() {
     if (!valid) return;
@@ -40,13 +40,13 @@ export function ChangePasswordCard() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
-          <Label>รหัสผ่านใหม่</Label>
-          <Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="อย่างน้อย 8 ตัว" />
+          <Label htmlFor="new-password">รหัสผ่านใหม่</Label>
+          <Input id="new-password" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="อย่างน้อย 8 ตัว" />
           {tooShort && <p className="text-[11px] text-destructive">รหัสสั้นเกินไป</p>}
         </div>
         <div className="grid gap-1.5">
-          <Label>ยืนยันรหัสผ่าน</Label>
-          <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <Label htmlFor="confirm-password">ยืนยันรหัสผ่าน</Label>
+          <Input id="confirm-password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           {mismatch && <p className="text-[11px] text-destructive">รหัสผ่านไม่ตรงกัน</p>}
         </div>
       </div>

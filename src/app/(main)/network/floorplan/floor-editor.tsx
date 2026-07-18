@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -361,6 +361,8 @@ function RoomRowEditor({ r, selected, onSelect, onChange, onDelete, pending }: {
   onDelete: () => void; pending: boolean;
 }) {
   const [label, setLabel] = useState(r.label ?? "");
+  // ซิงก์ค่าเมื่อ r.label เปลี่ยนจากภายนอก (เช่น หลัง router.refresh หรือถูกเปลี่ยนชื่อที่อื่น)
+  useEffect(() => { setLabel(r.label ?? ""); }, [r.label]);
   return (
     <div onClick={onSelect} className={`rounded-lg border p-2 ${selected ? "border-primary/50 bg-primary/[0.06]" : "border-slate-700/50 bg-slate-800/30"}`}>
       <div className="flex items-center gap-1.5">

@@ -37,9 +37,9 @@ function depthAt(mx: number, my: number, yaw: number) {
   return (CENTER.x + dx * c - dy * s) + (CENTER.y + dx * s + dy * c);
 }
 
-function viewBox(yaw: number) {
+function viewBox(yaw: number, outline: [number, number][]) {
   const pts: P[] = [];
-  for (const [x, y] of OUTLINE) { pts.push(project(x, y, 0, yaw)); pts.push(project(x, y, WALL, yaw)); }
+  for (const [x, y] of outline) { pts.push(project(x, y, 0, yaw)); pts.push(project(x, y, WALL, yaw)); }
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
@@ -77,16 +77,24 @@ function CtrlBtn({ children, onClick, title, active }: { children: React.ReactNo
   );
 }
 
+// เปลือกอาคารสี่เหลี่ยมทั่วไป (พิกัด normalized 26×15 เดียวกับที่ห้อง/หมุดใช้) — สำหรับอาคารที่ไม่ใช่ 115
+export const RECT_OUTLINE: [number, number][] = [
+  [0, 0], [BUILDING.w, 0], [BUILDING.w, BUILDING.h], [0, BUILDING.h],
+];
+
 export function FloorSchematic3D({
   rooms,
   placements,
   selected,
   onSelect,
+  outline = OUTLINE,
 }: {
   rooms: Room[];
   placements: PlacementDTO[];
   selected: number | null;
   onSelect: (id: number) => void;
+  /** เปลือกอาคาร (พิกัดเมตร) — 115 ใช้ผังจริง, อาคารอื่นใช้สี่เหลี่ยม (RECT_OUTLINE) */
+  outline?: [number, number][];
 }) {
   const [yaw, setYaw] = useState(0);
   const [zoom, setZoom] = useState(1);
@@ -145,7 +153,7 @@ export function FloorSchematic3D({
   const rotate = (deg: number) => setYaw((y) => y + (deg * Math.PI) / 180);
   const reset = () => { setYaw(0); setZoom(1); };
 
-  const vb = viewBox(yaw);
+  const vb = viewBox(yaw, outline);
 
   const solid = rooms.filter((r) => r.kind !== "label" && r.kind !== "open" && r.kind !== "void");
   const openAreas = rooms.filter((r) => r.kind === "open" || r.kind === "void");
@@ -198,8 +206,8 @@ export function FloorSchematic3D({
 
           {/* เปลือกอาคาร */}
           {(() => {
-            const b = OUTLINE.map(([x, y]) => project(x, y, 0, yaw));
-            const t = OUTLINE.map(([x, y]) => project(x, y, WALL, yaw));
+            const b = outline.map(([x, y]) => project(x, y, 0, yaw));
+            const t = outline.map(([x, y]) => project(x, y, WALL, yaw));
             return (
               <g>
                 {b.map((_, i) => {

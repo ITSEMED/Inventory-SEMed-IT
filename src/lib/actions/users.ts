@@ -40,13 +40,21 @@ async function ensureEmployeeLink(appUserId: number, d: { email: string; fullNam
 }
 
 /** ออกรหัสพนักงานอัตโนมัติ (EMP-#####) ให้ employee ที่ยังไม่มีรหัส — แก้ทีหลังได้ในแท็บพนักงาน */
-async function ensureEmployeeCode(employeeId: number): Promise<void> {
+async function ensureEmployeeCode(employeeId: number): Promise<boolean> {
   const e = await prisma.employee.findUnique({ where: { id: employeeId }, select: { employeeCode: true } });
-  if (e && !e.employeeCode) {
-    const code = `EMP-${String(employeeId).padStart(5, "0")}`;
-    // กันชนกรณีมีรหัสนี้อยู่แล้ว (ไม่ทำให้ transaction ล้ม)
-    await prisma.employee.update({ where: { id: employeeId }, data: { employeeCode: code } }).catch(() => {});
+  if (!e || e.employeeCode) return false; // ไม่มี employee หรือมีรหัสอยู่แล้ว → ไม่ได้ออกใหม่
+  const base = `EMP-${String(employeeId).padStart(5, "0")}`;
+  // ถ้ารหัสชนซ้ำ ลองต่อท้าย -A/-B (กันชนจริงๆ) — คืน true เฉพาะที่ออกรหัสสำเร็จ
+  for (const code of [base, `${base}-A`, `${base}-B`]) {
+    try {
+      await prisma.employee.update({ where: { id: employeeId }, data: { employeeCode: code } });
+      return true;
+    } catch (err) {
+      if ((err as { code?: string }).code === "P2002") continue; // รหัสนี้ถูกใช้แล้ว ลองถัดไป
+      return false;
+    }
   }
+  return false;
 }
 
 /** Backfill: ผูก AppUser ทุกคนกับ Employee + ออกรหัสพนักงานให้ทุกคนที่ยังไม่มี
@@ -68,12 +76,13 @@ export async function backfillUserEmployees(): Promise<ActionResult & { linked?:
         else if (!u.photoPath && emp?.photoPath) await prisma.appUser.update({ where: { id: u.id }, data: { photoPath: emp.photoPath } }).catch(() => {});
       }
     }
-    // ออกรหัสให้พนักงานที่เหลือ (รวมพนักงานที่ไม่ได้ผูกกับ user) ที่ยังไม่มีรหัส
+    // ออกรหัสให้พนักงานที่เหลือ (รวมพนักงานที่ไม่ได้ผูกกับ user) ที่ยังไม่มีรหัส — นับเฉพาะที่ออกสำเร็จจริง
     const noCode = await prisma.employee.findMany({ where: { employeeCode: null, deletedAt: null }, select: { id: true } });
-    for (const e of noCode) await ensureEmployeeCode(e.id);
-    await logAudit({ entity: "user", action: "update", byEmail: op.email, summary: `Backfill ผูกผู้ใช้↔พนักงาน + ออกรหัส (${linked} รายใหม่, ${noCode.length} รหัส)` });
+    let coded = 0;
+    for (const e of noCode) { if (await ensureEmployeeCode(e.id)) coded++; }
+    await logAudit({ entity: "user", action: "update", byEmail: op.email, summary: `Backfill ผูกผู้ใช้↔พนักงาน + ออกรหัส (${linked} รายใหม่, ${coded} รหัส)` });
     revalidatePath("/settings");
-    return { ok: true, linked, coded: noCode.length };
+    return { ok: true, linked, coded };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
