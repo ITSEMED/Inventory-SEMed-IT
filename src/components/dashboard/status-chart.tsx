@@ -49,7 +49,7 @@ export function StatusChart({ statusMap }: Props) {
           </div>
         ) : (
           <>
-            <div style={{ filter: "drop-shadow(0 0 14px rgba(60,120,255,0.22))" }}>
+            <div style={{ filter: "drop-shadow(0 0 20px rgba(79,139,255,0.5))" }}>
             <ResponsiveContainer width="100%" height={200}>
               <PieChart>
                 <defs>

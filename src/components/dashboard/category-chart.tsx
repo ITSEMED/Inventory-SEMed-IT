@@ -68,7 +68,7 @@ export function CategoryChart({ data }: Props) {
             <p className="text-xs text-muted-foreground">ยังไม่มีข้อมูล</p>
           </div>
         ) : (
-          <div style={{ filter: "drop-shadow(0 6px 14px rgba(60,120,255,0.16))" }}>
+          <div style={{ filter: "drop-shadow(0 4px 18px rgba(79,139,255,0.42))" }}>
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={display} barSize={18} margin={{ top: 4, right: 8, left: -18, bottom: 64 }}>
               <defs>

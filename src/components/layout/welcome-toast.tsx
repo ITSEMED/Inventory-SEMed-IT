@@ -55,7 +55,7 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
       onClick={close}
       style={{
         position: "fixed", inset: 0, zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center",
-        background: "rgba(4,6,16,.55)", backdropFilter: "blur(6px)",
+        background: "radial-gradient(900px 700px at 50% 38%, rgba(60,90,220,.28), transparent 60%), rgba(4,6,16,.62)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)",
         animation: `wtFade .3s ease ${leaving ? "reverse forwards" : ""}`,
       }}
     >
@@ -70,14 +70,18 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
         className="wt-card"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 340, maxWidth: "90vw", background: "#0d1526", border: "1px solid rgba(255,255,255,.07)",
-          borderRadius: 24, overflow: "hidden", boxShadow: "0 30px 70px -24px rgba(0,0,0,.85), 0 0 0 1px rgba(60,120,255,.12)",
+          width: 340, maxWidth: "90vw",
+          background: "linear-gradient(150deg,rgba(70,120,255,0.16) 0%,rgba(110,80,225,0.12) 42%,rgba(24,28,54,0.55) 78%,rgba(10,14,30,0.82) 100%), #0b1020",
+          backdropFilter: "blur(24px) saturate(150%)", WebkitBackdropFilter: "blur(24px) saturate(150%)",
+          border: "1px solid rgba(150,175,255,.24)",
+          borderRadius: 24, overflow: "hidden",
+          boxShadow: "0 34px 84px -20px rgba(0,0,0,.82), 0 0 60px -6px rgba(120,90,230,.42), inset 0 1px 0 rgba(165,190,255,.18)",
           animation: leaving ? "wtFade .38s ease reverse forwards" : "wtPop .5s cubic-bezier(.22,1,.36,1)",
           fontFamily: "inherit", color: "#e3ecff",
         }}
       >
         {/* แถบยินดีต้อนรับ */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "11px 14px", background: "linear-gradient(90deg,rgba(60,120,255,.16),rgba(60,120,255,.05))", borderBottom: "1px solid rgba(60,120,255,.18)" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "11px 14px", background: "linear-gradient(90deg,rgba(90,120,235,.18),rgba(150,90,220,.12))", borderBottom: "1px solid rgba(150,175,255,.2)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}>
           <span style={{ fontSize: 15 }}>👋</span>
           <span style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: .3, color: "#a7c8ff" }}>ยินดีต้อนรับเข้าสู่ระบบ</span>
         </div>
@@ -129,7 +133,7 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
           </div>
         </div>
 
-        <button onClick={close} style={{ display: "block", width: "100%", padding: "11px", background: "rgba(60,120,255,.12)", border: "none", borderTop: "1px solid rgba(60,120,255,.16)", color: "#a7c8ff", fontFamily: "inherit", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}>
+        <button onClick={close} style={{ display: "block", width: "100%", padding: "11px", background: "linear-gradient(120deg,rgba(90,120,220,.22),rgba(160,110,255,.18))", border: "none", borderTop: "1px solid rgba(150,175,255,.2)", color: "#c3d4ff", fontFamily: "inherit", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}>
           เริ่มใช้งาน
         </button>
       </div>
