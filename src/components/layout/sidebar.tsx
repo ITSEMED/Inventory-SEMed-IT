@@ -42,11 +42,18 @@ const navGroups = [
     ],
   },
   {
+    label: "Ticket Support",
+    items: [
+      { href: "/repairs/requests",        label: "คำร้องแจ้งปัญหา (ใหม่)", icon: Inbox },
+      { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา",  icon: FileBarChart },
+      { href: "/settings/ticket-form",    label: "ตั้งค่าฟอร์ม Ticket",     icon: Settings },
+    ],
+  },
+  {
     label: "งานซ่อม / เคลม",
     items: [
       { href: "/repairs",          label: "งานซ่อม / เคลม",        icon: Wrench },
       { href: "/repairs/history",  label: "ประวัติซ่อม / เคลม",     icon: History },
-      { href: "/repairs/requests", label: "คำร้องแจ้งปัญหาใหม่",   icon: Inbox },
       { href: "/defects",          label: "อุปกรณ์ชำรุด / เสีย",    icon: TrendingDown },
     ],
   },
@@ -94,7 +101,6 @@ const navGroups = [
       { href: "/reports",             label: "รายงานผู้บริหาร",   icon: BarChart3 },
       { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
       { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },
-      { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา", icon: Inbox },
     ],
   },
   {
@@ -173,7 +179,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
         </div>
         <div className="min-w-0">
           <p className="text-gradient font-manrope text-[15px] font-bold leading-tight tracking-tight">SEMed IT</p>
-          <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Inventory System</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Inventory System</p>
         </div>
       </div>
 
@@ -187,7 +193,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
               <button
                 onClick={() => toggleGroup(group.label)}
                 aria-expanded={!isCollapsed}
-                className="mb-1.5 flex w-full items-center justify-between rounded px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70 transition-colors hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="mb-1.5 flex w-full items-center justify-between rounded px-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 <span>{group.label}</span>
                 <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform duration-200", isCollapsed && "-rotate-90")} />

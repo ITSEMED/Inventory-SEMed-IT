@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Trash2, Copy, Check } from "lucide-react";
@@ -31,6 +31,7 @@ type Row = { id: number; categoryId: number; name: string; capex: BudgetCapex; m
 export function PlanningClient({ year, status, categories, lines }: { year: number; status: BudgetDocStatus; categories: Cat[]; lines: Row[] }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(lines);
+  useEffect(() => setRows(lines), [lines]); // sync หลัง router.refresh
   const [pending, startTx] = useTransition();
   const [catFilter, setCatFilter] = useState<number | "all">("all");
   const [addOpen, setAddOpen] = useState(false);

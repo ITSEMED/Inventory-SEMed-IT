@@ -1,10 +1,11 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
+import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { Card } from "@/components/ui/card";
-import { Wallet, CircleCheck, TrendingUp, Clock, AlertTriangle } from "lucide-react";
+import { Wallet, CircleCheck, TrendingUp, Clock, AlertTriangle, GanttChartSquare, ArrowRight } from "lucide-react";
 import { currentFiscalYearBE, formatCurrency } from "@/lib/utils";
 import { getBudgetSummary } from "@/lib/budget-aggregate";
 import { CumulativeLine, CategoryDonut } from "@/components/budget/budget-charts";
@@ -29,7 +30,12 @@ function StatTile({ label, value, sub, icon: Icon, tone }: { label: string; valu
 export default async function BudgetDashboardPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   const { y } = await searchParams;
   const year = Number(y) || currentFiscalYearBE();
-  const sum = await getBudgetSummary(year);
+  const [sum, projects] = await Promise.all([
+    getBudgetSummary(year),
+    prisma.budgetProject.findMany({ where: { fiscalYearBE: year }, select: { budget: true, progress: true } }),
+  ]);
+  const projTotal = projects.reduce((s, p) => s + Number(p.budget), 0);
+  const projAvg = projects.length ? Math.round(projects.reduce((s, p) => s + p.progress, 0) / projects.length) : 0;
 
   const remaining = sum.totals.plan - sum.totals.committed;
   const usedPct = sum.totals.plan ? Math.round((sum.totals.committed / sum.totals.plan) * 100) : 0;
@@ -50,6 +56,22 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
           <StatTile label="จ่ายจริง" value={formatCurrency(sum.totals.paid)} sub={`${paidPct}% ของงบ`} icon={TrendingUp} tone="bg-emerald-500/10 text-emerald-500" />
           <StatTile label="คงเหลือ" value={formatCurrency(remaining)} sub="หลังหักยอดจอง" icon={Clock} tone="bg-amber-500/10 text-amber-500" />
         </div>
+
+        {/* โครงการ — แยกต่างหาก ไม่รวมในยอดงบด้านบน (กันนับซ้ำ; ค่าใช้จ่ายจริงนับจากเบิกจ่าย) */}
+        <Link href={`/budget/projects?y=${year}`} className="surface surface-interactive flex flex-wrap items-center justify-between gap-3 rounded-[22px] px-5 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-500"><GanttChartSquare className="h-4.5 w-4.5" /></span>
+            <div>
+              <p className="text-sm font-semibold text-foreground">โครงการปีงบ {year} <span className="ml-1 text-xs font-normal text-muted-foreground">({projects.length} โครงการ)</span></p>
+              <p className="text-[11px] text-muted-foreground">งบวางแผนโครงการ (อ้างอิง — ไม่รวมในยอดงบด้านบน · ค่าใช้จ่ายจริงนับจากเบิกจ่าย)</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-5">
+            <div className="text-right"><p className="text-[11px] text-muted-foreground">งบรวมโครงการ</p><p className="font-manrope text-lg font-bold tabular-nums text-foreground">{formatCurrency(projTotal)}</p></div>
+            <div className="text-right"><p className="text-[11px] text-muted-foreground">คืบหน้าเฉลี่ย</p><p className="font-manrope text-lg font-bold tabular-nums text-foreground">{projAvg}%</p></div>
+            <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+          </div>
+        </Link>
 
         <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
           <Card className="p-5">

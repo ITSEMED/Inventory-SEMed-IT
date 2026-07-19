@@ -35,8 +35,9 @@ export async function middleware(request: NextRequest) {
     return res;
   };
 
-  // Public routes — no login required (public repair-request intake form + tracking + Vercel Cron)
+  // Public routes — no login required (landing portal + public repair-request intake form + tracking + Vercel Cron)
   const isPublicRoute =
+    request.nextUrl.pathname === "/" || // landing portal (เลือกระบบ) — ใช้ === กันไป match ทุก route
     request.nextUrl.pathname.startsWith("/report-issue") ||
     request.nextUrl.pathname.startsWith("/api/report-issue") ||
     request.nextUrl.pathname.startsWith("/track") ||

@@ -32,11 +32,13 @@ export function WelcomeBar({ name }: { name: string | null }) {
           </p>
         </div>
       </div>
-      <div className="relative flex items-center gap-2.5 rounded-xl border border-border bg-background/40 px-3.5 py-2">
-        <CalendarClock className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+      <div className="relative flex items-center gap-2.5">
+        <CalendarClock className="h-5 w-5 shrink-0 text-primary/80" aria-hidden />
         <div className="text-right">
-          <p className="text-[11px] tracking-tight text-muted-foreground">{dateStr}</p>
-          <p className="font-manrope text-sm font-semibold tabular-nums tracking-tight text-foreground">{timeStr} น.</p>
+          <p className="text-xs font-medium tracking-tight text-muted-foreground">{dateStr}</p>
+          <p className="font-manrope text-2xl font-bold tabular-nums tracking-tight text-foreground">
+            {timeStr} <span className="text-sm font-medium text-muted-foreground">น.</span>
+          </p>
         </div>
       </div>
     </div>

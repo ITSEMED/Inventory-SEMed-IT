@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, GanttChartSquare, TrendingUp, AlertTriangle, Wallet } from "lucide-react";
@@ -42,6 +42,7 @@ const monthIdx = (iso: string) => Math.max(0, Math.min(11, new Date(iso).getMont
 export function ProjectsClient({ year, departments, rows: initial }: { year: number; departments: Dept[]; rows: Row[] }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(initial);
+  useEffect(() => setRows(initial), [initial]); // sync หลัง router.refresh
   const [filter, setFilter] = useState<"all" | BudgetProjectStatus>("all");
   const [edit, setEdit] = useState<Row | "new" | null>(null);
   const [confirmDel, setConfirmDel] = useState<Row | null>(null);

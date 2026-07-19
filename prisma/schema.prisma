@@ -591,6 +591,7 @@ model RepairRequest {
   id               Int             @id @default(autoincrement())
   requestNo        String          @unique @map("request_no") @db.VarChar(30)
   reporterName     String          @map("reporter_name") @db.VarChar(100)
+  reporterSurname  String?         @map("reporter_surname") @db.VarChar(100)
   reporterPhone    String?         @map("reporter_phone") @db.VarChar(30)
   departmentId     Int?            @map("department_id")
   problemTypes     String[]        @map("problem_types")
@@ -599,6 +600,10 @@ model RepairRequest {
   location         String          @db.VarChar(200)
   priority         RequestPriority @default(medium)
   status           RequestStatus   @default(new)
+  extraData        Json?           @map("extra_data")       // คำตอบของ custom fields (จาก TicketField)
+  attachments      String[]        @default([])             // path รูปแนบใน Supabase Storage (ไม่เก็บใน DB)
+  assignedToEmail  String?         @map("assigned_to_email") @db.VarChar(120)
+  resolutionNote   String?         @map("resolution_note")
   convertedTicketId Int?           @unique @map("converted_ticket_id")
   ipAddress        String?         @map("ip_address") @db.VarChar(45)
   rating           Int?
@@ -614,6 +619,37 @@ model RepairRequest {
   @@index([createdAt])
   @@index([ipAddress])
   @@map("repair_requests")
+}
+
+/// ชนิดฟิลด์ของฟอร์มแจ้งปัญหา (ขับด้วย config — แอดมินเพิ่ม/ลบ/จัดเรียงเองได้)
+enum TicketFieldType {
+  text
+  textarea
+  tel
+  select
+  checkbox
+  radio
+  date
+}
+
+/// นิยาม 1 ช่องกรอกของฟอร์มแจ้งปัญหา (public /report-issue)
+model TicketField {
+  id          Int             @id @default(autoincrement())
+  key         String          @unique @db.VarChar(40)   // คีย์ที่ใช้เก็บใน extraData / อ้างคอลัมน์
+  label       String          @db.VarChar(150)
+  type        TicketFieldType
+  placeholder String?         @db.VarChar(200)
+  options     String[]        @default([])              // สำหรับ select/checkbox/radio
+  source      String?         @db.VarChar(20)           // "department" | "site" | null (ใช้ options)
+  mapsTo      String?         @db.VarChar(40)           // คอลัมน์ RepairRequest ที่ผูก (null = custom → extra_data)
+  required    Boolean         @default(false)
+  active      Boolean         @default(true)
+  system      Boolean         @default(false)           // ฟิลด์แกน — แก้ได้บางส่วน ห้ามลบ
+  sortOrder   Int             @default(0) @map("sort_order")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  @@map("ticket_fields")
 }
 
 model AppUser {

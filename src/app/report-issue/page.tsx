@@ -10,10 +10,16 @@ export const metadata = {
 };
 
 export default async function ReportIssuePage() {
-  const [departments, sites] = await Promise.all([
-    prisma.department.findMany({ orderBy: { name: "asc" } }),
+  const [departments, sites, fields] = await Promise.all([
+    prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } }),
     prisma.site.findMany({ orderBy: { code: "asc" } }),
+    prisma.ticketField.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
   ]);
+
+  const fieldDTO = fields.map((f) => ({
+    key: f.key, label: f.label, type: f.type, placeholder: f.placeholder,
+    options: f.options, source: f.source, mapsTo: f.mapsTo, required: f.required,
+  }));
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background grid-bg px-4 py-10">
@@ -43,7 +49,7 @@ export default async function ReportIssuePage() {
           <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
           <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
 
-          <ReportForm departments={departments} sites={sites} />
+          <ReportForm departments={departments} sites={sites} fields={fieldDTO} />
         </div>
 
         {/* Footer */}

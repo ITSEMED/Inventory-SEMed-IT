@@ -1,180 +1,236 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import type { Department, RepairRequest } from "@prisma/client";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Field } from "@/components/ui/field";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { cn, formatDate } from "@/lib/utils";
-import { markRequestReviewing, closeRequest } from "@/lib/actions/repair-requests";
-import { Loader2, Phone, X, ChevronDown, ChevronUp } from "lucide-react";
+import { updateRequestStatus, setRequestPriority, assignRequest, setRequestResolution, convertRequestToTicket, deleteRequest } from "@/lib/actions/repair-requests";
+import { searchAssetsAny } from "@/lib/actions/lookups";
+import { Phone, ChevronDown, ChevronUp, Settings2, Trash2, Wrench, Search, Paperclip } from "lucide-react";
+import type { RequestPriority, RepairStatus } from "@prisma/client";
 
-type RequestWithDept = RepairRequest & { department: Department | null };
-
-const PROBLEM_TYPE_LABELS: Record<string, string> = {
-  hardware: "Hardware",
-  software: "Software",
-  network: "Network",
-  other: "อื่นๆ",
+type Extra = Record<string, { label: string; value: unknown }>;
+type Row = {
+  id: number; requestNo: string; reporterName: string; reporterPhone: string | null; departmentName: string | null;
+  location: string; problemTypes: string[]; description: string; priority: string; status: string;
+  incidentDate: string | null; createdAt: string; assignedToEmail: string | null; resolutionNote: string | null;
+  extraData: Extra | null; attachments: (string | null)[]; convertedTicket: { ticketNo: string; status: RepairStatus } | null;
 };
+type Staff = { email: string | null; fullName: string | null };
 
 const STATUS_META: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
-  new: { label: "ใหม่", variant: "spare" },
-  reviewing: { label: "กำลังตรวจสอบ", variant: "repair" },
-  converted: { label: "แปลงแล้ว", variant: "active" },
-  closed: { label: "ปิดแล้ว", variant: "retired" },
+  new: { label: "ใหม่", variant: "spare" }, reviewing: { label: "กำลังตรวจสอบ", variant: "repair" },
+  converted: { label: "แปลงเป็นใบซ่อม", variant: "active" }, closed: { label: "ปิดแล้ว", variant: "retired" },
 };
-
 const PRIORITY_META: Record<string, { label: string; className: string }> = {
   low: { label: "ต่ำ", className: "border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400" },
   medium: { label: "ปานกลาง", className: "border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400" },
   high: { label: "สูง", className: "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400" },
 };
-
+const REPAIR_STATUS: Record<string, string> = { open: "เปิดใบงาน", in_progress: "กำลังซ่อม", returned: "รับคืนแล้ว", cancelled: "ยกเลิก" };
 const FILTERS = [
-  { value: "all", label: "ทั้งหมด" },
-  { value: "new", label: "ใหม่" },
-  { value: "reviewing", label: "กำลังตรวจสอบ" },
-  { value: "converted", label: "แปลงแล้ว" },
-  { value: "closed", label: "ปิดแล้ว" },
+  { value: "all", label: "ทั้งหมด" }, { value: "new", label: "ใหม่" }, { value: "reviewing", label: "กำลังตรวจสอบ" },
+  { value: "converted", label: "แปลงแล้ว" }, { value: "closed", label: "ปิดแล้ว" },
 ] as const;
 
-export function RequestsInbox({ requests }: { requests: RequestWithDept[] }) {
+export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Staff[] }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["value"]>("all");
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [pendingId, setPendingId] = useState<number | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [manage, setManage] = useState<Row | null>(null);
 
-  const filtered = useMemo(() => {
-    if (filter === "all") return requests;
-    return requests.filter((r) => r.status === filter);
-  }, [requests, filter]);
-
+  const filtered = useMemo(() => (filter === "all" ? requests : requests.filter((r) => r.status === filter)), [requests, filter]);
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: requests.length, new: 0, reviewing: 0, converted: 0, closed: 0 };
     for (const r of requests) c[r.status] = (c[r.status] ?? 0) + 1;
     return c;
   }, [requests]);
 
-  function handleReview(id: number) {
-    setPendingId(id);
-    startTransition(async () => {
-      await markRequestReviewing(id);
-      setPendingId(null);
-    });
-  }
-
-  function handleClose(id: number) {
-    setPendingId(id);
-    startTransition(async () => {
-      await closeRequest(id);
-      setPendingId(null);
-    });
-  }
-
   return (
     <div className="space-y-4">
-      {/* Filter pills */}
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
-          <button
-            key={f.value}
-            onClick={() => setFilter(f.value)}
-            className={cn(
-              "rounded-xl border px-3.5 py-1.5 text-xs font-medium tracking-tight transition-all",
-              filter === f.value ? "neb-pill-active" : "neb-pill"
-            )}
-          >
+          <button key={f.value} onClick={() => setFilter(f.value)} className={cn("rounded-xl border px-3.5 py-1.5 text-xs font-medium tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", filter === f.value ? "neb-pill-active" : "neb-pill")}>
             {f.label} <span className="ml-1 opacity-70">({counts[f.value] ?? 0})</span>
           </button>
         ))}
       </div>
 
-      {/* List */}
       <div className="space-y-3">
-        {filtered.length === 0 && (
-          <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการ</Card>
-        )}
+        {filtered.length === 0 && <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการ</Card>}
         {filtered.map((r) => {
           const expanded = expandedId === r.id;
-          const statusMeta = STATUS_META[r.status] ?? STATUS_META.new;
-          const priorityMeta = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
-          const busy = isPending && pendingId === r.id;
-
+          const sm = STATUS_META[r.status] ?? STATUS_META.new;
+          const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
+          const extras = r.extraData ? Object.entries(r.extraData) : [];
           return (
             <Card key={r.id} className="overflow-hidden rounded-xl">
               <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[11px] text-primary">{r.requestNo}</span>
-                    <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
-                    <Badge className={priorityMeta.className}>{priorityMeta.label}</Badge>
-                    {r.problemTypes.map((pt) => (
-                      <Badge key={pt} variant="secondary">
-                        {PROBLEM_TYPE_LABELS[pt] ?? pt}
-                      </Badge>
-                    ))}
+                    <Badge variant={sm.variant}>{sm.label}</Badge>
+                    <Badge className={pm.className}>{pm.label}</Badge>
+                    {r.problemTypes.map((pt) => <Badge key={pt} variant="secondary">{pt}</Badge>)}
+                    {r.convertedTicket && <Badge variant="active">ใบซ่อม {r.convertedTicket.ticketNo} · {REPAIR_STATUS[r.convertedTicket.status] ?? r.convertedTicket.status}</Badge>}
                   </div>
-
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                     <span className="font-medium text-foreground">{r.reporterName}</span>
-                    {r.reporterPhone && (
-                      <span className="flex items-center gap-1">
-                        <Phone className="h-3 w-3" /> {r.reporterPhone}
-                      </span>
-                    )}
-                    {r.department && <span>แผนก: {r.department.name}</span>}
+                    {r.reporterPhone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" /> {r.reporterPhone}</span>}
+                    {r.departmentName && <span>แผนก: {r.departmentName}</span>}
                     <span>สถานที่: {r.location}</span>
                     {r.incidentDate && <span>เริ่มมีปัญหา: {formatDate(r.incidentDate)}</span>}
                     <span>แจ้งเมื่อ: {formatDate(r.createdAt)}</span>
+                    {r.assignedToEmail && <span className="text-primary">ผู้รับผิดชอบ: {r.assignedToEmail}</span>}
                   </div>
-
                   <p className={cn("text-sm text-foreground", !expanded && "line-clamp-2")}>{r.description}</p>
-                  {r.description.length > 100 && (
-                    <button
-                      onClick={() => setExpandedId(expanded ? null : r.id)}
-                      className="flex items-center gap-1 text-[11px] text-primary hover:underline"
-                    >
-                      {expanded ? (
-                        <>
-                          ย่อ <ChevronUp className="h-3 w-3" />
-                        </>
-                      ) : (
-                        <>
-                          ดูรายละเอียด <ChevronDown className="h-3 w-3" />
-                        </>
-                      )}
+                  {extras.length > 0 && expanded && (
+                    <div className="rounded-lg border border-border bg-muted/20 p-2 text-[11px]">
+                      {extras.map(([k, v]) => <p key={k}><span className="text-muted-foreground">{v.label}:</span> <span className="text-foreground">{Array.isArray(v.value) ? v.value.join(", ") : String(v.value ?? "-")}</span></p>)}
+                    </div>
+                  )}
+                  {r.resolutionNote && expanded && <p className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] p-2 text-[11px] text-emerald-700 dark:text-emerald-300"><b>การแก้ไข:</b> {r.resolutionNote}</p>}
+                  {/* attachments */}
+                  {r.attachments.filter(Boolean).length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {r.attachments.filter(Boolean).map((url, i) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <a key={i} href={url!} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" title="เปิดรูปแนบ">
+                          <img src={url!} alt={`รูปแนบ ${i + 1}`} className="h-full w-full object-cover" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                  {(r.description.length > 100 || extras.length > 0 || r.resolutionNote) && (
+                    <button onClick={() => setExpandedId(expanded ? null : r.id)} className="flex items-center gap-1 text-[11px] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                      {expanded ? <>ย่อ <ChevronUp className="h-3 w-3" /></> : <>ดูรายละเอียด{r.attachments.filter(Boolean).length ? " + รูปแนบ" : ""} <ChevronDown className="h-3 w-3" /></>}
                     </button>
                   )}
                 </div>
-
-                <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-                  {(r.status === "new" || r.status === "reviewing") && (
-                    <div className="flex gap-2">
-                      {r.status === "new" && (
-                        <button
-                          onClick={() => handleReview(r.id)}
-                          disabled={busy}
-                          className="flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary transition-all hover:bg-primary/15 disabled:opacity-50"
-                        >
-                          {busy && <Loader2 className="h-3 w-3 animate-spin" />}
-                          แปลงเป็นใบซ่อม
-                        </button>
-                      )}
-                      <button
-                        onClick={() => handleClose(r.id)}
-                        disabled={busy}
-                        className="flex items-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-all hover:bg-muted/40 disabled:opacity-50"
-                      >
-                        <X className="h-3 w-3" /> ปิดคำร้อง
-                      </button>
-                    </div>
-                  )}
+                <div className="flex shrink-0 items-center gap-2">
+                  {r.attachments.filter(Boolean).length > 0 && <span className="flex items-center gap-1 text-[11px] text-muted-foreground"><Paperclip className="h-3 w-3" />{r.attachments.filter(Boolean).length}</span>}
+                  <Button size="sm" variant="outline" onClick={() => setManage(r)}><Settings2 className="h-3.5 w-3.5" /> จัดการ</Button>
                 </div>
               </div>
             </Card>
           );
         })}
       </div>
+
+      {manage && <ManageDialog request={manage} staff={staff} onClose={() => setManage(null)} />}
     </div>
+  );
+}
+
+function ManageDialog({ request, staff, onClose }: { request: Row; staff: Staff[]; onClose: () => void }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [note, setNote] = useState(request.resolutionNote ?? "");
+  const [confirmDel, setConfirmDel] = useState(false);
+  // convert
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<{ id: number; assetId: string; label: string }[]>([]);
+  const [picked, setPicked] = useState<{ id: number; assetId: string; label: string } | null>(null);
+  const [rtype, setRtype] = useState<"repair" | "claim">("repair");
+  const [expected, setExpected] = useState("");
+  const [searching, setSearching] = useState(false);
+
+  function run(fn: () => Promise<{ success: boolean; error?: string }>, ok?: string) {
+    start(async () => { const r = await fn(); if (r.success) { if (ok) toast.success(ok); router.refresh(); onClose(); } else toast.error(r.error ?? "ผิดพลาด"); });
+  }
+  async function doSearch(text: string) {
+    setQ(text);
+    if (text.trim().length < 1) { setResults([]); return; }
+    setSearching(true);
+    try { const rows = await searchAssetsAny(text); setResults(rows.map((x) => ({ id: x.id, assetId: x.assetId, label: x.label }))); } catch { /* */ }
+    setSearching(false);
+  }
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><Settings2 className="h-4 w-4 text-primary" /> จัดการคำร้อง {request.requestNo}</DialogTitle>
+          <DialogDescription>{request.reporterName} · {request.problemTypes.join(", ")}</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="สถานะ">
+              <Select defaultValue={request.status} disabled={request.status === "converted"} onChange={(e) => run(() => updateRequestStatus(request.id, e.target.value as "new" | "reviewing" | "closed"))}>
+                <option value="new">ใหม่</option><option value="reviewing">กำลังตรวจสอบ</option><option value="closed">ปิดแล้ว</option>
+                {request.status === "converted" && <option value="converted">แปลงเป็นใบซ่อมแล้ว</option>}
+              </Select>
+            </Field>
+            <Field label="ความเร่งด่วน">
+              <Select defaultValue={request.priority} onChange={(e) => run(() => setRequestPriority(request.id, e.target.value as RequestPriority))}>
+                <option value="low">ต่ำ</option><option value="medium">ปานกลาง</option><option value="high">สูง</option>
+              </Select>
+            </Field>
+          </div>
+          <Field label="มอบหมายผู้รับผิดชอบ">
+            <Select defaultValue={request.assignedToEmail ?? ""} onChange={(e) => run(() => assignRequest(request.id, e.target.value || null), "มอบหมายแล้ว")}>
+              <option value="">— ไม่ระบุ —</option>
+              {staff.map((s) => s.email && <option key={s.email} value={s.email}>{s.fullName ?? s.email}</option>)}
+            </Select>
+          </Field>
+          <Field label="บันทึกการแก้ไข / ตอบกลับ">
+            <div className="flex gap-2">
+              <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={1} placeholder="สรุปวิธีแก้/ผลการดำเนินการ" />
+              <Button variant="outline" size="sm" loading={pending} onClick={() => run(() => setRequestResolution(request.id, note), "บันทึกแล้ว")}>บันทึก</Button>
+            </div>
+          </Field>
+
+          {/* convert to repair ticket */}
+          <div className="rounded-xl border border-border p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground"><Wrench className="h-3.5 w-3.5 text-primary" /> แปลงเป็นใบซ่อม</p>
+            {request.convertedTicket ? (
+              <p className="text-[11px] text-emerald-600 dark:text-emerald-400">แปลงแล้ว → ใบซ่อม {request.convertedTicket.ticketNo} · สถานะ {REPAIR_STATUS[request.convertedTicket.status] ?? request.convertedTicket.status}</p>
+            ) : (
+              <div className="space-y-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input value={q} onChange={(e) => doSearch(e.target.value)} placeholder="ค้นหาอุปกรณ์ที่จะซ่อม: Asset ID/ชื่อ/SN…" className="pl-8" />
+                </div>
+                {picked ? (
+                  <div className="flex items-center justify-between rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs"><span><span className="font-mono text-primary">{picked.assetId}</span> {picked.label}</span><button onClick={() => setPicked(null)} className="text-muted-foreground hover:text-foreground">เปลี่ยน</button></div>
+                ) : q.trim() && (
+                  <div className="max-h-36 overflow-y-auto rounded-lg border border-border">
+                    {searching && <p className="px-2.5 py-1.5 text-[11px] text-muted-foreground">ค้นหา…</p>}
+                    {!searching && results.length === 0 && <p className="px-2.5 py-1.5 text-[11px] text-muted-foreground">ไม่พบ</p>}
+                    {results.map((a) => <button key={a.id} onClick={() => { setPicked(a); setResults([]); }} className="block w-full border-b border-border px-2.5 py-1.5 text-left text-xs last:border-0 hover:bg-foreground/[0.04]"><span className="font-mono text-primary">{a.assetId}</span> <span className="text-muted-foreground">{a.label}</span></button>)}
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <Select value={rtype} onChange={(e) => setRtype(e.target.value as "repair" | "claim")}><option value="repair">ซ่อม</option><option value="claim">เคลมประกัน</option></Select>
+                  <Input type="date" value={expected} onChange={(e) => setExpected(e.target.value)} title="คาดว่าจะได้คืน" />
+                </div>
+                <Button size="sm" className="w-full" loading={pending} disabled={!picked} onClick={() => run(() => convertRequestToTicket({ requestId: request.id, assetId: picked!.id, type: rtype, expectedReturn: expected || null }), "เปิดใบซ่อมแล้ว")}>เปิดใบซ่อม (อุปกรณ์ → ส่งซ่อม)</Button>
+              </div>
+            )}
+          </div>
+        </div>
+        <DialogFooter className="justify-between">
+          <Button variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => setConfirmDel(true)} disabled={pending}><Trash2 className="h-3.5 w-3.5" /> ลบคำร้อง</Button>
+          <Button variant="outline" onClick={onClose}>ปิด</Button>
+        </DialogFooter>
+
+        {confirmDel && (
+          <div className="mt-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs">
+            <p className="mb-2 text-destructive">ลบคำร้อง {request.requestNo}? กู้คืนไม่ได้</p>
+            <div className="flex justify-end gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setConfirmDel(false)} disabled={pending}>ยกเลิก</Button>
+              <Button size="sm" variant="destructive" loading={pending} onClick={() => run(() => deleteRequest(request.id), "ลบแล้ว")}>ยืนยันลบ</Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

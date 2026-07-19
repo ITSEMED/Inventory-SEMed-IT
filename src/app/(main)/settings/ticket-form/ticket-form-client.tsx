@@ -1,0 +1,164 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Plus, Pencil, Trash2, ChevronUp, ChevronDown, Eye, EyeOff, Copy, Check, ExternalLink, Lock } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Field } from "@/components/ui/field";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { upsertTicketField, deleteTicketField, setTicketFieldActive, reorderTicketFields } from "@/lib/actions/ticket-fields";
+import type { TicketFieldType } from "@prisma/client";
+
+type Row = { id: number; key: string; label: string; type: TicketFieldType; placeholder: string | null; options: string[]; source: string | null; mapsTo: string | null; required: boolean; active: boolean; system: boolean };
+
+const TYPE_LABEL: Record<TicketFieldType, string> = { text: "ข้อความสั้น", textarea: "ข้อความยาว", tel: "เบอร์โทร", select: "ดรอปดาวน์", checkbox: "เลือกหลายข้อ", radio: "เลือกข้อเดียว", date: "วันที่" };
+
+export function TicketFormClient({ publicUrl, fields }: { publicUrl: string; fields: Row[] }) {
+  const router = useRouter();
+  const [rows, setRows] = useState<Row[]>(fields);
+  const [edit, setEdit] = useState<Row | "new" | null>(null);
+  const [confirmDel, setConfirmDel] = useState<Row | null>(null);
+  const [pending, setPending] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  function refresh() { router.refresh(); }
+  function copyLink() { navigator.clipboard.writeText(publicUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }
+
+  function move(i: number, dir: -1 | 1) {
+    const j = i + dir;
+    if (j < 0 || j >= rows.length) return;
+    const next = [...rows];
+    [next[i], next[j]] = [next[j], next[i]];
+    setRows(next);
+    reorderTicketFields(next.map((r) => r.id)).then((res) => { if (!res.ok) { toast.error(res.error ?? "จัดเรียงไม่สำเร็จ"); refresh(); } });
+  }
+  function toggleActive(r: Row) {
+    setRows((p) => p.map((x) => (x.id === r.id ? { ...x, active: !x.active } : x)));
+    setTicketFieldActive(r.id, !r.active).then((res) => { if (!res.ok) { toast.error(res.error ?? "ผิดพลาด"); refresh(); } });
+  }
+  function doDelete(r: Row) {
+    setConfirmDel(null); setPending(true);
+    deleteTicketField(r.id).then((res) => { setPending(false); if (res.ok) { setRows((p) => p.filter((x) => x.id !== r.id)); toast.success("ลบแล้ว"); } else toast.error(res.error ?? "ลบไม่สำเร็จ"); });
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="min-w-0">
+          <h2 className="font-manrope text-sm font-semibold text-foreground">ลิงก์ฟอร์มสำหรับพนักงาน</h2>
+          <p className="truncate text-[11px] text-muted-foreground">{publicUrl || "— ยังไม่ได้ตั้ง NEXT_PUBLIC_SITE_URL —"}</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={copyLink} disabled={!publicUrl}>{copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />} คัดลอกลิงก์</Button>
+          <a href={publicUrl || "#"} target="_blank" rel="noopener noreferrer" className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", !publicUrl && "pointer-events-none opacity-50")}><ExternalLink className="h-3.5 w-3.5" /> เปิดฟอร์ม</a>
+        </div>
+      </Card>
+
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-muted-foreground">{rows.length} หัวข้อ · ลากลำดับด้วยปุ่มลูกศร · ฟิลด์ระบบ <Lock className="inline h-3 w-3" /> ลบไม่ได้แต่ปิดได้</p>
+        <Button size="sm" onClick={() => setEdit("new")}><Plus className="h-4 w-4" /> เพิ่มหัวข้อ</Button>
+      </div>
+
+      <Card className="overflow-hidden p-0">
+        <ul className="divide-y divide-border/60">
+          {rows.map((r, i) => (
+            <li key={r.id} className={cn("flex items-center gap-3 px-4 py-2.5", !r.active && "opacity-55")}>
+              <div className="flex flex-col">
+                <button type="button" aria-label="เลื่อนขึ้น" disabled={i === 0} onClick={() => move(i, -1)} className="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><ChevronUp className="h-3.5 w-3.5" /></button>
+                <button type="button" aria-label="เลื่อนลง" disabled={i === rows.length - 1} onClick={() => move(i, 1)} className="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><ChevronDown className="h-3.5 w-3.5" /></button>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground">
+                  {r.label}
+                  {r.required && <span className="text-destructive">*</span>}
+                  {r.system && <Lock className="h-3 w-3 text-muted-foreground" aria-label="ฟิลด์ระบบ" />}
+                </p>
+                <p className="truncate text-[11px] text-muted-foreground">
+                  {TYPE_LABEL[r.type]}
+                  {r.source === "department" && " · จากตารางแผนก"}
+                  {r.source === "site" && " · จากตารางสถานที่"}
+                  {r.options.length > 0 && !r.source && ` · ตัวเลือก: ${r.options.join(", ")}`}
+                </p>
+              </div>
+              <button type="button" aria-label={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} title={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} onClick={() => toggleActive(r)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{r.active ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}</button>
+              <button type="button" aria-label={`แก้ ${r.label}`} title="แก้ไข" onClick={() => setEdit(r)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Pencil className="h-4 w-4" /></button>
+              <button type="button" aria-label={`ลบ ${r.label}`} title={r.system ? "ฟิลด์ระบบลบไม่ได้" : "ลบ"} disabled={r.system} onClick={() => setConfirmDel(r)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><Trash2 className="h-4 w-4" /></button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      {edit && <FieldDialog row={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); refresh(); }} />}
+
+      <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle className="flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" /> ลบหัวข้อ</DialogTitle><DialogDescription>ลบ “{confirmDel?.label}” ออกจากฟอร์ม? คำร้องเก่ายังเก็บคำตอบไว้</DialogDescription></DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setConfirmDel(null)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="destructive" loading={pending} onClick={() => confirmDel && doDelete(confirmDel)}>ลบ</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () => void; onSaved: () => void }) {
+  const [label, setLabel] = useState(row?.label ?? "");
+  const [type, setType] = useState<TicketFieldType>(row?.type ?? "text");
+  const [placeholder, setPlaceholder] = useState(row?.placeholder ?? "");
+  const [optionsText, setOptionsText] = useState((row?.options ?? []).join("\n"));
+  const [required, setRequired] = useState(row?.required ?? false);
+  const [saving, setSaving] = useState(false);
+  const isSystem = !!row?.system;
+  const sourceDriven = row?.source === "department" || row?.source === "site";
+  const choice = type === "select" || type === "checkbox" || type === "radio";
+
+  async function submit() {
+    if (!label.trim()) { toast.error("กรุณาระบุชื่อหัวข้อ"); return; }
+    setSaving(true);
+    const res = await upsertTicketField({
+      id: row?.id, label: label.trim(), type, placeholder: placeholder.trim() || null, required,
+      options: choice ? optionsText.split("\n").map((s) => s.trim()).filter(Boolean) : [],
+    });
+    setSaving(false);
+    if (res.ok) { toast.success(row ? "บันทึกแล้ว" : "เพิ่มหัวข้อแล้ว"); onSaved(); } else toast.error(res.error ?? "บันทึกไม่สำเร็จ");
+  }
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>{row ? "แก้ไขหัวข้อ" : "เพิ่มหัวข้อ"}</DialogTitle><DialogDescription>{isSystem ? "ฟิลด์ระบบ — แก้ได้เฉพาะชื่อ/บังคับกรอก/ตัวเลือก" : "หัวข้อที่พนักงานต้องกรอกในฟอร์มแจ้งปัญหา"}</DialogDescription></DialogHeader>
+        <div className="grid gap-3">
+          <Field label="ชื่อหัวข้อ"><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="เช่น อาการที่พบ" /></Field>
+          <Field label="ชนิดข้อมูล">
+            <Select value={type} onChange={(e) => setType(e.target.value as TicketFieldType)} disabled={isSystem}>
+              {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </Select>
+          </Field>
+          {!sourceDriven && choice && (
+            <Field label="ตัวเลือก (บรรทัดละ 1 รายการ)">
+              <textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)} rows={4} className="flex w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" placeholder={"Hardware\nSoftware\nอื่นๆ"} />
+            </Field>
+          )}
+          {sourceDriven && <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">ตัวเลือกดึงจากตาราง{row?.source === "department" ? "แผนก" : "สถานที่"}อัตโนมัติ (จัดการที่หน้าตั้งค่า)</p>}
+          {(type === "text" || type === "textarea" || type === "tel") && (
+            <Field label="ข้อความตัวอย่าง (placeholder)"><Input value={placeholder} onChange={(e) => setPlaceholder(e.target.value)} /></Field>
+          )}
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+            <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} className="h-4 w-4 accent-primary" /> บังคับกรอก
+          </label>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>ยกเลิก</Button>
+          <Button variant="primary" loading={saving} disabled={!label.trim()} onClick={submit}>บันทึก</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2 } from "lucide-react";
@@ -42,6 +42,7 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: str
 export function ExpensesClient({ year, categories, vendors, rows: initial }: { year: number; categories: Cat[]; vendors: Vendor[]; rows: Row[] }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(initial);
+  useEffect(() => setRows(initial), [initial]); // sync เมื่อ server ส่งข้อมูลใหม่ (หลัง router.refresh)
   const [edit, setEdit] = useState<Row | "new" | null>(null);
   const [confirmDel, setConfirmDel] = useState<Row | null>(null);
   const [pending, setPending] = useState(false);

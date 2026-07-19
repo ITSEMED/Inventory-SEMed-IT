@@ -270,6 +270,7 @@ CRON_SECRET=           # Bearer token สำหรับ Vercel Cron (/api/cron/
 DISCORD_WEBHOOK_URL=   # Discord webhook สำหรับแจ้งเตือนรายวัน (/api/cron/notify)
 NEXT_PUBLIC_SITE_URL=  # URL เว็บ (เช่น https://xxx.vercel.app) — ทำลิงก์ใน Discord/reset ให้กดได้
 GEMINI_API_KEY=        # (ออปชัน) สำหรับ AI assistant
+NEXT_PUBLIC_INSPECTION_URL= # (ออปชัน) URL เว็บ "ตรวจระบบ IT ประจำวัน" สำหรับ landing portal (`/`) — default = https://semed-it-daily-check.vercel.app/
 ```
 
 ### Database Workflow (Prisma Migrate)

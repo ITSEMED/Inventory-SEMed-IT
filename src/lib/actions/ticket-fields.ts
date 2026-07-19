@@ -1,0 +1,101 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireCap, requireStaff } from "./_session";
+import type { TicketFieldType } from "@prisma/client";
+
+type ActionResult = { ok: boolean; error?: string };
+
+export async function listTicketFields() {
+  await requireStaff();
+  return prisma.ticketField.findMany({ orderBy: { sortOrder: "asc" } });
+}
+
+type FieldInput = {
+  id?: number;
+  label: string;
+  type: TicketFieldType;
+  placeholder?: string | null;
+  options?: string[];
+  required?: boolean;
+  active?: boolean;
+};
+
+/** เพิ่ม/แก้ไขฟิลด์ — ฟิลด์ระบบ (system) แก้ได้แค่ label/placeholder/options/required/active */
+export async function upsertTicketField(input: FieldInput): Promise<ActionResult & { id?: number }> {
+  try {
+    await requireCap("repair:write");
+    if (!input.label?.trim()) return { ok: false, error: "กรุณาระบุชื่อหัวข้อ" };
+    const choice = input.type === "select" || input.type === "checkbox" || input.type === "radio";
+    const options = choice ? (input.options ?? []).map((o) => o.trim()).filter(Boolean) : [];
+    if (choice && options.length === 0) return { ok: false, error: "กรุณาระบุตัวเลือกอย่างน้อย 1 รายการ" };
+
+    if (input.id) {
+      const existing = await prisma.ticketField.findUnique({ where: { id: input.id } });
+      if (!existing) return { ok: false, error: "ไม่พบฟิลด์นี้" };
+      // system: ไม่ให้เปลี่ยน type; source-driven (department/site) ไม่แก้ options
+      await prisma.ticketField.update({
+        where: { id: input.id },
+        data: {
+          label: input.label.trim(),
+          placeholder: input.placeholder?.trim() || null,
+          required: input.required ?? existing.required,
+          active: input.active ?? existing.active,
+          ...(existing.system ? {} : { type: input.type }),
+          ...(existing.source ? {} : { options: choice ? options : [] }),
+        },
+      });
+      revalidatePath("/settings/ticket-form");
+      revalidatePath("/report-issue");
+      return { ok: true, id: input.id };
+    }
+
+    // ฟิลด์ใหม่ = custom (ไม่ผูกคอลัมน์ → เก็บใน extra_data)
+    const key = `cf_${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
+    const maxOrder = await prisma.ticketField.aggregate({ _max: { sortOrder: true } });
+    const row = await prisma.ticketField.create({
+      data: {
+        key, label: input.label.trim(), type: input.type, placeholder: input.placeholder?.trim() || null,
+        options: choice ? options : [], source: null, mapsTo: null, required: input.required ?? false, active: input.active ?? true, system: false,
+        sortOrder: (maxOrder._max.sortOrder ?? 0) + 1,
+      },
+    });
+    revalidatePath("/settings/ticket-form");
+    revalidatePath("/report-issue");
+    return { ok: true, id: row.id };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+export async function deleteTicketField(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    const f = await prisma.ticketField.findUnique({ where: { id }, select: { system: true } });
+    if (f?.system) return { ok: false, error: "ฟิลด์ระบบลบไม่ได้ (ปิดใช้งานได้แทน)" };
+    await prisma.ticketField.delete({ where: { id } });
+    revalidatePath("/settings/ticket-form");
+    revalidatePath("/report-issue");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+export async function setTicketFieldActive(id: number, active: boolean): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    await prisma.ticketField.update({ where: { id }, data: { active } });
+    revalidatePath("/settings/ticket-form");
+    revalidatePath("/report-issue");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** จัดเรียงใหม่ตามลำดับ id ที่ส่งมา */
+export async function reorderTicketFields(ids: number[]): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    await prisma.$transaction(ids.map((id, i) => prisma.ticketField.update({ where: { id }, data: { sortOrder: i + 1 } })));
+    revalidatePath("/settings/ticket-form");
+    revalidatePath("/report-issue");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
