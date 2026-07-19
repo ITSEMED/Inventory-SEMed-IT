@@ -6,6 +6,8 @@ import { StatusChart, CategoryChart } from "@/components/dashboard/lazy-charts";
 import { WarrantyAlert } from "@/components/dashboard/warranty-alert";
 import { RecentMovements } from "@/components/dashboard/recent-movements";
 import { getAlerts } from "@/lib/alerts";
+import { getOperator } from "@/lib/actions/_session";
+import { WelcomeBar } from "@/components/dashboard/welcome-bar";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { Inbox, Wrench, ClipboardCheck, Boxes } from "lucide-react";
@@ -80,8 +82,8 @@ async function getDashboardData() {
 const ACTION_STYLE = "surface surface-interactive flex items-center justify-between rounded-[22px] p-4";
 
 export default async function DashboardPage() {
-  const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen }, alerts] =
-    await Promise.all([getDashboardData(), getAlerts()]);
+  const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen }, alerts, op] =
+    await Promise.all([getDashboardData(), getAlerts(), getOperator()]);
 
   const actions = [
     { href: "/repairs/requests", icon: Inbox, label: "คำร้องแจ้งปัญหา (รอดำเนินการ)", count: reportedOpen, sub: undefined as string | undefined, chip: "border-amber-500/30 bg-amber-500/10 text-amber-400" },
@@ -94,9 +96,11 @@ export default async function DashboardPage() {
     <div className="flex flex-col">
       <TopBar
         title="Dashboard"
-        subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด — บริษัท เซเมด จำกัด"
+        subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด"
       />
       <div className="flex-1 space-y-7 p-6">
+        <WelcomeBar name={op.name} />
+
         {/* ต้องดำเนินการ */}
         <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">ต้องดำเนินการ</h2>

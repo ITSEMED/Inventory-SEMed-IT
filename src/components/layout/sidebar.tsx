@@ -13,6 +13,7 @@ import {
   Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X,
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
+  Wallet, Receipt, GitCompareArrows, GanttChartSquare,
 } from "lucide-react";
 
 const navGroups = [
@@ -96,6 +97,16 @@ const navGroups = [
       { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา", icon: Inbox },
     ],
   },
+  {
+    label: "งบประมาณ IT",
+    items: [
+      { href: "/budget",          label: "แดชบอร์ดงบ",   icon: Wallet },
+      { href: "/budget/planning", label: "วางแผนงบ",      icon: LayoutDashboard },
+      { href: "/budget/expenses", label: "บันทึกเบิกจ่าย", icon: Receipt },
+      { href: "/budget/compare",  label: "เปรียบเทียบงบ",  icon: GitCompareArrows },
+      { href: "/budget/projects", label: "โครงการ (Gantt)", icon: GanttChartSquare },
+    ],
+  },
 ];
 
 /** เลือก item ที่ href ยาวที่สุดที่ match กับ pathname ปัจจุบัน (กัน parent route แอบ active ค้างตอนอยู่หน้าลูก) */
@@ -119,7 +130,11 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
 
   const activeHref = findActiveHref(pathname);
 
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // เริ่มต้น: พับทุกกลุ่ม เหลือเปิดเฉพาะกลุ่มที่มีหน้าปัจจุบัน (ผู้ใช้กดกางเองได้)
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
+    const activeGroup = navGroups.find((g) => g.items.some((i) => i.href === activeHref))?.label;
+    return Object.fromEntries(navGroups.map((g) => [g.label, g.label !== activeGroup]));
+  });
   function toggleGroup(label: string) {
     setCollapsed((prev) => ({ ...prev, [label]: !prev[label] }));
   }
@@ -144,13 +159,21 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
 
       {/* Logo */}
       <div className="flex h-16 items-center gap-3 border-b border-border px-5">
-        <div className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-primary/25 bg-primary/10">
-          <div className="absolute inset-0 rounded-xl bg-primary/20 blur-md" />
-          <Cpu className="relative z-10 h-[18px] w-[18px] text-primary" />
+        <div className="relative">
+          {/* layered glow */}
+          <div className="pointer-events-none absolute -inset-1.5 rounded-2xl bg-gradient-to-br from-primary/40 via-violet-500/25 to-transparent opacity-70 blur-md" aria-hidden />
+          <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/35 bg-gradient-to-br from-primary/30 via-primary/12 to-violet-500/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-8px_hsl(var(--primary)/0.7)]">
+            <Cpu className="relative z-10 h-[19px] w-[19px] text-primary drop-shadow-[0_0_6px_hsl(var(--primary)/0.6)]" />
+          </div>
+          {/* online status dot */}
+          <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5" aria-hidden>
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/70 motion-reduce:hidden" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-400" />
+          </span>
         </div>
-        <div>
-          <p className="font-manrope text-sm font-bold tracking-tight text-foreground">SEMed IT</p>
-          <p className="text-[11px] tracking-wide text-muted-foreground">Inventory System</p>
+        <div className="min-w-0">
+          <p className="text-gradient font-manrope text-[15px] font-bold leading-tight tracking-tight">SEMed IT</p>
+          <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Inventory System</p>
         </div>
       </div>
 

@@ -173,6 +173,7 @@ model Department {
   stockTransactions StockTransaction[] @relation("StockTxnDept")
   repairRequests RepairRequest[]
   pmBatches      PmBatch[]
+  budgetProjects BudgetProject[]
 
   @@map("departments")
 }
@@ -219,6 +220,7 @@ model Vendor {
   repairTickets RepairTicket[]
   assetComponents AssetComponent[]
   upsBatteryReplacements UpsBatteryReplacement[]
+  budgetExpenses Expense[]
 
   @@map("vendors")
 }
@@ -290,6 +292,7 @@ model Asset {
   placements       DevicePlacement[]
   licenseKeys      LicenseKey[]
   attachments      AssetAttachment[]
+  budgetExpenses   Expense[]
 
   @@index([categoryId])
   @@index([departmentId])
@@ -958,4 +961,150 @@ model DevicePlacement {
   @@index([floorPlanId])
   @@index([assetId])
   @@map("device_placements")
+}
+
+// ─── IT BUDGET (งบประมาณ IT) ─────────────────────────────────────────────────
+enum BudgetDocStatus {
+  draft      // ร่าง
+  submitted  // จัดทำ
+  reviewing  // ตรวจสอบ
+  approved   // อนุมัติ
+}
+
+enum BudgetCapex {
+  capex // รายจ่ายลงทุน
+  opex  // รายจ่ายดำเนินงาน
+}
+
+enum ExpenseDocType {
+  po      // ใบสั่งซื้อ (จองงบ)
+  invoice // ใบแจ้งหนี้ (จ่ายจริง)
+}
+
+enum ExpenseStatus {
+  committed // จองงบ
+  paid      // จ่ายแล้ว
+}
+
+enum PaymentChannel {
+  transfer // เงินโอน
+  cash     // เงินสด
+  cheque   // เช็ค
+  credit   // บัตรเครดิต
+}
+
+enum BudgetProjectStatus {
+  pending     // รอเริ่ม
+  in_progress // กำลังทำ
+  done        // เสร็จแล้ว
+  delayed     // ล่าช้า
+}
+
+/// หมวดงบประมาณ (Hardware/Software/ค่าบริการ/ค่าเช่า/Project/PeopleWare)
+model BudgetCategory {
+  id        Int          @id @default(autoincrement())
+  code      String       @unique @db.VarChar(20)
+  nameTh    String       @map("name_th") @db.VarChar(100)
+  color     String       @default("#6b7280") @db.VarChar(20)
+  sortOrder Int          @default(0) @map("sort_order")
+  lines     BudgetLine[]
+  expenses  Expense[]
+
+  @@map("budget_categories")
+}
+
+/// เอกสารแผนงบประมาณ 1 ฉบับต่อปีงบ (พ.ศ.)
+model BudgetPlan {
+  id              Int             @id @default(autoincrement())
+  fiscalYearBE    Int             @unique @map("fiscal_year_be")
+  status          BudgetDocStatus @default(draft)
+  approvedByEmail String?         @map("approved_by_email") @db.VarChar(120)
+  approvedAt      DateTime?       @map("approved_at")
+  note            String?
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+  lines           BudgetLine[]
+
+  @@map("budget_plans")
+}
+
+/// รายการงบ 1 แถว = หมวด + ชื่อ + ยอดราย 12 เดือน (m01=ม.ค. .. m12=ธ.ค.)
+model BudgetLine {
+  id         Int            @id @default(autoincrement())
+  planId     Int            @map("plan_id")
+  categoryId Int            @map("category_id")
+  name       String         @db.VarChar(200)
+  capex      BudgetCapex    @default(capex)
+  sortOrder  Int            @default(0) @map("sort_order")
+  m01        Decimal        @default(0) @db.Decimal(12, 2)
+  m02        Decimal        @default(0) @db.Decimal(12, 2)
+  m03        Decimal        @default(0) @db.Decimal(12, 2)
+  m04        Decimal        @default(0) @db.Decimal(12, 2)
+  m05        Decimal        @default(0) @db.Decimal(12, 2)
+  m06        Decimal        @default(0) @db.Decimal(12, 2)
+  m07        Decimal        @default(0) @db.Decimal(12, 2)
+  m08        Decimal        @default(0) @db.Decimal(12, 2)
+  m09        Decimal        @default(0) @db.Decimal(12, 2)
+  m10        Decimal        @default(0) @db.Decimal(12, 2)
+  m11        Decimal        @default(0) @db.Decimal(12, 2)
+  m12        Decimal        @default(0) @db.Decimal(12, 2)
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+  plan       BudgetPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  category   BudgetCategory @relation(fields: [categoryId], references: [id])
+
+  @@index([planId])
+  @@index([categoryId])
+  @@map("budget_lines")
+}
+
+/// รายการเบิกจ่าย (PO=จองงบ / ใบแจ้งหนี้=จ่ายจริง) — net = base + vat − wht
+model Expense {
+  id             Int            @id @default(autoincrement())
+  docNo          String         @unique @map("doc_no") @db.VarChar(30)
+  docType        ExpenseDocType @map("doc_type")
+  date           DateTime       @db.Date
+  title          String         @db.VarChar(200)
+  vendorId       Int?           @map("vendor_id")
+  vendorName     String?        @map("vendor_name") @db.VarChar(200)
+  categoryId     Int            @map("category_id")
+  baseAmount     Decimal        @map("base_amount") @db.Decimal(12, 2)
+  vatAmount      Decimal        @default(0) @map("vat_amount") @db.Decimal(12, 2)
+  whtAmount      Decimal        @default(0) @map("wht_amount") @db.Decimal(12, 2)
+  paymentChannel PaymentChannel @default(transfer) @map("payment_channel")
+  status         ExpenseStatus  @default(committed)
+  fiscalYearBE   Int            @map("fiscal_year_be")
+  assetId        Int?           @map("asset_id")
+  note           String?
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+  vendor         Vendor?        @relation(fields: [vendorId], references: [id])
+  category       BudgetCategory @relation(fields: [categoryId], references: [id])
+  asset          Asset?         @relation(fields: [assetId], references: [id])
+
+  @@index([fiscalYearBE])
+  @@index([categoryId])
+  @@index([status])
+  @@map("expenses")
+}
+
+/// โครงการ (Gantt) — งบ/ช่วงเวลา/ความคืบหน้า
+model BudgetProject {
+  id           Int                 @id @default(autoincrement())
+  name         String              @db.VarChar(200)
+  team         String?             @db.VarChar(120)
+  departmentId Int?                @map("department_id")
+  budget       Decimal             @default(0) @db.Decimal(12, 2)
+  startDate    DateTime            @map("start_date") @db.Date
+  endDate      DateTime            @map("end_date") @db.Date
+  progress     Int                 @default(0)
+  status       BudgetProjectStatus @default(pending)
+  fiscalYearBE Int                 @map("fiscal_year_be")
+  note         String?
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+  department   Department?         @relation(fields: [departmentId], references: [id])
+
+  @@index([fiscalYearBE])
+  @@map("budget_projects")
 }

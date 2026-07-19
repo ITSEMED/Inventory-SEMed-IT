@@ -1,0 +1,44 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Sparkles, CalendarClock } from "lucide-react";
+
+/** แถบต้อนรับบน dashboard — ชื่อผู้ใช้ + วันที่/เวลาแบบเรียลไทม์ (กัน hydration mismatch ด้วยการ render เวลาเฉพาะฝั่ง client) */
+export function WelcomeBar({ name }: { name: string | null }) {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const hour = now?.getHours() ?? 9;
+  const greet = hour < 12 ? "อรุณสวัสดิ์" : hour < 17 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนเย็น";
+  const dateStr = now ? now.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "—";
+  const timeStr = now ? now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "--:--:--";
+
+  return (
+    <div className="surface relative flex flex-wrap items-center justify-between gap-4 overflow-hidden p-5">
+      {/* accent glow */}
+      <div className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-primary/15 blur-3xl" aria-hidden />
+      <div className="relative flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet-500/10 text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+          <Sparkles className="h-5 w-5" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{greet}</p>
+          <p className="truncate font-manrope text-lg font-bold tracking-tight text-foreground">
+            ยินดีต้อนรับ, <span className="text-gradient">คุณ{name || "ผู้ใช้งาน"}</span>
+          </p>
+        </div>
+      </div>
+      <div className="relative flex items-center gap-2.5 rounded-xl border border-border bg-background/40 px-3.5 py-2">
+        <CalendarClock className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <div className="text-right">
+          <p className="text-[11px] tracking-tight text-muted-foreground">{dateStr}</p>
+          <p className="font-manrope text-sm font-semibold tabular-nums tracking-tight text-foreground">{timeStr} น.</p>
+        </div>
+      </div>
+    </div>
+  );
+}

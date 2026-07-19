@@ -18,7 +18,9 @@ export type Capability =
   | "masterdata:manage"
   | "users:manage"
   | "backup:manage"
-  | "sessions:manage";
+  | "sessions:manage"
+  | "budget:write"
+  | "budget:approve";
 
 export const CAPABILITIES: { key: Capability; label: string; adminDefault?: boolean }[] = [
   { key: "asset:write", label: "จัดการอุปกรณ์ (เพิ่ม/แก้/เบิก/คืน/สถานะ/รูป/เอกสาร)" },
@@ -34,6 +36,8 @@ export const CAPABILITIES: { key: Capability; label: string; adminDefault?: bool
   { key: "users:manage", label: "จัดการผู้ใช้และสิทธิ์", adminDefault: true },
   { key: "backup:manage", label: "สำรอง/กู้คืนฐานข้อมูล", adminDefault: true },
   { key: "sessions:manage", label: "จัดการเซสชันผู้ใช้", adminDefault: true },
+  { key: "budget:write", label: "จัดการงบประมาณ IT (วางแผน/เบิกจ่าย/โครงการ)" },
+  { key: "budget:approve", label: "อนุมัติเอกสารงบประมาณ", adminDefault: true },
 ];
 
 export const ALL_CAPS: Capability[] = CAPABILITIES.map((c) => c.key);

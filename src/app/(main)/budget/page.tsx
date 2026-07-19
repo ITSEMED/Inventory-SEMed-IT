@@ -1,0 +1,121 @@
+export const dynamic = "force-dynamic";
+
+import Link from "next/link";
+import { TopBar } from "@/components/layout/topbar";
+import { BudgetSubnav } from "@/components/budget/budget-subnav";
+import { Card } from "@/components/ui/card";
+import { Wallet, CircleCheck, TrendingUp, Clock, AlertTriangle } from "lucide-react";
+import { currentFiscalYearBE, formatCurrency } from "@/lib/utils";
+import { getBudgetSummary } from "@/lib/budget-aggregate";
+import { CumulativeLine, CategoryDonut } from "@/components/budget/budget-charts";
+
+const STATUS_LABEL: Record<string, string> = { draft: "ร่าง", submitted: "จัดทำ", reviewing: "ตรวจสอบ", approved: "อนุมัติแล้ว" };
+
+function StatTile({ label, value, sub, icon: Icon, tone }: { label: string; value: string; sub?: string; icon: typeof Wallet; tone: string }) {
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-[11px] text-muted-foreground">{label}</p>
+          <p className="mt-1 font-manrope text-2xl font-bold tabular-nums text-foreground">{value}</p>
+          {sub && <p className="mt-1 text-[11px] text-muted-foreground">{sub}</p>}
+        </div>
+        <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}><Icon className="h-4.5 w-4.5" /></span>
+      </div>
+    </Card>
+  );
+}
+
+export default async function BudgetDashboardPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
+  const { y } = await searchParams;
+  const year = Number(y) || currentFiscalYearBE();
+  const sum = await getBudgetSummary(year);
+
+  const remaining = sum.totals.plan - sum.totals.committed;
+  const usedPct = sum.totals.plan ? Math.round((sum.totals.committed / sum.totals.plan) * 100) : 0;
+  const paidPct = sum.totals.plan ? Math.round((sum.totals.paid / sum.totals.plan) * 100) : 0;
+  const overBudget = sum.categories.filter((c) => c.plan > 0 && c.committed > c.plan);
+  const monthData = sum.planByMonth.map((plan, i) => ({ plan, actual: sum.paidByMonth[i] }));
+  const donut = sum.categories.map((c) => ({ name: c.nameTh, value: c.plan, color: c.color }));
+
+  return (
+    <div className="flex flex-col">
+      <TopBar title="Dashboard งบประมาณ" subtitle={`ภาพรวมงบ IT · ปีงบ ${year} · บริษัท เซเมด จำกัด`} />
+      <div className="flex-1 space-y-4 p-6">
+        <BudgetSubnav year={year} />
+
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatTile label={`งบตามแผน (${STATUS_LABEL[sum.planStatus ?? "draft"]})`} value={formatCurrency(sum.totals.plan)} sub={`ปีงบ ${year}`} icon={Wallet} tone="bg-primary/10 text-primary" />
+          <StatTile label="จองแล้ว (Commitment)" value={formatCurrency(sum.totals.committed)} sub={`${usedPct}% ของงบ`} icon={CircleCheck} tone="bg-sky-500/10 text-sky-500" />
+          <StatTile label="จ่ายจริง" value={formatCurrency(sum.totals.paid)} sub={`${paidPct}% ของงบ`} icon={TrendingUp} tone="bg-emerald-500/10 text-emerald-500" />
+          <StatTile label="คงเหลือ" value={formatCurrency(remaining)} sub="หลังหักยอดจอง" icon={Clock} tone="bg-amber-500/10 text-amber-500" />
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+          <Card className="p-5">
+            <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">งบสะสม: แผน vs จ่ายจริง (รายเดือน)</h2>
+            <CumulativeLine data={monthData} />
+          </Card>
+          <Card className="p-5">
+            <h2 className="mb-1 font-manrope text-sm font-semibold text-foreground">สัดส่วนงบตามหมวด</h2>
+            <CategoryDonut data={donut} />
+            <div className="mt-3 space-y-1.5">
+              {sum.categories.filter((c) => c.plan > 0).map((c) => (
+                <div key={c.id} className="flex items-center justify-between text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.nameTh}</span>
+                  <span className="tabular-nums text-foreground">{formatCurrency(c.plan)}</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card className="overflow-hidden p-0">
+            <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">สรุปการใช้งบตามหมวด</h2>
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border text-[11px] text-muted-foreground">
+                <tr><th className="px-4 py-2 font-medium">หมวด</th><th className="px-4 py-2 text-right font-medium">งบ</th><th className="px-4 py-2 text-right font-medium">จองแล้ว</th><th className="px-4 py-2 text-right font-medium">จ่ายจริง</th><th className="px-4 py-2 text-right font-medium">คงเหลือ</th><th className="px-4 py-2 text-right font-medium">% ใช้</th></tr>
+              </thead>
+              <tbody>
+                {sum.categories.map((c) => {
+                  const rem = c.plan - c.committed; const p = c.plan ? Math.round((c.committed / c.plan) * 100) : 0;
+                  return (
+                    <tr key={c.id} className="border-b border-border/50 last:border-0">
+                      <td className="px-4 py-2"><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.nameTh}</span></td>
+                      <td className="px-4 py-2 text-right tabular-nums">{formatCurrency(c.plan)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">{formatCurrency(c.committed)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">{formatCurrency(c.paid)}</td>
+                      <td className={`px-4 py-2 text-right tabular-nums ${rem < 0 ? "text-red-500" : "text-foreground"}`}>{formatCurrency(rem)}</td>
+                      <td className={`px-4 py-2 text-right tabular-nums ${p > 100 ? "text-red-500" : "text-muted-foreground"}`}>{p}%</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
+          <Card className="p-5">
+            <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">การแจ้งเตือน</h2>
+            {overBudget.length === 0 ? (
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-3 text-xs text-emerald-600 dark:text-emerald-400">
+                <CircleCheck className="h-4 w-4" /> ทุกหมวดยังอยู่ในกรอบงบ
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {overBudget.map((c) => (
+                  <Link key={c.id} href={`/budget/expenses?y=${year}`} className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2.5 text-xs transition-colors hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden />
+                    <span>
+                      <span className="font-semibold text-foreground">หมวด {c.nameTh} จองเกินงบ</span>
+                      <span className="block text-muted-foreground">จอง {formatCurrency(c.committed)} / งบ {formatCurrency(c.plan)} ({Math.round((c.committed / c.plan) * 100)}%)</span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
