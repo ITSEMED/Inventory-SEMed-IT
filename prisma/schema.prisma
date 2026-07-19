@@ -57,6 +57,7 @@ enum RequestPriority {
 enum RequestStatus {
   new
   reviewing
+  on_hold    // รอข้อมูลจากผู้แจ้ง
   converted
   closed
 }
@@ -650,6 +651,15 @@ model TicketField {
   updatedAt   DateTime        @updatedAt @map("updated_at")
 
   @@map("ticket_fields")
+}
+
+/// ค่าตั้งค่าทั่วไปแบบ key-value (เช่น ข้อความหัว/ท้ายหน้าฟอร์ม+ติดตาม)
+model AppSetting {
+  key       String   @id @db.VarChar(60)
+  value     String?
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
 }
 
 model AppUser {

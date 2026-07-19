@@ -1,8 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { Cpu, ShieldCheck } from "lucide-react";
 import { ReportForm } from "./report-form";
+import { getAppSettings } from "@/lib/actions/app-settings";
 
 export const dynamic = "force-dynamic";
+
+const DEFAULTS = {
+  form_title: "บริษัท เซเมด จำกัด — แจ้งปัญหา IT",
+  form_subtitle: "แจ้งปัญหาอุปกรณ์ / ระบบคอมพิวเตอร์ ให้ฝ่าย IT ดำเนินการแก้ไข",
+  form_footer: "ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงฝ่าย IT",
+};
 
 export const metadata = {
   title: "แจ้งปัญหา IT — บริษัท เซเมด จำกัด",
@@ -10,11 +17,13 @@ export const metadata = {
 };
 
 export default async function ReportIssuePage() {
-  const [departments, sites, fields] = await Promise.all([
+  const [departments, sites, fields, texts] = await Promise.all([
     prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } }),
     prisma.site.findMany({ orderBy: { code: "asc" } }),
     prisma.ticketField.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
+    getAppSettings(["form_title", "form_subtitle", "form_footer"]),
   ]);
+  const t = { ...DEFAULTS, ...Object.fromEntries(Object.entries(texts).filter(([, v]) => v)) };
 
   const fieldDTO = fields.map((f) => ({
     key: f.key, label: f.label, type: f.type, placeholder: f.placeholder,
@@ -37,10 +46,8 @@ export default async function ReportIssuePage() {
             <Cpu className="relative z-10 h-8 w-8 text-primary" />
           </div>
           <div className="text-center">
-            <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">บริษัท เซเมด จำกัด — แจ้งปัญหา IT</h1>
-            <p className="mt-1 text-xs tracking-wide text-muted-foreground">
-              แจ้งปัญหาอุปกรณ์ / ระบบคอมพิวเตอร์ ให้ฝ่าย IT ดำเนินการแก้ไข
-            </p>
+            <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">{t.form_title}</h1>
+            <p className="mt-1 text-xs tracking-wide text-muted-foreground">{t.form_subtitle}</p>
           </div>
         </div>
 
@@ -58,7 +65,8 @@ export default async function ReportIssuePage() {
             <ShieldCheck className="h-3.5 w-3.5 text-primary/70" />
             บริษัท เซเมด จำกัด · IT Department
           </div>
-          <p>ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงฝ่าย IT</p>
+          <p>{t.form_footer}</p>
+          <a href="/track" className="mt-1 text-primary underline-offset-2 hover:underline">ติดตามสถานะด้วยเลขที่คำร้อง →</a>
         </div>
       </div>
     </div>

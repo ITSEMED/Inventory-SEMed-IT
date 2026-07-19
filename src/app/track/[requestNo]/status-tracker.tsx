@@ -27,10 +27,10 @@ interface Step {
   subtitle?: string;
 }
 
-function buildSteps(request: RequestWithRelations): Step[] {
+function buildSteps(request: RequestWithRelations, assignedToName: string | null): Step[] {
   const ticket = request.convertedTicket;
 
-  const step2Reached = request.status === "reviewing" || request.status === "converted" || request.status === "closed";
+  const step2Reached = request.status === "reviewing" || request.status === "on_hold" || request.status === "converted" || request.status === "closed";
   const step3Reached = !!ticket && (ticket.status === "open" || ticket.status === "in_progress" || ticket.status === "returned");
   const step4Reached = ticket?.status === "returned" || request.status === "closed";
 
@@ -48,7 +48,7 @@ function buildSteps(request: RequestWithRelations): Step[] {
       icon: Clock,
       reached: step2Reached,
       timestamp: step2Reached ? request.updatedAt : null,
-      subtitle: step2Reached ? "โดย: Admin" : "รอดำเนินการ",
+      subtitle: step2Reached ? (assignedToName ? `ผู้ดูแล: ${assignedToName}` : "รับเรื่องโดยฝ่าย IT") : "รอดำเนินการ",
     },
     {
       key: "in_progress",
@@ -67,11 +67,12 @@ function buildSteps(request: RequestWithRelations): Step[] {
   ];
 }
 
-export function StatusTracker({ request }: { request: RequestWithRelations }) {
+export function StatusTracker({ request, assignedToName }: { request: RequestWithRelations; assignedToName: string | null }) {
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
-  const steps = buildSteps(request);
+  const steps = buildSteps(request, assignedToName);
   const completed = steps[3].reached;
+  const reporter = [request.reporterName, request.reporterSurname].filter(Boolean).join(" ");
 
   function handleRefresh() {
     setRefreshing(true);
@@ -95,11 +96,19 @@ export function StatusTracker({ request }: { request: RequestWithRelations }) {
             รีเฟรชสถานะ
           </button>
         </div>
+        {/* ผู้แจ้ง */}
+        <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
+          <p className="text-[11px] text-muted-foreground">ผู้แจ้ง</p>
+          <p className="text-sm font-semibold text-foreground">{reporter || "-"}</p>
+          <p className="text-[11px] text-muted-foreground">{request.department ? `แผนก ${request.department.name}` : "ไม่ระบุแผนก"}{request.reporterPhone ? ` · ☎ ${request.reporterPhone}` : ""}</p>
+        </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span>สถานที่: {request.location}</span>
-          {request.department && <span>แผนก: {request.department.name}</span>}
           <span>แจ้งเมื่อ: {formatDate(request.createdAt)}</span>
         </div>
+        {request.status === "on_hold" && (
+          <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">⏸ กำลังรอข้อมูลเพิ่มเติมจากผู้แจ้ง — เจ้าหน้าที่อาจติดต่อกลับ</p>
+        )}
         <div className="flex flex-wrap gap-1.5">
           {request.problemTypes.map((pt) => (
             <span

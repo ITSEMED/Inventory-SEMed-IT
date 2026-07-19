@@ -12,22 +12,25 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { cn, formatDate } from "@/lib/utils";
-import { updateRequestStatus, setRequestPriority, assignRequest, setRequestResolution, convertRequestToTicket, deleteRequest } from "@/lib/actions/repair-requests";
+import { updateRequestStatus, setRequestPriority, assignRequest, setRequestResolution, convertRequestToTicket, deleteRequest, reopenRequest } from "@/lib/actions/repair-requests";
 import { searchAssetsAny } from "@/lib/actions/lookups";
-import { Phone, ChevronDown, ChevronUp, Settings2, Trash2, Wrench, Search, Paperclip } from "lucide-react";
+import { Phone, ChevronDown, ChevronUp, Settings2, Trash2, Wrench, Search, Paperclip, Clock, RotateCcw } from "lucide-react";
 import type { RequestPriority, RepairStatus } from "@prisma/client";
 
 type Extra = Record<string, { label: string; value: unknown }>;
 type Row = {
   id: number; requestNo: string; reporterName: string; reporterPhone: string | null; departmentName: string | null;
   location: string; problemTypes: string[]; description: string; priority: string; status: string;
-  incidentDate: string | null; createdAt: string; assignedToEmail: string | null; resolutionNote: string | null;
+  incidentDate: string | null; createdAt: string; dueDate: string; overdue: boolean; assignedToEmail: string | null; resolutionNote: string | null;
   extraData: Extra | null; attachments: (string | null)[]; convertedTicket: { ticketNo: string; status: RepairStatus } | null;
 };
 type Staff = { email: string | null; fullName: string | null };
 
+const PAGE_SIZE = 25;
+
 const STATUS_META: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
   new: { label: "ใหม่", variant: "spare" }, reviewing: { label: "กำลังตรวจสอบ", variant: "repair" },
+  on_hold: { label: "รอข้อมูลผู้แจ้ง", variant: "lost" },
   converted: { label: "แปลงเป็นใบซ่อม", variant: "active" }, closed: { label: "ปิดแล้ว", variant: "retired" },
 };
 const PRIORITY_META: Record<string, { label: string; className: string }> = {
@@ -38,34 +41,66 @@ const PRIORITY_META: Record<string, { label: string; className: string }> = {
 const REPAIR_STATUS: Record<string, string> = { open: "เปิดใบงาน", in_progress: "กำลังซ่อม", returned: "รับคืนแล้ว", cancelled: "ยกเลิก" };
 const FILTERS = [
   { value: "all", label: "ทั้งหมด" }, { value: "new", label: "ใหม่" }, { value: "reviewing", label: "กำลังตรวจสอบ" },
-  { value: "converted", label: "แปลงแล้ว" }, { value: "closed", label: "ปิดแล้ว" },
+  { value: "on_hold", label: "รอข้อมูล" }, { value: "converted", label: "แปลงแล้ว" }, { value: "closed", label: "ปิดแล้ว" },
 ] as const;
+
+function fmtDue(iso: string) {
+  const d = new Date(iso);
+  return d.toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
 
 export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Staff[] }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["value"]>("all");
+  const [search, setSearch] = useState("");
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [manage, setManage] = useState<Row | null>(null);
 
-  const filtered = useMemo(() => (filter === "all" ? requests : requests.filter((r) => r.status === filter)), [requests, filter]);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return requests.filter((r) => {
+      if (filter !== "all" && r.status !== filter) return false;
+      if (overdueOnly && !r.overdue) return false;
+      if (q && ![r.requestNo, r.reporterName, r.departmentName, r.location, r.description].filter(Boolean).join(" ").toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [requests, filter, search, overdueOnly]);
+
   const counts = useMemo(() => {
-    const c: Record<string, number> = { all: requests.length, new: 0, reviewing: 0, converted: 0, closed: 0 };
+    const c: Record<string, number> = { all: requests.length, new: 0, reviewing: 0, on_hold: 0, converted: 0, closed: 0 };
     for (const r of requests) c[r.status] = (c[r.status] ?? 0) + 1;
     return c;
   }, [requests]);
+  const overdueCount = useMemo(() => requests.filter((r) => r.overdue).length, [requests]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const curPage = Math.min(page, totalPages);
+  const paged = filtered.slice((curPage - 1) * PAGE_SIZE, curPage * PAGE_SIZE);
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="ค้นหา: เลขคำร้อง / ชื่อ / แผนก / รายละเอียด…" aria-label="ค้นหาคำร้อง" className="w-full pl-8 sm:w-72" />
+        </div>
+        <button onClick={() => { setOverdueOnly((v) => !v); setPage(1); }} className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", overdueOnly ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400" : "border-border text-muted-foreground hover:text-foreground")}>
+          <Clock className="h-3.5 w-3.5" /> เกินกำหนด ({overdueCount})
+        </button>
+      </div>
+
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
-          <button key={f.value} onClick={() => setFilter(f.value)} className={cn("rounded-xl border px-3.5 py-1.5 text-xs font-medium tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", filter === f.value ? "neb-pill-active" : "neb-pill")}>
+          <button key={f.value} onClick={() => { setFilter(f.value); setPage(1); }} className={cn("rounded-xl border px-3.5 py-1.5 text-xs font-medium tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", filter === f.value ? "neb-pill-active" : "neb-pill")}>
             {f.label} <span className="ml-1 opacity-70">({counts[f.value] ?? 0})</span>
           </button>
         ))}
       </div>
 
       <div className="space-y-3">
-        {filtered.length === 0 && <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการ</Card>}
-        {filtered.map((r) => {
+        {paged.length === 0 && <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการ</Card>}
+        {paged.map((r) => {
           const expanded = expandedId === r.id;
           const sm = STATUS_META[r.status] ?? STATUS_META.new;
           const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
@@ -80,6 +115,9 @@ export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Sta
                     <Badge className={pm.className}>{pm.label}</Badge>
                     {r.problemTypes.map((pt) => <Badge key={pt} variant="secondary">{pt}</Badge>)}
                     {r.convertedTicket && <Badge variant="active">ใบซ่อม {r.convertedTicket.ticketNo} · {REPAIR_STATUS[r.convertedTicket.status] ?? r.convertedTicket.status}</Badge>}
+                    {r.overdue
+                      ? <Badge className="border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"><Clock className="mr-1 inline h-3 w-3" />เกินกำหนด</Badge>
+                      : (r.status === "new" || r.status === "reviewing" || r.status === "on_hold") && <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground"><Clock className="h-3 w-3" />ครบกำหนด {fmtDue(r.dueDate)}</span>}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                     <span className="font-medium text-foreground">{r.reporterName}</span>
@@ -124,6 +162,14 @@ export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Sta
         })}
       </div>
 
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2 pt-1 text-xs">
+          <Button variant="outline" size="sm" disabled={curPage <= 1} onClick={() => setPage(curPage - 1)}>ก่อนหน้า</Button>
+          <span className="tabular-nums text-muted-foreground">หน้า {curPage} / {totalPages} · {filtered.length} รายการ</span>
+          <Button variant="outline" size="sm" disabled={curPage >= totalPages} onClick={() => setPage(curPage + 1)}>ถัดไป</Button>
+        </div>
+      )}
+
       {manage && <ManageDialog request={manage} staff={staff} onClose={() => setManage(null)} />}
     </div>
   );
@@ -163,10 +209,14 @@ function ManageDialog({ request, staff, onClose }: { request: Row; staff: Staff[
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label="สถานะ">
-              <Select defaultValue={request.status} disabled={request.status === "converted"} onChange={(e) => run(() => updateRequestStatus(request.id, e.target.value as "new" | "reviewing" | "closed"))}>
-                <option value="new">ใหม่</option><option value="reviewing">กำลังตรวจสอบ</option><option value="closed">ปิดแล้ว</option>
-                {request.status === "converted" && <option value="converted">แปลงเป็นใบซ่อมแล้ว</option>}
-              </Select>
+              {request.status === "closed" ? (
+                <Button variant="outline" size="sm" className="w-full" loading={pending} onClick={() => run(() => reopenRequest(request.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
+              ) : (
+                <Select defaultValue={request.status} disabled={request.status === "converted"} onChange={(e) => run(() => updateRequestStatus(request.id, e.target.value as "new" | "reviewing" | "on_hold" | "closed"))}>
+                  <option value="new">ใหม่</option><option value="reviewing">กำลังตรวจสอบ</option><option value="on_hold">รอข้อมูลผู้แจ้ง</option><option value="closed">ปิดแล้ว</option>
+                  {request.status === "converted" && <option value="converted">แปลงเป็นใบซ่อมแล้ว</option>}
+                </Select>
+              )}
             </Field>
             <Field label="ความเร่งด่วน">
               <Select defaultValue={request.priority} onChange={(e) => run(() => setRequestPriority(request.id, e.target.value as RequestPriority))}>

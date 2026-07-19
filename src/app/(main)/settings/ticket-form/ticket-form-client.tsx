@@ -12,13 +12,14 @@ import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { upsertTicketField, deleteTicketField, setTicketFieldActive, reorderTicketFields } from "@/lib/actions/ticket-fields";
+import { setAppSettings } from "@/lib/actions/app-settings";
 import type { TicketFieldType } from "@prisma/client";
 
 type Row = { id: number; key: string; label: string; type: TicketFieldType; placeholder: string | null; options: string[]; source: string | null; mapsTo: string | null; required: boolean; active: boolean; system: boolean };
 
 const TYPE_LABEL: Record<TicketFieldType, string> = { text: "ข้อความสั้น", textarea: "ข้อความยาว", tel: "เบอร์โทร", select: "ดรอปดาวน์", checkbox: "เลือกหลายข้อ", radio: "เลือกข้อเดียว", date: "วันที่" };
 
-export function TicketFormClient({ publicUrl, fields }: { publicUrl: string; fields: Row[] }) {
+export function TicketFormClient({ publicUrl, fields, texts }: { publicUrl: string; fields: Row[]; texts: Record<string, string> }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(fields);
   const [edit, setEdit] = useState<Row | "new" | null>(null);
@@ -58,6 +59,8 @@ export function TicketFormClient({ publicUrl, fields }: { publicUrl: string; fie
           <a href={publicUrl || "#"} target="_blank" rel="noopener noreferrer" className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", !publicUrl && "pointer-events-none opacity-50")}><ExternalLink className="h-3.5 w-3.5" /> เปิดฟอร์ม</a>
         </div>
       </Card>
+
+      <TextsCard texts={texts} />
 
       <div className="flex items-center justify-between">
         <p className="text-xs text-muted-foreground">{rows.length} หัวข้อ · ลากลำดับด้วยปุ่มลูกศร · ฟิลด์ระบบ <Lock className="inline h-3 w-3" /> ลบไม่ได้แต่ปิดได้</p>
@@ -105,6 +108,50 @@ export function TicketFormClient({ publicUrl, fields }: { publicUrl: string; fie
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+const TEXT_META: { key: string; label: string; area?: boolean }[] = [
+  { key: "form_title", label: "ฟอร์ม — หัวข้อ" },
+  { key: "form_subtitle", label: "ฟอร์ม — คำอธิบาย", area: true },
+  { key: "form_footer", label: "ฟอร์ม — ข้อความท้าย", area: true },
+  { key: "track_title", label: "ติดตาม — หัวข้อ" },
+  { key: "track_subtitle", label: "ติดตาม — คำอธิบาย", area: true },
+  { key: "track_footer", label: "ติดตาม — ข้อความท้าย", area: true },
+];
+
+function TextsCard({ texts }: { texts: Record<string, string> }) {
+  const router = useRouter();
+  const [vals, setVals] = useState<Record<string, string>>(texts);
+  const [saving, setSaving] = useState(false);
+  const dirty = TEXT_META.some((m) => (vals[m.key] ?? "") !== (texts[m.key] ?? ""));
+
+  async function save() {
+    setSaving(true);
+    const res = await setAppSettings(vals);
+    setSaving(false);
+    if (res.ok) { toast.success("บันทึกข้อความแล้ว"); router.refresh(); } else toast.error(res.error ?? "บันทึกไม่สำเร็จ");
+  }
+
+  return (
+    <Card className="p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <h2 className="font-manrope text-sm font-semibold text-foreground">ข้อความหน้าฟอร์ม & หน้าติดตาม</h2>
+          <p className="text-[11px] text-muted-foreground">หัวข้อ/คำอธิบาย/ข้อความท้าย ที่พนักงานเห็น (เว้นว่าง = ใช้ค่าเริ่มต้น)</p>
+        </div>
+        <Button size="sm" loading={saving} disabled={!dirty} onClick={save}>บันทึกข้อความ</Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {TEXT_META.map((m) => (
+          <Field key={m.key} label={m.label}>
+            {m.area
+              ? <textarea value={vals[m.key] ?? ""} onChange={(e) => setVals((p) => ({ ...p, [m.key]: e.target.value }))} rows={2} className="flex w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" />
+              : <Input value={vals[m.key] ?? ""} onChange={(e) => setVals((p) => ({ ...p, [m.key]: e.target.value }))} />}
+          </Field>
+        ))}
+      </div>
+    </Card>
   );
 }
 

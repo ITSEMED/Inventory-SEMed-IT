@@ -8,7 +8,7 @@ import type { RequestPriority } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
 
-type RequestStatusValue = "new" | "reviewing" | "converted" | "closed";
+type RequestStatusValue = "new" | "reviewing" | "on_hold" | "converted" | "closed";
 
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
   try {
@@ -27,6 +27,11 @@ export async function markRequestReviewing(id: number): Promise<ActionResult> {
 
 export async function closeRequest(id: number): Promise<ActionResult> {
   return updateRequestStatus(id, "closed");
+}
+
+/** เปิดเคสใหม่ (reopen) จากที่ปิดแล้ว → กลับมากำลังตรวจสอบ */
+export async function reopenRequest(id: number): Promise<ActionResult> {
+  return updateRequestStatus(id, "reviewing");
 }
 
 /** แปลงคำร้อง → ใบซ่อมจริง: เปิด RepairTicket บนอุปกรณ์ที่เลือก (asset→ส่งซ่อม) + ผูก + สถานะ converted */

@@ -2,10 +2,16 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
+import { getAppSettings } from "@/lib/actions/app-settings";
 import { TicketFormClient } from "./ticket-form-client";
 
+const TEXT_KEYS = ["form_title", "form_subtitle", "form_footer", "track_title", "track_subtitle", "track_footer"];
+
 export default async function TicketFormSettingsPage() {
-  const fields = await prisma.ticketField.findMany({ orderBy: { sortOrder: "asc" } });
+  const [fields, texts] = await Promise.all([
+    prisma.ticketField.findMany({ orderBy: { sortOrder: "asc" } }),
+    getAppSettings(TEXT_KEYS),
+  ]);
   const publicUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/report-issue`;
 
   return (
@@ -14,6 +20,7 @@ export default async function TicketFormSettingsPage() {
       <div className="flex-1 p-6">
         <TicketFormClient
           publicUrl={publicUrl}
+          texts={Object.fromEntries(TEXT_KEYS.map((k) => [k, texts[k] ?? ""]))}
           fields={fields.map((f) => ({
             id: f.id, key: f.key, label: f.label, type: f.type, placeholder: f.placeholder,
             options: f.options, source: f.source, mapsTo: f.mapsTo, required: f.required, active: f.active, system: f.system,

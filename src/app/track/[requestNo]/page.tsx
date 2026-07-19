@@ -1,8 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { Cpu, ShieldCheck, SearchX } from "lucide-react";
 import { StatusTracker } from "./status-tracker";
+import { getAppSettings } from "@/lib/actions/app-settings";
 
 export const dynamic = "force-dynamic";
+
+const DEFAULTS = {
+  track_title: "บริษัท เซเมด จำกัด — ติดตามสถานะแจ้งซ่อม",
+  track_subtitle: "ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยเลขที่คำร้อง",
+  track_footer: "ระบบนี้ไม่ต้องเข้าสู่ระบบ",
+};
 
 export const metadata = {
   title: "ติดตามสถานะแจ้งซ่อม — บริษัท เซเมด จำกัด",
@@ -16,10 +23,17 @@ export default async function TrackPage({
 }) {
   const { requestNo } = await params;
 
-  const request = await prisma.repairRequest.findUnique({
-    where: { requestNo },
-    include: { department: true, convertedTicket: true },
-  });
+  const [request, texts] = await Promise.all([
+    prisma.repairRequest.findUnique({ where: { requestNo }, include: { department: true, convertedTicket: true } }),
+    getAppSettings(["track_title", "track_subtitle", "track_footer"]),
+  ]);
+  const t = { ...DEFAULTS, ...Object.fromEntries(Object.entries(texts).filter(([, v]) => v)) };
+
+  // ชื่อเจ้าหน้าที่ที่รับผิดชอบ (จาก assignedToEmail → AppUser)
+  const assignee = request?.assignedToEmail
+    ? await prisma.appUser.findUnique({ where: { email: request.assignedToEmail }, select: { fullName: true, firstName: true, lastName: true } })
+    : null;
+  const assignedToName = assignee ? ([assignee.firstName, assignee.lastName].filter(Boolean).join(" ").trim() || assignee.fullName || request!.assignedToEmail) : null;
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background grid-bg px-4 py-10">
@@ -37,12 +51,8 @@ export default async function TrackPage({
             <Cpu className="relative z-10 h-8 w-8 text-primary" />
           </div>
           <div className="text-center">
-            <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">
-              บริษัท เซเมด จำกัด — ติดตามสถานะแจ้งซ่อม
-            </h1>
-            <p className="mt-1 text-xs tracking-wide text-muted-foreground">
-              ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยเลขที่คำร้อง
-            </p>
+            <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">{t.track_title}</h1>
+            <p className="mt-1 text-xs tracking-wide text-muted-foreground">{t.track_subtitle}</p>
           </div>
         </div>
 
@@ -52,7 +62,7 @@ export default async function TrackPage({
           <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
 
           {request ? (
-            <StatusTracker request={request} />
+            <StatusTracker request={request} assignedToName={assignedToName} />
           ) : (
             <div className="flex flex-col items-center gap-4 py-10 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-destructive/25 bg-destructive/10">
@@ -75,7 +85,7 @@ export default async function TrackPage({
             <ShieldCheck className="h-3.5 w-3.5 text-primary/70" />
             บริษัท เซเมด จำกัด · IT Department
           </div>
-          <p>ระบบนี้ไม่ต้องเข้าสู่ระบบ</p>
+          <p>{t.track_footer}</p>
         </div>
       </div>
     </div>
