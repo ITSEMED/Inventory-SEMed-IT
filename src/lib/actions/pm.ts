@@ -231,8 +231,23 @@ export async function createPmBatch(input: {
     if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
 
     const due = new Date(input.scheduledDate);
+    const noteVal = input.notes?.trim() || null;
+    // คำนวณเลขลำดับนอก transaction เพื่อให้ tx สั้น (กัน interactive-tx timeout เมื่อเลือกหลายเครื่อง)
+    const batchNo = batchNoOf((await maxBatchSeq()) + 1);
+    const pmSeqBase = await maxPmSeq();
+    const taskData = input.assets.map((a, i) => ({
+      pmNo: pmNoOf(pmSeqBase + i + 1),
+      deviceType: input.deviceType,
+      deviceName: a.deviceName.trim() || `Asset #${a.assetId}`,
+      location: a.location?.trim() || null,
+      assignedToId: input.assignedToId,
+      dueDate: due,
+      notes: noteVal,
+      assetId: a.assetId,
+    }));
+
+    // bulk insert (createMany) แทนการวน create ทีละเครื่อง — เร็วขึ้นมาก
     await prisma.$transaction(async (tx) => {
-      const batchNo = batchNoOf((await maxBatchSeq()) + 1);
       const batch = await tx.pmBatch.create({
         data: {
           batchNo,
@@ -242,28 +257,16 @@ export async function createPmBatch(input: {
           assignedToId: input.assignedToId,
           scheduledDate: due,
           fiscalYear: input.fiscalYear,
-          notes: input.notes?.trim() || null,
+          notes: noteVal,
         },
       });
-      let seq = await maxPmSeq();
-      for (const a of input.assets) {
-        seq += 1;
-        await tx.pmSchedule.create({
-          data: {
-            pmNo: pmNoOf(seq),
-            batchId: batch.id,
-            deviceType: input.deviceType,
-            deviceName: a.deviceName.trim() || `Asset #${a.assetId}`,
-            location: a.location?.trim() || null,
-            assignedToId: input.assignedToId,
-            dueDate: due,
-            notes: input.notes?.trim() || null,
-            assetId: a.assetId,
-            checklistItems: { create: input.checklistLabels.map((label, i) => ({ label, sortOrder: i })) },
-          },
-        });
-      }
-    });
+      await tx.pmSchedule.createMany({ data: taskData.map((t) => ({ ...t, batchId: batch.id })) });
+      const created = await tx.pmSchedule.findMany({ where: { batchId: batch.id }, select: { id: true } });
+      const checklist = created.flatMap((t) =>
+        input.checklistLabels.map((label, i) => ({ scheduleId: t.id, label, sortOrder: i }))
+      );
+      if (checklist.length) await tx.pmChecklistItem.createMany({ data: checklist });
+    }, { timeout: 20000 });
 
     revalidatePath("/pm");
     return { success: true, created: input.assets.length };
