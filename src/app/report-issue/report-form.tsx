@@ -5,6 +5,7 @@ import type { Department, Site, TicketFieldType } from "@prisma/client";
 import { AlertCircle, CheckCircle2, Loader2, Copy, Check, ImagePlus, X, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
 
 type FieldDTO = {
   key: string; label: string; type: TicketFieldType; placeholder: string | null;
@@ -15,6 +16,12 @@ interface ReportFormProps { departments: Department[]; sites: Site[]; fields: Fi
 const OTHER = "__OTHER__";
 const PRIORITY_LABEL: Record<string, string> = { low: "ต่ำ (Low)", medium: "ปานกลาง (Medium)", high: "สูง (High)" };
 const MAX_FILES = 3;
+
+/** "วันที่เริ่มมีปัญหา" ย้อนหลังได้อย่างเดียว — เลือกวันอนาคตไม่ได้ */
+function todayISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 export function ReportForm({ departments, sites, fields }: ReportFormProps) {
   const [values, setValues] = useState<Record<string, string | string[]>>({});
@@ -151,9 +158,19 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
 
       {fields.map((f) => (
         <FieldWrap key={f.key} id={`f-${f.key}`} label={f.label} required={f.required} error={errors[f.key]}>
-          {(f.type === "text" || f.type === "tel" || f.type === "date") && (
-            <input id={`f-${f.key}`} type={f.type === "tel" ? "tel" : f.type === "date" ? "date" : "text"} inputMode={f.type === "tel" ? "tel" : undefined}
+          {(f.type === "text" || f.type === "tel") && (
+            <input id={`f-${f.key}`} type={f.type === "tel" ? "tel" : "text"} inputMode={f.type === "tel" ? "tel" : undefined}
               value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} placeholder={f.placeholder ?? ""} className={inputClass(!!errors[f.key])} />
+          )}
+          {f.type === "date" && (
+            <DatePicker
+              id={`f-${f.key}`}
+              value={getStr(f.key)}
+              onChange={(v) => setStr(f.key, v)}
+              max={todayISO()}
+              placeholder={f.placeholder || "เลือกวันที่"}
+              className={cn("h-auto py-3 text-base", errors[f.key] && "border-destructive/60")}
+            />
           )}
           {f.type === "textarea" && (
             <textarea id={`f-${f.key}`} value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} placeholder={f.placeholder ?? ""} rows={4} className={inputClass(!!errors[f.key])} />
