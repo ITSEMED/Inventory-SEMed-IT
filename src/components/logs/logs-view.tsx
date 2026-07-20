@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { formatDateTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import {
   Plus, Pencil, Trash2, Eye, Package, Wrench, User, Boxes, Building2, MapPin,
-  AppWindow, Store, ArrowLeftRight, FileText, Filter, X, CalendarDays,
+  AppWindow, Store, ArrowLeftRight, FileText, Filter, X, CalendarDays, Download, History,
 } from "lucide-react";
 
 export type LogRow = {
@@ -69,7 +70,10 @@ function localDay(iso: string): string {
 
 type DatePreset = "all" | "today" | "7d" | "30d" | "custom";
 
-export function LogsView({ logs, nowMs }: { logs: LogRow[]; nowMs: number }) {
+const CSV_HEADER = ["วันเวลา", "การกระทำ", "หมวด", "อ้างอิง", "รายละเอียด", "ผู้ใช้"];
+
+export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowMs: number; monthsBack?: number }) {
+  const router = useRouter();
   const [action, setAction] = useState<string>("all");
   const [entity, setEntity] = useState<string>("all");
   const [preset, setPreset] = useState<DatePreset>("all");
@@ -109,6 +113,22 @@ export function LogsView({ logs, nowMs }: { logs: LogRow[]; nowMs: number }) {
 
   const hasFilter = action !== "all" || entity !== "all" || preset !== "all";
   const clearAll = () => { setAction("all"); setEntity("all"); setPreset("all"); setFrom(""); setTo(""); };
+
+  // ส่งออก CSV ของรายการที่กรองอยู่ (สำหรับสรุปให้ผู้บริหาร) — BOM ให้ Excel อ่านไทยได้
+  const exportCsv = () => {
+    const esc = (v: string) => `"${(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [CSV_HEADER.map(esc).join(",")];
+    for (const r of filtered) {
+      lines.push([formatDateTime(r.createdAt), ACTION[r.action]?.label ?? r.action, entityMeta(r.entity).label, r.entityRef ?? "", r.summary ?? "", r.byEmail ?? "ระบบ"].map(esc).join(","));
+    }
+    const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `audit-log-${monthsBack}m-${localDay(new Date(nowMs).toISOString())}.csv`;
+    a.click(); URL.revokeObjectURL(url);
+  };
+
+  const WINDOWS = [1, 3, 6, 12, 24];
 
   const presets: { key: DatePreset; label: string }[] = [
     { key: "all", label: "ทั้งหมด" },
@@ -207,6 +227,22 @@ export function LogsView({ logs, nowMs }: { logs: LogRow[]; nowMs: number }) {
             </div>
           </div>
 
+          {/* ช่วงข้อมูลย้อนหลัง (โหลดจาก server — สำหรับสรุปเดือน/ปี) */}
+          <div className="flex flex-col gap-1.5">
+            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground"><History className="h-3.5 w-3.5" /> โหลดย้อนหลัง</span>
+            <div className="flex items-center gap-1.5">
+              {WINDOWS.map((m) => (
+                <button
+                  key={m}
+                  onClick={() => router.push(`/logs?months=${m}`)}
+                  className={cn("rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all", monthsBack === m ? "neb-pill-active" : "neb-pill")}
+                >
+                  {m < 12 ? `${m} ด.` : `${m / 12} ปี`}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* การกระทำ */}
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-medium text-muted-foreground">การกระทำ</span>
@@ -237,6 +273,9 @@ export function LogsView({ logs, nowMs }: { logs: LogRow[]; nowMs: number }) {
                 <X className="h-3 w-3" /> ล้างตัวกรอง
               </button>
             )}
+            <button onClick={exportCsv} disabled={filtered.length === 0} className="neb-toolbar-btn flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] transition-all disabled:opacity-50">
+              <Download className="h-3 w-3" /> CSV
+            </button>
           </div>
         </div>
       </div>

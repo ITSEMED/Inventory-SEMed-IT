@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
+import { purgeMedia } from "@/lib/storage-cleanup";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -39,6 +40,7 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
     if (fromUser && toUser) {
       return { ok: false, error: "ทั้งสองโปรไฟล์มีบัญชีผู้ใช้ผูกอยู่ — โปรดยกเลิกการผูกบัญชีหนึ่งก่อนรวม" };
     }
+    const fromEmp = await prisma.employee.findUnique({ where: { id: input.fromId }, select: { photoPath: true } });
     await prisma.$transaction([
       // ย้ายบัญชีผู้ใช้ที่ผูกกับ from → to ก่อนลบ employee (ไม่งั้น FK ON DELETE SET NULL จะทำให้ user กำพร้า)
       prisma.appUser.updateMany({ where: { employeeId: input.fromId }, data: { employeeId: input.toId } }),
@@ -54,6 +56,11 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
       prisma.pmSchedule.updateMany({ where: { assignedToId: input.fromId }, data: { assignedToId: input.toId } }),
       prisma.employee.delete({ where: { id: input.fromId } }),
     ]);
+    // ลบรูปของโปรไฟล์ที่ถูกรวม (from) ถ้าไม่ถูกใช้ร่วมกับบัญชีผู้ใช้ (กันไฟล์กำพร้า)
+    if (fromEmp?.photoPath) {
+      const shared = await prisma.appUser.count({ where: { photoPath: fromEmp.photoPath } });
+      if (shared === 0) await purgeMedia([fromEmp.photoPath]);
+    }
     await logAudit({ entity: "employee", entityId: input.toId, action: "update", byEmail: op.email, summary: "รวมพนักงานซ้ำ" });
     revalidatePath("/settings");
     return { ok: true };

@@ -31,9 +31,9 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
   return (
     <div className="no-print flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card/50 p-3">
       <span className="mr-1 text-xs font-medium text-muted-foreground">ช่วงเวลา</span>
-      {(["today", "week", "month", "year"] as const).map((p) => (
+      {(["today", "week", "month", "quarter", "year", "fiscal"] as const).map((p) => (
         <button key={p} onClick={() => go(p)}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${period === p ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-card/50 text-muted-foreground hover:text-foreground"}`}>
+          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${period === p ? "neb-pill-active" : "neb-pill"}`}>
           {PERIOD_LABEL[p]}
         </button>
       ))}

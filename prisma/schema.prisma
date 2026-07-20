@@ -528,7 +528,8 @@ model RepairTicket {
   receivedBy     String?      @map("received_by") @db.VarChar(100) // ชื่อผู้รับคืนอุปกรณ์
   createdByEmail String?      @map("created_by_email") @db.VarChar(120)
   technicianName String?      @map("technician_name") @db.VarChar(100)
-  technicianSignature String? @map("technician_signature") // base64 PNG data URL
+  technicianSignature String? @map("technician_signature") // (เลิกใช้) base64 PNG เดิม — ย้ายไป signaturePath แล้ว
+  signaturePath  String?      @map("signature_path") // path ลายเซ็นใน Supabase Storage (แทน base64 ใน DB)
   deletedAt      DateTime?    @map("deleted_at")  // soft-delete
   createdAt      DateTime     @default(now()) @map("created_at")
   updatedAt      DateTime     @updatedAt @map("updated_at")
@@ -610,6 +611,7 @@ model RepairRequest {
   rating           Int?
   ratingComment    String?         @map("rating_comment")
   ratedAt          DateTime?       @map("rated_at")
+  closedAt         DateTime?       @map("closed_at")          // เวลาปิดงาน (closed/converted) — สำหรับ KPI เวลาแก้/ปิดต่อเดือน
   createdAt        DateTime        @default(now()) @map("created_at")
   updatedAt        DateTime        @updatedAt @map("updated_at")
 
@@ -618,6 +620,7 @@ model RepairRequest {
 
   @@index([status])
   @@index([createdAt])
+  @@index([closedAt])
   @@index([ipAddress])
   @@map("repair_requests")
 }

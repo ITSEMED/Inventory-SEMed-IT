@@ -27,6 +27,7 @@ export default async function RepairRequestsReportPage() {
     priority: r.priority,
     status: r.status,
     createdAt: r.createdAt.toISOString(),
+    closedAt: r.closedAt ? r.closedAt.toISOString() : null,
   }));
 
   const departmentOptions = departments.map((d) => ({ id: d.id, name: d.name }));

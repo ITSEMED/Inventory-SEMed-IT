@@ -24,6 +24,7 @@ export interface RepairRequestRow {
   priority: string;
   status: string;
   createdAt: string; // ISO
+  closedAt: string | null; // ISO — เวลาปิดงาน (closed/converted)
 }
 
 interface Props {
@@ -112,15 +113,32 @@ export function RepairRequestsReport({ requests, departments }: Props) {
     return s;
   }, [filtered]);
 
-  const trendData = useMemo(() => {
-    const map = new Map<string, number>();
+  // เวลาแก้เฉลี่ย (วัน) จากคำร้องที่ปิดแล้ว (closedAt − createdAt)
+  const resolution = useMemo(() => {
+    const durs: number[] = [];
     for (const r of filtered) {
-      const key = groupKey(new Date(r.createdAt), groupBy);
-      map.set(key, (map.get(key) ?? 0) + 1);
+      if (!r.closedAt) continue;
+      const d = (new Date(r.closedAt).getTime() - new Date(r.createdAt).getTime()) / 86400000;
+      if (d >= 0) durs.push(d);
+    }
+    if (durs.length === 0) return { avg: null as number | null, count: 0 };
+    return { avg: durs.reduce((a, b) => a + b, 0) / durs.length, count: durs.length };
+  }, [filtered]);
+
+  // แนวโน้ม: เปิด (createdAt) vs ปิด (closedAt) ต่อช่วงเวลา
+  const trendData = useMemo(() => {
+    const map = new Map<string, { opened: number; closed: number }>();
+    const bump = (key: string, f: "opened" | "closed") => {
+      const cur = map.get(key) ?? { opened: 0, closed: 0 };
+      cur[f]++; map.set(key, cur);
+    };
+    for (const r of filtered) {
+      bump(groupKey(new Date(r.createdAt), groupBy), "opened");
+      if (r.closedAt) bump(groupKey(new Date(r.closedAt), groupBy), "closed");
     }
     return Array.from(map.entries())
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([period, count]) => ({ period, count }));
+      .map(([period, v]) => ({ period, count: v.opened, closed: v.closed }));
   }, [filtered, groupBy]);
 
   const byDepartment = useMemo(() => {
@@ -276,19 +294,21 @@ export function RepairRequestsReport({ requests, departments }: Props) {
       </Card>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
         {[
-          { label: "ทั้งหมด", value: stats.total, color: "text-primary" },
-          { label: "ใหม่", value: stats.new, color: "text-sky-500" },
-          { label: "กำลังตรวจสอบ", value: stats.reviewing, color: "text-amber-500" },
-          { label: "แปลงแล้ว", value: stats.converted, color: "text-emerald-500" },
-          { label: "ปิดแล้ว", value: stats.closed, color: "text-muted-foreground" },
-          { label: "ความเร่งด่วนสูง", value: stats.high, color: "text-red-500" },
+          { label: "ทั้งหมด", value: String(stats.total), color: "text-primary" },
+          { label: "ใหม่", value: String(stats.new), color: "text-sky-500" },
+          { label: "กำลังตรวจสอบ", value: String(stats.reviewing), color: "text-amber-500" },
+          { label: "แปลงแล้ว", value: String(stats.converted), color: "text-emerald-500" },
+          { label: "ปิดแล้ว", value: String(stats.closed), color: "text-muted-foreground" },
+          { label: "ความเร่งด่วนสูง", value: String(stats.high), color: "text-red-500" },
+          { label: "เวลาแก้เฉลี่ย", value: resolution.avg == null ? "—" : `${resolution.avg.toFixed(1)} วัน`, color: "text-violet-500", sub: resolution.count > 0 ? `จาก ${resolution.count} คำร้อง` : undefined },
         ].map((s) => (
           <Card key={s.label}>
             <CardContent className="p-4">
               <p className="text-[11px] text-muted-foreground">{s.label}</p>
               <p className={cn("mt-1 text-2xl font-bold tabular-nums", s.color)}>{s.value}</p>
+              {"sub" in s && s.sub && <p className="text-[10px] text-muted-foreground/70">{s.sub}</p>}
             </CardContent>
           </Card>
         ))}
@@ -326,6 +346,10 @@ export function RepairRequestsReport({ requests, departments }: Props) {
                     <stop offset="0%" stopColor={CYAN} stopOpacity={0.98} />
                     <stop offset="100%" stopColor={CYAN} stopOpacity={0.35} />
                   </linearGradient>
+                  <linearGradient id="rrClosed" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={VIOLET} stopOpacity={0.95} />
+                    <stop offset="100%" stopColor={VIOLET} stopOpacity={0.32} />
+                  </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
                 <XAxis dataKey="period" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
@@ -334,7 +358,9 @@ export function RepairRequestsReport({ requests, departments }: Props) {
                   contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
                   cursor={{ fill: "hsl(var(--primary) / 0.06)" }}
                 />
-                <Bar dataKey="count" name="จำนวนคำร้อง" radius={[6, 6, 0, 0]} fill="url(#rrTrend)" />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar dataKey="count" name="เปิด" radius={[6, 6, 0, 0]} fill="url(#rrTrend)" />
+                <Bar dataKey="closed" name="ปิด" radius={[6, 6, 0, 0]} fill="url(#rrClosed)" />
               </BarChart>
             </ResponsiveContainer>
           )}

@@ -18,6 +18,7 @@
     "db:import": "tsx prisma/import-excel.ts",
     "db:import:dry": "tsx prisma/import-excel.ts --dry-run",
     "db:backfill": "tsx prisma/backfill.ts",
+    "db:backfill:signatures": "tsx prisma/backfill-signatures.ts",
     "db:backfill:dry": "tsx prisma/backfill.ts --all --dry-run",
     "db:storage": "tsx prisma/setup-storage.ts",
     "db:backup-bucket": "tsx prisma/setup-backup-bucket.ts",

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { Cpu, ShieldCheck } from "lucide-react";
+import { Cpu, ShieldCheck, Search, ArrowRight } from "lucide-react";
 import { ReportForm } from "./report-form";
 import { getAppSettings } from "@/lib/actions/app-settings";
 
@@ -49,6 +49,16 @@ export default async function ReportIssuePage() {
             <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">{t.form_title}</h1>
             <p className="mt-1 text-xs tracking-wide text-muted-foreground">{t.form_subtitle}</p>
           </div>
+
+          {/* ทางเข้าเช็คคำร้องเดิม — ให้คนที่ปิดหน้าไปแล้วกลับมาเช็คได้ */}
+          <a
+            href="/track"
+            className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-2 text-xs font-medium text-primary backdrop-blur-sm transition-all hover:border-primary/50 hover:bg-primary/[0.12] hover:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.6)]"
+          >
+            <Search className="h-3.5 w-3.5" />
+            มีเลขคำร้องอยู่แล้ว? ติดตามสถานะที่นี่
+            <ArrowRight className="h-3.5 w-3.5" />
+          </a>
         </div>
 
         {/* Form card */}

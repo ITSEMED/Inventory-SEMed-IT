@@ -225,7 +225,7 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
       include: { attachments: { select: { filePath: true } } },
     });
     if (!ticket) return { ok: false, error: "ไม่พบใบงานซ่อม" };
-    const paths = ticket.attachments.map((a) => a.filePath);
+    const paths = [...ticket.attachments.map((a) => a.filePath), ticket.signaturePath].filter((p): p is string => !!p);
     await prisma.$transaction(async (tx) => {
       await tx.assetMovement.deleteMany({ where: { documentNo: ticket.ticketNo } });
       const asset = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true } });
@@ -246,9 +246,9 @@ export async function deleteAssetRepairHistory(assetId: number): Promise<ActionR
   try {
     await requireCap("repair:write");
     const { email } = await getOperator();
-    const tickets = await prisma.repairTicket.findMany({ where: { assetId }, include: { attachments: { select: { filePath: true } } } });
+    const tickets = await prisma.repairTicket.findMany({ where: { assetId }, include: { attachments: { select: { filePath: true } } }, });
     if (tickets.length === 0) return { ok: true, deleted: 0 };
-    const paths = tickets.flatMap((t) => t.attachments.map((a) => a.filePath));
+    const paths = tickets.flatMap((t) => [...t.attachments.map((a) => a.filePath), t.signaturePath].filter((p): p is string => !!p));
     const nos = tickets.map((t) => t.ticketNo);
     await prisma.$transaction(async (tx) => {
       await tx.assetMovement.deleteMany({ where: { documentNo: { in: nos } } });

@@ -8,7 +8,11 @@ import { getOperator } from "@/lib/actions/_session";
 import { LogsView, type LogRow } from "@/components/logs/logs-view";
 import { Activity, Plus, Pencil, Trash2, Eye } from "lucide-react";
 
-export default async function LogsPage() {
+const WINDOW_CHOICES = [1, 3, 6, 12, 24] as const;
+
+export default async function LogsPage({ searchParams }: { searchParams: Promise<{ months?: string }> }) {
+  const sp = await searchParams;
+  const monthsBack = WINDOW_CHOICES.includes(Number(sp.months) as (typeof WINDOW_CHOICES)[number]) ? Number(sp.months) : 3;
   const op = await getOperator();
   if (op.role !== "admin") {
     return (
@@ -22,7 +26,13 @@ export default async function LogsPage() {
     );
   }
 
-  const logs = await prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 1000 });
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - monthsBack);
+  const logs = await prisma.auditLog.findMany({
+    where: { createdAt: { gte: cutoff } },
+    orderBy: { createdAt: "desc" },
+    take: 50000, // เพดานกันหลุด (แต่ดึงย้อนหลังตามช่วงที่เลือกได้ครบ)
+  });
   const rows: LogRow[] = logs.map((l) => ({
     id: l.id, entity: l.entity, entityId: l.entityId, entityRef: l.entityRef,
     action: l.action, summary: l.summary, byEmail: l.byEmail, createdAt: l.createdAt.toISOString(),
@@ -39,7 +49,7 @@ export default async function LogsPage() {
 
   return (
     <div className="flex flex-col">
-      <TopBar title="บันทึกการใช้งาน (Log)" subtitle={`ประวัติการกระทำทั้งหมดบนระบบ · ${rows.length} รายการล่าสุด`} />
+      <TopBar title="บันทึกการใช้งาน (Log)" subtitle={`ย้อนหลัง ${monthsBack} เดือน · ${rows.length.toLocaleString("th-TH")} รายการ`} />
       <div className="px-6 pt-4"><BackButton fallback="/settings" label="กลับหน้าตั้งค่า" /></div>
       <div className="flex-1 space-y-5 p-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -55,7 +65,7 @@ export default async function LogsPage() {
             </Card>
           ))}
         </div>
-        <LogsView logs={rows} nowMs={Date.now()} />
+        <LogsView logs={rows} nowMs={Date.now()} monthsBack={monthsBack} />
       </div>
     </div>
   );

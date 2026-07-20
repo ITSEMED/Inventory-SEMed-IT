@@ -23,6 +23,15 @@ export function resolveRange(sp: { period?: string; from?: string; to?: string }
     }
     case "year":
       from = new Date(now.getFullYear(), 0, 1); to = endOfDay(now); break;
+    case "quarter": {
+      const qStart = Math.floor(now.getMonth() / 3) * 3;
+      from = new Date(now.getFullYear(), qStart, 1); to = endOfDay(now); break;
+    }
+    case "fiscal": {
+      // ปีงบประมาณไทย: 1 ต.ค. – 30 ก.ย. (เริ่มเดือน index 9)
+      const fyStartYear = now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1;
+      from = new Date(fyStartYear, 9, 1); to = endOfDay(now); break;
+    }
     case "custom":
       from = sp.from ? startOfDay(new Date(sp.from)) : new Date(now.getFullYear(), now.getMonth(), 1);
       to = sp.to ? endOfDay(new Date(sp.to)) : endOfDay(now); break;
@@ -35,5 +44,5 @@ export function resolveRange(sp: { period?: string; from?: string; to?: string }
 }
 
 export const PERIOD_LABEL: Record<string, string> = {
-  today: "วันนี้", week: "สัปดาห์นี้", month: "เดือนนี้", year: "ปีนี้", custom: "กำหนดเอง",
+  today: "วันนี้", week: "สัปดาห์นี้", month: "เดือนนี้", quarter: "ไตรมาสนี้", year: "ปีนี้", fiscal: "ปีงบประมาณ", custom: "กำหนดเอง",
 };

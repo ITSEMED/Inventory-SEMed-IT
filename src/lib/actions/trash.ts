@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireStaff, requireAdmin } from "./_session";
 import { logAudit } from "./audit";
+import { purgeMedia } from "@/lib/storage-cleanup";
 
 type ActionResult = { ok: boolean; error?: string };
 export type TrashKind = "employee" | "department" | "software";
@@ -51,7 +52,15 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
 export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResult> {
   try {
     const { email } = await requireAdmin();
-    if (kind === "employee") await prisma.employee.delete({ where: { id } });
+    if (kind === "employee") {
+      // เก็บ path รูปก่อนลบ แล้วลบไฟล์ถ้าไม่ถูกใช้ร่วมกับบัญชีผู้ใช้ (กันไฟล์กำพร้า)
+      const emp = await prisma.employee.findUnique({ where: { id }, select: { photoPath: true } });
+      await prisma.employee.delete({ where: { id } });
+      if (emp?.photoPath) {
+        const shared = await prisma.appUser.count({ where: { photoPath: emp.photoPath } });
+        if (shared === 0) await purgeMedia([emp.photoPath]);
+      }
+    }
     else if (kind === "department") await prisma.department.delete({ where: { id } });
     else await prisma.softwareLicense.delete({ where: { id } });
     await logAudit({ entity: kind, entityId: id, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });

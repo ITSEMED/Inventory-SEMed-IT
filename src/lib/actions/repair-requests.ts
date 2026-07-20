@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { openRepair } from "./repairs";
+import { purgeMedia } from "@/lib/storage-cleanup";
 import type { RequestPriority } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
@@ -13,7 +14,15 @@ type RequestStatusValue = "new" | "reviewing" | "on_hold" | "converted" | "close
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
   try {
     await requireCap("repair:write");
-    await prisma.repairRequest.update({ where: { id }, data: { status } });
+    // บันทึกเวลาปิดงานเพื่อ KPI (เวลาแก้เฉลี่ย/ปิดต่อเดือน) · reopen → เคลียร์
+    const closedAt =
+      status === "closed" || status === "converted" ? new Date()
+      : status === "reviewing" || status === "new" ? null
+      : undefined; // on_hold → คงค่าเดิม
+    await prisma.repairRequest.update({
+      where: { id },
+      data: { status, ...(closedAt !== undefined ? { closedAt } : {}) },
+    });
     revalidatePath("/repairs/requests");
     return { success: true };
   } catch (e) {
@@ -51,7 +60,7 @@ export async function convertRequestToTicket(input: {
     const r = await openRepair({ assetId: input.assetId, type: input.type ?? "repair", symptom, expectedReturn: input.expectedReturn ?? null });
     if (!r.ok || !r.ticketNo) return { success: false, error: r.error ?? "เปิดใบซ่อมไม่สำเร็จ" };
     const ticket = await prisma.repairTicket.findFirst({ where: { ticketNo: r.ticketNo }, select: { id: true } });
-    await prisma.repairRequest.update({ where: { id: input.requestId }, data: { convertedTicketId: ticket?.id ?? undefined, status: "converted" } });
+    await prisma.repairRequest.update({ where: { id: input.requestId }, data: { convertedTicketId: ticket?.id ?? undefined, status: "converted", closedAt: new Date() } });
     revalidatePath("/repairs/requests");
     revalidatePath("/repairs");
     return { success: true, ticketNo: r.ticketNo };
@@ -88,7 +97,10 @@ export async function setRequestPriority(id: number, priority: RequestPriority):
 export async function deleteRequest(id: number): Promise<ActionResult> {
   try {
     await requireCap("repair:write");
+    // เก็บ path ไฟล์แนบก่อนลบ แล้วลบไฟล์ใน Storage ด้วย (กันไฟล์กำพร้า)
+    const req = await prisma.repairRequest.findUnique({ where: { id }, select: { attachments: true } });
     await prisma.repairRequest.delete({ where: { id } });
+    await purgeMedia(req?.attachments ?? []);
     revalidatePath("/repairs/requests");
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }
