@@ -210,7 +210,7 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
             </>
           )}
           {(f.type === "checkbox" || f.type === "radio") && (
-            <div className={cn("grid gap-2", f.type === "radio" ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+            <div id={`f-${f.key}`} className={cn("grid gap-2", f.type === "radio" ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
               {optionsFor(f).map((o) => {
                 const on = f.type === "checkbox" ? getArr(f.key).includes(o.value) : getStr(f.key) === o.value;
                 return (
@@ -232,6 +232,7 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
           onDragLeave={() => setDragOver(false)}
           onDrop={onDropFiles}
           onPaste={onPasteFiles}
+          id="f-attach"
           tabIndex={0}
           aria-label="ลากรูปมาวาง หรือวางจากคลิปบอร์ด (Ctrl+V)"
           className={cn(
@@ -299,8 +300,8 @@ function inputClass(hasError: boolean) {
 
 function FieldWrap({ id, label, required, error, children }: { id: string; label: string; required?: boolean; error?: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5" id={id}>
-      <label className="block text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</label>
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</label>
       {children}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>

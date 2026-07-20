@@ -227,12 +227,17 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         )}
       </div>
       <div className="mt-2 flex items-center gap-1 border-t border-border/70 pt-2">
-        {[{ l: "วันนี้", n: 0 }, { l: "พรุ่งนี้", n: 1 }, { l: "+7 วัน", n: 7 }].map((q) => (
-          <button key={q.n} type="button" onClick={() => pick(addDays(q.n))}
-            className="flex-1 rounded-lg border border-border/70 px-2 py-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-            {q.l}
-          </button>
-        ))}
+        {[{ l: "วันนี้", n: 0 }, { l: "พรุ่งนี้", n: 1 }, { l: "+7 วัน", n: 7 }].map((q) => {
+          const target = addDays(q.n);
+          // ปุ่มลัดต้องเคารพ min/max เหมือนตารางวัน — ห้ามเลือกวันนอกช่วงที่ผู้เรียกกำหนด
+          const isOutOfRange = (minDate && target < minDate) || (maxDate && target > maxDate);
+          return (
+            <button key={q.n} type="button" disabled={isOutOfRange} onClick={() => !isOutOfRange && pick(target)}
+              className="flex-1 rounded-lg border border-border/70 px-2 py-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-25">
+              {q.l}
+            </button>
+          );
+        })}
         {clearable && selected && (
           <button type="button" onClick={() => { onChange(""); setOpen(false); triggerRef.current?.focus(); }}
             className="rounded-lg border border-border/70 px-2 py-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40">
