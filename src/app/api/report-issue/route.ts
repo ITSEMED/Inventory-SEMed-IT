@@ -132,12 +132,11 @@ export async function POST(request: NextRequest) {
     }
 
     // แจ้งเตือน Discord (ไม่บล็อกการตอบกลับ ถ้าไม่ได้ตั้ง webhook ก็เงียบ)
-    // ลิงก์ติดตามใส่ไว้ให้เจ้าหน้าที่ส่งต่อทางไลน์ได้ทันทีเวลาผู้แจ้งทำรหัสหาย
+    // จงใจไม่ใส่รหัสติดตาม (trackToken) หรือลิงก์ติดตามในข้อความ Discord เพราะรหัสนี้เปิดให้เห็นชื่อ/เบอร์โทร/รายละเอียด/รูปของผู้แจ้ง
+    // การใส่ไว้ใน log ของแชทถาวรจะขยายวงคนที่ถือรหัสนี้โดยไม่จำเป็น — เจ้าหน้าที่ IT ให้คัดลอกลิงก์ติดตามจากปุ่มในหน้าแอดมิน (ที่ต้อง login) แทน
     const fullName = [body.reporterName, body.reporterSurname].filter(Boolean).join(" ").trim();
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ?? "";
-    const trackUrl = `${siteUrl}/track/${trackToken}`;
     postDiscord({
-      content: `🎫 **คำร้องแจ้งปัญหาใหม่** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}\n🔗 ${trackUrl}`,
+      content: `🎫 **คำร้องแจ้งปัญหาใหม่** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}`,
     }).catch(() => {});
 
     return NextResponse.json({ success: true, requestNo, trackToken });
