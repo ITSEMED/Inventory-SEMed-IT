@@ -35,7 +35,8 @@ yarn-error.log*
 next-env.d.ts
 
 # prisma
-prisma/migrations/
+# NB: prisma/migrations/ ต้องอยู่ใน git — เคย ignore ไว้ ทำให้ migrate deploy บน Vercel
+# เป็น no-op มาตลอด และประวัติ schema มีอยู่แค่บนเครื่อง dev เครื่องเดียว (กู้ระบบไม่ได้)
 prisma/_snapshots/
 
 # excel source file (too large for git)
