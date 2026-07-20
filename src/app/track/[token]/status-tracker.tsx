@@ -170,9 +170,9 @@ export function StatusTracker({ request, assignedToName }: { request: RequestWit
       </div>
 
       {/* Rating widget */}
-      {completed && (
+      {completed && request.trackToken && (
         <RatingWidget
-          requestNo={request.requestNo}
+          trackToken={request.trackToken}
           existingRating={request.rating}
           existingComment={request.ratingComment}
         />
@@ -182,11 +182,11 @@ export function StatusTracker({ request, assignedToName }: { request: RequestWit
 }
 
 function RatingWidget({
-  requestNo,
+  trackToken,
   existingRating,
   existingComment,
 }: {
-  requestNo: string;
+  trackToken: string;
   existingRating: number | null;
   existingComment: string | null;
 }) {
@@ -225,7 +225,7 @@ function RatingWidget({
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/track/${requestNo}/rate`, {
+      const res = await fetch(`/api/track/${trackToken}/rate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rating, comment: comment.trim() || undefined }),

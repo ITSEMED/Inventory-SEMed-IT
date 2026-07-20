@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { Cpu, ShieldCheck, SearchX } from "lucide-react";
 import { StatusTracker } from "./status-tracker";
 import { getAppSettings } from "@/lib/actions/app-settings";
@@ -20,12 +21,18 @@ export const metadata = {
 export default async function TrackPage({
   params,
 }: {
-  params: Promise<{ requestNo: string }>;
+  params: Promise<{ token: string }>;
 }) {
-  const { requestNo } = await params;
+  const { token } = await params;
+  const normalized = normalizeTrackToken(decodeURIComponent(token));
 
+  // ลิงก์เก่าที่เป็นเลขคำร้อง (RQ-20260721-0042) จะ normalize ไม่ได้ครบ 8 ตัว
+  // หรือได้ค่าที่ไม่ตรงกับ token ใด → ตกไปที่หน้า "ไม่พบคำร้อง" เอง
+  // ช่องโหว่ไล่เดาเลขจึงปิดโดยไม่ต้องเขียน logic ปฏิเสธแยก
   const [request, texts] = await Promise.all([
-    prisma.repairRequest.findUnique({ where: { requestNo }, include: { department: true, convertedTicket: true } }),
+    normalized.length === TRACK_TOKEN_LENGTH
+      ? prisma.repairRequest.findUnique({ where: { trackToken: normalized }, include: { department: true, convertedTicket: true } })
+      : Promise.resolve(null),
     getAppSettings(["track_title", "track_subtitle", "track_footer"]),
   ]);
   const t = { ...DEFAULTS, ...Object.fromEntries(Object.entries(texts).filter(([, v]) => v)) };
@@ -71,7 +78,7 @@ export default async function TrackPage({
                   กรุณาตรวจสอบเลขที่คำร้องอีกครั้ง
                 </p>
               </div>
-              <p className="font-mono text-xs text-muted-foreground">{requestNo}</p>
+              <p className="font-mono text-xs text-muted-foreground">{token}</p>
             </div>
           )}
         </div>
