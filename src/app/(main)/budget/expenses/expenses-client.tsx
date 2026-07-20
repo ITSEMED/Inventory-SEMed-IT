@@ -7,6 +7,7 @@ import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
@@ -194,7 +195,7 @@ function ExpenseDialog({ year, categories, vendors, row, onClose, onSaved }: { y
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="วันที่"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+            <Field label="วันที่"><DatePicker value={date} onChange={setDate} /></Field>
             <Field label="หมวด">
               <Select value={categoryId} onChange={(e) => setCategoryId(Number(e.target.value))}>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.nameTh}</option>)}

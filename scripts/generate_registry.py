@@ -100,7 +100,7 @@ def page_head(c, page, total):
         logo_top = chip_top + (chip_h-dh)/2
         c.drawImage(img, M+7, H-logo_top-dh, dw, dh, mask="auto")
     text(c, M + 92, 12, "ทะเบียนทรัพย์สินสารสนเทศ — รายเครื่อง", 14, FONTB, WHITE)
-    text(c, M + 92, 30, "IT Asset Registry (per device)  ·  บริษัท เซเมด จำกัด (SEMed)", 8.5, FONT, hx("CBEBD6"))
+    text(c, M + 92, 30, "IT Asset Registry (per device)  ·  โรงพยาบาลซีเมดลีฟวิ่งแคร์ (SEMed)", 8.5, FONT, hx("CBEBD6"))
     text(c, W - M, 13, f"เลขที่เอกสาร  FM-IT-18", 8.5, FONT, hx("DBF2E4"), "r")
     text(c, W - M, 27, f"รวม {len(DEV):,} รายการ  ·  หน้า {page} / {total}", 8.5, FONTB, WHITE, "r")
     # column header

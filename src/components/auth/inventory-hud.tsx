@@ -326,7 +326,7 @@ export default function InventoryHud({ zIndex = 40, reduced = false, children }:
         zIndex,
         overflow: "hidden",
         pointerEvents: "none",
-        fontFamily: "'IBM Plex Sans Thai', system-ui, sans-serif",
+        fontFamily: "var(--font-plex-thai), system-ui, sans-serif",
         background:
           "radial-gradient(ellipse 80% 70% at 50% 42%,#04130c 0%,#03100a 60%,#020a06 100%)",
       }}

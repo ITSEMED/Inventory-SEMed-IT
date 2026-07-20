@@ -7,6 +7,7 @@ import { Plus, Pencil, ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -159,8 +160,8 @@ export function SoftwareFormDialog({
             <div className="grid gap-1.5"><Label>ผู้ขาย (Vendor)</Label><Input value={f.vendorName ?? ""} onChange={(e) => set("vendorName", e.target.value)} /></div>
             <div className="grid gap-1.5"><Label>เบอร์ติดต่อ Vendor</Label><Input value={f.vendorContact ?? ""} onChange={(e) => set("vendorContact", e.target.value)} /></div>
 
-            <div className="grid gap-1.5"><Label>วันที่ซื้อ</Label><Input type="date" value={f.purchaseDate} onChange={(e) => set("purchaseDate", e.target.value)} /></div>
-            <div className="grid gap-1.5"><Label>วันหมดอายุ</Label><Input type="date" value={f.expiryDate} onChange={(e) => set("expiryDate", e.target.value)} /></div>
+            <div className="grid gap-1.5"><Label>วันที่ซื้อ</Label><DatePicker value={f.purchaseDate} onChange={(v) => set("purchaseDate", v)} /></div>
+            <div className="grid gap-1.5"><Label>วันหมดอายุ</Label><DatePicker value={f.expiryDate} onChange={(v) => set("expiryDate", v)} /></div>
             <div className="grid gap-1.5"><Label>ราคา (บาท)</Label><Input type="number" value={f.purchasePrice ?? ""} onChange={(e) => set("purchasePrice", e.target.value)} /></div>
             <div className="grid gap-1.5">
               <Label>แผนก</Label>

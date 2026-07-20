@@ -30,7 +30,7 @@ export default async function BudgetPlanningPage({ searchParams }: { searchParam
 
   return (
     <div className="flex flex-col">
-      <TopBar title="วางแผนงบประมาณ" subtitle={`งบประมาณ IT · ปีงบ ${year} · บริษัท เซเมด จำกัด`} />
+      <TopBar title="วางแผนงบประมาณ" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`} />
       <div className="flex-1 space-y-4 p-6">
         <BudgetSubnav year={year} />
         <PlanningClient

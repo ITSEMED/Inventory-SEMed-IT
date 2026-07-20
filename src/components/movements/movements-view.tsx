@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { formatDateTime } from "@/lib/utils";
 import { ArrowRightLeft, Boxes, Wrench, Pencil, Search } from "lucide-react";
@@ -80,9 +80,9 @@ export function MovementsView({ entries, hideTabs = false }: { entries: MovEntry
           {types.map((t) => <option key={t} value={t}>{t}</option>)}
         </Select>
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-36 text-xs" />
+          <DatePicker value={from} onChange={setFrom} className="h-9 w-36 text-xs" />
           <span>–</span>
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-36 text-xs" />
+          <DatePicker value={to} onChange={setTo} className="h-9 w-36 text-xs" />
         </div>
         {(q || typeF !== "all" || from || to) && (
           <button onClick={() => { setQ(""); setTypeF("all"); setFrom(""); setTo(""); }} className="h-9 text-[11px] text-muted-foreground hover:text-foreground">ล้างตัวกรอง</button>

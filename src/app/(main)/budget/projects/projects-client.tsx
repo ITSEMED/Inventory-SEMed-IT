@@ -7,6 +7,7 @@ import { Plus, Pencil, Trash2, GanttChartSquare, TrendingUp, AlertTriangle, Wall
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
@@ -177,8 +178,8 @@ function ProjectDialog({ year, departments, row, onClose, onSaved }: { year: num
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="วันเริ่ม"><Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></Field>
-            <Field label="วันสิ้นสุด"><Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></Field>
+            <Field label="วันเริ่ม"><DatePicker value={startDate} onChange={setStartDate} /></Field>
+            <Field label="วันสิ้นสุด"><DatePicker value={endDate} onChange={setEndDate} /></Field>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <Field label="งบ (บาท)"><Input inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>

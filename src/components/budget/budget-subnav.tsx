@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Table2, Receipt, GitCompareArrows, GanttChartSquare, FileBarChart2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Select } from "@/components/ui/select";
 
 const TABS = [
   { href: "/budget", label: "แดชบอร์ด", icon: LayoutDashboard },
@@ -48,14 +49,14 @@ export function BudgetSubnav({ year }: { year: number }) {
       </nav>
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
         ปีงบ
-        <select
+        <Select
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
           aria-label="เลือกปีงบประมาณ"
           className="h-8 rounded-lg border border-border bg-card px-2 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&>option]:bg-card [&>option]:text-foreground"
         >
           {years.map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
+        </Select>
       </label>
     </div>
   );

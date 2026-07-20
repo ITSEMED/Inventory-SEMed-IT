@@ -7,6 +7,7 @@ import { PackageCheck, XCircle, AlertTriangle, Paperclip, Loader2 } from "lucide
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { closeRepair, cancelRepair } from "@/lib/actions/repairs";
@@ -49,7 +50,7 @@ export function RepairActions({ id, cost, receiverNames = [] }: { id: number; co
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label>วันที่รับคืนจริง</Label>
-                <Input type="date" value={returnedDate} onChange={(e) => setReturnedDate(e.target.value)} />
+                <DatePicker value={returnedDate} onChange={setReturnedDate} />
               </div>
               <div className="grid gap-1.5">
                 <Label>ผู้รับคืน</Label>

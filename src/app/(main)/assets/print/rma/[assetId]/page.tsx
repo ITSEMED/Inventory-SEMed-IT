@@ -52,7 +52,7 @@ export default async function RmaPrintPage({
         {/* Header */}
         <div className="mb-6 flex items-start justify-between border-b-2 border-black pb-4">
           <div>
-            <h1 className="text-xl font-bold">บริษัท เซเมด จำกัด</h1>
+            <h1 className="text-xl font-bold">โรงพยาบาลซีเมดลีฟวิ่งแคร์</h1>
             <p className="text-sm text-gray-600">ฝ่ายเทคโนโลยีสารสนเทศ</p>
           </div>
           <div className="text-right">
@@ -251,7 +251,7 @@ export default async function RmaPrintPage({
 
         {/* Footer */}
         <div className="mt-8 border-t border-gray-300 pt-3 text-center text-xs text-gray-500">
-          FM-IT-20 · บริษัท เซเมด จำกัด · ฝ่าย IT · พิมพ์จากระบบ SEMed IT Inventory
+          FM-IT-20 · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed IT Inventory
         </div>
       </div>
 

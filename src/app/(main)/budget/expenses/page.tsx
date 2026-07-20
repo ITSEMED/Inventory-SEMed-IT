@@ -41,7 +41,7 @@ export default async function BudgetExpensesPage({ searchParams }: { searchParam
 
   return (
     <div className="flex flex-col">
-      <TopBar title="บันทึกการเบิกจ่าย" subtitle={`งบประมาณ IT · ปีงบ ${year} · บริษัท เซเมด จำกัด`} />
+      <TopBar title="บันทึกการเบิกจ่าย" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`} />
       <div className="flex-1 space-y-4 p-6">
         <BudgetSubnav year={year} />
         <ExpensesClient

@@ -9,6 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -196,7 +197,7 @@ export function UpsBatteryHistory({
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1">
               <Label>วันที่เปลี่ยน *</Label>
-              <Input type="date" value={form.replacedDate} onChange={(e) => update("replacedDate", e.target.value)} />
+              <DatePicker value={form.replacedDate} onChange={(v) => update("replacedDate", v)} />
             </div>
             <div className="space-y-1">
               <Label>ยี่ห้อแบต</Label>
@@ -230,7 +231,7 @@ export function UpsBatteryHistory({
             </div>
             <div className="space-y-1">
               <Label>วันครบกำหนดครั้งถัดไป</Label>
-              <Input type="date" value={form.nextDueDate} onChange={(e) => update("nextDueDate", e.target.value)} placeholder="ค่าเริ่มต้น +2 ปี" />
+              <DatePicker value={form.nextDueDate} onChange={(v) => update("nextDueDate", v)} placeholder="ค่าเริ่มต้น +2 ปี" />
             </div>
             <div className="col-span-2 space-y-1">
               <Label>หมายเหตุ</Label>

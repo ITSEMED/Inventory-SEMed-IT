@@ -176,7 +176,7 @@ export function ComplianceReport({
     <div className="flex flex-col gap-6 p-4 md:p-6">
       {/* Print-only header */}
       <div className="hidden print:block">
-        <h1 className="text-lg font-bold">บริษัท เซเมด จำกัด — รายงาน Software Compliance</h1>
+        <h1 className="text-lg font-bold">โรงพยาบาลซีเมดลีฟวิ่งแคร์ — รายงาน Software Compliance</h1>
         <p className="text-sm">สำหรับตรวจสอบ Software Audit / ISO 9001</p>
         <p className="text-sm">วันที่ออกรายงาน: {printDate}</p>
         <hr className="my-3" />

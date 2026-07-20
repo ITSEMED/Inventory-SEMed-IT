@@ -7,6 +7,7 @@ import { Plus, Loader2, Check, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -151,7 +152,7 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-1.5"><Label>ร้าน / ศูนย์ซ่อม</Label><Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} /></div>
                   <div className="grid gap-1.5"><Label>ค่าซ่อม (ประมาณ)</Label><Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} /></div>
-                  <div className="grid gap-1.5"><Label>คาดว่าจะได้คืน</Label><Input type="date" value={expected} onChange={(e) => setExpected(e.target.value)} /></div>
+                  <div className="grid gap-1.5"><Label>คาดว่าจะได้คืน</Label><DatePicker value={expected} onChange={setExpected} /></div>
                 </div>
                 <div className="grid gap-1.5"><Label>อาการ / รายละเอียด</Label><Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} /></div>
                 {type === "claim" && (

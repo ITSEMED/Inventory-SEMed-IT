@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DataTable, type Column } from "@/components/ui/data-table";
+import { Select } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
 import { formatDateTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import {
@@ -220,9 +222,9 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
                 </button>
               ))}
               <div className="flex items-center gap-1">
-                <input type="date" aria-label="ตั้งแต่วันที่" value={from} onChange={(e) => { setFrom(e.target.value); setPreset("custom"); }} className={cn(selCls, "px-2")} />
+                <DatePicker aria-label="ตั้งแต่วันที่" value={from} onChange={(v) => { setFrom(v); setPreset("custom"); }} className={cn(selCls, "px-2")} />
                 <span className="text-xs text-muted-foreground">–</span>
-                <input type="date" aria-label="ถึงวันที่" value={to} onChange={(e) => { setTo(e.target.value); setPreset("custom"); }} className={cn(selCls, "px-2")} />
+                <DatePicker aria-label="ถึงวันที่" value={to} onChange={(v) => { setTo(v); setPreset("custom"); }} className={cn(selCls, "px-2")} />
               </div>
             </div>
           </div>
@@ -246,22 +248,22 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
           {/* การกระทำ */}
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-medium text-muted-foreground">การกระทำ</span>
-            <select aria-label="กรองตามการกระทำ" value={action} onChange={(e) => setAction(e.target.value)} className={selCls}>
+            <Select aria-label="กรองตามการกระทำ" value={action} onChange={(e) => setAction(e.target.value)} className={selCls}>
               <option value="all">ทั้งหมด</option>
               <option value="create">เพิ่ม</option>
               <option value="update">แก้ไข</option>
               <option value="delete">ลบ</option>
               <option value="view">เปิดดูความลับ</option>
-            </select>
+            </Select>
           </div>
 
           {/* ประเภท */}
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-medium text-muted-foreground">ประเภท</span>
-            <select aria-label="กรองตามประเภท" value={entity} onChange={(e) => setEntity(e.target.value)} className={selCls}>
+            <Select aria-label="กรองตามประเภท" value={entity} onChange={(e) => setEntity(e.target.value)} className={selCls}>
               <option value="all">ทั้งหมด</option>
               {entityOptions.map((e) => <option key={e} value={e}>{entityMeta(e).label}</option>)}
-            </select>
+            </Select>
           </div>
 
           <div className="ml-auto flex items-center gap-3">

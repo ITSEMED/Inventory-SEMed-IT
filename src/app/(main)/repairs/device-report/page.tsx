@@ -69,7 +69,7 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
                   </p>
                 </div>
                 <div className="text-right text-xs text-muted-foreground">
-                  <p>บริษัท เซเมด จำกัด · ระบบทรัพย์สิน IT</p>
+                  <p>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
                   <p className="mt-1">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
                 </div>
               </div>

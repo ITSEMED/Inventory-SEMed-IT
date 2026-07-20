@@ -7,6 +7,8 @@ import {
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Select } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
 import { cn, formatDate } from "@/lib/utils";
 import { Download, CalendarRange, Building2, Wrench, FileSpreadsheet, Printer } from "lucide-react";
 
@@ -217,7 +219,7 @@ export function RepairRequestsReport({ requests, departments }: Props) {
         <CardContent className="flex flex-wrap items-end gap-3 p-4">
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-medium text-muted-foreground">แผนก</label>
-            <select
+            <Select
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
               className="h-9 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
@@ -227,12 +229,12 @@ export function RepairRequestsReport({ requests, departments }: Props) {
                 <option key={d.id} value={String(d.id)}>{d.name}</option>
               ))}
               <option value="none">ไม่ระบุแผนก</option>
-            </select>
+            </Select>
           </div>
 
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-medium text-muted-foreground">ประเภทปัญหา</label>
-            <select
+            <Select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
               className="h-9 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
@@ -242,12 +244,12 @@ export function RepairRequestsReport({ requests, departments }: Props) {
               <option value="software">Software</option>
               <option value="network">Network</option>
               <option value="other">อื่นๆ</option>
-            </select>
+            </Select>
           </div>
 
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-medium text-muted-foreground">สถานะ</label>
-            <select
+            <Select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="h-9 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
@@ -257,26 +259,16 @@ export function RepairRequestsReport({ requests, departments }: Props) {
               <option value="reviewing">กำลังตรวจสอบ</option>
               <option value="converted">แปลงแล้ว</option>
               <option value="closed">ปิดแล้ว</option>
-            </select>
+            </Select>
           </div>
 
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-medium text-muted-foreground">ตั้งแต่วันที่</label>
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="h-9 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
-            />
+            <DatePicker value={dateFrom} onChange={setDateFrom} placeholder="ตั้งแต่วันที่" className="text-xs" />
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-medium text-muted-foreground">ถึงวันที่</label>
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="h-9 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
-            />
+            <DatePicker value={dateTo} onChange={setDateTo} placeholder="ถึงวันที่" className="text-xs" />
           </div>
 
           <div className="ml-auto flex items-center gap-2">

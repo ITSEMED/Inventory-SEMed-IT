@@ -13,6 +13,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -223,7 +224,7 @@ export function AddPmModal({
             </div>
             <div>
               <Label className="mb-1 block text-xs">วันที่กำหนด PM *</Label>
-              <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              <DatePicker value={dueDate} onChange={setDueDate} />
             </div>
             <div className="sm:col-span-2">
               <Label className="mb-1 block text-xs">หมายเหตุ</Label>

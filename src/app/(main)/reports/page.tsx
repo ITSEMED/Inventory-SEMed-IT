@@ -265,7 +265,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <div className="flex items-start justify-between">
               <div>
                 <h1 className="font-manrope text-lg font-bold">รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา</h1>
-                <p className="text-sm text-muted-foreground">บริษัท เซเมด จำกัด · ระบบทรัพย์สิน IT</p>
+                <p className="text-sm text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
               </div>
               <div className="text-right text-xs text-muted-foreground">
                 <p>ช่วง: <b className="text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</b> · {range.label}</p>

@@ -8,6 +8,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -133,7 +134,7 @@ export function AssetActions({
                 <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="เช่น 115/3" />
               </Field>
               <Field label="วันที่เบิก">
-                <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <DatePicker value={date} onChange={setDate} />
               </Field>
             </div>
             <Field label="เลขที่เอกสาร">
@@ -179,7 +180,7 @@ export function AssetActions({
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="วันที่คืน">
-                <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <DatePicker value={date} onChange={setDate} />
               </Field>
               <Field label="เลขที่เอกสาร">
                 <Input value={documentNo} onChange={(e) => setDocumentNo(e.target.value)} />
@@ -233,7 +234,7 @@ export function AssetActions({
                 <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
               </Field>
               <Field label="คาดว่าจะได้คืน">
-                <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <DatePicker value={date} onChange={setDate} />
               </Field>
             </div>
             <Field label="อาการ / รายละเอียด">
@@ -266,7 +267,7 @@ export function AssetActions({
           </DialogHeader>
           <div className="grid gap-3">
             <Field label="วันที่สูญหาย">
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <DatePicker value={date} onChange={setDate} />
             </Field>
             <Field label="รายละเอียด / สาเหตุ">
               <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น พนักงานทำหาย, หายระหว่างขนย้าย" />

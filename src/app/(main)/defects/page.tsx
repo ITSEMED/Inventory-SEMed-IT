@@ -67,7 +67,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                 </div>
                 <div>
                   <h1 className="font-manrope text-xl font-bold tracking-tight">รายงานอุปกรณ์ชำรุด / สูญหาย</h1>
-                  <p className="text-xs text-muted-foreground">บริษัท เซเมด จำกัด · ระบบทรัพย์สิน IT</p>
+                  <p className="text-xs text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
                 </div>
               </div>
               <div className="text-right text-xs text-muted-foreground">

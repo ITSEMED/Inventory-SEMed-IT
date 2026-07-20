@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, Printer, FileSpreadsheet, FileText, GripVertical, Search, Save, FolderOpen, X, Settings2, Sparkles, Rows3, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { parseRamGB } from "@/lib/report-fields";
 
@@ -299,14 +300,14 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
               <h3 className="mb-2.5 font-manrope text-sm font-semibold text-foreground">การจัดกลุ่มสรุป</h3>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <label className="space-y-1"><span className="text-muted-foreground">จัดกลุ่มตาม</span>
-                  <select className={cn(inputCls, "w-full")} value={groupBy} onChange={(e) => setGroupBy(e.target.value as ColumnKey)} aria-label="จัดกลุ่มตาม">
+                  <Select className={cn(inputCls, "w-full")} value={groupBy} onChange={(e) => setGroupBy(e.target.value as ColumnKey)} aria-label="จัดกลุ่มตาม">
                     {[...GROUP_FIELDS, "ram" as ColumnKey].map((k) => <option key={k} value={k}>{COLUMN_DEFS[k]}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="space-y-1"><span className="text-muted-foreground">แสดงค่า</span>
-                  <select className={cn(inputCls, "w-full")} value={agg} onChange={(e) => setAgg(e.target.value as Agg)} aria-label="ค่าที่แสดง">
+                  <Select className={cn(inputCls, "w-full")} value={agg} onChange={(e) => setAgg(e.target.value as Agg)} aria-label="ค่าที่แสดง">
                     <option value="count">จำนวน (นับ)</option><option value="sumPrice">มูลค่ารวม (ราคา)</option>
-                  </select>
+                  </Select>
                 </label>
               </div>
             </div>
@@ -395,20 +396,20 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
                   return (
                     <div key={f.id} className="space-y-2 rounded-lg border border-border bg-muted/30 p-2.5">
                       <div className="flex items-center gap-2">
-                        <select className={cn(inputCls, "flex-1")} value={f.field} onChange={(e) => updateFilter(f.id, { field: e.target.value as ColumnKey, value: "" })} aria-label="ฟิลด์เงื่อนไข">
+                        <Select className={cn(inputCls, "flex-1")} value={f.field} onChange={(e) => updateFilter(f.id, { field: e.target.value as ColumnKey, value: "" })} aria-label="ฟิลด์เงื่อนไข">
                           {(Object.keys(COLUMN_DEFS) as ColumnKey[]).map((k) => <option key={k} value={k}>{COLUMN_DEFS[k]}</option>)}
-                        </select>
+                        </Select>
                         <button type="button" onClick={() => removeFilter(f.id)} title="ลบเงื่อนไข" aria-label="ลบเงื่อนไข" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/50 text-muted-foreground hover:border-destructive/50 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                       <div className="flex items-center gap-2">
-                        <select className={cn(inputCls, "w-28 shrink-0")} value={f.operator} onChange={(e) => updateFilter(f.id, { operator: e.target.value as Operator })} aria-label="ตัวดำเนินการ">
+                        <Select className={cn(inputCls, "w-28 shrink-0")} value={f.operator} onChange={(e) => updateFilter(f.id, { operator: e.target.value as Operator })} aria-label="ตัวดำเนินการ">
                           {OPERATORS.map((op) => <option key={op.value} value={op.value}>{op.label}</option>)}
-                        </select>
+                        </Select>
                         {opts ? (
-                          <select className={cn(inputCls, "flex-1")} value={f.value} onChange={(e) => updateFilter(f.id, { value: e.target.value })} aria-label="ค่าเงื่อนไข">
+                          <Select className={cn(inputCls, "flex-1")} value={f.value} onChange={(e) => updateFilter(f.id, { value: e.target.value })} aria-label="ค่าเงื่อนไข">
                             <option value="">— เลือก —</option>
                             {opts.map((o) => <option key={o} value={o}>{f.field === "status" ? STATUS_LABEL[o] ?? o : o}</option>)}
-                          </select>
+                          </Select>
                         ) : (
                           <input type={numeric ? "number" : "text"} className={cn(inputCls, "flex-1")} placeholder={f.field === "ram" ? "GB เช่น 8" : "ค่า..."} value={f.value} onChange={(e) => updateFilter(f.id, { value: e.target.value })} aria-label="ค่าเงื่อนไข" />
                         )}
@@ -425,10 +426,10 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
             <h3 className="mb-2.5 flex items-center gap-1.5 font-manrope text-sm font-semibold text-foreground"><Settings2 className="h-4 w-4 text-muted-foreground" /> รูปแบบ PDF / พิมพ์</h3>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <label className="space-y-1"><span className="text-muted-foreground">ขนาดกระดาษ</span>
-                <select className={cn(inputCls, "w-full")} value={page.size} onChange={(e) => setPage((p) => ({ ...p, size: e.target.value as PageOpts["size"] }))} aria-label="ขนาดกระดาษ"><option value="A4">A4</option><option value="A5">A5</option></select>
+                <Select className={cn(inputCls, "w-full")} value={page.size} onChange={(e) => setPage((p) => ({ ...p, size: e.target.value as PageOpts["size"] }))} aria-label="ขนาดกระดาษ"><option value="A4">A4</option><option value="A5">A5</option></Select>
               </label>
               <label className="space-y-1"><span className="text-muted-foreground">แนวกระดาษ</span>
-                <select className={cn(inputCls, "w-full")} value={page.orient} onChange={(e) => setPage((p) => ({ ...p, orient: e.target.value as PageOpts["orient"] }))} aria-label="แนวกระดาษ"><option value="portrait">แนวตั้ง</option><option value="landscape">แนวนอน</option></select>
+                <Select className={cn(inputCls, "w-full")} value={page.orient} onChange={(e) => setPage((p) => ({ ...p, orient: e.target.value as PageOpts["orient"] }))} aria-label="แนวกระดาษ"><option value="portrait">แนวตั้ง</option><option value="landscape">แนวนอน</option></Select>
               </label>
               <label className="col-span-2 space-y-1"><span className="text-muted-foreground">ขนาดฟอนต์ {page.fontPt}pt</span>
                 <input type="range" min={7} max={13} value={page.fontPt} onChange={(e) => setPage((p) => ({ ...p, fontPt: Number(e.target.value) }))} className="w-full accent-[hsl(var(--primary))]" aria-label="ขนาดฟอนต์" />
@@ -448,7 +449,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
             <div className="mb-3 flex items-start justify-between border-b-2 border-primary/50 pb-2">
               <div>
                 <p className="font-manrope text-base font-bold">รายงานทรัพย์สินสารสนเทศ (IT)</p>
-                <p className="text-[11px] text-muted-foreground">บริษัท เซเมด จำกัด · SEMed IT Inventory</p>
+                <p className="text-[11px] text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · SEMed IT Inventory</p>
               </div>
               <div className="text-right text-[10px] text-muted-foreground">
                 <p className="text-xs font-semibold text-foreground">{view === "summary" ? `สรุปตาม${COLUMN_DEFS[groupBy]}` : "รายการอุปกรณ์"}</p>

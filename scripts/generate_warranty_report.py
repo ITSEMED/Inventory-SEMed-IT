@@ -96,7 +96,7 @@ def band(c):
         c.setFillColorRGB(1, 1, 1); c.roundRect(M, H-19-ch_, cw_, ch_, 9, fill=1, stroke=0)
         c.drawImage(img, M+(cw_-dw)/2, H-(19+(ch_-dh)/2)-dh, dw, dh, mask="auto")
     tx = M + 140
-    text(c, tx, 22, "บริษัท เซเมด จำกัด  ·  SEMed Living Care Hospital", 9, FONT, hx("DBF2E4"))
+    text(c, tx, 22, "โรงพยาบาลซีเมดลีฟวิ่งแคร์  ·  SEMed Living Care Hospital", 9, FONT, hx("DBF2E4"))
     text(c, tx, 37, "รายงานประกันและงานซ่อม", 17, FONTB, WHITE)
     text(c, tx, 64, "Warranty & Repair Report", 9, FONT, hx("CBEBD6"))
     text(c, W-M, bh+12, f"เลขที่เอกสาร  FM-IT-18   ·   ข้อมูล ณ {gen_dt(d['generatedAt'])}", 8.4, FONT, MUTED, "r")

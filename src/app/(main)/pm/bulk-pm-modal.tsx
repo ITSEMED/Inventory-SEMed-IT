@@ -8,6 +8,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -269,7 +270,7 @@ export function BulkPmModal({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label className="mb-1 block text-xs">วันที่ทำ PM *</Label>
-              <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              <DatePicker value={dueDate} onChange={setDueDate} />
             </div>
             <div>
               <Label className="mb-1 block text-xs">หมายเหตุ (ใช้กับทุกเครื่อง)</Label>

@@ -156,7 +156,7 @@ def build(path):
         sc = min((cw_ - 24) / iw, (ch_ - 24) / ih); dw, dh = iw * sc, ih * sc
         c.drawImage(img, M + (cw_ - dw) / 2, H - (20 + (ch_ - dh) / 2) - dh, dw, dh, mask="auto")
     tx = M + cw_ + 18
-    text(c, tx, 25, "บริษัท เซเมด จำกัด  ·  SEMed Living Care Hospital", 9, FONT, hx("DBF2E4"))
+    text(c, tx, 25, "โรงพยาบาลซีเมดลีฟวิ่งแคร์  ·  SEMed Living Care Hospital", 9, FONT, hx("DBF2E4"))
     text(c, tx, 40, "รายงานสรุปทะเบียนทรัพย์สินสารสนเทศ", 17, FONTB, WHITE)
     text(c, tx, 68, "IT Asset Inventory Summary Report", 9, FONT, hx("CBEBD6"))
     text(c, W - M, bh + 12,

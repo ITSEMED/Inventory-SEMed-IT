@@ -12,6 +12,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -354,15 +355,15 @@ export function ComponentBom({
             </div>
             <div className="grid gap-1.5">
               <Label>วันที่ซื้อ</Label>
-              <Input type="date" value={form.purchaseDate} onChange={(e) => set("purchaseDate", e.target.value)} />
+              <DatePicker value={form.purchaseDate} onChange={(v) => set("purchaseDate", v)} />
             </div>
             <div className="grid gap-1.5">
               <Label>วันที่ติดตั้ง</Label>
-              <Input type="date" value={form.installedDate} onChange={(e) => set("installedDate", e.target.value)} />
+              <DatePicker value={form.installedDate} onChange={(v) => set("installedDate", v)} />
             </div>
             <div className="grid gap-1.5">
               <Label>ประกันหมด</Label>
-              <Input type="date" value={form.warrantyEnd} onChange={(e) => set("warrantyEnd", e.target.value)} />
+              <DatePicker value={form.warrantyEnd} onChange={(v) => set("warrantyEnd", v)} />
             </div>
             <div className="grid gap-1.5">
               <Label>Advice / รหัสเคลม</Label>

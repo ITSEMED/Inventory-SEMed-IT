@@ -68,7 +68,7 @@ def header(c, title, subtitle, doclabel):
         sc = min((cw_-22)/iw, (ch_-22)/ih); dw, dh = iw*sc, ih*sc
         c.drawImage(img, M+(cw_-dw)/2, H-(20+(ch_-dh)/2)-dh, dw, dh, mask="auto")
     tx = M + cw_ + 18
-    text(c, tx, 24, "บริษัท เซเมด จำกัด  ·  SEMed Living Care Hospital", 9, FONT, hx("DBF2E4"))
+    text(c, tx, 24, "โรงพยาบาลซีเมดลีฟวิ่งแคร์  ·  SEMed Living Care Hospital", 9, FONT, hx("DBF2E4"))
     text(c, tx, 39, title, 17, FONTB, WHITE)
     text(c, tx, 67, subtitle, 9, FONT, hx("CBEBD6"))
     text(c, W - M, bh + 12, doclabel, 9, FONT, MUTED, "r")

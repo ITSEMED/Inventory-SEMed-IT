@@ -50,9 +50,11 @@ const config: Config = {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        sans:    ["var(--font-geist-sans)", "Inter", "sans-serif"],
-        mono:    ["var(--font-geist-mono)", "monospace"],
-        manrope: ["var(--font-manrope)", "Manrope", "sans-serif"],
+        // Latin ใช้ Geist, ไทย fallback → IBM Plex Sans Thai (per-glyph) คงที่ทุกเครื่อง
+        sans:    ["var(--font-geist-sans)", "var(--font-plex-thai)", "sans-serif"],
+        mono:    ["var(--font-geist-mono)", "var(--font-plex-thai)", "monospace"],
+        manrope: ["var(--font-manrope)", "var(--font-plex-thai)", "sans-serif"],
+        thai:    ["var(--font-plex-thai)", "sans-serif"],
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",

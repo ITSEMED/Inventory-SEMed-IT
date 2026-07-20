@@ -46,7 +46,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
 
   return (
     <div className="flex flex-col">
-      <TopBar title="Dashboard งบประมาณ" subtitle={`ภาพรวมงบ IT · ปีงบ ${year} · บริษัท เซเมด จำกัด`} />
+      <TopBar title="Dashboard งบประมาณ" subtitle={`ภาพรวมงบ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`} />
       <div className="flex-1 space-y-4 p-6">
         <BudgetSubnav year={year} />
 

@@ -2,17 +2,18 @@ import { prisma } from "@/lib/prisma";
 import { Cpu, ShieldCheck, Search, ArrowRight } from "lucide-react";
 import { ReportForm } from "./report-form";
 import { getAppSettings } from "@/lib/actions/app-settings";
+import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 
 export const dynamic = "force-dynamic";
 
 const DEFAULTS = {
-  form_title: "บริษัท เซเมด จำกัด — แจ้งปัญหา IT",
+  form_title: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ — แจ้งปัญหา IT",
   form_subtitle: "แจ้งปัญหาอุปกรณ์ / ระบบคอมพิวเตอร์ ให้ฝ่าย IT ดำเนินการแก้ไข",
   form_footer: "ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงฝ่าย IT",
 };
 
 export const metadata = {
-  title: "แจ้งปัญหา IT — บริษัท เซเมด จำกัด",
+  title: "แจ้งปัญหา IT — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
   description: "ระบบแจ้งปัญหา / ขอซ่อมอุปกรณ์ IT สำหรับพนักงาน (ไม่ต้องเข้าสู่ระบบ)",
 };
 
@@ -31,12 +32,8 @@ export default async function ReportIssuePage() {
   }));
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background grid-bg px-4 py-10">
-      {/* Ambient glow */}
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute left-1/2 top-1/3 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[130px] animate-float-orb" />
-        <div className="absolute bottom-1/4 right-1/4 h-64 w-64 rounded-full bg-primary/[0.06] blur-[90px]" />
-      </div>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10">
+      <NebulaAmbient />
 
       <div className="relative z-10 w-full max-w-2xl">
         {/* Logo / header */}
@@ -73,7 +70,7 @@ export default async function ReportIssuePage() {
         <div className="mt-6 flex flex-col items-center gap-1.5 text-center text-xs tracking-tight text-muted-foreground">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5 text-primary/70" />
-            บริษัท เซเมด จำกัด · IT Department
+            โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Department
           </div>
           <p>{t.form_footer}</p>
           <a href="/track" className="mt-1 text-primary underline-offset-2 hover:underline">ติดตามสถานะด้วยเลขที่คำร้อง →</a>

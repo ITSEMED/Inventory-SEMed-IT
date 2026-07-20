@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import type { Department, Site, TicketFieldType } from "@prisma/client";
-import { AlertCircle, CheckCircle2, Loader2, Copy, Check, ImagePlus, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, Copy, Check, ImagePlus, X, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Select } from "@/components/ui/select";
 
 type FieldDTO = {
   key: string; label: string; type: TicketFieldType; placeholder: string | null;
@@ -18,8 +19,9 @@ const MAX_FILES = 3;
 export function ReportForm({ departments, sites, fields }: ReportFormProps) {
   const [values, setValues] = useState<Record<string, string | string[]>>({});
   const [others, setOthers] = useState<Record<string, string>>({}); // ค่า "อื่นๆ" ต่อ field
-  const [files, setFiles] = useState<{ path: string; sizeKB: number }[]>([]);
+  const [files, setFiles] = useState<{ path: string; sizeKB: number; preview: string }[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -51,18 +53,26 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
   async function uploadFiles(list: FileList) {
     const room = MAX_FILES - files.length;
     if (room <= 0) return;
+    const chosen = Array.from(list).filter((f) => f.type.startsWith("image/")).slice(0, room);
+    if (chosen.length === 0) return;
     setUploading(true);
-    for (const file of Array.from(list).slice(0, room)) {
+    for (const file of chosen) {
+      const preview = URL.createObjectURL(file); // thumbnail จริง (ฝั่ง client)
       try {
         const fd = new FormData(); fd.append("file", file);
         const res = await fetch("/api/report-issue/upload", { method: "POST", body: fd });
         const data = await res.json();
-        if (res.ok && data.path) setFiles((p) => [...p, { path: data.path, sizeKB: data.sizeKB }]);
-        else setSubmitError(data.error ?? "อัปโหลดรูปไม่สำเร็จ");
-      } catch { setSubmitError("อัปโหลดรูปไม่สำเร็จ"); }
+        if (res.ok && data.path) setFiles((p) => [...p, { path: data.path, sizeKB: data.sizeKB, preview }]);
+        else { URL.revokeObjectURL(preview); setSubmitError(data.error ?? "อัปโหลดรูปไม่สำเร็จ"); }
+      } catch { URL.revokeObjectURL(preview); setSubmitError("อัปโหลดรูปไม่สำเร็จ"); }
     }
     setUploading(false);
   }
+  function removeFile(path: string) {
+    setFiles((p) => { const t = p.find((x) => x.path === path); if (t) URL.revokeObjectURL(t.preview); return p.filter((x) => x.path !== path); });
+  }
+  function onDropFiles(e: React.DragEvent) { e.preventDefault(); setDragOver(false); if (e.dataTransfer.files?.length) uploadFiles(e.dataTransfer.files); }
+  function onPasteFiles(e: React.ClipboardEvent) { if (e.clipboardData.files?.length) { e.preventDefault(); uploadFiles(e.clipboardData.files); } }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -117,10 +127,18 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
           <h2 className="font-manrope text-lg font-semibold text-foreground">ส่งคำร้องเรียบร้อยแล้ว</h2>
           <p className="mt-1 text-sm text-muted-foreground">ขอบคุณครับ ฝ่าย IT จะดำเนินการโดยเร็วที่สุด</p>
         </div>
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-background/60 px-4 py-2.5">
+        <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5 shadow-[0_0_24px_-8px_hsl(var(--primary)/0.6)]">
           <span className="text-xs text-muted-foreground">เลขที่คำร้อง</span>
-          <span className="font-mono text-sm font-semibold text-primary">{requestNo}</span>
+          <span className="font-mono text-base font-bold tracking-wide text-primary">{requestNo}</span>
           <button type="button" onClick={copyRequestNo} aria-label="คัดลอกเลขที่คำร้อง" className="ml-1 rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
+        </div>
+        {/* เตือนให้เก็บเลขไว้ติดตามภายหลัง */}
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3 text-left text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+          <Camera className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>
+            <b>แคปหน้าจอเก็บเลขคำร้องนี้ไว้</b> เพื่อใช้ติดตามสถานะการซ่อมภายหลัง —
+            นำเลข <span className="font-mono">{requestNo}</span> ไปกรอกที่หน้า “ติดตามสถานะ” ได้ตลอด โดยไม่ต้องเข้าสู่ระบบ
+          </span>
         </div>
         <a href={`/track/${requestNo}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15">ติดตามสถานะคำร้อง</a>
       </div>
@@ -142,10 +160,10 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
           )}
           {f.type === "select" && (
             <>
-              <select id={`f-${f.key}`} value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} className={inputClass(!!errors[f.key])}>
+              <Select id={`f-${f.key}`} value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} className={inputClass(!!errors[f.key])}>
                 <option value="">— เลือก —</option>
                 {optionsFor(f).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
+              </Select>
               {getStr(f.key) === OTHER && (
                 <input type="text" value={others[f.key] ?? ""} onChange={(e) => setOthers((p) => ({ ...p, [f.key]: e.target.value }))} placeholder="ระบุ…" className={cn(inputClass(!!errors[f.key]), "mt-2")} />
               )}
@@ -167,23 +185,38 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
         </FieldWrap>
       ))}
 
-      {/* แนบรูป (ไม่บังคับ) */}
+      {/* แนบรูป (ไม่บังคับ) — ลาก-วาง / วางจาก clipboard / คลิกเลือก */}
       <FieldWrap id="f-attach" label={`แนบรูปหน้าจอ/รูปปัญหา (ไม่บังคับ · สูงสุด ${MAX_FILES} รูป)`}>
-        <div className="flex flex-wrap gap-2">
-          {files.map((f, i) => (
-            <div key={f.path} className="relative flex h-16 w-16 items-center justify-center rounded-xl border border-primary/25 bg-primary/5 text-[10px] text-primary">
-              <ImagePlus className="h-5 w-5" aria-hidden />
-              <span className="absolute bottom-0.5 tabular-nums">{f.sizeKB}KB</span>
-              <button type="button" aria-label={`ลบรูปที่ ${i + 1}`} onClick={() => setFiles((p) => p.filter((x) => x.path !== f.path))} className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><X className="h-3 w-3" /></button>
-            </div>
-          ))}
-          {files.length < MAX_FILES && (
-            <label className={cn("flex h-16 w-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-border text-[10px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary", uploading && "pointer-events-none opacity-60")}>
-              {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
-              {uploading ? "กำลังอัป…" : "เพิ่มรูป"}
-              <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
-            </label>
+        <div
+          onDragOver={(e) => { e.preventDefault(); if (files.length < MAX_FILES) setDragOver(true); }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={onDropFiles}
+          onPaste={onPasteFiles}
+          tabIndex={0}
+          aria-label="ลากรูปมาวาง หรือวางจากคลิปบอร์ด (Ctrl+V)"
+          className={cn(
+            "rounded-2xl border border-dashed p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+            dragOver ? "border-primary/70 bg-primary/[0.08]" : "border-border"
           )}
+        >
+          <div className="flex flex-wrap gap-2">
+            {files.map((f, i) => (
+              <div key={f.path} className="group relative h-16 w-16 overflow-hidden rounded-xl border border-primary/25 bg-primary/5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={f.preview} alt={`รูปแนบ ${i + 1}`} className="h-full w-full object-cover" />
+                <span className="absolute bottom-0 left-0 right-0 bg-black/45 text-center text-[9px] tabular-nums text-white">{f.sizeKB}KB</span>
+                <button type="button" aria-label={`ลบรูปที่ ${i + 1}`} onClick={() => removeFile(f.path)} className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><X className="h-3 w-3" /></button>
+              </div>
+            ))}
+            {files.length < MAX_FILES && (
+              <label className={cn("flex h-16 w-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-border text-[10px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary", uploading && "pointer-events-none opacity-60")}>
+                {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
+                {uploading ? "กำลังอัป…" : "เพิ่มรูป"}
+                <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
+              </label>
+            )}
+          </div>
+          <p className="mt-2 text-[10px] text-muted-foreground">ลากรูปมาวางที่นี่ · วางจากคลิปบอร์ด (Ctrl+V) · หรือคลิก “เพิ่มรูป”</p>
         </div>
       </FieldWrap>
 

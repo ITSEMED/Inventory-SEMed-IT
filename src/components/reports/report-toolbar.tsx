@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Printer, Calendar, FileSpreadsheet } from "lucide-react";
+import { Printer, FileSpreadsheet } from "lucide-react";
 import { PERIOD_LABEL } from "@/lib/report-range";
+import { DatePicker } from "@/components/ui/date-picker";
 
 /** แถบเลือกช่วงเวลา + ปุ่มพิมพ์/บันทึก PDF + Excel (ซ่อนตอนพิมพ์ด้วย .no-print) */
 export function ReportToolbar({ basePath, period, from, to, excelRows, excelName }: {
@@ -37,11 +38,10 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
           {PERIOD_LABEL[p]}
         </button>
       ))}
-      <div className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1">
-        <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-        <input type="date" value={cf} onChange={(e) => setCf(e.target.value)} className="bg-transparent text-xs text-foreground outline-none" />
+      <div className="flex items-center gap-1.5">
+        <DatePicker value={cf} onChange={setCf} placeholder="จากวันที่" className="w-36 text-xs" />
         <span className="text-xs text-muted-foreground">–</span>
-        <input type="date" value={ct} onChange={(e) => setCt(e.target.value)} className="bg-transparent text-xs text-foreground outline-none" />
+        <DatePicker value={ct} onChange={setCt} placeholder="ถึงวันที่" className="w-36 text-xs" />
         <button onClick={() => cf && ct && go("custom", `&from=${cf}&to=${ct}`)}
           className={`rounded px-2 py-0.5 text-xs font-medium ${period === "custom" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}>ใช้</button>
       </div>

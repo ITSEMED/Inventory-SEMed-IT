@@ -42,7 +42,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
 
   return (
     <div className="flex flex-col">
-      <TopBar title="รายงาน & ส่งออก" subtitle={`งบประมาณ IT · ปีงบ ${year} · บริษัท เซเมด จำกัด`} />
+      <TopBar title="รายงาน & ส่งออก" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`} />
       <div className="flex-1 space-y-4 p-6">
         <BudgetSubnav year={year} />
 

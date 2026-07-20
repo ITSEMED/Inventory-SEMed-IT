@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { postDiscord } from "@/lib/notify";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 export const runtime = "nodejs";
 
@@ -28,11 +28,20 @@ function getClientIp(request: NextRequest): string {
   return request.headers.get("x-real-ip") ?? "unknown";
 }
 
-async function nextRequestNo(): Promise<string> {
-  const now = new Date();
+/** prefix ของวันนี้: RQ-YYYYMMDD- */
+function dailyPrefix(now = new Date()): string {
   const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-  const suffix = String(Math.floor(Math.random() * 9000) + 1000);
-  return `RQ-${dateStr}-${suffix}`;
+  return `RQ-${dateStr}-`;
+}
+/** เลขลำดับถัดไปของวันนี้ (อิงเลขสูงสุดที่มี กันช่องว่าง) — suffix 4 หลัก zero-pad → เรียง string = เรียงตัวเลข */
+async function nextSeq(prefix: string): Promise<number> {
+  const last = await prisma.repairRequest.findFirst({
+    where: { requestNo: { startsWith: prefix } },
+    orderBy: { requestNo: "desc" },
+    select: { requestNo: true },
+  });
+  const n = last ? parseInt(last.requestNo.slice(prefix.length), 10) : 0;
+  return (Number.isFinite(n) ? n : 0) + 1;
 }
 
 export async function POST(request: NextRequest) {
@@ -79,15 +88,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
     }
 
-    const requestNo = await nextRequestNo();
-
     // เก็บเฉพาะ path รูปที่อยู่ใน tickets/ (กันยัด path มั่ว) และไม่เกิน 3 รูป
     const attachments = Array.isArray(body.attachments)
       ? body.attachments.filter((p) => typeof p === "string" && p.startsWith("tickets/")).slice(0, 3)
       : [];
 
-    const data: Prisma.RepairRequestCreateInput = {
-      requestNo,
+    const data: Omit<Prisma.RepairRequestCreateInput, "requestNo"> = {
       reporterName: body.reporterName!.trim(),
       reporterSurname: body.reporterSurname?.trim() || null,
       reporterPhone: body.reporterPhone?.trim() || null,
@@ -102,7 +108,24 @@ export async function POST(request: NextRequest) {
       ...(body.departmentId ? { department: { connect: { id: body.departmentId } } } : {}),
     };
 
-    await prisma.repairRequest.create({ data });
+    // ออกเลขลำดับรายวัน + retry กันชนตอน race (unique constraint P2002)
+    const prefix = dailyPrefix();
+    let requestNo = "";
+    let created = false;
+    for (let attempt = 0; attempt < 6 && !created; attempt++) {
+      const seq = await nextSeq(prefix);
+      requestNo = `${prefix}${String(seq).padStart(4, "0")}`;
+      try {
+        await prisma.repairRequest.create({ data: { ...data, requestNo } });
+        created = true;
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue; // เลขชน → คำนวณใหม่
+        throw e;
+      }
+    }
+    if (!created) {
+      return NextResponse.json({ success: false, error: "ออกเลขคำร้องไม่สำเร็จ กรุณาลองใหม่" }, { status: 503 });
+    }
 
     // แจ้งเตือน Discord (ไม่บล็อกการตอบกลับ ถ้าไม่ได้ตั้ง webhook ก็เงียบ)
     const fullName = [body.reporterName, body.reporterSurname].filter(Boolean).join(" ").trim();

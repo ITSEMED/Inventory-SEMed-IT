@@ -12,6 +12,7 @@ import {
   Square,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -354,7 +355,7 @@ export function LabelGenerator({ rows, categories }: Props) {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 pt-0">
-            <select
+            <Select
               className="h-9 w-full rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -365,7 +366,7 @@ export function LabelGenerator({ rows, categories }: Props) {
                   {c}
                 </option>
               ))}
-            </select>
+            </Select>
 
             <input
               type="text"

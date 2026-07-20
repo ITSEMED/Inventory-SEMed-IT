@@ -9,6 +9,7 @@ import {
 } from "@/lib/actions/floorplan";
 import { ROOM_ACCENT, roomsForFloor, BUILDING } from "./floor-config";
 import { SHAPES } from "@/components/network/campus-3d/building-presets";
+import { Select } from "@/components/ui/select";
 import type { BuildingDTO, RoomRow } from "./page";
 import { Plus, Trash2, Pencil, Check, Building2, Ruler, MousePointer2, X } from "lucide-react";
 
@@ -372,12 +373,12 @@ function RoomRowEditor({ r, selected, onSelect, onChange, onDelete, pending }: {
         <button onClick={onDelete} disabled={pending} aria-label="ลบห้องนี้" title="ลบห้องนี้" className="rounded-md p-1 text-red-400 hover:bg-red-500/10 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
       </div>
       <div className="mt-1.5 flex gap-1.5">
-        <select value={r.kind ?? "room"} aria-label="ชนิดห้อง" onChange={(e) => onChange({ kind: e.target.value })} className="h-7 min-w-0 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-[11px] text-slate-200">
+        <Select value={r.kind ?? "room"} aria-label="ชนิดห้อง" onChange={(e) => onChange({ kind: e.target.value })} className="h-7 min-w-0 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-[11px] text-slate-200">
           {KINDS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
-        </select>
-        <select value={r.accent ?? ""} aria-label="สีห้อง" onChange={(e) => onChange({ accent: e.target.value })} className="h-7 min-w-0 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-[11px] text-slate-200">
+        </Select>
+        <Select value={r.accent ?? ""} aria-label="สีห้อง" onChange={(e) => onChange({ accent: e.target.value })} className="h-7 min-w-0 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-[11px] text-slate-200">
           {ACCENTS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
-        </select>
+        </Select>
       </div>
     </div>
   );
@@ -395,9 +396,9 @@ function BuildingSettings({ b, onSave, pending }: {
     <div className="rounded-lg border border-slate-700/50 bg-slate-800/30 p-3">
       <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><Building2 className="h-3.5 w-3.5" /> รูปทรงอาคาร</span>
       <label className="mt-2 block text-[11px] text-slate-400">โมเดลตึก
-        <select value={shape} aria-label="โมเดลตึก" onChange={(e) => setShape(e.target.value)} className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-1.5 text-xs text-slate-100">
+        <Select value={shape} aria-label="โมเดลตึก" onChange={(e) => setShape(e.target.value)} className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-1.5 text-xs text-slate-100">
           {SHAPES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-        </select>
+        </Select>
       </label>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <label className="text-[11px] text-slate-400">กว้าง (ม.)
@@ -443,9 +444,9 @@ function AddBuildingDialog({ pending, onCancel, onCreate }: {
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-[11px] text-slate-400">โมเดลตึก
-              <select value={shape} aria-label="โมเดลตึก" onChange={(e) => setShape(e.target.value)} className={inCls}>
+              <Select value={shape} aria-label="โมเดลตึก" onChange={(e) => setShape(e.target.value)} className={inCls}>
                 {SHAPES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-              </select>
+              </Select>
             </label>
             <label className="block text-[11px] text-slate-400">จำนวนชั้น
               <input value={floors} onChange={(e) => setFloors(e.target.value)} type="number" min={1} className={inCls} />

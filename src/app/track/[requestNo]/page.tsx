@@ -2,17 +2,18 @@ import { prisma } from "@/lib/prisma";
 import { Cpu, ShieldCheck, SearchX } from "lucide-react";
 import { StatusTracker } from "./status-tracker";
 import { getAppSettings } from "@/lib/actions/app-settings";
+import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 
 export const dynamic = "force-dynamic";
 
 const DEFAULTS = {
-  track_title: "บริษัท เซเมด จำกัด — ติดตามสถานะแจ้งซ่อม",
+  track_title: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ — ติดตามสถานะแจ้งซ่อม",
   track_subtitle: "ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยเลขที่คำร้อง",
   track_footer: "ระบบนี้ไม่ต้องเข้าสู่ระบบ",
 };
 
 export const metadata = {
-  title: "ติดตามสถานะแจ้งซ่อม — บริษัท เซเมด จำกัด",
+  title: "ติดตามสถานะแจ้งซ่อม — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
   description: "ตรวจสอบสถานะคำร้องแจ้งปัญหา IT (ไม่ต้องเข้าสู่ระบบ)",
 };
 
@@ -36,12 +37,8 @@ export default async function TrackPage({
   const assignedToName = assignee ? ([assignee.firstName, assignee.lastName].filter(Boolean).join(" ").trim() || assignee.fullName || request!.assignedToEmail) : null;
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background grid-bg px-4 py-10">
-      {/* Ambient glow */}
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute left-1/2 top-1/3 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[130px] animate-float-orb" />
-        <div className="absolute bottom-1/4 right-1/4 h-64 w-64 rounded-full bg-primary/[0.06] blur-[90px]" />
-      </div>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10">
+      <NebulaAmbient />
 
       <div className="relative z-10 w-full max-w-2xl">
         {/* Logo / header */}
@@ -83,7 +80,7 @@ export default async function TrackPage({
         <div className="mt-6 flex flex-col items-center gap-1.5 text-center text-xs tracking-tight text-muted-foreground">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5 text-primary/70" />
-            บริษัท เซเมด จำกัด · IT Department
+            โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Department
           </div>
           <p>{t.track_footer}</p>
         </div>
