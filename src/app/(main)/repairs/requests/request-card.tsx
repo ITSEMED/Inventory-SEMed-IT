@@ -41,6 +41,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
       <div
         role="button"
         tabIndex={0}
+        data-request-card={r.id}
         onClick={onOpen}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
         aria-label={`เปิดรายละเอียดคำร้อง ${r.requestNo}`}
@@ -102,9 +103,9 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
         <Select
           value={r.status === "converted" ? "converted" : r.status}
           disabled={busy || r.status === "converted"}
-onChange={(e) => onStatus(e.target.value as "new" | "reviewing" | "on_hold" | "closed")}
+          onChange={(e) => onStatus(e.target.value as "new" | "reviewing" | "on_hold" | "closed")}
           aria-label={`สถานะคำร้อง ${r.requestNo}`}
-          className="h-7 flex-1 text-2xs"
+          className="h-8 flex-1 text-xs"
         >
           <option value="new">ใหม่</option>
           <option value="reviewing">กำลังตรวจสอบ</option>
@@ -115,9 +116,9 @@ onChange={(e) => onStatus(e.target.value as "new" | "reviewing" | "on_hold" | "c
         <Select
           value={r.assignedToEmail ?? ""}
           disabled={busy || r.status === "closed"}
-onChange={(e) => onAssign(e.target.value || null)}
+          onChange={(e) => onAssign(e.target.value || null)}
           aria-label={`มอบหมายผู้รับผิดชอบ ${r.requestNo}`}
-          className="h-7 flex-1 text-2xs"
+          className="h-8 flex-1 text-xs"
         >
           <option value="">— มอบหมาย —</option>
           {staff.map((s) => s.email && <option key={s.email} value={s.email}>{s.fullName ?? s.email}</option>)}

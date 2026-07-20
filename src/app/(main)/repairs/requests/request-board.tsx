@@ -6,13 +6,13 @@ import { Inbox } from "lucide-react";
 import { RequestCard } from "./request-card";
 import { ACCENT, COLUMNS, columnOf, type ColumnKey, type Row, type Staff } from "./shared";
 
-const DONE_INITIAL = 10;
+const CLOSED_INITIAL = 10;
 
 interface Props {
   rows: Row[];
   staff: Staff[];
   nameOf: (email: string | null) => string | null;
-  busy: boolean;
+  busyIds: ReadonlySet<number>;
   onOpen: (r: Row) => void;
   onStatus: (r: Row, status: "new" | "reviewing" | "on_hold" | "closed") => void;
   onAssign: (r: Row, email: string | null) => void;
@@ -20,18 +20,19 @@ interface Props {
   mobileColumn: ColumnKey;
 }
 
-export function RequestBoard({ rows, staff, nameOf, busy, onOpen, onStatus, onAssign, mobileColumn }: Props) {
-  const [doneLimit, setDoneLimit] = useState(DONE_INITIAL);
+export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, onAssign, mobileColumn }: Props) {
+  const [closedLimit, setClosedLimit] = useState(CLOSED_INITIAL);
 
   const byColumn = COLUMNS.reduce((acc, c) => { acc[c.key] = []; return acc; }, {} as Record<ColumnKey, Row[]>);
-  for (const r of rows) byColumn[columnOf(r.status)].push(r);
+  for (const r of rows) byColumn[columnOf(r)].push(r);
 
   return (
-    <div className="grid gap-3 lg:grid-cols-4">
+    <div className="grid gap-3 lg:grid-cols-5">
       {COLUMNS.map((col) => {
         const accent = ACCENT[col.accent];
         const all = byColumn[col.key];
-        const shown = col.key === "done" ? all.slice(0, doneLimit) : all;
+        // cap เฉพาะคอลัมน์ "ปิดแล้ว" — คอลัมน์ที่งานยังค้างต้องเห็นครบทุกใบเสมอ
+        const shown = col.key === "closed" ? all.slice(0, closedLimit) : all;
         return (
           <section
             key={col.key}
@@ -65,16 +66,16 @@ export function RequestBoard({ rows, staff, nameOf, busy, onOpen, onStatus, onAs
                     row={r}
                     staff={staff}
                     nameOf={nameOf}
-                    busy={busy}
+                    busy={busyIds.has(r.id)}
                     onOpen={() => onOpen(r)}
                     onStatus={(s) => onStatus(r, s)}
                     onAssign={(email) => onAssign(r, email)}
                   />
                 ))
               )}
-              {col.key === "done" && all.length > shown.length && (
+              {col.key === "closed" && all.length > shown.length && (
                 <button
-                  onClick={() => setDoneLimit((n) => n + 20)}
+                  onClick={() => setClosedLimit((n) => n + 20)}
                   className="w-full rounded-xl border border-border/70 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   ดูเพิ่ม ({all.length - shown.length} รายการ)

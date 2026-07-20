@@ -58,14 +58,18 @@ const config: Config = {
       },
       // type scale เดียวของทั้งระบบ — line-height สูงกว่า default เพราะไทยมีสระบน/ล่าง
       // (ทำงานคู่กับ html{font-size:17px} ใน globals.css → px จริง ≈ rem × 17)
+      //
+      // ⚠️ ขนาด rem ของ sm/base/lg/xl = ค่า default ของ Tailwind เป๊ะ ๆ โดยตั้งใจ
+      // scale นี้ต้อง "ไม่ทำให้อะไรเล็กลง" — ของใหม่มีแค่ token 2xs กับ line-height ที่สูงขึ้น
+      // ห้ามลดค่าพวกนี้เพื่อให้ตัวเลขดูสวย: text-sm ใช้อยู่ 276 จุด คือ body หลักที่คนอ่านจริง
       fontSize: {
-        "2xs":  ["0.6875rem", { lineHeight: "1.5" }],   // ~11.7px — badge / meta เล็กสุดที่ยอมให้ใช้
+        "2xs":  ["0.6875rem", { lineHeight: "1.5" }],   // ~11.7px — เล็กสุดที่ยอมให้ใช้ (badge/meta เท่านั้น)
         xs:     ["0.75rem",   { lineHeight: "1.6" }],   // ~12.8px — ข้อความรอง, ตารางแน่น
-        sm:     ["0.8125rem", { lineHeight: "1.65" }],  // ~13.8px — body หลัก
-        base:   ["0.9375rem", { lineHeight: "1.7" }],   // ~16px
-        lg:     ["1.0625rem", { lineHeight: "1.6" }],   // ~18px
-        xl:     ["1.25rem",   { lineHeight: "1.5" }],   // ~21px
-        "2xl":  ["1.5rem",    { lineHeight: "1.4" }],   // ~26px
+        sm:     ["0.875rem",  { lineHeight: "1.65" }],  // ~14.9px — body หลัก
+        base:   ["1rem",      { lineHeight: "1.7" }],   // ~17px
+        lg:     ["1.125rem",  { lineHeight: "1.6" }],   // ~19.1px
+        xl:     ["1.25rem",   { lineHeight: "1.5" }],   // ~21.3px
+        "2xl":  ["1.5rem",    { lineHeight: "1.4" }],   // ~25.5px
         "3xl":  ["1.875rem",  { lineHeight: "1.3" }],
         "4xl":  ["2.25rem",   { lineHeight: "1.2" }],
       },

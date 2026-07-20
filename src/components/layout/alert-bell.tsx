@@ -5,7 +5,8 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { Bell, ChevronRight, Inbox, Wrench, CalendarClock, PackageX, ShieldAlert, UserX, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getAlertSummary, type AlertGroup, type AlertSummary, type AlertTone } from "@/lib/actions/alerts";
+import { usePathname } from "next/navigation";
+import { getAlertPulse, getAlertSummary, type AlertGroup, type AlertTone } from "@/lib/actions/alerts";
 
 const POLL_MS = 60_000;
 const HOVER_DELAY = 120;
@@ -21,43 +22,59 @@ const ICON: Record<string, typeof Inbox> = {
 };
 
 export function AlertBell() {
-  const [data, setData] = useState<AlertSummary>({ urgentCount: 0, newRequests: 0, groups: [] });
+  const pathname = usePathname();
+  const [pulse, setPulse] = useState({ newRequests: 0, overdueRepairs: 0 });
+  const [groups, setGroups] = useState<AlertGroup[] | null>(null); // null = ยังไม่เคยโหลด
+  const [loadingGroups, setLoadingGroups] = useState(false);
   const [open, setOpen] = useState(false);
   const [ring, setRing] = useState(false);
   const prevNew = useRef<number | null>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
+  // poll เบา — count 2 ตัว ไม่ใช่ getAlerts() 14 queries
+  const tick = useCallback(async () => {
     try {
-      const s = await getAlertSummary();
-      setData(s);
+      const p = await getAlertPulse();
+      setPulse(p);
       // มีคำร้องใหม่เข้ามาระหว่างเปิดหน้าอยู่ → สั่น + toast (ไม่เตือนรอบแรก)
-      if (prevNew.current !== null && s.newRequests > prevNew.current) {
-        const diff = s.newRequests - prevNew.current;
+      if (prevNew.current !== null && p.newRequests > prevNew.current) {
+        const diff = p.newRequests - prevNew.current;
         setRing(true);
         setTimeout(() => setRing(false), 2500);
         toast.info(`มีคำร้องแจ้งปัญหาใหม่ ${diff} รายการ`, {
           action: { label: "ดูคำร้อง", onClick: () => { window.location.href = "/repairs/requests"; } },
         });
+        setGroups(null); // ข้อมูลใน popover เก่าแล้ว บังคับโหลดใหม่ตอนเปิดครั้งหน้า
       }
-      prevNew.current = s.newRequests;
+      prevNew.current = p.newRequests;
     } catch { /* เงียบไว้ — กระดิ่งไม่ควรทำให้หน้าพัง */ }
   }, []);
 
   useEffect(() => {
-    load();
-    const id = setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
-    const onVis = () => { if (!document.hidden) load(); };
+    tick();
+    const id = setInterval(() => { if (!document.hidden) tick(); }, POLL_MS);
+    const onVis = () => { if (!document.hidden) tick(); };
     document.addEventListener("visibilitychange", onVis);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
-  }, [load]);
+  }, [tick]);
 
-  // แสดงจำนวนคำร้องใหม่ค้างไว้บน title ของแท็บ
+  // โหลดรายละเอียด 6 กลุ่มเฉพาะตอนผู้ใช้เปิด popover จริง ๆ
+  useEffect(() => {
+    if (!open || groups !== null || loadingGroups) return;
+    setLoadingGroups(true);
+    getAlertSummary()
+      .then((s) => setGroups(s.groups))
+      .catch(() => setGroups([]))
+      .finally(() => setLoadingGroups(false));
+  }, [open, groups, loadingGroups]);
+
+  // จำนวนคำร้องใหม่บน title ของแท็บ — ผูกกับ pathname ด้วย
+  // เพราะ Next เขียน title ใหม่ทุกครั้งที่เปลี่ยนหน้า prefix เดิมจะหายไป
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\)\s*/, "");
-    document.title = data.newRequests > 0 ? `(${data.newRequests}) ${base}` : base;
-  }, [data.newRequests]);
+    document.title = pulse.newRequests > 0 ? `(${pulse.newRequests}) ${base}` : base;
+  }, [pulse.newRequests, pathname]);
 
   // ปิดเมื่อคลิกนอก / กด Esc
   useEffect(() => {
@@ -72,7 +89,8 @@ export function AlertBell() {
   const hoverOpen = () => { if (hoverTimer.current) clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(() => setOpen(true), HOVER_DELAY); };
   const hoverClose = () => { if (hoverTimer.current) clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(() => setOpen(false), 180); };
 
-  const count = data.urgentCount;
+  // badge = ตัวเลขจาก poll เบา (คำร้องใหม่ + ส่งซ่อมเกินกำหนด) ไม่ใช่ urgentCount เต็ม
+  const count = pulse.newRequests + pulse.overdueRepairs;
 
   return (
     <div ref={rootRef} className="relative" onMouseEnter={hoverOpen} onMouseLeave={hoverClose}>
@@ -91,7 +109,7 @@ export function AlertBell() {
         {count > 0 && (
           <span className={cn(
             "absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-2xs font-bold leading-none text-white",
-            data.newRequests > 0 && "shadow-[0_0_12px_-1px_rgb(239,68,68)]"
+            pulse.newRequests > 0 && "shadow-[0_0_12px_-1px_rgb(239,68,68)]"
           )}>
             {count > 99 ? "99+" : count}
           </span>
@@ -109,7 +127,16 @@ export function AlertBell() {
             {count > 0 && <span className="text-2xs tabular-nums text-muted-foreground">{count} รายการ</span>}
           </div>
 
-          {data.groups.length === 0 ? (
+          {groups === null ? (
+            <div className="space-y-1.5 px-2 py-3" aria-busy="true" aria-label="กำลังโหลดการแจ้งเตือน">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <span className="h-6 w-6 shrink-0 animate-pulse rounded-lg bg-foreground/[0.07]" />
+                  <span className="h-3 flex-1 animate-pulse rounded bg-foreground/[0.07]" />
+                </div>
+              ))}
+            </div>
+          ) : groups.length === 0 ? (
             <div className="flex flex-col items-center gap-1.5 px-3 py-7 text-center">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-500"><Check className="h-5 w-5" /></span>
               <p className="text-sm text-foreground">ไม่มีเรื่องค้าง</p>
@@ -117,7 +144,7 @@ export function AlertBell() {
             </div>
           ) : (
             <div className="max-h-[26rem] space-y-1 overflow-y-auto">
-              {data.groups.map((g) => <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />)}
+              {groups.map((g) => <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />)}
             </div>
           )}
 

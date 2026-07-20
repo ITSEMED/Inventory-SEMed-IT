@@ -2,16 +2,27 @@
 
 import { getAlerts } from "@/lib/alerts";
 import type { AlertItem } from "@/lib/alerts";
+import { prisma } from "@/lib/prisma";
 import { requireAuth } from "./_session";
 
-/** จำนวนแจ้งเตือนเร่งด่วน (สำหรับกระดิ่ง topbar) */
-export async function getAlertCount(): Promise<number> {
+/**
+ * ตัวเลขสำหรับกระดิ่ง — ตัวนี้ถูก poll ทุก 60 วิ จึงต้องถูกที่สุด
+ * ⚠️ ห้ามเรียก getAlerts() ที่นี่: มันยิง 14 queries (สแกน asset/stock/PM/ใบซ่อมทั้งหมด)
+ *    ซึ่งแพงเกินไปสำหรับงานที่รันบนนาฬิกา — ใช้ count() 2 ตัวพอ
+ */
+export async function getAlertPulse(): Promise<{ newRequests: number; overdueRepairs: number }> {
   try {
     await requireAuth();
-    const a = await getAlerts();
-    return a.urgentCount;
+    const now = new Date();
+    const [newRequests, overdueRepairs] = await Promise.all([
+      prisma.repairRequest.count({ where: { status: "new" } }),
+      prisma.repairTicket.count({
+        where: { status: { in: ["open", "in_progress"] }, expectedReturn: { lt: now }, deletedAt: null },
+      }),
+    ]);
+    return { newRequests, overdueRepairs };
   } catch {
-    return 0;
+    return { newRequests: 0, overdueRepairs: 0 };
   }
 }
 
@@ -28,7 +39,11 @@ export type AlertSummary = { urgentCount: number; newRequests: number; groups: A
 
 const top3 = (xs: AlertItem[]) => xs.slice(0, 3).map((x) => ({ name: x.name, sub: x.sub, href: x.href }));
 
-/** สรุปแจ้งเตือนแบบจัดกลุ่ม สำหรับ popover กระดิ่ง — reuse getAlerts() ไม่ query ซ้ำ */
+/**
+ * สรุปแจ้งเตือนแบบจัดกลุ่ม สำหรับ popover กระดิ่ง
+ * ⚠️ แพง: getAlerts() = 14 queries — เรียกได้เฉพาะ "ตอนผู้ใช้เปิด popover" เท่านั้น
+ *    ห้ามเอาไปใส่ setInterval (เคยพลาดมาแล้ว) — งานตามนาฬิกาใช้ getAlertPulse()
+ */
 export async function getAlertSummary(): Promise<AlertSummary> {
   try {
     await requireAuth();

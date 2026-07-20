@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { DayPicker } from "react-day-picker";
-import { Calendar as CalendarIcon, X } from "lucide-react";
+import { Calendar as CalendarIcon, X, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TH_MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
@@ -33,6 +33,12 @@ function addDays(n: number): Date {
   d.setDate(d.getDate() + n);
   return d;
 }
+/** ปีที่เลือกได้ (ค.ศ.) — ผูกกับ min/max ถ้ามี ไม่งั้นให้ช่วงกว้างพอใช้งานจริง */
+function yearRange(min?: Date, max?: Date): number[] {
+  const lo = min ? min.getFullYear() : new Date().getFullYear() - 15;
+  const hi = max ? max.getFullYear() : new Date().getFullYear() + 15;
+  return Array.from({ length: Math.max(1, hi - lo + 1) }, (_, i) => lo + i);
+}
 
 export interface DatePickerProps {
   value?: string;               // yyyy-mm-dd
@@ -51,12 +57,28 @@ export interface DatePickerProps {
 export function DatePicker({ value, onChange, min, max, placeholder = "เลือกวันที่", disabled, clearable = true, className, id, title, ...rest }: DatePickerProps) {
   const [open, setOpen] = React.useState(false);
   const [month, setMonth] = React.useState<Date>(() => parseISO(value) ?? new Date());
+  const [view, setView] = React.useState<"day" | "month" | "year">("day");
   const [pos, setPos] = React.useState<{ top: number; left: number } | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const panelRef = React.useRef<HTMLDivElement>(null);
+  const yearListRef = React.useRef<HTMLDivElement>(null);
   const selected = parseISO(value);
+  const minDate = min ? parseISO(min) : undefined;
+  const maxDate = max ? parseISO(max) : undefined;
+  const years = React.useMemo(() => yearRange(minDate, maxDate), [min, max]); // eslint-disable-line react-hooks/exhaustive-deps
 
   React.useEffect(() => { if (open && selected) setMonth(selected); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (!open) setView("day"); }, [open]);
+  // เปิดมุมมองปี → เลื่อนให้ปีปัจจุบันอยู่ในสายตา (ช่วงปีอาจยาวเป็นร้อยปี)
+  React.useEffect(() => {
+    if (view !== "year") return;
+    yearListRef.current?.querySelector('[data-current="true"]')?.scrollIntoView({ block: "center" });
+  }, [view]);
+
+  const outOfRange = (y: number, m: number) => {
+    const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
+    return (minDate && last < minDate) || (maxDate && first > maxDate);
+  };
 
   // วางแผงแบบ fixed + พลิกขึ้นบนถ้าที่ด้านล่างไม่พอ + หนีบไม่ให้ล้นขอบจอ
   // (จำเป็นเพราะ DialogContent มี overflow-y-auto — absolute popover จะถูก clip)
@@ -113,45 +135,97 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
       }}
       className="surface fixed z-[120] rounded-2xl border border-border/80 p-3 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),0_0_44px_-16px_hsl(var(--primary)/0.45)] animate-in fade-in-0 zoom-in-95 duration-150"
     >
-      <DayPicker
-        mode="single"
-        selected={selected}
-        month={month}
-        onMonthChange={setMonth}
-        onSelect={(d) => d && pick(d)}
-        showOutsideDays
-        startMonth={min ? parseISO(min) : new Date(2000, 0)}
-        endMonth={max ? parseISO(max) : new Date(2100, 11)}
-        disabled={[min ? { before: parseISO(min)! } : undefined, max ? { after: parseISO(max)! } : undefined].filter(Boolean) as never}
-        formatters={{
-          formatCaption: (m) => `${TH_MONTHS[m.getMonth()]} ${m.getFullYear() + 543}`,
-          formatWeekdayName: (d) => TH_WD[d.getDay()],
-        }}
-        classNames={{
-          root: "w-full",
-          months: "relative",
-          month: "w-full",
-          month_caption: "flex h-8 items-center justify-center",
-          caption_label: "font-manrope text-sm font-semibold tracking-tight text-foreground",
-          nav: "absolute inset-x-0 top-0 flex h-8 items-center justify-between",
-          button_previous: "inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-30",
-          button_next: "inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-30",
-          chevron: "h-4 w-4 fill-current",
-          month_grid: "mt-1 w-full border-collapse",
-          weekdays: "",
-          weekday: "h-7 w-9 text-2xs font-medium uppercase tracking-wide text-muted-foreground/70",
-          week: "",
-          day: "p-0",
-          day_button:
-            "flex h-9 w-9 items-center justify-center rounded-xl text-xs tabular-nums text-foreground transition-colors hover:bg-foreground/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-          today: "[&_button]:font-bold [&_button]:text-primary [&_button]:ring-1 [&_button]:ring-inset [&_button]:ring-primary/40",
-          selected:
-            "[&_button]:bg-primary [&_button]:font-semibold [&_button]:text-primary-foreground [&_button]:shadow-[0_0_18px_-6px_hsl(var(--primary))] [&_button]:hover:bg-primary [&_button]:ring-0",
-          outside: "[&_button]:text-muted-foreground/35",
-          disabled: "[&_button]:pointer-events-none [&_button]:text-muted-foreground/25",
-          hidden: "invisible",
-        }}
-      />
+      {/* caption: ปุ่มเดือน / ปี แยกกัน — กดแล้วสลับเป็นตารางเลือกในตัวปฏิทินเอง
+          (ไม่ใช้ <Select> เพราะมัน portal ด้วย z-100 จะไปโผล่ใต้ panel นี้ที่ z-120) */}
+      <div className="mb-1 flex items-center gap-1">
+        <button type="button" aria-label="เดือนก่อนหน้า" disabled={outOfRange(month.getFullYear(), month.getMonth() - 1)}
+          onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-25">‹</button>
+
+        <button type="button" onClick={() => setView(view === "month" ? "day" : "month")} aria-expanded={view === "month"}
+          className={cn("flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1 font-manrope text-sm font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+            view === "month" ? "bg-primary/15 text-primary" : "text-foreground hover:bg-foreground/[0.07]")}>
+          {TH_MONTHS[month.getMonth()]} <ChevronDown className={cn("h-3 w-3 transition-transform", view === "month" && "rotate-180")} />
+        </button>
+
+        <button type="button" onClick={() => setView(view === "year" ? "day" : "year")} aria-expanded={view === "year"}
+          className={cn("flex items-center justify-center gap-1 rounded-lg px-2 py-1 font-manrope text-sm font-semibold tabular-nums tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+            view === "year" ? "bg-primary/15 text-primary" : "text-foreground hover:bg-foreground/[0.07]")}>
+          {month.getFullYear() + 543} <ChevronDown className={cn("h-3 w-3 transition-transform", view === "year" && "rotate-180")} />
+        </button>
+
+        <button type="button" aria-label="เดือนถัดไป" disabled={outOfRange(month.getFullYear(), month.getMonth() + 1)}
+          onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-25">›</button>
+      </div>
+
+      {/* ความสูงคงที่ทั้ง 3 มุมมอง — ถ้า panel เปลี่ยนความสูง การคำนวณพลิกขึ้น/ลงจะเพี้ยน */}
+      <div className="h-[266px]">
+        {view === "month" && (
+          <div className="grid h-full grid-cols-3 content-start gap-1.5 pt-1">
+            {TH_MONTHS.map((name, i) => {
+              const isCur = i === month.getMonth();
+              return (
+                <button key={name} type="button" disabled={outOfRange(month.getFullYear(), i)}
+                  onClick={() => { setMonth(new Date(month.getFullYear(), i, 1)); setView("day"); }}
+                  className={cn("rounded-xl py-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-25",
+                    isCur ? "bg-primary font-semibold text-primary-foreground" : "text-foreground hover:bg-foreground/[0.07]")}>
+                  {TH_MONTHS_SHORT[i]}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {view === "year" && (
+          <div ref={yearListRef} className="grid h-full grid-cols-4 content-start gap-1.5 overflow-y-auto pt-1">
+            {years.map((y) => {
+              const isCur = y === month.getFullYear();
+              return (
+                <button key={y} type="button" data-current={isCur}
+                  onClick={() => { setMonth(new Date(y, month.getMonth(), 1)); setView("day"); }}
+                  className={cn("rounded-xl py-2 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                    isCur ? "bg-primary font-semibold text-primary-foreground" : "text-foreground hover:bg-foreground/[0.07]")}>
+                  {y + 543}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {view === "day" && (
+          <DayPicker
+            mode="single"
+            selected={selected}
+            month={month}
+            onMonthChange={setMonth}
+            onSelect={(d) => d && pick(d)}
+            showOutsideDays
+            startMonth={minDate ?? new Date(2000, 0)}
+            endMonth={maxDate ?? new Date(2100, 11)}
+            disabled={[minDate ? { before: minDate } : undefined, maxDate ? { after: maxDate } : undefined].filter(Boolean) as never}
+            formatters={{ formatWeekdayName: (d) => TH_WD[d.getDay()] }}
+            classNames={{
+              root: "w-full",
+              months: "relative",
+              month: "w-full",
+              month_caption: "hidden",     // ใช้ caption ที่เราทำเองด้านบนแทน
+              nav: "hidden",
+              month_grid: "w-full border-collapse",
+              weekday: "h-7 w-9 text-2xs font-medium tracking-wide text-muted-foreground/70",
+              day: "p-0",
+              day_button:
+                "flex h-9 w-9 items-center justify-center rounded-xl text-xs tabular-nums text-foreground transition-colors hover:bg-foreground/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+              today: "[&_button]:font-bold [&_button]:text-primary [&_button]:ring-1 [&_button]:ring-inset [&_button]:ring-primary/40",
+              selected:
+                "[&_button]:bg-primary [&_button]:font-semibold [&_button]:text-primary-foreground [&_button]:shadow-[0_0_18px_-6px_hsl(var(--primary))] [&_button]:hover:bg-primary [&_button]:ring-0",
+              outside: "[&_button]:text-muted-foreground/35",
+              disabled: "[&_button]:pointer-events-none [&_button]:text-muted-foreground/25",
+              hidden: "invisible",
+            }}
+          />
+        )}
+      </div>
       <div className="mt-2 flex items-center gap-1 border-t border-border/70 pt-2">
         {[{ l: "วันนี้", n: 0 }, { l: "พรุ่งนี้", n: 1 }, { l: "+7 วัน", n: 7 }].map((q) => (
           <button key={q.n} type="button" onClick={() => pick(addDays(q.n))}

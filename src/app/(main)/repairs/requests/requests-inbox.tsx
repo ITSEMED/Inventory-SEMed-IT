@@ -11,15 +11,20 @@ import { assignRequest, updateRequestStatus } from "@/lib/actions/repair-request
 import { RequestBoard } from "./request-board";
 import { RequestCard } from "./request-card";
 import { RequestDetailDialog } from "./request-detail-dialog";
-import { ACCENT, COLUMNS, columnOf, triageSort, type ColumnKey, type Row, type Staff } from "./shared";
+import { ACCENT, COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type Row, type Staff } from "./shared";
 
 const VIEW_KEY = "requests:view";
+const TICK_MS = 60_000;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
 export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Staff[] }) {
   const router = useRouter();
-  const [rowBusy, startRow] = useTransition();
+  const [, startRow] = useTransition();
+  // ค้างเฉพาะการ์ดที่กำลังอัปเดต — ไม่ freeze ทั้งกระดาน
+  const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
+  // นาฬิกาสำหรับคิด overdue ใหม่ — เริ่มที่ null เพื่อใช้ค่า server ตอน render แรก (กัน hydration mismatch)
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [unassignedOnly, setUnassignedOnly] = useState(false);
@@ -36,6 +41,16 @@ export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Sta
     const saved = localStorage.getItem(VIEW_KEY);
     if (saved === "board" || saved === "list") setView(saved);
   }, []);
+
+  // SLA เดินตลอดเวลา — ถ้าไม่เดินนาฬิกาเอง ธง "เกินกำหนด" จะค้างที่ค่าตอนโหลดหน้า
+  // (งานด่วนสูง SLA 4 ชม. เจ้าหน้าที่เปิดบอร์ดทิ้งไว้ทั้งวันจะไม่มีวันเห็นแบดจ์แดง)
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = setInterval(() => { if (!document.hidden) setNowMs(Date.now()); }, TICK_MS);
+    const onVis = () => { if (!document.hidden) setNowMs(Date.now()); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
+  }, []);
   const switchView = (v: "board" | "list") => { setView(v); localStorage.setItem(VIEW_KEY, v); };
 
   // อีเมล → ชื่อจริง (กันโชว์อีเมลดิบ/gmail ส่วนตัว)
@@ -48,11 +63,16 @@ export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Sta
 
   // quick-action บนการ์ด: optimistic → server action → refresh (rollback อัตโนมัติถ้าพัง)
   const act = (patch: Patch, fn: () => Promise<{ success: boolean; error?: string }>, ok: string) => {
+    setBusyIds((s) => new Set(s).add(patch.id));
     startRow(async () => {
       applyPatch(patch);
-      const r = await fn();
-      if (r.success) { toast.success(ok); router.refresh(); }
-      else toast.error(r.error ?? "ผิดพลาด");
+      try {
+        const r = await fn();
+        if (r.success) { toast.success(ok); router.refresh(); }
+        else toast.error(r.error ?? "ผิดพลาด");
+      } finally {
+        setBusyIds((s) => { const n = new Set(s); n.delete(patch.id); return n; });
+      }
     });
   };
   const onStatus = (r: Row, status: "new" | "reviewing" | "on_hold" | "closed") =>
@@ -60,9 +80,19 @@ export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Sta
   const onAssign = (r: Row, email: string | null) =>
     act({ id: r.id, assignedToEmail: email }, () => assignRequest(r.id, email), email ? "มอบหมายแล้ว" : "ยกเลิกการมอบหมายแล้ว");
 
+  // คิด overdue ใหม่จาก dueDate ที่ส่งมาแล้ว — ไม่ต้องยิง query เพิ่ม
+  // nowMs === null (SSR / render แรก) → คงค่าที่ server คำนวณไว้
+  const live = useMemo(
+    () => (nowMs === null ? rows : rows.map((r) => {
+      const od = isOpenish(r.status) && nowMs > new Date(r.dueDate).getTime();
+      return od === r.overdue ? r : { ...r, overdue: od };
+    })),
+    [rows, nowMs]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return rows
+    return live
       .filter((r) => {
         if (overdueOnly && !r.overdue) return false;
         if (unassignedOnly && r.assignedToEmail) return false;
@@ -70,17 +100,27 @@ export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Sta
         return true;
       })
       .sort(triageSort);
-  }, [rows, search, overdueOnly, unassignedOnly]);
+  }, [live, search, overdueOnly, unassignedOnly]);
 
   const colCounts = useMemo(() => {
-    const c = { new: 0, reviewing: 0, on_hold: 0, done: 0 } as Record<ColumnKey, number>;
-    for (const r of filtered) c[columnOf(r.status)]++;
+    const c = Object.fromEntries(COLUMNS.map((x) => [x.key, 0])) as Record<ColumnKey, number>;
+    for (const r of filtered) c[columnOf(r)]++;
     return c;
   }, [filtered]);
-  const overdueCount = useMemo(() => rows.filter((r) => r.overdue).length, [rows]);
+  const overdueCount = useMemo(() => live.filter((r) => r.overdue).length, [live]);
 
   // dialog อ่านค่าล่าสุดจาก rows เสมอ (หลัง refresh) ไม่ใช่ snapshot ตอนกด
-  const detailRow = detailId !== null ? rows.find((r) => r.id === detailId) ?? null : null;
+  const detailRow = detailId !== null ? live.find((r) => r.id === detailId) ?? null : null;
+
+  // ปิด dialog แล้วโฟกัสต้องกลับไปที่การ์ดเดิม (dialog เปิดด้วย state ไม่ใช่ Radix Trigger
+  // Radix จึงไม่รู้ว่าจะคืนโฟกัสไปไหน — คนใช้คีย์บอร์ดจะหลุดไปต้นหน้า)
+  const closeDetail = () => {
+    const id = detailId;
+    setDetailId(null);
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(`[data-request-card="${id}"]`)?.focus();
+    });
+  };
 
   return (
     <div className="space-y-3">
@@ -128,18 +168,18 @@ export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Sta
       {filtered.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการที่ตรงเงื่อนไข</Card>
       ) : view === "board" ? (
-        <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} busy={rowBusy}
+        <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} busyIds={busyIds}
           onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign} mobileColumn={mobileColumn} />
       ) : (
         <div className="space-y-2">
           {filtered.map((r) => (
-            <RequestCard key={r.id} row={r} staff={staff} nameOf={nameOf} busy={rowBusy} wide
+            <RequestCard key={r.id} row={r} staff={staff} nameOf={nameOf} busy={busyIds.has(r.id)} wide
               onOpen={() => setDetailId(r.id)} onStatus={(s) => onStatus(r, s)} onAssign={(e) => onAssign(r, e)} />
           ))}
         </div>
       )}
 
-      {detailRow && <RequestDetailDialog request={detailRow} staff={staff} onClose={() => setDetailId(null)} />}
+      {detailRow && <RequestDetailDialog request={detailRow} staff={staff} onClose={closeDetail} />}
     </div>
   );
 }
