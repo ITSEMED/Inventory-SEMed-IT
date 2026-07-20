@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "ติดตามสถานะแจ้งซ่อม — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
-  description: "กรอกเลขที่คำร้องเพื่อติดตามสถานะ (ไม่ต้องเข้าสู่ระบบ)",
+  description: "กรอกรหัสติดตามเพื่อดูสถานะคำร้อง (ไม่ต้องเข้าสู่ระบบ)",
 };
 
 export default async function TrackLandingPage() {

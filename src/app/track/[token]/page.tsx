@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 const DEFAULTS = {
   track_title: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ — ติดตามสถานะแจ้งซ่อม",
-  track_subtitle: "ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยรหัสติดตาม",
+  track_subtitle: "ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยรหัสติดตาม 8 ตัว",
   track_footer: "ระบบนี้ไม่ต้องเข้าสู่ระบบ",
 };
 
