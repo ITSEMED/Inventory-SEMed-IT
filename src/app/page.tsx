@@ -7,7 +7,7 @@ export const metadata = {
 
 const INSPECTION_URL = process.env.NEXT_PUBLIC_INSPECTION_URL ?? "https://semed-it-daily-check.vercel.app/";
 
-const MONO = "'IBM Plex Mono', ui-monospace, Menlo, monospace";
+const MONO = "var(--font-plex-mono), ui-monospace, Menlo, monospace";
 const SANS = "var(--font-plex-thai), system-ui, sans-serif";
 
 const STYLE = `

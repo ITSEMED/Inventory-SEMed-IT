@@ -61,7 +61,7 @@ export function DeviceReportPicker({ current }: { current?: { id: number; assetI
             {results.map((r) => (
               <button key={r.id} onClick={() => pick(r.id)} className="flex w-full items-center gap-2 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
                 <span className="min-w-0 flex-1 truncate text-sm"><span className="font-mono text-primary">{r.assetId}</span> <span className="text-muted-foreground">{r.label}</span></span>
-                <span className="shrink-0 text-[10px] text-muted-foreground/70">{r.category}{r.user ? ` · ${r.user}` : ""}</span>
+                <span className="shrink-0 text-2xs text-muted-foreground/70">{r.category}{r.user ? ` · ${r.user}` : ""}</span>
               </button>
             ))}
           </div>

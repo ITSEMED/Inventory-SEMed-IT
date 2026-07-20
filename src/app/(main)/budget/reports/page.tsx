@@ -49,7 +49,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
         <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <h2 className="font-manrope text-sm font-semibold text-foreground">ส่งออกข้อมูล</h2>
-            <p className="text-[11px] text-muted-foreground">CSV รองรับภาษาไทย (UTF-8 BOM) · Excel รวมทุกรายงานในไฟล์เดียว 3 ชีต</p>
+            <p className="text-xs text-muted-foreground">CSV รองรับภาษาไทย (UTF-8 BOM) · Excel รวมทุกรายงานในไฟล์เดียว 3 ชีต</p>
           </div>
           <BudgetExport
             fileBase={`budget-${year}`}
@@ -65,7 +65,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
           <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">สรุปการใช้งบตามหมวด</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-border text-[11px] text-muted-foreground">
+              <thead className="border-b border-border text-xs text-muted-foreground">
                 <tr><th className="px-4 py-3 font-medium">หมวด</th><th className="px-4 py-3 text-right font-medium">งบอนุมัติ</th><th className="px-4 py-3 text-right font-medium">จองแล้ว</th><th className="px-4 py-3 text-right font-medium">จ่ายจริง</th><th className="px-4 py-3 text-right font-medium">คงเหลือ</th><th className="px-4 py-3 text-right font-medium">% ใช้</th></tr>
               </thead>
               <tbody>
@@ -100,7 +100,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
             <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">แผนงบรายการ ({planLines.length})</h2>
             <div className="max-h-[360px] overflow-y-auto">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 border-b border-border bg-card text-[11px] text-muted-foreground"><tr><th className="px-4 py-2 font-medium">รายการ</th><th className="px-4 py-2 font-medium">หมวด</th><th className="px-4 py-2 text-right font-medium">รวมทั้งปี</th></tr></thead>
+                <thead className="sticky top-0 border-b border-border bg-card text-xs text-muted-foreground"><tr><th className="px-4 py-2 font-medium">รายการ</th><th className="px-4 py-2 font-medium">หมวด</th><th className="px-4 py-2 text-right font-medium">รวมทั้งปี</th></tr></thead>
                 <tbody>
                   {planLines.length === 0 ? <tr><td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">ยังไม่มีแผนงบ</td></tr> :
                     planLines.map((l, i) => <tr key={i} className="border-b border-border/50 last:border-0"><td className="px-4 py-2 text-foreground">{l.รายการ}</td><td className="px-4 py-2 text-muted-foreground">{l.หมวด}</td><td className="px-4 py-2 text-right tabular-nums">{formatCurrency(l.รวมทั้งปี)}</td></tr>)}
@@ -112,7 +112,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
             <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">เบิกจ่าย ({expenseSheet.length})</h2>
             <div className="max-h-[360px] overflow-y-auto">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 border-b border-border bg-card text-[11px] text-muted-foreground"><tr><th className="px-4 py-2 font-medium">เลขที่</th><th className="px-4 py-2 font-medium">วันที่</th><th className="px-4 py-2 text-right font-medium">สุทธิ</th><th className="px-4 py-2 font-medium">สถานะ</th></tr></thead>
+                <thead className="sticky top-0 border-b border-border bg-card text-xs text-muted-foreground"><tr><th className="px-4 py-2 font-medium">เลขที่</th><th className="px-4 py-2 font-medium">วันที่</th><th className="px-4 py-2 text-right font-medium">สุทธิ</th><th className="px-4 py-2 font-medium">สถานะ</th></tr></thead>
                 <tbody>
                   {expenseSheet.length === 0 ? <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">ยังไม่มีเบิกจ่าย</td></tr> :
                     expenseSheet.map((e, i) => <tr key={i} className="border-b border-border/50 last:border-0"><td className="px-4 py-2 font-mono text-primary">{e.เลขที่}</td><td className="px-4 py-2 text-muted-foreground">{e.วันที่}</td><td className="px-4 py-2 text-right tabular-nums">{formatCurrency(e.สุทธิ)}</td><td className="px-4 py-2 text-muted-foreground">{e.สถานะ}</td></tr>)}

@@ -72,12 +72,12 @@ function SiteManager({ siteRecords, activeSiteName }: { siteRecords: SiteRecord[
         <>
           {active && (
             <button onClick={() => { setName(active.name); setMode("rename"); }}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground">
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
               <Pencil className="h-3 w-3" /> แก้ชื่อ “{active.name}”
             </button>
           )}
           <button onClick={() => { setCode(""); setName(""); setMode("add"); }}
-            className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-[11px] font-medium text-primary hover:bg-primary/15">
+            className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary/15">
             <Plus className="h-3 w-3" /> เพิ่มอาคาร/คลินิก
           </button>
         </>
@@ -194,7 +194,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
     <div className="space-y-5">
       {/* Site Manager */}
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {isCombined ? "รวม IP ทุกอาคาร/คลินิกในวงเดียวกัน" : "แยกตามอาคาร/คลินิก"}
         </p>
         <SiteManager siteRecords={siteRecords} activeSiteName={currentSite?.siteName ?? ""} />
@@ -224,7 +224,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
               {s.siteName}
               <span
                 className={cn(
-                  "ml-0.5 rounded-md px-1.5 py-0.5 text-[10px] tabular-nums",
+                  "ml-0.5 rounded-md px-1.5 py-0.5 text-2xs tabular-nums",
                   selectedSite === s.siteKey ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"
                 )}
               >
@@ -254,7 +254,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
             {s.subnet}.0/24
             <span
               className={cn(
-                "ml-1.5 rounded-md px-1 py-0.5 text-[10px] tabular-nums",
+                "ml-1.5 rounded-md px-1 py-0.5 text-2xs tabular-nums",
                 activeSubnet === s.subnet
                   ? "bg-primary/20 text-primary"
                   : "bg-muted text-muted-foreground"
@@ -291,7 +291,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
             key={stat.label}
             className="rounded-xl border border-border bg-card px-4 py-3"
           >
-            <p className="text-[11px] text-muted-foreground">{stat.label}</p>
+            <p className="text-xs text-muted-foreground">{stat.label}</p>
             <p
               className={cn(
                 "mt-0.5 font-manrope text-lg font-bold tabular-nums",
@@ -321,7 +321,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap gap-4 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
         {[
           { color: "bg-primary/20 border border-primary/40", label: "ใช้งานอยู่" },
           { color: "bg-amber-500/20 border border-amber-500/40", label: "Gateway (.1, .254)" },
@@ -356,7 +356,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                   type="button"
                   disabled={!isUsed}
                   className={cn(
-                    "relative flex aspect-square items-center justify-center rounded text-[9px] font-mono font-semibold select-none",
+                    "relative flex aspect-square items-center justify-center rounded text-2xs font-mono font-semibold select-none",
                     getBlockStyle(i, isUsed),
                     isSelected && "ring-2 ring-primary ring-offset-1 ring-offset-card"
                   )}
@@ -379,9 +379,9 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
 
           {/* X-axis hint */}
           <div className="mt-2 flex items-center justify-between px-0.5">
-            <span className="text-[10px] text-muted-foreground/50">.0</span>
-            <span className="text-[10px] text-muted-foreground/50">← last octet →</span>
-            <span className="text-[10px] text-muted-foreground/50">.255</span>
+            <span className="text-2xs text-muted-foreground/50">.0</span>
+            <span className="text-2xs text-muted-foreground/50">← last octet →</span>
+            <span className="text-2xs text-muted-foreground/50">.255</span>
           </div>
         </div>
 
@@ -391,7 +391,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
                     IP Address
                   </p>
                   <p className="mt-0.5 font-mono text-sm font-bold text-primary">
@@ -423,7 +423,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                 ({ label, value }) =>
                   value && (
                     <div key={label}>
-                      <p className="text-[10px] text-muted-foreground">{label}</p>
+                      <p className="text-2xs text-muted-foreground">{label}</p>
                       <p className="mt-0.5 text-xs font-medium text-foreground">
                         {value}
                       </p>
@@ -479,7 +479,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                   <span className="flex-1 truncate text-xs text-foreground">
                     {entry.deviceName ?? "—"}
                     {isCombined && (
-                      <span className="ml-2 inline-flex items-center gap-0.5 rounded bg-cyan-500/10 px-1.5 py-0.5 align-middle text-[10px] font-medium text-cyan-500">
+                      <span className="ml-2 inline-flex items-center gap-0.5 rounded bg-cyan-500/10 px-1.5 py-0.5 align-middle text-2xs font-medium text-cyan-500">
                         <Building2 className="h-2.5 w-2.5" />{entry.siteName}
                       </span>
                     )}

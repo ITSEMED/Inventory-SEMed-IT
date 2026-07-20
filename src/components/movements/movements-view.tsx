@@ -63,7 +63,7 @@ export function MovementsView({ entries, hideTabs = false }: { entries: MovEntry
         {tabs.map((t) => (
           <button key={t.k} onClick={() => { setTab(t.k); setTypeF("all"); }}
             className={`flex items-center gap-1.5 px-4 py-2 text-sm transition-all ${tab === t.k ? "neb-tab-active" : "neb-tab"}`}>
-            {t.l} <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">{t.n}</span>
+            {t.l} <span className="rounded-md bg-muted px-1.5 py-0.5 text-2xs tabular-nums">{t.n}</span>
           </button>
         ))}
       </div>
@@ -85,16 +85,16 @@ export function MovementsView({ entries, hideTabs = false }: { entries: MovEntry
           <DatePicker value={to} onChange={setTo} className="h-9 w-36 text-xs" />
         </div>
         {(q || typeF !== "all" || from || to) && (
-          <button onClick={() => { setQ(""); setTypeF("all"); setFrom(""); setTo(""); }} className="h-9 text-[11px] text-muted-foreground hover:text-foreground">ล้างตัวกรอง</button>
+          <button onClick={() => { setQ(""); setTypeF("all"); setFrom(""); setTo(""); }} className="h-9 text-xs text-muted-foreground hover:text-foreground">ล้างตัวกรอง</button>
         )}
-        <span className="ml-auto self-center text-[11px] text-muted-foreground">{filtered.length} รายการ</span>
+        <span className="ml-auto self-center text-xs text-muted-foreground">{filtered.length} รายการ</span>
       </div>
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-foreground/[0.03] text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-2.5 text-left">วันที่ / เวลา</th>
                 <th className="px-4 py-2.5 text-left">ประเภท</th>
                 <th className="px-4 py-2.5 text-left">รายการ</th>
@@ -108,7 +108,7 @@ export function MovementsView({ entries, hideTabs = false }: { entries: MovEntry
                 const Icon = GROUP_ICON[e.group];
                 return (
                   <tr key={e.key} className="hover:bg-foreground/[0.02]">
-                    <td className="whitespace-nowrap px-4 py-2.5 text-[11px] text-muted-foreground">{formatDateTime(e.ts)}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-xs text-muted-foreground">{formatDateTime(e.ts)}</td>
                     <td className="px-4 py-2.5">
                       <span className="inline-flex items-center gap-1.5 text-xs text-foreground">
                         <Icon className="h-3.5 w-3.5 text-primary" /> {e.type}
@@ -117,9 +117,9 @@ export function MovementsView({ entries, hideTabs = false }: { entries: MovEntry
                     <td className="px-4 py-2.5">
                       {e.href !== "#" ? <Link href={e.href} className="text-xs text-foreground hover:text-primary hover:underline">{e.title}</Link> : <span className="text-xs text-foreground">{e.title}</span>}
                     </td>
-                    <td className="max-w-[280px] px-4 py-2.5 text-[11px] text-muted-foreground">{e.detail || "-"}</td>
-                    <td className="px-4 py-2.5">{e.documentNo ? <Badge variant="secondary">{e.documentNo}</Badge> : <span className="text-[11px] text-muted-foreground">-</span>}</td>
-                    <td className="px-4 py-2.5 text-[11px] text-muted-foreground">{e.who ?? "-"}</td>
+                    <td className="max-w-[280px] px-4 py-2.5 text-xs text-muted-foreground">{e.detail || "-"}</td>
+                    <td className="px-4 py-2.5">{e.documentNo ? <Badge variant="secondary">{e.documentNo}</Badge> : <span className="text-xs text-muted-foreground">-</span>}</td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{e.who ?? "-"}</td>
                   </tr>
                 );
               })}

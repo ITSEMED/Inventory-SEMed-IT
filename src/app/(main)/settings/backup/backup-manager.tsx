@@ -201,12 +201,12 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
               {categoryBreakdown.map((c) => (
                 <div key={c.categoryCode} className="rounded-lg border border-border bg-muted/20 p-3">
                   <p className="text-lg font-bold tabular-nums text-foreground">{c.count}</p>
-                  <p className="truncate text-[11px] text-muted-foreground" title={c.categoryName}>{c.categoryName}</p>
+                  <p className="truncate text-xs text-muted-foreground" title={c.categoryName}>{c.categoryName}</p>
                 </div>
               ))}
             </div>
           )}
-          <p className="mt-3 text-[11px] text-muted-foreground">
+          <p className="mt-3 text-xs text-muted-foreground">
             Full Backup รวมไฟล์ data.json (ข้อมูลทุกตาราง) และ images-manifest.json (ลิงก์รูปภาพ asset ที่ signed ไว้ 1 ชั่วโมง)
           </p>
         </CardContent>
@@ -224,7 +224,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
           ) : (
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-6 py-2.5">ชื่อไฟล์</th>
                   <th className="px-6 py-2.5">ขนาด</th>
                   <th className="px-6 py-2.5">วันที่สร้าง</th>
@@ -242,7 +242,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
                         <button
                           onClick={() => handleDownload(b.name)}
                           disabled={isPending && busyName === b.name}
-                          className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium transition-colors hover:bg-muted/50 disabled:opacity-50"
+                          className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-muted/50 disabled:opacity-50"
                         >
                           {busyName === b.name && isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
                           ดาวน์โหลด
@@ -250,7 +250,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
                         <button
                           onClick={() => handleDelete(b.name)}
                           disabled={isPending && busyName === b.name}
-                          className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50"
+                          className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50"
                         >
                           <Trash2 className="h-3 w-3" />
                           ลบ
@@ -265,7 +265,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
         </CardContent>
       </Card>
 
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         หมายเหตุ: ไฟล์สำรองเป็น JSON ที่มีข้อมูลทุกตารางในระบบ ใช้สำหรับกู้คืนข้อมูลกรณีฉุกเฉินเท่านั้น
         ควรดาวน์โหลดเก็บไว้นอกระบบ (เช่น Google Drive ของบริษัท) เป็นระยะเพื่อความปลอดภัยสูงสุด
       </p>

@@ -52,7 +52,7 @@ export function TicketFormClient({ publicUrl, fields, texts }: { publicUrl: stri
       <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0">
           <h2 className="font-manrope text-sm font-semibold text-foreground">ลิงก์ฟอร์มสำหรับพนักงาน</h2>
-          <p className="truncate text-[11px] text-muted-foreground">{publicUrl || "— ยังไม่ได้ตั้ง NEXT_PUBLIC_SITE_URL —"}</p>
+          <p className="truncate text-xs text-muted-foreground">{publicUrl || "— ยังไม่ได้ตั้ง NEXT_PUBLIC_SITE_URL —"}</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={copyLink} disabled={!publicUrl}>{copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />} คัดลอกลิงก์</Button>
@@ -81,7 +81,7 @@ export function TicketFormClient({ publicUrl, fields, texts }: { publicUrl: stri
                   {r.required && <span className="text-destructive">*</span>}
                   {r.system && <Lock className="h-3 w-3 text-muted-foreground" aria-label="ฟิลด์ระบบ" />}
                 </p>
-                <p className="truncate text-[11px] text-muted-foreground">
+                <p className="truncate text-xs text-muted-foreground">
                   {TYPE_LABEL[r.type]}
                   {r.source === "department" && " · จากตารางแผนก"}
                   {r.source === "site" && " · จากตารางสถานที่"}
@@ -138,7 +138,7 @@ function TextsCard({ texts }: { texts: Record<string, string> }) {
       <div className="mb-3 flex items-center justify-between">
         <div>
           <h2 className="font-manrope text-sm font-semibold text-foreground">ข้อความหน้าฟอร์ม & หน้าติดตาม</h2>
-          <p className="text-[11px] text-muted-foreground">หัวข้อ/คำอธิบาย/ข้อความท้าย ที่พนักงานเห็น (เว้นว่าง = ใช้ค่าเริ่มต้น)</p>
+          <p className="text-xs text-muted-foreground">หัวข้อ/คำอธิบาย/ข้อความท้าย ที่พนักงานเห็น (เว้นว่าง = ใช้ค่าเริ่มต้น)</p>
         </div>
         <Button size="sm" loading={saving} disabled={!dirty} onClick={save}>บันทึกข้อความ</Button>
       </div>
@@ -193,7 +193,7 @@ function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () =
               <textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)} rows={4} className="flex w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" placeholder={"Hardware\nSoftware\nอื่นๆ"} />
             </Field>
           )}
-          {sourceDriven && <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">ตัวเลือกดึงจากตาราง{row?.source === "department" ? "แผนก" : "สถานที่"}อัตโนมัติ (จัดการที่หน้าตั้งค่า)</p>}
+          {sourceDriven && <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">ตัวเลือกดึงจากตาราง{row?.source === "department" ? "แผนก" : "สถานที่"}อัตโนมัติ (จัดการที่หน้าตั้งค่า)</p>}
           {(type === "text" || type === "textarea" || type === "tel") && (
             <Field label="ข้อความตัวอย่าง (placeholder)"><Input value={placeholder} onChange={(e) => setPlaceholder(e.target.value)} /></Field>
           )}

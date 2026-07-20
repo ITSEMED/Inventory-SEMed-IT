@@ -19,10 +19,10 @@ type Found = { id: number; assetId: string; label: string; serialNo?: string | n
 
 // ป้ายจำนวนครั้งที่เคยซ่อม — ดูง่ายว่าเครื่องนี้ซ่อมมากี่รอบแล้ว
 function RepairCountBadge({ n }: { n: number }) {
-  if (!n) return <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500"><Wrench className="h-2.5 w-2.5" /> ยังไม่เคยซ่อม</span>;
+  if (!n) return <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-2xs font-medium text-emerald-500"><Wrench className="h-2.5 w-2.5" /> ยังไม่เคยซ่อม</span>;
   const hot = n >= 3;
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${hot ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-semibold ${hot ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}>
       <Wrench className="h-2.5 w-2.5" /> เคยซ่อม {n} ครั้ง{hot ? " ⚠" : ""}
     </span>
   );
@@ -117,11 +117,11 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
                   {results.map((r) => (
                     <button key={r.id} onClick={() => setPicked(r)} className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
                       <span className="flex w-full items-center gap-2">
-                        <span className="min-w-0 flex-1 truncate"><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-[11px] text-muted-foreground">{r.label}</span></span>
+                        <span className="min-w-0 flex-1 truncate"><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-muted-foreground">{r.label}</span></span>
                         <RepairCountBadge n={r.repairCount ?? 0} />
                       </span>
                       {(r.serialNo || r.ipAddress || r.user) && (
-                        <span className="text-[10px] text-muted-foreground/80">
+                        <span className="text-2xs text-muted-foreground/80">
                           {[r.serialNo && `S/N: ${r.serialNo}`, r.ipAddress && `IP: ${r.ipAddress}`, r.user && `ผู้ใช้: ${r.user}`].filter(Boolean).join(" · ")}
                         </span>
                       )}
@@ -138,16 +138,16 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-primary">{picked.assetId}</span>
-                      <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{picked.label}</span>
+                      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{picked.label}</span>
                       <RepairCountBadge n={picked.repairCount ?? 0} />
                     </div>
                     {(picked.serialNo || picked.ipAddress || picked.user) && (
-                      <p className="mt-0.5 text-[10px] text-muted-foreground/80">
+                      <p className="mt-0.5 text-2xs text-muted-foreground/80">
                         {[picked.serialNo && `S/N: ${picked.serialNo}`, picked.ipAddress && `IP: ${picked.ipAddress}`, picked.user && `ผู้ใช้: ${picked.user}`].filter(Boolean).join("  ·  ")}
                       </p>
                     )}
                   </div>
-                  <button onClick={() => setPicked(null)} className="shrink-0 text-[11px] text-muted-foreground hover:text-foreground">เปลี่ยน</button>
+                  <button onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-1.5"><Label>ร้าน / ศูนย์ซ่อม</Label><Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} /></div>
@@ -157,7 +157,7 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
                 <div className="grid gap-1.5"><Label>อาการ / รายละเอียด</Label><Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} /></div>
                 {type === "claim" && (
                   <div className="grid grid-cols-2 gap-3 rounded-xl border border-sky-500/25 bg-sky-500/[0.04] p-3">
-                    <div className="col-span-2 text-[11px] font-semibold uppercase tracking-wider text-sky-500">ข้อมูลการเคลมประกัน</div>
+                    <div className="col-span-2 text-xs font-semibold uppercase tracking-wider text-sky-500">ข้อมูลการเคลมประกัน</div>
                     <div className="grid gap-1.5"><Label>เลขอ้างอิงเคลม (Claim Ref)</Label><Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} /></div>
                     <div className="grid gap-1.5"><Label>ผลการเคลม</Label>
                       <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value)}>

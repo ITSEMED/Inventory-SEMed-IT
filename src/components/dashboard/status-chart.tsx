@@ -39,7 +39,7 @@ export function StatusChart({ statusMap }: Props) {
     <div className="surface hairline-top relative col-span-1 overflow-hidden">
       <div className="border-b border-border px-5 py-4">
         <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">สถานะอุปกรณ์</h2>
-        <p className="text-[11px] tracking-tight text-muted-foreground">แบ่งตาม status ปัจจุบัน</p>
+        <p className="text-xs tracking-tight text-muted-foreground">แบ่งตาม status ปัจจุบัน</p>
       </div>
 
       <div className="p-5">
@@ -64,7 +64,7 @@ export function StatusChart({ statusMap }: Props) {
                   {data.map((entry, i) => <Cell key={i} fill={`url(#stGrad${i})`} />)}
                 </Pie>
                 <Tooltip content={<CustomTooltip />} />
-                <Legend iconType="circle" iconSize={7} formatter={(v) => <span className="text-[11px] tracking-tight text-muted-foreground">{v}</span>} />
+                <Legend iconType="circle" iconSize={7} formatter={(v) => <span className="text-xs tracking-tight text-muted-foreground">{v}</span>} />
               </PieChart>
             </ResponsiveContainer>
             </div>
@@ -73,9 +73,9 @@ export function StatusChart({ statusMap }: Props) {
                 <div key={item.name} className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span className="text-[11px] tracking-tight text-muted-foreground">{item.name}</span>
+                    <span className="text-xs tracking-tight text-muted-foreground">{item.name}</span>
                   </div>
-                  <span className="text-[11px] font-semibold tabular-nums text-foreground">{item.value}</span>
+                  <span className="text-xs font-semibold tabular-nums text-foreground">{item.value}</span>
                 </div>
               ))}
             </div>

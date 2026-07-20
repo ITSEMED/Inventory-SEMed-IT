@@ -131,7 +131,7 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
             <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-400/10 px-3 py-1 text-xs font-medium text-blue-200">
               <Network className="h-3.5 w-3.5" /> Network Topology 3D · {n} อาคาร · {totalDevices} อุปกรณ์
             </span>
-            <span className="hidden text-[11px] text-slate-500 sm:inline">วง 192.168.1.0/24 · คลิกอาคารเพื่อดูแปลน 3 มิติ</span>
+            <span className="hidden text-xs text-slate-500 sm:inline">วง 192.168.1.0/24 · คลิกอาคารเพื่อดูแปลน 3 มิติ</span>
           </div>
 
           <div className="relative h-[calc(100%-2rem)] min-h-[46vh]">
@@ -192,8 +192,8 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
                   <Cloud className="h-6 w-6 text-blue-300" />
                 </div>
                 <div className="rounded-md border border-blue-400/30 bg-[#0b1220]/90 px-2 py-0.5 text-center backdrop-blur">
-                  <p className="text-[11px] font-bold text-blue-200">Internet · Core</p>
-                  <p className="flex items-center justify-center gap-1 text-[9px] text-slate-400"><ShieldAlert className="h-2.5 w-2.5" /> FortiGate · 192.168.1.0/24</p>
+                  <p className="text-xs font-bold text-blue-200">Internet · Core</p>
+                  <p className="flex items-center justify-center gap-1 text-2xs text-slate-400"><ShieldAlert className="h-2.5 w-2.5" /> FortiGate · 192.168.1.0/24</p>
                 </div>
               </div>
             </div>
@@ -218,7 +218,7 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
                     <Building2 className="h-3.5 w-3.5" style={{ color: accent }} />
                     <span className="text-xs font-bold text-slate-100">{b.name}</span>
                     <span className="font-manrope text-sm font-bold tabular-nums" style={{ color: accent }}>{b.counts.total}</span>
-                    <span className="text-[9px] text-slate-500">{b.floors.length > 0 ? `${b.floors.length} ชั้น` : "ไม่มีแปลน"}</span>
+                    <span className="text-2xs text-slate-500">{b.floors.length > 0 ? `${b.floors.length} ชั้น` : "ไม่มีแปลน"}</span>
                   </div>
                 </button>
               );
@@ -228,7 +228,7 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
 
         {/* ── RIGHT: per-building list ── */}
         <div className="animate-fade-in space-y-3" style={{ animationDelay: "200ms", animationFillMode: "backwards" }}>
-          <HudPanel title="รายอาคาร" icon={<Activity className="h-3.5 w-3.5" />} right={<span className="text-[10px] text-slate-500">{n}</span>}>
+          <HudPanel title="รายอาคาร" icon={<Activity className="h-3.5 w-3.5" />} right={<span className="text-2xs text-slate-500">{n}</span>}>
             <ul className="space-y-2">
               {buildings.map((b, i) => {
                 const accent = BUILDING_ACCENT[i % BUILDING_ACCENT.length];
@@ -249,12 +249,12 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
                           const v = b.counts[c.key];
                           if (!v) return null;
                           return (
-                            <span key={c.key} className="inline-flex items-center gap-0.5 rounded bg-slate-900/70 px-1.5 py-0.5 text-[10px]" style={{ color: c.color }}>
+                            <span key={c.key} className="inline-flex items-center gap-0.5 rounded bg-slate-900/70 px-1.5 py-0.5 text-2xs" style={{ color: c.color }}>
                               <c.Icon className="h-2.5 w-2.5" /> {v}
                             </span>
                           );
                         })}
-                        {b.counts.total === 0 && <span className="text-[10px] text-slate-600">— ไม่มีอุปกรณ์ —</span>}
+                        {b.counts.total === 0 && <span className="text-2xs text-slate-600">— ไม่มีอุปกรณ์ —</span>}
                       </div>
                     </button>
                   </li>

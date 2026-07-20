@@ -39,9 +39,9 @@ function StatCard({ icon: Icon, label, value, sub, tone = "primary" }: {
         <Icon className="h-5 w-5" />
       </div>
       <div className="min-w-0">
-        <p className="text-[11px] tracking-tight text-muted-foreground">{label}</p>
+        <p className="text-xs tracking-tight text-muted-foreground">{label}</p>
         <p className="font-manrope text-xl font-bold tabular-nums text-foreground">{value}</p>
-        {sub && <p className="text-[11px] text-muted-foreground">{sub}</p>}
+        {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
       </div>
     </div>
   );
@@ -71,7 +71,7 @@ export function StockDashboard({ stats, lists }: { stats: StockStats; lists: Sto
       <div className="surface overflow-hidden">
         <div className="border-b border-border px-5 py-3">
           <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">การเบิกจ่ายล่าสุด</p>
-          <p className="text-[11px] tracking-tight text-muted-foreground">10 รายการล่าสุด</p>
+          <p className="text-xs tracking-tight text-muted-foreground">10 รายการล่าสุด</p>
         </div>
         <div className="divide-y divide-border">
           {stats.recentIssues.length === 0 ? (
@@ -88,13 +88,13 @@ export function StockDashboard({ stats, lists }: { stats: StockStats; lists: Sto
                       {r.itemName}
                       <span className="ml-1.5 font-normal text-muted-foreground">−{r.quantity} {r.unit}</span>
                     </p>
-                    <p className="truncate text-[11px] text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground">
                       {r.issueType === "customer" ? "ให้ลูกค้า" : "ใช้ในองค์กร"} · {r.recipient}
                       {r.createdAssetId && <span className="ml-1 font-mono text-primary/70">→ {r.createdAssetId}</span>}
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 text-[11px] text-muted-foreground">{formatDate(r.txnDate)}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{formatDate(r.txnDate)}</span>
               </div>
             ))
           )}

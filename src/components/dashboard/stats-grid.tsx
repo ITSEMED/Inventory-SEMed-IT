@@ -80,11 +80,11 @@ export function StatsGrid({ statusMap, total, warrantyCount = 0 }: Props) {
 
           <div className="relative z-10 flex items-start justify-between">
             <div className="flex-1">
-              <p className="mb-2 text-[11px] font-medium tracking-tight text-muted-foreground">{stat.label}</p>
+              <p className="mb-2 text-xs font-medium tracking-tight text-muted-foreground">{stat.label}</p>
               <p className={cn("font-manrope text-3xl font-bold tabular-nums tracking-tight", stat.accent.text)} style={{ textShadow: `0 0 22px ${stat.accent.glow}` }}>
                 {stat.value.toLocaleString()}
               </p>
-              <p className="mt-1.5 text-[11px] tracking-tight text-muted-foreground/80">{stat.sub}</p>
+              <p className="mt-1.5 text-xs tracking-tight text-muted-foreground/80">{stat.sub}</p>
             </div>
             <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border", stat.accent.iconWrap)} style={{ boxShadow: `0 0 18px -4px ${stat.accent.glow}, inset 0 1px 0 rgba(255,255,255,0.08)` }}>
               <stat.icon className={cn("h-[18px] w-[18px]", stat.accent.icon)} />

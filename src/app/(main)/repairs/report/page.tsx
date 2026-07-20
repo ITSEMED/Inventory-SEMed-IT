@@ -66,7 +66,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
           {summary.map((s) => (
             <div key={s.label} className="rounded-lg border border-border p-3">
-              <p className="text-[11px] text-muted-foreground">{s.label}</p>
+              <p className="text-xs text-muted-foreground">{s.label}</p>
               <p className="font-manrope text-lg font-bold tabular-nums">{s.value}</p>
             </div>
           ))}
@@ -95,7 +95,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
 
         {/* รายการ */}
         <h2 className="mb-2 text-sm font-semibold">รายการงานซ่อม ({tickets.length})</h2>
-        <table className="w-full text-[11px]">
+        <table className="w-full text-xs">
           <thead><tr className="border-b border-border text-left text-muted-foreground">
             <th className="py-1.5">เลขที่</th><th className="py-1.5">อุปกรณ์</th><th className="py-1.5">ประเภทงาน</th>
             <th className="py-1.5">อาการ</th><th className="py-1.5">ร้าน</th><th className="py-1.5">ส่งซ่อม</th>

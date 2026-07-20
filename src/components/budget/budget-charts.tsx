@@ -31,7 +31,7 @@ export function PlanActualBars({ data }: { data: { plan: number; actual: number 
         <XAxis dataKey="month" tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} />
         <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<TT />} cursor={{ fill: "hsl(var(--muted-foreground) / 0.08)" }} />
-        <Legend iconType="circle" iconSize={8} formatter={(v) => <span className="text-[11px] text-muted-foreground">{v}</span>} />
+        <Legend iconType="circle" iconSize={8} formatter={(v) => <span className="text-xs text-muted-foreground">{v}</span>} />
         <Bar dataKey="plan" name="แผน" fill="#8aa0c8" radius={[4, 4, 0, 0]} />
         <Bar dataKey="actual" name="จ่ายจริง" fill="#3c78ff" radius={[4, 4, 0, 0]} />
       </BarChart>
@@ -50,7 +50,7 @@ export function CumulativeLine({ data }: { data: { plan: number; actual: number 
         <XAxis dataKey="month" tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} />
         <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<TT />} />
-        <Legend iconType="plainline" iconSize={14} formatter={(v) => <span className="text-[11px] text-muted-foreground">{v}</span>} />
+        <Legend iconType="plainline" iconSize={14} formatter={(v) => <span className="text-xs text-muted-foreground">{v}</span>} />
         <Line type="monotone" dataKey="plan" name="แผนสะสม" stroke="#9aa7c8" strokeWidth={2} strokeDasharray="5 4" dot={false} />
         <Line type="monotone" dataKey="actual" name="จ่ายจริงสะสม" stroke="#3c78ff" strokeWidth={2.5} dot={false} />
       </LineChart>

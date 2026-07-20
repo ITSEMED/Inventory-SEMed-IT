@@ -49,10 +49,10 @@ function ComputerCard({ asset: r }: { asset: AssetRow }) {
             {r.deviceName ?? r.itemType ?? "-"}
           </p>
           <p className="font-mono text-xs font-medium text-primary">{r.assetId}</p>
-          <p className="truncate text-[11px] text-muted-foreground">{brandSeries || "-"}</p>
+          <p className="truncate text-xs text-muted-foreground">{brandSeries || "-"}</p>
         </div>
 
-        <div className="space-y-1 border-t border-border pt-2 text-[11px] text-muted-foreground">
+        <div className="space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
           <div className="flex items-center gap-1.5 truncate">
             <MonitorSmartphone className="h-3 w-3 shrink-0" />
             <span className="truncate">

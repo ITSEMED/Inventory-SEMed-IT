@@ -28,8 +28,8 @@ const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: { valu
     return (
       <div className="surface rounded-xl px-3 py-2">
         <p className="text-xs font-semibold tracking-tight text-foreground">{r.name}</p>
-        {r.nameEn && r.nameEn !== "-" && <p className="text-[10px] tracking-tight text-muted-foreground">{r.nameEn}</p>}
-        <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums text-primary">{payload[0].value} <span className="text-[11px] font-normal text-muted-foreground">ชิ้น</span></p>
+        {r.nameEn && r.nameEn !== "-" && <p className="text-2xs tracking-tight text-muted-foreground">{r.nameEn}</p>}
+        <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums text-primary">{payload[0].value} <span className="text-xs font-normal text-muted-foreground">ชิ้น</span></p>
       </div>
     );
   }
@@ -59,7 +59,7 @@ export function CategoryChart({ data }: Props) {
     <div className="surface hairline-top relative col-span-2 overflow-hidden">
       <div className="border-b border-border px-5 py-4">
         <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">อุปกรณ์ตามประเภท</h2>
-        <p className="text-[11px] tracking-tight text-muted-foreground">จำนวนอุปกรณ์แยกตาม category (top 10) · คลิกที่แท่งเพื่อดูรายการ</p>
+        <p className="text-xs tracking-tight text-muted-foreground">จำนวนอุปกรณ์แยกตาม category (top 10) · คลิกที่แท่งเพื่อดูรายการ</p>
       </div>
 
       <div className="p-5">

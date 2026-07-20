@@ -44,7 +44,7 @@ function pctColor(pct: number): string {
 
 function SeatBar({ used, total }: { used: number; total: number | null }) {
   if (total == null) {
-    return <span className="text-[12px] text-muted-foreground">{used} / —</span>;
+    return <span className="text-xs text-muted-foreground">{used} / —</span>;
   }
   const pct = total > 0 ? (used / total) * 100 : 0;
   const barColor =
@@ -54,7 +54,7 @@ function SeatBar({ used, total }: { used: number; total: number | null }) {
       <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted print:border print:border-zinc-300">
         <div className={cn("h-full rounded-full", barColor)} style={{ width: `${Math.min(pct, 100)}%` }} />
       </div>
-      <span className="tabular-nums text-[12px] text-muted-foreground">
+      <span className="tabular-nums text-xs text-muted-foreground">
         {used} / {total}
       </span>
     </div>
@@ -77,9 +77,9 @@ function StatCard({
   return (
     <Card className="rounded-xl border border-border bg-card">
       <CardContent className="p-4">
-        <p className="text-[11px] font-medium tracking-tight text-muted-foreground">{label}</p>
+        <p className="text-xs font-medium tracking-tight text-muted-foreground">{label}</p>
         <p className={cn("mt-1 font-manrope text-2xl font-bold tabular-nums", valueColor)}>{value}</p>
-        {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
+        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
       </CardContent>
     </Card>
   );
@@ -213,7 +213,7 @@ export function ComplianceReport({
               >
                 {summary.overallCompliancePct}%
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {summary.compliantCount} / {summary.trackableCount} license ที่ตรวจสอบได้
               </span>
             </div>
@@ -287,7 +287,7 @@ export function ComplianceReport({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-border text-[11px] uppercase tracking-wide text-muted-foreground">
+                <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2 font-medium">Software</th>
                   <th className="px-4 py-2 font-medium">Publisher</th>
                   <th className="px-4 py-2 font-medium">Version</th>

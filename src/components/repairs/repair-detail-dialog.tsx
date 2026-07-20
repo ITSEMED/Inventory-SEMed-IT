@@ -83,10 +83,10 @@ function RepairTimeline({ ticket }: { ticket: RepairTicketFull }) {
               <div className="min-w-0 flex-1 pt-1">
                 <div className="flex items-center gap-2">
                   <span className={`text-sm font-semibold ${active ? "text-foreground" : "text-muted-foreground/60"}`}>{s.label}</span>
-                  {isCurrent && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-500">ตอนนี้</span>}
+                  {isCurrent && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-2xs font-bold uppercase tracking-wide text-amber-500">ตอนนี้</span>}
                   {isDone && !isCancelNode && <span className="text-emerald-500">✓</span>}
                 </div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                <div className="mt-0.5 text-xs text-muted-foreground">
                   {s.date ? formatDateTime(s.date) : isCurrent ? "กำลังดำเนินการ…" : "—"}
                   {s.hint ? ` · ${s.hint}` : ""}
                 </div>
@@ -102,7 +102,7 @@ function RepairTimeline({ ticket }: { ticket: RepairTicketFull }) {
 function InfoTile({ Icon, label, value }: { Icon: LucideIcon; label: string; value: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-border bg-foreground/[0.02] p-2.5">
-      <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground"><Icon className="h-3 w-3" /> {label}</p>
+      <p className="flex items-center gap-1.5 text-2xs uppercase tracking-wider text-muted-foreground"><Icon className="h-3 w-3" /> {label}</p>
       <p className="mt-0.5 truncate text-xs font-medium text-foreground">{value ?? "-"}</p>
     </div>
   );
@@ -143,7 +143,7 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1 text-[11px]" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
         <ScrollText className="h-3.5 w-3.5" /> รายละเอียด
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -154,10 +154,10 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
             <DialogHeader>
               <DialogTitle className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-lg tracking-tight text-primary">{ticket.ticketNo}</span>
-                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${ticket.type === "claim" ? "border-sky-500/30 bg-sky-500/15 text-sky-500" : "border-border bg-muted text-muted-foreground"}`}>
+                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${ticket.type === "claim" ? "border-sky-500/30 bg-sky-500/15 text-sky-500" : "border-border bg-muted text-muted-foreground"}`}>
                   {ticket.type === "claim" ? "เคลมประกัน" : "ซ่อม"}
                 </span>
-                <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${STATUS[ticket.status]?.cls ?? ""}`}>
+                <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-semibold ${STATUS[ticket.status]?.cls ?? ""}`}>
                   <span className={`h-1.5 w-1.5 rounded-full ${STATUS[ticket.status]?.dot ?? "bg-muted"}`} />
                   {STATUS[ticket.status]?.label ?? ticket.status}
                 </span>
@@ -169,7 +169,7 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
               <span className="text-muted-foreground">{ticket.assetName}</span>
             </p>
             {(ticket.assignedUser || ticket.serialNo || ticket.ipAddress) && (
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 {ticket.assignedUser && (
                   <span className="inline-flex items-center gap-1"><UserRound className="h-3 w-3" aria-hidden="true" /> {ticket.assignedUser}</span>
                 )}
@@ -193,7 +193,7 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
               <InfoTile Icon={Wrench} label="ผลการซ่อม" value={ticket.resolution} />
               <InfoTile Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
             </div>
-            <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Hash className="h-3 w-3" /> เปิดใบงานโดย {ticket.createdByEmail ?? "-"} · {formatDateTime(ticket.createdAt)}
             </p>
 
@@ -203,19 +203,19 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs font-semibold text-foreground">ไฟล์แนบ (ใบเสร็จ/รูปซ่อม) — {ticket.attachments.length}</p>
               <input ref={inputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={onPick} />
-              <Button variant="outline" size="sm" className="gap-1 text-[11px]" disabled={pending} onClick={() => inputRef.current?.click()}>
+              <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
                 {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />} แนบไฟล์
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {ticket.attachments.length === 0 && <p className="text-[11px] text-muted-foreground">ยังไม่มีไฟล์แนบ</p>}
+              {ticket.attachments.length === 0 && <p className="text-xs text-muted-foreground">ยังไม่มีไฟล์แนบ</p>}
               {ticket.attachments.map((a) => {
                 const isPdf = a.contentType === "application/pdf";
                 return (
                   <div key={a.id} className="group relative">
                     <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-border bg-muted">
                       {isPdf || !a.url
-                        ? <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground"><FileText className="h-4 w-4" /><span className="text-[8px]">{isPdf ? "PDF" : "ไฟล์"}</span></div>
+                        ? <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground"><FileText className="h-4 w-4" /><span className="text-2xs">{isPdf ? "PDF" : "ไฟล์"}</span></div>
                         // eslint-disable-next-line @next/next/no-img-element
                         : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-cover" />}
                     </a>
@@ -232,7 +232,7 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
             {/* ลบประวัติซ่อมถาวร */}
             <div className="flex justify-end border-t border-border pt-3">
               <button onClick={onDeleteTicket} disabled={pending}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-[11px] font-medium text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-50">
+                className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-50">
                 <Trash2 className="h-3.5 w-3.5" /> ลบประวัติซ่อมนี้ถาวร
               </button>
             </div>

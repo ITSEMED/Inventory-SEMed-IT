@@ -58,7 +58,7 @@ export default async function ProfilePage() {
                 <div key={s.label} className="flex flex-col items-center justify-center gap-1 px-3 py-4 text-center">
                   <s.icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                   <span className={`text-sm font-semibold ${s.valueClass ?? "text-foreground"}`}>{s.value}</span>
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{s.label}</span>
+                  <span className="text-2xs uppercase tracking-wider text-muted-foreground">{s.label}</span>
                 </div>
               ))}
             </div>
@@ -90,7 +90,7 @@ export default async function ProfilePage() {
 
           <ChangePasswordCard />
 
-          <p className="text-center text-[11px] text-muted-foreground">
+          <p className="text-center text-xs text-muted-foreground">
             ต้องการเปลี่ยนชื่อที่แสดงหรือสิทธิ์การใช้งาน? ติดต่อผู้ดูแลระบบ (Admin) ที่หน้า “ตั้งค่า”
           </p>
         </div>

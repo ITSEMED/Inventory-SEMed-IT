@@ -81,7 +81,7 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
                 {summary.map((s) => (
                   <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
                     <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
-                    <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><s.Icon className="h-3.5 w-3.5" /> {s.label}</p>
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><s.Icon className="h-3.5 w-3.5" /> {s.label}</p>
                     <p className="mt-0.5 font-manrope text-lg font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
                   </div>
                 ))}
@@ -95,9 +95,9 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
 
               <h2 className="mb-2 text-sm font-semibold">รายการซ่อมทั้งหมด ({tickets.length})</h2>
               <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="w-full text-[11px]">
+                <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-border bg-foreground/[0.03] text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
                       <th className="px-3 py-2">ครั้งที่</th>
                       <th className="px-3 py-2">เลขที่</th>
                       <th className="px-3 py-2">วันส่งซ่อม</th>

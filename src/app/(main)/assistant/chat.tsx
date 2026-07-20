@@ -143,7 +143,7 @@ export function AssistantChat() {
       />
       {/* Clear */}
       {!empty && (
-        <button onClick={clearChat} className="absolute right-4 top-2 z-10 flex items-center gap-1 rounded-lg border border-border bg-card/70 px-2.5 py-1 text-[11px] text-muted-foreground backdrop-blur hover:text-destructive">
+        <button onClick={clearChat} className="absolute right-4 top-2 z-10 flex items-center gap-1 rounded-lg border border-border bg-card/70 px-2.5 py-1 text-xs text-muted-foreground backdrop-blur hover:text-destructive">
           <Trash2 className="h-3 w-3" /> ล้างแชท
         </button>
       )}
@@ -214,7 +214,7 @@ export function AssistantChat() {
                   <Plus className="h-4 w-4" />
                 </button>
                 {/* ป้ายผู้ช่วย */}
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
                   <Sparkles className="h-3 w-3" /> ผู้ช่วย IT
                 </span>
 
@@ -225,7 +225,7 @@ export function AssistantChat() {
                       onClick={toggleVoice}
                       title={listening ? "หยุดฟัง" : "พูดเพื่อพิมพ์"}
                       className={cn(
-                        "flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-all",
+                        "flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-all",
                         listening
                           ? "border-red-500/40 bg-red-500/15 text-red-500"
                           : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
@@ -248,7 +248,7 @@ export function AssistantChat() {
               </div>
             </div>
           </div>
-          <p className="mt-1.5 text-center text-[10px] text-muted-foreground/70">Enter เพื่อส่ง · Shift+Enter ขึ้นบรรทัดใหม่</p>
+          <p className="mt-1.5 text-center text-2xs text-muted-foreground/70">Enter เพื่อส่ง · Shift+Enter ขึ้นบรรทัดใหม่</p>
         </div>
       </div>
     </div>

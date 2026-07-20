@@ -29,7 +29,7 @@ export function WarrantyAlert({ assets }: Props) {
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
         <div>
           <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">ประกันใกล้หมดอายุ</h2>
-          <p className="text-[11px] tracking-tight text-muted-foreground">ภายใน 90 วันข้างหน้า</p>
+          <p className="text-xs tracking-tight text-muted-foreground">ภายใน 90 วันข้างหน้า</p>
         </div>
         <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10">
           <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
@@ -65,9 +65,9 @@ export function WarrantyAlert({ assets }: Props) {
                     <div>
                       <p className="text-xs font-semibold tracking-tight text-foreground">
                         {item.deviceName ?? item.assetId}
-                        <span className="ml-1.5 font-mono text-[10px] font-normal text-primary/70">{item.assetId}</span>
+                        <span className="ml-1.5 font-mono text-2xs font-normal text-primary/70">{item.assetId}</span>
                       </p>
-                      <p className="text-[11px] tracking-tight text-muted-foreground">
+                      <p className="text-xs tracking-tight text-muted-foreground">
                         <span className="text-foreground/70">{item.category?.nameTh ?? "-"}</span>
                         {item.brand ? ` · ${item.brand}` : ""}
                         {item.vendor ? ` · ${item.vendor.name}` : ""}

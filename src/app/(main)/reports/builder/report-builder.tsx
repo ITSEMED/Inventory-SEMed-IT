@@ -267,7 +267,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
         <div className="flex flex-wrap gap-2">
           {BUILTINS.map((b) => (
             <button key={b.name} onClick={() => applyPreset(b)} title={b.desc}
-              className="rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-left text-[11px] transition-colors hover:border-primary/40 hover:bg-primary/5">
+              className="rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-left text-xs transition-colors hover:border-primary/40 hover:bg-primary/5">
               <span className="font-medium text-foreground">{b.name}</span>
             </button>
           ))}
@@ -278,9 +278,9 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 print:hidden">
         <FolderOpen className="h-4 w-4 text-muted-foreground" />
         <span className="text-xs text-muted-foreground">รายงานที่บันทึก:</span>
-        {presets.length === 0 && <span className="text-[11px] text-muted-foreground/70">— ยังไม่มี —</span>}
+        {presets.length === 0 && <span className="text-xs text-muted-foreground/70">— ยังไม่มี —</span>}
         {presets.map((p) => (
-          <span key={p.name} className="group inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 py-1 pl-2.5 pr-1 text-[11px]">
+          <span key={p.name} className="group inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 py-1 pl-2.5 pr-1 text-xs">
             <button onClick={() => applyPreset(p)} className="text-foreground hover:text-primary">{p.name}</button>
             <button onClick={() => deletePreset(p.name)} aria-label="ลบ preset" className="rounded p-0.5 text-muted-foreground opacity-60 hover:text-destructive group-hover:opacity-100"><X className="h-3 w-3" /></button>
           </span>
@@ -316,9 +316,9 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
           {/* Selected order (drag) — rows view only */}
           {view === "rows" && (
           <div className="rounded-xl border border-border bg-card p-4">
-            <h3 className="mb-2.5 font-manrope text-sm font-semibold text-foreground">ลำดับคอลัมน์ <span className="text-[11px] font-normal text-muted-foreground">(ลากเพื่อจัดลำดับ)</span></h3>
+            <h3 className="mb-2.5 font-manrope text-sm font-semibold text-foreground">ลำดับคอลัมน์ <span className="text-xs font-normal text-muted-foreground">(ลากเพื่อจัดลำดับ)</span></h3>
             {activeColumns.length === 0 ? (
-              <p className="py-3 text-center text-[11px] text-muted-foreground">ยังไม่เลือกคอลัมน์</p>
+              <p className="py-3 text-center text-xs text-muted-foreground">ยังไม่เลือกคอลัมน์</p>
             ) : (
               <div className="space-y-1">
                 {activeColumns.map((c, i) => (
@@ -349,7 +349,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
                 if (keys.length === 0) return null;
                 return (
                   <div key={g.title}>
-                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{g.title}</p>
+                    <p className="mb-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{g.title}</p>
                     <div className="grid grid-cols-2 gap-1">
                       {keys.map((k) => {
                         const checked = selected.includes(k);
@@ -378,7 +378,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
               <Button variant="outline" size="sm" onClick={addFilter}><Plus className="h-3.5 w-3.5" /> เพิ่ม</Button>
             </div>
             {filters.length > 1 && (
-              <div className="mb-3 flex items-center gap-1 rounded-lg border border-border bg-muted/30 p-1 text-[11px]">
+              <div className="mb-3 flex items-center gap-1 rounded-lg border border-border bg-muted/30 p-1 text-xs">
                 <span className="px-1.5 text-muted-foreground">ตรงกับ</span>
                 {(["all", "any"] as MatchMode[]).map((m) => (
                   <button key={m} onClick={() => setMatchMode(m)} className={cn("flex-1 rounded-md px-2 py-1 font-medium transition-colors", matchMode === m ? "bg-primary text-background" : "text-muted-foreground hover:text-foreground")}>
@@ -388,7 +388,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
               </div>
             )}
             {filters.length === 0 ? (
-              <p className="py-3 text-center text-[11px] text-muted-foreground">ยังไม่มีเงื่อนไข — แสดงทุกรายการ</p>
+              <p className="py-3 text-center text-xs text-muted-foreground">ยังไม่มีเงื่อนไข — แสดงทุกรายการ</p>
             ) : (
               <div className="space-y-2.5">
                 {filters.map((f) => {
@@ -442,16 +442,16 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
         <div className="min-w-0 rounded-xl border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border px-4 py-3 print:hidden">
             <h3 className="font-manrope text-sm font-semibold text-foreground">{view === "summary" ? "สรุปแบบจัดกลุ่ม" : "ตัวอย่างรายงาน"}</h3>
-            <span className="text-[11px] tabular-nums text-muted-foreground">{filteredRows.length} / {rows.length}</span>
+            <span className="text-xs tabular-nums text-muted-foreground">{filteredRows.length} / {rows.length}</span>
           </div>
           {/* หัวรายงานแบรนด์ (เฉพาะตอนพิมพ์ PDF) */}
           <div className="rpt-brand hidden px-4 pt-4 print:block">
             <div className="mb-3 flex items-start justify-between border-b-2 border-primary/50 pb-2">
               <div>
                 <p className="font-manrope text-base font-bold">รายงานทรัพย์สินสารสนเทศ (IT)</p>
-                <p className="text-[11px] text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · SEMed IT Inventory</p>
+                <p className="text-xs text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · SEMed IT Inventory</p>
               </div>
-              <div className="text-right text-[10px] text-muted-foreground">
+              <div className="text-right text-2xs text-muted-foreground">
                 <p className="text-xs font-semibold text-foreground">{view === "summary" ? `สรุปตาม${COLUMN_DEFS[groupBy]}` : "รายการอุปกรณ์"}</p>
                 <p>พิมพ์เมื่อ {formatDate(new Date().toISOString())}</p>
                 <p>ทั้งหมด {filteredRows.length.toLocaleString("th-TH")} รายการ{activeFilterSummary ? ` · กรอง: ${activeFilterSummary}` : ""}</p>
@@ -468,9 +468,9 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:hidden">
                   {summary.slice(0, 8).map((g) => (
                     <div key={g.label} className="rounded-xl border border-border bg-muted/20 p-3">
-                      <p className="truncate text-[11px] text-muted-foreground" title={g.label}>{g.label}</p>
+                      <p className="truncate text-xs text-muted-foreground" title={g.label}>{g.label}</p>
                       <p className="mt-0.5 font-manrope text-lg font-bold tabular-nums text-foreground">{agg === "sumPrice" ? formatCurrency(g.sum) : g.count.toLocaleString("th-TH")}</p>
-                      {agg === "count" && g.sum > 0 && <p className="text-[10px] text-muted-foreground">{formatCurrency(g.sum)}</p>}
+                      {agg === "count" && g.sum > 0 && <p className="text-2xs text-muted-foreground">{formatCurrency(g.sum)}</p>}
                     </div>
                   ))}
                 </div>
@@ -505,7 +505,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
           ) : (
             <>
               {filteredRows.length > PREVIEW_CAP && (
-                <div className="border-b border-amber-500/20 bg-amber-500/[0.06] px-4 py-2 text-[11px] text-amber-600 dark:text-amber-400 print:hidden">
+                <div className="border-b border-amber-500/20 bg-amber-500/[0.06] px-4 py-2 text-xs text-amber-600 dark:text-amber-400 print:hidden">
                   แสดง {PREVIEW_CAP} จาก {filteredRows.length.toLocaleString("th-TH")} รายการบนจอ — กด “Excel/CSV” หรือ “พิมพ์” เพื่อดู/บันทึกครบทุกรายการ
                 </div>
               )}

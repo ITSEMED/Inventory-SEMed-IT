@@ -35,9 +35,9 @@ function Card({ icon: Icon, label, value, sub, tone }: {
     <div className="surface flex items-center gap-3 p-4">
       <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${tones[tone]}`}><Icon className="h-5 w-5" /></div>
       <div className="min-w-0">
-        <p className="text-[11px] tracking-tight text-muted-foreground">{label}</p>
+        <p className="text-xs tracking-tight text-muted-foreground">{label}</p>
         <p className="font-manrope text-xl font-bold tabular-nums text-foreground">{value}</p>
-        {sub && <p className="text-[11px] text-muted-foreground">{sub}</p>}
+        {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
       </div>
     </div>
   );
@@ -70,9 +70,9 @@ export function RepairsDashboard({ stats, lists }: { stats: RepairStats; lists: 
         <div className="surface flex items-center gap-4 p-5">
           <Clock className="h-8 w-8 text-primary" />
           <div>
-            <p className="text-[11px] text-muted-foreground">เวลาซ่อมเฉลี่ย</p>
+            <p className="text-xs text-muted-foreground">เวลาซ่อมเฉลี่ย</p>
             <p className="font-manrope text-2xl font-bold text-foreground">{stats.avgDays != null ? `${stats.avgDays} วัน` : "—"}</p>
-            <p className="text-[11px] text-muted-foreground">จากส่งซ่อม → รับคืน</p>
+            <p className="text-xs text-muted-foreground">จากส่งซ่อม → รับคืน</p>
           </div>
         </div>
         {/* by category */}

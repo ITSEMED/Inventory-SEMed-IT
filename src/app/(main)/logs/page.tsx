@@ -59,7 +59,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
                 <s.icon className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{s.label}</p>
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">{s.label}</p>
                 <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">{s.value.toLocaleString("th-TH")}</p>
               </div>
             </Card>

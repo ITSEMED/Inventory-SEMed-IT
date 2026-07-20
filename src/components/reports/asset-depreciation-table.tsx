@@ -67,7 +67,7 @@ function LifeBar({ ratio }: { ratio: number }) {
       <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
         <div className={cn("h-full rounded-full", color)} style={{ width: `${pct}%` }} />
       </div>
-      <span className="tabular-nums text-[11px] text-muted-foreground">
+      <span className="tabular-nums text-xs text-muted-foreground">
         {Math.round(pct)}%
       </span>
     </div>
@@ -130,7 +130,7 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
       <button
         onClick={() => toggleSort(field)}
         className={cn(
-          "flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider transition-colors",
+          "flex items-center gap-1 text-xs font-semibold uppercase tracking-wider transition-colors",
           active ? "text-primary" : "text-muted-foreground hover:text-foreground",
         )}
       >
@@ -162,7 +162,7 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
           <option value="warn">เตือน</option>
           <option value="refresh">ต้องเปลี่ยน</option>
         </Select>
-        <span className="ml-auto text-[11px] text-muted-foreground">
+        <span className="ml-auto text-xs text-muted-foreground">
           {filtered.length.toLocaleString("th-TH")} รายการ
         </span>
       </div>
@@ -175,16 +175,16 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
               <th className="px-4 py-2.5 text-left">
                 <SortBtn field="assetId" label="Asset ID" />
               </th>
-              <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 อุปกรณ์
               </th>
-              <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 ประเภท
               </th>
               <th className="px-4 py-2.5 text-right">
                 <SortBtn field="purchasePrice" label="ราคาซื้อ" />
               </th>
-              <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 วันที่ซื้อ
               </th>
               <th className="px-4 py-2.5 text-right">
@@ -193,7 +193,7 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
               <th className="px-4 py-2.5 text-left">
                 <SortBtn field="lifeRatio" label="อายุ%" />
               </th>
-              <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 สถานะ
               </th>
             </tr>
@@ -218,32 +218,32 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
                 )}
               >
                 <td className="px-4 py-2.5">
-                  <span className="font-manrope text-[12px] font-semibold tracking-tight text-foreground">
+                  <span className="font-manrope text-xs font-semibold tracking-tight text-foreground">
                     {row.assetId}
                   </span>
                 </td>
                 <td className="px-4 py-2.5">
                   <div>
-                    <p className="text-[13px] text-foreground">
+                    <p className="text-sm text-foreground">
                       {row.deviceName ?? "-"}
                     </p>
                     {row.brand && (
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {row.brand}
                       </p>
                     )}
                   </div>
                 </td>
-                <td className="px-4 py-2.5 text-[12px] text-muted-foreground">
+                <td className="px-4 py-2.5 text-xs text-muted-foreground">
                   {row.categoryName}
                 </td>
-                <td className="px-4 py-2.5 text-right font-manrope text-[12px] tabular-nums text-foreground">
+                <td className="px-4 py-2.5 text-right font-manrope text-xs tabular-nums text-foreground">
                   {formatCurrency(row.purchasePrice)}
                 </td>
-                <td className="px-4 py-2.5 text-[12px] text-muted-foreground">
+                <td className="px-4 py-2.5 text-xs text-muted-foreground">
                   {formatDate(row.dateAdded)}
                 </td>
-                <td className="px-4 py-2.5 text-right font-manrope text-[12px] tabular-nums text-primary">
+                <td className="px-4 py-2.5 text-right font-manrope text-xs tabular-nums text-primary">
                   {formatCurrency(row.nbv)}
                 </td>
                 <td className="px-4 py-2.5">

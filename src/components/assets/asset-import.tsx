@@ -156,7 +156,7 @@ export function AssetImport({ categories }: { categories: Cat[] }) {
             {categories.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.nameTh}</option>)}
           </Select>
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           คอลัมน์ที่รองรับ: รหัสอุปกรณ์*, หมวด, ชื่อ, ยี่ห้อ, รุ่น, Serial, แผนก, ที่ตั้ง, ผู้ขาย, วันที่รับเข้า, วันหมดประกัน, ราคา, สถานะ · แถวที่รหัสซ้ำจะถูกข้าม
         </p>
       </Card>
@@ -165,10 +165,10 @@ export function AssetImport({ categories }: { categories: Cat[] }) {
         <Card className="space-y-3 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-manrope text-sm font-semibold">ตัวอย่างข้อมูล (แสดง {Math.min(rows.length, 50)} จาก {rows.length})</h2>
-            {invalid > 0 && <span className="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400"><AlertTriangle className="h-3.5 w-3.5" /> {invalid} แถวไม่มีหมวด — เลือกหมวดเริ่มต้น</span>}
+            {invalid > 0 && <span className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400"><AlertTriangle className="h-3.5 w-3.5" /> {invalid} แถวไม่มีหมวด — เลือกหมวดเริ่มต้น</span>}
           </div>
           <div className="max-h-96 overflow-auto rounded-xl border border-border">
-            <table className="w-full min-w-[720px] text-[11px]">
+            <table className="w-full min-w-[720px] text-xs">
               <thead className="sticky top-0 bg-card">
                 <tr className="border-b border-border text-left text-muted-foreground">
                   {["รหัส", "หมวด", "ชื่อ", "ยี่ห้อ", "รุ่น", "Serial", "แผนก", "สถานะ"].map((h) => <th key={h} className="px-2 py-1.5 font-medium">{h}</th>)}
@@ -208,8 +208,8 @@ export function AssetImport({ categories }: { categories: Cat[] }) {
           </div>
           {result.errors.length > 0 && (
             <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.04] p-3">
-              <p className="mb-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">แถวที่มีปัญหา ({result.errors.length})</p>
-              <ul className="max-h-40 space-y-0.5 overflow-auto text-[11px] text-muted-foreground">
+              <p className="mb-1 text-xs font-semibold text-amber-600 dark:text-amber-400">แถวที่มีปัญหา ({result.errors.length})</p>
+              <ul className="max-h-40 space-y-0.5 overflow-auto text-xs text-muted-foreground">
                 {result.errors.map((er, i) => <li key={i}>• {er}</li>)}
               </ul>
             </div>

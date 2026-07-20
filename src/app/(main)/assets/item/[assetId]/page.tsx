@@ -44,7 +44,7 @@ function Chip({ label, value, tone = "neutral" }: { label: string; value: React.
   }[tone];
   return (
     <div className={`rounded-xl border px-3 py-2 ${cls}`}>
-      <p className="text-[10px] uppercase tracking-wider opacity-70">{label}</p>
+      <p className="text-2xs uppercase tracking-wider opacity-70">{label}</p>
       <p className="mt-0.5 font-manrope text-sm font-bold tabular-nums">{value}</p>
     </div>
   );
@@ -53,7 +53,7 @@ function Chip({ label, value, tone = "neutral" }: { label: string; value: React.
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="text-sm text-foreground">{value ?? "-"}</p>
     </div>
   );
@@ -301,7 +301,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             {isComputer && !spec && (
               <div className="rounded-xl border border-dashed border-border bg-foreground/[0.02] p-3 text-center">
                 <p className="text-xs text-muted-foreground">ยังไม่มีข้อมูลสเปคเครื่อง (CPU / RAM / VGA / OS)</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">กด “แก้ไข” ด้านบนเพื่อเพิ่มสเปค — ช่วยให้รายงานอัปเกรด/ตรวจสอบครบถ้วน</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">กด “แก้ไข” ด้านบนเพื่อเพิ่มสเปค — ช่วยให้รายงานอัปเกรด/ตรวจสอบครบถ้วน</p>
               </div>
             )}
 
@@ -310,7 +310,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-foreground/[0.02] p-4 md:grid-cols-3">
                 {(asset.networkDetails.loginUser || asset.networkDetails.loginPassEnc) && (
                   <>
-                    <p className="col-span-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
+                    <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
                       <KeyRound className="h-3 w-3" /> รหัสล็อกอินอุปกรณ์
                     </p>
                     {asset.networkDetails.loginUser && <Field label="ผู้ใช้" value={<span className="font-mono text-xs">{asset.networkDetails.loginUser}</span>} />}
@@ -319,7 +319,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 )}
                 {asset.networkDetails.ispProvider && (
                   <>
-                    <p className="col-span-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
+                    <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
                       <Globe className="h-3 w-3" /> อินเทอร์เน็ต / ISP
                     </p>
                     <Field label="ผู้ให้บริการ" value={asset.networkDetails.ispProvider} />
@@ -338,7 +338,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             {/* Parent computer (for monitor/ups/etc.) */}
             {asset.parentAsset && (
               <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-                <p className="mb-1 flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
+                <p className="mb-1 flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
                   <Link2 className="h-3 w-3" /> ผูกกับคอมพิวเตอร์
                 </p>
                 <Link href={`/assets/item/${asset.parentAsset.assetId}`} className="font-mono text-sm text-primary hover:underline">
@@ -350,7 +350,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
             {asset.remark && (
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-muted-foreground">หมายเหตุ</p>
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">หมายเหตุ</p>
                 <p className="text-sm text-foreground">{asset.remark}</p>
               </div>
             )}
@@ -371,7 +371,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 <Field label="AnyDesk ID" value={spec.anyDeskId} />
               </div>
               <div className="rounded-xl border border-border bg-foreground/[0.02] p-4">
-                <p className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">ข้อมูลลับ (เข้ารหัส)</p>
+                <p className="mb-3 text-xs uppercase tracking-wider text-muted-foreground">ข้อมูลลับ (เข้ารหัส)</p>
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                   <Field label="Windows Key" value={<RevealField assetId={asset.id} field="osProductKey" hasValue={!!spec.osProductKey} />} />
                   <Field label="MS Product Key" value={<RevealField assetId={asset.id} field="msProductKey" hasValue={!!spec.msProductKey} />} />
@@ -411,12 +411,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <Card className="space-y-3 p-5">
               <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
                 <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ผู้เคยใช้งาน
-                <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
+                <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
                   {usageSegments.length}
                 </span>
               </h2>
               {usageSegments.length === 0 ? (
-                <p className="text-[11px] text-muted-foreground">ยังไม่มีประวัติการเบิกจ่ายให้ผู้ใช้</p>
+                <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเบิกจ่ายให้ผู้ใช้</p>
               ) : (
                 <ol className="space-y-2">
                   {usageSegments.map((s, i) => (
@@ -427,9 +427,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm text-foreground">
                           {s.name}
-                          {s.end == null && <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">ปัจจุบัน</span>}
+                          {s.end == null && <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">ปัจจุบัน</span>}
                         </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
+                        <p className="truncate text-xs text-muted-foreground">
                           {s.dept ? `${s.dept} · ` : ""}
                           {formatDate(s.start)} – {s.end ? formatDate(s.end) : "ปัจจุบัน"}
                         </p>
@@ -451,7 +451,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         <div className="grid gap-5 lg:grid-cols-2">
           <Card className="space-y-3 p-5">
             <h2 className="font-manrope text-sm font-semibold">การตรวจเช็คประจำปี</h2>
-            <p className="text-[11px] text-muted-foreground">คลิกปีเพื่อบันทึกว่าตรวจแล้ว/ยกเลิก</p>
+            <p className="text-xs text-muted-foreground">คลิกปีเพื่อบันทึกว่าตรวจแล้ว/ยกเลิก</p>
             <InspectionPanel
               assetId={asset.id}
               inspections={asset.inspections.map((i) => ({ fiscalYear: i.fiscalYear, result: i.result, inspectionDate: i.inspectionDate ? i.inspectionDate.toISOString() : null, notes: i.notes }))}
@@ -469,7 +469,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                   const cost = asset.repairTickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
                   const hot = n >= 3;
                   return (
-                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${hot ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}>
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${hot ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}>
                       ซ่อมมาแล้ว {n} ครั้ง{hot ? " ⚠" : ""}{cost > 0 ? ` · รวม ${formatCurrency(cost)}` : ""}
                     </span>
                   );
@@ -484,7 +484,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               </div>
             </div>
             {asset.repairTickets.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground">ยังไม่มีประวัติซ่อม</p>
+              <p className="text-xs text-muted-foreground">ยังไม่มีประวัติซ่อม</p>
             ) : (
               <div className="space-y-2">
                 {asset.repairTickets.map((t) => {
@@ -494,12 +494,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="font-mono text-primary">{t.ticketNo}</span>
-                        <span className={`rounded px-1.5 py-0.5 text-[10px] ${t.type === "claim" ? "bg-sky-500/15 text-sky-500" : "bg-muted text-muted-foreground"}`}>{t.type === "claim" ? "เคลม" : "ซ่อม"}</span>
+                        <span className={`rounded px-1.5 py-0.5 text-2xs ${t.type === "claim" ? "bg-sky-500/15 text-sky-500" : "bg-muted text-muted-foreground"}`}>{t.type === "claim" ? "เคลม" : "ซ่อม"}</span>
                         {t.type === "claim" && t.claimOutcome && (
-                          <span className="rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] text-sky-500">{CLAIM_OUTCOME_LABEL[t.claimOutcome] ?? t.claimOutcome}</span>
+                          <span className="rounded bg-sky-500/10 px-1.5 py-0.5 text-2xs text-sky-500">{CLAIM_OUTCOME_LABEL[t.claimOutcome] ?? t.claimOutcome}</span>
                         )}
                         <span className="text-muted-foreground">{t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt)}</span>
-                        {active && <span className="rounded px-1.5 py-0.5 text-[10px] bg-amber-500/15 text-amber-600 dark:text-amber-400">รอรับคืน</span>}
+                        {active && <span className="rounded px-1.5 py-0.5 text-2xs bg-amber-500/15 text-amber-600 dark:text-amber-400">รอรับคืน</span>}
                       </div>
                       <p className="mt-0.5 truncate text-muted-foreground">{[t.symptom, t.vendorName].filter(Boolean).join(" · ") || "-"}</p>
                     </div>
@@ -564,7 +564,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                   <div key={c.id} className="flex items-center justify-between px-3 py-2">
                     <Link href={`/assets/item/${c.assetId}`} className="flex items-center gap-2">
                       <span className="font-mono text-xs text-primary">{c.assetId}</span>
-                      <span className="text-[11px] text-muted-foreground">{c.category.nameTh}</span>
+                      <span className="text-xs text-muted-foreground">{c.category.nameTh}</span>
                       <span className="text-xs text-foreground">{[c.brand, c.series].filter(Boolean).join(" ") || c.deviceName || ""}</span>
                     </Link>
                     <UnlinkButton childAssetId={c.id} revalidatePath={revalidatePath} />

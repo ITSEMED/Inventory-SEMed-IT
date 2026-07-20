@@ -71,7 +71,7 @@ function SiteCoordRow({ site }: { site: SiteRow }) {
         </label>
       </div>
 
-      <p className="mt-2 text-[11px] text-muted-foreground">
+      <p className="mt-2 text-xs text-muted-foreground">
         หาพิกัดได้จาก Google Maps: คลิกขวาที่ตำแหน่ง &gt; เลือกตัวเลขพิกัดที่แสดง (เช่น 13.756300, 100.501800)
       </p>
 

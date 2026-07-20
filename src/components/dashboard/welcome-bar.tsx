@@ -26,7 +26,7 @@ export function WelcomeBar({ name }: { name: string | null }) {
           <Sparkles className="h-5 w-5" aria-hidden />
         </span>
         <div className="min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{greet}</p>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{greet}</p>
           <p className="truncate font-manrope text-lg font-bold tracking-tight text-foreground">
             ยินดีต้อนรับ, <span className="text-gradient">คุณ{name || "ผู้ใช้งาน"}</span>
           </p>

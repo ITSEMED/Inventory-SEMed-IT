@@ -47,14 +47,14 @@ function StatCard({
           <Icon className="h-5 w-5" />
         </div>
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">
             {label}
           </p>
           <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">
             {value}
           </p>
           {sub && (
-            <p className="text-[11px] text-muted-foreground">{sub}</p>
+            <p className="text-xs text-muted-foreground">{sub}</p>
           )}
         </div>
       </div>
@@ -108,7 +108,7 @@ export function DepreciationSummary({
               >
                 <span className="text-foreground">{cat.name}</span>
                 <div className="flex items-center gap-4 text-right">
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {cat.count} ชิ้น
                   </span>
                   <span className="font-manrope font-semibold tabular-nums text-primary">

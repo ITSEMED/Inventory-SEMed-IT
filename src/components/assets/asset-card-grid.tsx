@@ -78,7 +78,7 @@ function AssetCard({ asset: r, variant, portrait, fields }: { asset: AssetRow; v
         )}
         {show("status") && <div className="absolute right-2 top-2"><StatusBadge status={r.status} /></div>}
         {highlight && (
-          <div className="absolute bottom-2 left-2 rounded-md bg-black/65 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white backdrop-blur-sm">
+          <div className="absolute bottom-2 left-2 rounded-md bg-black/65 px-1.5 py-0.5 font-mono text-xs font-medium text-white backdrop-blur-sm">
             {highlight}
           </div>
         )}
@@ -88,9 +88,9 @@ function AssetCard({ asset: r, variant, portrait, fields }: { asset: AssetRow; v
         <div>
           <p className="truncate text-sm font-semibold text-foreground">{r.deviceName ?? r.itemType ?? (brandSeries || "-")}</p>
           <p className="font-mono text-xs font-medium text-primary">{r.assetId}</p>
-          {show("brand") && !portrait && <p className="truncate text-[11px] text-muted-foreground">{brandSeries || "-"}</p>}
+          {show("brand") && !portrait && <p className="truncate text-xs text-muted-foreground">{brandSeries || "-"}</p>}
         </div>
-        <div className="space-y-1 border-t border-border pt-2 text-[11px] text-muted-foreground">
+        <div className="space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
           {loc && (
             <div className="flex items-center gap-1.5 truncate">
               <MapPin className="h-3 w-3 shrink-0" /><span className="truncate">{loc}</span>

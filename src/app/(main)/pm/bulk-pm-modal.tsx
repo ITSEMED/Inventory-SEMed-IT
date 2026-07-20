@@ -187,7 +187,7 @@ export function BulkPmModal({
             <div>
               <Label className="mb-1 block text-xs">ปีงบประมาณ (พ.ศ.) *</Label>
               <Input type="number" inputMode="numeric" value={fiscalYear} onChange={(e) => setFiscalYear(e.target.value)} placeholder="2569" />
-              <p className="mt-1 text-[10px] text-muted-foreground">ใช้บันทึกการตรวจประจำปีให้เครื่องในรอบนี้</p>
+              <p className="mt-1 text-2xs text-muted-foreground">ใช้บันทึกการตรวจประจำปีให้เครื่องในรอบนี้</p>
             </div>
           </div>
 
@@ -195,7 +195,7 @@ export function BulkPmModal({
           <div>
             <div className="mb-2 flex items-center justify-between">
               <Label className="text-xs">เลือกอุปกรณ์ <span className="text-primary">({selected.size} เครื่อง)</span></Label>
-              <button type="button" onClick={toggleAllFiltered} className="text-[11px] text-primary hover:underline">
+              <button type="button" onClick={toggleAllFiltered} className="text-xs text-primary hover:underline">
                 {allFilteredSelected ? "ยกเลิกทั้งหมด" : "เลือกทั้งหมดที่กรอง"}
               </button>
             </div>
@@ -216,10 +216,10 @@ export function BulkPmModal({
                 filteredAssets.map((a) => (
                   <label key={a.id} className="flex cursor-pointer items-center gap-2.5 border-b border-border/50 px-3 py-2 text-xs last:border-0 hover:bg-foreground/[0.02]">
                     <input type="checkbox" checked={selected.has(a.id)} onChange={() => toggleAsset(a.id)} className="h-4 w-4 rounded border-border accent-primary" />
-                    <span className="w-24 shrink-0 font-mono text-[11px] text-primary">{a.assetId}</span>
+                    <span className="w-24 shrink-0 font-mono text-xs text-primary">{a.assetId}</span>
                     <span className="flex-1 truncate text-foreground">{a.deviceName}</span>
                     <span className="hidden w-40 shrink-0 truncate text-right text-muted-foreground sm:block">{a.location ?? "—"}</span>
-                    <span className="hidden w-24 shrink-0 truncate text-right text-[10px] text-muted-foreground md:block">{a.categoryName}</span>
+                    <span className="hidden w-24 shrink-0 truncate text-right text-2xs text-muted-foreground md:block">{a.categoryName}</span>
                   </label>
                 ))
               )}
@@ -235,7 +235,7 @@ export function BulkPmModal({
                   <option key={t} value={t}>{DEVICE_TYPE_LABEL[t]}</option>
                 ))}
               </Select>
-              <p className="mt-1 text-[10px] text-muted-foreground">ใช้ checklist เดียวกันกับทุกเครื่องที่เลือก</p>
+              <p className="mt-1 text-2xs text-muted-foreground">ใช้ checklist เดียวกันกับทุกเครื่องที่เลือก</p>
             </div>
             <div>
               <Label className="mb-1 block text-xs">ผู้รับผิดชอบ *</Label>
@@ -262,7 +262,7 @@ export function BulkPmModal({
                 <Button type="button" size="sm" variant="outline" onClick={addCustomItem}><Plus className="h-3.5 w-3.5" /> เพิ่ม</Button>
               </div>
             </div>
-            <p className={cn("mt-1.5 text-[11px]", selectedCount === 0 ? "text-red-500" : "text-muted-foreground")}>
+            <p className={cn("mt-1.5 text-xs", selectedCount === 0 ? "text-red-500" : "text-muted-foreground")}>
               {selectedCount === 0 ? "กรุณาเลือกอย่างน้อย 1 รายการงาน" : `เลือก ${selectedCount} รายการงาน · จะสร้าง ${selected.size} แผน`}
             </p>
           </div>

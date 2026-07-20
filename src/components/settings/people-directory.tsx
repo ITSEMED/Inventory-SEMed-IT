@@ -284,7 +284,7 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
         {m.code && (
           <div style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 8, padding: "3px 9px", background: "rgba(8,12,26,.5)", backdropFilter: "blur(6px)", border: "1px solid rgba(60,120,255,.2)", borderRadius: 999 }}>
             <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.8}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9h4M7 13h7M7 17h5" /></svg>
-            <span style={{ fontSize: 11, fontWeight: 600, color: "#9fc0ff", fontFamily: "ui-monospace,Menlo,monospace", letterSpacing: ".02em" }}>{m.code}</span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: "#9fc0ff", fontFamily: "var(--font-plex-mono),ui-monospace,monospace", letterSpacing: ".02em" }}>{m.code}</span>
           </div>
         )}
 
@@ -433,7 +433,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
         {!editMode ? (
           <>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 22 }}>
-              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</p><p style={{ margin: "5px 0 0", font: "600 13px 'IBM Plex Mono',monospace", color: "#cdd8f0" }}>{m.code}</p></div>
+              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</p><p style={{ margin: "5px 0 0", font: "600 13px var(--font-plex-mono),monospace", color: "#cdd8f0" }}>{m.code}</p></div>
               <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>เบอร์โทร</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#cdd8f0" }}>{m.phone || "-"}</p></div>
               <div style={{ ...CARD, gridColumn: "1 / -1" }}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>อีเมล</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#cdd8f0" }}>{m.email || "-"}</p></div>
             </div>
@@ -458,7 +458,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                       <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#dfe8ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.model}</p>
                       <p style={{ margin: "3px 0 0", fontSize: 11, color: "#6b7ea6" }}>{a.type} · SN {a.serial}</p>
                     </div>
-                    <span style={{ font: "600 10.5px 'IBM Plex Mono',monospace", color: "#9fc0ff", flex: "none" }}>{a.tag}</span>
+                    <span style={{ font: "600 10.5px var(--font-plex-mono),monospace", color: "#9fc0ff", flex: "none" }}>{a.tag}</span>
                   </div>
                 ))}
               </div>
@@ -557,7 +557,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
               {kind === "employee" ? (
                 <>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                    <div><label style={LBL}>รหัสพนักงาน</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="เว้นว่าง = ออกอัตโนมัติ" style={{ ...FIELD, fontFamily: "'IBM Plex Mono',monospace" }} /></div>
+                    <div><label style={LBL}>รหัสพนักงาน</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="เว้นว่าง = ออกอัตโนมัติ" style={{ ...FIELD, fontFamily: "var(--font-plex-mono),monospace" }} /></div>
                     <div><label style={LBL}>แผนก</label>
                       <select value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} style={FIELD}>
                         <option value="">— เลือกแผนก —</option>
@@ -625,7 +625,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
       <div onClick={(e) => e.stopPropagation()} style={{ width: 460, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", overscrollBehavior: "contain", background: "#101a2e", border: "1px solid rgba(150,120,230,.28)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
         <h3 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 700, color: "#eef3ff" }}>รวมโปรไฟล์ซ้ำ</h3>
         <p style={{ margin: "0 0 16px", fontSize: 12.5, lineHeight: 1.6, color: "#9fb2d8" }}>
-          รวม <b style={{ color: "#c4b5fd" }}>{from.name}</b>{from.code ? <span style={{ font: "600 11px 'IBM Plex Mono',monospace", color: "#8f80c0" }}> ({from.code})</span> : null} — ถือครอง <b style={{ color: "#eef3ff" }}>{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b style={{ color: "#f87171" }}>ลบโปรไฟล์นี้ถาวร</b>
+          รวม <b style={{ color: "#c4b5fd" }}>{from.name}</b>{from.code ? <span style={{ font: "600 11px var(--font-plex-mono),monospace", color: "#8f80c0" }}> ({from.code})</span> : null} — ถือครอง <b style={{ color: "#eef3ff" }}>{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b style={{ color: "#f87171" }}>ลบโปรไฟล์นี้ถาวร</b>
         </p>
 
         <label style={LBL}>เลือกโปรไฟล์ปลายทาง (คนที่จะเก็บไว้)</label>

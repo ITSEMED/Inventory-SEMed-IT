@@ -295,8 +295,8 @@ export function FloorPlanViewer({
                               })}
                             </span>
                             <span className="absolute -right-2 top-1/2 flex items-center gap-2 whitespace-nowrap rounded-md border border-cyan-300/30 bg-[#0b1220]/90 px-2.5 py-1 shadow-lg backdrop-blur" style={{ transform: "translateX(100%) translateY(-50%) rotateZ(45deg) rotateX(-56deg)" }}>
-                              <span className="text-[13px] font-bold text-cyan-200">{f.name.split(" · ")[0]}</span>
-                              <span className="rounded bg-cyan-400/15 px-1.5 py-0.5 text-[11px] font-semibold text-cyan-100">{f.placements.length} จุด</span>
+                              <span className="text-sm font-bold text-cyan-200">{f.name.split(" · ")[0]}</span>
+                              <span className="rounded bg-cyan-400/15 px-1.5 py-0.5 text-xs font-semibold text-cyan-100">{f.placements.length} จุด</span>
                             </span>
                           </button>
                         );
@@ -309,7 +309,7 @@ export function FloorPlanViewer({
               {/* legend (มุมล่าง) */}
               <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex flex-wrap gap-2 rounded-lg border border-white/10 bg-[#0b1220]/80 px-2.5 py-1.5 backdrop-blur">
                 {Object.entries(CAT).map(([code, s]) => (
-                  <span key={code} className="inline-flex items-center gap-1 text-[10px] text-slate-300">
+                  <span key={code} className="inline-flex items-center gap-1 text-2xs text-slate-300">
                     <span className="h-2 w-2 rounded-full" style={{ background: s.color, boxShadow: `0 0 6px ${s.color}` }} />
                     {s.label}
                   </span>
@@ -341,7 +341,7 @@ export function FloorPlanViewer({
               )}
             </HudPanel>
 
-            <HudPanel title="รายการอุปกรณ์" icon={<List className="h-3.5 w-3.5" />} right={<span className="text-[10px] text-slate-500">{buildingTotal}</span>}>
+            <HudPanel title="รายการอุปกรณ์" icon={<List className="h-3.5 w-3.5" />} right={<span className="text-2xs text-slate-500">{buildingTotal}</span>}>
               <div className="max-h-[calc(100vh-24rem)] space-y-1 overflow-y-auto pr-1">
                 {floors.flatMap((f) => f.placements.map((p) => ({ p, f }))).map(({ p, f }) => {
                   const s = styleOf(p.asset.categoryCode);
@@ -353,7 +353,7 @@ export function FloorPlanViewer({
                       <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-xs font-medium text-slate-100">{nameOf(p)}</span>
-                        <span className="block truncate text-[10px] text-slate-400">{f.name.split(" · ")[0]} · {p.asset.assetId}{sub ? ` · ${sub}` : ""}</span>
+                        <span className="block truncate text-2xs text-slate-400">{f.name.split(" · ")[0]} · {p.asset.assetId}{sub ? ` · ${sub}` : ""}</span>
                       </span>
                     </button>
                   );
@@ -389,18 +389,18 @@ export function FloorPlanViewer({
           {floors.map((f) => (
             <button key={f.id} onClick={() => { setFocusId(f.id); setSelected(null); }}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${f.id === focusId ? "bg-cyan-400/20 text-cyan-100 ring-1 ring-cyan-400/50" : "text-slate-300 hover:bg-slate-800/60"}`}>
-              {f.name.split(" · ")[0]}<span className="ml-1.5 text-[10px] text-slate-400">{f.placements.length}</span>
+              {f.name.split(" · ")[0]}<span className="ml-1.5 text-2xs text-slate-400">{f.placements.length}</span>
             </button>
           ))}
 
           {/* สลับ 2D / 3D */}
           <div className="mx-1 flex rounded-md border border-slate-600/60 bg-slate-800/60 p-0.5">
             <button onClick={() => setRender3d(false)} aria-pressed={!render3d} title="แปลน 2 มิติ (แก้ไข/วางหมุดได้)"
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${!render3d ? "bg-cyan-400/20 text-cyan-100" : "text-slate-400 hover:text-slate-200"}`}>
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors ${!render3d ? "bg-cyan-400/20 text-cyan-100" : "text-slate-400 hover:text-slate-200"}`}>
               <Square className="h-3 w-3" /> 2D
             </button>
             <button onClick={() => { setRender3d(true); setEdit(false); setRoomEdit(false); setPickAsset(null); }} aria-pressed={render3d} title="มุมมอง 3 มิติ (ดูอย่างเดียว)"
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${render3d ? "bg-cyan-400/20 text-cyan-100" : "text-slate-400 hover:text-slate-200"}`}>
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors ${render3d ? "bg-cyan-400/20 text-cyan-100" : "text-slate-400 hover:text-slate-200"}`}>
               <Box className="h-3 w-3" /> 3D
             </button>
           </div>
@@ -424,7 +424,7 @@ export function FloorPlanViewer({
           <div className="rounded-xl border border-cyan-400/20 bg-[#0b1220] p-3 shadow-[0_0_50px_-20px_rgba(34,211,238,.5)]">
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="text-sm font-semibold text-cyan-100">{focusFloor?.name}</span>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-xs text-slate-400">
                 {render3d ? "มุมมอง 3 มิติ · คลิกหมุดเพื่อดูรายละเอียด" : roomEdit ? "คลิกที่ห้องเพื่อแก้ชื่อ" : edit ? (pickAsset ? "คลิกบนแปลนเพื่อวาง" : "เลือกอุปกรณ์ · ลากหมุดเพื่อย้าย") : "เลื่อนล้อซูม · ลากเพื่อเลื่อน"}
               </span>
             </div>
@@ -446,7 +446,7 @@ export function FloorPlanViewer({
                 <ZoomBtn onClick={() => zoomBy(0.8)}><ZoomOut className="h-4 w-4" /></ZoomBtn>
                 <ZoomBtn onClick={fit} title="พอดีจอ"><Maximize2 className="h-4 w-4" /></ZoomBtn>
               </div>
-              <span className="pointer-events-none absolute left-3 top-3 z-20 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">{Math.round(zoom * 100)}%</span>
+              <span className="pointer-events-none absolute left-3 top-3 z-20 rounded bg-black/50 px-1.5 py-0.5 text-2xs font-medium text-slate-400">{Math.round(zoom * 100)}%</span>
 
               <div
                 ref={boardRef}
@@ -508,8 +508,8 @@ export function FloorPlanViewer({
                         </button>
                       )}
                       <span className="pointer-events-none absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded border border-white/10 bg-black/75 px-1.5 py-0.5 text-center leading-tight backdrop-blur-sm" style={{ zIndex: 16 }}>
-                        <span className="block max-w-[150px] truncate text-[10px] font-semibold text-white">{name}</span>
-                        {sub && <span className="block max-w-[150px] truncate font-mono text-[9px]" style={{ color: s.color }}>{sub}</span>}
+                        <span className="block max-w-[150px] truncate text-2xs font-semibold text-white">{name}</span>
+                        {sub && <span className="block max-w-[150px] truncate font-mono text-2xs" style={{ color: s.color }}>{sub}</span>}
                       </span>
                     </div>
                   );
@@ -546,7 +546,7 @@ export function FloorPlanViewer({
               <div className="rounded-xl border border-amber-400/25 bg-[#0b1220] p-4">
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-200"><TypeIcon className="h-4 w-4" /> แก้ชื่อห้อง</p>
                 <p className="mt-1 text-xs text-slate-400">คลิกที่ห้องบนแปลน (กรอบเส้นประเหลือง) แล้วพิมพ์ชื่อใหม่ · Enter บันทึก · Esc ยกเลิก</p>
-                <p className="mt-2 text-[11px] text-slate-500">{rooms.length} ห้องในชั้นนี้</p>
+                <p className="mt-2 text-xs text-slate-500">{rooms.length} ห้องในชั้นนี้</p>
               </div>
             ) : edit ? (
               <div className="rounded-xl border border-blue-400/25 bg-[#0b1220] p-4">
@@ -566,7 +566,7 @@ export function FloorPlanViewer({
                         <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-xs font-medium text-slate-100">{a.deviceName || (a.categoryCode === "06" ? a.phone : a.netLabel) || a.assetId}</span>
-                          <span className="block truncate text-[10px] text-slate-400">{a.assetId} · {a.brand ?? s.label}{subOf(a) ? ` · ${subOf(a)}` : ""}</span>
+                          <span className="block truncate text-2xs text-slate-400">{a.assetId} · {a.brand ?? s.label}{subOf(a) ? ` · ${subOf(a)}` : ""}</span>
                         </span>
                       </button>
                     );
@@ -613,7 +613,7 @@ export function FloorPlanViewer({
                             <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-xs font-medium text-slate-100">{name}</span>
-                              <span className="block truncate text-[10px] text-slate-400">{p.asset.assetId}{sub ? ` · ${sub}` : ""}</span>
+                              <span className="block truncate text-2xs text-slate-400">{p.asset.assetId}{sub ? ` · ${sub}` : ""}</span>
                             </span>
                           </button>
                         );
@@ -673,7 +673,7 @@ function DetailPanel({ p, onClose, canEdit, onDelete }: { p: PlacementDTO; onClo
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold text-slate-100">{nameOf(p)}</p>
-          <p className="font-mono text-[11px] text-cyan-300">{a.assetId}</p>
+          <p className="font-mono text-xs text-cyan-300">{a.assetId}</p>
         </div>
         <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"><X className="h-4 w-4" /></button>
       </div>

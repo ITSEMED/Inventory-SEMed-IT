@@ -106,7 +106,7 @@ export function SoftwareFormDialog({
   return (
     <>
       {editing ? (
-        <Button variant="outline" size="sm" className="gap-1 text-[11px]" onClick={() => setOpen(true)}>
+        <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
           <Pencil className="h-3.5 w-3.5" /> แก้ไข
         </Button>
       ) : (
@@ -129,11 +129,11 @@ export function SoftwareFormDialog({
             <div className="flex flex-col gap-1">
               <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onPickLogo} />
               <div className="flex gap-1.5">
-                <Button variant="outline" size="sm" className="gap-1 text-[11px]" disabled={pending} onClick={() => inputRef.current?.click()}>
+                <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
                   {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />} เลือกโลโก้
                 </Button>
                 {(logoPreview || init?.logoUrl) && (
-                  <Button variant="ghost" size="sm" className="gap-1 text-[11px] text-destructive" disabled={pending}
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending}
                     onClick={() => {
                       if (logoPreview) { setLogoFile(null); setLogoPreview(null); if (inputRef.current) inputRef.current.value = ""; return; }
                       if (init?.id) start(async () => { const r = await removeSoftwareLogo(init.id!); if (r.ok) router.refresh(); });
@@ -142,7 +142,7 @@ export function SoftwareFormDialog({
                   </Button>
                 )}
               </div>
-              <p className="text-[10px] text-muted-foreground">PNG/JPG/SVG ไม่เกิน 2MB{!editing ? " · บันทึกแล้วโลโก้จะถูกอัปโหลด" : ""}</p>
+              <p className="text-2xs text-muted-foreground">PNG/JPG/SVG ไม่เกิน 2MB{!editing ? " · บันทึกแล้วโลโก้จะถูกอัปโหลด" : ""}</p>
             </div>
           </div>
 

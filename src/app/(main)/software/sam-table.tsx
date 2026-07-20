@@ -53,7 +53,7 @@ function DeleteSoftwareButton({ id, name }: { id: number; name: string | null })
   const [pending, start] = useTransition();
   return (
     <Button
-      variant="ghost" size="sm" className="gap-1 text-[11px] text-destructive" disabled={pending}
+      variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending}
       onClick={() => {
         if (!confirm(`ลบซอฟต์แวร์ "${name ?? ""}" ?`)) return;
         start(async () => {
@@ -71,7 +71,7 @@ type FilterMode = "all" | "expiring" | "over";
 
 function SeatBar({ used, total }: { used: number; total: number | null }) {
   if (!total) {
-    return <span className="text-[12px] text-muted-foreground">{used} / —</span>;
+    return <span className="text-xs text-muted-foreground">{used} / —</span>;
   }
   const pct = Math.min((used / total) * 100, 100);
   const barColor =
@@ -83,7 +83,7 @@ function SeatBar({ used, total }: { used: number; total: number | null }) {
 
   return (
     <div className="flex flex-col gap-1 min-w-[100px]">
-      <span className="text-[12px] tabular-nums text-foreground">
+      <span className="text-xs tabular-nums text-foreground">
         {used} / {total}
       </span>
       <div className="h-1.5 rounded-full bg-muted">
@@ -97,26 +97,26 @@ function SeatBar({ used, total }: { used: number; total: number | null }) {
 }
 
 function ExpiryBadge({ days }: { days: number | null }) {
-  if (days === null) return <span className="text-muted-foreground text-[12px]">—</span>;
+  if (days === null) return <span className="text-muted-foreground text-xs">—</span>;
   if (days < 0)
-    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-[11px]">หมดอายุแล้ว</Badge>;
+    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-xs">หมดอายุแล้ว</Badge>;
   if (days <= 30)
-    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-[11px]">{days} วัน</Badge>;
+    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-xs">{days} วัน</Badge>;
   if (days <= 60)
-    return <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30 text-[11px]">{days} วัน</Badge>;
-  return <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[11px]">ปกติ</Badge>;
+    return <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30 text-xs">{days} วัน</Badge>;
+  return <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-xs">ปกติ</Badge>;
 }
 
 function StatusBadge({ days }: { days: number | null }) {
   if (days === null)
-    return <Badge className="bg-primary/15 text-primary border-primary/30 text-[11px]">Active</Badge>;
+    return <Badge className="bg-primary/15 text-primary border-primary/30 text-xs">Active</Badge>;
   if (days < 0)
-    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-[11px]">Expired</Badge>;
+    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-xs">Expired</Badge>;
   if (days <= 30)
-    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-[11px]">Expiring Soon</Badge>;
+    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-xs">Expiring Soon</Badge>;
   if (days <= 60)
-    return <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30 text-[11px]">Expiring Soon</Badge>;
-  return <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[11px]">Active</Badge>;
+    return <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30 text-xs">Expiring Soon</Badge>;
+  return <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-xs">Active</Badge>;
 }
 
 export function SamTable({ licenses, departments, computers }: { licenses: SamLicenseRow[]; departments: { id: number; name: string }[]; computers: Computer[] }) {
@@ -166,7 +166,7 @@ export function SamTable({ licenses, departments, computers }: { licenses: SamLi
             placeholder="ค้นหาซอฟต์แวร์..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-9 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
+            className="h-9 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
           />
         </div>
 
@@ -176,7 +176,7 @@ export function SamTable({ licenses, departments, computers }: { licenses: SamLi
               key={mode}
               onClick={() => setFilter(mode)}
               className={cn(
-                "rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-all",
+                "rounded-xl border px-3 py-1.5 text-xs font-medium transition-all",
                 filter === mode
                   ? "border-primary/40 bg-primary/10 text-primary"
                   : "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -191,31 +191,31 @@ export function SamTable({ licenses, departments, computers }: { licenses: SamLi
       {/* Table */}
       <Card className="border border-border bg-card">
         <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
+          <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Software
                 </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Publisher
                 </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Vendor
                 </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Type
                 </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Seats
                 </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   ราคา
                 </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   วันหมดอายุ
                 </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   สถานะ
                 </th>
                 <th className="px-4 py-3" />
@@ -240,11 +240,11 @@ export function SamTable({ licenses, departments, computers }: { licenses: SamLi
                           {row.logoUrl
                             // eslint-disable-next-line @next/next/no-img-element
                             ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
-                            : <span className="text-[11px] font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
+                            : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
                         </div>
                         <div>
                           <div className="font-medium text-foreground">{row.softwareName ?? "—"}</div>
-                          {row.version && <div className="text-[11px] text-muted-foreground">v{row.version}</div>}
+                          {row.version && <div className="text-xs text-muted-foreground">v{row.version}</div>}
                         </div>
                       </div>
                     </td>
@@ -254,8 +254,8 @@ export function SamTable({ licenses, departments, computers }: { licenses: SamLi
                     <td className="px-4 py-3">
                       {row.vendorName ? (
                         <div>
-                          <div className="flex items-center gap-1 text-[12px] text-foreground"><Building2 className="h-3 w-3 text-muted-foreground" />{row.vendorName}</div>
-                          {row.vendorContact && <div className="flex items-center gap-1 text-[11px] text-muted-foreground"><Phone className="h-2.5 w-2.5" />{row.vendorContact}</div>}
+                          <div className="flex items-center gap-1 text-xs text-foreground"><Building2 className="h-3 w-3 text-muted-foreground" />{row.vendorName}</div>
+                          {row.vendorContact && <div className="flex items-center gap-1 text-xs text-muted-foreground"><Phone className="h-2.5 w-2.5" />{row.vendorContact}</div>}
                         </div>
                       ) : <span className="text-muted-foreground">—</span>}
                     </td>
@@ -266,7 +266,7 @@ export function SamTable({ licenses, departments, computers }: { licenses: SamLi
                       <div className="flex flex-col gap-1">
                         <SeatBar used={row.usedSeats} total={row.totalSeats} />
                         {row.totalSeats !== null && row.usedSeats > row.totalSeats && (
-                          <span className="text-[11px] font-semibold text-destructive">เกินโควต้า</span>
+                          <span className="text-xs font-semibold text-destructive">เกินโควต้า</span>
                         )}
                       </div>
                     </td>

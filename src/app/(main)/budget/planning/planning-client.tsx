@@ -98,7 +98,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
               onClick={() => changeStatus(s.key)}
               aria-current={s.key === status ? "step" : undefined}
               className={cn(
-                "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                "flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                 i <= statusIdx ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-border text-muted-foreground hover:text-foreground"
               )}
             >
@@ -108,11 +108,11 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
         </Card>
         <Card className="flex items-center gap-4 p-4">
           <div>
-            <p className="text-[11px] text-muted-foreground">รวมงบทั้งปี {year}</p>
+            <p className="text-xs text-muted-foreground">รวมงบทั้งปี {year}</p>
             <p className="font-manrope text-xl font-bold tabular-nums text-foreground">{formatCurrency(grand)}</p>
           </div>
           <div className="text-right">
-            <p className="text-[11px] text-muted-foreground">รายการ</p>
+            <p className="text-xs text-muted-foreground">รายการ</p>
             <p className="font-manrope text-xl font-bold tabular-nums text-foreground">{rows.length}</p>
           </div>
         </Card>
@@ -134,7 +134,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
       {/* grid */}
       <Card className="overflow-x-auto p-0">
         <table className="w-full min-w-[1100px] text-right text-xs">
-          <thead className="border-b border-border text-[11px] text-muted-foreground">
+          <thead className="border-b border-border text-xs text-muted-foreground">
             <tr>
               <th className="sticky left-0 z-10 bg-card px-3 py-2.5 text-left font-medium">รายการ</th>
               <th className="px-2 py-2.5 text-center font-medium">ประเภท</th>
@@ -169,7 +169,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
                         />
                       </td>
                       <td className="px-2 py-1.5 text-center">
-                        <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", r.capex === "capex" ? "bg-sky-500/10 text-sky-600 dark:text-sky-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400")}>{r.capex === "capex" ? "CAPEX" : "OPEX"}</span>
+                        <span className={cn("rounded px-1.5 py-0.5 text-2xs font-medium", r.capex === "capex" ? "bg-sky-500/10 text-sky-600 dark:text-sky-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400")}>{r.capex === "capex" ? "CAPEX" : "OPEX"}</span>
                       </td>
                       {MK.map((k) => (
                         <td key={k} className="px-0.5 py-1">
@@ -210,7 +210,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
           </tfoot>
         </table>
       </Card>
-      <p className="text-[11px] text-muted-foreground">CAPEX = รายจ่ายลงทุน · OPEX = รายจ่ายดำเนินงาน · แก้ค่าในช่องแล้วคลิกที่อื่นเพื่อบันทึกอัตโนมัติ</p>
+      <p className="text-xs text-muted-foreground">CAPEX = รายจ่ายลงทุน · OPEX = รายจ่ายดำเนินงาน · แก้ค่าในช่องแล้วคลิกที่อื่นเพื่อบันทึกอัตโนมัติ</p>
 
       {addOpen && <AddLineDialog year={year} categories={categories} onClose={() => setAddOpen(false)} onAdded={(row) => { setRows((prev) => [...prev, row]); setAddOpen(false); }} />}
 

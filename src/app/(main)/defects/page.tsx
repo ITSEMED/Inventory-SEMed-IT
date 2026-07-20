@@ -71,7 +71,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                 </div>
               </div>
               <div className="text-right text-xs text-muted-foreground">
-                <p className="inline-block rounded-md bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</p>
+                <p className="inline-block rounded-md bg-foreground/[0.06] px-2 py-0.5 text-xs font-medium text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</p>
                 <p className="mt-1">{range.label}</p>
                 <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
               </div>
@@ -83,7 +83,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
             {summary.map((s) => (
               <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
                 <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
-                <p className="text-[11px] text-muted-foreground">{s.label}</p>
+                <p className="text-xs text-muted-foreground">{s.label}</p>
                 <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
               </div>
             ))}
@@ -122,8 +122,8 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
 
           <h2 className="mb-2 text-sm font-semibold">รายการ ({events.length})</h2>
           <div className="overflow-hidden rounded-xl border border-border">
-            <table className="w-full text-[11px]">
-              <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+            <table className="w-full text-xs">
+              <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-3 py-2">วันที่</th><th className="px-3 py-2">Asset ID</th><th className="px-3 py-2">อุปกรณ์</th>
                 <th className="px-3 py-2">ประเภท</th><th className="px-3 py-2">สถานะ</th><th className="px-3 py-2">แผนก/ผู้ใช้เดิม</th><th className="px-3 py-2">สาเหตุ</th>
               </tr></thead>
@@ -135,7 +135,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                     <td className="px-3 py-2">{e.asset.deviceName ?? e.asset.brand ?? "-"}</td>
                     <td className="px-3 py-2">{e.asset.category.nameTh}</td>
                     <td className="px-3 py-2">
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${e.movementType === "lost" ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600"}`}>
+                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${e.movementType === "lost" ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600"}`}>
                         {e.movementType === "lost" ? "สูญหาย" : "ชำรุด"}
                       </span>
                     </td>

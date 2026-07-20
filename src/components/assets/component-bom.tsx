@@ -240,14 +240,14 @@ export function ComponentBom({
         <div className={cn("col-span-2", isRemoved && "line-through")}>
           {[row.brand, row.model].filter(Boolean).join(" ") || "-"}
         </div>
-        <div className="col-span-1 font-mono text-[11px] text-muted-foreground">{row.serialNo ?? "-"}</div>
-        <div className="col-span-2 text-[11px] text-muted-foreground">{row.spec ?? "-"}</div>
-        <div className="col-span-1 text-[11px] text-muted-foreground">{formatDate(row.installedDate)}</div>
-        <div className={cn("col-span-1 text-[11px]", !isRemoved && warrantyBadgeClass(row.warrantyEnd))}>
+        <div className="col-span-1 font-mono text-xs text-muted-foreground">{row.serialNo ?? "-"}</div>
+        <div className="col-span-2 text-xs text-muted-foreground">{row.spec ?? "-"}</div>
+        <div className="col-span-1 text-xs text-muted-foreground">{formatDate(row.installedDate)}</div>
+        <div className={cn("col-span-1 text-xs", !isRemoved && warrantyBadgeClass(row.warrantyEnd))}>
           {row.warrantyEnd ? formatDate(row.warrantyEnd) : "-"}
         </div>
-        <div className="col-span-1 text-[11px] text-muted-foreground">{row.warrantyAdvice ?? "-"}</div>
-        <div className="col-span-1 text-[11px] text-muted-foreground">{row.price != null ? formatCurrency(row.price) : "-"}</div>
+        <div className="col-span-1 text-xs text-muted-foreground">{row.warrantyAdvice ?? "-"}</div>
+        <div className="col-span-1 text-xs text-muted-foreground">{row.price != null ? formatCurrency(row.price) : "-"}</div>
         <div className="col-span-1 flex items-center justify-end gap-1.5">
           {!isRemoved ? (
             <>
@@ -286,7 +286,7 @@ export function ComponentBom({
         </p>
       ) : (
         <div className="rounded-xl border border-border">
-          <div className="grid grid-cols-12 gap-2 border-b border-border bg-foreground/[0.02] px-3 py-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="grid grid-cols-12 gap-2 border-b border-border bg-foreground/[0.02] px-3 py-2 text-2xs uppercase tracking-wider text-muted-foreground">
             <div className="col-span-2">ประเภท</div>
             <div className="col-span-2">ยี่ห้อ/รุ่น</div>
             <div className="col-span-1">Serial No.</div>
@@ -308,7 +308,7 @@ export function ComponentBom({
           {removed.length > 0 && (
             <div className="border-t border-border">
               <button
-                className="w-full px-3 py-2 text-left text-[11px] text-muted-foreground hover:text-foreground"
+                className="w-full px-3 py-2 text-left text-xs text-muted-foreground hover:text-foreground"
                 onClick={() => setShowHistory((s) => !s)}
               >
                 {showHistory ? "▾" : "▸"} ประวัติชิ้นส่วนที่ถอดออก ({removed.length})

@@ -35,9 +35,9 @@ export function PeriodReport({ events, years }: { events: PeriodEvent[]; years: 
       <div className="flex items-center gap-2.5">
         <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${color}`}><Icon className="h-4 w-4" /></div>
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
           <p className="font-manrope text-lg font-bold tabular-nums text-foreground">{main}</p>
-          <p className="text-[11px] text-muted-foreground">{sub}</p>
+          <p className="text-xs text-muted-foreground">{sub}</p>
         </div>
       </div>
     </Card>
@@ -47,9 +47,9 @@ export function PeriodReport({ events, years }: { events: PeriodEvent[]; years: 
     <Card className="p-4">
       <h3 className="mb-2 text-xs font-semibold text-foreground">{title} ({items.length})</h3>
       <div className="max-h-56 space-y-1 overflow-y-auto">
-        {items.length === 0 && <p className="text-[11px] text-muted-foreground">— ไม่มี —</p>}
+        {items.length === 0 && <p className="text-xs text-muted-foreground">— ไม่มี —</p>}
         {items.map((e, i) => (
-          <div key={i} className="flex items-center justify-between border-b border-border/50 py-1 text-[11px] last:border-0">
+          <div key={i} className="flex items-center justify-between border-b border-border/50 py-1 text-xs last:border-0">
             <span className="truncate text-muted-foreground">{e.label}</span>
             {e.value > 0 && <span className="ml-2 shrink-0 tabular-nums text-foreground">{formatCurrency(e.value)}</span>}
           </div>

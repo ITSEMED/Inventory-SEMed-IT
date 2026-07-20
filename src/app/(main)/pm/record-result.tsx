@@ -101,7 +101,7 @@ export function RecordResult({
       {expanded && (
         <CardContent className="space-y-4 p-4 pt-2">
           <div>
-            <label className="mb-1 block text-[11px] text-muted-foreground">เลือกงาน PM ที่ค้างอยู่</label>
+            <label className="mb-1 block text-xs text-muted-foreground">เลือกงาน PM ที่ค้างอยู่</label>
             <Select
               value={selectedId ?? ""}
               onChange={(e) => setSelectedId(e.target.value ? Number(e.target.value) : null)}
@@ -129,7 +129,7 @@ export function RecordResult({
               </div>
 
               <div className="space-y-2">
-                <p className="text-[11px] font-medium text-muted-foreground">รายการตรวจสอบ</p>
+                <p className="text-xs font-medium text-muted-foreground">รายการตรวจสอบ</p>
                 {selected.checklistItems.length === 0 && (
                   <p className="text-xs text-muted-foreground">ไม่มีรายการงานสำหรับแผนนี้</p>
                 )}
@@ -149,7 +149,7 @@ export function RecordResult({
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] text-muted-foreground">บันทึกรายละเอียด/อะไหล่ที่ใช้</label>
+                <label className="mb-1 block text-xs text-muted-foreground">บันทึกรายละเอียด/อะไหล่ที่ใช้</label>
                 <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="รายละเอียดการดำเนินงาน อะไหล่ที่เปลี่ยน ฯลฯ" />
               </div>
 

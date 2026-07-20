@@ -35,7 +35,7 @@ export function RecentMovements({ movements }: Props) {
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
         <div>
           <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">การเคลื่อนไหวล่าสุด</h2>
-          <p className="text-[11px] tracking-tight text-muted-foreground">Transaction ล่าสุด 5 รายการ</p>
+          <p className="text-xs tracking-tight text-muted-foreground">Transaction ล่าสุด 5 รายการ</p>
         </div>
         <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-primary/20 bg-primary/10">
           <ArrowRightLeft className="h-3.5 w-3.5 text-primary" />
@@ -71,16 +71,16 @@ export function RecentMovements({ movements }: Props) {
                       <p className="truncate text-xs font-semibold tracking-tight text-foreground">
                         {title}
                         {m.asset?.assetId && (
-                          <span className="ml-1.5 font-mono text-[10px] font-normal text-primary/70">{m.asset.assetId}</span>
+                          <span className="ml-1.5 font-mono text-2xs font-normal text-primary/70">{m.asset.assetId}</span>
                         )}
                       </p>
-                      {meta && <p className="truncate text-[11px] tracking-tight text-muted-foreground">{meta}</p>}
-                      <p className="truncate text-[11px] tracking-tight text-muted-foreground">
+                      {meta && <p className="truncate text-xs tracking-tight text-muted-foreground">{meta}</p>}
+                      <p className="truncate text-xs tracking-tight text-muted-foreground">
                         {m.asset?.category?.nameTh ?? ""}{context ? ` · ${context}` : ""}
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">{formatDateTime(m.createdAt)}</span>
+                  <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(m.createdAt)}</span>
                 </Link>
               );
             })}

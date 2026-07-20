@@ -30,7 +30,7 @@ export function TrackLookup() {
           className="w-full rounded-xl border border-border bg-background/60 py-3 pl-10 pr-3.5 text-base font-mono text-foreground placeholder:font-sans placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
         />
       </div>
-      <p className="text-[11px] text-muted-foreground">เลขที่คำร้องอยู่ในข้อความยืนยันตอนแจ้งปัญหา (ขึ้นต้นด้วย RQ-)</p>
+      <p className="text-xs text-muted-foreground">เลขที่คำร้องอยู่ในข้อความยืนยันตอนแจ้งปัญหา (ขึ้นต้นด้วย RQ-)</p>
       <button type="submit" disabled={!no.trim()} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-base font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
         ติดตามสถานะ <ArrowRight className="h-4 w-4" aria-hidden />
       </button>

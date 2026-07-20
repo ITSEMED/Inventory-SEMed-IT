@@ -35,19 +35,19 @@ export function ChangePasswordCard() {
         </div>
         <div>
           <h3 className="font-manrope text-sm font-semibold text-foreground">เปลี่ยนรหัสผ่าน</h3>
-          <p className="text-[11px] text-muted-foreground">ตั้งรหัสผ่านใหม่ของบัญชีตัวเอง (อย่างน้อย 8 ตัว)</p>
+          <p className="text-xs text-muted-foreground">ตั้งรหัสผ่านใหม่ของบัญชีตัวเอง (อย่างน้อย 8 ตัว)</p>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor="new-password">รหัสผ่านใหม่</Label>
           <Input id="new-password" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="อย่างน้อย 8 ตัว" />
-          {tooShort && <p className="text-[11px] text-destructive">รหัสสั้นเกินไป</p>}
+          {tooShort && <p className="text-xs text-destructive">รหัสสั้นเกินไป</p>}
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="confirm-password">ยืนยันรหัสผ่าน</Label>
           <Input id="confirm-password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-          {mismatch && <p className="text-[11px] text-destructive">รหัสผ่านไม่ตรงกัน</p>}
+          {mismatch && <p className="text-xs text-destructive">รหัสผ่านไม่ตรงกัน</p>}
         </div>
       </div>
       <div className="mt-4 flex justify-end">

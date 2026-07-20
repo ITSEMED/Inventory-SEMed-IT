@@ -90,7 +90,7 @@ export function StatusTracker({ request, assignedToName }: { request: RequestWit
             type="button"
             onClick={handleRefresh}
             disabled={refreshing}
-            className="flex items-center gap-1.5 rounded-lg border border-border bg-background/60 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-all hover:bg-muted/40 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-all hover:bg-muted/40 disabled:opacity-50"
           >
             <RefreshCw className={cn("h-3 w-3", refreshing && "animate-spin")} />
             รีเฟรชสถานะ
@@ -98,9 +98,9 @@ export function StatusTracker({ request, assignedToName }: { request: RequestWit
         </div>
         {/* ผู้แจ้ง */}
         <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
-          <p className="text-[11px] text-muted-foreground">ผู้แจ้ง</p>
+          <p className="text-xs text-muted-foreground">ผู้แจ้ง</p>
           <p className="text-sm font-semibold text-foreground">{reporter || "-"}</p>
-          <p className="text-[11px] text-muted-foreground">{request.department ? `แผนก ${request.department.name}` : "ไม่ระบุแผนก"}{request.reporterPhone ? ` · ☎ ${request.reporterPhone}` : ""}</p>
+          <p className="text-xs text-muted-foreground">{request.department ? `แผนก ${request.department.name}` : "ไม่ระบุแผนก"}{request.reporterPhone ? ` · ☎ ${request.reporterPhone}` : ""}</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span>สถานที่: {request.location}</span>
@@ -113,7 +113,7 @@ export function StatusTracker({ request, assignedToName }: { request: RequestWit
           {request.problemTypes.map((pt) => (
             <span
               key={pt}
-              className="rounded-lg border border-border bg-muted/30 px-2 py-0.5 text-[11px] text-muted-foreground"
+              className="rounded-lg border border-border bg-muted/30 px-2 py-0.5 text-xs text-muted-foreground"
             >
               {PROBLEM_TYPE_LABELS[pt] ?? pt}
             </span>
@@ -273,7 +273,7 @@ function RatingWidget({
         rows={3}
         className="w-full rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary/40"
       />
-      {error && <p className="text-[11px] text-destructive">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
       <button
         type="button"
         onClick={handleSubmit}

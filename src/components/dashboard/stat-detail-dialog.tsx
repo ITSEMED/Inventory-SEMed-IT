@@ -46,10 +46,10 @@ export function StatDetailDialog({
                 <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:border-primary/40 hover:bg-muted/30">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-foreground">{it.primary}</p>
-                    {it.secondary && <p className="truncate text-[11px] text-muted-foreground">{it.secondary}</p>}
+                    {it.secondary && <p className="truncate text-xs text-muted-foreground">{it.secondary}</p>}
                   </div>
-                  {it.badge && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">{it.badge}</span>}
-                  {it.meta && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{it.meta}</span>}
+                  {it.badge && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground">{it.badge}</span>}
+                  {it.meta && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{it.meta}</span>}
                   {it.href && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
                 </div>
               );

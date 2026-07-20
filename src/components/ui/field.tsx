@@ -44,9 +44,9 @@ export function Field({
         {label != null && <Label htmlFor={id}>{label}</Label>}
         {children}
         {error != null ? (
-          <p id={`${id}-error`} className="text-[11px] text-destructive">{error}</p>
+          <p id={`${id}-error`} className="text-xs text-destructive">{error}</p>
         ) : hint != null ? (
-          <p id={`${id}-hint`} className="text-[11px] text-muted-foreground">{hint}</p>
+          <p id={`${id}-hint`} className="text-xs text-muted-foreground">{hint}</p>
         ) : null}
       </div>
     </FieldContext>

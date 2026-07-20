@@ -26,7 +26,7 @@ export interface TerminalLoginProps {
   rootTransparent?: boolean;
 }
 
-const MONO = "'IBM Plex Mono', ui-monospace, Menlo, monospace";
+const MONO = "var(--font-plex-mono), ui-monospace, Menlo, monospace";
 const SANS = "var(--font-plex-thai), system-ui, sans-serif";
 
 const STARS_A = `

@@ -52,7 +52,7 @@ export function SoftwareDashboard({ licenses }: { licenses: SamLicenseRow[] }) {
         {cards.map((c) => (
           <Card key={c.label} className="relative overflow-hidden p-4">
             <div className="flex items-center justify-between">
-              <p className="text-[12px] text-muted-foreground">{c.label}</p>
+              <p className="text-xs text-muted-foreground">{c.label}</p>
               <c.icon className="h-4 w-4 text-muted-foreground" />
             </div>
             <p className={`mt-1 font-manrope text-2xl font-bold tabular-nums ${c.accent}`}>{c.value}</p>
@@ -120,7 +120,7 @@ export function SoftwareDashboard({ licenses }: { licenses: SamLicenseRow[] }) {
           )}
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
             {stats.typeData.map((t, i) => (
-              <span key={t.name} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+              <span key={t.name} className="flex items-center gap-1 text-2xs text-muted-foreground">
                 <span className="inline-block h-2 w-2 rounded-sm" style={{ background: COLORS[i % COLORS.length] }} />
                 {t.name} ({t.value})
               </span>
@@ -139,7 +139,7 @@ export function SoftwareDashboard({ licenses }: { licenses: SamLicenseRow[] }) {
             {stats.expiring90.sort((a, b) => (a.daysToExpiry ?? 0) - (b.daysToExpiry ?? 0)).map((l) => (
               <div key={l.id} className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-1.5">
                 <span className="text-xs font-medium text-foreground">{l.softwareName ?? "—"}</span>
-                <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">{l.daysToExpiry} วัน</span>
+                <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-2xs font-semibold text-amber-500">{l.daysToExpiry} วัน</span>
               </div>
             ))}
           </div>

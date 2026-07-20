@@ -71,9 +71,9 @@ export function LicenseKeysDialog({
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1 text-[11px]" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
         <KeyRound className="h-3.5 w-3.5" /> คีย์
-        {keys.length > 0 && <span className="ml-0.5 rounded bg-primary/15 px-1 text-[10px] text-primary">{available.length}/{keys.length}</span>}
+        {keys.length > 0 && <span className="ml-0.5 rounded bg-primary/15 px-1 text-2xs text-primary">{available.length}/{keys.length}</span>}
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -89,8 +89,8 @@ export function LicenseKeysDialog({
               placeholder={"วางคีย์ได้หลายอัน — บรรทัดละ 1 คีย์\nXXXXX-XXXXX-XXXXX-XXXXX-XXXXX\nYYYYY-YYYYY-YYYYY-YYYYY-YYYYY"}
               className="font-mono text-xs" />
             <div className="mt-2 flex items-center justify-between">
-              <span className="text-[10px] text-muted-foreground">คีย์จะถูกเข้ารหัส AES-256 ก่อนเก็บ</span>
-              <Button variant="primary" size="sm" className="gap-1 text-[11px]" disabled={pending || !paste.trim()} onClick={doAdd}>
+              <span className="text-2xs text-muted-foreground">คีย์จะถูกเข้ารหัส AES-256 ก่อนเก็บ</span>
+              <Button variant="primary" size="sm" className="gap-1 text-xs" disabled={pending || !paste.trim()} onClick={doAdd}>
                 <Plus className="h-3 w-3" /> เพิ่มเข้าคลัง
               </Button>
             </div>
@@ -100,7 +100,7 @@ export function LicenseKeysDialog({
           <div>
             <p className="mb-1.5 text-xs font-semibold text-emerald-500">ในคลัง · ว่าง ({available.length})</p>
             <div className="space-y-1">
-              {available.length === 0 && <p className="rounded-lg border border-dashed border-border px-3 py-3 text-center text-[11px] text-muted-foreground">ยังไม่มีคีย์ว่างในคลัง</p>}
+              {available.length === 0 && <p className="rounded-lg border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">ยังไม่มีคีย์ว่างในคลัง</p>}
               {available.map((k) => (
                 <div key={k.id} className="rounded-lg border border-border bg-card px-3 py-2">
                   <div className="flex items-center gap-2">
@@ -128,7 +128,7 @@ export function LicenseKeysDialog({
                             <span className="truncate text-muted-foreground">{c.deviceName ?? "-"}</span>
                           </button>
                         ))}
-                        {filteredPc.length === 0 && <p className="px-2 py-2 text-[11px] text-muted-foreground">ไม่พบเครื่อง</p>}
+                        {filteredPc.length === 0 && <p className="px-2 py-2 text-xs text-muted-foreground">ไม่พบเครื่อง</p>}
                       </div>
                     </div>
                   )}
@@ -141,14 +141,14 @@ export function LicenseKeysDialog({
           <div>
             <p className="mb-1.5 text-xs font-semibold text-muted-foreground">ใช้แล้ว · ผูกเครื่อง ({assigned.length})</p>
             <div className="space-y-1">
-              {assigned.length === 0 && <p className="rounded-lg border border-dashed border-border px-3 py-3 text-center text-[11px] text-muted-foreground">ยังไม่มีคีย์ที่ผูกกับเครื่อง</p>}
+              {assigned.length === 0 && <p className="rounded-lg border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">ยังไม่มีคีย์ที่ผูกกับเครื่อง</p>}
               {assigned.map((k) => (
                 <div key={k.id} className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
                   <span className="font-mono text-xs text-foreground">{revealed[k.id] ?? `••••• ${k.masked}`}</span>
                   <button onClick={() => doReveal(k.id)} className="rounded p-1 text-muted-foreground hover:text-foreground">
                     {revealed[k.id] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   </button>
-                  <span className="ml-auto flex items-center gap-1 text-[11px]">
+                  <span className="ml-auto flex items-center gap-1 text-xs">
                     <span className="font-mono text-primary">{k.assetId}</span>
                     <span className="max-w-[110px] truncate text-muted-foreground">{k.deviceName ?? ""}</span>
                   </span>

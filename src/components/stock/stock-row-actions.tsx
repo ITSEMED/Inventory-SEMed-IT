@@ -200,7 +200,7 @@ export function StockRowActions({
           {issueMode === "internal" && (
             <>
               <div className="grid gap-3">
-                <p className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
+                <p className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
                   ระบบจะสร้าง Asset ID ให้อัตโนมัติ 1 ชิ้น ลงทะเบียนเป็นทรัพย์สิน IT และหักสต๊อกออก 1 หน่วย
                 </p>
                 <Field label="ผู้เบิก *">
@@ -246,19 +246,19 @@ export function StockRowActions({
                       {oldAsset ? (
                         <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5">
                           <span className="min-w-0 flex-1 truncate text-xs"><span className="font-mono text-primary">{oldAsset.assetId}</span> <span className="text-muted-foreground">{oldAsset.label}</span></span>
-                          <span className="shrink-0 text-[10px] text-amber-600 dark:text-amber-400">→ ตั้งเป็นชำรุด</span>
+                          <span className="shrink-0 text-2xs text-amber-600 dark:text-amber-400">→ ตั้งเป็นชำรุด</span>
                           <button type="button" aria-label="เอาของเก่าออก" onClick={() => setOldAsset(null)} className="shrink-0 rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><X className="h-3.5 w-3.5" /></button>
                         </div>
                       ) : (
                         <>
                           <Input value={oldQuery} onChange={(e) => setOldQuery(e.target.value)} placeholder="ค้นหาของเก่า: Asset ID, ชื่อ, ผู้ใช้..." />
                           <div className="mt-1 max-h-36 overflow-y-auto rounded-lg border border-border">
-                            {oldLoading && <div className="flex items-center gap-2 px-2.5 py-1.5 text-[11px] text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> ค้นหา...</div>}
-                            {!oldLoading && oldResults.length === 0 && <div className="px-2.5 py-1.5 text-[11px] text-muted-foreground">ไม่พบ</div>}
+                            {oldLoading && <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> ค้นหา...</div>}
+                            {!oldLoading && oldResults.length === 0 && <div className="px-2.5 py-1.5 text-xs text-muted-foreground">ไม่พบ</div>}
                             {oldResults.map((r) => (
                               <button type="button" key={r.id} onClick={() => setOldAsset(r)} className="flex w-full items-center gap-2 border-b border-border px-2.5 py-1.5 text-left last:border-0 hover:bg-foreground/[0.04]">
-                                <span className="min-w-0 flex-1 truncate text-[11px]"><span className="font-mono text-primary">{r.assetId}</span> <span className="text-muted-foreground">{r.label}</span></span>
-                                <span className="shrink-0 text-[10px] text-muted-foreground/70">{r.category}</span>
+                                <span className="min-w-0 flex-1 truncate text-xs"><span className="font-mono text-primary">{r.assetId}</span> <span className="text-muted-foreground">{r.label}</span></span>
+                                <span className="shrink-0 text-2xs text-muted-foreground/70">{r.category}</span>
                               </button>
                             ))}
                           </div>

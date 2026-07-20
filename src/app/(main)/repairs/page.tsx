@@ -112,7 +112,7 @@ export default async function RepairsPage() {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-border bg-foreground/[0.03] text-[11px] uppercase tracking-wider text-muted-foreground">
+            <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
               <th className="px-4 py-2.5 text-left">เลขที่</th>
               <th className="px-4 py-2.5 text-left">อุปกรณ์</th>
               <th className="px-4 py-2.5 text-left">ประเภท</th>
@@ -127,17 +127,17 @@ export default async function RepairsPage() {
           <tbody className="divide-y divide-border">
             {rows.map((t) => (
               <tr key={t.id} className="hover:bg-foreground/[0.02]">
-                <td className="px-4 py-2.5 font-mono text-[11px] text-primary">{t.ticketNo}</td>
+                <td className="px-4 py-2.5 font-mono text-xs text-primary">{t.ticketNo}</td>
                 <td className="px-4 py-2.5">
                   <Link href={`/assets/item/${t.asset.assetId}`} className="text-xs text-foreground hover:text-primary hover:underline">
                     {t.asset.assetId}
                   </Link>
-                  <p className="text-[11px] text-muted-foreground">{t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh}</p>
+                  <p className="text-xs text-muted-foreground">{t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh}</p>
                 </td>
                 <td className="px-4 py-2.5"><Badge variant={t.type === "claim" ? "spare" : "secondary"}>{t.type === "claim" ? "เคลม" : "ซ่อม"}</Badge></td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.vendorName ?? "-"}</td>
                 <td className="px-4 py-2.5 max-w-[200px] truncate text-xs text-muted-foreground">{t.symptom ?? "-"}</td>
-                <td className="px-4 py-2.5 text-[11px] text-muted-foreground">{t.sentDate ? formatDate(t.sentDate) : "-"}</td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.sentDate ? formatDate(t.sentDate) : "-"}</td>
                 <td className="px-4 py-2.5 text-right text-xs tabular-nums">{t.cost ? formatCurrency(Number(t.cost)) : "-"}</td>
                 <td className="px-4 py-2.5"><Badge variant={STATUS_BADGE[t.status].variant}>{STATUS_BADGE[t.status].label}</Badge></td>
                 <td className="px-4 py-2.5 text-right">
@@ -191,10 +191,10 @@ export default async function RepairsPage() {
         <div>
           <div className="mb-2 flex items-center justify-between">
             <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-amber-500" /> กำลังซ่อม / รอส่ง ({active.length})</h2>
-            <Link href="/repairs/history" className="text-[11px] text-primary hover:underline">ดูประวัติซ่อม/เคลมทั้งหมด →</Link>
+            <Link href="/repairs/history" className="text-xs text-primary hover:underline">ดูประวัติซ่อม/เคลมทั้งหมด →</Link>
           </div>
           <Table rows={active} showActions />
-          <p className="mt-2 text-[11px] text-muted-foreground">ประวัติงานที่รับคืน/ยกเลิกแล้ว ดูได้ที่เมนู “ประวัติซ่อม / เคลม”</p>
+          <p className="mt-2 text-xs text-muted-foreground">ประวัติงานที่รับคืน/ยกเลิกแล้ว ดูได้ที่เมนู “ประวัติซ่อม / เคลม”</p>
         </div>
       </div>
     </div>

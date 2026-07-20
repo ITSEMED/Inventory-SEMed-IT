@@ -31,7 +31,7 @@ function StatTile({ label, value, icon: Icon, tone }: { label: string; value: st
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between">
-        <div><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-1 font-manrope text-2xl font-semibold tabular-nums text-foreground">{value}</p></div>
+        <div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-manrope text-2xl font-semibold tabular-nums text-foreground">{value}</p></div>
         <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}><Icon className="h-4.5 w-4.5" /></span>
       </div>
     </Card>
@@ -84,7 +84,7 @@ export function ProjectsClient({ year, departments, rows: initial }: { year: num
       <Card className="overflow-x-auto p-0">
         <div className="min-w-[900px]">
           {/* month header */}
-          <div className="flex border-b border-border text-[10px] text-muted-foreground">
+          <div className="flex border-b border-border text-2xs text-muted-foreground">
             <div className="w-[280px] shrink-0 px-4 py-2 font-medium">โครงการ</div>
             <div className="grid flex-1 grid-cols-12">{MONTHS.map((m) => <div key={m} className="border-l border-border/40 px-1 py-2 text-center">{m}</div>)}</div>
           </div>
@@ -99,7 +99,7 @@ export function ProjectsClient({ year, departments, rows: initial }: { year: num
                 <div className="flex w-[280px] shrink-0 items-center justify-between gap-2 px-4 py-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-xs font-medium text-foreground">{r.name}</p>
-                    <p className="truncate text-[10px] text-muted-foreground">{[r.team || r.departmentName, formatCurrency(r.budget)].filter(Boolean).join(" · ")} · <span className={cn("rounded px-1 py-px", meta.badge)}>{meta.label}</span></p>
+                    <p className="truncate text-2xs text-muted-foreground">{[r.team || r.departmentName, formatCurrency(r.budget)].filter(Boolean).join(" · ")} · <span className={cn("rounded px-1 py-px", meta.badge)}>{meta.label}</span></p>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
                     <button type="button" aria-label={`แก้ ${r.name}`} title="แก้ไข" onClick={() => setEdit(r)} className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Pencil className="h-3.5 w-3.5" /></button>
@@ -114,7 +114,7 @@ export function ProjectsClient({ year, departments, rows: initial }: { year: num
                     title={`${r.progress}%`}
                   >
                     <div className="h-full rounded-full" style={{ width: `${r.progress}%`, background: meta.bar }} />
-                    <span className="absolute right-1.5 text-[9px] font-semibold text-foreground/80">{r.progress}%</span>
+                    <span className="absolute right-1.5 text-2xs font-semibold text-foreground/80">{r.progress}%</span>
                   </div>
                 </div>
               </div>

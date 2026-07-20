@@ -195,28 +195,44 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
           tabIndex={0}
           aria-label="ลากรูปมาวาง หรือวางจากคลิปบอร์ด (Ctrl+V)"
           className={cn(
-            "rounded-2xl border border-dashed p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-            dragOver ? "border-primary/70 bg-primary/[0.08]" : "border-border"
+            "rounded-2xl border border-dashed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+            dragOver ? "border-primary/70 bg-primary/[0.08]" : "border-border hover:border-primary/35"
           )}
         >
-          <div className="flex flex-wrap gap-2">
-            {files.map((f, i) => (
-              <div key={f.path} className="group relative h-16 w-16 overflow-hidden rounded-xl border border-primary/25 bg-primary/5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={f.preview} alt={`รูปแนบ ${i + 1}`} className="h-full w-full object-cover" />
-                <span className="absolute bottom-0 left-0 right-0 bg-black/45 text-center text-[9px] tabular-nums text-white">{f.sizeKB}KB</span>
-                <button type="button" aria-label={`ลบรูปที่ ${i + 1}`} onClick={() => removeFile(f.path)} className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><X className="h-3 w-3" /></button>
+          {files.length === 0 ? (
+            /* ยังไม่มีรูป — empty state เต็มกล่อง กดตรงไหนก็เลือกไฟล์ได้ */
+            <label className={cn("flex cursor-pointer flex-col items-center justify-center gap-2 px-4 py-7 text-center", uploading && "pointer-events-none opacity-60")}>
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
+                {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImagePlus className="h-7 w-7" />}
+              </span>
+              <span className="text-sm font-medium text-foreground">{uploading ? "กำลังอัปโหลด…" : "เพิ่มรูปภาพ"}</span>
+              <span className="text-xs text-muted-foreground">ลากรูปมาวาง · วางจากคลิปบอร์ด (Ctrl+V) · หรือคลิกเพื่อเลือกไฟล์</span>
+              <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
+            </label>
+          ) : (
+            <div className="p-3">
+              <div className="flex flex-wrap gap-2.5">
+                {files.map((f, i) => (
+                  <div key={f.path} className="group relative h-24 w-24 overflow-hidden rounded-xl border border-primary/25 bg-primary/5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={f.preview} alt={`รูปแนบ ${i + 1}`} className="h-full w-full object-cover" />
+                    <span className="absolute inset-x-0 bottom-0 bg-black/55 py-0.5 text-center text-2xs tabular-nums text-white">{f.sizeKB}KB</span>
+                    <button type="button" aria-label={`ลบรูปที่ ${i + 1}`} onClick={() => removeFile(f.path)} className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background/90 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><X className="h-3.5 w-3.5" /></button>
+                  </div>
+                ))}
+                {files.length < MAX_FILES && (
+                  <label className={cn("flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-xs text-muted-foreground transition-colors hover:border-primary/45 hover:bg-primary/[0.06] hover:text-primary", uploading && "pointer-events-none opacity-60")}>
+                    {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImagePlus className="h-7 w-7" />}
+                    {uploading ? "กำลังอัป…" : "เพิ่มรูป"}
+                    <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
+                  </label>
+                )}
               </div>
-            ))}
-            {files.length < MAX_FILES && (
-              <label className={cn("flex h-16 w-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-border text-[10px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary", uploading && "pointer-events-none opacity-60")}>
-                {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
-                {uploading ? "กำลังอัป…" : "เพิ่มรูป"}
-                <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
-              </label>
-            )}
-          </div>
-          <p className="mt-2 text-[10px] text-muted-foreground">ลากรูปมาวางที่นี่ · วางจากคลิปบอร์ด (Ctrl+V) · หรือคลิก “เพิ่มรูป”</p>
+              <p className="mt-2.5 text-xs text-muted-foreground">
+                {files.length}/{MAX_FILES} รูป · ลากมาวางหรือกด Ctrl+V เพื่อเพิ่ม
+              </p>
+            </div>
+          )}
         </div>
       </FieldWrap>
 

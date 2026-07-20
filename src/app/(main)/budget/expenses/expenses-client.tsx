@@ -34,7 +34,7 @@ const STATUS_META: Record<ExpenseStatus, { label: string; cls: string }> = {
 function Tile({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <Card className="p-4">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className={cn("mt-1 font-manrope text-xl font-bold tabular-nums", tone ?? "text-foreground")}>{value}</p>
     </Card>
   );
@@ -79,7 +79,7 @@ export function ExpensesClient({ year, categories, vendors, rows: initial }: { y
 
       <Card className="overflow-x-auto p-0">
         <table className="w-full min-w-[980px] text-left text-xs">
-          <thead className="border-b border-border text-[11px] text-muted-foreground">
+          <thead className="border-b border-border text-xs text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-medium">เลขที่</th>
               <th className="px-4 py-3 font-medium">วันที่</th>
@@ -103,7 +103,7 @@ export function ExpensesClient({ year, categories, vendors, rows: initial }: { y
                 <td className="px-4 py-2.5 text-muted-foreground">{formatDate(r.date)}</td>
                 <td className="px-4 py-2.5">
                   <span className="text-foreground">{r.title}</span>
-                  <span className="ml-2 inline-flex items-center gap-1 text-[10px] text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full" style={{ background: r.categoryColor }} />{r.categoryName}</span>
+                  <span className="ml-2 inline-flex items-center gap-1 text-2xs text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full" style={{ background: r.categoryColor }} />{r.categoryName}</span>
                 </td>
                 <td className="px-4 py-2.5 text-muted-foreground">{r.vendorName ?? "—"}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums">{r.baseAmount.toLocaleString()}</td>
@@ -111,7 +111,7 @@ export function ExpensesClient({ year, categories, vendors, rows: initial }: { y
                 <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{r.whtAmount ? r.whtAmount.toLocaleString() : "–"}</td>
                 <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-foreground">{formatCurrency(net(r))}</td>
                 <td className="px-4 py-2.5 text-muted-foreground">{CHANNEL_LABEL[r.paymentChannel]}</td>
-                <td className="px-4 py-2.5"><span className={cn("rounded-md border px-1.5 py-0.5 text-[10px] font-medium", STATUS_META[r.status].cls)}>{STATUS_META[r.status].label}</span></td>
+                <td className="px-4 py-2.5"><span className={cn("rounded-md border px-1.5 py-0.5 text-2xs font-medium", STATUS_META[r.status].cls)}>{STATUS_META[r.status].label}</span></td>
                 <td className="px-4 py-2.5">
                   <div className="flex items-center justify-end gap-0.5">
                     <button type="button" aria-label={`แก้ ${r.docNo}`} title="แก้ไข" onClick={() => setEdit(r)} className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Pencil className="h-3.5 w-3.5" /></button>

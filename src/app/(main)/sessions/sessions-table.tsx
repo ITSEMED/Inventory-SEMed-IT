@@ -62,7 +62,7 @@ function OnlineDot({ online }: { online: boolean }) {
 function ProviderCell({ provider }: { provider: string }) {
   const isAzure = provider === "azure" || provider === "azuread";
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
       {isAzure ? (
         <Cloud className="h-3.5 w-3.5 text-sky-500" />
       ) : (
@@ -95,7 +95,7 @@ function StatCard({
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="text-[11px] tracking-tight text-muted-foreground">{label}</p>
+        <p className="text-xs tracking-tight text-muted-foreground">{label}</p>
         <p className="text-xl font-semibold tabular-nums text-foreground">{value}</p>
       </div>
     </div>
@@ -191,7 +191,7 @@ export function SessionsTable({
         {message && (
           <p
             className={cn(
-              "text-[12px] font-medium",
+              "text-xs font-medium",
               message.ok ? "text-emerald-500" : "text-red-500"
             )}
           >
@@ -205,7 +205,7 @@ export function SessionsTable({
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-3 font-medium">ผู้ใช้</th>
                 <th className="px-4 py-3 font-medium">Provider</th>
                 <th className="px-4 py-3 font-medium">เข้าสู่ระบบล่าสุด</th>
@@ -245,7 +245,7 @@ export function SessionsTable({
                         <OnlineDot online={u.isOnline} />
                         <span
                           className={cn(
-                            "text-[12px]",
+                            "text-xs",
                             u.isOnline
                               ? "text-emerald-500"
                               : "text-muted-foreground"
@@ -266,7 +266,7 @@ export function SessionsTable({
                             : "ยกเลิกทุกเซสชันของผู้ใช้นี้"
                         }
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-medium transition-colors",
+                          "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
                           isCurrent
                             ? "cursor-not-allowed border-border text-muted-foreground/50"
                             : "border-red-500/25 bg-red-500/10 text-red-600 hover:bg-red-500/20 dark:text-red-400"

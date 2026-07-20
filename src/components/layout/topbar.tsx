@@ -16,7 +16,7 @@ export function TopBar({ title, subtitle }: TopBarProps) {
 
       <div className="min-w-0 pl-12 md:pl-0">
         <h1 className="text-gradient truncate font-manrope text-base font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="truncate text-[11px] tracking-tight text-muted-foreground">{subtitle}</p>}
+        {subtitle && <p className="truncate text-xs tracking-tight text-muted-foreground">{subtitle}</p>}
       </div>
 
       <div className="flex items-center gap-2">
@@ -31,7 +31,7 @@ export function TopBar({ title, subtitle }: TopBarProps) {
 
         <div className="relative flex h-8 w-8 items-center justify-center rounded-xl border border-primary/25 bg-primary/10">
           <div className="absolute inset-0 rounded-xl bg-primary/15 blur-sm" />
-          <span className="relative z-10 text-[11px] font-bold text-primary">IT</span>
+          <span className="relative z-10 text-xs font-bold text-primary">IT</span>
         </div>
       </div>
     </header>

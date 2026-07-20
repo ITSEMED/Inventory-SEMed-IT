@@ -68,7 +68,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
               </div>
             </div>
             <div className="text-right text-xs text-muted-foreground">
-              <p className="inline-block rounded-md bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</p>
+              <p className="inline-block rounded-md bg-foreground/[0.06] px-2 py-0.5 text-xs font-medium text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</p>
               <p className="mt-1">{range.label}</p>
               <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
             </div>
@@ -80,7 +80,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
           {summary.map((s) => (
             <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
               <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
-              <p className="text-[11px] text-muted-foreground">{s.label}</p>
+              <p className="text-xs text-muted-foreground">{s.label}</p>
               <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
             </div>
           ))}
@@ -91,7 +91,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
             <h2 className="mb-2 text-sm font-semibold">เบิกออกมากสุด (รวม {issuedQty} หน่วย)</h2>
             <div className="overflow-hidden rounded-xl border border-border">
               <table className="w-full text-xs">
-                <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-[10px] uppercase tracking-wider text-muted-foreground"><th className="px-3 py-2">รายการ</th><th className="px-3 py-2 text-right">จำนวนเบิก</th></tr></thead>
+                <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground"><th className="px-3 py-2">รายการ</th><th className="px-3 py-2 text-right">จำนวนเบิก</th></tr></thead>
                 <tbody>
                   {byItem.slice(0, 15).map((i, idx) => (
                     <tr key={i.name} className={idx % 2 ? "bg-foreground/[0.015]" : ""}><td className="px-3 py-2">{i.name}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{i.qty}</td></tr>
@@ -104,8 +104,8 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
 
         <h2 className="mb-2 text-sm font-semibold">รายการเคลื่อนไหว ({txns.length})</h2>
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-[11px]">
-            <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+          <table className="w-full text-xs">
+            <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
               <th className="px-3 py-2 whitespace-nowrap">วันที่ / เวลา</th>
               <th className="px-3 py-2">รายการ</th>
               <th className="px-3 py-2">ยี่ห้อ / รุ่น</th>
@@ -122,7 +122,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
                   <td className="px-3 py-2 font-medium">{t.stockItem?.name ?? "-"}</td>
                   <td className="px-3 py-2 text-muted-foreground">{[t.stockItem?.brand, t.stockItem?.model].filter(Boolean).join(" ") || "-"}</td>
                   <td className="px-3 py-2">
-                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${t.txnType === "issue" ? "bg-amber-500/15 text-amber-600" : t.txnType === "receive" ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"}`}>
+                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${t.txnType === "issue" ? "bg-amber-500/15 text-amber-600" : t.txnType === "receive" ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"}`}>
                       {TXN_TH[t.txnType] ?? t.txnType}{t.txnType === "issue" ? (t.issueType === "customer" ? " · ลูกค้า" : " · ในองค์กร") : ""}
                     </span>
                   </td>

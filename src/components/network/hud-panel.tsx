@@ -27,7 +27,7 @@ export function HudPanel({
       {title && (
         <div className="flex items-center gap-2 border-b border-cyan-400/15 px-3 py-2">
           {icon && <span className="text-cyan-300">{icon}</span>}
-          <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-cyan-100/90">{title}</span>
+          <span className="text-xs font-semibold uppercase tracking-[0.15em] text-cyan-100/90">{title}</span>
           {right && <span className="ml-auto">{right}</span>}
         </div>
       )}
@@ -54,8 +54,8 @@ export function StatTile({
       <div className="font-mono text-2xl font-bold leading-none [font-variant-numeric:tabular-nums]" style={{ color: accent }}>
         {value}
       </div>
-      <div className="mt-1 font-mono text-[9px] uppercase tracking-[0.18em] text-slate-400">{label}</div>
-      {sub && <div className="mt-0.5 font-mono text-[9px] text-slate-500">{sub}</div>}
+      <div className="mt-1 font-mono text-2xs uppercase tracking-[0.18em] text-slate-400">{label}</div>
+      {sub && <div className="mt-0.5 font-mono text-2xs text-slate-500">{sub}</div>}
     </div>
   );
 }

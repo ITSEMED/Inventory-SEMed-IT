@@ -31,7 +31,7 @@ export function ComingSoon({ title, subtitle, icon }: ComingSoonProps) {
         {/* Badge */}
         <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 backdrop-blur-sm">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
-          <span className="text-[11px] font-medium tracking-tight text-muted-foreground">In Development</span>
+          <span className="text-xs font-medium tracking-tight text-muted-foreground">In Development</span>
         </div>
       </div>
     </div>

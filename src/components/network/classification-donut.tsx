@@ -33,20 +33,20 @@ export function ClassificationDonut({ data }: { data: DonutSlice[] }) {
             </PieChart>
           </ResponsiveContainer>
         ) : (
-          <div className="flex h-full w-full items-center justify-center rounded-full border border-white/10 text-[10px] text-slate-500">
+          <div className="flex h-full w-full items-center justify-center rounded-full border border-white/10 text-2xs text-slate-500">
             ไม่มีข้อมูล
           </div>
         )}
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="font-manrope text-xl font-bold leading-none text-cyan-100 tabular-nums">{total}</span>
-          <span className="text-[9px] uppercase tracking-wider text-slate-500">อุปกรณ์</span>
+          <span className="text-2xs uppercase tracking-wider text-slate-500">อุปกรณ์</span>
         </div>
       </div>
       <ul className="min-w-0 flex-1 space-y-1">
         {data.map((d) => {
           const pct = total > 0 ? Math.round((d.value / total) * 100) : 0;
           return (
-            <li key={d.name} className="flex items-center gap-2 text-[11px]">
+            <li key={d.name} className="flex items-center gap-2 text-xs">
               <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: d.color }} />
               <span className="truncate text-slate-300">{d.name}</span>
               <span className="ml-auto tabular-nums text-slate-400">{pct}%</span>

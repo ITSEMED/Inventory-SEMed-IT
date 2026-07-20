@@ -42,7 +42,7 @@ export function FloorPlanWorkspace({
     <div className="flex flex-col">
       {/* แถบเลือกอาคาร */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-[#070b16] px-4 py-2.5">
-        <span className="mr-1 text-[11px] font-medium uppercase tracking-wider text-slate-500">อาคาร</span>
+        <span className="mr-1 text-xs font-medium uppercase tracking-wider text-slate-500">อาคาร</span>
         {buildings.map((b) => (
           <button
             key={b.siteId}
@@ -52,8 +52,8 @@ export function FloorPlanWorkspace({
             }`}
           >
             <Building2 className="h-3.5 w-3.5" /> {b.name}
-            <span className="rounded bg-slate-900/70 px-1.5 py-0.5 text-[10px] text-slate-400">{b.counts.total}</span>
-            {b.floors.length === 0 && <span className="text-[10px] text-amber-400/80">ยังไม่มีแปลน</span>}
+            <span className="rounded bg-slate-900/70 px-1.5 py-0.5 text-2xs text-slate-400">{b.counts.total}</span>
+            {b.floors.length === 0 && <span className="text-2xs text-amber-400/80">ยังไม่มีแปลน</span>}
           </button>
         ))}
         {canEdit && (

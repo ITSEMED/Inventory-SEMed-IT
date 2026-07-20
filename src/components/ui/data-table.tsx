@@ -208,7 +208,7 @@ export function DataTable<T>({
             >
               {f.label}
               <span className={cn(
-                "rounded-md px-1.5 py-0.5 text-[11px] tabular-nums",
+                "rounded-md px-1.5 py-0.5 text-xs tabular-nums",
                 statusFilter === f.key ? "bg-primary/20" : "bg-muted"
               )}>
                 {f.count}
@@ -301,7 +301,7 @@ export function DataTable<T>({
         <div className="surface flex flex-wrap gap-2 rounded-xl p-3">
           {filterableColumns.filter((c) => !hidden.has(c.key)).map((c) => (
             <div key={c.key} className="flex flex-col gap-1">
-              <span className="px-1 text-[11px] text-muted-foreground">{c.label}</span>
+              <span className="px-1 text-xs text-muted-foreground">{c.label}</span>
               <input
                 list={`filter-opts-${tableId}-${c.key}`}
                 value={colFilters[c.key] ?? ""}
@@ -315,7 +315,7 @@ export function DataTable<T>({
             </div>
           ))}
           {Object.values(colFilters).some((v) => v.trim()) && (
-            <button onClick={() => setColFilters({})} className="self-end text-[11px] text-muted-foreground hover:text-foreground">ล้างตัวกรอง</button>
+            <button onClick={() => setColFilters({})} className="self-end text-xs text-muted-foreground hover:text-foreground">ล้างตัวกรอง</button>
           )}
         </div>
       )}
@@ -325,7 +325,7 @@ export function DataTable<T>({
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5">
           <span className="text-xs font-medium text-primary">เลือก {selected.size} รายการ</span>
           {bulkActions(data.filter((r) => selected.has(getRowKey(r))), () => setSelected(new Set()))}
-          <button onClick={() => setSelected(new Set())} className="ml-auto text-[11px] text-muted-foreground hover:text-foreground">ยกเลิกเลือก</button>
+          <button onClick={() => setSelected(new Set())} className="ml-auto text-xs text-muted-foreground hover:text-foreground">ยกเลิกเลือก</button>
         </div>
       )}
 
@@ -377,7 +377,7 @@ export function DataTable<T>({
                       key={col.key}
                       aria-sort={col.sortable ? (sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
                       className={cn(
-                        "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
+                        "px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground",
                         col.thClassName
                       )}
                     >

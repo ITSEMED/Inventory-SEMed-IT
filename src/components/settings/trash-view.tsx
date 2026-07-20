@@ -49,22 +49,22 @@ export function TrashView({ data, isAdmin }: { data: TrashData; isAdmin: boolean
           <Card key={kind} className="space-y-3 p-5">
             <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
               <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {title}
-              <span className="ml-auto rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-normal text-primary">{items.length}</span>
+              <span className="ml-auto rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">{items.length}</span>
             </h2>
             <div className="divide-y divide-border">
               {items.map((it) => (
                 <div key={it.id} className="-mx-2 flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-primary/[0.05]">
                   <div className="min-w-0">
                     <p className="truncate text-sm text-foreground">{it.label}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">{[it.sub, `ลบเมื่อ ${fmt(it.deletedAt)}`].filter(Boolean).join(" · ")}</p>
+                    <p className="truncate text-xs text-muted-foreground">{[it.sub, `ลบเมื่อ ${fmt(it.deletedAt)}`].filter(Boolean).join(" · ")}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <Button variant="outline" size="sm" className="gap-1 text-[11px]" disabled={pending}
+                    <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending}
                       onClick={() => run(() => restoreItem(kind, it.id), `r${kind}${it.id}`, "กู้คืนแล้ว")}>
                       <RotateCcw className="h-3 w-3" /> กู้คืน
                     </Button>
                     {isAdmin && (
-                      <Button variant="destructive" size="sm" className="gap-1 text-[11px]" disabled={pending || busy === `p${kind}${it.id}`}
+                      <Button variant="destructive" size="sm" className="gap-1 text-xs" disabled={pending || busy === `p${kind}${it.id}`}
                         onClick={() => { if (confirm(`ลบ "${it.label}" ถาวร? กู้คืนไม่ได้อีก`)) run(() => purgeItem(kind, it.id), `p${kind}${it.id}`, "ลบถาวรแล้ว"); }}>
                         <Trash2 className="h-3 w-3" /> ลบถาวร
                       </Button>

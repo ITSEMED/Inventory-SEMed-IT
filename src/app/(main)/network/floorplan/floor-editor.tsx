@@ -215,8 +215,8 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
         <div className="w-full shrink-0 space-y-4 overflow-y-auto border-b border-slate-700/50 p-4 lg:w-64 lg:border-b-0 lg:border-r">
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">ชั้น ({b.floors.length})</span>
-              <button onClick={addFloor} disabled={pending} className="flex items-center gap-1 rounded-md bg-primary/15 px-2 py-1 text-[11px] text-primary hover:bg-primary/25 disabled:opacity-50">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">ชั้น ({b.floors.length})</span>
+              <button onClick={addFloor} disabled={pending} className="flex items-center gap-1 rounded-md bg-primary/15 px-2 py-1 text-xs text-primary hover:bg-primary/25 disabled:opacity-50">
                 <Plus className="h-3 w-3" /> เพิ่ม
               </button>
             </div>
@@ -225,15 +225,15 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
                 <button key={f.id} onClick={() => { setFloorId(f.id); setSelRoom(null); }}
                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors ${f.id === floorId ? "bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-400/40" : "text-slate-300 hover:bg-slate-800/60"}`}>
                   <span className="min-w-0 truncate">{f.name}</span>
-                  <span className="shrink-0 text-[10px] text-slate-500">{f.roomsRaw.length} ห้อง</span>
+                  <span className="shrink-0 text-2xs text-slate-500">{f.roomsRaw.length} ห้อง</span>
                 </button>
               ))}
-              {b.floors.length === 0 && <p className="text-[11px] text-slate-500">ยังไม่มีชั้น — กด “เพิ่ม”</p>}
+              {b.floors.length === 0 && <p className="text-xs text-slate-500">ยังไม่มีชั้น — กด “เพิ่ม”</p>}
             </div>
             {floor && (
               <div className="mt-2 flex gap-1.5">
-                <button onClick={renameFloorPrompt} className="flex-1 rounded-md border border-slate-600/60 py-1 text-[11px] text-slate-300 hover:bg-slate-800/60">เปลี่ยนชื่อ</button>
-                <button onClick={removeFloor} aria-label="ลบชั้นนี้" title="ลบชั้นนี้" className="rounded-md border border-red-500/40 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/10"><Trash2 className="h-3 w-3" /></button>
+                <button onClick={renameFloorPrompt} className="flex-1 rounded-md border border-slate-600/60 py-1 text-xs text-slate-300 hover:bg-slate-800/60">เปลี่ยนชื่อ</button>
+                <button onClick={removeFloor} aria-label="ลบชั้นนี้" title="ลบชั้นนี้" className="rounded-md border border-red-500/40 px-2 py-1 text-xs text-red-300 hover:bg-red-500/10"><Trash2 className="h-3 w-3" /></button>
               </div>
             )}
           </div>
@@ -244,13 +244,13 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
         {/* Center: canvas */}
         <div className="flex min-h-0 flex-1 flex-col p-4">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <p className="flex items-center gap-1.5 text-[11px] text-slate-400"><MousePointer2 className="h-3.5 w-3.5" /> ลากเมาส์บนพื้นที่เพื่อวาดห้อง · คลิกห้องเพื่อเลือก/แก้ไข</p>
+            <p className="flex items-center gap-1.5 text-xs text-slate-400"><MousePointer2 className="h-3.5 w-3.5" /> ลากเมาส์บนพื้นที่เพื่อวาดห้อง · คลิกห้องเพื่อเลือก/แก้ไข</p>
           </div>
           {floor ? (
             <div className="mx-auto w-full max-w-3xl">
               {/* โต๊ะเขียนแบบ (blueprint table) */}
               <div className="relative rounded-2xl bg-[#050d18] p-3 shadow-[0_0_44px_-14px_rgba(34,211,238,0.45)] ring-1 ring-cyan-400/20">
-                <div className="absolute left-4 top-4 z-10 rounded-md bg-cyan-400/10 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-cyan-200 ring-1 ring-cyan-400/30">
+                <div className="absolute left-4 top-4 z-10 rounded-md bg-cyan-400/10 px-2 py-1 font-mono text-2xs font-semibold uppercase tracking-[0.15em] text-cyan-200 ring-1 ring-cyan-400/30">
                   {b.name} · {floor.name}
                 </div>
                 <div ref={boardRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
@@ -273,7 +273,7 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
                         left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`,
                         borderColor: `${r.color}66`, background: `${r.color}12`,
                       }}>
-                      <span className="absolute inset-0 flex items-center justify-center px-1 text-[9px] font-medium leading-tight opacity-50" style={{ color: r.color }}>
+                      <span className="absolute inset-0 flex items-center justify-center px-1 text-2xs font-medium leading-tight opacity-50" style={{ color: r.color }}>
                         {r.label}
                       </span>
                     </div>
@@ -305,7 +305,7 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
                           boxShadow: sel ? `0 0 0 2px ${c}80, 0 0 18px -4px ${c}` : "none",
                           cursor: sel ? "move" : "pointer", touchAction: "none",
                         }}>
-                        <span className="pointer-events-none absolute inset-0 flex items-center justify-center px-1 text-[10px] font-medium leading-tight" style={{ color: c }}>
+                        <span className="pointer-events-none absolute inset-0 flex items-center justify-center px-1 text-2xs font-medium leading-tight" style={{ color: c }}>
                           {r.label ?? ""}
                         </span>
                         {/* handle ยืด/หด (โชว์เมื่อเลือก) */}
@@ -326,7 +326,7 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
                   {draft && (
                     <div className="absolute rounded-sm border-2 border-dashed border-amber-400 bg-amber-400/10"
                       style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%`, width: `${draft.w * 100}%`, height: `${draft.h * 100}%` }}>
-                      <span className="absolute -top-5 left-0 whitespace-nowrap rounded bg-amber-400/90 px-1.5 py-0.5 font-mono text-[9px] font-bold tabular-nums text-slate-900">
+                      <span className="absolute -top-5 left-0 whitespace-nowrap rounded bg-amber-400/90 px-1.5 py-0.5 font-mono text-2xs font-bold tabular-nums text-slate-900">
                         {(draft.w * (b.buildingW || 26)).toFixed(1)}×{(draft.h * (b.buildingH || 15)).toFixed(1)} ม.
                       </span>
                     </div>
@@ -341,14 +341,14 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
 
         {/* Right: selected room editor */}
         <div className="w-full shrink-0 overflow-y-auto border-t border-slate-700/50 p-4 lg:w-72 lg:border-l lg:border-t-0">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">ห้องในชั้นนี้ ({rooms.length})</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">ห้องในชั้นนี้ ({rooms.length})</span>
           <div className="mt-2 space-y-2">
             {rooms.map((r) => (
               <RoomRowEditor key={r.id} r={r} selected={r.id === selRoom} onSelect={() => setSelRoom(r.id)}
                 onChange={(patch) => run(() => updateRoom(r.id, patch))}
                 onDelete={() => run(() => deleteRoom(r.id), "ลบห้องแล้ว")} pending={pending} />
             ))}
-            {rooms.length === 0 && <p className="text-[11px] text-slate-500">ยังไม่มีห้อง — ลากวาดบนผัง</p>}
+            {rooms.length === 0 && <p className="text-xs text-slate-500">ยังไม่มีห้อง — ลากวาดบนผัง</p>}
           </div>
         </div>
       </div>
@@ -373,10 +373,10 @@ function RoomRowEditor({ r, selected, onSelect, onChange, onDelete, pending }: {
         <button onClick={onDelete} disabled={pending} aria-label="ลบห้องนี้" title="ลบห้องนี้" className="rounded-md p-1 text-red-400 hover:bg-red-500/10 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
       </div>
       <div className="mt-1.5 flex gap-1.5">
-        <Select value={r.kind ?? "room"} aria-label="ชนิดห้อง" onChange={(e) => onChange({ kind: e.target.value })} className="h-7 min-w-0 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-[11px] text-slate-200">
+        <Select value={r.kind ?? "room"} aria-label="ชนิดห้อง" onChange={(e) => onChange({ kind: e.target.value })} className="h-7 min-w-0 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-xs text-slate-200">
           {KINDS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
         </Select>
-        <Select value={r.accent ?? ""} aria-label="สีห้อง" onChange={(e) => onChange({ accent: e.target.value })} className="h-7 min-w-0 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-[11px] text-slate-200">
+        <Select value={r.accent ?? ""} aria-label="สีห้อง" onChange={(e) => onChange({ accent: e.target.value })} className="h-7 min-w-0 flex-1 rounded-md border border-slate-600/60 bg-slate-900/60 px-1 text-xs text-slate-200">
           {ACCENTS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
         </Select>
       </div>
@@ -394,25 +394,25 @@ function BuildingSettings({ b, onSave, pending }: {
   const num = (s: string) => { const n = Number(s); return Number.isFinite(n) ? n : undefined; };
   return (
     <div className="rounded-lg border border-slate-700/50 bg-slate-800/30 p-3">
-      <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><Building2 className="h-3.5 w-3.5" /> รูปทรงอาคาร</span>
-      <label className="mt-2 block text-[11px] text-slate-400">โมเดลตึก
+      <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400"><Building2 className="h-3.5 w-3.5" /> รูปทรงอาคาร</span>
+      <label className="mt-2 block text-xs text-slate-400">โมเดลตึก
         <Select value={shape} aria-label="โมเดลตึก" onChange={(e) => setShape(e.target.value)} className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-1.5 text-xs text-slate-100">
           {SHAPES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
         </Select>
       </label>
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <label className="text-[11px] text-slate-400">กว้าง (ม.)
+        <label className="text-xs text-slate-400">กว้าง (ม.)
           <input value={w} aria-label="ความกว้างอาคาร (เมตร)" onChange={(e) => setW(e.target.value)} type="number" className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-2 text-xs text-slate-100" />
         </label>
-        <label className="text-[11px] text-slate-400">ลึก (ม.)
+        <label className="text-xs text-slate-400">ลึก (ม.)
           <input value={h} aria-label="ความลึกอาคาร (เมตร)" onChange={(e) => setH(e.target.value)} type="number" className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-2 text-xs text-slate-100" />
         </label>
-        <label className="col-span-2 text-[11px] text-slate-400">จำนวนชั้น (3D)
+        <label className="col-span-2 text-xs text-slate-400">จำนวนชั้น (3D)
           <input value={floors} aria-label="จำนวนชั้น" onChange={(e) => setFloors(e.target.value)} type="number" className="mt-0.5 h-7 w-full rounded-md border border-slate-600/60 bg-slate-900/60 px-2 text-xs text-slate-100" />
         </label>
       </div>
       <button onClick={() => onSave({ shape, buildingW: num(w), buildingH: num(h), defaultFloors: num(floors) })} disabled={pending}
-        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-cyan-400/15 py-1.5 text-[11px] text-cyan-200 hover:bg-cyan-400/25 disabled:opacity-50">
+        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-cyan-400/15 py-1.5 text-xs text-cyan-200 hover:bg-cyan-400/25 disabled:opacity-50">
         <Ruler className="h-3 w-3" /> บันทึกรูปทรง
       </button>
     </div>
@@ -436,19 +436,19 @@ function AddBuildingDialog({ pending, onCancel, onCreate }: {
           <button onClick={onCancel} aria-label="ปิด" className="rounded-md p-1 text-slate-400 hover:bg-slate-800"><X className="h-4 w-4" /></button>
         </div>
         <div className="space-y-2.5">
-          <label className="block text-[11px] text-slate-400">รหัสอาคาร
+          <label className="block text-xs text-slate-400">รหัสอาคาร
             <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="เช่น 130" className={inCls} />
           </label>
-          <label className="block text-[11px] text-slate-400">ชื่ออาคาร
+          <label className="block text-xs text-slate-400">ชื่ออาคาร
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น อาคาร 130" className={inCls} />
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <label className="block text-[11px] text-slate-400">โมเดลตึก
+            <label className="block text-xs text-slate-400">โมเดลตึก
               <Select value={shape} aria-label="โมเดลตึก" onChange={(e) => setShape(e.target.value)} className={inCls}>
                 {SHAPES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
               </Select>
             </label>
-            <label className="block text-[11px] text-slate-400">จำนวนชั้น
+            <label className="block text-xs text-slate-400">จำนวนชั้น
               <input value={floors} onChange={(e) => setFloors(e.target.value)} type="number" min={1} className={inCls} />
             </label>
           </div>

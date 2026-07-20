@@ -338,7 +338,7 @@ export function LabelGenerator({ rows, categories }: Props) {
           </Button>
         </div>
       </div>
-      <p className="-mt-3 text-[11px] text-muted-foreground print:hidden">
+      <p className="-mt-3 text-xs text-muted-foreground print:hidden">
         หมายเหตุ: การพิมพ์จากเบราว์เซอร์เหมาะสำหรับพิมพ์ลงกระดาษ A4
         ทั่วไป สำหรับเทปฉลาก Brother แนะนำใช้ปุ่ม Export Excel ด้านล่าง
         เพื่อนำเข้า P-touch Editor ด้วยฟีเจอร์ Database/Mail Merge · หากต้องการโลโก้จริง
@@ -421,7 +421,7 @@ export function LabelGenerator({ rows, categories }: Props) {
                         <span className="block truncate font-medium text-foreground">
                           {r.assetId}
                         </span>
-                        <span className="block truncate text-[11px] text-muted-foreground">
+                        <span className="block truncate text-xs text-muted-foreground">
                           {r.deviceName || "-"}
                         </span>
                       </span>

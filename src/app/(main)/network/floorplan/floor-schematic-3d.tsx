@@ -186,7 +186,7 @@ export function FloorSchematic3D({
           {showLabels ? <TagsIcon className="h-4 w-4" /> : <Tag className="h-4 w-4" />}
         </CtrlBtn>
       </div>
-      <span className="pointer-events-none absolute left-3 top-3 z-20 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
+      <span className="pointer-events-none absolute left-3 top-3 z-20 rounded bg-black/50 px-1.5 py-0.5 text-2xs font-medium text-slate-400">
         {Math.round(zoom * 100)}% · ลากเพื่อหมุน
       </span>
 

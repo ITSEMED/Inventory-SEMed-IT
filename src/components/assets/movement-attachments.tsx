@@ -56,7 +56,7 @@ export function MovementAttachments({
               {isPdf || !a.url ? (
                 <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground">
                   <FileText className="h-4 w-4" />
-                  <span className="text-[8px]">{isPdf ? "PDF" : "ไฟล์"}</span>
+                  <span className="text-2xs">{isPdf ? "PDF" : "ไฟล์"}</span>
                 </div>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -83,7 +83,7 @@ export function MovementAttachments({
         title="แนบไฟล์/ใบเสร็จ"
       >
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
-        <span className="text-[8px]">แนบไฟล์</span>
+        <span className="text-2xs">แนบไฟล์</span>
       </button>
     </div>
   );

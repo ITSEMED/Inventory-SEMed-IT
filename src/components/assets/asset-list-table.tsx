@@ -103,34 +103,34 @@ export function AssetListTable({
     { key: "deviceName", label: "ชื่ออุปกรณ์", filterText: (r) => r.deviceName ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.deviceName ?? "-"}</span> },
     { key: "brand", label: "ยี่ห้อ / รุ่น", filterText: (r) => [r.brand, r.series].filter(Boolean).join(" "),
-      render: (r) => (<div><p className="text-xs font-medium text-foreground">{r.brand ?? "-"}</p><p className="max-w-[160px] truncate text-[11px] text-muted-foreground">{r.series ?? "-"}</p></div>) },
+      render: (r) => (<div><p className="text-xs font-medium text-foreground">{r.brand ?? "-"}</p><p className="max-w-[160px] truncate text-xs text-muted-foreground">{r.series ?? "-"}</p></div>) },
     { key: "serialNo", label: "Serial No.", filterText: (r) => r.serialNo ?? "",
-      render: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.serialNo ?? "-"}</span> },
+      render: (r) => <span className="font-mono text-xs text-muted-foreground">{r.serialNo ?? "-"}</span> },
     { key: "deviceType", label: "ชนิด", filterText: (r) => r.deviceType ?? "",
       render: (r) => <span className="text-xs text-muted-foreground">{r.deviceType ?? "-"}</span> },
     { key: "cpu", label: "CPU", filterText: (r) => r.cpu ?? "",
-      render: (r) => <span className="text-[11px] text-muted-foreground">{r.cpu ?? "-"}</span> },
+      render: (r) => <span className="text-xs text-muted-foreground">{r.cpu ?? "-"}</span> },
     { key: "ram", label: "RAM", filterText: (r) => r.ram ?? "",
-      render: (r) => <span className="text-[11px] text-muted-foreground">{r.ram ?? "-"}</span> },
+      render: (r) => <span className="text-xs text-muted-foreground">{r.ram ?? "-"}</span> },
     { key: "os", label: "OS", filterText: (r) => r.osLicenseType ?? "",
-      render: (r) => <span className="text-[11px] text-muted-foreground">{r.osLicenseType ?? "-"}</span> },
+      render: (r) => <span className="text-xs text-muted-foreground">{r.osLicenseType ?? "-"}</span> },
     { key: "edr", label: "EDR",
-      render: (r) => r.edrInstalled == null ? <span className="text-[11px] text-muted-foreground">-</span>
+      render: (r) => r.edrInstalled == null ? <span className="text-xs text-muted-foreground">-</span>
         : r.edrInstalled ? <Shield className="h-3.5 w-3.5 text-emerald-500" /> : <ShieldOff className="h-3.5 w-3.5 text-red-500" /> },
     { key: "screenSize", label: "ขนาดหน้าจอ", filterText: (r) => r.screenSize ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.screenSize ?? "-"}</span> },
     { key: "parent", label: "ผูกกับคอม", filterText: (r) => r.parentComputer ? [r.parentComputer.assetId, r.parentComputer.deviceName].filter(Boolean).join(" ") : "",
       render: (r) => r.parentComputer
-        ? (<div><p className="font-mono text-[11px] text-primary">{r.parentComputer.assetId}</p>{r.parentComputer.deviceName && <p className="max-w-[150px] truncate text-[11px] text-muted-foreground">{r.parentComputer.deviceName}</p>}</div>)
-        : <span className="text-[11px] text-muted-foreground">-</span> },
+        ? (<div><p className="font-mono text-xs text-primary">{r.parentComputer.assetId}</p>{r.parentComputer.deviceName && <p className="max-w-[150px] truncate text-xs text-muted-foreground">{r.parentComputer.deviceName}</p>}</div>)
+        : <span className="text-xs text-muted-foreground">-</span> },
     { key: "monitors", label: "จอที่ผูก", filterText: (r) => (r.linkedMonitors ?? []).map((m) => [m.assetId, m.brand, m.series, m.screenSize].filter(Boolean).join(" ")).join(" "),
       render: (r) => {
         const ms = r.linkedMonitors ?? [];
-        if (ms.length === 0) return <span className="text-[11px] text-muted-foreground">-</span>;
+        if (ms.length === 0) return <span className="text-xs text-muted-foreground">-</span>;
         return (
           <div className="space-y-0.5">
             {ms.map((m) => (
-              <div key={m.assetId} className="text-[11px]">
+              <div key={m.assetId} className="text-xs">
                 <span className="font-mono text-primary">{m.assetId}</span>
                 <span className="ml-1 text-muted-foreground">{[m.brand, m.series].filter(Boolean).join(" ")}{m.screenSize ? ` · ${m.screenSize}` : ""}</span>
               </div>
@@ -139,24 +139,24 @@ export function AssetListTable({
         );
       } },
     { key: "battery", label: "เปลี่ยนแบตถัดไป", filterText: (r) => r.upsNextBattery ? formatDate(r.upsNextBattery) : "",
-      render: (r) => <span className="text-[11px] text-muted-foreground">{r.upsNextBattery ? formatDate(r.upsNextBattery) : "-"}</span> },
+      render: (r) => <span className="text-xs text-muted-foreground">{r.upsNextBattery ? formatDate(r.upsNextBattery) : "-"}</span> },
     { key: "phone", label: "เบอร์โทร", filterText: (r) => r.phoneNumber ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.phoneNumber ?? "-"}</span> },
     { key: "imei", label: "IMEI", filterText: (r) => r.imei ?? "",
-      render: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.imei ?? "-"}</span> },
+      render: (r) => <span className="font-mono text-xs text-muted-foreground">{r.imei ?? "-"}</span> },
     { key: "deskPhone", label: "เบอร์โต๊ะ", filterText: (r) => r.deskPhoneNumber ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.deskPhoneNumber ?? "-"}</span> },
     { key: "numberLabel", label: "NO", filterText: (r) => r.numberLabel ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.numberLabel ?? "-"}</span> },
     { key: "sim", label: "แพ็คเกจซิม", filterText: (r) => r.simPackage ?? "",
-      render: (r) => (<div><p className="text-xs text-foreground">{r.simPackage ?? "-"}</p><p className="text-[11px] text-muted-foreground">{r.simPackagePrice != null ? formatCurrency(r.simPackagePrice) : ""}{r.simBillingCycle === "monthly" ? "/เดือน" : r.simBillingCycle === "yearly" ? "/ปี" : ""}</p></div>) },
+      render: (r) => (<div><p className="text-xs text-foreground">{r.simPackage ?? "-"}</p><p className="text-xs text-muted-foreground">{r.simPackagePrice != null ? formatCurrency(r.simPackagePrice) : ""}{r.simBillingCycle === "monthly" ? "/เดือน" : r.simBillingCycle === "yearly" ? "/ปี" : ""}</p></div>) },
     { key: "ip", label: "IP / Port", filterText: (r) => [r.ipAddress, r.port].filter(Boolean).join(" "),
-      render: (r) => (<div><p className="font-mono text-xs text-foreground">{r.ipAddress ?? "-"}</p><p className="text-[11px] text-muted-foreground">{r.port != null ? `port ${r.port}` : ""}{r.deviceNumber != null ? ` · #${r.deviceNumber}` : ""}</p></div>) },
+      render: (r) => (<div><p className="font-mono text-xs text-foreground">{r.ipAddress ?? "-"}</p><p className="text-xs text-muted-foreground">{r.port != null ? `port ${r.port}` : ""}{r.deviceNumber != null ? ` · #${r.deviceNumber}` : ""}</p></div>) },
     { key: "label", label: "Label", filterText: (r) => r.label ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.label ?? "-"}</span> },
     { key: "assignedEmployee", label: variant === "peripheral" || variant === "accessory" ? "ผู้เบิก" : "ผู้ใช้งาน", sortable: true,
       sortValue: (r) => r.assignedEmployee?.fullName ?? "", filterText: (r) => r.assignedEmployee?.fullName ?? "",
-      render: (r) => (<div><span className="text-xs text-foreground">{r.assignedEmployee?.fullName ?? <span className="text-muted-foreground">-</span>}</span>{(variant === "peripheral" || variant === "accessory") && r.assignedDate && <p className="text-[11px] text-muted-foreground">เบิก {formatDate(r.assignedDate)}</p>}</div>) },
+      render: (r) => (<div><span className="text-xs text-foreground">{r.assignedEmployee?.fullName ?? <span className="text-muted-foreground">-</span>}</span>{(variant === "peripheral" || variant === "accessory") && r.assignedDate && <p className="text-xs text-muted-foreground">เบิก {formatDate(r.assignedDate)}</p>}</div>) },
     { key: "department", label: "แผนก", filterText: (r) => r.department?.name ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.department?.name ?? "-"}</span> },
     { key: "location", label: "สถานที่", filterText: (r) => r.location ?? "",
@@ -165,14 +165,14 @@ export function AssetListTable({
       render: (r) => <span className="text-xs text-foreground">{r.siteName ?? "-"}</span> },
     { key: "dateAdded", label: "วันที่เพิ่ม", sortable: true, sortValue: (r) => (r.dateAdded ? new Date(r.dateAdded).getTime() : 0),
       filterText: (r) => r.dateAdded ? formatDate(r.dateAdded) : "",
-      render: (r) => <span className="text-[11px] text-muted-foreground">{r.dateAdded ? formatDate(r.dateAdded) : "-"}</span> },
+      render: (r) => <span className="text-xs text-muted-foreground">{r.dateAdded ? formatDate(r.dateAdded) : "-"}</span> },
     { key: "warrantyEnd", label: "ประกันหมด", sortable: true, sortValue: (r) => (r.warrantyEnd ? new Date(r.warrantyEnd).getTime() : 0),
       filterText: (r) => r.warrantyEnd ? formatDate(r.warrantyEnd) : "",
-      render: (r) => <span className="text-[11px] text-muted-foreground">{r.warrantyEnd ? formatDate(r.warrantyEnd) : "-"}</span> },
+      render: (r) => <span className="text-xs text-muted-foreground">{r.warrantyEnd ? formatDate(r.warrantyEnd) : "-"}</span> },
     { key: "price", label: "ราคา", sortable: true, sortValue: (r) => r.purchasePrice ?? 0,
       render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "-"}</span> },
     { key: "vendor", label: "ผู้ขาย", filterText: (r) => r.vendorName ?? "",
-      render: (r) => <span className="text-[11px] text-muted-foreground">{r.vendorName ?? "-"}</span> },
+      render: (r) => <span className="text-xs text-muted-foreground">{r.vendorName ?? "-"}</span> },
     { key: "status", label: "สถานะ", filterText: (r) => statusConfig[r.status]?.label ?? r.status,
       render: (r) => <StatusBadge status={r.status} /> },
   ];

@@ -115,7 +115,7 @@ export default function MapInner({ sites }: { sites: SiteMapData[] }) {
             >
               <Building2 className="h-3.5 w-3.5" />
               <span className="font-medium">{s.name}</span>
-              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">{s.total}</span>
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-2xs tabular-nums text-muted-foreground">{s.total}</span>
             </button>
           );
         })}

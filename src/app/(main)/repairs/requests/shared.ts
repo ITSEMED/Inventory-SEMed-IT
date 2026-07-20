@@ -1,0 +1,66 @@
+import type { RepairStatus } from "@prisma/client";
+
+export type Extra = Record<string, { label: string; value: unknown }>;
+export type Row = {
+  id: number; requestNo: string; reporterName: string; reporterPhone: string | null; departmentName: string | null;
+  location: string; problemTypes: string[]; description: string; priority: string; status: string;
+  incidentDate: string | null; createdAt: string; dueDate: string; overdue: boolean; assignedToEmail: string | null; resolutionNote: string | null;
+  extraData: Extra | null; attachments: (string | null)[]; convertedTicket: { ticketNo: string; status: RepairStatus } | null;
+};
+export type Staff = { email: string | null; fullName: string | null };
+
+export const STATUS_META: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
+  new: { label: "ใหม่", variant: "spare" },
+  reviewing: { label: "กำลังตรวจสอบ", variant: "repair" },
+  on_hold: { label: "รอข้อมูลผู้แจ้ง", variant: "lost" },
+  converted: { label: "แปลงเป็นใบซ่อม", variant: "active" },
+  closed: { label: "ปิดแล้ว", variant: "retired" },
+};
+
+export const PRIORITY_META: Record<string, { label: string; short: string; className: string }> = {
+  // แยกสีออกจากแบดจ์สถานะ (reviewing=amber) กันเหลืองชนเหลือง
+  low:    { label: "ด่วน: ต่ำ", short: "ต่ำ", className: "border-slate-500/25 bg-slate-500/10 text-slate-600 dark:text-slate-300" },
+  medium: { label: "ด่วน: ปานกลาง", short: "ปานกลาง", className: "border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400" },
+  high:   { label: "ด่วน: สูง", short: "สูง", className: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 dark:shadow-[0_0_10px_-3px_rgba(239,68,68,0.6)]" },
+};
+
+export const PRIORITY_RANK: Record<string, number> = { high: 3, medium: 2, low: 1 };
+export const REPAIR_STATUS: Record<string, string> = { open: "เปิดใบงาน", in_progress: "กำลังซ่อม", returned: "รับคืนแล้ว", cancelled: "ยกเลิก" };
+
+/** คอลัมน์บนบอร์ด — "เสร็จสิ้น" รวม converted + closed ให้งานที่จบแล้วออกไปจากสายตา */
+export const COLUMNS = [
+  { key: "new",       label: "ใหม่",            statuses: ["new"],                   accent: "sky",     hint: "ยังไม่มีใครรับ" },
+  { key: "reviewing", label: "กำลังตรวจสอบ",    statuses: ["reviewing"],             accent: "amber",   hint: "กำลังดำเนินการ" },
+  { key: "on_hold",   label: "รอข้อมูลผู้แจ้ง", statuses: ["on_hold"],               accent: "violet",  hint: "รอตอบกลับ" },
+  { key: "done",      label: "เสร็จสิ้น",       statuses: ["converted", "closed"],   accent: "emerald", hint: "แปลงเป็นใบซ่อม / ปิดแล้ว" },
+] as const;
+
+export type ColumnKey = (typeof COLUMNS)[number]["key"];
+
+export const ACCENT: Record<string, { bar: string; dot: string; text: string; ring: string }> = {
+  sky:     { bar: "bg-sky-500",     dot: "bg-sky-500",     text: "text-sky-600 dark:text-sky-400",         ring: "ring-sky-500/30" },
+  amber:   { bar: "bg-amber-500",   dot: "bg-amber-500",   text: "text-amber-600 dark:text-amber-400",     ring: "ring-amber-500/30" },
+  violet:  { bar: "bg-violet-500",  dot: "bg-violet-500",  text: "text-violet-600 dark:text-violet-400",   ring: "ring-violet-500/30" },
+  emerald: { bar: "bg-emerald-500", dot: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400", ring: "ring-emerald-500/30" },
+};
+
+export const columnOf = (status: string): ColumnKey =>
+  (COLUMNS.find((c) => (c.statuses as readonly string[]).includes(status))?.key ?? "new");
+
+export const isOpenish = (status: string) => status === "new" || status === "reviewing" || status === "on_hold";
+
+export function fmtDue(iso: string) {
+  return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/** triage: เกินกำหนด → ด่วนสูง → เก่าสุดขึ้นบน; งานที่จบแล้วเรียงใหม่สุดก่อน */
+export function triageSort(a: Row, b: Row) {
+  if (isOpenish(a.status) !== isOpenish(b.status)) return isOpenish(a.status) ? -1 : 1;
+  if (isOpenish(a.status)) {
+    if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+    const pr = (PRIORITY_RANK[b.priority] ?? 0) - (PRIORITY_RANK[a.priority] ?? 0);
+    if (pr !== 0) return pr;
+    return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+  }
+  return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+}

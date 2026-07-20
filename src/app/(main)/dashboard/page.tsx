@@ -115,7 +115,7 @@ export default async function DashboardPage() {
               </div>
               <div className="flex flex-col items-end">
                 <span className="font-manrope text-2xl font-bold tabular-nums text-foreground">{a.count.toLocaleString()}</span>
-                {a.sub && <span className="mt-0.5 text-[10px] tabular-nums text-muted-foreground">{a.sub}</span>}
+                {a.sub && <span className="mt-0.5 text-2xs tabular-nums text-muted-foreground">{a.sub}</span>}
               </div>
             </Link>
           ))}

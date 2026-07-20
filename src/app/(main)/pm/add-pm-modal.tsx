@@ -158,7 +158,7 @@ export function AddPmModal({
                   )}
                 >
                   <Icon className="h-5 w-5" />
-                  <span className="text-[10px] leading-tight">{label}</span>
+                  <span className="text-2xs leading-tight">{label}</span>
                 </button>
               ))}
             </div>
@@ -197,7 +197,7 @@ export function AddPmModal({
                 </Button>
               </div>
             </div>
-            <p className={cn("mt-1.5 text-[11px]", selectedCount === 0 ? "text-red-500" : "text-muted-foreground")}>
+            <p className={cn("mt-1.5 text-xs", selectedCount === 0 ? "text-red-500" : "text-muted-foreground")}>
               {selectedCount === 0 ? "กรุณาเลือกอย่างน้อย 1 รายการ" : `สรุป: เลือก ${selectedCount} รายการงาน`}
             </p>
           </div>

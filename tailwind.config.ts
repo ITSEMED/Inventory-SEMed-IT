@@ -50,11 +50,24 @@ const config: Config = {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        // Latin ใช้ Geist, ไทย fallback → IBM Plex Sans Thai (per-glyph) คงที่ทุกเครื่อง
-        sans:    ["var(--font-geist-sans)", "var(--font-plex-thai)", "sans-serif"],
-        mono:    ["var(--font-geist-mono)", "var(--font-plex-thai)", "monospace"],
+        // IBM Plex Sans Thai นำหน้า — ครอบทั้งไทยและละติน ทำให้ตัวอักษรเข้าชุดกัน
+        // (เดิม Geist กินละติน / Plex กินไทย → x-height กับน้ำหนักไม่ตรงกัน)
+        sans:    ["var(--font-plex-thai)", "var(--font-geist-sans)", "system-ui", "sans-serif"],
+        mono:    ["var(--font-plex-mono)", "var(--font-geist-mono)", "var(--font-plex-thai)", "monospace"],
         manrope: ["var(--font-manrope)", "var(--font-plex-thai)", "sans-serif"],
-        thai:    ["var(--font-plex-thai)", "sans-serif"],
+      },
+      // type scale เดียวของทั้งระบบ — line-height สูงกว่า default เพราะไทยมีสระบน/ล่าง
+      // (ทำงานคู่กับ html{font-size:17px} ใน globals.css → px จริง ≈ rem × 17)
+      fontSize: {
+        "2xs":  ["0.6875rem", { lineHeight: "1.5" }],   // ~11.7px — badge / meta เล็กสุดที่ยอมให้ใช้
+        xs:     ["0.75rem",   { lineHeight: "1.6" }],   // ~12.8px — ข้อความรอง, ตารางแน่น
+        sm:     ["0.8125rem", { lineHeight: "1.65" }],  // ~13.8px — body หลัก
+        base:   ["0.9375rem", { lineHeight: "1.7" }],   // ~16px
+        lg:     ["1.0625rem", { lineHeight: "1.6" }],   // ~18px
+        xl:     ["1.25rem",   { lineHeight: "1.5" }],   // ~21px
+        "2xl":  ["1.5rem",    { lineHeight: "1.4" }],   // ~26px
+        "3xl":  ["1.875rem",  { lineHeight: "1.3" }],
+        "4xl":  ["2.25rem",   { lineHeight: "1.2" }],
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -74,8 +87,17 @@ const config: Config = {
         "breathe":        "breathe 6s ease-in-out infinite",
         "sheen":          "sheen 5s ease-in-out infinite",
         "spin-slow":      "spin-slow 22s linear infinite",
+        "bell-ring":      "bell-ring 0.6s ease-in-out 4",
       },
       keyframes: {
+        "bell-ring": {
+          "0%, 100%":      { transform: "rotate(0deg)" },
+          "15%":           { transform: "rotate(14deg)" },
+          "30%":           { transform: "rotate(-12deg)" },
+          "45%":           { transform: "rotate(9deg)" },
+          "60%":           { transform: "rotate(-6deg)" },
+          "75%":           { transform: "rotate(3deg)" },
+        },
         "accordion-down": {
           from: { height: "0" },
           to:   { height: "var(--radix-accordion-content-height)" },

@@ -59,14 +59,14 @@ export function AssetDocuments({ assetId, docs }: { assetId: number; docs: Asset
             key={k.key}
             onClick={() => pick(k.key)}
             disabled={pending}
-            className="inline-flex items-center gap-1 rounded-lg border border-border bg-foreground/[0.02] px-2.5 py-1.5 text-[11px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-foreground/[0.02] px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-50"
           >
             <Paperclip className="h-3 w-3" aria-hidden="true" /> {k.label}
           </button>
         ))}
       </div>
       {docs.length === 0 ? (
-        <p className="text-[11px] text-muted-foreground">ยังไม่มีเอกสารแนบ</p>
+        <p className="text-xs text-muted-foreground">ยังไม่มีเอกสารแนบ</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {docs.map((d) => {

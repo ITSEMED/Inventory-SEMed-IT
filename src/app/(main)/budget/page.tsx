@@ -17,9 +17,9 @@ function StatTile({ label, value, sub, icon: Icon, tone }: { label: string; valu
     <Card className="p-5">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-[11px] text-muted-foreground">{label}</p>
+          <p className="text-xs text-muted-foreground">{label}</p>
           <p className="mt-1 font-manrope text-2xl font-bold tabular-nums text-foreground">{value}</p>
-          {sub && <p className="mt-1 text-[11px] text-muted-foreground">{sub}</p>}
+          {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
         </div>
         <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}><Icon className="h-4.5 w-4.5" /></span>
       </div>
@@ -63,12 +63,12 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-500"><GanttChartSquare className="h-4.5 w-4.5" /></span>
             <div>
               <p className="text-sm font-semibold text-foreground">โครงการปีงบ {year} <span className="ml-1 text-xs font-normal text-muted-foreground">({projects.length} โครงการ)</span></p>
-              <p className="text-[11px] text-muted-foreground">งบวางแผนโครงการ (อ้างอิง — ไม่รวมในยอดงบด้านบน · ค่าใช้จ่ายจริงนับจากเบิกจ่าย)</p>
+              <p className="text-xs text-muted-foreground">งบวางแผนโครงการ (อ้างอิง — ไม่รวมในยอดงบด้านบน · ค่าใช้จ่ายจริงนับจากเบิกจ่าย)</p>
             </div>
           </div>
           <div className="flex items-center gap-5">
-            <div className="text-right"><p className="text-[11px] text-muted-foreground">งบรวมโครงการ</p><p className="font-manrope text-lg font-bold tabular-nums text-foreground">{formatCurrency(projTotal)}</p></div>
-            <div className="text-right"><p className="text-[11px] text-muted-foreground">คืบหน้าเฉลี่ย</p><p className="font-manrope text-lg font-bold tabular-nums text-foreground">{projAvg}%</p></div>
+            <div className="text-right"><p className="text-xs text-muted-foreground">งบรวมโครงการ</p><p className="font-manrope text-lg font-bold tabular-nums text-foreground">{formatCurrency(projTotal)}</p></div>
+            <div className="text-right"><p className="text-xs text-muted-foreground">คืบหน้าเฉลี่ย</p><p className="font-manrope text-lg font-bold tabular-nums text-foreground">{projAvg}%</p></div>
             <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden />
           </div>
         </Link>
@@ -83,7 +83,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
             <CategoryDonut data={donut} />
             <div className="mt-3 space-y-1.5">
               {sum.categories.filter((c) => c.plan > 0).map((c) => (
-                <div key={c.id} className="flex items-center justify-between text-[11px]">
+                <div key={c.id} className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.nameTh}</span>
                   <span className="tabular-nums text-foreground">{formatCurrency(c.plan)}</span>
                 </div>
@@ -96,7 +96,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
           <Card className="overflow-hidden p-0">
             <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">สรุปการใช้งบตามหมวด</h2>
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-border text-[11px] text-muted-foreground">
+              <thead className="border-b border-border text-xs text-muted-foreground">
                 <tr><th className="px-4 py-2 font-medium">หมวด</th><th className="px-4 py-2 text-right font-medium">งบ</th><th className="px-4 py-2 text-right font-medium">จองแล้ว</th><th className="px-4 py-2 text-right font-medium">จ่ายจริง</th><th className="px-4 py-2 text-right font-medium">คงเหลือ</th><th className="px-4 py-2 text-right font-medium">% ใช้</th></tr>
               </thead>
               <tbody>

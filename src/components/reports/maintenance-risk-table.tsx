@@ -67,7 +67,7 @@ function RiskBar({ score, level }: { score: number; level: RiskLevel }) {
           style={{ width: `${Math.min(100, score)}%` }}
         />
       </div>
-      <span className="w-7 tabular-nums text-[11px] font-semibold text-foreground">
+      <span className="w-7 tabular-nums text-xs font-semibold text-foreground">
         {score}
       </span>
     </div>
@@ -125,7 +125,7 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
               key={p.key}
               onClick={() => setFilter(p.key)}
               className={cn(
-                "rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
                 filter === p.key ? "neb-pill-active" : "neb-pill",
               )}
             >
@@ -140,7 +140,7 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
           onChange={(e) => setSearch(e.target.value)}
           className="h-8 w-52 text-xs"
         />
-        <span className="ml-auto text-[11px] text-muted-foreground">
+        <span className="ml-auto text-xs text-muted-foreground">
           {filtered.length.toLocaleString("th-TH")} รายการ
         </span>
       </div>
@@ -150,25 +150,25 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-primary/15 bg-gradient-to-b from-primary/[0.07] to-transparent">
-              <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 อุปกรณ์
               </th>
-              <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 ประเภท
               </th>
-              <th className="px-4 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 จำนวนครั้งซ่อม
               </th>
-              <th className="px-4 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 ค่าซ่อมรวม
               </th>
-              <th className="px-4 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 อายุ (ปี)
               </th>
-              <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 คะแนนเสี่ยง
               </th>
-              <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 คำแนะนำ
               </th>
             </tr>
@@ -193,10 +193,10 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
                 >
                   <td className="px-4 py-2.5">
                     <div>
-                      <Link href={`/assets/item/${row.assetId}`} className="text-[13px] font-medium text-foreground hover:text-primary hover:underline">
+                      <Link href={`/assets/item/${row.assetId}`} className="text-sm font-medium text-foreground hover:text-primary hover:underline">
                         {row.deviceName ?? row.assetId}
                       </Link>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         <span className="font-mono text-primary/80">{row.assetId}</span>
                         {row.brand ? ` · ${row.brand}` : ""}
                         {row.serialNo ? ` · SN ${row.serialNo}` : ""}
@@ -204,16 +204,16 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
                       </p>
                     </div>
                   </td>
-                  <td className="px-4 py-2.5 text-[12px] text-muted-foreground">
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">
                     {row.category}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-manrope text-[12px] tabular-nums text-foreground">
+                  <td className="px-4 py-2.5 text-right font-manrope text-xs tabular-nums text-foreground">
                     {row.repairCount.toLocaleString("th-TH")}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-manrope text-[12px] tabular-nums text-foreground">
+                  <td className="px-4 py-2.5 text-right font-manrope text-xs tabular-nums text-foreground">
                     {formatCurrency(row.totalRepairCost)}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-manrope text-[12px] tabular-nums text-muted-foreground">
+                  <td className="px-4 py-2.5 text-right font-manrope text-xs tabular-nums text-muted-foreground">
                     {row.ageYears.toFixed(1)}
                   </td>
                   <td className="px-4 py-2.5">
@@ -221,7 +221,7 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
                       <RiskBar score={row.riskScore} level={row.riskLevel} />
                       <span
                         className={cn(
-                          "inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold",
+                          "inline-flex items-center rounded-md border px-1.5 py-0.5 text-2xs font-semibold",
                           style.badge,
                         )}
                       >
@@ -229,7 +229,7 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-2.5 text-[12px] text-foreground">
+                  <td className="px-4 py-2.5 text-xs text-foreground">
                     {row.recommendation}
                   </td>
                 </tr>

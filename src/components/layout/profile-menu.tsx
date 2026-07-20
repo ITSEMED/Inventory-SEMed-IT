@@ -57,13 +57,13 @@ export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
           <div className="flex items-center gap-2.5 border-b border-border p-3">
             <Avatar size={40} />
             <div className="min-w-0">
-              <p className="truncate text-[13px] font-semibold text-foreground">{display}</p>
-              {jobTitle?.trim() && <p className="truncate text-[11px] text-primary/80">{jobTitle}</p>}
-              {email && <p className="truncate text-[11px] text-muted-foreground">{email}</p>}
+              <p className="truncate text-sm font-semibold text-foreground">{display}</p>
+              {jobTitle?.trim() && <p className="truncate text-xs text-primary/80">{jobTitle}</p>}
+              {email && <p className="truncate text-xs text-muted-foreground">{email}</p>}
             </div>
           </div>
           <div className="px-3 py-2">
-            <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium", roleBadgeClass(role))}>
+            <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-medium", roleBadgeClass(role))}>
               {roleLabel(role)}
             </span>
           </div>
@@ -72,14 +72,14 @@ export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
             <Link
               href="/profile"
               onClick={() => setOpen(false)}
-              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.05] hover:text-foreground"
+              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.05] hover:text-foreground"
             >
               <UserCircle className="h-4 w-4" /> ดูโปรไฟล์
             </Link>
             <form action="/auth/signout" method="POST">
               <button
                 type="submit"
-                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-muted-foreground transition-all duration-200 hover:bg-destructive/10 hover:text-destructive"
+                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-destructive/10 hover:text-destructive"
               >
                 <LogOut className="h-4 w-4" /> ออกจากระบบ
               </button>
@@ -99,8 +99,8 @@ export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
       >
         <Avatar size={32} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold text-foreground">{display}</p>
-          <p className="truncate text-[11px] text-muted-foreground">{sub}</p>
+          <p className="truncate text-sm font-semibold text-foreground">{display}</p>
+          <p className="truncate text-xs text-muted-foreground">{sub}</p>
         </div>
         <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
       </button>

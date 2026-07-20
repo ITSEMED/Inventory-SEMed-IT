@@ -67,8 +67,8 @@ export function ReportDefectDialog() {
                   {!loading && results.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">ไม่พบอุปกรณ์</div>}
                   {results.map((r) => (
                     <button key={r.id} onClick={() => setPicked(r)} className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
-                      <span><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-[11px] text-muted-foreground">{r.label}</span></span>
-                      <span className="text-[10px] text-muted-foreground/80">{r.category}{r.user ? ` · ${r.user}` : ""}</span>
+                      <span><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-muted-foreground">{r.label}</span></span>
+                      <span className="text-2xs text-muted-foreground/80">{r.category}{r.user ? ` · ${r.user}` : ""}</span>
                     </button>
                   ))}
                 </div>
@@ -78,10 +78,10 @@ export function ReportDefectDialog() {
                 <div className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                   <div className="min-w-0 flex-1">
-                    <span className="font-mono text-xs text-primary">{picked.assetId}</span> <span className="text-[11px] text-muted-foreground">{picked.label}</span>
-                    <p className="text-[10px] text-muted-foreground/80">{picked.category}{picked.user ? ` · ${picked.user}` : ""}</p>
+                    <span className="font-mono text-xs text-primary">{picked.assetId}</span> <span className="text-xs text-muted-foreground">{picked.label}</span>
+                    <p className="text-2xs text-muted-foreground/80">{picked.category}{picked.user ? ` · ${picked.user}` : ""}</p>
                   </div>
-                  <button onClick={() => setPicked(null)} className="shrink-0 text-[11px] text-muted-foreground hover:text-foreground">เปลี่ยน</button>
+                  <button onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
                 </div>
                 <div className="grid gap-1.5">
                   <Label>ประเภท</Label>
@@ -94,7 +94,7 @@ export function ReportDefectDialog() {
                   <Label>สาเหตุ / รายละเอียด</Label>
                   <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="เช่น จอเสีย เปิดไม่ติด, ตกน้ำ, ใช้งานหนักจนพัง..." />
                 </div>
-                <p className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground">
+                <p className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
                   ระบบจะตั้งสถานะอุปกรณ์เป็น “{kind === "lost" ? "สูญหาย" : "ชำรุด"}” ปลดผู้ใช้งาน และบันทึกลงประวัติ (นำไปออกรายงานได้)
                 </p>
               </>

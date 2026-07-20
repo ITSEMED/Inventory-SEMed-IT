@@ -44,20 +44,20 @@ export function MovementTimeline({ movements }: { movements: MovementItem[] }) {
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-foreground">{meta.label}</span>
-              <span className="text-[11px] text-muted-foreground">{m.createdAt ? formatDateTime(m.createdAt) : formatDate(m.movementDate)}</span>
+              <span className="text-xs text-muted-foreground">{m.createdAt ? formatDateTime(m.createdAt) : formatDate(m.movementDate)}</span>
               {m.documentNo && (
-                <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{m.documentNo}</span>
+                <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{m.documentNo}</span>
               )}
             </div>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               {m.movementType === "assign" && m.toEmployee && <>→ {m.toEmployee.fullName}</>}
               {m.movementType === "assign" && m.toDepartment && <> · {m.toDepartment.name}</>}
               {m.movementType === "return" && m.fromEmployee && <>คืนจาก {m.fromEmployee.fullName}</>}
               {m.toLocation && <> · {m.toLocation}</>}
             </p>
-            {m.notes && <p className="mt-0.5 text-[11px] text-muted-foreground/80">{m.notes}</p>}
+            {m.notes && <p className="mt-0.5 text-xs text-muted-foreground/80">{m.notes}</p>}
             {m.performedByEmail && (
-              <p className="mt-0.5 text-[11px] text-muted-foreground/60">โดย {m.performedByEmail}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground/60">โดย {m.performedByEmail}</p>
             )}
             <MovementAttachments movementId={m.id} attachments={m.attachments ?? []} />
           </li>

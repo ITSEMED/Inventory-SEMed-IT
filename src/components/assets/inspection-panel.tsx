@@ -71,14 +71,14 @@ export function InspectionPanel({
               <span className="text-xs font-semibold tabular-nums text-foreground">ปี {year}</span>
 
               {done && insp?.result && (
-                <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-2xs font-medium text-emerald-600 dark:text-emerald-400">
                   {insp.result}
                 </span>
               )}
               {done && insp?.inspectionDate && (
-                <span className="text-[10px] text-muted-foreground">{formatDate(insp.inspectionDate)}</span>
+                <span className="text-2xs text-muted-foreground">{formatDate(insp.inspectionDate)}</span>
               )}
-              {!done && <span className="text-[10px] text-muted-foreground">ยังไม่ตรวจ</span>}
+              {!done && <span className="text-2xs text-muted-foreground">ยังไม่ตรวจ</span>}
 
               {hasDetail && insp?.notes && (
                 <button
@@ -86,14 +86,14 @@ export function InspectionPanel({
                   onClick={() => setOpenYear(expanded ? null : year)}
                   aria-expanded={expanded}
                   aria-label={`รายละเอียดการตรวจปี ${year}`}
-                  className="ml-auto flex items-center gap-0.5 rounded-lg text-[10px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="ml-auto flex items-center gap-0.5 rounded-lg text-2xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   รายละเอียด <ChevronDown className={`h-3 w-3 transition-transform ${expanded ? "rotate-180" : ""}`} />
                 </button>
               )}
             </div>
             {expanded && insp?.notes && (
-              <p className="border-t border-border/60 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">{insp.notes}</p>
+              <p className="border-t border-border/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">{insp.notes}</p>
             )}
           </div>
         );

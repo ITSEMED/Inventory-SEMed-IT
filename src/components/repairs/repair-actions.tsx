@@ -74,10 +74,10 @@ export function RepairActions({ id, cost, receiverNames = [] }: { id: number; co
               <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden"
                 onChange={(e) => setReceiptName(e.target.files?.[0]?.name ?? "")} />
               <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" className="gap-1 text-[11px]" onClick={() => fileRef.current?.click()}>
+                <Button type="button" variant="outline" size="sm" className="gap-1 text-xs" onClick={() => fileRef.current?.click()}>
                   <Paperclip className="h-3 w-3" /> เลือกไฟล์
                 </Button>
-                <span className="truncate text-[11px] text-muted-foreground">{receiptName || "ยังไม่ได้เลือกไฟล์"}</span>
+                <span className="truncate text-xs text-muted-foreground">{receiptName || "ยังไม่ได้เลือกไฟล์"}</span>
               </div>
             </div>
           </div>

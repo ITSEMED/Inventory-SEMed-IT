@@ -81,7 +81,7 @@ export function LinkDeviceDialog({
               >
                 <div>
                   <p className="font-mono text-xs text-primary">{d.assetId}</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {CAT_LABEL[d.categoryCode] ?? d.categoryCode} · {d.label}
                   </p>
                 </div>

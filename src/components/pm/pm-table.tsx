@@ -67,7 +67,7 @@ export function PmTable({ rows, years }: { rows: PmRow[]; years: number[] }) {
     { key: "assetId", label: "Asset ID", fixed: true, sortable: true, sortValue: (r) => r.assetId, filterText: (r) => r.assetId,
       render: (r) => <span className="font-mono text-xs font-medium text-primary">{r.assetId}</span> },
     { key: "name", label: "อุปกรณ์", filterText: (r) => [r.deviceName, r.brand].filter(Boolean).join(" "),
-      render: (r) => <div><p className="text-xs text-foreground">{r.deviceName ?? r.brand ?? "-"}</p><p className="text-[11px] text-muted-foreground">{r.categoryName}</p></div> },
+      render: (r) => <div><p className="text-xs text-foreground">{r.deviceName ?? r.brand ?? "-"}</p><p className="text-xs text-muted-foreground">{r.categoryName}</p></div> },
     { key: "location", label: "สถานที่", filterText: (r) => r.location ?? "",
       render: (r) => <span className="text-xs text-muted-foreground">{r.location ?? "-"}</span> },
     { key: "inspect", label: `ตรวจปี ${year}`, fixed: true, thClassName: "text-right", className: "text-right",

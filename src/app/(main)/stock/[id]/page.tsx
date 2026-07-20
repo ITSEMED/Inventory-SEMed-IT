@@ -18,7 +18,7 @@ const TXN_META: Record<string, { label: string; icon: typeof ArrowDownToLine; co
 function Stat({ label, value, accent }: { label: string; value: React.ReactNode; accent?: string }) {
   return (
     <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className={`text-lg font-semibold tabular-nums ${accent ?? "text-foreground"}`}>{value}</p>
     </div>
   );
@@ -95,7 +95,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
           ) : (
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border bg-foreground/[0.03] text-[11px] uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-4 py-2 text-left">วันที่</th>
                   <th className="px-4 py-2 text-left">ประเภท</th>
                   <th className="px-4 py-2 text-right">จำนวน</th>
@@ -111,7 +111,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                   const Icon = meta.icon;
                   return (
                     <tr key={t.id} className="hover:bg-foreground/[0.02]">
-                      <td className="whitespace-nowrap px-4 py-2 text-[11px] text-muted-foreground">{formatDateTime(t.createdAt)}</td>
+                      <td className="whitespace-nowrap px-4 py-2 text-xs text-muted-foreground">{formatDateTime(t.createdAt)}</td>
                       <td className="px-4 py-2">
                         <span className="inline-flex items-center gap-1.5 text-xs">
                           <Icon className={`h-3.5 w-3.5 ${meta.color}`} /> {meta.label}
@@ -119,10 +119,10 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                       </td>
                       <td className={`px-4 py-2 text-right text-xs tabular-nums ${meta.color}`}>{meta.sign}{t.quantity}</td>
                       <td className="px-4 py-2 text-right text-xs tabular-nums text-foreground">{t.balanceAfter}</td>
-                      <td className="px-4 py-2 text-[11px] text-muted-foreground">
+                      <td className="px-4 py-2 text-xs text-muted-foreground">
                         {t.employee?.fullName ?? "-"}{t.department ? ` · ${t.department.name}` : ""}
                       </td>
-                      <td className="px-4 py-2 text-[11px]">
+                      <td className="px-4 py-2 text-xs">
                         {t.issueType === "customer" && (
                           <span className="text-amber-600 dark:text-amber-400">
                             ให้ลูกค้า: {t.recipientOrg ?? "-"}
@@ -137,7 +137,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                         )}
                         {!t.issueType && "-"}
                       </td>
-                      <td className="px-4 py-2 text-[11px] text-muted-foreground">
+                      <td className="px-4 py-2 text-xs text-muted-foreground">
                         {t.documentNo && <Badge variant="secondary" className="mr-1">{t.documentNo}</Badge>}
                         {t.note ?? ""}
                       </td>

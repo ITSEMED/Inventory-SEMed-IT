@@ -146,8 +146,8 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
       exportValue: (r) => formatDateTime(r.createdAt),
       render: (r) => (
         <div className="whitespace-nowrap">
-          <p className="text-[11px] text-foreground">{formatDateTime(r.createdAt)}</p>
-          <p className="text-[10px] text-muted-foreground">{relativeTime(r.createdAt, nowMs)}</p>
+          <p className="text-xs text-foreground">{formatDateTime(r.createdAt)}</p>
+          <p className="text-2xs text-muted-foreground">{relativeTime(r.createdAt, nowMs)}</p>
         </div>
       ),
     },
@@ -157,7 +157,7 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
         const a = ACTION[r.action];
         const Icon = a?.icon ?? FileText;
         return (
-          <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset", a?.cls ?? "bg-muted text-muted-foreground ring-border")}>
+          <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-semibold ring-1 ring-inset", a?.cls ?? "bg-muted text-muted-foreground ring-border")}>
             <Icon className="h-3 w-3" /> {a?.label ?? r.action}
           </span>
         );
@@ -169,7 +169,7 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
         const m = entityMeta(r.entity);
         const Icon = m.icon;
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-2 py-0.5 text-[11px] text-foreground">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-2 py-0.5 text-xs text-foreground">
             <Icon className="h-3.5 w-3.5 text-muted-foreground" /> {m.label}
           </span>
         );
@@ -183,20 +183,20 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
     {
       key: "entityRef", label: "อ้างอิง", filterText: (r) => r.entityRef ?? "",
       render: (r) => {
-        if (!r.entityRef) return <span className="text-[11px] text-muted-foreground">-</span>;
+        if (!r.entityRef) return <span className="text-xs text-muted-foreground">-</span>;
         if (r.entity === "asset") {
           return (
-            <Link href={`/assets/item/${r.entityRef}`} className="font-mono text-[11px] text-primary underline-offset-2 hover:underline" onClick={(e) => e.stopPropagation()}>
+            <Link href={`/assets/item/${r.entityRef}`} className="font-mono text-xs text-primary underline-offset-2 hover:underline" onClick={(e) => e.stopPropagation()}>
               {r.entityRef}
             </Link>
           );
         }
-        return <span className="font-mono text-[11px] text-primary">{r.entityRef}</span>;
+        return <span className="font-mono text-xs text-primary">{r.entityRef}</span>;
       },
     },
     {
       key: "byEmail", label: "ผู้ใช้", sortable: true, sortValue: (r) => r.byEmail ?? "", filterText: (r) => r.byEmail ?? "",
-      render: (r) => <span className="text-[11px] text-muted-foreground">{r.byEmail ?? "ระบบ"}</span>,
+      render: (r) => <span className="text-xs text-muted-foreground">{r.byEmail ?? "ระบบ"}</span>,
     },
   ];
 
@@ -209,7 +209,7 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
         <div className="flex flex-wrap items-end gap-4">
           {/* ช่วงวันที่ */}
           <div className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" /> ช่วงเวลา</span>
+            <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" /> ช่วงเวลา</span>
             <div className="flex items-center gap-1.5">
               {presets.map((p) => (
                 <button
@@ -231,7 +231,7 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
 
           {/* ช่วงข้อมูลย้อนหลัง (โหลดจาก server — สำหรับสรุปเดือน/ปี) */}
           <div className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground"><History className="h-3.5 w-3.5" /> โหลดย้อนหลัง</span>
+            <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground"><History className="h-3.5 w-3.5" /> โหลดย้อนหลัง</span>
             <div className="flex items-center gap-1.5">
               {WINDOWS.map((m) => (
                 <button
@@ -247,7 +247,7 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
 
           {/* การกระทำ */}
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium text-muted-foreground">การกระทำ</span>
+            <span className="text-xs font-medium text-muted-foreground">การกระทำ</span>
             <Select aria-label="กรองตามการกระทำ" value={action} onChange={(e) => setAction(e.target.value)} className={selCls}>
               <option value="all">ทั้งหมด</option>
               <option value="create">เพิ่ม</option>
@@ -259,7 +259,7 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
 
           {/* ประเภท */}
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium text-muted-foreground">ประเภท</span>
+            <span className="text-xs font-medium text-muted-foreground">ประเภท</span>
             <Select aria-label="กรองตามประเภท" value={entity} onChange={(e) => setEntity(e.target.value)} className={selCls}>
               <option value="all">ทั้งหมด</option>
               {entityOptions.map((e) => <option key={e} value={e}>{entityMeta(e).label}</option>)}
@@ -271,11 +271,11 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
               <Filter className="h-3.5 w-3.5" /> พบ <b className="text-foreground tabular-nums">{filtered.length}</b> รายการ
             </span>
             {hasFilter && (
-              <button onClick={clearAll} className="flex items-center gap-1 rounded-lg border border-border bg-card/50 px-2.5 py-1.5 text-[11px] text-muted-foreground transition-all hover:text-foreground">
+              <button onClick={clearAll} className="flex items-center gap-1 rounded-lg border border-border bg-card/50 px-2.5 py-1.5 text-xs text-muted-foreground transition-all hover:text-foreground">
                 <X className="h-3 w-3" /> ล้างตัวกรอง
               </button>
             )}
-            <button onClick={exportCsv} disabled={filtered.length === 0} className="neb-toolbar-btn flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] transition-all disabled:opacity-50">
+            <button onClick={exportCsv} disabled={filtered.length === 0} className="neb-toolbar-btn flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs transition-all disabled:opacity-50">
               <Download className="h-3 w-3" /> CSV
             </button>
           </div>

@@ -22,9 +22,9 @@ function Stat({ icon: Icon, label, value, sub }: { icon: typeof Wallet; label: s
           <Icon className="h-5 w-5 text-primary" />
         </div>
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
           <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">{value}</p>
-          {sub && <p className="text-[11px] text-muted-foreground">{sub}</p>}
+          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
         </div>
       </div>
     </Card>
@@ -216,7 +216,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <p className="mb-1 font-manrope text-sm font-semibold text-foreground">
               งบประมาณทดแทนอุปกรณ์ที่หมดอายุ (3 ปีข้างหน้า)
             </p>
-            <p className="mb-4 text-[11px] text-muted-foreground">
+            <p className="mb-4 text-xs text-muted-foreground">
               คำนวณจากอุปกรณ์ที่จะครบอายุการใช้งานในแต่ละปี
             </p>
             <BudgetForecastChart data={forecastChartData} />
@@ -282,7 +282,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               { l: "ควรเปลี่ยน/เตือน", v: `${refreshCount} / ${warnCount}` },
             ].map((s) => (
               <div key={s.l} className="rounded-lg border border-border p-2">
-                <p className="text-[10px] text-muted-foreground">{s.l}</p>
+                <p className="text-2xs text-muted-foreground">{s.l}</p>
                 <p className="font-manrope text-sm font-bold">{s.v}</p>
               </div>
             ))}
@@ -300,7 +300,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </div>
 
           <h2 className="mb-2 text-sm font-semibold">ตารางค่าเสื่อมราคารายชิ้น ({depRows.length})</h2>
-          <table className="w-full text-[10px]">
+          <table className="w-full text-2xs">
             <thead><tr className="border-b border-border text-left text-muted-foreground">
               <th className="py-1">Asset ID</th><th className="py-1">อุปกรณ์</th><th className="py-1">หมวด</th>
               <th className="py-1 text-right">ราคาซื้อ</th><th className="py-1 text-right">NBV</th><th className="py-1 text-right">อายุใช้ไป</th><th className="py-1">สถานะ</th>
@@ -329,7 +329,7 @@ function PrintTable({ title, head, rows }: { title: string; head: string[]; rows
   return (
     <div>
       <h3 className="mb-1 text-xs font-semibold">{title}</h3>
-      <table className="w-full text-[10px]">
+      <table className="w-full text-2xs">
         <thead><tr className="border-b border-border text-left text-muted-foreground">{head.map((h, i) => <th key={i} className={`py-1 ${i > 0 ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
         <tbody>
           {rows.length === 0 ? <tr><td colSpan={head.length} className="py-2 text-center text-muted-foreground">-</td></tr>

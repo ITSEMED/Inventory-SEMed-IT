@@ -94,13 +94,13 @@ function MergeTab({ items }: { items: NamedItem[] }) {
             {filtered.map((i) => (
               <tr key={i.id} className="transition-colors hover:bg-primary/[0.05] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.5)]">
                 <td className="px-4 py-2 text-xs">
-                  {i.code && <span className="mr-2 font-mono text-[11px] text-primary">{i.code}</span>}
-                  {i.name}{i.sub && <span className="ml-2 text-[11px] text-muted-foreground">{i.sub}</span>}
+                  {i.code && <span className="mr-2 font-mono text-xs text-primary">{i.code}</span>}
+                  {i.name}{i.sub && <span className="ml-2 text-xs text-muted-foreground">{i.sub}</span>}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2 text-right">
-                  <Button variant="ghost" size="sm" className="gap-1 text-[11px]" onClick={() => openEdit(i)}><Pencil className="h-3 w-3" /> แก้ไข</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-[11px]" onClick={() => { setFrom(i); setToId(""); }}><Merge className="h-3 w-3" /> รวม</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-[11px] text-red-500 hover:text-red-500" onClick={() => setDel(i)}><Trash2 className="h-3 w-3" /> ลบ</Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(i)}><Pencil className="h-3 w-3" /> แก้ไข</Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => { setFrom(i); setToId(""); }}><Merge className="h-3 w-3" /> รวม</Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-red-500 hover:text-red-500" onClick={() => setDel(i)}><Trash2 className="h-3 w-3" /> ลบ</Button>
                 </td>
               </tr>
             ))}
@@ -138,7 +138,7 @@ function MergeTab({ items }: { items: NamedItem[] }) {
       <Dialog open={!!del} onOpenChange={(o) => !o && setDel(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>ลบแผนก “{del?.name}”?</DialogTitle></DialogHeader>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {del && ((del.assetCount ?? 0) > 0 || (del.employeeCount ?? 0) > 0)
               ? `แผนกนี้มี ${del.assetCount ?? 0} อุปกรณ์ · ${del.employeeCount ?? 0} พนักงาน — ต้องย้าย/รวมออกก่อนจึงจะลบได้`
               : "การลบนี้ย้อนกลับไม่ได้"}
@@ -161,7 +161,7 @@ function MergeTab({ items }: { items: NamedItem[] }) {
             <option value="">— เลือกปลายทาง —</option>
             {items.filter((i) => i.id !== from?.id).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </Select>
-          <p className="text-[11px] text-muted-foreground">“{from?.name}” จะถูกลบ และทุกอย่างย้ายไปปลายทาง</p>
+          <p className="text-xs text-muted-foreground">“{from?.name}” จะถูกลบ และทุกอย่างย้ายไปปลายทาง</p>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setFrom(null)} disabled={pending}>ยกเลิก</Button>
             <Button variant="destructive" disabled={pending || !toId} onClick={() => start(async () => {
@@ -243,7 +243,7 @@ function SystemTab() {
           </div>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground group-hover:text-primary">{l.label}</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{l.desc}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{l.desc}</p>
           </div>
         </Link>
       ))}

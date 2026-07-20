@@ -70,7 +70,7 @@ export function PmCalendar({ schedules }: { schedules: PmScheduleRow[] }) {
 
       <div className="grid grid-cols-7 gap-1.5">
         {WEEKDAYS.map((w) => (
-          <div key={w} className="pb-1 text-center text-[11px] font-medium text-muted-foreground">
+          <div key={w} className="pb-1 text-center text-xs font-medium text-muted-foreground">
             {w}
           </div>
         ))}
@@ -87,13 +87,13 @@ export function PmCalendar({ schedules }: { schedules: PmScheduleRow[] }) {
                 isToday && "ring-1 ring-primary/40"
               )}
             >
-              <p className="mb-1 text-[10px] text-muted-foreground">{day}</p>
+              <p className="mb-1 text-2xs text-muted-foreground">{day}</p>
               <div className="space-y-1">
                 {items.map((s) => {
                   const shown = s.checklistItems.slice(0, 3);
                   const more = s.checklistItems.length - shown.length;
                   return (
-                    <div key={s.id} className={cn("rounded-md p-1.5 text-[10px]", statusBorderClass(s.status))}>
+                    <div key={s.id} className={cn("rounded-md p-1.5 text-2xs", statusBorderClass(s.status))}>
                       <div className="flex items-center gap-1">
                         <span className="truncate font-medium text-foreground">{s.deviceName}</span>
                         {s.status === "done" && <CheckCircle2 className="h-3 w-3 shrink-0 text-cyan-500" />}
@@ -113,7 +113,7 @@ export function PmCalendar({ schedules }: { schedules: PmScheduleRow[] }) {
         })}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-4 border-t border-border pt-3 text-[11px] text-muted-foreground">
+      <div className="mt-4 flex flex-wrap gap-4 border-t border-border pt-3 text-xs text-muted-foreground">
         <div className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-cyan-500" /> เสร็จสมบูรณ์
         </div>

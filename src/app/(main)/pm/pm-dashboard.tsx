@@ -105,7 +105,7 @@ function StatCard({ label, value, icon: Icon, tone }: { label: string; value: st
     <Card className="p-4">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-[11px] text-muted-foreground">{label}</p>
+          <p className="text-xs text-muted-foreground">{label}</p>
           <p className="mt-1 font-manrope text-2xl font-semibold text-foreground tabular-nums">{value}</p>
         </div>
         <div className={cn("flex h-9 w-9 items-center justify-center rounded-xl", tone)}>
@@ -281,7 +281,7 @@ export function PmDashboard({
                     <div className="flex items-center gap-2 border-b border-border px-4 py-3">
                       <FileEdit className="h-4 w-4 text-muted-foreground" aria-hidden />
                       <h3 className="font-manrope text-sm font-semibold text-foreground">PM เดี่ยว (ไม่อยู่ในรอบ)</h3>
-                      <span className="text-[11px] text-muted-foreground">· {standalone.length} รายการ</span>
+                      <span className="text-xs text-muted-foreground">· {standalone.length} รายการ</span>
                     </div>
                     <TaskTable
                       tasks={standalone}
@@ -335,7 +335,7 @@ function TaskTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-xs">
-        <thead className="border-b border-border text-[11px] text-muted-foreground">
+        <thead className="border-b border-border text-xs text-muted-foreground">
           <tr>
             <th className="px-4 py-3 font-medium">รหัส PM</th>
             <th className="px-4 py-3 font-medium">อุปกรณ์/สถานที่</th>
@@ -368,7 +368,7 @@ function TaskTable({
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-foreground">{s.deviceName}</span>
-                      <span className="block text-[11px] text-muted-foreground">{s.location ?? "-"}</span>
+                      <span className="block text-xs text-muted-foreground">{s.location ?? "-"}</span>
                     </span>
                   </div>
                 </td>
@@ -434,16 +434,16 @@ function BatchCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h3 className="truncate font-manrope text-sm font-semibold text-foreground">{batch.title}</h3>
-            <span className="shrink-0 font-mono text-[10px] text-primary/70">{batch.batchNo}</span>
+            <span className="shrink-0 font-mono text-2xs text-primary/70">{batch.batchNo}</span>
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" aria-hidden /> {formatDate(batch.scheduledDate)} · ปีงบ {batch.fiscalYear}</span>
             {batch.deptName && <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3" aria-hidden /> {batch.deptName}</span>}
             {batch.assignedToName && <span className="inline-flex items-center gap-1"><User className="h-3 w-3" aria-hidden /> {batch.assignedToName}</span>}
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="tabular-nums text-[11px] text-muted-foreground">{batch.taskDone}/{batch.taskTotal} เครื่อง</span>
+          <span className="tabular-nums text-xs text-muted-foreground">{batch.taskDone}/{batch.taskTotal} เครื่อง</span>
           <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
             <div className={cn("h-full rounded-full", pct === 100 ? "bg-emerald-500" : "bg-primary")} style={{ width: `${pct}%` }} />
           </div>

@@ -27,7 +27,7 @@ export function StorageUsageView({ usage }: { usage: StorageUsage }) {
               <HardDrive className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">การใช้พื้นที่รวม</p>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">การใช้พื้นที่รวม</p>
               <p className="font-manrope text-2xl font-bold tabular-nums text-foreground">
                 {formatBytes(usage.totalBytes)} <span className="text-sm font-normal text-muted-foreground">/ 1 GB</span>
               </p>
@@ -43,7 +43,7 @@ export function StorageUsageView({ usage }: { usage: StorageUsage }) {
             style={{ width: `${pct}%`, background: near ? "linear-gradient(90deg,#f59e0b,#ff7a2d)" : "linear-gradient(90deg,#3c78ff,#7c6bff)" }}
           />
         </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">
+        <p className="mt-2 text-xs text-muted-foreground">
           {usage.totalFiles.toLocaleString("th-TH")} ไฟล์ · เหลือพื้นที่ {formatBytes(usage.quotaBytes - usage.totalBytes)}
           {near && <span className="ml-1 text-amber-500">— ใกล้เต็ม ควรเก็บกวาด/ลดไฟล์</span>}
         </p>
@@ -53,7 +53,7 @@ export function StorageUsageView({ usage }: { usage: StorageUsage }) {
       <Card className="hairline-top overflow-hidden">
         <div className="border-b border-border px-5 py-4">
           <p className="font-manrope text-sm font-semibold text-foreground">แยกตามหมวด</p>
-          <p className="text-[11px] text-muted-foreground">ขนาด + จำนวนไฟล์ในแต่ละกลุ่ม</p>
+          <p className="text-xs text-muted-foreground">ขนาด + จำนวนไฟล์ในแต่ละกลุ่ม</p>
         </div>
         <div className="divide-y divide-border">
           {usage.rows.map((r, i) => {
@@ -78,7 +78,7 @@ export function StorageUsageView({ usage }: { usage: StorageUsage }) {
         </div>
       </Card>
 
-      <p className="text-center text-[11px] text-muted-foreground">
+      <p className="text-center text-xs text-muted-foreground">
         รูปถูกบีบอัดอัตโนมัติ (WebP) · ระบบเก็บกวาดไฟล์กำพร้า + จำกัด backup ให้อัตโนมัติทุกสัปดาห์
       </p>
     </div>

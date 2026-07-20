@@ -40,11 +40,11 @@ function Stat({
           <Icon className="h-5 w-5 text-primary" />
         </div>
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
           <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">
             {value}
           </p>
-          {sub && <p className="text-[11px] text-muted-foreground">{sub}</p>}
+          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
         </div>
       </div>
     </Card>
@@ -250,7 +250,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
             <p className="mb-1 font-manrope text-sm font-semibold text-foreground">
               ค่าซ่อมบำรุงที่คาดการณ์ (3 ปีข้างหน้า)
             </p>
-            <p className="mb-4 text-[11px] text-muted-foreground">
+            <p className="mb-4 text-xs text-muted-foreground">
               คำนวณจากแนวโน้มค่าซ่อมย้อนหลังเฉลี่ยต่อปี
             </p>
             <MaintenanceForecastChart data={forecastChartData} historicalAvg={histAvg} />
@@ -289,14 +289,14 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
               { l: "ค่าซ่อมเฉลี่ย/ปี", v: formatCurrency(histAvg) },
             ].map((s) => (
               <div key={s.l} className="rounded-lg border border-border p-2">
-                <p className="text-[10px] text-muted-foreground">{s.l}</p>
+                <p className="text-2xs text-muted-foreground">{s.l}</p>
                 <p className="font-manrope text-sm font-bold">{s.v}</p>
               </div>
             ))}
           </div>
 
           <h2 className="mb-2 text-sm font-semibold">พยากรณ์ค่าซ่อมบำรุง (3 ปีข้างหน้า)</h2>
-          <table className="mb-4 w-1/2 text-[10px]">
+          <table className="mb-4 w-1/2 text-2xs">
             <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-1">ปี</th><th className="py-1 text-right">ค่าซ่อมที่คาดการณ์</th></tr></thead>
             <tbody>
               {forecast.map((f) => (
@@ -309,7 +309,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
           </table>
 
           <h2 className="mb-2 text-sm font-semibold">วิเคราะห์ความเสี่ยงรายชิ้น ({riskSorted.length})</h2>
-          <table className="w-full text-[10px]">
+          <table className="w-full text-2xs">
             <thead><tr className="border-b border-border text-left text-muted-foreground">
               <th className="py-1">Asset ID</th><th className="py-1">อุปกรณ์</th><th className="py-1">SN / IP</th><th className="py-1">หมวด</th>
               <th className="py-1 text-right">ซ่อม</th><th className="py-1 text-right">ค่าซ่อม</th><th className="py-1 text-right">อายุ(ปี)</th><th className="py-1 text-right">คะแนน</th><th className="py-1">ระดับ</th><th className="py-1">คำแนะนำ</th>

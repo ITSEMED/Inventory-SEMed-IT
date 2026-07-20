@@ -163,7 +163,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
   // ช่องความลับ (write-only) — โชว์ placeholder ว่ามีค่าอยู่แล้วไหม, เว้นว่าง = ไม่เปลี่ยน
   const secretField = (label: string, k: keyof typeof f, has?: boolean) => (
     <div className="grid gap-1.5">
-      <Label>{label}{has ? <span className="ml-1 text-[10px] font-normal text-muted-foreground">· เว้นว่าง = ไม่เปลี่ยน</span> : ""}</Label>
+      <Label>{label}{has ? <span className="ml-1 text-2xs font-normal text-muted-foreground">· เว้นว่าง = ไม่เปลี่ยน</span> : ""}</Label>
       <Input type="text" value={(f[k] as string) ?? ""} placeholder={has ? "●●●●●● (มีค่าอยู่แล้ว)" : "กรอกค่า"} onChange={(e) => set(k, e.target.value)} />
     </div>
   );

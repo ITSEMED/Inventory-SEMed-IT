@@ -218,7 +218,7 @@ export function RepairRequestsReport({ requests, departments }: Props) {
       <Card className="no-print">
         <CardContent className="flex flex-wrap items-end gap-3 p-4">
           <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-medium text-muted-foreground">แผนก</label>
+            <label className="text-xs font-medium text-muted-foreground">แผนก</label>
             <Select
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
@@ -233,7 +233,7 @@ export function RepairRequestsReport({ requests, departments }: Props) {
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-medium text-muted-foreground">ประเภทปัญหา</label>
+            <label className="text-xs font-medium text-muted-foreground">ประเภทปัญหา</label>
             <Select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
@@ -248,7 +248,7 @@ export function RepairRequestsReport({ requests, departments }: Props) {
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-medium text-muted-foreground">สถานะ</label>
+            <label className="text-xs font-medium text-muted-foreground">สถานะ</label>
             <Select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -263,11 +263,11 @@ export function RepairRequestsReport({ requests, departments }: Props) {
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-medium text-muted-foreground">ตั้งแต่วันที่</label>
+            <label className="text-xs font-medium text-muted-foreground">ตั้งแต่วันที่</label>
             <DatePicker value={dateFrom} onChange={setDateFrom} placeholder="ตั้งแต่วันที่" className="text-xs" />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-medium text-muted-foreground">ถึงวันที่</label>
+            <label className="text-xs font-medium text-muted-foreground">ถึงวันที่</label>
             <DatePicker value={dateTo} onChange={setDateTo} placeholder="ถึงวันที่" className="text-xs" />
           </div>
 
@@ -298,9 +298,9 @@ export function RepairRequestsReport({ requests, departments }: Props) {
         ].map((s) => (
           <Card key={s.label}>
             <CardContent className="p-4">
-              <p className="text-[11px] text-muted-foreground">{s.label}</p>
+              <p className="text-xs text-muted-foreground">{s.label}</p>
               <p className={cn("mt-1 text-2xl font-bold tabular-nums", s.color)}>{s.value}</p>
-              {"sub" in s && s.sub && <p className="text-[10px] text-muted-foreground/70">{s.sub}</p>}
+              {"sub" in s && s.sub && <p className="text-2xs text-muted-foreground/70">{s.sub}</p>}
             </CardContent>
           </Card>
         ))}
@@ -318,7 +318,7 @@ export function RepairRequestsReport({ requests, departments }: Props) {
                 key={g}
                 onClick={() => setGroupBy(g)}
                 className={cn(
-                  "rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors",
+                  "rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
                   groupBy === g ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/40"
                 )}
               >
@@ -436,7 +436,7 @@ export function RepairRequestsReport({ requests, departments }: Props) {
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-2.5">เลขที่</th>
                 <th className="px-4 py-2.5">ผู้แจ้ง</th>
                 <th className="px-4 py-2.5">แผนก</th>
@@ -467,7 +467,7 @@ export function RepairRequestsReport({ requests, departments }: Props) {
             </tbody>
           </table>
           {filtered.length > 100 && (
-            <p className="px-4 py-3 text-[11px] text-muted-foreground">
+            <p className="px-4 py-3 text-xs text-muted-foreground">
               แสดง 100 จาก {filtered.length} รายการ — ใช้ Export CSV เพื่อดูทั้งหมด
             </p>
           )}

@@ -21,7 +21,7 @@
 
 import { useEffect, useRef } from "react";
 
-const MONO = "'IBM Plex Mono', ui-monospace, Menlo, monospace";
+const MONO = "var(--font-plex-mono), ui-monospace, Menlo, monospace";
 
 export interface InventoryHudProps {
   /** z-index ของกรอบ (ควรต่ำกว่าเทอร์มินัล) — ค่าเริ่มต้น 40 */

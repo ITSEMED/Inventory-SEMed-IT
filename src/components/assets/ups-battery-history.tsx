@@ -129,19 +129,19 @@ export function UpsBatteryHistory({
       {/* Summary strip */}
       <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-foreground/[0.02] p-4 md:grid-cols-4">
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Serial แบตปัจจุบัน</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">Serial แบตปัจจุบัน</p>
           <p className="text-sm text-foreground">{currentDetail.batterySerialNo ?? "-"}</p>
         </div>
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">จำนวนครั้งที่เปลี่ยน</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">จำนวนครั้งที่เปลี่ยน</p>
           <p className="text-sm text-foreground">{currentDetail.batteryReplacementCount}</p>
         </div>
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">เปลี่ยนล่าสุด</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">เปลี่ยนล่าสุด</p>
           <p className="text-sm text-foreground">{currentDetail.lastBatteryChangeDate ? formatDate(currentDetail.lastBatteryChangeDate) : "-"}</p>
         </div>
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">ครบกำหนดครั้งถัดไป</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">ครบกำหนดครั้งถัดไป</p>
           <p
             className={cn(
               "flex items-center gap-1 text-sm",
@@ -167,13 +167,13 @@ export function UpsBatteryHistory({
                   {h.batteryBrand && <span className="ml-2 text-xs text-muted-foreground">{h.batteryBrand}</span>}
                   {h.batterySerialNo && <span className="ml-2 font-mono text-xs text-primary">{h.batterySerialNo}</span>}
                 </p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {h.price != null && <>ราคา {formatCurrency(h.price)} · </>}
                   {h.vendorName && <>ผู้จำหน่าย: {h.vendorName} · </>}
                   {h.performerName && <>ผู้ดำเนินการ: {h.performerName} · </>}
                   {h.nextDueDate && <>ครบกำหนดถัดไป: {formatDate(h.nextDueDate)}</>}
                 </p>
-                {h.notes && <p className="text-[11px] text-muted-foreground">หมายเหตุ: {h.notes}</p>}
+                {h.notes && <p className="text-xs text-muted-foreground">หมายเหตุ: {h.notes}</p>}
               </div>
               <button
                 disabled={pending}
