@@ -592,6 +592,9 @@ model RolePermission {
 model RepairRequest {
   id               Int             @id @default(autoincrement())
   requestNo        String          @unique @map("request_no") @db.VarChar(30)
+  /// รหัสลับสำหรับผู้แจ้งใช้ติดตามเรื่อง — เลขคำร้องเดาได้ จึงใช้ตัวนี้เป็นกุญแจแทน
+  /// nullable เพราะแถวที่สร้างก่อนฟีเจอร์นี้ยังไม่มีค่า (backfill แล้วแต่ไม่บังคับ NOT NULL)
+  trackToken       String?         @unique @map("track_token") @db.VarChar(8)
   reporterName     String          @map("reporter_name") @db.VarChar(100)
   reporterSurname  String?         @map("reporter_surname") @db.VarChar(100)
   reporterPhone    String?         @map("reporter_phone") @db.VarChar(30)
