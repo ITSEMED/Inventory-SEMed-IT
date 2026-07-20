@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { postDiscord } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
+import { generateTrackToken } from "@/lib/track-token";
 
 export const runtime = "nodejs";
 
@@ -108,18 +109,21 @@ export async function POST(request: NextRequest) {
       ...(body.departmentId ? { department: { connect: { id: body.departmentId } } } : {}),
     };
 
-    // ออกเลขลำดับรายวัน + retry กันชนตอน race (unique constraint P2002)
+    // ออกเลขลำดับรายวัน + รหัสติดตาม พร้อม retry กันชนตอน race (unique constraint P2002)
+    // NB: P2002 อาจมาจาก requestNo หรือ trackToken ก็ได้ — สุ่มใหม่ทั้งคู่ในรอบถัดไป
     const prefix = dailyPrefix();
     let requestNo = "";
+    let trackToken = "";
     let created = false;
     for (let attempt = 0; attempt < 6 && !created; attempt++) {
       const seq = await nextSeq(prefix);
       requestNo = `${prefix}${String(seq).padStart(4, "0")}`;
+      trackToken = generateTrackToken();
       try {
-        await prisma.repairRequest.create({ data: { ...data, requestNo } });
+        await prisma.repairRequest.create({ data: { ...data, requestNo, trackToken } });
         created = true;
       } catch (e) {
-        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue; // เลขชน → คำนวณใหม่
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue; // ชน → คำนวณใหม่
         throw e;
       }
     }
@@ -128,12 +132,15 @@ export async function POST(request: NextRequest) {
     }
 
     // แจ้งเตือน Discord (ไม่บล็อกการตอบกลับ ถ้าไม่ได้ตั้ง webhook ก็เงียบ)
+    // ลิงก์ติดตามใส่ไว้ให้เจ้าหน้าที่ส่งต่อทางไลน์ได้ทันทีเวลาผู้แจ้งทำรหัสหาย
     const fullName = [body.reporterName, body.reporterSurname].filter(Boolean).join(" ").trim();
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ?? "";
+    const trackUrl = `${siteUrl}/track/${trackToken}`;
     postDiscord({
-      content: `🎫 **คำร้องแจ้งปัญหาใหม่** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}`,
+      content: `🎫 **คำร้องแจ้งปัญหาใหม่** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}\n🔗 ${trackUrl}`,
     }).catch(() => {});
 
-    return NextResponse.json({ success: true, requestNo });
+    return NextResponse.json({ success: true, requestNo, trackToken });
   } catch (e) {
     console.error("report-issue submission failed", e);
     return NextResponse.json(
