@@ -5,7 +5,7 @@
  * รัน: npx tsx prisma/backfill-track-tokens.ts
  */
 import { PrismaClient } from "@prisma/client";
-import { generateTrackToken } from "../src/lib/track-token";
+import { generateTrackToken } from "../src/lib/track-token-server";
 
 const prisma = new PrismaClient();
 

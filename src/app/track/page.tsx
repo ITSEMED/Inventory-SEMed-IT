@@ -14,7 +14,7 @@ export default async function TrackLandingPage() {
   const texts = await getAppSettings(["track_title", "track_subtitle", "track_footer"]);
   const t = {
     title: texts.track_title ?? "โรงพยาบาลซีเมดลีฟวิ่งแคร์ — ติดตามสถานะแจ้งซ่อม",
-    subtitle: texts.track_subtitle ?? "ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยเลขที่คำร้อง",
+    subtitle: texts.track_subtitle ?? "ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยรหัสติดตาม 8 ตัว",
     footer: texts.track_footer ?? "ระบบนี้ไม่ต้องเข้าสู่ระบบ",
   };
 

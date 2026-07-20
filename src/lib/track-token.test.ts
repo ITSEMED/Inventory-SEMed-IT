@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generateTrackToken, normalizeTrackToken, formatTrackToken, TRACK_TOKEN_LENGTH } from "./track-token";
+import { normalizeTrackToken, formatTrackToken, TRACK_TOKEN_LENGTH } from "./track-token";
+import { generateTrackToken } from "./track-token-server";
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 

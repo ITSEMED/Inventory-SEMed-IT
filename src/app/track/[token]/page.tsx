@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 const DEFAULTS = {
   track_title: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ — ติดตามสถานะแจ้งซ่อม",
-  track_subtitle: "ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยเลขที่คำร้อง",
+  track_subtitle: "ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยรหัสติดตาม",
   track_footer: "ระบบนี้ไม่ต้องเข้าสู่ระบบ",
 };
 
@@ -24,7 +24,7 @@ export default async function TrackPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const normalized = normalizeTrackToken(decodeURIComponent(token));
+  const normalized = normalizeTrackToken(token);
 
   // ลิงก์เก่าที่เป็นเลขคำร้อง (RQ-20260721-0042) จะ normalize ไม่ได้ครบ 8 ตัว
   // หรือได้ค่าที่ไม่ตรงกับ token ใด → ตกไปที่หน้า "ไม่พบคำร้อง" เอง
@@ -75,10 +75,10 @@ export default async function TrackPage({
               <div>
                 <h2 className="font-manrope text-lg font-semibold text-foreground">ไม่พบคำร้องนี้</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  กรุณาตรวจสอบเลขที่คำร้องอีกครั้ง
+                  กรุณาตรวจสอบรหัสติดตามอีกครั้ง
                 </p>
               </div>
-              <p className="font-mono text-xs text-muted-foreground">{token}</p>
+              <p className="break-all font-mono text-xs text-muted-foreground">{token.slice(0, 40)}</p>
             </div>
           )}
         </div>

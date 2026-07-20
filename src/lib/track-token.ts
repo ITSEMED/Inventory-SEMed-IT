@@ -1,5 +1,3 @@
-import { randomBytes } from "node:crypto";
-
 /**
  * รหัสติดตามคำร้องสำหรับผู้แจ้ง — ใช้แทนเลขคำร้องที่เดาได้
  *
@@ -7,20 +5,13 @@ import { randomBytes } from "node:crypto";
  *   - I, L ตัดเพราะสับสนกับ 1 · O ตัดเพราะสับสนกับ 0
  *   - U ตัดเพื่อลดโอกาสสุ่มได้คำหยาบ
  * 32^8 ≈ 1.1 x 10^12 แบบ — ถึงมีคำร้องหมื่นใบ โอกาสสุ่มถูกคือ 1 ใน 100 ล้าน
+ *
+ * NB: ฟังก์ชันสร้างรหัส (`generateTrackToken`) อยู่ที่ `track-token-server.ts` แยกต่างหาก
+ * เพราะใช้ `node:crypto` — ไฟล์นี้ต้องเป็น client-safe (import ได้จาก client component
+ * เช่น track-lookup.tsx/report-form.tsx โดยไม่ลาก node:crypto เข้า client bundle)
  */
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 export const TRACK_TOKEN_LENGTH = 8;
-
-/**
- * NB: ไม่ต้องทำ rejection sampling เพราะ 256 หารด้วย 32 ลงตัว
- * `byte % 32` จึงกระจายเท่ากันทุกค่าอยู่แล้ว (ไม่ใช่ modulo bias ที่มองข้าม)
- */
-export function generateTrackToken(): string {
-  const buf = randomBytes(TRACK_TOKEN_LENGTH);
-  let out = "";
-  for (const b of buf) out += ALPHABET[b % ALPHABET.length];
-  return out;
-}
 
 /** รับ input จากผู้ใช้ที่อาจพิมพ์ตัวเล็ก ใส่ขีด หรือพิมพ์ O แทน 0 */
 export function normalizeTrackToken(input: string): string {

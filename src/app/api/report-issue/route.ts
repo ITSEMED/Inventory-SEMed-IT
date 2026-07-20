@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { postDiscord } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
-import { generateTrackToken } from "@/lib/track-token";
+import { generateTrackToken } from "@/lib/track-token-server";
 
 export const runtime = "nodejs";
 

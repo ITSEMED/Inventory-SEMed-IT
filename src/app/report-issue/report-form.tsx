@@ -6,6 +6,7 @@ import { AlertCircle, CheckCircle2, Loader2, Copy, Check, ImagePlus, X, Camera }
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
+import { formatTrackToken } from "@/lib/track-token";
 
 type FieldDTO = {
   key: string; label: string; type: TicketFieldType; placeholder: string | null;
@@ -34,7 +35,8 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [requestNo, setRequestNo] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [trackToken, setTrackToken] = useState<string>("");
+  const [copied, setCopied] = useState<"no" | "code" | null>(null);
 
   const getStr = (k: string) => (typeof values[k] === "string" ? (values[k] as string) : "");
   const getArr = (k: string) => (Array.isArray(values[k]) ? (values[k] as string[]) : []);
@@ -117,13 +119,14 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
       });
       const data = await res.json();
       if (!res.ok || !data.success) { setSubmitError(data.error || "เกิดข้อผิดพลาด กรุณาลองใหม่"); setLoading(false); return; }
+      setTrackToken(data.trackToken ?? "");
       setRequestNo(data.requestNo);
     } catch { setSubmitError("ส่งข้อมูลไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่"); setLoading(false); }
   }
 
-  async function copyRequestNo() {
-    if (!requestNo) return;
-    try { await navigator.clipboard.writeText(requestNo); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ }
+  async function copy(text: string, which: "no" | "code") {
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); setCopied(which); setTimeout(() => setCopied(null), 1500); } catch { /* ignore */ }
   }
 
   if (requestNo) {
@@ -134,20 +137,40 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
           <h2 className="font-manrope text-lg font-semibold text-foreground">ส่งคำร้องเรียบร้อยแล้ว</h2>
           <p className="mt-1 text-sm text-muted-foreground">ขอบคุณครับ ฝ่าย IT จะดำเนินการโดยเร็วที่สุด</p>
         </div>
-        <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5 shadow-[0_0_24px_-8px_hsl(var(--primary)/0.6)]">
-          <span className="text-xs text-muted-foreground">เลขที่คำร้อง</span>
-          <span className="font-mono text-base font-bold tracking-wide text-primary">{requestNo}</span>
-          <button type="button" onClick={copyRequestNo} aria-label="คัดลอกเลขที่คำร้อง" className="ml-1 rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
+
+        <div className="w-full max-w-sm space-y-2">
+          {/* เลขคำร้อง — ไว้อ้างอิงเวลาคุยกับเจ้าหน้าที่ */}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-4 py-2.5">
+            <span className="text-xs text-muted-foreground">เลขที่คำร้อง</span>
+            <span className="flex items-center gap-1.5">
+              <span className="font-mono text-sm font-semibold text-foreground">{requestNo}</span>
+              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "no" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
+            </span>
+          </div>
+
+          {/* รหัสติดตาม — กุญแจสำหรับเปิดดูสถานะ */}
+          {trackToken && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5 shadow-[0_0_24px_-8px_hsl(var(--primary)/0.6)]">
+              <span className="text-xs text-muted-foreground">รหัสติดตาม</span>
+              <span className="flex items-center gap-1.5">
+                <span className="font-mono text-base font-bold tracking-widest text-primary">{formatTrackToken(trackToken)}</span>
+                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "code" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
+              </span>
+            </div>
+          )}
         </div>
-        {/* เตือนให้เก็บเลขไว้ติดตามภายหลัง */}
+
         <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3 text-left text-xs leading-relaxed text-amber-700 dark:text-amber-300">
           <Camera className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>
-            <b>แคปหน้าจอเก็บเลขคำร้องนี้ไว้</b> เพื่อใช้ติดตามสถานะการซ่อมภายหลัง —
-            นำเลข <span className="font-mono">{requestNo}</span> ไปกรอกที่หน้า “ติดตามสถานะ” ได้ตลอด โดยไม่ต้องเข้าสู่ระบบ
+            <b>แคปหน้าจอเก็บรหัสติดตามไว้</b> ใช้เปิดดูสถานะได้ตลอดโดยไม่ต้องเข้าสู่ระบบ —
+            ถ้าทำรหัสหาย แจ้งเลขคำร้อง <span className="font-mono">{requestNo}</span> กับฝ่าย IT ทางไลน์ได้
           </span>
         </div>
-        <a href={`/track/${requestNo}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15">ติดตามสถานะคำร้อง</a>
+
+        {trackToken && (
+          <a href={`/track/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15">ติดตามสถานะคำร้อง</a>
+        )}
       </div>
     );
   }

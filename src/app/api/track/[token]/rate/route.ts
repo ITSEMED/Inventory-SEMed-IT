@@ -14,7 +14,7 @@ export async function POST(
   { params }: { params: Promise<{ token: string }> }
 ) {
   const { token } = await params;
-  const normalized = normalizeTrackToken(decodeURIComponent(token));
+  const normalized = normalizeTrackToken(token);
 
   let body: RateBody;
   try {
