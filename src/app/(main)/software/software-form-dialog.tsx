@@ -27,9 +27,18 @@ export type SoftwareFormInit = {
   purchaseDate: string | null;
   expiryDate: string | null;
   purchasePrice: number | null;
+  pricePerSeat: number | null;
+  seatSource: string | null;
   notes: string | null;
   logoUrl?: string | null;
 };
+
+const SEAT_SOURCES = [
+  { v: "", l: "กรอกเอง / จาก License Key" },
+  { v: "edr", l: "นับจากเครื่องที่ติดตั้ง EDR" },
+  { v: "m365_basic", l: "นับจากพนักงานที่ใช้ Microsoft 365 Basic" },
+  { v: "m365_standard", l: "นับจากพนักงานที่ใช้ Microsoft 365 Standard" },
+];
 
 function toDateInput(v: string | null): string {
   if (!v) return "";
@@ -39,16 +48,19 @@ function toDateInput(v: string | null): string {
 
 const EMPTY: SoftwareFormInit = {
   softwareName: "", publisher: "", version: "", licenseType: "", licenseKey: "", totalSeats: null,
-  vendorName: "", vendorContact: "", departmentId: null, purchaseDate: "", expiryDate: "", purchasePrice: null, notes: "",
+  vendorName: "", vendorContact: "", departmentId: null, purchaseDate: "", expiryDate: "", purchasePrice: null,
+  pricePerSeat: null, seatSource: "", notes: "",
 };
 
 export function SoftwareFormDialog({
   init,
   departments,
+  licenseTypes = [],
   trigger,
 }: {
   init?: SoftwareFormInit;
   departments: { id: number; name: string }[];
+  licenseTypes?: string[];
   trigger?: "add" | "edit";
 }) {
   const router = useRouter();
@@ -75,7 +87,8 @@ export function SoftwareFormDialog({
       totalSeats: num(f.totalSeats), vendorName: f.vendorName, vendorContact: f.vendorContact,
       departmentId: f.departmentId ? Number(f.departmentId) : null,
       purchaseDate: f.purchaseDate || null, expiryDate: f.expiryDate || null,
-      purchasePrice: num(f.purchasePrice), notes: f.notes,
+      purchasePrice: num(f.purchasePrice), pricePerSeat: num(f.pricePerSeat), seatSource: f.seatSource || null,
+      notes: f.notes,
     };
     start(async () => {
       const r = editing ? await updateSoftware(init!.id!, payload) : await createSoftware(payload);
@@ -153,16 +166,37 @@ export function SoftwareFormDialog({
             </div>
             <div className="grid gap-1.5"><Label>ผู้ผลิต (Publisher)</Label><Input value={f.publisher ?? ""} onChange={(e) => set("publisher", e.target.value)} /></div>
             <div className="grid gap-1.5"><Label>เวอร์ชัน</Label><Input value={f.version ?? ""} onChange={(e) => set("version", e.target.value)} /></div>
-            <div className="grid gap-1.5"><Label>ประเภทลิขสิทธิ์</Label><Input value={f.licenseType ?? ""} onChange={(e) => set("licenseType", e.target.value)} placeholder="Subscription / Perpetual / OEM" /></div>
+            <div className="grid gap-1.5">
+              <Label>ประเภทลิขสิทธิ์</Label>
+              <Input list="license-types" value={f.licenseType ?? ""} onChange={(e) => set("licenseType", e.target.value)} placeholder="เลือกหรือพิมพ์ใหม่…" />
+              <datalist id="license-types">
+                {["Subscription", "Perpetual", "OEM", "Volume/Open", "Freeware", ...licenseTypes].filter((v, i, a) => a.indexOf(v) === i).map((t) => <option key={t} value={t} />)}
+              </datalist>
+            </div>
             <div className="grid gap-1.5"><Label>จำนวน Seat</Label><Input type="number" value={f.totalSeats ?? ""} onChange={(e) => set("totalSeats", e.target.value)} /></div>
+
+            <div className="col-span-2 grid gap-1.5">
+              <Label>แหล่งนับ seat ที่ใช้</Label>
+              <Select value={f.seatSource ?? ""} onChange={(e) => set("seatSource", e.target.value)}>
+                {SEAT_SOURCES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
+              </Select>
+              <p className="text-2xs text-muted-foreground">EDR = นับเครื่องคอมพ์ที่ติ๊ก &quot;ติดตั้ง EDR&quot; · M365 = นับพนักงานที่ตั้งค่า Microsoft 365 ในหน้าพนักงาน</p>
+            </div>
+
             <div className="col-span-2 grid gap-1.5"><Label>License Key</Label><Input value={f.licenseKey ?? ""} onChange={(e) => set("licenseKey", e.target.value)} /></div>
 
             <div className="grid gap-1.5"><Label>ผู้ขาย (Vendor)</Label><Input value={f.vendorName ?? ""} onChange={(e) => set("vendorName", e.target.value)} /></div>
             <div className="grid gap-1.5"><Label>เบอร์ติดต่อ Vendor</Label><Input value={f.vendorContact ?? ""} onChange={(e) => set("vendorContact", e.target.value)} /></div>
 
-            <div className="grid gap-1.5"><Label>วันที่ซื้อ</Label><DatePicker value={f.purchaseDate} onChange={(v) => set("purchaseDate", v)} /></div>
+            <div className="grid gap-1.5"><Label>วันที่ซื้อครั้งแรก</Label><DatePicker value={f.purchaseDate} onChange={(v) => set("purchaseDate", v)} /></div>
             <div className="grid gap-1.5"><Label>วันหมดอายุ</Label><DatePicker value={f.expiryDate} onChange={(v) => set("expiryDate", v)} /></div>
-            <div className="grid gap-1.5"><Label>ราคา (บาท)</Label><Input type="number" value={f.purchasePrice ?? ""} onChange={(e) => set("purchasePrice", e.target.value)} /></div>
+            <div className="grid gap-1.5">
+              <Label>ราคา/seat (บาท)</Label>
+              <Input type="number" value={f.pricePerSeat ?? ""} onChange={(e) => set("pricePerSeat", e.target.value)} placeholder="เช่น 1050" />
+              {f.pricePerSeat && f.totalSeats
+                ? <p className="text-2xs text-muted-foreground">ยอดรวม ≈ ฿{(Number(f.pricePerSeat) * Number(f.totalSeats)).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ({f.totalSeats} seat)</p>
+                : <p className="text-2xs text-muted-foreground/70">ยอดรวมจะคำนวณให้อัตโนมัติ = ราคา/seat × จำนวน seat</p>}
+            </div>
             <div className="grid gap-1.5">
               <Label>แผนก</Label>
               <Select value={f.departmentId ?? ""} onChange={(e) => set("departmentId", e.target.value || null)}>

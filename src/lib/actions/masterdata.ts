@@ -68,7 +68,7 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
 }
 
 export async function createEmployee(input: {
-  fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; phone?: string | null; jobTitle?: string | null;
+  fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; phone?: string | null; jobTitle?: string | null; nickname?: string | null;
 }): Promise<ActionResult & { id?: number }> {
   try {
     await requireCap("masterdata:write");
@@ -81,6 +81,7 @@ export async function createEmployee(input: {
         departmentId: input.departmentId ?? null,
         phone: input.phone?.trim() || null,
         jobTitle: input.jobTitle?.trim() || null,
+        nickname: input.nickname?.trim() || null,
       },
     });
     revalidatePath("/settings");
@@ -89,7 +90,7 @@ export async function createEmployee(input: {
 }
 
 export async function updateEmployee(input: {
-  id: number; fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; isActive?: boolean; phone?: string | null; jobTitle?: string | null;
+  id: number; fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; isActive?: boolean; phone?: string | null; jobTitle?: string | null; nickname?: string | null; m365Plan?: string | null;
 }): Promise<ActionResult> {
   try {
     await requireCap("masterdata:write");
@@ -102,6 +103,8 @@ export async function updateEmployee(input: {
         departmentId: input.departmentId ?? null,
         ...(input.phone !== undefined ? { phone: input.phone?.trim() || null } : {}),
         ...(input.jobTitle !== undefined ? { jobTitle: input.jobTitle?.trim() || null } : {}),
+        ...(input.nickname !== undefined ? { nickname: input.nickname?.trim() || null } : {}),
+        ...(input.m365Plan !== undefined ? { m365Plan: input.m365Plan || null } : {}),
         ...(input.isActive != null ? { isActive: input.isActive } : {}),
       },
     });
@@ -121,6 +124,7 @@ export async function updateEmployee(input: {
       }).catch(() => {});
     }
     revalidatePath("/settings");
+    revalidatePath("/software"); // m365Plan กระทบการนับ seat ฝั่ง software
     return { ok: true };
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") return { ok: false, error: "รหัสพนักงานหรืออีเมลนี้ถูกใช้แล้ว" };

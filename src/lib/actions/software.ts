@@ -21,26 +21,34 @@ export type SoftwareInput = {
   vendorName?: string | null;
   vendorContact?: string | null;
   departmentId?: number | null;
-  purchaseDate?: string | null; // ISO
+  purchaseDate?: string | null; // ISO — วันที่ซื้อครั้งแรก
   expiryDate?: string | null;   // ISO
-  purchasePrice?: number | null;
+  purchasePrice?: number | null; // ยอดรวม (fallback ถ้าไม่กรอกราคา/seat)
+  pricePerSeat?: number | null;
+  seatSource?: string | null;    // null=กรอกเอง | "edr" | "m365_basic" | "m365_standard"
   notes?: string | null;
 };
 
 function toData(input: SoftwareInput) {
+  const perSeat = input.pricePerSeat ?? null;
+  const seats = input.totalSeats ?? null;
+  // กรอกราคา/seat → ยอดรวมคำนวณให้อัตโนมัติ; ไม่งั้นใช้ยอดรวมที่ส่งมา
+  const total = perSeat != null && seats != null ? perSeat * seats : (input.purchasePrice ?? null);
   return {
     softwareName: input.softwareName.trim() || null,
     publisher: input.publisher?.trim() || null,
     version: input.version?.trim() || null,
     licenseType: input.licenseType?.trim() || null,
     licenseKey: input.licenseKey?.trim() || null,
-    totalSeats: input.totalSeats ?? null,
+    totalSeats: seats,
     vendorName: input.vendorName?.trim() || null,
     vendorContact: input.vendorContact?.trim() || null,
     departmentId: input.departmentId ?? null,
     purchaseDate: input.purchaseDate ? new Date(input.purchaseDate) : null,
     expiryDate: input.expiryDate ? new Date(input.expiryDate) : null,
-    purchasePrice: input.purchasePrice ?? null,
+    purchasePrice: total,
+    pricePerSeat: perSeat,
+    seatSource: input.seatSource?.trim() || null,
     notes: input.notes?.trim() || null,
   };
 }
@@ -66,6 +74,23 @@ export async function updateSoftware(id: number, input: SoftwareInput): Promise<
     await logAudit({ action: "update", entity: "software", entityRef: lic.softwareName ?? `#${lic.id}`, summary: `แก้ไขซอฟต์แวร์ ${lic.softwareName ?? ""}` });
     revalidatePath("/software");
     return { ok: true, id: lic.id };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** ยกเลิก/เปิดใช้งานลิขสิทธิ์ (ยังอยู่ในรายการ ต่างจากลบ) */
+export async function setSoftwareCancelled(id: number, cancelled: boolean): Promise<ActionResult> {
+  try {
+    await requireCap("software:write");
+    const lic = await prisma.softwareLicense.update({
+      where: { id },
+      data: { cancelledAt: cancelled ? new Date() : null },
+      select: { softwareName: true },
+    });
+    await logAudit({ action: "update", entity: "software", entityRef: lic.softwareName ?? `#${id}`, summary: `${cancelled ? "ยกเลิกการใช้งาน" : "เปิดใช้งานอีกครั้ง"} ${lic.softwareName ?? ""}` });
+    revalidatePath("/software");
+    return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

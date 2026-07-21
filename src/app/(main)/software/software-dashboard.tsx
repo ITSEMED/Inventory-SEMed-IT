@@ -10,8 +10,10 @@ const BAHT = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDig
 // พาเลตต์ Nebula (น้ำเงิน→ม่วง→cyan→ส้ม→ชมพู)
 const COLORS = ["#3c78ff", "#7c6bff", "#22d3ee", "#a06bff", "#ff7a2d", "#60a5fa", "#f472b6", "#818cf8"];
 
-export function SoftwareDashboard({ licenses }: { licenses: SamLicenseRow[] }) {
+export function SoftwareDashboard({ licenses: allLicenses }: { licenses: SamLicenseRow[] }) {
   const stats = useMemo(() => {
+    // ไม่นับ license ที่ยกเลิกการใช้งานแล้วในค่าใช้จ่าย/สถิติ
+    const licenses = allLicenses.filter((l) => l.cancelledAt == null);
     const totalSpend = licenses.reduce((s, l) => s + (l.purchasePrice ?? 0), 0);
     const expiring90 = licenses.filter((l) => l.daysToExpiry !== null && l.daysToExpiry >= 0 && l.daysToExpiry <= 90);
     const expired = licenses.filter((l) => l.daysToExpiry !== null && l.daysToExpiry < 0).length;
@@ -36,14 +38,15 @@ export function SoftwareDashboard({ licenses }: { licenses: SamLicenseRow[] }) {
     }
     const typeData = Array.from(byType.entries()).map(([name, value]) => ({ name, value }));
 
-    return { totalSpend, expiring90, expired, publisherData, typeData };
-  }, [licenses]);
+    const publisherCount = new Set(licenses.map((l) => l.publisher?.trim() || "ไม่ระบุ")).size;
+    return { totalSpend, expiring90, expired, publisherData, typeData, publisherCount };
+  }, [allLicenses]);
 
   const cards = [
     { label: "ค่าใช้จ่ายรวม", value: BAHT(stats.totalSpend), icon: Wallet, accent: "text-primary" },
     { label: "ใกล้หมดอายุ (90 วัน)", value: `${stats.expiring90.length}`, icon: CalendarClock, accent: stats.expiring90.length > 0 ? "text-amber-400" : "text-foreground" },
     { label: "หมดอายุแล้ว", value: `${stats.expired}`, icon: PackageX, accent: stats.expired > 0 ? "text-destructive" : "text-foreground" },
-    { label: "จำนวนผู้ผลิต", value: `${new Set(licenses.map((l) => l.publisher?.trim() || "ไม่ระบุ")).size}`, icon: Building2, accent: "text-foreground" },
+    { label: "จำนวนผู้ผลิต", value: `${stats.publisherCount}`, icon: Building2, accent: "text-foreground" },
   ];
 
   return (

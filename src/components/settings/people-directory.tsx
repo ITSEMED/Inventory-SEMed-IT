@@ -42,6 +42,8 @@ export type Person = {
   userRole?: UserRole;
   firstName?: string | null;
   lastName?: string | null;
+  nickname?: string | null;
+  m365Plan?: string | null;   // null | "basic" | "standard"
 };
 
 type HistoryItem = { action: string; item: string; date: string };
@@ -354,7 +356,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
   // edit form
   const [f, setF] = useState({
     firstName: m.firstName ?? "", lastName: m.lastName ?? "", name: m.name, role: m.role,
-    code: m.employeeCode ?? "",
+    code: m.employeeCode ?? "", nickname: m.nickname ?? "", m365Plan: m.m365Plan ?? "",
     email: m.email, phone: m.phone, departmentId: m.departmentId ? String(m.departmentId) : "",
     userRole: (m.userRole ?? "staff") as UserRole,
   });
@@ -379,7 +381,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
     setSaving(true);
     startTx(async () => {
       const r = kind === "employee"
-        ? await updateEmployee({ id: m.id, fullName: f.name.trim(), employeeCode: f.code.trim() || null, email: f.email || null, phone: f.phone || null, jobTitle: f.role || null, departmentId: f.departmentId ? Number(f.departmentId) : null })
+        ? await updateEmployee({ id: m.id, fullName: f.name.trim(), employeeCode: f.code.trim() || null, email: f.email || null, phone: f.phone || null, jobTitle: f.role || null, departmentId: f.departmentId ? Number(f.departmentId) : null, nickname: f.nickname.trim() || null, m365Plan: f.m365Plan || null })
         : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, phone: f.phone || undefined, role: f.userRole, employeeCode: f.code });
       setSaving(false);
       if (r.ok) { toast.success("บันทึกแล้ว"); onSaved(); } else toast.error(r.error ?? "ผิดพลาด");
@@ -546,7 +548,10 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
             <h4 style={{ margin: "0 0 18px", fontSize: 15, fontWeight: 700, color: "#eef3ff" }}>แก้ไขข้อมูล</h4>
             <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
               {kind === "employee" ? (
-                <div><label style={LBL}>ชื่อ-สกุล</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} style={FIELD} /></div>
+                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 12 }}>
+                  <div><label style={LBL}>ชื่อ-สกุล</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} style={FIELD} /></div>
+                  <div><label style={LBL}>ชื่อเล่น</label><input value={f.nickname} onChange={(e) => setF({ ...f, nickname: e.target.value })} placeholder="เช่น นัท" style={FIELD} /></div>
+                </div>
               ) : (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                   <div><label style={LBL}>ชื่อจริง</label><input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} style={FIELD} /></div>
@@ -568,6 +573,14 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                     <div><label style={LBL}>อีเมล</label><input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={FIELD} /></div>
                     <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
+                  </div>
+                  <div><label style={LBL}>Microsoft 365 License</label>
+                    <select value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })} style={FIELD}>
+                      <option value="">— ไม่ได้ใช้ —</option>
+                      <option value="basic">Microsoft 365 Basic</option>
+                      <option value="standard">Microsoft 365 Standard</option>
+                    </select>
+                    <p style={{ margin: "4px 0 0", fontSize: 11, color: "#5f6f92" }}>ตั้งค่าแล้วจะไปนับ seat ในหน้า Software License อัตโนมัติ</p>
                   </div>
                 </>
               ) : (
@@ -663,7 +676,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
 function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | "user"; departments: Dept[]; onClose: () => void; onDone: () => void }) {
   const [, startTx] = useTransition();
   const [saving, setSaving] = useState(false);
-  const [f, setF] = useState({ name: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", role: "staff" as UserRole });
+  const [f, setF] = useState({ name: "", nickname: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", role: "staff" as UserRole });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -682,7 +695,7 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
     setSaving(true);
     startTx(async () => {
       const r = kind === "employee"
-        ? await createEmployee({ fullName: f.name.trim(), employeeCode: f.code || null, email: f.email || null, phone: f.phone || null, jobTitle: f.jobTitle || null, departmentId: f.departmentId ? Number(f.departmentId) : null })
+        ? await createEmployee({ fullName: f.name.trim(), employeeCode: f.code || null, email: f.email || null, phone: f.phone || null, jobTitle: f.jobTitle || null, departmentId: f.departmentId ? Number(f.departmentId) : null, nickname: f.nickname.trim() || null })
         : await createUser({ email: f.email.trim(), password: f.password, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.jobTitle || undefined, phone: f.phone || undefined, role: f.role });
       if (r.ok) {
         // อัปโหลดรูปที่แนบมา (ถ้ามี) ทันทีหลังสร้าง
@@ -724,7 +737,10 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
         <div style={{ display: "flex", flexDirection: "column", gap: 13 }}>
           {kind === "employee" ? (
             <>
-              <div><label style={LBL}>ชื่อ-สกุล *</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} style={FIELD} placeholder="เช่น รัชชานนท์ เสือสิงห์" /></div>
+              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 12 }}>
+                <div><label style={LBL}>ชื่อ-สกุล *</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} style={FIELD} placeholder="เช่น รัชชานนท์ เสือสิงห์" /></div>
+                <div><label style={LBL}>ชื่อเล่น</label><input value={f.nickname} onChange={(e) => setF({ ...f, nickname: e.target.value })} style={FIELD} placeholder="นัท" /></div>
+              </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 <div><label style={LBL}>รหัสพนักงาน</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} style={FIELD} /></div>
                 <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>

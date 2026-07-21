@@ -24,8 +24,8 @@ type AppUser = {
   assets: { tag: string; type: string; model: string; serial: string }[];
 };
 export type EmpCard = {
-  id: number; empId: string; name: string; code: string | null; email: string | null; phone: string | null;
-  jobTitle: string | null; departmentId: number | null; departmentName: string | null;
+  id: number; empId: string; name: string; nickname: string | null; code: string | null; email: string | null; phone: string | null;
+  jobTitle: string | null; m365Plan: string | null; departmentId: number | null; departmentName: string | null;
   photoUrl: string | null; isActive: boolean; assetCount: number; issueCount: number;
   assets: { tag: string; type: string; model: string; serial: string }[];
 };
@@ -57,12 +57,12 @@ function userToPerson(u: AppUser): Person {
 }
 function empToPerson(e: EmpCard): Person {
   return {
-    id: e.id, code: e.empId, employeeCode: e.code, name: e.name,
-    subtitle: [e.jobTitle, e.departmentName].filter(Boolean).join(" · "),
+    id: e.id, code: e.empId, employeeCode: e.code, name: e.name, nickname: e.nickname,
+    subtitle: [e.nickname ? `(${e.nickname})` : null, e.jobTitle, e.departmentName].filter(Boolean).join(" · "),
     role: e.jobTitle ?? "", dept: e.departmentName ?? "", departmentId: e.departmentId,
     email: e.email ?? "", phone: e.phone ?? "", permLabel: "พนักงาน", isAdmin: false, isActive: e.isActive,
     deviceCount: e.assetCount, disbursed: e.issueCount, photoUrl: e.photoUrl, assets: e.assets,
-    firstName: null, lastName: null,
+    firstName: null, lastName: null, m365Plan: e.m365Plan,
   };
 }
 

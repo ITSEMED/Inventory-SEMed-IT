@@ -7,11 +7,14 @@ import { cn, formatDate } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Search, Trash2, Phone, Building2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Search, Trash2, Phone, Building2, Ban, RotateCcw, Users, Monitor } from "lucide-react";
 import { SoftwareDashboard } from "./software-dashboard";
 import { SoftwareFormDialog, type SoftwareFormInit } from "./software-form-dialog";
 import { LicenseKeysDialog, type KeyLite } from "./license-keys-dialog";
-import { deleteSoftware } from "@/lib/actions/software";
+import { deleteSoftware, setSoftwareCancelled } from "@/lib/actions/software";
+
+export type SeatConsumer = { kind: "employee" | "computer"; label: string; sub: string | null };
 
 export interface SamLicenseRow {
   id: number;
@@ -28,15 +31,26 @@ export interface SamLicenseRow {
   expiryDate: string | null;
   purchaseDate: string | null;
   purchasePrice: number | null;
+  pricePerSeat: number | null;
+  seatSource: string | null;
+  cancelledAt: string | null;
   notes: string | null;
   departmentId: number | null;
   department: { id: number; name: string } | null;
   usedSeats: number;
   daysToExpiry: number | null;
+  daysSincePurchase: number | null;
+  seatConsumers: SeatConsumer[];
   keys: KeyLite[];
 }
 
 type Computer = { id: number; assetId: string; deviceName: string | null };
+
+const SEAT_SOURCE_LABEL: Record<string, string> = {
+  edr: "นับจากเครื่องที่ติดตั้ง EDR",
+  m365_basic: "นับจากพนักงานที่ใช้ M365 Basic",
+  m365_standard: "นับจากพนักงานที่ใช้ M365 Standard",
+};
 
 function toFormInit(r: SamLicenseRow): SoftwareFormInit {
   return {
@@ -44,18 +58,21 @@ function toFormInit(r: SamLicenseRow): SoftwareFormInit {
     licenseType: r.licenseType, licenseKey: r.licenseKey, totalSeats: r.totalSeats,
     vendorName: r.vendorName, vendorContact: r.vendorContact, departmentId: r.departmentId,
     purchaseDate: r.purchaseDate, expiryDate: r.expiryDate, purchasePrice: r.purchasePrice,
+    pricePerSeat: r.pricePerSeat, seatSource: r.seatSource,
     notes: r.notes, logoUrl: r.logoUrl,
   };
 }
+
+const money = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
 
 function DeleteSoftwareButton({ id, name }: { id: number; name: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
     <Button
-      variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending}
+      variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending} title="ลบ (ถังขยะ)"
       onClick={() => {
-        if (!confirm(`ลบซอฟต์แวร์ "${name ?? ""}" ?`)) return;
+        if (!confirm(`ลบซอฟต์แวร์ "${name ?? ""}" ? (กู้คืนได้จากถังขยะ)`)) return;
         start(async () => {
           const r = await deleteSoftware(id);
           if (r.ok) { toast.success("ลบแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
@@ -67,122 +84,117 @@ function DeleteSoftwareButton({ id, name }: { id: number; name: string | null })
   );
 }
 
-type FilterMode = "all" | "expiring" | "over";
-
-function SeatBar({ used, total }: { used: number; total: number | null }) {
-  if (!total) {
-    return <span className="text-xs text-muted-foreground">{used} / —</span>;
-  }
-  const pct = Math.min((used / total) * 100, 100);
-  const barColor =
-    used >= total
-      ? "bg-destructive"
-      : pct >= 80
-      ? "bg-amber-500"
-      : "bg-emerald-500";
-
+function CancelSoftwareButton({ id, cancelled }: { id: number; cancelled: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
   return (
-    <div className="flex flex-col gap-1 min-w-[100px]">
-      <span className="text-xs tabular-nums text-foreground">
-        {used} / {total}
-      </span>
-      <div className="h-1.5 rounded-full bg-muted">
-        <div
-          className={cn("h-1.5 rounded-full transition-all", barColor)}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    </div>
+    <Button
+      variant="ghost" size="sm" className={cn("gap-1 text-xs", cancelled ? "text-emerald-500" : "text-muted-foreground hover:text-amber-500")}
+      disabled={pending} title={cancelled ? "เปิดใช้งานอีกครั้ง" : "ยกเลิกการใช้งาน"}
+      onClick={() => start(async () => {
+        const r = await setSoftwareCancelled(id, !cancelled);
+        if (r.ok) { toast.success(cancelled ? "เปิดใช้งานแล้ว" : "ยกเลิกการใช้งานแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+      })}
+    >
+      {cancelled ? <RotateCcw className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
+    </Button>
   );
 }
 
-function ExpiryBadge({ days }: { days: number | null }) {
+type FilterMode = "all" | "expiring" | "over" | "cancelled";
+
+function SeatBar({ used, total, clickable, onClick }: { used: number; total: number | null; clickable?: boolean; onClick?: () => void }) {
+  const inner = (
+    <>
+      <span className="text-xs tabular-nums text-foreground">{used} / {total ?? "—"}</span>
+      {total ? (
+        <div className="h-1.5 rounded-full bg-muted">
+          <div
+            className={cn("h-1.5 rounded-full transition-all", used >= total ? "bg-destructive" : (used / total) * 100 >= 80 ? "bg-amber-500" : "bg-emerald-500")}
+            style={{ width: `${Math.min((used / total) * 100, 100)}%` }}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+  if (clickable && onClick) {
+    return (
+      <button onClick={onClick} className="flex min-w-[100px] flex-col gap-1 rounded-md text-left transition-colors hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" title="คลิกดูรายชื่อที่ใช้ seat">
+        {inner}
+        <span className="text-2xs text-primary underline-offset-2 group-hover:underline">ดูรายชื่อ →</span>
+      </button>
+    );
+  }
+  return <div className="flex min-w-[100px] flex-col gap-1">{inner}</div>;
+}
+
+/** นับถอยหลังวันหมดอายุ — โชว์ "เหลือ X วัน" เสมอ */
+function ExpiryCountdown({ days }: { days: number | null }) {
   if (days === null) return <span className="text-muted-foreground text-xs">—</span>;
-  if (days < 0)
-    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-xs">หมดอายุแล้ว</Badge>;
-  if (days <= 30)
-    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-xs">{days} วัน</Badge>;
-  if (days <= 60)
-    return <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30 text-xs">{days} วัน</Badge>;
-  return <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-xs">ปกติ</Badge>;
+  if (days < 0) return <Badge className="border-destructive/30 bg-destructive/15 text-destructive text-xs">หมดอายุแล้ว {Math.abs(days)} วัน</Badge>;
+  const cls = days <= 30 ? "border-destructive/30 bg-destructive/15 text-destructive"
+    : days <= 60 ? "border-amber-500/30 bg-amber-500/15 text-amber-400"
+      : days <= 90 ? "border-sky-500/30 bg-sky-500/15 text-sky-400"
+        : "border-emerald-500/30 bg-emerald-500/15 text-emerald-400";
+  return <Badge className={cn("text-xs", cls)}>เหลือ {days} วัน</Badge>;
 }
 
-function StatusBadge({ days }: { days: number | null }) {
-  if (days === null)
-    return <Badge className="bg-primary/15 text-primary border-primary/30 text-xs">Active</Badge>;
-  if (days < 0)
-    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-xs">Expired</Badge>;
-  if (days <= 30)
-    return <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-xs">Expiring Soon</Badge>;
-  if (days <= 60)
-    return <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30 text-xs">Expiring Soon</Badge>;
-  return <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-xs">Active</Badge>;
+function StatusBadge({ days, cancelled }: { days: number | null; cancelled: boolean }) {
+  if (cancelled) return <Badge className="border-border bg-muted text-muted-foreground text-xs">ยกเลิกแล้ว</Badge>;
+  if (days === null) return <Badge className="border-primary/30 bg-primary/15 text-primary text-xs">Active</Badge>;
+  if (days < 0) return <Badge className="border-destructive/30 bg-destructive/15 text-destructive text-xs">Expired</Badge>;
+  if (days <= 60) return <Badge className="border-amber-500/30 bg-amber-500/15 text-amber-400 text-xs">Expiring Soon</Badge>;
+  return <Badge className="border-emerald-500/30 bg-emerald-500/15 text-emerald-400 text-xs">Active</Badge>;
 }
 
-export function SamTable({ licenses, departments, computers }: { licenses: SamLicenseRow[]; departments: { id: number; name: string }[]; computers: Computer[] }) {
+/** "ใช้งานมา X วัน" นับจากวันซื้อครั้งแรก */
+function daysSinceLabel(days: number | null): string | null {
+  if (days == null) return null;
+  if (days < 365) return `ใช้งานมา ${days} วัน`;
+  const y = Math.floor(days / 365);
+  const rem = days % 365;
+  return `ใช้งานมา ${days} วัน (≈ ${y} ปี${rem ? ` ${rem} วัน` : ""})`;
+}
+
+export function SamTable({ licenses, departments, computers, licenseTypes }: { licenses: SamLicenseRow[]; departments: { id: number; name: string }[]; computers: Computer[]; licenseTypes: string[] }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
+  const [drill, setDrill] = useState<SamLicenseRow | null>(null);
 
   const filtered = useMemo(() => {
     let rows = licenses;
     if (search.trim()) {
       const q = search.toLowerCase();
-      rows = rows.filter(
-        (l) =>
-          l.softwareName?.toLowerCase().includes(q) ||
-          l.publisher?.toLowerCase().includes(q) ||
-          l.licenseType?.toLowerCase().includes(q)
-      );
+      rows = rows.filter((l) => l.softwareName?.toLowerCase().includes(q) || l.publisher?.toLowerCase().includes(q) || l.licenseType?.toLowerCase().includes(q));
     }
-    if (filter === "expiring") {
-      rows = rows.filter(
-        (l) => l.daysToExpiry !== null && l.daysToExpiry <= 60
-      );
-    } else if (filter === "over") {
-      rows = rows.filter(
-        (l) => l.totalSeats !== null && l.usedSeats > l.totalSeats
-      );
-    }
+    if (filter === "cancelled") rows = rows.filter((l) => l.cancelledAt != null);
+    else if (filter === "expiring") rows = rows.filter((l) => l.cancelledAt == null && l.daysToExpiry !== null && l.daysToExpiry <= 60);
+    else if (filter === "over") rows = rows.filter((l) => l.cancelledAt == null && l.totalSeats !== null && l.usedSeats > l.totalSeats);
     return rows;
   }, [licenses, search, filter]);
 
   return (
     <div className="flex flex-col gap-6 p-6">
-      {/* Header + Add */}
       <div className="flex items-center justify-between">
         <h2 className="font-manrope text-base font-semibold">แดชบอร์ดค่าใช้จ่ายซอฟต์แวร์</h2>
-        <SoftwareFormDialog departments={departments} />
+        <SoftwareFormDialog departments={departments} licenseTypes={licenseTypes} />
       </div>
 
-      {/* Expense dashboard */}
       <SoftwareDashboard licenses={licenses} />
 
       {/* Controls */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            placeholder="ค้นหาซอฟต์แวร์..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-9 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
-          />
+          <input type="text" placeholder="ค้นหาซอฟต์แวร์..." value={search} onChange={(e) => setSearch(e.target.value)}
+            className="h-9 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
         </div>
-
         <div className="flex gap-1.5">
-          {(["all", "expiring", "over"] as FilterMode[]).map((mode) => (
-            <button
-              key={mode}
-              onClick={() => setFilter(mode)}
-              className={cn(
-                "rounded-xl border px-3 py-1.5 text-xs font-medium transition-all",
-                filter === mode
-                  ? "border-primary/40 bg-primary/10 text-primary"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {mode === "all" ? "ทั้งหมด" : mode === "expiring" ? "ใกล้หมดอายุ" : "เกินโควต้า"}
+          {(["all", "expiring", "over", "cancelled"] as FilterMode[]).map((mode) => (
+            <button key={mode} onClick={() => setFilter(mode)}
+              className={cn("rounded-xl border px-3 py-1.5 text-xs font-medium transition-all",
+                filter === mode ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+              {mode === "all" ? "ทั้งหมด" : mode === "expiring" ? "ใกล้หมดอายุ" : mode === "over" ? "เกินโควต้า" : "ยกเลิกแล้ว"}
             </button>
           ))}
         </div>
@@ -193,109 +205,105 @@ export function SamTable({ licenses, departments, computers }: { licenses: SamLi
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border">
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Software
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Publisher
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Vendor
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Type
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Seats
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  ราคา
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  วันหมดอายุ
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  สถานะ
-                </th>
-                <th className="px-4 py-3" />
+              <tr className="border-b border-border [&>th]:px-4 [&>th]:py-3 [&>th]:text-left [&>th]:text-xs [&>th]:font-semibold [&>th]:uppercase [&>th]:tracking-wider [&>th]:text-muted-foreground">
+                <th>Software</th><th>Publisher</th><th>Vendor</th><th>Type</th><th>Seats</th><th>ราคา</th><th>วันหมดอายุ</th><th>สถานะ</th><th className="!px-4" />
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">
-                    ไม่พบข้อมูล
-                  </td>
-                </tr>
+                <tr><td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">ไม่พบข้อมูล</td></tr>
               ) : (
-                filtered.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="border-b border-border/50 transition-colors hover:bg-foreground/[0.02]"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
-                          {row.logoUrl
-                            // eslint-disable-next-line @next/next/no-img-element
-                            ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
-                            : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
+                filtered.map((row) => {
+                  const cancelled = row.cancelledAt != null;
+                  const perSeat = row.pricePerSeat ?? (row.purchasePrice != null && row.totalSeats ? row.purchasePrice / row.totalSeats : null);
+                  const sinceLbl = daysSinceLabel(row.daysSincePurchase);
+                  return (
+                    <tr key={row.id} className={cn("border-b border-border/50 transition-colors hover:bg-foreground/[0.02]", cancelled && "opacity-55")}>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                            {row.logoUrl
+                              // eslint-disable-next-line @next/next/no-img-element
+                              ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
+                              : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
+                          </div>
+                          <div>
+                            <div className="font-medium text-foreground">{row.softwareName ?? "—"}</div>
+                            {row.version && <div className="text-xs text-muted-foreground">v{row.version}</div>}
+                            {sinceLbl && <div className="text-2xs text-muted-foreground/70">{sinceLbl}</div>}
+                          </div>
                         </div>
-                        <div>
-                          <div className="font-medium text-foreground">{row.softwareName ?? "—"}</div>
-                          {row.version && <div className="text-xs text-muted-foreground">v{row.version}</div>}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{row.publisher ?? "—"}</td>
+                      <td className="px-4 py-3">
+                        {row.vendorName ? (
+                          <div>
+                            <div className="flex items-center gap-1 text-xs text-foreground"><Building2 className="h-3 w-3 text-muted-foreground" />{row.vendorName}</div>
+                            {row.vendorContact && <div className="flex items-center gap-1 text-xs text-muted-foreground"><Phone className="h-2.5 w-2.5" />{row.vendorContact}</div>}
+                          </div>
+                        ) : <span className="text-muted-foreground">—</span>}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{row.licenseType ?? "—"}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col gap-1">
+                          <SeatBar used={row.usedSeats} total={row.totalSeats} clickable={!!row.seatSource} onClick={() => setDrill(row)} />
+                          {row.totalSeats !== null && row.usedSeats > row.totalSeats && <span className="text-xs font-semibold text-destructive">เกินโควต้า</span>}
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {row.publisher ?? "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      {row.vendorName ? (
-                        <div>
-                          <div className="flex items-center gap-1 text-xs text-foreground"><Building2 className="h-3 w-3 text-muted-foreground" />{row.vendorName}</div>
-                          {row.vendorContact && <div className="flex items-center gap-1 text-xs text-muted-foreground"><Phone className="h-2.5 w-2.5" />{row.vendorContact}</div>}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums text-muted-foreground">
+                        {row.purchasePrice != null ? money(row.purchasePrice) : "—"}
+                        {perSeat != null && <div className="text-2xs text-muted-foreground/70">{money(perSeat)}/seat</div>}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col gap-1">
+                          <span className="text-muted-foreground">{formatDate(row.expiryDate)}</span>
+                          <ExpiryCountdown days={row.daysToExpiry} />
                         </div>
-                      ) : <span className="text-muted-foreground">—</span>}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {row.licenseType ?? "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col gap-1">
-                        <SeatBar used={row.usedSeats} total={row.totalSeats} />
-                        {row.totalSeats !== null && row.usedSeats > row.totalSeats && (
-                          <span className="text-xs font-semibold text-destructive">เกินโควต้า</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 tabular-nums text-muted-foreground">
-                      {row.purchasePrice != null ? `฿${row.purchasePrice.toLocaleString("th-TH", { maximumFractionDigits: 0 })}` : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col gap-1">
-                        <span className="text-muted-foreground">{formatDate(row.expiryDate)}</span>
-                        <ExpiryBadge days={row.daysToExpiry} />
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge days={row.daysToExpiry} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <LicenseKeysDialog licenseId={row.id} softwareName={row.softwareName} keys={row.keys} computers={computers} />
-                        <SoftwareFormDialog init={toFormInit(row)} departments={departments} trigger="edit" />
-                        <DeleteSoftwareButton id={row.id} name={row.softwareName} />
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="px-4 py-3"><StatusBadge days={row.daysToExpiry} cancelled={cancelled} /></td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          <LicenseKeysDialog licenseId={row.id} softwareName={row.softwareName} keys={row.keys} computers={computers} />
+                          <SoftwareFormDialog init={toFormInit(row)} departments={departments} licenseTypes={licenseTypes} trigger="edit" />
+                          <CancelSoftwareButton id={row.id} cancelled={cancelled} />
+                          <DeleteSoftwareButton id={row.id} name={row.softwareName} />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </Card>
+
+      {/* Drill-down: รายชื่อผู้ใช้ seat */}
+      <Dialog open={!!drill} onOpenChange={(o) => !o && setDrill(null)}>
+        <DialogContent className="max-h-[80vh] max-w-md overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              {drill?.seatConsumers[0]?.kind === "computer" ? <Monitor className="h-4 w-4 text-primary" /> : <Users className="h-4 w-4 text-primary" />}
+              {drill?.softwareName} · ใช้ {drill?.usedSeats}/{drill?.totalSeats ?? "—"} seat
+            </DialogTitle>
+          </DialogHeader>
+          {drill && (
+            <div className="space-y-1">
+              <p className="mb-1.5 text-xs text-muted-foreground">{drill.seatSource ? SEAT_SOURCE_LABEL[drill.seatSource] : ""}</p>
+              {drill.seatConsumers.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">ยังไม่มีใครใช้ seat นี้</p>
+              ) : (
+                drill.seatConsumers.map((c, i) => (
+                  <div key={i} className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 text-sm">
+                    <span className="text-foreground">{c.label}</span>
+                    {c.sub && <span className="text-xs text-muted-foreground">{c.sub}</span>}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
