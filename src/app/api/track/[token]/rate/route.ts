@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 
 export const runtime = "nodejs";
 
@@ -10,9 +11,10 @@ interface RateBody {
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: Promise<{ requestNo: string }> }
+  { params }: { params: Promise<{ token: string }> }
 ) {
-  const { requestNo } = await params;
+  const { token } = await params;
+  const normalized = normalizeTrackToken(token);
 
   let body: RateBody;
   try {
@@ -26,9 +28,14 @@ export async function POST(
     return NextResponse.json({ success: false, error: "คะแนนไม่ถูกต้อง (ต้องเป็น 1-5)" }, { status: 400 });
   }
 
+  // รหัสไม่ครบ 8 ตัว = เป็นไปไม่ได้ที่จะมีคำร้อง ตอบ 404 โดยไม่ต้องแตะ DB
+  if (normalized.length !== TRACK_TOKEN_LENGTH) {
+    return NextResponse.json({ success: false, error: "ไม่พบคำร้องนี้" }, { status: 404 });
+  }
+
   try {
     const existing = await prisma.repairRequest.findUnique({
-      where: { requestNo },
+      where: { trackToken: normalized },
       include: { convertedTicket: true },
     });
 
@@ -54,7 +61,7 @@ export async function POST(
     }
 
     await prisma.repairRequest.update({
-      where: { requestNo },
+      where: { id: existing.id },
       data: {
         rating,
         ratingComment: body.comment?.trim() || null,

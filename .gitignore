@@ -35,7 +35,18 @@ yarn-error.log*
 next-env.d.ts
 
 # prisma
-prisma/migrations/
+# NB: prisma/migrations/ ต้องอยู่ใน git — เคย ignore ไว้ ทำให้ migrate deploy บน Vercel
+# เป็น no-op มาตลอด และประวัติ schema มีอยู่แค่บนเครื่อง dev เครื่องเดียว
+# ⚠️ แต่ ณ ตอนนี้ baseline (0000_init) ที่ commit ไว้ "ยังไม่สมบูรณ์" — เทียบกับ
+# prisma/schema.prisma ปัจจุบันแล้ว migration ที่มีอยู่ 4 ตัว ยังไม่สร้างตาราง
+# app_settings, ticket_fields, budget_categories, budget_lines, budget_plans,
+# budget_projects, expenses และยังขาดคอลัมน์ใน repair_requests
+# (reporter_surname, extra_data, attachments, assigned_to_email, resolution_note,
+# closed_at) รวมถึงขาดค่า enum RequestStatus.on_hold
+# ผลคือถ้าเอา migration ชุดนี้ไปสร้าง DB ใหม่ (fresh deploy) แอปจะ 500
+# ทันทีที่หน้า public เรียก getAppSettings เพราะตาราง app_settings ไม่มีอยู่จริง
+# ห้ามเชื่อว่า migration history นี้ "กู้ระบบได้ครบ" — ต้อง generate baseline
+# ใหม่ให้ตรงกับ schema.prisma ปัจจุบันก่อน (งานที่ยังค้างอยู่ ยังไม่ได้ทำ)
 prisma/_snapshots/
 
 # excel source file (too large for git)

@@ -14,15 +14,28 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { cn, formatDate } from "@/lib/utils";
 import { updateRequestStatus, setRequestPriority, assignRequest, setRequestResolution, convertRequestToTicket, deleteRequest, reopenRequest } from "@/lib/actions/repair-requests";
 import { searchAssetsAny } from "@/lib/actions/lookups";
-import { Settings2, Trash2, Wrench, Search, RotateCcw, Phone, MapPin, CalendarDays, Building2 } from "lucide-react";
+import { Settings2, Trash2, Wrench, Search, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check } from "lucide-react";
 import type { RequestPriority } from "@prisma/client";
 import { PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, type Row, type Staff } from "./shared";
+import { formatTrackToken } from "@/lib/track-token";
 
 export function RequestDetailDialog({ request, staff, onClose }: { request: Row; staff: Staff[]; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [note, setNote] = useState(request.resolutionNote ?? "");
   const [confirmDel, setConfirmDel] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  // ลิงก์ติดตามสำหรับส่งให้ผู้แจ้งทางไลน์เวลาทำรหัสหาย
+  // ใช้ window.location.origin แทน env เพื่อให้ถูกต้องทั้ง localhost และ production
+  async function copyTrackLink() {
+    if (!request.trackToken) return;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/track/${request.trackToken}`);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 1500);
+    } catch { /* ignore */ }
+  }
   // convert
   const [q, setQ] = useState("");
   const [results, setResults] = useState<{ id: number; assetId: string; label: string }[]>([]);
@@ -88,6 +101,16 @@ export function RequestDetailDialog({ request, staff, onClose }: { request: Row;
               {request.incidentDate && <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="เริ่มมีปัญหา" value={formatDate(request.incidentDate)} />}
               <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="ครบกำหนด SLA" value={fmtDue(request.dueDate)} />
             </div>
+            {request.trackToken && (
+              <div className="mt-2 flex items-center gap-2 border-t border-border/70 pt-2">
+                <span className="text-xs text-muted-foreground">รหัสติดตามของผู้แจ้ง</span>
+                <span className="font-mono text-xs font-semibold tracking-widest text-primary">{formatTrackToken(request.trackToken)}</span>
+                <Button variant="outline" size="sm" className="ml-auto h-7" onClick={copyTrackLink}>
+                  {linkCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
+                  {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
+                </Button>
+              </div>
+            )}
             <p className="mt-2.5 whitespace-pre-wrap border-t border-border/70 pt-2.5 text-sm text-foreground">{request.description || "—"}</p>
             {extras.length > 0 && (
               <div className="mt-2 space-y-0.5 border-t border-border/70 pt-2 text-xs">

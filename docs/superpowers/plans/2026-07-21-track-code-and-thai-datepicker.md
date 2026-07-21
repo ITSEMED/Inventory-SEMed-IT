@@ -180,10 +180,11 @@ test("normalize: input ที่ไม่ครบคืนสั้นกว่
   assert.equal(normalizeTrackToken(""), "");
 });
 
-test("normalize: เลขคำร้องแบบเก่าไม่เหลือ 8 ตัวที่ถูกต้อง", () => {
-  // RQ-20260721-0042 → R ไม่อยู่ในชุด, Q อยู่ → ผลลัพธ์ต้องไม่ใช่ token ที่ใช้ได้
-  const out = normalizeTrackToken("RQ-20260721-0042");
-  assert.notEqual(out, "RQ202607");
+test("normalize: เลขคำร้องแบบเก่าถูกตัดเหลือ 8 ตัวแรกที่อยู่ในชุดอักษร", () => {
+  // R และ Q อยู่ในชุด Crockford ทั้งคู่ → RQ-20260721-0042 กลายเป็น RQ202607
+  // คือได้ค่าที่ "หน้าตาเหมือน token" แต่จะไม่ตรงกับ trackToken จริงของใครใน DB
+  // ความปลอดภัยจึงมาจากการที่ค่านี้ไม่ match ตอน query ไม่ใช่จากการ normalize ไม่ผ่าน
+  assert.equal(normalizeTrackToken("RQ-20260721-0042"), "RQ202607");
 });
 
 test("normalize: token ที่ generate มาแล้ว normalize ซ้ำต้องได้ค่าเดิม", () => {

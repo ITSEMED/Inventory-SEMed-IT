@@ -2,7 +2,7 @@ import type { RepairStatus } from "@prisma/client";
 
 export type Extra = Record<string, { label: string; value: unknown }>;
 export type Row = {
-  id: number; requestNo: string; reporterName: string; reporterPhone: string | null; departmentName: string | null;
+  id: number; requestNo: string; trackToken: string | null; reporterName: string; reporterPhone: string | null; departmentName: string | null;
   location: string; problemTypes: string[]; description: string; priority: string; status: string;
   incidentDate: string | null; createdAt: string; dueDate: string; overdue: boolean; assignedToEmail: string | null; resolutionNote: string | null;
   extraData: Extra | null; attachments: (string | null)[]; convertedTicket: { ticketNo: string; status: RepairStatus } | null;

@@ -53,7 +53,7 @@ export default async function ReportIssuePage() {
             className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-2 text-xs font-medium text-primary backdrop-blur-sm transition-all hover:border-primary/50 hover:bg-primary/[0.12] hover:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.6)]"
           >
             <Search className="h-3.5 w-3.5" />
-            มีเลขคำร้องอยู่แล้ว? ติดตามสถานะที่นี่
+            มีรหัสติดตามอยู่แล้ว? ติดตามสถานะที่นี่
             <ArrowRight className="h-3.5 w-3.5" />
           </a>
         </div>
@@ -73,7 +73,7 @@ export default async function ReportIssuePage() {
             โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Department
           </div>
           <p>{t.form_footer}</p>
-          <a href="/track" className="mt-1 text-primary underline-offset-2 hover:underline">ติดตามสถานะด้วยเลขที่คำร้อง →</a>
+          <a href="/track" className="mt-1 text-primary underline-offset-2 hover:underline">ติดตามสถานะด้วยรหัสติดตาม →</a>
         </div>
       </div>
     </div>

@@ -37,6 +37,7 @@ export default async function RepairRequestsPage() {
     return {
       id: r.id,
       requestNo: r.requestNo,
+      trackToken: r.trackToken,
       reporterName: [r.reporterName, r.reporterSurname].filter(Boolean).join(" "),
       reporterPhone: r.reporterPhone,
       departmentName: r.department?.name ?? null,
