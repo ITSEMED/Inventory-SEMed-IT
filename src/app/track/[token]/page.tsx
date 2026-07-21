@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
-import { Cpu, ShieldCheck, SearchX } from "lucide-react";
+import { Cpu, ShieldCheck, SearchX, ArrowLeft, Search } from "lucide-react";
 import { StatusTracker } from "./status-tracker";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
@@ -58,6 +58,16 @@ export default async function TrackPage({
             <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">{t.track_title}</h1>
             <p className="mt-1 text-xs tracking-wide text-muted-foreground">{t.track_subtitle}</p>
           </div>
+
+          {/* ย้อนกลับไปหน้าค้นหารหัสอื่น — ปิดวงนำทาง form ↔ ค้นหา ↔ สถานะ */}
+          <a
+            href="/track"
+            className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-2 text-xs font-medium text-primary backdrop-blur-sm transition-all hover:border-primary/50 hover:bg-primary/[0.12] hover:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.6)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            ค้นหาด้วยรหัสอื่น
+            <Search className="h-3.5 w-3.5" />
+          </a>
         </div>
 
         {/* Card */}
@@ -79,6 +89,15 @@ export default async function TrackPage({
                 </p>
               </div>
               <p className="break-all font-mono text-xs text-muted-foreground">{token.slice(0, 40)}</p>
+              {/* ไม่ทำทางตัน — เปิดทางกลับไปค้นหาใหม่ หรือแจ้งปัญหาใหม่ */}
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                <a href="/track" className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/15">
+                  <Search className="h-3.5 w-3.5" /> ลองใส่รหัสใหม่
+                </a>
+                <a href="/report-issue" className="inline-flex items-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+                  แจ้งปัญหาใหม่ →
+                </a>
+              </div>
             </div>
           )}
         </div>
@@ -90,6 +109,7 @@ export default async function TrackPage({
             โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Department
           </div>
           <p>{t.track_footer}</p>
+          <a href="/report-issue" className="mt-1 text-primary underline-offset-2 hover:underline">แจ้งปัญหาใหม่ →</a>
         </div>
       </div>
     </div>

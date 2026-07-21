@@ -269,127 +269,46 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
   async function exportPdf() {
     setPdfLoading(true);
     try {
-      const { createThaiPdf, autoTable, THAI_FONT } = await import("@/lib/pdf/thai-pdf");
-      const doc = await createThaiPdf("p");
-      const pageW = doc.internal.pageSize.getWidth();
-      const margin = 14;
-      const contentW = pageW - margin * 2;
-      const INK = [31, 41, 55] as [number, number, number];
-      const MUTED = [107, 114, 128] as [number, number, number];
-      const BRAND = [8, 145, 178] as [number, number, number]; // cyan-600
-
-      // ── หัวรายงาน ──
-      doc.setFillColor(...BRAND);
-      doc.rect(0, 0, pageW, 3, "F");
-      doc.setFont(THAI_FONT, "bold");
-      doc.setFontSize(17);
-      doc.setTextColor(...INK);
-      doc.text("รายงานคำร้องแจ้งปัญหา IT", margin, 18);
-      doc.setFont(THAI_FONT, "normal");
-      doc.setFontSize(10);
-      doc.setTextColor(...MUTED);
-      doc.text("โรงพยาบาลซีเมดลีฟวิ่งแคร์ · แผนกเทคโนโลยีสารสนเทศ", margin, 24);
-      const genAt = new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date());
-      doc.text(`ออกรายงานเมื่อ: ${genAt}`, margin, 29);
-
-      // กล่องสรุปตัวกรอง
-      doc.setDrawColor(226, 232, 240);
-      doc.setFillColor(248, 250, 252);
-      doc.roundedRect(margin, 33, contentW, 9, 1.5, 1.5, "FD");
-      doc.setFontSize(8.5);
-      doc.setTextColor(...MUTED);
-      doc.text(filterSummary(), margin + 3, 38.6, { maxWidth: contentW - 6 });
-
-      // ── ตาราง KPI สรุป ──
-      const kpi: [string, string][] = [
-        ["ทั้งหมด", String(stats.total)],
-        [statusLabel("new"), String(stats.new)],
-        [statusLabel("reviewing"), String(stats.reviewing)],
-        [statusLabel("on_hold"), String(stats.on_hold)],
-        [statusLabel("converted"), String(stats.converted)],
-        [statusLabel("closed"), String(stats.closed)],
-        ["ความเร่งด่วนสูง", String(stats.high)],
-        ["ผู้แจ้ง (คน)", String(stats.reporters)],
-        ["เวลาแก้เฉลี่ย", resolution.avg == null ? "—" : `${resolution.avg.toFixed(1)} วัน`],
+      const { generateReportPdf } = await import("./report-pdf");
+      const kpis = [
+        { label: "ทั้งหมด", value: String(stats.total) },
+        { label: statusLabel("new"), value: String(stats.new) },
+        { label: statusLabel("reviewing"), value: String(stats.reviewing) },
+        { label: statusLabel("on_hold"), value: String(stats.on_hold) },
+        { label: statusLabel("converted"), value: String(stats.converted) },
+        { label: statusLabel("closed"), value: String(stats.closed) },
+        { label: "ความเร่งด่วนสูง", value: String(stats.high) },
+        { label: "ผู้แจ้ง (คน)", value: String(stats.reporters) },
+        { label: "เวลาแก้เฉลี่ย", value: resolution.avg == null ? "—" : `${resolution.avg.toFixed(1)} วัน` },
       ];
-      autoTable(doc, {
-        startY: 46,
-        head: [["สรุปภาพรวม", "จำนวน"]],
-        body: kpi,
-        theme: "grid",
-        styles: { font: THAI_FONT, fontSize: 9, cellPadding: 1.8, textColor: INK, lineColor: [226, 232, 240] },
-        headStyles: { font: THAI_FONT, fontStyle: "bold", fillColor: BRAND, textColor: [255, 255, 255] },
-        columnStyles: { 1: { halign: "right", cellWidth: 30 } },
-        margin: { left: margin, right: margin },
-        tableWidth: contentW / 2,
+      const rows = filtered.map((r) => [
+        r.requestNo,
+        r.reporterName,
+        r.departmentName ?? "-",
+        r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join(", "),
+        priorityLabel(r.priority),
+        statusLabel(r.status),
+        formatDate(r.createdAt),
+      ]);
+      const blob = await generateReportPdf({
+        title: "รายงานคำร้องแจ้งปัญหา IT",
+        org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · แผนกเทคโนโลยีสารสนเทศ",
+        generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
+        filterSummary: filterSummary(),
+        kpis,
+        topReporters: byReporter.slice(0, 10),
+        topDepartments: byDepartment.slice(0, 10),
+        problemTypes: byProblemType,
+        columns: ["เลขที่", "ผู้แจ้ง", "แผนก", "ประเภท", "ด่วน", "สถานะ", "วันที่แจ้ง"],
+        rows,
+        totalCount: filtered.length,
       });
-
-      // ── ตารางสรุปย่อย: Top ผู้แจ้ง / Top แผนก ──
-      const afterKpiY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6;
-      const topReporters = byReporter.slice(0, 10).map((x) => [x.name, String(x.count)]);
-      const topDepts = byDepartment.slice(0, 10).map((x) => [x.name, String(x.count)]);
-      autoTable(doc, {
-        startY: afterKpiY,
-        head: [["ผู้แจ้งบ่อยที่สุด", "ครั้ง"]],
-        body: topReporters.length ? topReporters : [["—", "0"]],
-        theme: "striped",
-        styles: { font: THAI_FONT, fontSize: 8.5, cellPadding: 1.5, textColor: INK },
-        headStyles: { font: THAI_FONT, fontStyle: "bold", fillColor: [241, 245, 249], textColor: INK },
-        columnStyles: { 1: { halign: "right", cellWidth: 18 } },
-        margin: { left: margin },
-        tableWidth: contentW / 2 - 3,
-      });
-      autoTable(doc, {
-        startY: afterKpiY,
-        head: [["แผนกที่แจ้งมากสุด", "ครั้ง"]],
-        body: topDepts.length ? topDepts : [["—", "0"]],
-        theme: "striped",
-        styles: { font: THAI_FONT, fontSize: 8.5, cellPadding: 1.5, textColor: INK },
-        headStyles: { font: THAI_FONT, fontStyle: "bold", fillColor: [241, 245, 249], textColor: INK },
-        columnStyles: { 1: { halign: "right", cellWidth: 18 } },
-        margin: { left: margin + contentW / 2 + 3 },
-        tableWidth: contentW / 2 - 3,
-      });
-
-      // ── ตารางรายการคำร้องทั้งหมด (ตามตัวกรอง) ──
-      const listStartY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
-      doc.setFont(THAI_FONT, "bold");
-      doc.setFontSize(11);
-      doc.setTextColor(...INK);
-      doc.text(`รายการคำร้อง (${filtered.length} รายการ)`, margin, listStartY);
-      autoTable(doc, {
-        startY: listStartY + 2,
-        head: [["เลขที่", "ผู้แจ้ง", "แผนก", "ประเภท", "ด่วน", "สถานะ", "วันที่แจ้ง"]],
-        body: filtered.map((r) => [
-          r.requestNo,
-          r.reporterName,
-          r.departmentName ?? "-",
-          r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join(", "),
-          priorityLabel(r.priority),
-          statusLabel(r.status),
-          formatDate(r.createdAt),
-        ]),
-        theme: "striped",
-        styles: { font: THAI_FONT, fontSize: 8, cellPadding: 1.5, textColor: INK, overflow: "linebreak", lineColor: [237, 242, 247] },
-        headStyles: { font: THAI_FONT, fontStyle: "bold", fillColor: BRAND, textColor: [255, 255, 255] },
-        alternateRowStyles: { fillColor: [248, 250, 252] },
-        columnStyles: {
-          0: { cellWidth: 24 }, 1: { cellWidth: 30 }, 3: { cellWidth: 30 },
-          4: { cellWidth: 14 }, 5: { cellWidth: 24 }, 6: { cellWidth: 22 },
-        },
-        margin: { left: margin, right: margin },
-        didDrawPage: () => {
-          const page = doc.getNumberOfPages();
-          doc.setFont(THAI_FONT, "normal");
-          doc.setFontSize(8);
-          doc.setTextColor(...MUTED);
-          const h = doc.internal.pageSize.getHeight();
-          doc.text(`หน้า ${page}`, pageW - margin, h - 6, { align: "right" });
-          doc.text("รายงานคำร้องแจ้งปัญหา IT · SEMed", margin, h - 6);
-        },
-      });
-
-      doc.save(`repair-requests-${new Date().toISOString().slice(0, 10)}.pdf`);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `repair-requests-${new Date().toISOString().slice(0, 10)}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
     } catch (e) {
       console.error("export PDF failed", e);
       alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);

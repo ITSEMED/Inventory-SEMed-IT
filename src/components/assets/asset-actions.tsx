@@ -64,15 +64,20 @@ export function AssetActions({
 
   const btnSize = compact ? "sm" : "sm";
 
+  // อิง "มีผู้ถือครองจริงไหม" ไม่ใช่ status ล้วน — กันเคสข้อมูล import ที่ spare แต่มี assignedTo
+  // (Business Rule 2: spare/retired/lost ต้องไม่มีเจ้าของ) เพื่อไม่ให้ขึ้น "เบิก" ทั้งที่มีคนใช้อยู่
+  const inStock = status === "spare" && !hasUser; // ว่างจริงในคลัง → เบิกได้
+  const inUse = status === "active" || (status === "spare" && hasUser); // มีคนถือครอง → คืน/โอน
+
   return (
     <>
       <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-        {status === "spare" && (
+        {inStock && (
           <Button variant="primary" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("issue")}>
             <ArrowRightLeft className="h-3.5 w-3.5" /> เบิก
           </Button>
         )}
-        {status === "active" && (
+        {inUse && (
           <>
             <Button variant="outline" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("return")}>
               <Undo2 className="h-3.5 w-3.5" /> คืน
@@ -94,7 +99,7 @@ export function AssetActions({
             </Button>
           </>
         )}
-        {status === "spare" && (
+        {inStock && (
           <Button variant="ghost" size={btnSize} className="gap-1 text-xs text-muted-foreground hover:text-destructive" onClick={() => setOpen("lost")}>
             <AlertTriangle className="h-3.5 w-3.5" /> สูญหาย
           </Button>
@@ -116,8 +121,8 @@ export function AssetActions({
       <Dialog open={open === "issue"} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{status === "active" && hasUser ? "โอนอุปกรณ์ให้ผู้ใช้คนใหม่" : "เบิกอุปกรณ์"}</DialogTitle>
-            <DialogDescription>{status === "active" && hasUser ? "ย้ายผู้ถือครองไปยังพนักงานคนใหม่ทันที (ไม่ต้องคืนเข้าคลังก่อน) — ระบบบันทึกประวัติจากคนเดิม→คนใหม่ให้อัตโนมัติ" : "จ่ายอุปกรณ์ให้พนักงาน/แผนก และบันทึกประวัติการเบิก"}</DialogDescription>
+            <DialogTitle>{hasUser ? "โอนอุปกรณ์ให้ผู้ใช้คนใหม่" : "เบิกอุปกรณ์"}</DialogTitle>
+            <DialogDescription>{hasUser ? "ย้ายผู้ถือครองไปยังพนักงานคนใหม่ทันที (ไม่ต้องคืนเข้าคลังก่อน) — ระบบบันทึกประวัติจากคนเดิม→คนใหม่ให้อัตโนมัติ" : "จ่ายอุปกรณ์ให้พนักงาน/แผนก และบันทึกประวัติการเบิก"}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
             <Field label="ผู้เบิก">
@@ -159,9 +164,9 @@ export function AssetActions({
                 movementDate: date || null,
                 note: note || null,
                 revalidatePaths,
-              }), status === "active" && hasUser ? "โอนอุปกรณ์เรียบร้อย" : "เบิกอุปกรณ์เรียบร้อย")}
+              }), hasUser ? "โอนอุปกรณ์เรียบร้อย" : "เบิกอุปกรณ์เรียบร้อย")}
             >
-              {status === "active" && hasUser ? "ยืนยันโอน" : "ยืนยันเบิก"}
+              {hasUser ? "ยืนยันโอน" : "ยืนยันเบิก"}
             </Button>
           </DialogFooter>
         </DialogContent>

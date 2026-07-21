@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
+import { BackButton } from "@/components/assets/back-button";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { TicketFormClient } from "./ticket-form-client";
 
@@ -17,6 +18,7 @@ export default async function TicketFormSettingsPage() {
   return (
     <div className="flex flex-col">
       <TopBar title="ตั้งค่าฟอร์มแจ้งปัญหา" subtitle="เพิ่ม/ลบ/จัดเรียงหัวข้อที่พนักงานต้องกรอก · Ticket Support" />
+      <div className="px-6 pt-4"><BackButton fallback="/settings?tab=system" label="กลับหน้าตั้งค่า" /></div>
       <div className="flex-1 p-6">
         <TicketFormClient
           publicUrl={publicUrl}
