@@ -260,9 +260,19 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
     if (!ticket) return { ok: false, error: "ไม่พบใบงานซ่อม" };
     const paths = [...ticket.attachments.map((a) => a.filePath), ticket.signaturePath].filter((p): p is string => !!p);
     await prisma.$transaction(async (tx) => {
+      // ต้องเช็คจาก movement repair_out ของ "ใบนี้โดยเฉพาะ" (ไม่ใช่ asset.status)
+      // เพราะเครื่องอาจมีใบซ่อมอื่นเปิดค้างอยู่พร้อมกัน ทำให้ asset.status เป็น "repair"
+      // จากใบอื่น — ต้องเช็คก่อนลบ movement ด้านล่าง ไม่งั้นจะหาไม่เจอเสมอ
+      const sentMachine = await tx.assetMovement.findFirst({
+        where: { assetId: ticket.assetId, documentNo: ticket.ticketNo, movementType: "repair_out" },
+        select: { id: true },
+      });
+      const machineWentToo = ticket.assetComponentId == null || sentMachine !== null;
       await tx.assetMovement.deleteMany({ where: { documentNo: ticket.ticketNo } });
-      const asset = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true } });
-      if (asset?.status === "repair") await tx.asset.update({ where: { id: ticket.assetId }, data: { status: "spare" } });
+      if (machineWentToo) {
+        const asset = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true } });
+        if (asset?.status === "repair") await tx.asset.update({ where: { id: ticket.assetId }, data: { status: "spare" } });
+      }
       await tx.repairTicket.delete({ where: { id: input.id } }); // cascade แถวไฟล์แนบ + set null คำร้องต้นทาง
     });
     await purgeStorage(paths);
@@ -284,8 +294,13 @@ export async function deleteAssetRepairHistory(assetId: number): Promise<ActionR
     const paths = tickets.flatMap((t) => [...t.attachments.map((a) => a.filePath), t.signaturePath].filter((p): p is string => !!p));
     const nos = tickets.map((t) => t.ticketNo);
     await prisma.$transaction(async (tx) => {
-      await tx.assetMovement.deleteMany({ where: { documentNo: { in: nos } } });
+      // ที่นี่ asset.status ใช้ตัดสินใจได้ถูกต้อง (ต่างจาก deleteRepairTicket/cancelRepair)
+      // เพราะฟังก์ชันนี้ลบ "ทุกใบซ่อมของเครื่องนี้" พร้อมกันในทรานแซกชันเดียว —
+      // ใบใดก็ตามที่เคยตั้ง asset.status = "repair" ต้องเป็นใบของ assetId นี้เท่านั้น
+      // (ไม่มีใบของเครื่องอื่นมาปนได้) จึงไม่มีปัญหา "ใบอื่นเป็นคนทำให้เครื่องไป" แบบเคสต่อใบเดียว
+      // อ่านก่อนลบ movement ด้านล่างไว้เผื่ออนาคต แม้ค่านี้ไม่ได้อิง movement ก็ตาม
       const asset = await tx.asset.findUnique({ where: { id: assetId }, select: { status: true } });
+      await tx.assetMovement.deleteMany({ where: { documentNo: { in: nos } } });
       if (asset?.status === "repair") await tx.asset.update({ where: { id: assetId }, data: { status: "spare" } });
       await tx.repairTicket.deleteMany({ where: { assetId } });
     });
