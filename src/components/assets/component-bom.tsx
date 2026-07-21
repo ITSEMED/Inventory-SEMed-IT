@@ -272,6 +272,17 @@ export function ComponentBom({
         <div className="col-span-1 text-xs text-muted-foreground">{formatDate(row.installedDate)}</div>
         <div className={cn("col-span-1 text-xs", !isRemoved && warrantyBadgeClass(row.warrantyEnd))}>
           {row.warrantyEnd ? formatDate(row.warrantyEnd) : "-"}
+          {/* วันที่อย่างเดียวบังคับให้คนอ่านคำนวณในหัวเอง — บอกจำนวนวันไปเลย
+              (ชิ้นที่ถอดออกแล้วไม่ต้องบอก ประกันไม่เกี่ยวแล้ว) */}
+          {!isRemoved && row.warrantyEnd && (() => {
+            const d = daysUntil(row.warrantyEnd);
+            if (d == null) return null;
+            return (
+              <span className="mt-0.5 block text-2xs font-normal opacity-80">
+                {d < 0 ? `หมดแล้ว ${Math.abs(d)} วัน` : d === 0 ? "หมดวันนี้" : `เหลือ ${d} วัน`}
+              </span>
+            );
+          })()}
         </div>
         <div className="col-span-1 text-xs text-muted-foreground">{row.warrantyAdvice ?? "-"}</div>
         <div className="col-span-1 text-xs text-muted-foreground">{row.price != null ? formatCurrency(row.price) : "-"}</div>

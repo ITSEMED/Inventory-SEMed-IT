@@ -162,29 +162,70 @@ export async function resolveScan(text: string): Promise<{ assetId: string | nul
 }
 
 /** ค้นหาทั้งระบบ (topbar) */
+const COMPONENT_LABEL_TH: Record<string, string> = {
+  cpu: "CPU", ram: "RAM", storage: "Storage", gpu: "การ์ดจอ", motherboard: "เมนบอร์ด",
+  psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
+};
+
 export async function searchAll(query: string): Promise<
   { assetId: string; label: string; category: string }[]
 > {
   const q = query.trim();
   if (q.length < 1) return [];
   await requireAuth();
-  const rows = await prisma.asset.findMany({
-    where: {
-      OR: [
-        { assetId: { contains: q, mode: "insensitive" } },
-        { serialNo: { contains: q, mode: "insensitive" } },
-        { deviceName: { contains: q, mode: "insensitive" } },
-        { brand: { contains: q, mode: "insensitive" } },
-        { assignedEmployee: { fullName: { contains: q, mode: "insensitive" } } },
-      ],
-    },
-    include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } },
-    orderBy: { assetId: "asc" },
-    take: 15,
-  });
-  return rows.map((r) => ({
+
+  // ค้นสองทางพร้อมกัน: ตัวเครื่องเอง และชิ้นส่วนที่อยู่ข้างใน
+  // เดิมค้นได้แค่ตัวเครื่อง ทำให้ถามว่า "เครื่องไหนใส่ RTX 3060" หรือหา SN ของ SSD ไม่ได้เลย
+  const [assetRows, componentRows] = await Promise.all([
+    prisma.asset.findMany({
+      where: {
+        OR: [
+          { assetId: { contains: q, mode: "insensitive" } },
+          { serialNo: { contains: q, mode: "insensitive" } },
+          { deviceName: { contains: q, mode: "insensitive" } },
+          { brand: { contains: q, mode: "insensitive" } },
+          { assignedEmployee: { fullName: { contains: q, mode: "insensitive" } } },
+        ],
+      },
+      include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } },
+      orderBy: { assetId: "asc" },
+      take: 15,
+    }),
+    prisma.assetComponent.findMany({
+      where: {
+        status: "active", // ชิ้นที่ถอดออกแล้วไม่ควรโผล่ในผลค้นหาปกติ
+        OR: [
+          { brand: { contains: q, mode: "insensitive" } },
+          { model: { contains: q, mode: "insensitive" } },
+          { serialNo: { contains: q, mode: "insensitive" } },
+          { spec: { contains: q, mode: "insensitive" } },
+        ],
+      },
+      include: {
+        asset: { include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } } },
+      },
+      orderBy: { assetId: "asc" },
+      take: 15,
+    }),
+  ]);
+
+  const out = assetRows.map((r) => ({
     assetId: r.assetId,
     label: [r.deviceName, r.brand, r.assignedEmployee?.fullName].filter(Boolean).join(" · ") || "-",
     category: r.category.nameTh,
   }));
+
+  // ผลจากชิ้นส่วนต้องบอกด้วยว่า "แมตช์เพราะอะไร" ไม่งั้นผู้ใช้จะงงว่าทำไมเครื่องนี้ขึ้นมา
+  const seen = new Set(out.map((o) => o.assetId));
+  for (const c of componentRows) {
+    if (seen.has(c.asset.assetId)) continue; // เครื่องเดียวกันแมตช์ตรงอยู่แล้ว ไม่ต้องซ้ำ
+    seen.add(c.asset.assetId);
+    const part = [COMPONENT_LABEL_TH[c.componentType] ?? c.componentType, c.brand, c.model].filter(Boolean).join(" ");
+    out.push({
+      assetId: c.asset.assetId,
+      label: `${[c.asset.deviceName, c.asset.assignedEmployee?.fullName].filter(Boolean).join(" · ") || "-"} — พบใน ${part}`,
+      category: c.asset.category.nameTh,
+    });
+  }
+  return out.slice(0, 20);
 }

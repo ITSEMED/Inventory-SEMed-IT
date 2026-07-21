@@ -39,13 +39,14 @@ function section(label: string, items: AlertItem[], max = 6): string {
 
 /** สร้าง embed สรุป alert สำหรับ Discord — คืน null ถ้าไม่มีอะไรต้องเตือน */
 export function formatAlertsDigest(a: Alerts): { embeds: unknown[] } | null {
-  const total = a.warranty.length + a.upsBattery.length + a.sim.length + a.software.length + a.lowStock.length;
+  const total = a.warranty.length + a.upsBattery.length + a.sim.length + a.software.length + a.lowStock.length + a.componentWarranty.length;
   if (total === 0 && a.notInspected === 0) return null;
   const body = [
     section("🛡️ ประกันใกล้หมด (90 วัน)", a.warranty),
     section("🔋 UPS เปลี่ยนแบต (30 วัน)", a.upsBattery),
     section("📱 SIM ใกล้หมด (30 วัน)", a.sim),
     section("💿 Software หมดอายุ (90 วัน)", a.software),
+    section("🖥️ ประกันชิ้นส่วนคอมใกล้หมด (90 วัน)", a.componentWarranty),
     section("📦 ของสิ้นเปลืองต่ำกว่าจุดสั่งซื้อ", a.lowStock),
     a.notInspected > 0 ? `**🗓️ ยังไม่ตรวจ PM ปีนี้: ${a.notInspected} เครื่อง**` : "",
   ].filter(Boolean).join("\n\n");

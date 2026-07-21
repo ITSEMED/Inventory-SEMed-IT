@@ -63,7 +63,11 @@ export async function getAlertSummary(): Promise<AlertSummary> {
         ? { key: "stock", label: "ของหมด / ใกล้หมด", tone: "amber", count: a.outOfStock.length + a.lowStock.length, href: "/stock", items: top3([...a.outOfStock, ...a.lowStock]) }
         : null,
       (() => {
-        const soon = [...a.warranty.filter((w) => (w.days ?? 99) <= 30), ...a.sim, ...a.upsBattery, ...a.software.filter((s) => (s.days ?? 99) <= 30)];
+        const soon = [
+          ...a.warranty.filter((w) => (w.days ?? 99) <= 30), ...a.sim, ...a.upsBattery,
+          ...a.software.filter((s) => (s.days ?? 99) <= 30),
+          ...a.componentWarranty.filter((c) => (c.days ?? 99) <= 30), // CPU/GPU/SSD ที่ประกันใกล้หมด
+        ];
         return soon.length ? { key: "expiry", label: "ประกัน / SIM / แบต UPS ใกล้หมด", tone: "sky" as const, count: soon.length, href: "/alerts", items: top3(soon) } : null;
       })(),
       a.noOwner.length

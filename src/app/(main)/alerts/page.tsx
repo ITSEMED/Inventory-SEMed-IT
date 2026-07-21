@@ -17,6 +17,7 @@ export default async function AlertsPage() {
             upsBattery: a.upsBattery,
             sim: a.sim,
             software: a.software,
+            componentWarranty: a.componentWarranty,
             lowStock: a.lowStock,
             outOfStock: a.outOfStock,
             noOwner: a.noOwner,

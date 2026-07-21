@@ -16,6 +16,7 @@ export type Alerts = {
   pendingRequests: AlertItem[]; // ใบแจ้งซ่อมรอรับเข้า
   pmOverdue: AlertItem[];     // PM เกินกำหนด
   ispContract: AlertItem[];   // สัญญา ISP ใกล้หมด (90 วัน)
+  componentWarranty: AlertItem[]; // ประกันชิ้นส่วนคอม (CPU/GPU/SSD…) ใกล้หมดใน 90 วัน
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
 };
@@ -33,7 +34,7 @@ export async function getAlerts(): Promise<Alerts> {
   const in30 = new Date(Date.now() + 30 * 86400000);
   const currentBE = currentFiscalYearBE(now);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, pendingRequestRows, pmOverdueRows, ispRows, activeCount, inspectedCount] = await Promise.all([
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, pendingRequestRows, pmOverdueRows, ispRows, componentWarrantyRows, activeCount, inspectedCount] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -92,6 +93,17 @@ export async function getAlerts(): Promise<Alerts> {
       where: { ispContractEnd: { gte: now, lte: in90 } },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true, status: true } } },
       orderBy: { ispContractEnd: "asc" },
+    }),
+    // ประกันชิ้นส่วนคอม — เดิมระบบไม่เคยมองตารางนี้เลย CPU/GPU/SSD หมดประกันจึงไม่มีใครรู้
+    // เอาเฉพาะชิ้นที่ยังติดตั้งอยู่ (status active) และเครื่องแม่ยังไม่ถูก retire
+    prisma.assetComponent.findMany({
+      where: {
+        status: "active",
+        warrantyEnd: { gte: now, lte: in90 },
+        asset: { status: { in: ["active", "spare"] } },
+      },
+      include: { asset: { select: { assetId: true, deviceName: true } } },
+      orderBy: { warrantyEnd: "asc" },
     }),
     prisma.asset.count({ where: { status: { in: ["active", "spare"] } } }),
     // นับเฉพาะการตรวจของเครื่องที่ยัง active/spare (กัน undercount จากเครื่องที่ตรวจแล้วภายหลัง retire)
@@ -156,11 +168,24 @@ export async function getAlerts(): Promise<Alerts> {
     href: `/assets/item/${r.asset.assetId}`, days: r.ispContractEnd ? daysTo(r.ispContractEnd) : 0,
   }));
 
+  const COMPONENT_LABEL: Record<string, string> = {
+    cpu: "CPU", ram: "RAM", storage: "Storage", gpu: "การ์ดจอ", motherboard: "เมนบอร์ด",
+    psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
+  };
+  const componentWarranty: AlertItem[] = componentWarrantyRows.map((c) => ({
+    assetId: c.asset.assetId,
+    name: `${c.asset.assetId} · ${COMPONENT_LABEL[c.componentType] ?? c.componentType}${c.brand ? ` ${c.brand}` : ""}${c.model ? ` ${c.model}` : ""}`.trim(),
+    sub: `ประกันชิ้นส่วนหมดใน ${daysTo(c.warrantyEnd!)} วัน${c.asset.deviceName ? ` · ${c.asset.deviceName}` : ""}`,
+    href: `/assets/item/${c.asset.assetId}`,
+    days: daysTo(c.warrantyEnd!),
+  }));
+
   const notInspected = Math.max(0, activeCount - inspectedCount);
   const urgentCount =
     warranty.filter((w) => (w.days ?? 99) <= 30).length + upsBattery.length + sim.length + lowStock.length +
     software.filter((s) => (s.days ?? 99) <= 30).length +
+    componentWarranty.filter((c) => (c.days ?? 99) <= 30).length +
     outOfStock.length + noOwner.length + overdueRepair.length + pendingRequests.length + pmOverdue.length;
 
-  return { warranty, warrantyExpired, upsBattery, sim, software, lowStock, outOfStock, noOwner, overdueRepair, pendingRequests, pmOverdue, ispContract, notInspected, urgentCount };
+  return { warranty, warrantyExpired, upsBattery, sim, software, lowStock, outOfStock, noOwner, overdueRepair, pendingRequests, pmOverdue, ispContract, componentWarranty, notInspected, urgentCount };
 }
