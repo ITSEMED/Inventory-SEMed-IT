@@ -91,13 +91,11 @@ export function Combobox({
       </Popover.Trigger>
 
       <Popover.Portal>
-        {/* แผงนี้ portal ไป document.body — Radix Dialog (modal) ตั้ง pointer-events:none ทั้ง body
-            จึงต้องใส่ `pointer-events-auto` ที่แผง ไม่งั้นจะคลิกเลือกรายการไม่ได้เมื่ออยู่ใน dialog */}
         <Popover.Content
           align="start"
           sideOffset={6}
           // ให้กว้างเท่าปุ่มเสมอ และไม่สูงเกินพื้นที่ว่างจริงบนจอ (Radix คำนวณให้)
-          className="surface pointer-events-auto z-[120] w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-xl border border-border/80 p-0 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="surface z-[120] w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-xl border border-border/80 p-0 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
           <Command shouldFilter={false} loop>
             <div className="border-b border-border px-3">
