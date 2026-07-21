@@ -2,8 +2,9 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
-import { PackageCheck, XCircle, AlertTriangle, Paperclip, Loader2 } from "lucide-react";
+import { PackageCheck, XCircle, AlertTriangle, Paperclip, Loader2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -18,7 +19,7 @@ function todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function RepairActions({ id, cost, receiverNames = [] }: { id: number; cost: number | null; receiverNames?: string[] }) {
+export function RepairActions({ id, cost, receiverNames = [], isComponentTicket = false, assetId }: { id: number; cost: number | null; receiverNames?: string[]; /** true = ใบซ่อมเฉพาะชิ้นส่วน ต้องรับคืนที่หน้ารายละเอียดเครื่อง */ isComponentTicket?: boolean; assetId?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -30,6 +31,53 @@ export function RepairActions({ id, cost, receiverNames = [] }: { id: number; co
   const [receiptName, setReceiptName] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const listId = `receivers-${id}`;
+
+  // ใบซ่อมเฉพาะชิ้นส่วน — ปุ่ม "รับคืน" ธรรมดาจะไม่บันทึกว่าได้ตัวเดิม/เปลี่ยนตัวใหม่/เคลมไม่ผ่าน
+  // ต้องพาไปรับคืนที่หน้ารายละเอียดเครื่อง (returnComponentFromRepair) แทน ยกเลิกยังทำได้ตามปกติ
+  if (isComponentTicket) {
+    return (
+      <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+        {assetId ? (
+          <Link href={`/assets/item/${assetId}`}
+            className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary/15">
+            รับคืนที่หน้าเครื่อง <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        ) : (
+          <span className="text-xs text-muted-foreground">รับคืนที่หน้ารายละเอียดเครื่อง</span>
+        )}
+        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+          disabled={pending} title="ยกเลิกใบงาน"
+          onClick={() => setConfirmCancel(true)}>
+          <XCircle className="h-3.5 w-3.5" />
+        </Button>
+
+        {/* ยืนยันยกเลิกใบงาน */}
+        <Dialog open={confirmCancel} onOpenChange={setConfirmCancel}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="h-4 w-4" /> ยืนยันยกเลิกใบงาน
+              </DialogTitle>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground">
+              เมื่อยกเลิกแล้ว ใบงานนี้จะ<strong className="text-foreground">ไม่ถูกนับเป็นค่าใช้จ่าย</strong> และจะ<strong className="text-foreground">ไม่แสดงในประวัติการซ่อมของเครื่อง</strong> ต้องการยกเลิกใช่หรือไม่?
+            </p>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setConfirmCancel(false)} disabled={pending}>ไม่ยกเลิก</Button>
+              <Button variant="destructive" disabled={pending}
+                onClick={() => start(async () => {
+                  const r = await cancelRepair({ id });
+                  if (r.ok) { toast.success("ยกเลิกใบงานแล้ว"); setConfirmCancel(false); router.refresh(); }
+                  else toast.error(r.error ?? "ผิดพลาด");
+                })}>
+                {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />} ยืนยันยกเลิก
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>

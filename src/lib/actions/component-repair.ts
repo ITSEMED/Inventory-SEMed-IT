@@ -144,14 +144,21 @@ export async function returnComponentFromRepair(input: {
         },
       });
 
-      // เครื่องไปด้วยตอนส่ง (สถานะเป็น repair) → ต้องดึงกลับมาใช้งาน
-      // ถ้าเครื่องไม่เคยไป ก็ไม่ต้องแตะ ผู้ถือครองยังอยู่ครบ
+      // เครื่องไปด้วยตอนส่ง → ต้องดึงกลับมาใช้งาน
+      // เช็คจาก movement repair_out ของ "ใบนี้โดยเฉพาะ" ห้ามเช็ค asset.status === "repair" เฉยๆ
+      // เพราะเครื่องอาจมีใบซ่อม(ทั้งเครื่อง)อีกใบเปิดค้างพร้อมกัน — asset.status บอกได้แค่ภาพรวม
+      // ไม่บอกว่าใบนี้เป็นคนพาเครื่องไป ถ้าเช็คผิดจะดึงเครื่องกลับมาทั้งที่ยังอยู่ที่ร้าน
+      // และอาจปลุกเครื่องที่ retired/lost กลับมาเป็น spare ทั้งที่ไม่ควร
       const asset = await tx.asset.findUnique({ where: { id: old.assetId }, select: { status: true, assignedTo: true } });
-      if (asset?.status === "repair") {
+      const sentMachine = await tx.assetMovement.findFirst({
+        where: { assetId: old.assetId, documentNo: ticket.ticketNo, movementType: "repair_out" },
+        select: { id: true },
+      });
+      if (sentMachine !== null) {
         await tx.asset.update({
           where: { id: old.assetId },
           // มีผู้ถือครองอยู่ = กลับไปใช้งานต่อ · ไม่มี = เข้าคลัง
-          data: { status: asset.assignedTo ? "active" : "spare" },
+          data: { status: asset?.assignedTo ? "active" : "spare" },
         });
         await tx.assetMovement.create({
           data: {

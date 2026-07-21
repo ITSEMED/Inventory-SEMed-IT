@@ -157,6 +157,13 @@ export async function closeRepair(input: {
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("repair:write");
+    // ใบซ่อมชิ้นส่วนต้องรับคืนที่หน้ารายละเอียดเครื่อง (returnComponentFromRepair)
+    // เพราะต้องบันทึกว่าได้ตัวเดิมคืน เปลี่ยนตัวใหม่ หรือเคลมไม่ผ่าน — closeRepair ไม่รู้เรื่องนี้
+    // เช็คก่อนเขียนอะไรทั้งนั้น กันไม่ให้มีทางลัดมาปิดใบซ่อมชิ้นส่วนแบบไม่สมบูรณ์
+    const preCheck = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { assetComponentId: true } });
+    if (preCheck?.assetComponentId != null) {
+      return { ok: false, error: "ใบนี้เป็นใบซ่อมชิ้นส่วน ต้องรับคืนจากหน้ารายละเอียดเครื่อง เพื่อบันทึกว่าได้ตัวเดิมคืน เปลี่ยนตัวใหม่ หรือเคลมไม่ผ่าน" };
+    }
     const returned = input.returnedDate ? new Date(input.returnedDate) : new Date();
     await prisma.$transaction(async (tx) => {
       const ticket = await tx.repairTicket.update({
@@ -212,10 +219,20 @@ export async function cancelRepair(input: { id: number; backToStatus?: "spare" |
         where: { id: input.id },
         data: { status: "cancelled", cost: null },
       });
+      // ใบซ่อมเฉพาะชิ้นส่วนที่เครื่องไม่ได้ไปด้วย → เครื่องไม่เคยเปลี่ยนสถานะตอนส่ง
+      // ต้องเช็คจาก movement repair_out ของ "ใบนี้โดยเฉพาะ" (ไม่ใช่ asset.status)
+      // เพราะเครื่องอาจมีใบซ่อมอื่นเปิดค้างอยู่พร้อมกัน — ต้องเช็คก่อนลบ movement ด้านล่าง
+      const sentMachine = await tx.assetMovement.findFirst({
+        where: { assetId: ticket.assetId, documentNo: ticket.ticketNo, movementType: "repair_out" },
+        select: { id: true },
+      });
+      const machineWentToo = ticket.assetComponentId == null || sentMachine !== null;
       // ลบร่องรอยการเคลื่อนไหวของใบงานที่ยกเลิก (ไม่บันทึกในประวัติเครื่อง)
       await tx.assetMovement.deleteMany({ where: { documentNo: ticket.ticketNo } });
-      const back = input.backToStatus ?? "spare";
-      await tx.asset.update({ where: { id: ticket.assetId }, data: { status: back, ...(back === "spare" ? { assignedTo: null, assignedDate: null } : {}) } });
+      if (machineWentToo) {
+        const back = input.backToStatus ?? "spare";
+        await tx.asset.update({ where: { id: ticket.assetId }, data: { status: back, ...(back === "spare" ? { assignedTo: null, assignedDate: null } : {}) } });
+      }
     });
     await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "ยกเลิกใบงานซ่อม (ไม่นับค่าใช้จ่าย)" });
     revalidateRepairs();

@@ -160,7 +160,7 @@ export default async function RepairsPage() {
                 <td className="px-4 py-2.5 text-right">
                   <div className="flex items-center justify-end gap-1.5">
                     <RepairDetailDialog ticket={fullMap.get(t.id)!} />
-                    {showActions && <RepairActions id={t.id} cost={t.cost ? Number(t.cost) : null} receiverNames={receiverNames} />}
+                    {showActions && <RepairActions id={t.id} cost={t.cost ? Number(t.cost) : null} receiverNames={receiverNames} isComponentTicket={t.assetComponentId != null} assetId={t.asset.assetId} />}
                   </div>
                 </td>
               </tr>
