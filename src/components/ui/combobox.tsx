@@ -134,14 +134,13 @@ export function Combobox({
     <div className="flex items-center gap-1">
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger asChild>
+          {/* role="combobox" อยู่ในช่องค้นหา <input> ข้างใน panel แทน ไม่ใช่ปุ่มนี้ */}
           <button
             type="button"
             id={id}
             disabled={disabled}
-            role="combobox"
             aria-expanded={open}
             aria-haspopup="listbox"
-            aria-controls={listboxId}
             aria-label={rest["aria-label"]}
             style={{ touchAction: "manipulation" }}
             className={cn(
