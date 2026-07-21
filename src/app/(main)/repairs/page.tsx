@@ -14,6 +14,12 @@ import { Wrench, FileBarChart, MonitorCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
+/** ชื่อไทยของหมวดชิ้นส่วน — ใช้ทำป้ายกำกับใบซ่อมที่ผูกกับชิ้นส่วน */
+const COMPONENT_TH: Record<string, string> = {
+  cpu: "CPU", ram: "RAM", storage: "Storage", gpu: "การ์ดจอ", motherboard: "เมนบอร์ด",
+  psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
+};
+
 const STATUS_BADGE: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
   open: { label: "รอส่ง", variant: "spare" },
   in_progress: { label: "กำลังซ่อม", variant: "repair" },
@@ -33,6 +39,8 @@ export default async function RepairsPage() {
         },
       },
       attachments: true,
+      // ใบที่ผูกกับชิ้นส่วน — เอาไปโชว์ป้ายกำกับให้รู้ว่าซ่อมเฉพาะชิ้น ไม่ใช่ทั้งเครื่อง
+      assetComponent: { select: { componentType: true, brand: true, model: true, serialNo: true } },
     },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
   });
@@ -105,6 +113,9 @@ export default async function RepairsPage() {
     sentDate: t.sentDate?.toISOString() ?? null, expectedReturn: t.expectedReturn?.toISOString() ?? null, returnedDate: t.returnedDate?.toISOString() ?? null,
     technicianName: t.technicianName, createdByEmail: t.createdByEmail, createdAt: t.createdAt.toISOString(),
     attachments: t.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
+    componentLabel: t.assetComponent
+      ? [COMPONENT_TH[t.assetComponent.componentType] ?? t.assetComponent.componentType, t.assetComponent.brand, t.assetComponent.model].filter(Boolean).join(" ")
+      : null,
   }]));
 
   const Table = ({ rows, showActions }: { rows: typeof tickets; showActions: boolean }) => (
@@ -133,6 +144,12 @@ export default async function RepairsPage() {
                     {t.asset.assetId}
                   </Link>
                   <p className="text-xs text-muted-foreground">{t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh}</p>
+                  {/* ป้ายกำกับ: ใบนี้ซ่อมเฉพาะชิ้นส่วน ไม่ใช่ทั้งเครื่อง — สำคัญเพราะเครื่องอาจยังใช้งานอยู่ */}
+                  {t.assetComponent && (
+                    <span className="mt-0.5 inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-2xs font-medium text-sky-600 dark:text-sky-400">
+                      เฉพาะชิ้นส่วน · {[COMPONENT_TH[t.assetComponent.componentType] ?? t.assetComponent.componentType, t.assetComponent.brand, t.assetComponent.model].filter(Boolean).join(" ")}
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-2.5"><Badge variant={t.type === "claim" ? "spare" : "secondary"}>{t.type === "claim" ? "เคลม" : "ซ่อม"}</Badge></td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.vendorName ?? "-"}</td>

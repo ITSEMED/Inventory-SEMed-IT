@@ -101,6 +101,9 @@ export async function getAlerts(): Promise<Alerts> {
         status: "active",
         warrantyEnd: { gte: now, lte: in90 },
         asset: { status: { in: ["active", "spare"] } },
+        // ชิ้นที่ส่งซ่อม/เคลมอยู่ตอนนี้ ไม่ต้องเตือนเรื่องประกัน — ของอยู่ที่ร้านแล้ว
+        // เตือนไปก็ทำอะไรไม่ได้ กลายเป็น noise บังรายการที่ยังต้องจัดการจริง
+        claimTickets: { none: { status: { in: ["open", "in_progress"] }, deletedAt: null } },
       },
       include: { asset: { select: { assetId: true, deviceName: true } } },
       orderBy: { warrantyEnd: "asc" },

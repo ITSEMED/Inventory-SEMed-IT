@@ -21,6 +21,8 @@ export type RepairTicketFull = {
   sentDate: string | null; expectedReturn: string | null; returnedDate: string | null;
   technicianName: string | null; createdByEmail: string | null; createdAt: string;
   attachments: { id: number; fileName: string | null; contentType: string | null; url: string | null }[];
+  /** ไม่ null = ใบนี้ซ่อมเฉพาะชิ้นส่วน ไม่ใช่ทั้งเครื่อง */
+  componentLabel?: string | null;
 };
 
 const STATUS: Record<string, { label: string; cls: string; dot: string }> = {

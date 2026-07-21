@@ -89,7 +89,17 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         },
         components: {
           orderBy: [{ status: "asc" }, { installedDate: "desc" }],
-          include: { vendor: true },
+          include: {
+            vendor: true,
+            // ใบซ่อมที่ยังเปิดอยู่ = ชิ้นนี้กำลังส่งซ่อม — อนุมานจากตรงนี้ ไม่เก็บสถานะซ้ำใน DB
+            // ยกเลิกใบซ่อมเมื่อไหร่ ป้ายก็หายเอง ไม่มีทาง desync
+            claimTickets: {
+              where: { status: { in: ["open", "in_progress"] }, deletedAt: null },
+              select: { id: true, ticketNo: true },
+              take: 1,
+            },
+            replacedBy: { select: { serialNo: true } },
+          },
         },
         movements: {
           include: { toEmployee: true, fromEmployee: true, toDepartment: true, attachments: true },
@@ -554,6 +564,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 installedDate: c.installedDate.toISOString(),
                 removedDate: c.removedDate ? c.removedDate.toISOString() : null,
                 notes: c.notes,
+                openTicketId: c.claimTickets[0]?.id ?? null,
+                openTicketNo: c.claimTickets[0]?.ticketNo ?? null,
+                replacedBySerial: c.replacedBy?.serialNo ?? null,
               })) satisfies ComponentRow[]}
               vendors={vendors}
             />

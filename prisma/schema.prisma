@@ -390,12 +390,17 @@ model AssetComponent {
   installedDate  DateTime        @default(now()) @map("installed_date") @db.Date
   removedDate    DateTime?       @map("removed_date") @db.Date
   notes          String?
+  /// ชิ้นที่มาแทนชิ้นนี้ (เคลมได้ของใหม่ S/N คนละตัว) — ทำให้ตอบได้ว่า
+  /// "SSD ตัวนี้มาแทนตัวไหน จากใบเคลมไหน" แทนที่จะแก้ S/N ทับแล้วประวัติหาย
+  replacedById   Int?            @unique @map("replaced_by_id")
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")
 
   asset  Asset   @relation(fields: [assetId], references: [id], onDelete: Cascade)
   vendor Vendor? @relation(fields: [vendorId], references: [id])
   claimTickets RepairTicket[]
+  replacedBy AssetComponent?  @relation("ComponentReplacement", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces   AssetComponent?  @relation("ComponentReplacement")
 
   @@index([assetId])
   @@index([status])

@@ -42,6 +42,9 @@ export async function openRepair(input: {
   claimOutcome?: string | null;
   replacementSerial?: string | null;
   assetComponentId?: number | null;
+  /** ส่งชิ้นส่วนไปพร้อมทั้งเครื่องหรือไม่ — มีผลเฉพาะเมื่อระบุ assetComponentId
+   *  false/ไม่ระบุ = เครื่องยังใช้งานได้ อยู่กับผู้ใช้เดิม สถานะไม่เปลี่ยน */
+  machineGoesToo?: boolean;
   sentDate?: string | null;
   expectedReturn?: string | null;
 }): Promise<ActionResult & { ticketNo?: string }> {
@@ -72,19 +75,25 @@ export async function openRepair(input: {
               createdByEmail: email,
             },
           });
-          await tx.assetMovement.create({
-            data: {
-              assetId: input.assetId,
-              movementType: "repair_out",
-              fromEmployeeId: asset.assignedTo,
-              fromLocation: asset.location,
-              movementDate: new Date(),
-              performedByEmail: email,
-              documentNo: ticketNo,
-              notes: input.symptom ?? null,
-            },
-          });
-          await tx.asset.update({ where: { id: input.assetId }, data: { status: "repair" } });
+          // ส่งเฉพาะชิ้นส่วนโดยเครื่องยังอยู่กับผู้ใช้ → ห้ามแตะสถานะเครื่องและห้ามสร้าง movement
+          // ไม่งั้นคอมที่ยังตั้งอยู่บนโต๊ะจะกลายเป็น "ส่งซ่อม" ทั้งเครื่อง และตอนรับคืน
+          // closeRepair(backToStatus: spare) จะล้างผู้ถือครองทิ้งด้วย
+          const machineGoesToo = input.assetComponentId == null || input.machineGoesToo === true;
+          if (machineGoesToo) {
+            await tx.assetMovement.create({
+              data: {
+                assetId: input.assetId,
+                movementType: "repair_out",
+                fromEmployeeId: asset.assignedTo,
+                fromLocation: asset.location,
+                movementDate: new Date(),
+                performedByEmail: email,
+                documentNo: ticketNo,
+                notes: input.symptom ?? null,
+              },
+            });
+            await tx.asset.update({ where: { id: input.assetId }, data: { status: "repair" } });
+          }
         });
         break; // สำเร็จ
       } catch (e) {
@@ -160,19 +169,26 @@ export async function closeRepair(input: {
           cost: input.cost ?? undefined,
         },
       });
-      await tx.assetMovement.create({
-        data: {
-          assetId: ticket.assetId,
-          movementType: "repair_in",
-          movementDate: returned,
-          performedByEmail: email,
-          documentNo: ticket.ticketNo,
-          notes: [input.resolution, input.receivedBy ? `ผู้รับคืน: ${input.receivedBy}` : null].filter(Boolean).join(" · ") || null,
-        },
-      });
-      const back = input.backToStatus ?? "spare";
-      // กลับเป็น spare = คืนเข้าคลัง → ล้างผู้ถือครอง (Rule 2)
-      await tx.asset.update({ where: { id: ticket.assetId }, data: { status: back, ...(back === "spare" ? { assignedTo: null, assignedDate: null } : {}) } });
+      // ใบซ่อมเฉพาะชิ้นส่วนที่เครื่องไม่ได้ไปด้วย → เครื่องไม่เคยเปลี่ยนสถานะตอนส่ง
+      // ตอนรับคืนก็ต้องไม่แตะ ไม่งั้นเครื่องที่ยังใช้งานอยู่จะโดนตีกลับเป็น spare
+      // และผู้ถือครองจะถูกล้างทิ้งทั้งที่ของไม่เคยออกจากโต๊ะ
+      const assetWasSent = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true } });
+      const shouldTouchAsset = ticket.assetComponentId == null || assetWasSent?.status === "repair";
+      if (shouldTouchAsset) {
+        await tx.assetMovement.create({
+          data: {
+            assetId: ticket.assetId,
+            movementType: "repair_in",
+            movementDate: returned,
+            performedByEmail: email,
+            documentNo: ticket.ticketNo,
+            notes: [input.resolution, input.receivedBy ? `ผู้รับคืน: ${input.receivedBy}` : null].filter(Boolean).join(" · ") || null,
+          },
+        });
+        const back = input.backToStatus ?? "spare";
+        // กลับเป็น spare = คืนเข้าคลัง → ล้างผู้ถือครอง (Rule 2)
+        await tx.asset.update({ where: { id: ticket.assetId }, data: { status: back, ...(back === "spare" ? { assignedTo: null, assignedDate: null } : {}) } });
+      }
     });
     await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "รับคืนจากซ่อม" });
     revalidateRepairs();
