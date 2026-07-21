@@ -35,13 +35,14 @@ export async function middleware(request: NextRequest) {
     return res;
   };
 
-  // Public routes — no login required (landing portal + public repair-request intake form + tracking + Vercel Cron)
+  // Public routes — no login required (landing portal + public repair-request intake form + tracking + health check + Vercel Cron)
   const isPublicRoute =
     request.nextUrl.pathname === "/" || // landing portal (เลือกระบบ) — ใช้ === กันไป match ทุก route
     request.nextUrl.pathname.startsWith("/report-issue") ||
     request.nextUrl.pathname.startsWith("/api/report-issue") ||
     request.nextUrl.pathname.startsWith("/track") ||
     request.nextUrl.pathname.startsWith("/api/track") ||
+    request.nextUrl.pathname.startsWith("/api/health") ||
     request.nextUrl.pathname.startsWith("/api/cron/") ||
     // ลิงก์ recovery/SSO ต้องเข้าถึงได้ตอนยังไม่ล็อกอิน (ไม่งั้น code หาย)
     request.nextUrl.pathname.startsWith("/auth/callback") ||
