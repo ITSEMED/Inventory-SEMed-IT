@@ -2,31 +2,41 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Printer, FileSpreadsheet } from "lucide-react";
+import { Printer, FileSpreadsheet, FileText } from "lucide-react";
 import { PERIOD_LABEL } from "@/lib/report-range";
 import { DatePicker } from "@/components/ui/date-picker";
+import { downloadXlsxSingle } from "@/lib/export/xlsx";
+import type { ReportSpec } from "@/lib/export/report-document";
 
-/** แถบเลือกช่วงเวลา + ปุ่มพิมพ์/บันทึก PDF + Excel (ซ่อนตอนพิมพ์ด้วย .no-print) */
-export function ReportToolbar({ basePath, period, from, to, excelRows, excelName }: {
+/** แถบเลือกช่วงเวลา + ปุ่มดาวน์โหลด PDF (react-pdf) / พิมพ์ / Excel (ซ่อนตอนพิมพ์ด้วย .no-print) */
+export function ReportToolbar({ basePath, period, from, to, excelRows, excelName, pdfSpec, pdfName }: {
   basePath: string; period: string; from?: string; to?: string;
   excelRows?: Record<string, unknown>[]; excelName?: string;
+  /** ส่ง spec เพื่อให้มีปุ่ม "ดาวน์โหลด PDF" ดีไซน์มาตรฐาน (react-pdf) */
+  pdfSpec?: ReportSpec; pdfName?: string;
 }) {
   const router = useRouter();
   const [cf, setCf] = useState(from ?? "");
   const [ct, setCt] = useState(to ?? "");
   const [exporting, setExporting] = useState(false);
+  const [pdfLoading, setPdfLoading] = useState(false);
   const go = (p: string, extra = "") => router.push(`${basePath}?period=${p}${extra}`);
 
   async function exportExcel() {
     if (!excelRows?.length) return;
     setExporting(true);
     try {
-      const XLSX = await import("xlsx");
-      const ws = XLSX.utils.json_to_sheet(excelRows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "report");
-      XLSX.writeFile(wb, `${excelName ?? "report"}.xlsx`);
+      await downloadXlsxSingle(excelName ?? "report", "report", excelRows);
     } finally { setExporting(false); }
+  }
+
+  async function exportPdf() {
+    if (!pdfSpec) return;
+    setPdfLoading(true);
+    try {
+      const { downloadReportPdf } = await import("@/lib/export/report-document");
+      await downloadReportPdf(pdfSpec, `${pdfName ?? excelName ?? "report"}.pdf`);
+    } finally { setPdfLoading(false); }
   }
 
   return (
@@ -52,9 +62,15 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
             <FileSpreadsheet className="h-3.5 w-3.5" /> {exporting ? "กำลังส่งออก..." : "Excel"}
           </button>
         )}
+        {pdfSpec && (
+          <button onClick={exportPdf} disabled={pdfLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-60">
+            <FileText className="h-3.5 w-3.5" /> {pdfLoading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}
+          </button>
+        )}
         <button onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:brightness-110">
-          <Printer className="h-3.5 w-3.5" /> พิมพ์ / บันทึก PDF
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+          <Printer className="h-3.5 w-3.5" /> พิมพ์
         </button>
       </div>
     </div>

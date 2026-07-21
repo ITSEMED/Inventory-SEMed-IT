@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { cn, formatDate } from "@/lib/utils";
@@ -28,14 +29,22 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
   const attachments = r.attachments.filter(Boolean) as string[];
   const assignee = nameOf(r.assignedToEmail);
   const open = isOpenish(r.status);
+  // ลากได้ทุกการ์ดยกเว้นที่แปลงเป็นใบซ่อมแล้ว (สอดคล้องกับ Select สถานะที่ถูก disable)
+  const canDrag = r.status !== "converted";
+  const [dragging, setDragging] = useState(false);
 
   return (
     <div
+      draggable={canDrag}
+      onDragStart={canDrag ? (e) => { e.dataTransfer.setData("text/plain", String(r.id)); e.dataTransfer.effectAllowed = "move"; setDragging(true); } : undefined}
+      onDragEnd={() => setDragging(false)}
       className={cn(
         "group relative overflow-hidden rounded-xl border bg-card/70 text-left shadow-sm backdrop-blur-sm transition-all",
         "hover:border-primary/40 hover:shadow-[0_0_24px_-10px_hsl(var(--primary)/0.7)]",
         r.overdue ? "border-red-500/35" : "border-border",
-        !open && "opacity-[0.82] hover:opacity-100"
+        !open && "opacity-[0.82] hover:opacity-100",
+        canDrag && "lg:cursor-grab lg:active:cursor-grabbing",
+        dragging && "opacity-40"
       )}
     >
       {/* แถบซ้ายบอกความเร่งด่วน — ไม่พึ่งสีอย่างเดียว มี badge กำกับด้วย */}

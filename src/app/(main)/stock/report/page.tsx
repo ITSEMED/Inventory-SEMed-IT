@@ -47,12 +47,36 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
     { label: "รับเข้า (หน่วย)", value: `${received}`, accent: "#06b6d4" },
   ];
 
+  const pdfSpec = {
+    title: "รายงานคลังอุปกรณ์สิ้นเปลือง",
+    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    generatedAt: formatDateTime(new Date()),
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    kpis: summary.map((s) => ({ label: s.label, value: s.value })),
+    barGroups: byItem.length ? [{ heading: "เบิกออกมากสุด (หน่วย)", items: byItem.slice(0, 10).map((i) => ({ name: i.name, count: i.qty })) }] : undefined,
+    table: {
+      heading: `รายการเคลื่อนไหว (${txns.length})`,
+      columns: ["วันที่", "รายการ", "ยี่ห้อ/รุ่น", "ประเภท", "จำนวน", "ราคา/หน่วย", "ผู้รับ/ปลายทาง", "Asset ID"],
+      colFlex: [1.1, 1.6, 1.3, 1.1, 0.7, 1, 1.6, 1.1],
+      rows: txns.map((t) => [
+        formatDate(t.txnDate),
+        t.stockItem?.name ?? "-",
+        [t.stockItem?.brand, t.stockItem?.model].filter(Boolean).join(" ") || "-",
+        `${TXN_TH[t.txnType] ?? t.txnType}${t.txnType === "issue" ? (t.issueType === "customer" ? " · ลูกค้า" : " · ในองค์กร") : ""}`,
+        `${t.quantity} ${t.stockItem?.unit ?? ""}`.trim(),
+        t.stockItem?.unitPrice != null ? formatCurrency(Number(t.stockItem.unitPrice)) : "-",
+        t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-"),
+        t.createdAsset?.assetId ?? "-",
+      ]),
+    },
+  };
+
   return (
     <div className="flex flex-col p-6">
       <Link href="/stock" className="no-print mb-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-3.5 w-3.5" /> กลับหน้าคลัง
       </Link>
-      <ReportToolbar basePath="/stock/report" period={range.period} from={sp.from} to={sp.to} />
+      <ReportToolbar basePath="/stock/report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="stock-report" />
 
       <div className="print-root mt-4 overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">
         {/* Header band */}

@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { parseRamGB } from "@/lib/report-fields";
+import { downloadCsv } from "@/lib/export/csv";
+import { downloadXlsxSingle } from "@/lib/export/xlsx";
 
 export interface ReportRow {
   assetId: string; deviceName: string; brand: string; series: string; serialNo: string;
@@ -199,12 +201,9 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
   }
   function deletePreset(name: string) { persistPresets(presets.filter((x) => x.name !== name)); }
 
-  // ── Export ──
+  // ── Export ── (helper กลาง lib/export — รูปแบบเดียวกับทั้งเว็บ)
+  const [pdfLoading, setPdfLoading] = useState(false);
   const stamp = () => new Date().toISOString().slice(0, 10);
-  function triggerDownload(blob: Blob, filename: string) {
-    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = filename;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
-  }
   /** ตาราง export ปัจจุบัน (rows หรือ summary) → header[] + rows[][] */
   function exportTable(): { header: string[]; body: string[][] } {
     if (view === "summary") {
@@ -220,15 +219,25 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
   }
   function exportCSV() {
     const { header, body } = exportTable(); if (!header.length) return;
-    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const lines = [header.map(esc).join(",")]; for (const r of body) lines.push(r.map(esc).join(","));
-    triggerDownload(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }), `report-${stamp()}.csv`);
+    downloadCsv(`report-${stamp()}`, header, body);
   }
-  async function exportExcel() {
+  function exportExcel() {
     const { header, body } = exportTable(); if (!header.length) return;
-    const XLSX = await import("xlsx");
-    const ws = XLSX.utils.aoa_to_sheet([header, ...body]); const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Report"); XLSX.writeFile(wb, `report-${stamp()}.xlsx`);
+    const objRows = body.map((r) => Object.fromEntries(header.map((h, i) => [h, r[i]])));
+    downloadXlsxSingle(`report-${stamp()}`, "Report", objRows);
+  }
+  async function exportPdf() {
+    const { header, body } = exportTable(); if (!header.length) return;
+    setPdfLoading(true);
+    try {
+      const { downloadReportPdf } = await import("@/lib/export/report-document");
+      await downloadReportPdf({
+        title: "รายงานกำหนดเอง",
+        org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Report Builder",
+        generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
+        table: { heading: `รายการ (${body.length})`, columns: header, rows: body },
+      }, `report-${stamp()}.pdf`);
+    } finally { setPdfLoading(false); }
   }
 
   const colMatch = (k: ColumnKey) => COLUMN_DEFS[k].toLowerCase().includes(colSearch.trim().toLowerCase()) || k.toLowerCase().includes(colSearch.trim().toLowerCase());
@@ -257,7 +266,8 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
           </div>
           <Button variant="outline" size="sm" onClick={exportCSV} disabled={!canExport}><FileText className="h-3.5 w-3.5" /> CSV</Button>
           <Button variant="outline" size="sm" onClick={exportExcel} disabled={!canExport}><FileSpreadsheet className="h-3.5 w-3.5" /> Excel</Button>
-          <Button variant="primary" size="sm" onClick={() => window.print()} disabled={!canExport}><Printer className="h-3.5 w-3.5" /> พิมพ์ / PDF</Button>
+          <Button variant="outline" size="sm" onClick={() => window.print()} disabled={!canExport}><Printer className="h-3.5 w-3.5" /> พิมพ์</Button>
+          <Button variant="primary" size="sm" onClick={exportPdf} disabled={!canExport || pdfLoading}><FileText className="h-3.5 w-3.5" /> {pdfLoading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}</Button>
         </div>
       </div>
 

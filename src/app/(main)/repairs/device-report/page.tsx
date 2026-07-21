@@ -40,6 +40,31 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
     { Icon: Coins, label: "ค่าซ่อมรวม", value: formatCurrency(totalCost), accent: "#f59e0b" },
   ];
 
+  const pdfSpec = asset
+    ? {
+        title: `ประวัติการซ่อม — ${asset.assetId}`,
+        org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+        generatedAt: formatDateTime(new Date()),
+        filterSummary: `อุปกรณ์: ${asset.deviceName ?? asset.brand ?? asset.category.nameTh} · ${asset.category.nameTh}${asset.assignedEmployee?.fullName ? ` · ผู้ใช้ ${asset.assignedEmployee.fullName}` : ""}${asset.department?.name ? ` · ${asset.department.name}` : ""}`,
+        kpis: summary.map((s) => ({ label: s.label, value: s.value })),
+        table: {
+          heading: `รายการซ่อมทั้งหมด (${tickets.length})`,
+          columns: ["ครั้งที่", "เลขที่", "วันส่งซ่อม", "ประเภท", "อาการ", "ผลการซ่อม / ร้าน", "ค่าซ่อม", "สถานะ"],
+          colFlex: [0.6, 1.1, 1.1, 0.8, 1.7, 1.8, 1, 1],
+          rows: tickets.map((t, i) => [
+            String(i + 1),
+            t.ticketNo,
+            t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt),
+            t.type === "claim" ? "เคลม" : "ซ่อม",
+            t.symptom ?? "-",
+            [t.resolution, t.vendorName].filter(Boolean).join(" · ") || "-",
+            t.cost != null ? formatCurrency(Number(t.cost)) : "-",
+            STATUS_TH[t.status] ?? t.status,
+          ]),
+        },
+      }
+    : undefined;
+
   return (
     <div className="flex flex-col">
       <TopBar title="รายงานประวัติซ่อมรายเครื่อง" subtitle="เลือกอุปกรณ์เพื่อดูประวัติการซ่อมทั้งหมด — พิมพ์เป็น PDF ได้" />
@@ -48,7 +73,7 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
           <ArrowLeft className="h-3.5 w-3.5" /> กลับหน้างานซ่อม
         </Link>
 
-        <DeviceReportPicker current={asset ? { id: asset.id, assetId: asset.assetId, label: asset.deviceName ?? asset.brand ?? "-", category: asset.category.nameTh } : null} />
+        <DeviceReportPicker current={asset ? { id: asset.id, assetId: asset.assetId, label: asset.deviceName ?? asset.brand ?? "-", category: asset.category.nameTh } : null} pdfSpec={pdfSpec} pdfName={asset ? `device-report-${asset.assetId}` : undefined} />
 
         {!asset ? (
           <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border py-20 text-center">

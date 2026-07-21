@@ -39,12 +39,37 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
     { label: "ค่าซ่อมรวม", value: formatCurrency(totalCost) },
   ];
 
+  const pdfSpec = {
+    title: "รายงานงานซ่อม / เคลม",
+    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    generatedAt: formatDateTime(new Date()),
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    kpis: summary.map((s) => ({ label: s.label, value: s.value })),
+    barGroups: byCat.length ? [{ heading: "จำนวนงานแยกตามประเภท", items: byCat.slice(0, 10).map((c) => ({ name: c.name, count: c.n })) }] : undefined,
+    table: {
+      heading: `รายการงานซ่อม (${tickets.length})`,
+      columns: ["เลขที่", "อุปกรณ์", "ประเภทงาน", "อาการ", "ร้าน", "ส่งซ่อม", "รับคืน", "ค่าซ่อม", "สถานะ"],
+      colFlex: [1.1, 1.5, 0.9, 1.7, 1.1, 1, 1, 1, 0.9],
+      rows: tickets.map((t) => [
+        t.ticketNo,
+        `${t.asset.assetId} ${t.asset.deviceName ?? t.asset.brand ?? ""}`.trim(),
+        t.type === "claim" ? "เคลม" : "ซ่อม",
+        t.symptom ?? "-",
+        t.vendorName ?? "-",
+        t.sentDate ? formatDate(t.sentDate) : "-",
+        t.returnedDate ? formatDate(t.returnedDate) : "-",
+        t.cost != null ? formatCurrency(Number(t.cost)) : "-",
+        STATUS_TH[t.status] ?? t.status,
+      ]),
+    },
+  };
+
   return (
     <div className="flex flex-col p-6">
       <Link href="/repairs" className="no-print mb-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-3.5 w-3.5" /> กลับหน้างานซ่อม
       </Link>
-      <ReportToolbar basePath="/repairs/report" period={range.period} from={sp.from} to={sp.to} />
+      <ReportToolbar basePath="/repairs/report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="repairs-report" />
 
       <div className="print-root mt-4 rounded-xl border border-border bg-card p-6 text-foreground print:border-0">
         {/* หัวรายงาน */}

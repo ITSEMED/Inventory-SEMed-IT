@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { cn, formatDate, formatCurrency } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ShieldCheck, AlertTriangle, Printer, Download } from "lucide-react";
+import { ShieldCheck, AlertTriangle, Printer, Download, FileText } from "lucide-react";
+import { downloadCsv } from "@/lib/export/csv";
 
 export interface ComplianceRow {
   id: number;
@@ -110,51 +112,48 @@ export function ComplianceReport({
   rows: ComplianceRow[];
 }) {
   const printDate = formatDate(new Date());
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   const riskRows = rows.filter((r) => r.complianceStatus === "over-deployed" || r.expired);
 
+  const stamp = () => new Date().toISOString().slice(0, 10);
+
   function handleExportCsv() {
-    const headers = [
-      "Software",
-      "Publisher",
-      "Version",
-      "License Type",
-      "Used Seats",
-      "Total Seats",
-      "Department",
-      "Expiry Date",
-      "Compliance Status",
-      "Expired",
-      "Purchase Price",
-    ];
-    const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const lines = rows.map((r) =>
-      [
-        r.softwareName ?? "",
-        r.publisher ?? "",
-        r.version ?? "",
-        r.licenseType ?? "",
-        String(r.usedSeats),
-        r.totalSeats != null ? String(r.totalSeats) : "",
-        r.department?.name ?? "",
-        r.expiryDate ? new Date(r.expiryDate).toISOString().slice(0, 10) : "",
-        r.complianceStatus,
-        r.expired ? "YES" : "NO",
-        r.purchasePrice != null ? String(r.purchasePrice) : "",
-      ]
-        .map((c) => escape(c))
-        .join(",")
-    );
-    const csv = "﻿" + [headers.map(escape).join(","), ...lines].join("\r\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `compliance-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    const headers = ["Software", "Publisher", "Version", "License Type", "Used Seats", "Total Seats", "Department", "Expiry Date", "Compliance Status", "Expired", "Purchase Price"];
+    const body = rows.map((r) => [
+      r.softwareName ?? "", r.publisher ?? "", r.version ?? "", r.licenseType ?? "",
+      r.usedSeats, r.totalSeats ?? "", r.department?.name ?? "",
+      r.expiryDate ? new Date(r.expiryDate).toISOString().slice(0, 10) : "",
+      r.complianceStatus, r.expired ? "YES" : "NO", r.purchasePrice ?? "",
+    ]);
+    downloadCsv(`compliance-${stamp()}`, headers, body);
+  }
+
+  async function handleExportPdf() {
+    setPdfLoading(true);
+    try {
+      const { downloadReportPdf } = await import("@/lib/export/report-document");
+      await downloadReportPdf({
+        title: "รายงาน Software Compliance",
+        org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · Software Audit / ISO 9001",
+        generatedAt: printDate,
+        kpis: [
+          { label: "License ทั้งหมด", value: String(rows.length) },
+          { label: "ใช้เกินสิทธิ์", value: String(rows.filter((r) => r.complianceStatus === "over-deployed").length) },
+          { label: "หมดอายุ", value: String(rows.filter((r) => r.expired).length) },
+        ],
+        table: {
+          heading: `รายการ License (${rows.length})`,
+          columns: ["Software", "ผู้ผลิต", "ประเภท", "Seats", "แผนก", "หมดอายุ", "สถานะ"],
+          colFlex: [1.9, 1.4, 1, 0.9, 1.3, 1, 1.1],
+          rows: rows.map((r) => [
+            r.softwareName ?? "-", r.publisher ?? "-", r.licenseType ?? "-",
+            `${r.usedSeats}/${r.totalSeats ?? "∞"}`, r.department?.name ?? "-",
+            r.expiryDate ? new Date(r.expiryDate).toISOString().slice(0, 10) : "-", r.complianceStatus,
+          ]),
+        },
+      }, `compliance-${stamp()}.pdf`);
+    } finally { setPdfLoading(false); }
   }
 
   if (summary.totalLicenses === 0) {
@@ -189,10 +188,13 @@ export function ComplianceReport({
         </p>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => window.print()}>
-            <Printer /> พิมพ์รายงาน
+            <Printer /> พิมพ์
           </Button>
           <Button variant="outline" size="sm" onClick={handleExportCsv}>
-            <Download /> ส่งออก CSV
+            <Download /> CSV
+          </Button>
+          <Button size="sm" onClick={handleExportPdf} disabled={pdfLoading}>
+            <FileText /> {pdfLoading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}
           </Button>
         </div>
       </div>

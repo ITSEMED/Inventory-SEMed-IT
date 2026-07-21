@@ -201,6 +201,26 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
 
   const riskSorted = [...riskRows].sort((a, b) => b.riskScore - a.riskScore);
 
+  const pdfCols = excelRows.length ? Object.keys(excelRows[0]) : [];
+  const pdfSpec = {
+    title: "รายงาน Predictive Maintenance · วิเคราะห์ความเสี่ยง",
+    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    generatedAt: formatDateTime(new Date()),
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    kpis: [
+      { label: "อุปกรณ์ที่เคยซ่อม", value: `${riskRows.length}` },
+      { label: "ค่าซ่อมสะสม", value: formatCurrency(totalRepairCost) },
+      { label: "เสี่ยงสูง (≥60)", value: `${highCount} · วิกฤต ${criticalCount}` },
+      { label: "ค่าซ่อมเฉลี่ย/ปี", value: formatCurrency(histAvg) },
+    ],
+    barGroups: riskSorted.length ? [{ heading: "อุปกรณ์เสี่ยงสูงสุด (คะแนน)", items: riskSorted.slice(0, 10).map((r) => ({ name: r.assetId, count: r.riskScore })) }] : undefined,
+    table: {
+      heading: `รายการความเสี่ยง (${excelRows.length})`,
+      columns: pdfCols,
+      rows: excelRows.map((r) => pdfCols.map((c) => String((r as Record<string, unknown>)[c] ?? ""))),
+    },
+  };
+
   return (
     <div className="flex flex-col">
       <div className="no-print"><TopBar
@@ -208,7 +228,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
         subtitle="วิเคราะห์ความเสี่ยง + พยากรณ์ค่าซ่อมบำรุง"
       /></div>
       <div className="flex-1 space-y-6 p-6">
-        <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="predictive-maintenance" />
+        <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="predictive-maintenance" pdfSpec={pdfSpec} pdfName="predictive-maintenance" />
         <div className="screen-only space-y-6">
         {/* ── Summary ── */}
         <section className="space-y-4">

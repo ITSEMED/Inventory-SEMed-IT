@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Printer, FileSpreadsheet } from "lucide-react";
+import { downloadXlsxSingle } from "@/lib/export/xlsx";
 
 /** ปุ่ม Export Excel + พิมพ์/PDF (ไม่มีตัวเลือกช่วงเวลา — สำหรับรายงาน snapshot) */
 export function ReportExportButtons({ rows, name }: { rows: Record<string, unknown>[]; name: string }) {
@@ -10,11 +11,7 @@ export function ReportExportButtons({ rows, name }: { rows: Record<string, unkno
     if (!rows.length) return;
     setExporting(true);
     try {
-      const XLSX = await import("xlsx");
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "report");
-      XLSX.writeFile(wb, `${name}.xlsx`);
+      await downloadXlsxSingle(name, "report", rows);
     } finally { setExporting(false); }
   }
   return (

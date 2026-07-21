@@ -173,11 +173,31 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     "มูลค่าคงเหลือ(NBV)": Math.round(r.nbv), "อายุใช้ไป(%)": Math.round(r.lifeRatio * 100), "สถานะ": r.status,
   }));
 
+  const pdfCols = excelRows.length ? Object.keys(excelRows[0]) : [];
+  const pdfSpec = {
+    title: "รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา",
+    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    kpis: [
+      { label: "มูลค่าทรัพย์สินรวม", value: formatCurrency(totalValue) },
+      { label: "มูลค่าคงเหลือ (NBV)", value: formatCurrency(totalNBV) },
+      { label: "ค่าซ่อม/เคลมสะสม", value: `${formatCurrency(repairCost)} (${repairCount})` },
+      { label: "จำนวนทรัพย์สิน", value: `${assets.length} ชิ้น` },
+    ],
+    barGroups: byCategory.length ? [{ heading: "จำนวนทรัพย์สินตามหมวด", items: byCategory.slice(0, 10).map((c) => ({ name: c.name, count: c.count })) }] : undefined,
+    table: {
+      heading: `รายการทรัพย์สิน (${excelRows.length})`,
+      columns: pdfCols,
+      rows: excelRows.map((r) => pdfCols.map((c) => String((r as Record<string, unknown>)[c] ?? ""))),
+    },
+  };
+
   return (
     <div className="flex flex-col">
       <div className="no-print"><TopBar title="รายงานค่าเสื่อมราคา / ผู้บริหาร" subtitle="Depreciation & Budget Forecasting" /></div>
       <div className="flex-1 space-y-6 p-6">
-        <ReportToolbar basePath="/reports" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="depreciation-report" />
+        <ReportToolbar basePath="/reports" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="depreciation-report" pdfSpec={pdfSpec} pdfName="depreciation-report" />
         <div className="screen-only space-y-8">
 
         {/* ── Executive summary ── */}

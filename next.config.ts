@@ -4,9 +4,11 @@ const isDev = process.env.NODE_ENV !== "production";
 
 // Content-Security-Policy — 'unsafe-inline' ยังจำเป็นกับ Next (bootstrap script) และ inline style ของธีม nebula;
 // 'unsafe-eval' เปิดเฉพาะ dev (React Fast Refresh) เท่านั้น. frame-ancestors 'none' กัน clickjacking.
+// 'wasm-unsafe-eval' จำเป็นสำหรับ @react-pdf/renderer (คอมไพล์ WebAssembly ตอนสร้าง PDF ฝั่ง client)
+// — แคบกว่า 'unsafe-eval' มาก อนุญาตเฉพาะ WebAssembly instantiate ไม่เปิด eval/new Function
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.supabase.co",
   "font-src 'self' data:",

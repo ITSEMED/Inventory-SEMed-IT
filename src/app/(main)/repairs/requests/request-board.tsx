@@ -17,12 +17,15 @@ interface Props {
   onOpen: (r: Row) => void;
   onStatus: (r: Row, status: "new" | "reviewing" | "on_hold" | "closed") => void;
   onAssign: (r: Row, email: string | null) => void;
+  /** ลากการ์ดหย่อนลงคอลัมน์ (เดสก์ท็อป) → เปลี่ยนสถานะ */
+  onDropCard: (id: number, colKey: ColumnKey) => void;
   /** คอลัมน์ที่โชว์บนมือถือ (จอเล็กแสดงทีละคอลัมน์) */
   mobileColumn: ColumnKey;
 }
 
-export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, onAssign, mobileColumn }: Props) {
+export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, onAssign, onDropCard, mobileColumn }: Props) {
   const [closedLimit, setClosedLimit] = useState(CLOSED_INITIAL);
+  const [overCol, setOverCol] = useState<ColumnKey | null>(null);
   const { status: statusLabels } = useTicketLabels();
   // "repairing" เป็น pseudo-status ไม่มีใน labels → ใช้ค่า default ของคอลัมน์
   const colLabel = (c: (typeof COLUMNS)[number]) => statusLabels[c.key] ?? c.label;
@@ -41,8 +44,12 @@ export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, o
           <section
             key={col.key}
             aria-label={colLabel(col)}
+            onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overCol !== col.key) setOverCol(col.key); }}
+            onDragLeave={(e) => { if (e.currentTarget === e.target && overCol === col.key) setOverCol(null); }}
+            onDrop={(e) => { e.preventDefault(); const id = Number(e.dataTransfer.getData("text/plain")); setOverCol(null); if (id) onDropCard(id, col.key); }}
             className={cn(
-              "flex min-w-0 flex-col rounded-2xl border border-border/70 bg-card/30 backdrop-blur-sm",
+              "flex min-w-0 flex-col rounded-2xl border bg-card/30 backdrop-blur-sm transition-colors",
+              overCol === col.key ? "border-primary/60 ring-2 ring-primary/30 bg-primary/[0.04]" : "border-border/70",
               // มือถือ: แสดงทีละคอลัมน์ตามแท็บที่เลือก
               mobileColumn === col.key ? "flex" : "hidden lg:flex"
             )}

@@ -78,6 +78,14 @@ export function RequestsInbox({ requests, staff, labels }: { requests: Row[]; st
   };
   const onStatus = (r: Row, status: "new" | "reviewing" | "on_hold" | "closed") =>
     act({ id: r.id, status }, () => updateRequestStatus(r.id, status), "อัปเดตสถานะแล้ว");
+  // ลากการ์ดหย่อนลงคอลัมน์ → เปลี่ยนสถานะ (reuse onStatus/optimistic)
+  const onDropCard = (id: number, colKey: ColumnKey) => {
+    const row = live.find((r) => r.id === id);
+    if (!row || columnOf(row) === colKey) return; // ไม่พบ/คอลัมน์เดิม → ไม่ทำอะไร
+    if (row.status === "converted") { toast.error("คำร้องที่แปลงเป็นใบซ่อมแล้ว เปลี่ยนสถานะจากหน้ารายละเอียด"); return; }
+    if (colKey === "repairing") { setDetailId(id); toast.info("เปิดใบซ่อม: เลือกอุปกรณ์ในหน้ารายละเอียด"); return; } // pseudo-status ต้องเลือกอุปกรณ์
+    onStatus(row, colKey); // new / reviewing / on_hold / closed
+  };
   const onAssign = (r: Row, email: string | null) =>
     act({ id: r.id, assignedToEmail: email }, () => assignRequest(r.id, email), email ? "มอบหมายแล้ว" : "ยกเลิกการมอบหมายแล้ว");
 
@@ -174,7 +182,7 @@ export function RequestsInbox({ requests, staff, labels }: { requests: Row[]; st
         <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการที่ตรงเงื่อนไข</Card>
       ) : view === "board" ? (
         <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} busyIds={busyIds}
-          onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign} mobileColumn={mobileColumn} />
+          onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign} onDropCard={onDropCard} mobileColumn={mobileColumn} />
       ) : (
         <div className="space-y-2">
           {filtered.map((r) => (

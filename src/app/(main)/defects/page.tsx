@@ -48,12 +48,38 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
     { label: "ประเภทที่พบมากสุด", value: byCat[0]?.name ?? "-", accent: "#10b981" },
   ];
 
+  const pdfSpec = {
+    title: "รายงานอุปกรณ์ชำรุด / สูญหาย",
+    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    generatedAt: formatDateTime(new Date()),
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    kpis: summary.map((s) => ({ label: s.label, value: s.value })),
+    barGroups: [
+      ...(byCat.length ? [{ heading: "แยกตามประเภท", items: byCat.slice(0, 10).map((c) => ({ name: c.name, count: c.n })) }] : []),
+      ...(byMonth.length ? [{ heading: "แยกตามเดือน", items: byMonth.map((m) => ({ name: m.label, count: m.n })) }] : []),
+    ],
+    table: {
+      heading: `รายการ (${events.length})`,
+      columns: ["วันที่", "Asset ID", "อุปกรณ์", "ประเภท", "สถานะ", "แผนก/ผู้ใช้เดิม", "สาเหตุ"],
+      colFlex: [1.1, 1.2, 1.5, 1.2, 0.9, 1.6, 1.8],
+      rows: events.map((e) => [
+        formatDate(e.movementDate),
+        e.asset.assetId,
+        e.asset.deviceName ?? e.asset.brand ?? "-",
+        e.asset.category.nameTh,
+        e.movementType === "lost" ? "สูญหาย" : "ชำรุด",
+        [e.fromDepartment?.name, e.fromEmployee?.fullName].filter(Boolean).join(" · ") || "-",
+        e.notes ?? "-",
+      ]),
+    },
+  };
+
   return (
     <div className="flex flex-col">
       <TopBar title="อุปกรณ์ชำรุด / สูญหาย" subtitle="บันทึก & รายงานอุปกรณ์ที่เสีย — ออกสรุปรายเดือน/ปีได้" />
       <div className="flex-1 space-y-4 p-6">
         <div className="no-print flex flex-wrap items-center justify-between gap-2">
-          <ReportToolbar basePath="/defects" period={range.period} from={sp.from} to={sp.to} />
+          <ReportToolbar basePath="/defects" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="defects-report" />
           <ReportDefectDialog />
         </div>
 

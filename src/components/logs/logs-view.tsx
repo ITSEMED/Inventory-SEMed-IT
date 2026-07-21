@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { formatDateTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { downloadCsv } from "@/lib/export/csv";
 import {
   Plus, Pencil, Trash2, Eye, Package, Wrench, User, Boxes, Building2, MapPin,
   AppWindow, Store, ArrowLeftRight, FileText, Filter, X, CalendarDays, Download, History,
@@ -116,18 +117,10 @@ export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowM
   const hasFilter = action !== "all" || entity !== "all" || preset !== "all";
   const clearAll = () => { setAction("all"); setEntity("all"); setPreset("all"); setFrom(""); setTo(""); };
 
-  // ส่งออก CSV ของรายการที่กรองอยู่ (สำหรับสรุปให้ผู้บริหาร) — BOM ให้ Excel อ่านไทยได้
+  // ส่งออก CSV ของรายการที่กรองอยู่ (สำหรับสรุปให้ผู้บริหาร) — helper กลาง (BOM ให้ Excel อ่านไทยได้)
   const exportCsv = () => {
-    const esc = (v: string) => `"${(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [CSV_HEADER.map(esc).join(",")];
-    for (const r of filtered) {
-      lines.push([formatDateTime(r.createdAt), ACTION[r.action]?.label ?? r.action, entityMeta(r.entity).label, r.entityRef ?? "", r.summary ?? "", r.byEmail ?? "ระบบ"].map(esc).join(","));
-    }
-    const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `audit-log-${monthsBack}m-${localDay(new Date(nowMs).toISOString())}.csv`;
-    a.click(); URL.revokeObjectURL(url);
+    const body = filtered.map((r) => [formatDateTime(r.createdAt), ACTION[r.action]?.label ?? r.action, entityMeta(r.entity).label, r.entityRef ?? "", r.summary ?? "", r.byEmail ?? "ระบบ"]);
+    downloadCsv(`audit-log-${monthsBack}m-${localDay(new Date(nowMs).toISOString())}`, CSV_HEADER, body);
   };
 
   const WINDOWS = [1, 3, 6, 12, 24];

@@ -10,6 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn, formatDate } from "@/lib/utils";
+import { downloadCsv } from "@/lib/export/csv";
+import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { Download, CalendarRange, Building2, Wrench, FileSpreadsheet, FileText, Users, Loader2 } from "lucide-react";
 
 export interface RepairRequestRow {
@@ -209,34 +211,19 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
     return Array.from(map.entries()).map(([name, value]) => ({ name, value }));
   }, [filtered]);
 
+  const fileStamp = () => new Date().toISOString().slice(0, 10);
+
   function exportCsv() {
     const headers = ["เลขที่คำร้อง", "ผู้แจ้ง", "เบอร์โทร", "แผนก", "ประเภทปัญหา", "รายละเอียด", "สถานที่", "ความเร่งด่วน", "สถานะ", "วันที่แจ้ง"];
     const rows = filtered.map((r) => [
-      r.requestNo,
-      r.reporterName,
-      r.reporterPhone ?? "",
-      r.departmentName ?? "",
+      r.requestNo, r.reporterName, r.reporterPhone ?? "", r.departmentName ?? "",
       r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join("; "),
-      r.description.replace(/"/g, '""'),
-      r.location,
-      priorityLabel(r.priority),
-      statusLabel(r.status),
-      formatDate(r.createdAt),
+      r.description, r.location, priorityLabel(r.priority), statusLabel(r.status), formatDate(r.createdAt),
     ]);
-    const csv = [headers, ...rows]
-      .map((row) => row.map((cell) => `"${cell}"`).join(","))
-      .join("\r\n");
-    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `repair-requests-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`repair-requests-${fileStamp()}`, headers, rows);
   }
 
-  async function exportXlsx() {
-    const XLSX = await import("xlsx");
+  function exportXlsx() {
     const rows = filtered.map((r) => ({
       "เลขที่คำร้อง": r.requestNo,
       "ผู้แจ้ง": r.reporterName,
@@ -249,10 +236,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
       "สถานะ": statusLabel(r.status),
       "วันที่แจ้ง": formatDate(r.createdAt),
     }));
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "requests");
-    XLSX.writeFile(wb, `repair-requests-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    downloadXlsxSingle(`repair-requests-${fileStamp()}`, "requests", rows);
   }
 
   // ── สรุปตัวกรองที่ใช้ (โชว์บนหัว PDF) ──
@@ -269,46 +253,42 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
   async function exportPdf() {
     setPdfLoading(true);
     try {
-      const { generateReportPdf } = await import("./report-pdf");
-      const kpis = [
-        { label: "ทั้งหมด", value: String(stats.total) },
-        { label: statusLabel("new"), value: String(stats.new) },
-        { label: statusLabel("reviewing"), value: String(stats.reviewing) },
-        { label: statusLabel("on_hold"), value: String(stats.on_hold) },
-        { label: statusLabel("converted"), value: String(stats.converted) },
-        { label: statusLabel("closed"), value: String(stats.closed) },
-        { label: "ความเร่งด่วนสูง", value: String(stats.high) },
-        { label: "ผู้แจ้ง (คน)", value: String(stats.reporters) },
-        { label: "เวลาแก้เฉลี่ย", value: resolution.avg == null ? "—" : `${resolution.avg.toFixed(1)} วัน` },
-      ];
-      const rows = filtered.map((r) => [
-        r.requestNo,
-        r.reporterName,
-        r.departmentName ?? "-",
-        r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join(", "),
-        priorityLabel(r.priority),
-        statusLabel(r.status),
-        formatDate(r.createdAt),
-      ]);
-      const blob = await generateReportPdf({
+      const { downloadReportPdf } = await import("@/lib/export/report-document");
+      await downloadReportPdf({
         title: "รายงานคำร้องแจ้งปัญหา IT",
         org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · แผนกเทคโนโลยีสารสนเทศ",
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
         filterSummary: filterSummary(),
-        kpis,
-        topReporters: byReporter.slice(0, 10),
-        topDepartments: byDepartment.slice(0, 10),
-        problemTypes: byProblemType,
-        columns: ["เลขที่", "ผู้แจ้ง", "แผนก", "ประเภท", "ด่วน", "สถานะ", "วันที่แจ้ง"],
-        rows,
-        totalCount: filtered.length,
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `repair-requests-${new Date().toISOString().slice(0, 10)}.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
+        kpis: [
+          { label: "ทั้งหมด", value: String(stats.total) },
+          { label: statusLabel("new"), value: String(stats.new) },
+          { label: statusLabel("reviewing"), value: String(stats.reviewing) },
+          { label: statusLabel("on_hold"), value: String(stats.on_hold) },
+          { label: statusLabel("converted"), value: String(stats.converted) },
+          { label: statusLabel("closed"), value: String(stats.closed) },
+          { label: "ความเร่งด่วนสูง", value: String(stats.high) },
+          { label: "ผู้แจ้ง (คน)", value: String(stats.reporters) },
+          { label: "เวลาแก้เฉลี่ย", value: resolution.avg == null ? "—" : `${resolution.avg.toFixed(1)} วัน` },
+        ],
+        barGroups: [
+          { heading: "ผู้แจ้งบ่อยที่สุด", items: byReporter.slice(0, 10) },
+          { heading: "แผนกที่แจ้งมากสุด", items: byDepartment.slice(0, 10) },
+        ],
+        table: {
+          heading: `รายการคำร้อง (${filtered.length} รายการ)`,
+          columns: ["เลขที่", "ผู้แจ้ง", "แผนก", "ประเภท", "ด่วน", "สถานะ", "วันที่แจ้ง"],
+          colFlex: [1.4, 1.7, 1.2, 1.7, 0.8, 1.4, 1.2],
+          rows: filtered.map((r) => [
+            r.requestNo,
+            r.reporterName,
+            r.departmentName ?? "-",
+            r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join(", "),
+            priorityLabel(r.priority),
+            statusLabel(r.status),
+            formatDate(r.createdAt),
+          ]),
+        },
+      }, `repair-requests-${fileStamp()}.pdf`);
     } catch (e) {
       console.error("export PDF failed", e);
       alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);

@@ -136,17 +136,14 @@ export function DataTable<T>({
   async function exportXlsx(rows: T[]) {
     setExporting(true);
     try {
-      // โหลด xlsx เฉพาะตอนกด Export (ลดขนาด bundle หน้ารายการ ~150kB)
-      const XLSX = await import("xlsx");
+      // helper กลาง (โหลด xlsx เฉพาะตอนกด) — รูปแบบไฟล์มาตรฐานเดียวกับทั้งเว็บ
+      const { downloadXlsxSingle } = await import("@/lib/export/xlsx");
       const cols = visibleColumns.filter((c) => c.label && c.key !== "actions");
-      const header = cols.map((c) => c.label);
-      const body = rows.map((r) => cols.map((c) =>
-        c.exportValue ? c.exportValue(r) : c.filterText ? c.filterText(r) : c.sortValue ? c.sortValue(r) : ""
-      ));
-      const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "export");
-      XLSX.writeFile(wb, `${exportName ?? "export"}.xlsx`);
+      const objRows = rows.map((r) => Object.fromEntries(cols.map((c) => [
+        c.label,
+        c.exportValue ? c.exportValue(r) : c.filterText ? c.filterText(r) : c.sortValue ? c.sortValue(r) : "",
+      ])));
+      await downloadXlsxSingle(exportName ?? "export", "export", objRows);
     } finally {
       setExporting(false);
     }

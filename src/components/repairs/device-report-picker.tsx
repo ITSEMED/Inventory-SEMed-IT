@@ -2,17 +2,28 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Loader2, Printer, RefreshCw, Monitor } from "lucide-react";
+import { Search, Loader2, Printer, RefreshCw, Monitor, FileText } from "lucide-react";
 import { searchAssetsWithRepairs } from "@/lib/actions/lookups";
+import type { ReportSpec } from "@/lib/export/report-document";
 
 type Found = { id: number; assetId: string; label: string; category: string; status: string; user: string | null };
 
-export function DeviceReportPicker({ current }: { current?: { id: number; assetId: string; label: string; category: string } | null }) {
+export function DeviceReportPicker({ current, pdfSpec, pdfName }: { current?: { id: number; assetId: string; label: string; category: string } | null; pdfSpec?: ReportSpec; pdfName?: string }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Found[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(!current);
+  const [pdfLoading, setPdfLoading] = useState(false);
+
+  async function exportPdf() {
+    if (!pdfSpec) return;
+    setPdfLoading(true);
+    try {
+      const { downloadReportPdf } = await import("@/lib/export/report-document");
+      await downloadReportPdf(pdfSpec, `${pdfName ?? "device-report"}.pdf`);
+    } finally { setPdfLoading(false); }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -42,9 +53,15 @@ export function DeviceReportPicker({ current }: { current?: { id: number; assetI
               <RefreshCw className="h-3.5 w-3.5" /> เปลี่ยนเครื่อง
             </button>
             <button onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:brightness-110">
-              <Printer className="h-3.5 w-3.5" /> พิมพ์ / บันทึก PDF
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+              <Printer className="h-3.5 w-3.5" /> พิมพ์
             </button>
+            {pdfSpec && (
+              <button onClick={exportPdf} disabled={pdfLoading}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:brightness-110 disabled:opacity-60">
+                {pdfLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />} {pdfLoading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}
+              </button>
+            )}
           </div>
         </div>
       ) : (

@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PrintButton } from "@/components/assets/print-button";
+import { FormPdfButton } from "@/components/assets/form-pdf-button";
+import type { FormSpec } from "@/lib/export/form-document";
 
 function formatDateTH(date: Date | null) {
   if (!date) return "-";
@@ -39,10 +41,55 @@ export default async function DeliveryPrintPage({
 
   if (!asset) notFound();
 
+  const pdfSpec: FormSpec = {
+    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+    subOrg: "ฝ่ายเทคโนโลยีสารสนเทศ",
+    title: "ใบส่งมอบอุปกรณ์ IT",
+    formCode: "FM-IT-19",
+    date: today(),
+    sections: [
+      {
+        type: "fields",
+        heading: "รายละเอียดอุปกรณ์",
+        fields: [
+          { label: "Asset ID", value: asset.assetId },
+          { label: "ประเภทอุปกรณ์", value: asset.category.nameTh },
+          { label: "ชื่ออุปกรณ์", value: asset.deviceName ?? "-" },
+          { label: "ประเภทย่อย", value: asset.itemType ?? "-" },
+          { label: "ยี่ห้อ", value: asset.brand ?? "-" },
+          { label: "รุ่น / Series", value: asset.series ?? "-" },
+          { label: "Serial No.", value: asset.serialNo ?? "-" },
+          { label: "สถานที่ติดตั้ง", value: asset.location ?? "-" },
+          { label: "แผนก", value: asset.department?.name ?? "-" },
+          { label: "อาคาร / Site", value: asset.site?.name ?? "-" },
+          { label: "ผู้รับมอบ", value: asset.assignedEmployee ? `${asset.assignedEmployee.fullName}${asset.assignedEmployee.employeeCode ? ` (${asset.assignedEmployee.employeeCode})` : ""}` : "-" },
+          { label: "ประกันหมดอายุ", value: formatDateTH(asset.warrantyEnd) },
+        ],
+      },
+      {
+        type: "terms",
+        heading: "เงื่อนไขการส่งมอบอุปกรณ์",
+        items: [
+          "ผู้รับมอบตรวจสอบสภาพอุปกรณ์ก่อนลงนาม หากพบความเสียหายให้แจ้งทันที",
+          "อุปกรณ์เป็นทรัพย์สินของบริษัท ต้องรักษาและส่งคืนเมื่อสิ้นสุดการใช้งาน",
+          "ห้ามติดตั้งซอฟต์แวร์ที่ไม่ได้รับอนุญาต หรือนำอุปกรณ์ออกนอกสถานที่โดยไม่ได้รับอนุมัติ",
+          "หากอุปกรณ์สูญหายหรือเสียหายจากความประมาท ผู้รับผิดชอบต้องชำระค่าเสียหาย",
+        ],
+      },
+    ],
+    signatures: [
+      { role: "ผู้ส่งมอบ (IT Department)", lines: [{ label: "ตำแหน่ง" }] },
+      { role: "ผู้รับมอบ", nameValue: asset.assignedEmployee?.fullName, lines: [{ label: "แผนก", value: asset.department?.name }] },
+    ],
+    footer: "FM-IT-19 · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed IT Inventory",
+  };
+
   return (
     <div className="min-h-screen bg-white text-black">
       {/* Toolbar — hidden when printing */}
-      <PrintButton />
+      <PrintButton>
+        <FormPdfButton spec={pdfSpec} filename={`delivery-${asset.assetId}`} />
+      </PrintButton>
       <div className="print:hidden border-b bg-gray-50 px-4 py-2 text-xs text-gray-500">
         ใบส่งมอบอุปกรณ์ FM-IT-19 · {asset.assetId}
       </div>

@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PrintButton } from "@/components/assets/print-button";
+import { FormPdfButton } from "@/components/assets/form-pdf-button";
+import type { FormSpec } from "@/lib/export/form-document";
 
 function formatDateTH(date: Date | null) {
   if (!date) return "-";
@@ -39,10 +41,56 @@ export default async function RmaPrintPage({
 
   if (!asset) notFound();
 
+  const pdfSpec: FormSpec = {
+    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+    subOrg: "ฝ่ายเทคโนโลยีสารสนเทศ",
+    title: "ใบส่งซ่อม / เคลมอุปกรณ์ IT",
+    formCode: "FM-IT-20",
+    date: today(),
+    sections: [
+      {
+        type: "fields",
+        heading: "รายละเอียดอุปกรณ์",
+        fields: [
+          { label: "Asset ID", value: asset.assetId },
+          { label: "ประเภทอุปกรณ์", value: asset.category.nameTh },
+          { label: "ยี่ห้อ", value: asset.brand ?? "-" },
+          { label: "รุ่น / Series", value: asset.series ?? "-" },
+          { label: "Serial No.", value: asset.serialNo ?? "-" },
+          { label: "ประกันหมดอายุ", value: formatDateTH(asset.warrantyEnd) },
+          { label: "ผู้ใช้งาน", value: asset.assignedEmployee?.fullName ?? "-" },
+          { label: "แผนก", value: asset.department?.name ?? "-" },
+        ],
+      },
+      {
+        type: "fields",
+        heading: "รายละเอียดการส่งซ่อม / เคลม",
+        fields: [
+          { label: "วันที่ส่งซ่อม", blank: true },
+          { label: "ผู้ส่ง", value: asset.assignedEmployee?.fullName, blank: !asset.assignedEmployee },
+          { label: "ร้านซ่อม / Vendor", blank: true },
+          { label: "Ticket No.", blank: true },
+          { label: "วันที่รับคืน", blank: true },
+          { label: "ค่าใช้จ่าย (บาท)", blank: true },
+        ],
+      },
+      { type: "box", label: "อาการเสีย / ปัญหา", height: 70 },
+      { type: "box", label: "ผลการซ่อม", height: 55 },
+    ],
+    signatures: [
+      { role: "ผู้แจ้งซ่อม" },
+      { role: "ผู้รับเรื่อง (IT)" },
+      { role: "ผู้รับอุปกรณ์คืน" },
+    ],
+    footer: "FM-IT-20 · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed IT Inventory",
+  };
+
   return (
     <div className="min-h-screen bg-white text-black">
       {/* Toolbar — hidden when printing */}
-      <PrintButton />
+      <PrintButton>
+        <FormPdfButton spec={pdfSpec} filename={`rma-${asset.assetId}`} />
+      </PrintButton>
       <div className="print:hidden border-b bg-gray-50 px-4 py-2 text-xs text-gray-500">
         ใบส่งซ่อม/เคลม FM-IT-20 · {asset.assetId}
       </div>
