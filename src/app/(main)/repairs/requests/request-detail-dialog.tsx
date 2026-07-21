@@ -17,6 +17,7 @@ import { searchAssetsAny } from "@/lib/actions/lookups";
 import { Settings2, Trash2, Wrench, Search, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check } from "lucide-react";
 import type { RequestPriority } from "@prisma/client";
 import { PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, type Row, type Staff } from "./shared";
+import { useTicketLabels } from "./ticket-labels";
 import { formatTrackToken } from "@/lib/track-token";
 
 export function RequestDetailDialog({ request, staff, onClose }: { request: Row; staff: Staff[]; onClose: () => void }) {
@@ -46,8 +47,11 @@ export function RequestDetailDialog({ request, staff, onClose }: { request: Row;
   const [activeIdx, setActiveIdx] = useState(-1);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const { priority: prioLabels, status: statusLabels } = useTicketLabels();
   const sm = STATUS_META[request.status] ?? STATUS_META.new;
   const pm = PRIORITY_META[request.priority] ?? PRIORITY_META.medium;
+  const statusLabel = (k: string) => statusLabels[k] ?? STATUS_META[k]?.label ?? k;
+  const prioLabel = (k: string) => prioLabels[k] ?? PRIORITY_META[k]?.short ?? k;
   const attachments = request.attachments.filter(Boolean) as string[];
   const extras = request.extraData ? Object.entries(request.extraData) : [];
 
@@ -83,8 +87,8 @@ export function RequestDetailDialog({ request, staff, onClose }: { request: Row;
           <DialogTitle className="flex flex-wrap items-center gap-2 pr-8">
             <Settings2 className="h-4 w-4 shrink-0 text-primary" />
             <span className="font-mono text-primary">{request.requestNo}</span>
-            <Badge variant={sm.variant}>{sm.label}</Badge>
-            <Badge className={pm.className}>{pm.label}</Badge>
+            <Badge variant={sm.variant}>{statusLabel(request.status)}</Badge>
+            <Badge className={pm.className}>{prioLabel(request.priority)}</Badge>
             {request.overdue && <Badge className="border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">เกินกำหนด</Badge>}
           </DialogTitle>
           <DialogDescription>{request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}</DialogDescription>
@@ -139,14 +143,14 @@ export function RequestDetailDialog({ request, staff, onClose }: { request: Row;
                 <Button variant="outline" size="sm" className="w-full" loading={pending} onClick={() => apply(() => reopenRequest(request.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
               ) : (
                 <Select defaultValue={request.status} disabled={request.status === "converted"} onChange={(e) => apply(() => updateRequestStatus(request.id, e.target.value as "new" | "reviewing" | "on_hold" | "closed"), "อัปเดตสถานะแล้ว")}>
-                  <option value="new">ใหม่</option><option value="reviewing">กำลังตรวจสอบ</option><option value="on_hold">รอข้อมูลผู้แจ้ง</option><option value="closed">ปิดแล้ว</option>
-                  {request.status === "converted" && <option value="converted">แปลงเป็นใบซ่อมแล้ว</option>}
+                  <option value="new">{statusLabel("new")}</option><option value="reviewing">{statusLabel("reviewing")}</option><option value="on_hold">{statusLabel("on_hold")}</option><option value="closed">{statusLabel("closed")}</option>
+                  {request.status === "converted" && <option value="converted">{statusLabel("converted")}</option>}
                 </Select>
               )}
             </Field>
             <Field label="ความเร่งด่วน">
               <Select defaultValue={request.priority} onChange={(e) => apply(() => setRequestPriority(request.id, e.target.value as RequestPriority), "อัปเดตความเร่งด่วนแล้ว")}>
-                <option value="low">ต่ำ</option><option value="medium">ปานกลาง</option><option value="high">สูง</option>
+                <option value="low">{prioLabel("low")}</option><option value="medium">{prioLabel("medium")}</option><option value="high">{prioLabel("high")}</option>
               </Select>
             </Field>
           </div>

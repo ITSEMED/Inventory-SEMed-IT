@@ -12,11 +12,9 @@ type FieldDTO = {
   key: string; label: string; type: TicketFieldType; placeholder: string | null;
   options: string[]; source: string | null; mapsTo: string | null; required: boolean;
 };
-interface ReportFormProps { departments: Department[]; sites: Site[]; fields: FieldDTO[] }
+interface ReportFormProps { departments: Department[]; sites: Site[]; fields: FieldDTO[]; maxFiles: number; priorityLabels: Record<string, string> }
 
 const OTHER = "__OTHER__";
-const PRIORITY_LABEL: Record<string, string> = { low: "ต่ำ (Low)", medium: "ปานกลาง (Medium)", high: "สูง (High)" };
-const MAX_FILES = 3;
 
 /** "วันที่เริ่มมีปัญหา" ย้อนหลังได้อย่างเดียว — เลือกวันอนาคตไม่ได้ */
 function todayISO(): string {
@@ -24,7 +22,8 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function ReportForm({ departments, sites, fields }: ReportFormProps) {
+export function ReportForm({ departments, sites, fields, maxFiles, priorityLabels }: ReportFormProps) {
+  const MAX_FILES = maxFiles;
   const [values, setValues] = useState<Record<string, string | string[]>>({});
   const [others, setOthers] = useState<Record<string, string>>({}); // ค่า "อื่นๆ" ต่อ field
   const [files, setFiles] = useState<{ path: string; sizeKB: number; preview: string }[]>([]);
@@ -46,7 +45,7 @@ export function ReportForm({ departments, sites, fields }: ReportFormProps) {
   function optionsFor(f: FieldDTO): { value: string; label: string }[] {
     if (f.source === "department") return departments.map((d) => ({ value: String(d.id), label: `${d.code} — ${d.name}` }));
     if (f.source === "site") return [...sites.map((s) => ({ value: s.name, label: `${s.code} — ${s.name}` })), { value: OTHER, label: "อื่นๆ (ระบุสถานที่)" }];
-    return f.options.map((o) => ({ value: o, label: f.mapsTo === "priority" ? (PRIORITY_LABEL[o] ?? o) : o }));
+    return f.options.map((o) => ({ value: o, label: f.mapsTo === "priority" ? (priorityLabels[o] ?? o) : o }));
   }
 
   function validate(): Record<string, string> {

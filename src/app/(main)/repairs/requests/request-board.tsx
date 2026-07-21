@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Inbox } from "lucide-react";
 import { RequestCard } from "./request-card";
 import { ACCENT, COLUMNS, columnOf, type ColumnKey, type Row, type Staff } from "./shared";
+import { useTicketLabels } from "./ticket-labels";
 
 const CLOSED_INITIAL = 10;
 
@@ -22,6 +23,9 @@ interface Props {
 
 export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, onAssign, mobileColumn }: Props) {
   const [closedLimit, setClosedLimit] = useState(CLOSED_INITIAL);
+  const { status: statusLabels } = useTicketLabels();
+  // "repairing" เป็น pseudo-status ไม่มีใน labels → ใช้ค่า default ของคอลัมน์
+  const colLabel = (c: (typeof COLUMNS)[number]) => statusLabels[c.key] ?? c.label;
 
   const byColumn = COLUMNS.reduce((acc, c) => { acc[c.key] = []; return acc; }, {} as Record<ColumnKey, Row[]>);
   for (const r of rows) byColumn[columnOf(r)].push(r);
@@ -36,7 +40,7 @@ export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, o
         return (
           <section
             key={col.key}
-            aria-label={col.label}
+            aria-label={colLabel(col)}
             className={cn(
               "flex min-w-0 flex-col rounded-2xl border border-border/70 bg-card/30 backdrop-blur-sm",
               // มือถือ: แสดงทีละคอลัมน์ตามแท็บที่เลือก
@@ -47,7 +51,7 @@ export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, o
               <span className={cn("absolute inset-x-0 top-0 h-0.5 rounded-t-2xl", accent.bar)} />
               <div className="flex items-center gap-2">
                 <span className={cn("h-2 w-2 shrink-0 rounded-full", accent.dot)} />
-                <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">{col.label}</h2>
+                <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">{colLabel(col)}</h2>
                 <span className={cn("ml-auto rounded-full px-2 py-0.5 text-2xs font-bold tabular-nums ring-1", accent.ring, accent.text)}>{all.length}</span>
               </div>
               <p className="mt-0.5 text-2xs text-muted-foreground">{col.hint}</p>

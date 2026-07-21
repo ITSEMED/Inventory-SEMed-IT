@@ -1,16 +1,18 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
+import { getTicketConfig } from "@/lib/ticket-config";
 import { RepairRequestsReport } from "./repair-requests-report";
 
 export const dynamic = "force-dynamic";
 
 export default async function RepairRequestsReportPage() {
-  const [requests, departments] = await Promise.all([
+  const [requests, departments, cfg] = await Promise.all([
     prisma.repairRequest.findMany({
       include: { department: true },
       orderBy: { createdAt: "desc" },
     }),
     prisma.department.findMany({ orderBy: { name: "asc" } }),
+    getTicketConfig(),
   ]);
 
   const rows = requests.map((r) => ({
@@ -39,7 +41,12 @@ export default async function RepairRequestsReportPage() {
         subtitle="Filter แผนก / ประเภท / วันที่ + สรุปรายสัปดาห์ รายเดือน รายปี"
       />
       <div className="flex-1 space-y-6 p-6">
-        <RepairRequestsReport requests={rows} departments={departmentOptions} />
+        <RepairRequestsReport
+          requests={rows}
+          departments={departmentOptions}
+          statusLabels={cfg.statusLabels}
+          priorityLabels={cfg.priorityLabels}
+        />
       </div>
     </div>
   );

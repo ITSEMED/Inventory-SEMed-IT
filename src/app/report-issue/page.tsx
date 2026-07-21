@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { Cpu, ShieldCheck, Search, ArrowRight } from "lucide-react";
 import { ReportForm } from "./report-form";
 import { getAppSettings } from "@/lib/actions/app-settings";
+import { getTicketConfig } from "@/lib/ticket-config";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +19,12 @@ export const metadata = {
 };
 
 export default async function ReportIssuePage() {
-  const [departments, sites, fields, texts] = await Promise.all([
+  const [departments, sites, fields, texts, cfg] = await Promise.all([
     prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } }),
     prisma.site.findMany({ orderBy: { code: "asc" } }),
     prisma.ticketField.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     getAppSettings(["form_title", "form_subtitle", "form_footer"]),
+    getTicketConfig(),
   ]);
   const t = { ...DEFAULTS, ...Object.fromEntries(Object.entries(texts).filter(([, v]) => v)) };
 
@@ -63,7 +65,7 @@ export default async function ReportIssuePage() {
           <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
           <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
 
-          <ReportForm departments={departments} sites={sites} fields={fieldDTO} />
+          <ReportForm departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles} priorityLabels={cfg.priorityLabels} />
         </div>
 
         {/* Footer */}

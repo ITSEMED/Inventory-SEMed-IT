@@ -1,14 +1,17 @@
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
 import { TopBar } from "@/components/layout/topbar";
+import { getTicketConfig } from "@/lib/ticket-config";
 import { RequestsInbox } from "./requests-inbox";
 
 export const dynamic = "force-dynamic";
 
 export default async function RepairRequestsPage() {
-  // งานที่ยังค้าง = เอาหมด · งานที่จบแล้ว = เอาแค่ 90 วันล่าสุด
+  const cfg = await getTicketConfig();
+
+  // งานที่ยังค้าง = เอาหมด · งานที่จบแล้ว = เอาแค่ N วันล่าสุด (ตั้งค่าได้ที่ /settings/ticket-system)
   // (ถ้าดึงทุกใบตั้งแต่เปิดระบบ ทั้ง query และการ sign รูปจะโตไม่มีเพดาน)
-  const closedCutoff = new Date(Date.now() - 90 * 86400000);
+  const closedCutoff = new Date(Date.now() - cfg.retentionDays * 86400000);
 
   const [requests, staff] = await Promise.all([
     prisma.repairRequest.findMany({
@@ -25,7 +28,8 @@ export default async function RepairRequestsPage() {
   ]);
 
   // SLA ตามความเร่งด่วน (ชม.) — คำนวณกำหนดเสร็จ + ธงเกินกำหนด ฝั่ง server (กัน hydration)
-  const SLA_HOURS: Record<string, number> = { high: 4, medium: 24, low: 72 };
+  // ค่าตั้งได้ที่ /settings/ticket-system (ไม่เก็บลง DB → เปลี่ยนแล้วมีผลย้อนหลังกับทุกใบ)
+  const SLA_HOURS: Record<string, number> = cfg.slaHours;
   const now = Date.now();
   const OPEN = new Set(["new", "reviewing", "on_hold"]);
 
@@ -33,7 +37,7 @@ export default async function RepairRequestsPage() {
   const signed = await getSignedUrls(requests.flatMap((r) => r.attachments ?? []));
 
   const rows = requests.map((r) => {
-    const dueMs = r.createdAt.getTime() + (SLA_HOURS[r.priority] ?? 24) * 3600 * 1000;
+    const dueMs = r.createdAt.getTime() + (SLA_HOURS[r.priority] ?? cfg.slaDefault) * 3600 * 1000;
     return {
       id: r.id,
       requestNo: r.requestNo,
@@ -62,7 +66,7 @@ export default async function RepairRequestsPage() {
     <div className="flex flex-col">
       <TopBar title="คำร้องแจ้งปัญหา (แจ้งเข้ามาใหม่)" subtitle="รายการที่พนักงานแจ้งผ่านฟอร์ม · Ticket Support" />
       <div className="flex-1 p-6">
-        <RequestsInbox requests={rows} staff={staff} />
+        <RequestsInbox requests={rows} staff={staff} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
       </div>
     </div>
   );

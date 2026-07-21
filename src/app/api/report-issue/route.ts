@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { postDiscord } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
+import { getTicketConfig } from "@/lib/ticket-config";
 
 export const runtime = "nodejs";
 
@@ -59,6 +60,7 @@ export async function POST(request: NextRequest) {
   }
 
   const ip = getClientIp(request);
+  const cfg = await getTicketConfig();
 
   try {
     // Basic rate limiting: max 5 submissions per IP in the last 10 minutes
@@ -89,9 +91,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
     }
 
-    // เก็บเฉพาะ path รูปที่อยู่ใน tickets/ (กันยัด path มั่ว) และไม่เกิน 3 รูป
+    // เก็บเฉพาะ path รูปที่อยู่ใน tickets/ (กันยัด path มั่ว) และไม่เกินจำนวนที่ตั้งค่าไว้
     const attachments = Array.isArray(body.attachments)
-      ? body.attachments.filter((p) => typeof p === "string" && p.startsWith("tickets/")).slice(0, 3)
+      ? body.attachments.filter((p) => typeof p === "string" && p.startsWith("tickets/")).slice(0, cfg.maxFiles)
       : [];
 
     const data: Omit<Prisma.RepairRequestCreateInput, "requestNo"> = {
@@ -134,10 +136,12 @@ export async function POST(request: NextRequest) {
     // แจ้งเตือน Discord (ไม่บล็อกการตอบกลับ ถ้าไม่ได้ตั้ง webhook ก็เงียบ)
     // จงใจไม่ใส่รหัสติดตาม (trackToken) หรือลิงก์ติดตามในข้อความ Discord เพราะรหัสนี้เปิดให้เห็นชื่อ/เบอร์โทร/รายละเอียด/รูปของผู้แจ้ง
     // การใส่ไว้ใน log ของแชทถาวรจะขยายวงคนที่ถือรหัสนี้โดยไม่จำเป็น — เจ้าหน้าที่ IT ให้คัดลอกลิงก์ติดตามจากปุ่มในหน้าแอดมิน (ที่ต้อง login) แทน
-    const fullName = [body.reporterName, body.reporterSurname].filter(Boolean).join(" ").trim();
-    postDiscord({
-      content: `🎫 **คำร้องแจ้งปัญหาใหม่** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}`,
-    }).catch(() => {});
+    if (cfg.discordEnabled) {
+      const fullName = [body.reporterName, body.reporterSurname].filter(Boolean).join(" ").trim();
+      postDiscord({
+        content: `🎫 **คำร้องแจ้งปัญหาใหม่** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}`,
+      }).catch(() => {});
+    }
 
     return NextResponse.json({ success: true, requestNo, trackToken });
   } catch (e) {

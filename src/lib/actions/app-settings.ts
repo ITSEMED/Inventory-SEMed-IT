@@ -28,3 +28,19 @@ export async function setAppSettings(values: Record<string, string>): Promise<Ac
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
+
+/** บันทึกค่าตั้งค่าระบบ Ticket (SLA/ไฟล์/retention/discord/ป้าย) แล้ว revalidate หน้าที่ใช้ค่า */
+export async function saveTicketConfig(values: Record<string, string>): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    await prisma.$transaction(
+      Object.entries(values).map(([key, value]) =>
+        prisma.appSetting.upsert({ where: { key }, update: { value: value.trim() || null }, create: { key, value: value.trim() || null } })
+      )
+    );
+    revalidatePath("/settings/ticket-system");
+    revalidatePath("/repairs/requests");
+    revalidatePath("/report-issue");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}

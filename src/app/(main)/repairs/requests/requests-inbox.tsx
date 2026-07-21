@@ -12,13 +12,14 @@ import { RequestBoard } from "./request-board";
 import { RequestCard } from "./request-card";
 import { RequestDetailDialog } from "./request-detail-dialog";
 import { ACCENT, COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type Row, type Staff } from "./shared";
+import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
 
 const VIEW_KEY = "requests:view";
 const TICK_MS = 60_000;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
-export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Staff[] }) {
+export function RequestsInbox({ requests, staff, labels }: { requests: Row[]; staff: Staff[]; labels: TicketLabels }) {
   const router = useRouter();
   const [, startRow] = useTransition();
   // ค้างเฉพาะการ์ดที่กำลังอัปเดต — ไม่ freeze ทั้งกระดาน
@@ -122,7 +123,11 @@ export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Sta
     });
   };
 
+  // คอลัมน์ที่ผูกกับสถานะใช้ป้ายที่ตั้งค่าได้; "repairing" เป็น pseudo-status ไม่มีใน labels → ใช้ default
+  const colLabel = (c: (typeof COLUMNS)[number]) => labels.status[c.key] ?? c.label;
+
   return (
+    <TicketLabelsProvider value={labels}>
     <div className="space-y-3">
       {/* ---------- toolbar ---------- */}
       <div className="flex flex-wrap items-center gap-2">
@@ -158,7 +163,7 @@ export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Sta
               className={cn("flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                 mobileColumn === c.key ? "neb-pill-active" : "neb-pill")}>
               <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
-              {c.label} <span className="tabular-nums opacity-70">({colCounts[c.key]})</span>
+              {colLabel(c)} <span className="tabular-nums opacity-70">({colCounts[c.key]})</span>
             </button>
           ))}
         </div>
@@ -181,5 +186,6 @@ export function RequestsInbox({ requests, staff }: { requests: Row[]; staff: Sta
 
       {detailRow && <RequestDetailDialog request={detailRow} staff={staff} onClose={closeDetail} />}
     </div>
+    </TicketLabelsProvider>
   );
 }

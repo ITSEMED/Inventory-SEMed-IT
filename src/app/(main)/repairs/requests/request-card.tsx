@@ -5,6 +5,7 @@ import { Select } from "@/components/ui/select";
 import { cn, formatDate } from "@/lib/utils";
 import { Clock, Paperclip, MapPin, UserCircle2, ChevronRight, Wrench } from "lucide-react";
 import { PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type Row, type Staff } from "./shared";
+import { useTicketLabels } from "./ticket-labels";
 
 interface Props {
   row: Row;
@@ -19,8 +20,11 @@ interface Props {
 }
 
 export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onAssign, wide }: Props) {
+  const { priority: prioLabels, status: statusLabels } = useTicketLabels();
   const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
   const sm = STATUS_META[r.status] ?? STATUS_META.new;
+  const prioLabel = prioLabels[r.priority] ?? pm.short;
+  const statusLabel = (k: string) => statusLabels[k] ?? STATUS_META[k]?.label ?? k;
   const attachments = r.attachments.filter(Boolean) as string[];
   const assignee = nameOf(r.assignedToEmail);
   const open = isOpenish(r.status);
@@ -49,8 +53,8 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
       >
         <div className="flex items-start gap-2">
           <span className="font-mono text-2xs text-primary">{r.requestNo}</span>
-          <Badge className={cn("shrink-0", pm.className)}>{pm.short}</Badge>
-          {wide && <Badge variant={sm.variant}>{sm.label}</Badge>}
+          <Badge className={cn("shrink-0", pm.className)}>{prioLabel}</Badge>
+          {wide && <Badge variant={sm.variant}>{statusLabel(r.status)}</Badge>}
           <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
         </div>
 
@@ -91,7 +95,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
               <Wrench className="h-3 w-3" />{r.convertedTicket.ticketNo} · {REPAIR_STATUS[r.convertedTicket.status] ?? r.convertedTicket.status}
             </span>
           )}
-          {r.status === "closed" && !r.convertedTicket && <Badge variant="retired">ปิดแล้ว</Badge>}
+          {r.status === "closed" && !r.convertedTicket && <Badge variant="retired">{statusLabel("closed")}</Badge>}
           <span className={cn("inline-flex items-center gap-1 text-2xs", assignee ? "text-foreground" : "text-muted-foreground/70")}>
             <UserCircle2 className="h-3 w-3" />{assignee ?? "ยังไม่มอบหมาย"}
           </span>
@@ -107,11 +111,11 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
           aria-label={`สถานะคำร้อง ${r.requestNo}`}
           className="h-8 flex-1 text-xs"
         >
-          <option value="new">ใหม่</option>
-          <option value="reviewing">กำลังตรวจสอบ</option>
-          <option value="on_hold">รอข้อมูล</option>
-          <option value="closed">ปิดแล้ว</option>
-          {r.status === "converted" && <option value="converted">แปลงเป็นใบซ่อมแล้ว</option>}
+          <option value="new">{statusLabel("new")}</option>
+          <option value="reviewing">{statusLabel("reviewing")}</option>
+          <option value="on_hold">{statusLabel("on_hold")}</option>
+          <option value="closed">{statusLabel("closed")}</option>
+          {r.status === "converted" && <option value="converted">{statusLabel("converted")}</option>}
         </Select>
         <Select
           value={r.assignedToEmail ?? ""}
