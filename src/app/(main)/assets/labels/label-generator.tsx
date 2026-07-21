@@ -8,6 +8,8 @@ import {
   Printer,
   Download,
   FileSpreadsheet,
+  FileText,
+  Loader2,
   CheckSquare,
   Square,
 } from "lucide-react";
@@ -137,6 +139,24 @@ export function LabelGenerator({ rows, categories }: Props) {
   const [includeLogo, setIncludeLogo] = useState(true);
 
   const [barcodeDataUrls, setBarcodeDataUrls] = useState<Record<string, string>>({});
+  const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
+
+  // โหลดโลโก้เป็น data URL ไว้ฝังใน PDF (ถ้าไม่มีไฟล์ → ใช้ข้อความ SEMed แทนใน PDF)
+  useEffect(() => {
+    let active = true;
+    fetch("/semed-logo.png")
+      .then((res) => { if (!res.ok) throw new Error("no logo"); return res.blob(); })
+      .then((blob) => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      }))
+      .then((url) => { if (active) setLogoDataUrl(url); })
+      .catch(() => { if (active) setLogoDataUrl(null); });
+    return () => { active = false; };
+  }, []);
 
   const filteredRows = useMemo(() => {
     return rows.filter((r) => {
@@ -258,27 +278,61 @@ export function LabelGenerator({ rows, categories }: Props) {
     triggerDownload(blob, `labels-${fileStamp()}.csv`);
   }
 
+  // บาร์โค้ดความละเอียดสูงสำหรับ PDF (สแกนติดชัดตอนพิมพ์จริง — คนละตัวกับพรีวิวบนจอ)
+  function hiResBarcode(assetId: string): string {
+    try {
+      const canvas = document.createElement("canvas");
+      const sanitized = assetId.toUpperCase().replace(/[^0-9A-Z\-. $/+%]/g, "");
+      JsBarcode(canvas, sanitized || assetId, { format: "CODE39", width: 2.5, height: 150, displayValue: false, margin: 0 });
+      return canvas.toDataURL("image/png");
+    } catch {
+      return "";
+    }
+  }
+
+  async function exportLabelPdf() {
+    if (selectedRows.length === 0) return;
+    setPdfLoading(true);
+    try {
+      const { downloadLabelPdf } = await import("@/lib/export/label-pdf");
+      const active = FIELD_DEFS.filter((f) => fields.includes(f.key));
+      const items = selectedRows.map((r) => ({
+        lines: active.map((f) => ({ label: f.tagLabel, value: fieldValue(r, f.key) })).filter((l) => l.value),
+        barcodeDataUrl: hiResBarcode(r.assetId) || undefined,
+      }));
+      await downloadLabelPdf(items, {
+        logoDataUrl: includeLogo ? (logoDataUrl ?? undefined) : undefined,
+        widthMm: 40, heightMm: 18, marginMm: 2,
+        fontPt: Math.min(8, Math.max(5, Math.round(fontSize * 0.6))),
+        logoMm: Math.min(12, Math.max(7, (logoSize / 38) * 10)),
+        barcodeMm: Math.min(6, Math.max(3, (barHeight / 40) * 4.5)),
+      }, `labels-brother-${fileStamp()}`);
+    } finally {
+      setPdfLoading(false);
+    }
+  }
+
   const activeFieldDefs = FIELD_DEFS.filter((f) => fields.includes(f.key));
 
   return (
     <div className="flex-1 space-y-6 p-6">
       <style>{`
         @media print {
-          /* เทป Brother 0.70" — ป้ายกว้าง 1.57" สูง 0.70" แนวนอน */
-          @page { size: 1.57in 0.70in; margin: 0; }
+          /* เทป Brother แนวนอน กว้าง 18mm ยาว 40mm ขอบ 2mm */
+          @page { size: 40mm 18mm; margin: 2mm; }
           html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
 
           /* ซ่อนทุกอย่าง แล้วโชว์เฉพาะพื้นที่ป้าย */
           body * { visibility: hidden !important; }
           .print-area, .print-area * { visibility: visible !important; }
-          .print-area { position: absolute; left: 0; top: 0; width: 1.57in; }
+          .print-area { position: absolute; left: 0; top: 0; width: 36mm; }
 
-          /* กริดกลายเป็น block — แต่ละป้ายอยู่หน้าตัวเอง */
+          /* กริดกลายเป็น block — แต่ละป้ายอยู่หน้าตัวเอง (36×14mm = พื้นที่หลังหักขอบ 2mm) */
           .label-grid { display: block !important; gap: 0 !important; }
           .label-item {
-            width: 1.57in !important;
-            height: 0.70in !important;
-            padding: 0.035in 0.06in !important;
+            width: 36mm !important;
+            height: 14mm !important;
+            padding: 0 !important;
             border: none !important;
             border-radius: 0 !important;
             box-shadow: none !important;
@@ -289,11 +343,11 @@ export function LabelGenerator({ rows, categories }: Props) {
           }
           .label-item:last-child { page-break-after: auto; break-after: auto; }
 
-          /* ขนาดเนื้อหาเป็นหน่วยจริง เพื่อให้พอดี 0.70" เสมอ (ไม่อิงสไลเดอร์ px) */
-          .label-fields { font-size: 6.5pt !important; line-height: 1.18 !important; }
-          .label-logo-img { height: 0.34in !important; width: auto !important; }
-          .label-barcode { padding-top: 0.02in !important; }
-          .label-barcode-img { width: 88% !important; height: auto !important; }
+          /* ขนาดเนื้อหาเป็นหน่วยจริง เพื่อให้พอดี 14mm เสมอ (ไม่อิงสไลเดอร์ px) */
+          .label-fields { font-size: 6.5pt !important; line-height: 1.15 !important; }
+          .label-logo-img { height: 9mm !important; width: auto !important; }
+          .label-barcode { padding-top: 0.5mm !important; }
+          .label-barcode-img { width: 92% !important; height: auto !important; }
         }
       `}</style>
 
@@ -331,19 +385,29 @@ export function LabelGenerator({ rows, categories }: Props) {
           <Button
             variant="primary"
             size="sm"
+            onClick={exportLabelPdf}
+            disabled={selectedRows.length === 0 || pdfLoading}
+          >
+            {pdfLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+            {pdfLoading ? "กำลังสร้าง…" : "PDF เทป Brother (40×18mm)"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => window.print()}
             disabled={selectedRows.length === 0}
           >
-            <Printer className="h-3.5 w-3.5" /> พิมพ์
+            <Printer className="h-3.5 w-3.5" /> พิมพ์ (เบราว์เซอร์)
           </Button>
         </div>
       </div>
       <p className="-mt-3 text-xs text-muted-foreground print:hidden">
-        หมายเหตุ: การพิมพ์จากเบราว์เซอร์เหมาะสำหรับพิมพ์ลงกระดาษ A4
-        ทั่วไป สำหรับเทปฉลาก Brother แนะนำใช้ปุ่ม Export Excel ด้านล่าง
-        เพื่อนำเข้า P-touch Editor ด้วยฟีเจอร์ Database/Mail Merge · หากต้องการโลโก้จริง
-        ให้วางไฟล์รูปโลโก้ชื่อ <span className="font-mono text-foreground">semed-logo.png</span> ไว้ในโฟลเดอร์{" "}
-        <span className="font-mono text-foreground">public/</span> ของโปรเจกต์ (ถ้ายังไม่มีจะแสดงข้อความ SEMed แทน)
+        แนะนำ: กดปุ่ม <span className="font-medium text-foreground">PDF เทป Brother</span> แล้วสั่งพิมพ์ที่{" "}
+        <span className="font-medium text-foreground">100% / Actual size</span> ลงเครื่องพิมพ์ Brother
+        (หนึ่งป้าย = หนึ่งหน้าขนาด 40×18mm ขอบ 2mm — ตรงกับเทปพอดี) · Export Excel ไว้สำหรับ P-touch Editor (mail merge) ·
+        หากต้องการโลโก้จริงในป้าย ให้วางไฟล์{" "}
+        <span className="font-mono text-foreground">semed-logo.png</span> ไว้ในโฟลเดอร์{" "}
+        <span className="font-mono text-foreground">public/</span> (ถ้าไม่มีจะแสดงข้อความ SEMed แทน)
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[320px_1fr] print:hidden">
