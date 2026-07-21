@@ -142,19 +142,28 @@ export function LabelGenerator({ rows, categories }: Props) {
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
   const [pdfLoading, setPdfLoading] = useState(false);
 
-  // โหลดโลโก้เป็น data URL ไว้ฝังใน PDF (ถ้าไม่มีไฟล์ → ใช้ข้อความ SEMed แทนใน PDF)
+  // โหลดโลโก้ + วาดลงพื้นหลังขาวทึบ → data URL ไว้ฝังใน PDF
+  // (PNG โปร่งใสอาจทำให้ตัวถอดรหัสรูปของ react-pdf ค้าง; ถ้าไม่มีไฟล์ → ใช้ข้อความ SEMed แทน)
   useEffect(() => {
     let active = true;
-    fetch("/semed-logo.png")
-      .then((res) => { if (!res.ok) throw new Error("no logo"); return res.blob(); })
-      .then((blob) => new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      }))
-      .then((url) => { if (active) setLogoDataUrl(url); })
-      .catch(() => { if (active) setLogoDataUrl(null); });
+    const img = new window.Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth || 200;
+        c.height = img.naturalHeight || 200;
+        const ctx = c.getContext("2d");
+        if (!ctx) throw new Error("no ctx");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0);
+        if (active) setLogoDataUrl(c.toDataURL("image/png"));
+      } catch {
+        if (active) setLogoDataUrl(null);
+      }
+    };
+    img.onerror = () => { if (active) setLogoDataUrl(null); };
+    img.src = "/semed-logo.png";
     return () => { active = false; };
   }, []);
 
@@ -279,34 +288,45 @@ export function LabelGenerator({ rows, categories }: Props) {
   }
 
   // บาร์โค้ดความละเอียดสูงสำหรับ PDF (สแกนติดชัดตอนพิมพ์จริง — คนละตัวกับพรีวิวบนจอ)
+  // ใส่พื้นหลังขาวทึบ (background) — PNG โปร่งใสจาก canvas ทำให้ตัวถอดรหัสรูปของ react-pdf ค้างได้
   function hiResBarcode(assetId: string): string {
     try {
       const canvas = document.createElement("canvas");
       const sanitized = assetId.toUpperCase().replace(/[^0-9A-Z\-. $/+%]/g, "");
-      JsBarcode(canvas, sanitized || assetId, { format: "CODE39", width: 2.5, height: 150, displayValue: false, margin: 0 });
+      JsBarcode(canvas, sanitized || assetId, { format: "CODE39", width: 2.5, height: 150, displayValue: false, margin: 6, background: "#ffffff", lineColor: "#000000" });
       return canvas.toDataURL("image/png");
     } catch {
       return "";
     }
   }
 
-  async function exportLabelPdf() {
+  function buildLabelPayload() {
+    const active = FIELD_DEFS.filter((f) => fields.includes(f.key));
+    const items = selectedRows.map((r) => ({
+      lines: active.map((f) => ({ label: f.tagLabel, value: fieldValue(r, f.key) })).filter((l) => l.value),
+      barcodeDataUrl: hiResBarcode(r.assetId) || undefined,
+    }));
+    const opts = {
+      logoDataUrl: includeLogo ? (logoDataUrl ?? undefined) : undefined,
+      widthMm: 40, heightMm: 18, marginMm: 2,
+      fontPt: Math.min(8, Math.max(5, Math.round(fontSize * 0.6))),
+      logoMm: Math.min(12, Math.max(7, (logoSize / 38) * 10)),
+      barcodeMm: Math.min(6, Math.max(3, (barHeight / 40) * 4.5)),
+    };
+    return { items, opts };
+  }
+
+  async function runLabelPdf(action: "print" | "download") {
     if (selectedRows.length === 0) return;
     setPdfLoading(true);
     try {
-      const { downloadLabelPdf } = await import("@/lib/export/label-pdf");
-      const active = FIELD_DEFS.filter((f) => fields.includes(f.key));
-      const items = selectedRows.map((r) => ({
-        lines: active.map((f) => ({ label: f.tagLabel, value: fieldValue(r, f.key) })).filter((l) => l.value),
-        barcodeDataUrl: hiResBarcode(r.assetId) || undefined,
-      }));
-      await downloadLabelPdf(items, {
-        logoDataUrl: includeLogo ? (logoDataUrl ?? undefined) : undefined,
-        widthMm: 40, heightMm: 18, marginMm: 2,
-        fontPt: Math.min(8, Math.max(5, Math.round(fontSize * 0.6))),
-        logoMm: Math.min(12, Math.max(7, (logoSize / 38) * 10)),
-        barcodeMm: Math.min(6, Math.max(3, (barHeight / 40) * 4.5)),
-      }, `labels-brother-${fileStamp()}`);
+      const { items, opts } = buildLabelPayload();
+      const m = await import("@/lib/export/label-pdf");
+      if (action === "print") await m.printLabelPdf(items, opts);
+      else await m.downloadLabelPdf(items, opts, `labels-brother-${fileStamp()}`);
+    } catch (e) {
+      console.error("label pdf failed", e);
+      alert("พิมพ์/สร้างป้าย PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally {
       setPdfLoading(false);
     }
@@ -385,19 +405,19 @@ export function LabelGenerator({ rows, categories }: Props) {
           <Button
             variant="primary"
             size="sm"
-            onClick={exportLabelPdf}
+            onClick={() => runLabelPdf("print")}
             disabled={selectedRows.length === 0 || pdfLoading}
           >
-            {pdfLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
-            {pdfLoading ? "กำลังสร้าง…" : "PDF เทป Brother (40×18mm)"}
+            {pdfLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+            {pdfLoading ? "กำลังสร้าง…" : "พิมพ์เทป Brother"}
           </Button>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => window.print()}
-            disabled={selectedRows.length === 0}
+            onClick={() => runLabelPdf("download")}
+            disabled={selectedRows.length === 0 || pdfLoading}
           >
-            <Printer className="h-3.5 w-3.5" /> พิมพ์ (เบราว์เซอร์)
+            <FileText className="h-3.5 w-3.5" /> ดาวน์โหลด PDF (40×18mm)
           </Button>
         </div>
       </div>

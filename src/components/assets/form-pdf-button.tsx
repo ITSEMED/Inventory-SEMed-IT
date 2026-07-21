@@ -1,17 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, Loader2 } from "lucide-react";
+import { FileText, Loader2, Printer } from "lucide-react";
 import type { FormSpec } from "@/lib/export/form-document";
 
-/** ปุ่มดาวน์โหลดเอกสารฟอร์มเป็น PDF (react-pdf) — สเปกสร้างจาก server แล้วส่งเข้ามา */
+/** ปุ่มพิมพ์ + ดาวน์โหลดเอกสารฟอร์มเป็น PDF (react-pdf) — เอกสารหน้าตาเดียวกันทั้งพิมพ์และดาวน์โหลด */
 export function FormPdfButton({ spec, filename }: { spec: FormSpec; filename: string }) {
   const [loading, setLoading] = useState(false);
-  async function go() {
+  async function run(action: "print" | "download") {
     setLoading(true);
     try {
-      const { downloadFormPdf } = await import("@/lib/export/form-document");
-      await downloadFormPdf(spec, filename);
+      const m = await import("@/lib/export/form-document");
+      if (action === "print") await m.printFormPdf(spec);
+      else await m.downloadFormPdf(spec, filename);
     } catch (e) {
       alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally {
@@ -19,13 +20,21 @@ export function FormPdfButton({ spec, filename }: { spec: FormSpec; filename: st
     }
   }
   return (
-    <button
-      onClick={go}
-      disabled={loading}
-      className="inline-flex items-center gap-1.5 rounded border border-blue-600 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-60"
-    >
-      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-      {loading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}
-    </button>
+    <>
+      <button
+        onClick={() => run("print")}
+        disabled={loading}
+        className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+      >
+        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />} พิมพ์
+      </button>
+      <button
+        onClick={() => run("download")}
+        disabled={loading}
+        className="inline-flex items-center gap-1.5 rounded border border-blue-600 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-60"
+      >
+        <FileText className="h-4 w-4" /> ดาวน์โหลด PDF
+      </button>
+    </>
   );
 }

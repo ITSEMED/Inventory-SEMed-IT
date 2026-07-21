@@ -3,10 +3,10 @@
 import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-const IDLE_MS = 5 * 60 * 1000;      // 5 นาที
+const IDLE_MS = 15 * 60 * 1000;     // 15 นาที
 const COOKIE_THROTTLE = 20 * 1000;  // เขียน cookie อย่างมากทุก 20 วิ
 
-/** ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งานเกิน 5 นาที แล้วให้ล็อกอินใหม่ */
+/** ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งานเกิน 15 นาที แล้วให้ล็อกอินใหม่ */
 export function IdleLogout() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCookie = useRef(0);

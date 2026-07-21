@@ -15,6 +15,47 @@ export function triggerDownload(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+/** กันงานค้าง: ถ้า promise ไม่เสร็จภายใน ms → reject (ไม่ให้ปุ่มหมุนค้างตลอดไป) */
+export function withTimeout<T>(p: Promise<T>, ms = 30000, label = "สร้าง PDF"): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error(`${label} นานเกินไป (เกิน ${Math.round(ms / 1000)} วินาที) — ลองลดจำนวนรายการหรือรีเฟรชหน้า`)), ms)
+    ),
+  ]);
+}
+
+/** เปิดกล่องพิมพ์ของไฟล์ PDF (blob) โดยตรง — ให้ "พิมพ์" ได้เอกสารหน้าตาเดียวกับที่ดาวน์โหลด
+ *  ใช้ iframe ซ่อน + print() (Chromium/Edge) และ fallback เปิดแท็บใหม่ถ้าพิมพ์ไม่ได้ */
+export function printPdfBlob(blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const prev = document.getElementById("__pdf_print_frame__");
+  if (prev) prev.remove();
+  const iframe = document.createElement("iframe");
+  iframe.id = "__pdf_print_frame__";
+  iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+  let printed = false;
+  const doPrint = () => {
+    if (printed) return;
+    printed = true;
+    try {
+      const win = iframe.contentWindow;
+      if (!win) throw new Error("no frame window");
+      win.focus();
+      win.print();
+    } catch {
+      window.open(url, "_blank"); // fallback: เปิดแท็บ PDF ให้กด Ctrl+P
+    }
+  };
+  iframe.onload = () => setTimeout(doPrint, 400);
+  document.body.appendChild(iframe);
+  iframe.src = url;
+  // เผื่อ onload ไม่ยิง (บางเบราว์เซอร์กับ blob PDF) → บังคับพิมพ์หลัง 1.5 วิ
+  setTimeout(doPrint, 1500);
+  // เก็บ url ไว้จนพ้นการพิมพ์ (revoke เร็วไปทำให้บางเบราว์เซอร์พิมพ์ไม่ออก)
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+}
+
 const esc = (v: Cell) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 /** ดาวน์โหลดตารางเป็น CSV */

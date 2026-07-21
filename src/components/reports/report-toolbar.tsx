@@ -36,6 +36,22 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
     try {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
       await downloadReportPdf(pdfSpec, `${pdfName ?? excelName ?? "report"}.pdf`);
+    } catch (e) {
+      console.error("report pdf failed", e);
+      alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
+    } finally { setPdfLoading(false); }
+  }
+
+  // "พิมพ์" = พิมพ์ PDF ตัวเดียวกับปุ่มดาวน์โหลด (เอกสารหน้าตาเดียวกัน); ไม่มี spec → พิมพ์หน้าจอเดิม
+  async function printReport() {
+    if (!pdfSpec) { window.print(); return; }
+    setPdfLoading(true);
+    try {
+      const { printReportPdf } = await import("@/lib/export/report-document");
+      await printReportPdf(pdfSpec);
+    } catch (e) {
+      console.error("report pdf failed", e);
+      alert("พิมพ์ PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally { setPdfLoading(false); }
   }
 
@@ -68,8 +84,8 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
             <FileText className="h-3.5 w-3.5" /> {pdfLoading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}
           </button>
         )}
-        <button onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+        <button onClick={printReport} disabled={pdfLoading}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60">
           <Printer className="h-3.5 w-3.5" /> พิมพ์
         </button>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Document, Page, Text, View, Image, StyleSheet, Font, pdf } from "@react-pdf/renderer";
-import { triggerDownload } from "./csv";
+import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
 
 /**
  * PDF ป้ายสติกเกอร์ Brother — ขนาดเทปเป๊ะ (ค่าเริ่มต้น 40×18mm ขอบ 2mm แนวนอน)
@@ -81,7 +81,16 @@ function LabelDoc({ items, opts }: { items: LabelItem[]; opts: LabelPdfOpts }) {
   );
 }
 
+function labelBlob(items: LabelItem[], opts: LabelPdfOpts): Promise<Blob> {
+  return withTimeout(pdf(<LabelDoc items={items} opts={opts} />).toBlob(), 45000, "สร้างป้าย PDF");
+}
+
 export async function downloadLabelPdf(items: LabelItem[], opts: LabelPdfOpts, filename: string) {
-  const blob = await pdf(<LabelDoc items={items} opts={opts} />).toBlob();
+  const blob = await labelBlob(items, opts);
   triggerDownload(blob, filename.endsWith(".pdf") ? filename : `${filename}.pdf`);
+}
+
+/** สร้าง + สั่งพิมพ์ป้าย (เอกสารเดียวกับตอนดาวน์โหลด — พิมพ์ลงเทปได้ตรงขนาด) */
+export async function printLabelPdf(items: LabelItem[], opts: LabelPdfOpts) {
+  printPdfBlob(await labelBlob(items, opts));
 }

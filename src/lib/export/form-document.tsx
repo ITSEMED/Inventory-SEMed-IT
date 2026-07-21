@@ -1,7 +1,7 @@
 "use client";
 
 import { Document, Page, Text, View, StyleSheet, Font, pdf } from "@react-pdf/renderer";
-import { triggerDownload } from "./csv";
+import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
 
 /**
  * เทมเพลตเอกสาร "ฟอร์ม" รายตัว (react-pdf) — ใบส่งมอบ / ใบส่งซ่อม-เคลม ฯลฯ
@@ -173,10 +173,15 @@ function FormDoc({ spec }: { spec: FormSpec }) {
 }
 
 export async function generateFormPdf(spec: FormSpec): Promise<Blob> {
-  return await pdf(<FormDoc spec={spec} />).toBlob();
+  return await withTimeout(pdf(<FormDoc spec={spec} />).toBlob(), 45000, "สร้างเอกสาร PDF");
 }
 
 export async function downloadFormPdf(spec: FormSpec, filename: string) {
   const blob = await generateFormPdf(spec);
   triggerDownload(blob, filename.endsWith(".pdf") ? filename : `${filename}.pdf`);
+}
+
+/** สร้าง + สั่งพิมพ์เอกสารฟอร์ม (หน้าตาเดียวกับตอนดาวน์โหลด) */
+export async function printFormPdf(spec: FormSpec) {
+  printPdfBlob(await generateFormPdf(spec));
 }

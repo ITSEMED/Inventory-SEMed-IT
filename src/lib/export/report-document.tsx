@@ -1,7 +1,7 @@
 "use client";
 
 import { Document, Page, Text, View, StyleSheet, Font, pdf } from "@react-pdf/renderer";
-import { triggerDownload } from "./csv";
+import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
 
 /**
  * เทมเพลตรายงาน PDF กลาง (react-pdf) — ดีไซน์เดียวใช้ซ้ำทุกหน้า
@@ -161,11 +161,16 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
 }
 
 export async function generateReportPdf(spec: ReportSpec): Promise<Blob> {
-  return await pdf(<ReportDocument spec={spec} />).toBlob();
+  return await withTimeout(pdf(<ReportDocument spec={spec} />).toBlob(), 45000, "สร้างรายงาน PDF");
 }
 
 /** สร้าง + ดาวน์โหลด PDF รายงานตาม spec */
 export async function downloadReportPdf(spec: ReportSpec, filename: string) {
   const blob = await generateReportPdf(spec);
   triggerDownload(blob, filename.endsWith(".pdf") ? filename : `${filename}.pdf`);
+}
+
+/** สร้าง + สั่งพิมพ์ PDF รายงาน (เอกสารหน้าตาเดียวกับตอนดาวน์โหลด) */
+export async function printReportPdf(spec: ReportSpec) {
+  printPdfBlob(await generateReportPdf(spec));
 }

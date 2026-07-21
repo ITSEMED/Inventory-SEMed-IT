@@ -59,10 +59,10 @@ export async function middleware(request: NextRequest) {
     return applyCookies(res);
   }
 
-  // ── Idle timeout 5 นาที (backstop ฝั่ง server) ──
+  // ── Idle timeout 15 นาที (backstop ฝั่ง server) ──
   // client IdleLogout จะอัปเดต cookie last_activity ระหว่างมีการใช้งาน
   if (user && !isPublicRoute && !request.nextUrl.pathname.startsWith("/login")) {
-    const IDLE_MS = 5 * 60 * 1000;
+    const IDLE_MS = 15 * 60 * 1000;
     const la = request.cookies.get("last_activity")?.value;
     const last = la ? parseInt(la, 10) : NaN;
     const now = Date.now();

@@ -88,7 +88,7 @@ export default async function RmaPrintPage({
   return (
     <div className="min-h-screen bg-white text-black">
       {/* Toolbar — hidden when printing */}
-      <PrintButton>
+      <PrintButton hidePrint>
         <FormPdfButton spec={pdfSpec} filename={`rma-${asset.assetId}`} />
       </PrintButton>
       <div className="print:hidden border-b bg-gray-50 px-4 py-2 text-xs text-gray-500">

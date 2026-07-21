@@ -22,6 +22,21 @@ export function DeviceReportPicker({ current, pdfSpec, pdfName }: { current?: { 
     try {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
       await downloadReportPdf(pdfSpec, `${pdfName ?? "device-report"}.pdf`);
+    } catch (e) {
+      console.error("report pdf failed", e);
+      alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
+    } finally { setPdfLoading(false); }
+  }
+
+  async function printReport() {
+    if (!pdfSpec) { window.print(); return; }
+    setPdfLoading(true);
+    try {
+      const { printReportPdf } = await import("@/lib/export/report-document");
+      await printReportPdf(pdfSpec);
+    } catch (e) {
+      console.error("report pdf failed", e);
+      alert("พิมพ์ PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally { setPdfLoading(false); }
   }
 
@@ -52,8 +67,8 @@ export function DeviceReportPicker({ current, pdfSpec, pdfName }: { current?: { 
               className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
               <RefreshCw className="h-3.5 w-3.5" /> เปลี่ยนเครื่อง
             </button>
-            <button onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+            <button onClick={printReport} disabled={pdfLoading}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-60">
               <Printer className="h-3.5 w-3.5" /> พิมพ์
             </button>
             {pdfSpec && (

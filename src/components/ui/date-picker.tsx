@@ -123,17 +123,21 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
 
   const pick = (d: Date) => { onChange(toISO(d)); setOpen(false); triggerRef.current?.focus(); };
 
+  // NB: แผงนี้ portal ไป document.body — Radix Dialog (modal) ตั้ง pointer-events:none ทั้ง body
+  // จึงต้องใส่ `pointer-events-auto` ที่แผง ไม่งั้นจะคลิกเลือกวันไม่ได้เมื่อ DatePicker อยู่ใน dialog
   const panel = open && pos && (
     <div
       ref={panelRef}
       role="dialog"
       aria-label={title ?? placeholder}
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
       style={{
         top: pos.top, left: pos.left, width: PANEL_W,
         ["--rdp-accent-color" as string]: "hsl(var(--primary))",
         ["--rdp-accent-background-color" as string]: "hsl(var(--primary) / 0.15)",
       }}
-      className="surface fixed z-[120] rounded-2xl border border-border/80 p-3 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),0_0_44px_-16px_hsl(var(--primary)/0.45)] animate-in fade-in-0 zoom-in-95 duration-150"
+      className="surface pointer-events-auto fixed z-[120] rounded-2xl border border-border/80 p-3 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),0_0_44px_-16px_hsl(var(--primary)/0.45)] animate-in fade-in-0 zoom-in-95 duration-150"
     >
       {/* caption: ปุ่มเดือน / ปี แยกกัน — กดแล้วสลับเป็นตารางเลือกในตัวปฏิทินเอง
           (ไม่ใช้ <Select> เพราะมัน portal ด้วย z-100 จะไปโผล่ใต้ panel นี้ที่ z-120) */}

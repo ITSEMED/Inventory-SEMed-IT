@@ -129,30 +129,42 @@ export function ComplianceReport({
     downloadCsv(`compliance-${stamp()}`, headers, body);
   }
 
+  function complianceSpec() {
+    return {
+      title: "รายงาน Software Compliance",
+      org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · Software Audit / ISO 9001",
+      generatedAt: printDate,
+      kpis: [
+        { label: "License ทั้งหมด", value: String(rows.length) },
+        { label: "ใช้เกินสิทธิ์", value: String(rows.filter((r) => r.complianceStatus === "over-deployed").length) },
+        { label: "หมดอายุ", value: String(rows.filter((r) => r.expired).length) },
+      ],
+      table: {
+        heading: `รายการ License (${rows.length})`,
+        columns: ["Software", "ผู้ผลิต", "ประเภท", "Seats", "แผนก", "หมดอายุ", "สถานะ"],
+        colFlex: [1.9, 1.4, 1, 0.9, 1.3, 1, 1.1],
+        rows: rows.map((r) => [
+          r.softwareName ?? "-", r.publisher ?? "-", r.licenseType ?? "-",
+          `${r.usedSeats}/${r.totalSeats ?? "∞"}`, r.department?.name ?? "-",
+          r.expiryDate ? new Date(r.expiryDate).toISOString().slice(0, 10) : "-", r.complianceStatus,
+        ]),
+      },
+    };
+  }
+
   async function handleExportPdf() {
     setPdfLoading(true);
     try {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
-      await downloadReportPdf({
-        title: "รายงาน Software Compliance",
-        org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · Software Audit / ISO 9001",
-        generatedAt: printDate,
-        kpis: [
-          { label: "License ทั้งหมด", value: String(rows.length) },
-          { label: "ใช้เกินสิทธิ์", value: String(rows.filter((r) => r.complianceStatus === "over-deployed").length) },
-          { label: "หมดอายุ", value: String(rows.filter((r) => r.expired).length) },
-        ],
-        table: {
-          heading: `รายการ License (${rows.length})`,
-          columns: ["Software", "ผู้ผลิต", "ประเภท", "Seats", "แผนก", "หมดอายุ", "สถานะ"],
-          colFlex: [1.9, 1.4, 1, 0.9, 1.3, 1, 1.1],
-          rows: rows.map((r) => [
-            r.softwareName ?? "-", r.publisher ?? "-", r.licenseType ?? "-",
-            `${r.usedSeats}/${r.totalSeats ?? "∞"}`, r.department?.name ?? "-",
-            r.expiryDate ? new Date(r.expiryDate).toISOString().slice(0, 10) : "-", r.complianceStatus,
-          ]),
-        },
-      }, `compliance-${stamp()}.pdf`);
+      await downloadReportPdf(complianceSpec(), `compliance-${stamp()}.pdf`);
+    } finally { setPdfLoading(false); }
+  }
+
+  async function handlePrintPdf() {
+    setPdfLoading(true);
+    try {
+      const { printReportPdf } = await import("@/lib/export/report-document");
+      await printReportPdf(complianceSpec());
     } finally { setPdfLoading(false); }
   }
 
@@ -187,7 +199,7 @@ export function ComplianceReport({
           ออกรายงาน ณ วันที่ {printDate}
         </p>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => window.print()}>
+          <Button variant="outline" size="sm" onClick={handlePrintPdf} disabled={pdfLoading}>
             <Printer /> พิมพ์
           </Button>
           <Button variant="outline" size="sm" onClick={handleExportCsv}>

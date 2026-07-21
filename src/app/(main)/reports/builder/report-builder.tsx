@@ -226,17 +226,28 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
     const objRows = body.map((r) => Object.fromEntries(header.map((h, i) => [h, r[i]])));
     downloadXlsxSingle(`report-${stamp()}`, "Report", objRows);
   }
+  function builderSpec(header: string[], body: string[][]) {
+    return {
+      title: "รายงานกำหนดเอง",
+      org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Report Builder",
+      generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
+      table: { heading: `รายการ (${body.length})`, columns: header, rows: body },
+    };
+  }
   async function exportPdf() {
     const { header, body } = exportTable(); if (!header.length) return;
     setPdfLoading(true);
     try {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
-      await downloadReportPdf({
-        title: "รายงานกำหนดเอง",
-        org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Report Builder",
-        generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
-        table: { heading: `รายการ (${body.length})`, columns: header, rows: body },
-      }, `report-${stamp()}.pdf`);
+      await downloadReportPdf(builderSpec(header, body), `report-${stamp()}.pdf`);
+    } finally { setPdfLoading(false); }
+  }
+  async function printPdf() {
+    const { header, body } = exportTable(); if (!header.length) return;
+    setPdfLoading(true);
+    try {
+      const { printReportPdf } = await import("@/lib/export/report-document");
+      await printReportPdf(builderSpec(header, body));
     } finally { setPdfLoading(false); }
   }
 
@@ -266,7 +277,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
           </div>
           <Button variant="outline" size="sm" onClick={exportCSV} disabled={!canExport}><FileText className="h-3.5 w-3.5" /> CSV</Button>
           <Button variant="outline" size="sm" onClick={exportExcel} disabled={!canExport}><FileSpreadsheet className="h-3.5 w-3.5" /> Excel</Button>
-          <Button variant="outline" size="sm" onClick={() => window.print()} disabled={!canExport}><Printer className="h-3.5 w-3.5" /> พิมพ์</Button>
+          <Button variant="outline" size="sm" onClick={printPdf} disabled={!canExport || pdfLoading}><Printer className="h-3.5 w-3.5" /> พิมพ์</Button>
           <Button variant="primary" size="sm" onClick={exportPdf} disabled={!canExport || pdfLoading}><FileText className="h-3.5 w-3.5" /> {pdfLoading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}</Button>
         </div>
       </div>

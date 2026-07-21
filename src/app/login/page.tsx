@@ -46,7 +46,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    if (q.get("timeout") === "1") setNotice("เซสชันหมดเวลา (ไม่มีการใช้งานเกิน 5 นาที) กรุณาเข้าสู่ระบบใหม่");
+    if (q.get("timeout") === "1") setNotice("เซสชันหมดเวลา (ไม่มีการใช้งานเกิน 15 นาที) กรุณาเข้าสู่ระบบใหม่");
     if (q.get("reset") === "1") setNotice("ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบด้วยรหัสใหม่ได้เลย");
     setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, []);
