@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { DayPicker } from "react-day-picker";
 import { Calendar as CalendarIcon, X, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { usePanelWheel } from "@/lib/use-panel-wheel";
 
 const TH_MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 const TH_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -93,6 +94,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
     setPos({ top, left });
   }, []);
 
+  usePanelWheel(panelRef, open);
   React.useLayoutEffect(() => { if (open) place(); }, [open, place]);
 
   React.useEffect(() => {
@@ -182,7 +184,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         )}
 
         {view === "year" && (
-          <div ref={yearListRef} className="grid h-full grid-cols-4 content-start gap-1.5 overflow-y-auto pt-1">
+          <div ref={yearListRef} className="grid h-full grid-cols-4 content-start gap-1.5 overflow-y-auto overscroll-contain pt-1">
             {years.map((y) => {
               const isCur = y === month.getFullYear();
               return (
