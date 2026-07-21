@@ -16,6 +16,7 @@ export default async function RepairRequestsPage() {
   const [requests, staff] = await Promise.all([
     prisma.repairRequest.findMany({
       where: {
+        deletedAt: null,
         OR: [
           { status: { in: ["new", "reviewing", "on_hold"] } },
           { status: { in: ["converted", "closed"] }, createdAt: { gte: closedCutoff } },

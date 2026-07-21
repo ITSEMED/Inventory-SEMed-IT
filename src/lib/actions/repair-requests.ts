@@ -3,17 +3,37 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { logAudit } from "./audit";
 import { openRepair } from "./repairs";
-import { purgeMedia } from "@/lib/storage-cleanup";
 import type { RequestPriority } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
 
 type RequestStatusValue = "new" | "reviewing" | "on_hold" | "converted" | "closed";
 
+const STATUS_TH: Record<RequestStatusValue, string> = {
+  new: "ใหม่", reviewing: "กำลังตรวจสอบ", on_hold: "รอข้อมูลผู้แจ้ง", converted: "แปลงเป็นใบซ่อม", closed: "ปิดแล้ว",
+};
+const PRIORITY_TH: Record<string, string> = { low: "ต่ำ", medium: "ปานกลาง", high: "สูง" };
+
+/**
+ * บันทึกร่องรอยการแก้ไขคำร้อง
+ *
+ * ก่อนหน้านี้ไฟล์นี้ไม่มี logAudit สักบรรทัด ทั้งที่ไฟล์ repairs.ts ข้าง ๆ มีครบ
+ * ผลคือใครก็เปลี่ยนสถานะ/มอบหมาย/ลบเรื่องร้องเรียนได้โดยไม่เหลือหลักฐาน
+ * ซึ่งโรงพยาบาลตอบผู้ตรวจไม่ได้ว่า "ใครปิดเรื่องนี้ และปิดเมื่อไหร่"
+ *
+ * ใช้ entityRef เก็บเลขคำร้อง (RQ-…) เพราะ entityId เป็นเลข id ภายในที่คนอ่านไม่รู้เรื่อง
+ */
+async function auditRequest(id: number, action: "update" | "delete", summary: string, byEmail?: string | null) {
+  const req = await prisma.repairRequest.findUnique({ where: { id }, select: { requestNo: true } });
+  await logAudit({ entity: "repair_request", entityId: id, entityRef: req?.requestNo ?? null, action, summary, byEmail });
+}
+
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    const op = await requireCap("repair:write");
+    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true } });
     // บันทึกเวลาปิดงานเพื่อ KPI (เวลาแก้เฉลี่ย/ปิดต่อเดือน) · reopen → เคลียร์
     const closedAt =
       status === "closed" || status === "converted" ? new Date()
@@ -23,6 +43,7 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
       where: { id },
       data: { status, ...(closedAt !== undefined ? { closedAt } : {}) },
     });
+    await auditRequest(id, "update", `เปลี่ยนสถานะ ${STATUS_TH[before?.status as RequestStatusValue] ?? before?.status ?? "-"} → ${STATUS_TH[status]}`, op.email);
     revalidatePath("/repairs/requests");
     return { success: true };
   } catch (e) {
@@ -52,7 +73,7 @@ export async function convertRequestToTicket(input: {
   expectedReturn?: string | null;
 }): Promise<ActionResult & { ticketNo?: string }> {
   try {
-    await requireCap("repair:write");
+    const op = await requireCap("repair:write");
     const req = await prisma.repairRequest.findUnique({ where: { id: input.requestId } });
     if (!req) return { success: false, error: "ไม่พบคำร้อง" };
     if (req.convertedTicketId) return { success: false, error: "คำร้องนี้แปลงเป็นใบซ่อมแล้ว" };
@@ -61,6 +82,7 @@ export async function convertRequestToTicket(input: {
     if (!r.ok || !r.ticketNo) return { success: false, error: r.error ?? "เปิดใบซ่อมไม่สำเร็จ" };
     const ticket = await prisma.repairTicket.findFirst({ where: { ticketNo: r.ticketNo }, select: { id: true } });
     await prisma.repairRequest.update({ where: { id: input.requestId }, data: { convertedTicketId: ticket?.id ?? undefined, status: "converted", closedAt: new Date() } });
+    await auditRequest(input.requestId, "update", `แปลงเป็นใบซ่อม ${r.ticketNo}`, op.email);
     revalidatePath("/repairs/requests");
     revalidatePath("/repairs");
     return { success: true, ticketNo: r.ticketNo };
@@ -69,8 +91,10 @@ export async function convertRequestToTicket(input: {
 
 export async function assignRequest(id: number, email: string | null): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
-    await prisma.repairRequest.update({ where: { id }, data: { assignedToEmail: email?.trim() || null, status: undefined } });
+    const op = await requireCap("repair:write");
+    const to = email?.trim() || null;
+    await prisma.repairRequest.update({ where: { id }, data: { assignedToEmail: to, status: undefined } });
+    await auditRequest(id, "update", to ? `มอบหมายให้ ${to}` : "ยกเลิกการมอบหมาย", op.email);
     revalidatePath("/repairs/requests");
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }
@@ -78,8 +102,11 @@ export async function assignRequest(id: number, email: string | null): Promise<A
 
 export async function setRequestResolution(id: number, note: string | null): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
-    await prisma.repairRequest.update({ where: { id }, data: { resolutionNote: note?.trim() || null } });
+    const op = await requireCap("repair:write");
+    const text = note?.trim() || null;
+    await prisma.repairRequest.update({ where: { id }, data: { resolutionNote: text } });
+    // เก็บเฉพาะ 120 ตัวแรก — audit log ไว้ดูว่า "แก้อะไรไป" ไม่ใช่เก็บเนื้อหาซ้ำทั้งก้อน
+    await auditRequest(id, "update", text ? `บันทึกการแก้ไข: ${text.slice(0, 120)}${text.length > 120 ? "…" : ""}` : "ล้างบันทึกการแก้ไข", op.email);
     revalidatePath("/repairs/requests");
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }
@@ -87,21 +114,29 @@ export async function setRequestResolution(id: number, note: string | null): Pro
 
 export async function setRequestPriority(id: number, priority: RequestPriority): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    const op = await requireCap("repair:write");
+    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { priority: true } });
     await prisma.repairRequest.update({ where: { id }, data: { priority } });
+    await auditRequest(id, "update", `เปลี่ยนความเร่งด่วน ${PRIORITY_TH[before?.priority ?? ""] ?? before?.priority ?? "-"} → ${PRIORITY_TH[priority] ?? priority}`, op.email);
     revalidatePath("/repairs/requests");
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }
 }
 
+/**
+ * ลบคำร้อง — soft-delete ไปถังขยะ ไม่ลบถาวร
+ *
+ * เดิมเป็น prisma.delete() + purgeMedia() ทันที คือลบทั้งเรื่องและไฟล์แนบแบบกู้ไม่ได้
+ * และไม่ทิ้งร่องรอยอะไรเลย ตอนนี้ไฟล์แนบจะยังอยู่จนกว่าจะกดลบถาวรจากถังขยะ
+ * (ลบไฟล์ตั้งแต่ตอน soft-delete จะทำให้กู้คืนแล้วได้เรื่องที่รูปหายหมด)
+ */
 export async function deleteRequest(id: number): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
-    // เก็บ path ไฟล์แนบก่อนลบ แล้วลบไฟล์ใน Storage ด้วย (กันไฟล์กำพร้า)
-    const req = await prisma.repairRequest.findUnique({ where: { id }, select: { attachments: true } });
-    await prisma.repairRequest.delete({ where: { id } });
-    await purgeMedia(req?.attachments ?? []);
+    const op = await requireCap("repair:write");
+    await prisma.repairRequest.update({ where: { id }, data: { deletedAt: new Date() } });
+    await auditRequest(id, "delete", "ลบคำร้อง (ย้ายไปถังขยะ)", op.email);
     revalidatePath("/repairs/requests");
+    revalidatePath("/settings/trash");
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }
 }

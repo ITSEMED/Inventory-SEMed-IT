@@ -56,8 +56,8 @@ async function getDashboardData() {
     prisma.assetCategory.findMany(),
 
     // Ticket แจ้งปัญหา (RepairRequest): ทั้งหมด + ที่ดำเนินการเสร็จแล้ว (closed/converted)
-    prisma.repairRequest.count(),
-    prisma.repairRequest.count({ where: { status: { in: ["closed", "converted"] } } }),
+    prisma.repairRequest.count({ where: { deletedAt: null } }),
+    prisma.repairRequest.count({ where: { deletedAt: null, status: { in: ["closed", "converted"] } } }),
   ]);
 
   const statusMap = Object.fromEntries(

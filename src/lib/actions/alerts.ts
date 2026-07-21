@@ -15,7 +15,7 @@ export async function getAlertPulse(): Promise<{ newRequests: number; overdueRep
     await requireAuth();
     const now = new Date();
     const [newRequests, overdueRepairs] = await Promise.all([
-      prisma.repairRequest.count({ where: { status: "new" } }),
+      prisma.repairRequest.count({ where: { status: "new", deletedAt: null } }),
       prisma.repairTicket.count({
         where: { status: { in: ["open", "in_progress"] }, expectedReturn: { lt: now }, deletedAt: null },
       }),

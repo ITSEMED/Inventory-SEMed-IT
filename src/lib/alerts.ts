@@ -78,7 +78,7 @@ export async function getAlerts(): Promise<Alerts> {
     }),
     // ใบแจ้งซ่อมรอรับเข้า (ยังไม่แปลงเป็นใบงาน)
     prisma.repairRequest.findMany({
-      where: { status: "new" },
+      where: { status: "new", deletedAt: null },
       select: { id: true, requestNo: true, reporterName: true, location: true, priority: true, createdAt: true },
       orderBy: { createdAt: "desc" }, take: 50,
     }),

@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function RepairRequestsReportPage() {
   const [requests, departments, cfg] = await Promise.all([
     prisma.repairRequest.findMany({
+      where: { deletedAt: null },
       include: { department: true },
       orderBy: { createdAt: "desc" },
     }),
