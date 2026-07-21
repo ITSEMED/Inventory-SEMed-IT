@@ -68,7 +68,7 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
 }
 
 export async function createEmployee(input: {
-  fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; phone?: string | null; jobTitle?: string | null; nickname?: string | null;
+  fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; phone?: string | null; jobTitle?: string | null; nickname?: string | null; m365Plan?: string | null;
 }): Promise<ActionResult & { id?: number }> {
   try {
     await requireCap("masterdata:write");
@@ -82,9 +82,12 @@ export async function createEmployee(input: {
         phone: input.phone?.trim() || null,
         jobTitle: input.jobTitle?.trim() || null,
         nickname: input.nickname?.trim() || null,
+        // "" = ยังไม่ระบุ → null · "none" = ยืนยันแล้วว่าไม่มี → เก็บสตริงไว้ (คนละความหมายกัน)
+        m365Plan: input.m365Plan || null,
       },
     });
     revalidatePath("/settings");
+    revalidatePath("/software"); // m365Plan กระทบการนับ seat ฝั่ง software
     return { ok: true, id: row.id };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -295,11 +298,98 @@ export async function listVendors() {
   await requireStaff();
   return prisma.vendor.findMany({ include: { _count: { select: { assets: true } } }, orderBy: { name: "asc" } });
 }
-export async function renameVendor(input: { id: number; name: string }): Promise<ActionResult> {
+export async function renameVendor(input: { id: number; name: string; contact?: string | null; phone?: string | null; website?: string | null }): Promise<ActionResult> {
   try {
     await requireCap("masterdata:write");
-    await prisma.vendor.update({ where: { id: input.id }, data: { name: input.name.trim() } });
-    revalidatePath("/settings");
+    if (!input.name.trim()) return { ok: false, error: "ต้องระบุชื่อผู้จำหน่าย" };
+    await prisma.vendor.update({
+      where: { id: input.id },
+      data: {
+        name: input.name.trim(),
+        ...(input.contact !== undefined ? { contact: input.contact?.trim() || null } : {}),
+        ...(input.phone !== undefined ? { phone: input.phone?.trim() || null } : {}),
+        ...(input.website !== undefined ? { website: input.website?.trim() || null } : {}),
+      },
+    });
+    revalidateVendors();
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** ผู้จำหน่ายโผล่ในหลายหน้า — ต้อง revalidate ให้ครบ ไม่งั้น dropdown ค้างค่าเก่า */
+function revalidateVendors() {
+  revalidatePath("/settings");
+  revalidatePath("/assets", "layout"); // หน้ารายละเอียดอุปกรณ์ (BOM/UPS) ใช้รายชื่อนี้
+  revalidatePath("/repairs");
+}
+
+export async function createVendor(input: { name: string; contact?: string | null; phone?: string | null; website?: string | null }): Promise<ActionResult & { id?: number }> {
+  try {
+    await requireCap("masterdata:write");
+    const name = input.name.trim();
+    if (!name) return { ok: false, error: "ต้องระบุชื่อผู้จำหน่าย" };
+    // Vendor.name ไม่ได้ตั้ง unique ใน schema — กันชื่อซ้ำที่ชั้นนี้แทน
+    // (ที่ผ่านมาไม่มีอะไรกัน จึงมีชื่อสะกดต่างกันนิดเดียวปนกันอยู่จริง)
+    const dup = await prisma.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true } });
+    if (dup) return { ok: false, error: `มี “${name}” อยู่แล้ว` };
+    const row = await prisma.vendor.create({
+      data: { name, contact: input.contact?.trim() || null, phone: input.phone?.trim() || null, website: input.website?.trim() || null },
+    });
+    revalidateVendors();
+    return { ok: true, id: row.id };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** จำนวนที่อ้างถึงผู้จำหน่ายรายนี้ — ใช้ทั้งตอนโชว์ในตารางและตอนกันลบ */
+export async function vendorUsage(id: number) {
+  await requireStaff();
+  const [assets, repairs, components, batteries, expenses] = await Promise.all([
+    prisma.asset.count({ where: { vendorId: id } }),
+    prisma.repairTicket.count({ where: { vendorId: id } }),
+    prisma.assetComponent.count({ where: { vendorId: id } }),
+    prisma.upsBatteryReplacement.count({ where: { vendorId: id } }),
+    prisma.expense.count({ where: { vendorId: id } }),
+  ]);
+  return { assets, repairs, components, batteries, expenses, total: assets + repairs + components + batteries + expenses };
+}
+
+export async function deleteVendor(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("masterdata:manage");
+    const u = await vendorUsage(id);
+    // Vendor ไม่มี deletedAt (ไม่ใช่ soft-delete) การลบทั้งที่ยังมีของผูกอยู่จะทำให้ FK พัง
+    if (u.total > 0) {
+      const parts = [
+        u.assets && `${u.assets} อุปกรณ์`, u.repairs && `${u.repairs} ใบซ่อม`,
+        u.components && `${u.components} ชิ้นส่วน`, u.batteries && `${u.batteries} แบต UPS`,
+        u.expenses && `${u.expenses} รายจ่าย`,
+      ].filter(Boolean).join(" · ");
+      return { ok: false, error: `ลบไม่ได้ ยังผูกอยู่กับ ${parts} — ใช้ “รวม” แทน` };
+    }
+    await prisma.vendor.delete({ where: { id } });
+    revalidateVendors();
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** รวมผู้จำหน่ายซ้ำ — ย้าย FK ทั้ง 5 ทางไปปลายทางแล้วลบต้นทาง */
+export async function mergeVendors(input: { fromId: number; toId: number }): Promise<ActionResult> {
+  try {
+    const op = await requireCap("masterdata:manage");
+    if (input.fromId === input.toId) return { ok: false, error: "เลือกคนละราย" };
+    const to = await prisma.vendor.findUnique({ where: { id: input.toId }, select: { name: true } });
+    if (!to) return { ok: false, error: "ไม่พบผู้จำหน่ายปลายทาง" };
+    await prisma.$transaction([
+      prisma.asset.updateMany({ where: { vendorId: input.fromId }, data: { vendorId: input.toId } }),
+      prisma.repairTicket.updateMany({ where: { vendorId: input.fromId }, data: { vendorId: input.toId } }),
+      prisma.assetComponent.updateMany({ where: { vendorId: input.fromId }, data: { vendorId: input.toId } }),
+      prisma.upsBatteryReplacement.updateMany({ where: { vendorId: input.fromId }, data: { vendorId: input.toId } }),
+      // Expense เก็บชื่อซ้ำไว้แบบ denormalize ด้วย ต้องอัปเดตชื่อตามไม่งั้นจะโชว์ชื่อเก่าที่ถูกลบไปแล้ว
+      prisma.expense.updateMany({ where: { vendorId: input.fromId }, data: { vendorId: input.toId, vendorName: to.name } }),
+      prisma.vendor.delete({ where: { id: input.fromId } }),
+    ]);
+    await logAudit({ entity: "vendor", entityId: input.toId, action: "update", byEmail: op.email, summary: "รวมผู้จำหน่ายซ้ำ" });
+    revalidateVendors();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }

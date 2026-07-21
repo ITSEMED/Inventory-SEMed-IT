@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
+import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { createSoftware, updateSoftware, uploadSoftwareLogo, removeSoftwareLogo, type SoftwareInput } from "@/lib/actions/software";
 
@@ -29,6 +31,7 @@ export type SoftwareFormInit = {
   purchasePrice: number | null;
   pricePerSeat: number | null;
   seatSource: string | null;
+  billingCycle: string | null;
   notes: string | null;
   logoUrl?: string | null;
 };
@@ -49,7 +52,7 @@ function toDateInput(v: string | null): string {
 const EMPTY: SoftwareFormInit = {
   softwareName: "", publisher: "", version: "", licenseType: "", licenseKey: "", totalSeats: null,
   vendorName: "", vendorContact: "", departmentId: null, purchaseDate: "", expiryDate: "", purchasePrice: null,
-  pricePerSeat: null, seatSource: "", notes: "",
+  pricePerSeat: null, seatSource: "", billingCycle: "", notes: "",
 };
 
 export function SoftwareFormDialog({
@@ -77,6 +80,17 @@ export function SoftwareFormDialog({
   const set = (k: keyof typeof f, v: unknown) => setF((s) => ({ ...s, [k]: v }));
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+
+  // ค่าใช้จ่ายต่อปีโดยประมาณ — ช่วยให้เห็นผลของ "รายเดือน vs รายปี" ทันทีตอนกรอก
+  // ไม่บันทึกลง DB คำนวณสดจาก ราคา/seat × จำนวน seat × รอบบิล
+  const yearlyCost = (() => {
+    const per = Number(f.pricePerSeat) || 0;
+    const seats = Number(f.totalSeats) || 0;
+    const base = per && seats ? per * seats : Number(f.purchasePrice) || 0;
+    if (!base || !f.billingCycle) return null;
+    return f.billingCycle === "monthly" ? base * 12 : base;
+  })();
 
   function submit() {
     if (!f.softwareName?.trim()) { toast.error("กรุณาระบุชื่อซอฟต์แวร์"); return; }
@@ -88,6 +102,7 @@ export function SoftwareFormDialog({
       departmentId: f.departmentId ? Number(f.departmentId) : null,
       purchaseDate: f.purchaseDate || null, expiryDate: f.expiryDate || null,
       purchasePrice: num(f.purchasePrice), pricePerSeat: num(f.pricePerSeat), seatSource: f.seatSource || null,
+      billingCycle: f.billingCycle || null,
       notes: f.notes,
     };
     start(async () => {
@@ -108,12 +123,30 @@ export function SoftwareFormDialog({
     });
   }
 
-  function onPickLogo(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  // ชนิดไฟล์ต้องตรงกับ IMAGE_TYPES ฝั่ง server (software.ts) — เดิมเช็คแค่ขนาด
+  // ทำให้ลากไฟล์ .pdf มาวางได้ ผ่านหน้าบ้าน แล้วไปเด้ง error ตอนอัปโหลดหลังกดบันทึก
+  const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+
+  function acceptLogo(file: File | null | undefined) {
     if (!file) return;
+    if (!LOGO_TYPES.includes(file.type)) { toast.error("รองรับเฉพาะ PNG / JPG / WEBP / GIF / SVG"); return; }
     if (file.size > 2 * 1024 * 1024) { toast.error("ไฟล์ต้องไม่เกิน 2MB"); return; }
     setLogoFile(file);
-    setLogoPreview(URL.createObjectURL(file));
+    setLogoPreview((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(file); });
+  }
+
+  function onPickLogo(e: React.ChangeEvent<HTMLInputElement>) {
+    acceptLogo(e.target.files?.[0]);
+  }
+  function onDropLogo(e: React.DragEvent) {
+    e.preventDefault();
+    setDragOver(false);
+    acceptLogo(e.dataTransfer.files?.[0]);
+  }
+  /** วางจากคลิปบอร์ด — สะดวกเวลาแคปโลโก้จากเว็บผู้ผลิตมาตรง ๆ */
+  function onPasteLogo(e: React.ClipboardEvent) {
+    const img = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/"));
+    if (img) { e.preventDefault(); acceptLogo(img); }
   }
 
   return (
@@ -131,31 +164,49 @@ export function SoftwareFormDialog({
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>{editing ? "แก้ไขซอฟต์แวร์" : "เพิ่มซอฟต์แวร์"}</DialogTitle></DialogHeader>
 
-          {/* Logo — ใส่ได้ทั้งตอนเพิ่มและแก้ไข */}
-          <div className="flex items-center gap-3 rounded-xl border border-border p-3">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+          {/* Logo — ลากวาง / วางจากคลิปบอร์ด / คลิกเลือก · กล่องเต็มความกว้างให้สมส่วนกับฟอร์ม */}
+          <div
+            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={onDropLogo}
+            onPaste={onPasteLogo}
+            tabIndex={0}
+            role="group"
+            aria-label="โลโก้ซอฟต์แวร์ — ลากรูปมาวาง วางจากคลิปบอร์ด หรือคลิกเลือกไฟล์"
+            className={cn(
+              "flex w-full items-center gap-4 rounded-xl border border-dashed p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+              dragOver ? "border-primary/70 bg-primary/[0.08]" : "border-border hover:border-primary/35"
+            )}
+          >
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
               {logoPreview || init?.logoUrl
                 // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={logoPreview ?? init?.logoUrl ?? ""} alt="logo" className="h-full w-full object-contain" />
-                : <ImagePlus className="h-5 w-5 text-muted-foreground" />}
+                ? <img src={logoPreview ?? init?.logoUrl ?? ""} alt="โลโก้ซอฟต์แวร์" className="h-full w-full object-contain" />
+                : <ImagePlus className="h-7 w-7 text-muted-foreground" />}
             </div>
-            <div className="flex flex-col gap-1">
-              <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onPickLogo} />
-              <div className="flex gap-1.5">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <input ref={inputRef} type="file" accept={LOGO_TYPES.join(",")} className="hidden" onChange={onPickLogo} />
+              <p className="text-sm font-medium text-foreground">
+                {logoPreview || init?.logoUrl ? "เปลี่ยนโลโก้" : "ลากรูปโลโก้มาวางที่นี่"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                หรือวางจากคลิปบอร์ด (Ctrl+V) · PNG / JPG / WEBP / GIF / SVG ไม่เกิน 2MB
+                {!editing && " · บันทึกแล้วโลโก้จะถูกอัปโหลด"}
+              </p>
+              <div className="flex gap-1.5 pt-0.5">
                 <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
-                  {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />} เลือกโลโก้
+                  {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />} เลือกไฟล์
                 </Button>
                 {(logoPreview || init?.logoUrl) && (
                   <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending}
                     onClick={() => {
-                      if (logoPreview) { setLogoFile(null); setLogoPreview(null); if (inputRef.current) inputRef.current.value = ""; return; }
+                      if (logoPreview) { URL.revokeObjectURL(logoPreview); setLogoFile(null); setLogoPreview(null); if (inputRef.current) inputRef.current.value = ""; return; }
                       if (init?.id) start(async () => { const r = await removeSoftwareLogo(init.id!); if (r.ok) router.refresh(); });
                     }}>
                     <Trash2 className="h-3 w-3" /> ลบ
                   </Button>
                 )}
               </div>
-              <p className="text-2xs text-muted-foreground">PNG/JPG/SVG ไม่เกิน 2MB{!editing ? " · บันทึกแล้วโลโก้จะถูกอัปโหลด" : ""}</p>
             </div>
           </div>
 
@@ -168,10 +219,15 @@ export function SoftwareFormDialog({
             <div className="grid gap-1.5"><Label>เวอร์ชัน</Label><Input value={f.version ?? ""} onChange={(e) => set("version", e.target.value)} /></div>
             <div className="grid gap-1.5">
               <Label>ประเภทลิขสิทธิ์</Label>
-              <Input list="license-types" value={f.licenseType ?? ""} onChange={(e) => set("licenseType", e.target.value)} placeholder="เลือกหรือพิมพ์ใหม่…" />
-              <datalist id="license-types">
-                {["Subscription", "Perpetual", "OEM", "Volume/Open", "Freeware", ...licenseTypes].filter((v, i, a) => a.indexOf(v) === i).map((t) => <option key={t} value={t} />)}
-              </datalist>
+              {/* เดิมเป็น <Input list> + <datalist> ซึ่ง Chrome กรองรายการตามค่าที่ค้างอยู่ในช่อง
+                  พอมีค่าเดิมอยู่แล้วกดเปิดจะเหลือตัวเลือกเดียว และ id ของ datalist ซ้ำกันทุกแถวในตาราง */}
+              <Combobox
+                value={f.licenseType ?? ""}
+                onChange={(v) => set("licenseType", v)}
+                options={["Subscription", "Perpetual", "OEM", "Volume/Open", "Freeware", ...licenseTypes]}
+                placeholder="เลือกหรือพิมพ์ใหม่…"
+                aria-label="ประเภทลิขสิทธิ์"
+              />
             </div>
             <div className="grid gap-1.5"><Label>จำนวน Seat</Label><Input type="number" value={f.totalSeats ?? ""} onChange={(e) => set("totalSeats", e.target.value)} /></div>
 
@@ -181,6 +237,26 @@ export function SoftwareFormDialog({
                 {SEAT_SOURCES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
               </Select>
               <p className="text-2xs text-muted-foreground">EDR = นับเครื่องคอมพ์ที่ติ๊ก &quot;ติดตั้ง EDR&quot; · M365 = นับพนักงานที่ตั้งค่า Microsoft 365 ในหน้าพนักงาน</p>
+            </div>
+
+            {/* ช่วงสัญญา — คนละเรื่องกับ "ประเภทลิขสิทธิ์" ข้างบน
+                ประเภทลิขสิทธิ์ = ได้สิทธิ์มายังไง (OEM / Volume / Subscription)
+                ช่วงสัญญา      = จ่ายเป็นรอบยังไง (ถาวร / รายปี / รายเดือน) → ใช้คิดค่าใช้จ่ายต่อปีได้ */}
+            <div className="col-span-2 grid gap-1.5">
+              <Label>ช่วงสัญญา</Label>
+              <Select value={f.billingCycle ?? ""} onChange={(e) => set("billingCycle", e.target.value)}>
+                <option value="">— ยังไม่ระบุ —</option>
+                <option value="perpetual">ถาวร (จ่ายครั้งเดียว)</option>
+                <option value="annual">รายปี</option>
+                <option value="monthly">เช่ารายเดือน</option>
+              </Select>
+              {yearlyCost != null && (
+                <p className="text-2xs text-muted-foreground">
+                  {f.billingCycle === "perpetual"
+                    ? <>จ่ายครั้งเดียว <b className="text-foreground">{yearlyCost.toLocaleString("th-TH")} ฿</b> — ไม่นับเป็นค่าใช้จ่ายประจำปี</>
+                    : <>ค่าใช้จ่ายประมาณ <b className="text-foreground">{yearlyCost.toLocaleString("th-TH")} ฿/ปี</b>{f.billingCycle === "monthly" && " (คิดจากรายเดือน × 12)"}</>}
+                </p>
+              )}
             </div>
 
             <div className="col-span-2 grid gap-1.5"><Label>License Key</Label><Input value={f.licenseKey ?? ""} onChange={(e) => set("licenseKey", e.target.value)} /></div>

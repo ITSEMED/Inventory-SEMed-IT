@@ -62,7 +62,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await params;
 
-  const [asset, departments, vendors, employees, repairCats] = await Promise.all([
+  const [asset, departments, vendors, componentBrandRows, employees, repairCats] = await Promise.all([
     prisma.asset.findUnique({
       where: { assetId },
       include: {
@@ -99,6 +99,13 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     }),
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    // ยี่ห้อชิ้นส่วนที่เคยกรอกไว้จริง — เอาไปรวมกับรายการตั้งต้นใน dropdown
+    // ทำให้ยี่ห้อที่ผู้ใช้เพิ่มเองครั้งก่อนกลายเป็นตัวเลือกสำเร็จรูปในครั้งถัดไป
+    prisma.assetComponent.findMany({
+      where: { brand: { not: null } },
+      select: { componentType: true, brand: true },
+      distinct: ["componentType", "brand"],
+    }),
     prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true }, orderBy: { fullName: "asc" } }),
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
   ]);
@@ -527,6 +534,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <ComponentBom
               assetId={asset.id}
               assetIdStr={asset.assetId}
+              knownBrands={componentBrandRows.reduce<Record<string, string[]>>((acc, r) => {
+                if (r.brand) (acc[r.componentType] ??= []).push(r.brand);
+                return acc;
+              }, {})}
               components={asset.components.map((c) => ({
                 id: c.id,
                 componentType: c.componentType,

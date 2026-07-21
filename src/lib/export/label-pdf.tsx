@@ -2,6 +2,7 @@
 
 import { Document, Page, Text, View, Image, StyleSheet, Font, pdf } from "@react-pdf/renderer";
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
+import { MM, BARCODE_GAP_MM, labelLayout } from "./label-layout";
 
 /**
  * PDF ป้ายสติกเกอร์ Brother — ขนาดเทปเป๊ะ (ค่าเริ่มต้น 40×18mm ขอบ 2mm แนวนอน)
@@ -18,8 +19,6 @@ Font.register({
 });
 Font.registerHyphenationCallback((w) => [w]);
 
-const MM = 2.834645; // 1mm = 2.834645pt
-
 export type LabelLine = { label: string; value: string };
 export type LabelItem = { lines: LabelLine[]; barcodeDataUrl?: string };
 export type LabelPdfOpts = {
@@ -34,27 +33,25 @@ export type LabelPdfOpts = {
 
 function LabelDoc({ items, opts }: { items: LabelItem[]; opts: LabelPdfOpts }) {
   const w = (opts.widthMm ?? 40) * MM;
-  const h = (opts.heightMm ?? 18) * MM;
-  const m = (opts.marginMm ?? 2) * MM;
-  const fontPt = opts.fontPt ?? 6.5;
-  const logo = (opts.logoMm ?? 10) * MM;
-  const barcodeH = (opts.barcodeMm ?? 4.5) * MM;
+  const { h, m, fontPt, barcodeH, topAvail, logo } = labelLayout(opts);
 
   const st = StyleSheet.create({
     page: { paddingTop: m, paddingBottom: m, paddingHorizontal: m, fontFamily: "Sarabun", flexDirection: "column" },
-    top: { flexDirection: "row", alignItems: "center", flex: 1 },
+    // height คงที่ + overflow hidden — ห้ามให้แถวนี้ดันความสูงหน้าไม่ว่าข้อความจะยาวแค่ไหน
+    top: { flexDirection: "row", alignItems: "center", height: topAvail, overflow: "hidden" },
     logo: { width: logo, height: logo, objectFit: "contain", marginRight: 1.5 * MM },
     logoText: { width: logo, alignItems: "center", justifyContent: "center", marginRight: 1.5 * MM },
-    fields: { flex: 1 },
+    fields: { flex: 1, overflow: "hidden" },
     line: { fontSize: fontPt, marginBottom: 0.3, lineHeight: 1.15 },
     lbl: { fontWeight: "bold" },
-    barcode: { width: "100%", height: barcodeH, objectFit: "contain", marginTop: 0.6 * MM },
+    barcode: { width: "100%", height: barcodeH, objectFit: "contain", marginTop: BARCODE_GAP_MM * MM },
   });
 
   return (
     <Document title="Brother labels">
       {items.map((it, i) => (
-        <Page key={i} size={{ width: w, height: h }} style={st.page}>
+        // wrap={false} — ตาข่ายกันวนไม่จบ ต่อให้คำนวณข้างบนพลาดก็ยังแบ่งหน้าไม่ได้
+        <Page key={i} size={{ width: w, height: h }} style={st.page} wrap={false}>
           <View style={st.top}>
             {opts.logoDataUrl ? (
               // eslint-disable-next-line jsx-a11y/alt-text

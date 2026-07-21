@@ -94,6 +94,42 @@ const statusStyle = (on: boolean) =>
   on ? { label: "ใช้งาน", dot: ACCENT, text: "#9fc0ff", border: "rgba(60,120,255,.35)", anim: true }
      : { label: "ปิดใช้งาน", dot: "#5a6b85", text: "#9fb2d8", border: "rgba(255,255,255,.1)", anim: false };
 
+/**
+ * Microsoft 365 license — 4 สถานะ
+ *
+ * null กับ "none" ต่างกันคนละเรื่องและต้องแยกให้ออกด้วยตา:
+ *   null   = ยังไม่ได้ตรวจคนนี้ (ค่าตั้งต้นของทุกแถวที่ยังไม่ได้กรอก)
+ *   "none" = ตรวจแล้ว ยืนยันว่าไม่มี license
+ * ถ้าปนกันแล้วเขียนว่า "ไม่มี" ทั้งคู่ หน้าจอจะโกหกตอนกวาดตาหาคนที่ยังไม่มี
+ *
+ * ใช้โทนม่วงเพราะการ์ดถูกครองด้วยน้ำเงิน ACCENT ทั้งใบ (สถานะ/บทบาท/รหัส/อุปกรณ์)
+ * ถ้าใช้น้ำเงินอีกจะกลืนหายตอนกวาดตา — ม่วงมีอยู่ในพาเลตไฟล์นี้แล้ว (merge dialog)
+ * Standard ทึบกว่า Basic โดยตั้งใจ เพราะแพงกว่าราว 2.5 เท่า มองทั้งกริดแล้วเห็นความเข้มข้นของค่าใช้จ่าย
+ */
+const M365_STYLE = {
+  standard: { label: "M365 Standard", short: "Standard", dot: "#8b5cf6", text: "#ddd0ff", border: "rgba(139,92,246,.55)", bg: "rgba(139,92,246,.22)" },
+  basic:    { label: "M365 Basic",    short: "Basic",    dot: "#c4b5fd", text: "#c4b5fd", border: "rgba(139,92,246,.32)", bg: "rgba(8,12,26,.5)" },
+  none:     { label: "ไม่มี M365",     short: "ไม่มี",     dot: "#7f93bf", text: "#9fb2d8", border: "rgba(255,255,255,.16)", bg: "rgba(8,12,26,.5)" },
+  unset:    { label: "ยังไม่ระบุ",      short: "ยังไม่ระบุ", dot: "#5a6b85", text: "#6b7ea6", border: "rgba(255,255,255,.08)", bg: "rgba(8,12,26,.42)" },
+} as const;
+
+type M365Key = keyof typeof M365_STYLE;
+/** null/"" → unset · ค่าที่ไม่รู้จัก → unset (กันข้อมูลเก่าหลุดมาแล้วหน้าพัง) */
+const m365Key = (plan?: string | null): M365Key =>
+  plan === "standard" || plan === "basic" || plan === "none" ? plan : "unset";
+export const m365Style = (plan?: string | null) => M365_STYLE[m365Key(plan)];
+const hasM365 = (plan?: string | null) => plan === "basic" || plan === "standard";
+
+/** ไอคอนตาราง 4 ช่องแบบ Microsoft — สื่อความหมายโดยไม่ต้องใช้สีแบรนด์ที่ตบกับธีม */
+export function M365Ic({ color, size = 13 }: { color: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} aria-hidden>
+      <rect x="3" y="3" width="7.5" height="7.5" rx="1" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1" />
+      <rect x="3" y="13.5" width="7.5" height="7.5" rx="1" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1" />
+    </svg>
+  );
+}
+
 /* --------------------------- Component ---------------------------- */
 export function PeopleDirectory({ kind, people, departments }: { kind: "employee" | "user"; people: Person[]; departments: Dept[] }) {
   const router = useRouter();
@@ -112,14 +148,26 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
   const online = people.filter((m) => m.isActive).length;
   const [suspOnly, setSuspOnly] = useState(false);
   const suspCount = useMemo(() => (kind === "employee" ? people.filter(isSuspicious).length : 0), [people, kind]);
+  // "มี M365" / "ยังไม่ระบุ" — เลือกได้ทีละตัว (กดซ้ำเพื่อยกเลิก) เหมือนปุ่มน่าสงสัย
+  const [m365Filter, setM365Filter] = useState<"has" | "unset" | null>(null);
+  const m365Counts = useMemo(() => {
+    if (kind !== "employee") return { has: 0, basic: 0, standard: 0, unset: 0 };
+    let basic = 0, standard = 0, unset = 0;
+    for (const p of people) {
+      const k = m365Key(p.m365Plan);
+      if (k === "basic") basic++; else if (k === "standard") standard++; else if (k === "unset") unset++;
+    }
+    return { has: basic + standard, basic, standard, unset };
+  }, [people, kind]);
 
   const q = query.trim().toLowerCase();
   const team = people
     .filter((m) => dept === "ทั้งหมด" || m.dept === dept)
     .filter((m) => status === "all" || (status === "on") === m.isActive)
     .filter((m) => !suspOnly || isSuspicious(m))
+    .filter((m) => m365Filter === null || (m365Filter === "has" ? hasM365(m.m365Plan) : m.m365Plan == null))
     .filter((m) => !q || [m.name, m.code, m.role, m.dept, m.email].some((f) => (f ?? "").toLowerCase().includes(q)));
-  const filtering = q !== "" || dept !== "ทั้งหมด" || status !== "all" || suspOnly;
+  const filtering = q !== "" || dept !== "ทั้งหมด" || status !== "all" || suspOnly || m365Filter !== null;
 
   const openMember = openId != null ? people.find((m) => m.id === openId) ?? null : null;
 
@@ -176,6 +224,24 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
               ⚠ น่าสงสัย <span style={{ padding: "1px 6px", borderRadius: 999, background: "rgba(217,160,60,.25)", fontSize: 10.5 }}>{suspCount}</span>
             </button>
           )}
+          {/* M365 — ชิปกรองพร้อมตัวนับ ตอบโจทย์ "กวาดตาหาว่าใครมี/ไม่มี" โดยไม่เพิ่ม UI แยก */}
+          {kind === "employee" && (
+            <>
+              <button onClick={() => setM365Filter((v) => (v === "has" ? null : "has"))} aria-pressed={m365Filter === "has"}
+                title={`ถือ Microsoft 365 อยู่ ${m365Counts.has} คน (Basic ${m365Counts.basic} · Standard ${m365Counts.standard})`}
+                style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 13px", borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${m365Filter === "has" ? "rgba(139,92,246,.75)" : "rgba(139,92,246,.32)"}`, background: m365Filter === "has" ? "rgba(139,92,246,.3)" : "#0c1424", color: "#c4b5fd" }}>
+                <M365Ic color="#c4b5fd" size={12} /> มี M365
+                <span style={{ padding: "1px 6px", borderRadius: 999, background: "rgba(139,92,246,.25)", fontSize: 10.5 }}>{m365Counts.has}</span>
+                {m365Counts.has > 0 && <span style={{ fontSize: 10.5, fontWeight: 500, color: "#8f80c0" }}>B {m365Counts.basic} · S {m365Counts.standard}</span>}
+              </button>
+              <button onClick={() => setM365Filter((v) => (v === "unset" ? null : "unset"))} aria-pressed={m365Filter === "unset"}
+                title="ยังไม่ได้ระบุว่ามี license หรือไม่ — คนละอย่างกับ “ยืนยันแล้วว่าไม่มี”"
+                style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 13px", borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${m365Filter === "unset" ? "rgba(255,255,255,.28)" : "rgba(255,255,255,.1)"}`, background: m365Filter === "unset" ? "rgba(255,255,255,.08)" : "#0c1424", color: "#9fb2d8" }}>
+                ยังไม่ระบุ
+                <span style={{ padding: "1px 6px", borderRadius: 999, background: "rgba(255,255,255,.08)", fontSize: 10.5 }}>{m365Counts.unset}</span>
+              </button>
+            </>
+          )}
           <div style={{ display: "flex", alignItems: "center", gap: 5, padding: 4, background: "#0c1424", border: "1px solid rgba(255,255,255,.06)", borderRadius: 11 }}>
             {([["all", "ทั้งหมด"], ["on", "ใช้งาน"], ["off", "ปิด"]] as const).map(([k, label]) => {
               const active = status === k;
@@ -200,7 +266,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
           </div>
           <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: "#dfe8ff" }}>{total > 0 && filtering ? "ไม่พบรายชื่อที่ตรงกับเงื่อนไข" : "ยังไม่มีรายชื่อในระบบ"}</h3>
           <p style={{ margin: "8px 0 20px", fontSize: 13, color: "#7f93bf", maxWidth: 340 }}>{total > 0 && filtering ? "ลองล้างตัวกรองหรือแก้คำค้นหา" : "เริ่มด้วยการเพิ่มรายชื่อคนแรก"}</p>
-          <button onClick={() => (filtering ? (setQuery(""), setDept("ทั้งหมด"), setStatus("all"), setSuspOnly(false)) : setAddOpen(true))} style={{ height: 42, padding: "0 20px", background: ACCENT, border: "none", borderRadius: 12, color: "#04102a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(60,120,255,.6)" }}>{total > 0 && filtering ? "ล้างตัวกรอง" : "+ เพิ่มรายชื่อ"}</button>
+          <button onClick={() => (filtering ? (setQuery(""), setDept("ทั้งหมด"), setStatus("all"), setSuspOnly(false), setM365Filter(null)) : setAddOpen(true))} style={{ height: 42, padding: "0 20px", background: ACCENT, border: "none", borderRadius: 12, color: "#04102a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(60,120,255,.6)" }}>{total > 0 && filtering ? "ล้างตัวกรอง" : "+ เพิ่มรายชื่อ"}</button>
         </div>
       )}
 
@@ -295,6 +361,17 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
             <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={hasDv ? "#9fc0ff" : "#6b7ea6"} strokeWidth={1.8}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
             <span style={{ fontSize: 11, fontWeight: 600, color: hasDv ? "#9fc0ff" : "#6b7ea6" }}>{hasDv ? `ถือครอง ${m.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
           </span>
+          {/* M365 — render ทุกสถานะเพื่อให้ตำแหน่งชิปคงที่ทุกใบ กวาดตาเป็นคอลัมน์ได้
+              เฉพาะ employee เพราะ userToPerson ไม่ได้ส่ง m365Plan มา (จะขึ้น "ยังไม่ระบุ" ผิดทุกใบ) */}
+          {kind === "employee" && (() => {
+            const g = m365Style(m.m365Plan);
+            return (
+              <span title={`Microsoft 365: ${g.label}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: g.bg, backdropFilter: "blur(6px)", border: `1px solid ${g.border}`, borderRadius: 999 }}>
+                <M365Ic color={g.dot} />
+                <span style={{ fontSize: 11, fontWeight: 600, color: g.text }}>{g.short}</span>
+              </span>
+            );
+          })()}
           {m.disbursed != null && m.disbursed > 0 && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(8,12,26,.5)", backdropFilter: "blur(6px)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 999 }}>
               <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#7c94c8" strokeWidth={1.8}><path d="M12 19V5M5 12l7-7 7 7" /></svg>
@@ -438,6 +515,19 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
               <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</p><p style={{ margin: "5px 0 0", font: "600 13px var(--font-plex-mono),monospace", color: "#cdd8f0" }}>{m.code}</p></div>
               <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>เบอร์โทร</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#cdd8f0" }}>{m.phone || "-"}</p></div>
               <div style={{ ...CARD, gridColumn: "1 / -1" }}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>อีเมล</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#cdd8f0" }}>{m.email || "-"}</p></div>
+              {kind === "employee" && (() => {
+                const g = m365Style(m.m365Plan);
+                return (
+                  <div style={{ ...CARD, gridColumn: "1 / -1" }}>
+                    <p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>Microsoft 365</p>
+                    <p style={{ margin: "5px 0 0", display: "flex", alignItems: "center", gap: 7, fontSize: 13, color: g.text }}>
+                      <span style={{ width: 7, height: 7, borderRadius: "50%", background: g.dot, flex: "none" }} />
+                      {g.label}
+                      {m.m365Plan == null && <span style={{ fontSize: 11, color: "#5f6f92" }}>— กด “แก้ไขข้อมูล” เพื่อระบุ</span>}
+                    </p>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Devices */}
@@ -576,11 +666,12 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                   </div>
                   <div><label style={LBL}>Microsoft 365 License</label>
                     <select value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })} style={FIELD}>
-                      <option value="">— ไม่ได้ใช้ —</option>
+                      <option value="">— ยังไม่ระบุ —</option>
+                      <option value="none">ไม่มี M365 (ยืนยันแล้ว)</option>
                       <option value="basic">Microsoft 365 Basic</option>
                       <option value="standard">Microsoft 365 Standard</option>
                     </select>
-                    <p style={{ margin: "4px 0 0", fontSize: 11, color: "#5f6f92" }}>ตั้งค่าแล้วจะไปนับ seat ในหน้า Software License อัตโนมัติ</p>
+                    <p style={{ margin: "4px 0 0", fontSize: 11, color: "#5f6f92" }}>“ยังไม่ระบุ” = ยังไม่ได้ตรวจ · “ไม่มี (ยืนยันแล้ว)” = ตรวจแล้วว่าไม่มี — Basic/Standard จะไปนับ seat ในหน้า Software License อัตโนมัติ</p>
                   </div>
                 </>
               ) : (
@@ -676,7 +767,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
 function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | "user"; departments: Dept[]; onClose: () => void; onDone: () => void }) {
   const [, startTx] = useTransition();
   const [saving, setSaving] = useState(false);
-  const [f, setF] = useState({ name: "", nickname: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", role: "staff" as UserRole });
+  const [f, setF] = useState({ name: "", nickname: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", role: "staff" as UserRole, m365Plan: "" });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -695,7 +786,7 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
     setSaving(true);
     startTx(async () => {
       const r = kind === "employee"
-        ? await createEmployee({ fullName: f.name.trim(), employeeCode: f.code || null, email: f.email || null, phone: f.phone || null, jobTitle: f.jobTitle || null, departmentId: f.departmentId ? Number(f.departmentId) : null, nickname: f.nickname.trim() || null })
+        ? await createEmployee({ fullName: f.name.trim(), employeeCode: f.code || null, email: f.email || null, phone: f.phone || null, jobTitle: f.jobTitle || null, departmentId: f.departmentId ? Number(f.departmentId) : null, nickname: f.nickname.trim() || null, m365Plan: f.m365Plan || null })
         : await createUser({ email: f.email.trim(), password: f.password, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.jobTitle || undefined, phone: f.phone || undefined, role: f.role });
       if (r.ok) {
         // อัปโหลดรูปที่แนบมา (ถ้ามี) ทันทีหลังสร้าง
@@ -752,6 +843,15 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
                   <option value="">— เลือกแผนก —</option>
                   {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
+              </div>
+              <div><label style={LBL}>Microsoft 365 License</label>
+                <select value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })} style={FIELD}>
+                  <option value="">— ยังไม่ระบุ —</option>
+                  <option value="none">ไม่มี M365 (ยืนยันแล้ว)</option>
+                  <option value="basic">Microsoft 365 Basic</option>
+                  <option value="standard">Microsoft 365 Standard</option>
+                </select>
+                <p style={{ margin: "4px 0 0", fontSize: 11, color: "#5f6f92" }}>ปล่อยเป็น “ยังไม่ระบุ” ได้ถ้ายังไม่รู้ — กลับมาตั้งทีหลังได้</p>
               </div>
             </>
           ) : (

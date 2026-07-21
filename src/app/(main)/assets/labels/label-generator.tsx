@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   FileText,
   Loader2,
+  AlertTriangle,
   CheckSquare,
   Square,
 } from "lucide-react";
@@ -17,6 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn, formatDate } from "@/lib/utils";
+// สูตรเดียวกับที่ PDF ใช้จัดหน้า — แยกไว้คนละไฟล์กับ label-pdf.tsx เพื่อไม่ให้ @react-pdf ติดเข้า bundle แรก
+import { labelLayout } from "@/lib/export/label-layout";
 
 export interface LabelAssetRow {
   assetId: string;
@@ -300,20 +303,24 @@ export function LabelGenerator({ rows, categories }: Props) {
     }
   }
 
-  function buildLabelPayload() {
-    const active = FIELD_DEFS.filter((f) => fields.includes(f.key));
-    const items = selectedRows.map((r) => ({
-      lines: active.map((f) => ({ label: f.tagLabel, value: fieldValue(r, f.key) })).filter((l) => l.value),
-      barcodeDataUrl: hiResBarcode(r.assetId) || undefined,
-    }));
-    const opts = {
+  /** แปลงค่าสไลเดอร์ → หน่วยของ PDF — แยกออกมาให้แถบเตือนใช้สูตรเดียวกับตอนสร้างไฟล์จริง */
+  function labelOpts() {
+    return {
       logoDataUrl: includeLogo ? (logoDataUrl ?? undefined) : undefined,
       widthMm: 40, heightMm: 18, marginMm: 2,
       fontPt: Math.min(8, Math.max(5, Math.round(fontSize * 0.6))),
       logoMm: Math.min(12, Math.max(7, (logoSize / 38) * 10)),
       barcodeMm: Math.min(6, Math.max(3, (barHeight / 40) * 4.5)),
     };
-    return { items, opts };
+  }
+
+  function buildLabelPayload() {
+    const active = FIELD_DEFS.filter((f) => fields.includes(f.key));
+    const items = selectedRows.map((r) => ({
+      lines: active.map((f) => ({ label: f.tagLabel, value: fieldValue(r, f.key) })).filter((l) => l.value),
+      barcodeDataUrl: hiResBarcode(r.assetId) || undefined,
+    }));
+    return { items, opts: labelOpts() };
   }
 
   async function runLabelPdf(action: "print" | "download") {
@@ -333,6 +340,18 @@ export function LabelGenerator({ rows, categories }: Props) {
   }
 
   const activeFieldDefs = FIELD_DEFS.filter((f) => fields.includes(f.key));
+
+  // เตือนก่อนพิมพ์ว่าเนื้อหาจะถูกตัด — ป้ายที่ข้อมูลหายเงียบ ๆ แย่กว่าป้ายที่พิมพ์ไม่ออก
+  // เพราะอย่างหลังยังรู้ว่าพัง ส่วนอย่างแรกจะไปรู้ตอนติดเครื่องแล้ว
+  const labelFit = useMemo(() => {
+    const layout = labelLayout(labelOpts());
+    // นับบรรทัดจากแถวจริงที่เลือก (บางแถวค่าว่างจะถูก filter ทิ้ง จำนวนบรรทัดจึงไม่เท่ากันทุกใบ)
+    const worst = selectedRows.length
+      ? Math.max(...selectedRows.map((r) => activeFieldDefs.filter((f) => fieldValue(r, f.key)).length))
+      : activeFieldDefs.length;
+    return { maxLines: layout.maxLines, worst, cut: Math.max(0, worst - layout.maxLines) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fields, fontSize, logoSize, barHeight, includeLogo, selectedRows]);
 
   return (
     <div className="flex-1 space-y-6 p-6">
@@ -627,6 +646,20 @@ export function LabelGenerator({ rows, categories }: Props) {
                 </div>
               </div>
             </div>
+
+            {labelFit.cut > 0 && (
+              <div role="status" className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 py-2.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                <span>
+                  <b>เนื้อหาเกินขนาดป้าย — จะถูกตัด {labelFit.cut} บรรทัด</b>
+                  <br />
+                  ป้าย 40×18mm ใส่ได้ {labelFit.maxLines} บรรทัด แต่ตอนนี้เลือกไว้ {labelFit.worst} บรรทัด ·
+                  แก้ได้โดย <b>เอาข้อมูลบางช่องออก</b> · <b>ลดขนาดตัวอักษร</b> · หรือ <b>ลดความสูงบาร์โค้ด</b>
+                  <br />
+                  <span className="opacity-80">(ลดขนาดโลโก้ไม่ช่วย เพราะโลโก้ยุบเองอัตโนมัติอยู่แล้วและไม่ได้แย่งพื้นที่แนวตั้งจากข้อความ)</span>
+                </span>
+              </div>
+            )}
 
             <div>
               <label className="mb-1.5 block text-xs text-muted-foreground">

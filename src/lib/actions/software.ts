@@ -26,6 +26,7 @@ export type SoftwareInput = {
   purchasePrice?: number | null; // ยอดรวม (fallback ถ้าไม่กรอกราคา/seat)
   pricePerSeat?: number | null;
   seatSource?: string | null;    // null=กรอกเอง | "edr" | "m365_basic" | "m365_standard"
+  billingCycle?: string | null;  // null=ยังไม่ระบุ | "perpetual" | "annual" | "monthly"
   notes?: string | null;
 };
 
@@ -49,6 +50,7 @@ function toData(input: SoftwareInput) {
     purchasePrice: total,
     pricePerSeat: perSeat,
     seatSource: input.seatSource?.trim() || null,
+    billingCycle: input.billingCycle?.trim() || null,
     notes: input.notes?.trim() || null,
   };
 }

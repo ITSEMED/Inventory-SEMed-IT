@@ -101,6 +101,7 @@ export default async function SoftwarePage() {
       purchasePrice: lic.purchasePrice != null ? Number(lic.purchasePrice) : null,
       pricePerSeat: lic.pricePerSeat != null ? Number(lic.pricePerSeat) : null,
       seatSource: lic.seatSource,
+      billingCycle: lic.billingCycle,
       cancelledAt: lic.cancelledAt ? lic.cancelledAt.toISOString() : null,
       notes: lic.notes,
       departmentId: lic.departmentId,

@@ -33,6 +33,7 @@ export interface SamLicenseRow {
   purchasePrice: number | null;
   pricePerSeat: number | null;
   seatSource: string | null;
+  billingCycle: string | null;
   cancelledAt: string | null;
   notes: string | null;
   departmentId: number | null;
@@ -58,7 +59,7 @@ function toFormInit(r: SamLicenseRow): SoftwareFormInit {
     licenseType: r.licenseType, licenseKey: r.licenseKey, totalSeats: r.totalSeats,
     vendorName: r.vendorName, vendorContact: r.vendorContact, departmentId: r.departmentId,
     purchaseDate: r.purchaseDate, expiryDate: r.expiryDate, purchasePrice: r.purchasePrice,
-    pricePerSeat: r.pricePerSeat, seatSource: r.seatSource,
+    pricePerSeat: r.pricePerSeat, seatSource: r.seatSource, billingCycle: r.billingCycle,
     notes: r.notes, logoUrl: r.logoUrl,
   };
 }

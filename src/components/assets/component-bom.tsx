@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
 import {
@@ -32,6 +33,29 @@ const TYPE_LABEL: Record<string, string> = {
   cooler: "ระบบระบายความร้อน",
   monitor: "จอมอนิเตอร์ (ผูกกับเครื่อง)",
   other: "อื่นๆ",
+};
+
+/**
+ * ยี่ห้อตั้งต้นแยกตามหมวด — เป็นแค่ "จุดเริ่ม" ไม่ใช่รายการปิด
+ *
+ * ผู้ใช้เพิ่มยี่ห้อใหม่ได้จากช่องนี้เลย (ปุ่ม ＋ ใน Combobox) แล้วค่าที่กรอกจะถูก
+ * ดึงกลับมาเป็นตัวเลือกให้เองในครั้งถัดไป เพราะหน้า asset ส่ง distinct brand จาก DB มารวมด้วย
+ * — แพตเทิร์นเดียวกับ licenseTypes ในหน้า /software จึงไม่ต้องมีตารางยี่ห้อหรือหน้าจัดการแยก
+ *
+ * NB: CPU/GPU จงใจแยกกัน — Intel/AMD ทำทั้ง CPU และ GPU แต่การ์ดจอที่ซื้อจริง
+ * มักเป็นยี่ห้อผู้ผลิตการ์ด (Gigabyte/ASUS/MSI) ไม่ใช่ชื่อชิป
+ */
+const TYPE_BRANDS: Record<string, string[]> = {
+  cpu: ["Intel", "AMD"],
+  ram: ["Kingston", "Corsair", "G.Skill", "Crucial", "ADATA", "TeamGroup", "Samsung", "SK hynix"],
+  storage: ["Samsung", "Western Digital", "Seagate", "Kingston", "Crucial", "ADATA", "Intel", "Micron"],
+  gpu: ["ASUS", "Gigabyte", "MSI", "Zotac", "Palit", "Galax", "Sapphire", "PowerColor", "Colorful", "Inno3D"],
+  motherboard: ["ASUS", "Gigabyte", "MSI", "ASRock", "Biostar"],
+  psu: ["Seasonic", "Corsair", "Cooler Master", "Antec", "Thermaltake", "FSP", "be quiet!"],
+  case_chassis: ["Cooler Master", "NZXT", "Corsair", "Lian Li", "Thermaltake", "Fractal Design"],
+  cooler: ["Cooler Master", "Noctua", "Deepcool", "Thermalright", "Arctic", "be quiet!"],
+  monitor: ["Dell", "HP", "ASUS", "Acer", "Samsung", "LG", "BenQ", "AOC", "ViewSonic", "Philips"],
+  other: [],
 };
 
 const TYPE_ICON: Record<string, typeof Cpu> = {
@@ -140,11 +164,14 @@ export function ComponentBom({
   assetId,
   components,
   vendors,
+  knownBrands = {},
 }: {
   assetId: number;
   assetIdStr: string;
   components: ComponentRow[];
   vendors: VendorOpt[];
+  /** ยี่ห้อที่เคยกรอกไว้จริงในระบบ แยกตามหมวด — รวมกับ TYPE_BRANDS เป็นตัวเลือกใน dropdown */
+  knownBrands?: Record<string, string[]>;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -339,7 +366,15 @@ export function ComponentBom({
             </div>
             <div className="grid gap-1.5">
               <Label>ยี่ห้อ</Label>
-              <Input value={form.brand} onChange={(e) => set("brand", e.target.value)} />
+              {/* ตัวเลือกเปลี่ยนตามหมวดที่เลือก (CPU→Intel/AMD, GPU→Gigabyte/ASUS…)
+                  รวมยี่ห้อที่เคยกรอกไว้จริงใน DB ด้วย ค่าที่เพิ่มใหม่จะกลายเป็นตัวเลือกรอบหน้าเอง */}
+              <Combobox
+                value={form.brand}
+                onChange={(v) => set("brand", v)}
+                options={[...(TYPE_BRANDS[form.componentType] ?? []), ...(knownBrands[form.componentType] ?? [])]}
+                placeholder="เลือกยี่ห้อ หรือพิมพ์เพิ่ม…"
+                aria-label="ยี่ห้อชิ้นส่วน"
+              />
             </div>
             <div className="grid gap-1.5">
               <Label>รุ่น / Model</Label>
