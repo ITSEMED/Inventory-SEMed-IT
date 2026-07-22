@@ -63,6 +63,28 @@ export async function searchAssetsAny(query: string): Promise<
   }));
 }
 
+/** อุปกรณ์ที่ถือครองโดยพนักงานคนหนึ่ง (สำหรับเลือก "ของเก่าที่เสีย/หาย" ตอนเบิกทดแทน) */
+export async function getEmployeeAssets(employeeId: number): Promise<
+  { id: number; assetId: string; label: string; category: string; status: string; user: string | null }[]
+> {
+  await requireAuth();
+  if (!employeeId) return [];
+  const rows = await prisma.asset.findMany({
+    where: { assignedTo: employeeId, status: { in: ["active", "spare", "repair"] } },
+    include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } },
+    orderBy: { assetId: "asc" },
+    take: 50,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    assetId: r.assetId,
+    label: [r.deviceName, r.brand, r.series].filter(Boolean).join(" ") || "-",
+    category: r.category.nameTh,
+    status: r.status,
+    user: r.assignedEmployee?.fullName ?? null,
+  }));
+}
+
 /** ค้นหาเฉพาะอุปกรณ์ที่ "เคยมีประวัติซ่อม" (ไม่นับที่ยกเลิก) — สำหรับรายงานรายเครื่อง */
 export async function searchAssetsWithRepairs(query: string): Promise<
   { id: number; assetId: string; label: string; category: string; status: string; user: string | null }[]

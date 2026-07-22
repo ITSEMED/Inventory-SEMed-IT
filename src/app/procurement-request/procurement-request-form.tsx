@@ -5,9 +5,12 @@ import type { Department } from "@prisma/client";
 import { AlertCircle, CheckCircle2, Loader2, Copy, Check, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { StockItemPicker, type PickItem } from "@/components/procurement/stock-item-picker";
 import { formatTrackToken } from "@/lib/track-token";
+
+export type EmpOpt = { id: number; fullName: string; department: string | null };
 
 const PRIORITY_LABELS: Record<string, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
 const KIND_LABELS: { value: string; label: string }[] = [
@@ -21,10 +24,21 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function ProcurementRequestForm({ departments, stockItems }: { departments: Department[]; stockItems: PickItem[] }) {
+export function ProcurementRequestForm({ departments, stockItems, employees }: { departments: Department[]; stockItems: PickItem[]; employees: EmpOpt[] }) {
   const [reporterName, setReporterName] = useState("");
   const [reporterPhone, setReporterPhone] = useState("");
   const [departmentId, setDepartmentId] = useState("");
+
+  const employeeNames = employees.map((e) => e.fullName);
+  // เลือกชื่อพนักงาน → เติมแผนกอัตโนมัติ (map ชื่อแผนก → id จาก departments)
+  function pickEmployee(name: string) {
+    setReporterName(name);
+    const emp = employees.find((e) => e.fullName === name);
+    if (emp?.department) {
+      const dept = departments.find((d) => d.name === emp.department);
+      if (dept) setDepartmentId(String(dept.id));
+    }
+  }
   const [item, setItem] = useState<{ stockItemId: number | null; itemDescription: string }>({ stockItemId: null, itemDescription: "" });
   const [requestKind, setRequestKind] = useState("new");
   const [neededByDate, setNeededByDate] = useState("");
@@ -147,8 +161,8 @@ export function ProcurementRequestForm({ departments, stockItems }: { department
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
-      <Field id="reporterName" label="ชื่อ-นามสกุลผู้ขอ" required error={errors.reporterName}>
-        <input id="reporterName" value={reporterName} onChange={(e) => setReporterName(e.target.value)} placeholder="เช่น สมชาย ใจดี" className={inputClass(!!errors.reporterName)} />
+      <Field id="reporterName" label="ชื่อผู้ขอ" required error={errors.reporterName}>
+        <Combobox value={reporterName} onChange={pickEmployee} options={employeeNames} allowCreate={false} placeholder="เลือกชื่อพนักงาน…" />
       </Field>
 
       <Field id="reporterPhone" label="เบอร์ติดต่อ (ไม่บังคับ)">

@@ -27,7 +27,7 @@ export const CAPABILITIES: { key: Capability; label: string; adminDefault?: bool
   { key: "asset:write", label: "จัดการอุปกรณ์ (เพิ่ม/แก้/เบิก/คืน/สถานะ/รูป/เอกสาร)" },
   { key: "stock:write", label: "จัดการคลังวัสดุสิ้นเปลือง" },
   { key: "repair:write", label: "จัดการใบซ่อม/เคลม/คำร้องแจ้งซ่อม" },
-  { key: "procurement:write", label: "จัดการคำร้องขอ/จัดซื้ออุปกรณ์ (ตรวจ/อนุมัติ/รับเข้า/เบิก)" },
+  { key: "procurement:write", label: "จัดการคำขอเบิกอุปกรณ์ (รับคำขอ/จ่ายอุปกรณ์)" },
   { key: "pm:write", label: "จัดการแผน PM" },
   { key: "software:write", label: "จัดการซอฟต์แวร์/License key" },
   { key: "network:write", label: "จัดการแปลน/สาขา/เครือข่าย" },

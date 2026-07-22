@@ -11,14 +11,21 @@ export const metadata = {
 };
 
 export default async function ProcurementRequestPage() {
-  const [departments, stockRows] = await Promise.all([
+  const [departments, stockRows, employeeRows] = await Promise.all([
     prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } }),
     prisma.stockItem.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true, onHand: true, category: { select: { nameTh: true } } },
     }),
+    // ส่งเฉพาะ ชื่อ+แผนก (ไม่เผย asset/SN/ยอดคลัง) ให้ dropdown ผู้ขอบนฟอร์มสาธารณะ
+    prisma.employee.findMany({
+      where: { deletedAt: null, isActive: true },
+      orderBy: { fullName: "asc" },
+      select: { id: true, fullName: true, department: { select: { name: true } } },
+    }),
   ]);
+  const employees = employeeRows.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }));
   // ส่งแค่ boolean inStock — ไม่เผยยอดคงเหลือจริงบนฟอร์มสาธารณะ
   const stockItems = stockRows.map((s) => ({
     id: s.id,
@@ -38,8 +45,8 @@ export default async function ProcurementRequestPage() {
             <ShoppingCart className="relative z-10 h-8 w-8 text-primary" />
           </div>
           <div className="text-center">
-            <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">ขออุปกรณ์ IT ใหม่ / ทดแทน</h1>
-            <p className="mt-1 text-xs tracking-wide text-muted-foreground">แจ้งขอเบิก/จัดซื้ออุปกรณ์ ให้ฝ่าย IT ตรวจสอบและดำเนินการ</p>
+            <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">แบบฟอร์มขอเบิกอุปกรณ์ IT</h1>
+            <p className="mt-1 text-xs tracking-wide text-muted-foreground">กรอกขอเบิกอุปกรณ์ออนไลน์ ให้ฝ่าย IT ตรวจสอบและจ่ายให้</p>
           </div>
 
           <a
@@ -54,7 +61,7 @@ export default async function ProcurementRequestPage() {
 
         <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
           <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-          <ProcurementRequestForm departments={departments} stockItems={stockItems} />
+          <ProcurementRequestForm departments={departments} stockItems={stockItems} employees={employees} />
         </div>
 
         <div className="mt-6 flex flex-col items-center gap-1.5 text-center text-xs tracking-tight text-muted-foreground">

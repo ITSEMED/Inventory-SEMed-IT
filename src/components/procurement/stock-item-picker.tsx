@@ -47,7 +47,7 @@ export function StockItemPicker({
           onChange={(e) => { onChange({ stockItemId: null, itemDescription: e.target.value }); setOpen(true); }}
           onFocus={() => setOpen(true)}
           placeholder="เลือกจากคลัง หรือพิมพ์ชื่อเองถ้าไม่มี"
-          className={cn("w-full pl-9 pr-8", inputClassName)}
+          className={cn(inputClassName, "w-full pl-9 pr-8")}
         />
         {value.stockItemId != null && (
           <span className="absolute right-2.5 top-1/2 -translate-y-1/2" title="เลือกจากคลังแล้ว">

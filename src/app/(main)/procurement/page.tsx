@@ -47,6 +47,7 @@ export default async function ProcurementPage() {
     quantity: r.quantity,
     categoryId: r.categoryId,
     categoryLabel: r.category ? `${r.category.code} · ${r.category.nameTh}` : null,
+    stockItemId: r.stockItemId,
     requestKind: r.requestKind,
     neededByDate: r.neededByDate ? r.neededByDate.toISOString() : null,
     reason: r.reason,
@@ -68,7 +69,7 @@ export default async function ProcurementPage() {
 
   return (
     <div className="flex flex-col">
-      <TopBar title="คำร้องขอ / จัดซื้ออุปกรณ์" subtitle="แจ้ง → ตรวจ → อนุมัติ → PO → รับเข้าคลัง → เบิกจ่าย" />
+      <TopBar title="คำขอเบิกอุปกรณ์" subtitle="พนักงานขอเบิกออนไลน์ → IT ตรวจ + จ่ายอุปกรณ์จากคลัง (บันทึก SN/ประกัน/ร้าน)" />
       <div className="flex-1 p-6">
         <ProcurementInbox requests={rows} departments={departments} sites={sites} stockItems={stockItems} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} />
       </div>

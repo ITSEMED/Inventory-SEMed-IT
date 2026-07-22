@@ -1,13 +1,14 @@
 // โมดูลบริสุทธิ์ (ไม่ใช่ server action) — ใช้ร่วมกันระหว่าง UI และ actions
 import type { ProcurementStatus } from "@prisma/client";
 
+// flow เบิก 2 ขั้น: รอจ่าย → จ่ายแล้ว (verified/approved/ordered/received = สถานะเก่าของ flow จัดซื้อ ซ่อนจาก UI หลัก)
 export const PROC_STATUS_TH: Record<ProcurementStatus, string> = {
-  requested: "แจ้ง",
+  requested: "รอจ่าย",
   verified: "ตรวจแล้ว",
   approved: "อนุมัติ",
   ordered: "สั่งซื้อ (มี PO)",
   received: "รับเข้าคลัง",
-  issued: "เบิกจ่ายแล้ว",
+  issued: "จ่ายแล้ว",
   rejected: "ตีกลับ",
   cancelled: "ยกเลิก",
 };

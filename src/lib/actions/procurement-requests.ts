@@ -222,6 +222,8 @@ export async function receiveToStock(id: number, input: {
 // ── เบิกจ่าย: reuse issueStockToInternal → สร้าง asset (+SN/ชุด) + ตัดของเก่า (เสีย/หาย) ──
 export async function issueFromRequest(id: number, input: {
   employeeId: number;
+  stockItemId?: number | null;                                // รายการคลังที่เลือกจ่าย (เลือกตอนจ่าย)
+  receiveQty?: number | null;                                 // ถ้าของหมด รับเข้าก่อน N หน่วยแล้วค่อยจ่าย
   departmentId?: number | null;
   siteId?: number | null;
   note?: string | null;
@@ -237,8 +239,17 @@ export async function issueFromRequest(id: number, input: {
     if (!input.employeeId) return { success: false, error: "ต้องระบุผู้เบิก" };
     const req = await prisma.procurementRequest.findUnique({ where: { id } });
     if (!req) return { success: false, error: "ไม่พบคำร้อง" };
-    if (req.status !== "received") return { success: false, error: "เบิกจ่ายได้เฉพาะคำร้องที่รับเข้าคลังแล้ว" };
-    if (!req.createdStockItemId) return { success: false, error: "คำร้องนี้ยังไม่มีรายการคลังผูกอยู่" };
+    if (["issued", "rejected", "cancelled"].includes(req.status)) return { success: false, error: "คำขอนี้ปิดแล้ว" };
+
+    // เลือกรายการคลังที่จะจ่าย: ที่ IT เลือกตอนจ่าย > ที่พนักงานเลือกตอนขอ > ที่รับเข้าไว้
+    const stockItemId = input.stockItemId ?? req.stockItemId ?? req.createdStockItemId ?? null;
+    if (!stockItemId) return { success: false, error: "ต้องเลือกรายการคลังที่จะจ่าย" };
+
+    // ของหมด → รับเข้าก่อนตามจำนวนที่ระบุ
+    if (input.receiveQty && input.receiveQty > 0) {
+      const rr = await receiveStock({ stockItemId, quantity: input.receiveQty, note: `รับเข้าก่อนจ่ายตามคำขอ ${req.requestNo}` });
+      if (!rr.ok) return { success: false, error: rr.error ?? "รับเข้าไม่สำเร็จ" };
+    }
 
     // IT เลือก asset เก่า + ชะตากรรม (default: ถ้า disposition = none → ไม่แตะของเก่า)
     const oldAssetId = input.oldAssetId ?? req.oldAssetId ?? null;
@@ -246,7 +257,7 @@ export async function issueFromRequest(id: number, input: {
     const useOld = oldAssetId && disposition !== "none";
 
     const r = await issueStockToInternal({
-      stockItemId: req.createdStockItemId,
+      stockItemId,
       employeeId: input.employeeId,
       departmentId: input.departmentId ?? req.departmentId ?? null,
       siteId: input.siteId ?? null,
@@ -266,7 +277,7 @@ export async function issueFromRequest(id: number, input: {
     const asset = await prisma.asset.findUnique({ where: { assetId: r.createdAssetId }, select: { id: true } });
     await prisma.procurementRequest.update({
       where: { id },
-      data: { status: "issued", createdAssetId: asset?.id ?? null, oldAssetId: useOld ? oldAssetId : req.oldAssetId, closedAt: new Date() },
+      data: { status: "issued", createdStockItemId: stockItemId, createdAssetId: asset?.id ?? null, oldAssetId: useOld ? oldAssetId : req.oldAssetId, closedAt: new Date() },
     });
     const oldWord = useOld ? (disposition === "lost" ? " · ตั้งของเก่าเป็นสูญหาย" : " · ตั้งของเก่าเป็นชำรุด") : "";
     await auditReq(id, "update", `เบิกจ่าย → สร้างอุปกรณ์ ${r.createdAssetId}${oldWord}`, op.email);

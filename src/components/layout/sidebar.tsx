@@ -35,7 +35,7 @@ const navGroups = [
   {
     label: "คลังเบิก-จ่าย",
     items: [
-      { href: "/procurement",      label: "คำร้องขอ/จัดซื้อ",      icon: ShoppingCart },
+      { href: "/procurement",      label: "คำขอเบิกอุปกรณ์",       icon: ShoppingCart },
       { href: "/stock",            label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
       { href: "/stock/report",     label: "รายงานคลังสิ้นเปลือง",  icon: FileBarChart },
       { href: "/pm",               label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },
