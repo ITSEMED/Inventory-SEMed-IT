@@ -6,6 +6,7 @@ import type { RepairRequest, RepairTicket, Department } from "@prisma/client";
 import { CheckCircle2, Circle, Clock, Wrench, PackageCheck, Star, Loader2 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { RefreshButton } from "@/components/ui/refresh-button";
+import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
 
 type RequestWithRelations = RepairRequest & {
   department: Department | null;
@@ -73,6 +74,19 @@ export function StatusTracker({ request, assignedToName }: { request: RequestWit
   const completed = steps[3].reached;
   const reporter = [request.reporterName, request.reporterSurname].filter(Boolean).join(" ");
 
+  const stepItems: StepItem[] = steps.map((step, idx) => {
+    const isLast = idx === steps.length - 1;
+    const nextReached = isLast ? true : steps[idx + 1].reached;
+    const state: StepItem["state"] = !step.reached ? "todo" : nextReached ? "done" : "active";
+    return {
+      key: step.key,
+      label: step.title,
+      state,
+      icon: isLast ? <PackageCheck className="h-4 w-4" /> : undefined,
+    };
+  });
+  const stepsWithTimestamp = steps.filter((step) => step.timestamp);
+
   return (
     <div className="space-y-6">
       {/* Summary */}
@@ -107,52 +121,23 @@ export function StatusTracker({ request, assignedToName }: { request: RequestWit
         <p className="text-sm text-foreground">{request.description}</p>
       </div>
 
-      {/* Timeline */}
-      <div className="space-y-0">
-        {steps.map((step, idx) => {
-          const Icon = step.timestamp ? CheckCircle2 : step.icon;
-          const isLast = idx === steps.length - 1;
-          const nextReached = !isLast && steps[idx + 1].reached;
+      {/* Stepper สถานะ (แนวนอน) */}
+      <StepTracker steps={stepItems} />
 
-          return (
-            <div key={step.key} className="flex gap-3">
-              <div className="flex flex-col items-center">
-                <div
-                  className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 transition-all",
-                    step.reached
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-border bg-background/60 text-muted-foreground"
-                  )}
-                >
-                  <Icon className="h-4 w-4" />
-                </div>
-                {!isLast && (
-                  <div
-                    className={cn(
-                      "w-0.5 flex-1 min-h-[2.5rem]",
-                      step.reached && nextReached ? "bg-primary/50" : "bg-border"
-                    )}
-                  />
-                )}
-              </div>
-              <div className={cn("pb-8", isLast && "pb-0")}>
-                <p className={cn("text-sm font-semibold", step.reached ? "text-foreground" : "text-muted-foreground")}>
-                  {step.title}
-                </p>
-                {step.timestamp ? (
-                  <>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{formatDate(step.timestamp)}</p>
-                    {step.subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{step.subtitle}</p>}
-                  </>
-                ) : (
-                  step.subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{step.subtitle}</p>
-                )}
+      {/* รายละเอียดวันที่/ผู้ดูแลของแต่ละขั้นตอนที่ถึงแล้ว */}
+      {stepsWithTimestamp.length > 0 && (
+        <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-4">
+          {stepsWithTimestamp.map((step) => (
+            <div key={step.key} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+              <p className="text-sm font-semibold text-foreground">{step.title}</p>
+              <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+                <span>{formatDate(step.timestamp)}</span>
+                {step.subtitle && <span>{step.subtitle}</span>}
               </div>
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Rating widget */}
       {completed && request.trackToken && (
