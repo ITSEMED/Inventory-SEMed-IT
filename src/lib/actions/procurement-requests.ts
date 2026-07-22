@@ -1,0 +1,284 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { Prisma, type RequestPriority } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { requireCap } from "./_session";
+import { logAudit } from "./audit";
+import { issueStockToInternal, receiveStock, createStockItem } from "./stock";
+
+type ActionResult = { success: boolean; error?: string };
+
+function revalidate() {
+  revalidatePath("/procurement");
+  revalidatePath("/movements");
+  revalidatePath("/defects");
+}
+
+/** บันทึก audit ต่อคำร้อง — ใช้ requestNo (PR-…) เป็น entityRef ให้คนอ่านรู้เรื่อง */
+async function auditReq(id: number, action: "create" | "update" | "delete", summary: string, byEmail?: string | null) {
+  const r = await prisma.procurementRequest.findUnique({ where: { id }, select: { requestNo: true } });
+  await logAudit({ entity: "procurement_request", entityId: id, entityRef: r?.requestNo ?? null, action, summary, byEmail });
+}
+
+// ── ออกเลขคำร้องรายวัน PR-YYYYMMDD-NNNN (มิเรอร์ report-issue) ─────────────────
+function dailyPrefix(now = new Date()): string {
+  const d = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+  return `PR-${d}-`;
+}
+async function nextSeq(prefix: string): Promise<number> {
+  const last = await prisma.procurementRequest.findFirst({
+    where: { requestNo: { startsWith: prefix } },
+    orderBy: { requestNo: "desc" },
+    select: { requestNo: true },
+  });
+  const n = last ? parseInt(last.requestNo.slice(prefix.length), 10) : 0;
+  return (Number.isFinite(n) ? n : 0) + 1;
+}
+
+// ── สร้างคำร้อง (IT คีย์เองในระบบ — source=internal) ──────────────────────────
+export async function createProcurementRequest(input: {
+  reporterName: string;
+  reporterPhone?: string | null;
+  departmentId?: number | null;
+  itemDescription: string;
+  quantity?: number;
+  categoryId?: number | null;
+  reason?: string | null;
+  priority?: RequestPriority;
+  oldAssetId?: number | null;
+}): Promise<ActionResult & { requestNo?: string }> {
+  try {
+    const op = await requireCap("procurement:write");
+    if (!input.reporterName?.trim()) return { success: false, error: "ต้องระบุชื่อผู้ขอ" };
+    if (!input.itemDescription?.trim()) return { success: false, error: "ต้องระบุรายการที่ขอ" };
+
+    const prefix = dailyPrefix();
+    let requestNo = "";
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const seq = await nextSeq(prefix);
+      requestNo = `${prefix}${String(seq).padStart(4, "0")}`;
+      try {
+        await prisma.procurementRequest.create({
+          data: {
+            requestNo,
+            source: "internal",
+            reporterName: input.reporterName.trim(),
+            reporterPhone: input.reporterPhone?.trim() || null,
+            departmentId: input.departmentId ?? null,
+            itemDescription: input.itemDescription.trim(),
+            quantity: input.quantity && input.quantity > 0 ? input.quantity : 1,
+            categoryId: input.categoryId ?? null,
+            reason: input.reason?.trim() || null,
+            priority: input.priority ?? "medium",
+            oldAssetId: input.oldAssetId ?? null,
+          },
+        });
+        const row = await prisma.procurementRequest.findUnique({ where: { requestNo }, select: { id: true } });
+        if (row) await auditReq(row.id, "create", `สร้างคำร้องขอ: ${input.itemDescription.trim()}`, op.email);
+        revalidate();
+        return { success: true, requestNo };
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue;
+        throw e;
+      }
+    }
+    return { success: false, error: "ออกเลขคำร้องไม่สำเร็จ กรุณาลองใหม่" };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ── ตรวจ + เซ็นกำกับ (บันทึกใคร/เมื่อไหร่/หมายเหตุ) ────────────────────────────
+export async function verifyRequest(id: number, note?: string | null): Promise<ActionResult> {
+  try {
+    const op = await requireCap("procurement:write");
+    const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
+    if (req.status !== "requested") return { success: false, error: "ตรวจได้เฉพาะคำร้องสถานะ 'แจ้ง'" };
+    await prisma.procurementRequest.update({
+      where: { id },
+      data: { status: "verified", verifiedByEmail: op.email, verifiedAt: new Date(), verifyNote: note?.trim() || null },
+    });
+    await auditReq(id, "update", `ตรวจ+เซ็นกำกับ (เสียจริง/จำเป็นจริง)${note?.trim() ? ` · ${note.trim().slice(0, 120)}` : ""}`, op.email);
+    revalidate();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ── อนุมัติ ────────────────────────────────────────────────────────────────────
+export async function approveRequest(id: number, note?: string | null): Promise<ActionResult> {
+  try {
+    const op = await requireCap("procurement:write");
+    const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
+    if (req.status !== "verified") return { success: false, error: "อนุมัติได้เฉพาะคำร้องที่ตรวจแล้ว" };
+    await prisma.procurementRequest.update({
+      where: { id },
+      data: { status: "approved", approvedByEmail: op.email, approvedAt: new Date(), approveNote: note?.trim() || null },
+    });
+    await auditReq(id, "update", `อนุมัติให้จัดซื้อ${note?.trim() ? ` · ${note.trim().slice(0, 120)}` : ""}`, op.email);
+    revalidate();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ── ตีกลับ ────────────────────────────────────────────────────────────────────
+export async function rejectRequest(id: number, reason: string): Promise<ActionResult> {
+  try {
+    const op = await requireCap("procurement:write");
+    if (!reason?.trim()) return { success: false, error: "กรุณาระบุเหตุผลที่ตีกลับ" };
+    await prisma.procurementRequest.update({
+      where: { id },
+      data: { status: "rejected", resolutionNote: reason.trim(), closedAt: new Date() },
+    });
+    await auditReq(id, "update", `ตีกลับคำร้อง: ${reason.trim().slice(0, 120)}`, op.email);
+    revalidate();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ── บันทึกเลข PO (จัดซื้อสั่งของแล้ว — PO อยู่นอกระบบ เก็บแค่เลขอ้างอิง) ─────────
+export async function markOrdered(id: number, input: {
+  poNumber: string; vendorName?: string | null; orderedAt?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const op = await requireCap("procurement:write");
+    if (!input.poNumber?.trim()) return { success: false, error: "กรุณาระบุเลข PO" };
+    const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
+    if (req.status !== "approved") return { success: false, error: "บันทึก PO ได้เฉพาะคำร้องที่อนุมัติแล้ว" };
+    await prisma.procurementRequest.update({
+      where: { id },
+      data: {
+        status: "ordered",
+        poNumber: input.poNumber.trim(),
+        vendorName: input.vendorName?.trim() || null,
+        orderedAt: input.orderedAt ? new Date(input.orderedAt) : new Date(),
+      },
+    });
+    await auditReq(id, "update", `บันทึกเลข PO ${input.poNumber.trim()}${input.vendorName?.trim() ? ` · ${input.vendorName.trim()}` : ""}`, op.email);
+    revalidate();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ── รับเข้าคลัง: ผูกกับ stock item เดิม หรือสร้างรายการคลังใหม่ (reuse stock.ts) ──
+export async function receiveToStock(id: number, input: {
+  stockItemId?: number | null;      // ผูกกับรายการคลังที่มีอยู่
+  newItemName?: string | null;      // หรือสร้างรายการคลังใหม่
+  categoryId?: number | null;
+  documentNo?: string | null;
+  note?: string | null;
+}): Promise<ActionResult & { stockItemId?: number }> {
+  try {
+    const op = await requireCap("procurement:write");
+    const req = await prisma.procurementRequest.findUnique({ where: { id } });
+    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
+    if (req.status !== "ordered") return { success: false, error: "รับเข้าได้เฉพาะคำร้องที่สั่งซื้อแล้ว" };
+
+    let stockItemId = input.stockItemId ?? null;
+    if (stockItemId) {
+      const r = await receiveStock({ stockItemId, quantity: req.quantity, documentNo: input.documentNo ?? req.poNumber, note: input.note ?? null });
+      if (!r.ok) return { success: false, error: r.error };
+    } else {
+      const name = input.newItemName?.trim() || req.itemDescription;
+      const r = await createStockItem({
+        name,
+        categoryId: input.categoryId ?? req.categoryId ?? null,
+        initialQty: req.quantity,
+        canConvertToAsset: true,
+      });
+      if (!r.ok || !r.id) return { success: false, error: r.error ?? "สร้างรายการคลังไม่สำเร็จ" };
+      stockItemId = r.id;
+    }
+
+    await prisma.procurementRequest.update({
+      where: { id },
+      data: { status: "received", createdStockItemId: stockItemId },
+    });
+    await auditReq(id, "update", `รับเข้าคลัง ${req.quantity} หน่วย (stock #${stockItemId})`, op.email);
+    revalidate();
+    return { success: true, stockItemId: stockItemId ?? undefined };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ── เบิกจ่าย: reuse issueStockToInternal → สร้าง asset + retire ของเก่าอัตโนมัติ ──
+export async function issueFromRequest(id: number, input: {
+  employeeId: number;
+  departmentId?: number | null;
+  siteId?: number | null;
+  note?: string | null;
+}): Promise<ActionResult & { createdAssetId?: string }> {
+  try {
+    const op = await requireCap("procurement:write");
+    if (!input.employeeId) return { success: false, error: "ต้องระบุผู้เบิก" };
+    const req = await prisma.procurementRequest.findUnique({ where: { id } });
+    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
+    if (req.status !== "received") return { success: false, error: "เบิกจ่ายได้เฉพาะคำร้องที่รับเข้าคลังแล้ว" };
+    if (!req.createdStockItemId) return { success: false, error: "คำร้องนี้ยังไม่มีรายการคลังผูกอยู่" };
+
+    const r = await issueStockToInternal({
+      stockItemId: req.createdStockItemId,
+      employeeId: input.employeeId,
+      departmentId: input.departmentId ?? req.departmentId ?? null,
+      siteId: input.siteId ?? null,
+      documentNo: req.poNumber,
+      note: input.note ?? `เบิกตามคำร้อง ${req.requestNo}`,
+      returnedOldAssetId: req.oldAssetId ?? null,
+      returnedOldNote: req.oldAssetId ? `แทนที่ตามคำร้อง ${req.requestNo}` : null,
+    });
+    if (!r.ok || !r.createdAssetId) return { success: false, error: r.error ?? "เบิกจ่ายไม่สำเร็จ" };
+
+    // issueStockToInternal คืน asset_id (string) → หา numeric id เก็บลง createdAssetId
+    const asset = await prisma.asset.findUnique({ where: { assetId: r.createdAssetId }, select: { id: true } });
+    await prisma.procurementRequest.update({
+      where: { id },
+      data: { status: "issued", createdAssetId: asset?.id ?? null, closedAt: new Date() },
+    });
+    await auditReq(id, "update", `เบิกจ่าย → สร้างอุปกรณ์ ${r.createdAssetId}${req.oldAssetId ? " · ตั้งของเก่าเป็นชำรุด" : ""}`, op.email);
+    revalidate();
+    return { success: true, createdAssetId: r.createdAssetId };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ── ยกเลิก / ลบ (soft-delete → ถังขยะ) ────────────────────────────────────────
+export async function cancelRequest(id: number, reason?: string | null): Promise<ActionResult> {
+  try {
+    const op = await requireCap("procurement:write");
+    await prisma.procurementRequest.update({
+      where: { id },
+      data: { status: "cancelled", resolutionNote: reason?.trim() || null, closedAt: new Date() },
+    });
+    await auditReq(id, "update", `ยกเลิกคำร้อง${reason?.trim() ? `: ${reason.trim().slice(0, 120)}` : ""}`, op.email);
+    revalidate();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+export async function deleteRequest(id: number): Promise<ActionResult> {
+  try {
+    const op = await requireCap("procurement:write");
+    await prisma.procurementRequest.update({ where: { id }, data: { deletedAt: new Date() } });
+    await auditReq(id, "delete", "ลบคำร้อง (ย้ายไปถังขยะ)", op.email);
+    revalidate();
+    revalidatePath("/settings/trash");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}

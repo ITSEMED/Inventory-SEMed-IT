@@ -13,7 +13,7 @@ import {
   Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X,
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
-  Wallet, Receipt, GitCompareArrows, GanttChartSquare,
+  Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart,
 } from "lucide-react";
 
 const navGroups = [
@@ -35,6 +35,7 @@ const navGroups = [
   {
     label: "คลังเบิก-จ่าย",
     items: [
+      { href: "/procurement",      label: "คำร้องขอ/จัดซื้อ",      icon: ShoppingCart },
       { href: "/stock",            label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
       { href: "/stock/report",     label: "รายงานคลังสิ้นเปลือง",  icon: FileBarChart },
       { href: "/pm",               label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },

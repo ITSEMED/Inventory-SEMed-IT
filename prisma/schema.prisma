@@ -173,6 +173,7 @@ model Department {
   softwareLicenses SoftwareLicense[]
   stockTransactions StockTransaction[] @relation("StockTxnDept")
   repairRequests RepairRequest[]
+  procurementRequests ProcurementRequest[]
   pmBatches      PmBatch[]
   budgetProjects BudgetProject[]
 
@@ -235,6 +236,7 @@ model AssetCategory {
   nameTh  String  @map("name_th") @db.VarChar(100)
   assets  Asset[]
   stockItems StockItem[]
+  procurementRequests ProcurementRequest[]
 
   @@map("asset_categories")
 }
@@ -296,6 +298,7 @@ model Asset {
   licenseKeys      LicenseKey[]
   attachments      AssetAttachment[]
   budgetExpenses   Expense[]
+  procurementReplacements ProcurementRequest[] @relation("ProcurementOldAsset")
 
   @@index([categoryId])
   @@index([departmentId])
@@ -636,6 +639,77 @@ model RepairRequest {
   @@index([closedAt])
   @@index([ipAddress])
   @@map("repair_requests")
+}
+
+// ─── PROCUREMENT REQUESTS (ขอของใหม่/ทดแทน → ตรวจ → อนุมัติ → PO → รับเข้า → เบิก) ──
+
+/// สถานะคำร้องขอ/จัดซื้อ — ต้นน้ำก่อนของเข้าคลัง/เบิก (จบด้วยการเรียก stock actions เดิม)
+enum ProcurementStatus {
+  requested   // แจ้ง
+  verified    // IT ตรวจ+เซ็นว่าเสียจริง/จำเป็นจริง
+  approved    // อนุมัติให้จัดซื้อ
+  ordered     // ส่งจัดซื้อแล้ว (มีเลข PO)
+  received    // ของเข้าคลังแล้ว
+  issued      // เบิกจ่ายแล้ว (สร้าง asset)
+  rejected    // ตีกลับ
+  cancelled   // ยกเลิก
+}
+
+/// คำร้องขออุปกรณ์ใหม่/ทดแทน — intake ต้นน้ำ เข้าได้ทั้งฟอร์มสาธารณะและ IT คีย์เอง
+model ProcurementRequest {
+  id               Int               @id @default(autoincrement())
+  requestNo        String            @unique @map("request_no") @db.VarChar(30)   // PR-YYYYMMDD-NNNN
+  /// รหัสลับให้ผู้แจ้งใช้ติดตามเรื่อง (เหมือน RepairRequest) — nullable สำหรับแถวที่ IT คีย์เอง
+  trackToken       String?           @unique @map("track_token") @db.VarChar(8)
+  source           String            @default("internal") @db.VarChar(10)         // "public" | "internal"
+
+  reporterName     String            @map("reporter_name") @db.VarChar(100)
+  reporterPhone    String?           @map("reporter_phone") @db.VarChar(30)
+  departmentId     Int?              @map("department_id")
+
+  itemDescription  String            @map("item_description")                     // "USB to LAN"
+  quantity         Int               @default(1)
+  categoryId       Int?              @map("category_id")                          // หมวด asset ที่จะสร้างตอนเบิก (default 04)
+  reason           String?                                                        // เหตุผล/justification
+  priority         RequestPriority   @default(medium)                             // reuse enum เดิม
+  attachments      String[]          @default([])                                // path รูปของที่เสีย
+
+  /// ของเก่าที่จะถูกแทนที่ (ถ้าเป็น asset ที่ track อยู่ → auto-retire ตอนเบิก)
+  oldAssetId       Int?              @map("old_asset_id")
+
+  status           ProcurementStatus @default(requested)
+
+  // audit ราย step — คนเดียวทำได้ทั้ง flow แต่บันทึกว่าใครทำขั้นไหน
+  verifiedByEmail  String?           @map("verified_by_email") @db.VarChar(120)
+  verifiedAt       DateTime?         @map("verified_at")
+  verifyNote       String?           @map("verify_note")
+  approvedByEmail  String?           @map("approved_by_email") @db.VarChar(120)
+  approvedAt       DateTime?         @map("approved_at")
+  approveNote      String?           @map("approve_note")
+
+  // PO ภายนอก — เก็บแค่เลขอ้างอิง ไม่มีโมดูล PO
+  poNumber         String?           @map("po_number") @db.VarChar(50)
+  vendorName       String?           @map("vendor_name") @db.VarChar(200)
+  orderedAt        DateTime?         @map("ordered_at")
+
+  // ผลลัพธ์ปลายน้ำ
+  createdStockItemId Int?            @map("created_stock_item_id")
+  createdAssetId   Int?              @map("created_asset_id")
+  resolutionNote   String?           @map("resolution_note")
+  closedAt         DateTime?         @map("closed_at")
+  deletedAt        DateTime?         @map("deleted_at")                           // soft-delete → ถังขยะ
+  ipAddress        String?           @map("ip_address") @db.VarChar(45)
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  department Department?    @relation(fields: [departmentId], references: [id])
+  category   AssetCategory? @relation(fields: [categoryId], references: [id])
+  oldAsset   Asset?         @relation("ProcurementOldAsset", fields: [oldAssetId], references: [id])
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([ipAddress])
+  @@map("procurement_requests")
 }
 
 /// ชนิดฟิลด์ของฟอร์มแจ้งปัญหา (ขับด้วย config — แอดมินเพิ่ม/ลบ/จัดเรียงเองได้)

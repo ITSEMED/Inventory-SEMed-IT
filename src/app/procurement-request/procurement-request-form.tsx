@@ -1,0 +1,202 @@
+"use client";
+
+import { useState } from "react";
+import type { Department } from "@prisma/client";
+import { AlertCircle, CheckCircle2, Loader2, Copy, Check, Camera } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Select } from "@/components/ui/select";
+import { formatTrackToken } from "@/lib/track-token";
+
+const PRIORITY_LABELS: Record<string, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
+
+export function ProcurementRequestForm({ departments }: { departments: Department[] }) {
+  const [reporterName, setReporterName] = useState("");
+  const [reporterPhone, setReporterPhone] = useState("");
+  const [departmentId, setDepartmentId] = useState("");
+  const [itemDescription, setItemDescription] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [reason, setReason] = useState("");
+  const [priority, setPriority] = useState("medium");
+  const [honeypot, setHoneypot] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [requestNo, setRequestNo] = useState<string | null>(null);
+  const [trackToken, setTrackToken] = useState("");
+  const [copied, setCopied] = useState<"no" | "code" | null>(null);
+
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!reporterName.trim()) next.reporterName = "กรุณากรอกชื่อผู้ขอ";
+    if (!itemDescription.trim()) next.itemDescription = "กรุณาระบุอุปกรณ์ที่ต้องการ";
+    return next;
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const v = validate();
+    setErrors(v);
+    if (Object.keys(v).length > 0) return;
+    setLoading(true);
+    setSubmitError("");
+    try {
+      const res = await fetch("/api/procurement-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reporterName: reporterName.trim(),
+          reporterPhone: reporterPhone.trim() || undefined,
+          departmentId: departmentId ? Number(departmentId) : undefined,
+          itemDescription: itemDescription.trim(),
+          quantity: Number(quantity) || 1,
+          reason: reason.trim() || undefined,
+          priority,
+          website: honeypot,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setSubmitError(data.error || "เกิดข้อผิดพลาด กรุณาลองใหม่");
+        setLoading(false);
+        return;
+      }
+      setTrackToken(data.trackToken ?? "");
+      setRequestNo(data.requestNo);
+    } catch {
+      setSubmitError("ส่งข้อมูลไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่");
+      setLoading(false);
+    }
+  }
+
+  async function copy(text: string, which: "no" | "code") {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(which);
+      setTimeout(() => setCopied(null), 1500);
+    } catch { /* ignore */ }
+  }
+
+  if (requestNo) {
+    return (
+      <div className="flex flex-col items-center gap-5 py-6 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10">
+          <CheckCircle2 className="h-8 w-8 text-emerald-500" />
+        </div>
+        <div>
+          <h2 className="font-manrope text-lg font-semibold text-foreground">ส่งคำร้องเรียบร้อยแล้ว</h2>
+          <p className="mt-1 text-sm text-muted-foreground">ฝ่าย IT จะตรวจสอบและดำเนินการต่อไป</p>
+        </div>
+
+        <div className="w-full max-w-sm space-y-2">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-4 py-2.5">
+            <span className="text-xs text-muted-foreground">เลขที่คำร้อง</span>
+            <span className="flex items-center gap-1.5">
+              <span className="font-mono text-sm font-semibold text-foreground">{requestNo}</span>
+              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground">
+                {copied === "no" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+              </button>
+            </span>
+          </div>
+
+          {trackToken && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5">
+              <span className="text-xs text-muted-foreground">รหัสติดตาม</span>
+              <span className="flex items-center gap-1.5">
+                <span className="font-mono text-base font-bold tracking-widest text-primary">{formatTrackToken(trackToken)}</span>
+                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground">
+                  {copied === "code" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3 text-left text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+          <Camera className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span><b>แคปหน้าจอเก็บรหัสติดตามไว้</b> ใช้เปิดดูสถานะได้ตลอดโดยไม่ต้องเข้าสู่ระบบ</span>
+        </div>
+
+        {trackToken && (
+          <a href={`/track/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15">
+            ติดตามสถานะคำร้อง
+          </a>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
+
+      <Field id="reporterName" label="ชื่อ-นามสกุลผู้ขอ" required error={errors.reporterName}>
+        <input id="reporterName" value={reporterName} onChange={(e) => setReporterName(e.target.value)} placeholder="เช่น สมชาย ใจดี" className={inputClass(!!errors.reporterName)} />
+      </Field>
+
+      <Field id="reporterPhone" label="เบอร์ติดต่อ (ไม่บังคับ)">
+        <input id="reporterPhone" type="tel" inputMode="tel" value={reporterPhone} onChange={(e) => setReporterPhone(e.target.value)} placeholder="เบอร์ภายใน/มือถือ" className={inputClass(false)} />
+      </Field>
+
+      <Field id="departmentId" label="แผนก (ไม่บังคับ)">
+        <Select id="departmentId" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(false)}>
+          <option value="">— เลือกแผนก —</option>
+          {departments.map((d) => <option key={d.id} value={String(d.id)}>{d.code} — {d.name}</option>)}
+        </Select>
+      </Field>
+
+      <Field id="itemDescription" label="อุปกรณ์ที่ต้องการ" required error={errors.itemDescription}>
+        <input id="itemDescription" value={itemDescription} onChange={(e) => setItemDescription(e.target.value)} placeholder="เช่น USB to LAN, สายชาร์จ, เมาส์" className={inputClass(!!errors.itemDescription)} />
+      </Field>
+
+      <Field id="quantity" label="จำนวน">
+        <input id="quantity" type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} className={inputClass(false)} />
+      </Field>
+
+      <Field id="reason" label="เหตุผล / รายละเอียด (ไม่บังคับ)">
+        <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="เช่น ตัวเดิมเสีย ใช้งานไม่ได้" className={inputClass(false)} />
+      </Field>
+
+      <Field id="priority" label="ความเร่งด่วน">
+        <div className="grid grid-cols-3 gap-2">
+          {(["low", "medium", "high"] as const).map((p) => {
+            const on = priority === p;
+            return (
+              <label key={p} className={cn("flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition-colors", on ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
+                <input type="radio" name="priority" checked={on} onChange={() => setPriority(p)} className="h-4 w-4 accent-primary" />
+                {PRIORITY_LABELS[p]}
+              </label>
+            );
+          })}
+        </div>
+      </Field>
+
+      {submitError && (
+        <div className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5">
+          <AlertCircle className="h-4 w-4 shrink-0 text-destructive" /><p className="text-sm text-destructive">{submitError}</p>
+        </div>
+      )}
+
+      <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-base font-semibold tracking-tight text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
+        {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? "กำลังส่ง…" : "ส่งคำร้อง"}
+      </button>
+    </form>
+  );
+}
+
+function inputClass(hasError: boolean) {
+  return cn(
+    "w-full rounded-xl border bg-background/60 px-3.5 py-3 text-base text-foreground placeholder:text-muted-foreground/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20",
+    hasError ? "border-destructive/50 focus:border-destructive/60" : "border-border focus:border-primary/40"
+  );
+}
+
+function Field({ id, label, required, error, children }: { id: string; label: string; required?: boolean; error?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</label>
+      {children}
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
+}
