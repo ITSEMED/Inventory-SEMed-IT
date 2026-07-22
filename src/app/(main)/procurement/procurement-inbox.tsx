@@ -320,27 +320,33 @@ export function ProcurementInbox({
 
               <div className="grid max-h-[68vh] gap-4 overflow-y-auto pr-1">
                 {/* รายละเอียดคำขอ */}
-                <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-lg border border-border bg-muted/20 p-3 text-xs md:grid-cols-3">
-                  <Detail label="ผู้ขอ / แผนก" value={`${trow.reporterName}${trow.departmentName ? ` · ${trow.departmentName}` : ""}`} />
-                  <Detail label="ประเภทการขอ" value={KIND_TH[trow.requestKind as ItemKind] ?? trow.requestKind} />
-                  <Detail label="ต้องการภายใน" value={fmtDate(trow.neededByDate)} />
-                  <Detail label="ยื่นเมื่อ" value={fmtDate(trow.createdAt)} />
-                  <Detail label="ที่มา" value={trow.source === "public" ? "ฟอร์มออนไลน์ (พนักงาน)" : "IT คีย์เอง"} />
-                  <Detail label="รหัสติดตาม" value={trow.trackToken ?? "—"} mono />
-                  {trow.reason && <Detail label="เหตุผล/รายละเอียด" value={trow.reason} span />}
-                  {trow.oldAssetLabel && <Detail label="อุปกรณ์เดิมที่ทดแทน" value={trow.oldAssetLabel} amber />}
+                <div>
+                  <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">ข้อมูลคำขอ</p>
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border bg-muted/20 p-3 text-xs md:grid-cols-3">
+                    <Detail label="ผู้ขอ / แผนก" value={`${trow.reporterName}${trow.departmentName ? ` · ${trow.departmentName}` : ""}`} />
+                    <Detail label="ประเภทการขอ" value={KIND_TH[trow.requestKind as ItemKind] ?? trow.requestKind} />
+                    <Detail label="ต้องการภายใน" value={fmtDate(trow.neededByDate)} />
+                    <Detail label="ยื่นเมื่อ" value={fmtDate(trow.createdAt)} />
+                    <Detail label="ที่มา" value={trow.source === "public" ? "ฟอร์มออนไลน์ (พนักงาน)" : "IT คีย์เอง"} />
+                    <Detail label="รหัสติดตาม" value={trow.trackToken ?? "—"} mono />
+                    {trow.reason && <Detail label="เหตุผล/รายละเอียด" value={trow.reason} span />}
+                    {trow.oldAssetLabel && <Detail label="อุปกรณ์เดิมที่ทดแทน" value={trow.oldAssetLabel} amber />}
+                  </div>
                 </div>
 
                 {trowClosed ? (
                   trow.issuedAssetTag ? (
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] p-3 text-xs md:grid-cols-3">
-                      <Detail label="Asset ที่จ่าย" value={trow.issuedAssetTag} mono />
-                      <Detail label="SN" value={trow.issuedAssetSN ?? "—"} mono />
-                      <Detail label="ร้านที่ซื้อ" value={trow.issuedAssetVendor ?? "—"} />
-                      <Detail label="วันหมดประกัน" value={fmtDate(trow.issuedAssetWarranty)} />
-                      {trow.issuedAssetWarrantyAdvice && <Detail label="เลขประกัน" value={trow.issuedAssetWarrantyAdvice} />}
-                      <Detail label="ผู้อนุมัติ" value={trow.approvedByEmail ?? "—"} />
-                      <Detail label="วันที่จ่าย" value={fmtDate(trow.closedAt)} />
+                    <div>
+                      <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">ผลการจ่าย</p>
+                      <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] p-3 text-xs md:grid-cols-3">
+                        <Detail label="Asset ที่จ่าย" value={trow.issuedAssetTag} mono />
+                        <Detail label="SN" value={trow.issuedAssetSN ?? "—"} mono />
+                        <Detail label="ร้านที่ซื้อ" value={trow.issuedAssetVendor ?? "—"} />
+                        <Detail label="วันหมดประกัน" value={fmtDate(trow.issuedAssetWarranty)} />
+                        {trow.issuedAssetWarrantyAdvice && <Detail label="เลขประกัน" value={trow.issuedAssetWarrantyAdvice} />}
+                        <Detail label="ผู้อนุมัติ" value={trow.approvedByEmail ?? "—"} />
+                        <Detail label="วันที่จ่าย" value={fmtDate(trow.closedAt)} />
+                      </div>
                     </div>
                   ) : trow.resolutionNote ? (
                     <div className="rounded-lg border border-destructive/25 bg-destructive/[0.06] p-3 text-xs text-destructive">ปิดเรื่อง: {trow.resolutionNote}</div>
@@ -448,9 +454,9 @@ export function ProcurementInbox({
 
 function Detail({ label, value, mono, amber, span }: { label: string; value: string; mono?: boolean; amber?: boolean; span?: boolean }) {
   return (
-    <div className={cn(span && "col-span-2 md:col-span-3")}>
+    <div className={cn("space-y-0.5", span && "col-span-2 md:col-span-3")}>
       <span className="block text-2xs text-muted-foreground">{label}</span>
-      <span className={cn("block break-words text-foreground", mono && "font-mono text-xs", amber && "text-amber-600 dark:text-amber-400")}>{value}</span>
+      <span className={cn("block break-words text-sm text-foreground", mono && "font-mono text-xs", amber && "text-amber-600 dark:text-amber-400")}>{value}</span>
     </div>
   );
 }
