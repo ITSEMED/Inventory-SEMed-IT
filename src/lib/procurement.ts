@@ -38,3 +38,32 @@ export const IT_APPROVERS: string[] = [
   "จิรพงษ์ ยนแสง · หัวหน้ากลุ่มงานเทคโนโลยีสารสนเทศ",
   "ปรเมศวร์ พันธ์เรืองฤทธิ์ · เจ้าหน้าที่พัฒนาระบบ",
 ];
+
+/**
+ * คอลัมน์บนบอร์ด kanban ของหน้าคำขอเบิก
+ * รวม approved/received (สถานะเก่าก่อนมี flow ปัจจุบัน) เข้ากับ "รอสั่งของ" กันตกหล่น
+ */
+export const PROC_COLUMNS = [
+  { key: "requested", label: "รอดำเนินการ", accent: "sky", hint: "ยังไม่เริ่ม" },
+  { key: "verified", label: "ตรวจของชำรุด", accent: "amber", hint: "กำลังตรวจสอบ" },
+  { key: "ordered", label: "รอสั่งของ", accent: "violet", hint: "รอของเข้า" },
+  { key: "issued", label: "จ่ายแล้ว / ปิด", accent: "emerald", hint: "จบเรื่องแล้ว" },
+] as const;
+
+export type ProcColumnKey = (typeof PROC_COLUMNS)[number]["key"];
+
+/** สถานะคำขอ → คอลัมน์บนบอร์ด */
+export function procColumnOf(status: ProcurementStatus): ProcColumnKey {
+  switch (status) {
+    case "requested":
+      return "requested";
+    case "verified":
+      return "verified";
+    case "approved":
+    case "received":
+    case "ordered":
+      return "ordered"; // approved/received เป็นสถานะเก่าก่อนมี issue form → จัดกลุ่มรวมกับ "รอสั่งของ"
+    default:
+      return "issued"; // issued / rejected / cancelled → คอลัมน์ปิดงาน
+  }
+}

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useTransition, useOptimistic } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Plus, ThumbsDown, Trash2, Ban, ExternalLink, ChevronRight } from "lucide-react";
+import { Plus, ThumbsDown, Trash2, Ban, ExternalLink, ChevronRight, LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -17,11 +18,14 @@ import { StockItemPicker, type PickItem, type PickValue } from "@/components/pro
 import { IssueAssetExtras, emptyIssueExtras, buildIssuePayload, type IssueExtrasValue, type IssueMode } from "@/components/procurement/issue-asset-extras";
 import { OldAssetPicker, type OldAssetHit } from "@/components/procurement/old-asset-picker";
 import { searchEmployees } from "@/lib/actions/lookups";
-import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, IT_APPROVERS } from "@/lib/procurement";
+import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, IT_APPROVERS, procColumnOf, type ProcColumnKey } from "@/lib/procurement";
+import { ProcurementBoard } from "./procurement-board";
 import {
   createProcurementRequest, rejectRequest, setProcStatus,
   issueFromRequest, cancelRequest, deleteRequest,
 } from "@/lib/actions/procurement-requests";
+
+const VIEW_KEY = "procurement:view";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
@@ -102,8 +106,23 @@ export function ProcurementInbox({
   stockPick: PickItem[];
   vendorNames?: string[];
 }) {
+  const router = useRouter();
   const [dialog, setDialog] = useState<DialogState>(null);
   const [pending, startTransition] = useTransition();
+  const [, startRow] = useTransition();
+  const [view, setView] = useState<"board" | "list">("list");
+  // ค้างเฉพาะการ์ดที่กำลังอัปเดต (drag บนบอร์ด) — ไม่ freeze ทั้งบอร์ด
+  const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
+  // การ์ดย้ายคอลัมน์ทันทีที่ลาก ไม่ต้องรอ server round-trip
+  const [rows, applyPatch] = useOptimistic(requests, (state: ProcRow[], patch: { id: number; status: ProcurementStatus }) =>
+    state.map((r) => (r.id === patch.id ? { ...r, ...patch } : r))
+  );
+
+  useEffect(() => {
+    const saved = localStorage.getItem(VIEW_KEY);
+    if (saved === "board" || saved === "list") setView(saved);
+  }, []);
+  const switchView = (v: "board" | "list") => { setView(v); localStorage.setItem(VIEW_KEY, v); };
 
   // --- ticket/issue form fields ---
   const [note, setNote] = useState("");
@@ -175,10 +194,35 @@ export function ProcurementInbox({
   const trow = dialog?.type === "ticket" ? dialog.row : null;
   const trowClosed = trow ? PROC_CLOSED.includes(trow.status) : false;
 
+  // ลากการ์ดบนบอร์ดหย่อนลงคอลัมน์ → เปลี่ยนสถานะ optimistic ทันที
+  const onDropCard = (id: number, col: ProcColumnKey) => {
+    const row = rows.find((r) => r.id === id);
+    if (!row) return;
+    if (procColumnOf(row.status) === col) return; // คอลัมน์เดิม → ไม่ทำอะไร
+    if (PROC_CLOSED.includes(row.status)) return; // ปิดงานแล้ว ย้ายต่อไม่ได้
+    if (col === "issued") {
+      // จ่ายอุปกรณ์ต้องกรอกฟอร์ม (เลือกของ/ผู้อนุมัติ) เปิดใบรายละเอียดแทนการเปลี่ยนสถานะตรงๆ
+      open({ type: "ticket", row });
+      toast.info("เปิดใบเพื่อกรอกการจ่าย");
+      return;
+    }
+    setBusyIds((s) => new Set(s).add(id));
+    startRow(async () => {
+      applyPatch({ id, status: col });
+      try {
+        const res = await setProcStatus(id, col);
+        if (res.success) { toast.success("อัปเดตสถานะแล้ว"); router.refresh(); }
+        else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+      } finally {
+        setBusyIds((s) => { const n = new Set(s); n.delete(id); return n; });
+      }
+    });
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">{requests.length} คำขอ</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">{rows.length} คำขอ</p>
         <div className="flex items-center gap-2">
           <a href="/procurement-request" target="_blank" rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.04]">
@@ -187,9 +231,21 @@ export function ProcurementInbox({
           <Button variant="primary" size="sm" className="gap-1.5" onClick={() => open({ type: "create" })}>
             <Plus className="h-4 w-4" /> สร้างคำขอ (IT คีย์เอง)
           </Button>
+          <div className="flex items-center gap-0.5 rounded-xl border border-border p-0.5" role="group" aria-label="รูปแบบการแสดงผล">
+            {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
+              <button key={v} onClick={() => switchView(v)} aria-pressed={view === v}
+                className={cn("flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  view === v ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
+                <Icon className="h-3.5 w-3.5" /> {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
+      {view === "board" ? (
+        <ProcurementBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} onOpen={(row) => open({ type: "ticket", row })} />
+      ) : (
       <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full min-w-[820px] text-sm">
           <thead>
@@ -203,10 +259,10 @@ export function ProcurementInbox({
             </tr>
           </thead>
           <tbody>
-            {requests.length === 0 && (
+            {rows.length === 0 && (
               <tr><td colSpan={6} className="px-3 py-10 text-center text-muted-foreground">ยังไม่มีคำขอ</td></tr>
             )}
-            {requests.map((r) => (
+            {rows.map((r) => (
               <tr key={r.id} onClick={() => open({ type: "ticket", row: r })}
                 className="cursor-pointer border-b border-border align-top transition-colors last:border-0 hover:bg-foreground/[0.03]">
                 <td className="px-3 py-3">
@@ -236,6 +292,7 @@ export function ProcurementInbox({
           </tbody>
         </table>
       </div>
+      )}
 
       {/* ── สร้างคำร้อง (IT คีย์เอง) ── */}
       <Dialog open={dialog?.type === "create"} onOpenChange={(o) => !o && setDialog(null)}>
