@@ -13,7 +13,7 @@ export default async function StockPage() {
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
 
-  const [items, departments, categories, employees, sites, recentTxns, monthTxns] = await Promise.all([
+  const [items, departments, categories, employees, sites, recentTxns, monthTxns, vendors] = await Promise.all([
     prisma.stockItem.findMany({
       where: { isActive: true },
       include: { category: { select: { nameTh: true } } },
@@ -38,6 +38,7 @@ export default async function StockPage() {
       where: { txnType: "issue", createdAt: { gte: monthStart } },
       select: { issueType: true },
     }),
+    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
   ]);
 
   const rows: StockRow[] = items.map((i) => ({
@@ -115,7 +116,7 @@ export default async function StockPage() {
           </Link>
         </div>
         <StockDashboard stats={stats} lists={stockLists} />
-        <StockTable data={rows} departments={departments} categories={categories} employees={employeeOptions} sites={sites} />
+        <StockTable data={rows} departments={departments} categories={categories} employees={employeeOptions} sites={sites} vendorNames={vendors.map((v) => v.name)} />
       </div>
     </div>
   );

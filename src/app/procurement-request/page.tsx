@@ -11,7 +11,21 @@ export const metadata = {
 };
 
 export default async function ProcurementRequestPage() {
-  const departments = await prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } });
+  const [departments, stockRows] = await Promise.all([
+    prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } }),
+    prisma.stockItem.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, onHand: true, category: { select: { nameTh: true } } },
+    }),
+  ]);
+  // ส่งแค่ boolean inStock — ไม่เผยยอดคงเหลือจริงบนฟอร์มสาธารณะ
+  const stockItems = stockRows.map((s) => ({
+    id: s.id,
+    name: s.name,
+    category: s.category?.nameTh ?? null,
+    inStock: s.onHand > 0,
+  }));
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10">
@@ -40,7 +54,7 @@ export default async function ProcurementRequestPage() {
 
         <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
           <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-          <ProcurementRequestForm departments={departments} />
+          <ProcurementRequestForm departments={departments} stockItems={stockItems} />
         </div>
 
         <div className="mt-6 flex flex-col items-center gap-1.5 text-center text-xs tracking-tight text-muted-foreground">

@@ -8,12 +8,17 @@ export const runtime = "nodejs";
 
 const VALID_PRIORITIES = ["low", "medium", "high"] as const;
 
+const VALID_KINDS = ["new", "replace_broken", "replace_lost"] as const;
+
 interface Body {
   reporterName?: string;
   reporterPhone?: string;
   departmentId?: number;
   itemDescription?: string;
+  stockItemId?: number;
   quantity?: number;
+  requestKind?: string;
+  neededByDate?: string;
   reason?: string;
   priority?: string;
   website?: string; // honeypot
@@ -79,6 +84,11 @@ export async function POST(request: NextRequest) {
     const priority = (body.priority && VALID_PRIORITIES.includes(body.priority as (typeof VALID_PRIORITIES)[number])
       ? body.priority
       : "medium") as (typeof VALID_PRIORITIES)[number];
+    const requestKind = body.requestKind && VALID_KINDS.includes(body.requestKind as (typeof VALID_KINDS)[number])
+      ? body.requestKind
+      : "new";
+    // วันที่ต้องการ: รับเฉพาะรูปแบบวันที่ถูกต้อง
+    const neededBy = body.neededByDate ? new Date(body.neededByDate) : null;
 
     const data: Omit<Prisma.ProcurementRequestCreateInput, "requestNo"> = {
       source: "public",
@@ -86,10 +96,13 @@ export async function POST(request: NextRequest) {
       reporterPhone: body.reporterPhone?.trim() || null,
       itemDescription: body.itemDescription!.trim(),
       quantity: qty,
+      requestKind,
+      neededByDate: neededBy && !isNaN(neededBy.getTime()) ? neededBy : null,
       reason: body.reason?.trim() || null,
       priority,
       ipAddress: ip,
       ...(body.departmentId ? { department: { connect: { id: body.departmentId } } } : {}),
+      ...(body.stockItemId ? { stockItem: { connect: { id: body.stockItemId } } } : {}),
     };
 
     // ออกเลขลำดับรายวัน + รหัสติดตาม พร้อม retry กันชนตอน race (P2002)

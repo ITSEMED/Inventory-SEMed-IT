@@ -13,6 +13,16 @@ function revalidateStock(id?: number) {
   if (id) revalidatePath(`/stock/${id}`);
 }
 
+/** หา vendor จากชื่อ ถ้าไม่มีสร้างใหม่ (แพตเทิร์นเดียวกับ createAsset) → คืน vendorId */
+async function resolveVendorId(name?: string | null): Promise<number | null> {
+  const n = name?.trim();
+  if (!n) return null;
+  const found = await prisma.vendor.findFirst({ where: { name: n } });
+  if (found) return found.id;
+  const created = await prisma.vendor.create({ data: { name: n } });
+  return created.id;
+}
+
 // ─── Create / update item ─────────────────────────────────────────────────────
 export async function createStockItem(input: {
   name: string;
@@ -83,9 +93,14 @@ export async function updateStockItem(input: {
 
 // ─── รับเข้า / เบิก / คืน / ปรับยอด ─────────────────────────────────────────────
 export async function receiveStock(input: {
-  stockItemId: number; quantity: number; documentNo?: string | null; note?: string | null;
+  stockItemId: number; quantity: number; documentNo?: string | null; note?: string | null; vendorName?: string | null;
 }): Promise<ActionResult> {
-  return moveStock({ ...input, txnType: "receive", delta: Math.abs(input.quantity) });
+  const vendorId = await resolveVendorId(input.vendorName);
+  return moveStock({
+    stockItemId: input.stockItemId, quantity: input.quantity,
+    documentNo: input.documentNo, note: input.note, vendorId,
+    txnType: "receive", delta: Math.abs(input.quantity),
+  });
 }
 
 export async function returnStock(input: {
@@ -171,18 +186,32 @@ export async function issueStockToInternal(input: {
   documentNo?: string | null;
   txnDate?: string | null;
   note?: string | null;
-  // รับคืนของเก่าที่เสีย พร้อมเบิกของใหม่ → ตั้งของเก่าเป็นชำรุดอัตโนมัติ
+  serialNo?: string | null;                                   // SN ของชิ้นเดียว (กรณีไม่ใช่ชุด)
+  vendorName?: string | null;                                 // ร้านที่ซื้อ (ระดับใบเบิก → ทุก Asset)
+  warrantyEnd?: string | null;                                // วันหมดประกัน (ระดับใบเบิก → ทุก Asset)
+  // ชุด (เช่น คีย์บอร์ด+เมาส์) — 1 หน่วยสต็อก → หลาย Asset แต่ละตัวมี SN/เลขประกันของตัวเอง ผูกกันเป็นชุด
+  pieces?: { label?: string | null; serialNo?: string | null; warrantyAdvice?: string | null }[];
+  // รับคืนของเก่า พร้อมเบิกของใหม่ → ตั้งของเก่าเป็นชำรุด/สูญหายอัตโนมัติ
   returnedOldAssetId?: number | null;
   returnedOldNote?: string | null;
+  returnedOldDisposition?: "retired" | "lost";                // default "retired" (เสีย); "lost" = หาย
 }): Promise<ActionResult & { createdAssetId?: string }> {
   try {
     if (!input.employeeId) return { ok: false, error: "ต้องระบุผู้เบิก" };
     await requireCap("stock:write");
     const { email } = await getOperator();
+    const vendorId = await resolveVendorId(input.vendorName);
+    const warrantyEndDate = input.warrantyEnd ? new Date(input.warrantyEnd) : null;
 
-    const newAssetId = await prisma.$transaction(async (tx) => {
+    // ถ้าไม่ส่ง pieces → 1 ชิ้น (พฤติกรรมเดิม) โดยรับ serialNo เดี่ยวได้
+    const pieceList = input.pieces && input.pieces.length > 0
+      ? input.pieces
+      : [{ label: null, serialNo: input.serialNo ?? null }];
+    const when = input.txnDate ? new Date(input.txnDate) : new Date();
+
+    const firstAssetId = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
-      // เบิกใช้ในองค์กร = สร้าง Asset เสมอ (ไม่ต้องตั้งค่า canConvertToAsset ล่วงหน้า)
+      // 1 หน่วยสต็อก (เช่น 1 กล่องชุด) → หัก onHand เพียง 1 ไม่ว่าจะได้ Asset กี่ชิ้น
       const newOnHand = item.onHand - 1;
       if (newOnHand < 0) throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
 
@@ -192,58 +221,78 @@ export async function issueStockToInternal(input: {
         : await tx.assetCategory.findUnique({ where: { code: "04" } });
       if (!category) throw new Error("ไม่พบหมวดอุปกรณ์สำหรับสร้าง Asset");
 
-      // สร้าง asset_id ถัดไปในหมวดนี้: prefix = category code ตัด 0 นำหน้า (04 → "4") + คง zero-pad
+      // prefix = category code ตัด 0 นำหน้า (04 → "4") + คง zero-pad
       const prefix = String(parseInt(category.code, 10));
-      const existing = await tx.asset.findMany({
-        where: { categoryId: category.id },
-        select: { assetId: true },
-      });
-      const newAssetId = computeNextAssetId(prefix, existing.map((a) => a.assetId));
+      const existing = await tx.asset.findMany({ where: { categoryId: category.id }, select: { assetId: true } });
+      const existingIds = existing.map((a) => a.assetId);
 
       await tx.stockItem.update({ where: { id: item.id }, data: { onHand: newOnHand } });
 
-      const asset = await tx.asset.create({
-        data: {
-          assetId: newAssetId,
-          categoryId: category.id,
-          // ชื่อรายการในคลัง → ประเภทของทรัพย์สิน (itemType); ยี่ห้อ/รุ่น → ช่องยี่ห้อ/รุ่น
-          itemType: item.name,
-          deviceName: [item.brand, item.model].filter(Boolean).join(" ") || item.name,
-          brand: item.brand,
-          series: item.model,
-          departmentId: input.departmentId ?? null,
-          siteId: input.siteId ?? item.siteId ?? null,
-          assignedTo: input.employeeId,
-          assignedDate: input.txnDate ? new Date(input.txnDate) : new Date(),
-          dateAdded: input.txnDate ? new Date(input.txnDate) : new Date(),
-          purchasePrice: item.unitPrice,
-          status: "active",
-          remark: `แปลงจากคลังวัสดุสิ้นเปลือง (${item.name})`,
-        },
-      });
+      const baseName = [item.brand, item.model].filter(Boolean).join(" ") || item.name;
+      const isSet = pieceList.length > 1;
+      const created: { id: number; assetId: string }[] = [];
 
-      await tx.assetMovement.create({
-        data: {
-          assetId: asset.id,
-          movementType: "receive",
-          movementDate: new Date(),
-          performedByEmail: email,
-          notes: "เพิ่มอุปกรณ์เข้าระบบ (แปลงจากคลังวัสดุสิ้นเปลือง)",
-        },
-      });
-      await tx.assetMovement.create({
-        data: {
-          assetId: asset.id,
-          movementType: "assign",
-          toEmployeeId: input.employeeId,
-          toDepartmentId: input.departmentId ?? null,
-          movementDate: input.txnDate ? new Date(input.txnDate) : new Date(),
-          performedByEmail: email,
-          documentNo: input.documentNo ?? null,
-          notes: input.note ?? "เบิกใช้ในองค์กร",
-        },
-      });
+      for (let i = 0; i < pieceList.length; i++) {
+        const piece = pieceList[i];
+        // asset_id ถัดไปแบบ incremental (นับรวมตัวที่เพิ่งสร้างในลูปนี้) กันเลขชน
+        const assetId = computeNextAssetId(prefix, existingIds);
+        existingIds.push(assetId);
 
+        const asset = await tx.asset.create({
+          data: {
+            assetId,
+            categoryId: category.id,
+            itemType: piece.label?.trim() || item.name,      // ป้ายชิ้น (เช่น "คีย์บอร์ด"/"เมาส์") ถ้ามี
+            deviceName: baseName,
+            brand: item.brand,
+            series: item.model,
+            serialNo: piece.serialNo?.trim() || null,
+            vendorId,
+            warrantyEnd: warrantyEndDate,
+            warrantyAdvice: piece.warrantyAdvice?.trim() || null,
+            departmentId: input.departmentId ?? null,
+            siteId: input.siteId ?? item.siteId ?? null,
+            assignedTo: input.employeeId,
+            assignedDate: when,
+            dateAdded: when,
+            purchasePrice: item.unitPrice,
+            status: "active",
+            remark: `แปลงจากคลังวัสดุสิ้นเปลือง (${item.name})${isSet ? ` · ชุด ${i + 1}/${pieceList.length}` : ""}`,
+          },
+        });
+        created.push({ id: asset.id, assetId: asset.assetId });
+
+        await tx.assetMovement.create({
+          data: {
+            assetId: asset.id,
+            movementType: "receive",
+            movementDate: when,
+            performedByEmail: email,
+            notes: "เพิ่มอุปกรณ์เข้าระบบ (แปลงจากคลังวัสดุสิ้นเปลือง)",
+          },
+        });
+        await tx.assetMovement.create({
+          data: {
+            assetId: asset.id,
+            movementType: "assign",
+            toEmployeeId: input.employeeId,
+            toDepartmentId: input.departmentId ?? null,
+            movementDate: when,
+            performedByEmail: email,
+            documentNo: input.documentNo ?? null,
+            notes: input.note ?? "เบิกใช้ในองค์กร",
+          },
+        });
+      }
+
+      // ชุด: ผูกชิ้นถัด ๆ เข้ากับชิ้นแรก (parentAssetId) — ทำหลังสร้างครบ กันเลขชน/รอบอ้างอิง
+      if (created.length > 1) {
+        for (let i = 1; i < created.length; i++) {
+          await tx.asset.update({ where: { id: created[i].id }, data: { parentAssetId: created[0].id } });
+        }
+      }
+
+      // 1 stock txn ต่อการเบิก 1 หน่วย ผูกกับ Asset ตัวแรก
       await tx.stockTransaction.create({
         data: {
           stockItemId: item.id,
@@ -254,44 +303,46 @@ export async function issueStockToInternal(input: {
           departmentId: input.departmentId ?? null,
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
-          txnDate: input.txnDate ? new Date(input.txnDate) : new Date(),
+          txnDate: when,
           note: input.note ?? null,
           issueType: "internal",
-          createdAssetId: asset.id,
+          createdAssetId: created[0]?.id ?? null,
           siteId: input.siteId ?? null,
           approverName: input.approverName?.trim() || null,
         },
       });
 
-      // รับคืนของเก่าที่เสีย → ตั้งเป็นชำรุด (retired) + บันทึกประวัติ
+      // รับคืนของเก่า → ตั้งเป็นชำรุด (retired) หรือ สูญหาย (lost) ตาม disposition
       if (input.returnedOldAssetId) {
         const old = await tx.asset.findUnique({ where: { id: input.returnedOldAssetId } });
         if (old) {
+          const disposition = input.returnedOldDisposition ?? "retired";
+          const word = disposition === "lost" ? "สูญหาย" : "เสีย";
           await tx.assetMovement.create({
             data: {
               assetId: old.id,
-              movementType: "retire",
+              movementType: disposition === "lost" ? "lost" : "retire",
               fromEmployeeId: old.assignedTo,
               fromDepartmentId: old.departmentId,
               fromLocation: old.location,
-              movementDate: input.txnDate ? new Date(input.txnDate) : new Date(),
+              movementDate: when,
               performedByEmail: email,
               documentNo: input.documentNo ?? null,
-              notes: `นำมาคืน (เสีย) พร้อมเบิกของใหม่ ${asset.assetId}${input.returnedOldNote ? ` · ${input.returnedOldNote}` : ""}`,
+              notes: `ของเก่า (${word}) พร้อมเบิกของใหม่ ${created[0].assetId}${input.returnedOldNote ? ` · ${input.returnedOldNote}` : ""}`,
             },
           });
-          await tx.asset.update({ where: { id: old.id }, data: { status: "retired", assignedTo: null, assignedDate: null } });
+          await tx.asset.update({ where: { id: old.id }, data: { status: disposition, assignedTo: null, assignedDate: null } });
         }
       }
 
-      return newAssetId;
+      return created[0].assetId;
     });
 
     await syncLowStockAlert(input.stockItemId);
     revalidateStock(input.stockItemId);
-    revalidatePath(`/assets/item/${newAssetId}`);
+    revalidatePath(`/assets/item/${firstAssetId}`);
     revalidatePath("/defects");
-    return { ok: true, createdAssetId: newAssetId };
+    return { ok: true, createdAssetId: firstAssetId };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
@@ -331,7 +382,7 @@ async function moveStock(input: {
   stockItemId: number; quantity: number; delta: number;
   txnType: "receive" | "issue" | "return";
   employeeId?: number | null; recipientName?: string | null; departmentId?: number | null;
-  documentNo?: string | null; txnDate?: string | null; note?: string | null;
+  documentNo?: string | null; txnDate?: string | null; note?: string | null; vendorId?: number | null;
 }): Promise<ActionResult> {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
@@ -357,6 +408,7 @@ async function moveStock(input: {
           documentNo: input.documentNo ?? null,
           txnDate: input.txnDate ? new Date(input.txnDate) : new Date(),
           note: input.note ?? null,
+          vendorId: input.vendorId ?? null,
         },
       });
     });

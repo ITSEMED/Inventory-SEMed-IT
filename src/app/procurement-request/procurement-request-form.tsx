@@ -5,15 +5,29 @@ import type { Department } from "@prisma/client";
 import { AlertCircle, CheckCircle2, Loader2, Copy, Check, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
+import { StockItemPicker, type PickItem } from "@/components/procurement/stock-item-picker";
 import { formatTrackToken } from "@/lib/track-token";
 
 const PRIORITY_LABELS: Record<string, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
+const KIND_LABELS: { value: string; label: string }[] = [
+  { value: "new", label: "เบิกใหม่ (ไม่เคยมี)" },
+  { value: "replace_broken", label: "ทดแทนของเสีย" },
+  { value: "replace_lost", label: "ทดแทนของหาย" },
+];
 
-export function ProcurementRequestForm({ departments }: { departments: Department[] }) {
+function todayISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function ProcurementRequestForm({ departments, stockItems }: { departments: Department[]; stockItems: PickItem[] }) {
   const [reporterName, setReporterName] = useState("");
   const [reporterPhone, setReporterPhone] = useState("");
   const [departmentId, setDepartmentId] = useState("");
-  const [itemDescription, setItemDescription] = useState("");
+  const [item, setItem] = useState<{ stockItemId: number | null; itemDescription: string }>({ stockItemId: null, itemDescription: "" });
+  const [requestKind, setRequestKind] = useState("new");
+  const [neededByDate, setNeededByDate] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [reason, setReason] = useState("");
   const [priority, setPriority] = useState("medium");
@@ -28,7 +42,7 @@ export function ProcurementRequestForm({ departments }: { departments: Departmen
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};
     if (!reporterName.trim()) next.reporterName = "กรุณากรอกชื่อผู้ขอ";
-    if (!itemDescription.trim()) next.itemDescription = "กรุณาระบุอุปกรณ์ที่ต้องการ";
+    if (!item.itemDescription.trim()) next.itemDescription = "กรุณาเลือกหรือระบุอุปกรณ์ที่ต้องการ";
     return next;
   }
 
@@ -47,7 +61,10 @@ export function ProcurementRequestForm({ departments }: { departments: Departmen
           reporterName: reporterName.trim(),
           reporterPhone: reporterPhone.trim() || undefined,
           departmentId: departmentId ? Number(departmentId) : undefined,
-          itemDescription: itemDescription.trim(),
+          itemDescription: item.itemDescription.trim(),
+          stockItemId: item.stockItemId ?? undefined,
+          requestKind,
+          neededByDate: neededByDate || undefined,
           quantity: Number(quantity) || 1,
           reason: reason.trim() || undefined,
           priority,
@@ -146,12 +163,37 @@ export function ProcurementRequestForm({ departments }: { departments: Departmen
       </Field>
 
       <Field id="itemDescription" label="อุปกรณ์ที่ต้องการ" required error={errors.itemDescription}>
-        <input id="itemDescription" value={itemDescription} onChange={(e) => setItemDescription(e.target.value)} placeholder="เช่น USB to LAN, สายชาร์จ, เมาส์" className={inputClass(!!errors.itemDescription)} />
+        <StockItemPicker
+          items={stockItems}
+          value={item}
+          onChange={setItem}
+          inputClassName={inputClass(!!errors.itemDescription)}
+        />
+        <p className="mt-1 text-xs text-muted-foreground">เลือกจากคลังที่มี หรือพิมพ์ชื่อเองถ้าไม่มีในรายการ (ของหมดยังขอได้)</p>
       </Field>
 
-      <Field id="quantity" label="จำนวน">
-        <input id="quantity" type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} className={inputClass(false)} />
+      <Field id="requestKind" label="ประเภทการขอ">
+        <div className="grid grid-cols-3 gap-2">
+          {KIND_LABELS.map((k) => {
+            const on = requestKind === k.value;
+            return (
+              <label key={k.value} className={cn("flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-center text-xs transition-colors", on ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
+                <input type="radio" name="requestKind" checked={on} onChange={() => setRequestKind(k.value)} className="h-3.5 w-3.5 accent-primary" />
+                {k.label}
+              </label>
+            );
+          })}
+        </div>
       </Field>
+
+      <div className="grid grid-cols-2 gap-4">
+        <Field id="quantity" label="จำนวน">
+          <input id="quantity" type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} className={inputClass(false)} />
+        </Field>
+        <Field id="neededByDate" label="ต้องการใช้ภายในวันที่">
+          <DatePicker id="neededByDate" value={neededByDate} onChange={setNeededByDate} min={todayISO()} placeholder="เลือกวันที่" className={cn("h-auto py-3 text-base")} />
+        </Field>
+      </div>
 
       <Field id="reason" label="เหตุผล / รายละเอียด (ไม่บังคับ)">
         <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="เช่น ตัวเดิมเสีย ใช้งานไม่ได้" className={inputClass(false)} />

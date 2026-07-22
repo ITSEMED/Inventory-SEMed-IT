@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Users, Building2, Loader2, X } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Users, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -11,12 +11,11 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
+import { IssueAssetExtras, emptyIssueExtras, buildIssuePayload, type IssueExtrasValue } from "@/components/procurement/issue-asset-extras";
 import { receiveStock, adjustStock, issueStockToCustomer, issueStockToInternal } from "@/lib/actions/stock";
-import { searchAssetsAny } from "@/lib/actions/lookups";
-
-type OldAsset = { id: number; assetId: string; label: string; category: string; status: string; user: string | null };
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
@@ -36,6 +35,7 @@ export function StockRowActions({
   canConvertToAsset = false,
   employees = [],
   sites = [],
+  vendorNames = [],
 }: {
   stockItemId: number;
   unit: string;
@@ -44,6 +44,7 @@ export function StockRowActions({
   canConvertToAsset?: boolean;
   employees?: { id: number; fullName: string; department: string | null }[];
   sites?: SiteOpt[];
+  vendorNames?: string[];
 }) {
   const [open, setOpen] = useState<null | "receive" | "issue" | "adjust">(null);
   const [issueMode, setIssueMode] = useState<"customer" | "internal">("internal");
@@ -60,29 +61,17 @@ export function StockRowActions({
   const [approverName, setApproverName] = useState("");
   // เบิกใช้ในองค์กร (แปลงเป็น Asset)
   const [siteId, setSiteId] = useState("");
-  // รับคืนของเก่าที่เสีย
-  const [returnOld, setReturnOld] = useState(false);
-  const [oldQuery, setOldQuery] = useState("");
-  const [oldResults, setOldResults] = useState<OldAsset[]>([]);
-  const [oldLoading, setOldLoading] = useState(false);
-  const [oldAsset, setOldAsset] = useState<OldAsset | null>(null);
-
-  useEffect(() => {
-    if (!returnOld || oldAsset) return;
-    let active = true;
-    setOldLoading(true);
-    const t = setTimeout(async () => {
-      const r = await searchAssetsAny(oldQuery);
-      if (active) { setOldResults(r); setOldLoading(false); }
-    }, 200);
-    return () => { active = false; clearTimeout(t); };
-  }, [oldQuery, returnOld, oldAsset]);
+  // ฟิลด์ร่วม: ร้าน + ประกัน + SN/เลขประกันรายชิ้น + โหมด 3 ทาง + ของเก่า
+  const [extras, setExtras] = useState<IssueExtrasValue>(emptyIssueExtras());
+  // ร้านตอนรับเข้า (ประวัติการซื้อ)
+  const [receiveVendor, setReceiveVendor] = useState("");
 
   function reset() {
     setQty(""); setNewOnHand(""); setEmp(null); setDeptId(""); setDocumentNo(""); setNote("");
     setRecipientOrg(""); setDataCategory(""); setApproverName(""); setSiteId("");
     setIssueMode("internal");
-    setReturnOld(false); setOldQuery(""); setOldResults([]); setOldAsset(null);
+    setExtras(emptyIssueExtras());
+    setReceiveVendor("");
   }
 
   function run(fn: () => Promise<{ ok: boolean; error?: string; createdAssetId?: string }>, msg: string) {
@@ -201,7 +190,7 @@ export function StockRowActions({
             <>
               <div className="grid gap-3">
                 <p className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
-                  ระบบจะสร้าง Asset ID ให้อัตโนมัติ 1 ชิ้น ลงทะเบียนเป็นทรัพย์สิน IT และหักสต๊อกออก 1 หน่วย
+                  ระบบจะสร้าง Asset ID อัตโนมัติ (ชุด = หลายชิ้นต่อการหักสต๊อก 1 หน่วย) ลงทะเบียนเป็นทรัพย์สิน IT
                 </p>
                 <Field label="ผู้เบิก *">
                   <EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} />
@@ -231,54 +220,30 @@ export function StockRowActions({
                     </Select>
                   </Field>
                 </div>
+
+                {/* ร้าน + ประกัน + SN/เลขประกันรายชิ้น + โหมด 3 ทาง + ของเก่า (บาร์โค้ดได้) */}
+                <IssueAssetExtras value={extras} onChange={setExtras} vendorNames={vendorNames} oldQueryPrefill={emp?.fullName ?? ""} />
+
                 <Field label="หมายเหตุ">
                   <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
                 </Field>
-
-                {/* รับคืนของเก่าที่เสีย */}
-                <div className="rounded-lg border border-border bg-muted/20 p-3">
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
-                    <input type="checkbox" checked={returnOld} onChange={(e) => { setReturnOld(e.target.checked); if (!e.target.checked) setOldAsset(null); }} />
-                    พนักงานนำของเก่าที่เสียมาคืนด้วย
-                  </label>
-                  {returnOld && (
-                    <div className="mt-2">
-                      {oldAsset ? (
-                        <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5">
-                          <span className="min-w-0 flex-1 truncate text-xs"><span className="font-mono text-primary">{oldAsset.assetId}</span> <span className="text-muted-foreground">{oldAsset.label}</span></span>
-                          <span className="shrink-0 text-2xs text-amber-600 dark:text-amber-400">→ ตั้งเป็นชำรุด</span>
-                          <button type="button" aria-label="เอาของเก่าออก" onClick={() => setOldAsset(null)} className="shrink-0 rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><X className="h-3.5 w-3.5" /></button>
-                        </div>
-                      ) : (
-                        <>
-                          <Input value={oldQuery} onChange={(e) => setOldQuery(e.target.value)} placeholder="ค้นหาของเก่า: Asset ID, ชื่อ, ผู้ใช้..." />
-                          <div className="mt-1 max-h-36 overflow-y-auto rounded-lg border border-border">
-                            {oldLoading && <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> ค้นหา...</div>}
-                            {!oldLoading && oldResults.length === 0 && <div className="px-2.5 py-1.5 text-xs text-muted-foreground">ไม่พบ</div>}
-                            {oldResults.map((r) => (
-                              <button type="button" key={r.id} onClick={() => setOldAsset(r)} className="flex w-full items-center gap-2 border-b border-border px-2.5 py-1.5 text-left last:border-0 hover:bg-foreground/[0.04]">
-                                <span className="min-w-0 flex-1 truncate text-xs"><span className="font-mono text-primary">{r.assetId}</span> <span className="text-muted-foreground">{r.label}</span></span>
-                                <span className="shrink-0 text-2xs text-muted-foreground/70">{r.category}</span>
-                              </button>
-                            ))}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
               </div>
               <DialogFooter>
                 <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-                <Button variant="primary" loading={pending} disabled={!emp?.id}
-                  onClick={() => emp?.id && run(() => issueStockToInternal({
-                    stockItemId, employeeId: emp.id!,
-                    departmentId: deptId ? Number(deptId) : null,
-                    siteId: siteId ? Number(siteId) : null,
-                    approverName: approverName || null,
-                    documentNo: documentNo || null, note: note || null,
-                    returnedOldAssetId: returnOld && oldAsset ? oldAsset.id : null,
-                  }), oldAsset && returnOld ? `สร้าง Asset ใหม่ + ตั้งของเก่า ${oldAsset.assetId} เป็นชำรุด` : "สร้าง Asset จากสต๊อกเรียบร้อย")}>
+                <Button variant="primary" loading={pending} disabled={!emp?.id || (extras.mode !== "new" && !extras.oldAsset)}
+                  onClick={() => emp?.id && run(() => {
+                    const p = buildIssuePayload(extras);
+                    return issueStockToInternal({
+                      stockItemId, employeeId: emp.id!,
+                      departmentId: deptId ? Number(deptId) : null,
+                      siteId: siteId ? Number(siteId) : null,
+                      approverName: approverName || null,
+                      documentNo: documentNo || null, note: note || null,
+                      vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
+                      returnedOldAssetId: p.returnedOldAssetId,
+                      returnedOldDisposition: p.returnedOldDisposition,
+                    });
+                  }, extras.mode !== "new" && extras.oldAsset ? `สร้าง Asset ใหม่ + ตั้งของเก่า ${extras.oldAsset.assetId} เป็น${extras.mode === "lost" ? "สูญหาย" : "ชำรุด"}` : "สร้าง Asset จากสต๊อกเรียบร้อย")}>
                   ยืนยันเบิก + สร้าง Asset
                 </Button>
               </DialogFooter>
@@ -295,9 +260,14 @@ export function StockRowActions({
             <DialogDescription>คงเหลือปัจจุบัน {onHand} {unit}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
-            <Field label={`จำนวนที่รับเข้า (${unit})`}>
-              <Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} />
-            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={`จำนวนที่รับเข้า (${unit})`}>
+                <Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} />
+              </Field>
+              <Field label="ร้านที่ซื้อ (ประวัติการซื้อ)">
+                <Combobox value={receiveVendor} onChange={setReceiveVendor} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
+              </Field>
+            </div>
             <Field label="เลขที่เอกสาร">
               <Input value={documentNo} onChange={(e) => setDocumentNo(e.target.value)} />
             </Field>
@@ -310,6 +280,7 @@ export function StockRowActions({
             <Button variant="primary" loading={pending}
               onClick={() => run(() => receiveStock({
                 stockItemId, quantity: Number(qty), documentNo: documentNo || null, note: note || null,
+                vendorName: receiveVendor || null,
               }), "รับของเข้าคลังเรียบร้อย")}>
               ยืนยันรับเข้า
             </Button>

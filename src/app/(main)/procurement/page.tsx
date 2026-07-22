@@ -9,7 +9,7 @@ const OPEN = ["requested", "verified", "approved", "ordered", "received"] as con
 export default async function ProcurementPage() {
   const closedCutoff = new Date(Date.now() - 30 * 86400000); // ปิดแล้ว = เอาแค่ 30 วันล่าสุด
 
-  const [requests, departments, sites, stockItems] = await Promise.all([
+  const [requests, departments, sites, stockItems, vendors] = await Promise.all([
     prisma.procurementRequest.findMany({
       where: {
         deletedAt: null,
@@ -27,8 +27,12 @@ export default async function ProcurementPage() {
     }),
     prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.site.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
-    prisma.stockItem.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, onHand: true, unit: true } }),
+    prisma.stockItem.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, onHand: true, unit: true, category: { select: { nameTh: true } } } }),
+    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
   ]);
+
+  // รายการคลังสำหรับ picker (ฝั่ง IT โชว์ยอดจริงได้)
+  const stockPick = stockItems.map((s) => ({ id: s.id, name: s.name, category: s.category?.nameTh ?? null, inStock: s.onHand > 0, onHand: s.onHand }));
 
   const rows = requests.map((r) => ({
     id: r.id,
@@ -43,6 +47,8 @@ export default async function ProcurementPage() {
     quantity: r.quantity,
     categoryId: r.categoryId,
     categoryLabel: r.category ? `${r.category.code} · ${r.category.nameTh}` : null,
+    requestKind: r.requestKind,
+    neededByDate: r.neededByDate ? r.neededByDate.toISOString() : null,
     reason: r.reason,
     priority: r.priority,
     status: r.status,
@@ -64,7 +70,7 @@ export default async function ProcurementPage() {
     <div className="flex flex-col">
       <TopBar title="คำร้องขอ / จัดซื้ออุปกรณ์" subtitle="แจ้ง → ตรวจ → อนุมัติ → PO → รับเข้าคลัง → เบิกจ่าย" />
       <div className="flex-1 p-6">
-        <ProcurementInbox requests={rows} departments={departments} sites={sites} stockItems={stockItems} />
+        <ProcurementInbox requests={rows} departments={departments} sites={sites} stockItems={stockItems} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} />
       </div>
     </div>
   );

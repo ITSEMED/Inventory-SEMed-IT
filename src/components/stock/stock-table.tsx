@@ -41,12 +41,14 @@ export function StockTable({
   categories,
   employees,
   sites,
+  vendorNames = [],
 }: {
   data: StockRow[];
   departments: Dept[];
   categories: Category[];
   employees: Emp[];
   sites: SiteOpt[];
+  vendorNames?: string[];
 }) {
   const router = useRouter();
 
@@ -140,6 +142,7 @@ export function StockTable({
             canConvertToAsset={r.canConvertToAsset}
             employees={employees}
             sites={sites}
+            vendorNames={vendorNames}
           />
           <EditStockItem item={{ id: r.id, name: r.name, brand: r.brand, model: r.model, sku: r.sku, unit: r.unit, reorderLevel: r.reorderLevel, location: r.location, unitPrice: r.unitPrice, canConvertToAsset: r.canConvertToAsset }} />
         </div>

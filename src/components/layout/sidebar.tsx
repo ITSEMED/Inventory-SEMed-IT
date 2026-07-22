@@ -258,6 +258,15 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
             ตั้งค่า
           </Link>
         )}
+        {(role === "admin" || role == null) && (
+          <Link
+            href="/settings/audit-log"
+            className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+          >
+            <History className="h-3.5 w-3.5" />
+            บันทึกระบบ (Audit Log)
+          </Link>
+        )}
         {(role === "admin" || role === "staff") && (
           <Link
             href="/assets/import"

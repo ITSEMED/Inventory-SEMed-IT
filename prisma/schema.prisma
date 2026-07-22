@@ -225,6 +225,7 @@ model Vendor {
   assetComponents AssetComponent[]
   upsBatteryReplacements UpsBatteryReplacement[]
   budgetExpenses Expense[]
+  stockTransactions StockTransaction[]
 
   @@map("vendors")
 }
@@ -667,9 +668,12 @@ model ProcurementRequest {
   reporterPhone    String?           @map("reporter_phone") @db.VarChar(30)
   departmentId     Int?              @map("department_id")
 
-  itemDescription  String            @map("item_description")                     // "USB to LAN"
+  itemDescription  String            @map("item_description")                     // "USB to LAN" (free-text / ชื่อที่พิมพ์เอง)
+  stockItemId      Int?              @map("stock_item_id")                        // ลิงก์รายการคลังที่เลือก (null = พิมพ์เอง)
   quantity         Int               @default(1)
   categoryId       Int?              @map("category_id")                          // หมวด asset ที่จะสร้างตอนเบิก (default 04)
+  requestKind      String            @default("new") @map("request_kind") @db.VarChar(20)  // new | replace_broken | replace_lost
+  neededByDate     DateTime?         @map("needed_by_date") @db.Date              // วันที่ต้องการของ
   reason           String?                                                        // เหตุผล/justification
   priority         RequestPriority   @default(medium)                             // reuse enum เดิม
   attachments      String[]          @default([])                                // path รูปของที่เสีย
@@ -705,6 +709,7 @@ model ProcurementRequest {
   department Department?    @relation(fields: [departmentId], references: [id])
   category   AssetCategory? @relation(fields: [categoryId], references: [id])
   oldAsset   Asset?         @relation("ProcurementOldAsset", fields: [oldAssetId], references: [id])
+  stockItem  StockItem?     @relation(fields: [stockItemId], references: [id])
 
   @@index([status])
   @@index([createdAt])
@@ -1001,6 +1006,7 @@ model StockItem {
   site         Site?               @relation(fields: [siteId], references: [id])
   transactions StockTransaction[]
   alerts       AlertNotification[]
+  procurementRequests ProcurementRequest[]
 
   @@index([categoryId])
   @@index([siteId])
@@ -1031,6 +1037,7 @@ model StockTransaction {
   approverName   String?         @map("approver_name") @db.VarChar(120) // ผู้อนุมัติ (รายชื่อประจำ)
   createdAssetId Int?            @unique @map("created_asset_id") // asset ที่ถูกสร้างจากการเบิกใช้ในองค์กร (internal)
   siteId         Int?            @map("site_id") // อาคาร/สาขา ใช้ตอน generate asset id (internal)
+  vendorId       Int?            @map("vendor_id") // ร้านที่ซื้อ (ตอน receive) — ประวัติการซื้อ
 
   stockItem    StockItem   @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
   employee     Employee?   @relation(fields: [employeeId], references: [id])
@@ -1039,6 +1046,7 @@ model StockTransaction {
   approver     Employee?   @relation("StockTxnApprover", fields: [approvedBy], references: [id])
   createdAsset Asset?      @relation(fields: [createdAssetId], references: [id])
   site         Site?       @relation(fields: [siteId], references: [id])
+  vendor       Vendor?     @relation(fields: [vendorId], references: [id])
 
   @@index([stockItemId])
   @@index([txnDate])

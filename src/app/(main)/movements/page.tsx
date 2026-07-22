@@ -11,7 +11,7 @@ const ASSET_LABEL: Record<string, string> = {
 const STOCK_LABEL: Record<string, string> = { receive: "รับเข้า", issue: "เบิก", return: "คืน", adjust: "ปรับยอด" };
 
 export default async function MovementsPage() {
-  const [assetMoves, stockTxns, auditLogs] = await Promise.all([
+  const [assetMoves, stockTxns] = await Promise.all([
     prisma.assetMovement.findMany({
       where: { movementType: { in: ["assign", "return", "receive", "transfer", "lost"] } }, // ไม่รวมซ่อม (อยู่แท็บซ่อม)
       include: {
@@ -29,7 +29,6 @@ export default async function MovementsPage() {
       },
       orderBy: { createdAt: "desc" }, take: 200,
     }),
-    prisma.auditLog.findMany({ where: { entity: { not: "repair" } }, orderBy: { createdAt: "desc" }, take: 100 }),
   ]);
 
   const entries: MovEntry[] = [
@@ -57,19 +56,13 @@ export default async function MovementsPage() {
         : [t.employee?.fullName ?? t.recipientName ?? "", t.department?.name ?? "", t.note ?? ""].filter(Boolean).join(" · "),
       documentNo: t.documentNo, who: t.performedByEmail,
     })),
-    // ── audit (แก้ไข/เพิ่ม/ลบ) → แท็บทั้งหมด ──
-    ...auditLogs.map((l): MovEntry => ({
-      key: `l${l.id}`, ts: l.createdAt.toISOString(), group: "audit",
-      type: l.action === "create" ? "เพิ่ม" : l.action === "delete" ? "ลบ" : "แก้ไข",
-      title: l.summary ?? `${l.entity}`, href: "#", detail: l.entityRef ?? "", documentNo: null, who: l.byEmail,
-    })),
   ].sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
 
   return (
     <div className="flex flex-col">
-      <TopBar title="ประวัติเบิก-จ่าย" subtitle="รายการเบิก-จ่ายอุปกรณ์และสต๊อก · กรองได้ (ประวัติซ่อม/เคลมอยู่ที่เมนูงานซ่อม)" />
+      <TopBar title="ประวัติเบิก-จ่าย" subtitle="รายการเบิก-จ่ายอุปกรณ์และสต๊อกเท่านั้น · บันทึกระบบทั้งหมด (Audit Log) อยู่ที่ ตั้งค่า › บันทึกระบบ" />
       <div className="flex-1 p-6">
-        <MovementsView entries={entries} />
+        <MovementsView entries={entries} hideTabs />
       </div>
     </div>
   );
