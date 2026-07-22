@@ -206,6 +206,7 @@ model Employee {
   stockTransactions   StockTransaction[]
   stockTransactionsBy StockTransaction[] @relation("StockTxnBy")
   stockTransactionsApproved StockTransaction[] @relation("StockTxnApprover")
+  procurementRequests ProcurementRequest[] @relation("ProcurementRequester")
   upsBatteryReplacements UpsBatteryReplacement[]
   appUser        AppUser?
 
@@ -666,6 +667,7 @@ model ProcurementRequest {
 
   reporterName     String            @map("reporter_name") @db.VarChar(100)
   reporterPhone    String?           @map("reporter_phone") @db.VarChar(30)
+  requesterEmployeeId Int?           @map("requester_employee_id")   // ผู้ขอ (FK) — ใช้ assign asset ตอนจ่าย
   departmentId     Int?              @map("department_id")
 
   itemDescription  String            @map("item_description")                     // "USB to LAN" (free-text / ชื่อที่พิมพ์เอง)
@@ -710,6 +712,7 @@ model ProcurementRequest {
   category   AssetCategory? @relation(fields: [categoryId], references: [id])
   oldAsset   Asset?         @relation("ProcurementOldAsset", fields: [oldAssetId], references: [id])
   stockItem  StockItem?     @relation(fields: [stockItemId], references: [id])
+  requester  Employee?      @relation("ProcurementRequester", fields: [requesterEmployeeId], references: [id])
 
   @@index([status])
   @@index([createdAt])

@@ -12,7 +12,7 @@ const VALID_KINDS = ["new", "replace_broken", "replace_lost"] as const;
 
 interface Body {
   reporterName?: string;
-  reporterPhone?: string;
+  requesterEmployeeId?: number;
   departmentId?: number;
   itemDescription?: string;
   stockItemId?: number;
@@ -71,7 +71,8 @@ export async function POST(request: NextRequest) {
 
     // Validation
     const errors: string[] = [];
-    if (!body.reporterName || !body.reporterName.trim()) errors.push("กรุณากรอกชื่อผู้ขอ");
+    if (!body.reporterName || !body.reporterName.trim()) errors.push("กรุณาเลือกชื่อผู้ขอ");
+    if (!body.departmentId) errors.push("กรุณาเลือกแผนก");
     if (!body.itemDescription || !body.itemDescription.trim()) errors.push("กรุณาระบุอุปกรณ์ที่ต้องการ");
     if (body.priority && !VALID_PRIORITIES.includes(body.priority as (typeof VALID_PRIORITIES)[number])) {
       errors.push("ความเร่งด่วนไม่ถูกต้อง");
@@ -93,7 +94,6 @@ export async function POST(request: NextRequest) {
     const data: Omit<Prisma.ProcurementRequestCreateInput, "requestNo"> = {
       source: "public",
       reporterName: body.reporterName!.trim(),
-      reporterPhone: body.reporterPhone?.trim() || null,
       itemDescription: body.itemDescription!.trim(),
       quantity: qty,
       requestKind,
@@ -103,6 +103,7 @@ export async function POST(request: NextRequest) {
       ipAddress: ip,
       ...(body.departmentId ? { department: { connect: { id: body.departmentId } } } : {}),
       ...(body.stockItemId ? { stockItem: { connect: { id: body.stockItemId } } } : {}),
+      ...(body.requesterEmployeeId ? { requester: { connect: { id: body.requesterEmployeeId } } } : {}),
     };
 
     // ออกเลขลำดับรายวัน + รหัสติดตาม พร้อม retry กันชนตอน race (P2002)
@@ -127,7 +128,7 @@ export async function POST(request: NextRequest) {
     }
 
     postDiscord({
-      content: `🛒 **คำร้องขออุปกรณ์ใหม่** ${requestNo}\n👤 ${body.reporterName!.trim()}${body.reporterPhone?.trim() ? ` · ☎️ ${body.reporterPhone.trim()}` : ""}\n📦 ${body.itemDescription!.trim()} × ${qty} · ⚡ ${priority}${body.reason?.trim() ? `\n📝 ${body.reason.trim().slice(0, 300)}` : ""}`,
+      content: `🛒 **คำขอเบิกอุปกรณ์** ${requestNo}\n👤 ${body.reporterName!.trim()}\n📦 ${body.itemDescription!.trim()} × ${qty} · ⚡ ${priority}${body.reason?.trim() ? `\n📝 ${body.reason.trim().slice(0, 300)}` : ""}`,
     }).catch(() => {});
 
     return NextResponse.json({ success: true, requestNo, trackToken });

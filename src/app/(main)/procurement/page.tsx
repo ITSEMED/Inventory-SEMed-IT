@@ -41,6 +41,7 @@ export default async function ProcurementPage() {
     source: r.source,
     reporterName: r.reporterName,
     reporterPhone: r.reporterPhone,
+    requesterEmployeeId: r.requesterEmployeeId,
     departmentId: r.departmentId,
     departmentName: r.department?.name ?? null,
     itemDescription: r.itemDescription,

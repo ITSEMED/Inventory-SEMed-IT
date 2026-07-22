@@ -15,17 +15,11 @@ import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { IssueAssetExtras, emptyIssueExtras, buildIssuePayload, type IssueExtrasValue } from "@/components/procurement/issue-asset-extras";
+import { IT_APPROVERS } from "@/lib/procurement";
 import { receiveStock, adjustStock, issueStockToCustomer, issueStockToInternal } from "@/lib/actions/stock";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
-
-// รายชื่อผู้อนุมัติประจำ (เก็บว่าใครอนุมัติ order การเบิก)
-const APPROVERS = [
-  "รัชชานนท์ เสือสิงห์ · เจ้าหน้าที่เทคโนโลยีสารสนเทศ",
-  "จิรพงษ์ ยนแสง · หัวหน้ากลุ่มงานเทคโนโลยีสารสนเทศ",
-  "ปรเมศวร์ พันธ์เรืองฤทธิ์ · เจ้าหน้าที่พัฒนาระบบ",
-];
 
 export function StockRowActions({
   stockItemId,
@@ -161,7 +155,7 @@ export function StockRowActions({
                 <Field label="ผู้อนุมัติ">
                   <Select value={approverName} onChange={(e) => setApproverName(e.target.value)}>
                     <option value="">— เลือกผู้อนุมัติ —</option>
-                    {APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
+                    {IT_APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
                   </Select>
                 </Field>
                 <Field label="หมายเหตุ">
@@ -216,7 +210,7 @@ export function StockRowActions({
                   <Field label="ผู้อนุมัติ">
                     <Select value={approverName} onChange={(e) => setApproverName(e.target.value)}>
                       <option value="">— เลือกผู้อนุมัติ —</option>
-                      {APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
+                      {IT_APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
                     </Select>
                   </Field>
                 </div>

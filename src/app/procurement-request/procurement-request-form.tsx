@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
-import { StockItemPicker, type PickItem } from "@/components/procurement/stock-item-picker";
+import { StockItemPicker, type PickItem, type PickValue } from "@/components/procurement/stock-item-picker";
 import { formatTrackToken } from "@/lib/track-token";
 
 export type EmpOpt = { id: number; fullName: string; department: string | null };
@@ -26,20 +26,21 @@ function todayISO(): string {
 
 export function ProcurementRequestForm({ departments, stockItems, employees }: { departments: Department[]; stockItems: PickItem[]; employees: EmpOpt[] }) {
   const [reporterName, setReporterName] = useState("");
-  const [reporterPhone, setReporterPhone] = useState("");
+  const [requesterEmployeeId, setRequesterEmployeeId] = useState<number | null>(null);
   const [departmentId, setDepartmentId] = useState("");
 
   const employeeNames = employees.map((e) => e.fullName);
-  // เลือกชื่อพนักงาน → เติมแผนกอัตโนมัติ (map ชื่อแผนก → id จาก departments)
+  // เลือกชื่อพนักงาน → เก็บ id + เติมแผนกอัตโนมัติ
   function pickEmployee(name: string) {
     setReporterName(name);
     const emp = employees.find((e) => e.fullName === name);
+    setRequesterEmployeeId(emp?.id ?? null);
     if (emp?.department) {
       const dept = departments.find((d) => d.name === emp.department);
       if (dept) setDepartmentId(String(dept.id));
     }
   }
-  const [item, setItem] = useState<{ stockItemId: number | null; itemDescription: string }>({ stockItemId: null, itemDescription: "" });
+  const [item, setItem] = useState<PickValue>({ stockItemId: null, itemDescription: "" });
   const [requestKind, setRequestKind] = useState("new");
   const [neededByDate, setNeededByDate] = useState("");
   const [quantity, setQuantity] = useState("1");
@@ -55,8 +56,9 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
 
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};
-    if (!reporterName.trim()) next.reporterName = "กรุณากรอกชื่อผู้ขอ";
-    if (!item.itemDescription.trim()) next.itemDescription = "กรุณาเลือกหรือระบุอุปกรณ์ที่ต้องการ";
+    if (!reporterName.trim()) next.reporterName = "กรุณาเลือกชื่อผู้ขอ";
+    if (!departmentId) next.departmentId = "กรุณาเลือกแผนก";
+    if (!(item.stockItemId != null || item.custom)) next.itemDescription = "กรุณาเลือกจากคลัง หรือยืนยันขอเบิกนอกคลัง";
     return next;
   }
 
@@ -73,7 +75,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           reporterName: reporterName.trim(),
-          reporterPhone: reporterPhone.trim() || undefined,
+          requesterEmployeeId: requesterEmployeeId ?? undefined,
           departmentId: departmentId ? Number(departmentId) : undefined,
           itemDescription: item.itemDescription.trim(),
           stockItemId: item.stockItemId ?? undefined,
@@ -165,12 +167,8 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
         <Combobox value={reporterName} onChange={pickEmployee} options={employeeNames} allowCreate={false} placeholder="เลือกชื่อพนักงาน…" />
       </Field>
 
-      <Field id="reporterPhone" label="เบอร์ติดต่อ (ไม่บังคับ)">
-        <input id="reporterPhone" type="tel" inputMode="tel" value={reporterPhone} onChange={(e) => setReporterPhone(e.target.value)} placeholder="เบอร์ภายใน/มือถือ" className={inputClass(false)} />
-      </Field>
-
-      <Field id="departmentId" label="แผนก (ไม่บังคับ)">
-        <Select id="departmentId" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(false)}>
+      <Field id="departmentId" label="แผนก" required error={errors.departmentId}>
+        <Select id="departmentId" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(!!errors.departmentId)}>
           <option value="">— เลือกแผนก —</option>
           {departments.map((d) => <option key={d.id} value={String(d.id)}>{d.code} — {d.name}</option>)}
         </Select>
@@ -183,7 +181,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
           onChange={setItem}
           inputClassName={inputClass(!!errors.itemDescription)}
         />
-        <p className="mt-1 text-xs text-muted-foreground">เลือกจากคลังที่มี หรือพิมพ์ชื่อเองถ้าไม่มีในรายการ (ของหมดยังขอได้)</p>
+        <p className="mt-1 text-xs text-muted-foreground">เลือกจากคลังที่มี หรือพิมพ์ชื่อของที่ไม่มีในคลังแล้วกดยืนยัน (ของหมดยังขอได้)</p>
       </Field>
 
       <Field id="requestKind" label="ประเภทการขอ">

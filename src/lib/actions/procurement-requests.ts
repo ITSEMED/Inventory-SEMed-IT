@@ -40,6 +40,7 @@ async function nextSeq(prefix: string): Promise<number> {
 export async function createProcurementRequest(input: {
   reporterName: string;
   reporterPhone?: string | null;
+  requesterEmployeeId?: number | null;
   departmentId?: number | null;
   itemDescription: string;
   stockItemId?: number | null;
@@ -68,6 +69,7 @@ export async function createProcurementRequest(input: {
             source: "internal",
             reporterName: input.reporterName.trim(),
             reporterPhone: input.reporterPhone?.trim() || null,
+            requesterEmployeeId: input.requesterEmployeeId ?? null,
             departmentId: input.departmentId ?? null,
             itemDescription: input.itemDescription.trim(),
             stockItemId: input.stockItemId ?? null,
@@ -227,6 +229,7 @@ export async function issueFromRequest(id: number, input: {
   departmentId?: number | null;
   siteId?: number | null;
   note?: string | null;
+  approverName?: string | null;                               // ผู้อนุมัติจ่าย (IT)
   serialNo?: string | null;                                   // SN ชิ้นเดียว
   vendorName?: string | null;                                 // ร้านที่ซื้อ (ระดับใบเบิก)
   warrantyEnd?: string | null;                                // วันหมดประกัน (ระดับใบเบิก)
@@ -261,8 +264,9 @@ export async function issueFromRequest(id: number, input: {
       employeeId: input.employeeId,
       departmentId: input.departmentId ?? req.departmentId ?? null,
       siteId: input.siteId ?? null,
+      approverName: input.approverName ?? null,
       documentNo: req.poNumber,
-      note: input.note ?? `เบิกตามคำร้อง ${req.requestNo}`,
+      note: input.note ?? `เบิกตามคำขอ ${req.requestNo}`,
       serialNo: input.serialNo ?? null,
       vendorName: input.vendorName ?? null,
       warrantyEnd: input.warrantyEnd ?? null,

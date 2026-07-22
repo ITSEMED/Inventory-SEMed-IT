@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { Cpu, ShieldCheck, SearchX, ArrowLeft, Search } from "lucide-react";
 import { StatusTracker } from "./status-tracker";
+import { ProcurementStatusView } from "./procurement-status";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 
@@ -29,9 +30,13 @@ export default async function TrackPage({
   // ลิงก์เก่าที่เป็นเลขคำร้อง (RQ-20260721-0042) จะ normalize ไม่ได้ครบ 8 ตัว
   // หรือได้ค่าที่ไม่ตรงกับ token ใด → ตกไปที่หน้า "ไม่พบคำร้อง" เอง
   // ช่องโหว่ไล่เดาเลขจึงปิดโดยไม่ต้องเขียน logic ปฏิเสธแยก
-  const [request, texts] = await Promise.all([
-    normalized.length === TRACK_TOKEN_LENGTH
+  const isToken = normalized.length === TRACK_TOKEN_LENGTH;
+  const [request, procRequest, texts] = await Promise.all([
+    isToken
       ? prisma.repairRequest.findUnique({ where: { trackToken: normalized }, include: { department: true, convertedTicket: true } })
+      : Promise.resolve(null),
+    isToken
+      ? prisma.procurementRequest.findUnique({ where: { trackToken: normalized }, include: { department: { select: { name: true } } } })
       : Promise.resolve(null),
     getAppSettings(["track_title", "track_subtitle", "track_footer"]),
   ]);
@@ -77,6 +82,8 @@ export default async function TrackPage({
 
           {request ? (
             <StatusTracker request={request} assignedToName={assignedToName} />
+          ) : procRequest ? (
+            <ProcurementStatusView req={procRequest} />
           ) : (
             <div className="flex flex-col items-center gap-4 py-10 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-destructive/25 bg-destructive/10">

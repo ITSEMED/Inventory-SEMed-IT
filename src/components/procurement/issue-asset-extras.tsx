@@ -1,15 +1,15 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Loader2, X, ScanLine } from "lucide-react";
+import { X, ScanLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Combobox } from "@/components/ui/combobox";
-import { searchAssetsAny } from "@/lib/actions/lookups";
+import { OldAssetPicker, type OldAssetHit } from "@/components/procurement/old-asset-picker";
 
-export type OldAssetHit = { id: number; assetId: string; label: string; category: string; status: string; user: string | null };
+export type { OldAssetHit };
 export type IssuePiece = { label: string; serialNo: string; warrantyAdvice: string };
 export type IssueMode = "new" | "broken" | "lost";
 
@@ -49,26 +49,11 @@ export function IssueAssetExtras({
   vendorNames: string[];
   oldQueryPrefill?: string;
 }) {
-  const [oldQuery, setOldQuery] = useState(oldQueryPrefill);
-  const [oldResults, setOldResults] = useState<OldAssetHit[]>([]);
-  const [oldLoading, setOldLoading] = useState(false);
   const snRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [focusIdx, setFocusIdx] = useState<number | null>(null);
 
   const set = (patch: Partial<IssueExtrasValue>) => onChange({ ...value, ...patch });
   const setPieces = (pieces: IssuePiece[]) => set({ pieces });
-
-  // ค้นของเก่า (debounce) เมื่อโหมดต้องการของเก่าและยังไม่ได้เลือก
-  useEffect(() => {
-    if (value.mode === "new" || value.oldAsset) return;
-    let active = true;
-    setOldLoading(true);
-    const t = setTimeout(async () => {
-      const r = await searchAssetsAny(oldQuery);
-      if (active) { setOldResults(r); setOldLoading(false); }
-    }, 200);
-    return () => { active = false; clearTimeout(t); };
-  }, [oldQuery, value.mode, value.oldAsset]);
 
   // โฟกัสช่อง SN ที่เพิ่งเพิ่ม (สแกนต่อเนื่อง)
   useEffect(() => {
@@ -141,7 +126,7 @@ export function IssueAssetExtras({
         <div className="flex gap-1.5 rounded-lg border border-border bg-muted/20 p-1">
           {MODES.map((m) => (
             <button key={m.key} type="button"
-              onClick={() => { set({ mode: m.key, oldAsset: null }); setOldResults([]); }}
+              onClick={() => set({ mode: m.key, oldAsset: null })}
               className={cn("flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
                 value.mode === m.key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/40")}>
               {m.label}
@@ -153,27 +138,8 @@ export function IssueAssetExtras({
       {/* ค้น/สแกนของเก่า (เมื่อทดแทน) */}
       {value.mode !== "new" && (
         <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.06] p-3">
-          {value.oldAsset ? (
-            <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5">
-              <span className="min-w-0 flex-1 truncate text-xs"><span className="font-mono text-primary">{value.oldAsset.assetId}</span> <span className="text-muted-foreground">{value.oldAsset.label}</span></span>
-              <span className="shrink-0 text-2xs text-amber-600 dark:text-amber-400">→ {value.mode === "lost" ? "สูญหาย" : "ชำรุด"}</span>
-              <button type="button" aria-label="เอาของเก่าออก" onClick={() => set({ oldAsset: null })} className="shrink-0 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
-            </div>
-          ) : (
-            <>
-              <Input value={oldQuery} onChange={(e) => setOldQuery(e.target.value)} placeholder="ค้น/สแกนของเก่า: Asset ID, SN, ชื่อผู้ใช้..." />
-              <div className="mt-1 max-h-36 overflow-y-auto rounded-lg border border-border bg-card">
-                {oldLoading && <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> ค้นหา...</div>}
-                {!oldLoading && oldResults.length === 0 && <div className="px-2.5 py-1.5 text-xs text-muted-foreground">ไม่พบ</div>}
-                {oldResults.map((r) => (
-                  <button type="button" key={r.id} onClick={() => set({ oldAsset: r })} className="flex w-full items-center gap-2 border-b border-border px-2.5 py-1.5 text-left last:border-0 hover:bg-foreground/[0.04]">
-                    <span className="min-w-0 flex-1 truncate text-xs"><span className="font-mono text-primary">{r.assetId}</span> <span className="text-muted-foreground">{r.label}</span></span>
-                    <span className="shrink-0 text-2xs text-muted-foreground/70">{r.category}</span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+          <OldAssetPicker value={value.oldAsset} onChange={(a) => set({ oldAsset: a })}
+            queryPrefill={oldQueryPrefill} dispositionLabel={value.mode === "lost" ? "สูญหาย" : "ชำรุด"} />
         </div>
       )}
     </div>

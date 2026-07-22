@@ -18,3 +18,10 @@ export const PROC_FLOW: ProcurementStatus[] = ["requested", "verified", "approve
 
 /** สถานะที่ปิดงานแล้ว (ไม่ต้องดำเนินการต่อ) */
 export const PROC_CLOSED: ProcurementStatus[] = ["issued", "rejected", "cancelled"];
+
+/** ผู้อนุมัติ/จ่ายอุปกรณ์ — เจ้าหน้าที่ IT เท่านั้น (แก้รายชื่อได้ที่นี่ที่เดียว) */
+export const IT_APPROVERS: string[] = [
+  "รัชชานนท์ เสือสิงห์ · เจ้าหน้าที่เทคโนโลยีสารสนเทศ",
+  "จิรพงษ์ ยนแสง · หัวหน้ากลุ่มงานเทคโนโลยีสารสนเทศ",
+  "ปรเมศวร์ พันธ์เรืองฤทธิ์ · เจ้าหน้าที่พัฒนาระบบ",
+];
