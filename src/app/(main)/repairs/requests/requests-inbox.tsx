@@ -30,6 +30,7 @@ export function RequestsInbox({ requests, staff, labels }: { requests: Row[]; st
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [unassignedOnly, setUnassignedOnly] = useState(false);
   const [view, setView] = useState<"board" | "list">("board");
+  const [columnFilter, setColumnFilter] = useState<ColumnKey | null>(null);
   const [mobileColumn, setMobileColumn] = useState<ColumnKey>("new");
   const [detailId, setDetailId] = useState<number | null>(null);
 
@@ -99,23 +100,28 @@ export function RequestsInbox({ requests, staff, labels }: { requests: Row[]; st
     [rows, nowMs]
   );
 
-  const filtered = useMemo(() => {
+  // ผ่านค้นหา + เกินกำหนด + ยังไม่มอบหมาย แต่ยังไม่กรองตามคอลัมน์ — ใช้คำนวณ colCounts
+  // ให้ตัวเลขบนชิปแต่ละสถานะนิ่ง ไม่ยุบเหลือ 0 เวลากดเลือกคอลัมน์อื่น
+  const baseFiltered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return live
-      .filter((r) => {
-        if (overdueOnly && !r.overdue) return false;
-        if (unassignedOnly && r.assignedToEmail) return false;
-        if (q && ![r.requestNo, r.reporterName, r.departmentName, r.location, r.description].filter(Boolean).join(" ").toLowerCase().includes(q)) return false;
-        return true;
-      })
-      .sort(triageSort);
+    return live.filter((r) => {
+      if (overdueOnly && !r.overdue) return false;
+      if (unassignedOnly && r.assignedToEmail) return false;
+      if (q && ![r.requestNo, r.reporterName, r.departmentName, r.location, r.description].filter(Boolean).join(" ").toLowerCase().includes(q)) return false;
+      return true;
+    });
   }, [live, search, overdueOnly, unassignedOnly]);
+
+  const filtered = useMemo(() => {
+    const rows = columnFilter === null ? baseFiltered : baseFiltered.filter((r) => columnOf(r) === columnFilter);
+    return [...rows].sort(triageSort);
+  }, [baseFiltered, columnFilter]);
 
   const colCounts = useMemo(() => {
     const c = Object.fromEntries(COLUMNS.map((x) => [x.key, 0])) as Record<ColumnKey, number>;
-    for (const r of filtered) c[columnOf(r)]++;
+    for (const r of baseFiltered) c[columnOf(r)]++;
     return c;
-  }, [filtered]);
+  }, [baseFiltered]);
   const overdueCount = useMemo(() => live.filter((r) => r.overdue).length, [live]);
 
   // dialog อ่านค่าล่าสุดจาก rows เสมอ (หลัง refresh) ไม่ใช่ snapshot ตอนกด
@@ -151,6 +157,16 @@ export function RequestsInbox({ requests, staff, labels }: { requests: Row[]; st
           className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", unassignedOnly ? "neb-pill-active" : "neb-pill")}>
           <UserPlus className="h-3.5 w-3.5" /> ยังไม่มอบหมาย
         </button>
+
+        {/* ---------- ชิปนับจำนวนต่อสถานะ — กดเพื่อกรองเฉพาะคอลัมน์นั้น กดซ้ำเพื่อยกเลิก ---------- */}
+        {COLUMNS.map((c) => (
+          <button key={c.key} type="button" onClick={() => setColumnFilter((k) => (k === c.key ? null : c.key))} aria-pressed={columnFilter === c.key}
+            className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+              columnFilter === c.key ? cn("border-transparent bg-primary/10 ring-2", ACCENT[c.accent].text, ACCENT[c.accent].ring) : "border-border text-muted-foreground hover:text-foreground")}>
+            <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
+            {colLabel(c)} <span className="tabular-nums opacity-70">({colCounts[c.key]})</span>
+          </button>
+        ))}
 
         <div className="ml-auto flex items-center gap-0.5 rounded-xl border border-border p-0.5" role="group" aria-label="รูปแบบการแสดงผล">
           {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
