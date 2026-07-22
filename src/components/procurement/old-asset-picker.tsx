@@ -23,14 +23,17 @@ export function OldAssetPicker({
   const [results, setResults] = useState<OldAssetHit[]>([]);
   const [loading, setLoading] = useState(false);
 
+  // ค้นเฉพาะเมื่อผู้ใช้พิมพ์ (>=2 ตัว) — ไม่ auto-dump รายการทั้งหมด ให้ IT เลือกเอง
   useEffect(() => {
     if (value) return;
+    const term = query.trim();
+    if (term.length < 2) { setResults([]); setLoading(false); return; }
     let active = true;
     setLoading(true);
     const t = setTimeout(async () => {
-      const r = await searchAssetsAny(query);
+      const r = await searchAssetsAny(term);
       if (active) { setResults(r); setLoading(false); }
-    }, 200);
+    }, 250);
     return () => { active = false; clearTimeout(t); };
   }, [query, value]);
 
@@ -46,7 +49,8 @@ export function OldAssetPicker({
 
   return (
     <>
-      <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้น/สแกนอุปกรณ์เดิม: Asset ID, SN, ชื่อผู้ใช้..." />
+      <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="พิมพ์/สแกนเพื่อค้น: Asset ID, SN, ชื่อผู้ใช้..." autoFocus />
+      {query.trim().length >= 2 && (
       <div className="mt-1 max-h-40 overflow-y-auto rounded-lg border border-border bg-card">
         {loading && <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> ค้นหา...</div>}
         {!loading && results.length === 0 && <div className="px-2.5 py-1.5 text-xs text-muted-foreground">ไม่พบอุปกรณ์ — ลองค้นด้วย Asset ID หรือ SN</div>}
@@ -57,6 +61,8 @@ export function OldAssetPicker({
           </button>
         ))}
       </div>
+      )}
+      {query.trim().length < 2 && <p className="mt-1 text-2xs text-muted-foreground">พิมพ์อย่างน้อย 2 ตัวอักษรเพื่อค้นหา แล้วเลือกจากรายการ</p>}
     </>
   );
 }

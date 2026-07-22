@@ -34,7 +34,16 @@ export default async function ProcurementPage() {
   // รายการคลังสำหรับ picker (ฝั่ง IT โชว์ยอดจริงได้)
   const stockPick = stockItems.map((s) => ({ id: s.id, name: s.name, category: s.category?.nameTh ?? null, inStock: s.onHand > 0, onHand: s.onHand }));
 
-  const rows = requests.map((r) => ({
+  // ดึงข้อมูล Asset ที่จ่ายไปแล้ว (สำหรับ detail: เลข Asset / SN / ร้าน / ประกัน)
+  const issuedIds = requests.map((r) => r.createdAssetId).filter((x): x is number => x != null);
+  const issuedAssets = issuedIds.length
+    ? await prisma.asset.findMany({ where: { id: { in: issuedIds } }, select: { id: true, assetId: true, serialNo: true, warrantyEnd: true, warrantyAdvice: true, vendor: { select: { name: true } } } })
+    : [];
+  const assetById = new Map(issuedAssets.map((a) => [a.id, a]));
+
+  const rows = requests.map((r) => {
+    const a = r.createdAssetId ? assetById.get(r.createdAssetId) : null;
+    return {
     id: r.id,
     requestNo: r.requestNo,
     trackToken: r.trackToken,
@@ -66,7 +75,15 @@ export default async function ProcurementPage() {
     approveNote: r.approveNote,
     resolutionNote: r.resolutionNote,
     createdAt: r.createdAt.toISOString(),
-  }));
+    closedAt: r.closedAt ? r.closedAt.toISOString() : null,
+    // Asset ที่จ่ายไปแล้ว
+    issuedAssetTag: a?.assetId ?? null,
+    issuedAssetSN: a?.serialNo ?? null,
+    issuedAssetWarranty: a?.warrantyEnd ? a.warrantyEnd.toISOString() : null,
+    issuedAssetWarrantyAdvice: a?.warrantyAdvice ?? null,
+    issuedAssetVendor: a?.vendor?.name ?? null,
+    };
+  });
 
   return (
     <div className="flex flex-col">

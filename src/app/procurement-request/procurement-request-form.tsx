@@ -151,7 +151,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
         </div>
 
         {trackToken && (
-          <a href={`/track/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15">
+          <a href={`/track-request/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15">
             ติดตามสถานะคำร้อง
           </a>
         )}

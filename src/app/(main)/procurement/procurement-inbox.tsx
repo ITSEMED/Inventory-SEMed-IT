@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useEffect, useTransition, Fragment } from "react";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Plus, ThumbsDown, ArrowUpFromLine, Trash2, Ban, ExternalLink } from "lucide-react";
+import { Plus, ThumbsDown, ArrowUpFromLine, Trash2, Ban, ExternalLink, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobo
 import { StockItemPicker, type PickItem, type PickValue } from "@/components/procurement/stock-item-picker";
 import { IssueAssetExtras, emptyIssueExtras, buildIssuePayload, type IssueExtrasValue, type IssueMode } from "@/components/procurement/issue-asset-extras";
 import { OldAssetPicker, type OldAssetHit } from "@/components/procurement/old-asset-picker";
+import { searchEmployees } from "@/lib/actions/lookups";
 import { PROC_STATUS_TH, PROC_CLOSED, IT_APPROVERS } from "@/lib/procurement";
 import {
   createProcurementRequest, rejectRequest,
@@ -60,9 +61,16 @@ export type ProcRow = {
   approveNote: string | null;
   resolutionNote: string | null;
   createdAt: string;
+  closedAt: string | null;
+  issuedAssetTag: string | null;
+  issuedAssetSN: string | null;
+  issuedAssetWarranty: string | null;
+  issuedAssetWarrantyAdvice: string | null;
+  issuedAssetVendor: string | null;
 };
 
 const PRIORITY_TH: Record<RequestPriority, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
+const fmtDate = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");
 const PRIORITY_CLASS: Record<RequestPriority, string> = {
   low: "bg-muted text-muted-foreground",
   medium: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
@@ -95,6 +103,7 @@ export function ProcurementInbox({
   vendorNames?: string[];
 }) {
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
 
   // --- shared form fields ---
@@ -131,15 +140,26 @@ export function ProcurementInbox({
     if (state && state.type !== "create") {
       setDeptId(state.row.departmentId ? String(state.row.departmentId) : "");
     }
-    // issue: prefill โหมดจาก requestKind + รายการคลังที่ผู้ขอเลือกไว้
+    // issue: prefill โหมด (เฉพาะเสีย/ใหม่ — ตัด lost) + รายการคลังที่ผู้ขอเลือกไว้
     if (state && state.type === "issue") {
-      const k = state.row.requestKind;
-      const mode: IssueMode = k === "replace_broken" ? "broken" : k === "replace_lost" ? "lost" : "new";
+      const mode: IssueMode = state.row.requestKind === "replace_broken" ? "broken" : "new";
       setExtras(emptyIssueExtras(mode));
       setIssueStockId(state.row.stockItemId ? String(state.row.stockItemId) : "");
     }
     setDialog(state);
   }
+
+  // legacy: คำขอที่ไม่มี requesterEmployeeId → ลอง resolve ชื่อผู้ขอเป็นพนักงานให้ IT (prefill ผู้เบิก)
+  useEffect(() => {
+    if (dialog?.type !== "issue" || dialog.row.requesterEmployeeId || !dialog.row.reporterName) return;
+    let active = true;
+    searchEmployees(dialog.row.reporterName).then((rs) => {
+      if (!active) return;
+      const hit = rs.find((r) => r.fullName === dialog.row.reporterName) ?? (rs.length === 1 ? rs[0] : null);
+      if (hit) setEmp({ id: hit.id, fullName: hit.fullName, department: hit.department });
+    });
+    return () => { active = false; };
+  }, [dialog]);
 
   function run(fn: () => Promise<{ success: boolean; error?: string; createdAssetId?: string }>, msg: string) {
     startTransition(async () => {
@@ -172,39 +192,50 @@ export function ProcurementInbox({
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[820px] text-sm">
+        <table className="w-full min-w-[900px] text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/30 text-left text-xs text-muted-foreground">
+              <th className="w-8 px-2 py-2.5" />
               <th className="px-3 py-2.5 font-medium">เลขที่ / สถานะ</th>
               <th className="px-3 py-2.5 font-medium">ผู้ขอ / แผนก</th>
               <th className="px-3 py-2.5 font-medium">อุปกรณ์</th>
+              <th className="px-3 py-2.5 font-medium">ยื่นเมื่อ / ต้องการ</th>
               <th className="px-3 py-2.5 font-medium">เร่งด่วน</th>
               <th className="px-3 py-2.5 text-right font-medium">การดำเนินการ</th>
             </tr>
           </thead>
           <tbody>
             {requests.length === 0 && (
-              <tr><td colSpan={5} className="px-3 py-10 text-center text-muted-foreground">ยังไม่มีคำร้อง</td></tr>
+              <tr><td colSpan={7} className="px-3 py-10 text-center text-muted-foreground">ยังไม่มีคำขอ</td></tr>
             )}
-            {requests.map((r) => (
-              <tr key={r.id} className="border-b border-border last:border-0 align-top">
+            {requests.map((r) => {
+              const open2 = expandedId === r.id;
+              return (
+              <Fragment key={r.id}>
+              <tr className={cn("border-b border-border align-top hover:bg-foreground/[0.02]", open2 && "bg-foreground/[0.03]")}>
+                <td className="px-2 py-3">
+                  <button type="button" aria-label={open2 ? "ย่อ" : "ดูรายละเอียด"} onClick={() => setExpandedId(open2 ? null : r.id)}
+                    className="rounded p-1 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground">
+                    <ChevronRight className={cn("h-4 w-4 transition-transform", open2 && "rotate-90")} />
+                  </button>
+                </td>
                 <td className="px-3 py-3">
                   <div className="font-mono text-xs font-semibold text-foreground">{r.requestNo}</div>
                   <span className={cn("mt-1 inline-block rounded-md px-1.5 py-0.5 text-2xs font-medium", STATUS_CLASS[r.status])}>{PROC_STATUS_TH[r.status]}</span>
-                  {r.poNumber && <div className="mt-1 text-2xs text-muted-foreground">PO: {r.poNumber}</div>}
+                  <div className="mt-1 text-2xs text-muted-foreground">{r.source === "public" ? "🌐 ฟอร์มออนไลน์" : "⌨️ IT คีย์"}</div>
                 </td>
                 <td className="px-3 py-3">
                   <div className="text-foreground">{r.reporterName}</div>
-                  <div className="text-xs text-muted-foreground">{r.departmentName ?? "—"}{r.reporterPhone ? ` · ${r.reporterPhone}` : ""}</div>
+                  <div className="text-xs text-muted-foreground">{r.departmentName ?? "—"}</div>
                 </td>
                 <td className="px-3 py-3">
                   <div className="text-foreground">{r.itemDescription} <span className="text-muted-foreground">× {r.quantity}</span></div>
-                  <div className="flex flex-wrap gap-x-2 text-2xs text-muted-foreground">
-                    {r.requestKind !== "new" && <span className="text-amber-600 dark:text-amber-400">{KIND_TH[r.requestKind as ItemKind] ?? r.requestKind}</span>}
-                    {r.neededByDate && <span>ต้องการ: {r.neededByDate.slice(0, 10)}</span>}
-                  </div>
-                  {r.reason && <div className="max-w-[240px] truncate text-xs text-muted-foreground" title={r.reason}>{r.reason}</div>}
-                  {r.oldAssetLabel && <div className="text-2xs text-amber-600 dark:text-amber-400">แทนที่: {r.oldAssetLabel}</div>}
+                  {r.requestKind !== "new" && <span className="text-2xs text-amber-600 dark:text-amber-400">{KIND_TH[r.requestKind as ItemKind] ?? r.requestKind}</span>}
+                  {r.issuedAssetTag && <div className="text-2xs text-emerald-600 dark:text-emerald-400">→ จ่าย: <span className="font-mono">{r.issuedAssetTag}</span></div>}
+                </td>
+                <td className="px-3 py-3 text-xs text-muted-foreground">
+                  <div>{fmtDate(r.createdAt)}</div>
+                  {r.neededByDate && <div className="text-amber-600 dark:text-amber-400">ต้องการ {fmtDate(r.neededByDate)}</div>}
                 </td>
                 <td className="px-3 py-3">
                   <span className={cn("inline-block rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[r.priority])}>{PRIORITY_TH[r.priority]}</span>
@@ -226,7 +257,34 @@ export function ProcurementInbox({
                   </div>
                 </td>
               </tr>
-            ))}
+              {open2 && (
+                <tr className="border-b border-border bg-muted/20">
+                  <td />
+                  <td colSpan={6} className="px-3 py-3">
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs md:grid-cols-3">
+                      <Detail label="ประเภทการขอ" value={KIND_TH[r.requestKind as ItemKind] ?? r.requestKind} />
+                      <Detail label="รหัสติดตาม" value={r.trackToken ?? "—"} mono />
+                      <Detail label="ที่มา" value={r.source === "public" ? "ฟอร์มออนไลน์ (พนักงาน)" : "IT คีย์เอง"} />
+                      <Detail label="เหตุผล/รายละเอียด" value={r.reason ?? "—"} span />
+                      {r.oldAssetLabel && <Detail label="อุปกรณ์เดิมที่ทดแทน" value={r.oldAssetLabel} amber />}
+                      {r.resolutionNote && <Detail label="หมายเหตุปิดเรื่อง" value={r.resolutionNote} span />}
+                      {/* ข้อมูลตอนจ่าย */}
+                      {r.issuedAssetTag && <>
+                        <Detail label="Asset ที่จ่าย" value={r.issuedAssetTag} mono />
+                        <Detail label="SN" value={r.issuedAssetSN ?? "—"} mono />
+                        <Detail label="ร้านที่ซื้อ" value={r.issuedAssetVendor ?? "—"} />
+                        <Detail label="วันหมดประกัน" value={fmtDate(r.issuedAssetWarranty)} />
+                        {r.issuedAssetWarrantyAdvice && <Detail label="เลขประกัน" value={r.issuedAssetWarrantyAdvice} />}
+                        <Detail label="วันที่จ่าย" value={fmtDate(r.closedAt)} />
+                      </>}
+                      {r.approvedByEmail && <Detail label="ผู้อนุมัติ (บันทึก)" value={r.approvedByEmail} />}
+                    </div>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -355,9 +413,8 @@ export function ProcurementInbox({
               </Select>
             </Field>
 
-            {/* ร้าน + ประกัน + SN/เลขประกันรายชิ้น + โหมด 3 ทาง + ของเก่า (บาร์โค้ดได้) */}
-            <IssueAssetExtras value={extras} onChange={setExtras} vendorNames={vendorNames}
-              oldQueryPrefill={dialog?.type === "issue" ? dialog.row.reporterName : ""} />
+            {/* ร้าน + ประกัน + SN/เลขประกันรายชิ้น + โหมด + ของเก่า (บาร์โค้ดได้) — ตัด "ของเก่าหาย" ออก */}
+            <IssueAssetExtras value={extras} onChange={setExtras} vendorNames={vendorNames} allowLost={false} />
 
             <Field label="หมายเหตุ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} /></Field>
           </div>
@@ -387,6 +444,15 @@ export function ProcurementInbox({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function Detail({ label, value, mono, amber, span }: { label: string; value: string; mono?: boolean; amber?: boolean; span?: boolean }) {
+  return (
+    <div className={cn(span && "col-span-2 md:col-span-3")}>
+      <span className="block text-2xs text-muted-foreground">{label}</span>
+      <span className={cn("block break-words text-foreground", mono && "font-mono text-xs", amber && "text-amber-600 dark:text-amber-400")}>{value}</span>
     </div>
   );
 }

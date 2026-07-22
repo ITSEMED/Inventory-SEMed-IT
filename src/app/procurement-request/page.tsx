@@ -50,7 +50,7 @@ export default async function ProcurementRequestPage() {
           </div>
 
           <a
-            href="/track"
+            href="/track-request"
             className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-2 text-xs font-medium text-primary backdrop-blur-sm transition-all hover:border-primary/50 hover:bg-primary/[0.12]"
           >
             <Search className="h-3.5 w-3.5" />

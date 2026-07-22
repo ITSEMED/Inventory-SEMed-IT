@@ -216,7 +216,7 @@ export function StockRowActions({
                 </div>
 
                 {/* ร้าน + ประกัน + SN/เลขประกันรายชิ้น + โหมด 3 ทาง + ของเก่า (บาร์โค้ดได้) */}
-                <IssueAssetExtras value={extras} onChange={setExtras} vendorNames={vendorNames} oldQueryPrefill={emp?.fullName ?? ""} />
+                <IssueAssetExtras value={extras} onChange={setExtras} vendorNames={vendorNames} />
 
                 <Field label="หมายเหตุ">
                   <Textarea value={note} onChange={(e) => setNote(e.target.value)} />

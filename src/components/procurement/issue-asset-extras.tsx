@@ -29,11 +29,11 @@ export const emptyIssueExtras = (mode: IssueMode = "new"): IssueExtrasValue => (
   oldAsset: null,
 });
 
-const MODES: { key: IssueMode; label: string }[] = [
-  { key: "new", label: "เบิกใหม่ (ไม่เคยมี)" },
-  { key: "broken", label: "ทดแทน–ของเก่าเสีย" },
-  { key: "lost", label: "ทดแทน–ของเก่าหาย" },
-];
+const MODE_LABEL: Record<IssueMode, string> = {
+  new: "เบิกใหม่ (ไม่เคยมี)",
+  broken: "ทดแทน–ของเก่าเสีย",
+  lost: "ทดแทน–ของเก่าหาย",
+};
 
 /**
  * ฟิลด์ร่วมของการเบิก→สร้าง Asset: ร้านค้า + วันหมดประกัน (ระดับใบเบิก),
@@ -42,13 +42,14 @@ const MODES: { key: IssueMode; label: string }[] = [
  * เป็น controlled component เดียว (value/onChange) ให้ 2 dialog ใช้ร่วมกัน
  */
 export function IssueAssetExtras({
-  value, onChange, vendorNames, oldQueryPrefill = "",
+  value, onChange, vendorNames, allowLost = true,
 }: {
   value: IssueExtrasValue;
   onChange: (v: IssueExtrasValue) => void;
   vendorNames: string[];
-  oldQueryPrefill?: string;
+  allowLost?: boolean;   // false = ซ่อนตัวเลือก "ทดแทน–ของเก่าหาย" (หน้าจ่ายอุปกรณ์)
 }) {
+  const modes: IssueMode[] = allowLost ? ["new", "broken", "lost"] : ["new", "broken"];
   const snRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [focusIdx, setFocusIdx] = useState<number | null>(null);
 
@@ -124,12 +125,12 @@ export function IssueAssetExtras({
       {/* โหมด 3 ทาง */}
       <Field label="รูปแบบการเบิก">
         <div className="flex gap-1.5 rounded-lg border border-border bg-muted/20 p-1">
-          {MODES.map((m) => (
-            <button key={m.key} type="button"
-              onClick={() => set({ mode: m.key, oldAsset: null })}
+          {modes.map((m) => (
+            <button key={m} type="button"
+              onClick={() => set({ mode: m, oldAsset: null })}
               className={cn("flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
-                value.mode === m.key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/40")}>
-              {m.label}
+                value.mode === m ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/40")}>
+              {MODE_LABEL[m]}
             </button>
           ))}
         </div>
@@ -139,7 +140,7 @@ export function IssueAssetExtras({
       {value.mode !== "new" && (
         <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.06] p-3">
           <OldAssetPicker value={value.oldAsset} onChange={(a) => set({ oldAsset: a })}
-            queryPrefill={oldQueryPrefill} dispositionLabel={value.mode === "lost" ? "สูญหาย" : "ชำรุด"} />
+            dispositionLabel={value.mode === "lost" ? "สูญหาย" : "ชำรุด"} />
         </div>
       )}
     </div>
