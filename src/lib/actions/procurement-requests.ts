@@ -298,7 +298,15 @@ export async function issueFromRequest(id: number, input: {
     const asset = await prisma.asset.findUnique({ where: { assetId: r.createdAssetId }, select: { id: true } });
     await prisma.procurementRequest.update({
       where: { id },
-      data: { status: "issued", createdStockItemId: stockItemId, createdAssetId: asset?.id ?? null, oldAssetId: useOld ? oldAssetId : req.oldAssetId, closedAt: new Date() },
+      data: {
+        status: "issued",
+        createdStockItemId: stockItemId,
+        createdAssetId: asset?.id ?? null,
+        oldAssetId: useOld ? oldAssetId : req.oldAssetId,
+        closedAt: new Date(),
+        // ใช้ field นี้เก็บชื่อผู้อนุมัติจ่าย (ไม่ใช่อีเมล) ตอนจ่ายจริง — flow ขั้นอนุมัติแยกที่ควรเป็นเจ้าของ field นี้ยังไม่ถูกใช้ใน UI ปัจจุบัน
+        approvedByEmail: input.approverName ?? undefined,
+      },
     });
     const oldWord = useOld ? (disposition === "lost" ? " · ตั้งของเก่าเป็นสูญหาย" : " · ตั้งของเก่าเป็นชำรุด") : "";
     await auditReq(id, "update", `เบิกจ่าย → สร้างอุปกรณ์ ${r.createdAssetId}${oldWord}`, op.email);

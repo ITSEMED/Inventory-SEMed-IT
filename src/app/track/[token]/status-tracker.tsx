@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RepairRequest, RepairTicket, Department } from "@prisma/client";
-import { CheckCircle2, Circle, Clock, Wrench, PackageCheck, Star, RefreshCw, Loader2 } from "lucide-react";
+import { CheckCircle2, Circle, Clock, Wrench, PackageCheck, Star, Loader2 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
+import { RefreshButton } from "@/components/ui/refresh-button";
 
 type RequestWithRelations = RepairRequest & {
   department: Department | null;
@@ -68,17 +69,9 @@ function buildSteps(request: RequestWithRelations, assignedToName: string | null
 }
 
 export function StatusTracker({ request, assignedToName }: { request: RequestWithRelations; assignedToName: string | null }) {
-  const router = useRouter();
-  const [refreshing, setRefreshing] = useState(false);
   const steps = buildSteps(request, assignedToName);
   const completed = steps[3].reached;
   const reporter = [request.reporterName, request.reporterSurname].filter(Boolean).join(" ");
-
-  function handleRefresh() {
-    setRefreshing(true);
-    router.refresh();
-    setTimeout(() => setRefreshing(false), 600);
-  }
 
   return (
     <div className="space-y-6">
@@ -86,15 +79,7 @@ export function StatusTracker({ request, assignedToName }: { request: RequestWit
       <div className="space-y-2 rounded-xl border border-border bg-background/60 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-xs font-semibold text-primary">{request.requestNo}</span>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="flex items-center gap-1.5 rounded-lg border border-border bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-all hover:bg-muted/40 disabled:opacity-50"
-          >
-            <RefreshCw className={cn("h-3 w-3", refreshing && "animate-spin")} />
-            รีเฟรชสถานะ
-          </button>
+          <RefreshButton />
         </div>
         {/* ผู้แจ้ง */}
         <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
