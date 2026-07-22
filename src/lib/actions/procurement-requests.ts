@@ -135,6 +135,23 @@ export async function approveRequest(id: number, note?: string | null): Promise<
   }
 }
 
+// ── ตั้งสถานะระหว่างทาง (IT) — รอดำเนินการ / กำลังตรวจของชำรุด / รอสั่งของ ────────
+export async function setProcStatus(id: number, status: "requested" | "verified" | "ordered"): Promise<ActionResult> {
+  try {
+    const op = await requireCap("procurement:write");
+    const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!req) return { success: false, error: "ไม่พบคำขอ" };
+    if (["issued", "rejected", "cancelled"].includes(req.status)) return { success: false, error: "คำขอนี้ปิดแล้ว" };
+    await prisma.procurementRequest.update({ where: { id }, data: { status } });
+    const th: Record<string, string> = { requested: "รอดำเนินการ", verified: "กำลังตรวจสอบอุปกรณ์ชำรุด", ordered: "รอสั่งของ/รอของเข้า" };
+    await auditReq(id, "update", `อัปเดตสถานะ → ${th[status]}`, op.email);
+    revalidate();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 // ── ตีกลับ ────────────────────────────────────────────────────────────────────
 export async function rejectRequest(id: number, reason: string): Promise<ActionResult> {
   try {

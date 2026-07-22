@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect, useTransition, Fragment } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Plus, ThumbsDown, ArrowUpFromLine, Trash2, Ban, ExternalLink, ChevronRight } from "lucide-react";
+import { Plus, ThumbsDown, Trash2, Ban, ExternalLink, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -17,9 +17,9 @@ import { StockItemPicker, type PickItem, type PickValue } from "@/components/pro
 import { IssueAssetExtras, emptyIssueExtras, buildIssuePayload, type IssueExtrasValue, type IssueMode } from "@/components/procurement/issue-asset-extras";
 import { OldAssetPicker, type OldAssetHit } from "@/components/procurement/old-asset-picker";
 import { searchEmployees } from "@/lib/actions/lookups";
-import { PROC_STATUS_TH, PROC_CLOSED, IT_APPROVERS } from "@/lib/procurement";
+import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, IT_APPROVERS } from "@/lib/procurement";
 import {
-  createProcurementRequest, rejectRequest,
+  createProcurementRequest, rejectRequest, setProcStatus,
   issueFromRequest, cancelRequest, deleteRequest,
 } from "@/lib/actions/procurement-requests";
 
@@ -90,7 +90,7 @@ const STATUS_CLASS: Record<ProcurementStatus, string> = {
 type DialogState =
   | null
   | { type: "create" }
-  | { type: "reject" | "issue"; row: ProcRow };
+  | { type: "ticket"; row: ProcRow };
 
 export function ProcurementInbox({
   requests, departments, sites, stockItems, stockPick, vendorNames = [],
@@ -103,14 +103,14 @@ export function ProcurementInbox({
   vendorNames?: string[];
 }) {
   const [dialog, setDialog] = useState<DialogState>(null);
-  const [expandedId, setExpandedId] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
 
-  // --- shared form fields ---
+  // --- ticket/issue form fields ---
   const [note, setNote] = useState("");
   const [emp, setEmp] = useState<Emp | null>(null);
-  const [deptId, setDeptId] = useState("");
   const [siteId, setSiteId] = useState("");
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejecting, setRejecting] = useState(false);
   // issue: เลือกรายการคลังที่จะจ่าย + จำนวนรับเข้าก่อน (ถ้าหมด) + ผู้อนุมัติ (IT)
   const [issueStockId, setIssueStockId] = useState("");
   const [receiveQty, setReceiveQty] = useState("");
@@ -129,7 +129,7 @@ export function ProcurementInbox({
   const [extras, setExtras] = useState<IssueExtrasValue>(emptyIssueExtras());
 
   function reset() {
-    setNote(""); setEmp(null); setDeptId(""); setSiteId("");
+    setNote(""); setEmp(null); setSiteId(""); setRejectReason(""); setRejecting(false);
     setIssueStockId(""); setReceiveQty(""); setApprover("");
     setCEmp(null); setCDept(""); setCItem({ stockItemId: null, itemDescription: "" }); setCKind("new"); setCNeededBy(""); setCQty("1"); setCReason(""); setCPriority("medium"); setCOldAsset(null);
     setExtras(emptyIssueExtras());
@@ -137,11 +137,8 @@ export function ProcurementInbox({
 
   function open(state: DialogState) {
     reset();
-    if (state && state.type !== "create") {
-      setDeptId(state.row.departmentId ? String(state.row.departmentId) : "");
-    }
-    // issue: prefill โหมด (เฉพาะเสีย/ใหม่ — ตัด lost) + รายการคลังที่ผู้ขอเลือกไว้
-    if (state && state.type === "issue") {
+    // ticket: prefill โหมด (เฉพาะเสีย/ใหม่ — ตัด lost) + รายการคลังที่ผู้ขอเลือกไว้
+    if (state && state.type === "ticket") {
       const mode: IssueMode = state.row.requestKind === "replace_broken" ? "broken" : "new";
       setExtras(emptyIssueExtras(mode));
       setIssueStockId(state.row.stockItemId ? String(state.row.stockItemId) : "");
@@ -151,7 +148,7 @@ export function ProcurementInbox({
 
   // legacy: คำขอที่ไม่มี requesterEmployeeId → ลอง resolve ชื่อผู้ขอเป็นพนักงานให้ IT (prefill ผู้เบิก)
   useEffect(() => {
-    if (dialog?.type !== "issue" || dialog.row.requesterEmployeeId || !dialog.row.reporterName) return;
+    if (dialog?.type !== "ticket" || dialog.row.requesterEmployeeId || !dialog.row.reporterName) return;
     let active = true;
     searchEmployees(dialog.row.reporterName).then((rs) => {
       if (!active) return;
@@ -175,6 +172,8 @@ export function ProcurementInbox({
 
   const issueStockSel = stockItems.find((s) => String(s.id) === issueStockId);
   const issueOutOfStock = !!issueStockSel && issueStockSel.onHand <= 0;
+  const trow = dialog?.type === "ticket" ? dialog.row : null;
+  const trowClosed = trow ? PROC_CLOSED.includes(trow.status) : false;
 
   return (
     <div className="space-y-4">
@@ -192,33 +191,24 @@ export function ProcurementInbox({
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[900px] text-sm">
+        <table className="w-full min-w-[820px] text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/30 text-left text-xs text-muted-foreground">
-              <th className="w-8 px-2 py-2.5" />
               <th className="px-3 py-2.5 font-medium">เลขที่ / สถานะ</th>
               <th className="px-3 py-2.5 font-medium">ผู้ขอ / แผนก</th>
               <th className="px-3 py-2.5 font-medium">อุปกรณ์</th>
               <th className="px-3 py-2.5 font-medium">ยื่นเมื่อ / ต้องการ</th>
               <th className="px-3 py-2.5 font-medium">เร่งด่วน</th>
-              <th className="px-3 py-2.5 text-right font-medium">การดำเนินการ</th>
+              <th className="w-8 px-2 py-2.5" />
             </tr>
           </thead>
           <tbody>
             {requests.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-10 text-center text-muted-foreground">ยังไม่มีคำขอ</td></tr>
+              <tr><td colSpan={6} className="px-3 py-10 text-center text-muted-foreground">ยังไม่มีคำขอ</td></tr>
             )}
-            {requests.map((r) => {
-              const open2 = expandedId === r.id;
-              return (
-              <Fragment key={r.id}>
-              <tr className={cn("border-b border-border align-top hover:bg-foreground/[0.02]", open2 && "bg-foreground/[0.03]")}>
-                <td className="px-2 py-3">
-                  <button type="button" aria-label={open2 ? "ย่อ" : "ดูรายละเอียด"} onClick={() => setExpandedId(open2 ? null : r.id)}
-                    className="rounded p-1 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground">
-                    <ChevronRight className={cn("h-4 w-4 transition-transform", open2 && "rotate-90")} />
-                  </button>
-                </td>
+            {requests.map((r) => (
+              <tr key={r.id} onClick={() => open({ type: "ticket", row: r })}
+                className="cursor-pointer border-b border-border align-top transition-colors last:border-0 hover:bg-foreground/[0.03]">
                 <td className="px-3 py-3">
                   <div className="font-mono text-xs font-semibold text-foreground">{r.requestNo}</div>
                   <span className={cn("mt-1 inline-block rounded-md px-1.5 py-0.5 text-2xs font-medium", STATUS_CLASS[r.status])}>{PROC_STATUS_TH[r.status]}</span>
@@ -240,51 +230,9 @@ export function ProcurementInbox({
                 <td className="px-3 py-3">
                   <span className={cn("inline-block rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[r.priority])}>{PRIORITY_TH[r.priority]}</span>
                 </td>
-                <td className="px-3 py-3">
-                  <div className="flex flex-wrap items-center justify-end gap-1.5">
-                    {!PROC_CLOSED.includes(r.status) && (
-                      <>
-                        <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => open({ type: "issue", row: r })}><ArrowUpFromLine className="h-3.5 w-3.5" /> จ่ายอุปกรณ์</Button>
-                        <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => open({ type: "reject", row: r })}><ThumbsDown className="h-3.5 w-3.5" /> ตีกลับ</Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" title="ยกเลิกคำขอ" aria-label="ยกเลิกคำขอ"
-                          onClick={() => run(() => cancelRequest(r.id), "ยกเลิกคำขอแล้ว")}><Ban className="h-3.5 w-3.5" /></Button>
-                      </>
-                    )}
-                    {PROC_CLOSED.includes(r.status) && (
-                      <Button variant="ghost" size="icon" className="h-8 w-8" title="ลบ (ย้ายไปถังขยะ)" aria-label="ลบคำขอ"
-                        onClick={() => run(() => deleteRequest(r.id), "ลบคำขอแล้ว")}><Trash2 className="h-3.5 w-3.5" /></Button>
-                    )}
-                  </div>
-                </td>
+                <td className="px-2 py-3 text-muted-foreground"><ChevronRight className="h-4 w-4" /></td>
               </tr>
-              {open2 && (
-                <tr className="border-b border-border bg-muted/20">
-                  <td />
-                  <td colSpan={6} className="px-3 py-3">
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs md:grid-cols-3">
-                      <Detail label="ประเภทการขอ" value={KIND_TH[r.requestKind as ItemKind] ?? r.requestKind} />
-                      <Detail label="รหัสติดตาม" value={r.trackToken ?? "—"} mono />
-                      <Detail label="ที่มา" value={r.source === "public" ? "ฟอร์มออนไลน์ (พนักงาน)" : "IT คีย์เอง"} />
-                      <Detail label="เหตุผล/รายละเอียด" value={r.reason ?? "—"} span />
-                      {r.oldAssetLabel && <Detail label="อุปกรณ์เดิมที่ทดแทน" value={r.oldAssetLabel} amber />}
-                      {r.resolutionNote && <Detail label="หมายเหตุปิดเรื่อง" value={r.resolutionNote} span />}
-                      {/* ข้อมูลตอนจ่าย */}
-                      {r.issuedAssetTag && <>
-                        <Detail label="Asset ที่จ่าย" value={r.issuedAssetTag} mono />
-                        <Detail label="SN" value={r.issuedAssetSN ?? "—"} mono />
-                        <Detail label="ร้านที่ซื้อ" value={r.issuedAssetVendor ?? "—"} />
-                        <Detail label="วันหมดประกัน" value={fmtDate(r.issuedAssetWarranty)} />
-                        {r.issuedAssetWarrantyAdvice && <Detail label="เลขประกัน" value={r.issuedAssetWarrantyAdvice} />}
-                        <Detail label="วันที่จ่าย" value={fmtDate(r.closedAt)} />
-                      </>}
-                      {r.approvedByEmail && <Detail label="ผู้อนุมัติ (บันทึก)" value={r.approvedByEmail} />}
-                    </div>
-                  </td>
-                </tr>
-              )}
-              </Fragment>
-              );
-            })}
+            ))}
           </tbody>
         </table>
       </div>
@@ -356,92 +304,142 @@ export function ProcurementInbox({
         </DialogContent>
       </Dialog>
 
-      {/* ── ตีกลับ ── */}
-      <Dialog open={dialog?.type === "reject"} onOpenChange={(o) => !o && setDialog(null)}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>ตีกลับคำขอ</DialogTitle></DialogHeader>
-          <Field label="เหตุผลที่ตีกลับ *"><Textarea value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setDialog(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending} disabled={!note.trim()}
-              onClick={() => dialog?.type === "reject" && run(() => rejectRequest(dialog.row.id, note), "ตีกลับคำขอแล้ว")}>
-              ยืนยันตีกลับ
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* ── ใบคำขอ (ticket) — รายละเอียด + สถานะ + จ่าย + ตีกลับ ── */}
+      <Dialog open={dialog?.type === "ticket"} onOpenChange={(o) => !o && setDialog(null)}>
+        <DialogContent className="sm:max-w-2xl">
+          {trow && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-base">{trow.requestNo}</span>
+                  <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", STATUS_CLASS[trow.status])}>{PROC_STATUS_TH[trow.status]}</span>
+                  <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[trow.priority])}>{PRIORITY_TH[trow.priority]}</span>
+                </DialogTitle>
+                <DialogDescription>{trow.itemDescription} × {trow.quantity} · ผู้ขอ: {trow.reporterName}</DialogDescription>
+              </DialogHeader>
 
-      {/* ── จ่ายอุปกรณ์ → สร้าง Asset ── */}
-      <Dialog open={dialog?.type === "issue"} onOpenChange={(o) => !o && setDialog(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>จ่ายอุปกรณ์ + สร้าง Asset</DialogTitle>
-            <DialogDescription>{dialog?.type === "issue" ? `${dialog.row.itemDescription} — ผู้ขอ: ${dialog.row.reporterName}` : ""}</DialogDescription>
-          </DialogHeader>
-          <div className="grid max-h-[70vh] gap-3 overflow-y-auto pr-1">
-            <Field label="รายการคลังที่จะจ่าย *">
-              <Select value={issueStockId} onChange={(e) => setIssueStockId(e.target.value)}>
-                <option value="">— เลือกรายการคลัง —</option>
-                {stockItems.map((s) => <option key={s.id} value={s.id}>{s.name} (คงเหลือ {s.onHand} {s.unit})</option>)}
-              </Select>
-              {issueOutOfStock && (
-                <div className="mt-2 space-y-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[0.08] px-3 py-2">
-                  <p className="text-2xs text-amber-700 dark:text-amber-300">ของหมด — ระบุจำนวนที่รับเข้าก่อนจ่าย</p>
-                  <Input type="number" min={1} value={receiveQty} onChange={(e) => setReceiveQty(e.target.value)} placeholder="จำนวนรับเข้า" />
+              <div className="grid max-h-[68vh] gap-4 overflow-y-auto pr-1">
+                {/* รายละเอียดคำขอ */}
+                <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-lg border border-border bg-muted/20 p-3 text-xs md:grid-cols-3">
+                  <Detail label="ผู้ขอ / แผนก" value={`${trow.reporterName}${trow.departmentName ? ` · ${trow.departmentName}` : ""}`} />
+                  <Detail label="ประเภทการขอ" value={KIND_TH[trow.requestKind as ItemKind] ?? trow.requestKind} />
+                  <Detail label="ต้องการภายใน" value={fmtDate(trow.neededByDate)} />
+                  <Detail label="ยื่นเมื่อ" value={fmtDate(trow.createdAt)} />
+                  <Detail label="ที่มา" value={trow.source === "public" ? "ฟอร์มออนไลน์ (พนักงาน)" : "IT คีย์เอง"} />
+                  <Detail label="รหัสติดตาม" value={trow.trackToken ?? "—"} mono />
+                  {trow.reason && <Detail label="เหตุผล/รายละเอียด" value={trow.reason} span />}
+                  {trow.oldAssetLabel && <Detail label="อุปกรณ์เดิมที่ทดแทน" value={trow.oldAssetLabel} amber />}
                 </div>
-              )}
-            </Field>
-            <div className="grid grid-cols-2 gap-3">
-              {dialog?.type === "issue" && dialog.row.requesterEmployeeId ? (
-                <Field label="ผู้เบิก (= ผู้ขอ)">
-                  <div className="flex h-9 items-center truncate rounded-xl border border-border bg-muted/30 px-3 text-sm text-foreground" title={dialog.row.reporterName}>{dialog.row.reporterName}</div>
-                </Field>
-              ) : (
-                <Field label="ผู้เบิก (= ผู้ขอ) *"><EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} /></Field>
-              )}
-              <Field label="อาคาร/สาขา">
-                <Select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-                  <option value="">— ไม่ระบุ —</option>
-                  {sites.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
-                </Select>
-              </Field>
-            </div>
-            <Field label="ผู้อนุมัติจ่าย (IT) *">
-              <Select value={approver} onChange={(e) => setApprover(e.target.value)}>
-                <option value="">— เลือกผู้อนุมัติ (เจ้าหน้าที่ IT) —</option>
-                {IT_APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
-              </Select>
-            </Field>
 
-            {/* ร้าน + ประกัน + SN/เลขประกันรายชิ้น + โหมด + ของเก่า (บาร์โค้ดได้) — ตัด "ของเก่าหาย" ออก */}
-            <IssueAssetExtras value={extras} onChange={setExtras} vendorNames={vendorNames} allowLost={false} />
+                {trowClosed ? (
+                  trow.issuedAssetTag ? (
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] p-3 text-xs md:grid-cols-3">
+                      <Detail label="Asset ที่จ่าย" value={trow.issuedAssetTag} mono />
+                      <Detail label="SN" value={trow.issuedAssetSN ?? "—"} mono />
+                      <Detail label="ร้านที่ซื้อ" value={trow.issuedAssetVendor ?? "—"} />
+                      <Detail label="วันหมดประกัน" value={fmtDate(trow.issuedAssetWarranty)} />
+                      {trow.issuedAssetWarrantyAdvice && <Detail label="เลขประกัน" value={trow.issuedAssetWarrantyAdvice} />}
+                      <Detail label="ผู้อนุมัติ" value={trow.approvedByEmail ?? "—"} />
+                      <Detail label="วันที่จ่าย" value={fmtDate(trow.closedAt)} />
+                    </div>
+                  ) : trow.resolutionNote ? (
+                    <div className="rounded-lg border border-destructive/25 bg-destructive/[0.06] p-3 text-xs text-destructive">ปิดเรื่อง: {trow.resolutionNote}</div>
+                  ) : null
+                ) : (
+                  <>
+                    <Field label="อัปเดตสถานะ (ระหว่างดำเนินการ)">
+                      <Select value={["requested", "verified", "ordered"].includes(trow.status) ? trow.status : "requested"}
+                        onChange={(e) => run(() => setProcStatus(trow.id, e.target.value as "requested" | "verified" | "ordered"), "อัปเดตสถานะแล้ว")}>
+                        {PROC_INTERIM.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                      </Select>
+                    </Field>
 
-            <Field label="หมายเหตุ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setDialog(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending}
-              disabled={dialog?.type !== "issue" || !issueStockId || !approver || (!dialog.row.requesterEmployeeId && !emp?.id) || (extras.mode !== "new" && !extras.oldAsset) || (issueOutOfStock && !(Number(receiveQty) > 0))}
-              onClick={() => dialog?.type === "issue" && run(() => {
-                const empId = dialog.row.requesterEmployeeId ?? emp?.id ?? null;
-                if (!empId) return Promise.resolve({ success: false, error: "ต้องระบุผู้เบิก (ผู้ขอ)" });
-                const p = buildIssuePayload(extras);
-                return issueFromRequest(dialog.row.id, {
-                  employeeId: empId,
-                  stockItemId: Number(issueStockId),
-                  receiveQty: issueOutOfStock && Number(receiveQty) > 0 ? Number(receiveQty) : null,
-                  departmentId: dialog.row.departmentId,
-                  siteId: siteId ? Number(siteId) : null,
-                  approverName: approver || null,
-                  note: note || null,
-                  vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
-                  oldAssetId: p.oldAssetId,
-                  oldDisposition: p.oldDisposition,
-                });
-              }, "จ่ายอุปกรณ์ + สร้าง Asset เรียบร้อย")}>
-              ยืนยันจ่าย + สร้าง Asset
-            </Button>
-          </DialogFooter>
+                    {/* จ่ายอุปกรณ์ + สร้าง Asset */}
+                    <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/[0.04] p-3">
+                      <p className="text-xs font-semibold text-primary">จ่ายอุปกรณ์ + สร้าง Asset</p>
+                      <Field label="รายการคลังที่จะจ่าย *">
+                        <Select value={issueStockId} onChange={(e) => setIssueStockId(e.target.value)}>
+                          <option value="">— เลือกรายการคลัง —</option>
+                          {stockItems.map((s) => <option key={s.id} value={s.id}>{s.name} (คงเหลือ {s.onHand} {s.unit})</option>)}
+                        </Select>
+                        {issueOutOfStock && (
+                          <div className="mt-2 space-y-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[0.08] px-3 py-2">
+                            <p className="text-2xs text-amber-700 dark:text-amber-300">ของหมด — ระบุจำนวนที่รับเข้าก่อนจ่าย</p>
+                            <Input type="number" min={1} value={receiveQty} onChange={(e) => setReceiveQty(e.target.value)} placeholder="จำนวนรับเข้า" />
+                          </div>
+                        )}
+                      </Field>
+                      <div className="grid grid-cols-2 gap-3">
+                        {trow.requesterEmployeeId ? (
+                          <Field label="ผู้เบิก (= ผู้ขอ)">
+                            <div className="flex h-9 items-center truncate rounded-xl border border-border bg-muted/30 px-3 text-sm text-foreground" title={trow.reporterName}>{trow.reporterName}</div>
+                          </Field>
+                        ) : (
+                          <Field label="ผู้เบิก (= ผู้ขอ) *"><EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} /></Field>
+                        )}
+                        <Field label="อาคาร/สาขา">
+                          <Select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+                            <option value="">— ไม่ระบุ —</option>
+                            {sites.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
+                          </Select>
+                        </Field>
+                      </div>
+                      <Field label="ผู้อนุมัติจ่าย (IT) *">
+                        <Select value={approver} onChange={(e) => setApprover(e.target.value)}>
+                          <option value="">— เลือกผู้อนุมัติ (เจ้าหน้าที่ IT) —</option>
+                          {IT_APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
+                        </Select>
+                      </Field>
+                      <IssueAssetExtras value={extras} onChange={setExtras} vendorNames={vendorNames} allowLost={false} />
+                      <Field label="หมายเหตุ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+                      <Button variant="primary" className="w-full" loading={pending}
+                        disabled={!issueStockId || !approver || (!trow.requesterEmployeeId && !emp?.id) || (extras.mode !== "new" && !extras.oldAsset) || (issueOutOfStock && !(Number(receiveQty) > 0))}
+                        onClick={() => run(() => {
+                          const empId = trow.requesterEmployeeId ?? emp?.id ?? null;
+                          if (!empId) return Promise.resolve({ success: false, error: "ต้องระบุผู้เบิก (ผู้ขอ)" });
+                          const p = buildIssuePayload(extras);
+                          return issueFromRequest(trow.id, {
+                            employeeId: empId,
+                            stockItemId: Number(issueStockId),
+                            receiveQty: issueOutOfStock && Number(receiveQty) > 0 ? Number(receiveQty) : null,
+                            departmentId: trow.departmentId,
+                            siteId: siteId ? Number(siteId) : null,
+                            approverName: approver || null,
+                            note: note || null,
+                            vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
+                            oldAssetId: p.oldAssetId,
+                            oldDisposition: p.oldDisposition,
+                          });
+                        }, "จ่ายอุปกรณ์ + สร้าง Asset เรียบร้อย")}>
+                        ยืนยันจ่าย + สร้าง Asset
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <DialogFooter className="flex-wrap gap-2">
+                {!trowClosed && !rejecting && (
+                  <Button variant="outline" size="sm" className="gap-1 border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => setRejecting(true)}><ThumbsDown className="h-3.5 w-3.5" /> ตีกลับ</Button>
+                )}
+                {!trowClosed && rejecting && (
+                  <div className="flex flex-1 items-center gap-2">
+                    <Input value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder="เหตุผลที่ตีกลับ" className="flex-1" />
+                    <Button variant="primary" size="sm" loading={pending} disabled={!rejectReason.trim()}
+                      onClick={() => run(() => rejectRequest(trow.id, rejectReason), "ตีกลับคำขอแล้ว")}>ยืนยันตีกลับ</Button>
+                    <Button variant="ghost" size="sm" onClick={() => { setRejecting(false); setRejectReason(""); }}>ยกเลิก</Button>
+                  </div>
+                )}
+                {!trowClosed && !rejecting && (
+                  <Button variant="ghost" size="sm" className="gap-1" onClick={() => run(() => cancelRequest(trow.id), "ยกเลิกคำขอแล้ว")}><Ban className="h-3.5 w-3.5" /> ยกเลิกคำขอ</Button>
+                )}
+                {trowClosed && (
+                  <Button variant="ghost" size="sm" className="gap-1 text-destructive" onClick={() => run(() => deleteRequest(trow.id), "ลบคำขอแล้ว")}><Trash2 className="h-3.5 w-3.5" /> ลบ</Button>
+                )}
+                {!rejecting && <Button variant="ghost" size="sm" onClick={() => setDialog(null)}>ปิด</Button>}
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>

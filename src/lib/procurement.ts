@@ -1,20 +1,33 @@
 // โมดูลบริสุทธิ์ (ไม่ใช่ server action) — ใช้ร่วมกันระหว่าง UI และ actions
 import type { ProcurementStatus } from "@prisma/client";
 
-// flow เบิก 2 ขั้น: รอจ่าย → จ่ายแล้ว (verified/approved/ordered/received = สถานะเก่าของ flow จัดซื้อ ซ่อนจาก UI หลัก)
+// flow เบิก: รอดำเนินการ → (ตรวจของชำรุด) → (รอสั่งของ) → จ่ายแล้ว
+// reuse enum เดิม: verified = "กำลังตรวจสอบของชำรุด", ordered = "รอสั่งของ" (ไม่ทำ migration)
 export const PROC_STATUS_TH: Record<ProcurementStatus, string> = {
-  requested: "รอจ่าย",
-  verified: "ตรวจแล้ว",
-  approved: "อนุมัติ",
-  ordered: "สั่งซื้อ (มี PO)",
-  received: "รับเข้าคลัง",
+  requested: "รอดำเนินการ",
+  verified: "กำลังตรวจสอบอุปกรณ์ชำรุด",
+  ordered: "รอสั่งของ / รอของเข้า",
+  approved: "อนุมัติแล้ว",
+  received: "ของเข้าแล้ว",
   issued: "จ่ายแล้ว",
   rejected: "ตีกลับ",
   cancelled: "ยกเลิก",
 };
 
-/** ลำดับสถานะปกติของ flow (ไม่รวม rejected/cancelled) */
-export const PROC_FLOW: ProcurementStatus[] = ["requested", "verified", "approved", "ordered", "received", "issued"];
+/** สถานะที่ IT ตั้งเองได้ระหว่างทาง (dropdown ในใบ) — เรียงตามลำดับ flow */
+export const PROC_INTERIM: { key: "requested" | "verified" | "ordered"; label: string }[] = [
+  { key: "requested", label: "รอดำเนินการ" },
+  { key: "verified", label: "กำลังตรวจสอบอุปกรณ์ชำรุด" },
+  { key: "ordered", label: "รอสั่งของ / รอของเข้า" },
+];
+
+/** ลำดับขั้นแสดงบน stepper หน้าติดตาม (รวม issued เป็นปลายทาง) */
+export const PROC_STEPS: { key: ProcurementStatus; label: string }[] = [
+  { key: "requested", label: "ส่งคำขอแล้ว" },
+  { key: "verified", label: "ตรวจของชำรุด" },
+  { key: "ordered", label: "รอสั่งของ" },
+  { key: "issued", label: "จ่ายอุปกรณ์แล้ว" },
+];
 
 /** สถานะที่ปิดงานแล้ว (ไม่ต้องดำเนินการต่อ) */
 export const PROC_CLOSED: ProcurementStatus[] = ["issued", "rejected", "cancelled"];

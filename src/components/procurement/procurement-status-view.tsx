@@ -1,6 +1,11 @@
-import { CheckCircle2, Clock, PackageCheck, XCircle, Ban } from "lucide-react";
-import { PROC_STATUS_TH } from "@/lib/procurement";
+import { Check, Clock, PackageCheck, XCircle, Ban } from "lucide-react";
+import { PROC_STATUS_TH, PROC_STEPS } from "@/lib/procurement";
 import type { ProcurementStatus } from "@prisma/client";
+
+// ลำดับสถานะ → index บน stepper (approved/received ยุบเข้า ordered)
+const STEP_INDEX: Record<ProcurementStatus, number> = {
+  requested: 0, verified: 1, approved: 2, ordered: 2, received: 2, issued: 3, rejected: 0, cancelled: 0,
+};
 
 type ProcReq = {
   requestNo: string;
@@ -44,12 +49,21 @@ export function ProcurementStatusView({ req }: { req: ProcReq }) {
         {negative && req.resolutionNote && <Row label="เหตุผล" value={req.resolutionNote} />}
       </div>
 
-      {/* stepper 2 ขั้น */}
+      {/* stepper 4 ขั้น */}
       {!negative ? (
-        <div className="flex items-center gap-2">
-          <Step done label="ส่งคำขอแล้ว" icon={<CheckCircle2 className="h-4 w-4" />} />
-          <div className={`h-0.5 flex-1 ${issued ? "bg-emerald-500/50" : "bg-border"}`} />
-          <Step done={issued} label={issued ? "จ่ายอุปกรณ์แล้ว" : "รอ IT ตรวจ + จ่าย"} icon={issued ? <PackageCheck className="h-4 w-4" /> : <Clock className="h-4 w-4" />} />
+        <div className="flex items-center">
+          {PROC_STEPS.map((s, i) => {
+            const cur = STEP_INDEX[req.status];
+            const done = i < cur;
+            const active = i === cur;
+            return (
+              <div key={s.key} className="flex flex-1 items-center last:flex-none">
+                <Step state={done ? "done" : active ? "active" : "todo"} label={s.label}
+                  icon={i === PROC_STEPS.length - 1 ? <PackageCheck className="h-4 w-4" /> : done ? <Check className="h-4 w-4" /> : <Clock className="h-4 w-4" />} />
+                {i < PROC_STEPS.length - 1 && <div className={`mx-1 h-0.5 flex-1 ${i < cur ? "bg-emerald-500/50" : "bg-border"}`} />}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/[0.06] px-4 py-3 text-sm text-destructive">
@@ -69,11 +83,14 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Step({ done, label, icon }: { done?: boolean; label: string; icon: React.ReactNode }) {
+function Step({ state, label, icon }: { state: "done" | "active" | "todo"; label: string; icon: React.ReactNode }) {
+  const cls = state === "done" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
+    : state === "active" ? "border-amber-500/50 bg-amber-500/15 text-amber-500 ring-2 ring-amber-500/20"
+    : "border-border bg-muted/30 text-muted-foreground/50";
   return (
-    <div className="flex flex-col items-center gap-1 text-center">
-      <span className={`flex h-9 w-9 items-center justify-center rounded-full border ${done ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500" : "border-amber-500/40 bg-amber-500/10 text-amber-500"}`}>{icon}</span>
-      <span className="max-w-[90px] text-2xs text-muted-foreground">{label}</span>
+    <div className="flex shrink-0 flex-col items-center gap-1 text-center">
+      <span className={`flex h-9 w-9 items-center justify-center rounded-full border ${cls}`}>{icon}</span>
+      <span className={`max-w-[74px] text-2xs ${state === "todo" ? "text-muted-foreground/50" : "text-muted-foreground"}`}>{label}</span>
     </div>
   );
 }
