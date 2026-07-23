@@ -13,13 +13,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { closeRepair, cancelRepair } from "@/lib/actions/repairs";
 import { uploadRepairAttachment } from "@/lib/actions/media";
+import { addBatteryReplacement } from "@/lib/actions/ups-battery";
+import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
 
 function todayISO() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function RepairActions({ id, cost, receiverNames = [], isComponentTicket = false, assetId }: { id: number; cost: number | null; receiverNames?: string[]; /** true = ใบซ่อมเฉพาะชิ้นส่วน ต้องรับคืนที่หน้ารายละเอียดเครื่อง */ isComponentTicket?: boolean; assetId?: string }) {
+export function RepairActions({ id, cost, receiverNames = [], isComponentTicket = false, assetId, assetDbId, categoryCode }: { id: number; cost: number | null; receiverNames?: string[]; /** true = ใบซ่อมเฉพาะชิ้นส่วน ต้องรับคืนที่หน้ารายละเอียดเครื่อง */ isComponentTicket?: boolean; assetId?: string; /** Asset.id (numeric PK) — จำเป็นสำหรับบันทึกแบต UPS หลังปิดงาน */ assetDbId?: number; /** AssetCategory.code — ใช้เช็คว่าเป็น UPS (05) เพื่อโชว์ฟอร์มแบต */ categoryCode?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -29,8 +31,10 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
   const [returnedDate, setReturnedDate] = useState(todayISO());
   const [receivedBy, setReceivedBy] = useState("");
   const [receiptName, setReceiptName] = useState("");
+  const [batteries, setBatteries] = useState<BatteryRow[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const listId = `receivers-${id}`;
+  const isUps = categoryCode === "05";
 
   // ใบซ่อมเฉพาะชิ้นส่วน — ปุ่ม "รับคืน" ธรรมดาจะไม่บันทึกว่าได้ตัวเดิม/เปลี่ยนตัวใหม่/เคลมไม่ผ่าน
   // ต้องพาไปรับคืนที่หน้ารายละเอียดเครื่อง (returnComponentFromRepair) แทน ยกเลิกยังทำได้ตามปกติ
@@ -128,6 +132,13 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
                 <span className="truncate text-xs text-muted-foreground">{receiptName || "ยังไม่ได้เลือกไฟล์"}</span>
               </div>
             </div>
+            {/* แบตเตอรี่ที่เปลี่ยน — เฉพาะ UPS (cat 05), optional */}
+            {isUps && (
+              <div className="grid gap-1.5">
+                <Label>แบตเตอรี่ที่เปลี่ยน (ถ้ามี)</Label>
+                <BatteryRows value={batteries} onChange={setBatteries} />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
@@ -143,8 +154,19 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
                   const up = await uploadRepairAttachment(id, fd, "receipt");
                   if (!up.ok) toast.error(up.error ?? "แนบไฟล์ไม่สำเร็จ");
                 }
+                // บันทึกแบตที่เปลี่ยน (ถ้ากรอกไว้ และเป็น UPS ที่รู้ Asset.id)
+                const validBatteries = batteries.filter((b) => b.serialNo.trim() || b.warrantyEnd);
+                if (isUps && assetDbId != null && validBatteries.length > 0) {
+                  const bres = await addBatteryReplacement({
+                    assetId: assetDbId,
+                    replacedDate: returnedDate || todayISO(),
+                    batteries: validBatteries,
+                  });
+                  if (!bres.success) toast.warning("ปิดงานแล้ว แต่บันทึกแบตเตอรี่ไม่สำเร็จ");
+                }
                 toast.success("รับคืนเรียบร้อย");
                 setOpen(false);
+                setBatteries([]);
                 router.refresh();
               })}>
               ยืนยันรับคืน

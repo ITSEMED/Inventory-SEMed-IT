@@ -32,8 +32,8 @@ export default async function RepairsPage() {
     include: {
       asset: {
         select: {
-          assetId: true, deviceName: true, brand: true, serialNo: true,
-          category: { select: { nameTh: true } },
+          id: true, assetId: true, deviceName: true, brand: true, serialNo: true,
+          category: { select: { code: true, nameTh: true } },
           assignedEmployee: { select: { fullName: true } },
           networkDetails: { select: { ipAddress: true } },
         },
@@ -166,7 +166,7 @@ export default async function RepairsPage() {
                 <td className="px-4 py-2.5 text-right">
                   <div className="flex items-center justify-end gap-1.5">
                     <RepairDetailDialog ticket={fullMap.get(t.id)!} />
-                    {showActions && <RepairActions id={t.id} cost={t.cost ? Number(t.cost) : null} receiverNames={receiverNames} isComponentTicket={t.assetComponentId != null} assetId={t.asset.assetId} />}
+                    {showActions && <RepairActions id={t.id} cost={t.cost ? Number(t.cost) : null} receiverNames={receiverNames} isComponentTicket={t.assetComponentId != null} assetId={t.asset.assetId} assetDbId={t.asset.id} categoryCode={t.asset.category.code} />}
                   </div>
                 </td>
               </tr>

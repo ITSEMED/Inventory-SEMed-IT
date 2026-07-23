@@ -541,7 +541,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                       </div>
                       <div className="flex items-center gap-1.5">
                         <RepairDetailDialog ticket={repairFull.get(t.id)!} />
-                        {active && <RepairActions id={t.id} cost={t.cost != null ? Number(t.cost) : null} receiverNames={receiverNames} />}
+                        {active && <RepairActions id={t.id} cost={t.cost != null ? Number(t.cost) : null} receiverNames={receiverNames} assetDbId={asset.id} categoryCode={asset.category.code} />}
                       </div>
                     </div>
                   </div>
