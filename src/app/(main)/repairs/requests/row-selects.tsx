@@ -1,0 +1,100 @@
+"use client";
+
+import { Check, ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { ACCENT, COLUMN_BY_KEY, EDITABLE_STATUSES, columnOf, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
+import { useTicketLabels } from "./ticket-labels";
+import { avatarTone, initials } from "./list-logic";
+
+const PILL = "flex h-[34px] w-full min-w-0 items-center gap-2 rounded-lg border px-2.5 text-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
+
+/** จุดสถานะเรืองแสง — currentColor มาจากคลาสสีข้อความที่ใส่คู่กัน */
+function Dot({ accent }: { accent: { dot: string; text: string } }) {
+  return <span className={cn("h-2 w-2 shrink-0 rounded-full shadow-[0_0_8px_currentColor]", accent.dot, accent.text)} />;
+}
+
+export function StatusPill({ row, disabled, onStatus }: { row: Row; disabled: boolean; onStatus: (s: EditableStatus) => void }) {
+  const { status: labels } = useTicketLabels();
+  const col = columnOf(row);
+  const accent = ACCENT[COLUMN_BY_KEY[col].accent];
+  const label = (k: string) => labels[k] ?? COLUMN_BY_KEY[k as ColumnKey]?.label ?? k;
+
+  // แปลงเป็นใบซ่อมแล้ว → แก้จากที่นี่ไม่ได้ (กติกาเดียวกับ Select ในการ์ด)
+  if (row.status === "converted") {
+    return (
+      <span title="แปลงเป็นใบซ่อมแล้ว — เปลี่ยนสถานะจากหน้ารายละเอียด"
+        className={cn(PILL, accent.tint, "cursor-default text-foreground/80")}>
+        <Dot accent={accent} />
+        <span className="truncate">{label(col)}</span>
+      </span>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" disabled={disabled} aria-label={`สถานะคำร้อง ${row.requestNo}`}
+          className={cn(PILL, accent.tint, "text-foreground")}>
+          <Dot accent={accent} />
+          <span className="truncate">{label(row.status)}</span>
+          <ChevronDown className="ml-auto h-3 w-3 shrink-0 text-muted-foreground" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {EDITABLE_STATUSES.map((k) => {
+          const a = ACCENT[COLUMN_BY_KEY[k].accent];
+          return (
+            <DropdownMenuItem key={k} onSelect={() => onStatus(k)}>
+              <Dot accent={a} />
+              {label(k)}
+              {row.status === k && <Check className="ml-auto h-3.5 w-3.5 text-primary" />}
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function Avatar({ name, email }: { name: string | null; email: string | null }) {
+  return (
+    <span className={cn("flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
+      avatarTone(email), !name && "border border-dashed border-muted-foreground/40")}>
+      {initials(name)}
+    </span>
+  );
+}
+
+export function AssigneePill({ row, staff, nameOf, disabled, onAssign }: { row: Row; staff: Staff[]; nameOf: (email: string | null) => string | null; disabled: boolean; onAssign: (email: string | null) => void }) {
+  const current = nameOf(row.assignedToEmail);
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" disabled={disabled || row.status === "closed"} aria-label={`ผู้รับผิดชอบคำร้อง ${row.requestNo}`}
+          className={cn(PILL, "border-border bg-card/50 hover:border-primary/35")}>
+          <Avatar name={current} email={row.assignedToEmail} />
+          <span className={cn("truncate", current ? "text-foreground" : "text-muted-foreground")}>{current ?? "มอบหมาย"}</span>
+          <ChevronDown className="ml-auto h-3 w-3 shrink-0 text-muted-foreground" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-72 overflow-y-auto">
+        <DropdownMenuItem onSelect={() => onAssign(null)}>
+          <Avatar name={null} email={null} />
+          ยังไม่มอบหมาย
+          {!row.assignedToEmail && <Check className="ml-auto h-3.5 w-3.5 text-primary" />}
+        </DropdownMenuItem>
+        {staff.map((s) =>
+          s.email ? (
+            <DropdownMenuItem key={s.email} onSelect={() => onAssign(s.email)}>
+              <Avatar name={s.fullName ?? s.email} email={s.email} />
+              <span className="truncate">{s.fullName ?? s.email}</span>
+              {row.assignedToEmail === s.email && <Check className="ml-auto h-3.5 w-3.5 text-primary" />}
+            </DropdownMenuItem>
+          ) : null
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
