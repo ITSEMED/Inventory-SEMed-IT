@@ -55,6 +55,8 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
         { key: "status", cfgKey: "status" },
       ];
       for (const c of checks) {
+        if (c.key === "screenSize" && !["02", "08"].includes(categoryCode)) continue;
+        if (c.key === "deskPhone" && categoryCode !== "06") continue;
         const conf = fieldConfig[c.cfgKey];
         if (conf?.required && conf?.visible) {
           const v = f[c.key];

@@ -131,6 +131,8 @@ export function AssetEditDialog({ init }: { init: Init }) {
         { key: "status", cfgKey: "status" },
       ];
       for (const c of checks) {
+        if (c.key === "screenSize" && !["02", "08"].includes(init.categoryCode)) continue;
+        if (c.key === "deskPhone" && init.categoryCode !== "06") continue;
         const conf = fieldConfig[c.cfgKey];
         if (conf?.required && conf?.visible) {
           const v = f[c.key];
