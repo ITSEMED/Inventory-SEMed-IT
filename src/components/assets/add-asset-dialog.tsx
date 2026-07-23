@@ -54,11 +54,12 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       });
       if (!res.ok || res.id == null) { toast.error(res.error ?? "เพิ่มไม่สำเร็จ"); return; }
       const id = res.id;
+      const results: { ok: boolean; error?: string }[] = [];
       if (isComputer) {
-        await updateComputerSpec({
+        results.push(await updateComputerSpec({
           assetId: id,
           data: {
-            deviceType: f.deviceType || null, cpu: f.cpu || null, ram: f.ram || null, vga: f.vga || null,
+            deviceType: f.deviceType || f.itemType || null, cpu: f.cpu || null, ram: f.ram || null, vga: f.vga || null,
             monitorInfo: f.monitorInfo || null,
             osLicenseType: (f.osLicenseType || null) as "OEM" | "FPP" | "HOME" | "HOME_OEM" | "PRO" | "VOLUME" | "LINUX" | "NONE" | null,
             edrInstalled: f.edrInstalled,
@@ -70,19 +71,19 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
             ...(f.omId ? { omId: f.omId } : {}),
             ...(f.omPass ? { omPass: f.omPass } : {}),
           },
-        });
+        }));
       }
       if (isMobile) {
-        await updateMobileDetail({
+        results.push(await updateMobileDetail({
           assetId: id,
           data: {
             phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null,
             simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null,
           },
-        });
+        }));
       }
       if (hasNetSection) {
-        await updateNetworkDetail({
+        results.push(await updateNetworkDetail({
           assetId: id,
           data: {
             ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
@@ -97,12 +98,17 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
               ispSpeedDown: f.ispSpeedDown || null, ispSpeedUp: f.ispSpeedUp || null,
             } : {}),
           },
-        });
+        }));
       }
       if (categoryCode === "06") {
-        await updatePhoneDetail({ assetId: id, phoneNumber: f.deskPhone || null });
+        results.push(await updatePhoneDetail({ assetId: id, phoneNumber: f.deskPhone || null }));
       }
-      toast.success(`เพิ่มอุปกรณ์ ${res.assetId} แล้ว`);
+      const failed = results.find((r) => r && !r.ok);
+      if (failed) {
+        toast.warning(`เพิ่มอุปกรณ์ ${res.assetId} แล้ว แต่บันทึกรายละเอียดบางส่วนไม่สำเร็จ: ${failed.error ?? ""}`);
+      } else {
+        toast.success(`เพิ่มอุปกรณ์ ${res.assetId} แล้ว`);
+      }
       setOpen(false);
       setCreatedAssetId(res.assetId ?? f.assetId.trim());
       router.refresh();
