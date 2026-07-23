@@ -48,23 +48,30 @@ export async function openRepair(input: {
   machineGoesToo?: boolean;
   sentDate?: string | null;
   expectedReturn?: string | null;
-}): Promise<ActionResult & { ticketNo?: string }> {
+}): Promise<ActionResult & { ticketNo?: string; id?: number }> {
   try {
     const { email } = await requireCap("repair:write");
     let ticketNo = "";
+    let ticketId: number | undefined;
     // สร้างเลขภายในทรานแซกชัน + retry ถ้าเลขชนกัน (P2002) จาก race ที่หลงเหลือ
     for (let attempt = 0; ; attempt++) {
       try {
         await prisma.$transaction(async (tx) => {
           const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
           ticketNo = await nextTicketNo(tx);
-          await tx.repairTicket.create({
+          let vendorId: number | null = null;
+          if (input.vendorName?.trim()) {
+            const v = await tx.vendor.findFirst({ where: { name: input.vendorName.trim() } }) ?? await tx.vendor.create({ data: { name: input.vendorName.trim() } });
+            vendorId = v.id;
+          }
+          const ticket = await tx.repairTicket.create({
             data: {
               ticketNo,
               assetId: input.assetId,
               type: input.type,
               status: "in_progress",
               vendorName: input.vendorName ?? null,
+              vendorId,
               symptom: input.symptom ?? null,
               cost: input.cost ?? null,
               claimRef: input.claimRef ?? null,
@@ -76,6 +83,7 @@ export async function openRepair(input: {
               createdByEmail: email,
             },
           });
+          ticketId = ticket.id;
           // ส่งเฉพาะชิ้นส่วนโดยเครื่องยังอยู่กับผู้ใช้ → ห้ามแตะสถานะเครื่องและห้ามสร้าง movement
           // ไม่งั้นคอมที่ยังตั้งอยู่บนโต๊ะจะกลายเป็น "ส่งซ่อม" ทั้งเครื่อง และตอนรับคืน
           // closeRepair(backToStatus: spare) จะล้างผู้ถือครองทิ้งด้วย
@@ -105,7 +113,7 @@ export async function openRepair(input: {
     }
     await logAudit({ entity: "repair", entityRef: ticketNo, action: "create", byEmail: email, summary: `เปิดใบงาน${input.type === "claim" ? "เคลม" : "ซ่อม"}` });
     revalidateRepairs();
-    return { ok: true, ticketNo };
+    return { ok: true, ticketNo, id: ticketId };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
