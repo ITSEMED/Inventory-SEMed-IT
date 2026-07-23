@@ -239,8 +239,34 @@ model AssetCategory {
   assets  Asset[]
   stockItems StockItem[]
   procurementRequests ProcurementRequest[]
+  customFields CategoryCustomField[]
 
   @@map("asset_categories")
+}
+
+enum CustomFieldType {
+  text
+  number
+  date
+  select
+}
+
+/// นิยาม 1 ช่องกรอกแบบ custom ต่อหมวดอุปกรณ์ (เก็บค่าใน Asset.customData)
+model CategoryCustomField {
+  id         Int             @id @default(autoincrement())
+  categoryId Int             @map("category_id")
+  key        String          @unique @db.VarChar(40)
+  label      String          @db.VarChar(150)
+  type       CustomFieldType
+  options    String[]        @default([])
+  required   Boolean         @default(false)
+  active     Boolean         @default(true)
+  sortOrder  Int             @default(0) @map("sort_order")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
+  category   AssetCategory   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  @@index([categoryId])
+  @@map("category_custom_fields")
 }
 
 // ─── CORE ASSET ──────────────────────────────────────────────────────────────
@@ -270,6 +296,7 @@ model Asset {
   screenSize     String?       @map("screen_size") @db.VarChar(50)
   imageUrl       String?       @map("image_url")
   parentAssetId  Int?          @map("parent_asset_id")
+  customData     Json?         @map("custom_data")
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
 

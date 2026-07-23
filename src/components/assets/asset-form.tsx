@@ -47,6 +47,17 @@ export type AssetFormState = {
   // ISP (router)
   publicIp: string; dhcpRange: string; ispProvider: string; ispPackage: string; ispMonthlyPrice: string;
   ispContractMonths: string; ispContractEnd: string; ispSpeedDown: string; ispSpeedUp: string;
+  // custom fields (per category, config ใน Settings)
+  customData: Record<string, string>;
+};
+
+/** นิยาม custom field ต่อ category — โหลดจาก listCustomFields แล้ว map มาใช้ในฟอร์ม */
+export type CustomFieldDef = {
+  key: string;
+  label: string;
+  type: "text" | "number" | "date" | "select";
+  options: string[];
+  required: boolean;
 };
 
 /** ค่าเริ่มต้นว่าง — ใช้เป็นฐานทั้ง add (ทั้งก้อน) และ edit (map ทับด้วย init) */
@@ -63,6 +74,7 @@ export const BLANK_ASSET_FORM: AssetFormState = {
   osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
   publicIp: "", dhcpRange: "", ispProvider: "", ispPackage: "", ispMonthlyPrice: "",
   ispContractMonths: "", ispContractEnd: "", ispSpeedDown: "", ispSpeedUp: "",
+  customData: {},
 };
 
 export function AssetForm({
@@ -73,6 +85,7 @@ export function AssetForm({
   opts,
   departments,
   secretFlags,
+  customFields,
 }: {
   mode: "add" | "edit";
   categoryCode: string;
@@ -81,6 +94,7 @@ export function AssetForm({
   opts: FieldOptions;
   departments?: { id: number; name: string }[];
   secretFlags?: SecretFlags;
+  customFields?: CustomFieldDef[];
 }) {
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(categoryCode);
   const isRouter = ["10", "11", "13"].includes(categoryCode);
@@ -262,6 +276,29 @@ export function AssetForm({
         <Label>หมายเหตุ</Label>
         <Textarea value={value.remark ?? ""} onChange={(e) => set("remark", e.target.value)} />
       </div>
+
+      {customFields && customFields.length > 0 && (
+        <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
+          <p className="col-span-2 text-xs font-semibold text-muted-foreground">ข้อมูลเพิ่มเติม</p>
+          {customFields.map((cf) => {
+            const v = value.customData?.[cf.key] ?? "";
+            const setV = (nv: string) => set("customData", { ...value.customData, [cf.key]: nv });
+            return (
+              <div key={cf.key} className="grid gap-1.5">
+                <Label>{cf.label}{cf.required ? " *" : ""}</Label>
+                {cf.type === "select" ? (
+                  <Select value={v} onChange={(e) => setV(e.target.value)}>
+                    <option value="">-</option>
+                    {cf.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                  </Select>
+                ) : (
+                  <Input type={cf.type === "number" ? "number" : cf.type === "date" ? "date" : "text"} value={v} onChange={(e) => setV(e.target.value)} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }

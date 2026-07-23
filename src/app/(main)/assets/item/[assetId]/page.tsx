@@ -66,7 +66,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     prisma.asset.findUnique({
       where: { assetId },
       include: {
-        category: true,
+        category: { include: { customFields: { where: { active: true }, orderBy: { sortOrder: "asc" } } } },
         department: true,
         site: true,
         assignedEmployee: { include: { department: true, _count: { select: { assignedAssets: true } } } },
@@ -237,6 +237,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               ispContractEnd: asset.networkDetails?.ispContractEnd ? asset.networkDetails.ispContractEnd.toISOString() : null,
               ispSpeedDown: asset.networkDetails?.ispSpeedDown, ispSpeedUp: asset.networkDetails?.ispSpeedUp,
               deskPhoneNumber: asset.phoneDetails?.phoneNumber ?? null,
+              customData: (asset.customData as Record<string, string> | null) ?? {},
             }} />
             <AssetActions
               assetId={asset.id}
@@ -373,6 +374,18 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               </div>
             )}
           </Card>
+
+          {/* Custom fields (category-specific) */}
+          {asset.category.customFields.length > 0 && (
+            <Card className="p-5">
+              <h2 className="mb-3 text-sm font-semibold">ข้อมูลเพิ่มเติม</h2>
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+                {asset.category.customFields.map((def) => (
+                  <Field key={def.key} label={def.label} value={(asset.customData as Record<string, unknown> | null)?.[def.key] as React.ReactNode ?? "-"} />
+                ))}
+              </div>
+            </Card>
+          )}
 
           {/* Computer spec + secrets — ย้ายมาไว้คอลัมน์ซ้ายเพื่อความสมดุล */}
           {isComputer && spec && (

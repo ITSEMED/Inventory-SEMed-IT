@@ -8,6 +8,7 @@ import { logAudit, diffFields } from "./audit";
 import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
+import { validateAndCleanCustomData } from "./custom-fields";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -271,6 +272,7 @@ export async function createAsset(input: {
     vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
     screenSize?: string | null;
     deviceType?: string | null; // ชนิดคอมพิวเตอร์ (PC/Notebook/AIO/Mini PC/SERVER)
+    customData?: Record<string, string> | null;
   };
   revalidatePaths?: string[];
 }): Promise<ActionResult & { assetId?: string; id?: number }> {
@@ -284,6 +286,8 @@ export async function createAsset(input: {
     if (!category) return { ok: false, error: "ไม่พบหมวดอุปกรณ์" };
     const { email } = await getOperator();
     const d = input.data;
+    const cf = await validateAndCleanCustomData(input.categoryCode, d.customData);
+    if (!cf.ok) return { ok: false, error: cf.error };
     let vendorId: number | null = null;
     if (d.vendorName) {
       const v = await prisma.vendor.findFirst({ where: { name: d.vendorName } }) ?? await prisma.vendor.create({ data: { name: d.vendorName } });
@@ -305,6 +309,7 @@ export async function createAsset(input: {
         purchasePrice: d.purchasePrice ?? null, vendorId,
         status: d.status ?? "spare", remark: d.remark || null,
         screenSize: d.screenSize || null,
+        customData: cf.data,
       },
     });
     if (input.categoryCode === "01") await prisma.assetComputerSpec.create({ data: { assetId: created.id, deviceType: d.deviceType || null } });
@@ -348,6 +353,7 @@ export async function updateAsset(input: {
     screenSize?: string | null;
     status?: "active" | "spare" | "repair" | "retired" | "lost";
     remark?: string | null;
+    customData?: Record<string, string> | null;
   };
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
@@ -358,8 +364,19 @@ export async function updateAsset(input: {
     // อ่านค่าเดิมก่อนแก้ เพื่อทำ diff ลง audit
     const before = await prisma.asset.findUnique({
       where: { id: input.assetId },
-      include: { vendor: { select: { name: true } } },
+      include: { vendor: { select: { name: true } }, category: { select: { code: true } } },
     });
+    let customDataToSet: Record<string, string> | undefined;
+    if (d.customData !== undefined) {
+      if (!before) return { ok: false, error: "ไม่พบอุปกรณ์" };
+      const cf = await validateAndCleanCustomData(
+        before.category.code,
+        d.customData,
+        before.customData as Record<string, unknown> | null
+      );
+      if (!cf.ok) return { ok: false, error: cf.error };
+      customDataToSet = cf.data;
+    }
     let vendorId: number | undefined;
     if (d.vendorName !== undefined) {
       if (d.vendorName) {
@@ -392,6 +409,7 @@ export async function updateAsset(input: {
           screenSize: d.screenSize,
           status: d.status,
           remark: d.remark,
+          ...(customDataToSet !== undefined ? { customData: customDataToSet } : {}),
           ...ownerReconcile,
         },
       }),

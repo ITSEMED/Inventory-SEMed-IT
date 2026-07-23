@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const op = await getOperator();
-  const [users, employees, departments, vendors] = await Promise.all([
+  const [users, employees, departments, vendors, categories] = await Promise.all([
     prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] }),
     prisma.employee.findMany({
       where: { deletedAt: null },
@@ -29,6 +29,7 @@ export default async function SettingsPage() {
       include: { _count: { select: { assets: true, repairTickets: true, assetComponents: true, upsBatteryReplacements: true, budgetExpenses: true } } },
       orderBy: { name: "asc" },
     }),
+    prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
   ]);
 
   // sign รูป (ผู้ใช้ + พนักงาน) แบบ batch เดียว
@@ -107,6 +108,7 @@ export default async function SettingsPage() {
             id: v.id, name: v.name, contact: v.contact, phone: v.phone, website: v.website,
             usage: v._count.assets + v._count.repairTickets + v._count.assetComponents + v._count.upsBatteryReplacements + v._count.budgetExpenses,
           }))}
+          categories={categories}
         />
       </div>
     </div>

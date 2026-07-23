@@ -15,6 +15,7 @@ import { backfillUserEmployees } from "@/lib/actions/users";
 import { roleLabel } from "@/lib/user-display";
 import { PeopleDirectory, type Person } from "./people-directory";
 import { VendorTab, type VendorRow } from "./vendor-tab";
+import { CustomFieldsTab } from "./custom-fields-tab";
 import type { UserRole } from "@prisma/client";
 
 type AppUser = {
@@ -176,17 +177,18 @@ function MergeTab({ items }: { items: NamedItem[] }) {
   );
 }
 
-export function SettingsClient({ role, users, employees, departments, vendors }: {
+export function SettingsClient({ role, users, employees, departments, vendors, categories }: {
   role: UserRole | null;
   users: AppUser[];
   employees: EmpCard[];
   departments: NamedItem[];
   vendors: VendorRow[];
+  categories: { code: string; nameTh: string }[];
 }) {
   const router = useRouter();
   const params = useSearchParams();
   const isAdmin = role === "admin";
-  const VALID = ["users", "emp", "dept", "vendor", "system"];
+  const VALID = ["users", "emp", "dept", "vendor", "customfields", "system"];
   const urlTab = params.get("tab");
   const tab = urlTab && VALID.includes(urlTab) ? urlTab : "users";
   // ผูก tab กับ URL (?tab=) → กดย้อนกลับจากหน้าย่อยระบบแล้วกลับมาแท็บเดิม
@@ -195,13 +197,14 @@ export function SettingsClient({ role, users, employees, departments, vendors }:
 
   return (
     <div className="space-y-4">
-      <Tabs active={tab} onChange={setTab} tabs={[{ k: "users", l: "ผู้ใช้งาน" }, { k: "emp", l: "พนักงาน" }, { k: "dept", l: "แผนก" }, { k: "vendor", l: "ผู้จำหน่าย" }, ...(isAdmin ? [{ k: "system", l: "ระบบ" }] : [])]} />
+      <Tabs active={tab} onChange={setTab} tabs={[{ k: "users", l: "ผู้ใช้งาน" }, { k: "emp", l: "พนักงาน" }, { k: "dept", l: "แผนก" }, { k: "vendor", l: "ผู้จำหน่าย" }, ...(isAdmin ? [{ k: "customfields", l: "ช่องเพิ่มเติม" }, { k: "system", l: "ระบบ" }] : [])]} />
       {tab === "users" && (isAdmin
         ? <div className="space-y-3"><BackfillBar /><PeopleDirectory kind="user" people={users.map(userToPerson)} departments={deptOpts} /></div>
         : <p className="p-4 text-sm text-muted-foreground">เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการผู้ใช้ได้</p>)}
       {tab === "emp" && <PeopleDirectory kind="employee" people={employees.map(empToPerson)} departments={deptOpts} />}
       {tab === "dept" && <MergeTab items={departments} />}
       {tab === "vendor" && <VendorTab vendors={vendors} />}
+      {tab === "customfields" && isAdmin && <CustomFieldsTab categories={categories} />}
       {tab === "system" && isAdmin && <SystemTab />}
     </div>
   );
