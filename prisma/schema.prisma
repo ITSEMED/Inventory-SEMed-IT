@@ -239,6 +239,7 @@ model AssetCategory {
   assets  Asset[]
   stockItems StockItem[]
   procurementRequests ProcurementRequest[]
+  procurementItems ProcurementRequestItem[] @relation("CategoryProcItems")
   customFields CategoryCustomField[]
   fieldDefs CategoryFieldDef[]
 
@@ -724,6 +725,14 @@ enum ProcurementStatus {
   cancelled   // ยกเลิก
 }
 
+/// สถานะการจ่ายของ "รายการ" ในคำขอ — คนละเรื่องกับ ProcurementStatus ที่เป็นขั้นของ "ใบ"
+enum ProcurementItemStatus {
+  pending         // รอจ่าย — ของพร้อม รอ IT ดำเนินการ
+  awaiting_stock  // รอของเข้า — ของหมด / ต้องสั่งก่อน
+  issued          // จ่ายแล้ว
+  cancelled       // ตัดออกจากใบ
+}
+
 /// คำร้องขออุปกรณ์ใหม่/ทดแทน — intake ต้นน้ำ เข้าได้ทั้งฟอร์มสาธารณะและ IT คีย์เอง
 model ProcurementRequest {
   id               Int               @id @default(autoincrement())
@@ -737,9 +746,11 @@ model ProcurementRequest {
   requesterEmployeeId Int?           @map("requester_employee_id")   // ผู้ขอ (FK) — ใช้ assign asset ตอนจ่าย
   departmentId     Int?              @map("department_id")
 
-  itemDescription  String            @map("item_description")                     // "USB to LAN" (free-text / ชื่อที่พิมพ์เอง)
+  /// @deprecated Phase 8a ย้ายไป ProcurementRequestItem — คงไว้ 1 รอบปล่อยเป็นตาข่ายกันพลาด ห้ามอ่านในโค้ดใหม่
+  itemDescription  String?           @map("item_description")                     // "USB to LAN" (free-text / ชื่อที่พิมพ์เอง)
   stockItemId      Int?              @map("stock_item_id")                        // ลิงก์รายการคลังที่เลือก (null = พิมพ์เอง)
-  quantity         Int               @default(1)
+  /// @deprecated Phase 8a → ProcurementRequestItem.quantity
+  quantity         Int?              @default(1)
   categoryId       Int?              @map("category_id")                          // หมวด asset ที่จะสร้างตอนเบิก (default 04)
   requestKind      String            @default("new") @map("request_kind") @db.VarChar(20)  // new | replace_broken | replace_lost
   neededByDate     DateTime?         @map("needed_by_date") @db.Date              // วันที่ต้องการของ
@@ -780,11 +791,47 @@ model ProcurementRequest {
   oldAsset   Asset?         @relation("ProcurementOldAsset", fields: [oldAssetId], references: [id])
   stockItem  StockItem?     @relation(fields: [stockItemId], references: [id])
   requester  Employee?      @relation("ProcurementRequester", fields: [requesterEmployeeId], references: [id])
+  items      ProcurementRequestItem[]
 
   @@index([status])
   @@index([createdAt])
   @@index([ipAddress])
   @@map("procurement_requests")
+}
+
+/// รายการที่ขอในคำขอหนึ่งใบ — 1 ใบมีได้หลายรายการ แต่ละรายการจ่ายแยกกันได้ (Phase 8a)
+/// oldAssetId / createdAssetId เก็บเป็น Int เปล่า (ไม่ทำ relation) แล้ว batch-fetch ชื่อทีหลัง
+/// เพื่อไม่ต้องเพิ่ม back-relation บน Asset ซึ่งมีของผูกอยู่เยอะ
+model ProcurementRequestItem {
+  id                 Int      @id @default(autoincrement())
+  requestId          Int      @map("request_id")
+  lineNo             Int      @map("line_no")
+
+  itemDescription    String   @map("item_description")
+  stockItemId        Int?     @map("stock_item_id")
+  quantity           Int      @default(1)
+  categoryId         Int?     @map("category_id")
+  requestKind        String   @default("new") @map("request_kind") @db.VarChar(20)
+  oldAssetId         Int?     @map("old_asset_id")
+
+  status             ProcurementItemStatus @default(pending)
+  issueMode          String?   @map("issue_mode") @db.VarChar(20)
+  createdStockItemId Int?      @map("created_stock_item_id")
+  createdAssetId     Int?      @map("created_asset_id")
+  issuedAt           DateTime? @map("issued_at")
+  issuedByEmail      String?   @map("issued_by_email") @db.VarChar(120)
+  resolutionNote     String?   @map("resolution_note")
+
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  request   ProcurementRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  stockItem StockItem?         @relation("StockItemProcItems", fields: [stockItemId], references: [id])
+  category  AssetCategory?     @relation("CategoryProcItems", fields: [categoryId], references: [id])
+
+  @@unique([requestId, lineNo])
+  @@index([status])
+  @@map("procurement_request_items")
 }
 
 /// ชนิดฟิลด์ของฟอร์มแจ้งปัญหา (ขับด้วย config — แอดมินเพิ่ม/ลบ/จัดเรียงเองได้)
@@ -1077,6 +1124,7 @@ model StockItem {
   transactions StockTransaction[]
   alerts       AlertNotification[]
   procurementRequests ProcurementRequest[]
+  procurementItems ProcurementRequestItem[] @relation("StockItemProcItems")
 
   @@index([categoryId])
   @@index([siteId])
