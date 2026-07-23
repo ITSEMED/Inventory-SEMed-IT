@@ -70,7 +70,7 @@ export default async function RepairRequestsPage() {
     <div className="flex flex-col">
       <TopBar title="คำร้องแจ้งปัญหา (แจ้งเข้ามาใหม่)" subtitle="รายการที่พนักงานแจ้งผ่านฟอร์ม · Ticket Support" />
       <div className="flex-1 p-6">
-        <RequestsInbox requests={rows} staff={staff} vendorNames={vendorNames} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
+        <RequestsInbox requests={rows} staff={staff} vendorNames={vendorNames} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
       </div>
     </div>
   );

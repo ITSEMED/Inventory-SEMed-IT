@@ -19,13 +19,14 @@ const TICK_MS = 60_000;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
-export function RequestsInbox({ requests, staff, vendorNames, labels }: { requests: Row[]; staff: Staff[]; vendorNames: string[]; labels: TicketLabels }) {
+export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels }: { requests: Row[]; staff: Staff[]; vendorNames: string[]; serverNow: number; labels: TicketLabels }) {
   const router = useRouter();
   const [, startRow] = useTransition();
   // ค้างเฉพาะการ์ดที่กำลังอัปเดต — ไม่ freeze ทั้งกระดาน
   const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
-  // นาฬิกาสำหรับคิด overdue ใหม่ — เริ่มที่ null เพื่อใช้ค่า server ตอน render แรก (กัน hydration mismatch)
-  const [nowMs, setNowMs] = useState<number | null>(null);
+  // นาฬิกาสำหรับคิด overdue ใหม่ — ตั้งต้นด้วยเวลาจาก server เพื่อให้ render แรกของ client
+  // ตรงกับ HTML ที่ server ส่งมา (กัน hydration mismatch) แล้วค่อยเดินต่อเองหลัง mount
+  const [nowMs, setNowMs] = useState(serverNow);
   const [search, setSearch] = useState("");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [unassignedOnly, setUnassignedOnly] = useState(false);
@@ -47,11 +48,11 @@ export function RequestsInbox({ requests, staff, vendorNames, labels }: { reques
   // SLA เดินตลอดเวลา — ถ้าไม่เดินนาฬิกาเอง ธง "เกินกำหนด" จะค้างที่ค่าตอนโหลดหน้า
   // (งานด่วนสูง SLA 4 ชม. เจ้าหน้าที่เปิดบอร์ดทิ้งไว้ทั้งวันจะไม่มีวันเห็นแบดจ์แดง)
   useEffect(() => {
-    setNowMs(Date.now());
-    const id = setInterval(() => { if (!document.hidden) setNowMs(Date.now()); }, TICK_MS);
-    const onVis = () => { if (!document.hidden) setNowMs(Date.now()); };
-    document.addEventListener("visibilitychange", onVis);
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
+    const tick = () => { if (!document.hidden) setNowMs(Date.now()); };
+    tick();
+    const id = setInterval(tick, TICK_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick); };
   }, []);
   const switchView = (v: "board" | "list") => { setView(v); localStorage.setItem(VIEW_KEY, v); };
 
@@ -91,12 +92,11 @@ export function RequestsInbox({ requests, staff, vendorNames, labels }: { reques
     act({ id: r.id, assignedToEmail: email }, () => assignRequest(r.id, email), email ? "มอบหมายแล้ว" : "ยกเลิกการมอบหมายแล้ว");
 
   // คิด overdue ใหม่จาก dueDate ที่ส่งมาแล้ว — ไม่ต้องยิง query เพิ่ม
-  // nowMs === null (SSR / render แรก) → คงค่าที่ server คำนวณไว้
   const live = useMemo(
-    () => (nowMs === null ? rows : rows.map((r) => {
+    () => rows.map((r) => {
       const od = isOpenish(r.status) && nowMs > new Date(r.dueDate).getTime();
       return od === r.overdue ? r : { ...r, overdue: od };
-    })),
+    }),
     [rows, nowMs]
   );
 
