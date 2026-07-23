@@ -6,34 +6,26 @@ import { toast } from "sonner";
 import { Plus, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { Combobox } from "@/components/ui/combobox";
-import { createAsset, nextAssetId, getAssetFieldOptions } from "@/lib/actions/assets";
+import {
+  createAsset, nextAssetId, getAssetFieldOptions,
+  updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail,
+} from "@/lib/actions/assets";
 import { assetFieldFlags } from "./asset-field-flags";
+import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions } from "./asset-form";
 
 type Dept = { id: number; name: string };
 
-// ชนิดคอมพิวเตอร์ (ตายตัว) — ใช้เป็น dropdown ในหมวดคอมพิวเตอร์
-const DEVICE_TYPES = ["PC", "Notebook", "AIO", "Mini PC", "SERVER"];
-
-const BLANK = {
-  assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
-  location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", vendorName: "", status: "spare",
-  ipAddress: "", loginUser: "", loginPass: "", hikconnectPass: "",
-  deskPhone: "", phoneNumber: "", imei: "", simPackage: "", simPackagePrice: "", simBillingCycle: "",
-};
-
 export function AddAssetDialog({ categoryCode, departments }: { categoryCode: string; departments: Dept[] }) {
-  const { isComputer, showIp, showLogin, showHik } = assetFieldFlags(categoryCode);
+  const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(categoryCode);
+  const isRouter = ["10", "11", "13"].includes(categoryCode);
+  const hasNetSection = showIp || showLogin || showHik;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [createdAssetId, setCreatedAssetId] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const [f, setF] = useState({ ...BLANK });
-  const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
-  const [opts, setOpts] = useState<{ types: string[]; brands: string[]; series: string[]; vendors: string[] }>({ types: [], brands: [], series: [], vendors: [] });
+  const [f, setF] = useState<AssetFormState>({ ...BLANK_ASSET_FORM });
+  const set = <K extends keyof AssetFormState>(k: K, v: AssetFormState[K]) => setF((s) => ({ ...s, [k]: v }));
+  const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [] });
 
   // เปิดฟอร์ม → เติม asset_id เลขล่าสุด+1 อัตโนมัติ (แก้ไขได้) + โหลดตัวเลือก combobox
   useEffect(() => {
@@ -45,6 +37,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   }, [open, categoryCode]);
 
   function submit() {
+    const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
     start(async () => {
       const res = await createAsset({
         assetId: f.assetId.trim(),
@@ -54,41 +47,68 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           series: f.series || null, serialNo: f.serialNo || null, location: f.location || null,
           departmentId: f.departmentId ? Number(f.departmentId) : null,
           dateAdded: f.dateAdded || null, warrantyEnd: f.warrantyEnd || null,
-          purchasePrice: f.purchasePrice ? Number(f.purchasePrice) : null,
-          vendorName: f.vendorName || null, status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
-          ipAddress: f.ipAddress || null,
-          loginUser: f.loginUser || null, loginPass: f.loginPass || null, hikconnectPass: f.hikconnectPass || null,
-          deviceType: isComputer ? (f.itemType || null) : null,
-          deskPhone: f.deskPhone || null,
-          phoneNumber: f.phoneNumber || null, imei: f.imei || null,
-          simPackage: f.simPackage || null,
-          simPackagePrice: f.simPackagePrice ? Number(f.simPackagePrice) : null,
-          simBillingCycle: f.simBillingCycle || null,
+          purchasePrice: num(f.purchasePrice), vendorName: f.vendorName || null,
+          status: f.status as "active" | "spare" | "repair" | "retired" | "lost", remark: f.remark || null,
+          screenSize: f.screenSize || null, deviceType: isComputer ? (f.deviceType || f.itemType || null) : null,
         },
       });
-      if (res.ok) {
-        toast.success(`เพิ่มอุปกรณ์ ${res.assetId} แล้ว`);
-        setOpen(false);
-        setCreatedAssetId(res.assetId ?? f.assetId.trim());
-        router.refresh();
-        setF({ ...BLANK });
-      } else toast.error(res.error ?? "เพิ่มไม่สำเร็จ");
+      if (!res.ok || res.id == null) { toast.error(res.error ?? "เพิ่มไม่สำเร็จ"); return; }
+      const id = res.id;
+      if (isComputer) {
+        await updateComputerSpec({
+          assetId: id,
+          data: {
+            deviceType: f.deviceType || null, cpu: f.cpu || null, ram: f.ram || null, vga: f.vga || null,
+            monitorInfo: f.monitorInfo || null,
+            osLicenseType: (f.osLicenseType || null) as "OEM" | "FPP" | "HOME" | "HOME_OEM" | "PRO" | "VOLUME" | "LINUX" | "NONE" | null,
+            edrInstalled: f.edrInstalled,
+            anyDeskId: f.anyDeskId || null,
+            ...(f.osProductKey ? { osProductKey: f.osProductKey } : {}),
+            ...(f.msProductKey ? { msProductKey: f.msProductKey } : {}),
+            ...(f.anyDeskPass ? { anyDeskPass: f.anyDeskPass } : {}),
+            ...(f.ubuntuPass ? { ubuntuPass: f.ubuntuPass } : {}),
+            ...(f.omId ? { omId: f.omId } : {}),
+            ...(f.omPass ? { omPass: f.omPass } : {}),
+          },
+        });
+      }
+      if (isMobile) {
+        await updateMobileDetail({
+          assetId: id,
+          data: {
+            phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null,
+            simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null,
+          },
+        });
+      }
+      if (hasNetSection) {
+        await updateNetworkDetail({
+          assetId: id,
+          data: {
+            ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
+            port: num(f.port), deviceNumber: num(f.deviceNumber),
+            loginUser: f.loginUser || null,
+            ...(f.loginPass ? { loginPass: f.loginPass } : {}),
+            ...(f.hikconnectPass ? { hikconnectPass: f.hikconnectPass } : {}),
+            ...(isRouter ? {
+              publicIp: f.publicIp || null, dhcpRange: f.dhcpRange || null,
+              ispProvider: f.ispProvider || null, ispPackage: f.ispPackage || null, ispMonthlyPrice: num(f.ispMonthlyPrice),
+              ispContractMonths: num(f.ispContractMonths), ispContractEnd: f.ispContractEnd || null,
+              ispSpeedDown: f.ispSpeedDown || null, ispSpeedUp: f.ispSpeedUp || null,
+            } : {}),
+          },
+        });
+      }
+      if (categoryCode === "06") {
+        await updatePhoneDetail({ assetId: id, phoneNumber: f.deskPhone || null });
+      }
+      toast.success(`เพิ่มอุปกรณ์ ${res.assetId} แล้ว`);
+      setOpen(false);
+      setCreatedAssetId(res.assetId ?? f.assetId.trim());
+      router.refresh();
+      setF({ ...BLANK_ASSET_FORM });
     });
   }
-
-  const field = (label: string, k: keyof typeof f, type = "text") => (
-    <div className="grid gap-1.5">
-      <Label>{label}</Label>
-      <Input type={type} value={f[k]} onChange={(e) => set(k, e.target.value)} />
-    </div>
-  );
-
-  const combo = (label: string, k: keyof typeof f, options: string[]) => (
-    <div className="grid gap-1.5">
-      <Label>{label}</Label>
-      <Combobox value={f[k] as string} onChange={(v) => set(k, v)} options={options} />
-    </div>
-  );
 
   return (
     <>
@@ -98,84 +118,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์ใหม่</DialogTitle></DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
-              <Label>Asset ID *</Label>
-              <Input value={f.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder="เช่น 11001234" />
-            </div>
-            {isComputer ? (
-              <div className="grid gap-1.5">
-                <Label>ประเภท</Label>
-                <Select value={f.itemType} onChange={(e) => set("itemType", e.target.value)}>
-                  <option value="">— เลือกชนิด —</option>
-                  {DEVICE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                </Select>
-              </div>
-            ) : (
-              combo("ประเภท", "itemType", opts.types)
-            )}
-            {field("ชื่ออุปกรณ์", "deviceName")}
-            {combo("ยี่ห้อ", "brand", opts.brands)}
-            {combo("รุ่น / Series", "series", opts.series)}
-            {field("Serial No.", "serialNo")}
-            {categoryCode === "06" && field("เบอร์โต๊ะ", "deskPhone")}
-            {categoryCode === "09" && (
-              <>
-                {field("เบอร์โทรศัพท์", "phoneNumber")}
-                {field("IMEI", "imei")}
-                {field("แพ็คเกจซิม", "simPackage")}
-                {field("ราคาแพ็คเกจ", "simPackagePrice", "number")}
-                <div className="grid gap-1.5">
-                  <Label>รอบบิล</Label>
-                  <Select value={f.simBillingCycle} onChange={(e) => set("simBillingCycle", e.target.value)}>
-                    <option value="">-</option>
-                    <option value="monthly">รายเดือน</option>
-                    <option value="yearly">รายปี</option>
-                  </Select>
-                </div>
-              </>
-            )}
-            {showIp && (
-              <div className="grid gap-1.5">
-                <Label>IP Address</Label>
-                <Input value={f.ipAddress} onChange={(e) => set("ipAddress", e.target.value)} placeholder="เช่น 192.168.1.50" className="font-mono" />
-              </div>
-            )}
-            {showLogin && field("Username", "loginUser")}
-            {showLogin && (
-              <div className="grid gap-1.5">
-                <Label>Password</Label>
-                <Input type="password" value={f.loginPass} onChange={(e) => set("loginPass", e.target.value)} placeholder="รหัสเข้าอุปกรณ์ (เข้ารหัสเก็บ)" />
-              </div>
-            )}
-            {showHik && (
-              <div className="grid gap-1.5">
-                <Label>Hikconnect Password</Label>
-                <Input type="password" value={f.hikconnectPass} onChange={(e) => set("hikconnectPass", e.target.value)} placeholder="รหัส Hik-Connect (เข้ารหัสเก็บ)" />
-              </div>
-            )}
-            {field("สถานที่", "location")}
-            <div className="grid gap-1.5">
-              <Label>แผนก</Label>
-              <Select value={f.departmentId} onChange={(e) => set("departmentId", e.target.value)}>
-                <option value="">— เลือกแผนก —</option>
-                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </Select>
-            </div>
-            {field("วันที่เพิ่ม", "dateAdded", "date")}
-            {field("ประกันหมด", "warrantyEnd", "date")}
-            {field("ราคา", "purchasePrice", "number")}
-            {combo("ผู้ขาย/Vendor", "vendorName", opts.vendors)}
-            <div className="grid gap-1.5">
-              <Label>สถานะ</Label>
-              <Select value={f.status} onChange={(e) => set("status", e.target.value)}>
-                <option value="spare">สำรอง</option>
-                <option value="active">ใช้งาน</option>
-                <option value="repair">ส่งซ่อม</option>
-                <option value="retired">ยกเลิก</option>
-              </Select>
-            </div>
-          </div>
+          <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
             <Button variant="primary" onClick={submit} loading={pending} disabled={!f.assetId.trim()}>เพิ่ม</Button>
