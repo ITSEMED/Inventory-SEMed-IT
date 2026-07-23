@@ -141,23 +141,23 @@ export function AssetEditDialog({ init }: { init: Init }) {
         });
       }
       if (isMobile) {
-        await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber, imei: f.imei, simPackage: f.simPackage, simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle } });
+        await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null, simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null } });
       }
       if (hasNetSection) {
         await updateNetworkDetail({
           assetId: init.id,
           data: {
-            ipAddress: f.ipAddress, macAddress: f.macAddress, firmwareVersion: f.firmwareVersion,
+            ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
             port: num(f.port), deviceNumber: num(f.deviceNumber),
-            loginUser: f.loginUser,
+            loginUser: f.loginUser || null,
             // ส่งเฉพาะเมื่อกรอกรหัสใหม่ (ว่าง = ไม่แตะของเดิม)
             ...(f.loginPass ? { loginPass: f.loginPass } : {}),
             ...(f.hikconnectPass ? { hikconnectPass: f.hikconnectPass } : {}),
             ...(isRouter ? {
-              publicIp: f.publicIp, dhcpRange: f.dhcpRange,
-              ispProvider: f.ispProvider, ispPackage: f.ispPackage, ispMonthlyPrice: num(f.ispMonthlyPrice),
+              publicIp: f.publicIp || null, dhcpRange: f.dhcpRange || null,
+              ispProvider: f.ispProvider || null, ispPackage: f.ispPackage || null, ispMonthlyPrice: num(f.ispMonthlyPrice),
               ispContractMonths: num(f.ispContractMonths), ispContractEnd: f.ispContractEnd || null,
-              ispSpeedDown: f.ispSpeedDown, ispSpeedUp: f.ispSpeedUp,
+              ispSpeedDown: f.ispSpeedDown || null, ispSpeedUp: f.ispSpeedUp || null,
             } : {}),
           },
         });
