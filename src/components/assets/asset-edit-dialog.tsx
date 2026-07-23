@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, getAssetFieldOptions } from "@/lib/actions/assets";
 import { listCustomFields } from "@/lib/actions/custom-fields";
+import { resolveBaseFieldConfig, type ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions, type CustomFieldDef } from "./asset-form";
 
@@ -102,11 +103,13 @@ export function AssetEditDialog({ init }: { init: Init }) {
   const set = <K extends keyof AssetFormState>(k: K, v: AssetFormState[K]) => setF((s) => ({ ...s, [k]: v }));
   const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [] });
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
+  const [fieldConfig, setFieldConfig] = useState<ResolvedFieldConfig>();
   useEffect(() => { if (open) getAssetFieldOptions(init.categoryCode).then(setOpts); }, [open, init.categoryCode]);
   useEffect(() => {
     if (!open) return;
     let active = true;
     listCustomFields(init.categoryCode).then((r) => { if (active) setCustomFields(r.filter((f) => f.active).map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))); });
+    resolveBaseFieldConfig(init.categoryCode).then((c) => { if (active) setFieldConfig(c); });
     return () => { active = false; };
   }, [open, init.categoryCode]);
 
@@ -117,6 +120,27 @@ export function AssetEditDialog({ init }: { init: Init }) {
 
   function submit() {
     const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
+    if (fieldConfig) {
+      const checks: { key: keyof AssetFormState; cfgKey: string }[] = [
+        { key: "deviceName", cfgKey: "deviceName" }, { key: "itemType", cfgKey: "itemType" },
+        { key: "brand", cfgKey: "brand" }, { key: "series", cfgKey: "series" },
+        { key: "serialNo", cfgKey: "serialNo" }, { key: "location", cfgKey: "location" },
+        { key: "dateAdded", cfgKey: "dateAdded" }, { key: "warrantyEnd", cfgKey: "warrantyEnd" },
+        { key: "purchasePrice", cfgKey: "purchasePrice" }, { key: "vendorName", cfgKey: "vendorName" },
+        { key: "screenSize", cfgKey: "screenSize" }, { key: "deskPhone", cfgKey: "deskPhone" },
+        { key: "status", cfgKey: "status" },
+      ];
+      for (const c of checks) {
+        const conf = fieldConfig[c.cfgKey];
+        if (conf?.required && conf?.visible) {
+          const v = f[c.key];
+          if (v == null || String(v).trim() === "") {
+            toast.error(`กรุณากรอก "${conf.label}"`);
+            return;
+          }
+        }
+      }
+    }
     start(async () => {
       const r1 = await updateAsset({
         assetId: init.id,
@@ -196,6 +220,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
             set={set}
             opts={opts}
             customFields={customFields}
+            fieldConfig={fieldConfig}
             secretFlags={{
               hasOsProductKey: init.hasOsProductKey, hasMsProductKey: init.hasMsProductKey,
               hasAnyDeskPass: init.hasAnyDeskPass, hasUbuntuPass: init.hasUbuntuPass,

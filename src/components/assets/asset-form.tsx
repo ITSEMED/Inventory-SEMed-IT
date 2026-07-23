@@ -1,11 +1,13 @@
 "use client";
 
+import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
 import { assetFieldFlags } from "./asset-field-flags";
+import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 
 export const DEVICE_TYPES = ["PC", "Notebook", "AIO", "Mini PC", "SERVER"];
 export const OS_LICENSE: { v: string; l: string }[] = [
@@ -86,6 +88,7 @@ export function AssetForm({
   departments,
   secretFlags,
   customFields,
+  fieldConfig,
 }: {
   mode: "add" | "edit";
   categoryCode: string;
@@ -95,6 +98,7 @@ export function AssetForm({
   departments?: { id: number; name: string }[];
   secretFlags?: SecretFlags;
   customFields?: CustomFieldDef[];
+  fieldConfig?: ResolvedFieldConfig;
 }) {
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(categoryCode);
   const isRouter = ["10", "11", "13"].includes(categoryCode);
@@ -120,6 +124,33 @@ export function AssetForm({
     </div>
   );
 
+  const descriptors: { key: string; defaultLabel: string; gate: boolean; node: (label: string) => React.ReactNode }[] = [
+    { key: "deviceName", defaultLabel: "ชื่ออุปกรณ์", gate: true, node: (l) => field(l, "deviceName") },
+    { key: "itemType", defaultLabel: "ประเภท", gate: true, node: (l) => combo(l, "itemType", opts.types) },
+    { key: "brand", defaultLabel: "ยี่ห้อ", gate: true, node: (l) => combo(l, "brand", opts.brands) },
+    { key: "series", defaultLabel: "รุ่น / Series", gate: true, node: (l) => combo(l, "series", opts.series) },
+    { key: "serialNo", defaultLabel: "Serial No.", gate: true, node: (l) => field(l, "serialNo") },
+    { key: "location", defaultLabel: "สถานที่", gate: true, node: (l) => field(l, "location") },
+    { key: "dateAdded", defaultLabel: "วันที่เพิ่ม", gate: true, node: (l) => field(l, "dateAdded", "date") },
+    { key: "warrantyEnd", defaultLabel: "ประกันหมด", gate: true, node: (l) => field(l, "warrantyEnd", "date") },
+    { key: "purchasePrice", defaultLabel: "ราคา", gate: true, node: (l) => field(l, "purchasePrice", "number") },
+    { key: "vendorName", defaultLabel: "ผู้ขาย/Vendor", gate: true, node: (l) => combo(l, "vendorName", opts.vendors) },
+    { key: "screenSize", defaultLabel: "ขนาดหน้าจอ (นิ้ว)", gate: showScreen, node: (l) => field(l, "screenSize") },
+    { key: "deskPhone", defaultLabel: "เบอร์โต๊ะ", gate: categoryCode === "06", node: (l) => (
+      <div className="grid gap-1.5"><Label>{l}</Label><Input value={value.deskPhone ?? ""} onChange={(e) => set("deskPhone", e.target.value)} /></div>
+    ) },
+    { key: "status", defaultLabel: "สถานะ", gate: true, node: (l) => (
+      <div className="grid gap-1.5"><Label>{l}</Label>
+        <Select value={value.status} onChange={(e) => set("status", e.target.value)}>{STATUS.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</Select>
+      </div>
+    ) },
+  ];
+  const cfg = fieldConfig;
+  const orderedBase = descriptors
+    .filter((d) => d.gate && (cfg?.[d.key]?.visible !== false))
+    .map((d, i) => { const c = cfg?.[d.key]; return { d, order: c?.sortOrder ?? i, label: (c?.label || d.defaultLabel) + (c?.required ? " *" : "") }; })
+    .sort((a, b) => a.order - b.order);
+
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
@@ -129,24 +160,6 @@ export function AssetForm({
             <Input value={value.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder="เช่น 11001234" />
           </div>
         )}
-        {field("ชื่ออุปกรณ์", "deviceName")}
-        {isComputer && mode === "add" ? (
-          <div className="grid gap-1.5">
-            <Label>ประเภท</Label>
-            <Select value={value.itemType} onChange={(e) => set("itemType", e.target.value)}>
-              <option value="">— เลือกชนิด —</option>
-              {DEVICE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-            </Select>
-          </div>
-        ) : isComputer ? (
-          field("ประเภท", "itemType")
-        ) : (
-          combo("ประเภท", "itemType", opts.types)
-        )}
-        {combo("ยี่ห้อ", "brand", opts.brands)}
-        {combo("รุ่น / Series", "series", opts.series)}
-        {field("Serial No.", "serialNo")}
-        {field("สถานที่", "location")}
         {mode === "add" && (
           <div className="grid gap-1.5">
             <Label>แผนก</Label>
@@ -156,18 +169,7 @@ export function AssetForm({
             </Select>
           </div>
         )}
-        {field("วันที่เพิ่ม", "dateAdded", "date")}
-        {field("ประกันหมด", "warrantyEnd", "date")}
-        {field("ราคา", "purchasePrice", "number")}
-        {combo("ผู้ขาย/Vendor", "vendorName", opts.vendors)}
-        {showScreen && field("ขนาดหน้าจอ (นิ้ว)", "screenSize")}
-        {categoryCode === "06" && field("เบอร์โต๊ะ", "deskPhone")}
-        <div className="grid gap-1.5">
-          <Label>สถานะ</Label>
-          <Select value={value.status} onChange={(e) => set("status", e.target.value)}>
-            {STATUS.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
-          </Select>
-        </div>
+        {orderedBase.map(({ d, label }) => <React.Fragment key={d.key}>{d.node(label)}</React.Fragment>)}
       </div>
 
       {isComputer && (
