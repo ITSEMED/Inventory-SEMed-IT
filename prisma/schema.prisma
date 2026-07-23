@@ -341,6 +341,7 @@ model Asset {
   pmSchedules      PmSchedule[]
   components       AssetComponent[]
   upsBatteryReplacements UpsBatteryReplacement[]
+  upsBatteries     UpsBattery[]
   stockOrigin      StockTransaction?
   placements       DevicePlacement[]
   licenseKeys      LicenseKey[]
@@ -417,9 +418,29 @@ model UpsBatteryReplacement {
   asset     Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
   vendor    Vendor?   @relation(fields: [vendorId], references: [id])
   performer Employee? @relation(fields: [performedBy], references: [id])
+  batteries UpsBattery[]
 
   @@index([assetId])
   @@map("ups_battery_replacements")
+}
+
+model UpsBattery {
+  id            Int       @id @default(autoincrement())
+  replacementId Int       @map("replacement_id")
+  assetId       Int       @map("asset_id")
+  slot          Int?
+  serialNo      String?   @map("serial_no") @db.VarChar(100)
+  brand         String?   @db.VarChar(100)
+  warrantyEnd   DateTime? @map("warranty_end") @db.Date
+  installedDate DateTime  @default(now()) @map("installed_date") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  replacement UpsBatteryReplacement @relation(fields: [replacementId], references: [id], onDelete: Cascade)
+  asset       Asset                 @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([replacementId])
+  @@index([assetId])
+  @@map("ups_batteries")
 }
 
 // ─── COMPUTER COMPONENTS / BOM (per-part serial + warranty tracking) ─────────

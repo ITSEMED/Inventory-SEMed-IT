@@ -19,6 +19,12 @@ export async function addBatteryReplacement(input: {
   performedBy?: number | null;
   nextDueDate?: string | null;
   notes?: string | null;
+  batteries?: {
+    serialNo?: string | null;
+    brand?: string | null;
+    warrantyEnd?: string | null;
+    slot?: number | null;
+  }[];
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("asset:write");
@@ -43,8 +49,15 @@ export async function addBatteryReplacement(input: {
 
     const existing = await prisma.assetUpsDetail.findUnique({ where: { assetId: input.assetId } });
 
-    await prisma.$transaction([
-      prisma.upsBatteryReplacement.create({
+    const validBatteries = (input.batteries ?? []).filter(
+      (b) => b.serialNo?.trim() || b.warrantyEnd
+    );
+    const summarySerialNo = validBatteries.length
+      ? validBatteries[0].serialNo?.trim() || null
+      : input.batterySerialNo ?? null;
+
+    await prisma.$transaction(async (tx) => {
+      const rep = await tx.upsBatteryReplacement.create({
         data: {
           assetId: input.assetId,
           replacedDate,
@@ -56,24 +69,38 @@ export async function addBatteryReplacement(input: {
           nextDueDate,
           notes: input.notes ?? null,
         },
-      }),
-      prisma.assetUpsDetail.upsert({
+      });
+
+      if (validBatteries.length) {
+        await tx.upsBattery.createMany({
+          data: validBatteries.map((b, i) => ({
+            replacementId: rep.id,
+            assetId: input.assetId,
+            slot: b.slot ?? i + 1,
+            serialNo: b.serialNo?.trim() || null,
+            brand: b.brand?.trim() || null,
+            warrantyEnd: parseDateInput(b.warrantyEnd),
+          })),
+        });
+      }
+
+      await tx.assetUpsDetail.upsert({
         where: { assetId: input.assetId },
         create: {
           assetId: input.assetId,
-          batterySerialNo: input.batterySerialNo ?? null,
+          batterySerialNo: summarySerialNo,
           batteryReplacementCount: 1,
           lastBatteryChangeDate: replacedDate,
           nextBatteryChangeDate: nextDueDate,
         },
         update: {
-          batterySerialNo: input.batterySerialNo ?? existing?.batterySerialNo ?? null,
+          batterySerialNo: summarySerialNo ?? existing?.batterySerialNo ?? null,
           batteryReplacementCount: { increment: 1 },
           lastBatteryChangeDate: replacedDate,
           nextBatteryChangeDate: nextDueDate,
         },
-      }),
-    ]);
+      });
+    });
 
     await logAudit({
       entity: "asset",
