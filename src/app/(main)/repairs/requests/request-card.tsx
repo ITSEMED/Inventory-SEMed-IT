@@ -105,8 +105,8 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
             </span>
           )}
           {r.status === "closed" && !r.convertedTicket && <Badge variant="retired">{statusLabel("closed")}</Badge>}
-          <span className={cn("inline-flex items-center gap-1 text-2xs", assignee ? "text-foreground" : "text-muted-foreground/70")}>
-            <UserCircle2 className="h-3 w-3" />{assignee ?? "ยังไม่มอบหมาย"}
+          <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1 text-2xs", assignee ? "text-foreground" : "text-muted-foreground/70")}>
+            <UserCircle2 className="h-3 w-3 shrink-0" /><span className="min-w-0 truncate">{assignee ?? "ยังไม่มอบหมาย"}</span>
           </span>
         </div>
       </div>
@@ -118,7 +118,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
           disabled={busy || r.status === "converted"}
           onChange={(e) => onStatus(e.target.value as "new" | "reviewing" | "on_hold" | "closed")}
           aria-label={`สถานะคำร้อง ${r.requestNo}`}
-          className="h-8 flex-1 text-xs"
+          className="h-8 min-w-0 flex-1 text-xs"
         >
           <option value="new">{statusLabel("new")}</option>
           <option value="reviewing">{statusLabel("reviewing")}</option>
@@ -131,7 +131,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
           disabled={busy || r.status === "closed"}
           onChange={(e) => onAssign(e.target.value || null)}
           aria-label={`มอบหมายผู้รับผิดชอบ ${r.requestNo}`}
-          className="h-8 flex-1 text-xs"
+          className="h-8 min-w-0 flex-1 text-xs"
         >
           <option value="">— มอบหมาย —</option>
           {staff.map((s) => s.email && <option key={s.email} value={s.email}>{s.fullName ?? s.email}</option>)}
