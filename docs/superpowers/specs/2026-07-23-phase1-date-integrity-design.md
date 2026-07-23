@@ -182,6 +182,34 @@ Plan ต้องมี checklist: `grep -rn "new Date(" src/lib/actions src/com
 
 ---
 
+## 9. งานคู่ (Companion) — ข้อเพิ่ม-4: ยกเลิกการถือครองอุปกรณ์รายชิ้น
+
+ดันขึ้นมาทำคู่เฟส 1 (คนละไฟล์ ไม่ชนกับงานวันที่) เพราะผู้ใช้กำลังต้องแยกอุปกรณ์ที่กองรวมกันจากพนักงานชื่อซ้ำที่ถูก merge
+
+### 9.1 ปัญหา
+หน้าโปรไฟล์พนักงาน (`/settings` → drawer) มีลิสต์ "อุปกรณ์ที่ถือครอง" แต่ **ไม่มีปุ่มยกเลิกรายชิ้น** เมื่อพนักงานชื่อซ้ำถูก merge อุปกรณ์เลยกองรวมที่คนเดียว ต้องยกเลิกทีละชิ้นเพื่อแยกใหม่
+
+### 9.2 พฤติกรรมที่ต้องการ
+กดยกเลิกถือครองชิ้นใดชิ้นหนึ่ง → ชิ้นนั้น: `assignedTo = null`, `status = "spare"` (สำรอง), `assignedDate = null`, และมี movement history `type = "return"`
+
+### 9.3 การออกแบบ — reuse ของเดิม (ไม่มี action ใหม่)
+- **ใช้ `returnAsset()` ที่มีอยู่แล้ว** (`src/lib/actions/assets.ts:90-132`) — ทำครบทุกอย่างข้างบนในทรานแซกชันเดียว + เคารพ invariant `clearsOwner()` (active ต้องมีเจ้าของ; spare ต้องไม่มี) เรียกด้วย `revalidatePaths: ["/settings"]`
+- **UI:** เพิ่มปุ่ม "ยกเลิกถือครอง" ต่อแถวในลิสต์อุปกรณ์ `src/components/settings/people-directory.tsx:544-555` (ProfileDrawer เป็น client component ใช้ `useTransition`/`toast`/`router.refresh()` อยู่แล้ว)
+- **Plumbing ที่ต้องแก้:** row data type `DirAsset` (`people-directory.tsx:23`) ปัจจุบันมีแค่ `{ tag, type, model, serial }` **ไม่มี PK ตัวเลข** ที่ `returnAsset({ assetId })` ต้องใช้ (`tag` = รหัส `assetId` string ไม่ใช่ PK) → ต้องเพิ่ม `id: a.id` ใน `assets.map(...)` ทั้ง 2 จุดใน `src/app/(main)/settings/page.tsx` (สาย employee lines ~87-92 และ user branch lines ~62-67) และใน type `DirAsset`
+
+### 9.4 UX / ความปลอดภัย
+- ต้องมี **ยืนยันก่อนยกเลิก** (confirm) กันกดพลาด — แสดงชื่อ/รหัสอุปกรณ์ในข้อความยืนยัน
+- ต้องมี capability `asset:write` (returnAsset เช็คอยู่แล้ว) — ปุ่มควรซ่อน/disable ถ้าผู้ใช้ไม่มีสิทธิ์
+- หลังยกเลิก: refresh drawer ให้ count + ลิสต์อัปเดต
+
+### 9.5 เกณฑ์สำเร็จ
+- [ ] แต่ละแถวอุปกรณ์ในโปรไฟล์พนักงานมีปุ่มยกเลิกถือครอง (มี confirm)
+- [ ] กดแล้วอุปกรณ์กลายเป็น สำรอง + ไม่มีเจ้าของ + มี movement `return`
+- [ ] ลิสต์/จำนวนใน drawer อัปเดตทันที
+- [ ] ไม่มีสิทธิ์ `asset:write` → ทำไม่ได้
+
+---
+
 ## ภาคผนวก — แผนรวม 5 เฟส (อนุมัติแล้ว 2026-07-23)
 
 1. **เฟส 1 (spec นี้)** — แก้ข้อมูลวันที่เสีย พ.ศ./ค.ศ. [ข้อเพิ่ม-2]
