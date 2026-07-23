@@ -17,6 +17,12 @@ import {
   reorderCustomFields,
   type CustomFieldRow,
 } from "@/lib/actions/custom-fields";
+import {
+  resolveBaseFieldConfig,
+  upsertFieldDef,
+  reorderFieldDefs,
+  type ResolvedFieldConfig,
+} from "@/lib/actions/field-defs";
 
 type FieldType = "text" | "number" | "date" | "select";
 
@@ -39,6 +45,10 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
   const [edit, setEdit] = useState<CustomFieldRow | null>(null);
   const [del, setDel] = useState<CustomFieldRow | null>(null);
 
+  const [baseConfig, setBaseConfig] = useState<ResolvedFieldConfig | null>(null);
+  const [baseLabels, setBaseLabels] = useState<Record<string, string>>({});
+  const [baseLoading, setBaseLoading] = useState(false);
+
   const reload = useCallback((code: string) => {
     if (!code) { setFields([]); return; }
     setLoading(true);
@@ -47,7 +57,55 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
       .finally(() => setLoading(false));
   }, []);
 
+  const reloadBase = useCallback((code: string) => {
+    if (!code) { setBaseConfig(null); setBaseLabels({}); return; }
+    setBaseLoading(true);
+    resolveBaseFieldConfig(code)
+      .then((cfg) => {
+        setBaseConfig(cfg);
+        setBaseLabels(Object.fromEntries(Object.entries(cfg).map(([k, v]) => [k, v.label])));
+      })
+      .finally(() => setBaseLoading(false));
+  }, []);
+
   useEffect(() => { reload(categoryCode); }, [categoryCode, reload]);
+  useEffect(() => { reloadBase(categoryCode); }, [categoryCode, reloadBase]);
+
+  const baseRows = baseConfig
+    ? Object.entries(baseConfig)
+        .map(([key, v]) => ({ key, ...v }))
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+    : [];
+
+  const saveBaseLabel = (key: string) => {
+    const trimmed = (baseLabels[key] ?? "").trim();
+    start(async () => {
+      const r = await upsertFieldDef({ categoryCode, fieldKey: key, labelOverride: trimmed || null });
+      if (r.ok) { toast.success("บันทึกชื่อฟิลด์แล้ว"); reloadBase(categoryCode); }
+      else { toast.error(r.error ?? "ผิดพลาด"); reloadBase(categoryCode); }
+    });
+  };
+
+  const toggleBase = (key: string, field: "visible" | "required", value: boolean) => {
+    const labelOverride = (baseLabels[key] ?? "").trim() || null;
+    start(async () => {
+      const r = await upsertFieldDef({ categoryCode, fieldKey: key, labelOverride, [field]: value });
+      if (r.ok) { toast.success("บันทึกแล้ว"); reloadBase(categoryCode); }
+      else { toast.error(r.error ?? "ผิดพลาด"); reloadBase(categoryCode); }
+    });
+  };
+
+  const moveBase = (idx: number, dir: -1 | 1) => {
+    const j = idx + dir;
+    if (j < 0 || j >= baseRows.length) return;
+    const orderedKeys = baseRows.map((r) => r.key);
+    [orderedKeys[idx], orderedKeys[j]] = [orderedKeys[j], orderedKeys[idx]];
+    start(async () => {
+      const r = await reorderFieldDefs({ categoryCode, orderedKeys });
+      if (r.ok) { toast.success("จัดลำดับแล้ว"); reloadBase(categoryCode); }
+      else { toast.error(r.error ?? "ผิดพลาด"); reloadBase(categoryCode); }
+    });
+  };
 
   const openAdd = () => { setForm(EMPTY); setAdding(true); };
   const openEdit = (f: CustomFieldRow) => {
@@ -101,6 +159,65 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
         ))}
       </Select>
 
+      <div className="space-y-2">
+        <p className="text-xs font-medium text-foreground">ช่องพื้นฐาน</p>
+        <p className="text-2xs text-muted-foreground">
+          ปรับชื่อ/การแสดงผล/บังคับกรอก/ลำดับของฟิลด์มาตรฐานสำหรับหมวดนี้
+        </p>
+        <Card className="max-h-96 overflow-y-auto">
+          <table className="w-full text-sm">
+            <tbody className="divide-y divide-border">
+              {!categoryCode && (
+                <tr><td className="px-4 py-6 text-center text-xs text-muted-foreground">กรุณาเลือกหมวดอุปกรณ์</td></tr>
+              )}
+              {categoryCode && baseLoading && (
+                <tr><td className="px-4 py-6 text-center text-xs text-muted-foreground">กำลังโหลด...</td></tr>
+              )}
+              {categoryCode && !baseLoading && baseRows.map((row, i) => (
+                <tr key={row.key} className="transition-colors hover:bg-primary/[0.05] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.5)]">
+                  <td className="px-4 py-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        value={baseLabels[row.key] ?? ""}
+                        onChange={(e) => setBaseLabels((prev) => ({ ...prev, [row.key]: e.target.value }))}
+                        onBlur={() => saveBaseLabel(row.key)}
+                        className="h-7 max-w-[220px] text-xs"
+                        disabled={pending}
+                      />
+                      {!row.visible && <Badge variant="secondary">ซ่อน</Badge>}
+                      {row.required && <Badge variant="active">บังคับ</Badge>}
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-2 text-right">
+                    <label className="mr-2 inline-flex items-center gap-1 text-2xs text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={row.visible}
+                        disabled={pending}
+                        onChange={(e) => toggleBase(row.key, "visible", e.target.checked)}
+                      />
+                      แสดง
+                    </label>
+                    <label className="mr-2 inline-flex items-center gap-1 text-2xs text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={row.required}
+                        disabled={pending}
+                        onChange={(e) => toggleBase(row.key, "required", e.target.checked)}
+                      />
+                      บังคับ
+                    </label>
+                    <Button variant="ghost" size="sm" className="gap-1 text-xs" disabled={pending || i === 0} onClick={() => moveBase(i, -1)}><ArrowUp className="h-3 w-3" /></Button>
+                    <Button variant="ghost" size="sm" className="gap-1 text-xs" disabled={pending || i === baseRows.length - 1} onClick={() => moveBase(i, 1)}><ArrowDown className="h-3 w-3" /></Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      </div>
+
+      <p className="text-xs font-medium text-foreground">ฟิลด์เพิ่มเติม</p>
       <Card className="max-h-96 overflow-y-auto">
         <table className="w-full text-sm">
           <tbody className="divide-y divide-border">
