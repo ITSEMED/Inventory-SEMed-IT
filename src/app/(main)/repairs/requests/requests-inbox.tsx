@@ -19,7 +19,7 @@ const TICK_MS = 60_000;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
-export function RequestsInbox({ requests, staff, labels }: { requests: Row[]; staff: Staff[]; labels: TicketLabels }) {
+export function RequestsInbox({ requests, staff, vendorNames, labels }: { requests: Row[]; staff: Staff[]; vendorNames: string[]; labels: TicketLabels }) {
   const router = useRouter();
   const [, startRow] = useTransition();
   // ค้างเฉพาะการ์ดที่กำลังอัปเดต — ไม่ freeze ทั้งกระดาน
@@ -208,7 +208,7 @@ export function RequestsInbox({ requests, staff, labels }: { requests: Row[]; st
         </div>
       )}
 
-      {detailRow && <RequestDetailDialog request={detailRow} staff={staff} onClose={closeDetail} />}
+      {detailRow && <RequestDetailDialog request={detailRow} staff={staff} vendorNames={vendorNames} onClose={closeDetail} />}
     </div>
     </TicketLabelsProvider>
   );

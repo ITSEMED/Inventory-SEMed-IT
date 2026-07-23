@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
@@ -20,7 +21,7 @@ import { PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, type Row, type Staff
 import { useTicketLabels } from "./ticket-labels";
 import { formatTrackToken } from "@/lib/track-token";
 
-export function RequestDetailDialog({ request, staff, onClose }: { request: Row; staff: Staff[]; onClose: () => void }) {
+export function RequestDetailDialog({ request, staff, vendorNames, onClose }: { request: Row; staff: Staff[]; vendorNames: string[]; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [note, setNote] = useState(request.resolutionNote ?? "");
@@ -43,6 +44,8 @@ export function RequestDetailDialog({ request, staff, onClose }: { request: Row;
   const [picked, setPicked] = useState<{ id: number; assetId: string; label: string } | null>(null);
   const [rtype, setRtype] = useState<"repair" | "claim">("repair");
   const [expected, setExpected] = useState("");
+  const [cvVendor, setCvVendor] = useState("");
+  const [cvCost, setCvCost] = useState("");
   const [searching, setSearching] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -191,7 +194,17 @@ export function RequestDetailDialog({ request, staff, onClose }: { request: Row;
                   <Select value={rtype} onChange={(e) => setRtype(e.target.value as "repair" | "claim")}><option value="repair">ซ่อม</option><option value="claim">เคลมประกัน</option></Select>
                   <DatePicker value={expected} onChange={setExpected} title="คาดว่าจะได้คืน" placeholder="คาดว่าจะได้คืน" />
                 </div>
-                <Button size="sm" className="w-full" loading={pending} disabled={!picked} onClick={() => runClose(() => convertRequestToTicket({ requestId: request.id, assetId: picked!.id, type: rtype, expectedReturn: expected || null }), "เปิดใบซ่อมแล้ว")}>เปิดใบซ่อม (อุปกรณ์ → ส่งซ่อม)</Button>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="grid gap-1">
+                    <label className="text-xs text-muted-foreground">ร้าน / ศูนย์ซ่อม</label>
+                    <Combobox value={cvVendor} onChange={setCvVendor} options={vendorNames} allowCreate />
+                  </div>
+                  <div className="grid gap-1">
+                    <label className="text-xs text-muted-foreground">ค่าซ่อม (ประมาณ)</label>
+                    <Input type="number" value={cvCost} onChange={(e) => setCvCost(e.target.value)} />
+                  </div>
+                </div>
+                <Button size="sm" className="w-full" loading={pending} disabled={!picked} onClick={() => runClose(() => convertRequestToTicket({ requestId: request.id, assetId: picked!.id, type: rtype, expectedReturn: expected || null, vendorName: cvVendor || null, cost: cvCost ? Number(cvCost) : null }), "เปิดใบซ่อมแล้ว")}>เปิดใบซ่อม (อุปกรณ์ → ส่งซ่อม)</Button>
               </div>
             )}
           </div>
@@ -200,7 +213,11 @@ export function RequestDetailDialog({ request, staff, onClose }: { request: Row;
         {/* ยืนยันลบ — แสดงแทน footer (ไม่ห้อยใต้ fold) */}
         {confirmDel ? (
           <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs">
-            <p className="mb-2 text-destructive">ลบคำร้อง {request.requestNo}? กู้คืนไม่ได้ — ไฟล์แนบจะถูกลบด้วย</p>
+            <p className="mb-2 text-destructive">
+              {request.convertedTicketId
+                ? `ลบคำร้อง ${request.requestNo}? มีใบซ่อม ${request.convertedTicket?.ticketNo ?? ""} ผูกอยู่ — ใบซ่อมจะถูกลบไปด้วย (กู้คืนไม่ได้)`
+                : `ลบคำร้อง ${request.requestNo}? กู้คืนไม่ได้ — ไฟล์แนบจะถูกลบด้วย`}
+            </p>
             <div className="flex justify-end gap-2">
               <Button size="sm" variant="ghost" onClick={() => setConfirmDel(false)} disabled={pending}>ยกเลิก</Button>
               <Button size="sm" variant="destructive" loading={pending} onClick={() => runClose(() => deleteRequest(request.id), "ลบแล้ว")}>ยืนยันลบ</Button>
