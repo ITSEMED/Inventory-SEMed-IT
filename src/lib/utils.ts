@@ -47,3 +47,38 @@ export function currentFiscalYearBE(now: Date = new Date()): number {
   const greg = now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
   return greg + 543;
 }
+
+/**
+ * แปลง input วันที่จากผู้ใช้ → Date (UTC midnight) ที่เป็น ค.ศ. เสมอ
+ * - รับ 'yyyy-mm-dd' (native date input / DatePicker) หรือ Date
+ * - ถ้าปีที่ได้ ≥ 2400 (ผู้ใช้/ไฟล์ import ใส่ พ.ศ. มา) → ลบ 543
+ * - ประกอบด้วย Date.UTC เพื่อกัน timezone เลื่อนวัน (คอลัมน์เป็น @db.Date)
+ * - คืน null ถ้า input ว่าง/parse ไม่ได้ (ไม่ throw)
+ */
+export function parseDateInput(v: string | Date | null | undefined): Date | null {
+  if (v == null || v === "") return null;
+  let y: number, m: number, d: number;
+  if (v instanceof Date) {
+    if (isNaN(v.getTime())) return null;
+    y = v.getUTCFullYear();
+    m = v.getUTCMonth() + 1;
+    d = v.getUTCDate();
+  } else {
+    const s = String(v).trim();
+    const iso = s.match(/^(\d{3,4})-(\d{1,2})-(\d{1,2})/);
+    if (iso) {
+      y = Number(iso[1]);
+      m = Number(iso[2]);
+      d = Number(iso[3]);
+    } else {
+      const parsed = new Date(s);
+      if (isNaN(parsed.getTime())) return null;
+      y = parsed.getFullYear();
+      m = parsed.getMonth() + 1;
+      d = parsed.getDate();
+    }
+  }
+  if (y >= 2400) y -= 543;
+  const out = new Date(Date.UTC(y, m - 1, d));
+  return isNaN(out.getTime()) ? null : out;
+}
