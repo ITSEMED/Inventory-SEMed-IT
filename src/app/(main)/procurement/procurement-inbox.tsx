@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useTransition, useOptimistic } from "react";
+import { useState, useEffect, useMemo, useTransition, useOptimistic } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Plus, ThumbsDown, Trash2, Ban, ExternalLink, ChevronRight, LayoutGrid, List } from "lucide-react";
+import { Plus, ThumbsDown, Trash2, Ban, ExternalLink, ChevronRight, LayoutGrid, List, Link2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ import { IssueAssetExtras, emptyIssueExtras, buildIssuePayload, type IssueExtras
 import { OldAssetPicker, type OldAssetHit } from "@/components/procurement/old-asset-picker";
 import { searchEmployees } from "@/lib/actions/lookups";
 import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, IT_APPROVERS, procColumnOf, type ProcColumnKey } from "@/lib/procurement";
+import { formatTrackToken } from "@/lib/track-token";
 import { ProcurementBoard } from "./procurement-board";
 import {
   createProcurementRequest, rejectRequest, setProcStatus,
@@ -114,9 +115,24 @@ export function ProcurementInbox({
   // ค้างเฉพาะการ์ดที่กำลังอัปเดต (drag บนบอร์ด) — ไม่ freeze ทั้งบอร์ด
   const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
   // การ์ดย้ายคอลัมน์ทันทีที่ลาก ไม่ต้องรอ server round-trip
-  const [rows, applyPatch] = useOptimistic(requests, (state: ProcRow[], patch: { id: number; status: ProcurementStatus }) =>
+  const [optimisticRows, applyPatch] = useOptimistic(requests, (state: ProcRow[], patch: { id: number; status: ProcurementStatus }) =>
     state.map((r) => (r.id === patch.id ? { ...r, ...patch } : r))
   );
+
+  // ค้นหา/กรองสถานะบน toolbar — ใช้ทั้ง list และ board
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<ProcurementStatus | "all">("all");
+  const statusCounts = useMemo(() => {
+    const m: Partial<Record<ProcurementStatus, number>> = {};
+    for (const r of optimisticRows) m[r.status] = (m[r.status] ?? 0) + 1;
+    return m;
+  }, [optimisticRows]);
+  const q = search.toLowerCase().trim();
+  const rows = useMemo(() => optimisticRows.filter((r) => {
+    if (statusFilter !== "all" && r.status !== statusFilter) return false;
+    if (q && ![r.requestNo, r.reporterName, r.departmentName, r.itemDescription].some((s) => (s ?? "").toLowerCase().includes(q))) return false;
+    return true;
+  }), [optimisticRows, statusFilter, q]);
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
@@ -134,6 +150,7 @@ export function ProcurementInbox({
   const [issueStockId, setIssueStockId] = useState("");
   const [receiveQty, setReceiveQty] = useState("");
   const [approver, setApprover] = useState("");
+  const [linkCopied, setLinkCopied] = useState(false);
   // create form
   const [cEmp, setCEmp] = useState<Emp | null>(null);
   const [cDept, setCDept] = useState("");
@@ -176,6 +193,15 @@ export function ProcurementInbox({
     });
     return () => { active = false; };
   }, [dialog]);
+
+  // ลิงก์ติดตามสำหรับส่งให้ผู้แจ้งทางไลน์เวลาทำรหัสหาย
+  async function copyProcTrackLink(token: string) {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/track-request/${token}`);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 1500);
+    } catch { /* ignore */ }
+  }
 
   function run(fn: () => Promise<{ success: boolean; error?: string; createdAssetId?: string }>, msg: string) {
     startTransition(async () => {
@@ -222,7 +248,9 @@ export function ProcurementInbox({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{rows.length} คำขอ</p>
+        <p className="text-sm text-muted-foreground">
+          {rows.length === optimisticRows.length ? `${rows.length} คำขอ` : `${rows.length} / ${optimisticRows.length} คำขอ`}
+        </p>
         <div className="flex items-center gap-2">
           <a href="/procurement-request" target="_blank" rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.04]">
@@ -241,6 +269,18 @@ export function ProcurementInbox({
             ))}
           </div>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่/ผู้ขอ/แผนก/อุปกรณ์…"
+          className="h-8 w-56 rounded-lg border border-border bg-card/60 px-2.5 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" />
+        <button onClick={() => setStatusFilter("all")} className={cn("rounded-full px-2.5 py-1 text-xs", statusFilter === "all" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>ทั้งหมด ({optimisticRows.length})</button>
+        {(Object.keys(statusCounts) as ProcurementStatus[]).map((s) => (
+          <button key={s} onClick={() => setStatusFilter((cur) => (cur === s ? "all" : s))}
+            className={cn("rounded-full px-2.5 py-1 text-xs", statusFilter === s ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
+            {PROC_STATUS_TH[s]} ({statusCounts[s]})
+          </button>
+        ))}
       </div>
 
       {view === "board" ? (
@@ -273,10 +313,16 @@ export function ProcurementInbox({
                 <td className="px-3 py-3">
                   <div className="text-foreground">{r.reporterName}</div>
                   <div className="text-xs text-muted-foreground">{r.departmentName ?? "—"}</div>
+                  {r.reporterPhone && <div className="text-2xs text-muted-foreground">{r.reporterPhone}</div>}
                 </td>
                 <td className="px-3 py-3">
                   <div className="text-foreground">{r.itemDescription} <span className="text-muted-foreground">× {r.quantity}</span></div>
                   {r.requestKind !== "new" && <span className="text-2xs text-amber-600 dark:text-amber-400">{KIND_TH[r.requestKind as ItemKind] ?? r.requestKind}</span>}
+                  {r.categoryLabel && <div className="text-2xs text-muted-foreground">{r.categoryLabel}</div>}
+                  {r.reason && <div className="text-2xs text-muted-foreground truncate max-w-[220px]">เหตุผล: {r.reason}</div>}
+                  {["ordered", "received"].includes(r.status) && (r.poNumber || r.vendorName) && (
+                    <div className="text-2xs text-muted-foreground">PO: {r.poNumber ?? "-"}{r.vendorName ? ` · ${r.vendorName}` : ""}</div>
+                  )}
                   {r.issuedAssetTag && <div className="text-2xs text-emerald-600 dark:text-emerald-400">→ จ่าย: <span className="font-mono">{r.issuedAssetTag}</span></div>}
                 </td>
                 <td className="px-3 py-3 text-xs text-muted-foreground">
@@ -385,7 +431,20 @@ export function ProcurementInbox({
                     <Detail label="ต้องการภายใน" value={fmtDate(trow.neededByDate)} />
                     <Detail label="ยื่นเมื่อ" value={fmtDate(trow.createdAt)} />
                     <Detail label="ที่มา" value={trow.source === "public" ? "ฟอร์มออนไลน์ (พนักงาน)" : "IT คีย์เอง"} />
-                    <Detail label="รหัสติดตาม" value={trow.trackToken ?? "—"} mono />
+                    {trow.trackToken ? (
+                      <div className="space-y-0.5">
+                        <span className="block text-2xs text-muted-foreground">รหัสติดตาม</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs text-foreground">{formatTrackToken(trow.trackToken)}</span>
+                          <Button variant="outline" size="sm" className="h-7 gap-1" onClick={() => copyProcTrackLink(trow.trackToken!)}>
+                            {linkCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
+                            {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <Detail label="รหัสติดตาม" value="—" mono />
+                    )}
                     {trow.reason && <Detail label="เหตุผล/รายละเอียด" value={trow.reason} span />}
                     {trow.oldAssetLabel && <Detail label="อุปกรณ์เดิมที่ทดแทน" value={trow.oldAssetLabel} amber />}
                   </div>
