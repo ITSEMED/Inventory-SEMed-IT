@@ -10,7 +10,7 @@ import { Search, LayoutGrid, List } from "lucide-react";
 import { assignRequest, updateRequestStatus } from "@/lib/actions/repair-requests";
 import { BoardFilters } from "./board-filters";
 import { RequestBoard } from "./request-board";
-import { RequestCard } from "./request-card";
+import { RequestList } from "./request-list";
 import { RequestDetailDialog } from "./request-detail-dialog";
 import { ACCENT, COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type Row, type Staff } from "./shared";
 import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
@@ -101,17 +101,20 @@ export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels 
     [rows, nowMs]
   );
 
-  // ผ่านค้นหา + เกินกำหนด + ยังไม่มอบหมาย แต่ยังไม่กรองตามคอลัมน์ — ใช้คำนวณ colCounts
-  // ให้ตัวเลขบนชิปแต่ละสถานะนิ่ง ไม่ยุบเหลือ 0 เวลากดเลือกคอลัมน์อื่น
-  const baseFiltered = useMemo(() => {
+  // ผ่านช่องค้นหาอย่างเดียว — โหมดรายการใช้ชุดนี้ (มีแท็บกรองของตัวเอง)
+  const baseSearched = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return live.filter((r) => {
-      if (overdueOnly && !r.overdue) return false;
-      if (unassignedOnly && r.assignedToEmail) return false;
-      if (q && ![r.requestNo, r.reporterName, r.departmentName, r.location, r.description].filter(Boolean).join(" ").toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [live, search, overdueOnly, unassignedOnly]);
+    if (!q) return live;
+    return live.filter((r) =>
+      [r.requestNo, r.reporterName, r.departmentName, r.location, r.description].filter(Boolean).join(" ").toLowerCase().includes(q)
+    );
+  }, [live, search]);
+
+  // + ตัวกรองของบอร์ด แต่ยังไม่กรองตามคอลัมน์ — ใช้คำนวณ colCounts ให้ตัวเลขบนชิปนิ่ง
+  const baseFiltered = useMemo(
+    () => baseSearched.filter((r) => (!overdueOnly || r.overdue) && (!unassignedOnly || !r.assignedToEmail)),
+    [baseSearched, overdueOnly, unassignedOnly]
+  );
 
   const filtered = useMemo(() => {
     const rows = columnFilter === null ? baseFiltered : baseFiltered.filter((r) => columnOf(r) === columnFilter);
@@ -190,18 +193,16 @@ export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels 
       )}
 
       {/* ---------- เนื้อหา ---------- */}
-      {filtered.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการที่ตรงเงื่อนไข</Card>
-      ) : view === "board" ? (
-        <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} busyIds={busyIds}
-          onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign} onDropCard={onDropCard} mobileColumn={mobileColumn} />
+      {view === "board" ? (
+        filtered.length === 0 ? (
+          <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการที่ตรงเงื่อนไข</Card>
+        ) : (
+          <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} busyIds={busyIds}
+            onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign} onDropCard={onDropCard} mobileColumn={mobileColumn} />
+        )
       ) : (
-        <div className="space-y-2">
-          {filtered.map((r) => (
-            <RequestCard key={r.id} row={r} staff={staff} nameOf={nameOf} busy={busyIds.has(r.id)} wide
-              onOpen={() => setDetailId(r.id)} onStatus={(s) => onStatus(r, s)} onAssign={(e) => onAssign(r, e)} />
-          ))}
-        </div>
+        <RequestList rows={baseSearched} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
+          onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign} />
       )}
 
       {detailRow && <RequestDetailDialog request={detailRow} staff={staff} vendorNames={vendorNames} onClose={closeDetail} />}
