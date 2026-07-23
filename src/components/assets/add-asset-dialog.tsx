@@ -9,7 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { createAsset, nextAssetId } from "@/lib/actions/assets";
+import { Combobox } from "@/components/ui/combobox";
+import { createAsset, nextAssetId, getAssetFieldOptions } from "@/lib/actions/assets";
 import { assetFieldFlags } from "./asset-field-flags";
 
 type Dept = { id: number; name: string };
@@ -21,6 +22,7 @@ const BLANK = {
   assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
   location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", vendorName: "", status: "spare",
   ipAddress: "", loginUser: "", loginPass: "", hikconnectPass: "",
+  deskPhone: "", phoneNumber: "", imei: "", simPackage: "", simPackagePrice: "", simBillingCycle: "",
 };
 
 export function AddAssetDialog({ categoryCode, departments }: { categoryCode: string; departments: Dept[] }) {
@@ -31,12 +33,14 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   const [pending, start] = useTransition();
   const [f, setF] = useState({ ...BLANK });
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const [opts, setOpts] = useState<{ types: string[]; brands: string[]; series: string[]; vendors: string[] }>({ types: [], brands: [], series: [], vendors: [] });
 
-  // เปิดฟอร์ม → เติม asset_id เลขล่าสุด+1 อัตโนมัติ (แก้ไขได้)
+  // เปิดฟอร์ม → เติม asset_id เลขล่าสุด+1 อัตโนมัติ (แก้ไขได้) + โหลดตัวเลือก combobox
   useEffect(() => {
     if (!open) return;
     let active = true;
     nextAssetId(categoryCode).then((id) => { if (active && id) setF((s) => (s.assetId ? s : { ...s, assetId: id })); });
+    getAssetFieldOptions(categoryCode).then((o) => { if (active) setOpts(o); });
     return () => { active = false; };
   }, [open, categoryCode]);
 
@@ -55,6 +59,11 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           ipAddress: f.ipAddress || null,
           loginUser: f.loginUser || null, loginPass: f.loginPass || null, hikconnectPass: f.hikconnectPass || null,
           deviceType: isComputer ? (f.itemType || null) : null,
+          deskPhone: f.deskPhone || null,
+          phoneNumber: f.phoneNumber || null, imei: f.imei || null,
+          simPackage: f.simPackage || null,
+          simPackagePrice: f.simPackagePrice ? Number(f.simPackagePrice) : null,
+          simBillingCycle: f.simBillingCycle || null,
         },
       });
       if (res.ok) {
@@ -71,6 +80,13 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
     <div className="grid gap-1.5">
       <Label>{label}</Label>
       <Input type={type} value={f[k]} onChange={(e) => set(k, e.target.value)} />
+    </div>
+  );
+
+  const combo = (label: string, k: keyof typeof f, options: string[]) => (
+    <div className="grid gap-1.5">
+      <Label>{label}</Label>
+      <Combobox value={f[k] as string} onChange={(v) => set(k, v)} options={options} />
     </div>
   );
 
@@ -96,12 +112,29 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
                 </Select>
               </div>
             ) : (
-              field("ประเภท", "itemType")
+              combo("ประเภท", "itemType", opts.types)
             )}
             {field("ชื่ออุปกรณ์", "deviceName")}
-            {field("ยี่ห้อ", "brand")}
-            {field("รุ่น / Series", "series")}
+            {combo("ยี่ห้อ", "brand", opts.brands)}
+            {combo("รุ่น / Series", "series", opts.series)}
             {field("Serial No.", "serialNo")}
+            {categoryCode === "06" && field("เบอร์โต๊ะ", "deskPhone")}
+            {categoryCode === "09" && (
+              <>
+                {field("เบอร์โทรศัพท์", "phoneNumber")}
+                {field("IMEI", "imei")}
+                {field("แพ็คเกจซิม", "simPackage")}
+                {field("ราคาแพ็คเกจ", "simPackagePrice", "number")}
+                <div className="grid gap-1.5">
+                  <Label>รอบบิล</Label>
+                  <Select value={f.simBillingCycle} onChange={(e) => set("simBillingCycle", e.target.value)}>
+                    <option value="">-</option>
+                    <option value="monthly">รายเดือน</option>
+                    <option value="yearly">รายปี</option>
+                  </Select>
+                </div>
+              </>
+            )}
             {showIp && (
               <div className="grid gap-1.5">
                 <Label>IP Address</Label>
@@ -132,7 +165,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
             {field("วันที่เพิ่ม", "dateAdded", "date")}
             {field("ประกันหมด", "warrantyEnd", "date")}
             {field("ราคา", "purchasePrice", "number")}
-            {field("ผู้ขาย/Vendor", "vendorName")}
+            {combo("ผู้ขาย/Vendor", "vendorName", opts.vendors)}
             <div className="grid gap-1.5">
               <Label>สถานะ</Label>
               <Select value={f.status} onChange={(e) => set("status", e.target.value)}>
