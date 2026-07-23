@@ -11,6 +11,7 @@ import {
   updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail,
 } from "@/lib/actions/assets";
 import { listCustomFields } from "@/lib/actions/custom-fields";
+import { resolveBaseFieldConfig, type ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions, type CustomFieldDef } from "./asset-form";
 
@@ -28,6 +29,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   const set = <K extends keyof AssetFormState>(k: K, v: AssetFormState[K]) => setF((s) => ({ ...s, [k]: v }));
   const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [] });
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
+  const [fieldConfig, setFieldConfig] = useState<ResolvedFieldConfig>();
 
   // เปิดฟอร์ม → เติม asset_id เลขล่าสุด+1 อัตโนมัติ (แก้ไขได้) + โหลดตัวเลือก combobox + custom fields
   useEffect(() => {
@@ -36,11 +38,35 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
     nextAssetId(categoryCode).then((id) => { if (active && id) setF((s) => (s.assetId ? s : { ...s, assetId: id })); });
     getAssetFieldOptions(categoryCode).then((o) => { if (active) setOpts(o); });
     listCustomFields(categoryCode).then((r) => { if (active) setCustomFields(r.filter((f) => f.active).map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))); });
+    resolveBaseFieldConfig(categoryCode).then((c) => { if (active) setFieldConfig(c); });
     return () => { active = false; };
   }, [open, categoryCode]);
 
   function submit() {
     const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
+    if (fieldConfig) {
+      const checks: { key: keyof AssetFormState; cfgKey: string }[] = [
+        { key: "deviceName", cfgKey: "deviceName" }, { key: "itemType", cfgKey: "itemType" },
+        { key: "brand", cfgKey: "brand" }, { key: "series", cfgKey: "series" },
+        { key: "serialNo", cfgKey: "serialNo" }, { key: "location", cfgKey: "location" },
+        { key: "dateAdded", cfgKey: "dateAdded" }, { key: "warrantyEnd", cfgKey: "warrantyEnd" },
+        { key: "purchasePrice", cfgKey: "purchasePrice" }, { key: "vendorName", cfgKey: "vendorName" },
+        { key: "screenSize", cfgKey: "screenSize" }, { key: "deskPhone", cfgKey: "deskPhone" },
+        { key: "status", cfgKey: "status" },
+      ];
+      for (const c of checks) {
+        if (c.key === "screenSize" && !["02", "08"].includes(categoryCode)) continue;
+        if (c.key === "deskPhone" && categoryCode !== "06") continue;
+        const conf = fieldConfig[c.cfgKey];
+        if (conf?.required && conf?.visible) {
+          const v = f[c.key];
+          if (v == null || String(v).trim() === "") {
+            toast.error(`กรุณากรอก "${conf.label}"`);
+            return;
+          }
+        }
+      }
+    }
     start(async () => {
       const res = await createAsset({
         assetId: f.assetId.trim(),
@@ -128,7 +154,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์ใหม่</DialogTitle></DialogHeader>
-          <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} customFields={customFields} />
+          <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} customFields={customFields} fieldConfig={fieldConfig} />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
             <Button variant="primary" onClick={submit} loading={pending} disabled={!f.assetId.trim()}>เพิ่ม</Button>

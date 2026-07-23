@@ -9,6 +9,7 @@ import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
 import { validateAndCleanCustomData } from "./custom-fields";
+import { validateBaseRequired } from "./field-defs";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -288,6 +289,8 @@ export async function createAsset(input: {
     const d = input.data;
     const cf = await validateAndCleanCustomData(input.categoryCode, d.customData);
     if (!cf.ok) return { ok: false, error: cf.error };
+    const rb = await validateBaseRequired(input.categoryCode, d as Record<string, unknown>);
+    if (!rb.ok) return { ok: false, error: rb.error };
     let vendorId: number | null = null;
     if (d.vendorName) {
       const v = await prisma.vendor.findFirst({ where: { name: d.vendorName } }) ?? await prisma.vendor.create({ data: { name: d.vendorName } });
@@ -366,6 +369,9 @@ export async function updateAsset(input: {
       where: { id: input.assetId },
       include: { vendor: { select: { name: true } }, category: { select: { code: true } } },
     });
+    if (!before) return { ok: false, error: "ไม่พบอุปกรณ์" };
+    const rb = await validateBaseRequired(before.category.code, d as Record<string, unknown>);
+    if (!rb.ok) return { ok: false, error: rb.error };
     let customDataToSet: Record<string, string> | undefined;
     if (d.customData !== undefined) {
       if (!before) return { ok: false, error: "ไม่พบอุปกรณ์" };
