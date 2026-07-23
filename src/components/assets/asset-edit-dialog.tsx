@@ -7,13 +7,9 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import { Combobox } from "@/components/ui/combobox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, getAssetFieldOptions } from "@/lib/actions/assets";
 import { assetFieldFlags } from "./asset-field-flags";
+import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions } from "./asset-form";
 
 type Init = {
   id: number;
@@ -43,29 +39,6 @@ type Init = {
   deskPhoneNumber?: string | null;   // เบอร์โต๊ะ (06)
 };
 
-const STATUS = [
-  { v: "active", l: "ใช้งาน" }, { v: "spare", l: "สำรอง" }, { v: "repair", l: "ส่งซ่อม" },
-  { v: "retired", l: "ยกเลิก" }, { v: "lost", l: "สูญหาย" },
-];
-
-// ชนิดคอมพิวเตอร์ (ตายตัว)
-const DEVICE_TYPES = ["PC", "Notebook", "AIO", "Mini PC", "SERVER"];
-
-// ลิขสิทธิ์ Windows (enum OsLicenseType)
-const OS_LICENSE: { v: string; l: string }[] = [
-  { v: "", l: "— ไม่ระบุ —" },
-  { v: "OEM", l: "OEM (ติดมากับเครื่อง)" },
-  { v: "FPP", l: "FPP (กล่อง)" },
-  { v: "HOME", l: "Home" },
-  { v: "HOME_OEM", l: "Home OEM" },
-  { v: "PRO", l: "Pro" },
-  { v: "VOLUME", l: "Volume License" },
-  { v: "LINUX", l: "Linux" },
-  { v: "NONE", l: "ไม่มีลิขสิทธิ์" },
-];
-
-const SCREEN_CATS = ["02", "08"];   // จอมอนิเตอร์ / ทีวี
-
 function toDateInput(v: string | null): string {
   if (!v) return "";
   const d = new Date(v);
@@ -75,28 +48,65 @@ function toDateInput(v: string | null): string {
 export function AssetEditDialog({ init }: { init: Init }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
-  const [f, setF] = useState(() => ({
-    ...init,
+  const [f, setF] = useState<AssetFormState>(() => ({
+    ...BLANK_ASSET_FORM,
+    itemType: init.itemType ?? "",
+    deviceName: init.deviceName ?? "",
+    brand: init.brand ?? "",
+    series: init.series ?? "",
+    serialNo: init.serialNo ?? "",
+    location: init.location ?? "",
     dateAdded: toDateInput(init.dateAdded),
     warrantyEnd: toDateInput(init.warrantyEnd),
-    ispContractEnd: toDateInput(init.ispContractEnd ?? null),
-    loginPass: "", // ปล่อยว่าง = ไม่แก้รหัสเดิม
+    purchasePrice: init.purchasePrice != null ? String(init.purchasePrice) : "",
+    vendorName: init.vendorName ?? "",
+    status: init.status,
+    remark: init.remark ?? "",
+    screenSize: init.screenSize ?? "",
+    ipAddress: init.ipAddress ?? "",
+    loginUser: init.loginUser ?? "",
+    loginPass: "",
     hikconnectPass: "",
+    macAddress: init.macAddress ?? "",
+    firmwareVersion: init.firmwareVersion ?? "",
+    port: init.port != null ? String(init.port) : "",
+    deviceNumber: init.deviceNumber != null ? String(init.deviceNumber) : "",
+    deskPhone: init.deskPhoneNumber ?? "",
+    phoneNumber: init.phoneNumber ?? "",
+    imei: init.imei ?? "",
+    simPackage: init.simPackage ?? "",
+    simPackagePrice: init.simPackagePrice != null ? String(init.simPackagePrice) : "",
+    simBillingCycle: init.simBillingCycle ?? "",
+    cpu: init.cpu ?? "",
+    ram: init.ram ?? "",
+    vga: init.vga ?? "",
+    deviceType: init.deviceType ?? "",
+    monitorInfo: init.monitorInfo ?? "",
+    osLicenseType: init.osLicenseType ?? "",
     anyDeskId: init.anyDeskId ?? "",
-    // ความลับ (write-only) — ปล่อยว่าง = ไม่แก้ของเดิม
+    edrInstalled: !!init.edrInstalled,
     osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
-    deskPhoneNumber: init.deskPhoneNumber ?? "",
+    publicIp: init.publicIp ?? "",
+    dhcpRange: init.dhcpRange ?? "",
+    ispProvider: init.ispProvider ?? "",
+    ispPackage: init.ispPackage ?? "",
+    ispMonthlyPrice: init.ispMonthlyPrice != null ? String(init.ispMonthlyPrice) : "",
+    ispContractMonths: init.ispContractMonths != null ? String(init.ispContractMonths) : "",
+    ispContractEnd: toDateInput(init.ispContractEnd ?? null),
+    ispSpeedDown: init.ispSpeedDown ?? "",
+    ispSpeedUp: init.ispSpeedUp ?? "",
   }));
-  const set = (k: keyof typeof f, v: unknown) => setF((s) => ({ ...s, [k]: v }));
-  const [opts, setOpts] = useState<{ types: string[]; brands: string[]; series: string[]; vendors: string[] }>({ types: [], brands: [], series: [], vendors: [] });
+  const set = <K extends keyof AssetFormState>(k: K, v: AssetFormState[K]) => setF((s) => ({ ...s, [k]: v }));
+  const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [] });
   useEffect(() => { if (open) getAssetFieldOptions(init.categoryCode).then(setOpts); }, [open, init.categoryCode]);
 
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(init.categoryCode);
   const isRouter = ["10", "11", "13"].includes(init.categoryCode); // มีบล็อก ISP
-  const showScreen = SCREEN_CATS.includes(init.categoryCode);      // จอ/ทีวี → ช่องขนาดหน้าจอ
+  const showScreen = ["02", "08"].includes(init.categoryCode);      // จอ/ทีวี → ช่องขนาดหน้าจอ
   const hasNetSection = showIp || showLogin || showHik;
 
   function submit() {
+    const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
     start(async () => {
       const r1 = await updateAsset({
         assetId: init.id,
@@ -104,7 +114,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
           deviceName: f.deviceName || null, brand: f.brand || null, series: f.series || null,
           serialNo: f.serialNo || null, itemType: f.itemType || null, location: f.location || null,
           dateAdded: f.dateAdded || "", warrantyEnd: f.warrantyEnd || "",
-          purchasePrice: f.purchasePrice != null && `${f.purchasePrice}` !== "" ? Number(f.purchasePrice) : null,
+          purchasePrice: num(f.purchasePrice),
           vendorName: f.vendorName || null,
           ...(showScreen ? { screenSize: f.screenSize || null } : {}),
           status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
@@ -131,57 +141,34 @@ export function AssetEditDialog({ init }: { init: Init }) {
         });
       }
       if (isMobile) {
-        await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber, imei: f.imei, simPackage: f.simPackage, simPackagePrice: f.simPackagePrice != null && `${f.simPackagePrice}` !== "" ? Number(f.simPackagePrice) : null, simBillingCycle: f.simBillingCycle } });
+        await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null, simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null } });
       }
       if (hasNetSection) {
-        const num = (v: unknown) => (v != null && `${v}` !== "" ? Number(v) : null);
         await updateNetworkDetail({
           assetId: init.id,
           data: {
-            ipAddress: f.ipAddress, macAddress: f.macAddress, firmwareVersion: f.firmwareVersion,
+            ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
             port: num(f.port), deviceNumber: num(f.deviceNumber),
-            loginUser: f.loginUser,
+            loginUser: f.loginUser || null,
             // ส่งเฉพาะเมื่อกรอกรหัสใหม่ (ว่าง = ไม่แตะของเดิม)
             ...(f.loginPass ? { loginPass: f.loginPass } : {}),
             ...(f.hikconnectPass ? { hikconnectPass: f.hikconnectPass } : {}),
             ...(isRouter ? {
-              publicIp: f.publicIp, dhcpRange: f.dhcpRange,
-              ispProvider: f.ispProvider, ispPackage: f.ispPackage, ispMonthlyPrice: num(f.ispMonthlyPrice),
+              publicIp: f.publicIp || null, dhcpRange: f.dhcpRange || null,
+              ispProvider: f.ispProvider || null, ispPackage: f.ispPackage || null, ispMonthlyPrice: num(f.ispMonthlyPrice),
               ispContractMonths: num(f.ispContractMonths), ispContractEnd: f.ispContractEnd || null,
-              ispSpeedDown: f.ispSpeedDown, ispSpeedUp: f.ispSpeedUp,
+              ispSpeedDown: f.ispSpeedDown || null, ispSpeedUp: f.ispSpeedUp || null,
             } : {}),
           },
         });
       }
       if (init.categoryCode === "06") {
-        await updatePhoneDetail({ assetId: init.id, phoneNumber: f.deskPhoneNumber || null });
+        await updatePhoneDetail({ assetId: init.id, phoneNumber: f.deskPhone || null });
       }
       toast.success("บันทึกข้อมูลเรียบร้อย");
       setOpen(false);
     });
   }
-
-  const field = (label: string, k: keyof typeof f, type = "text") => (
-    <div className="grid gap-1.5">
-      <Label>{label}</Label>
-      <Input type={type} value={(f[k] as string | number | null) ?? ""} onChange={(e) => set(k, e.target.value)} />
-    </div>
-  );
-
-  const combo = (label: string, k: keyof typeof f, options: string[]) => (
-    <div className="grid gap-1.5">
-      <Label>{label}</Label>
-      <Combobox value={(f[k] as string) ?? ""} onChange={(v) => set(k, v)} options={options} />
-    </div>
-  );
-
-  // ช่องความลับ (write-only) — โชว์ placeholder ว่ามีค่าอยู่แล้วไหม, เว้นว่าง = ไม่เปลี่ยน
-  const secretField = (label: string, k: keyof typeof f, has?: boolean) => (
-    <div className="grid gap-1.5">
-      <Label>{label}{has ? <span className="ml-1 text-2xs font-normal text-muted-foreground">· เว้นว่าง = ไม่เปลี่ยน</span> : ""}</Label>
-      <Input type="text" value={(f[k] as string) ?? ""} placeholder={has ? "●●●●●● (มีค่าอยู่แล้ว)" : "กรอกค่า"} onChange={(e) => set(k, e.target.value)} />
-    </div>
-  );
 
   return (
     <>
@@ -191,133 +178,19 @@ export function AssetEditDialog({ init }: { init: Init }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>แก้ไขข้อมูลอุปกรณ์</DialogTitle></DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
-            {field("ชื่ออุปกรณ์", "deviceName")}
-            {isComputer ? field("ประเภท", "itemType") : combo("ประเภท", "itemType", opts.types)}
-            {combo("ยี่ห้อ", "brand", opts.brands)}
-            {combo("รุ่น / Series", "series", opts.series)}
-            {field("Serial No.", "serialNo")}
-            {field("สถานที่", "location")}
-            {field("วันที่เพิ่ม", "dateAdded", "date")}
-            {field("ประกันหมด", "warrantyEnd", "date")}
-            {field("ราคา", "purchasePrice", "number")}
-            {combo("ผู้ขาย/Vendor", "vendorName", opts.vendors)}
-            {showScreen && field("ขนาดหน้าจอ (นิ้ว)", "screenSize")}
-            {init.categoryCode === "06" && field("เบอร์โต๊ะ", "deskPhoneNumber")}
-            <div className="grid gap-1.5">
-              <Label>สถานะ</Label>
-              <Select value={f.status} onChange={(e) => set("status", e.target.value)}>
-                {STATUS.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
-              </Select>
-            </div>
-          </div>
-
-          {isComputer && (
-            <>
-              <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-                <p className="col-span-2 text-xs font-semibold text-muted-foreground">สเปคเครื่อง</p>
-                <div className="grid gap-1.5">
-                  <Label>ชนิด (PC/Notebook/...)</Label>
-                  <Select value={f.deviceType ?? ""} onChange={(e) => set("deviceType", e.target.value)}>
-                    <option value="">— เลือกชนิด —</option>
-                    {DEVICE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                    {/* เผื่อค่าที่มีอยู่ไม่ตรงลิสต์ */}
-                    {f.deviceType && !DEVICE_TYPES.includes(f.deviceType) && <option value={f.deviceType}>{f.deviceType}</option>}
-                  </Select>
-                </div>
-                {field("CPU", "cpu")}
-                {field("RAM", "ram")}
-                {field("VGA", "vga")}
-                {field("จอ / ข้อความ", "monitorInfo")}
-                <div className="grid gap-1.5">
-                  <Label>OS License</Label>
-                  <Select value={f.osLicenseType ?? ""} onChange={(e) => set("osLicenseType", e.target.value)}>
-                    {OS_LICENSE.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-                    {f.osLicenseType && !OS_LICENSE.some((o) => o.v === f.osLicenseType) && <option value={f.osLicenseType}>{f.osLicenseType}</option>}
-                  </Select>
-                </div>
-                <div className="col-span-2 flex items-center gap-2">
-                  <input id="edr" type="checkbox" checked={!!f.edrInstalled} onChange={(e) => set("edrInstalled", e.target.checked)} />
-                  <Label>ติดตั้ง EDR แล้ว</Label>
-                </div>
-              </div>
-
-              <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-                <p className="col-span-2 text-xs font-semibold text-muted-foreground">
-                  ลิขสิทธิ์ / รหัสเข้าถึง <span className="font-normal text-muted-foreground/70">(เข้ารหัสในฐานข้อมูล)</span>
-                </p>
-                {secretField("Windows Product Key", "osProductKey", init.hasOsProductKey)}
-                {secretField("MS Product Key", "msProductKey", init.hasMsProductKey)}
-                {field("AnyDesk ID", "anyDeskId")}
-                {secretField("AnyDesk Password", "anyDeskPass", init.hasAnyDeskPass)}
-                {secretField("Ubuntu Password", "ubuntuPass", init.hasUbuntuPass)}
-                {secretField("OM ID", "omId", init.hasOmId)}
-                {secretField("OM Password", "omPass", init.hasOmPass)}
-              </div>
-            </>
-          )}
-
-          {isMobile && (
-            <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-              <p className="col-span-2 text-xs font-semibold text-muted-foreground">ซิม / เบอร์</p>
-              {field("เบอร์โทรศัพท์", "phoneNumber")}
-              {field("IMEI", "imei")}
-              {field("แพ็คเกจซิม", "simPackage")}
-              {field("ราคาแพ็คเกจ", "simPackagePrice", "number")}
-              <div className="grid gap-1.5">
-                <Label>รอบบิล</Label>
-                <Select value={f.simBillingCycle ?? ""} onChange={(e) => set("simBillingCycle", e.target.value)}>
-                  <option value="">-</option>
-                  <option value="monthly">รายเดือน</option>
-                  <option value="yearly">รายปี</option>
-                </Select>
-              </div>
-            </div>
-          )}
-
-          {hasNetSection && (
-            <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-              <p className="col-span-2 text-xs font-semibold text-muted-foreground">เครือข่าย</p>
-              {showIp && field("IP Address", "ipAddress")}
-              {showIp && field("MAC Address", "macAddress")}
-              {isRouter && field("Firmware", "firmwareVersion")}
-              {isRouter && field("Port", "port", "number")}
-              {isRouter && field("Device No.", "deviceNumber", "number")}
-              {showLogin && field("Username", "loginUser")}
-              {showLogin && (
-                <div className="grid gap-1.5">
-                  <Label>Password {init.hasLoginPass ? "(เว้นว่าง = ไม่เปลี่ยน)" : ""}</Label>
-                  <Input type="text" value={f.loginPass} placeholder={init.hasLoginPass ? "●●●●●● (มีรหัสอยู่แล้ว)" : "กรอกรหัส"} onChange={(e) => set("loginPass", e.target.value)} />
-                </div>
-              )}
-              {showHik && (
-                <div className="grid gap-1.5">
-                  <Label>Hikconnect Password {init.hasHikconnectPass ? "(เว้นว่าง = ไม่เปลี่ยน)" : ""}</Label>
-                  <Input type="text" value={f.hikconnectPass} placeholder={init.hasHikconnectPass ? "●●●●●● (มีรหัสอยู่แล้ว)" : "กรอกรหัส"} onChange={(e) => set("hikconnectPass", e.target.value)} />
-                </div>
-              )}
-            </div>
-          )}
-
-          {isRouter && (
-            <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-              <p className="col-span-2 text-xs font-semibold text-muted-foreground">อินเทอร์เน็ต / ISP (สำหรับ Router)</p>
-              {field("Public IP", "publicIp")}
-              {field("DHCP Range", "dhcpRange")}
-              {field("ผู้ให้บริการ (ค่าย)", "ispProvider")}
-              {field("แพ็คเกจ", "ispPackage")}
-              {field("ราคา/เดือน (บาท)", "ispMonthlyPrice", "number")}
-              {field("ระยะสัญญา (เดือน)", "ispContractMonths", "number")}
-              {field("วันหมดสัญญา", "ispContractEnd", "date")}
-              {field("ความเร็ว Download", "ispSpeedDown")}
-              {field("ความเร็ว Upload", "ispSpeedUp")}
-            </div>
-          )}
-
-          <div className="grid gap-1.5">
-            <Label>หมายเหตุ</Label>
-            <Textarea value={f.remark ?? ""} onChange={(e) => set("remark", e.target.value)} />
-          </div>
+          <AssetForm
+            mode="edit"
+            categoryCode={init.categoryCode}
+            value={f}
+            set={set}
+            opts={opts}
+            secretFlags={{
+              hasOsProductKey: init.hasOsProductKey, hasMsProductKey: init.hasMsProductKey,
+              hasAnyDeskPass: init.hasAnyDeskPass, hasUbuntuPass: init.hasUbuntuPass,
+              hasOmId: init.hasOmId, hasOmPass: init.hasOmPass,
+              hasLoginPass: init.hasLoginPass, hasHikconnectPass: init.hasHikconnectPass,
+            }}
+          />
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>

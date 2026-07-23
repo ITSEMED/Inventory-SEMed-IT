@@ -269,15 +269,11 @@ export async function createAsset(input: {
     serialNo?: string | null; location?: string | null; departmentId?: number | null;
     dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
     vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
-    ipAddress?: string | null;
-    loginUser?: string | null; loginPass?: string | null; hikconnectPass?: string | null;
+    screenSize?: string | null;
     deviceType?: string | null; // ชนิดคอมพิวเตอร์ (PC/Notebook/AIO/Mini PC/SERVER)
-    deskPhone?: string | null; // เบอร์โต๊ะ (หมวด 06)
-    phoneNumber?: string | null; imei?: string | null; // มือถือ (หมวด 09)
-    simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null;
   };
   revalidatePaths?: string[];
-}): Promise<ActionResult & { assetId?: string }> {
+}): Promise<ActionResult & { assetId?: string; id?: number }> {
   try {
     await requireCap("asset:write");
     const assetId = input.assetId?.trim();
@@ -308,43 +304,14 @@ export async function createAsset(input: {
         warrantyEnd: parseDateInput(d.warrantyEnd),
         purchasePrice: d.purchasePrice ?? null, vendorId,
         status: d.status ?? "spare", remark: d.remark || null,
+        screenSize: d.screenSize || null,
       },
     });
     if (input.categoryCode === "01") await prisma.assetComputerSpec.create({ data: { assetId: created.id, deviceType: d.deviceType || null } });
-    // IP / Username / Password / Hikconnect — เก็บใน networkDetails (เข้ารหัสรหัสผ่าน) เพื่อโผล่ในใบซ่อม + IPAM
-    const hasNet = d.ipAddress?.trim() || d.loginUser?.trim() || d.loginPass?.trim() || d.hikconnectPass?.trim();
-    if (hasNet) {
-      await prisma.assetNetworkDetail.create({
-        data: {
-          assetId: created.id,
-          ipAddress: d.ipAddress?.trim() || null,
-          loginUser: d.loginUser?.trim() || null,
-          loginPassEnc: d.loginPass?.trim() ? encrypt(d.loginPass.trim()) : null,
-          hikconnectPassEnc: d.hikconnectPass?.trim() ? encrypt(d.hikconnectPass.trim()) : null,
-        },
-      });
-    }
-    // หมวด 06 — เบอร์โต๊ะ
-    if (input.categoryCode === "06" && d.deskPhone?.trim()) {
-      await prisma.assetPhoneDetail.create({ data: { assetId: created.id, phoneNumber: d.deskPhone.trim() } });
-    }
-    // หมวด 09 — ซิม/เบอร์/IMEI
-    if (input.categoryCode === "09" && (d.phoneNumber?.trim() || d.imei?.trim() || d.simPackage?.trim() || d.simPackagePrice != null || d.simBillingCycle?.trim())) {
-      await prisma.assetMobileDetail.create({
-        data: {
-          assetId: created.id,
-          phoneNumber: d.phoneNumber?.trim() || null,
-          imei: d.imei?.trim() || null,
-          simPackage: d.simPackage?.trim() || null,
-          simPackagePrice: d.simPackagePrice ?? null,
-          simBillingCycle: d.simBillingCycle?.trim() || null,
-        },
-      });
-    }
     await prisma.assetMovement.create({ data: { assetId: created.id, movementType: "receive", movementDate: new Date(), performedByEmail: email, notes: "เพิ่มอุปกรณ์เข้าระบบ" } });
     await logAudit({ entity: "asset", entityId: created.id, entityRef: assetId, action: "create", byEmail: email, summary: "เพิ่มอุปกรณ์ใหม่" });
     revalidate(input.revalidatePaths ?? []);
-    return { ok: true, assetId };
+    return { ok: true, assetId, id: created.id };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
