@@ -85,7 +85,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "desc" }, include: { attachments: true } },
         upsBatteryReplacements: {
           orderBy: { replacedDate: "desc" },
-          include: { vendor: true, performer: true },
+          include: { vendor: true, performer: true, batteries: { orderBy: { slot: "asc" } } },
         },
         components: {
           orderBy: [{ status: "asc" }, { installedDate: "desc" }],
@@ -635,6 +635,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 performerName: h.performer?.fullName ?? null,
                 nextDueDate: h.nextDueDate ? h.nextDueDate.toISOString() : null,
                 notes: h.notes,
+                batteries: h.batteries.map((b) => ({ serialNo: b.serialNo, warrantyEnd: b.warrantyEnd ? b.warrantyEnd.toISOString() : null })),
               }))}
               vendors={vendors}
               employees={employees.map((e) => ({ id: e.id, name: e.fullName }))}
