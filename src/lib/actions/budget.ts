@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
+import { parseDateInput } from "@/lib/utils";
 import type { BudgetCapex, BudgetDocStatus, ExpenseDocType, ExpenseStatus, PaymentChannel, BudgetProjectStatus, Prisma } from "@prisma/client";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -127,7 +128,7 @@ export async function createExpense(input: ExpenseInput): Promise<ActionResult &
       data: {
         docNo,
         docType: input.docType,
-        date: new Date(input.date),
+        date: parseDateInput(input.date)!,
         title: input.title.trim(),
         vendorId: input.vendorId ?? null,
         vendorName: input.vendorName?.trim() || null,
@@ -158,7 +159,7 @@ export async function updateExpense(input: ExpenseInput & { id: number }): Promi
       data: {
         ...(input.docNo?.trim() ? { docNo: input.docNo.trim() } : {}),
         docType: input.docType,
-        date: new Date(input.date),
+        date: parseDateInput(input.date)!,
         title: input.title.trim(),
         vendorId: input.vendorId ?? null,
         vendorName: input.vendorName?.trim() || null,
@@ -214,8 +215,8 @@ export async function upsertBudgetProject(input: ProjectInput): Promise<ActionRe
       team: input.team?.trim() || null,
       departmentId: input.departmentId ?? null,
       budget: input.budget,
-      startDate: new Date(input.startDate),
-      endDate: new Date(input.endDate),
+      startDate: parseDateInput(input.startDate)!,
+      endDate: parseDateInput(input.endDate)!,
       progress: Math.max(0, Math.min(100, Math.round(input.progress))),
       status: input.status,
       fiscalYearBE: input.fiscalYearBE,

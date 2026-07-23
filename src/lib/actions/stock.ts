@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap } from "./_session";
 import { computeNextAssetId } from "@/lib/asset-id";
+import { parseDateInput } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -154,7 +155,7 @@ export async function issueStockToCustomer(input: {
           employeeId: input.employeeId ?? null,
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
-          txnDate: input.txnDate ? new Date(input.txnDate) : new Date(),
+          txnDate: input.txnDate ? parseDateInput(input.txnDate) ?? new Date() : new Date(),
           note: input.note ?? null,
           departmentId: input.departmentId ?? null,
           issueType: "customer",
@@ -201,13 +202,13 @@ export async function issueStockToInternal(input: {
     await requireCap("stock:write");
     const { email } = await getOperator();
     const vendorId = await resolveVendorId(input.vendorName);
-    const warrantyEndDate = input.warrantyEnd ? new Date(input.warrantyEnd) : null;
+    const warrantyEndDate = input.warrantyEnd ? parseDateInput(input.warrantyEnd) : null;
 
     // ถ้าไม่ส่ง pieces → 1 ชิ้น (พฤติกรรมเดิม) โดยรับ serialNo เดี่ยวได้
     const pieceList = input.pieces && input.pieces.length > 0
       ? input.pieces
       : [{ label: null, serialNo: input.serialNo ?? null }];
-    const when = input.txnDate ? new Date(input.txnDate) : new Date();
+    const when = input.txnDate ? parseDateInput(input.txnDate) ?? new Date() : new Date();
 
     const firstAssetId = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
@@ -406,7 +407,7 @@ async function moveStock(input: {
           departmentId: input.departmentId ?? null,
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
-          txnDate: input.txnDate ? new Date(input.txnDate) : new Date(),
+          txnDate: input.txnDate ? parseDateInput(input.txnDate) ?? new Date() : new Date(),
           note: input.note ?? null,
           vendorId: input.vendorId ?? null,
         },

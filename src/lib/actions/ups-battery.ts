@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
+import { parseDateInput } from "@/lib/utils";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -22,7 +23,7 @@ export async function addBatteryReplacement(input: {
   try {
     const { email } = await requireCap("asset:write");
 
-    const replacedDate = new Date(input.replacedDate);
+    const replacedDate = parseDateInput(input.replacedDate)!;
     if (Number.isNaN(replacedDate.getTime())) {
       return { success: false, error: "วันที่เปลี่ยนแบตไม่ถูกต้อง" };
     }
@@ -30,7 +31,7 @@ export async function addBatteryReplacement(input: {
     // Default next due date = replacedDate + 2 years, if not explicitly provided
     let nextDueDate: Date;
     if (input.nextDueDate) {
-      nextDueDate = new Date(input.nextDueDate);
+      nextDueDate = parseDateInput(input.nextDueDate)!;
       if (Number.isNaN(nextDueDate.getTime())) {
         return { success: false, error: "วันครบกำหนดครั้งถัดไปไม่ถูกต้อง" };
       }

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
+import { parseDateInput } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -70,8 +71,8 @@ export async function openRepair(input: {
               claimOutcome: input.claimOutcome ?? (input.type === "claim" ? "pending" : null),
               replacementSerial: input.replacementSerial ?? null,
               assetComponentId: input.assetComponentId ?? null,
-              sentDate: input.sentDate ? new Date(input.sentDate) : new Date(),
-              expectedReturn: input.expectedReturn ? new Date(input.expectedReturn) : null,
+              sentDate: input.sentDate ? parseDateInput(input.sentDate) ?? new Date() : new Date(),
+              expectedReturn: input.expectedReturn ? parseDateInput(input.expectedReturn) : null,
               createdByEmail: email,
             },
           });
@@ -127,7 +128,7 @@ export async function updateRepair(input: {
         claimRef: input.data.claimRef,
         claimOutcome: input.data.claimOutcome,
         replacementSerial: input.data.replacementSerial,
-        expectedReturn: input.data.expectedReturn ? new Date(input.data.expectedReturn) : undefined,
+        expectedReturn: input.data.expectedReturn ? parseDateInput(input.data.expectedReturn) : undefined,
         status: input.data.status,
       },
     });
@@ -164,7 +165,7 @@ export async function closeRepair(input: {
     if (preCheck?.assetComponentId != null) {
       return { ok: false, error: "ใบนี้เป็นใบซ่อมชิ้นส่วน ต้องรับคืนจากหน้ารายละเอียดเครื่อง เพื่อบันทึกว่าได้ตัวเดิมคืน เปลี่ยนตัวใหม่ หรือเคลมไม่ผ่าน" };
     }
-    const returned = input.returnedDate ? new Date(input.returnedDate) : new Date();
+    const returned = input.returnedDate ? parseDateInput(input.returnedDate) ?? new Date() : new Date();
     await prisma.$transaction(async (tx) => {
       const ticket = await tx.repairTicket.update({
         where: { id: input.id },

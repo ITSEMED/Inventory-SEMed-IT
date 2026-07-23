@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { openRepair } from "./repairs";
+import { parseDateInput } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -96,7 +97,7 @@ export async function returnComponentFromRepair(input: {
     if (ticket.status === "returned") return { ok: false, error: "ใบนี้รับคืนไปแล้ว" };
 
     const old = ticket.assetComponent;
-    const returned = input.returnedDate ? new Date(input.returnedDate) : new Date();
+    const returned = input.returnedDate ? parseDateInput(input.returnedDate) ?? new Date() : new Date();
     let newComponentId: number | undefined;
 
     await prisma.$transaction(async (tx) => {
@@ -111,7 +112,7 @@ export async function returnComponentFromRepair(input: {
             serialNo: input.replacement?.serialNo?.trim() || null,
             spec: input.replacement?.spec?.trim() || old.spec,
             purchaseDate: old.purchaseDate,          // วันที่ซื้อของเดิม — ของแทนไม่ได้ซื้อใหม่
-            warrantyEnd: input.replacement?.warrantyEnd ? new Date(input.replacement.warrantyEnd) : null,
+            warrantyEnd: input.replacement?.warrantyEnd ? parseDateInput(input.replacement.warrantyEnd) : null,
             warrantyAdvice: input.replacement?.warrantyAdvice?.trim() || null,
             price: input.replacement?.price ?? null,
             vendorId: old.vendorId,

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
-import { currentFiscalYearBE } from "@/lib/utils";
+import { currentFiscalYearBE, parseDateInput } from "@/lib/utils";
 import type { PmDeviceType, Prisma } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
@@ -89,7 +89,7 @@ export async function createPmSchedule(input: {
         deviceName: input.deviceName.trim(),
         location: input.location?.trim() || null,
         assignedToId: input.assignedToId,
-        dueDate: new Date(input.dueDate),
+        dueDate: parseDateInput(input.dueDate)!,
         notes: input.notes?.trim() || null,
         assetId: input.assetId ?? null,
         checklistItems: {
@@ -121,7 +121,7 @@ export async function bulkCreatePmSchedules(input: {
     if (!input.dueDate) return { success: false, error: "กรุณาระบุวันที่กำหนด PM" };
     if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
 
-    const due = new Date(input.dueDate);
+    const due = parseDateInput(input.dueDate)!;
     let seq = await maxPmSeq();
 
     // สร้างทีละเครื่องในทรานแซกชันเดียว เพื่อให้ pmNo ไม่ชนกัน
@@ -230,7 +230,7 @@ export async function createPmBatch(input: {
     if (!input.scheduledDate) return { success: false, error: "กรุณาระบุวันที่ทำ PM" };
     if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
 
-    const due = new Date(input.scheduledDate);
+    const due = parseDateInput(input.scheduledDate)!;
     const noteVal = input.notes?.trim() || null;
     // คำนวณเลขลำดับนอก transaction เพื่อให้ tx สั้น (กัน interactive-tx timeout เมื่อเลือกหลายเครื่อง)
     const batchNo = batchNoOf((await maxBatchSeq()) + 1);

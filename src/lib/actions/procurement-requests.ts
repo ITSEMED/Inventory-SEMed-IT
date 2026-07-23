@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { issueStockToInternal, receiveStock, createStockItem } from "./stock";
+import { parseDateInput } from "@/lib/utils";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -76,7 +77,7 @@ export async function createProcurementRequest(input: {
             quantity: input.quantity && input.quantity > 0 ? input.quantity : 1,
             categoryId: input.categoryId ?? null,
             requestKind: input.requestKind ?? "new",
-            neededByDate: input.neededByDate ? new Date(input.neededByDate) : null,
+            neededByDate: input.neededByDate ? parseDateInput(input.neededByDate) : null,
             reason: input.reason?.trim() || null,
             priority: input.priority ?? "medium",
             oldAssetId: input.oldAssetId ?? null,
@@ -185,7 +186,7 @@ export async function markOrdered(id: number, input: {
         status: "ordered",
         poNumber: input.poNumber.trim(),
         vendorName: input.vendorName?.trim() || null,
-        orderedAt: input.orderedAt ? new Date(input.orderedAt) : new Date(),
+        orderedAt: input.orderedAt ? parseDateInput(input.orderedAt) ?? new Date() : new Date(),
       },
     });
     await auditReq(id, "update", `บันทึกเลข PO ${input.poNumber.trim()}${input.vendorName?.trim() ? ` · ${input.vendorName.trim()}` : ""}`, op.email);

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { parseDateInput } from "@/lib/utils";
 import type { ComponentType } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
@@ -10,8 +11,8 @@ type ActionResult = { success: boolean; error?: string };
 function toDate(v?: string | null): Date | null | undefined {
   if (v === undefined) return undefined;
   if (!v) return null;
-  const d = new Date(v);
-  return isNaN(d.getTime()) ? null : d;
+  const d = parseDateInput(v);
+  return d;
 }
 
 type ComponentInput = {
