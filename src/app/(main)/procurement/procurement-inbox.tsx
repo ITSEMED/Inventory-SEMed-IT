@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useTransition, useOptimistic } from "react";
+import { useState, useEffect, useMemo, useTransition, useOptimistic } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
@@ -115,9 +115,24 @@ export function ProcurementInbox({
   // ค้างเฉพาะการ์ดที่กำลังอัปเดต (drag บนบอร์ด) — ไม่ freeze ทั้งบอร์ด
   const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
   // การ์ดย้ายคอลัมน์ทันทีที่ลาก ไม่ต้องรอ server round-trip
-  const [rows, applyPatch] = useOptimistic(requests, (state: ProcRow[], patch: { id: number; status: ProcurementStatus }) =>
+  const [optimisticRows, applyPatch] = useOptimistic(requests, (state: ProcRow[], patch: { id: number; status: ProcurementStatus }) =>
     state.map((r) => (r.id === patch.id ? { ...r, ...patch } : r))
   );
+
+  // ค้นหา/กรองสถานะบน toolbar — ใช้ทั้ง list และ board
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<ProcurementStatus | "all">("all");
+  const statusCounts = useMemo(() => {
+    const m: Partial<Record<ProcurementStatus, number>> = {};
+    for (const r of optimisticRows) m[r.status] = (m[r.status] ?? 0) + 1;
+    return m;
+  }, [optimisticRows]);
+  const q = search.toLowerCase().trim();
+  const rows = useMemo(() => optimisticRows.filter((r) => {
+    if (statusFilter !== "all" && r.status !== statusFilter) return false;
+    if (q && ![r.requestNo, r.reporterName, r.departmentName, r.itemDescription].some((s) => (s ?? "").toLowerCase().includes(q))) return false;
+    return true;
+  }), [optimisticRows, statusFilter, q]);
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
@@ -233,7 +248,9 @@ export function ProcurementInbox({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{rows.length} คำขอ</p>
+        <p className="text-sm text-muted-foreground">
+          {rows.length === optimisticRows.length ? `${rows.length} คำขอ` : `${rows.length} / ${optimisticRows.length} คำขอ`}
+        </p>
         <div className="flex items-center gap-2">
           <a href="/procurement-request" target="_blank" rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.04]">
@@ -252,6 +269,18 @@ export function ProcurementInbox({
             ))}
           </div>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่/ผู้ขอ/แผนก/อุปกรณ์…"
+          className="h-8 w-56 rounded-lg border border-border bg-card/60 px-2.5 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" />
+        <button onClick={() => setStatusFilter("all")} className={cn("rounded-full px-2.5 py-1 text-xs", statusFilter === "all" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>ทั้งหมด ({optimisticRows.length})</button>
+        {(Object.keys(statusCounts) as ProcurementStatus[]).map((s) => (
+          <button key={s} onClick={() => setStatusFilter((cur) => (cur === s ? "all" : s))}
+            className={cn("rounded-full px-2.5 py-1 text-xs", statusFilter === s ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
+            {PROC_STATUS_TH[s]} ({statusCounts[s]})
+          </button>
+        ))}
       </div>
 
       {view === "board" ? (
