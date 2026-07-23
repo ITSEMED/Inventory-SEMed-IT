@@ -1,17 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail } from "@/lib/actions/assets";
+import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, getAssetFieldOptions } from "@/lib/actions/assets";
 import { assetFieldFlags } from "./asset-field-flags";
 
 type Init = {
@@ -39,6 +40,7 @@ type Init = {
   // router ISP
   ispProvider?: string | null; ispPackage?: string | null; ispMonthlyPrice?: number | null;
   ispContractMonths?: number | null; ispContractEnd?: string | null; ispSpeedDown?: string | null; ispSpeedUp?: string | null;
+  deskPhoneNumber?: string | null;   // เบอร์โต๊ะ (06)
 };
 
 const STATUS = [
@@ -83,8 +85,11 @@ export function AssetEditDialog({ init }: { init: Init }) {
     anyDeskId: init.anyDeskId ?? "",
     // ความลับ (write-only) — ปล่อยว่าง = ไม่แก้ของเดิม
     osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
+    deskPhoneNumber: init.deskPhoneNumber ?? "",
   }));
   const set = (k: keyof typeof f, v: unknown) => setF((s) => ({ ...s, [k]: v }));
+  const [opts, setOpts] = useState<{ types: string[]; brands: string[]; series: string[]; vendors: string[] }>({ types: [], brands: [], series: [], vendors: [] });
+  useEffect(() => { if (open) getAssetFieldOptions(init.categoryCode).then(setOpts); }, [open, init.categoryCode]);
 
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(init.categoryCode);
   const isRouter = ["10", "11", "13"].includes(init.categoryCode); // มีบล็อก ISP
@@ -148,6 +153,9 @@ export function AssetEditDialog({ init }: { init: Init }) {
           },
         });
       }
+      if (init.categoryCode === "06") {
+        await updatePhoneDetail({ assetId: init.id, phoneNumber: f.deskPhoneNumber || null });
+      }
       toast.success("บันทึกข้อมูลเรียบร้อย");
       setOpen(false);
     });
@@ -157,6 +165,13 @@ export function AssetEditDialog({ init }: { init: Init }) {
     <div className="grid gap-1.5">
       <Label>{label}</Label>
       <Input type={type} value={(f[k] as string | number | null) ?? ""} onChange={(e) => set(k, e.target.value)} />
+    </div>
+  );
+
+  const combo = (label: string, k: keyof typeof f, options: string[]) => (
+    <div className="grid gap-1.5">
+      <Label>{label}</Label>
+      <Combobox value={(f[k] as string) ?? ""} onChange={(v) => set(k, v)} options={options} />
     </div>
   );
 
@@ -178,16 +193,17 @@ export function AssetEditDialog({ init }: { init: Init }) {
           <DialogHeader><DialogTitle>แก้ไขข้อมูลอุปกรณ์</DialogTitle></DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             {field("ชื่ออุปกรณ์", "deviceName")}
-            {field("ประเภท", "itemType")}
-            {field("ยี่ห้อ", "brand")}
-            {field("รุ่น / Series", "series")}
+            {isComputer ? field("ประเภท", "itemType") : combo("ประเภท", "itemType", opts.types)}
+            {combo("ยี่ห้อ", "brand", opts.brands)}
+            {combo("รุ่น / Series", "series", opts.series)}
             {field("Serial No.", "serialNo")}
             {field("สถานที่", "location")}
             {field("วันที่เพิ่ม", "dateAdded", "date")}
             {field("ประกันหมด", "warrantyEnd", "date")}
             {field("ราคา", "purchasePrice", "number")}
-            {field("ผู้ขาย/Vendor", "vendorName")}
+            {combo("ผู้ขาย/Vendor", "vendorName", opts.vendors)}
             {showScreen && field("ขนาดหน้าจอ (นิ้ว)", "screenSize")}
+            {init.categoryCode === "06" && field("เบอร์โต๊ะ", "deskPhoneNumber")}
             <div className="grid gap-1.5">
               <Label>สถานะ</Label>
               <Select value={f.status} onChange={(e) => set("status", e.target.value)}>

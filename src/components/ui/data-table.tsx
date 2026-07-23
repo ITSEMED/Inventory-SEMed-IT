@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { Search, ChevronUp, ChevronDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Combobox } from "@/components/ui/combobox";
 
 export type Column<T> = {
   key: string;
@@ -299,16 +300,15 @@ export function DataTable<T>({
           {filterableColumns.filter((c) => !hidden.has(c.key)).map((c) => (
             <div key={c.key} className="flex flex-col gap-1">
               <span className="px-1 text-xs text-muted-foreground">{c.label}</span>
-              <input
-                list={`filter-opts-${tableId}-${c.key}`}
-                value={colFilters[c.key] ?? ""}
-                onChange={(e) => { setColFilters((s) => ({ ...s, [c.key]: e.target.value })); setPage(1); }}
-                placeholder="เลือกหรือพิมพ์..."
-                className="h-8 w-40 rounded-lg border border-border bg-card/60 px-2.5 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
-              />
-              <datalist id={`filter-opts-${tableId}-${c.key}`}>
-                {(colOptions[c.key] ?? []).map((v) => <option key={v} value={v} />)}
-              </datalist>
+              <div className="w-40">
+                <Combobox
+                  value={colFilters[c.key] ?? ""}
+                  onChange={(v) => { setColFilters((s) => ({ ...s, [c.key]: v })); setPage(1); }}
+                  options={colOptions[c.key] ?? []}
+                  allowCreate={false}
+                  placeholder="เลือกหรือพิมพ์..."
+                />
+              </div>
             </div>
           ))}
           {Object.values(colFilters).some((v) => v.trim()) && (
