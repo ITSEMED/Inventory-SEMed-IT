@@ -1,0 +1,128 @@
+"use client";
+
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+import { Shield, ShieldOff } from "lucide-react";
+import { StatusBadge } from "./asset-table-shared";
+import { AssetActions } from "./asset-actions";
+import type { AssetRow } from "./asset-list-table";
+import type { Chip, RowConfig } from "./asset-row-config";
+import type { ViewCtx } from "@/components/ui/data-table";
+
+export const ASSET_ROW_GRID = "grid grid-cols-[32px_1.5fr_2.2fr_1.8fr_1fr_1.4fr] items-center gap-4";
+
+const CHIP_TONE: Record<Chip["tone"], string> = {
+  neutral: "border-border bg-muted text-muted-foreground",
+  good: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  bad: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
+};
+
+/** สีแถบซ้าย = สีสถานะ (ผูกกับ statusConfig เดิม) เรืองแสงด้วย currentColor */
+const STATUS_BAR: Record<string, string> = {
+  active: "bg-emerald-500 text-emerald-500",
+  spare: "bg-sky-500 text-sky-500",
+  repair: "bg-amber-500 text-amber-500",
+  retired: "bg-zinc-500 text-zinc-500",
+  lost: "bg-red-500 text-red-500",
+};
+
+interface Props {
+  rows: AssetRow[];
+  ctx: ViewCtx<AssetRow>;
+  config: RowConfig;
+  departments: { id: number; name: string }[];
+  revalidatePath: string;
+}
+
+const HEAD = ["ASSET ID", "อุปกรณ์", "ผู้ใช้งาน / แผนก", "สถานะ", "ประกัน · จัดการ"];
+
+export function AssetRowView({ rows, ctx, config, departments, revalidatePath }: Props) {
+  return (
+    <div className="hidden min-[1000px]:block">
+      <div className={cn(ASSET_ROW_GRID, "px-3 pb-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground/70")}>
+        <span className="flex items-center">
+          <input type="checkbox" checked={ctx.allSelected(rows)} onChange={() => ctx.toggleAll(rows)}
+            aria-label="เลือกทุกอุปกรณ์ในหน้านี้"
+            className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
+        </span>
+        {HEAD.map((h) => <span key={h}>{h}</span>)}
+      </div>
+      <div>
+        {rows.map((r) => (
+          <AssetRow key={r.id} r={r} ctx={ctx} config={config} departments={departments} revalidatePath={revalidatePath} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AssetRow({ r, ctx, config, departments, revalidatePath }: { r: AssetRow; ctx: ViewCtx<AssetRow>; config: RowConfig; departments: { id: number; name: string }[]; revalidatePath: string }) {
+  const selected = ctx.selected.has(r.id);
+  const badge = config.typeBadge?.(r) ?? null;
+  const chips = config.chips(r);
+  const warExpired = r.warrantyEnd && new Date(r.warrantyEnd).getTime() < Date.now();
+
+  return (
+    <div className={cn(ASSET_ROW_GRID, "relative rounded-xl border-b border-border/50 px-3 py-3 transition-colors",
+      selected ? "bg-primary/[0.06]" : "hover:bg-muted/40")}>
+      {/* ปุ่มโปร่งใสทับทั้งแถว = คลิกที่ไหนก็เปิดหน้ารายละเอียด, Tab เข้าถึงได้ */}
+      <Link href={`/assets/item/${r.assetId}`} aria-label={`เปิดรายละเอียด ${r.assetId}`}
+        className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/45" />
+
+      <span className="relative z-10 flex items-center">
+        <input type="checkbox" checked={selected} onChange={() => ctx.toggle(r.id)}
+          aria-label={`เลือก ${r.assetId}`}
+          className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
+      </span>
+
+      {/* ASSET ID + badge ชนิด */}
+      <div className="pointer-events-none relative flex min-w-0 items-stretch gap-3">
+        <span className={cn("w-[3px] shrink-0 rounded-full shadow-[0_0_8px_currentColor]", STATUS_BAR[r.status] ?? STATUS_BAR.spare)} />
+        <div className="min-w-0">
+          <div className="font-mono text-xs font-medium text-primary">{r.assetId}</div>
+          {badge && <span className="mt-0.5 inline-block rounded-md border border-border bg-muted px-1.5 text-2xs text-muted-foreground">{badge}</span>}
+        </div>
+      </div>
+
+      {/* อุปกรณ์ */}
+      <div className="pointer-events-none relative min-w-0">
+        <div className="truncate text-xs font-semibold text-foreground">{r.brand ?? "—"} <span className="font-normal text-muted-foreground">{r.series ?? ""}</span></div>
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          {chips.map((c, i) => (
+            <span key={i} className={cn("inline-flex items-center gap-0.5 rounded-md border px-1.5 text-2xs", CHIP_TONE[c.tone])}>
+              {c.label === "EDR" && <Shield className="h-2.5 w-2.5" />}
+              {c.label === "ไม่มี EDR" && <ShieldOff className="h-2.5 w-2.5" />}
+              {c.label}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* ผู้ใช้งาน / แผนก */}
+      <div className="pointer-events-none relative min-w-0">
+        {r.assignedEmployee ? (
+          <div className="truncate text-xs text-foreground">{r.assignedEmployee.fullName}</div>
+        ) : (
+          <div className="truncate text-xs text-muted-foreground/70">— ยังไม่ผูกผู้ใช้</div>
+        )}
+        <div className="truncate text-2xs text-muted-foreground">{r.department?.name ?? ""}</div>
+      </div>
+
+      {/* สถานะ */}
+      <div className="pointer-events-none relative"><StatusBadge status={r.status} /></div>
+
+      {/* ประกัน · จัดการ */}
+      <div className="relative z-10 flex items-center justify-between gap-2">
+        <span className={cn("text-2xs tabular-nums", warExpired ? "font-semibold text-red-600 dark:text-red-400" : r.warrantyEnd ? "text-muted-foreground" : "text-muted-foreground/50")}>
+          {r.warrantyEnd ? fmtDate(r.warrantyEnd) : "ไม่มีข้อมูล"}
+        </span>
+        <AssetActions assetId={r.id} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]} compact />
+      </div>
+    </div>
+  );
+}
+
+function fmtDate(d: string | Date): string {
+  try { return new Date(d).toLocaleDateString("th-TH", { year: "2-digit", month: "short", day: "numeric" }); }
+  catch { return String(d); }
+}

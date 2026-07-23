@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
-import { Search, ChevronUp, ChevronDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, LayoutGrid } from "lucide-react";
+import { Search, ChevronUp, ChevronDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, ArrowDownWideNarrow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Combobox } from "@/components/ui/combobox";
 
@@ -27,6 +27,21 @@ export type Column<T> = {
 
 export type StatusFilter = { key: string; label: string; count: number };
 
+export type ViewCtx<T> = {
+  visibleKeys: Set<string>;
+  selected: ReadonlySet<string | number>;
+  toggle: (key: string | number) => void;
+  toggleAll: (rows: T[]) => void;
+  allSelected: (rows: T[]) => boolean;
+};
+
+export type DataTableView<T> = {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  render: (rows: T[], ctx: ViewCtx<T>) => ReactNode;
+};
+
 interface DataTableProps<T> {
   data: T[];
   columns: Column<T>[];
@@ -50,13 +65,8 @@ interface DataTableProps<T> {
   /** Enable row selection; renders bulkActions bar when rows are selected. */
   selectable?: boolean;
   bulkActions?: (selected: T[], clear: () => void) => ReactNode;
-  /**
-   * Optional alternative renderer for the current page of rows (e.g. a
-   * photo card grid). When provided, a table/grid toggle appears in the
-   * toolbar; the grid receives the exact same filtered/sorted/paginated
-   * rows the table would show.
-   */
-  cardView?: (rows: T[], visibleKeys: Set<string>) => ReactNode;
+  /** มุมมองทางเลือกนอกจากตาราง (เช่น การ์ด/แถว) — ปุ่มสลับโผล่ใน toolbar อัตโนมัติ */
+  views?: DataTableView<T>[];
 }
 
 export function DataTable<T>({
@@ -76,10 +86,11 @@ export function DataTable<T>({
   exportName,
   selectable,
   bulkActions,
-  cardView,
+  views,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
-  const [viewMode, setViewMode] = useState<"table" | "grid">("table");
+  const [viewMode, setViewMode] = useState<string>("table");
+  const [showSortMenu, setShowSortMenu] = useState(false);
   const [selected, setSelected] = useState<Set<string | number>>(new Set());
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -115,6 +126,28 @@ export function DataTable<T>({
       return next;
     });
   }
+
+  // จำมุมมองล่าสุด (ตาราง/แถว/การ์ด) — ค่าเริ่มต้นครั้งแรก = view แรกที่ส่งมา
+  useEffect(() => {
+    if (typeof window === "undefined" || !views || views.length === 0) return;
+    const valid = new Set(["table", ...views.map((v) => v.key)]);
+    let next = views[0].key; // ครั้งแรก = view แรก (เช่น "row")
+    if (tableId) {
+      try {
+        const raw = localStorage.getItem(`view:${tableId}`);
+        if (raw && valid.has(raw)) next = raw;
+      } catch {}
+    }
+    setViewMode(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableId]);
+
+  const changeView = (v: string) => {
+    setViewMode(v);
+    if (tableId) try { localStorage.setItem(`view:${tableId}`, v); } catch {}
+  };
+
+  const sortableColumns = columns.filter((c) => c.sortable);
 
   const colText = (col: Column<T>, r: T): string =>
     col.filterText ? col.filterText(r) : col.sortValue ? String(col.sortValue(r)) : "";
@@ -245,28 +278,47 @@ export function DataTable<T>({
               <Download className="h-3.5 w-3.5" /> {exporting ? "กำลังส่งออก..." : "Export"}
             </button>
           )}
-          {cardView && (
+          {/* ปุ่มสลับมุมมอง — จาก views (ใหม่) หรือ cardView (เดิม) */}
+          {views && views.length > 0 ? (
             <div className="flex items-center gap-0.5 rounded-xl border border-border bg-card/50 p-0.5">
-              <button
-                onClick={() => setViewMode("table")}
-                title="มุมมองตาราง"
-                className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
-                  viewMode === "table" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
+              <button onClick={() => changeView("table")} title="มุมมองตาราง"
+                className={cn("flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+                  viewMode === "table" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>
                 <Table2 className="h-3.5 w-3.5" />
               </button>
-              <button
-                onClick={() => setViewMode("grid")}
-                title="มุมมองการ์ด"
-                className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
-                  viewMode === "grid" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
+              {views.map((v) => (
+                <button key={v.key} onClick={() => changeView(v.key)} title={v.label}
+                  className={cn("flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+                    viewMode === v.key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>
+                  {v.icon}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {/* ปุ่มเรียง — เฉพาะมุมมอง view (ตารางเรียงจากหัวคอลัมน์อยู่แล้ว) */}
+          {views && viewMode !== "table" && sortableColumns.length > 0 && (
+            <div className="relative">
+              <button onClick={() => setShowSortMenu((s) => !s)}
+                className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors">
+                <ArrowDownWideNarrow className="h-3.5 w-3.5" />
+                เรียง: {sortKey ? (columns.find((c) => c.key === sortKey)?.label ?? "—") : "รหัสอุปกรณ์"}
+                {sortKey && (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
               </button>
+              {showSortMenu && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setShowSortMenu(false)} />
+                  <div className="surface absolute right-0 z-50 mt-1 max-h-72 w-48 overflow-y-auto rounded-xl p-1.5 shadow-xl">
+                    {sortableColumns.map((c) => (
+                      <button key={c.key} onClick={() => { toggleSort(c.key); setShowSortMenu(false); }}
+                        className={cn("flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs hover:bg-foreground/[0.05]",
+                          sortKey === c.key ? "text-primary" : "text-foreground")}>
+                        {c.label}
+                        {sortKey === c.key && (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           )}
           <div className="relative">
@@ -336,20 +388,36 @@ export function DataTable<T>({
         </Card>
       )}
 
-      {/* Grid (card) view */}
-      {filtered.length > 0 && viewMode === "grid" && cardView && (
-        <div className="space-y-4">
-          {cardView(paginated, new Set(visibleColumns.map((c) => c.key)))}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
-              <p className="text-xs text-muted-foreground">
-                แสดง {Math.min((safePage - 1) * perPage + 1, filtered.length)}–{Math.min(safePage * perPage, filtered.length)} จาก {filtered.length} รายการ
-              </p>
-              <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
-            </div>
-          )}
-        </div>
-      )}
+      {/* Custom views (row / card) */}
+      {filtered.length > 0 && viewMode !== "table" && views && (() => {
+        const view = views.find((v) => v.key === viewMode);
+        if (!view) return null;
+        const ctx: ViewCtx<T> = {
+          visibleKeys: new Set(visibleColumns.map((c) => c.key)),
+          selected,
+          toggle: (key) => setSelected((prev) => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; }),
+          toggleAll: (rows) => setSelected((prev) => {
+            const all = rows.length > 0 && rows.every((r) => prev.has(getRowKey(r)));
+            const n = new Set(prev);
+            rows.forEach((r) => all ? n.delete(getRowKey(r)) : n.add(getRowKey(r)));
+            return n;
+          }),
+          allSelected: (rows) => rows.length > 0 && rows.every((r) => selected.has(getRowKey(r))),
+        };
+        return (
+          <div className="space-y-4">
+            {view.render(paginated, ctx)}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
+                <p className="text-xs text-muted-foreground">
+                  แสดง {Math.min((safePage - 1) * perPage + 1, filtered.length)}–{Math.min(safePage * perPage, filtered.length)} จาก {filtered.length} รายการ
+                </p>
+                <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Table */}
       {filtered.length > 0 && viewMode === "table" && (
