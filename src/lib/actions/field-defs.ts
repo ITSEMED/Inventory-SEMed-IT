@@ -61,7 +61,7 @@ export async function upsertFieldDef(input: { categoryCode: string; fieldKey: st
     const id = await catId(input.categoryCode);
     if (id == null) return { ok: false, error: "ไม่พบหมวด" };
     const data = {
-      labelOverride: input.labelOverride?.trim() || null,
+      ...(input.labelOverride !== undefined ? { labelOverride: input.labelOverride?.trim() || null } : {}),
       ...(input.visible !== undefined ? { visible: input.visible } : {}),
       ...(input.required !== undefined ? { required: input.required } : {}),
       ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
