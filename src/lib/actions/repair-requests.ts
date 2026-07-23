@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { openRepair, deleteRepairTicket } from "./repairs";
+import { pickBulkTargets } from "./repair-requests.pure";
 import type { RequestPriority } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
@@ -150,4 +151,76 @@ export async function deleteRequest(id: number): Promise<ActionResult> {
     revalidatePath("/repairs");
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
+// ── สั่งงานหลายรายการพร้อมกัน ────────────────────────────────────────────────
+export type BulkResult = { success: boolean; done: number; skipped: number; error?: string };
+
+/** จำกัดจำนวนต่อครั้ง — กันคนกด "เลือกทั้งหมด" แล้วยิงทั้งฐานในทีเดียว */
+const BULK_MAX = 200;
+
+export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<RequestStatusValue, "converted">): Promise<BulkResult> {
+  try {
+    const op = await requireCap("repair:write");
+    if (ids.length === 0) return { success: true, done: 0, skipped: 0 };
+    if (ids.length > BULK_MAX) return { success: false, done: 0, skipped: 0, error: `เลือกได้ไม่เกิน ${BULK_MAX} รายการต่อครั้ง` };
+
+    const rows = await prisma.repairRequest.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      select: { id: true, status: true, requestNo: true },
+    });
+    const targets = new Set(pickBulkTargets(rows, "status"));
+
+    // ตรรกะ closedAt ต้องตรงกับ updateRequestStatus เป๊ะ (ใช้คิด KPI เวลาปิดงาน)
+    const closedAt = status === "closed" ? new Date() : status === "reviewing" || status === "new" ? null : undefined;
+
+    for (const r of rows) {
+      if (!targets.has(r.id)) continue;
+      await prisma.repairRequest.update({
+        where: { id: r.id },
+        data: { status, ...(closedAt !== undefined ? { closedAt } : {}) },
+      });
+      // logAudit ต่อ 1 คำร้อง — updateMany จะข้ามตรงนี้ ทำให้ตอบผู้ตรวจไม่ได้ว่าใครปิดเรื่องไหน
+      await logAudit({
+        entity: "repair_request", entityId: r.id, entityRef: r.requestNo, action: "update",
+        summary: `เปลี่ยนสถานะ ${STATUS_TH[r.status as RequestStatusValue] ?? r.status} → ${STATUS_TH[status]} (แก้หลายรายการ)`,
+        byEmail: op.email,
+      });
+    }
+
+    revalidatePath("/repairs/requests");
+    return { success: true, done: targets.size, skipped: ids.length - targets.size };
+  } catch (e) {
+    return { success: false, done: 0, skipped: 0, error: (e as Error).message };
+  }
+}
+
+export async function bulkAssignRequests(ids: number[], email: string | null): Promise<BulkResult> {
+  try {
+    const op = await requireCap("repair:write");
+    if (ids.length === 0) return { success: true, done: 0, skipped: 0 };
+    if (ids.length > BULK_MAX) return { success: false, done: 0, skipped: 0, error: `เลือกได้ไม่เกิน ${BULK_MAX} รายการต่อครั้ง` };
+
+    const to = email?.trim() || null;
+    const rows = await prisma.repairRequest.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      select: { id: true, status: true, requestNo: true },
+    });
+    const targets = new Set(pickBulkTargets(rows, "assign"));
+
+    for (const r of rows) {
+      if (!targets.has(r.id)) continue;
+      await prisma.repairRequest.update({ where: { id: r.id }, data: { assignedToEmail: to } });
+      await logAudit({
+        entity: "repair_request", entityId: r.id, entityRef: r.requestNo, action: "update",
+        summary: to ? `มอบหมายให้ ${to} (แก้หลายรายการ)` : "ยกเลิกการมอบหมาย (แก้หลายรายการ)",
+        byEmail: op.email,
+      });
+    }
+
+    revalidatePath("/repairs/requests");
+    return { success: true, done: targets.size, skipped: ids.length - targets.size };
+  } catch (e) {
+    return { success: false, done: 0, skipped: 0, error: (e as Error).message };
+  }
 }

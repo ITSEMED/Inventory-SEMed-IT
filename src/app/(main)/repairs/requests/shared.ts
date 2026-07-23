@@ -45,12 +45,12 @@ export type ColumnKey = (typeof COLUMNS)[number]["key"];
 /** ใบซ่อมที่ยังไม่จบ → คำร้องยังถือว่าค้างอยู่ */
 const REPAIR_ACTIVE = new Set(["open", "in_progress"]);
 
-export const ACCENT: Record<string, { bar: string; dot: string; text: string; ring: string }> = {
-  sky:     { bar: "bg-sky-500",     dot: "bg-sky-500",     text: "text-sky-600 dark:text-sky-400",         ring: "ring-sky-500/30" },
-  amber:   { bar: "bg-amber-500",   dot: "bg-amber-500",   text: "text-amber-600 dark:text-amber-400",     ring: "ring-amber-500/30" },
-  violet:  { bar: "bg-violet-500",  dot: "bg-violet-500",  text: "text-violet-600 dark:text-violet-400",   ring: "ring-violet-500/30" },
-  cyan:    { bar: "bg-cyan-500",    dot: "bg-cyan-500",    text: "text-cyan-600 dark:text-cyan-400",       ring: "ring-cyan-500/30" },
-  emerald: { bar: "bg-emerald-500", dot: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400", ring: "ring-emerald-500/30" },
+export const ACCENT: Record<string, { bar: string; dot: string; text: string; ring: string; tint: string }> = {
+  sky:     { bar: "bg-sky-500",     dot: "bg-sky-500",     text: "text-sky-600 dark:text-sky-400",         ring: "ring-sky-500/30",     tint: "border-sky-500/30 bg-sky-500/10" },
+  amber:   { bar: "bg-amber-500",   dot: "bg-amber-500",   text: "text-amber-600 dark:text-amber-400",     ring: "ring-amber-500/30",   tint: "border-amber-500/30 bg-amber-500/10" },
+  violet:  { bar: "bg-violet-500",  dot: "bg-violet-500",  text: "text-violet-600 dark:text-violet-400",   ring: "ring-violet-500/30",  tint: "border-violet-500/30 bg-violet-500/10" },
+  cyan:    { bar: "bg-cyan-500",    dot: "bg-cyan-500",    text: "text-cyan-600 dark:text-cyan-400",       ring: "ring-cyan-500/30",    tint: "border-cyan-500/30 bg-cyan-500/10" },
+  emerald: { bar: "bg-emerald-500", dot: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400", ring: "ring-emerald-500/30", tint: "border-emerald-500/30 bg-emerald-500/10" },
 };
 
 /**
@@ -69,6 +69,13 @@ export function columnOf(r: Pick<Row, "status" | "convertedTicket">): ColumnKey 
 
 /** ยังต้องมีคนทำอะไรกับมันอยู่ (ใช้จัดลำดับ triage + คิด SLA) */
 export const isOpenish = (status: string) => status === "new" || status === "reviewing" || status === "on_hold";
+
+/** สถานะที่แก้จากหน้ารายการได้ — "converted" ต้องเลือกอุปกรณ์ จึงทำได้แค่ในหน้ารายละเอียด */
+export const EDITABLE_STATUSES = ["new", "reviewing", "on_hold", "closed"] as const;
+export type EditableStatus = (typeof EDITABLE_STATUSES)[number];
+
+/** คอลัมน์ของสถานะหนึ่ง ๆ (ใช้หา accent/ป้าย) */
+export const COLUMN_BY_KEY = Object.fromEntries(COLUMNS.map((c) => [c.key, c])) as Record<ColumnKey, (typeof COLUMNS)[number]>;
 
 export function fmtDue(iso: string) {
   return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });

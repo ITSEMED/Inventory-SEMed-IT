@@ -6,12 +6,13 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { Search, Clock, UserPlus, LayoutGrid, List } from "lucide-react";
-import { assignRequest, updateRequestStatus } from "@/lib/actions/repair-requests";
+import { Search, LayoutGrid, List } from "lucide-react";
+import { assignRequest, updateRequestStatus, bulkAssignRequests, bulkUpdateRequestStatus } from "@/lib/actions/repair-requests";
+import { BoardFilters } from "./board-filters";
 import { RequestBoard } from "./request-board";
-import { RequestCard } from "./request-card";
+import { RequestList } from "./request-list";
 import { RequestDetailDialog } from "./request-detail-dialog";
-import { ACCENT, COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type Row, type Staff } from "./shared";
+import { ACCENT, COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
 import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
 
 const VIEW_KEY = "requests:view";
@@ -19,13 +20,14 @@ const TICK_MS = 60_000;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
-export function RequestsInbox({ requests, staff, vendorNames, labels }: { requests: Row[]; staff: Staff[]; vendorNames: string[]; labels: TicketLabels }) {
+export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels }: { requests: Row[]; staff: Staff[]; vendorNames: string[]; serverNow: number; labels: TicketLabels }) {
   const router = useRouter();
   const [, startRow] = useTransition();
   // ค้างเฉพาะการ์ดที่กำลังอัปเดต — ไม่ freeze ทั้งกระดาน
   const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
-  // นาฬิกาสำหรับคิด overdue ใหม่ — เริ่มที่ null เพื่อใช้ค่า server ตอน render แรก (กัน hydration mismatch)
-  const [nowMs, setNowMs] = useState<number | null>(null);
+  // นาฬิกาสำหรับคิด overdue ใหม่ — ตั้งต้นด้วยเวลาจาก server เพื่อให้ render แรกของ client
+  // ตรงกับ HTML ที่ server ส่งมา (กัน hydration mismatch) แล้วค่อยเดินต่อเองหลัง mount
+  const [nowMs, setNowMs] = useState(serverNow);
   const [search, setSearch] = useState("");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [unassignedOnly, setUnassignedOnly] = useState(false);
@@ -34,10 +36,12 @@ export function RequestsInbox({ requests, staff, vendorNames, labels }: { reques
   const [mobileColumn, setMobileColumn] = useState<ColumnKey>("new");
   const [detailId, setDetailId] = useState<number | null>(null);
 
-  // การ์ดย้ายคอลัมน์ทันทีที่กด ไม่ต้องรอ server round-trip
-  const [rows, applyPatch] = useOptimistic(requests, (state: Row[], patch: Patch) =>
-    state.map((r) => (r.id === patch.id ? { ...r, ...patch } : r))
-  );
+  // การ์ด/แถวขยับทันทีที่กด ไม่ต้องรอ server — รับได้ทั้งใบเดียวและหลายใบพร้อมกัน
+  const [rows, applyPatch] = useOptimistic(requests, (state: Row[], patch: Patch | Patch[]) => {
+    const list = Array.isArray(patch) ? patch : [patch];
+    const byId = new Map(list.map((p) => [p.id, p]));
+    return state.map((r) => (byId.has(r.id) ? { ...r, ...byId.get(r.id)! } : r));
+  });
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
@@ -47,11 +51,11 @@ export function RequestsInbox({ requests, staff, vendorNames, labels }: { reques
   // SLA เดินตลอดเวลา — ถ้าไม่เดินนาฬิกาเอง ธง "เกินกำหนด" จะค้างที่ค่าตอนโหลดหน้า
   // (งานด่วนสูง SLA 4 ชม. เจ้าหน้าที่เปิดบอร์ดทิ้งไว้ทั้งวันจะไม่มีวันเห็นแบดจ์แดง)
   useEffect(() => {
-    setNowMs(Date.now());
-    const id = setInterval(() => { if (!document.hidden) setNowMs(Date.now()); }, TICK_MS);
-    const onVis = () => { if (!document.hidden) setNowMs(Date.now()); };
-    document.addEventListener("visibilitychange", onVis);
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
+    const tick = () => { if (!document.hidden) setNowMs(Date.now()); };
+    tick();
+    const id = setInterval(tick, TICK_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick); };
   }, []);
   const switchView = (v: "board" | "list") => { setView(v); localStorage.setItem(VIEW_KEY, v); };
 
@@ -90,27 +94,59 @@ export function RequestsInbox({ requests, staff, vendorNames, labels }: { reques
   const onAssign = (r: Row, email: string | null) =>
     act({ id: r.id, assignedToEmail: email }, () => assignRequest(r.id, email), email ? "มอบหมายแล้ว" : "ยกเลิกการมอบหมายแล้ว");
 
+  // สั่งงานหลายใบพร้อมกัน — optimistic ทั้งชุด แล้วรายงานตามจริงว่าทำได้กี่ใบ ข้ามกี่ใบ
+  const actBulk = (
+    ids: number[],
+    patch: Omit<Patch, "id">,
+    fn: () => Promise<{ success: boolean; done: number; skipped: number; error?: string }>,
+    verb: string
+  ) => {
+    if (ids.length === 0) return;
+    setBusyIds((s) => { const n = new Set(s); ids.forEach((i) => n.add(i)); return n; });
+    startRow(async () => {
+      applyPatch(ids.map((id) => ({ id, ...patch })));
+      try {
+        const r = await fn();
+        if (r.success) {
+          toast.success(`${verb} ${r.done} รายการ${r.skipped > 0 ? ` · ข้าม ${r.skipped} (แก้จากหน้ารายการไม่ได้)` : ""}`);
+          router.refresh();
+        } else {
+          toast.error(r.error ?? "ผิดพลาด");
+        }
+      } finally {
+        setBusyIds((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; });
+      }
+    });
+  };
+
+  const onBulkStatus = (ids: number[], status: EditableStatus) =>
+    actBulk(ids, { status }, () => bulkUpdateRequestStatus(ids, status), "อัปเดตสถานะ");
+  const onBulkAssign = (ids: number[], email: string | null) =>
+    actBulk(ids, { assignedToEmail: email }, () => bulkAssignRequests(ids, email), email ? "มอบหมาย" : "ยกเลิกการมอบหมาย");
+
   // คิด overdue ใหม่จาก dueDate ที่ส่งมาแล้ว — ไม่ต้องยิง query เพิ่ม
-  // nowMs === null (SSR / render แรก) → คงค่าที่ server คำนวณไว้
   const live = useMemo(
-    () => (nowMs === null ? rows : rows.map((r) => {
+    () => rows.map((r) => {
       const od = isOpenish(r.status) && nowMs > new Date(r.dueDate).getTime();
       return od === r.overdue ? r : { ...r, overdue: od };
-    })),
+    }),
     [rows, nowMs]
   );
 
-  // ผ่านค้นหา + เกินกำหนด + ยังไม่มอบหมาย แต่ยังไม่กรองตามคอลัมน์ — ใช้คำนวณ colCounts
-  // ให้ตัวเลขบนชิปแต่ละสถานะนิ่ง ไม่ยุบเหลือ 0 เวลากดเลือกคอลัมน์อื่น
-  const baseFiltered = useMemo(() => {
+  // ผ่านช่องค้นหาอย่างเดียว — โหมดรายการใช้ชุดนี้ (มีแท็บกรองของตัวเอง)
+  const baseSearched = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return live.filter((r) => {
-      if (overdueOnly && !r.overdue) return false;
-      if (unassignedOnly && r.assignedToEmail) return false;
-      if (q && ![r.requestNo, r.reporterName, r.departmentName, r.location, r.description].filter(Boolean).join(" ").toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [live, search, overdueOnly, unassignedOnly]);
+    if (!q) return live;
+    return live.filter((r) =>
+      [r.requestNo, r.reporterName, r.departmentName, r.location, r.description].filter(Boolean).join(" ").toLowerCase().includes(q)
+    );
+  }, [live, search]);
+
+  // + ตัวกรองของบอร์ด แต่ยังไม่กรองตามคอลัมน์ — ใช้คำนวณ colCounts ให้ตัวเลขบนชิปนิ่ง
+  const baseFiltered = useMemo(
+    () => baseSearched.filter((r) => (!overdueOnly || r.overdue) && (!unassignedOnly || !r.assignedToEmail)),
+    [baseSearched, overdueOnly, unassignedOnly]
+  );
 
   const filtered = useMemo(() => {
     const rows = columnFilter === null ? baseFiltered : baseFiltered.filter((r) => columnOf(r) === columnFilter);
@@ -163,27 +199,15 @@ export function RequestsInbox({ requests, staff, vendorNames, labels }: { reques
           </div>
         </div>
 
-        {/* แถวที่ 2: ตัวกรอง — เกินกำหนด / ยังไม่มอบหมาย / ชิปนับจำนวนต่อสถานะ */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => setOverdueOnly((v) => !v)} aria-pressed={overdueOnly}
-            className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", overdueOnly ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400" : "border-border text-muted-foreground hover:text-foreground")}>
-            <Clock className="h-3.5 w-3.5" /> เกินกำหนด ({overdueCount})
-          </button>
-          <button onClick={() => setUnassignedOnly((v) => !v)} aria-pressed={unassignedOnly}
-            className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", unassignedOnly ? "neb-pill-active" : "neb-pill")}>
-            <UserPlus className="h-3.5 w-3.5" /> ยังไม่มอบหมาย
-          </button>
-
-          {/* ---------- ชิปนับจำนวนต่อสถานะ — กดเพื่อกรองเฉพาะคอลัมน์นั้น กดซ้ำเพื่อยกเลิก ---------- */}
-          {COLUMNS.map((c) => (
-            <button key={c.key} type="button" onClick={() => setColumnFilter((k) => (k === c.key ? null : c.key))} aria-pressed={columnFilter === c.key}
-              className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                columnFilter === c.key ? cn("border-transparent bg-primary/10 ring-2", ACCENT[c.accent].text, ACCENT[c.accent].ring) : "border-border text-muted-foreground hover:text-foreground")}>
-              <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
-              {colLabel(c)} <span className="tabular-nums opacity-70">({colCounts[c.key]})</span>
-            </button>
-          ))}
-        </div>
+        {/* แถวที่ 2: ตัวกรองของบอร์ด (โหมดรายการมี tab ของตัวเองใน RequestList) */}
+        {view === "board" && (
+          <BoardFilters
+            overdueOnly={overdueOnly} onOverdueOnly={setOverdueOnly}
+            unassignedOnly={unassignedOnly} onUnassignedOnly={setUnassignedOnly}
+            columnFilter={columnFilter} onColumnFilter={setColumnFilter}
+            colCounts={colCounts} overdueCount={overdueCount}
+          />
+        )}
       </div>
 
       {/* ---------- แท็บคอลัมน์ (เฉพาะจอเล็ก โหมดบอร์ด) ---------- */}
@@ -201,18 +225,17 @@ export function RequestsInbox({ requests, staff, vendorNames, labels }: { reques
       )}
 
       {/* ---------- เนื้อหา ---------- */}
-      {filtered.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการที่ตรงเงื่อนไข</Card>
-      ) : view === "board" ? (
-        <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} busyIds={busyIds}
-          onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign} onDropCard={onDropCard} mobileColumn={mobileColumn} />
+      {view === "board" ? (
+        filtered.length === 0 ? (
+          <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการที่ตรงเงื่อนไข</Card>
+        ) : (
+          <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} busyIds={busyIds}
+            onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign} onDropCard={onDropCard} mobileColumn={mobileColumn} />
+        )
       ) : (
-        <div className="space-y-2">
-          {filtered.map((r) => (
-            <RequestCard key={r.id} row={r} staff={staff} nameOf={nameOf} busy={busyIds.has(r.id)} wide
-              onOpen={() => setDetailId(r.id)} onStatus={(s) => onStatus(r, s)} onAssign={(e) => onAssign(r, e)} />
-          ))}
-        </div>
+        <RequestList rows={baseSearched} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
+          onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign}
+          onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign} />
       )}
 
       {detailRow && <RequestDetailDialog request={detailRow} staff={staff} vendorNames={vendorNames} onClose={closeDetail} />}
