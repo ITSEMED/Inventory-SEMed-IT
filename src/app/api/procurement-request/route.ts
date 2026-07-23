@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { postDiscord } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
+import { parseDateInput } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -88,8 +89,8 @@ export async function POST(request: NextRequest) {
     const requestKind = body.requestKind && VALID_KINDS.includes(body.requestKind as (typeof VALID_KINDS)[number])
       ? body.requestKind
       : "new";
-    // วันที่ต้องการ: รับเฉพาะรูปแบบวันที่ถูกต้อง
-    const neededBy = body.neededByDate ? new Date(body.neededByDate) : null;
+    // วันที่ต้องการ: รับเฉพาะรูปแบบวันที่ถูกต้อง (แปลง พ.ศ. → ค.ศ. และกันปีเพี้ยนด้วย parseDateInput)
+    const neededBy = parseDateInput(body.neededByDate);
 
     const data: Omit<Prisma.ProcurementRequestCreateInput, "requestNo"> = {
       source: "public",
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
       itemDescription: body.itemDescription!.trim(),
       quantity: qty,
       requestKind,
-      neededByDate: neededBy && !isNaN(neededBy.getTime()) ? neededBy : null,
+      neededByDate: neededBy,
       reason: body.reason?.trim() || null,
       priority,
       ipAddress: ip,
