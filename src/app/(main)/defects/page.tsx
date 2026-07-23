@@ -5,6 +5,7 @@ import { TopBar } from "@/components/layout/topbar";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { ReportDefectDialog } from "@/components/defects/report-defect-dialog";
+import { DefectRowActions } from "@/components/defects/defect-row-actions";
 import { formatDate, formatDateTime } from "@/lib/utils";
 
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -152,6 +153,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
               <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-3 py-2">วันที่</th><th className="px-3 py-2">Asset ID</th><th className="px-3 py-2">อุปกรณ์</th>
                 <th className="px-3 py-2">ประเภท</th><th className="px-3 py-2">สถานะ</th><th className="px-3 py-2">แผนก/ผู้ใช้เดิม</th><th className="px-3 py-2">สาเหตุ</th>
+                <th className="px-3 py-2 no-print">จัดการ</th>
               </tr></thead>
               <tbody>
                 {events.map((e, i) => (
@@ -167,9 +169,12 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                     </td>
                     <td className="px-3 py-2">{[e.fromDepartment?.name, e.fromEmployee?.fullName].filter(Boolean).join(" · ") || "-"}</td>
                     <td className="px-3 py-2 max-w-[180px]">{e.notes ?? "-"}</td>
+                    <td className="px-3 py-2 no-print">
+                      <DefectRowActions id={e.id} assetTag={e.asset.assetId} notes={e.notes} movementDate={e.movementDate.toISOString()} movementType={e.movementType as "retire" | "lost"} />
+                    </td>
                   </tr>
                 ))}
-                {events.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-muted-foreground">ไม่มีอุปกรณ์เสียในช่วงนี้</td></tr>}
+                {events.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-muted-foreground">ไม่มีอุปกรณ์เสียในช่วงนี้</td></tr>}
               </tbody>
             </table>
           </div>
