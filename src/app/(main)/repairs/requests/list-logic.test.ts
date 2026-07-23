@@ -1,0 +1,107 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { LIST_TABS, matchTab, tabCounts, listSort, fmtRelDue, initials, avatarTone } from "./list-logic";
+import type { Row } from "./shared";
+
+/** สร้าง Row ปลอมสำหรับเทสต์ — ระบุเฉพาะฟิลด์ที่ตรรกะใช้ ที่เหลือใส่ค่าว่าง */
+function row(p: Partial<Row> & { id: number }): Row {
+  return {
+    id: p.id, requestNo: p.requestNo ?? `RQ-${p.id}`, trackToken: null,
+    reporterName: "ก", reporterPhone: null, departmentName: null, location: "",
+    problemTypes: [], description: "", priority: p.priority ?? "medium",
+    status: p.status ?? "new", incidentDate: null,
+    createdAt: p.createdAt ?? "2026-07-01T00:00:00.000Z",
+    dueDate: p.dueDate ?? "2026-07-02T00:00:00.000Z",
+    overdue: p.overdue ?? false, assignedToEmail: p.assignedToEmail ?? null,
+    resolutionNote: null, extraData: null, attachments: [],
+    convertedTicketId: null, convertedTicket: p.convertedTicket ?? null,
+  };
+}
+
+test("LIST_TABS มี 8 แท็บ เริ่มด้วย all/overdue/unassigned", () => {
+  assert.equal(LIST_TABS.length, 8);
+  assert.deepEqual(LIST_TABS.slice(0, 3).map((t) => t.key), ["all", "overdue", "unassigned"]);
+});
+
+test("matchTab: all รับทุกแถว", () => {
+  assert.equal(matchTab(row({ id: 1, status: "closed" }), "all"), true);
+});
+
+test("matchTab: overdue/unassigned", () => {
+  assert.equal(matchTab(row({ id: 1, overdue: true }), "overdue"), true);
+  assert.equal(matchTab(row({ id: 2, overdue: false }), "overdue"), false);
+  assert.equal(matchTab(row({ id: 3, assignedToEmail: null }), "unassigned"), true);
+  assert.equal(matchTab(row({ id: 4, assignedToEmail: "a@b.c" }), "unassigned"), false);
+});
+
+test("matchTab: converted + ใบซ่อมยังเปิด → repairing ไม่ใช่ closed", () => {
+  const r = row({ id: 1, status: "converted", convertedTicket: { ticketNo: "RP-1", status: "in_progress" } });
+  assert.equal(matchTab(r, "repairing"), true);
+  assert.equal(matchTab(r, "closed"), false);
+});
+
+test("matchTab: converted + ใบซ่อมคืนแล้ว → closed", () => {
+  const r = row({ id: 1, status: "converted", convertedTicket: { ticketNo: "RP-1", status: "returned" } });
+  assert.equal(matchTab(r, "closed"), true);
+  assert.equal(matchTab(r, "repairing"), false);
+});
+
+test("tabCounts นับครบทุกแท็บ", () => {
+  const rows = [
+    row({ id: 1, status: "new", overdue: true }),
+    row({ id: 2, status: "reviewing", assignedToEmail: "a@b.c" }),
+    row({ id: 3, status: "converted", convertedTicket: { ticketNo: "RP-1", status: "open" } }),
+  ];
+  const c = tabCounts(rows);
+  assert.equal(c.all, 3);
+  assert.equal(c.overdue, 1);
+  assert.equal(c.unassigned, 2);
+  assert.equal(c.new, 1);
+  assert.equal(c.repairing, 1);
+  assert.equal(c.closed, 0);
+});
+
+test("listSort prio: เกินกำหนดขึ้นก่อน", () => {
+  const rows = [row({ id: 1 }), row({ id: 2, overdue: true })];
+  assert.deepEqual(listSort(rows, "prio").map((r) => r.id), [2, 1]);
+});
+
+test("listSort recent: แจ้งใหม่สุดขึ้นก่อน", () => {
+  const rows = [
+    row({ id: 1, createdAt: "2026-07-01T00:00:00.000Z" }),
+    row({ id: 2, createdAt: "2026-07-05T00:00:00.000Z" }),
+  ];
+  assert.deepEqual(listSort(rows, "recent").map((r) => r.id), [2, 1]);
+});
+
+test("listSort ไม่แก้ array เดิม", () => {
+  const rows = [row({ id: 1 }), row({ id: 2, overdue: true })];
+  listSort(rows, "prio");
+  assert.deepEqual(rows.map((r) => r.id), [1, 2]);
+});
+
+test("fmtRelDue: ปิดงานแล้ว", () => {
+  assert.deepEqual(fmtRelDue("2026-07-02T00:00:00.000Z", 0, true), { text: "ปิดแล้ว", overdue: false });
+});
+
+test("fmtRelDue: หน่วยนาที / ชั่วโมง / วัน", () => {
+  const due = new Date("2026-07-02T00:00:00.000Z").getTime();
+  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), due - 30 * 60000, false), { text: "เหลือ 30 นาที", overdue: false });
+  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), due - 4 * 3600000, false), { text: "เหลือ 4 ชม.", overdue: false });
+  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), due - 3 * 86400000, false), { text: "เหลือ 3 วัน", overdue: false });
+});
+
+test("fmtRelDue: เกินกำหนด", () => {
+  const due = new Date("2026-07-02T00:00:00.000Z").getTime();
+  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), due + 4 * 3600000, false), { text: "เกิน 4 ชม.", overdue: true });
+});
+
+test("initials: ตัวอักษรแรกของชื่อ / ไม่มีชื่อ = +", () => {
+  assert.equal(initials("ปรเมศวร์ พันธ์เรืองฤทธิ์"), "ป");
+  assert.equal(initials(null), "+");
+});
+
+test("avatarTone: คีย์เดิมได้สีเดิมเสมอ", () => {
+  assert.equal(avatarTone("a@b.c"), avatarTone("a@b.c"));
+  assert.equal(typeof avatarTone(null), "string");
+});
