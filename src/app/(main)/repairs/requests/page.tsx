@@ -13,7 +13,7 @@ export default async function RepairRequestsPage() {
   // (ถ้าดึงทุกใบตั้งแต่เปิดระบบ ทั้ง query และการ sign รูปจะโตไม่มีเพดาน)
   const closedCutoff = new Date(Date.now() - cfg.retentionDays * 86400000);
 
-  const [requests, staff] = await Promise.all([
+  const [requests, staff, vendors] = await Promise.all([
     prisma.repairRequest.findMany({
       where: {
         deletedAt: null,
@@ -26,7 +26,9 @@ export default async function RepairRequestsPage() {
       orderBy: { createdAt: "desc" },
     }),
     prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true } }),
+    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
   ]);
+  const vendorNames = vendors.map((v) => v.name);
 
   // SLA ตามความเร่งด่วน (ชม.) — คำนวณกำหนดเสร็จ + ธงเกินกำหนด ฝั่ง server (กัน hydration)
   // ค่าตั้งได้ที่ /settings/ticket-system (ไม่เก็บลง DB → เปลี่ยนแล้วมีผลย้อนหลังกับทุกใบ)
@@ -59,6 +61,7 @@ export default async function RepairRequestsPage() {
       resolutionNote: r.resolutionNote,
       extraData: (r.extraData as Record<string, { label: string; value: unknown }> | null) ?? null,
       attachments: (r.attachments ?? []).map((p) => signed[p] ?? null),
+      convertedTicketId: r.convertedTicketId,
       convertedTicket: r.convertedTicket ? { ticketNo: r.convertedTicket.ticketNo, status: r.convertedTicket.status } : null,
     };
   });
@@ -67,7 +70,7 @@ export default async function RepairRequestsPage() {
     <div className="flex flex-col">
       <TopBar title="คำร้องแจ้งปัญหา (แจ้งเข้ามาใหม่)" subtitle="รายการที่พนักงานแจ้งผ่านฟอร์ม · Ticket Support" />
       <div className="flex-1 p-6">
-        <RequestsInbox requests={rows} staff={staff} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
+        <RequestsInbox requests={rows} staff={staff} vendorNames={vendorNames} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
       </div>
     </div>
   );

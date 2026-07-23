@@ -5,7 +5,7 @@ export type Row = {
   id: number; requestNo: string; trackToken: string | null; reporterName: string; reporterPhone: string | null; departmentName: string | null;
   location: string; problemTypes: string[]; description: string; priority: string; status: string;
   incidentDate: string | null; createdAt: string; dueDate: string; overdue: boolean; assignedToEmail: string | null; resolutionNote: string | null;
-  extraData: Extra | null; attachments: (string | null)[]; convertedTicket: { ticketNo: string; status: RepairStatus } | null;
+  extraData: Extra | null; attachments: (string | null)[]; convertedTicketId?: number | null; convertedTicket: { ticketNo: string; status: RepairStatus } | null;
 };
 export type Staff = { email: string | null; fullName: string | null };
 

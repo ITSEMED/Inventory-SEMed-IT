@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
-import { openRepair } from "./repairs";
+import { openRepair, deleteRepairTicket } from "./repairs";
 import type { RequestPriority } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
@@ -71,6 +71,8 @@ export async function convertRequestToTicket(input: {
   type?: "repair" | "claim";
   symptom?: string | null;
   expectedReturn?: string | null;
+  vendorName?: string | null;
+  cost?: number | null;
 }): Promise<ActionResult & { ticketNo?: string }> {
   try {
     const op = await requireCap("repair:write");
@@ -78,10 +80,13 @@ export async function convertRequestToTicket(input: {
     if (!req) return { success: false, error: "ไม่พบคำร้อง" };
     if (req.convertedTicketId) return { success: false, error: "คำร้องนี้แปลงเป็นใบซ่อมแล้ว" };
     const symptom = input.symptom?.trim() || [req.problemTypes.join(", "), req.description].filter(Boolean).join(" — ").slice(0, 500);
-    const r = await openRepair({ assetId: input.assetId, type: input.type ?? "repair", symptom, expectedReturn: input.expectedReturn ?? null });
-    if (!r.ok || !r.ticketNo) return { success: false, error: r.error ?? "เปิดใบซ่อมไม่สำเร็จ" };
-    const ticket = await prisma.repairTicket.findFirst({ where: { ticketNo: r.ticketNo }, select: { id: true } });
-    await prisma.repairRequest.update({ where: { id: input.requestId }, data: { convertedTicketId: ticket?.id ?? undefined, status: "converted", closedAt: new Date() } });
+    const r = await openRepair({
+      assetId: input.assetId, type: input.type ?? "repair",
+      symptom, expectedReturn: input.expectedReturn ?? null,
+      vendorName: input.vendorName ?? null, cost: input.cost ?? null,
+    });
+    if (!r.ok || r.id == null) return { success: false, error: r.error ?? "เปิดใบซ่อมไม่สำเร็จ" };
+    await prisma.repairRequest.update({ where: { id: input.requestId }, data: { convertedTicketId: r.id, status: "converted", closedAt: new Date() } });
     await auditRequest(input.requestId, "update", `แปลงเป็นใบซ่อม ${r.ticketNo}`, op.email);
     revalidatePath("/repairs/requests");
     revalidatePath("/repairs");
@@ -133,10 +138,16 @@ export async function setRequestPriority(id: number, priority: RequestPriority):
 export async function deleteRequest(id: number): Promise<ActionResult> {
   try {
     const op = await requireCap("repair:write");
+    const req = await prisma.repairRequest.findUnique({ where: { id }, select: { convertedTicketId: true } });
+    if (req?.convertedTicketId) {
+      const del = await deleteRepairTicket({ id: req.convertedTicketId });
+      if (!del.ok) return { success: false, error: del.error ?? "ลบใบซ่อมที่ผูกไม่สำเร็จ" };
+    }
     await prisma.repairRequest.update({ where: { id }, data: { deletedAt: new Date() } });
-    await auditRequest(id, "delete", "ลบคำร้อง (ย้ายไปถังขยะ)", op.email);
+    await auditRequest(id, "delete", req?.convertedTicketId ? "ลบคำร้อง + ใบซ่อมที่ผูก (ย้ายคำร้องไปถังขยะ)" : "ลบคำร้อง (ย้ายไปถังขยะ)", op.email);
     revalidatePath("/repairs/requests");
     revalidatePath("/settings/trash");
+    revalidatePath("/repairs");
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }
 }

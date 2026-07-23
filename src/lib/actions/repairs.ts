@@ -282,6 +282,13 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
         const asset = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true } });
         if (asset?.status === "repair") await tx.asset.update({ where: { id: ticket.assetId }, data: { status: "spare" } });
       }
+      // ถ้าใบซ่อมนี้แปลงมาจากคำร้อง (RQ) → รีเซ็ตคำร้องต้นทางกลับ "กำลังตรวจสอบ" ก่อนลบใบซ่อม
+      // เคลียร์ FK เองอย่างชัดเจน แทนที่จะพึ่ง onDelete: SetNull เฉย ๆ ไม่งั้นคำร้องจะค้างสถานะ
+      // "แปลงเป็นใบซ่อมแล้ว" (converted) ทั้งที่ใบซ่อมถูกลบไปแล้ว
+      const src = await tx.repairRequest.findUnique({ where: { convertedTicketId: input.id }, select: { id: true } });
+      if (src) {
+        await tx.repairRequest.update({ where: { id: src.id }, data: { status: "reviewing", convertedTicketId: null, closedAt: null } });
+      }
       await tx.repairTicket.delete({ where: { id: input.id } }); // cascade แถวไฟล์แนบ + set null คำร้องต้นทาง
     });
     await purgeStorage(paths);
