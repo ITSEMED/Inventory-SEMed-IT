@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
-import { Search, ChevronUp, ChevronDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, LayoutGrid, ArrowDownWideNarrow } from "lucide-react";
+import { Search, ChevronUp, ChevronDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, ArrowDownWideNarrow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Combobox } from "@/components/ui/combobox";
 
@@ -65,13 +65,6 @@ interface DataTableProps<T> {
   /** Enable row selection; renders bulkActions bar when rows are selected. */
   selectable?: boolean;
   bulkActions?: (selected: T[], clear: () => void) => ReactNode;
-  /**
-   * Optional alternative renderer for the current page of rows (e.g. a
-   * photo card grid). When provided, a table/grid toggle appears in the
-   * toolbar; the grid receives the exact same filtered/sorted/paginated
-   * rows the table would show.
-   */
-  cardView?: (rows: T[], visibleKeys: Set<string>) => ReactNode;
   /** มุมมองทางเลือกนอกจากตาราง (เช่น การ์ด/แถว) — ปุ่มสลับโผล่ใน toolbar อัตโนมัติ */
   views?: DataTableView<T>[];
 }
@@ -93,7 +86,6 @@ export function DataTable<T>({
   exportName,
   selectable,
   bulkActions,
-  cardView,
   views,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
@@ -302,19 +294,6 @@ export function DataTable<T>({
                 </button>
               ))}
             </div>
-          ) : cardView ? (
-            <div className="flex items-center gap-0.5 rounded-xl border border-border bg-card/50 p-0.5">
-              <button onClick={() => setViewMode("table")} title="มุมมองตาราง"
-                className={cn("flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
-                  viewMode === "table" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>
-                <Table2 className="h-3.5 w-3.5" />
-              </button>
-              <button onClick={() => setViewMode("grid")} title="มุมมองการ์ด"
-                className={cn("flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
-                  viewMode === "grid" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>
-                <LayoutGrid className="h-3.5 w-3.5" />
-              </button>
-            </div>
           ) : null}
           {/* ปุ่มเรียง — เฉพาะมุมมอง view (ตารางเรียงจากหัวคอลัมน์อยู่แล้ว) */}
           {views && viewMode !== "table" && sortableColumns.length > 0 && (
@@ -439,21 +418,6 @@ export function DataTable<T>({
           </div>
         );
       })()}
-
-      {/* Legacy cardView (ผู้เรียกเดิมที่ยังส่ง cardView ไม่ใช่ views) */}
-      {filtered.length > 0 && viewMode === "grid" && cardView && !views && (
-        <div className="space-y-4">
-          {cardView(paginated, new Set(visibleColumns.map((c) => c.key)))}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
-              <p className="text-xs text-muted-foreground">
-                แสดง {Math.min((safePage - 1) * perPage + 1, filtered.length)}–{Math.min(safePage * perPage, filtered.length)} จาก {filtered.length} รายการ
-              </p>
-              <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Table */}
       {filtered.length > 0 && viewMode === "table" && (

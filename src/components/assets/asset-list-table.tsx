@@ -1,14 +1,18 @@
 "use client";
 
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { Shield, ShieldOff } from "lucide-react";
+import { DataTable, type Column, type ViewCtx } from "@/components/ui/data-table";
+import { Shield, ShieldOff, Rows3, LayoutGrid } from "lucide-react";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { StatusBadge, buildStatusFilters, statusConfig } from "./asset-table-shared";
 import { AssetActions } from "./asset-actions";
 import { AddAssetDialog } from "./add-asset-dialog";
 import { AssetBulkActions } from "./asset-bulk-actions";
 import { AssetCardGrid } from "./asset-card-grid";
+import { ROW_CONFIG, careCounts, type RowVariant } from "./asset-row-config";
+import { CareChips } from "./care-chips";
+import { AssetRowView } from "./asset-row-view";
 
 export type AssetRow = {
   id: number;
@@ -94,6 +98,16 @@ export function AssetListTable({
   const vis = VISIBLE[variant] ?? VISIBLE.generic;
   const hiddenByDefault = (key: string) => !vis.includes(key);
 
+  const [careFilter, setCareFilter] = useState<string | null>(null);
+  const rowConfig = ROW_CONFIG[variant as RowVariant];
+
+  // นับ "ต้องดูแล" จากข้อมูลทั้งหมดของหมวด (ก่อนกรอง) — ตัวเลขจึงไม่ยุบเวลากดกรอง
+  const care = useMemo(() => (rowConfig ? careCounts(data, rowConfig.care) : {}), [data, rowConfig]);
+
+  // กรองตาม care chip ก่อนส่งเข้า DataTable → statusFilters + ตารางเห็นชุดเดียวกัน
+  const rule = rowConfig?.care.find((c) => c.key === careFilter) ?? null;
+  const shownData = useMemo(() => (rule ? data.filter((r) => rule.match(r)) : data), [data, rule]);
+
   // Full superset of columns — user toggles visibility via the คอลัมน์ menu
   const raw: (Column<AssetRow> & { key: string })[] = [
     { key: "assetId", label: "Asset ID", fixed: true, sortable: true, sortValue: (r) => r.assetId, filterText: (r) => r.assetId,
@@ -102,7 +116,7 @@ export function AssetListTable({
       render: (r) => <span className="text-xs text-foreground">{r.itemType ?? "-"}</span> },
     { key: "deviceName", label: "ชื่ออุปกรณ์", filterText: (r) => r.deviceName ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.deviceName ?? "-"}</span> },
-    { key: "brand", label: "ยี่ห้อ / รุ่น", filterText: (r) => [r.brand, r.series].filter(Boolean).join(" "),
+    { key: "brand", label: "ยี่ห้อ / รุ่น", sortable: true, sortValue: (r) => [r.brand, r.series].filter(Boolean).join(" "), filterText: (r) => [r.brand, r.series].filter(Boolean).join(" "),
       render: (r) => (<div><p className="text-xs font-medium text-foreground">{r.brand ?? "-"}</p><p className="max-w-[160px] truncate text-xs text-muted-foreground">{r.series ?? "-"}</p></div>) },
     { key: "serialNo", label: "Serial No.", filterText: (r) => r.serialNo ?? "",
       render: (r) => <span className="font-mono text-xs text-muted-foreground">{r.serialNo ?? "-"}</span> },
@@ -157,7 +171,7 @@ export function AssetListTable({
     { key: "assignedEmployee", label: variant === "peripheral" || variant === "accessory" ? "ผู้เบิก" : "ผู้ใช้งาน", sortable: true,
       sortValue: (r) => r.assignedEmployee?.fullName ?? "", filterText: (r) => r.assignedEmployee?.fullName ?? "",
       render: (r) => (<div><span className="text-xs text-foreground">{r.assignedEmployee?.fullName ?? <span className="text-muted-foreground">-</span>}</span>{(variant === "peripheral" || variant === "accessory") && r.assignedDate && <p className="text-xs text-muted-foreground">เบิก {formatDate(r.assignedDate)}</p>}</div>) },
-    { key: "department", label: "แผนก", filterText: (r) => r.department?.name ?? "",
+    { key: "department", label: "แผนก", sortable: true, sortValue: (r) => r.department?.name ?? "", filterText: (r) => r.department?.name ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.department?.name ?? "-"}</span> },
     { key: "location", label: "สถานที่", filterText: (r) => r.location ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.location ?? "-"}</span> },
@@ -173,7 +187,7 @@ export function AssetListTable({
       render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "-"}</span> },
     { key: "vendor", label: "ผู้ขาย", filterText: (r) => r.vendorName ?? "",
       render: (r) => <span className="text-xs text-muted-foreground">{r.vendorName ?? "-"}</span> },
-    { key: "status", label: "สถานะ", filterText: (r) => statusConfig[r.status]?.label ?? r.status,
+    { key: "status", label: "สถานะ", sortable: true, sortValue: (r) => statusConfig[r.status]?.label ?? r.status, filterText: (r) => statusConfig[r.status]?.label ?? r.status,
       render: (r) => <StatusBadge status={r.status} /> },
   ];
 
@@ -189,23 +203,41 @@ export function AssetListTable({
   });
 
   return (
-    <DataTable
-      data={data}
-      columns={columns}
-      getRowKey={(r) => r.id}
-      tableId={`assets-${variant}`}
-      exportName={`assets-${variant}`}
-      searchText={(r) => [r.assetId, r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.department?.name, r.location, r.phoneNumber, r.deskPhoneNumber, r.imei, r.ipAddress, r.label].filter(Boolean).join(" ")}
-      searchPlaceholder="ค้นหา Asset ID, ยี่ห้อ, ผู้ใช้..."
-      statusOf={(r) => r.status}
-      statusFilters={buildStatusFilters(data)}
-      onRowClick={(r) => router.push(`/assets/item/${r.assetId}`)}
-      selectable
-      bulkActions={(rows, clear) => (
-        <AssetBulkActions ids={rows.map((r) => r.id)} clear={clear} revalidatePath={revalidatePath} />
+    <div className="space-y-4">
+      {rowConfig && (
+        <CareChips rules={rowConfig.care} counts={care} active={careFilter} onToggle={setCareFilter} />
       )}
-      toolbar={<AddAssetDialog categoryCode={categoryCode} departments={departments} />}
-      cardView={(rows, keys) => <AssetCardGrid data={rows} variant={variant} fields={keys} />}
-    />
+      <DataTable
+        data={shownData}
+        columns={columns}
+        getRowKey={(r) => r.id}
+        tableId={`assets-${variant}`}
+        exportName={`assets-${variant}`}
+        searchText={(r) => [r.assetId, r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.department?.name, r.location, r.phoneNumber, r.deskPhoneNumber, r.imei, r.ipAddress, r.label].filter(Boolean).join(" ")}
+        searchPlaceholder="ค้นหา Asset ID, ยี่ห้อ, ผู้ใช้..."
+        statusOf={(r) => r.status}
+        statusFilters={buildStatusFilters(shownData)}
+        onRowClick={(r) => router.push(`/assets/item/${r.assetId}`)}
+        selectable
+        bulkActions={(rows, clear) => (
+          <AssetBulkActions ids={rows.map((r) => r.id)} clear={clear} revalidatePath={revalidatePath} />
+        )}
+        toolbar={<AddAssetDialog categoryCode={categoryCode} departments={departments} />}
+        views={[
+          ...(rowConfig ? [{
+            key: "row", label: "แถว", icon: <Rows3 className="h-3.5 w-3.5" />,
+            render: (rows: AssetRow[], ctx: ViewCtx<AssetRow>) => (
+              <AssetRowView rows={rows} ctx={ctx} config={rowConfig} departments={departments} revalidatePath={revalidatePath} />
+            ),
+          }] : []),
+          {
+            key: "grid", label: "การ์ด", icon: <LayoutGrid className="h-3.5 w-3.5" />,
+            render: (rows: AssetRow[], ctx: ViewCtx<AssetRow>) => (
+              <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} />
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }
