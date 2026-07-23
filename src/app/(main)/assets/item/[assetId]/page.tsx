@@ -237,6 +237,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               ispContractEnd: asset.networkDetails?.ispContractEnd ? asset.networkDetails.ispContractEnd.toISOString() : null,
               ispSpeedDown: asset.networkDetails?.ispSpeedDown, ispSpeedUp: asset.networkDetails?.ispSpeedUp,
               deskPhoneNumber: asset.phoneDetails?.phoneNumber ?? null,
+              customData: (asset.customData as Record<string, string> | null) ?? {},
             }} />
             <AssetActions
               assetId={asset.id}

@@ -10,8 +10,9 @@ import {
   createAsset, nextAssetId, getAssetFieldOptions,
   updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail,
 } from "@/lib/actions/assets";
+import { listCustomFields } from "@/lib/actions/custom-fields";
 import { assetFieldFlags } from "./asset-field-flags";
-import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions } from "./asset-form";
+import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions, type CustomFieldDef } from "./asset-form";
 
 type Dept = { id: number; name: string };
 
@@ -26,13 +27,15 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   const [f, setF] = useState<AssetFormState>({ ...BLANK_ASSET_FORM });
   const set = <K extends keyof AssetFormState>(k: K, v: AssetFormState[K]) => setF((s) => ({ ...s, [k]: v }));
   const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [] });
+  const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
 
-  // เปิดฟอร์ม → เติม asset_id เลขล่าสุด+1 อัตโนมัติ (แก้ไขได้) + โหลดตัวเลือก combobox
+  // เปิดฟอร์ม → เติม asset_id เลขล่าสุด+1 อัตโนมัติ (แก้ไขได้) + โหลดตัวเลือก combobox + custom fields
   useEffect(() => {
     if (!open) return;
     let active = true;
     nextAssetId(categoryCode).then((id) => { if (active && id) setF((s) => (s.assetId ? s : { ...s, assetId: id })); });
     getAssetFieldOptions(categoryCode).then((o) => { if (active) setOpts(o); });
+    listCustomFields(categoryCode).then((r) => { if (active) setCustomFields(r.map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))); });
     return () => { active = false; };
   }, [open, categoryCode]);
 
@@ -50,6 +53,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           purchasePrice: num(f.purchasePrice), vendorName: f.vendorName || null,
           status: f.status as "active" | "spare" | "repair" | "retired" | "lost", remark: f.remark || null,
           screenSize: f.screenSize || null, deviceType: isComputer ? (f.deviceType || f.itemType || null) : null,
+          customData: f.customData,
         },
       });
       if (!res.ok || res.id == null) { toast.error(res.error ?? "เพิ่มไม่สำเร็จ"); return; }
@@ -124,7 +128,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์ใหม่</DialogTitle></DialogHeader>
-          <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} />
+          <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} customFields={customFields} />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
             <Button variant="primary" onClick={submit} loading={pending} disabled={!f.assetId.trim()}>เพิ่ม</Button>

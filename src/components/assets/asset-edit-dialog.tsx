@@ -8,8 +8,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, getAssetFieldOptions } from "@/lib/actions/assets";
+import { listCustomFields } from "@/lib/actions/custom-fields";
 import { assetFieldFlags } from "./asset-field-flags";
-import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions } from "./asset-form";
+import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions, type CustomFieldDef } from "./asset-form";
 
 type Init = {
   id: number;
@@ -37,6 +38,7 @@ type Init = {
   ispProvider?: string | null; ispPackage?: string | null; ispMonthlyPrice?: number | null;
   ispContractMonths?: number | null; ispContractEnd?: string | null; ispSpeedDown?: string | null; ispSpeedUp?: string | null;
   deskPhoneNumber?: string | null;   // เบอร์โต๊ะ (06)
+  customData?: Record<string, string> | null;
 };
 
 function toDateInput(v: string | null): string {
@@ -95,10 +97,18 @@ export function AssetEditDialog({ init }: { init: Init }) {
     ispContractEnd: toDateInput(init.ispContractEnd ?? null),
     ispSpeedDown: init.ispSpeedDown ?? "",
     ispSpeedUp: init.ispSpeedUp ?? "",
+    customData: init.customData ?? {},
   }));
   const set = <K extends keyof AssetFormState>(k: K, v: AssetFormState[K]) => setF((s) => ({ ...s, [k]: v }));
   const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [] });
+  const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
   useEffect(() => { if (open) getAssetFieldOptions(init.categoryCode).then(setOpts); }, [open, init.categoryCode]);
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    listCustomFields(init.categoryCode).then((r) => { if (active) setCustomFields(r.map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))); });
+    return () => { active = false; };
+  }, [open, init.categoryCode]);
 
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(init.categoryCode);
   const isRouter = ["10", "11", "13"].includes(init.categoryCode); // มีบล็อก ISP
@@ -119,6 +129,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
           ...(showScreen ? { screenSize: f.screenSize || null } : {}),
           status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
           remark: f.remark || null,
+          customData: f.customData,
         },
       });
       if (!r1.ok) { toast.error(r1.error ?? "บันทึกไม่สำเร็จ"); return; }
@@ -184,6 +195,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
             value={f}
             set={set}
             opts={opts}
+            customFields={customFields}
             secretFlags={{
               hasOsProductKey: init.hasOsProductKey, hasMsProductKey: init.hasMsProductKey,
               hasAnyDeskPass: init.hasAnyDeskPass, hasUbuntuPass: init.hasUbuntuPass,
