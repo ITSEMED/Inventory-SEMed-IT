@@ -144,36 +144,43 @@ export function RequestsInbox({ requests, staff, vendorNames, labels }: { reques
     <TicketLabelsProvider value={labels}>
     <div className="space-y-3">
       {/* ---------- toolbar ---------- */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา: เลขคำร้อง / ชื่อ / แผนก / รายละเอียด…" aria-label="ค้นหาคำร้อง" className="w-full pl-8 sm:w-72" />
+      <div className="flex flex-col gap-2">
+        {/* แถวที่ 1: ค้นหา + สลับมุมมอง */}
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 sm:flex-initial">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา: เลขคำร้อง / ชื่อ / แผนก / รายละเอียด…" aria-label="ค้นหาคำร้อง" className="w-full pl-8 sm:w-72" />
+          </div>
+
+          <div className="ml-auto flex items-center gap-0.5 rounded-xl border border-border p-0.5" role="group" aria-label="รูปแบบการแสดงผล">
+            {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
+              <button key={v} onClick={() => switchView(v)} aria-pressed={view === v}
+                className={cn("flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  view === v ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
+                <Icon className="h-3.5 w-3.5" /> {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <button onClick={() => setOverdueOnly((v) => !v)} aria-pressed={overdueOnly}
-          className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", overdueOnly ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400" : "border-border text-muted-foreground hover:text-foreground")}>
-          <Clock className="h-3.5 w-3.5" /> เกินกำหนด ({overdueCount})
-        </button>
-        <button onClick={() => setUnassignedOnly((v) => !v)} aria-pressed={unassignedOnly}
-          className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", unassignedOnly ? "neb-pill-active" : "neb-pill")}>
-          <UserPlus className="h-3.5 w-3.5" /> ยังไม่มอบหมาย
-        </button>
 
-        {/* ---------- ชิปนับจำนวนต่อสถานะ — กดเพื่อกรองเฉพาะคอลัมน์นั้น กดซ้ำเพื่อยกเลิก ---------- */}
-        {COLUMNS.map((c) => (
-          <button key={c.key} type="button" onClick={() => setColumnFilter((k) => (k === c.key ? null : c.key))} aria-pressed={columnFilter === c.key}
-            className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-              columnFilter === c.key ? cn("border-transparent bg-primary/10 ring-2", ACCENT[c.accent].text, ACCENT[c.accent].ring) : "border-border text-muted-foreground hover:text-foreground")}>
-            <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
-            {colLabel(c)} <span className="tabular-nums opacity-70">({colCounts[c.key]})</span>
+        {/* แถวที่ 2: ตัวกรอง — เกินกำหนด / ยังไม่มอบหมาย / ชิปนับจำนวนต่อสถานะ */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => setOverdueOnly((v) => !v)} aria-pressed={overdueOnly}
+            className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", overdueOnly ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400" : "border-border text-muted-foreground hover:text-foreground")}>
+            <Clock className="h-3.5 w-3.5" /> เกินกำหนด ({overdueCount})
           </button>
-        ))}
+          <button onClick={() => setUnassignedOnly((v) => !v)} aria-pressed={unassignedOnly}
+            className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", unassignedOnly ? "neb-pill-active" : "neb-pill")}>
+            <UserPlus className="h-3.5 w-3.5" /> ยังไม่มอบหมาย
+          </button>
 
-        <div className="ml-auto flex items-center gap-0.5 rounded-xl border border-border p-0.5" role="group" aria-label="รูปแบบการแสดงผล">
-          {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
-            <button key={v} onClick={() => switchView(v)} aria-pressed={view === v}
-              className={cn("flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                view === v ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
-              <Icon className="h-3.5 w-3.5" /> {label}
+          {/* ---------- ชิปนับจำนวนต่อสถานะ — กดเพื่อกรองเฉพาะคอลัมน์นั้น กดซ้ำเพื่อยกเลิก ---------- */}
+          {COLUMNS.map((c) => (
+            <button key={c.key} type="button" onClick={() => setColumnFilter((k) => (k === c.key ? null : c.key))} aria-pressed={columnFilter === c.key}
+              className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                columnFilter === c.key ? cn("border-transparent bg-primary/10 ring-2", ACCENT[c.accent].text, ACCENT[c.accent].ring) : "border-border text-muted-foreground hover:text-foreground")}>
+              <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
+              {colLabel(c)} <span className="tabular-nums opacity-70">({colCounts[c.key]})</span>
             </button>
           ))}
         </div>
