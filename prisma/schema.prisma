@@ -240,6 +240,7 @@ model AssetCategory {
   stockItems StockItem[]
   procurementRequests ProcurementRequest[]
   customFields CategoryCustomField[]
+  fieldDefs CategoryFieldDef[]
 
   @@map("asset_categories")
 }
@@ -267,6 +268,24 @@ model CategoryCustomField {
   category   AssetCategory   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   @@index([categoryId])
   @@map("category_custom_fields")
+}
+
+/// การตั้งค่าช่อง built-in (base grid) ต่อหมวดอุปกรณ์ — ซ่อน/เปลี่ยนชื่อ/บังคับกรอก/จัดลำดับ
+model CategoryFieldDef {
+  id            Int           @id @default(autoincrement())
+  categoryId    Int           @map("category_id")
+  fieldKey      String        @map("field_key") @db.VarChar(40)
+  labelOverride String?       @map("label_override") @db.VarChar(150)
+  visible       Boolean       @default(true)
+  required      Boolean       @default(false)
+  sortOrder     Int           @default(0) @map("sort_order")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  category      AssetCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, fieldKey])
+  @@index([categoryId])
+  @@map("category_field_defs")
 }
 
 // ─── CORE ASSET ──────────────────────────────────────────────────────────────
