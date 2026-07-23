@@ -96,6 +96,7 @@ export async function reorderFieldDefs(input: { categoryCode: string; orderedKey
 export async function validateBaseRequired(categoryCode: string, data: Record<string, unknown>): Promise<{ ok: true } | { ok: false; error: string }> {
   const cfg = await resolveBaseFieldConfig(categoryCode);
   for (const f of BASE_FIELD_KEYS) {
+    if (!(f.key in data)) continue;               // partial patch: don't require a field not being set
     const c = cfg[f.key];
     if (c.required && c.visible) {
       const v = data[f.key];
