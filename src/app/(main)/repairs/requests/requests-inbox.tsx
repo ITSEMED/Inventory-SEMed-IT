@@ -7,12 +7,12 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Search, LayoutGrid, List } from "lucide-react";
-import { assignRequest, updateRequestStatus } from "@/lib/actions/repair-requests";
+import { assignRequest, updateRequestStatus, bulkAssignRequests, bulkUpdateRequestStatus } from "@/lib/actions/repair-requests";
 import { BoardFilters } from "./board-filters";
 import { RequestBoard } from "./request-board";
 import { RequestList } from "./request-list";
 import { RequestDetailDialog } from "./request-detail-dialog";
-import { ACCENT, COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type Row, type Staff } from "./shared";
+import { ACCENT, COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
 import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
 
 const VIEW_KEY = "requests:view";
@@ -36,10 +36,12 @@ export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels 
   const [mobileColumn, setMobileColumn] = useState<ColumnKey>("new");
   const [detailId, setDetailId] = useState<number | null>(null);
 
-  // การ์ดย้ายคอลัมน์ทันทีที่กด ไม่ต้องรอ server round-trip
-  const [rows, applyPatch] = useOptimistic(requests, (state: Row[], patch: Patch) =>
-    state.map((r) => (r.id === patch.id ? { ...r, ...patch } : r))
-  );
+  // การ์ด/แถวขยับทันทีที่กด ไม่ต้องรอ server — รับได้ทั้งใบเดียวและหลายใบพร้อมกัน
+  const [rows, applyPatch] = useOptimistic(requests, (state: Row[], patch: Patch | Patch[]) => {
+    const list = Array.isArray(patch) ? patch : [patch];
+    const byId = new Map(list.map((p) => [p.id, p]));
+    return state.map((r) => (byId.has(r.id) ? { ...r, ...byId.get(r.id)! } : r));
+  });
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
@@ -91,6 +93,36 @@ export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels 
   };
   const onAssign = (r: Row, email: string | null) =>
     act({ id: r.id, assignedToEmail: email }, () => assignRequest(r.id, email), email ? "มอบหมายแล้ว" : "ยกเลิกการมอบหมายแล้ว");
+
+  // สั่งงานหลายใบพร้อมกัน — optimistic ทั้งชุด แล้วรายงานตามจริงว่าทำได้กี่ใบ ข้ามกี่ใบ
+  const actBulk = (
+    ids: number[],
+    patch: Omit<Patch, "id">,
+    fn: () => Promise<{ success: boolean; done: number; skipped: number; error?: string }>,
+    verb: string
+  ) => {
+    if (ids.length === 0) return;
+    setBusyIds((s) => { const n = new Set(s); ids.forEach((i) => n.add(i)); return n; });
+    startRow(async () => {
+      applyPatch(ids.map((id) => ({ id, ...patch })));
+      try {
+        const r = await fn();
+        if (r.success) {
+          toast.success(`${verb} ${r.done} รายการ${r.skipped > 0 ? ` · ข้าม ${r.skipped} (แก้จากหน้ารายการไม่ได้)` : ""}`);
+          router.refresh();
+        } else {
+          toast.error(r.error ?? "ผิดพลาด");
+        }
+      } finally {
+        setBusyIds((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; });
+      }
+    });
+  };
+
+  const onBulkStatus = (ids: number[], status: EditableStatus) =>
+    actBulk(ids, { status }, () => bulkUpdateRequestStatus(ids, status), "อัปเดตสถานะ");
+  const onBulkAssign = (ids: number[], email: string | null) =>
+    actBulk(ids, { assignedToEmail: email }, () => bulkAssignRequests(ids, email), email ? "มอบหมาย" : "ยกเลิกการมอบหมาย");
 
   // คิด overdue ใหม่จาก dueDate ที่ส่งมาแล้ว — ไม่ต้องยิง query เพิ่ม
   const live = useMemo(
@@ -202,7 +234,8 @@ export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels 
         )
       ) : (
         <RequestList rows={baseSearched} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
-          onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign} />
+          onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign}
+          onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign} />
       )}
 
       {detailRow && <RequestDetailDialog request={detailRow} staff={staff} vendorNames={vendorNames} onClose={closeDetail} />}
