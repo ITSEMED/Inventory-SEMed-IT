@@ -97,6 +97,8 @@ export async function validateBaseRequired(categoryCode: string, data: Record<st
   const cfg = await resolveBaseFieldConfig(categoryCode);
   for (const f of BASE_FIELD_KEYS) {
     if (!(f.key in data)) continue;               // partial patch: don't require a field not being set
+    if (f.key === "screenSize" && !["02", "08"].includes(categoryCode)) continue;
+    if (f.key === "deskPhone" && categoryCode !== "06") continue;
     const c = cfg[f.key];
     if (c.required && c.visible) {
       const v = data[f.key];
