@@ -49,10 +49,16 @@ export default async function RepairsPage() {
   // งานยกเลิกไม่นับค่าใช้จ่าย และไม่โชว์ในประวัติ
   const notCancelled = tickets.filter((t) => t.status !== "cancelled");
   const totalCost = notCancelled.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
-  const [categories, employees] = await Promise.all([
+  const [categories, employees, vendors] = await Promise.all([
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
-    prisma.employee.findMany({ where: { isActive: true }, select: { fullName: true }, orderBy: { fullName: "asc" } }),
+    prisma.employee.findMany({
+      where: { isActive: true, department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] } },
+      select: { fullName: true },
+      orderBy: { fullName: "asc" },
+    }),
+    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
   ]);
+  const vendorNames = vendors.map((v) => v.name);
   // รายชื่อสำหรับ dropdown "ผู้รับคืน" = พนักงาน + ชื่อที่เคยกรอกไว้
   const receiverNames = Array.from(
     new Set([
@@ -200,7 +206,7 @@ export default async function RepairsPage() {
               <Link href="/repairs/report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
                 <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
               </Link>
-              <OpenRepairDialog categories={categories} />
+              <OpenRepairDialog categories={categories} vendorNames={vendorNames} />
             </div>
           </div>
         </div>

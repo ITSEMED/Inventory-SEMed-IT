@@ -3,16 +3,18 @@
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Loader2, Check, Wrench } from "lucide-react";
+import { Plus, Loader2, Check, Wrench, ImagePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { searchAssetsByCategory } from "@/lib/actions/lookups";
 import { openRepair } from "@/lib/actions/repairs";
+import { uploadRepairAttachment } from "@/lib/actions/media";
 
 type Cat = { code: string; nameTh: string };
 type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null; user?: string | null; repairCount?: number };
@@ -28,11 +30,12 @@ function RepairCountBadge({ n }: { n: number }) {
   );
 }
 
-export function OpenRepairDialog({ categories, prefillAsset, defaultType, triggerLabel }: {
+export function OpenRepairDialog({ categories, prefillAsset, defaultType, triggerLabel, vendorNames = [] }: {
   categories: Cat[];
   prefillAsset?: { id: number; assetId: string; label: string };
   defaultType?: "repair" | "claim";
   triggerLabel?: string;
+  vendorNames?: string[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -50,6 +53,8 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
   const [claimRef, setClaimRef] = useState("");
   const [claimOutcome, setClaimOutcome] = useState("pending");
   const [replacementSerial, setReplacementSerial] = useState("");
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
 
   useEffect(() => {
     if (!cat) { setResults([]); return; }
@@ -62,22 +67,49 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
     return () => { active = false; clearTimeout(t); };
   }, [cat, query]);
 
+  // สร้าง/เคลียร์ object URL preview ให้ตรงกับ photos ปัจจุบันเสมอ
+  useEffect(() => {
+    const urls = photos.map((f) => URL.createObjectURL(f));
+    setPhotoPreviews(urls);
+    return () => { urls.forEach((u) => URL.revokeObjectURL(u)); };
+  }, [photos]);
+
+  function addPhotos(list: FileList) {
+    setPhotos((p) => [...p, ...Array.from(list)]);
+  }
+  function removePhoto(i: number) {
+    setPhotos((p) => p.filter((_, idx) => idx !== i));
+  }
+
   function reset() {
     setCat(""); setQuery(""); setResults([]); setPicked(prefillAsset ?? null); setType(defaultType ?? "repair");
     setVendorName(""); setCost(""); setExpected(""); setSymptom("");
     setClaimRef(""); setClaimOutcome("pending"); setReplacementSerial("");
+    setPhotos([]);
   }
 
   function submit() {
     if (!picked) return;
+    if (!symptom.trim()) { toast.error("กรุณากรอกอาการ/รายละเอียด"); return; }
     start(async () => {
       const r = await openRepair({
         assetId: picked.id, type, vendorName: vendorName || null, symptom: symptom || null,
         cost: cost ? Number(cost) : null, expectedReturn: expected || null,
         ...(type === "claim" ? { claimRef: claimRef || null, claimOutcome, replacementSerial: replacementSerial || null } : {}),
       });
-      if (r.ok) { toast.success(`เปิดใบงาน ${r.ticketNo}`); setOpen(false); reset(); router.refresh(); }
-      else toast.error(r.error ?? "ผิดพลาด");
+      if (r.ok) {
+        let uploadFail = false;
+        if (r.id) {
+          for (const file of photos) {
+            const fd = new FormData(); fd.append("file", file);
+            const up = await uploadRepairAttachment(r.id, fd, "photo");
+            if (!up.ok) uploadFail = true;
+          }
+        }
+        if (uploadFail) toast.warning("เปิดใบซ่อมแล้ว แต่แนบรูปบางส่วนไม่สำเร็จ");
+        else toast.success(`เปิดใบงาน ${r.ticketNo}`);
+        setOpen(false); reset(); router.refresh();
+      } else toast.error(r.error ?? "ผิดพลาด");
     });
   }
 
@@ -150,11 +182,35 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
                   <button onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="grid gap-1.5"><Label>ร้าน / ศูนย์ซ่อม</Label><Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} /></div>
+                  <div className="grid gap-1.5"><Label>ร้าน / ศูนย์ซ่อม</Label><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></div>
                   <div className="grid gap-1.5"><Label>ค่าซ่อม (ประมาณ)</Label><Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} /></div>
                   <div className="grid gap-1.5"><Label>คาดว่าจะได้คืน</Label><DatePicker value={expected} onChange={setExpected} /></div>
                 </div>
-                <div className="grid gap-1.5"><Label>อาการ / รายละเอียด</Label><Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} /></div>
+                <div className="grid gap-1.5"><Label>อาการ / รายละเอียด <span className="text-destructive">*</span></Label><Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} /></div>
+                <div className="grid gap-1.5">
+                  <Label>แนบรูป (ไม่บังคับ)</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {photos.map((_, i) => (
+                      <div key={i} className="group relative h-16 w-16 overflow-hidden rounded-lg border border-border">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={photoPreviews[i]} alt={`รูปแนบ ${i + 1}`} className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          aria-label={`ลบรูปที่ ${i + 1}`}
+                          onClick={() => removePhoto(i)}
+                          className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-sm hover:text-destructive"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                    <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-border text-2xs text-muted-foreground transition-colors hover:border-primary/45 hover:text-primary">
+                      <ImagePlus className="h-5 w-5" />
+                      เพิ่มรูป
+                      <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) addPhotos(e.target.files); e.target.value = ""; }} />
+                    </label>
+                  </div>
+                </div>
                 {type === "claim" && (
                   <div className="grid grid-cols-2 gap-3 rounded-xl border border-sky-500/25 bg-sky-500/[0.04] p-3">
                     <div className="col-span-2 text-xs font-semibold uppercase tracking-wider text-sky-500">ข้อมูลการเคลมประกัน</div>
@@ -176,7 +232,7 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked}>เปิดใบงาน</Button>
+            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked || !symptom.trim()}>เปิดใบงาน</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
