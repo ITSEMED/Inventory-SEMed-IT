@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import type { AssetStatus } from "@prisma/client";
+import { parseDateInput } from "@/lib/utils";
 
 export type ImportAssetRow = {
   assetId: string;
@@ -37,9 +38,7 @@ function siteCodeFromAssetId(assetId: string): string {
   return p === "12" ? "123" : p === "13" ? "111" : "115";
 }
 function toDate(s?: string | null): Date | null {
-  if (!s) return null;
-  const d = new Date(s);
-  return isNaN(d.getTime()) ? null : d;
+  return parseDateInput(s);
 }
 
 export async function importAssets(rows: ImportAssetRow[]): Promise<{ ok: boolean; created?: number; skipped?: number; errors?: string[]; error?: string }> {

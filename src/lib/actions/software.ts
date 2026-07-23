@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
+import { parseDateInput } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string; id?: number };
 
@@ -45,8 +46,8 @@ function toData(input: SoftwareInput) {
     vendorName: input.vendorName?.trim() || null,
     vendorContact: input.vendorContact?.trim() || null,
     departmentId: input.departmentId ?? null,
-    purchaseDate: input.purchaseDate ? new Date(input.purchaseDate) : null,
-    expiryDate: input.expiryDate ? new Date(input.expiryDate) : null,
+    purchaseDate: input.purchaseDate ? parseDateInput(input.purchaseDate) : null,
+    expiryDate: input.expiryDate ? parseDateInput(input.expiryDate) : null,
     purchasePrice: total,
     pricePerSeat: perSeat,
     seatSource: input.seatSource?.trim() || null,

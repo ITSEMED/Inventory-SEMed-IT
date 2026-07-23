@@ -16,7 +16,7 @@ export default async function SettingsPage() {
         department: { select: { name: true } },
         _count: { select: { assignedAssets: true, stockTransactions: { where: { txnType: "issue" } } } },
         assignedAssets: {
-          select: { assetId: true, deviceName: true, brand: true, series: true, serialNo: true, category: { select: { nameTh: true } } },
+          select: { id: true, assetId: true, deviceName: true, brand: true, series: true, serialNo: true, category: { select: { nameTh: true } } },
           orderBy: { assetId: "asc" },
         },
       },
@@ -60,6 +60,7 @@ export default async function SettingsPage() {
       ownedAssets: emp ? emp._count.assignedAssets : null,
       disbursed: emp ? emp._count.stockTransactions : null,
       assets: emp ? emp.assignedAssets.map((a) => ({
+        id: a.id,
         tag: a.assetId,
         type: a.category?.nameTh ?? "อุปกรณ์",
         model: [a.brand, a.series].filter(Boolean).join(" ") || a.deviceName || a.assetId,
@@ -85,6 +86,7 @@ export default async function SettingsPage() {
     assetCount: e._count.assignedAssets,
     issueCount: e._count.stockTransactions,
     assets: e.assignedAssets.map((a) => ({
+      id: a.id,
       tag: a.assetId,
       type: a.category?.nameTh ?? "อุปกรณ์",
       model: [a.brand, a.series].filter(Boolean).join(" ") || a.deviceName || a.assetId,

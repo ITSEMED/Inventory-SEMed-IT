@@ -4,6 +4,7 @@ import { postDiscord } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { getTicketConfig } from "@/lib/ticket-config";
+import { parseDateInput } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -102,7 +103,7 @@ export async function POST(request: NextRequest) {
       reporterPhone: body.reporterPhone?.trim() || null,
       problemTypes: body.problemTypes!,
       description: body.description!.trim(),
-      incidentDate: body.incidentDate ? new Date(body.incidentDate) : null,
+      incidentDate: parseDateInput(body.incidentDate),
       location: body.location!.trim(),
       priority: body.priority as (typeof VALID_PRIORITIES)[number],
       extraData: body.extraData && typeof body.extraData === "object" ? (body.extraData as Prisma.InputJsonValue) : undefined,

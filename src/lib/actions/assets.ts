@@ -7,6 +7,7 @@ import { getOperator, requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId } from "@/lib/asset-id";
+import { parseDateInput } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -62,7 +63,7 @@ export async function issueAsset(input: {
           toDepartmentId: input.toDepartmentId ?? null,
           fromLocation: asset.location,
           toLocation: input.toLocation ?? null,
-          movementDate: input.movementDate ? new Date(input.movementDate) : new Date(),
+          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
           notes: input.note ?? null,
@@ -73,7 +74,7 @@ export async function issueAsset(input: {
         data: {
           status: "active",
           assignedTo: input.toEmployeeId ?? null,
-          assignedDate: input.movementDate ? new Date(input.movementDate) : new Date(),
+          assignedDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
           departmentId: input.toDepartmentId ?? asset.departmentId,
           location: input.toLocation ?? asset.location,
         },
@@ -108,7 +109,7 @@ export async function returnAsset(input: {
           fromDepartmentId: asset.departmentId,
           fromLocation: asset.location,
           toLocation: input.toLocation ?? "คลัง IT",
-          movementDate: input.movementDate ? new Date(input.movementDate) : new Date(),
+          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
           notes: input.note ?? null,
@@ -150,7 +151,7 @@ export async function markAssetLost(input: {
           fromEmployeeId: asset.assignedTo,
           fromDepartmentId: asset.departmentId,
           fromLocation: asset.location,
-          movementDate: input.movementDate ? new Date(input.movementDate) : new Date(),
+          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
           performedByEmail: email,
           notes: input.note ?? "แจ้งสูญหาย",
         },
@@ -184,7 +185,7 @@ export async function receiveAsset(input: {
           assetId: asset.id,
           movementType: "receive",
           toLocation: asset.location,
-          movementDate: input.movementDate ? new Date(input.movementDate) : new Date(),
+          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
           notes: input.note ?? null,
@@ -300,8 +301,8 @@ export async function createAsset(input: {
         deviceName: d.deviceName || null, itemType: d.itemType || null, brand: d.brand || null,
         series: d.series || null, serialNo: d.serialNo || null, location: d.location || null,
         departmentId: d.departmentId ?? null,
-        dateAdded: d.dateAdded ? new Date(d.dateAdded) : null,
-        warrantyEnd: d.warrantyEnd ? new Date(d.warrantyEnd) : null,
+        dateAdded: parseDateInput(d.dateAdded),
+        warrantyEnd: parseDateInput(d.warrantyEnd),
         purchasePrice: d.purchasePrice ?? null, vendorId,
         status: d.status ?? "spare", remark: d.remark || null,
       },
@@ -396,8 +397,8 @@ export async function updateAsset(input: {
           serialNo: d.serialNo,
           itemType: d.itemType,
           location: d.location,
-          dateAdded: d.dateAdded ? new Date(d.dateAdded) : d.dateAdded === "" ? null : undefined,
-          warrantyEnd: d.warrantyEnd ? new Date(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined,
+          dateAdded: d.dateAdded ? parseDateInput(d.dateAdded) : d.dateAdded === "" ? null : undefined,
+          warrantyEnd: d.warrantyEnd ? parseDateInput(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined,
           warrantyAdvice: d.warrantyAdvice,
           purchasePrice: d.purchasePrice,
           vendorId,
@@ -433,8 +434,8 @@ export async function updateAsset(input: {
         purchasePrice: before.purchasePrice != null ? Number(before.purchasePrice) : null,
         vendorName: before.vendor?.name ?? null, status: before.status, remark: before.remark,
       },
-      { ...d, dateAdded: d.dateAdded ? new Date(d.dateAdded) : d.dateAdded === "" ? null : undefined,
-        warrantyEnd: d.warrantyEnd ? new Date(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined },
+      { ...d, dateAdded: d.dateAdded ? parseDateInput(d.dateAdded) : d.dateAdded === "" ? null : undefined,
+        warrantyEnd: d.warrantyEnd ? parseDateInput(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined },
       {
         deviceName: "ชื่ออุปกรณ์", brand: "ยี่ห้อ", series: "รุ่น", serialNo: "S/N", itemType: "ชนิด",
         location: "ที่ตั้ง", dateAdded: "วันที่ได้มา", warrantyEnd: "หมดประกัน", warrantyAdvice: "หมายเหตุประกัน",
@@ -646,7 +647,7 @@ export async function updateNetworkDetail(input: {
     const passField: { loginPassEnc?: string | null; hikconnectPassEnc?: string | null } = {};
     if (loginPass !== undefined) passField.loginPassEnc = loginPass ? encrypt(loginPass) : null;
     if (hikconnectPass !== undefined) passField.hikconnectPassEnc = hikconnectPass ? encrypt(hikconnectPass) : null;
-    const contractEnd = ispContractEnd ? new Date(ispContractEnd) : ispContractEnd === "" ? null : undefined;
+    const contractEnd = ispContractEnd ? parseDateInput(ispContractEnd) : ispContractEnd === "" ? null : undefined;
 
     const data = {
       ...rest,

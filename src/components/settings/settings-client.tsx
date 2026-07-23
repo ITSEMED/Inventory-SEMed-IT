@@ -22,13 +22,13 @@ type AppUser = {
   photoUrl: string | null; role: UserRole; isActive: boolean; createdAt: string;
   employeeCode: string | null;
   ownedAssets: number | null; disbursed: number | null;
-  assets: { tag: string; type: string; model: string; serial: string }[];
+  assets: { id: number; tag: string; type: string; model: string; serial: string }[];
 };
 export type EmpCard = {
   id: number; empId: string; name: string; nickname: string | null; code: string | null; email: string | null; phone: string | null;
   jobTitle: string | null; m365Plan: string | null; departmentId: number | null; departmentName: string | null;
   photoUrl: string | null; isActive: boolean; assetCount: number; issueCount: number;
-  assets: { tag: string; type: string; model: string; serial: string }[];
+  assets: { id: number; tag: string; type: string; model: string; serial: string }[];
 };
 type NamedItem = { id: number; name: string; sub?: string; code?: string; assetCount?: number; employeeCount?: number };
 
