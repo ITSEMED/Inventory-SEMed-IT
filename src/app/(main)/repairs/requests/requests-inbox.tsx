@@ -6,8 +6,9 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { Search, Clock, UserPlus, LayoutGrid, List } from "lucide-react";
+import { Search, LayoutGrid, List } from "lucide-react";
 import { assignRequest, updateRequestStatus } from "@/lib/actions/repair-requests";
+import { BoardFilters } from "./board-filters";
 import { RequestBoard } from "./request-board";
 import { RequestCard } from "./request-card";
 import { RequestDetailDialog } from "./request-detail-dialog";
@@ -163,27 +164,15 @@ export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels 
           </div>
         </div>
 
-        {/* แถวที่ 2: ตัวกรอง — เกินกำหนด / ยังไม่มอบหมาย / ชิปนับจำนวนต่อสถานะ */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => setOverdueOnly((v) => !v)} aria-pressed={overdueOnly}
-            className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", overdueOnly ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400" : "border-border text-muted-foreground hover:text-foreground")}>
-            <Clock className="h-3.5 w-3.5" /> เกินกำหนด ({overdueCount})
-          </button>
-          <button onClick={() => setUnassignedOnly((v) => !v)} aria-pressed={unassignedOnly}
-            className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", unassignedOnly ? "neb-pill-active" : "neb-pill")}>
-            <UserPlus className="h-3.5 w-3.5" /> ยังไม่มอบหมาย
-          </button>
-
-          {/* ---------- ชิปนับจำนวนต่อสถานะ — กดเพื่อกรองเฉพาะคอลัมน์นั้น กดซ้ำเพื่อยกเลิก ---------- */}
-          {COLUMNS.map((c) => (
-            <button key={c.key} type="button" onClick={() => setColumnFilter((k) => (k === c.key ? null : c.key))} aria-pressed={columnFilter === c.key}
-              className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                columnFilter === c.key ? cn("border-transparent bg-primary/10 ring-2", ACCENT[c.accent].text, ACCENT[c.accent].ring) : "border-border text-muted-foreground hover:text-foreground")}>
-              <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
-              {colLabel(c)} <span className="tabular-nums opacity-70">({colCounts[c.key]})</span>
-            </button>
-          ))}
-        </div>
+        {/* แถวที่ 2: ตัวกรองของบอร์ด (โหมดรายการมี tab ของตัวเองใน RequestList) */}
+        {view === "board" && (
+          <BoardFilters
+            overdueOnly={overdueOnly} onOverdueOnly={setOverdueOnly}
+            unassignedOnly={unassignedOnly} onUnassignedOnly={setUnassignedOnly}
+            columnFilter={columnFilter} onColumnFilter={setColumnFilter}
+            colCounts={colCounts} overdueCount={overdueCount}
+          />
+        )}
       </div>
 
       {/* ---------- แท็บคอลัมน์ (เฉพาะจอเล็ก โหมดบอร์ด) ---------- */}
