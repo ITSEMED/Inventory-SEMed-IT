@@ -16,11 +16,12 @@ import {
 } from "@/lib/actions/masterdata";
 import { createUser, updateUser, deleteUser, setUserActive, resetUserPassword, grantUserFromEmployee } from "@/lib/actions/users";
 import { uploadEmployeePhoto, uploadUserPhoto } from "@/lib/actions/media";
+import { returnAsset } from "@/lib/actions/assets";
 import { CropDialog } from "@/components/ui/crop-dialog";
 
 const ACCENT = "#3c78ff";
 
-export type DirAsset = { tag: string; type: string; model: string; serial: string };
+export type DirAsset = { id: number; tag: string; type: string; model: string; serial: string };
 export type Person = {
   id: number;
   code: string;
@@ -409,7 +410,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
   onMerge?: () => void;
 }) {
   const router = useRouter();
-  const [, startTx] = useTransition();
+  const [isPending, startTx] = useTransition();
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
@@ -551,6 +552,26 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                       <p style={{ margin: "3px 0 0", fontSize: 11, color: "#6b7ea6" }}>{a.type} · SN {a.serial}</p>
                     </div>
                     <span style={{ font: "600 10.5px var(--font-plex-mono),monospace", color: "#9fc0ff", flex: "none" }}>{a.tag}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!confirm(`ยกเลิกการถือครอง "${a.model}" (${a.tag})?\nอุปกรณ์จะกลายเป็นสถานะ "สำรอง" และไม่มีเจ้าของ`)) return;
+                        startTx(async () => {
+                          const res = await returnAsset({ assetId: a.id, revalidatePaths: ["/settings"] });
+                          if (res.ok) {
+                            toast.success(`ยกเลิกถือครอง ${a.tag} แล้ว (เป็นสำรอง)`);
+                            router.refresh();
+                          } else {
+                            toast.error(res.error ?? "ยกเลิกไม่สำเร็จ");
+                          }
+                        });
+                      }}
+                      disabled={isPending}
+                      title="คืนอุปกรณ์เข้าคลัง (สำรอง)"
+                      style={{ flex: "none", padding: "5px 9px", background: "rgba(239,68,68,.08)", border: "1px solid rgba(239,68,68,.28)", borderRadius: 9, color: "#f0a8a8", fontFamily: "inherit", fontSize: 10.5, fontWeight: 600, cursor: isPending ? "default" : "pointer", opacity: isPending ? .5 : 1 }}
+                    >
+                      ยกเลิกถือครอง
+                    </button>
                   </div>
                 ))}
               </div>
