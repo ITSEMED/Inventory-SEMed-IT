@@ -296,7 +296,7 @@ export function DataTable<T>({
 
       {/* Per-column filters */}
       {showFilters && filterableColumns.length > 0 && (
-        <div className="surface flex flex-wrap gap-2 rounded-xl p-3">
+        <div className="surface relative z-30 flex flex-wrap gap-2 rounded-xl p-3">
           {filterableColumns.filter((c) => !hidden.has(c.key)).map((c) => (
             <div key={c.key} className="flex flex-col gap-1">
               <span className="px-1 text-xs text-muted-foreground">{c.label}</span>
