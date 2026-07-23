@@ -125,18 +125,41 @@ export async function reorderCustomFields(ids: number[]): Promise<ActionResult> 
   }
 }
 
-/** ตรวจ + ทำความสะอาดค่า custom field ก่อนบันทึกลง Asset.customData */
+/**
+ * ตรวจ + ทำความสะอาดค่า custom field ก่อนบันทึกลง Asset.customData
+ *
+ * สำคัญ: ฟังก์ชันนี้ PRESERVE ค่าที่มีอยู่เดิม (`existing`) สำหรับ key ใดๆ ที่ยังมี def
+ * (ไม่ว่า def นั้นจะ active หรือไม่) เพื่อไม่ให้การแก้ไข asset ลบค่าที่กรอกไว้ทิ้งไป
+ * เมื่อ field ถูกปิดใช้งาน (inactive) หรือลบ def — ตรงตามคำสัญญาใน settings ("ข้อมูลที่กรอกไว้
+ * จะไม่ถูกลบ แต่จะไม่แสดงผลอีก"). Key ที่ไม่มี def เหลืออยู่เลย (ลบ def ทิ้งจริงๆ) จะถูกตัดทิ้ง
+ * เพราะไม่มีทางอ้างอิงกลับมาแสดงผลได้อีก.
+ */
 export async function validateAndCleanCustomData(
   categoryCode: string,
-  customData: Record<string, unknown> | null | undefined
+  incoming: Record<string, unknown> | null | undefined,
+  existing?: Record<string, unknown> | null
 ): Promise<{ ok: true; data: Record<string, string> } | { ok: false; error: string }> {
-  const defs = await prisma.categoryCustomField.findMany({ where: { category: { code: categoryCode }, active: true } });
-  const clean: Record<string, string> = {};
-  for (const def of defs) {
-    const raw = customData?.[def.key];
-    const v = raw == null ? "" : String(raw).trim();
-    if (def.required && !v) return { ok: false as const, error: `กรุณากรอก "${def.label}"` };
-    if (v) clean[def.key] = v;
+  const defs = await prisma.categoryCustomField.findMany({ where: { category: { code: categoryCode } } });
+  const defKeys = new Set(defs.map((d) => d.key));
+
+  const result: Record<string, string> = {};
+  if (existing) {
+    for (const [k, v] of Object.entries(existing)) {
+      if (defKeys.has(k) && v != null && String(v).trim()) result[k] = String(v).trim();
+    }
   }
-  return { ok: true as const, data: clean };
+  if (incoming) {
+    for (const [k, v] of Object.entries(incoming)) {
+      if (!defKeys.has(k)) continue;
+      const s = v == null ? "" : String(v).trim();
+      if (s) result[k] = s;
+      else delete result[k];
+    }
+  }
+
+  for (const def of defs.filter((d) => d.active && d.required)) {
+    if (!result[def.key]) return { ok: false as const, error: `กรุณากรอก "${def.label}"` };
+  }
+
+  return { ok: true as const, data: result };
 }

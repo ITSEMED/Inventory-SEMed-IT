@@ -106,7 +106,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
   useEffect(() => {
     if (!open) return;
     let active = true;
-    listCustomFields(init.categoryCode).then((r) => { if (active) setCustomFields(r.map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))); });
+    listCustomFields(init.categoryCode).then((r) => { if (active) setCustomFields(r.filter((f) => f.active).map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))); });
     return () => { active = false; };
   }, [open, init.categoryCode]);
 

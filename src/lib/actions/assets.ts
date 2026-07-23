@@ -369,7 +369,11 @@ export async function updateAsset(input: {
     let customDataToSet: Record<string, string> | undefined;
     if (d.customData !== undefined) {
       if (!before) return { ok: false, error: "ไม่พบอุปกรณ์" };
-      const cf = await validateAndCleanCustomData(before.category.code, d.customData);
+      const cf = await validateAndCleanCustomData(
+        before.category.code,
+        d.customData,
+        before.customData as Record<string, unknown> | null
+      );
       if (!cf.ok) return { ok: false, error: cf.error };
       customDataToSet = cf.data;
     }

@@ -35,7 +35,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
     let active = true;
     nextAssetId(categoryCode).then((id) => { if (active && id) setF((s) => (s.assetId ? s : { ...s, assetId: id })); });
     getAssetFieldOptions(categoryCode).then((o) => { if (active) setOpts(o); });
-    listCustomFields(categoryCode).then((r) => { if (active) setCustomFields(r.map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))); });
+    listCustomFields(categoryCode).then((r) => { if (active) setCustomFields(r.filter((f) => f.active).map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))); });
     return () => { active = false; };
   }, [open, categoryCode]);
 
