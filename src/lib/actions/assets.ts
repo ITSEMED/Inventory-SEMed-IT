@@ -272,6 +272,9 @@ export async function createAsset(input: {
     ipAddress?: string | null;
     loginUser?: string | null; loginPass?: string | null; hikconnectPass?: string | null;
     deviceType?: string | null; // ชนิดคอมพิวเตอร์ (PC/Notebook/AIO/Mini PC/SERVER)
+    deskPhone?: string | null; // เบอร์โต๊ะ (หมวด 06)
+    phoneNumber?: string | null; imei?: string | null; // มือถือ (หมวด 09)
+    simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null;
   };
   revalidatePaths?: string[];
 }): Promise<ActionResult & { assetId?: string }> {
@@ -318,6 +321,23 @@ export async function createAsset(input: {
           loginUser: d.loginUser?.trim() || null,
           loginPassEnc: d.loginPass?.trim() ? encrypt(d.loginPass.trim()) : null,
           hikconnectPassEnc: d.hikconnectPass?.trim() ? encrypt(d.hikconnectPass.trim()) : null,
+        },
+      });
+    }
+    // หมวด 06 — เบอร์โต๊ะ
+    if (input.categoryCode === "06" && d.deskPhone?.trim()) {
+      await prisma.assetPhoneDetail.create({ data: { assetId: created.id, phoneNumber: d.deskPhone.trim() } });
+    }
+    // หมวด 09 — ซิม/เบอร์/IMEI
+    if (input.categoryCode === "09" && (d.phoneNumber?.trim() || d.imei?.trim() || d.simPackage?.trim() || d.simPackagePrice != null || d.simBillingCycle?.trim())) {
+      await prisma.assetMobileDetail.create({
+        data: {
+          assetId: created.id,
+          phoneNumber: d.phoneNumber?.trim() || null,
+          imei: d.imei?.trim() || null,
+          simPackage: d.simPackage?.trim() || null,
+          simPackagePrice: d.simPackagePrice ?? null,
+          simBillingCycle: d.simBillingCycle?.trim() || null,
         },
       });
     }
@@ -613,6 +633,23 @@ export async function updateMobileDetail(input: {
   }
 }
 
+/** แก้เบอร์โทรศัพท์ตั้งโต๊ะ (หมวด 06) */
+export async function updatePhoneDetail(input: { assetId: number; phoneNumber: string | null }): Promise<ActionResult> {
+  try {
+    await requireCap("asset:write");
+    const phoneNumber = input.phoneNumber?.trim() || null;
+    await prisma.assetPhoneDetail.upsert({
+      where: { assetId: input.assetId },
+      create: { assetId: input.assetId, phoneNumber },
+      update: { phoneNumber },
+    });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 /** แก้รายละเอียดเครือข่าย/Access Control/คลินิก (ip/port/ISP/login) */
 export async function updateNetworkDetail(input: {
   assetId: number;
@@ -665,4 +702,24 @@ export async function updateNetworkDetail(input: {
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
+}
+
+/** ค่าที่มีอยู่จริงต่อหมวด สำหรับ Combobox (ประเภท/ยี่ห้อ/รุ่น) + รายชื่อผู้ขายทั้งหมด */
+export async function getAssetFieldOptions(categoryCode: string): Promise<{
+  types: string[]; brands: string[]; series: string[]; vendors: string[];
+}> {
+  const where = { category: { code: categoryCode } };
+  const [types, brands, series, vendors] = await Promise.all([
+    prisma.asset.findMany({ where: { ...where, itemType: { not: null } }, distinct: ["itemType"], select: { itemType: true }, orderBy: { itemType: "asc" } }),
+    prisma.asset.findMany({ where: { ...where, brand: { not: null } }, distinct: ["brand"], select: { brand: true }, orderBy: { brand: "asc" } }),
+    prisma.asset.findMany({ where: { ...where, series: { not: null } }, distinct: ["series"], select: { series: true }, orderBy: { series: "asc" } }),
+    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+  ]);
+  const clean = (arr: (string | null)[]) => arr.map((v) => (v ?? "").trim()).filter(Boolean);
+  return {
+    types: clean(types.map((t) => t.itemType)),
+    brands: clean(brands.map((b) => b.brand)),
+    series: clean(series.map((s) => s.series)),
+    vendors: clean(vendors.map((v) => v.name)),
+  };
 }
