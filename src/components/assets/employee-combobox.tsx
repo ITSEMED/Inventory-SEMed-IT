@@ -23,15 +23,24 @@ export function EmployeeCombobox({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Emp[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     let active = true;
     setLoading(true);
+    setFailed(false);
     const t = setTimeout(async () => {
-      const r = await searchEmployees(query);
-      if (active) { setResults(r); setLoading(false); }
+      try {
+        const r = await searchEmployees(query);
+        if (active) setResults(r);
+      } catch {
+        // อย่าค้างที่ "กำลังค้นหา" ถ้า action ล้ม (สิทธิ์/เซิร์ฟเวอร์ค้าง) — โชว์ปุ่มลองใหม่แทน
+        if (active) { setResults([]); setFailed(true); }
+      } finally {
+        if (active) setLoading(false);
+      }
     }, 200);
     return () => { active = false; clearTimeout(t); };
   }, [query, open]);
@@ -74,7 +83,10 @@ export function EmployeeCombobox({
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> กำลังค้นหา...
                 </div>
               )}
-              {!loading && results.length === 0 && !query.trim() && (
+              {!loading && failed && (
+                <div className="px-3 py-2 text-xs text-destructive">ค้นหาไม่สำเร็จ — ลองรีเฟรชหน้า หรือตรวจสิทธิ์การใช้งาน</div>
+              )}
+              {!loading && !failed && results.length === 0 && !query.trim() && (
                 <div className="px-3 py-2 text-xs text-muted-foreground">พิมพ์ชื่อเพื่อค้นหา</div>
               )}
               {/* free-text: ใช้ชื่อที่พิมพ์เอง (ถ้าไม่มีในระบบ) */}

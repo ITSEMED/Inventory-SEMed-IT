@@ -96,7 +96,10 @@ export function StockItemPicker({
                 </span>
                 {selected && <Check className="h-4 w-4 shrink-0 text-emerald-500" />}
                 {showOnHand ? (
-                  <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium tabular-nums", it.inStock ? "bg-muted text-muted-foreground" : "bg-red-500/10 text-red-600 dark:text-red-400")}>
+                  <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium tabular-nums",
+                    !it.inStock ? "bg-red-500/10 text-red-600 dark:text-red-400"
+                    : (it.onHand ?? 0) <= 5 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400")}>
                     คงเหลือ {it.onHand ?? 0}
                   </span>
                 ) : (

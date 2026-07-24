@@ -201,7 +201,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
                   {categories.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.nameTh}</option>)}
                 </Select>
               </Field>
-              <Field label="เลขครุภัณฑ์">
+              <Field label="Asset ID" hint="เติมเลขถัดไปของหมวดให้อัตโนมัติ">
                 <Input value={assetId} onChange={(e) => setAssetId(e.target.value)} className="font-mono" />
               </Field>
               <Field label="ยี่ห้อ"><Combobox value={brand} onChange={setBrand} options={[]} /></Field>

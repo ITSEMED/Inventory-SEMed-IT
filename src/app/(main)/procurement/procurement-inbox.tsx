@@ -336,7 +336,7 @@ export function ProcurementInbox({
               </Field>
             </div>
             <ItemRowsEditor value={cItems} onChange={setCItems} stockItems={stockPick}
-              categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory maxRows={20} />
+              categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory showOnHand maxRows={20} />
             <div className="grid grid-cols-2 gap-3">
               <Field label="ความเร่งด่วน">
                 <Select value={cPriority} onChange={(e) => setCPriority(e.target.value as RequestPriority)}>
