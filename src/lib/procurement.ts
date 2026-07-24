@@ -47,7 +47,8 @@ export const PROC_COLUMNS = [
   { key: "requested", label: "รอดำเนินการ", accent: "sky", hint: "ยังไม่เริ่ม" },
   { key: "verified", label: "ตรวจของชำรุด", accent: "amber", hint: "กำลังตรวจสอบ" },
   { key: "ordered", label: "รอสั่งของ", accent: "violet", hint: "รอของเข้า" },
-  { key: "issued", label: "จ่ายแล้ว / ปิด", accent: "emerald", hint: "จบเรื่องแล้ว" },
+  { key: "issued", label: "จ่ายแล้ว", accent: "emerald", hint: "จ่ายอุปกรณ์แล้ว" },
+  { key: "rejected", label: "ตีกลับ / ยกเลิก", accent: "rose", hint: "ปิดเรื่อง (ไม่จ่าย)" },
 ] as const;
 
 export type ProcColumnKey = (typeof PROC_COLUMNS)[number]["key"];
@@ -63,8 +64,11 @@ export function procColumnOf(status: ProcurementStatus): ProcColumnKey {
     case "received":
     case "ordered":
       return "ordered"; // approved/received เป็นสถานะเก่าก่อนมี issue form → จัดกลุ่มรวมกับ "รอสั่งของ"
+    case "rejected":
+    case "cancelled":
+      return "rejected"; // ตีกลับ/ยกเลิก แยกคอลัมน์ให้เห็นชัด (ไม่ปนกับที่จ่ายสำเร็จ)
     default:
-      return "issued"; // issued / rejected / cancelled → คอลัมน์ปิดงาน
+      return "issued"; // issued → คอลัมน์จ่ายแล้ว
   }
 }
 
@@ -80,6 +84,14 @@ export const PROC_ITEM_TH: Record<ItemStatus, string> = {
   awaiting_stock: "รอของเข้า",
   issued: "จ่ายแล้ว",
   cancelled: "ตัดออก",
+};
+
+/** สี badge ของสถานะรายการ — ใช้ร่วมทั้งหน้า IT (panel) และหน้าติดตามของผู้ขอ */
+export const ITEM_STATUS_CLASS: Record<ItemStatus, string> = {
+  pending:        "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+  awaiting_stock: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  issued:         "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  cancelled:      "bg-muted text-muted-foreground",
 };
 
 export const ISSUE_MODE_TH: Record<IssueMode, { label: string; hint: string }> = {

@@ -196,6 +196,25 @@ export async function rejectRequest(id: number, reason: string): Promise<ActionR
   }
 }
 
+// ── เปิดเคสใหม่ (ย้อนจากตีกลับ/ยกเลิก → รอดำเนินการ) กันกดพลาด ────────────────────
+export async function reopenProcRequest(id: number): Promise<ActionResult> {
+  try {
+    const op = await requireCap("procurement:write");
+    const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
+    if (req.status !== "rejected" && req.status !== "cancelled") return { success: false, error: "เปิดใหม่ได้เฉพาะคำร้องที่ตีกลับหรือยกเลิก" };
+    await prisma.procurementRequest.update({
+      where: { id },
+      data: { status: "requested", closedAt: null, resolutionNote: null },
+    });
+    await auditReq(id, "update", `เปิดเคสใหม่ (จาก ${req.status === "rejected" ? "ตีกลับ" : "ยกเลิก"})`, op.email);
+    revalidate();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 // ── บันทึกเลข PO (จัดซื้อสั่งของแล้ว — PO อยู่นอกระบบ เก็บแค่เลขอ้างอิง) ─────────
 export async function markOrdered(id: number, input: {
   poNumber: string; vendorName?: string | null; orderedAt?: string | null;

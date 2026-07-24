@@ -2,18 +2,11 @@
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { PROC_ITEM_TH, type ItemStatus } from "@/lib/procurement";
+import { PROC_ITEM_TH, ITEM_STATUS_CLASS, type ItemStatus } from "@/lib/procurement";
 
 export type PanelItem = {
   id: number; lineNo: number; itemDescription: string; quantity: number;
   status: ItemStatus; createdAssetLabel: string | null;
-};
-
-const ITEM_CLASS: Record<ItemStatus, string> = {
-  pending:        "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  awaiting_stock: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  issued:         "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  cancelled:      "bg-muted text-muted-foreground",
 };
 
 export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock, onCancelItem }: {
@@ -32,7 +25,7 @@ export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock,
             <span className="shrink-0 text-2xs text-muted-foreground">#{it.lineNo}</span>
             <span className="min-w-0 break-words text-xs font-medium text-foreground">{it.itemDescription}</span>
             <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">× {it.quantity}</span>
-            <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium", ITEM_CLASS[it.status])}>{PROC_ITEM_TH[it.status]}</span>
+            <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium", ITEM_STATUS_CLASS[it.status])}>{PROC_ITEM_TH[it.status]}</span>
             {it.createdAssetLabel && (
               <a href={`/assets/item/${it.createdAssetLabel}`} className="shrink-0 font-mono text-2xs text-primary hover:underline">{it.createdAssetLabel}</a>
             )}

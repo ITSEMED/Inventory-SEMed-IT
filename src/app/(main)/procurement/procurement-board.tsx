@@ -11,6 +11,7 @@ const ACCENT: Record<string, { bar: string; dot: string; text: string; ring: str
   amber: { bar: "bg-amber-500", dot: "bg-amber-500", text: "text-amber-600 dark:text-amber-400", ring: "ring-amber-500/30" },
   violet: { bar: "bg-violet-500", dot: "bg-violet-500", text: "text-violet-600 dark:text-violet-400", ring: "ring-violet-500/30" },
   emerald: { bar: "bg-emerald-500", dot: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400", ring: "ring-emerald-500/30" },
+  rose: { bar: "bg-rose-500", dot: "bg-rose-500", text: "text-rose-600 dark:text-rose-400", ring: "ring-rose-500/30" },
 };
 
 const PRIORITY_TH: Record<string, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
@@ -141,10 +142,13 @@ function ProcCard({ row: r, busy, onOpen }: { row: ProcRow; busy: boolean; onOpe
         </span>
       </div>
 
-      <p className="line-clamp-2 text-xs text-foreground">
-        {r.items[0]?.itemDescription ?? "—"} <span className="text-muted-foreground">× {r.items[0]?.quantity ?? 0}</span>
-        {r.items.length > 1 && <span className="ml-1 text-2xs text-muted-foreground">+{r.items.length - 1}</span>}
-      </p>
+      {/* แยกบรรทัดต่ออุปกรณ์ (สูงสุด 3 บรรทัด) ให้อ่านรายละเอียดได้ชัด */}
+      <div className="space-y-0.5 text-xs text-foreground">
+        {r.items.slice(0, 3).map((it, i) => (
+          <p key={i} className="truncate">• {it.itemDescription} <span className="text-muted-foreground">×{it.quantity}</span></p>
+        ))}
+        {r.items.length > 3 && <p className="text-2xs text-muted-foreground">+{r.items.length - 3} รายการ</p>}
+      </div>
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-muted-foreground">
         <span className="font-medium text-foreground">{r.reporterName}</span>

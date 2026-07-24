@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useTransition, useOptimistic } from "reac
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Plus, ThumbsDown, Trash2, Ban, ExternalLink, ChevronRight, LayoutGrid, List, Link2, Check } from "lucide-react";
+import { Plus, ThumbsDown, Trash2, Ban, ExternalLink, ChevronRight, LayoutGrid, List, Link2, Check, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,7 @@ import { RequestItemsPanel, type PanelItem } from "./request-items-panel";
 import { IssueItemDialog, type IssueItem } from "./issue-item-dialog";
 import {
   createProcurementRequest, rejectRequest, setProcStatus, cancelRequest, deleteRequest,
-  cancelRequestItem, markItemAwaitingStock,
+  cancelRequestItem, markItemAwaitingStock, reopenProcRequest,
 } from "@/lib/actions/procurement-requests";
 
 const VIEW_KEY = "procurement:view";
@@ -233,11 +233,17 @@ export function ProcurementInbox({
       toast.info("เปิดใบเพื่อจ่ายรายการ");
       return;
     }
+    if (col === "rejected") {
+      // ตีกลับ/ยกเลิกต้องมีเหตุผล — เปิดใบให้กรอก ไม่เปลี่ยนสถานะเงียบ ๆ
+      open({ type: "ticket", row });
+      toast.info("เปิดใบเพื่อตีกลับ/ยกเลิก (ระบุเหตุผล)");
+      return;
+    }
     setBusyIds((s) => new Set(s).add(id));
     startRow(async () => {
       applyPatch({ id, status: col });
       try {
-        const res = await setProcStatus(id, col);
+        const res = await setProcStatus(id, col as "requested" | "verified" | "ordered");
         if (res.success) { toast.success("อัปเดตสถานะแล้ว"); router.refresh(); }
         else toast.error(res.error ?? "เกิดข้อผิดพลาด");
       } finally {
@@ -469,6 +475,9 @@ export function ProcurementInbox({
                 )}
                 {!trowClosed && !rejecting && (
                   <Button variant="ghost" size="sm" className="gap-1" onClick={() => confirmRun(`ยกเลิกคำขอ ${trow.requestNo}? รายการที่ยังไม่จ่ายจะถูกปิดทั้งหมด`, () => cancelRequest(trow.id), "ยกเลิกคำขอแล้ว")}><Ban className="h-3.5 w-3.5" /> ยกเลิกคำขอ</Button>
+                )}
+                {trowClosed && (trow.status === "rejected" || trow.status === "cancelled") && (
+                  <Button variant="outline" size="sm" className="gap-1" onClick={() => confirmRun(`เปิดเคส ${trow.requestNo} ใหม่? สถานะจะกลับไป "รอดำเนินการ"`, () => reopenProcRequest(trow.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
                 )}
                 {trowClosed && (
                   <Button variant="ghost" size="sm" className="gap-1 text-destructive" onClick={() => confirmRun(`ลบคำขอ ${trow.requestNo}? (ย้ายไปถังขยะ กู้คืนได้)`, () => deleteRequest(trow.id), "ลบคำขอแล้ว")}><Trash2 className="h-3.5 w-3.5" /> ลบ</Button>
