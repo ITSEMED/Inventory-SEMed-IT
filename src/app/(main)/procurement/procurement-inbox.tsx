@@ -295,7 +295,7 @@ export function ProcurementInbox({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-foreground">{first?.itemDescription ?? "—"} <span className="text-muted-foreground">× {first?.quantity ?? 0}</span></span>
                     {r.items.length > 1 && <span className="text-2xs text-muted-foreground">+{r.items.length - 1}</span>}
-                    {prog.total > 1 && <span className="text-2xs text-emerald-600 dark:text-emerald-400">จ่ายแล้ว {prog.done}/{prog.total}</span>}
+                    {prog.total > 1 && <span className="text-2xs tabular-nums text-emerald-600 dark:text-emerald-400">จ่ายแล้ว {prog.done}/{prog.total}</span>}
                   </div>
                   {["ordered", "received"].includes(r.status) && (r.poNumber || r.vendorName) && (
                     <div className="text-2xs text-muted-foreground">PO: {r.poNumber ?? "-"}{r.vendorName ? ` · ${r.vendorName}` : ""}</div>
