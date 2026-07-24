@@ -15,7 +15,7 @@ function revalidateAll(assetId?: number) {
   revalidatePath("/maintenance");
   revalidatePath("/repairs/report");
   revalidatePath("/reports/maintenance");
-  if (assetId) revalidatePath(`/assets/item`, "page");
+  if (assetId) revalidatePath(`/assets/item/${assetId}`);
 }
 
 export async function createMaintenanceVisit(input: {
@@ -71,6 +71,9 @@ export async function saveVisitSignature(
     if (!signatureDataUrl.startsWith("data:image/png;base64,")) {
       return { success: false, error: "รูปแบบลายเซ็นไม่ถูกต้อง" };
     }
+    const prev = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { signaturePath: true, assetId: true, deletedAt: true } });
+    if (!prev || prev.deletedAt) return { success: false, error: "ไม่พบรายการ" };
+
     const buffer = Buffer.from(signatureDataUrl.split(",")[1], "base64");
     const path = `maintenance/${visitId}/signature-${Date.now()}.png`;
     const admin = createAdminClient();
@@ -80,7 +83,6 @@ export async function saveVisitSignature(
     });
     if (upErr) return { success: false, error: upErr.message };
 
-    const prev = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { signaturePath: true, assetId: true } });
     await prisma.maintenanceVisit.update({
       where: { id: visitId },
       data: { signaturePath: path, signedAt: new Date(), technicianName: technicianName.trim() || null },
@@ -104,15 +106,18 @@ export async function updateVisitDetails(
       .map((p) => ({
         name: p.name.trim(),
         quantity: Math.max(1, Math.floor(p.quantity || 1)),
-        unitPrice: Number(p.unitPrice) || 0,
+        unitPrice: Math.max(0, Number(p.unitPrice) || 0),
         remark: p.remark?.trim() || null,
       }));
     const partsCost = computePartsCost(clean);
-    const laborCost = input.laborCost != null ? Number(input.laborCost) : null;
+    const laborCost =
+      input.laborCost != null && Number.isFinite(Number(input.laborCost))
+        ? Math.max(0, Number(input.laborCost))
+        : null;
     const totalCost = computeVisitTotal(partsCost, laborCost);
 
-    const existing = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true } });
-    if (!existing) return { success: false, error: "ไม่พบรายการ" };
+    const existing = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true, deletedAt: true } });
+    if (!existing || existing.deletedAt) return { success: false, error: "ไม่พบรายการ" };
 
     await prisma.$transaction([
       prisma.maintenancePart.deleteMany({ where: { visitId } }),
@@ -144,8 +149,8 @@ export async function updateVisitDetails(
 }
 
 async function setStatus(visitId: number, status: "open" | "completed" | "cancelled"): Promise<ActionResult> {
-  const existing = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true } });
-  if (!existing) return { success: false, error: "ไม่พบรายการ" };
+  const existing = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true, deletedAt: true } });
+  if (!existing || existing.deletedAt) return { success: false, error: "ไม่พบรายการ" };
   await prisma.maintenanceVisit.update({ where: { id: visitId }, data: { status } });
   revalidateAll(existing.assetId);
   return { success: true };
