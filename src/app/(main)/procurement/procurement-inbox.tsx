@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useTransition, useOptimistic } from "reac
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Plus, ThumbsDown, Trash2, Ban, ExternalLink, ChevronRight, LayoutGrid, List, Link2, Check, RotateCcw } from "lucide-react";
+import { Plus, ThumbsDown, Trash2, Ban, ExternalLink, LayoutGrid, List, Link2, Check, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -15,13 +15,14 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
-import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, procColumnOf, issuedProgress, validateItems, type ProcColumnKey, type ItemStatus } from "@/lib/procurement";
+import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, procColumnOf, validateItems, type ProcColumnKey, type ItemStatus } from "@/lib/procurement";
 import { sessionErrorToast } from "@/lib/session-error";
 import { formatTrackToken } from "@/lib/track-token";
 import { ProcurementBoard } from "./procurement-board";
 import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "./item-rows-editor";
 import { RequestItemsPanel, type PanelItem } from "./request-items-panel";
 import { IssueItemDialog, type IssueItem } from "./issue-item-dialog";
+import { RequisitionList } from "./requisition-list";
 import {
   createProcurementRequest, rejectRequest, setProcStatus, cancelRequest, deleteRequest,
   cancelRequestItem, markItemAwaitingStock, reopenProcRequest,
@@ -118,11 +119,12 @@ export function ProcurementInbox({
     return m;
   }, [optimisticRows]);
   const q = search.toLowerCase().trim();
-  const rows = useMemo(() => optimisticRows.filter((r) => {
-    if (statusFilter !== "all" && r.status !== statusFilter) return false;
-    if (q && ![r.requestNo, r.reporterName, r.departmentName, ...r.items.map((i) => i.itemDescription)].some((s) => (s ?? "").toLowerCase().includes(q))) return false;
-    return true;
-  }), [optimisticRows, statusFilter, q]);
+  // ผ่านช่องค้นหาอย่างเดียว — โหมดรายการใช้ชุดนี้ (มี tab กรองของตัวเอง)
+  const searchedRows = useMemo(() => optimisticRows.filter((r) =>
+    !q || [r.requestNo, r.reporterName, r.departmentName, ...r.items.map((i) => i.itemDescription)].some((s) => (s ?? "").toLowerCase().includes(q))
+  ), [optimisticRows, q]);
+  // + กรองสถานะ (เฉพาะโหมดบอร์ด — ใช้ชิปสถานะร่วม)
+  const rows = useMemo(() => (statusFilter === "all" ? searchedRows : searchedRows.filter((r) => r.status === statusFilter)), [searchedRows, statusFilter]);
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
@@ -284,73 +286,22 @@ export function ProcurementInbox({
       <div className="flex flex-wrap items-center gap-2">
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่/ผู้ขอ/แผนก/อุปกรณ์…"
           className="h-8 w-56 rounded-lg border border-border bg-card/60 px-2.5 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" />
-        <button onClick={() => setStatusFilter("all")} className={cn("rounded-full px-2.5 py-1 text-xs", statusFilter === "all" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>ทั้งหมด ({optimisticRows.length})</button>
-        {(Object.keys(statusCounts) as ProcurementStatus[]).map((s) => (
-          <button key={s} onClick={() => setStatusFilter((cur) => (cur === s ? "all" : s))}
-            className={cn("rounded-full px-2.5 py-1 text-xs", statusFilter === s ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
-            {PROC_STATUS_TH[s]} ({statusCounts[s]})
-          </button>
-        ))}
+        {/* ชิปกรองสถานะ — เฉพาะโหมดบอร์ด (โหมดรายการมี tab ของตัวเอง) */}
+        {view === "board" && (<>
+          <button onClick={() => setStatusFilter("all")} className={cn("rounded-full px-2.5 py-1 text-xs", statusFilter === "all" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>ทั้งหมด ({optimisticRows.length})</button>
+          {(Object.keys(statusCounts) as ProcurementStatus[]).map((s) => (
+            <button key={s} onClick={() => setStatusFilter((cur) => (cur === s ? "all" : s))}
+              className={cn("rounded-full px-2.5 py-1 text-xs", statusFilter === s ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
+              {PROC_STATUS_TH[s]} ({statusCounts[s]})
+            </button>
+          ))}
+        </>)}
       </div>
 
       {view === "board" ? (
         <ProcurementBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} onOpen={(row) => open({ type: "ticket", row })} />
       ) : (
-      <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[820px] text-sm">
-          <thead>
-            <tr className="border-b border-border bg-muted/30 text-left text-xs text-muted-foreground">
-              <th className="px-3 py-2.5 font-medium">เลขที่ / สถานะ</th>
-              <th className="px-3 py-2.5 font-medium">ผู้ขอ / แผนก</th>
-              <th className="px-3 py-2.5 font-medium">อุปกรณ์</th>
-              <th className="px-3 py-2.5 font-medium">ยื่นเมื่อ / ต้องการ</th>
-              <th className="px-3 py-2.5 font-medium">เร่งด่วน</th>
-              <th className="w-8 px-2 py-2.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr><td colSpan={6} className="px-3 py-10 text-center text-muted-foreground">ยังไม่มีคำขอ</td></tr>
-            )}
-            {rows.map((r) => {
-              const prog = issuedProgress(r.items);
-              const first = r.items[0];
-              return (
-              <tr key={r.id} onClick={() => open({ type: "ticket", row: r })}
-                className="cursor-pointer border-b border-border align-top transition-colors last:border-0 hover:bg-foreground/[0.03]">
-                <td className="px-3 py-3">
-                  <div className="font-mono text-xs font-semibold text-foreground">{r.requestNo}</div>
-                  <span className={cn("mt-1 inline-block rounded-md px-1.5 py-0.5 text-2xs font-medium", STATUS_CLASS[r.status])}>{PROC_STATUS_TH[r.status]}</span>
-                  <div className="mt-1 text-2xs text-muted-foreground">{r.source === "public" ? "🌐 ฟอร์มออนไลน์" : "⌨️ IT คีย์"}</div>
-                </td>
-                <td className="px-3 py-3">
-                  <div className="text-foreground">{r.reporterName}</div>
-                  <div className="text-xs text-muted-foreground">{r.departmentName ?? "—"}</div>
-                  {r.reporterPhone && <div className="text-2xs text-muted-foreground">{r.reporterPhone}</div>}
-                </td>
-                <td className="px-3 py-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-foreground">{first?.itemDescription ?? "—"} <span className="text-muted-foreground">× {first?.quantity ?? 0}</span></span>
-                    {r.items.length > 1 && <span className="text-2xs text-muted-foreground">+{r.items.length - 1}</span>}
-                    {prog.total > 1 && <span className="text-2xs tabular-nums text-emerald-600 dark:text-emerald-400">จ่ายแล้ว {prog.done}/{prog.total}</span>}
-                  </div>
-                  {["ordered", "received"].includes(r.status) && (r.poNumber || r.vendorName) && (
-                    <div className="text-2xs text-muted-foreground">PO: {r.poNumber ?? "-"}{r.vendorName ? ` · ${r.vendorName}` : ""}</div>
-                  )}
-                </td>
-                <td className="px-3 py-3 text-xs text-muted-foreground">
-                  <div>{fmtDate(r.createdAt)}</div>
-                  {r.neededByDate && <div className="text-amber-600 dark:text-amber-400">ต้องการ {fmtDate(r.neededByDate)}</div>}
-                </td>
-                <td className="px-3 py-3">
-                  <span className={cn("inline-block rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[r.priority])}>{PRIORITY_TH[r.priority]}</span>
-                </td>
-                <td className="px-2 py-3 text-muted-foreground"><ChevronRight className="h-4 w-4" /></td>
-              </tr>
-            );})}
-          </tbody>
-        </table>
-      </div>
+        <RequisitionList rows={searchedRows} onOpen={(row) => open({ type: "ticket", row })} />
       )}
 
       {/* ── สร้างคำร้อง (IT คีย์เอง) — หลายรายการ ── */}
