@@ -18,6 +18,14 @@ enum AssetStatus {
   lost
 }
 
+/// วิธีได้มาของครุภัณฑ์ (สำหรับรายงานรับเข้า — แยกซื้อตรง/แปลงจากคลัง/บริจาค/โอน)
+enum AcquisitionSource {
+  purchase    // ซื้อ (จัดซื้อ — นำเข้าตรง หรือผ่านคำร้อง)
+  from_stock  // แปลงจากวัสดุสิ้นเปลือง (ตัดสต็อก)
+  donation    // รับบริจาค
+  transfer    // โอนย้ายภายใน
+}
+
 enum OsLicenseType {
   OEM
   FPP
@@ -307,6 +315,7 @@ model Asset {
   assignedTo     Int?          @map("assigned_to")
   assignedDate   DateTime?     @map("assigned_date") @db.Date
   dateAdded      DateTime?     @map("date_added") @db.Date
+  acquisitionSource AcquisitionSource? @map("acquisition_source")  // วิธีได้มา (nullable — legacy = ไม่ระบุ)
   purchasePrice  Decimal?      @map("purchase_price") @db.Decimal(12, 2)
   vendorId       Int?          @map("vendor_id")
   warrantyEnd    DateTime?     @map("warranty_end") @db.Date
