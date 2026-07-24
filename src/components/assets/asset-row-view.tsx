@@ -9,7 +9,7 @@ import type { AssetRow } from "./asset-list-table";
 import type { Chip, RowConfig } from "./asset-row-config";
 import type { ViewCtx } from "@/components/ui/data-table";
 
-export const ASSET_ROW_GRID = "grid grid-cols-[32px_1.5fr_2.2fr_1.8fr_1fr_1.4fr] items-center gap-4";
+export const ASSET_ROW_GRID = "grid grid-cols-[32px_1.5fr_2.2fr_1.8fr_1fr_1.9fr] items-center gap-4";
 
 const CHIP_TONE: Record<Chip["tone"], string> = {
   neutral: "border-border bg-muted text-muted-foreground",
@@ -39,7 +39,7 @@ const HEAD = ["ASSET ID", "อุปกรณ์", "ผู้ใช้งาน 
 export function AssetRowView({ rows, ctx, config, departments, revalidatePath }: Props) {
   return (
     <div className="hidden min-[1000px]:block">
-      <div className={cn(ASSET_ROW_GRID, "px-3 pb-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground/70")}>
+      <div className={cn(ASSET_ROW_GRID, "px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground")}>
         <span className="flex items-center">
           <input type="checkbox" checked={ctx.allSelected(rows)} onChange={() => ctx.toggleAll(rows)}
             aria-label="เลือกทุกอุปกรณ์ในหน้านี้"
@@ -113,7 +113,7 @@ function AssetRow({ r, ctx, config, departments, revalidatePath }: { r: AssetRow
 
       {/* ประกัน · จัดการ */}
       <div className="relative z-10 flex items-center justify-between gap-2">
-        <span className={cn("text-2xs tabular-nums", warExpired ? "font-semibold text-red-600 dark:text-red-400" : r.warrantyEnd ? "text-muted-foreground" : "text-muted-foreground/50")}>
+        <span className={cn("whitespace-nowrap shrink-0 text-2xs tabular-nums", warExpired ? "font-semibold text-red-600 dark:text-red-400" : r.warrantyEnd ? "text-muted-foreground" : "text-muted-foreground/50")}>
           {r.warrantyEnd ? fmtDate(r.warrantyEnd) : "ไม่มีข้อมูล"}
         </span>
         <AssetActions assetId={r.id} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]} compact />

@@ -134,7 +134,7 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
           <Card className="p-10 text-center text-sm text-muted-foreground">ไม่มีคำร้องในหมวดนี้</Card>
         ) : (
           <>
-            <div className={cn(ROW_GRID, "px-3 pb-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground/70")}>
+            <div className={cn(ROW_GRID, "border-b border-border px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground")}>
               <span className="flex items-center">
                 <input ref={headRef} type="checkbox" checked={allSelected} onChange={toggleAll}
                   aria-label="เลือกทุกคำร้องที่แสดงอยู่"

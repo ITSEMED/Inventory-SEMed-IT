@@ -136,7 +136,7 @@ export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (ro
         <Card className="p-10 text-center text-sm text-muted-foreground">ไม่มีคำขอในหมวดนี้</Card>
       ) : (
         <div>
-          <div className={cn(GRID, "px-3 pb-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground/70")}>
+          <div className={cn(GRID, "border-b border-border px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground")}>
             <span className="flex items-center">
               <input ref={headRef} type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="เลือกทุกคำขอที่แสดง"
                 className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
