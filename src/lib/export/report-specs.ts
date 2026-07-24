@@ -87,7 +87,7 @@ export function buildComplianceSpec(report: ComplianceReport, opts?: { generated
         rows: report.inspection.notInspected.map((r) => [r.assetId, r.label]),
       },
       {
-        heading: "การเข้าถึงข้อมูลอ่อนไหว",
+        heading: `การเข้าถึงข้อมูลอ่อนไหว${report.sensitiveTruncated ? " (แสดง 2000 ล่าสุด)" : ""}`,
         columns: ["เวลา", "ผู้ใช้", "อุปกรณ์", "ข้อมูล"], colFlex: [1.6, 2, 2, 1.6],
         rows: report.sensitive.map((r) => [fmtTs(r.ts), r.byEmail ?? "-", r.entityRef ?? "-", r.field]),
       },

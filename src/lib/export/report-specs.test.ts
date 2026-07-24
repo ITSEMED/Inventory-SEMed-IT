@@ -58,6 +58,18 @@ test("compliance spec: missing action counts default to 0", () => {
   assert.equal(spec.kpis?.find((k) => k.label === "เพิ่ม")?.value, "0");
 });
 
+test("compliance spec: sensitive heading shows truncation note when truncated", () => {
+  const base = {
+    fyBE: 2569,
+    inspection: { total: 0, inspected: 0, coveragePct: 0, notInspected: [], notInspectedTotal: 0 },
+    sensitive: [], change: { byAction: [], topUsers: [] }, ok: true as const,
+  };
+  const truncated = buildComplianceSpec({ ...base, sensitiveTruncated: true });
+  assert.match(truncated.tables![1].heading!, /2000 ล่าสุด/);
+  const full = buildComplianceSpec({ ...base, sensitiveTruncated: false });
+  assert.equal(full.tables![1].heading, "การเข้าถึงข้อมูลอ่อนไหว");
+});
+
 test("acquisitions spec: KPIs + table reflects passed rows", () => {
   const spec = buildAcquisitionsSpec({
     rows: [{ assetId: "A1", name: "PC", categoryLabel: "คอม", sourceLabel: "ซื้อ", dateDisplay: "1 ม.ค. 2569", price: 20000 }],
