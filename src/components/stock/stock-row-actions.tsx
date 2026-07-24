@@ -2,20 +2,17 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Users, Building2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
-import { cn } from "@/lib/utils";
-import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
-import { IssueAssetExtras, emptyIssueExtras, buildIssuePayload, type IssueExtrasValue } from "@/components/procurement/issue-asset-extras";
-import { IT_APPROVERS } from "@/lib/procurement";
+import { buildIssuePayload } from "@/components/procurement/issue-asset-extras";
+import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValue } from "./issue-stock-form";
 import { receiveStock, adjustStock, issueStockToCustomer, issueStockToInternal } from "@/lib/actions/stock";
 
 type Dept = { id: number; name: string };
@@ -41,30 +38,19 @@ export function StockRowActions({
   vendorNames?: string[];
 }) {
   const [open, setOpen] = useState<null | "receive" | "issue" | "adjust">(null);
-  const [issueMode, setIssueMode] = useState<"customer" | "internal">("internal");
   const [pending, startTransition] = useTransition();
   const [qty, setQty] = useState("");
   const [newOnHand, setNewOnHand] = useState("");
-  const [emp, setEmp] = useState<Emp | null>(null);
-  const [deptId, setDeptId] = useState("");
   const [documentNo, setDocumentNo] = useState("");
   const [note, setNote] = useState("");
-  // เบิกให้ลูกค้า (PDPA disclosure log)
-  const [recipientOrg, setRecipientOrg] = useState("");
-  const [dataCategory, setDataCategory] = useState("");
-  const [approverName, setApproverName] = useState("");
-  // เบิกใช้ในองค์กร (แปลงเป็น Asset)
-  const [siteId, setSiteId] = useState("");
-  // ฟิลด์ร่วม: ร้าน + ประกัน + SN/เลขประกันรายชิ้น + โหมด 3 ทาง + ของเก่า
-  const [extras, setExtras] = useState<IssueExtrasValue>(emptyIssueExtras());
+  // ฟอร์มเบิก (ใช้ร่วมกับ procurement)
+  const [issueForm, setIssueForm] = useState<IssueFormValue>(EMPTY_ISSUE_FORM);
   // ร้านตอนรับเข้า (ประวัติการซื้อ)
   const [receiveVendor, setReceiveVendor] = useState("");
 
   function reset() {
-    setQty(""); setNewOnHand(""); setEmp(null); setDeptId(""); setDocumentNo(""); setNote("");
-    setRecipientOrg(""); setDataCategory(""); setApproverName(""); setSiteId("");
-    setIssueMode("internal");
-    setExtras(emptyIssueExtras());
+    setQty(""); setNewOnHand(""); setDocumentNo(""); setNote("");
+    setIssueForm(EMPTY_ISSUE_FORM);
     setReceiveVendor("");
   }
 
@@ -99,150 +85,43 @@ export function StockRowActions({
             <DialogDescription>คงเหลือ {onHand} {unit}</DialogDescription>
           </DialogHeader>
 
-          {/* เลือกโหมดเบิก — โชว์เสมอ */}
-          <div className="mb-1 flex gap-2 rounded-lg border border-border bg-muted/20 p-1">
-            <button
-              type="button"
-              onClick={() => setIssueMode("internal")}
-              className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                issueMode === "internal" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/40"
-              )}
-            >
-              <Users className="h-3.5 w-3.5" /> ใช้ในองค์กร
-            </button>
-            <button
-              type="button"
-              onClick={() => setIssueMode("customer")}
-              className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                issueMode === "customer" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/40"
-              )}
-            >
-              <Building2 className="h-3.5 w-3.5" /> ให้ลูกค้า
-            </button>
-          </div>
+          <IssueStockForm value={issueForm} onChange={setIssueForm} departments={departments} sites={sites}
+            vendorNames={vendorNames} onHand={onHand} unit={unit} />
 
-          {/* ── ให้ลูกค้า (บันทึกชื่อบริษัท ไม่เก็บ Asset ID) ── */}
-          {issueMode === "customer" && (
-            <>
-              <div className="grid gap-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label={`จำนวน (${unit})`}>
-                    <Input type="number" min={1} max={onHand} value={qty} onChange={(e) => setQty(e.target.value)} />
-                  </Field>
-                  <Field label="เลขที่เอกสาร">
-                    <Input value={documentNo} onChange={(e) => setDocumentNo(e.target.value)} />
-                  </Field>
-                </div>
-                <Field label="บริษัท/ลูกค้าที่รับ *">
-                  <Input value={recipientOrg} onChange={(e) => setRecipientOrg(e.target.value)} placeholder="เช่น บริษัท เอบีซี จำกัด" />
-                </Field>
-                <Field label="ประเภทข้อมูลที่ส่ง (PDPA)">
-                  <Input value={dataCategory} onChange={(e) => setDataCategory(e.target.value)} placeholder="เช่น ผลตรวจสุขภาพ, รูป X-ray" />
-                </Field>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="ผู้ดำเนินการส่งมอบ">
-                    <EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} />
-                  </Field>
-                  <Field label="แผนกผู้เบิก">
-                    <Select value={deptId} onChange={(e) => setDeptId(e.target.value)}>
-                      <option value="">— เลือกแผนก —</option>
-                      {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                    </Select>
-                  </Field>
-                </div>
-                <Field label="ผู้อนุมัติ">
-                  <Select value={approverName} onChange={(e) => setApproverName(e.target.value)}>
-                    <option value="">— เลือกผู้อนุมัติ —</option>
-                    {IT_APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
-                  </Select>
-                </Field>
-                <Field label="หมายเหตุ">
-                  <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
-                </Field>
-              </div>
-              <DialogFooter>
-                <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-                <Button variant="primary" loading={pending} disabled={!qty || !recipientOrg.trim()}
-                  onClick={() => run(() => issueStockToCustomer({
-                    stockItemId, quantity: Number(qty), recipientOrg,
-                    dataCategory: dataCategory || null,
-                    employeeId: emp?.id ?? null,
-                    departmentId: deptId ? Number(deptId) : null,
-                    approverName: approverName || null,
-                    documentNo: documentNo || null, note: note || null,
-                  }), "บันทึกการส่งมอบให้ลูกค้าเรียบร้อย")}>
-                  ยืนยันส่งมอบ
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-
-          {/* ── ใช้ในองค์กร · สร้าง Asset ID อัตโนมัติเสมอ (ลงทะเบียนเป็นทรัพย์สิน IT) ── */}
-          {issueMode === "internal" && (
-            <>
-              <div className="grid gap-3">
-                <p className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
-                  ระบบจะสร้าง Asset ID อัตโนมัติ (ชุด = หลายชิ้นต่อการหักสต๊อก 1 หน่วย) ลงทะเบียนเป็นทรัพย์สิน IT
-                </p>
-                <Field label="ผู้เบิก *">
-                  <EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} />
-                </Field>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="แผนก">
-                    <Select value={deptId} onChange={(e) => setDeptId(e.target.value)}>
-                      <option value="">— เลือกแผนก —</option>
-                      {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                    </Select>
-                  </Field>
-                  <Field label="อาคาร/สาขา">
-                    <Select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-                      <option value="">— ไม่ระบุ —</option>
-                      {sites.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
-                    </Select>
-                  </Field>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="เลขที่เอกสาร">
-                    <Input value={documentNo} onChange={(e) => setDocumentNo(e.target.value)} />
-                  </Field>
-                  <Field label="ผู้อนุมัติ">
-                    <Select value={approverName} onChange={(e) => setApproverName(e.target.value)}>
-                      <option value="">— เลือกผู้อนุมัติ —</option>
-                      {IT_APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
-                    </Select>
-                  </Field>
-                </div>
-
-                {/* ร้าน + ประกัน + SN/เลขประกันรายชิ้น + โหมด 3 ทาง + ของเก่า (บาร์โค้ดได้) */}
-                <IssueAssetExtras value={extras} onChange={setExtras} vendorNames={vendorNames} />
-
-                <Field label="หมายเหตุ">
-                  <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
-                </Field>
-              </div>
-              <DialogFooter>
-                <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-                <Button variant="primary" loading={pending} disabled={!emp?.id || (extras.mode !== "new" && !extras.oldAsset)}
-                  onClick={() => emp?.id && run(() => {
-                    const p = buildIssuePayload(extras);
-                    return issueStockToInternal({
-                      stockItemId, employeeId: emp.id!,
-                      departmentId: deptId ? Number(deptId) : null,
-                      siteId: siteId ? Number(siteId) : null,
-                      approverName: approverName || null,
-                      documentNo: documentNo || null, note: note || null,
-                      vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
-                      returnedOldAssetId: p.returnedOldAssetId,
-                      returnedOldDisposition: p.returnedOldDisposition,
-                    });
-                  }, extras.mode !== "new" && extras.oldAsset ? `สร้าง Asset ใหม่ + ตั้งของเก่า ${extras.oldAsset.assetId} เป็น${extras.mode === "lost" ? "สูญหาย" : "ชำรุด"}` : "สร้าง Asset จากสต๊อกเรียบร้อย")}>
-                  ยืนยันเบิก + สร้าง Asset
-                </Button>
-              </DialogFooter>
-            </>
-          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="primary" loading={pending}
+              onClick={() => {
+                const bad = validateIssueForm(issueForm);
+                if (bad) { toast.error(bad); return; }
+                if (issueForm.mode === "customer") {
+                  run(() => issueStockToCustomer({
+                    stockItemId, quantity: Number(issueForm.qty) || 1, recipientOrg: issueForm.recipientOrg,
+                    dataCategory: issueForm.dataCategory || null,
+                    employeeId: issueForm.emp?.id ?? null,
+                    departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
+                    approverName: issueForm.approverName || null,
+                    documentNo: issueForm.documentNo || null, note: issueForm.note || null,
+                  }), "บันทึกการส่งมอบให้ลูกค้าเรียบร้อย");
+                } else {
+                  const p = buildIssuePayload(issueForm.extras);
+                  run(() => issueStockToInternal({
+                    stockItemId, employeeId: issueForm.emp!.id!,
+                    departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
+                    siteId: issueForm.siteId ? Number(issueForm.siteId) : null,
+                    approverName: issueForm.approverName || null,
+                    documentNo: issueForm.documentNo || null, note: issueForm.note || null,
+                    vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
+                    returnedOldAssetId: p.returnedOldAssetId,
+                    returnedOldDisposition: p.returnedOldDisposition,
+                  }), issueForm.extras.mode !== "new" && issueForm.extras.oldAsset
+                    ? `สร้าง Asset ใหม่ + ตั้งของเก่า ${issueForm.extras.oldAsset.assetId} เป็น${issueForm.extras.mode === "lost" ? "สูญหาย" : "ชำรุด"}`
+                    : "สร้าง Asset จากสต๊อกเรียบร้อย");
+                }
+              }}>
+              {issueForm.mode === "customer" ? "ยืนยันส่งมอบ" : "ยืนยันเบิก + สร้าง Asset"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
