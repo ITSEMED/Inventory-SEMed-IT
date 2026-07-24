@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { ChevronDown } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -122,13 +123,13 @@ export function IssueItemDialog({ item, stock, departments, sites, vendorNames, 
           </div>
         ) : (
           <>
-            {/* วิธีจ่าย + ปุ่มเปลี่ยน */}
+            {/* วิธีจ่าย + ปุ่มเปลี่ยน (ปุ่มมีขอบ+chevron ให้เห็นชัดว่ากดเปลี่ยนได้) */}
             <div className="flex items-center gap-2 rounded-xl border border-border bg-card/50 px-3 py-2">
               <span className="text-2xs text-muted-foreground">วิธีจ่าย</span>
-              <span className="text-xs font-medium text-foreground">{ISSUE_MODE_TH[mode].label}</span>
+              <span className="min-w-0 truncate text-xs font-medium text-foreground">{ISSUE_MODE_TH[mode].label}</span>
               <button type="button" onClick={() => setPickerOpen((v) => !v)} aria-expanded={pickerOpen}
-                className="ml-auto text-2xs text-primary hover:underline">
-                {pickerOpen ? "ปิด" : "เปลี่ยน"}
+                className="ml-auto flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-2xs font-medium text-foreground transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                เปลี่ยนวิธี <ChevronDown className={cn("h-3 w-3 transition-transform", pickerOpen && "rotate-180")} />
               </button>
             </div>
 

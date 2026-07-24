@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
 import { searchEmployees } from "@/lib/actions/lookups";
-import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, procColumnOf, issuedProgress, type ProcColumnKey, type ItemStatus } from "@/lib/procurement";
+import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, procColumnOf, issuedProgress, validateItems, type ProcColumnKey, type ItemStatus } from "@/lib/procurement";
 import { formatTrackToken } from "@/lib/track-token";
 import { ProcurementBoard } from "./procurement-board";
 import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "./item-rows-editor";
@@ -142,10 +142,36 @@ export function ProcurementInbox({
   const [cReason, setCReason] = useState("");
   const [cPriority, setCPriority] = useState<RequestPriority>("medium");
   const [cItems, setCItems] = useState<ProcItemDraft[]>([blankItemRow()]);
+  const [cErr, setCErr] = useState<{ dept?: string; items?: string }>({});
 
   function reset() {
     setRejectReason(""); setRejecting(false);
-    setCEmp(null); setCDept(""); setCNeededBy(""); setCReason(""); setCPriority("medium"); setCItems([blankItemRow()]);
+    setCEmp(null); setCDept(""); setCNeededBy(""); setCReason(""); setCPriority("medium"); setCItems([blankItemRow()]); setCErr({});
+  }
+
+  // ตรวจ inline ก่อนส่ง — โชว์ error ใต้ช่องที่ผิด แทน toast แดงอย่างเดียว
+  function submitCreate() {
+    const err: { dept?: string; items?: string } = {};
+    if (!cDept) err.dept = "กรุณาเลือกแผนก";
+    const itemErr = validateItems(cItems.map((r) => ({ itemDescription: r.pick.itemDescription, quantity: Number(r.quantity) || 0 })));
+    if (itemErr) err.items = itemErr;
+    setCErr(err);
+    if (err.dept || err.items) return;
+    run(() => createProcurementRequest({
+      reporterName: cEmp!.fullName,
+      requesterEmployeeId: cEmp!.id,
+      departmentId: cDept ? Number(cDept) : null,
+      neededByDate: cNeededBy || null,
+      reason: cReason || null, priority: cPriority,
+      items: cItems.map((it) => ({
+        itemDescription: it.pick.itemDescription,
+        stockItemId: it.pick.stockItemId,
+        quantity: Number(it.quantity) || 1,
+        categoryId: it.categoryId ? Number(it.categoryId) : null,
+        requestKind: it.requestKind,
+        oldAssetId: it.requestKind !== "new" ? (it.oldAsset?.id ?? null) : null,
+      })),
+    }), "สร้างคำขอเรียบร้อย");
   }
 
   function open(state: DialogState) {
@@ -334,15 +360,18 @@ export function ProcurementInbox({
               <Field label="ชื่อผู้ขอ *">
                 <EmployeeCombobox value={cEmp} onChange={(e) => { setCEmp(e); if (e?.department) { const d = departments.find((x) => x.name === e.department); if (d) setCDept(String(d.id)); } }} allowCustom={false} />
               </Field>
-              <Field label="แผนก">
-                <Select value={cDept} onChange={(e) => setCDept(e.target.value)}>
+              <Field label="แผนก" error={cErr.dept}>
+                <Select value={cDept} onChange={(e) => { setCDept(e.target.value); if (cErr.dept) setCErr((p) => ({ ...p, dept: undefined })); }}>
                   <option value="">— เลือกแผนก —</option>
                   {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </Select>
               </Field>
             </div>
-            <ItemRowsEditor value={cItems} onChange={setCItems} stockItems={stockPick}
-              categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory showOnHand maxRows={20} />
+            <div>
+              <ItemRowsEditor value={cItems} onChange={(v) => { setCItems(v); if (cErr.items) setCErr((p) => ({ ...p, items: undefined })); }} stockItems={stockPick}
+                categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory showOnHand maxRows={20} />
+              {cErr.items && <p className="mt-1 text-xs text-destructive">{cErr.items}</p>}
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="ความเร่งด่วน">
                 <Select value={cPriority} onChange={(e) => setCPriority(e.target.value as RequestPriority)}>
@@ -357,22 +386,8 @@ export function ProcurementInbox({
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDialog(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending} disabled={!cEmp?.fullName?.trim() || !cDept}
-              onClick={() => run(() => createProcurementRequest({
-                reporterName: cEmp!.fullName,
-                requesterEmployeeId: cEmp!.id,
-                departmentId: cDept ? Number(cDept) : null,
-                neededByDate: cNeededBy || null,
-                reason: cReason || null, priority: cPriority,
-                items: cItems.map((it) => ({
-                  itemDescription: it.pick.itemDescription,
-                  stockItemId: it.pick.stockItemId,
-                  quantity: Number(it.quantity) || 1,
-                  categoryId: it.categoryId ? Number(it.categoryId) : null,
-                  requestKind: it.requestKind,
-                  oldAssetId: it.requestKind !== "new" ? (it.oldAsset?.id ?? null) : null,
-                })),
-              }), "สร้างคำขอเรียบร้อย")}>
+            {/* คงปุ่มไว้เสมอ (disable แค่ตอนไม่มีชื่อผู้ขอ) — ให้กดแล้วเห็น error inline ของ แผนก/รายการ */}
+            <Button variant="primary" loading={pending} disabled={!cEmp?.fullName?.trim()} onClick={submitCreate}>
               บันทึกคำขอ
             </Button>
           </DialogFooter>
