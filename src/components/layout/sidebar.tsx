@@ -14,6 +14,7 @@ import {
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
+  Coins,
 } from "lucide-react";
 
 const navGroups = [
@@ -104,6 +105,7 @@ const navGroups = [
       { href: "/reports/acquisitions", label: "ครุภัณฑ์รับเข้า",   icon: PackagePlus },
       { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
       { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },
+      { href: "/reports/lifecycle",   label: "ค่าเสื่อม & เปลี่ยนเครื่อง", icon: Coins },
     ],
   },
   {
@@ -267,6 +269,15 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
           >
             <History className="h-3.5 w-3.5" />
             บันทึกระบบ (Audit Log)
+          </Link>
+        )}
+        {(role === "admin" || role == null) && (
+          <Link
+            href="/settings/lifecycle"
+            className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+          >
+            <Coins className="h-3.5 w-3.5" />
+            อายุใช้งานอุปกรณ์
           </Link>
         )}
         {(role === "admin" || role === "staff") && (
