@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
 import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, procColumnOf, issuedProgress, validateItems, type ProcColumnKey, type ItemStatus } from "@/lib/procurement";
+import { sessionErrorToast } from "@/lib/session-error";
 import { formatTrackToken } from "@/lib/track-token";
 import { ProcurementBoard } from "./procurement-board";
 import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "./item-rows-editor";
@@ -195,7 +196,7 @@ export function ProcurementInbox({
         if (res.success) { toast.success(msg); setDialog(null); reset(); }
         else toast.error(res.error ?? "เกิดข้อผิดพลาด");
       } catch {
-        toast.error("เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่");
+        sessionErrorToast();
       }
     });
   }
@@ -214,7 +215,7 @@ export function ProcurementInbox({
         if (res.success) { toast.success(msg); router.refresh(); }
         else toast.error(res.error ?? "เกิดข้อผิดพลาด");
       } catch {
-        toast.error("เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่");
+        sessionErrorToast();
       }
     });
   }

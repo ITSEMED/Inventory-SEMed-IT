@@ -18,6 +18,7 @@ import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValu
 import { issueRequestItem, receiveItemToStock } from "@/lib/actions/procurement-requests";
 import { nextAssetId } from "@/lib/actions/assets";
 import { ISSUE_MODE_TH, suggestIssueMode, type IssueMode } from "@/lib/procurement";
+import { sessionErrorToast } from "@/lib/session-error";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
@@ -30,8 +31,6 @@ export type IssueItem = {
 
 // ของในคลัง จ่ายได้ 3 ทาง; ของนอกคลังใช้ 2 ทางเลือกแยก (รับเข้าคลัง / สร้างอุปกรณ์ตรง)
 const STOCK_MODES: IssueMode[] = ["internal", "customer", "consumable"];
-
-const CONN_ERR = "เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่";
 
 export function IssueItemDialog({ item, stock, departments, sites, categories, vendorNames, onClose, onDone }: {
   item: IssueItem;
@@ -112,7 +111,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
           });
           if (!r.success) { toast.error(r.error ?? "จ่ายไม่สำเร็จ"); return; }
           done(r.createdAssetId);
-        } catch { toast.error(CONN_ERR); }
+        } catch { sessionErrorToast(); }
       });
     } else {
       start(async () => {
@@ -120,7 +119,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
           const r = await issueRequestItem(item.id, { mode: "consumable", note: conNote || null, receiveQty: conReceiveQty ? Number(conReceiveQty) : null });
           if (!r.success) { toast.error(r.error ?? "จ่ายไม่สำเร็จ"); return; }
           done();
-        } catch { toast.error(CONN_ERR); }
+        } catch { sessionErrorToast(); }
       });
     }
   };
@@ -132,7 +131,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
         if (!r.success) { toast.error(r.error ?? "รับเข้าคลังไม่สำเร็จ"); return; }
         toast.success("รับเข้าคลังแล้ว — เลือกวิธีจ่ายได้เลย");
         onDone();
-      } catch { toast.error(CONN_ERR); }
+      } catch { sessionErrorToast(); }
     });
   };
 
@@ -152,7 +151,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
         });
         if (!r.success) { toast.error(r.error ?? "สร้างอุปกรณ์ไม่สำเร็จ"); return; }
         done(r.createdAssetId);
-      } catch { toast.error(CONN_ERR); }
+      } catch { sessionErrorToast(); }
     });
   };
 
