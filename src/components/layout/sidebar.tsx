@@ -10,7 +10,7 @@ import {
   LayoutDashboard, Monitor, Cpu, Wifi, Printer,
   Smartphone, Tablet, Tv2, ShieldCheck, Camera,
   Network, Zap, Keyboard, Package, Phone, Settings,
-  Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X, HeartPulse,
+  Boxes, History, Wrench, HardHat, BarChart3, ClipboardCheck, BellRing, Menu, X, HeartPulse,
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
@@ -57,6 +57,7 @@ const navGroups = [
     items: [
       { href: "/repairs",          label: "งานซ่อม / เคลม",        icon: Wrench },
       { href: "/repairs/history",  label: "ประวัติซ่อม / เคลม",     icon: History },
+      { href: "/maintenance",      label: "ช่างเข้าซ่อมบำรุง (on-site)", icon: HardHat },
       { href: "/defects",          label: "อุปกรณ์ชำรุด / เสีย",    icon: TrendingDown },
     ],
   },
