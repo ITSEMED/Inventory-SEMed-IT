@@ -15,7 +15,6 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
-import { searchEmployees } from "@/lib/actions/lookups";
 import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, procColumnOf, issuedProgress, validateItems, type ProcColumnKey, type ItemStatus } from "@/lib/procurement";
 import { formatTrackToken } from "@/lib/track-token";
 import { ProcurementBoard } from "./procurement-board";
@@ -179,17 +178,6 @@ export function ProcurementInbox({
     setDialog(state);
   }
 
-  // legacy prefill ผู้ขอ (คำขอเก่าไม่มี requesterEmployeeId) — ยังคงไว้เผื่อค้นหา
-  useEffect(() => {
-    if (dialog?.type !== "ticket" || dialog.row.requesterEmployeeId || !dialog.row.reporterName) return;
-    let active = true;
-    searchEmployees(dialog.row.reporterName).then((rs) => {
-      if (!active) return;
-      rs.find((r) => r.fullName === dialog.row.reporterName);
-    });
-    return () => { active = false; };
-  }, [dialog]);
-
   async function copyProcTrackLink(token: string) {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/track-request/${token}`);
@@ -198,11 +186,17 @@ export function ProcurementInbox({
     } catch { /* ignore */ }
   }
 
+  // NB: ต้อง try/catch — ถ้า server action reject (เช่น action-id ไม่ตรงหลัง deploy/รีสตาร์ท,
+  // เน็ตหลุด) จะเด้ง error boundary โชว์ "ref: <digest>" แทน toast ที่อ่านรู้เรื่อง
   function run(fn: () => Promise<{ success: boolean; error?: string }>, msg: string) {
     startTransition(async () => {
-      const res = await fn();
-      if (res.success) { toast.success(msg); setDialog(null); reset(); }
-      else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+      try {
+        const res = await fn();
+        if (res.success) { toast.success(msg); setDialog(null); reset(); }
+        else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+      } catch {
+        toast.error("เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่");
+      }
     });
   }
 
@@ -215,9 +209,13 @@ export function ProcurementInbox({
   // สั่งงานระดับรายการ (ตัดออก / รอของเข้า) — refresh แล้วอัปเดตใบในมือ
   function runItem(fn: () => Promise<{ success: boolean; error?: string }>, msg: string) {
     startTransition(async () => {
-      const res = await fn();
-      if (res.success) { toast.success(msg); router.refresh(); }
-      else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+      try {
+        const res = await fn();
+        if (res.success) { toast.success(msg); router.refresh(); }
+        else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+      } catch {
+        toast.error("เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่");
+      }
     });
   }
 

@@ -72,38 +72,50 @@ export function IssueItemDialog({ item, stock, departments, sites, vendorNames, 
       if (bad) { toast.error(bad); return; }
       const p = buildIssuePayload(form.extras);
       start(async () => {
-        const r = await issueRequestItem(item.id, {
-          mode,
-          employeeId: form.emp?.id ?? null,
-          departmentId: form.deptId ? Number(form.deptId) : null,
-          siteId: form.siteId ? Number(form.siteId) : null,
-          approverName: form.approverName || null,
-          note: form.note || null,
-          recipientOrg: form.recipientOrg || null,
-          dataCategory: form.dataCategory || null,
-          receiveQty: form.receiveQty ? Number(form.receiveQty) : null,
-          vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
-          oldAssetId: p.returnedOldAssetId,
-          oldDisposition: p.returnedOldAssetId ? (p.returnedOldDisposition ?? "retired") : "none",
-        });
-        if (!r.success) { toast.error(r.error ?? "จ่ายไม่สำเร็จ"); return; }
-        done(r.createdAssetId);
+        try {
+          const r = await issueRequestItem(item.id, {
+            mode,
+            employeeId: form.emp?.id ?? null,
+            departmentId: form.deptId ? Number(form.deptId) : null,
+            siteId: form.siteId ? Number(form.siteId) : null,
+            approverName: form.approverName || null,
+            note: form.note || null,
+            recipientOrg: form.recipientOrg || null,
+            dataCategory: form.dataCategory || null,
+            receiveQty: form.receiveQty ? Number(form.receiveQty) : null,
+            vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
+            oldAssetId: p.returnedOldAssetId,
+            oldDisposition: p.returnedOldAssetId ? (p.returnedOldDisposition ?? "retired") : "none",
+          });
+          if (!r.success) { toast.error(r.error ?? "จ่ายไม่สำเร็จ"); return; }
+          done(r.createdAssetId);
+        } catch {
+          toast.error("เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่");
+        }
       });
     } else {
       start(async () => {
-        const r = await issueRequestItem(item.id, { mode: "consumable", note: conNote || null, receiveQty: conReceiveQty ? Number(conReceiveQty) : null });
-        if (!r.success) { toast.error(r.error ?? "จ่ายไม่สำเร็จ"); return; }
-        done();
+        try {
+          const r = await issueRequestItem(item.id, { mode: "consumable", note: conNote || null, receiveQty: conReceiveQty ? Number(conReceiveQty) : null });
+          if (!r.success) { toast.error(r.error ?? "จ่ายไม่สำเร็จ"); return; }
+          done();
+        } catch {
+          toast.error("เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่");
+        }
       });
     }
   };
 
   const receiveIntoStock = () => {
     start(async () => {
-      const r = await receiveItemToStock(item.id, {});
-      if (!r.success) { toast.error(r.error ?? "รับเข้าคลังไม่สำเร็จ"); return; }
-      toast.success("รับเข้าคลังแล้ว — เลือกวิธีจ่ายได้เลย");
-      onDone();
+      try {
+        const r = await receiveItemToStock(item.id, {});
+        if (!r.success) { toast.error(r.error ?? "รับเข้าคลังไม่สำเร็จ"); return; }
+        toast.success("รับเข้าคลังแล้ว — เลือกวิธีจ่ายได้เลย");
+        onDone();
+      } catch {
+        toast.error("เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่");
+      }
     });
   };
 
