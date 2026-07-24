@@ -11,7 +11,7 @@ import { WelcomeBar } from "@/components/dashboard/welcome-bar";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { Inbox, Wrench, ClipboardCheck, Boxes, HeartPulse } from "lucide-react";
-import { runDataQuality } from "@/lib/data-quality/run";
+import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
 
 async function getDashboardData() {
@@ -85,7 +85,7 @@ const ACTION_STYLE = "surface surface-interactive flex items-center justify-betw
 
 export default async function DashboardPage() {
   const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen }, alerts, op, dq] =
-    await Promise.all([getDashboardData(), getAlerts(), getOperator(), runDataQuality()]);
+    await Promise.all([getDashboardData(), getAlerts(), getOperator(), getCachedDataQuality()]);
   const dqBand = scoreBand(dq.score);
   const dqChip =
     dqBand === "good" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"

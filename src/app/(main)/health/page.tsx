@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { TopBar } from "@/components/layout/topbar";
 import { requireStaff } from "@/lib/actions/_session";
-import { runDataQuality } from "@/lib/data-quality/run";
+import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
 import { HealthSummary } from "@/components/health/health-summary";
 import { RuleGroup, type RuleGroupData } from "@/components/health/rule-group";
@@ -11,30 +11,42 @@ import { prisma } from "@/lib/prisma";
 const SEV_ORDER = { critical: 0, warning: 1, info: 2 } as const;
 
 async function getRetiredWithOwner(): Promise<RuleGroupData> {
-  // ตัวอย่างรายการนอกคะแนน: retired/lost ที่ยังมีข้อมูลค้าง (ดูอย่างเดียว)
-  const rows = await prisma.asset.findMany({
-    where: { status: { in: ["retired", "lost"] } },
-    select: { assetId: true, deviceName: true, brand: true, status: true, assignedTo: true, serialNo: true },
-    orderBy: { assetId: "asc" },
-  });
-  return {
-    id: "retired-overview",
-    title: "อุปกรณ์ชำรุด/สูญหาย (ไม่คิดคะแนน)",
-    description: "รายการเพื่อดูภาพรวม ไม่กระทบ Health Score",
-    severity: "info",
-    ok: true,
-    issues: rows.map((a) => ({
-      assetId: a.assetId,
-      label: `${a.assetId} · ${a.deviceName ?? a.brand ?? "-"}`,
-      detail: `สถานะ ${a.status}${a.assignedTo ? " · ยังมีผู้ถือครอง" : ""}${!a.serialNo ? " · ไม่มี serial" : ""}`,
-      href: `/assets/item/${a.assetId}`,
-    })),
-  };
+  try {
+    // ตัวอย่างรายการนอกคะแนน: retired/lost ที่ยังมีข้อมูลค้าง (ดูอย่างเดียว)
+    const rows = await prisma.asset.findMany({
+      where: { status: { in: ["retired", "lost"] } },
+      select: { assetId: true, deviceName: true, brand: true, status: true, assignedTo: true, serialNo: true },
+      orderBy: { assetId: "asc" },
+    });
+    return {
+      id: "retired-overview",
+      title: "อุปกรณ์ชำรุด/สูญหาย (ไม่คิดคะแนน)",
+      description: "รายการเพื่อดูภาพรวม ไม่กระทบ Health Score",
+      severity: "info",
+      ok: true,
+      issues: rows.map((a) => ({
+        assetId: a.assetId,
+        label: `${a.assetId} · ${a.deviceName ?? a.brand ?? "-"}`,
+        detail: `สถานะ ${a.status}${a.assignedTo ? " · ยังมีผู้ถือครอง" : ""}${!a.serialNo ? " · ไม่มี serial" : ""}`,
+        href: `/assets/item/${a.assetId}`,
+      })),
+    };
+  } catch (e) {
+    return {
+      id: "retired-overview",
+      title: "อุปกรณ์ชำรุด/สูญหาย (ไม่คิดคะแนน)",
+      description: "รายการเพื่อดูภาพรวม ไม่กระทบ Health Score",
+      severity: "info",
+      ok: false,
+      error: (e as Error).message,
+      issues: [],
+    };
+  }
 }
 
 export default async function HealthPage() {
   await requireStaff();
-  const [report, retired] = await Promise.all([runDataQuality(), getRetiredWithOwner()]);
+  const [report, retired] = await Promise.all([getCachedDataQuality(), getRetiredWithOwner()]);
   const band = scoreBand(report.score);
 
   const groups: RuleGroupData[] = report.results

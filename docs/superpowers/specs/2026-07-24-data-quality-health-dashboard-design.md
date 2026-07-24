@@ -92,6 +92,8 @@ type RuleResult =
 **Scope ของกฎ "ข้อมูลไม่สมบูรณ์":** นับเฉพาะ `active` + `spare` เข้า Health Score;
 `retired`/`lost` แสดงแยกใน tab ต่างหาก (ไม่กระทบคะแนน — เป็น noise สำหรับของที่เลิกใช้แล้ว)
 
+> ข้อยกเว้น: กฎ `orphan-owner` (critical) ตั้งใจรวม retired/lost ที่ยังค้างเจ้าของเข้าคะแนน เพราะเป็นความผิดพลาด integrity โดยตรง ไม่ใช่แค่ "ข้อมูลไม่ครบ" ของกฎ completeness ที่เว้น retired/lost.
+
 ---
 
 ## 4. แคตตาล็อกกฎ (ชุดเริ่มต้น ~12 กฎ)

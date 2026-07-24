@@ -2,7 +2,11 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { Rule } from "../types";
 
-/** spare/retired/lost แต่ยังมี assignedTo — ควรถูกคืนไปแล้ว */
+/**
+ * spare/retired/lost แต่ยังมี assignedTo — ควรถูกคืนไปแล้ว
+ * หมายเหตุ: กฎนี้ "ตั้งใจ" รวม retired/lost เข้าคะแนนด้วย ต่างจากกฎ "ข้อมูลไม่ครบ" (warning/info)
+ * ที่เว้น retired/lost ไว้ — เพราะของที่ปลดแล้วแต่ยังค้างเจ้าของคือความผิดพลาด integrity ที่ควรบีบให้แก้
+ */
 const rule: Rule = {
   id: "orphan-owner",
   title: "ครอบครองค้างในของที่เลิกใช้",
