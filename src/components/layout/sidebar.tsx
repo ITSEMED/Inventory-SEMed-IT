@@ -106,6 +106,7 @@ const navGroups = [
       { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
       { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },
       { href: "/reports/lifecycle",   label: "ค่าเสื่อม & เปลี่ยนเครื่อง", icon: Coins },
+      { href: "/reports/compliance", label: "ตรวจสอบ & ISO", icon: ShieldCheck },
     ],
   },
   {
