@@ -34,6 +34,17 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
   const received = txns.filter((t) => t.txnType === "receive").reduce((s, t) => s + t.quantity, 0);
   const issuedQty = issues.reduce((s, t) => s + t.quantity, 0);
 
+  // มูลค่า (ประมาณจากราคาต่อหน่วยปัจจุบันของแต่ละรายการ — บางรายการไม่มีราคาคิดเป็น 0)
+  const lineValue = (t: (typeof txns)[number]) => t.quantity * Number(t.stockItem?.unitPrice ?? 0);
+  const receivedValue = txns.filter((t) => t.txnType === "receive").reduce((s, t) => s + lineValue(t), 0);
+  const issuedValueInternal = issues.filter((t) => t.issueType !== "customer").reduce((s, t) => s + lineValue(t), 0);
+  const issuedValueCustomer = issues.filter((t) => t.issueType === "customer").reduce((s, t) => s + lineValue(t), 0);
+  const valueCards = [
+    { label: "มูลค่ารับเข้า", value: formatCurrency(receivedValue), accent: "#06b6d4" },
+    { label: "มูลค่าเบิก · ในองค์กร", value: formatCurrency(issuedValueInternal), accent: "#10b981" },
+    { label: "มูลค่าเบิก · ลูกค้า", value: formatCurrency(issuedValueCustomer), accent: "#ec4899" },
+  ];
+
   // เบิกออกแยกตามรายการ
   const itemMap = new Map<string, number>();
   for (const t of issues) { const k = t.stockItem?.name ?? "-"; itemMap.set(k, (itemMap.get(k) ?? 0) + t.quantity); }
@@ -52,7 +63,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
-    kpis: summary.map((s) => ({ label: s.label, value: s.value })),
+    kpis: [...summary, ...valueCards].map((s) => ({ label: s.label, value: s.value })),
     barGroups: byItem.length ? [{ heading: "เบิกออกมากสุด (หน่วย)", items: byItem.slice(0, 10).map((i) => ({ name: i.name, count: i.qty })) }] : undefined,
     table: {
       heading: `รายการเคลื่อนไหว (${txns.length})`,
@@ -100,12 +111,27 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
         </div>
 
         <div className="p-6">
-        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
           {summary.map((s) => (
             <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
               <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
               <p className="text-xs text-muted-foreground">{s.label}</p>
               <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* มูลค่า (ประมาณการ) */}
+        <div className="mb-1.5 flex items-baseline gap-2">
+          <h2 className="text-sm font-semibold">มูลค่า</h2>
+          <span className="text-2xs text-muted-foreground">* ประมาณจากราคาต่อหน่วยปัจจุบัน · รายการที่ไม่ระบุราคาคิดเป็น 0</span>
+        </div>
+        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {valueCards.map((s) => (
+            <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
+              <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
+              <p className="text-xs text-muted-foreground">{s.label}</p>
+              <p className="mt-0.5 font-manrope text-lg font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
             </div>
           ))}
         </div>
