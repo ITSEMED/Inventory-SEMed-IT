@@ -1,0 +1,143 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Download, PackagePlus } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
+
+type Row = {
+  assetId: string; name: string; categoryLabel: string;
+  dateAdded: string; price: number | null; source: string | null;
+  vendorName: string | null; departmentName: string | null;
+};
+
+const SOURCE_TH: Record<string, string> = {
+  purchase: "ซื้อ (จัดซื้อ)", from_stock: "แปลงจากคลัง", donation: "รับบริจาค", transfer: "โอนย้าย",
+};
+const SOURCE_ORDER = ["purchase", "from_stock", "donation", "transfer", "unknown"];
+const SOURCE_TONE: Record<string, string> = {
+  purchase: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+  from_stock: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  donation: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  transfer: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+  unknown: "bg-muted text-muted-foreground",
+};
+const be = (iso: string) => new Date(iso).getFullYear() + 543;
+const monthOf = (iso: string) => new Date(iso).getMonth() + 1;
+const TH_MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
+export function AcquisitionsReport({ rows }: { rows: Row[] }) {
+  const years = useMemo(() => Array.from(new Set(rows.map((r) => be(r.dateAdded)))).sort((a, b) => b - a), [rows]);
+  const [year, setYear] = useState<number | "all">(years[0] ?? "all");
+  const [month, setMonth] = useState<number | "all">("all");
+
+  const filtered = useMemo(() => rows.filter((r) =>
+    (year === "all" || be(r.dateAdded) === year) && (month === "all" || monthOf(r.dateAdded) === month)
+  ), [rows, year, month]);
+
+  // สรุปต่อวิธีได้มา
+  const summary = useMemo(() => {
+    const m = new Map<string, { count: number; value: number }>();
+    for (const r of filtered) {
+      const k = r.source ?? "unknown";
+      const cur = m.get(k) ?? { count: 0, value: 0 };
+      cur.count++; cur.value += r.price ?? 0;
+      m.set(k, cur);
+    }
+    return SOURCE_ORDER.filter((k) => m.has(k)).map((k) => ({ key: k, ...m.get(k)! }));
+  }, [filtered]);
+  const totalCount = filtered.length;
+  const totalValue = filtered.reduce((s, r) => s + (r.price ?? 0), 0);
+
+  async function exportXlsx() {
+    const { downloadXlsxSingle } = await import("@/lib/export/xlsx");
+    const objRows = filtered.map((r) => ({
+      "Asset ID": r.assetId, "ชื่อ/รุ่น": r.name, "หมวด": r.categoryLabel,
+      "วิธีได้มา": r.source ? SOURCE_TH[r.source] ?? r.source : "ไม่ระบุ",
+      "วันที่รับเข้า": formatDate(r.dateAdded), "ราคา": r.price ?? "",
+      "ผู้ขาย": r.vendorName ?? "", "แผนก": r.departmentName ?? "",
+    }));
+    const label = year === "all" ? "ทั้งหมด" : `${month === "all" ? "" : TH_MONTHS[month]}${year}`;
+    downloadXlsxSingle(`acquisitions-${label}`, "ครุภัณฑ์รับเข้า", objRows);
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* ตัวกรอง */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={String(year)} onChange={(e) => setYear(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-40" aria-label="ปี">
+          <option value="all">ทุกปี</option>
+          {years.map((y) => <option key={y} value={y}>ปี {y}</option>)}
+        </Select>
+        <Select value={String(month)} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-36" aria-label="เดือน">
+          <option value="all">ทั้งปี</option>
+          {TH_MONTHS.slice(1).map((mo, i) => <option key={i + 1} value={i + 1}>{mo}</option>)}
+        </Select>
+        <button onClick={exportXlsx} disabled={filtered.length === 0}
+          className="neb-toolbar-btn ml-auto flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors disabled:opacity-50">
+          <Download className="h-3.5 w-3.5" /> Export Excel
+        </button>
+      </div>
+
+      {/* สรุปต่อวิธีได้มา */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {summary.map((s) => (
+          <Card key={s.key} className="p-4">
+            <span className={cn("inline-block rounded-md px-1.5 py-0.5 text-2xs font-medium", SOURCE_TONE[s.key])}>
+              {s.key === "unknown" ? "ไม่ระบุ" : SOURCE_TH[s.key]}
+            </span>
+            <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{s.count} <span className="text-sm font-normal text-muted-foreground">ตัว</span></p>
+            <p className="text-xs tabular-nums text-muted-foreground">{formatCurrency(s.value)}</p>
+          </Card>
+        ))}
+        {summary.length === 0 && <p className="col-span-full py-8 text-center text-sm text-muted-foreground">ไม่มีครุภัณฑ์รับเข้าในช่วงที่เลือก</p>}
+      </div>
+
+      {/* รวม */}
+      {totalCount > 0 && (
+        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-primary/25 bg-primary/[0.05] px-4 py-2.5 text-sm">
+          <span className="flex items-center gap-1.5 font-medium text-primary"><PackagePlus className="h-4 w-4" /> รวมรับเข้า</span>
+          <span className="tabular-nums text-foreground">{totalCount} ตัว</span>
+          <span className="tabular-nums text-foreground">มูลค่า {formatCurrency(totalValue)}</span>
+        </div>
+      )}
+
+      {/* ตาราง */}
+      {totalCount > 0 && (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/30 text-left text-xs text-muted-foreground">
+                  <th className="px-3 py-2.5 font-medium">Asset ID</th>
+                  <th className="px-3 py-2.5 font-medium">ชื่อ / รุ่น</th>
+                  <th className="px-3 py-2.5 font-medium">หมวด</th>
+                  <th className="px-3 py-2.5 font-medium">วิธีได้มา</th>
+                  <th className="px-3 py-2.5 font-medium">วันที่รับเข้า</th>
+                  <th className="px-3 py-2.5 text-right font-medium">ราคา</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((r) => (
+                  <tr key={r.assetId} className="border-b border-border last:border-0 hover:bg-foreground/[0.03]">
+                    <td className="px-3 py-2"><a href={`/assets/item/${r.assetId}`} className="font-mono text-xs text-primary hover:underline">{r.assetId}</a></td>
+                    <td className="px-3 py-2 text-foreground">{r.name || "-"}</td>
+                    <td className="px-3 py-2 text-2xs text-muted-foreground">{r.categoryLabel}</td>
+                    <td className="px-3 py-2">
+                      <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", SOURCE_TONE[r.source ?? "unknown"])}>
+                        {r.source ? SOURCE_TH[r.source] ?? r.source : "ไม่ระบุ"}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-xs text-muted-foreground">{formatDate(r.dateAdded)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-foreground">{r.price != null ? formatCurrency(r.price) : "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
