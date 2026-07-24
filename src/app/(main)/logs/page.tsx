@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { BackButton } from "@/components/assets/back-button";
@@ -7,12 +8,15 @@ import { Card } from "@/components/ui/card";
 import { getOperator } from "@/lib/actions/_session";
 import { LogsView, type LogRow } from "@/components/logs/logs-view";
 import { Activity, Plus, Pencil, Trash2, Eye } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const WINDOW_CHOICES = [1, 3, 6, 12, 24] as const;
+const ACTION_KEYS = ["create", "update", "delete", "view"];
 
-export default async function LogsPage({ searchParams }: { searchParams: Promise<{ months?: string }> }) {
+export default async function LogsPage({ searchParams }: { searchParams: Promise<{ months?: string; action?: string }> }) {
   const sp = await searchParams;
   const monthsBack = WINDOW_CHOICES.includes(Number(sp.months) as (typeof WINDOW_CHOICES)[number]) ? Number(sp.months) : 3;
+  const action = ACTION_KEYS.includes(sp.action ?? "") ? sp.action! : "all";
   const op = await getOperator();
   if (op.role !== "admin") {
     return (
@@ -40,32 +44,38 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
 
   const count = (a: string) => rows.filter((r) => r.action === a).length;
   const stats = [
-    { label: "ทั้งหมด", value: rows.length, icon: Activity, cls: "text-primary bg-primary/10 border-primary/25" },
-    { label: "เพิ่ม", value: count("create"), icon: Plus, cls: "text-emerald-500 bg-emerald-500/10 border-emerald-500/25" },
-    { label: "แก้ไข", value: count("update"), icon: Pencil, cls: "text-amber-500 bg-amber-500/10 border-amber-500/25" },
-    { label: "ลบ", value: count("delete"), icon: Trash2, cls: "text-red-500 bg-red-500/10 border-red-500/25" },
-    { label: "เปิดดูความลับ", value: count("view"), icon: Eye, cls: "text-violet-500 bg-violet-500/10 border-violet-500/25" },
+    { act: "all", label: "ทั้งหมด", value: rows.length, icon: Activity, cls: "text-primary bg-primary/10 border-primary/25" },
+    { act: "create", label: "เพิ่ม", value: count("create"), icon: Plus, cls: "text-emerald-500 bg-emerald-500/10 border-emerald-500/25" },
+    { act: "update", label: "แก้ไข", value: count("update"), icon: Pencil, cls: "text-amber-500 bg-amber-500/10 border-amber-500/25" },
+    { act: "delete", label: "ลบ", value: count("delete"), icon: Trash2, cls: "text-red-500 bg-red-500/10 border-red-500/25" },
+    { act: "view", label: "เปิดดูความลับ", value: count("view"), icon: Eye, cls: "text-violet-500 bg-violet-500/10 border-violet-500/25" },
   ];
+  const cardHref = (act: string) => `/logs?months=${monthsBack}${act === "all" ? "" : `&action=${act}`}`;
 
   return (
     <div className="flex flex-col">
       <TopBar title="บันทึกการใช้งาน (Log)" subtitle={`ย้อนหลัง ${monthsBack} เดือน · ${rows.length.toLocaleString("th-TH")} รายการ`} />
       <div className="px-6 pt-4"><BackButton fallback="/settings" label="กลับหน้าตั้งค่า" /></div>
       <div className="flex-1 space-y-5 p-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {stats.map((s) => (
-            <Card key={s.label} className="surface-interactive flex items-center gap-3 p-5">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${s.cls}`}>
-                <s.icon className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">{s.label}</p>
-                <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">{s.value.toLocaleString("th-TH")}</p>
-              </div>
-            </Card>
-          ))}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {stats.map((s) => {
+            const active = action === s.act;
+            return (
+              <Link key={s.act} href={cardHref(active && s.act !== "all" ? "all" : s.act)} scroll={false} aria-pressed={active}
+                className={cn("surface-interactive flex items-center gap-3 rounded-2xl border p-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  active ? "border-primary/50 bg-primary/[0.06]" : "border-border")}>
+                <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${s.cls}`}>
+                  <s.icon className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground">{s.label}</p>
+                  <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">{s.value.toLocaleString("th-TH")}</p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
-        <LogsView logs={rows} nowMs={Date.now()} monthsBack={monthsBack} />
+        <LogsView logs={rows} nowMs={Date.now()} monthsBack={monthsBack} initialAction={action} />
       </div>
     </div>
   );

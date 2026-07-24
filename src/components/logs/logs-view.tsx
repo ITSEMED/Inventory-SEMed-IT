@@ -75,9 +75,9 @@ type DatePreset = "all" | "today" | "7d" | "30d" | "custom";
 
 const CSV_HEADER = ["วันเวลา", "การกระทำ", "หมวด", "อ้างอิง", "รายละเอียด", "ผู้ใช้"];
 
-export function LogsView({ logs, nowMs, monthsBack = 3 }: { logs: LogRow[]; nowMs: number; monthsBack?: number }) {
+export function LogsView({ logs, nowMs, monthsBack = 3, initialAction = "all" }: { logs: LogRow[]; nowMs: number; monthsBack?: number; initialAction?: string }) {
   const router = useRouter();
-  const [action, setAction] = useState<string>("all");
+  const [action, setAction] = useState<string>(initialAction);
   const [entity, setEntity] = useState<string>("all");
   const [preset, setPreset] = useState<DatePreset>("all");
   const [from, setFrom] = useState<string>("");
