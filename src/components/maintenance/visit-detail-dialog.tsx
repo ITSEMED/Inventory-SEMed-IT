@@ -80,13 +80,17 @@ export function VisitDetailDialog({ visit, triggerLabel }: { visit: VisitDetailF
     setParts((p) => p.map((row, idx) => (idx === i ? { ...row, ...patch } : row)));
   }
 
+  function buildDetailsPayload() {
+    return {
+      workSummary: workSummary || null,
+      laborCost: laborCost.trim() === "" ? null : Number(laborCost),
+      parts: parts.map((p) => ({ name: p.name, quantity: Math.max(1, Number(p.quantity) || 1), unitPrice: Number(p.unitPrice) || 0, remark: p.remark || null })),
+    };
+  }
+
   function saveDetails() {
     start(async () => {
-      const r = await updateVisitDetails(visit.id, {
-        workSummary: workSummary || null,
-        laborCost: laborCost.trim() === "" ? null : Number(laborCost),
-        parts: parts.map((p) => ({ name: p.name, quantity: Math.max(1, Number(p.quantity) || 1), unitPrice: Number(p.unitPrice) || 0, remark: p.remark || null })),
-      });
+      const r = await updateVisitDetails(visit.id, buildDetailsPayload());
       if (r.success) { toast.success("บันทึกรายละเอียดแล้ว"); router.refresh(); } else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
     });
   }
@@ -101,6 +105,8 @@ export function VisitDetailDialog({ visit, triggerLabel }: { visit: VisitDetailF
 
   function onComplete() {
     start(async () => {
+      const saveResult = await updateVisitDetails(visit.id, buildDetailsPayload());
+      if (!saveResult.success) { toast.error(saveResult.error ?? "บันทึกรายละเอียดไม่สำเร็จ"); return; }
       const r = await completeMaintenanceVisit(visit.id);
       if (r.success) { toast.success("ปิดงานเรียบร้อย"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
     });
