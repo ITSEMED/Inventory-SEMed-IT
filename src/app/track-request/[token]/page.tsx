@@ -15,8 +15,27 @@ export default async function TrackRequestStatusPage({ params }: { params: Promi
   const { token } = await params;
   const normalized = normalizeTrackToken(token);
 
-  const req = normalized.length === TRACK_TOKEN_LENGTH
-    ? await prisma.procurementRequest.findUnique({ where: { trackToken: normalized }, include: { department: { select: { name: true } } } })
+  const raw = normalized.length === TRACK_TOKEN_LENGTH
+    ? await prisma.procurementRequest.findUnique({
+        where: { trackToken: normalized },
+        include: { department: { select: { name: true } }, items: { orderBy: { lineNo: "asc" } } },
+      })
+    : null;
+
+  // เลข asset ที่จ่ายแล้วต่อรายการ — batch-fetch ชื่อ
+  const assetIds = (raw?.items ?? []).map((i) => i.createdAssetId).filter((x): x is number => x != null);
+  const assets = assetIds.length
+    ? await prisma.asset.findMany({ where: { id: { in: assetIds } }, select: { id: true, assetId: true } })
+    : [];
+  const assetById = new Map(assets.map((a) => [a.id, a.assetId]));
+  const req = raw
+    ? {
+        ...raw,
+        items: raw.items.map((i) => ({
+          lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity,
+          status: i.status, createdAssetLabel: i.createdAssetId ? assetById.get(i.createdAssetId) ?? null : null,
+        })),
+      }
     : null;
 
   return (
