@@ -34,6 +34,36 @@ export default async function LifecycleReportPage() {
                 <Link href="/budget/planning" className="text-xs text-primary hover:underline">ไปวางแผนงบ →</Link>
               </div>
               <Card className="rounded-[22px] p-5"><ForecastChart data={report.forecastByYear} /></Card>
+              {report.forecastByYear.length > 0 && (
+                <Card className="rounded-[22px] p-5">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                          <th className="py-2 pr-3 font-medium">ปีงบ</th>
+                          <th className="py-2 pr-3 text-right font-medium">จำนวนเครื่อง</th>
+                          <th className="py-2 text-right font-medium">งบประมาณ (บาท)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {report.forecastByYear.map((f) => (
+                          <tr key={f.fiscalYearBE} className="border-b border-border/50">
+                            <td className="py-2 pr-3 tabular-nums text-foreground">{f.fiscalYearBE}</td>
+                            <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{f.count.toLocaleString()}</td>
+                            <td className="py-2 text-right tabular-nums text-foreground">{baht(f.estimatedCost)}</td>
+                          </tr>
+                        ))}
+                        <tr className="font-semibold">
+                          <td className="py-2 pr-3">รวม</td>
+                          <td className="py-2 pr-3 text-right tabular-nums">{report.forecastByYear.reduce((s, f) => s + f.count, 0).toLocaleString()}</td>
+                          <td className="py-2 text-right tabular-nums">{baht(report.forecastByYear.reduce((s, f) => s + f.estimatedCost, 0))}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="mt-2 text-2xs text-muted-foreground">ปีงบปัจจุบันรวมเครื่องที่เกินอายุใช้งานแล้วด้วย · งบประมาณ = ประมาณการจากราคาซื้อเดิม</p>
+                </Card>
+              )}
             </section>
 
             <section className="space-y-3">

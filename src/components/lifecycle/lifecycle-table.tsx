@@ -42,7 +42,7 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
             {rows.map((r) => (
               <tr key={r.assetId} className="border-b border-border/50">
                 <td className="py-2 pr-3 font-medium text-foreground">{r.label}</td>
-                <td className="py-2 pr-3 tabular-nums text-muted-foreground">{age(r.ageYears)}/{r.usefulLifeYears}</td>
+                <td className="py-2 pr-3 tabular-nums text-muted-foreground">{r.ageYears == null ? "-" : `${age(r.ageYears)}/${r.usefulLifeYears}`}</td>
                 <td className="py-2 pr-3 text-right tabular-nums text-foreground">{num(r.bookValue)}</td>
                 <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{num(r.repairCostTotal)}</td>
                 <td className="py-2 pr-3 text-right tabular-nums text-foreground">{num(r.tco)}</td>

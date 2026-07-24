@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { parseUsefulLifeConfig, usefulLifeYears } from "./config";
 import { assetAgeYears, straightLineBookValue, tco, replacementFiscalYearBE } from "./calc";
+import { currentFiscalYearBE } from "@/lib/utils";
 
 export const USEFUL_LIFE_KEY = "lifecycle_useful_life";
 
@@ -24,6 +25,7 @@ export type LifecycleReport = {
 export async function getLifecycleReport(): Promise<LifecycleReport> {
   try {
     const asOf = new Date();
+    const currentBE = currentFiscalYearBE(asOf);
     const settings = await getAppSettings([USEFUL_LIFE_KEY]);
     const config = parseUsefulLifeConfig(settings[USEFUL_LIFE_KEY]);
 
@@ -72,10 +74,11 @@ export async function getLifecycleReport(): Promise<LifecycleReport> {
     const forecastMap = new Map<number, { count: number; estimatedCost: number }>();
     for (const r of rows) {
       if (r.replacementFiscalYearBE == null) continue;
-      const cur = forecastMap.get(r.replacementFiscalYearBE) ?? { count: 0, estimatedCost: 0 };
+      const bucketYear = Math.max(r.replacementFiscalYearBE, currentBE); // เกินอายุแล้ว → รวมเข้าปีงบปัจจุบัน
+      const cur = forecastMap.get(bucketYear) ?? { count: 0, estimatedCost: 0 };
       cur.count += 1;
       cur.estimatedCost += r.purchasePrice;
-      forecastMap.set(r.replacementFiscalYearBE, cur);
+      forecastMap.set(bucketYear, cur);
     }
     const forecastByYear = [...forecastMap.entries()]
       .map(([fiscalYearBE, v]) => ({ fiscalYearBE, ...v }))
