@@ -17,6 +17,7 @@ import {
 import { ShieldAlert, Wrench, AlertTriangle, TrendingUp } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { getAssetRepairAggregates } from "@/lib/queries/asset-repair-cost";
 
 export const dynamic = "force-dynamic";
 
@@ -139,6 +140,17 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
         lastRepairDate: t.createdAt,
       });
     }
+  }
+
+  // Fold maintenance-visit costs into each asset's cumulative repair cost.
+  const aggMap = await getAssetRepairAggregates([...byAsset.keys()]);
+  for (const [assetId, agg] of byAsset) {
+    const extra = aggMap.get(assetId);
+    if (!extra) continue;
+    const ticketOnlyCost = agg.totalRepairCost;
+    agg.totalRepairCost = extra.totalCost;             // tickets + visits
+    agg.repairCount += extra.correctiveCount;          // corrective visits add to frequency
+    totalRepairCost += extra.totalCost - ticketOnlyCost; // keep KPI total in sync
   }
 
   // ── Compute risk scores ──

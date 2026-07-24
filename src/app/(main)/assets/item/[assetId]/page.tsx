@@ -23,6 +23,7 @@ import { RepairActions } from "@/components/repairs/repair-actions";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
 import { getSignedUrl, getSignedUrls } from "@/lib/media";
+import { getAssetRepairAggregate } from "@/lib/queries/asset-repair-cost";
 import { formatDate, formatCurrency, currentFiscalYearBE } from "@/lib/utils";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
 
@@ -146,7 +147,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   const spec = asset.computerSpecs;
 
   // ── ภาพรวมด่วน: อายุการใช้งาน / เหลือประกัน / ค่าเสื่อม (สำหรับเติมการ์ดข้อมูล) ──
-  const repairCostTotal = asset.repairTickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
+  const repairAgg = await getAssetRepairAggregate(asset.id);
+  const repairCostTotal = repairAgg.totalCost; // repair tickets + maintenance visits
   const tco = Number(asset.purchasePrice ?? 0) + repairCostTotal;
   const dep = asset.purchasePrice != null && asset.dateAdded
     ? calcNBV(Number(asset.purchasePrice), asset.dateAdded, getUsefulLife(asset.category.code, asset.itemType))
