@@ -4,7 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Field } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
 import { StockItemPicker, type PickItem, type PickValue } from "@/components/procurement/stock-item-picker";
 import { OldAssetPicker, type OldAssetHit } from "@/components/procurement/old-asset-picker";
 
@@ -29,7 +29,9 @@ export const blankItemRow = (): ProcItemDraft => ({
 
 type Cat = { id: number; label: string };
 
-export function ItemRowsEditor({ value, onChange, stockItems, categories = [], showCategory = false, showOldAsset = true, maxRows = 20 }: {
+const PICKER_INPUT = "h-10 w-full rounded-lg border border-border bg-card/60 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15";
+
+export function ItemRowsEditor({ value, onChange, stockItems, categories = [], showCategory = false, showOldAsset = true, showOnHand = false, maxRows = 20 }: {
   value: ProcItemDraft[];
   onChange: (v: ProcItemDraft[]) => void;
   stockItems: PickItem[];
@@ -37,6 +39,8 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
   showCategory?: boolean;
   /** แสดงตัวค้นหาอุปกรณ์เดิม (ปิดในหน้า public เพื่อไม่ให้ค้น asset ได้) */
   showOldAsset?: boolean;
+  /** แสดงยอดคงเหลือจริงในรายการคลัง (เฉพาะฝั่ง IT — public โชว์แค่ "หมด") */
+  showOnHand?: boolean;
   maxRows?: number;
 }) {
   const patch = (i: number, p: Partial<ProcItemDraft>) => onChange(value.map((r, idx) => (idx === i ? { ...r, ...p } : r)));
@@ -44,42 +48,50 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
   const add = () => onChange([...value, blankItemRow()]);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {value.map((row, i) => (
-        <div key={row.key} className="space-y-2 rounded-xl border border-border p-2.5">
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
-              <Field label={i === 0 ? "อุปกรณ์ที่ต้องการ" : ""}>
-                <StockItemPicker items={stockItems} value={row.pick} onChange={(v) => patch(i, { pick: v })} showOnHand />
-              </Field>
-            </div>
-            <Field label={i === 0 ? "จำนวน" : ""}>
-              <Input value={row.quantity} onChange={(e) => patch(i, { quantity: e.target.value })} inputMode="numeric" className="w-20" />
-            </Field>
-            <Field label={i === 0 ? "ประเภท" : ""}>
-              <Select value={row.requestKind} onChange={(e) => patch(i, { requestKind: e.target.value as ProcItemDraft["requestKind"] })} className="w-36">
+        <div key={row.key} className="space-y-2 rounded-xl border border-border bg-muted/10 p-3">
+          <div className="flex items-center justify-between">
+            <span className="text-2xs font-medium text-muted-foreground">รายการที่ {i + 1}</span>
+            <Button type="button" variant="ghost" size="icon" aria-label={`ลบรายการที่ ${i + 1}`} className="h-7 w-7"
+              disabled={value.length === 1} onClick={() => remove(i)}><Trash2 className="h-3.5 w-3.5" /></Button>
+          </div>
+
+          {/* อุปกรณ์ — เต็มความกว้าง */}
+          <StockItemPicker items={stockItems} value={row.pick} onChange={(v) => patch(i, { pick: v })}
+            showOnHand={showOnHand} inputClassName={PICKER_INPUT} />
+
+          {/* จำนวน / ประเภท / หมวด */}
+          <div className={cn("grid gap-2", showCategory ? "grid-cols-[5rem_1fr_1fr]" : "grid-cols-[5rem_1fr]")}>
+            <label className="space-y-0.5">
+              <span className="block text-2xs text-muted-foreground">จำนวน</span>
+              <Input value={row.quantity} onChange={(e) => patch(i, { quantity: e.target.value })} inputMode="numeric" className="h-9" />
+            </label>
+            <label className="space-y-0.5">
+              <span className="block text-2xs text-muted-foreground">ประเภท</span>
+              <Select value={row.requestKind} onChange={(e) => patch(i, { requestKind: e.target.value as ProcItemDraft["requestKind"] })} className="h-9">
                 <option value="new">เบิกใหม่</option>
                 <option value="replace_broken">ทดแทนของเสีย</option>
                 <option value="replace_lost">ทดแทนของหาย</option>
               </Select>
-            </Field>
+            </label>
             {showCategory && (
-              <Field label={i === 0 ? "หมวด" : ""}>
-                <Select value={row.categoryId} onChange={(e) => patch(i, { categoryId: e.target.value })} className="w-28">
-                  <option value="">— หมวด —</option>
+              <label className="space-y-0.5">
+                <span className="block text-2xs text-muted-foreground">หมวดอุปกรณ์</span>
+                <Select value={row.categoryId} onChange={(e) => patch(i, { categoryId: e.target.value })} className="h-9">
+                  <option value="">— ไม่ระบุ —</option>
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
                 </Select>
-              </Field>
+              </label>
             )}
-            <Button type="button" variant="ghost" size="icon" aria-label={`ลบรายการที่ ${i + 1}`}
-              disabled={value.length === 1} onClick={() => remove(i)}><Trash2 className="h-4 w-4" /></Button>
           </div>
 
           {showOldAsset && row.requestKind !== "new" && (
-            <Field label="อุปกรณ์เดิมที่จะถูกแทน (เว้นว่างได้ — IT เลือกตอนจ่ายได้)">
+            <label className="space-y-0.5">
+              <span className="block text-2xs text-muted-foreground">อุปกรณ์เดิมที่จะถูกแทน (เว้นว่างได้ — IT เลือกตอนจ่ายได้)</span>
               <OldAssetPicker value={row.oldAsset} onChange={(v) => patch(i, { oldAsset: v })}
                 dispositionLabel={row.requestKind === "replace_lost" ? "สูญหาย" : "ชำรุด"} />
-            </Field>
+            </label>
           )}
         </div>
       ))}

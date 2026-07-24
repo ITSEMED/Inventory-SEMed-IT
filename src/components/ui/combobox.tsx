@@ -138,7 +138,8 @@ export function Combobox({
       {open && (
         <div
           className={cn(
-            "surface absolute left-0 z-[120] w-full overflow-hidden rounded-xl border border-border/80 p-0 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.55)]",
+            // ทึบ (bg-popover) ไม่ใช้ .surface ที่โปร่ง 70% — กันเมนูใสเห็นทะลุฟอร์มด้านหลัง
+            "absolute left-0 z-[120] w-full overflow-hidden rounded-xl border border-border bg-popover p-0 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.55)]",
             openUp ? "bottom-full mb-1" : "top-full mt-1"
           )}
         >

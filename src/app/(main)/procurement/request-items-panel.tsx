@@ -28,16 +28,16 @@ export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock,
       {items.map((it) => {
         const actionable = it.status !== "issued" && it.status !== "cancelled" && !requestClosed;
         return (
-          <div key={it.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2">
-            <span className="text-2xs text-muted-foreground">#{it.lineNo}</span>
-            <span className="text-xs font-medium text-foreground">{it.itemDescription}</span>
-            <span className="text-2xs text-muted-foreground">× {it.quantity}</span>
-            <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", ITEM_CLASS[it.status])}>{PROC_ITEM_TH[it.status]}</span>
+          <div key={it.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border px-3 py-2">
+            <span className="shrink-0 text-2xs text-muted-foreground">#{it.lineNo}</span>
+            <span className="min-w-0 break-words text-xs font-medium text-foreground">{it.itemDescription}</span>
+            <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">× {it.quantity}</span>
+            <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium", ITEM_CLASS[it.status])}>{PROC_ITEM_TH[it.status]}</span>
             {it.createdAssetLabel && (
-              <a href={`/assets/item/${it.createdAssetLabel}`} className="font-mono text-2xs text-primary hover:underline">{it.createdAssetLabel}</a>
+              <a href={`/assets/item/${it.createdAssetLabel}`} className="shrink-0 font-mono text-2xs text-primary hover:underline">{it.createdAssetLabel}</a>
             )}
             {actionable && (
-              <div className="ml-auto flex items-center gap-1.5">
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
                 <Button size="sm" onClick={() => onIssue(it)}>จ่าย</Button>
                 <Button size="sm" variant="ghost" onClick={() => onAwaitStock(it)}>รอของเข้า</Button>
                 <Button size="sm" variant="ghost" onClick={() => onCancelItem(it)}>ตัดออก</Button>

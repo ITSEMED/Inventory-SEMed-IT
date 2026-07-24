@@ -295,7 +295,7 @@ export function ProcurementInbox({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-foreground">{first?.itemDescription ?? "—"} <span className="text-muted-foreground">× {first?.quantity ?? 0}</span></span>
                     {r.items.length > 1 && <span className="text-2xs text-muted-foreground">+{r.items.length - 1}</span>}
-                    {prog.total > 1 && <span className="text-2xs text-emerald-600 dark:text-emerald-400">จ่ายแล้ว {prog.done}/{prog.total}</span>}
+                    {prog.total > 1 && <span className="text-2xs tabular-nums text-emerald-600 dark:text-emerald-400">จ่ายแล้ว {prog.done}/{prog.total}</span>}
                   </div>
                   {["ordered", "received"].includes(r.status) && (r.poNumber || r.vendorName) && (
                     <div className="text-2xs text-muted-foreground">PO: {r.poNumber ?? "-"}{r.vendorName ? ` · ${r.vendorName}` : ""}</div>
@@ -336,7 +336,7 @@ export function ProcurementInbox({
               </Field>
             </div>
             <ItemRowsEditor value={cItems} onChange={setCItems} stockItems={stockPick}
-              categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory maxRows={20} />
+              categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory showOnHand maxRows={20} />
             <div className="grid grid-cols-2 gap-3">
               <Field label="ความเร่งด่วน">
                 <Select value={cPriority} onChange={(e) => setCPriority(e.target.value as RequestPriority)}>
@@ -464,7 +464,7 @@ export function ProcurementInbox({
       {issuing && (
         <IssueItemDialog item={issuing}
           stock={issuing.stockItemId != null ? (() => { const s = stockById.get(issuing.stockItemId!); return s ? { canConvertToAsset: s.canConvertToAsset, onHand: s.onHand ?? 0 } : null; })() : null}
-          departments={departments} sites={sites} categories={categories.map((c) => ({ code: c.code, nameTh: c.nameTh }))} vendorNames={vendorNames}
+          departments={departments} sites={sites} vendorNames={vendorNames}
           onClose={() => setIssuing(null)}
           onDone={() => { setIssuing(null); router.refresh(); }} />
       )}
