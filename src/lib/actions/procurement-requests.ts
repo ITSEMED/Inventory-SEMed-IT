@@ -5,9 +5,10 @@ import { Prisma, type RequestPriority } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
-import { issueStockToInternal, receiveStock, createStockItem } from "./stock";
+import { issueStockToInternal, issueStockToCustomer, issueStock, receiveStock, createStockItem } from "./stock";
+import { createAsset, issueAsset } from "./assets";
 import { parseDateInput } from "@/lib/utils";
-import { nextLineNo, rollupRequestStatus, validateItems, type ItemStatus } from "@/lib/procurement";
+import { nextLineNo, rollupRequestStatus, validateItems, type ItemStatus, type IssueMode } from "@/lib/procurement";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -222,41 +223,43 @@ export async function markOrdered(id: number, input: {
   }
 }
 
-// ── รับเข้าคลัง: ผูกกับ stock item เดิม หรือสร้างรายการคลังใหม่ (reuse stock.ts) ──
-export async function receiveToStock(id: number, input: {
-  stockItemId?: number | null;      // ผูกกับรายการคลังที่มีอยู่
-  newItemName?: string | null;      // หรือสร้างรายการคลังใหม่
+// ── รับเข้าคลังตามรายการ — แต่ละรายการผูกคลังคนละตัว จึงต้องทำระดับรายการ ──────────
+export async function receiveItemToStock(itemId: number, input: {
+  stockItemId?: number | null;
+  newItemName?: string | null;
   categoryId?: number | null;
   documentNo?: string | null;
   note?: string | null;
 }): Promise<ActionResult & { stockItemId?: number }> {
   try {
     const op = await requireCap("procurement:write");
-    const req = await prisma.procurementRequest.findUnique({ where: { id } });
-    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
-    if (req.status !== "ordered") return { success: false, error: "รับเข้าได้เฉพาะคำร้องที่สั่งซื้อแล้ว" };
+    const item = await prisma.procurementRequestItem.findUnique({
+      where: { id: itemId },
+      include: { request: { select: { id: true, requestNo: true, status: true, poNumber: true } } },
+    });
+    if (!item) return { success: false, error: "ไม่พบรายการ" };
+    if (item.status === "issued" || item.status === "cancelled") return { success: false, error: "รายการนี้ปิดแล้ว" };
 
-    let stockItemId = input.stockItemId ?? null;
+    let stockItemId = input.stockItemId ?? item.stockItemId ?? null;
     if (stockItemId) {
-      const r = await receiveStock({ stockItemId, quantity: req.quantity, documentNo: input.documentNo ?? req.poNumber, note: input.note ?? null });
+      const r = await receiveStock({ stockItemId, quantity: item.quantity, documentNo: input.documentNo ?? item.request.poNumber, note: input.note ?? null });
       if (!r.ok) return { success: false, error: r.error };
     } else {
-      const name = input.newItemName?.trim() || req.itemDescription;
       const r = await createStockItem({
-        name,
-        categoryId: input.categoryId ?? req.categoryId ?? null,
-        initialQty: req.quantity,
+        name: input.newItemName?.trim() || item.itemDescription,
+        categoryId: input.categoryId ?? item.categoryId ?? null,
+        initialQty: item.quantity,
         canConvertToAsset: true,
       });
       if (!r.ok || !r.id) return { success: false, error: r.error ?? "สร้างรายการคลังไม่สำเร็จ" };
       stockItemId = r.id;
     }
 
-    await prisma.procurementRequest.update({
-      where: { id },
-      data: { status: "received", createdStockItemId: stockItemId },
+    await prisma.procurementRequestItem.update({
+      where: { id: itemId },
+      data: { createdStockItemId: stockItemId, status: "pending" },
     });
-    await auditReq(id, "update", `รับเข้าคลัง ${req.quantity} หน่วย (stock #${stockItemId})`, op.email);
+    await auditReq(item.request.id, "update", `รับเข้าคลังรายการ #${item.lineNo} ${item.quantity} หน่วย (stock #${stockItemId})`, op.email);
     revalidate();
     return { success: true, stockItemId: stockItemId ?? undefined };
   } catch (e) {
@@ -264,80 +267,165 @@ export async function receiveToStock(id: number, input: {
   }
 }
 
-// ── เบิกจ่าย: reuse issueStockToInternal → สร้าง asset (+SN/ชุด) + ตัดของเก่า (เสีย/หาย) ──
-export async function issueFromRequest(id: number, input: {
-  employeeId: number;
-  stockItemId?: number | null;                                // รายการคลังที่เลือกจ่าย (เลือกตอนจ่าย)
-  receiveQty?: number | null;                                 // ถ้าของหมด รับเข้าก่อน N หน่วยแล้วค่อยจ่าย
+// ── เบิกจ่ายรายการ — 4 ทางตามปลายทางของของชิ้นนั้น ───────────────────────────────
+export type IssueItemInput = {
+  mode: IssueMode;
+  // ร่วมทุกโหมดที่ตัดคลัง
+  stockItemId?: number | null;
+  receiveQty?: number | null;                 // ของหมด → รับเข้าก่อน N หน่วยแล้วค่อยจ่าย
+  note?: string | null;
+  // internal
+  employeeId?: number | null;
   departmentId?: number | null;
   siteId?: number | null;
-  note?: string | null;
-  approverName?: string | null;                               // ผู้อนุมัติจ่าย (IT)
-  serialNo?: string | null;                                   // SN ชิ้นเดียว
-  vendorName?: string | null;                                 // ร้านที่ซื้อ (ระดับใบเบิก)
-  warrantyEnd?: string | null;                                // วันหมดประกัน (ระดับใบเบิก)
-  pieces?: { label?: string | null; serialNo?: string | null; warrantyAdvice?: string | null }[]; // ชุด (SN/เลขประกันแยกชิ้น)
-  oldAssetId?: number | null;                                 // IT เลือกจริง (อาจต่างจาก req.oldAssetId)
-  oldDisposition?: "retired" | "lost" | "none";               // ชะตากรรมของเก่า
-}): Promise<ActionResult & { createdAssetId?: string }> {
+  approverName?: string | null;
+  serialNo?: string | null;
+  vendorName?: string | null;
+  warrantyEnd?: string | null;
+  pieces?: { label?: string | null; serialNo?: string | null; warrantyAdvice?: string | null }[];
+  oldAssetId?: number | null;
+  oldDisposition?: "retired" | "lost" | "none";
+  // customer
+  recipientOrg?: string | null;
+  dataCategory?: string | null;
+  // direct_asset
+  asset?: {
+    categoryCode: string;
+    assetId: string;
+    brand?: string | null;
+    series?: string | null;
+    serialNo?: string | null;
+    deviceName?: string | null;
+    warrantyEnd?: string | null;
+    purchasePrice?: number | null;
+    vendorName?: string | null;
+  };
+};
+
+/**
+ * จ่าย 1 รายการในคำขอ — 4 ทางตามปลายทางของของชิ้นนั้น
+ * ทางที่ตัดคลัง (internal/customer/consumable) ใช้ action ของโมดูลคลังเดิมทั้งหมด
+ * ทาง direct_asset ไม่แตะคลังเลย (ของที่ซื้อตรงจากจัดซื้อ)
+ */
+export async function issueRequestItem(itemId: number, input: IssueItemInput): Promise<ActionResult & { createdAssetId?: string }> {
   try {
     const op = await requireCap("procurement:write");
-    if (!input.employeeId) return { success: false, error: "ต้องระบุผู้เบิก" };
-    const req = await prisma.procurementRequest.findUnique({ where: { id } });
-    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
-    if (["issued", "rejected", "cancelled"].includes(req.status)) return { success: false, error: "คำขอนี้ปิดแล้ว" };
+    const item = await prisma.procurementRequestItem.findUnique({
+      where: { id: itemId },
+      include: { request: { select: { id: true, requestNo: true, poNumber: true, departmentId: true, status: true } } },
+    });
+    if (!item) return { success: false, error: "ไม่พบรายการ" };
+    if (item.status === "issued") return { success: false, error: "รายการนี้จ่ายไปแล้ว" };
+    if (item.status === "cancelled") return { success: false, error: "รายการนี้ถูกตัดออกแล้ว" };
+    const req = item.request;
 
-    // เลือกรายการคลังที่จะจ่าย: ที่ IT เลือกตอนจ่าย > ที่พนักงานเลือกตอนขอ > ที่รับเข้าไว้
-    const stockItemId = input.stockItemId ?? req.stockItemId ?? req.createdStockItemId ?? null;
-    if (!stockItemId) return { success: false, error: "ต้องเลือกรายการคลังที่จะจ่าย" };
+    let createdAssetIdStr: string | undefined;
+    let createdAssetNumericId: number | null = null;
+    let usedStockItemId: number | null = null;
 
-    // ของหมด → รับเข้าก่อนตามจำนวนที่ระบุ
-    if (input.receiveQty && input.receiveQty > 0) {
-      const rr = await receiveStock({ stockItemId, quantity: input.receiveQty, note: `รับเข้าก่อนจ่ายตามคำขอ ${req.requestNo}` });
-      if (!rr.ok) return { success: false, error: rr.error ?? "รับเข้าไม่สำเร็จ" };
+    if (input.mode === "direct_asset") {
+      const a = input.asset;
+      if (!a?.assetId?.trim() || !a.categoryCode) return { success: false, error: "ต้องระบุหมวดและเลขครุภัณฑ์" };
+      const r = await createAsset({
+        assetId: a.assetId.trim(),
+        categoryCode: a.categoryCode,
+        data: {
+          deviceName: a.deviceName ?? null, brand: a.brand ?? null, series: a.series ?? null,
+          serialNo: a.serialNo ?? null, departmentId: input.departmentId ?? req.departmentId ?? null,
+          dateAdded: new Date().toISOString().slice(0, 10),
+          warrantyEnd: a.warrantyEnd ?? null, purchasePrice: a.purchasePrice ?? null,
+          vendorName: a.vendorName ?? null,
+          status: input.employeeId ? "active" : "spare",
+          remark: `จัดซื้อตามคำขอ ${req.requestNo}`,
+        },
+        revalidatePaths: ["/procurement"],
+      });
+      if (!r.ok || !r.id || !r.assetId) return { success: false, error: r.error ?? "สร้างอุปกรณ์ไม่สำเร็จ" };
+      createdAssetIdStr = r.assetId;
+      createdAssetNumericId = r.id;
+      // มีผู้รับ → ผูกอุปกรณ์กับพนักงานทันที (บันทึก movement ให้ครบ)
+      if (input.employeeId) {
+        const ir = await issueAsset({
+          assetId: r.id, toEmployeeId: input.employeeId,
+          toDepartmentId: input.departmentId ?? req.departmentId ?? null,
+          documentNo: req.poNumber, note: `เบิกตามคำขอ ${req.requestNo}`,
+        });
+        if (!ir.ok) return { success: false, error: ir.error ?? "ผูกผู้ใช้งานไม่สำเร็จ" };
+      }
+    } else {
+      const stockItemId = input.stockItemId ?? item.stockItemId ?? item.createdStockItemId ?? null;
+      if (!stockItemId) return { success: false, error: "ต้องเลือกรายการคลังที่จะจ่าย" };
+      usedStockItemId = stockItemId;
+
+      if (input.receiveQty && input.receiveQty > 0) {
+        const rr = await receiveStock({ stockItemId, quantity: input.receiveQty, note: `รับเข้าก่อนจ่ายตามคำขอ ${req.requestNo}` });
+        if (!rr.ok) return { success: false, error: rr.error ?? "รับเข้าไม่สำเร็จ" };
+      }
+
+      if (input.mode === "internal") {
+        if (!input.employeeId) return { success: false, error: "ต้องระบุผู้เบิก" };
+        const oldAssetId = input.oldAssetId ?? item.oldAssetId ?? null;
+        const disposition = input.oldDisposition ?? "retired";
+        const useOld = oldAssetId != null && disposition !== "none";
+        const r = await issueStockToInternal({
+          stockItemId, employeeId: input.employeeId,
+          departmentId: input.departmentId ?? req.departmentId ?? null,
+          siteId: input.siteId ?? null,
+          approverName: input.approverName ?? null,
+          documentNo: req.poNumber,
+          note: input.note ?? `เบิกตามคำขอ ${req.requestNo} รายการ #${item.lineNo}`,
+          serialNo: input.serialNo ?? null,
+          vendorName: input.vendorName ?? null,
+          warrantyEnd: input.warrantyEnd ?? null,
+          pieces: input.pieces && input.pieces.length > 0 ? input.pieces : undefined,
+          returnedOldAssetId: useOld ? oldAssetId : null,
+          returnedOldNote: useOld ? `แทนที่ตามคำร้อง ${req.requestNo}` : null,
+          returnedOldDisposition: disposition === "lost" ? "lost" : "retired",
+        });
+        if (!r.ok || !r.createdAssetId) return { success: false, error: r.error ?? "เบิกจ่ายไม่สำเร็จ" };
+        createdAssetIdStr = r.createdAssetId;
+        const asset = await prisma.asset.findUnique({ where: { assetId: r.createdAssetId }, select: { id: true } });
+        createdAssetNumericId = asset?.id ?? null;
+      } else if (input.mode === "customer") {
+        if (!input.recipientOrg?.trim()) return { success: false, error: "ต้องระบุชื่อบริษัท/ลูกค้าที่รับ" };
+        const r = await issueStockToCustomer({
+          stockItemId, quantity: item.quantity,
+          recipientOrg: input.recipientOrg.trim(),
+          dataCategory: input.dataCategory ?? null,
+          employeeId: input.employeeId ?? null,
+          departmentId: input.departmentId ?? req.departmentId ?? null,
+          approverName: input.approverName ?? null,
+          documentNo: req.poNumber,
+          note: input.note ?? `ส่งมอบตามคำขอ ${req.requestNo} รายการ #${item.lineNo}`,
+        });
+        if (!r.ok) return { success: false, error: r.error ?? "ส่งมอบไม่สำเร็จ" };
+      } else {
+        const r = await issueStock({
+          stockItemId, quantity: item.quantity,
+          employeeId: input.employeeId ?? null,
+          departmentId: input.departmentId ?? req.departmentId ?? null,
+          documentNo: req.poNumber,
+          note: input.note ?? `เบิกตามคำขอ ${req.requestNo} รายการ #${item.lineNo}`,
+        });
+        if (!r.ok) return { success: false, error: r.error ?? "เบิกไม่สำเร็จ" };
+      }
     }
 
-    // IT เลือก asset เก่า + ชะตากรรม (default: ถ้า disposition = none → ไม่แตะของเก่า)
-    const oldAssetId = input.oldAssetId ?? req.oldAssetId ?? null;
-    const disposition = input.oldDisposition ?? "retired";
-    const useOld = oldAssetId && disposition !== "none";
-
-    const r = await issueStockToInternal({
-      stockItemId,
-      employeeId: input.employeeId,
-      departmentId: input.departmentId ?? req.departmentId ?? null,
-      siteId: input.siteId ?? null,
-      approverName: input.approverName ?? null,
-      documentNo: req.poNumber,
-      note: input.note ?? `เบิกตามคำขอ ${req.requestNo}`,
-      serialNo: input.serialNo ?? null,
-      vendorName: input.vendorName ?? null,
-      warrantyEnd: input.warrantyEnd ?? null,
-      pieces: input.pieces && input.pieces.length > 0 ? input.pieces : undefined,
-      returnedOldAssetId: useOld ? oldAssetId : null,
-      returnedOldNote: useOld ? `แทนที่ตามคำร้อง ${req.requestNo}` : null,
-      returnedOldDisposition: disposition === "lost" ? "lost" : "retired",
-    });
-    if (!r.ok || !r.createdAssetId) return { success: false, error: r.error ?? "เบิกจ่ายไม่สำเร็จ" };
-
-    // issueStockToInternal คืน asset_id (string) → หา numeric id เก็บลง createdAssetId
-    const asset = await prisma.asset.findUnique({ where: { assetId: r.createdAssetId }, select: { id: true } });
-    await prisma.procurementRequest.update({
-      where: { id },
+    await prisma.procurementRequestItem.update({
+      where: { id: itemId },
       data: {
         status: "issued",
-        createdStockItemId: stockItemId,
-        createdAssetId: asset?.id ?? null,
-        oldAssetId: useOld ? oldAssetId : req.oldAssetId,
-        closedAt: new Date(),
-        // ใช้ field นี้เก็บชื่อผู้อนุมัติจ่าย (ไม่ใช่อีเมล) ตอนจ่ายจริง — flow ขั้นอนุมัติแยกที่ควรเป็นเจ้าของ field นี้ยังไม่ถูกใช้ใน UI ปัจจุบัน
-        approvedByEmail: input.approverName ?? undefined,
+        issueMode: input.mode,
+        createdStockItemId: usedStockItemId,
+        createdAssetId: createdAssetNumericId,
+        issuedAt: new Date(),
+        issuedByEmail: op.email ?? null,
       },
     });
-    const oldWord = useOld ? (disposition === "lost" ? " · ตั้งของเก่าเป็นสูญหาย" : " · ตั้งของเก่าเป็นชำรุด") : "";
-    await auditReq(id, "update", `เบิกจ่าย → สร้างอุปกรณ์ ${r.createdAssetId}${oldWord}`, op.email);
+    await auditReq(req.id, "update", `จ่ายรายการ #${item.lineNo} (${item.itemDescription} ×${item.quantity}) · ${input.mode}${createdAssetIdStr ? ` → ${createdAssetIdStr}` : ""}`, op.email);
+    await applyRollup(req.id);
     revalidate();
-    return { success: true, createdAssetId: r.createdAssetId };
+    return { success: true, createdAssetId: createdAssetIdStr };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }
