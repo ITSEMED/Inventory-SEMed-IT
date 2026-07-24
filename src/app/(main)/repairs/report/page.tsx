@@ -19,47 +19,91 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
     orderBy: [{ sentDate: "desc" }, { createdAt: "desc" }],
   });
 
-  const totalCost = tickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
-  const claims = tickets.filter((t) => t.type === "claim").length;
+  const visits = await prisma.maintenanceVisit.findMany({
+    where: {
+      deletedAt: null,
+      status: { not: "cancelled" },
+      OR: [
+        { visitDate: { gte: range.from, lte: range.to } },
+        { createdAt: { gte: range.from, lte: range.to } },
+      ],
+    },
+    include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
+    orderBy: { visitDate: "desc" },
+  });
+
+  type UnifiedRow = {
+    no: string; asset: string; typeLabel: string; detail: string;
+    vendor: string; startDate: Date | null; endDate: Date | null;
+    cost: number | null; statusLabel: string; category: string;
+  };
+  const ticketRows: UnifiedRow[] = tickets.map((t) => ({
+    no: t.ticketNo,
+    asset: `${t.asset.assetId} ${t.asset.deviceName ?? t.asset.brand ?? ""}`.trim(),
+    typeLabel: t.type === "claim" ? "เคลม" : "ส่งซ่อม",
+    detail: t.symptom ?? "-",
+    vendor: t.vendorName ?? "-",
+    startDate: t.sentDate ?? null,
+    endDate: t.returnedDate ?? null,
+    cost: t.cost != null ? Number(t.cost) : null,
+    statusLabel: STATUS_TH[t.status] ?? t.status,
+    category: t.asset.category.nameTh,
+  }));
+  const visitRows: UnifiedRow[] = visits.map((v) => ({
+    no: v.visitNo,
+    asset: `${v.asset.assetId} ${v.asset.deviceName ?? v.asset.brand ?? ""}`.trim(),
+    typeLabel: v.kind === "corrective" ? "on-site ซ่อมเสีย" : "on-site บำรุงรักษา",
+    detail: v.workSummary ?? "-",
+    vendor: v.vendorName ?? v.technicianName ?? "-",
+    startDate: v.visitDate,
+    endDate: v.status === "completed" ? v.visitDate : null,
+    cost: v.totalCost != null ? Number(v.totalCost) : null,
+    statusLabel: v.status === "completed" ? "เสร็จสิ้น" : "กำลังดำเนินการ",
+    category: v.asset.category.nameTh,
+  }));
+  const rows = [...ticketRows, ...visitRows];
+
+  const totalCost = rows.reduce((s, r) => s + (r.cost ?? 0), 0);
+  const claims = rows.filter((r) => r.typeLabel === "เคลม").length;
   const returned = tickets.filter((t) => t.status === "returned").length;
   const catMap = new Map<string, { n: number; cost: number }>();
-  for (const t of tickets) {
-    const k = t.asset.category.nameTh;
+  for (const r of rows) {
+    const k = r.category;
     const c = catMap.get(k) ?? { n: 0, cost: 0 };
-    c.n++; c.cost += t.cost ? Number(t.cost) : 0;
+    c.n++; c.cost += r.cost ?? 0;
     catMap.set(k, c);
   }
   const byCat = Array.from(catMap.entries()).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n);
 
   const summary = [
-    { label: "งานทั้งหมด", value: `${tickets.length}` },
-    { label: "ซ่อม", value: `${tickets.length - claims}` },
+    { label: "งานทั้งหมด", value: `${rows.length}` },
+    { label: "ซ่อม", value: `${rows.length - claims}` },
     { label: "เคลมประกัน", value: `${claims}` },
     { label: "รับคืนแล้ว", value: `${returned}` },
     { label: "ค่าซ่อมรวม", value: formatCurrency(totalCost) },
   ];
 
   const pdfSpec = {
-    title: "รายงานงานซ่อม / เคลม",
+    title: "รายงานงานซ่อม / บำรุงรักษา",
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     kpis: summary.map((s) => ({ label: s.label, value: s.value })),
     barGroups: byCat.length ? [{ heading: "จำนวนงานแยกตามประเภท", items: byCat.slice(0, 10).map((c) => ({ name: c.name, count: c.n })) }] : undefined,
     table: {
-      heading: `รายการงานซ่อม (${tickets.length})`,
-      columns: ["เลขที่", "อุปกรณ์", "ประเภทงาน", "อาการ", "ร้าน", "ส่งซ่อม", "รับคืน", "ค่าซ่อม", "สถานะ"],
+      heading: `รายการงานซ่อม (${rows.length})`,
+      columns: ["เลขที่", "อุปกรณ์", "ประเภท", "รายละเอียด", "ร้าน/ช่าง", "เริ่ม", "เสร็จ", "ค่าใช้จ่าย", "สถานะ"],
       colFlex: [1.1, 1.5, 0.9, 1.7, 1.1, 1, 1, 1, 0.9],
-      rows: tickets.map((t) => [
-        t.ticketNo,
-        `${t.asset.assetId} ${t.asset.deviceName ?? t.asset.brand ?? ""}`.trim(),
-        t.type === "claim" ? "เคลม" : "ซ่อม",
-        t.symptom ?? "-",
-        t.vendorName ?? "-",
-        t.sentDate ? formatDate(t.sentDate) : "-",
-        t.returnedDate ? formatDate(t.returnedDate) : "-",
-        t.cost != null ? formatCurrency(Number(t.cost)) : "-",
-        STATUS_TH[t.status] ?? t.status,
+      rows: rows.map((r) => [
+        r.no,
+        r.asset,
+        r.typeLabel,
+        r.detail,
+        r.vendor,
+        r.startDate ? formatDate(r.startDate) : "-",
+        r.endDate ? formatDate(r.endDate) : "-",
+        r.cost != null ? formatCurrency(r.cost) : "-",
+        r.statusLabel,
       ]),
     },
   };
@@ -76,7 +120,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
         <div className="mb-4 border-b border-border pb-3">
           <div className="flex items-start justify-between">
             <div>
-              <h1 className="font-manrope text-lg font-bold">รายงานงานซ่อม / เคลม</h1>
+              <h1 className="font-manrope text-lg font-bold">รายงานงานซ่อม / บำรุงรักษา</h1>
               <p className="text-sm text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
             </div>
             <div className="text-right text-xs text-muted-foreground">
@@ -119,28 +163,28 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
         )}
 
         {/* รายการ */}
-        <h2 className="mb-2 text-sm font-semibold">รายการงานซ่อม ({tickets.length})</h2>
+        <h2 className="mb-2 text-sm font-semibold">รายการงานซ่อม ({rows.length})</h2>
         <table className="w-full text-xs">
           <thead><tr className="border-b border-border text-left text-muted-foreground">
-            <th className="py-1.5">เลขที่</th><th className="py-1.5">อุปกรณ์</th><th className="py-1.5">ประเภทงาน</th>
-            <th className="py-1.5">อาการ</th><th className="py-1.5">ร้าน</th><th className="py-1.5">ส่งซ่อม</th>
-            <th className="py-1.5">รับคืน</th><th className="py-1.5 text-right">ค่าซ่อม</th><th className="py-1.5">สถานะ</th>
+            <th className="py-1.5">เลขที่</th><th className="py-1.5">อุปกรณ์</th><th className="py-1.5">ประเภท</th>
+            <th className="py-1.5">รายละเอียด</th><th className="py-1.5">ร้าน/ช่าง</th><th className="py-1.5">เริ่ม</th>
+            <th className="py-1.5">เสร็จ</th><th className="py-1.5 text-right">ค่าใช้จ่าย</th><th className="py-1.5">สถานะ</th>
           </tr></thead>
           <tbody>
-            {tickets.map((t) => (
-              <tr key={t.id} className="border-b border-border/60 align-top">
-                <td className="py-1.5 font-mono text-primary">{t.ticketNo}</td>
-                <td className="py-1.5">{t.asset.assetId}<br /><span className="text-muted-foreground">{t.asset.deviceName ?? t.asset.brand ?? ""}</span></td>
-                <td className="py-1.5">{t.type === "claim" ? "เคลม" : "ซ่อม"}</td>
-                <td className="py-1.5 max-w-[160px]">{t.symptom ?? "-"}</td>
-                <td className="py-1.5">{t.vendorName ?? "-"}</td>
-                <td className="py-1.5">{t.sentDate ? formatDate(t.sentDate) : "-"}</td>
-                <td className="py-1.5">{t.returnedDate ? formatDate(t.returnedDate) : "-"}</td>
-                <td className="py-1.5 text-right tabular-nums">{t.cost != null ? formatCurrency(Number(t.cost)) : "-"}</td>
-                <td className="py-1.5">{STATUS_TH[t.status] ?? t.status}</td>
+            {rows.map((r, i) => (
+              <tr key={`${r.no}-${i}`} className="border-b border-border/60 align-top">
+                <td className="py-1.5 font-mono text-primary">{r.no}</td>
+                <td className="py-1.5">{r.asset}</td>
+                <td className="py-1.5">{r.typeLabel}</td>
+                <td className="py-1.5 max-w-[160px]">{r.detail}</td>
+                <td className="py-1.5">{r.vendor}</td>
+                <td className="py-1.5">{r.startDate ? formatDate(r.startDate) : "-"}</td>
+                <td className="py-1.5">{r.endDate ? formatDate(r.endDate) : "-"}</td>
+                <td className="py-1.5 text-right tabular-nums">{r.cost != null ? formatCurrency(r.cost) : "-"}</td>
+                <td className="py-1.5">{r.statusLabel}</td>
               </tr>
             ))}
-            {tickets.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-muted-foreground">ไม่มีงานซ่อมในช่วงนี้</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-muted-foreground">ไม่มีงานซ่อมในช่วงนี้</td></tr>}
           </tbody>
         </table>
       </div>
