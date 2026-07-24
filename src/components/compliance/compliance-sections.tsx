@@ -62,6 +62,9 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
                 </table>
               </div>
             )}
+            {report.inspection.notInspected.length > 0 && report.inspection.notInspectedTotal > report.inspection.notInspected.length && (
+              <p className="mt-2 text-2xs text-muted-foreground">แสดง {report.inspection.notInspected.length.toLocaleString()} รายการแรก จากทั้งหมด {report.inspection.notInspectedTotal.toLocaleString()} — Export CSV ก็ได้เท่าที่แสดง</p>
+            )}
           </Card>
         </div>
       </section>
@@ -100,6 +103,9 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
                 </tbody>
               </table>
             </div>
+          )}
+          {report.sensitiveTruncated && (
+            <p className="mt-2 text-2xs text-muted-foreground">แสดง 2000 รายการล่าสุด — อาจมีมากกว่านี้ กรองช่วงปีงบให้แคบลงเพื่อดูครบ</p>
           )}
         </Card>
       </section>

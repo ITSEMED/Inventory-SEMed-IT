@@ -17,6 +17,7 @@ export type ComplianceReport = {
   fyBE: number;
   inspection: InspectionCoverage;
   sensitive: SensitiveAccessRow[];
+  sensitiveTruncated: boolean;
   change: ChangeAccountability;
   ok: boolean; error?: string;
 };
@@ -41,8 +42,8 @@ export async function getComplianceReport(fyBE: number): Promise<ComplianceRepor
       // การเปิดดู (view) ในช่วงปีงบ — กรอง sensitive marker ใน JS
       prisma.auditLog.findMany({
         where: { action: "view", createdAt: { gte: start, lt: endExclusive } },
-        select: { createdAt: true, byEmail: true, entityRef: true, summary: true },
-        orderBy: { createdAt: "desc" }, take: 1000,
+        select: { createdAt: true, byEmail: true, entityRef: true, summary: true, entity: true, entityId: true },
+        orderBy: { createdAt: "desc" }, take: 2000,
       }),
       // นับการเปลี่ยนแปลงแยก action (ไม่รวม view)
       prisma.auditLog.groupBy({
@@ -70,9 +71,22 @@ export async function getComplianceReport(fyBE: number): Promise<ComplianceRepor
       notInspectedTotal,
     };
 
-    const sensitive: SensitiveAccessRow[] = viewRows
-      .filter((r) => isSensitiveViewSummary(r.summary))
-      .map((r) => ({ ts: r.createdAt.toISOString(), byEmail: r.byEmail, entityRef: r.entityRef, field: sensitiveFieldLabel(r.summary) }));
+    const sensitiveRaw = viewRows.filter((r) => isSensitiveViewSummary(r.summary));
+    // resolve device label for asset-entity rows (secrets.ts logs entityId, not entityRef)
+    const assetIds = [
+      ...new Set(sensitiveRaw.filter((r) => r.entity === "asset" && r.entityId != null).map((r) => r.entityId as number)),
+    ];
+    const assetRows = assetIds.length
+      ? await prisma.asset.findMany({ where: { id: { in: assetIds } }, select: { id: true, assetId: true, deviceName: true, brand: true } })
+      : [];
+    const assetLabel = new Map(assetRows.map((a) => [a.id, `${a.assetId} · ${a.deviceName ?? a.brand ?? "-"}`]));
+    const sensitive: SensitiveAccessRow[] = sensitiveRaw.map((r) => ({
+      ts: r.createdAt.toISOString(),
+      byEmail: r.byEmail,
+      entityRef: (r.entity === "asset" && r.entityId != null ? assetLabel.get(r.entityId) : undefined) ?? r.entityRef ?? null,
+      field: sensitiveFieldLabel(r.summary),
+    }));
+    const sensitiveTruncated = viewRows.length >= 2000;
 
     const change: ChangeAccountability = {
       byAction: changeByAction.map((c) => ({ action: c.action, count: c._count.action })),
@@ -82,12 +96,12 @@ export async function getComplianceReport(fyBE: number): Promise<ComplianceRepor
         .slice(0, 20),
     };
 
-    return { fyBE, inspection, sensitive, change, ok: true };
+    return { fyBE, inspection, sensitive, sensitiveTruncated, change, ok: true };
   } catch (e) {
     return {
       fyBE,
       inspection: { total: 0, inspected: 0, coveragePct: 0, notInspected: [], notInspectedTotal: 0 },
-      sensitive: [], change: { byAction: [], topUsers: [] }, ok: false, error: (e as Error).message,
+      sensitive: [], sensitiveTruncated: false, change: { byAction: [], topUsers: [] }, ok: false, error: (e as Error).message,
     };
   }
 }

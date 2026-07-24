@@ -13,7 +13,7 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const currentBE = currentFiscalYearBE(new Date());
   const parsed = Number(sp.fy);
-  const fyBE = Number.isFinite(parsed) && parsed >= currentBE - 10 && parsed <= currentBE ? parsed : currentBE;
+  const fyBE = Number.isFinite(parsed) && parsed >= currentBE - 5 && parsed <= currentBE ? parsed : currentBE;
   const years = Array.from({ length: 6 }, (_, i) => currentBE - i);
 
   const report = await getComplianceReport(fyBE);
