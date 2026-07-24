@@ -1,0 +1,174 @@
+"use client";
+
+import { Users, Building2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Field } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
+import { IssueAssetExtras, emptyIssueExtras, type IssueExtrasValue } from "@/components/procurement/issue-asset-extras";
+import { IT_APPROVERS } from "@/lib/procurement";
+
+type Dept = { id: number; name: string };
+type SiteOpt = { id: number; code: string; name: string };
+
+/** ค่าฟอร์มเบิก — controlled ทั้งก้อน ผู้เรียกเป็นคนถือ state และยิง action เอง */
+export type IssueFormValue = {
+  mode: "internal" | "customer";
+  qty: string;
+  emp: Emp | null;
+  deptId: string;
+  siteId: string;
+  documentNo: string;
+  approverName: string;
+  note: string;
+  recipientOrg: string;
+  dataCategory: string;
+  receiveQty: string;
+  extras: IssueExtrasValue;
+};
+
+export const EMPTY_ISSUE_FORM: IssueFormValue = {
+  mode: "internal", qty: "", emp: null, deptId: "", siteId: "", documentNo: "",
+  approverName: "", note: "", recipientOrg: "", dataCategory: "", receiveQty: "",
+  extras: emptyIssueExtras(),
+};
+
+export function validateIssueForm(v: IssueFormValue): string | null {
+  if (v.mode === "customer" && !v.recipientOrg.trim()) return "ต้องระบุชื่อบริษัท/ลูกค้าที่รับ";
+  if (v.mode === "internal" && !v.emp?.id) return "ต้องระบุผู้เบิก";
+  if (v.mode === "internal" && v.extras.mode !== "new" && !v.extras.oldAsset) return "โหมดทดแทนต้องเลือกอุปกรณ์เดิม";
+  return null;
+}
+
+interface Props {
+  value: IssueFormValue;
+  onChange: (v: IssueFormValue) => void;
+  departments: Dept[];
+  sites?: SiteOpt[];
+  vendorNames?: string[];
+  onHand: number;
+  unit: string;
+  /** ให้เลือกโหมด internal/customer ได้ (หน้าคลัง = true) */
+  allowModeToggle?: boolean;
+  /** แสดงช่องจำนวน (หน้าคลัง customer/consumable ต้องระบุ; procurement จ่ายเต็มจำนวนรายการ = ซ่อน) */
+  showQty?: boolean;
+  /** แสดงกล่อง "รับเข้าก่อนจ่าย" เมื่อของหมด */
+  showReceiveQty?: boolean;
+}
+
+export function IssueStockForm({ value, onChange, departments, sites = [], vendorNames = [], onHand, unit, allowModeToggle = true, showQty = true, showReceiveQty = false }: Props) {
+  const set = <K extends keyof IssueFormValue>(k: K, val: IssueFormValue[K]) => onChange({ ...value, [k]: val });
+
+  return (
+    <div className="grid gap-3">
+      {allowModeToggle && (
+        <div className="mb-1 flex gap-2 rounded-lg border border-border bg-muted/20 p-1">
+          <button type="button" onClick={() => set("mode", "internal")}
+            className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+              value.mode === "internal" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/40")}>
+            <Users className="h-3.5 w-3.5" /> ใช้ในองค์กร
+          </button>
+          <button type="button" onClick={() => set("mode", "customer")}
+            className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+              value.mode === "customer" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/40")}>
+            <Building2 className="h-3.5 w-3.5" /> ให้ลูกค้า
+          </button>
+        </div>
+      )}
+
+      {showReceiveQty && onHand <= 0 && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
+          <p className="font-medium text-amber-600 dark:text-amber-400">คงเหลือ {onHand} {unit} — ไม่พอจ่าย</p>
+          <label className="mt-2 flex items-center gap-2">
+            รับเข้าก่อน
+            <Input value={value.receiveQty} onChange={(e) => set("receiveQty", e.target.value)} inputMode="numeric" className="h-8 w-24" aria-label="จำนวนที่รับเข้าก่อนจ่าย" />
+            {unit}
+          </label>
+        </div>
+      )}
+
+      {value.mode === "customer" && (
+        <>
+          {showQty && (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={`จำนวน (${unit})`}>
+                <Input type="number" min={1} max={onHand} value={value.qty} onChange={(e) => set("qty", e.target.value)} />
+              </Field>
+              <Field label="เลขที่เอกสาร">
+                <Input value={value.documentNo} onChange={(e) => set("documentNo", e.target.value)} />
+              </Field>
+            </div>
+          )}
+          <Field label="บริษัท/ลูกค้าที่รับ *">
+            <Input value={value.recipientOrg} onChange={(e) => set("recipientOrg", e.target.value)} placeholder="เช่น บริษัท เอบีซี จำกัด" />
+          </Field>
+          <Field label="ประเภทข้อมูลที่ส่ง (PDPA)">
+            <Input value={value.dataCategory} onChange={(e) => set("dataCategory", e.target.value)} placeholder="เช่น ผลตรวจสุขภาพ, รูป X-ray" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="ผู้ดำเนินการส่งมอบ">
+              <EmployeeCombobox value={value.emp} onChange={(e) => set("emp", e)} allowCustom={false} />
+            </Field>
+            <Field label="แผนกผู้เบิก">
+              <Select value={value.deptId} onChange={(e) => set("deptId", e.target.value)}>
+                <option value="">— เลือกแผนก —</option>
+                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </Select>
+            </Field>
+          </div>
+          <Field label="ผู้อนุมัติ">
+            <Select value={value.approverName} onChange={(e) => set("approverName", e.target.value)}>
+              <option value="">— เลือกผู้อนุมัติ —</option>
+              {IT_APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
+            </Select>
+          </Field>
+          <Field label="หมายเหตุ">
+            <Textarea value={value.note} onChange={(e) => set("note", e.target.value)} />
+          </Field>
+        </>
+      )}
+
+      {value.mode === "internal" && (
+        <>
+          <p className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
+            ระบบจะสร้าง Asset ID อัตโนมัติ (ชุด = หลายชิ้นต่อการหักสต๊อก 1 หน่วย) ลงทะเบียนเป็นทรัพย์สิน IT
+          </p>
+          <Field label="ผู้เบิก *">
+            <EmployeeCombobox value={value.emp} onChange={(e) => set("emp", e)} allowCustom={false} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="แผนก">
+              <Select value={value.deptId} onChange={(e) => set("deptId", e.target.value)}>
+                <option value="">— เลือกแผนก —</option>
+                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="อาคาร/สาขา">
+              <Select value={value.siteId} onChange={(e) => set("siteId", e.target.value)}>
+                <option value="">— ไม่ระบุ —</option>
+                {sites.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
+              </Select>
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="เลขที่เอกสาร">
+              <Input value={value.documentNo} onChange={(e) => set("documentNo", e.target.value)} />
+            </Field>
+            <Field label="ผู้อนุมัติ">
+              <Select value={value.approverName} onChange={(e) => set("approverName", e.target.value)}>
+                <option value="">— เลือกผู้อนุมัติ —</option>
+                {IT_APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
+              </Select>
+            </Field>
+          </div>
+          <IssueAssetExtras value={value.extras} onChange={(e) => set("extras", e)} vendorNames={vendorNames} />
+          <Field label="หมายเหตุ">
+            <Textarea value={value.note} onChange={(e) => set("note", e.target.value)} />
+          </Field>
+        </>
+      )}
+    </div>
+  );
+}

@@ -142,7 +142,8 @@ function ProcCard({ row: r, busy, onOpen }: { row: ProcRow; busy: boolean; onOpe
       </div>
 
       <p className="line-clamp-2 text-xs text-foreground">
-        {r.itemDescription} <span className="text-muted-foreground">× {r.quantity}</span>
+        {r.items[0]?.itemDescription ?? "—"} <span className="text-muted-foreground">× {r.items[0]?.quantity ?? 0}</span>
+        {r.items.length > 1 && <span className="ml-1 text-2xs text-muted-foreground">+{r.items.length - 1}</span>}
       </p>
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-muted-foreground">

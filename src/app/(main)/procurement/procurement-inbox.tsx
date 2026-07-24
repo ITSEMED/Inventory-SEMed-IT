@@ -14,25 +14,32 @@ import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
-import { StockItemPicker, type PickItem, type PickValue } from "@/components/procurement/stock-item-picker";
-import { IssueAssetExtras, emptyIssueExtras, buildIssuePayload, type IssueExtrasValue, type IssueMode } from "@/components/procurement/issue-asset-extras";
-import { OldAssetPicker, type OldAssetHit } from "@/components/procurement/old-asset-picker";
+import { type PickItem } from "@/components/procurement/stock-item-picker";
 import { searchEmployees } from "@/lib/actions/lookups";
-import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, IT_APPROVERS, procColumnOf, type ProcColumnKey } from "@/lib/procurement";
+import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, procColumnOf, issuedProgress, type ProcColumnKey, type ItemStatus } from "@/lib/procurement";
 import { formatTrackToken } from "@/lib/track-token";
 import { ProcurementBoard } from "./procurement-board";
+import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "./item-rows-editor";
+import { RequestItemsPanel, type PanelItem } from "./request-items-panel";
+import { IssueItemDialog, type IssueItem } from "./issue-item-dialog";
 import {
-  createProcurementRequest, rejectRequest, setProcStatus,
-  issueFromRequest, cancelRequest, deleteRequest,
+  createProcurementRequest, rejectRequest, setProcStatus, cancelRequest, deleteRequest,
+  cancelRequestItem, markItemAwaitingStock,
 } from "@/lib/actions/procurement-requests";
 
 const VIEW_KEY = "procurement:view";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
-type StockOpt = { id: number; name: string; onHand: number; unit: string };
-type ItemKind = "new" | "replace_broken" | "replace_lost";
-const KIND_TH: Record<ItemKind, string> = { new: "เบิกใหม่", replace_broken: "ทดแทนของเสีย", replace_lost: "ทดแทนของหาย" };
+type Cat = { id: number; code: string; nameTh: string };
+type StockPick = PickItem & { canConvertToAsset: boolean };
+
+export type ProcItemRow = {
+  id: number; lineNo: number; itemDescription: string; quantity: number;
+  stockItemId: number | null; categoryId: number | null; categoryCode: string | null; categoryLabel: string | null;
+  status: ItemStatus; issueMode: string | null;
+  createdAssetLabel: string | null; oldAssetLabel: string | null;
+};
 
 export type ProcRow = {
   id: number;
@@ -44,22 +51,12 @@ export type ProcRow = {
   requesterEmployeeId: number | null;
   departmentId: number | null;
   departmentName: string | null;
-  itemDescription: string;
-  quantity: number;
-  categoryId: number | null;
-  categoryLabel: string | null;
-  stockItemId: number | null;
-  requestKind: string;
   neededByDate: string | null;
   reason: string | null;
   priority: RequestPriority;
   status: ProcurementStatus;
   poNumber: string | null;
   vendorName: string | null;
-  oldAssetId: number | null;
-  oldAssetLabel: string | null;
-  createdStockItemId: number | null;
-  createdAssetId: number | null;
   verifiedByEmail: string | null;
   verifyNote: string | null;
   approvedByEmail: string | null;
@@ -67,11 +64,7 @@ export type ProcRow = {
   resolutionNote: string | null;
   createdAt: string;
   closedAt: string | null;
-  issuedAssetTag: string | null;
-  issuedAssetSN: string | null;
-  issuedAssetWarranty: string | null;
-  issuedAssetWarrantyAdvice: string | null;
-  issuedAssetVendor: string | null;
+  items: ProcItemRow[];
 };
 
 const PRIORITY_TH: Record<RequestPriority, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
@@ -98,13 +91,13 @@ type DialogState =
   | { type: "ticket"; row: ProcRow };
 
 export function ProcurementInbox({
-  requests, departments, sites, stockItems, stockPick, vendorNames = [],
+  requests, departments, sites, categories, stockPick, vendorNames = [],
 }: {
   requests: ProcRow[];
   departments: Dept[];
   sites: SiteOpt[];
-  stockItems: StockOpt[];
-  stockPick: PickItem[];
+  categories: Cat[];
+  stockPick: StockPick[];
   vendorNames?: string[];
 }) {
   const router = useRouter();
@@ -112,14 +105,11 @@ export function ProcurementInbox({
   const [pending, startTransition] = useTransition();
   const [, startRow] = useTransition();
   const [view, setView] = useState<"board" | "list">("list");
-  // ค้างเฉพาะการ์ดที่กำลังอัปเดต (drag บนบอร์ด) — ไม่ freeze ทั้งบอร์ด
   const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
-  // การ์ดย้ายคอลัมน์ทันทีที่ลาก ไม่ต้องรอ server round-trip
   const [optimisticRows, applyPatch] = useOptimistic(requests, (state: ProcRow[], patch: { id: number; status: ProcurementStatus }) =>
     state.map((r) => (r.id === patch.id ? { ...r, ...patch } : r))
   );
 
-  // ค้นหา/กรองสถานะบน toolbar — ใช้ทั้ง list และ board
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ProcurementStatus | "all">("all");
   const statusCounts = useMemo(() => {
@@ -130,7 +120,7 @@ export function ProcurementInbox({
   const q = search.toLowerCase().trim();
   const rows = useMemo(() => optimisticRows.filter((r) => {
     if (statusFilter !== "all" && r.status !== statusFilter) return false;
-    if (q && ![r.requestNo, r.reporterName, r.departmentName, r.itemDescription].some((s) => (s ?? "").toLowerCase().includes(q))) return false;
+    if (q && ![r.requestNo, r.reporterName, r.departmentName, ...r.items.map((i) => i.itemDescription)].some((s) => (s ?? "").toLowerCase().includes(q))) return false;
     return true;
   }), [optimisticRows, statusFilter, q]);
 
@@ -140,61 +130,40 @@ export function ProcurementInbox({
   }, []);
   const switchView = (v: "board" | "list") => { setView(v); localStorage.setItem(VIEW_KEY, v); };
 
-  // --- ticket/issue form fields ---
-  const [note, setNote] = useState("");
-  const [emp, setEmp] = useState<Emp | null>(null);
-  const [siteId, setSiteId] = useState("");
   const [rejectReason, setRejectReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
-  // issue: เลือกรายการคลังที่จะจ่าย + จำนวนรับเข้าก่อน (ถ้าหมด) + ผู้อนุมัติ (IT)
-  const [issueStockId, setIssueStockId] = useState("");
-  const [receiveQty, setReceiveQty] = useState("");
-  const [approver, setApprover] = useState("");
   const [linkCopied, setLinkCopied] = useState(false);
-  // create form
+  // จ่ายรายการ (dialog ซ้อน)
+  const [issuing, setIssuing] = useState<IssueItem | null>(null);
+  // create form — หลายรายการ
   const [cEmp, setCEmp] = useState<Emp | null>(null);
   const [cDept, setCDept] = useState("");
-  const [cItem, setCItem] = useState<PickValue>({ stockItemId: null, itemDescription: "" });
-  const [cKind, setCKind] = useState<ItemKind>("new");
   const [cNeededBy, setCNeededBy] = useState("");
-  const [cQty, setCQty] = useState("1");
   const [cReason, setCReason] = useState("");
   const [cPriority, setCPriority] = useState<RequestPriority>("medium");
-  const [cOldAsset, setCOldAsset] = useState<OldAssetHit | null>(null); // อุปกรณ์เดิม (กรณีทดแทนของเสีย)
-  // issue form — ฟิลด์ร่วม (ร้าน + ประกัน + SN/เลขประกัน + โหมด 3 ทาง + ของเก่า)
-  const [extras, setExtras] = useState<IssueExtrasValue>(emptyIssueExtras());
+  const [cItems, setCItems] = useState<ProcItemDraft[]>([blankItemRow()]);
 
   function reset() {
-    setNote(""); setEmp(null); setSiteId(""); setRejectReason(""); setRejecting(false);
-    setIssueStockId(""); setReceiveQty(""); setApprover("");
-    setCEmp(null); setCDept(""); setCItem({ stockItemId: null, itemDescription: "" }); setCKind("new"); setCNeededBy(""); setCQty("1"); setCReason(""); setCPriority("medium"); setCOldAsset(null);
-    setExtras(emptyIssueExtras());
+    setRejectReason(""); setRejecting(false);
+    setCEmp(null); setCDept(""); setCNeededBy(""); setCReason(""); setCPriority("medium"); setCItems([blankItemRow()]);
   }
 
   function open(state: DialogState) {
-    reset();
-    // ticket: prefill โหมด (เฉพาะเสีย/ใหม่ — ตัด lost) + รายการคลังที่ผู้ขอเลือกไว้
-    if (state && state.type === "ticket") {
-      const mode: IssueMode = state.row.requestKind === "replace_broken" ? "broken" : "new";
-      setExtras(emptyIssueExtras(mode));
-      setIssueStockId(state.row.stockItemId ? String(state.row.stockItemId) : "");
-    }
+    if (!state || state.type !== "ticket") reset();
     setDialog(state);
   }
 
-  // legacy: คำขอที่ไม่มี requesterEmployeeId → ลอง resolve ชื่อผู้ขอเป็นพนักงานให้ IT (prefill ผู้เบิก)
+  // legacy prefill ผู้ขอ (คำขอเก่าไม่มี requesterEmployeeId) — ยังคงไว้เผื่อค้นหา
   useEffect(() => {
     if (dialog?.type !== "ticket" || dialog.row.requesterEmployeeId || !dialog.row.reporterName) return;
     let active = true;
     searchEmployees(dialog.row.reporterName).then((rs) => {
       if (!active) return;
-      const hit = rs.find((r) => r.fullName === dialog.row.reporterName) ?? (rs.length === 1 ? rs[0] : null);
-      if (hit) setEmp({ id: hit.id, fullName: hit.fullName, department: hit.department });
+      rs.find((r) => r.fullName === dialog.row.reporterName);
     });
     return () => { active = false; };
   }, [dialog]);
 
-  // ลิงก์ติดตามสำหรับส่งให้ผู้แจ้งทางไลน์เวลาทำรหัสหาย
   async function copyProcTrackLink(token: string) {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/track-request/${token}`);
@@ -203,33 +172,34 @@ export function ProcurementInbox({
     } catch { /* ignore */ }
   }
 
-  function run(fn: () => Promise<{ success: boolean; error?: string; createdAssetId?: string }>, msg: string) {
+  function run(fn: () => Promise<{ success: boolean; error?: string }>, msg: string) {
     startTransition(async () => {
       const res = await fn();
-      if (res.success) {
-        toast.success(res.createdAssetId ? `${msg} — Asset ID: ${res.createdAssetId}` : msg);
-        setDialog(null); reset();
-      } else {
-        toast.error(res.error ?? "เกิดข้อผิดพลาด");
-      }
+      if (res.success) { toast.success(msg); setDialog(null); reset(); }
+      else toast.error(res.error ?? "เกิดข้อผิดพลาด");
     });
   }
 
-  const issueStockSel = stockItems.find((s) => String(s.id) === issueStockId);
-  const issueOutOfStock = !!issueStockSel && issueStockSel.onHand <= 0;
+  // สั่งงานระดับรายการ (ตัดออก / รอของเข้า) — refresh แล้วอัปเดตใบในมือ
+  function runItem(fn: () => Promise<{ success: boolean; error?: string }>, msg: string) {
+    startTransition(async () => {
+      const res = await fn();
+      if (res.success) { toast.success(msg); router.refresh(); }
+      else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+    });
+  }
+
   const trow = dialog?.type === "ticket" ? dialog.row : null;
   const trowClosed = trow ? PROC_CLOSED.includes(trow.status) : false;
 
-  // ลากการ์ดบนบอร์ดหย่อนลงคอลัมน์ → เปลี่ยนสถานะ optimistic ทันที
   const onDropCard = (id: number, col: ProcColumnKey) => {
     const row = rows.find((r) => r.id === id);
     if (!row) return;
-    if (procColumnOf(row.status) === col) return; // คอลัมน์เดิม → ไม่ทำอะไร
-    if (PROC_CLOSED.includes(row.status)) return; // ปิดงานแล้ว ย้ายต่อไม่ได้
+    if (procColumnOf(row.status) === col) return;
+    if (PROC_CLOSED.includes(row.status)) return;
     if (col === "issued") {
-      // จ่ายอุปกรณ์ต้องกรอกฟอร์ม (เลือกของ/ผู้อนุมัติ) เปิดใบรายละเอียดแทนการเปลี่ยนสถานะตรงๆ
       open({ type: "ticket", row });
-      toast.info("เปิดใบเพื่อกรอกการจ่าย");
+      toast.info("เปิดใบเพื่อจ่ายรายการ");
       return;
     }
     setBusyIds((s) => new Set(s).add(id));
@@ -244,6 +214,9 @@ export function ProcurementInbox({
       }
     });
   };
+
+  const stockById = useMemo(() => new Map(stockPick.map((s) => [s.id, s])), [stockPick]);
+  const panelItems: PanelItem[] = trow ? trow.items.map((i) => ({ id: i.id, lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity, status: i.status, createdAssetLabel: i.createdAssetLabel })) : [];
 
   return (
     <div className="space-y-4">
@@ -302,7 +275,10 @@ export function ProcurementInbox({
             {rows.length === 0 && (
               <tr><td colSpan={6} className="px-3 py-10 text-center text-muted-foreground">ยังไม่มีคำขอ</td></tr>
             )}
-            {rows.map((r) => (
+            {rows.map((r) => {
+              const prog = issuedProgress(r.items);
+              const first = r.items[0];
+              return (
               <tr key={r.id} onClick={() => open({ type: "ticket", row: r })}
                 className="cursor-pointer border-b border-border align-top transition-colors last:border-0 hover:bg-foreground/[0.03]">
                 <td className="px-3 py-3">
@@ -316,14 +292,14 @@ export function ProcurementInbox({
                   {r.reporterPhone && <div className="text-2xs text-muted-foreground">{r.reporterPhone}</div>}
                 </td>
                 <td className="px-3 py-3">
-                  <div className="text-foreground">{r.itemDescription} <span className="text-muted-foreground">× {r.quantity}</span></div>
-                  {r.requestKind !== "new" && <span className="text-2xs text-amber-600 dark:text-amber-400">{KIND_TH[r.requestKind as ItemKind] ?? r.requestKind}</span>}
-                  {r.categoryLabel && <div className="text-2xs text-muted-foreground">{r.categoryLabel}</div>}
-                  {r.reason && <div className="text-2xs text-muted-foreground truncate max-w-[220px]">เหตุผล: {r.reason}</div>}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-foreground">{first?.itemDescription ?? "—"} <span className="text-muted-foreground">× {first?.quantity ?? 0}</span></span>
+                    {r.items.length > 1 && <span className="text-2xs text-muted-foreground">+{r.items.length - 1}</span>}
+                    {prog.total > 1 && <span className="text-2xs text-emerald-600 dark:text-emerald-400">จ่ายแล้ว {prog.done}/{prog.total}</span>}
+                  </div>
                   {["ordered", "received"].includes(r.status) && (r.poNumber || r.vendorName) && (
                     <div className="text-2xs text-muted-foreground">PO: {r.poNumber ?? "-"}{r.vendorName ? ` · ${r.vendorName}` : ""}</div>
                   )}
-                  {r.issuedAssetTag && <div className="text-2xs text-emerald-600 dark:text-emerald-400">→ จ่าย: <span className="font-mono">{r.issuedAssetTag}</span></div>}
                 </td>
                 <td className="px-3 py-3 text-xs text-muted-foreground">
                   <div>{fmtDate(r.createdAt)}</div>
@@ -334,20 +310,20 @@ export function ProcurementInbox({
                 </td>
                 <td className="px-2 py-3 text-muted-foreground"><ChevronRight className="h-4 w-4" /></td>
               </tr>
-            ))}
+            );})}
           </tbody>
         </table>
       </div>
       )}
 
-      {/* ── สร้างคำร้อง (IT คีย์เอง) ── */}
+      {/* ── สร้างคำร้อง (IT คีย์เอง) — หลายรายการ ── */}
       <Dialog open={dialog?.type === "create"} onOpenChange={(o) => !o && setDialog(null)}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>สร้างคำขอเบิกอุปกรณ์</DialogTitle>
-            <DialogDescription>IT คีย์คำขอแทนพนักงานที่เดินมาแจ้ง/ส่งของเสียมา</DialogDescription>
+            <DialogDescription>IT คีย์คำขอแทนพนักงาน — ขอหลายอย่างในใบเดียวได้</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
+          <div className="grid max-h-[70vh] gap-3 overflow-y-auto pr-1">
             <div className="grid grid-cols-2 gap-3">
               <Field label="ชื่อผู้ขอ *">
                 <EmployeeCombobox value={cEmp} onChange={(e) => { setCEmp(e); if (e?.department) { const d = departments.find((x) => x.name === e.department); if (d) setCDept(String(d.id)); } }} allowCustom={false} />
@@ -359,24 +335,9 @@ export function ProcurementInbox({
                 </Select>
               </Field>
             </div>
-            <Field label="อุปกรณ์ที่ต้องการ *">
-              <StockItemPicker items={stockPick} value={cItem} onChange={setCItem} showOnHand
-                inputClassName="h-10 rounded-lg border border-border bg-transparent py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20" />
-            </Field>
-            <Field label="ประเภทการขอ">
-              <Select value={cKind} onChange={(e) => { setCKind(e.target.value as ItemKind); setCOldAsset(null); }}>
-                <option value="new">เบิกใหม่ (ไม่เคยมี)</option>
-                <option value="replace_broken">ทดแทนของเสีย</option>
-                <option value="replace_lost">ทดแทนของหาย</option>
-              </Select>
-            </Field>
-            {cKind === "replace_broken" && (
-              <Field label="อุปกรณ์เดิมที่เสีย (ค้น/สแกน)">
-                <OldAssetPicker value={cOldAsset} onChange={setCOldAsset} queryPrefill={cEmp?.fullName ?? ""} dispositionLabel="ชำรุด" />
-              </Field>
-            )}
-            <div className="grid grid-cols-3 gap-3">
-              <Field label="จำนวน"><Input type="number" min={1} value={cQty} onChange={(e) => setCQty(e.target.value)} /></Field>
+            <ItemRowsEditor value={cItems} onChange={setCItems} stockItems={stockPick}
+              categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory maxRows={20} />
+            <div className="grid grid-cols-2 gap-3">
               <Field label="ความเร่งด่วน">
                 <Select value={cPriority} onChange={(e) => setCPriority(e.target.value as RequestPriority)}>
                   <option value="low">ไม่เร่ง</option>
@@ -390,16 +351,21 @@ export function ProcurementInbox({
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDialog(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending} disabled={!cEmp?.fullName?.trim() || !cDept || !(cItem.stockItemId != null || cItem.custom)}
+            <Button variant="primary" loading={pending} disabled={!cEmp?.fullName?.trim() || !cDept}
               onClick={() => run(() => createProcurementRequest({
                 reporterName: cEmp!.fullName,
                 requesterEmployeeId: cEmp!.id,
                 departmentId: cDept ? Number(cDept) : null,
-                itemDescription: cItem.itemDescription, stockItemId: cItem.stockItemId,
-                requestKind: cKind, neededByDate: cNeededBy || null,
-                quantity: Number(cQty) || 1,
-                oldAssetId: cKind === "replace_broken" ? (cOldAsset?.id ?? null) : null,
+                neededByDate: cNeededBy || null,
                 reason: cReason || null, priority: cPriority,
+                items: cItems.map((it) => ({
+                  itemDescription: it.pick.itemDescription,
+                  stockItemId: it.pick.stockItemId,
+                  quantity: Number(it.quantity) || 1,
+                  categoryId: it.categoryId ? Number(it.categoryId) : null,
+                  requestKind: it.requestKind,
+                  oldAssetId: it.requestKind !== "new" ? (it.oldAsset?.id ?? null) : null,
+                })),
               }), "สร้างคำขอเรียบร้อย")}>
               บันทึกคำขอ
             </Button>
@@ -407,7 +373,7 @@ export function ProcurementInbox({
         </DialogContent>
       </Dialog>
 
-      {/* ── ใบคำขอ (ticket) — รายละเอียด + สถานะ + จ่าย + ตีกลับ ── */}
+      {/* ── ใบคำขอ (ticket) — รายละเอียด + สถานะ + รายการ ── */}
       <Dialog open={dialog?.type === "ticket"} onOpenChange={(o) => !o && setDialog(null)}>
         <DialogContent className="sm:max-w-2xl">
           {trow && (
@@ -418,16 +384,14 @@ export function ProcurementInbox({
                   <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", STATUS_CLASS[trow.status])}>{PROC_STATUS_TH[trow.status]}</span>
                   <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[trow.priority])}>{PRIORITY_TH[trow.priority]}</span>
                 </DialogTitle>
-                <DialogDescription>{trow.itemDescription} × {trow.quantity} · ผู้ขอ: {trow.reporterName}</DialogDescription>
+                <DialogDescription>ผู้ขอ: {trow.reporterName} · {trow.items.length} รายการ</DialogDescription>
               </DialogHeader>
 
               <div className="grid max-h-[68vh] gap-4 overflow-y-auto pr-1">
-                {/* รายละเอียดคำขอ */}
                 <div>
                   <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">ข้อมูลคำขอ</p>
                   <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border bg-muted/20 p-3 text-xs md:grid-cols-3">
                     <Detail label="ผู้ขอ / แผนก" value={`${trow.reporterName}${trow.departmentName ? ` · ${trow.departmentName}` : ""}`} />
-                    <Detail label="ประเภทการขอ" value={KIND_TH[trow.requestKind as ItemKind] ?? trow.requestKind} />
                     <Detail label="ต้องการภายใน" value={fmtDate(trow.neededByDate)} />
                     <Detail label="ยื่นเมื่อ" value={fmtDate(trow.createdAt)} />
                     <Detail label="ที่มา" value={trow.source === "public" ? "ฟอร์มออนไลน์ (พนักงาน)" : "IT คีย์เอง"} />
@@ -446,98 +410,29 @@ export function ProcurementInbox({
                       <Detail label="รหัสติดตาม" value="—" mono />
                     )}
                     {trow.reason && <Detail label="เหตุผล/รายละเอียด" value={trow.reason} span />}
-                    {trow.oldAssetLabel && <Detail label="อุปกรณ์เดิมที่ทดแทน" value={trow.oldAssetLabel} amber />}
                   </div>
                 </div>
 
-                {trowClosed ? (
-                  trow.issuedAssetTag ? (
-                    <div>
-                      <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">ผลการจ่าย</p>
-                      <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] p-3 text-xs md:grid-cols-3">
-                        <Detail label="Asset ที่จ่าย" value={trow.issuedAssetTag} mono />
-                        <Detail label="SN" value={trow.issuedAssetSN ?? "—"} mono />
-                        <Detail label="ร้านที่ซื้อ" value={trow.issuedAssetVendor ?? "—"} />
-                        <Detail label="วันหมดประกัน" value={fmtDate(trow.issuedAssetWarranty)} />
-                        {trow.issuedAssetWarrantyAdvice && <Detail label="เลขประกัน" value={trow.issuedAssetWarrantyAdvice} />}
-                        <Detail label="ผู้อนุมัติ" value={trow.approvedByEmail ?? "—"} />
-                        <Detail label="วันที่จ่าย" value={fmtDate(trow.closedAt)} />
-                      </div>
-                    </div>
-                  ) : trow.resolutionNote ? (
-                    <div className="rounded-lg border border-destructive/25 bg-destructive/[0.06] p-3 text-xs text-destructive">ปิดเรื่อง: {trow.resolutionNote}</div>
-                  ) : null
-                ) : (
-                  <>
-                    <Field label="อัปเดตสถานะ (ระหว่างดำเนินการ)">
-                      <Select value={["requested", "verified", "ordered"].includes(trow.status) ? trow.status : "requested"}
-                        onChange={(e) => run(() => setProcStatus(trow.id, e.target.value as "requested" | "verified" | "ordered"), "อัปเดตสถานะแล้ว")}>
-                        {PROC_INTERIM.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-                      </Select>
-                    </Field>
-
-                    {/* จ่ายอุปกรณ์ + สร้าง Asset */}
-                    <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/[0.04] p-3">
-                      <p className="text-xs font-semibold text-primary">จ่ายอุปกรณ์ + สร้าง Asset</p>
-                      <Field label="รายการคลังที่จะจ่าย *">
-                        <Select value={issueStockId} onChange={(e) => setIssueStockId(e.target.value)}>
-                          <option value="">— เลือกรายการคลัง —</option>
-                          {stockItems.map((s) => <option key={s.id} value={s.id}>{s.name} (คงเหลือ {s.onHand} {s.unit})</option>)}
-                        </Select>
-                        {issueOutOfStock && (
-                          <div className="mt-2 space-y-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[0.08] px-3 py-2">
-                            <p className="text-2xs text-amber-700 dark:text-amber-300">ของหมด — ระบุจำนวนที่รับเข้าก่อนจ่าย</p>
-                            <Input type="number" min={1} value={receiveQty} onChange={(e) => setReceiveQty(e.target.value)} placeholder="จำนวนรับเข้า" />
-                          </div>
-                        )}
-                      </Field>
-                      <div className="grid grid-cols-2 gap-3">
-                        {trow.requesterEmployeeId ? (
-                          <Field label="ผู้เบิก (= ผู้ขอ)">
-                            <div className="flex h-9 items-center truncate rounded-xl border border-border bg-muted/30 px-3 text-sm text-foreground" title={trow.reporterName}>{trow.reporterName}</div>
-                          </Field>
-                        ) : (
-                          <Field label="ผู้เบิก (= ผู้ขอ) *"><EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} /></Field>
-                        )}
-                        <Field label="อาคาร/สาขา">
-                          <Select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-                            <option value="">— ไม่ระบุ —</option>
-                            {sites.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
-                          </Select>
-                        </Field>
-                      </div>
-                      <Field label="ผู้อนุมัติจ่าย (IT) *">
-                        <Select value={approver} onChange={(e) => setApprover(e.target.value)}>
-                          <option value="">— เลือกผู้อนุมัติ (เจ้าหน้าที่ IT) —</option>
-                          {IT_APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
-                        </Select>
-                      </Field>
-                      <IssueAssetExtras value={extras} onChange={setExtras} vendorNames={vendorNames} allowLost={false} />
-                      <Field label="หมายเหตุ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-                      <Button variant="primary" className="w-full" loading={pending}
-                        disabled={!issueStockId || !approver || (!trow.requesterEmployeeId && !emp?.id) || (extras.mode !== "new" && !extras.oldAsset) || (issueOutOfStock && !(Number(receiveQty) > 0))}
-                        onClick={() => run(() => {
-                          const empId = trow.requesterEmployeeId ?? emp?.id ?? null;
-                          if (!empId) return Promise.resolve({ success: false, error: "ต้องระบุผู้เบิก (ผู้ขอ)" });
-                          const p = buildIssuePayload(extras);
-                          return issueFromRequest(trow.id, {
-                            employeeId: empId,
-                            stockItemId: Number(issueStockId),
-                            receiveQty: issueOutOfStock && Number(receiveQty) > 0 ? Number(receiveQty) : null,
-                            departmentId: trow.departmentId,
-                            siteId: siteId ? Number(siteId) : null,
-                            approverName: approver || null,
-                            note: note || null,
-                            vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
-                            oldAssetId: p.oldAssetId,
-                            oldDisposition: p.oldDisposition,
-                          });
-                        }, "จ่ายอุปกรณ์ + สร้าง Asset เรียบร้อย")}>
-                        ยืนยันจ่าย + สร้าง Asset
-                      </Button>
-                    </div>
-                  </>
+                {!trowClosed && (
+                  <Field label="อัปเดตสถานะ (ระหว่างดำเนินการ)">
+                    <Select value={["requested", "verified", "ordered"].includes(trow.status) ? trow.status : "requested"}
+                      onChange={(e) => run(() => setProcStatus(trow.id, e.target.value as "requested" | "verified" | "ordered"), "อัปเดตสถานะแล้ว")}>
+                      {PROC_INTERIM.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                    </Select>
+                  </Field>
                 )}
+
+                {/* รายการในใบ + จ่าย/รอ/ตัดรายชิ้น */}
+                <div>
+                  <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">รายการ ({trow.items.length})</p>
+                  <RequestItemsPanel items={panelItems} requestClosed={trowClosed}
+                    onIssue={(it) => {
+                      const full = trow.items.find((x) => x.id === it.id);
+                      if (full) setIssuing({ id: full.id, lineNo: full.lineNo, itemDescription: full.itemDescription, quantity: full.quantity, stockItemId: full.stockItemId, categoryId: full.categoryId, categoryCode: full.categoryCode });
+                    }}
+                    onAwaitStock={(it) => runItem(() => markItemAwaitingStock(it.id), "ตั้งเป็นรอของเข้าแล้ว")}
+                    onCancelItem={(it) => runItem(() => cancelRequestItem(it.id), "ตัดรายการออกแล้ว")} />
+                </div>
               </div>
 
               <DialogFooter className="flex-wrap gap-2">
@@ -564,6 +459,15 @@ export function ProcurementInbox({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* ── จ่ายรายการ (dialog ซ้อน) ── */}
+      {issuing && (
+        <IssueItemDialog item={issuing}
+          stock={issuing.stockItemId != null ? (() => { const s = stockById.get(issuing.stockItemId!); return s ? { canConvertToAsset: s.canConvertToAsset, onHand: s.onHand ?? 0 } : null; })() : null}
+          departments={departments} sites={sites} categories={categories.map((c) => ({ code: c.code, nameTh: c.nameTh }))} vendorNames={vendorNames}
+          onClose={() => setIssuing(null)}
+          onDone={() => { setIssuing(null); router.refresh(); }} />
+      )}
     </div>
   );
 }

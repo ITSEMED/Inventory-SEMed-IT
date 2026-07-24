@@ -1,5 +1,5 @@
 import { Clock, PackageCheck, XCircle, Ban } from "lucide-react";
-import { PROC_STATUS_TH, PROC_STEPS } from "@/lib/procurement";
+import { PROC_STATUS_TH, PROC_STEPS, PROC_ITEM_TH, type ItemStatus } from "@/lib/procurement";
 import type { ProcurementStatus } from "@prisma/client";
 import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
 import { RefreshButton } from "@/components/ui/refresh-button";
@@ -9,10 +9,11 @@ const STEP_INDEX: Record<ProcurementStatus, number> = {
   requested: 0, verified: 1, approved: 2, ordered: 2, received: 2, issued: 3, rejected: 0, cancelled: 0,
 };
 
+export type ProcReqItem = { lineNo: number; itemDescription: string; quantity: number; status: ItemStatus; createdAssetLabel: string | null };
+
 type ProcReq = {
   requestNo: string;
-  itemDescription: string;
-  quantity: number;
+  items: ProcReqItem[];
   status: ProcurementStatus;
   reporterName: string;
   department: { name: string } | null;
@@ -49,7 +50,18 @@ export function ProcurementStatusView({ req }: { req: ProcReq }) {
 
       <div className="grid gap-2 rounded-xl border border-border bg-muted/20 p-4 text-sm">
         <Row label="ผู้ขอ" value={`${req.reporterName}${req.department ? ` · ${req.department.name}` : ""}`} />
-        <Row label="อุปกรณ์" value={`${req.itemDescription} × ${req.quantity}`} />
+        <div className="flex items-start justify-between gap-3">
+          <span className="shrink-0 text-xs text-muted-foreground">อุปกรณ์</span>
+          <div className="min-w-0 flex-1 space-y-1 text-right">
+            {req.items.map((i) => (
+              <div key={i.lineNo} className="flex items-center justify-end gap-2">
+                <span className="text-foreground">{i.itemDescription} × {i.quantity}</span>
+                <span className="text-2xs text-muted-foreground">· {PROC_ITEM_TH[i.status]}</span>
+                {i.createdAssetLabel && <span className="font-mono text-2xs text-primary">{i.createdAssetLabel}</span>}
+              </div>
+            ))}
+          </div>
+        </div>
         <Row label="วันที่ยื่นคำขอ" value={fmt(req.createdAt)} />
         {req.closedAt && <Row label={issued ? "วันที่จ่าย" : "วันที่ปิดเรื่อง"} value={fmt(req.closedAt)} />}
         {issued && req.approvedByEmail && <Row label="ผู้อนุมัติจ่าย" value={req.approvedByEmail} />}

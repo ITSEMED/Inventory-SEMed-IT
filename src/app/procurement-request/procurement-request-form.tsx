@@ -7,17 +7,14 @@ import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
-import { StockItemPicker, type PickItem, type PickValue } from "@/components/procurement/stock-item-picker";
+import { type PickItem } from "@/components/procurement/stock-item-picker";
+import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "@/app/(main)/procurement/item-rows-editor";
+import { validateItems } from "@/lib/procurement";
 import { formatTrackToken } from "@/lib/track-token";
 
 export type EmpOpt = { id: number; fullName: string; department: string | null };
 
 const PRIORITY_LABELS: Record<string, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
-const KIND_LABELS: { value: string; label: string }[] = [
-  { value: "new", label: "เบิกใหม่ (ไม่เคยมี)" },
-  { value: "replace_broken", label: "ทดแทนของเสีย" },
-  { value: "replace_lost", label: "ทดแทนของหาย" },
-];
 
 function todayISO(): string {
   const d = new Date();
@@ -40,10 +37,8 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
       if (dept) setDepartmentId(String(dept.id));
     }
   }
-  const [item, setItem] = useState<PickValue>({ stockItemId: null, itemDescription: "" });
-  const [requestKind, setRequestKind] = useState("new");
+  const [items, setItems] = useState<ProcItemDraft[]>([blankItemRow()]);
   const [neededByDate, setNeededByDate] = useState("");
-  const [quantity, setQuantity] = useState("1");
   const [reason, setReason] = useState("");
   const [priority, setPriority] = useState("medium");
   const [honeypot, setHoneypot] = useState("");
@@ -58,7 +53,8 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
     const next: Record<string, string> = {};
     if (!reporterName.trim()) next.reporterName = "กรุณาเลือกชื่อผู้ขอ";
     if (!departmentId) next.departmentId = "กรุณาเลือกแผนก";
-    if (!(item.stockItemId != null || item.custom)) next.itemDescription = "กรุณาเลือกจากคลัง หรือยืนยันขอเบิกนอกคลัง";
+    const itemErr = validateItems(items.map((r) => ({ itemDescription: r.pick.itemDescription, quantity: Number(r.quantity) || 0 })));
+    if (itemErr) next.items = itemErr;
     return next;
   }
 
@@ -77,11 +73,13 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
           reporterName: reporterName.trim(),
           requesterEmployeeId: requesterEmployeeId ?? undefined,
           departmentId: departmentId ? Number(departmentId) : undefined,
-          itemDescription: item.itemDescription.trim(),
-          stockItemId: item.stockItemId ?? undefined,
-          requestKind,
+          items: items.map((r) => ({
+            itemDescription: r.pick.itemDescription.trim(),
+            stockItemId: r.pick.stockItemId ?? undefined,
+            quantity: Number(r.quantity) || 1,
+            requestKind: r.requestKind,
+          })),
           neededByDate: neededByDate || undefined,
-          quantity: Number(quantity) || 1,
           reason: reason.trim() || undefined,
           priority,
           website: honeypot,
@@ -174,38 +172,14 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
         </Select>
       </Field>
 
-      <Field id="itemDescription" label="อุปกรณ์ที่ต้องการ" required error={errors.itemDescription}>
-        <StockItemPicker
-          items={stockItems}
-          value={item}
-          onChange={setItem}
-          inputClassName={inputClass(!!errors.itemDescription)}
-        />
-        <p className="mt-1 text-xs text-muted-foreground">เลือกจากคลังที่มี หรือพิมพ์ชื่อของที่ไม่มีในคลังแล้วกดยืนยัน (ของหมดยังขอได้)</p>
+      <Field id="items" label="อุปกรณ์ที่ต้องการ" required error={errors.items}>
+        <ItemRowsEditor value={items} onChange={setItems} stockItems={stockItems} showCategory={false} showOldAsset={false} maxRows={10} />
+        <p className="mt-1 text-xs text-muted-foreground">เลือกจากคลังที่มี หรือพิมพ์ชื่อของที่ไม่มีในคลังแล้วกดยืนยัน · ขอหลายอย่างในใบเดียวได้</p>
       </Field>
 
-      <Field id="requestKind" label="ประเภทการขอ">
-        <div className="grid grid-cols-3 gap-2">
-          {KIND_LABELS.map((k) => {
-            const on = requestKind === k.value;
-            return (
-              <label key={k.value} className={cn("flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-center text-xs transition-colors", on ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
-                <input type="radio" name="requestKind" checked={on} onChange={() => setRequestKind(k.value)} className="h-3.5 w-3.5 accent-primary" />
-                {k.label}
-              </label>
-            );
-          })}
-        </div>
+      <Field id="neededByDate" label="ต้องการใช้ภายในวันที่">
+        <DatePicker id="neededByDate" value={neededByDate} onChange={setNeededByDate} min={todayISO()} placeholder="เลือกวันที่" className={cn("h-auto py-3 text-base")} />
       </Field>
-
-      <div className="grid grid-cols-2 gap-4">
-        <Field id="quantity" label="จำนวน">
-          <input id="quantity" type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} className={inputClass(false)} />
-        </Field>
-        <Field id="neededByDate" label="ต้องการใช้ภายในวันที่">
-          <DatePicker id="neededByDate" value={neededByDate} onChange={setNeededByDate} min={todayISO()} placeholder="เลือกวันที่" className={cn("h-auto py-3 text-base")} />
-        </Field>
-      </div>
 
       <Field id="reason" label="เหตุผล / รายละเอียด (ไม่บังคับ)">
         <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="เช่น ตัวเดิมเสีย ใช้งานไม่ได้" className={inputClass(false)} />
