@@ -79,6 +79,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           purchasePrice: num(f.purchasePrice), vendorName: f.vendorName || null,
           status: f.status as "active" | "spare" | "repair" | "retired" | "lost", remark: f.remark || null,
           screenSize: f.screenSize || null, deviceType: isComputer ? (f.deviceType || f.itemType || null) : null,
+          acquisitionSource: (f.acquisitionSource || "purchase") as "purchase" | "from_stock" | "donation" | "transfer",
           customData: f.customData,
         },
       });

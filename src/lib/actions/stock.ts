@@ -258,6 +258,7 @@ export async function issueStockToInternal(input: {
             dateAdded: when,
             purchasePrice: item.unitPrice,
             status: "active",
+            acquisitionSource: "from_stock", // แปลงจากวัสดุสิ้นเปลือง
             remark: `แปลงจากคลังวัสดุสิ้นเปลือง (${item.name})${isSet ? ` · ชุด ${i + 1}/${pieceList.length}` : ""}`,
           },
         });

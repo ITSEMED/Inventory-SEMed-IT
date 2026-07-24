@@ -13,7 +13,7 @@ import {
   Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X,
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
-  Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart,
+  Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
 } from "lucide-react";
 
 const navGroups = [
@@ -100,6 +100,7 @@ const navGroups = [
     label: "รายงาน",
     items: [
       { href: "/reports",             label: "รายงานผู้บริหาร",   icon: BarChart3 },
+      { href: "/reports/acquisitions", label: "ครุภัณฑ์รับเข้า",   icon: PackagePlus },
       { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
       { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },
     ],

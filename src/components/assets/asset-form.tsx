@@ -19,6 +19,10 @@ export const STATUS = [
   { v: "active", l: "ใช้งาน" }, { v: "spare", l: "สำรอง" }, { v: "repair", l: "ส่งซ่อม" },
   { v: "retired", l: "ยกเลิก" }, { v: "lost", l: "สูญหาย" },
 ];
+export const ACQUISITION = [
+  { v: "purchase", l: "ซื้อ (จัดซื้อ)" }, { v: "donation", l: "รับบริจาค" },
+  { v: "transfer", l: "โอนย้ายภายใน" }, { v: "from_stock", l: "แปลงจากคลัง" },
+];
 const SCREEN_CATS = ["02", "08"];
 
 export type FieldOptions = { types: string[]; brands: string[]; series: string[]; vendors: string[] };
@@ -33,7 +37,7 @@ export type AssetFormState = {
   // base
   assetId: string; itemType: string; deviceName: string; brand: string; series: string; serialNo: string;
   location: string; departmentId: string; dateAdded: string; warrantyEnd: string; purchasePrice: string;
-  vendorName: string; status: string; remark: string; screenSize: string;
+  vendorName: string; status: string; remark: string; screenSize: string; acquisitionSource: string;
   // network / credentials (top-level ที่ dialog ใช้)
   ipAddress: string; loginUser: string; loginPass: string; hikconnectPass: string;
   macAddress: string; firmwareVersion: string; port: string; deviceNumber: string;
@@ -66,7 +70,7 @@ export type CustomFieldDef = {
 export const BLANK_ASSET_FORM: AssetFormState = {
   assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
   location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "",
-  vendorName: "", status: "spare", remark: "", screenSize: "",
+  vendorName: "", status: "spare", remark: "", screenSize: "", acquisitionSource: "purchase",
   ipAddress: "", loginUser: "", loginPass: "", hikconnectPass: "",
   macAddress: "", firmwareVersion: "", port: "", deviceNumber: "",
   deskPhone: "",
@@ -135,6 +139,11 @@ export function AssetForm({
     { key: "warrantyEnd", defaultLabel: "ประกันหมด", gate: true, node: (l) => field(l, "warrantyEnd", "date") },
     { key: "purchasePrice", defaultLabel: "ราคา", gate: true, node: (l) => field(l, "purchasePrice", "number") },
     { key: "vendorName", defaultLabel: "ผู้ขาย/Vendor", gate: true, node: (l) => combo(l, "vendorName", opts.vendors) },
+    { key: "acquisitionSource", defaultLabel: "วิธีได้มา", gate: true, node: (l) => (
+      <div className="grid gap-1.5"><Label>{l}</Label>
+        <Select value={value.acquisitionSource || "purchase"} onChange={(e) => set("acquisitionSource", e.target.value)}>{ACQUISITION.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</Select>
+      </div>
+    ) },
     { key: "screenSize", defaultLabel: "ขนาดหน้าจอ (นิ้ว)", gate: showScreen, node: (l) => field(l, "screenSize") },
     { key: "deskPhone", defaultLabel: "เบอร์โต๊ะ", gate: categoryCode === "06", node: (l) => (
       <div className="grid gap-1.5"><Label>{l}</Label><Input value={value.deskPhone ?? ""} onChange={(e) => set("deskPhone", e.target.value)} /></div>

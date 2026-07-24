@@ -33,6 +33,9 @@ const CAT_ICON: Record<string, typeof Cpu> = {
 const CLAIM_OUTCOME_LABEL: Record<string, string> = {
   pending: "รอผล", approved: "อนุมัติ", rejected: "ปฏิเสธ", replaced: "เปลี่ยนของ", repaired: "ซ่อมประกัน",
 };
+const ACQUISITION_TH: Record<string, string> = {
+  purchase: "ซื้อ (จัดซื้อ)", from_stock: "แปลงจากคลัง", donation: "รับบริจาค", transfer: "โอนย้าย",
+};
 
 /** ป้ายภาพรวมด่วน — สี tone: neutral/good/warn/bad */
 function Chip({ label, value, tone = "neutral" }: { label: string; value: React.ReactNode; tone?: "neutral" | "good" | "warn" | "bad" }) {
@@ -216,6 +219,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               warrantyEnd: asset.warrantyEnd ? asset.warrantyEnd.toISOString() : null,
               purchasePrice: asset.purchasePrice ? Number(asset.purchasePrice) : null,
               vendorName: asset.vendor?.name ?? null, status: asset.status, remark: asset.remark,
+              acquisitionSource: asset.acquisitionSource ?? null,
               screenSize: asset.screenSize ?? null,
               cpu: spec?.cpu, ram: spec?.ram, vga: spec?.vga, deviceType: spec?.deviceType, edrInstalled: spec?.edrInstalled,
               monitorInfo: spec?.monitorInfo ?? null, osLicenseType: spec?.osLicenseType ?? null,
@@ -274,6 +278,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <Field label="ประกันหมด" value={asset.warrantyEnd ? formatDate(asset.warrantyEnd) : "-"} />
               <Field label="ราคา" value={asset.purchasePrice ? formatCurrency(Number(asset.purchasePrice)) : "-"} />
               <Field label="ผู้ขาย" value={asset.vendor?.name} />
+              <Field label="วิธีได้มา" value={asset.acquisitionSource ? ACQUISITION_TH[asset.acquisitionSource] : "-"} />
               {asset.category.code === "02" && <Field label="ขนาดหน้าจอ" value={asset.screenSize} />}
               {/* มือถือ / แท็บเล็ต */}
               {asset.mobileDetails && (
