@@ -75,7 +75,7 @@ function parseDate(v: unknown): Date | null {
   if (expMatch) {
     let year = parseInt(expMatch[3]);
     if (year > 2400) year -= 543;
-    else if (year < 100) year += 2000;
+    else if (year < 100) year += 1957; // ปีสองหลัก = พ.ศ. (2500+YY) → ค.ศ. (−543) เช่น 68 → 2568 → 2025
     return new Date(year, parseInt(expMatch[2]) - 1, parseInt(expMatch[1]));
   }
 
@@ -92,7 +92,7 @@ function parseDate(v: unknown): Date | null {
   if (dmy) {
     let year = parseInt(dmy[3]);
     if (year > 2400) year -= 543;
-    else if (year < 100) year += 2000;
+    else if (year < 100) year += 1957; // ปีสองหลัก = พ.ศ. (2500+YY) → ค.ศ. (−543) เช่น 68 → 2568 → 2025
     return new Date(year, parseInt(dmy[2]) - 1, parseInt(dmy[1]));
   }
 
