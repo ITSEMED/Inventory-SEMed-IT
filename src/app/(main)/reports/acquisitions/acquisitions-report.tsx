@@ -24,6 +24,10 @@ const SOURCE_TONE: Record<string, string> = {
   transfer: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
   unknown: "bg-muted text-muted-foreground",
 };
+const SOURCE_DOT: Record<string, string> = {
+  purchase: "bg-sky-500", from_stock: "bg-amber-500", donation: "bg-emerald-500",
+  transfer: "bg-violet-500", unknown: "bg-muted-foreground/50",
+};
 const be = (iso: string) => new Date(iso).getFullYear() + 543;
 const monthOf = (iso: string) => new Date(iso).getMonth() + 1;
 const TH_MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -113,15 +117,26 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
 
       {/* สรุปต่อวิธีได้มา */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {summary.map((s) => (
-          <Card key={s.key} className="p-4">
-            <span className={cn("inline-block rounded-md px-1.5 py-0.5 text-2xs font-medium", SOURCE_TONE[s.key])}>
-              {s.key === "unknown" ? "ไม่ระบุ" : SOURCE_TH[s.key]}
-            </span>
-            <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{s.count} <span className="text-sm font-normal text-muted-foreground">ตัว</span></p>
-            <p className="text-xs tabular-nums text-muted-foreground">{formatCurrency(s.value)}</p>
-          </Card>
-        ))}
+        {summary.map((s) => {
+          const pct = totalValue > 0 ? (s.value / totalValue) * 100 : 0;
+          return (
+            <Card key={s.key} className="relative overflow-hidden p-4">
+              <span className={cn("absolute left-0 top-0 h-full w-1", SOURCE_DOT[s.key])} />
+              <div className="flex items-center gap-1.5">
+                <span className={cn("h-2 w-2 shrink-0 rounded-full", SOURCE_DOT[s.key])} />
+                <span className="text-xs font-medium text-foreground">{s.key === "unknown" ? "ไม่ระบุ" : SOURCE_TH[s.key]}</span>
+              </div>
+              <p className="mt-2 font-manrope text-2xl font-bold leading-none tabular-nums text-foreground">
+                {s.count.toLocaleString("th-TH")}<span className="ml-1 text-xs font-normal text-muted-foreground">ตัว</span>
+              </p>
+              <p className="mt-1.5 text-sm font-semibold tabular-nums text-foreground/80">{formatCurrency(s.value)}</p>
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
+                <div className={cn("h-full rounded-full", SOURCE_DOT[s.key])} style={{ width: `${pct}%` }} />
+              </div>
+              <p className="mt-1 text-2xs tabular-nums text-muted-foreground">{pct.toFixed(0)}% ของมูลค่ารวม</p>
+            </Card>
+          );
+        })}
         {summary.length === 0 && <p className="col-span-full py-8 text-center text-sm text-muted-foreground">ไม่มีครุภัณฑ์รับเข้าในช่วงที่เลือก</p>}
       </div>
 
