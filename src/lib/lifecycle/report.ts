@@ -1,0 +1,94 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
+import { getAppSettings } from "@/lib/actions/app-settings";
+import { parseUsefulLifeConfig, usefulLifeYears } from "./config";
+import { assetAgeYears, straightLineBookValue, tco, replacementFiscalYearBE } from "./calc";
+
+export const USEFUL_LIFE_KEY = "lifecycle_useful_life";
+
+export type LifecycleRow = {
+  assetId: string; label: string; categoryCode: string; categoryNameTh: string;
+  ageYears: number | null; usefulLifeYears: number;
+  purchasePrice: number; bookValue: number; repairCostTotal: number; tco: number;
+  replacementFiscalYearBE: number | null; href: string;
+};
+
+export type LifecycleReport = {
+  rows: LifecycleRow[];
+  forecastByYear: { fiscalYearBE: number; count: number; estimatedCost: number }[];
+  totals: { assetCount: number; totalBookValue: number; totalTco: number };
+  ok: boolean;
+  error?: string;
+};
+
+export async function getLifecycleReport(): Promise<LifecycleReport> {
+  try {
+    const asOf = new Date();
+    const settings = await getAppSettings([USEFUL_LIFE_KEY]);
+    const config = parseUsefulLifeConfig(settings[USEFUL_LIFE_KEY]);
+
+    const [assets, repairSums] = await Promise.all([
+      prisma.asset.findMany({
+        where: { status: { in: ["active", "spare"] } },
+        select: {
+          id: true, assetId: true, deviceName: true, brand: true, dateAdded: true, purchasePrice: true,
+          category: { select: { code: true, nameTh: true } },
+        },
+        orderBy: { assetId: "asc" },
+      }),
+      prisma.repairTicket.groupBy({
+        by: ["assetId"],
+        where: { deletedAt: null, cost: { not: null } },
+        _sum: { cost: true },
+      }),
+    ]);
+
+    const repairByAsset = new Map<number, number>(
+      repairSums.map((r) => [r.assetId, Number(r._sum.cost ?? 0)])
+    );
+
+    const rows: LifecycleRow[] = assets.map((a) => {
+      const price = Number(a.purchasePrice ?? 0);
+      const life = usefulLifeYears(config, a.category.code);
+      const ageYears = assetAgeYears(a.dateAdded, asOf);
+      const bookValue = ageYears == null ? price : straightLineBookValue({ price, usefulLifeYears: life, ageYears });
+      const repairCostTotal = repairByAsset.get(a.id) ?? 0;
+      return {
+        assetId: a.assetId,
+        label: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
+        categoryCode: a.category.code,
+        categoryNameTh: a.category.nameTh,
+        ageYears,
+        usefulLifeYears: life,
+        purchasePrice: price,
+        bookValue,
+        repairCostTotal,
+        tco: tco(price, repairCostTotal),
+        replacementFiscalYearBE: replacementFiscalYearBE(a.dateAdded, life),
+        href: `/assets/item/${a.assetId}`,
+      };
+    });
+
+    const forecastMap = new Map<number, { count: number; estimatedCost: number }>();
+    for (const r of rows) {
+      if (r.replacementFiscalYearBE == null) continue;
+      const cur = forecastMap.get(r.replacementFiscalYearBE) ?? { count: 0, estimatedCost: 0 };
+      cur.count += 1;
+      cur.estimatedCost += r.purchasePrice;
+      forecastMap.set(r.replacementFiscalYearBE, cur);
+    }
+    const forecastByYear = [...forecastMap.entries()]
+      .map(([fiscalYearBE, v]) => ({ fiscalYearBE, ...v }))
+      .sort((a, b) => a.fiscalYearBE - b.fiscalYearBE);
+
+    const totals = {
+      assetCount: rows.length,
+      totalBookValue: rows.reduce((s, r) => s + r.bookValue, 0),
+      totalTco: rows.reduce((s, r) => s + r.tco, 0),
+    };
+
+    return { rows, forecastByYear, totals, ok: true };
+  } catch (e) {
+    return { rows: [], forecastByYear: [], totals: { assetCount: 0, totalBookValue: 0, totalTco: 0 }, ok: false, error: (e as Error).message };
+  }
+}
