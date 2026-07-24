@@ -29,12 +29,14 @@ export const blankItemRow = (): ProcItemDraft => ({
 
 type Cat = { id: number; label: string };
 
-export function ItemRowsEditor({ value, onChange, stockItems, categories = [], showCategory = false, maxRows = 20 }: {
+export function ItemRowsEditor({ value, onChange, stockItems, categories = [], showCategory = false, showOldAsset = true, maxRows = 20 }: {
   value: ProcItemDraft[];
   onChange: (v: ProcItemDraft[]) => void;
   stockItems: PickItem[];
   categories?: Cat[];
   showCategory?: boolean;
+  /** แสดงตัวค้นหาอุปกรณ์เดิม (ปิดในหน้า public เพื่อไม่ให้ค้น asset ได้) */
+  showOldAsset?: boolean;
   maxRows?: number;
 }) {
   const patch = (i: number, p: Partial<ProcItemDraft>) => onChange(value.map((r, idx) => (idx === i ? { ...r, ...p } : r)));
@@ -73,7 +75,7 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
               disabled={value.length === 1} onClick={() => remove(i)}><Trash2 className="h-4 w-4" /></Button>
           </div>
 
-          {row.requestKind !== "new" && (
+          {showOldAsset && row.requestKind !== "new" && (
             <Field label="อุปกรณ์เดิมที่จะถูกแทน (เว้นว่างได้ — IT เลือกตอนจ่ายได้)">
               <OldAssetPicker value={row.oldAsset} onChange={(v) => patch(i, { oldAsset: v })}
                 dispositionLabel={row.requestKind === "replace_lost" ? "สูญหาย" : "ชำรุด"} />

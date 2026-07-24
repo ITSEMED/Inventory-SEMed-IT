@@ -15,10 +15,7 @@ interface Body {
   reporterName?: string;
   requesterEmployeeId?: number;
   departmentId?: number;
-  itemDescription?: string;
-  stockItemId?: number;
-  quantity?: number;
-  requestKind?: string;
+  items?: { itemDescription?: string; stockItemId?: number | null; quantity?: number; requestKind?: string }[];
   neededByDate?: string;
   reason?: string;
   priority?: string;
@@ -74,36 +71,48 @@ export async function POST(request: NextRequest) {
     const errors: string[] = [];
     if (!body.reporterName || !body.reporterName.trim()) errors.push("กรุณาเลือกชื่อผู้ขอ");
     if (!body.departmentId) errors.push("กรุณาเลือกแผนก");
-    if (!body.itemDescription || !body.itemDescription.trim()) errors.push("กรุณาระบุอุปกรณ์ที่ต้องการ");
     if (body.priority && !VALID_PRIORITIES.includes(body.priority as (typeof VALID_PRIORITIES)[number])) {
       errors.push("ความเร่งด่วนไม่ถูกต้อง");
     }
+
+    // รายการ (หลายชิ้นต่อใบ)
+    const items = (body.items ?? []).map((i) => ({
+      itemDescription: (i.itemDescription ?? "").trim(),
+      stockItemId: i.stockItemId ?? null,
+      quantity: i.quantity && i.quantity > 0 ? Math.floor(i.quantity) : 1,
+      requestKind: i.requestKind && VALID_KINDS.includes(i.requestKind as (typeof VALID_KINDS)[number]) ? i.requestKind : "new",
+    }));
+    if (items.length === 0) errors.push("กรุณาระบุอุปกรณ์ที่ต้องการ");
+    if (items.length > 10) errors.push("ขอได้ไม่เกิน 10 รายการต่อ 1 คำขอ");
+    if (items.some((i) => !i.itemDescription)) errors.push("กรุณาระบุอุปกรณ์ให้ครบทุกรายการ");
+
     if (errors.length > 0) {
       return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
     }
 
-    const qty = body.quantity && body.quantity > 0 ? Math.floor(body.quantity) : 1;
     const priority = (body.priority && VALID_PRIORITIES.includes(body.priority as (typeof VALID_PRIORITIES)[number])
       ? body.priority
       : "medium") as (typeof VALID_PRIORITIES)[number];
-    const requestKind = body.requestKind && VALID_KINDS.includes(body.requestKind as (typeof VALID_KINDS)[number])
-      ? body.requestKind
-      : "new";
     // วันที่ต้องการ: รับเฉพาะรูปแบบวันที่ถูกต้อง (แปลง พ.ศ. → ค.ศ. และกันปีเพี้ยนด้วย parseDateInput)
     const neededBy = parseDateInput(body.neededByDate);
 
     const data: Omit<Prisma.ProcurementRequestCreateInput, "requestNo"> = {
       source: "public",
       reporterName: body.reporterName!.trim(),
-      itemDescription: body.itemDescription!.trim(),
-      quantity: qty,
-      requestKind,
       neededByDate: neededBy,
       reason: body.reason?.trim() || null,
       priority,
       ipAddress: ip,
+      items: {
+        create: items.map((i, idx) => ({
+          lineNo: idx + 1,
+          itemDescription: i.itemDescription,
+          quantity: i.quantity,
+          requestKind: i.requestKind,
+          ...(i.stockItemId ? { stockItem: { connect: { id: i.stockItemId } } } : {}),
+        })),
+      },
       ...(body.departmentId ? { department: { connect: { id: body.departmentId } } } : {}),
-      ...(body.stockItemId ? { stockItem: { connect: { id: body.stockItemId } } } : {}),
       ...(body.requesterEmployeeId ? { requester: { connect: { id: body.requesterEmployeeId } } } : {}),
     };
 
@@ -129,7 +138,7 @@ export async function POST(request: NextRequest) {
     }
 
     postDiscord({
-      content: `🛒 **คำขอเบิกอุปกรณ์** ${requestNo}\n👤 ${body.reporterName!.trim()}\n📦 ${body.itemDescription!.trim()} × ${qty} · ⚡ ${priority}${body.reason?.trim() ? `\n📝 ${body.reason.trim().slice(0, 300)}` : ""}`,
+      content: `🛒 **คำขอเบิกอุปกรณ์** ${requestNo}\n👤 ${body.reporterName!.trim()}\n${items.map((i) => `📦 ${i.itemDescription} × ${i.quantity}`).join("\n")}\n⚡ ${priority}${body.reason?.trim() ? `\n📝 ${body.reason.trim().slice(0, 300)}` : ""}`,
     }).catch(() => {});
 
     return NextResponse.json({ success: true, requestNo, trackToken });
