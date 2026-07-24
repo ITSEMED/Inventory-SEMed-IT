@@ -19,7 +19,7 @@ type Init = {
   deviceName: string | null; brand: string | null; series: string | null; serialNo: string | null;
   itemType: string | null; location: string | null;
   dateAdded: string | null; warrantyEnd: string | null; purchasePrice: number | null;
-  vendorName: string | null; status: string; remark: string | null;
+  vendorName: string | null; status: string; remark: string | null; acquisitionSource?: string | null;
   screenSize?: string | null;   // จอ (02) / ทีวี (08)
   // computer
   cpu?: string | null; ram?: string | null; vga?: string | null; deviceType?: string | null; edrInstalled?: boolean;
@@ -65,6 +65,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
     vendorName: init.vendorName ?? "",
     status: init.status,
     remark: init.remark ?? "",
+    acquisitionSource: init.acquisitionSource ?? "purchase",
     screenSize: init.screenSize ?? "",
     ipAddress: init.ipAddress ?? "",
     loginUser: init.loginUser ?? "",
@@ -154,6 +155,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
           vendorName: f.vendorName || null,
           ...(showScreen ? { screenSize: f.screenSize || null } : {}),
           status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
+          acquisitionSource: (f.acquisitionSource || "purchase") as "purchase" | "from_stock" | "donation" | "transfer",
           remark: f.remark || null,
           customData: f.customData,
         },

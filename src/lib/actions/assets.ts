@@ -272,6 +272,7 @@ export async function createAsset(input: {
     dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
     vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
     screenSize?: string | null;
+    acquisitionSource?: "purchase" | "from_stock" | "donation" | "transfer" | null; // วิธีได้มา (default purchase)
     deviceType?: string | null; // ชนิดคอมพิวเตอร์ (PC/Notebook/AIO/Mini PC/SERVER)
     customData?: Record<string, string> | null;
   };
@@ -312,6 +313,7 @@ export async function createAsset(input: {
         purchasePrice: d.purchasePrice ?? null, vendorId,
         status: d.status ?? "spare", remark: d.remark || null,
         screenSize: d.screenSize || null,
+        acquisitionSource: d.acquisitionSource ?? "purchase", // default: ซื้อ
         customData: cf.data,
       },
     });
@@ -355,6 +357,7 @@ export async function updateAsset(input: {
     vendorName?: string | null;
     screenSize?: string | null;
     status?: "active" | "spare" | "repair" | "retired" | "lost";
+    acquisitionSource?: "purchase" | "from_stock" | "donation" | "transfer" | null;
     remark?: string | null;
     customData?: Record<string, string> | null;
   };
@@ -414,6 +417,7 @@ export async function updateAsset(input: {
           vendorId,
           screenSize: d.screenSize,
           status: d.status,
+          acquisitionSource: d.acquisitionSource ?? undefined,
           remark: d.remark,
           ...(customDataToSet !== undefined ? { customData: customDataToSet } : {}),
           ...ownerReconcile,
