@@ -1,0 +1,82 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildHealthSpec, buildLifecycleSpec, buildComplianceSpec, buildAcquisitionsSpec } from "./report-specs";
+
+test("health spec: 4 KPIs + flat issue table", () => {
+  const spec = buildHealthSpec({
+    score: 92, counts: { critical: 1, warning: 2, info: 0 },
+    groups: [
+      { severity: "critical", title: "Serial ซ้ำ", issues: [{ label: "A1 · PC", detail: "ซ้ำกับ A2" }] },
+      { severity: "warning", title: "ไม่มี Serial", issues: [{ label: "B1", detail: "-" }, { label: "B2", detail: "-" }] },
+    ],
+  });
+  assert.equal(spec.kpis?.length, 4);
+  assert.equal(spec.kpis?.[0].value, "92%");
+  assert.deepEqual(spec.table?.columns, ["ระดับ", "กฎ", "อุปกรณ์", "รายละเอียด"]);
+  assert.equal(spec.table?.rows.length, 3); // 1 + 2 issues
+  assert.equal(spec.table?.rows[0][1], "Serial ซ้ำ");
+});
+
+test("lifecycle spec: KPIs + forecast bars + row table", () => {
+  const spec = buildLifecycleSpec({
+    rows: [{ assetId: "A1", label: "A1 · PC", categoryCode: "01", categoryNameTh: "คอม", ageYears: 2, usefulLifeYears: 5, purchasePrice: 20000, bookValue: 12000, repairCostTotal: 500, tco: 20500, replacementFiscalYearBE: 2572, href: "/assets/item/A1" }],
+    forecastByYear: [{ fiscalYearBE: 2572, count: 3, estimatedCost: 60000 }],
+    totals: { assetCount: 1, totalBookValue: 12000, totalTco: 20500 }, ok: true,
+  });
+  assert.equal(spec.kpis?.length, 3);
+  assert.equal(spec.barGroups?.[0].items[0].name, "2572");
+  assert.equal(spec.barGroups?.[0].items[0].count, 3);
+  assert.equal(spec.table?.rows.length, 1);
+  assert.equal(spec.table?.rows[0][0], "A1 · PC");
+});
+
+test("compliance spec: KPIs + topUsers bars + 2 tables", () => {
+  const spec = buildComplianceSpec({
+    fyBE: 2569,
+    inspection: { total: 10, inspected: 8, coveragePct: 80, notInspected: [{ assetId: "A1", label: "A1 · PC", href: "#" }], notInspectedTotal: 2 },
+    sensitive: [{ ts: "2026-03-01T10:00:00.000Z", byEmail: "u@x.com", entityRef: "A1 · PC", field: "os_product_key" }],
+    sensitiveTruncated: false,
+    change: { byAction: [{ action: "create", count: 5 }, { action: "update", count: 3 }, { action: "delete", count: 1 }], topUsers: [{ byEmail: "u@x.com", count: 9 }] },
+    ok: true,
+  });
+  assert.equal(spec.filterSummary, "ปีงบ 2569");
+  assert.equal(spec.kpis?.[0].value, "80%");
+  assert.equal(spec.tables?.length, 2);
+  assert.deepEqual(spec.tables?.[1].columns, ["เวลา", "ผู้ใช้", "อุปกรณ์", "ข้อมูล"]);
+  assert.equal(spec.tables?.[0].rows.length, 1);
+  assert.equal(spec.barGroups?.[0].items[0].count, 9);
+});
+
+test("compliance spec: missing action counts default to 0", () => {
+  const spec = buildComplianceSpec({
+    fyBE: 2569,
+    inspection: { total: 0, inspected: 0, coveragePct: 0, notInspected: [], notInspectedTotal: 0 },
+    sensitive: [], sensitiveTruncated: false,
+    change: { byAction: [], topUsers: [] }, ok: true,
+  });
+  // create/update/delete KPIs present and 0
+  assert.equal(spec.kpis?.find((k) => k.label === "เพิ่ม")?.value, "0");
+});
+
+test("compliance spec: sensitive heading shows truncation note when truncated", () => {
+  const base = {
+    fyBE: 2569,
+    inspection: { total: 0, inspected: 0, coveragePct: 0, notInspected: [], notInspectedTotal: 0 },
+    sensitive: [], change: { byAction: [], topUsers: [] }, ok: true as const,
+  };
+  const truncated = buildComplianceSpec({ ...base, sensitiveTruncated: true });
+  assert.match(truncated.tables![1].heading!, /2000 ล่าสุด/);
+  const full = buildComplianceSpec({ ...base, sensitiveTruncated: false });
+  assert.equal(full.tables![1].heading, "การเข้าถึงข้อมูลอ่อนไหว");
+});
+
+test("acquisitions spec: KPIs + table reflects passed rows", () => {
+  const spec = buildAcquisitionsSpec({
+    rows: [{ assetId: "A1", name: "PC", categoryLabel: "คอม", sourceLabel: "ซื้อ", dateDisplay: "1 ม.ค. 2569", price: 20000 }],
+    totalCount: 1, totalValue: 20000, filterLabel: "ปี 2569",
+  });
+  assert.equal(spec.filterSummary, "ปี 2569");
+  assert.equal(spec.kpis?.length, 2);
+  assert.deepEqual(spec.table?.columns, ["Asset ID", "ชื่อ/รุ่น", "หมวด", "วิธีได้มา", "วันที่รับเข้า", "ราคา"]);
+  assert.equal(spec.table?.rows[0][0], "A1");
+});

@@ -7,6 +7,8 @@ import { scoreBand } from "@/lib/data-quality/score";
 import { HealthSummary } from "@/components/health/health-summary";
 import { RuleGroup, type RuleGroupData } from "@/components/health/rule-group";
 import { prisma } from "@/lib/prisma";
+import { buildHealthSpec } from "@/lib/export/report-specs";
+import { PdfExportButton } from "@/components/reports/pdf-export-button";
 
 const SEV_ORDER = { critical: 0, warning: 1, info: 2 } as const;
 
@@ -67,11 +69,21 @@ export default async function HealthPage() {
     info: groups.filter((g) => g.severity === "info"),
   };
 
+  const pdfSpec = buildHealthSpec({
+    score: report.score,
+    counts: report.counts,
+    groups: groups.filter((g) => g.ok).map((g) => ({ severity: g.severity, title: g.title, issues: g.issues })),
+    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+  });
+
   return (
     <div className="flex flex-col">
       <TopBar title="สุขภาพข้อมูล" subtitle="ตรวจความถูกต้องและความครบถ้วนของข้อมูลทรัพย์สิน" />
       <div className="flex-1 space-y-7 p-6">
-        <HealthSummary score={report.score} band={band} counts={report.counts} />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1"><HealthSummary score={report.score} band={band} counts={report.counts} /></div>
+          <PdfExportButton spec={pdfSpec} name={`health-report`} />
+        </div>
 
         {(["critical", "warning", "info"] as const).map((sev) => (
           <section key={sev} id={`sev-${sev}`} className="scroll-mt-20 space-y-3">

@@ -19,6 +19,8 @@ Font.register({
 });
 Font.registerHyphenationCallback((word) => [word]);
 
+export type TableBlock = { heading?: string; columns: string[]; rows: string[][]; colFlex?: number[] };
+
 export type ReportSpec = {
   title: string;
   org?: string;
@@ -29,6 +31,8 @@ export type ReportSpec = {
   barGroups?: { heading: string; items: { name: string; count: number }[] }[];
   /** ตารางรายการหลัก */
   table?: { heading?: string; columns: string[]; rows: string[][]; colFlex?: number[] };
+  /** ตารางหลายชุด (สำหรับรายงานหลายส่วน) — render ต่อจาก table เดิม */
+  tables?: TableBlock[];
 };
 
 const CY = "#0891b2";
@@ -85,8 +89,30 @@ function Bars({ items }: { items: { name: string; count: number }[] }) {
   );
 }
 
+function TableBlockView({ block, flexFallback }: { block: TableBlock; flexFallback?: number[] }) {
+  const flex = block.colFlex ?? flexFallback ?? block.columns.map(() => 1);
+  return (
+    <>
+      <Text style={s.sectionTitle}>{block.heading ?? "รายการ"}</Text>
+      <View style={s.table}>
+        <View style={s.tHead} fixed>
+          {block.columns.map((c, i) => (
+            <Text key={i} style={[s.th, { flex: flex[i] ?? 1 }]}>{c}</Text>
+          ))}
+        </View>
+        {block.rows.map((row, ri) => (
+          <View key={ri} style={[s.tRow, ri % 2 === 1 ? { backgroundColor: ZEBRA } : {}]} wrap={false}>
+            {row.map((cell, ci) => (
+              <Text key={ci} style={[s.td, { flex: flex[ci] ?? 1 }]}>{cell}</Text>
+            ))}
+          </View>
+        ))}
+      </View>
+    </>
+  );
+}
+
 export function ReportDocument({ spec }: { spec: ReportSpec }) {
-  const flex = spec.table?.colFlex ?? spec.table?.columns.map(() => 1) ?? [];
   return (
     <Document title={spec.title} author={spec.org ?? "SEMed"}>
       <Page size="A4" style={s.page}>
@@ -131,25 +157,12 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
           </View>
         ) : null}
 
-        {spec.table ? (
-          <>
-            <Text style={s.sectionTitle}>{spec.table.heading ?? "รายการ"}</Text>
-            <View style={s.table}>
-              <View style={s.tHead} fixed>
-                {spec.table.columns.map((c, i) => (
-                  <Text key={i} style={[s.th, { flex: flex[i] ?? 1 }]}>{c}</Text>
-                ))}
-              </View>
-              {spec.table.rows.map((row, ri) => (
-                <View key={ri} style={[s.tRow, ri % 2 === 1 ? { backgroundColor: ZEBRA } : {}]} wrap={false}>
-                  {row.map((cell, ci) => (
-                    <Text key={ci} style={[s.td, { flex: flex[ci] ?? 1 }]}>{cell}</Text>
-                  ))}
-                </View>
-              ))}
-            </View>
-          </>
-        ) : null}
+        {spec.table ? <TableBlockView block={spec.table} /> : null}
+        {spec.tables?.map((t, i) => (
+          <View key={i} style={{ marginTop: i === 0 && !spec.table ? 0 : 12 }}>
+            <TableBlockView block={t} />
+          </View>
+        ))}
 
         <View style={s.footer} fixed>
           <Text style={s.footerText}>{spec.title} · SEMed</Text>

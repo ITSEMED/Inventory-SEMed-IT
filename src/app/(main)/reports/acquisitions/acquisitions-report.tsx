@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, PackagePlus } from "lucide-react";
+import { Download, FileText, PackagePlus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { buildAcquisitionsSpec } from "@/lib/export/report-specs";
 
 type Row = {
   assetId: string; name: string; categoryLabel: string;
@@ -31,6 +32,7 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
   const years = useMemo(() => Array.from(new Set(rows.map((r) => be(r.dateAdded)))).sort((a, b) => b - a), [rows]);
   const [year, setYear] = useState<number | "all">(years[0] ?? "all");
   const [month, setMonth] = useState<number | "all">("all");
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   const filtered = useMemo(() => rows.filter((r) =>
     (year === "all" || be(r.dateAdded) === year) && (month === "all" || monthOf(r.dateAdded) === month)
@@ -62,6 +64,29 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
     downloadXlsxSingle(`acquisitions-${label}`, "ครุภัณฑ์รับเข้า", objRows);
   }
 
+  async function exportPdf() {
+    setPdfLoading(true);
+    try {
+      const label = year === "all" ? "ทั้งหมด" : `${month === "all" ? "" : TH_MONTHS[month] + " "}${year}`;
+      const spec = buildAcquisitionsSpec({
+        rows: filtered.map((r) => ({
+          assetId: r.assetId, name: r.name, categoryLabel: r.categoryLabel,
+          sourceLabel: r.source ? SOURCE_TH[r.source] ?? r.source : "ไม่ระบุ",
+          dateDisplay: formatDate(r.dateAdded), price: r.price,
+        })),
+        totalCount, totalValue, filterLabel: `ครุภัณฑ์รับเข้า · ${label}`,
+        generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+      });
+      const { downloadReportPdf } = await import("@/lib/export/report-document");
+      await downloadReportPdf(spec, `acquisitions-${label}.pdf`);
+    } catch (e) {
+      console.error("acquisitions pdf failed", e);
+      alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
+    } finally {
+      setPdfLoading(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       {/* ตัวกรอง */}
@@ -74,10 +99,16 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
           <option value="all">ทั้งปี</option>
           {TH_MONTHS.slice(1).map((mo, i) => <option key={i + 1} value={i + 1}>{mo}</option>)}
         </Select>
-        <button onClick={exportXlsx} disabled={filtered.length === 0}
-          className="neb-toolbar-btn ml-auto flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors disabled:opacity-50">
-          <Download className="h-3.5 w-3.5" /> Export Excel
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <button onClick={exportXlsx} disabled={filtered.length === 0}
+            className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors disabled:opacity-50">
+            <Download className="h-3.5 w-3.5" /> Export Excel
+          </button>
+          <button onClick={exportPdf} disabled={pdfLoading || filtered.length === 0}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+            <FileText className="h-3.5 w-3.5" aria-hidden /> {pdfLoading ? "กำลังสร้าง…" : "PDF"}
+          </button>
+        </div>
       </div>
 
       {/* สรุปต่อวิธีได้มา */}
