@@ -10,7 +10,7 @@ import {
   LayoutDashboard, Monitor, Cpu, Wifi, Printer,
   Smartphone, Tablet, Tv2, ShieldCheck, Camera,
   Network, Zap, Keyboard, Package, Phone, Settings,
-  Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X,
+  Boxes, History, Wrench, BarChart3, ClipboardCheck, BellRing, Menu, X, HeartPulse,
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
@@ -23,6 +23,7 @@ const navGroups = [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/assistant", label: "ผู้ช่วย AI", icon: Bot },
       { href: "/alerts",    label: "การแจ้งเตือน", icon: BellRing },
+      { href: "/health",    label: "สุขภาพข้อมูล", icon: HeartPulse },
     ],
   },
   {
