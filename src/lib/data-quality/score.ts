@@ -8,7 +8,7 @@ import { type Severity, SEVERITY_WEIGHT } from "./types";
 export function computeHealthScore(input: {
   issuesBySeverity: Record<Severity, number>;
   assetBase: number;
-  ruleSeverities: Severity[];
+  ruleSeverities: readonly Severity[];
 }): number {
   const weighted =
     input.issuesBySeverity.critical * SEVERITY_WEIGHT.critical +
