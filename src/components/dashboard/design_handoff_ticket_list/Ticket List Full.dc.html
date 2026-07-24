@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'IBM Plex Sans Thai',system-ui,sans-serif;background:#0a0d19}
+  a{color:#22d3ee;text-decoration:none}a:hover{color:#67e8f9}
+  input::placeholder{color:#6b7196}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:rgba(148,163,214,.2);border-radius:20px}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</helmet>
+<div style="display:flex;flex-direction:column;height:100vh;width:100vw;overflow:hidden;color:#e6e9f5;background:radial-gradient(120% 70% at 6% -8%,rgba(56,189,248,.10),transparent 42%),radial-gradient(70% 55% at 100% 0%,rgba(167,139,250,.07),transparent 46%),#0a0d19">
+
+  <!-- topbar -->
+  <header style="flex:none;display:flex;align-items:center;gap:18px;padding:16px 26px;border-bottom:1px solid rgba(148,163,214,.1)">
+    <div>
+      <div style="font-size:20px;font-weight:700;color:#f1f3fb;letter-spacing:-.01em">คำร้องแจ้งปัญหา <span style="font-size:14px;font-weight:500;color:#7a819e">(แจ้งเข้ามาใหม่)</span></div>
+      <div style="font-size:11.5px;color:#7a819e;margin-top:2px">รายการที่พนักงานแจ้งผ่านฟอร์ม · Ticket Support</div>
+    </div>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;gap:9px;height:40px;padding:0 13px;width:340px;background:rgba(148,163,214,.07);border:1px solid rgba(148,163,214,.14);border-radius:10px">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7a819e" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4-4"></path></svg>
+      <input placeholder="ค้นหาเลขคำร้อง / ชื่อ / แผนก / รายละเอียด" style="flex:1;background:none;border:none;outline:none;color:#e6e9f5;font-size:12.5px;font-family:inherit"/>
+    </div>
+    <button style="height:40px;padding:0 15px;display:flex;align-items:center;gap:7px;background:linear-gradient(180deg,#26d3e6,#12b8cf);border:none;border-radius:10px;color:#052027;font-weight:600;font-size:12.5px;cursor:pointer;box-shadow:0 6px 16px -6px rgba(34,211,238,.6)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#052027" stroke-width="2"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"></path></svg>สแกน
+    </button>
+    <button style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:rgba(148,163,214,.07);border:1px solid rgba(148,163,214,.14);border-radius:10px;cursor:pointer;position:relative">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a9b0cf" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 01-3.4 0"></path></svg>
+      <span style="position:absolute;top:7px;right:8px;width:7px;height:7px;background:#f87171;border-radius:20px;border:2px solid #0a0d19"></span>
+    </button>
+    <span style="width:40px;height:40px;border-radius:11px;background:linear-gradient(145deg,#22d3ee,#6366f1);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#04141a">IT</span>
+  </header>
+
+  <!-- toolbar -->
+  <div style="flex:none;padding:15px 26px 0">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <sc-for list="{{ tabs }}" as="tab" hint-placeholder-count="7">
+        <button onClick="{{ tab.onClick }}" style="{{ tab.style }}">
+          <span style="{{ tab.dotStyle }}"></span>{{ tab.label }}
+          <span style="{{ tab.countStyle }}">{{ tab.count }}</span>
+        </button>
+      </sc-for>
+      <div style="flex:1"></div>
+      <button onClick="{{ toggleSort }}" style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:#a9b0cf;padding:0 12px;height:34px;background:rgba(148,163,214,.06);border:1px solid rgba(148,163,214,.14);border-radius:9px;cursor:pointer">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8b91b0" stroke-width="2"><path d="M3 6h12M3 12h9M3 18h6M17 6v12M17 18l3-3M17 18l-3-3"></path></svg>
+        เรียง: {{ sortLabel }}
+      </button>
+    </div>
+  </div>
+
+  <!-- bulk bar -->
+  <sc-if value="{{ hasSelection }}" hint-placeholder-val="{{ false }}">
+    <div style="flex:none;margin:12px 26px 0;display:flex;align-items:center;gap:14px;padding:10px 16px;background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.22);border-radius:11px">
+      <span style="font-size:12.5px;color:#bfe9f2;font-weight:600">เลือก {{ selectedCount }} รายการ</span>
+      <span style="width:1px;height:16px;background:rgba(148,163,214,.2)"></span>
+      <button style="font-size:11.5px;color:#cdd3ea;background:rgba(148,163,214,.1);border:1px solid rgba(148,163,214,.16);border-radius:8px;padding:6px 12px;cursor:pointer">มอบหมาย</button>
+      <button style="font-size:11.5px;color:#cdd3ea;background:rgba(148,163,214,.1);border:1px solid rgba(148,163,214,.16);border-radius:8px;padding:6px 12px;cursor:pointer">เปลี่ยนสถานะ</button>
+      <button style="font-size:11.5px;color:#cdd3ea;background:rgba(148,163,214,.1);border:1px solid rgba(148,163,214,.16);border-radius:8px;padding:6px 12px;cursor:pointer">ส่งออก Excel</button>
+      <div style="flex:1"></div>
+      <button onClick="{{ clearSelection }}" style="font-size:11.5px;color:#8b91b0;background:none;border:none;cursor:pointer">ยกเลิก</button>
+    </div>
+  </sc-if>
+
+  <!-- table -->
+  <div style="flex:1;min-height:0;overflow-y:auto;padding:14px 26px 30px">
+    <div style="display:grid;grid-template-columns:34px 3.1fr 1.05fr 1.55fr 1.5fr 1.6fr 1.1fr;gap:12px;padding:2px 12px 10px;font-size:10.5px;font-weight:600;color:#5f668a;letter-spacing:.04em;align-items:center">
+      <span onClick="{{ toggleSelectAll }}" style="{{ headCheckStyle }}"><sc-if value="{{ allSelected }}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#052027" stroke-width="3.5"><path d="M20 6L9 17l-5-5"></path></svg></sc-if></span>
+      <span>คำร้อง / รายละเอียด</span><span>ประเภท</span><span>ผู้แจ้ง</span><span>สถานะ</span><span>ผู้รับผิดชอบ</span><span>กำหนด</span>
+    </div>
+
+    <sc-for list="{{ tickets }}" as="t" hint-placeholder-count="6">
+      <div style="{{ t.rowStyle }}" style-hover="{{ rowHover }}">
+        <span onClick="{{ t.onToggle }}" style="{{ t.checkStyle }}">
+          <sc-if value="{{ t.checked }}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#052027" stroke-width="3.5"><path d="M20 6L9 17l-5-5"></path></svg></sc-if>
+        </span>
+        <div style="display:flex;align-items:stretch;gap:12px;min-width:0">
+          <span style="{{ t.prioBarStyle }}"></span>
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font:600 11px 'JetBrains Mono',monospace;color:#6f9adf">{{ t.id }}</span>
+              <span style="{{ t.prioPillStyle }}">{{ t.prioLabel }}</span>
+              <sc-if value="{{ t.overdue }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:600;color:#fca5a5;background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.32);padding:1px 6px;border-radius:5px">เกินกำหนด</span></sc-if>
+            </div>
+            <div style="font-size:13px;font-weight:500;color:#e8ebf6;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px">{{ t.title }}</div>
+          </div>
+        </div>
+        <span style="{{ t.typeStyle }}">{{ t.type }}</span>
+        <div style="min-width:0">
+          <div style="font-size:12px;color:#cdd3ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.reporter }}</div>
+          <div style="font-size:10.5px;color:#6b7196;margin-top:1px">{{ t.dept }} · {{ t.date }}</div>
+        </div>
+        <!-- status dropdown -->
+        <div style="position:relative">
+          <div onClick="{{ t.toggleStatusMenu }}" style="{{ t.statusSelStyle }}">
+            <span style="{{ t.statusDotStyle }}"></span>
+            <span style="font-size:11.5px;font-weight:500;color:#e6e9f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.statusLabel }}</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7a819e" stroke-width="2" style="flex:none;margin-left:auto"><path d="M6 9l6 6 6-6"></path></svg>
+          </div>
+          <sc-if value="{{ t.statusMenuOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;top:38px;left:0;z-index:30;min-width:175px;background:#141a2e;border:1px solid rgba(148,163,214,.18);border-radius:10px;box-shadow:0 16px 40px -8px rgba(0,0,0,.6);padding:5px">
+              <sc-for list="{{ t.statusOptions }}" as="o" hint-placeholder-count="5">
+                <div onClick="{{ o.onClick }}" style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:12px;color:#dfe3f2" style-hover="{{ menuHover }}">
+                  <span style="{{ o.dotStyle }}"></span>{{ o.label }}
+                  <sc-if value="{{ o.selected }}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.5" style="margin-left:auto"><path d="M20 6L9 17l-5-5"></path></svg></sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+        <!-- assignee dropdown -->
+        <div style="position:relative">
+          <div onClick="{{ t.toggleAssignMenu }}" style="{{ t.assignSelStyle }}">
+            <span style="{{ t.avatarStyle }}">{{ t.initials }}</span>
+            <span style="font-size:11.5px;color:#cdd3ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.assigneeShort }}</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7a819e" stroke-width="2" style="flex:none;margin-left:auto"><path d="M6 9l6 6 6-6"></path></svg>
+          </div>
+          <sc-if value="{{ t.assignMenuOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;top:38px;left:0;z-index:30;min-width:205px;background:#141a2e;border:1px solid rgba(148,163,214,.18);border-radius:10px;box-shadow:0 16px 40px -8px rgba(0,0,0,.6);padding:5px">
+              <sc-for list="{{ t.assignOptions }}" as="o" hint-placeholder-count="4">
+                <div onClick="{{ o.onClick }}" style="display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:12px;color:#dfe3f2" style-hover="{{ menuHover }}">
+                  <span style="{{ o.avatarStyle }}">{{ o.initials }}</span>{{ o.label }}
+                  <sc-if value="{{ o.selected }}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.5" style="margin-left:auto"><path d="M20 6L9 17l-5-5"></path></svg></sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+        <div style="{{ t.slaStyle }}">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>{{ t.sla }}
+        </div>
+      </div>
+    </sc-for>
+
+    <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+      <div style="text-align:center;padding:60px;color:#6b7196;font-size:13px">ไม่มีคำร้องในหมวดนี้</div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = { tab:'all', selected:{'RQ-20260721-0001':true,'RQ-20260721-0007':true}, menu:null, statusById:{}, assigneeById:{}, sort:'prio' };
+
+  raw() {
+    return [
+      {id:'RQ-20260721-0001', title:'เครื่องพิมพ์ Xerox ชั้น 3 พิมพ์งานไม่ออก', type:'Hardware', priority:'urgent', status:'investigating', dept:'บัญชี', loc:'อาคาร A · ชั้น 3', reporter:'สมชาย ใจดี', date:'21 ก.ค. 69', assignee:'ปรเมศวร์ พันธ์เรืองฤทธิ์', overdue:true, sla:'เกิน 4 ชม.'},
+      {id:'RQ-20260721-0007', title:'อีเมลบริษัทส่งออกไม่ได้ทั้งแผนก', type:'Software', priority:'urgent', status:'new', dept:'ขาย', loc:'อาคาร B · ชั้น 2', reporter:'ณิชา วงศ์ทอง', date:'21 ก.ค. 69', assignee:null, overdue:false, sla:'เหลือ 2 ชม.'},
+      {id:'RQ-20260720-9113', title:'โน้ตบุ๊ก Dell เปิดไม่ติด หน้าจอดำ', type:'Hardware', priority:'high', status:'investigating', dept:'เทคโนโลยีสารสนเทศ', loc:'อาคาร A · ชั้น 1', reporter:'ธนกร แซ่ตั้ง', date:'20 ก.ค. 69', assignee:'ณภัทร แข็มบุ๋', overdue:true, sla:'เกิน 1 วัน'},
+      {id:'RQ-20260720-4520', title:'ขอสิทธิ์เข้าใช้งานระบบ ERP โมดูลคลัง', type:'Access', priority:'medium', status:'waiting', dept:'ทรัพยากรบุคคล', loc:'อาคาร C · ชั้น 4', reporter:'อารยา สุขใจ', date:'20 ก.ค. 69', assignee:'ปรเมศวร์ พันธ์เรืองฤทธิ์', overdue:false, sla:'เหลือ 1 วัน'},
+      {id:'RQ-20260719-2210', title:'Wi-Fi ชั้น 5 หลุดบ่อยช่วงบ่าย', type:'Network', priority:'medium', status:'repair', dept:'การตลาด', loc:'อาคาร A · ชั้น 5', reporter:'กิตติพงษ์ ศรีสุข', date:'19 ก.ค. 69', assignee:'วิทวัส คงมั่น', overdue:false, sla:'เหลือ 3 วัน'},
+      {id:'RQ-20260719-4273', title:'จอมอนิเตอร์ไม่แสดงภาพหลังย้ายโต๊ะ', type:'Hardware', priority:'low', status:'closed', dept:'เทคโนโลยีสารสนเทศ', loc:'อาคาร A · ชั้น 1', reporter:'รัชชานนท์ เสือสิงห์', date:'19 ก.ค. 69', assignee:'รัชชานนท์ เสือสิงห์', overdue:false, sla:'ปิดแล้ว'},
+    ];
+  }
+
+  renderVals() {
+    const C = { accent:'#22d3ee', red:'#f87171', amber:'#fbbf24', blue:'#60a5fa', green:'#34d399', purple:'#a78bfa', orange:'#fb923c', slate:'#94a3b8' };
+    const rgba = (hex,a)=>{const n=parseInt(hex.replace('#',''),16);return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;};
+    const statusMeta = { new:{label:'ใหม่',c:C.accent}, investigating:{label:'กำลังตรวจสอบ',c:C.amber}, waiting:{label:'รอข้อมูลผู้แจ้ง',c:C.purple}, repair:{label:'ส่งซ่อมอยู่',c:C.orange}, closed:{label:'ปิดแล้ว',c:C.slate} };
+    const prioMeta = { urgent:{label:'เร่งด่วน',c:C.red}, high:{label:'สูง',c:C.orange}, medium:{label:'ปานกลาง',c:C.blue}, low:{label:'ต่ำ',c:C.slate} };
+    const prioRank = { urgent:0, high:1, medium:2, low:3 };
+    const people = ['ปรเมศวร์ พันธ์เรืองฤทธิ์','ณภัทร แข็มบุ๋','วิทวัส คงมั่น','รัชชานนท์ เสือสิงห์','ยังไม่มอบหมาย'];
+    const avColors = { 'ปรเมศวร์ พันธ์เรืองฤทธิ์':C.accent, 'ณภัทร แข็มบุ๋':C.purple, 'วิทวัส คงมั่น':C.green, 'รัชชานนท์ เสือสิงห์':C.orange };
+    const st = this.state;
+    const short = (s,n)=> s && [...s].length>n ? [...s].slice(0,n-1).join('')+'…' : s;
+
+    const typeStyle = {display:'inline-flex',alignItems:'center',fontSize:'11px',fontWeight:500,color:'#a9b0cf',background:'rgba(148,163,214,.1)',border:'1px solid rgba(148,163,214,.16)',borderRadius:'6px',padding:'3px 9px',whiteSpace:'nowrap',width:'fit-content'};
+    const selBase = {display:'flex',alignItems:'center',gap:'7px',height:'34px',padding:'0 10px',background:'rgba(148,163,214,.06)',border:'1px solid rgba(148,163,214,.14)',borderRadius:'8px',cursor:'pointer',minWidth:0,userSelect:'none'};
+    const avatar = (name)=>({flex:'none',width:'22px',height:'22px',borderRadius:'20px',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'10px',fontWeight:600,color: name?'#04141a':'#8b91b0',background: name?(avColors[name]||C.blue):'rgba(148,163,214,.12)',border: name?'none':'1px dashed rgba(148,163,214,.3)'});
+
+    // build tickets w/ applied edits
+    let list = this.raw().map(t=>{
+      const status = st.statusById[t.id] || t.status;
+      const assignee = (t.id in st.assigneeById) ? st.assigneeById[t.id] : t.assignee;
+      const overdue = t.overdue && status !== 'closed';
+      return {...t, status, assignee, overdue};
+    });
+    if (st.tab === 'overdue') list = list.filter(t=>t.overdue);
+    else if (st.tab === 'unassigned') list = list.filter(t=>!t.assignee);
+    else if (st.tab !== 'all') list = list.filter(t=>t.status===st.tab);
+    if (st.sort==='prio') list.sort((a,b)=> (b.overdue-a.overdue) || (prioRank[a.priority]-prioRank[b.priority]));
+    else list.sort((a,b)=> b.id.localeCompare(a.id));
+
+    const tickets = list.map(t=>{
+      const s=statusMeta[t.status], p=prioMeta[t.priority];
+      const checked = !!st.selected[t.id];
+      const asgName = t.assignee || null;
+      return {...t,
+        checked,
+        statusLabel:s.label, prioLabel:p.label,
+        assigneeShort: t.assignee ? short(t.assignee,12) : 'มอบหมาย',
+        initials: t.assignee ? [...t.assignee][0] : '+',
+        rowStyle:{display:'grid',gridTemplateColumns:'34px 3.1fr 1.05fr 1.55fr 1.5fr 1.6fr 1.1fr',gap:'12px',padding:'13px 12px',alignItems:'center',borderRadius:'10px',borderBottom:'1px solid rgba(148,163,214,.06)',background: checked?'rgba(34,211,238,.05)':'transparent'},
+        checkStyle:{flex:'none',width:'16px',height:'16px',borderRadius:'4px',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',background: checked?C.accent:'transparent',border: checked?'none':'1.5px solid rgba(148,163,214,.3)'},
+        prioBarStyle:{flex:'none',width:'3px',borderRadius:'3px',background:p.c,boxShadow:`0 0 8px ${rgba(p.c,.5)}`},
+        prioPillStyle:{display:'inline-flex',alignItems:'center',fontSize:'10px',fontWeight:600,color:p.c,background:rgba(p.c,.14),border:`1px solid ${rgba(p.c,.3)}`,borderRadius:'5px',padding:'1px 7px'},
+        typeStyle,
+        statusDotStyle:{flex:'none',width:'8px',height:'8px',borderRadius:'20px',background:s.c,boxShadow:`0 0 8px ${rgba(s.c,.8)}`},
+        statusSelStyle:{...selBase, background:rgba(s.c,.1), border:`1px solid ${rgba(s.c,.28)}`},
+        assignSelStyle:{...selBase},
+        avatarStyle:avatar(asgName),
+        slaStyle:{display:'inline-flex',alignItems:'center',gap:'5px',fontSize:'11px',fontWeight:600,color: t.overdue?C.red:(t.status==='closed'?'#6b7196':'#a9b0cf')},
+        onToggle:()=>this.setState(s0=>{const sel={...s0.selected}; if(sel[t.id]) delete sel[t.id]; else sel[t.id]=true; return {selected:sel};}),
+        statusMenuOpen: st.menu===('s:'+t.id),
+        assignMenuOpen: st.menu===('a:'+t.id),
+        toggleStatusMenu:(e)=>{e && e.stopPropagation(); this.setState(s0=>({menu: s0.menu===('s:'+t.id)?null:('s:'+t.id)}));},
+        toggleAssignMenu:(e)=>{e && e.stopPropagation(); this.setState(s0=>({menu: s0.menu===('a:'+t.id)?null:('a:'+t.id)}));},
+        statusOptions: Object.keys(statusMeta).map(k=>({
+          label:statusMeta[k].label, selected:k===t.status,
+          dotStyle:{flex:'none',width:'8px',height:'8px',borderRadius:'20px',background:statusMeta[k].c},
+          onClick:()=>this.setState(s0=>({statusById:{...s0.statusById,[t.id]:k}, menu:null})),
+        })),
+        assignOptions: people.map(name=>{
+          const val = name==='ยังไม่มอบหมาย'?null:name;
+          return { label:name, selected:(t.assignee||null)===val,
+            initials: val?[...name][0]:'+', avatarStyle:avatar(val),
+            onClick:()=>this.setState(s0=>({assigneeById:{...s0.assigneeById,[t.id]:val}, menu:null})) };
+        }),
+      };
+    });
+
+    // tabs
+    const base = this.raw().map(t=>{const status=st.statusById[t.id]||t.status; const assignee=(t.id in st.assigneeById)?st.assigneeById[t.id]:t.assignee; return {...t,status,assignee,overdue:t.overdue&&status!=='closed'};});
+    const cnt = k => base.filter(t=>t.status===k).length;
+    const tabDefs = [
+      {key:'all', label:'ทั้งหมด', count:base.length, c:'#8b91b0'},
+      {key:'overdue', label:'เกินกำหนด', count:base.filter(t=>t.overdue).length, c:C.red},
+      {key:'unassigned', label:'ยังไม่มอบหมาย', count:base.filter(t=>!t.assignee).length, c:C.slate},
+      {key:'new', label:'ใหม่', count:cnt('new'), c:C.accent},
+      {key:'investigating', label:'กำลังตรวจสอบ', count:cnt('investigating'), c:C.amber},
+      {key:'waiting', label:'รอข้อมูล', count:cnt('waiting'), c:C.purple},
+      {key:'repair', label:'ส่งซ่อม', count:cnt('repair'), c:C.orange},
+      {key:'closed', label:'ปิดแล้ว', count:cnt('closed'), c:C.slate},
+    ];
+    const tabs = tabDefs.map(d=>{
+      const active = st.tab===d.key;
+      return { label:d.label, count:d.count,
+        onClick:()=>this.setState({tab:d.key, menu:null}),
+        dotStyle: (active||d.key==='all')?{display:'none'}:{width:'7px',height:'7px',borderRadius:'20px',background:d.c,flex:'none'},
+        countStyle:{fontSize:'10.5px',fontWeight:600,padding:'1px 6px',borderRadius:'20px',background: active?'rgba(4,20,26,.2)':'rgba(148,163,214,.14)',color: active?'#04141a':'#8b91b0'},
+        style:{display:'inline-flex',alignItems:'center',gap:'7px',height:'32px',padding:'0 12px',fontSize:'11.5px',fontWeight: active?600:500,color: active?'#04141a':'#b6bcd8',background: active?C.accent:'rgba(148,163,214,.07)',border: active?'none':'1px solid rgba(148,163,214,.14)',borderRadius:'8px',cursor:'pointer'},
+      };
+    });
+
+    const selCount = Object.keys(st.selected).length;
+    return {
+      tickets, tabs,
+      isEmpty: tickets.length===0,
+      hasSelection: selCount>0, selectedCount:selCount,
+      clearSelection:()=>this.setState({selected:{}}),
+      allSelected: tickets.length>0 && tickets.every(t=>st.selected[t.id]),
+      headCheckStyle:{flex:'none',width:'16px',height:'16px',borderRadius:'4px',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',background:(tickets.length>0&&tickets.every(t=>st.selected[t.id]))?C.accent:'transparent',border:(tickets.length>0&&tickets.every(t=>st.selected[t.id]))?'none':'1.5px solid rgba(148,163,214,.3)'},
+      toggleSelectAll:()=>this.setState(s0=>{const all=tickets.every(t=>s0.selected[t.id]); if(all) return {selected:{}}; const sel={}; tickets.forEach(t=>sel[t.id]=true); return {selected:sel};}),
+      sortLabel: st.sort==='prio'?'ความเร่งด่วน':'ล่าสุด',
+      toggleSort:()=>this.setState(s0=>({sort: s0.sort==='prio'?'recent':'prio'})),
+      rowHover:{background:'rgba(148,163,214,.04)'},
+      menuHover:{background:'rgba(148,163,214,.1)'},
+    };
+  }
+
+  componentDidMount(){ this._h=()=>{ if(this.state.menu) this.setState({menu:null}); }; document.addEventListener('click', this._h); }
+  componentWillUnmount(){ document.removeEventListener('click', this._h); }
+}
+</script>
+</body>
+</html>
