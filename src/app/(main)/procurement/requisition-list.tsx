@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Package, Calendar, ChevronRight, ArrowDownWideNarrow, Download } from "lucide-react";
+import { Package, Calendar, ChevronRight, ArrowDownWideNarrow, Download, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { PROC_STATUS_TH, PROC_COLUMNS, procColumnOf, issuedProgress, type ProcColumnKey } from "@/lib/procurement";
@@ -41,14 +42,18 @@ const initials = (name: string) => { const t = name.trim(); return t ? [...t][0]
 const fmtDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("th-TH", { day: "2-digit", month: "short" }) : "—");
 const dueSoon = (iso: string | null) => !!iso && new Date(iso).getTime() < Date.now() + 3 * 86400000;
 
-const GRID = "grid grid-cols-[32px_2.4fr_1.7fr_2.3fr_1.4fr_auto] items-center gap-4";
+// คอลัมน์สุดท้ายกว้างคงที่ (ไม่ใช่ auto) — แต่ละแถวเป็น grid แยกกัน ถ้าใช้ auto ความกว้างจะไม่เท่ากันทำให้เยื้อง
+const GRID = "grid grid-cols-[32px_2.4fr_1.7fr_2.3fr_1.4fr_132px] items-center gap-4";
 
 type ListTab = "all" | ProcColumnKey;
 
 export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (row: ProcRow) => void }) {
+  const router = useRouter();
   const [tab, setTab] = useState<ListTab>("all");
+  const [prio, setPrio] = useState<"all" | RequestPriority>("all");
   const [sort, setSort] = useState<"needed" | "recent">("needed");
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  const [refreshing, setRefreshing] = useState(false);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: rows.length };
@@ -58,7 +63,8 @@ export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (ro
   }, [rows]);
 
   const visible = useMemo(() => {
-    const f = tab === "all" ? rows : rows.filter((r) => procColumnOf(r.status) === tab);
+    let f = tab === "all" ? rows : rows.filter((r) => procColumnOf(r.status) === tab);
+    if (prio !== "all") f = f.filter((r) => r.priority === prio);
     const open = (r: ProcRow) => !["issued", "rejected", "cancelled"].includes(r.status);
     return [...f].sort((a, b) => {
       if (sort === "recent") return b.requestNo.localeCompare(a.requestNo);
@@ -70,11 +76,16 @@ export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (ro
       const bn = b.neededByDate ? new Date(b.neededByDate).getTime() : Infinity;
       return an - bn;
     });
-  }, [rows, tab, sort]);
+  }, [rows, tab, sort, prio]);
 
   // เปลี่ยนแท็บ/จำนวนแถว → ล้างการเลือก
   const rowsKey = rows.length;
   useEffect(() => { setSelected(new Set()); }, [tab, rowsKey]);
+
+  async function refresh() {
+    setRefreshing(true);
+    try { router.refresh(); } finally { setTimeout(() => setRefreshing(false), 600); }
+  }
 
   const visibleIds = useMemo(() => visible.map((r) => r.id), [visible]);
   const selectedIds = useMemo(() => visibleIds.filter((id) => selected.has(id)), [visibleIds, selected]);
@@ -113,8 +124,22 @@ export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (ro
             </button>
           );
         })}
+        {/* กรองความเร่งด่วน */}
+        <div className="ml-auto flex items-center gap-0.5 rounded-xl border border-border p-0.5">
+          {(["all", "high", "medium", "low"] as const).map((p) => (
+            <button key={p} onClick={() => setPrio(p)} aria-pressed={prio === p}
+              className={cn("rounded-lg px-2 py-1 text-2xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                prio === p ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
+              {p === "all" ? "ทุกความเร่ง" : PRIORITY_TH[p]}
+            </button>
+          ))}
+        </div>
+        <button onClick={refresh} disabled={refreshing} title="รีเฟรชรายการคำขอ"
+          className="flex h-8 items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60">
+          <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} /> รีเฟรช
+        </button>
         <button onClick={() => setSort((s) => (s === "needed" ? "recent" : "needed"))}
-          className="ml-auto flex h-8 items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          className="flex h-8 items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <ArrowDownWideNarrow className="h-3.5 w-3.5" /> เรียง: {sort === "needed" ? "วันที่ต้องการ" : "ล่าสุด"}
         </button>
       </div>
@@ -136,7 +161,7 @@ export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (ro
         <Card className="p-10 text-center text-sm text-muted-foreground">ไม่มีคำขอในหมวดนี้</Card>
       ) : (
         <div>
-          <div className={cn(GRID, "px-3 pb-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground/70")}>
+          <div className={cn(GRID, "border-b border-border px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground")}>
             <span className="flex items-center">
               <input ref={headRef} type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="เลือกทุกคำขอที่แสดง"
                 className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />

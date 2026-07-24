@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
-import { formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 import { ArrowRightLeft, Boxes, Wrench, Pencil, Search } from "lucide-react";
 
 export type MovEntry = {
@@ -30,7 +30,7 @@ function within(ts: string, from: string, to: string): boolean {
   return true;
 }
 
-export function MovementsView({ entries, hideTabs = false }: { entries: MovEntry[]; hideTabs?: boolean }) {
+export function MovementsView({ entries, hideTabs = false, showSummary = false }: { entries: MovEntry[]; hideTabs?: boolean; showSummary?: boolean }) {
   const [tab, setTab] = useState<"issue" | "all">("issue");
   const [q, setQ] = useState("");
   const [typeF, setTypeF] = useState("all");
@@ -39,6 +39,11 @@ export function MovementsView({ entries, hideTabs = false }: { entries: MovEntry
 
   const scoped = useMemo(() => (hideTabs || tab === "all") ? entries : entries.filter((e) => e.group === tab), [entries, tab, hideTabs]);
   const types = useMemo(() => [...new Set(scoped.map((e) => e.type))], [scoped]);
+  const typeCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of scoped) m.set(e.type, (m.get(e.type) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [scoped]);
 
   const filtered = useMemo(() => {
     const query = q.toLowerCase().trim();
@@ -67,6 +72,23 @@ export function MovementsView({ entries, hideTabs = false }: { entries: MovEntry
           </button>
         ))}
       </div>
+      )}
+
+      {/* สรุปต่อประเภท — คลิกเพื่อกรอง */}
+      {showSummary && typeCounts.length > 1 && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {typeCounts.map(([t, n]) => {
+            const active = typeF === t;
+            return (
+              <button key={t} onClick={() => setTypeF(active ? "all" : t)} aria-pressed={active}
+                className={cn("surface-interactive flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  active ? "border-primary/50 bg-primary/[0.06]" : "border-border")}>
+                <span className="min-w-0 truncate text-xs font-medium text-foreground">{t}</span>
+                <span className="shrink-0 font-manrope text-lg font-bold tabular-nums text-foreground">{n.toLocaleString("th-TH")}</span>
+              </button>
+            );
+          })}
+        </div>
       )}
 
       {/* Filters */}

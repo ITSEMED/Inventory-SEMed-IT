@@ -42,7 +42,7 @@ export default async function RepairHistoryPage() {
     <div className="flex flex-col">
       <TopBar title="ประวัติซ่อม / เคลม" subtitle="บันทึกงานซ่อมและการเคลมทั้งหมด · สำหรับตรวจสอบ (Audit)" />
       <div className="flex-1 p-6">
-        <MovementsView entries={entries} hideTabs />
+        <MovementsView entries={entries} hideTabs showSummary />
       </div>
     </div>
   );
