@@ -1,5 +1,6 @@
 import { Clock, PackageCheck, XCircle, Ban } from "lucide-react";
-import { PROC_STATUS_TH, PROC_STEPS, PROC_ITEM_TH, type ItemStatus } from "@/lib/procurement";
+import { PROC_STATUS_TH, PROC_STEPS, PROC_ITEM_TH, ITEM_STATUS_CLASS, type ItemStatus } from "@/lib/procurement";
+import { cn } from "@/lib/utils";
 import type { ProcurementStatus } from "@prisma/client";
 import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
 import { RefreshButton } from "@/components/ui/refresh-button";
@@ -54,9 +55,9 @@ export function ProcurementStatusView({ req }: { req: ProcReq }) {
           <span className="shrink-0 text-xs text-muted-foreground">อุปกรณ์</span>
           <div className="min-w-0 flex-1 space-y-1 text-right">
             {req.items.map((i) => (
-              <div key={i.lineNo} className="flex items-center justify-end gap-2">
+              <div key={i.lineNo} className="flex flex-wrap items-center justify-end gap-1.5">
                 <span className="text-foreground">{i.itemDescription} × {i.quantity}</span>
-                <span className="text-2xs text-muted-foreground">· {PROC_ITEM_TH[i.status]}</span>
+                <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", ITEM_STATUS_CLASS[i.status])}>{PROC_ITEM_TH[i.status]}</span>
                 {i.createdAssetLabel && <span className="font-mono text-2xs text-primary">{i.createdAssetLabel}</span>}
               </div>
             ))}
