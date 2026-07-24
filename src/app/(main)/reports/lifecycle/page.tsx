@@ -7,17 +7,23 @@ import { requireStaff } from "@/lib/actions/_session";
 import { getLifecycleReport } from "@/lib/lifecycle/report";
 import { ForecastChart } from "@/components/lifecycle/forecast-chart";
 import { LifecycleTable } from "@/components/lifecycle/lifecycle-table";
+import { buildLifecycleSpec } from "@/lib/export/report-specs";
+import { PdfExportButton } from "@/components/reports/pdf-export-button";
 
 const baht = (n: number) => new Intl.NumberFormat("th-TH", { maximumFractionDigits: 0 }).format(n);
 
 export default async function LifecycleReportPage() {
   await requireStaff();
   const report = await getLifecycleReport();
+  const pdfSpec = report.ok ? buildLifecycleSpec(report, { generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()) }) : null;
 
   return (
     <div className="flex flex-col">
       <TopBar title="ค่าเสื่อม & แผนเปลี่ยนเครื่อง" subtitle="มูลค่าคงเหลือ ต้นทุนรวมต่อเครื่อง และปีงบที่ควรตั้งงบเปลี่ยน" />
       <div className="flex-1 space-y-7 p-6">
+        {pdfSpec && (
+          <div className="flex justify-end"><PdfExportButton spec={pdfSpec} name="lifecycle-report" /></div>
+        )}
         {!report.ok ? (
           <Card className="rounded-[22px] p-5 text-sm text-red-400">โหลดรายงานไม่สำเร็จ: {report.error}</Card>
         ) : (

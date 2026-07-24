@@ -7,6 +7,8 @@ import { currentFiscalYearBE } from "@/lib/utils";
 import { getComplianceReport } from "@/lib/compliance/report";
 import { FySelector } from "@/components/compliance/fy-selector";
 import { ComplianceSections } from "@/components/compliance/compliance-sections";
+import { buildComplianceSpec } from "@/lib/export/report-specs";
+import { PdfExportButton } from "@/components/reports/pdf-export-button";
 
 export default async function CompliancePage({ searchParams }: { searchParams: Promise<{ fy?: string }> }) {
   await requireAdmin();
@@ -17,12 +19,16 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
   const years = Array.from({ length: 6 }, (_, i) => currentBE - i);
 
   const report = await getComplianceReport(fyBE);
+  const pdfSpec = report.ok ? buildComplianceSpec(report, { generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()) }) : null;
 
   return (
     <div className="flex flex-col">
       <TopBar title="ตรวจสอบ & ISO Compliance" subtitle="การตรวจประจำปี · การเข้าถึงข้อมูลอ่อนไหว · ความรับผิดชอบการเปลี่ยนแปลง" />
       <div className="flex-1 space-y-6 p-6">
-        <FySelector value={fyBE} years={years} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <FySelector value={fyBE} years={years} />
+          {pdfSpec && <PdfExportButton spec={pdfSpec} name={`compliance-fy${fyBE}`} />}
+        </div>
         {!report.ok ? (
           <Card className="rounded-[22px] p-5 text-sm text-red-400">โหลดรายงานไม่สำเร็จ: {report.error}</Card>
         ) : (
