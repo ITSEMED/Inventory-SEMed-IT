@@ -67,3 +67,63 @@ export function procColumnOf(status: ProcurementStatus): ProcColumnKey {
       return "issued"; // issued / rejected / cancelled → คอลัมน์ปิดงาน
   }
 }
+
+// ─── รายการในคำขอ (Phase 8a) ────────────────────────────────────────────────
+// NB: สถานะ "รายการ" คนละเรื่องกับสถานะ "ใบ" ข้างบน — ใบบอกว่าเรื่องนี้เดินไปถึงขั้นไหน
+// รายการบอกว่าของชิ้นนี้จ่ายไปหรือยัง ใบเดียวจึงมีของที่จ่ายแล้วกับที่ยังค้างปนกันได้
+
+export type ItemStatus = "pending" | "awaiting_stock" | "issued" | "cancelled";
+export type IssueMode = "internal" | "customer" | "consumable" | "direct_asset";
+
+export const PROC_ITEM_TH: Record<ItemStatus, string> = {
+  pending: "รอจ่าย",
+  awaiting_stock: "รอของเข้า",
+  issued: "จ่ายแล้ว",
+  cancelled: "ตัดออก",
+};
+
+export const ISSUE_MODE_TH: Record<IssueMode, { label: string; hint: string }> = {
+  internal:     { label: "จ่ายให้พนักงาน (ออกเลขครุภัณฑ์)", hint: "ตัดจากคลัง แล้วสร้างอุปกรณ์ผูกกับผู้รับ" },
+  customer:     { label: "ส่งมอบให้ลูกค้า",                  hint: "ตัดจากคลัง ไม่ออกเลขครุภัณฑ์ · บันทึกชื่อลูกค้าและประเภทข้อมูล (PDPA)" },
+  consumable:   { label: "ของสิ้นเปลือง",                    hint: "ตัดจากคลังอย่างเดียว ไม่มีอุปกรณ์" },
+  direct_asset: { label: "สร้างเป็นอุปกรณ์เลย (ไม่ผ่านคลัง)", hint: "ของที่ซื้อตรงจากจัดซื้อ — สร้างอุปกรณ์โดยไม่แตะคลัง" },
+};
+
+/**
+ * สถานะใบที่ควรเป็นหลังรายการเปลี่ยน — null = ไม่ต้องแตะสถานะใบ
+ * ต้องมีอย่างน้อย 1 รายการที่จ่ายจริงถึงจะถือว่า "จ่ายแล้ว"; ตัดออกล้วน = ยกเลิกทั้งใบ
+ */
+export function rollupRequestStatus(items: { status: ItemStatus }[]): "issued" | "cancelled" | null {
+  if (items.length === 0) return null;
+  if (items.some((i) => i.status === "pending" || i.status === "awaiting_stock")) return null;
+  return items.some((i) => i.status === "issued") ? "issued" : "cancelled";
+}
+
+/** ทางจ่ายที่ระบบเสนอให้ก่อน — คนใช้กด "เปลี่ยน" เพื่อเลือกทางอื่นได้เสมอ */
+export function suggestIssueMode(
+  item: { stockItemId: number | null },
+  stock: { canConvertToAsset: boolean; onHand: number } | null
+): IssueMode {
+  if (item.stockItemId == null || stock == null) return "direct_asset";
+  return stock.canConvertToAsset ? "internal" : "consumable";
+}
+
+export function nextLineNo(items: { lineNo: number }[]): number {
+  return items.reduce((max, i) => Math.max(max, i.lineNo), 0) + 1;
+}
+
+/** ตรวจรายการที่กรอกมาจากฟอร์ม — คืนข้อความผิดพลาดภาษาไทย หรือ null ถ้าผ่าน */
+export function validateItems(items: { itemDescription: string; quantity: number }[]): string | null {
+  if (items.length === 0) return "ต้องมีอย่างน้อย 1 รายการ";
+  for (let i = 0; i < items.length; i++) {
+    if (!items[i].itemDescription?.trim()) return `รายการที่ ${i + 1}: ต้องระบุอุปกรณ์`;
+    if (!Number.isFinite(items[i].quantity) || items[i].quantity < 1) return `รายการที่ ${i + 1}: จำนวนต้องมากกว่า 0`;
+  }
+  return null;
+}
+
+/** "จ่ายแล้ว 2/3" — ตัวหารไม่นับรายการที่ถูกตัดออก */
+export function issuedProgress(items: { status: ItemStatus }[]): { done: number; total: number } {
+  const live = items.filter((i) => i.status !== "cancelled");
+  return { done: live.filter((i) => i.status === "issued").length, total: live.length };
+}
