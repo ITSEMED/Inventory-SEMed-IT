@@ -64,7 +64,7 @@ export function VisitDetailDialog({ visit, triggerLabel }: { visit: VisitDetailF
   const [technicianName, setTechnicianName] = useState(visit.technicianName ?? "");
   const [signature, setSignature] = useState<string | null>(null);
 
-  const partsCost = computePartsCost(parts.map((p) => ({ quantity: Number(p.quantity) || 0, unitPrice: Number(p.unitPrice) || 0 })));
+  const partsCost = computePartsCost(parts.map((p) => ({ quantity: Math.max(1, Number(p.quantity) || 1), unitPrice: Number(p.unitPrice) || 0 })));
   const laborNum = laborCost.trim() === "" ? 0 : Number(laborCost) || 0;
   const grandTotal = computeVisitTotal(partsCost, laborNum);
 
@@ -85,7 +85,7 @@ export function VisitDetailDialog({ visit, triggerLabel }: { visit: VisitDetailF
       const r = await updateVisitDetails(visit.id, {
         workSummary: workSummary || null,
         laborCost: laborCost.trim() === "" ? null : Number(laborCost),
-        parts: parts.map((p) => ({ name: p.name, quantity: Number(p.quantity) || 1, unitPrice: Number(p.unitPrice) || 0, remark: p.remark || null })),
+        parts: parts.map((p) => ({ name: p.name, quantity: Math.max(1, Number(p.quantity) || 1), unitPrice: Number(p.unitPrice) || 0, remark: p.remark || null })),
       });
       if (r.success) { toast.success("บันทึกรายละเอียดแล้ว"); router.refresh(); } else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
     });
@@ -226,15 +226,15 @@ export function VisitDetailDialog({ visit, triggerLabel }: { visit: VisitDetailF
                     {parts.map((p, i) => (
                       <tr key={i}>
                         <td className="px-2 py-1.5">
-                          <Input value={p.name} onChange={(e) => updatePart(i, { name: e.target.value })} disabled={closed} placeholder="ชื่ออะไหล่" className="h-7 px-2 text-xs" />
+                          <Input value={p.name} onChange={(e) => updatePart(i, { name: e.target.value })} disabled={closed} placeholder="ชื่ออะไหล่" aria-label="ชื่ออะไหล่" className="h-7 px-2 text-xs" />
                         </td>
                         <td className="px-2 py-1.5">
-                          <Input type="number" min={1} value={p.quantity} onChange={(e) => updatePart(i, { quantity: Number(e.target.value) })} disabled={closed} className="h-7 px-2 text-right text-xs" />
+                          <Input type="number" min={1} value={p.quantity} onChange={(e) => updatePart(i, { quantity: Number(e.target.value) })} disabled={closed} aria-label="จำนวน" className="h-7 px-2 text-right text-xs" />
                         </td>
                         <td className="px-2 py-1.5">
-                          <Input type="number" min={0} value={p.unitPrice} onChange={(e) => updatePart(i, { unitPrice: Number(e.target.value) })} disabled={closed} className="h-7 px-2 text-right text-xs" />
+                          <Input type="number" min={0} value={p.unitPrice} onChange={(e) => updatePart(i, { unitPrice: Number(e.target.value) })} disabled={closed} aria-label="ราคาต่อหน่วย" className="h-7 px-2 text-right text-xs" />
                         </td>
-                        <td className="px-2 py-1.5 text-right tabular-nums text-foreground">{formatCurrency(computeLineTotal(Number(p.quantity) || 0, Number(p.unitPrice) || 0))}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums text-foreground">{formatCurrency(computeLineTotal(Math.max(1, Number(p.quantity) || 1), Number(p.unitPrice) || 0))}</td>
                         {!closed && (
                           <td className="px-1 text-right">
                             <button type="button" aria-label="ลบรายการ" onClick={() => removePart(i)} className="text-muted-foreground hover:text-destructive">

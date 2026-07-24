@@ -37,8 +37,8 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
     return visits.filter((v) => {
       if (status && v.status !== status) return false;
       if (kind && v.kind !== kind) return false;
-      if (from && v.visitDate < from) return false;
-      if (to && v.visitDate > to) return false;
+      if (from && v.visitDate.slice(0, 10) < from) return false;
+      if (to && v.visitDate.slice(0, 10) > to) return false;
       if (q && !(v.assetId.toLowerCase().includes(q) || v.assetLabel.toLowerCase().includes(q) || v.visitNo.toLowerCase().includes(q))) return false;
       return true;
     });

@@ -60,6 +60,7 @@ export function CreateVisitDialog({
   function submit() {
     if (!picked) { toast.error("กรุณาเลือกอุปกรณ์"); return; }
     if (!visitDate) { toast.error("กรุณาเลือกวันที่เข้าซ่อม"); return; }
+    if (signature && !technicianName.trim()) { toast.error("กรุณากรอกชื่อช่างผู้เซ็น"); return; }
     start(async () => {
       const matchedVendor = vendors.find((v) => v.name === vendorName);
       const r = await createMaintenanceVisit({
