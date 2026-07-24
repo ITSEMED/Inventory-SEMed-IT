@@ -5,8 +5,12 @@ import { revalidatePath } from "next/cache";
 
 type ActionResult = { ok: boolean; error?: string };
 
-/** ช่อง built-in ที่จัดการได้ (base grid) — ลำดับ canonical */
-export const BASE_FIELD_KEYS: { key: string; label: string }[] = [
+/**
+ * ช่อง built-in ที่จัดการได้ (base grid) — ลำดับ canonical
+ * NB: ห้าม export — ไฟล์นี้เป็น "use server" ซึ่ง export ได้เฉพาะ async function
+ * (prod build จะพัง "can only export async functions, found object" · dev ยอมเงียบ ๆ)
+ */
+const BASE_FIELD_KEYS: { key: string; label: string }[] = [
   { key: "deviceName", label: "ชื่ออุปกรณ์" },
   { key: "itemType", label: "ประเภท" },
   { key: "brand", label: "ยี่ห้อ" },
