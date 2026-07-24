@@ -336,7 +336,8 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           warrantyEnd: a.warrantyEnd ?? null, purchasePrice: a.purchasePrice ?? null,
           vendorName: a.vendorName ?? null,
           status: input.employeeId ? "active" : "spare",
-          remark: `จัดซื้อตามคำขอ ${req.requestNo}`,
+          // ผูก paper trail ไว้บนตัว asset: อ้างคำขอ + PO (คำขอเก็บผู้ขอ/ผู้อนุมัติ/เหตุผลครบ)
+          remark: `จัดซื้อตามคำขอ ${req.requestNo}${req.poNumber ? ` · PO ${req.poNumber}` : ""}`,
         },
         revalidatePaths: ["/procurement"],
       });

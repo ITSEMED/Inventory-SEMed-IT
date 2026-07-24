@@ -483,7 +483,7 @@ export function ProcurementInbox({
       {issuing && (
         <IssueItemDialog item={issuing}
           stock={issuing.stockItemId != null ? (() => { const s = stockById.get(issuing.stockItemId!); return s ? { canConvertToAsset: s.canConvertToAsset, onHand: s.onHand ?? 0 } : null; })() : null}
-          departments={departments} sites={sites} vendorNames={vendorNames}
+          departments={departments} sites={sites} categories={categories.map((c) => ({ code: c.code, nameTh: c.nameTh }))} vendorNames={vendorNames}
           onClose={() => setIssuing(null)}
           onDone={() => { setIssuing(null); router.refresh(); }} />
       )}

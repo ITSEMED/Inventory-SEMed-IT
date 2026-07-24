@@ -1,44 +1,52 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, PackagePlus, PackageCheck } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
+import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { buildIssuePayload } from "@/components/procurement/issue-asset-extras";
 import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValue } from "@/components/stock/issue-stock-form";
 import { issueRequestItem, receiveItemToStock } from "@/lib/actions/procurement-requests";
+import { nextAssetId } from "@/lib/actions/assets";
 import { ISSUE_MODE_TH, suggestIssueMode, type IssueMode } from "@/lib/procurement";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
+type Cat = { code: string; nameTh: string };
 
 export type IssueItem = {
   id: number; lineNo: number; itemDescription: string; quantity: number;
   stockItemId: number | null; categoryId: number | null; categoryCode: string | null;
 };
 
-// จ่ายได้ 3 ทาง (ตัดของที่ซื้อตรง/ไม่ผ่านคลังออก — ทำหลังบ้านที่หน้าเพิ่มอุปกรณ์แยก)
-const MODES: IssueMode[] = ["internal", "customer", "consumable"];
+// ของในคลัง จ่ายได้ 3 ทาง; ของนอกคลังใช้ 2 ทางเลือกแยก (รับเข้าคลัง / สร้างอุปกรณ์ตรง)
+const STOCK_MODES: IssueMode[] = ["internal", "customer", "consumable"];
 
-export function IssueItemDialog({ item, stock, departments, sites, vendorNames, onClose, onDone }: {
+const CONN_ERR = "เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่";
+
+export function IssueItemDialog({ item, stock, departments, sites, categories, vendorNames, onClose, onDone }: {
   item: IssueItem;
   stock: { canConvertToAsset: boolean; onHand: number } | null;
   departments: Dept[];
   sites: SiteOpt[];
+  categories: Cat[];
   vendorNames: string[];
   onClose: () => void;
   onDone: () => void;
 }) {
   const linked = item.stockItemId != null;
-  // ตัด direct_asset ออก → ถ้า suggest ได้ direct_asset (ของนอกคลัง) ให้ตกมาที่ internal
   const suggestion = useMemo(() => {
     const s = suggestIssueMode({ stockItemId: item.stockItemId }, stock);
-    return s === "direct_asset" ? "internal" : s;
+    return s === "direct_asset" ? "internal" : s; // clamp (direct จัดการแยกในสาขา !linked)
   }, [item.stockItemId, stock]);
   const [mode, setMode] = useState<IssueMode>(suggestion);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -50,10 +58,25 @@ export function IssueItemDialog({ item, stock, departments, sites, vendorNames, 
   const [conNote, setConNote] = useState("");
   const [conReceiveQty, setConReceiveQty] = useState("");
 
-  const reasonNotSuggested = (m: IssueMode): string | null => {
-    if (m === "internal" && stock && !stock.canConvertToAsset) return "ของนี้ไม่ได้ตั้งค่าให้ออก Asset ID";
-    return null;
-  };
+  // สาขาของนอกคลัง: เลือกก่อนว่าจะ "รับเข้าคลัง" หรือ "สร้างอุปกรณ์ตรง"
+  const [offChoice, setOffChoice] = useState<"none" | "direct">("none");
+  const [catCode, setCatCode] = useState(item.categoryCode ?? categories[0]?.code ?? "");
+  const [assetId, setAssetId] = useState("");
+  const [brand, setBrand] = useState("");
+  const [series, setSeries] = useState("");
+  const [serialNo, setSerialNo] = useState("");
+  const [warrantyEnd, setWarrantyEnd] = useState("");
+  const [price, setPrice] = useState("");
+  const [vendor, setVendor] = useState("");
+  const [emp, setEmp] = useState<Emp | null>(null);
+
+  // เลข Asset ID เติมอัตโนมัติ + คำนวณใหม่เมื่อเปลี่ยนหมวด
+  useEffect(() => {
+    if (offChoice !== "direct" || !catCode) return;
+    let active = true;
+    nextAssetId(catCode).then((id) => { if (active && id) setAssetId(id); }).catch(() => {});
+    return () => { active = false; };
+  }, [offChoice, catCode]);
 
   const done = (createdAssetId?: string) => {
     if (createdAssetId) {
@@ -66,7 +89,7 @@ export function IssueItemDialog({ item, stock, departments, sites, vendorNames, 
     onDone();
   };
 
-  const submit = () => {
+  const submitStock = () => {
     if (mode === "internal" || mode === "customer") {
       const bad = validateIssueForm(form);
       if (bad) { toast.error(bad); return; }
@@ -89,9 +112,7 @@ export function IssueItemDialog({ item, stock, departments, sites, vendorNames, 
           });
           if (!r.success) { toast.error(r.error ?? "จ่ายไม่สำเร็จ"); return; }
           done(r.createdAssetId);
-        } catch {
-          toast.error("เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่");
-        }
+        } catch { toast.error(CONN_ERR); }
       });
     } else {
       start(async () => {
@@ -99,9 +120,7 @@ export function IssueItemDialog({ item, stock, departments, sites, vendorNames, 
           const r = await issueRequestItem(item.id, { mode: "consumable", note: conNote || null, receiveQty: conReceiveQty ? Number(conReceiveQty) : null });
           if (!r.success) { toast.error(r.error ?? "จ่ายไม่สำเร็จ"); return; }
           done();
-        } catch {
-          toast.error("เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่");
-        }
+        } catch { toast.error(CONN_ERR); }
       });
     }
   };
@@ -113,9 +132,27 @@ export function IssueItemDialog({ item, stock, departments, sites, vendorNames, 
         if (!r.success) { toast.error(r.error ?? "รับเข้าคลังไม่สำเร็จ"); return; }
         toast.success("รับเข้าคลังแล้ว — เลือกวิธีจ่ายได้เลย");
         onDone();
-      } catch {
-        toast.error("เชื่อมต่อไม่สำเร็จ — ลองรีเฟรชหน้าแล้วทำใหม่");
-      }
+      } catch { toast.error(CONN_ERR); }
+    });
+  };
+
+  const submitDirect = () => {
+    if (!assetId.trim() || !catCode) { toast.error("ต้องระบุหมวดและ Asset ID"); return; }
+    start(async () => {
+      try {
+        const r = await issueRequestItem(item.id, {
+          mode: "direct_asset",
+          employeeId: emp?.id ?? null,
+          asset: {
+            categoryCode: catCode, assetId: assetId.trim(),
+            brand: brand || null, series: series || null, serialNo: serialNo || null,
+            warrantyEnd: warrantyEnd || null, purchasePrice: price ? Number(price) : null,
+            vendorName: vendor || null,
+          },
+        });
+        if (!r.success) { toast.error(r.error ?? "สร้างอุปกรณ์ไม่สำเร็จ"); return; }
+        done(r.createdAssetId);
+      } catch { toast.error(CONN_ERR); }
     });
   };
 
@@ -127,15 +164,61 @@ export function IssueItemDialog({ item, stock, departments, sites, vendorNames, 
           <DialogDescription>{item.itemDescription} × {item.quantity}</DialogDescription>
         </DialogHeader>
 
-        {/* ของนอกคลัง (ยังไม่ผูกรายการคลัง) → ต้องรับเข้าคลังก่อน */}
+        {/* ── ของนอกคลัง: 2 ทางเลือก ── */}
         {!linked ? (
-          <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.08] p-4">
-            <p className="text-sm text-amber-700 dark:text-amber-300">รายการนี้ยังไม่ได้อยู่ในคลัง (ผู้ขอพิมพ์ชื่อเอง) — รับเข้าคลังก่อนจึงจ่ายได้</p>
-            <Button variant="primary" className="w-full" loading={pending} onClick={receiveIntoStock}>รับเข้าคลัง (สร้างรายการคลังใหม่)</Button>
+          <div className="space-y-3">
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+              รายการนี้ยังไม่ได้อยู่ในคลัง (ผู้ขอพิมพ์ชื่อเอง) — เลือกวิธีดำเนินการ
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button type="button" onClick={receiveIntoStock} disabled={pending}
+                className="flex flex-col items-start gap-1 rounded-xl border border-border p-3 text-left transition-colors hover:border-primary/40 disabled:opacity-50">
+                <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><PackageCheck className="h-4 w-4" /> รับเข้าคลังก่อน</span>
+                <span className="text-2xs text-muted-foreground">สร้างรายการคลังใหม่ แล้วค่อยจ่าย (ของที่เก็บเป็นสต๊อก)</span>
+              </button>
+              <button type="button" onClick={() => setOffChoice(offChoice === "direct" ? "none" : "direct")} aria-pressed={offChoice === "direct"}
+                className={cn("flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors",
+                  offChoice === "direct" ? "border-primary/45 bg-primary/10" : "border-border hover:border-primary/40")}>
+                <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><PackagePlus className="h-4 w-4" /> สร้างเป็นอุปกรณ์ตรง</span>
+                <span className="text-2xs text-muted-foreground">ออก Asset ID · ผูกคำขอ/PO อัตโนมัติ (ของซื้อตรง เช่น เราเตอร์)</span>
+              </button>
+            </div>
+
+            {offChoice === "direct" && (
+              <div className="grid gap-3 rounded-xl border border-border bg-muted/10 p-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="หมวดอุปกรณ์">
+                    <Select value={catCode} onChange={(e) => setCatCode(e.target.value)}>
+                      {categories.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.nameTh}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="Asset ID" hint="เติมเลขถัดไปของหมวดให้อัตโนมัติ">
+                    <Input value={assetId} onChange={(e) => setAssetId(e.target.value)} className="font-mono" />
+                  </Field>
+                  <Field label="ยี่ห้อ"><Combobox value={brand} onChange={setBrand} options={[]} /></Field>
+                  <Field label="รุ่น"><Input value={series} onChange={(e) => setSeries(e.target.value)} /></Field>
+                  <Field label="S/N"><Input value={serialNo} onChange={(e) => setSerialNo(e.target.value)} className="font-mono" /></Field>
+                  <Field label="วันหมดประกัน"><DatePicker value={warrantyEnd} onChange={setWarrantyEnd} /></Field>
+                  <Field label="ราคา"><Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" /></Field>
+                  <Field label="ผู้ขาย"><Combobox value={vendor} onChange={setVendor} options={vendorNames} /></Field>
+                </div>
+                <Field label="ผู้ใช้งาน (เว้นว่างได้ — อุปกรณ์จะเป็นสถานะสำรอง)">
+                  <EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} />
+                </Field>
+                <div className="flex justify-end gap-2">
+                  <Button variant="ghost" onClick={() => setOffChoice("none")} disabled={pending}>ย้อนกลับ</Button>
+                  <Button variant="primary" loading={pending} onClick={submitDirect}>สร้างอุปกรณ์ + ผูกคำขอ</Button>
+                </div>
+              </div>
+            )}
+
+            {offChoice === "none" && (
+              <DialogFooter><Button variant="ghost" onClick={onClose} disabled={pending}>ปิด</Button></DialogFooter>
+            )}
           </div>
         ) : (
+          /* ── ของในคลัง: 3 โหมดจ่าย ── */
           <>
-            {/* วิธีจ่าย + ปุ่มเปลี่ยน (ปุ่มมีขอบ+chevron ให้เห็นชัดว่ากดเปลี่ยนได้) */}
             <div className="flex items-center gap-2 rounded-xl border border-border bg-card/50 px-3 py-2">
               <span className="text-2xs text-muted-foreground">วิธีจ่าย</span>
               <span className="min-w-0 truncate text-xs font-medium text-foreground">{ISSUE_MODE_TH[mode].label}</span>
@@ -147,9 +230,9 @@ export function IssueItemDialog({ item, stock, departments, sites, vendorNames, 
 
             {pickerOpen && (
               <div className="space-y-1.5" role="radiogroup" aria-label="วิธีจ่าย">
-                {MODES.map((m) => {
+                {STOCK_MODES.map((m) => {
                   const suggested = m === suggestion;
-                  const reason = reasonNotSuggested(m);
+                  const reason = m === "internal" && stock && !stock.canConvertToAsset ? "ของนี้ไม่ได้ตั้งค่าให้ออก Asset ID" : null;
                   return (
                     <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode2(m)}
                       className={cn("w-full rounded-xl border p-2.5 text-left transition-colors",
@@ -157,7 +240,7 @@ export function IssueItemDialog({ item, stock, departments, sites, vendorNames, 
                         !suggested && mode !== m && "opacity-70")}>
                       <p className="text-xs font-medium text-foreground">{ISSUE_MODE_TH[m].label}{suggested && <span className="ml-1.5 text-2xs text-primary">แนะนำ</span>}</p>
                       <p className="text-2xs text-muted-foreground">{ISSUE_MODE_TH[m].hint}</p>
-                      {!suggested && reason && <p className="mt-0.5 text-2xs text-amber-600 dark:text-amber-400">{reason}</p>}
+                      {reason && <p className="mt-0.5 text-2xs text-amber-600 dark:text-amber-400">{reason}</p>}
                     </button>
                   );
                 })}
@@ -180,14 +263,12 @@ export function IssueItemDialog({ item, stock, departments, sites, vendorNames, 
                 <Field label="หมายเหตุ"><Textarea value={conNote} onChange={(e) => setConNote(e.target.value)} /></Field>
               </div>
             )}
-          </>
-        )}
 
-        {linked && (
-          <DialogFooter>
-            <Button variant="ghost" onClick={onClose} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending} onClick={submit}>ยืนยันจ่าย</Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button variant="ghost" onClick={onClose} disabled={pending}>ยกเลิก</Button>
+              <Button variant="primary" loading={pending} onClick={submitStock}>ยืนยันจ่าย</Button>
+            </DialogFooter>
+          </>
         )}
       </DialogContent>
     </Dialog>
