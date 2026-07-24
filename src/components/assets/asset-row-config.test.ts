@@ -69,3 +69,35 @@ test("ROW_CONFIG.computer.chips: edr=false → ชิป 'ไม่มี EDR' t
   assert.equal(chips[0].label, "ไม่มี EDR");
   assert.equal(chips[0].tone, "bad");
 });
+
+// ── Phase 7b: config หมวดอื่น ──
+test("CARE.batteryDue: null ไม่นับ / ครบใน 30 วันนับ / ไกลไม่นับ", () => {
+  const soon = new Date(Date.now() + 10 * 86400000).toISOString();
+  const far = new Date(Date.now() + 200 * 86400000).toISOString();
+  assert.equal(CARE.batteryDue.match(asset({ upsNextBattery: null } as Partial<AssetRow>)), false);
+  assert.equal(CARE.batteryDue.match(asset({ upsNextBattery: soon } as Partial<AssetRow>)), true);
+  assert.equal(CARE.batteryDue.match(asset({ upsNextBattery: far } as Partial<AssetRow>)), false);
+});
+
+test("ROW_CONFIG.ups: care มี batteryDue ไม่มี unassigned", () => {
+  const keys = ROW_CONFIG.ups!.care.map((c) => c.key);
+  assert.ok(keys.includes("batteryDue"));
+  assert.ok(!keys.includes("unassigned"));
+});
+
+test("ROW_CONFIG.network: infrastructure — ไม่มี unassigned ใน care", () => {
+  const keys = ROW_CONFIG.network!.care.map((c) => c.key);
+  assert.ok(!keys.includes("unassigned"));
+  assert.ok(keys.includes("warrantyExpired"));
+});
+
+test("ROW_CONFIG.network.chips: โชว์ IP เมื่อมี", () => {
+  const chips = ROW_CONFIG.network!.chips(asset({ deviceName: "Switch-1", ipAddress: "10.0.0.1" } as Partial<AssetRow>));
+  assert.ok(chips.some((c) => c.label.includes("10.0.0.1")));
+});
+
+test("ROW_CONFIG.mobile.chips: ตัดช่องว่างทิ้ง (มีแค่เบอร์)", () => {
+  const chips = ROW_CONFIG.mobile!.chips(asset({ phoneNumber: "0812345678", simPackage: null, imei: null } as Partial<AssetRow>));
+  assert.equal(chips.length, 1);
+  assert.equal(chips[0].label, "0812345678");
+});
