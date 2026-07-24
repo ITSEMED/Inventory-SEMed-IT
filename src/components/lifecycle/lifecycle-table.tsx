@@ -1,13 +1,28 @@
 "use client";
 
-import { Download, ExternalLink } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Download, ExternalLink, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { downloadCsv } from "@/lib/export/csv";
 import type { LifecycleRow } from "@/lib/lifecycle/report";
 
 const num = (n: number) => new Intl.NumberFormat("th-TH", { maximumFractionDigits: 0 }).format(n);
 const age = (a: number | null) => (a == null ? "-" : a.toFixed(1));
+const PAGE_SIZE = 25;
 
 export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return s ? rows.filter((r) => r.label.toLowerCase().includes(s) || r.categoryNameTh.toLowerCase().includes(s)) : rows;
+  }, [rows, q]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount);
+  const start = (current - 1) * PAGE_SIZE;
+  const pageRows = filtered.slice(start, start + PAGE_SIZE);
+
   function exportCsv() {
     downloadCsv(
       "lifecycle-report",
@@ -20,8 +35,16 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
-        <button onClick={exportCsv} className="surface surface-interactive flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[180px] max-w-xs">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <input
+            value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }}
+            placeholder="ค้นหาอุปกรณ์/หมวด…"
+            className="w-full rounded-lg border border-border bg-background py-1.5 pl-8 pr-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          />
+        </div>
+        <button onClick={exportCsv} className="surface surface-interactive ml-auto flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
         </button>
       </div>
@@ -39,7 +62,7 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {pageRows.map((r) => (
               <tr key={r.assetId} className="border-b border-border/50">
                 <td className="py-2 pr-3 font-medium text-foreground">{r.label}</td>
                 <td className="py-2 pr-3 tabular-nums text-muted-foreground">{r.ageYears == null ? "-" : `${age(r.ageYears)}/${r.usefulLifeYears}`}</td>
@@ -54,6 +77,26 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* เลขหน้า */}
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="tabular-nums">
+          {filtered.length === 0 ? "ไม่พบรายการ" : `แสดง ${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} จาก ${filtered.length.toLocaleString("th-TH")}`}
+        </span>
+        {pageCount > 1 && (
+          <div className="flex items-center gap-1">
+            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={current <= 1}
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าก่อนหน้า">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="px-1 tabular-nums">{current}/{pageCount}</span>
+            <button onClick={() => setPage((p) => Math.min(pageCount, p + 1))} disabled={current >= pageCount}
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าถัดไป">
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

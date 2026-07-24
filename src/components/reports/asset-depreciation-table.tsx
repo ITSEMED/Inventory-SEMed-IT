@@ -6,8 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
-import { ArrowUpDown } from "lucide-react";
+import { ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { DepreciationStatus } from "@/lib/utils/depreciation";
+
+const PAGE_SIZE = 25;
 
 export interface DepreciationRow {
   assetId: string;
@@ -79,6 +81,7 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
   const [statusFilter, setStatusFilter] = useState<DepreciationStatus | "all">("all");
   const [sortField, setSortField] = useState<SortField>("lifeRatio");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
     let rows = assets;
@@ -115,6 +118,11 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
     return rows;
   }, [assets, search, statusFilter, sortField, sortDir]);
 
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount);
+  const start = (current - 1) * PAGE_SIZE;
+  const pageRows = filtered.slice(start, start + PAGE_SIZE);
+
   function toggleSort(field: SortField) {
     if (sortField === field) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -147,14 +155,12 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
         <Input
           placeholder="ค้นหา Asset ID, อุปกรณ์, ยี่ห้อ..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           className="h-8 w-52 text-xs"
         />
         <Select
           value={statusFilter}
-          onChange={(e) =>
-            setStatusFilter(e.target.value as DepreciationStatus | "all")
-          }
+          onChange={(e) => { setStatusFilter(e.target.value as DepreciationStatus | "all"); setPage(1); }}
           className="h-8 w-36 text-xs"
         >
           <option value="all">ทุกสถานะ</option>
@@ -209,7 +215,7 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
                 </td>
               </tr>
             )}
-            {filtered.map((row) => (
+            {pageRows.map((row) => (
               <tr
                 key={row.assetId}
                 className={cn(
@@ -255,6 +261,26 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
           </tbody>
         </table>
       </div>
+
+      {/* เลขหน้า */}
+      {filtered.length > 0 && (
+        <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+          <span className="tabular-nums">แสดง {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} จาก {filtered.length.toLocaleString("th-TH")}</span>
+          {pageCount > 1 && (
+            <div className="flex items-center gap-1">
+              <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={current <= 1}
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าก่อนหน้า">
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="px-1 tabular-nums">{current}/{pageCount}</span>
+              <button onClick={() => setPage((p) => Math.min(pageCount, p + 1))} disabled={current >= pageCount}
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าถัดไป">
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
