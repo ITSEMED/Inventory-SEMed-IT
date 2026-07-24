@@ -54,7 +54,7 @@ export async function getComplianceReport(fyBE: number): Promise<ComplianceRepor
       prisma.auditLog.groupBy({
         by: ["byEmail"],
         where: { action: { in: ["create", "update", "delete"] }, createdAt: { gte: start, lt: endExclusive } },
-        _count: { byEmail: true },
+        _count: { _all: true },
       }),
     ]);
 
@@ -77,7 +77,7 @@ export async function getComplianceReport(fyBE: number): Promise<ComplianceRepor
     const change: ChangeAccountability = {
       byAction: changeByAction.map((c) => ({ action: c.action, count: c._count.action })),
       topUsers: changeByUser
-        .map((c) => ({ byEmail: c.byEmail, count: c._count.byEmail }))
+        .map((c) => ({ byEmail: c.byEmail, count: c._count._all }))
         .sort((a, b) => b.count - a.count)
         .slice(0, 20),
     };
