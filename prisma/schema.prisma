@@ -127,6 +127,17 @@ enum RepairStatus {
   cancelled   // ยกเลิก
 }
 
+enum MaintenanceStatus {
+  open        // กำลังดำเนินการ / รอราคา
+  completed   // ลงอะไหล่+ราคาครบ ปิดงาน
+  cancelled
+}
+
+enum MaintenanceKind {
+  corrective  // ซ่อมเสีย (นับเป็นครั้งซ่อม)
+  preventive  // บำรุงรักษาตามรอบ/สัญญา (ช่างนอก) — ไม่นับเป็นครั้งซ่อม
+}
+
 enum AuditAction {
   create
   update
@@ -235,6 +246,7 @@ model Vendor {
   upsBatteryReplacements UpsBatteryReplacement[]
   budgetExpenses Expense[]
   stockTransactions StockTransaction[]
+  maintenanceVisits MaintenanceVisit[]
 
   @@map("vendors")
 }
@@ -348,6 +360,7 @@ model Asset {
   alerts               AlertNotification[]
   licenseInstallations LicenseInstallation[]
   repairTickets    RepairTicket[]
+  maintenanceVisits MaintenanceVisit[]
   pmSchedules      PmSchedule[]
   components       AssetComponent[]
   upsBatteryReplacements UpsBatteryReplacement[]
@@ -648,6 +661,52 @@ model RepairAttachment {
 
   @@index([repairTicketId])
   @@map("repair_attachments")
+}
+
+model MaintenanceVisit {
+  id             Int               @id @default(autoincrement())
+  visitNo        String            @unique @map("visit_no") @db.VarChar(30)
+  assetId        Int               @map("asset_id")
+  kind           MaintenanceKind   @default(corrective)
+  status         MaintenanceStatus @default(open)
+  visitDate      DateTime          @map("visit_date") @db.Date
+  vendorId       Int?              @map("vendor_id")
+  vendorName     String?           @map("vendor_name") @db.VarChar(200)
+  technicianName String?           @map("technician_name") @db.VarChar(100)
+  signaturePath  String?           @map("signature_path")
+  signedAt       DateTime?         @map("signed_at")
+  workSummary    String?           @map("work_summary")
+  laborCost      Decimal?          @map("labor_cost") @db.Decimal(12, 2)
+  partsCost      Decimal?          @map("parts_cost") @db.Decimal(12, 2)
+  totalCost      Decimal?          @map("total_cost") @db.Decimal(12, 2)
+  createdByEmail String?           @map("created_by_email") @db.VarChar(120)
+  deletedAt      DateTime?         @map("deleted_at")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  asset  Asset             @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  vendor Vendor?           @relation(fields: [vendorId], references: [id])
+  parts  MaintenancePart[]
+
+  @@index([assetId])
+  @@index([status])
+  @@index([visitDate])
+  @@map("maintenance_visits")
+}
+
+model MaintenancePart {
+  id        Int      @id @default(autoincrement())
+  visitId   Int      @map("visit_id")
+  name      String   @db.VarChar(200)
+  quantity  Int      @default(1)
+  unitPrice Decimal  @map("unit_price") @db.Decimal(12, 2)
+  lineTotal Decimal  @map("line_total") @db.Decimal(12, 2)
+  remark    String?  @db.VarChar(300)
+
+  visit MaintenanceVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([visitId])
+  @@map("maintenance_parts")
 }
 
 // เอกสารแนบต่ออุปกรณ์ (ใบเสร็จ/PO/ใบประกัน/เอกสาร)
