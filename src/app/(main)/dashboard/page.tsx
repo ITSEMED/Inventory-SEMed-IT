@@ -10,7 +10,9 @@ import { getOperator } from "@/lib/actions/_session";
 import { WelcomeBar } from "@/components/dashboard/welcome-bar";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
-import { Inbox, Wrench, ClipboardCheck, Boxes } from "lucide-react";
+import { Inbox, Wrench, ClipboardCheck, Boxes, HeartPulse } from "lucide-react";
+import { getCachedDataQuality } from "@/lib/data-quality/run";
+import { scoreBand } from "@/lib/data-quality/score";
 
 async function getDashboardData() {
   const [statusCounts, categoryCounts, warrantyAlerts, recentMovements, categories, reportedTotal, reportedDone] = await Promise.all([
@@ -82,8 +84,13 @@ async function getDashboardData() {
 const ACTION_STYLE = "surface surface-interactive flex items-center justify-between rounded-[22px] p-4";
 
 export default async function DashboardPage() {
-  const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen }, alerts, op] =
-    await Promise.all([getDashboardData(), getAlerts(), getOperator()]);
+  const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen }, alerts, op, dq] =
+    await Promise.all([getDashboardData(), getAlerts(), getOperator(), getCachedDataQuality()]);
+  const dqBand = scoreBand(dq.score);
+  const dqChip =
+    dqBand === "good" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+    : dqBand === "warn" ? "border-amber-500/30 bg-amber-500/10 text-amber-400"
+    : "border-red-500/30 bg-red-500/10 text-red-400";
 
   const actions = [
     { href: "/repairs/requests", icon: Inbox, label: "คำร้องแจ้งปัญหา (รอดำเนินการ)", count: reportedOpen, sub: undefined as string | undefined, chip: "border-amber-500/30 bg-amber-500/10 text-amber-400" },
@@ -100,6 +107,19 @@ export default async function DashboardPage() {
       />
       <div className="flex-1 space-y-7 p-6">
         <WelcomeBar name={op.name} />
+
+        <Link href="/health" className={ACTION_STYLE}>
+          <div className="flex items-center gap-3">
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${dqChip}`}>
+              <HeartPulse className="h-[18px] w-[18px]" />
+            </span>
+            <span className="text-xs font-medium text-foreground">สุขภาพข้อมูล</span>
+          </div>
+          <div className="flex flex-col items-end">
+            <span className="font-manrope text-2xl font-bold tabular-nums text-foreground">{dq.score}%</span>
+            <span className="mt-0.5 text-2xs tabular-nums text-muted-foreground">{dq.totalIssues.toLocaleString()} รายการต้องตรวจ</span>
+          </div>
+        </Link>
 
         {/* ต้องดำเนินการ */}
         <section className="space-y-3">

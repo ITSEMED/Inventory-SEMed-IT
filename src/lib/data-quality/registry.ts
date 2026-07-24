@@ -1,0 +1,29 @@
+import type { Rule } from "./types";
+import orphanOwner from "./rules/orphan-owner";
+import impossibleDates from "./rules/impossible-dates";
+import duplicateSerial from "./rules/duplicate-serial";
+import activeNoOwner from "./rules/active-no-owner";
+import missingSerial from "./rules/missing-serial";
+import missingPriceSource from "./rules/missing-price-source";
+import missingDateAdded from "./rules/missing-dateadded";
+import missingAssignmentActive from "./rules/missing-assignment-active";
+import invalidAssetId from "./rules/invalid-asset-id";
+import noImage from "./rules/no-image";
+import unlinkedUps from "./rules/unlinked-ups";
+import noWarrantyInfo from "./rules/no-warranty-info";
+
+/** กฎทั้งหมด เรียงตามความรุนแรง (critical → warning → info) */
+export const RULES: Rule[] = [
+  orphanOwner,
+  impossibleDates,
+  duplicateSerial,
+  activeNoOwner,
+  missingSerial,
+  missingPriceSource,
+  missingDateAdded,
+  missingAssignmentActive,
+  invalidAssetId,
+  noImage,
+  unlinkedUps,
+  noWarrantyInfo,
+];
