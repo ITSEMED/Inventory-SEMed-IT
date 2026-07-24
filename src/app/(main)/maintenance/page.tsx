@@ -1,0 +1,66 @@
+import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/actions/_session";
+import { TopBar } from "@/components/layout/topbar";
+import { MaintenanceList, type VisitRow } from "@/components/maintenance/maintenance-list";
+import type { AssetOption, VendorOption } from "@/components/maintenance/create-visit-dialog";
+import { getSignedUrls } from "@/lib/media";
+
+export const dynamic = "force-dynamic";
+
+export default async function MaintenancePage() {
+  await requireAuth();
+
+  const [visits, assets, vendors] = await Promise.all([
+    prisma.maintenanceVisit.findMany({
+      where: { deletedAt: null },
+      include: {
+        asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { code: true, nameTh: true } } } },
+        parts: true,
+      },
+      orderBy: { visitDate: "desc" },
+    }),
+    prisma.asset.findMany({
+      select: { id: true, assetId: true, deviceName: true, brand: true, category: { select: { code: true, nameTh: true } } },
+      orderBy: { assetId: "asc" },
+    }),
+    prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+
+  const signed = await getSignedUrls(visits.map((v) => v.signaturePath).filter((p): p is string => !!p));
+
+  const visitRows: VisitRow[] = visits.map((v) => ({
+    id: v.id,
+    visitNo: v.visitNo,
+    assetId: v.asset.assetId,
+    assetLabel: v.asset.deviceName ?? v.asset.brand ?? v.asset.category.nameTh,
+    categoryNameTh: v.asset.category.nameTh,
+    visitDate: v.visitDate.toISOString(),
+    kind: v.kind,
+    status: v.status,
+    vendorName: v.vendorName,
+    technicianName: v.technicianName,
+    signaturePath: v.signaturePath,
+    signatureUrl: v.signaturePath ? (signed[v.signaturePath] ?? null) : null,
+    signedAt: v.signedAt ? v.signedAt.toISOString() : null,
+    workSummary: v.workSummary,
+    laborCost: v.laborCost != null ? Number(v.laborCost) : null,
+    totalCost: v.totalCost != null ? Number(v.totalCost) : null,
+    parts: v.parts.map((p) => ({ name: p.name, quantity: p.quantity, unitPrice: Number(p.unitPrice), remark: p.remark })),
+  }));
+
+  const assetOptions: AssetOption[] = assets.map((a) => ({
+    id: a.id,
+    assetId: a.assetId,
+    label: a.deviceName ?? a.brand ?? a.category.nameTh,
+    categoryCode: a.category.code,
+    categoryNameTh: a.category.nameTh,
+  }));
+  const vendorOptions: VendorOption[] = vendors;
+
+  return (
+    <div className="flex flex-col">
+      <TopBar title="ช่างเข้าซ่อมบำรุง (on-site)" subtitle={`ทั้งหมด ${visitRows.length} รายการ`} />
+      <MaintenanceList visits={visitRows} assets={assetOptions} vendors={vendorOptions} />
+    </div>
+  );
+}

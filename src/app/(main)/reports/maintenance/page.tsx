@@ -59,10 +59,19 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
     include: { asset: { include: { category: true, networkDetails: { select: { ipAddress: true } } } }, vendor: true },
     orderBy: { createdAt: "desc" },
   });
+  const visits = await prisma.maintenanceVisit.findMany({
+    where: {
+      deletedAt: null,
+      status: { not: "cancelled" },
+      visitDate: { gte: range.from, lte: range.to },
+    },
+    include: { asset: { include: { category: true, networkDetails: { select: { ipAddress: true } } } } },
+    orderBy: { visitDate: "desc" },
+  });
   const toolbar = <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} />;
 
   // ── Empty state: no repair history to analyse ──
-  if (tickets.length === 0) {
+  if (tickets.length === 0 && visits.length === 0) {
     return (
       <div className="flex flex-col">
         <TopBar
@@ -141,6 +150,42 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
     }
   }
 
+  // Fold period-scoped maintenance visits into per-asset cost + frequency.
+  // Cost counts both kinds; only corrective adds to repair frequency. Assets with
+  // visits but no repair tickets get a fresh entry so they are still risk-scored.
+  for (const v of visits) {
+    const cost = v.totalCost != null ? Number(v.totalCost) : 0;
+    totalRepairCost += cost;
+    const isCorrective = v.kind === "corrective";
+    const a = v.asset;
+    const existing = byAsset.get(v.assetId);
+    if (existing) {
+      existing.totalRepairCost += cost;
+      if (isCorrective) existing.repairCount += 1;
+      if (!existing.lastRepairDate || v.visitDate > existing.lastRepairDate) {
+        existing.lastRepairDate = v.visitDate;
+      }
+    } else {
+      byAsset.set(v.assetId, {
+        assetId: a.assetId,
+        deviceName: a.deviceName,
+        brand: a.brand,
+        category: a.category.nameTh,
+        categoryCode: a.category.code,
+        itemType: a.itemType,
+        purchasePrice: a.purchasePrice != null ? Number(a.purchasePrice) : null,
+        warrantyEnd: a.warrantyEnd,
+        status: a.status,
+        dateAdded: a.dateAdded,
+        serialNo: a.serialNo,
+        ip: a.networkDetails?.ipAddress ?? null,
+        repairCount: isCorrective ? 1 : 0,
+        totalRepairCost: cost,
+        lastRepairDate: v.visitDate,
+      });
+    }
+  }
+
   // ── Compute risk scores ──
   const now = Date.now();
   const riskRows: RiskRow[] = [];
@@ -188,7 +233,10 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
   const highCount = riskRows.filter((r) => r.riskScore >= 60).length;
 
   // ── Maintenance cost forecast ──
-  const forecastInput = tickets.map((t) => ({ cost: t.cost != null ? Number(t.cost) : null, createdAt: t.createdAt }));
+  const forecastInput = [
+    ...tickets.map((t) => ({ cost: t.cost != null ? Number(t.cost) : null, createdAt: t.createdAt })),
+    ...visits.map((v) => ({ cost: v.totalCost != null ? Number(v.totalCost) : null, createdAt: v.visitDate })),
+  ];
   const forecast = forecastMaintenanceCost(forecastInput, 3);
   const forecastChartData = forecast.map((f) => ({ year: f.year, cost: f.projectedCost }));
   const histAvg = historicalAnnualAvg(forecastInput);

@@ -1,0 +1,51 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  computeLineTotal,
+  computePartsCost,
+  computeVisitTotal,
+  mergeRepairAggregate,
+} from "./maintenance-cost";
+
+test("computeLineTotal: จำนวน × ราคา/หน่วย", () => {
+  assert.equal(computeLineTotal(3, 250), 750);
+});
+
+test("computePartsCost: รวมทุกบรรทัด", () => {
+  assert.equal(
+    computePartsCost([
+      { quantity: 2, unitPrice: 100 },
+      { quantity: 1, unitPrice: 50.5 },
+    ]),
+    250.5,
+  );
+});
+
+test("computeVisitTotal: อะไหล่ + ค่าแรง (ค่าแรง null = 0)", () => {
+  assert.equal(computeVisitTotal(250.5, 500), 750.5);
+  assert.equal(computeVisitTotal(250.5, null), 250.5);
+});
+
+test("mergeRepairAggregate: cost รวมทั้ง ticket + visit ทุก kind", () => {
+  const agg = mergeRepairAggregate(
+    [1000, null, 500],
+    [
+      { kind: "corrective", totalCost: 800 },
+      { kind: "preventive", totalCost: 300 },
+    ],
+  );
+  assert.equal(agg.totalCost, 1000 + 500 + 800 + 300);
+});
+
+test("mergeRepairAggregate: correctiveCount นับเฉพาะ visit corrective", () => {
+  const agg = mergeRepairAggregate(
+    [],
+    [
+      { kind: "corrective", totalCost: 800 },
+      { kind: "preventive", totalCost: 300 },
+      { kind: "corrective", totalCost: null },
+    ],
+  );
+  assert.equal(agg.correctiveCount, 2);
+  assert.equal(agg.totalCost, 800 + 300);
+});

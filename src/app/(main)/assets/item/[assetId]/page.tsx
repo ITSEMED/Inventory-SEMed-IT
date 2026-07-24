@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound } from "lucide-react";
+import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat } from "lucide-react";
 import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
@@ -22,7 +22,10 @@ import { DeleteRepairHistoryButton } from "@/components/repairs/delete-history-b
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
+import { CreateVisitDialog } from "@/components/maintenance/create-visit-dialog";
+import { VisitDetailDialog, type VisitDetailFull } from "@/components/maintenance/visit-detail-dialog";
 import { getSignedUrl, getSignedUrls } from "@/lib/media";
+import { getAssetRepairAggregate } from "@/lib/queries/asset-repair-cost";
 import { formatDate, formatCurrency, currentFiscalYearBE } from "@/lib/utils";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
 
@@ -62,6 +65,63 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+const MV_KIND_TH: Record<string, string> = { corrective: "ซ่อมเสีย", preventive: "บำรุงรักษา" };
+const MV_STATUS_TH: Record<string, string> = { open: "กำลังดำเนินการ", completed: "เสร็จสิ้น", cancelled: "ยกเลิก" };
+
+/** ประวัติช่างเข้าซ่อมบำรุง (on-site) — เด่นเป็นพิเศษสำหรับเครื่องพิมพ์ (หมวด 14) ที่ต้องเข้าซ่อมบ่อย */
+function MaintenanceHistoryCard({
+  assetDbId, assetIdStr, assetLabel, visits, vendors, prominent,
+}: {
+  assetDbId: number; assetIdStr: string; assetLabel: string;
+  visits: import("@/components/maintenance/visit-detail-dialog").VisitDetailFull[];
+  vendors: { id: number; name: string }[]; prominent: boolean;
+}) {
+  return (
+    <Card className={prominent ? "space-y-3 border-amber-500/30 bg-gradient-to-br from-amber-500/[0.08] via-card to-card p-5" : "space-y-3 p-5"}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
+          <HardHat className={prominent ? "h-4 w-4 text-amber-500" : "h-4 w-4 text-muted-foreground"} aria-hidden="true" />
+          ประวัติช่างเข้าซ่อม
+          {prominent && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-2xs font-semibold text-amber-600 dark:text-amber-400">เครื่องพิมพ์ — ดูแลบ่อย</span>}
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">{visits.length}</span>
+        </h2>
+        <CreateVisitDialog
+          assets={[]}
+          vendors={vendors}
+          prefillAsset={{ id: assetDbId, assetId: assetIdStr, label: assetLabel, categoryCode: "", categoryNameTh: "" }}
+          triggerLabel="บันทึกการเข้าซ่อม"
+          triggerVariant={prominent ? "primary" : "outline"}
+        />
+      </div>
+      {visits.length === 0 ? (
+        <p className="text-xs text-muted-foreground">ยังไม่มีประวัติช่างเข้าซ่อม</p>
+      ) : (
+        <div className="space-y-2">
+          {visits.map((v) => (
+            <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-xs">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="font-mono text-primary">{v.visitNo}</span>
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">{MV_KIND_TH[v.kind] ?? v.kind}</span>
+                  <span className="text-muted-foreground">{formatDate(v.visitDate)}</span>
+                  {v.status === "open" && <span className="rounded px-1.5 py-0.5 text-2xs bg-amber-500/15 text-amber-600 dark:text-amber-400">กำลังดำเนินการ</span>}
+                </div>
+                <p className="mt-0.5 truncate text-muted-foreground">{[v.technicianName, v.vendorName].filter(Boolean).join(" · ") || "-"}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <div className="text-right">
+                  <p className="text-muted-foreground">{MV_STATUS_TH[v.status] ?? v.status}</p>
+                </div>
+                <VisitDetailDialog visit={v} triggerLabel="ดู" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await params;
 
@@ -86,6 +146,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         linkedChildren: { include: { category: true }, orderBy: { assetId: "asc" } },
         inspections: { orderBy: { fiscalYear: "desc" } },
         repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "desc" }, include: { attachments: true } },
+        maintenanceVisits: { where: { deletedAt: null }, orderBy: { visitDate: "desc" }, include: { parts: true } },
         upsBatteryReplacements: {
           orderBy: { replacedDate: "desc" },
           include: { vendor: true, performer: true, batteries: { orderBy: { slot: "asc" } } },
@@ -146,7 +207,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   const spec = asset.computerSpecs;
 
   // ── ภาพรวมด่วน: อายุการใช้งาน / เหลือประกัน / ค่าเสื่อม (สำหรับเติมการ์ดข้อมูล) ──
-  const repairCostTotal = asset.repairTickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
+  const repairAgg = await getAssetRepairAggregate(asset.id);
+  const repairCostTotal = repairAgg.totalCost; // repair tickets + maintenance visits
   const tco = Number(asset.purchasePrice ?? 0) + repairCostTotal;
   const dep = asset.purchasePrice != null && asset.dateAdded
     ? calcNBV(Number(asset.purchasePrice), asset.dateAdded, getUsefulLife(asset.category.code, asset.itemType))
@@ -175,6 +237,20 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ...asset.repairTickets.map((t) => t.receivedBy).filter((v): v is string => !!v),
     ...asset.repairTickets.map((t) => t.technicianName).filter((v): v is string => !!v),
   ])).sort();
+
+  // ── ประวัติช่างเข้าซ่อมบำรุง (on-site) ──
+  const assetLabel = asset.deviceName ?? asset.brand ?? asset.category.nameTh;
+  const maintenanceSigned = await getSignedUrls(asset.maintenanceVisits.map((v) => v.signaturePath).filter((p): p is string => !!p));
+  const maintenanceVisits: VisitDetailFull[] = asset.maintenanceVisits.map((v) => ({
+    id: v.id, visitNo: v.visitNo, assetId: asset.assetId, assetLabel,
+    visitDate: v.visitDate.toISOString(), kind: v.kind, status: v.status,
+    vendorName: v.vendorName, technicianName: v.technicianName,
+    signaturePath: v.signaturePath, signatureUrl: v.signaturePath ? (maintenanceSigned[v.signaturePath] ?? null) : null,
+    signedAt: v.signedAt ? v.signedAt.toISOString() : null,
+    workSummary: v.workSummary, laborCost: v.laborCost != null ? Number(v.laborCost) : null,
+    parts: v.parts.map((p) => ({ name: p.name, quantity: p.quantity, unitPrice: Number(p.unitPrice), remark: p.remark })),
+  }));
+  const isPrinter = asset.category.code === "14";
 
   // ── ผู้เคยใช้งาน (past users) — สรุปช่วงการถือครองจาก movements ──
   // movements เรียง desc อยู่แล้ว → กลับเป็น asc เพื่อไล่ timeline
@@ -252,6 +328,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             />
           </div>
         </div>
+
+        {/* เครื่องพิมพ์ต้องการช่างเข้าซ่อมบำรุงบ่อย — เด่นไว้บนสุด */}
+        {isPrinter && (
+          <MaintenanceHistoryCard
+            assetDbId={asset.id} assetIdStr={asset.assetId} assetLabel={assetLabel}
+            visits={maintenanceVisits} vendors={vendors} prominent
+          />
+        )}
 
         <div className="grid items-start gap-5 lg:grid-cols-5">
           {/* Left column: main info + spec (เติมช่องว่างให้สมดุลกับคอลัมน์รูปทางขวา) */}
@@ -556,6 +640,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             )}
           </Card>
         </div>
+
+        {/* ประวัติช่างเข้าซ่อม — เครื่องพิมพ์แสดงเด่นด้านบนแล้ว ที่นี่แสดงแบบปกติสำหรับอุปกรณ์อื่น */}
+        {!isPrinter && (
+          <MaintenanceHistoryCard
+            assetDbId={asset.id} assetIdStr={asset.assetId} assetLabel={assetLabel}
+            visits={maintenanceVisits} vendors={vendors} prominent={false}
+          />
+        )}
 
         {/* Computer components / BOM (custom-build parts with per-part warranty & serial) */}
         {isComputer && (
