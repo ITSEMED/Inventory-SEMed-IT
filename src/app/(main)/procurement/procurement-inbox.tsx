@@ -180,6 +180,12 @@ export function ProcurementInbox({
     });
   }
 
+  // ยืนยันก่อนทำงานที่ย้อนกลับยาก (กันกดพลาด) — ใช้แพทเทิร์นเดียวกับที่อื่นในระบบ
+  function confirmRun(message: string, fn: () => Promise<{ success: boolean; error?: string }>, msg: string, refreshOnly = false) {
+    if (typeof window !== "undefined" && !window.confirm(message)) return;
+    (refreshOnly ? runItem : run)(fn, msg);
+  }
+
   // สั่งงานระดับรายการ (ตัดออก / รอของเข้า) — refresh แล้วอัปเดตใบในมือ
   function runItem(fn: () => Promise<{ success: boolean; error?: string }>, msg: string) {
     startTransition(async () => {
@@ -431,7 +437,7 @@ export function ProcurementInbox({
                       if (full) setIssuing({ id: full.id, lineNo: full.lineNo, itemDescription: full.itemDescription, quantity: full.quantity, stockItemId: full.stockItemId, categoryId: full.categoryId, categoryCode: full.categoryCode });
                     }}
                     onAwaitStock={(it) => runItem(() => markItemAwaitingStock(it.id), "ตั้งเป็นรอของเข้าแล้ว")}
-                    onCancelItem={(it) => runItem(() => cancelRequestItem(it.id), "ตัดรายการออกแล้ว")} />
+                    onCancelItem={(it) => confirmRun(`ตัดรายการ #${it.lineNo} (${it.itemDescription}) ออกจากคำขอ?`, () => cancelRequestItem(it.id), "ตัดรายการออกแล้ว", true)} />
                 </div>
               </div>
 
@@ -448,10 +454,10 @@ export function ProcurementInbox({
                   </div>
                 )}
                 {!trowClosed && !rejecting && (
-                  <Button variant="ghost" size="sm" className="gap-1" onClick={() => run(() => cancelRequest(trow.id), "ยกเลิกคำขอแล้ว")}><Ban className="h-3.5 w-3.5" /> ยกเลิกคำขอ</Button>
+                  <Button variant="ghost" size="sm" className="gap-1" onClick={() => confirmRun(`ยกเลิกคำขอ ${trow.requestNo}? รายการที่ยังไม่จ่ายจะถูกปิดทั้งหมด`, () => cancelRequest(trow.id), "ยกเลิกคำขอแล้ว")}><Ban className="h-3.5 w-3.5" /> ยกเลิกคำขอ</Button>
                 )}
                 {trowClosed && (
-                  <Button variant="ghost" size="sm" className="gap-1 text-destructive" onClick={() => run(() => deleteRequest(trow.id), "ลบคำขอแล้ว")}><Trash2 className="h-3.5 w-3.5" /> ลบ</Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-destructive" onClick={() => confirmRun(`ลบคำขอ ${trow.requestNo}? (ย้ายไปถังขยะ กู้คืนได้)`, () => deleteRequest(trow.id), "ลบคำขอแล้ว")}><Trash2 className="h-3.5 w-3.5" /> ลบ</Button>
                 )}
                 {!rejecting && <Button variant="ghost" size="sm" onClick={() => setDialog(null)}>ปิด</Button>}
               </DialogFooter>
