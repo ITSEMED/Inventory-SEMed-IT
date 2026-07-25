@@ -1,11 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { Building2, Wifi, Network, Camera, ShieldCheck, Phone, ShieldAlert, Cloud, LayoutGrid, Activity, PieChart as PieIcon } from "lucide-react";
 import { FuturisticBackground } from "@/components/ui/futuristic-bg";
 import { HudPanel, StatTile } from "@/components/network/hud-panel";
-import { ClassificationDonut } from "@/components/network/classification-donut";
 import type { BuildingDTO } from "./page";
+
+// lazy recharts → ตัดออกจาก initial JS ของหน้าแผนผังเครือข่าย
+const ClassificationDonut = dynamic(() => import("@/components/network/classification-donut").then((m) => m.ClassificationDonut), {
+  ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-xl bg-muted/30" />,
+});
 
 const CHIP = [
   { key: "ap", label: "Access Point", short: "AP", color: "#22d3ee", Icon: Wifi },

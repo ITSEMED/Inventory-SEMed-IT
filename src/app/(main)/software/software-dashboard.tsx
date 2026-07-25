@@ -1,14 +1,16 @@
 "use client";
 
 import { useMemo } from "react";
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie } from "recharts";
+import dynamic from "next/dynamic";
 import { Card } from "@/components/ui/card";
 import { Wallet, CalendarClock, PackageX, Building2 } from "lucide-react";
 import type { SamLicenseRow } from "./sam-table";
 
 const BAHT = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
-// พาเลตต์ Nebula (น้ำเงิน→ม่วง→cyan→ส้ม→ชมพู)
-const COLORS = ["#3c78ff", "#7c6bff", "#22d3ee", "#a06bff", "#ff7a2d", "#60a5fa", "#f472b6", "#818cf8"];
+// lazy recharts → ตัดออกจาก initial JS ของหน้า /software
+const SoftwareCharts = dynamic(() => import("./software-charts").then((m) => m.SoftwareCharts), {
+  ssr: false, loading: () => <div className="grid gap-4 lg:grid-cols-3"><div className="h-64 animate-pulse rounded-xl bg-muted/30 lg:col-span-2" /><div className="h-64 animate-pulse rounded-xl bg-muted/30" /></div>,
+});
 
 export function SoftwareDashboard({ licenses: allLicenses }: { licenses: SamLicenseRow[] }) {
   const stats = useMemo(() => {
@@ -63,74 +65,7 @@ export function SoftwareDashboard({ licenses: allLicenses }: { licenses: SamLice
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Spend by publisher */}
-        <Card className="p-4 lg:col-span-2">
-          <h3 className="mb-3 font-manrope text-sm font-semibold">ค่าใช้จ่ายตามผู้ผลิต</h3>
-          {stats.publisherData.length === 0 ? (
-            <p className="py-10 text-center text-xs text-muted-foreground">ยังไม่มีข้อมูลราคา</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={240}>
-              <BarChart data={stats.publisherData} layout="vertical" margin={{ left: 8, right: 16 }}>
-                <defs>
-                  {COLORS.map((c, i) => (
-                    <linearGradient key={i} id={`swGradH${i}`} x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stopColor={c} stopOpacity={0.95} />
-                      <stop offset="100%" stopColor={c} stopOpacity={0.4} />
-                    </linearGradient>
-                  ))}
-                </defs>
-                <XAxis type="number" tick={{ fontSize: 11, fill: "currentColor" }} tickFormatter={BAHT} className="text-muted-foreground" />
-                <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "currentColor" }} className="text-muted-foreground" />
-                <Tooltip
-                  cursor={{ fill: "rgba(60,120,255,0.08)" }}
-                  contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
-                  formatter={(v: number) => [BAHT(v), "ค่าใช้จ่าย"]}
-                />
-                <Bar dataKey="value" radius={[0, 6, 6, 0]}>
-                  {stats.publisherData.map((_, i) => <Cell key={i} fill={`url(#swGradH${i % COLORS.length})`} />)}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </Card>
-
-        {/* By license type */}
-        <Card className="p-4">
-          <h3 className="mb-3 font-manrope text-sm font-semibold">แยกตามประเภทลิขสิทธิ์</h3>
-          {stats.typeData.length === 0 ? (
-            <p className="py-10 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={240}>
-              <PieChart>
-                <defs>
-                  {COLORS.map((c, i) => (
-                    <linearGradient key={i} id={`swGradV${i}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={c} stopOpacity={1} />
-                      <stop offset="100%" stopColor={c} stopOpacity={0.55} />
-                    </linearGradient>
-                  ))}
-                </defs>
-                <Pie data={stats.typeData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={80} paddingAngle={3} cornerRadius={6}>
-                  {stats.typeData.map((_, i) => <Cell key={i} fill={`url(#swGradV${i % COLORS.length})`} />)}
-                </Pie>
-                <Tooltip
-                  contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
-                  formatter={(v: number, n: string) => [`${v} รายการ`, n]}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          )}
-          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-            {stats.typeData.map((t, i) => (
-              <span key={t.name} className="flex items-center gap-1 text-2xs text-muted-foreground">
-                <span className="inline-block h-2 w-2 rounded-sm" style={{ background: COLORS[i % COLORS.length] }} />
-                {t.name} ({t.value})
-              </span>
-            ))}
-          </div>
-        </Card>
-      </div>
+      <SoftwareCharts publisherData={stats.publisherData} typeData={stats.typeData} />
 
       {/* Expiring soon list */}
       {stats.expiring90.length > 0 && (
