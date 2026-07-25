@@ -1,11 +1,12 @@
 export const dynamic = "force-dynamic";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { StatsGrid } from "@/components/dashboard/stats-grid";
 import { StatusChart, CategoryChart } from "@/components/dashboard/lazy-charts";
 import { WarrantyAlert } from "@/components/dashboard/warranty-alert";
 import { RecentMovements } from "@/components/dashboard/recent-movements";
-import { getAlerts } from "@/lib/alerts";
+import { getCachedAlerts } from "@/lib/alerts";
 import { getOperator } from "@/lib/actions/_session";
 import { WelcomeBar } from "@/components/dashboard/welcome-bar";
 import { Card } from "@/components/ui/card";
@@ -14,36 +15,38 @@ import { Inbox, Wrench, ClipboardCheck, Boxes, HeartPulse } from "lucide-react";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
 
+// ตัวเลขรวม (สถานะ/หมวด/ticket) — เปลี่ยนช้า cache 120 วิ (คืนเฉพาะตัวเลข ไม่มี Date เพื่อ cache ปลอดภัย)
+const getDashboardCounts = unstable_cache(async () => {
+  const [statusCounts, categoryCounts, categories, reportedTotal, reportedDone] = await Promise.all([
+    prisma.asset.groupBy({ by: ["status"], _count: { status: true } }),
+    prisma.asset.groupBy({ by: ["categoryId"], _count: { categoryId: true }, orderBy: { _count: { categoryId: "desc" } } }),
+    prisma.assetCategory.findMany(),
+    prisma.repairRequest.count({ where: { deletedAt: null } }),
+    prisma.repairRequest.count({ where: { deletedAt: null, status: { in: ["closed", "converted"] } } }),
+  ]);
+  const statusMap = Object.fromEntries(statusCounts.map((s) => [s.status, s._count.status]));
+  const categoryMap = Object.fromEntries(categories.map((c) => [c.id, c]));
+  const categoryData = categoryCounts.map((c) => ({
+    name: categoryMap[c.categoryId]?.nameTh ?? "-",
+    nameEn: categoryMap[c.categoryId]?.nameEn ?? "-",
+    code: categoryMap[c.categoryId]?.code ?? "",
+    value: c._count.categoryId,
+  }));
+  const total = Object.values(statusMap).reduce((a, b) => a + b, 0);
+  const reportedOpen = Math.max(0, reportedTotal - reportedDone);
+  return { statusMap, categoryData, total, reportedTotal, reportedDone, reportedOpen };
+}, ["dashboard-counts"], { revalidate: 120 });
+
 async function getDashboardData() {
-  const [statusCounts, categoryCounts, warrantyAlerts, recentMovements, categories, reportedTotal, reportedDone] = await Promise.all([
-    // นับตามสถานะ
-    prisma.asset.groupBy({
-      by: ["status"],
-      _count: { status: true },
-    }),
-
-    // นับตาม category
-    prisma.asset.groupBy({
-      by: ["categoryId"],
-      _count: { categoryId: true },
-      orderBy: { _count: { categoryId: "desc" } },
-    }),
-
-    // อุปกรณ์ประกันหมดใน 90 วัน
+  // ตัวเลขรวม cache ได้; ส่วนที่มีวันที่ (ประกันใกล้หมด/เคลื่อนไหวล่าสุด) ดึงสดแต่เบา (take 5/6)
+  const [counts, warrantyAlerts, recentMovements] = await Promise.all([
+    getDashboardCounts(),
     prisma.asset.findMany({
-      where: {
-        warrantyEnd: {
-          gte: new Date(),
-          lte: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
-        },
-        status: { in: ["active", "spare"] },
-      },
+      where: { warrantyEnd: { gte: new Date(), lte: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000) }, status: { in: ["active", "spare"] } },
       include: { category: true, vendor: true },
       orderBy: { warrantyEnd: "asc" },
       take: 5,
     }),
-
-    // การเคลื่อนไหวล่าสุด
     prisma.assetMovement.findMany({
       include: {
         asset: { include: { category: true, networkDetails: { select: { ipAddress: true } }, assignedEmployee: { select: { fullName: true } } } },
@@ -53,39 +56,15 @@ async function getDashboardData() {
       orderBy: { createdAt: "desc" },
       take: 6,
     }),
-
-    // หมวดหมู่ (ยิงพร้อมกันได้ ไม่ต้องรอ query อื่น)
-    prisma.assetCategory.findMany(),
-
-    // Ticket แจ้งปัญหา (RepairRequest): ทั้งหมด + ที่ดำเนินการเสร็จแล้ว (closed/converted)
-    prisma.repairRequest.count({ where: { deletedAt: null } }),
-    prisma.repairRequest.count({ where: { deletedAt: null, status: { in: ["closed", "converted"] } } }),
   ]);
-
-  const statusMap = Object.fromEntries(
-    statusCounts.map((s) => [s.status, s._count.status])
-  );
-
-  const categoryMap = Object.fromEntries(categories.map((c) => [c.id, c]));
-
-  const categoryData = categoryCounts.map((c) => ({
-    name: categoryMap[c.categoryId]?.nameTh ?? "-",
-    nameEn: categoryMap[c.categoryId]?.nameEn ?? "-",
-    code: categoryMap[c.categoryId]?.code ?? "",
-    value: c._count.categoryId,
-  }));
-
-  const total = Object.values(statusMap).reduce((a, b) => a + b, 0);
-  const reportedOpen = Math.max(0, reportedTotal - reportedDone);
-
-  return { statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen };
+  return { ...counts, warrantyAlerts, recentMovements };
 }
 
 const ACTION_STYLE = "surface surface-interactive flex items-center justify-between rounded-[22px] p-4";
 
 export default async function DashboardPage() {
   const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen }, alerts, op, dq] =
-    await Promise.all([getDashboardData(), getAlerts(), getOperator(), getCachedDataQuality()]);
+    await Promise.all([getDashboardData(), getCachedAlerts(), getOperator(), getCachedDataQuality()]);
   const dqBand = scoreBand(dq.score);
   const dqChip =
     dqBand === "good" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"

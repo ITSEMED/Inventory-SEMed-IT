@@ -25,10 +25,15 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
+  // ตรวจ JWT ในเครื่อง (getClaims) แทน getUser() ที่ยิงเน็ตไป Auth server ทุก request/prefetch
+  // — validates เสมอ (ปลอดภัยเท่าเดิม) และ verify แบบ local ถ้าโปรเจกต์เปิด asymmetric signing keys
+  //   ไม่งั้น fallback เป็น network เอง; การ refresh token ยังทำผ่าน cookie adapter ของ @supabase/ssr ตามเดิม
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const email = (claimsData?.claims?.email as string | undefined) ?? null;
+  const authed = !!claimsData?.claims;
 
-  // ส่ง email ที่ตรวจแล้วผ่าน header → หน้าเพจ/action ไม่ต้องเรียก getUser() ซ้ำ (ลดยิงเน็ต 1 รอบ/คลิก)
-  if (user?.email) requestHeaders.set("x-user-email", user.email);
+  // ส่ง email ที่ตรวจแล้วผ่าน header → หน้าเพจ/action ไม่ต้องตรวจซ้ำ (ลดยิงเน็ต 1 รอบ/คลิก)
+  if (email) requestHeaders.set("x-user-email", email);
 
   const applyCookies = (res: NextResponse) => {
     pendingCookies.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
@@ -49,12 +54,12 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/reset-password");
 
   // ถ้าไม่ได้ login และไม่ได้อยู่ที่หน้า /login หรือ public route → redirect ไป /login
-  if (!user && !request.nextUrl.pathname.startsWith("/login") && !isPublicRoute) {
+  if (!authed && !request.nextUrl.pathname.startsWith("/login") && !isPublicRoute) {
     return applyCookies(NextResponse.redirect(new URL("/login", request.url)));
   }
 
   // ถ้า login แล้วแต่อยู่ที่ /login → redirect ไป /dashboard (พร้อมรีเซ็ตนาฬิกา idle)
-  if (user && request.nextUrl.pathname.startsWith("/login")) {
+  if (authed && request.nextUrl.pathname.startsWith("/login")) {
     const res = NextResponse.redirect(new URL("/dashboard", request.url));
     res.cookies.set("last_activity", String(Date.now()), { path: "/", sameSite: "lax", maxAge: 60 * 60 });
     return applyCookies(res);
@@ -62,7 +67,7 @@ export async function middleware(request: NextRequest) {
 
   // ── Idle timeout 15 นาที (backstop ฝั่ง server) ──
   // client IdleLogout จะอัปเดต cookie last_activity ระหว่างมีการใช้งาน
-  if (user && !isPublicRoute && !request.nextUrl.pathname.startsWith("/login")) {
+  if (authed && !isPublicRoute && !request.nextUrl.pathname.startsWith("/login")) {
     const IDLE_MS = 15 * 60 * 1000;
     const la = request.cookies.get("last_activity")?.value;
     const last = la ? parseInt(la, 10) : NaN;
