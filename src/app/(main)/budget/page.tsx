@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Wallet, CircleCheck, TrendingUp, Clock, AlertTriangle, GanttChartSquare, ArrowRight } from "lucide-react";
 import { currentFiscalYearBE, formatCurrency } from "@/lib/utils";
 import { getBudgetSummary } from "@/lib/budget-aggregate";
-import { CumulativeLine, CategoryDonut } from "@/components/budget/budget-charts";
+import { CumulativeLine, CategoryDonut } from "@/components/budget/budget-charts-lazy";
 
 const STATUS_LABEL: Record<string, string> = { draft: "ร่าง", submitted: "จัดทำ", reviewing: "ตรวจสอบ", approved: "อนุมัติแล้ว" };
 

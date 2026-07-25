@@ -5,7 +5,7 @@ import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
 import { requireStaff } from "@/lib/actions/_session";
 import { getLifecycleReport } from "@/lib/lifecycle/report";
-import { ForecastChart } from "@/components/lifecycle/forecast-chart";
+import { ForecastChart } from "@/components/lifecycle/forecast-chart-lazy";
 import { LifecycleTable } from "@/components/lifecycle/lifecycle-table";
 import { buildLifecycleSpec } from "@/lib/export/report-specs";
 import { PdfExportButton } from "@/components/reports/pdf-export-button";

@@ -5,7 +5,7 @@ import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { Card } from "@/components/ui/card";
 import { currentFiscalYearBE, formatCurrency } from "@/lib/utils";
 import { getBudgetSummary, getYearlyPlanTotals } from "@/lib/budget-aggregate";
-import { PlanActualBars, YearlyBars } from "@/components/budget/budget-charts";
+import { PlanActualBars, YearlyBars } from "@/components/budget/budget-charts-lazy";
 
 const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
 
