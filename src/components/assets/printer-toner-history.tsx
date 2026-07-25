@@ -1,0 +1,231 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Droplet, Plus, Trash2, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { formatDate, formatCurrency } from "@/lib/utils";
+import { addTonerReplacement, deleteTonerReplacement } from "@/lib/actions/printer-toner";
+
+type Option = { id: number; name: string };
+
+export type TonerHistoryItem = {
+  id: number;
+  replacedDate: string;
+  cartridgeModel: string | null;
+  color: string | null;
+  quantity: number;
+  serialNo: string | null;
+  price: number | null;
+  pageCount: number | null;
+  vendorName: string | null;
+  performerName: string | null;
+  notes: string | null;
+};
+
+const emptyForm = {
+  replacedDate: "",
+  cartridgeModel: "",
+  color: "",
+  quantity: "1",
+  serialNo: "",
+  price: "",
+  pageCount: "",
+  vendorId: "",
+  performedBy: "",
+  notes: "",
+};
+
+export function PrinterTonerHistory({
+  assetId, history, vendors, employees,
+}: {
+  assetId: number;
+  history: TonerHistoryItem[];
+  vendors: Option[];
+  employees: Option[];
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [pending, startTransition] = useTransition();
+
+  const totalCost = history.reduce((s, h) => s + (h.price ?? 0), 0);
+  const totalCartridges = history.reduce((s, h) => s + (h.quantity ?? 0), 0);
+
+  function update<K extends keyof typeof emptyForm>(key: K, value: string) {
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function submit() {
+    if (!form.replacedDate) { toast.error("กรุณาระบุวันที่เปลี่ยนหมึก"); return; }
+    startTransition(async () => {
+      const res = await addTonerReplacement({
+        assetId,
+        replacedDate: form.replacedDate,
+        cartridgeModel: form.cartridgeModel || null,
+        color: form.color || null,
+        quantity: form.quantity ? Number(form.quantity) : 1,
+        serialNo: form.serialNo || null,
+        price: form.price ? Number(form.price) : null,
+        pageCount: form.pageCount ? Number(form.pageCount) : null,
+        vendorId: form.vendorId ? Number(form.vendorId) : null,
+        performedBy: form.performedBy ? Number(form.performedBy) : null,
+        notes: form.notes || null,
+      });
+      if (res.success) {
+        toast.success("บันทึกการเปลี่ยนหมึกแล้ว");
+        setOpen(false);
+        setForm(emptyForm);
+        router.refresh();
+      } else {
+        toast.error(res.error ?? "เกิดข้อผิดพลาด");
+      }
+    });
+  }
+
+  function remove(id: number) {
+    if (!confirm("ยืนยันลบประวัติการเปลี่ยนหมึกนี้?")) return;
+    startTransition(async () => {
+      const res = await deleteTonerReplacement(id, assetId);
+      if (res.success) { toast.success("ลบประวัติแล้ว"); router.refresh(); }
+      else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
+          <Droplet className="h-4 w-4 text-primary" /> ประวัติการเปลี่ยนหมึก
+        </h2>
+        <Button size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+          <Plus className="h-3.5 w-3.5" /> บันทึกการเปลี่ยนหมึก
+        </Button>
+      </div>
+
+      {/* Summary strip */}
+      <div className="grid grid-cols-3 gap-3 rounded-xl border border-border bg-foreground/[0.02] p-4">
+        <div>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">ต้นทุนหมึกสะสม</p>
+          <p className="font-manrope text-lg font-bold tabular-nums text-foreground">{formatCurrency(totalCost)}</p>
+        </div>
+        <div>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">จำนวนตลับสะสม</p>
+          <p className="font-manrope text-lg font-bold tabular-nums text-foreground">{totalCartridges}</p>
+        </div>
+        <div>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">เปลี่ยนล่าสุด</p>
+          <p className="text-sm text-foreground">{history[0] ? formatDate(history[0].replacedDate) : "-"}</p>
+        </div>
+      </div>
+
+      {/* Timeline */}
+      {history.length === 0 ? (
+        <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเปลี่ยนหมึก</p>
+      ) : (
+        <div className="divide-y divide-border rounded-xl border border-border">
+          {history.map((h) => (
+            <div key={h.id} className="flex items-start justify-between gap-3 px-4 py-3">
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium text-foreground">
+                  {formatDate(h.replacedDate)}
+                  {h.cartridgeModel && <span className="ml-2 text-xs text-muted-foreground">{h.cartridgeModel}</span>}
+                  {h.color && <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">{h.color}</span>}
+                  {h.quantity > 1 && <span className="ml-2 text-xs text-muted-foreground">×{h.quantity}</span>}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {h.price != null && <>ราคา {formatCurrency(h.price)} · </>}
+                  {h.serialNo && <>S/N {h.serialNo} · </>}
+                  {h.pageCount != null && <>มิเตอร์ {h.pageCount.toLocaleString("th-TH")} · </>}
+                  {h.vendorName && <>ผู้จำหน่าย: {h.vendorName} · </>}
+                  {h.performerName && <>ผู้ดำเนินการ: {h.performerName}</>}
+                </p>
+                {h.notes && <p className="text-xs text-muted-foreground">หมายเหตุ: {h.notes}</p>}
+              </div>
+              <button disabled={pending} onClick={() => remove(h.id)} title="ลบประวัตินี้"
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50">
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>บันทึกการเปลี่ยนหมึก</DialogTitle>
+            <DialogDescription>บันทึกการเปลี่ยนหมึก/ตลับ เพื่อคิดต้นทุนหมึกต่อเครื่อง</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2 space-y-1">
+              <Label>วันที่เปลี่ยน *</Label>
+              <DatePicker value={form.replacedDate} onChange={(v) => update("replacedDate", v)} />
+            </div>
+            <div className="space-y-1">
+              <Label>รุ่นหมึก/ตลับ</Label>
+              <Input value={form.cartridgeModel} onChange={(e) => update("cartridgeModel", e.target.value)} placeholder="เช่น TK-1175" />
+            </div>
+            <div className="space-y-1">
+              <Label>สี</Label>
+              <Select value={form.color} onChange={(e) => update("color", e.target.value)}>
+                <option value="">-</option>
+                <option value="Black">Black</option>
+                <option value="Cyan">Cyan</option>
+                <option value="Magenta">Magenta</option>
+                <option value="Yellow">Yellow</option>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>จำนวน (ตลับ)</Label>
+              <Input type="number" inputMode="numeric" value={form.quantity} onChange={(e) => update("quantity", e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>ราคารวม</Label>
+              <Input type="number" inputMode="numeric" value={form.price} onChange={(e) => update("price", e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>S/N ตลับ</Label>
+              <Input value={form.serialNo} onChange={(e) => update("serialNo", e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>เลขมิเตอร์/จำนวนหน้า</Label>
+              <Input type="number" inputMode="numeric" value={form.pageCount} onChange={(e) => update("pageCount", e.target.value)} placeholder="ออปชัน" />
+            </div>
+            <div className="space-y-1">
+              <Label>ผู้จำหน่าย</Label>
+              <Select value={form.vendorId} onChange={(e) => update("vendorId", e.target.value)}>
+                <option value="">-</option>
+                {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>ผู้ดำเนินการ</Label>
+              <Select value={form.performedBy} onChange={(e) => update("performedBy", e.target.value)}>
+                <option value="">-</option>
+                {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+              </Select>
+            </div>
+            <div className="col-span-2 space-y-1">
+              <Label>หมายเหตุ</Label>
+              <Textarea value={form.notes} onChange={(e) => update("notes", e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
+            <Button size="sm" onClick={submit} disabled={pending} className="gap-1.5">
+              {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
