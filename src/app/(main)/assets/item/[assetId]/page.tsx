@@ -17,6 +17,7 @@ import { AssetDocuments } from "@/components/assets/asset-documents";
 import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
 import { InspectionPanel } from "@/components/assets/inspection-panel";
 import { UpsBatteryHistory } from "@/components/assets/ups-battery-history";
+import { PrinterTonerHistory } from "@/components/assets/printer-toner-history";
 import { ComponentBom, type ComponentRow } from "@/components/assets/component-bom";
 import { DeleteRepairHistoryButton } from "@/components/repairs/delete-history-button";
 import { RepairActions } from "@/components/repairs/repair-actions";
@@ -150,6 +151,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         upsBatteryReplacements: {
           orderBy: { replacedDate: "desc" },
           include: { vendor: true, performer: true, batteries: { orderBy: { slot: "asc" } } },
+        },
+        printerTonerReplacements: {
+          orderBy: { replacedDate: "desc" },
+          include: { vendor: true, performer: true },
         },
         components: {
           orderBy: [{ status: "asc" }, { installedDate: "desc" }],
@@ -743,6 +748,30 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                   warrantyEnd: b.warrantyEnd ? b.warrantyEnd.toISOString() : null,
                   price: b.price ? Number(b.price) : null,
                 })),
+              }))}
+              vendors={vendors}
+              employees={(itEmployees.length ? itEmployees : employees).map((e) => ({ id: e.id, name: e.fullName }))}
+            />
+          </Card>
+        )}
+
+        {/* Printer Toner Replacement History */}
+        {asset.category.code === "14" && (
+          <Card className="p-5">
+            <PrinterTonerHistory
+              assetId={asset.id}
+              history={asset.printerTonerReplacements.map((h) => ({
+                id: h.id,
+                replacedDate: h.replacedDate.toISOString(),
+                cartridgeModel: h.cartridgeModel,
+                color: h.color,
+                quantity: h.quantity,
+                serialNo: h.serialNo,
+                price: h.price ? Number(h.price) : null,
+                pageCount: h.pageCount,
+                vendorName: h.vendor?.name ?? null,
+                performerName: h.performer?.fullName ?? null,
+                notes: h.notes,
               }))}
               vendors={vendors}
               employees={(itEmployees.length ? itEmployees : employees).map((e) => ({ id: e.id, name: e.fullName }))}

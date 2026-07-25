@@ -227,6 +227,7 @@ model Employee {
   stockTransactionsApproved StockTransaction[] @relation("StockTxnApprover")
   procurementRequests ProcurementRequest[] @relation("ProcurementRequester")
   upsBatteryReplacements UpsBatteryReplacement[]
+  printerTonerReplacements PrinterTonerReplacement[]
   appUser        AppUser?
 
   @@map("employees")
@@ -244,6 +245,7 @@ model Vendor {
   repairTickets RepairTicket[]
   assetComponents AssetComponent[]
   upsBatteryReplacements UpsBatteryReplacement[]
+  printerTonerReplacements PrinterTonerReplacement[]
   budgetExpenses Expense[]
   stockTransactions StockTransaction[]
   maintenanceVisits MaintenanceVisit[]
@@ -364,6 +366,7 @@ model Asset {
   pmSchedules      PmSchedule[]
   components       AssetComponent[]
   upsBatteryReplacements UpsBatteryReplacement[]
+  printerTonerReplacements PrinterTonerReplacement[]
   upsBatteries     UpsBattery[]
   stockOrigin      StockTransaction?
   placements       DevicePlacement[]
@@ -466,6 +469,30 @@ model UpsBattery {
   @@index([replacementId])
   @@index([assetId])
   @@map("ups_batteries")
+}
+
+// ประวัติการเปลี่ยนหมึกปริ้นเตอร์/เครื่องถ่ายเอกสาร — เพื่อคิดต้นทุนหมึกต่อเครื่อง (โดยเฉพาะเครื่องถ่ายเอกสารส่วนกลาง)
+model PrinterTonerReplacement {
+  id             Int       @id @default(autoincrement())
+  assetId        Int       @map("asset_id")
+  replacedDate   DateTime  @map("replaced_date") @db.Date
+  cartridgeModel String?   @map("cartridge_model") @db.VarChar(100) // รุ่นหมึก/ตลับ
+  color          String?   @db.VarChar(30)                          // สี (Black/Cyan/Magenta/Yellow) — เครื่องถ่ายเอกสารมีหลายสี
+  quantity       Int       @default(1)                              // จำนวนตลับ
+  serialNo       String?   @map("serial_no") @db.VarChar(100)
+  price          Decimal?  @db.Decimal(12, 2)                       // ราคารวมครั้งนี้
+  pageCount      Int?      @map("page_count")                       // เลขมิเตอร์/จำนวนหน้า ณ เวลาเปลี่ยน (ออปชัน)
+  vendorId       Int?      @map("vendor_id")
+  performedBy    Int?      @map("performed_by")
+  notes          String?
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  asset     Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  vendor    Vendor?   @relation(fields: [vendorId], references: [id])
+  performer Employee? @relation(fields: [performedBy], references: [id])
+
+  @@index([assetId])
+  @@map("printer_toner_replacements")
 }
 
 // ─── COMPUTER COMPONENTS / BOM (per-part serial + warranty tracking) ─────────
