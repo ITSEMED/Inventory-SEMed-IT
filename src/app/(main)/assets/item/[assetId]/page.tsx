@@ -125,7 +125,7 @@ function MaintenanceHistoryCard({
 export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await params;
 
-  const [asset, departments, vendors, componentBrandRows, employees, repairCats] = await Promise.all([
+  const [asset, departments, vendors, componentBrandRows, employees, repairCats, itEmployees] = await Promise.all([
     prisma.asset.findUnique({
       where: { assetId },
       include: {
@@ -182,6 +182,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     }),
     prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true }, orderBy: { fullName: "asc" } }),
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
+    // เจ้าหน้าที่ IT (แผนกสารสนเทศ 10xx / เทคโนโลยีสารสนเทศ 50xx) — สำหรับผู้ดำเนินการเปลี่ยนแบต UPS
+    prisma.employee.findMany({
+      where: { isActive: true, department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] } },
+      select: { id: true, fullName: true }, orderBy: { fullName: "asc" },
+    }),
   ]);
 
   if (!asset) notFound();
@@ -732,10 +737,15 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 performerName: h.performer?.fullName ?? null,
                 nextDueDate: h.nextDueDate ? h.nextDueDate.toISOString() : null,
                 notes: h.notes,
-                batteries: h.batteries.map((b) => ({ serialNo: b.serialNo, warrantyEnd: b.warrantyEnd ? b.warrantyEnd.toISOString() : null })),
+                batteries: h.batteries.map((b) => ({
+                  serialNo: b.serialNo,
+                  warrantyNo: b.warrantyNo,
+                  warrantyEnd: b.warrantyEnd ? b.warrantyEnd.toISOString() : null,
+                  price: b.price ? Number(b.price) : null,
+                })),
               }))}
               vendors={vendors}
-              employees={employees.map((e) => ({ id: e.id, name: e.fullName }))}
+              employees={(itEmployees.length ? itEmployees : employees).map((e) => ({ id: e.id, name: e.fullName }))}
             />
           </Card>
         )}

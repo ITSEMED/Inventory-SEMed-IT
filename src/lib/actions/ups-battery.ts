@@ -21,8 +21,10 @@ export async function addBatteryReplacement(input: {
   notes?: string | null;
   batteries?: {
     serialNo?: string | null;
+    warrantyNo?: string | null;
     brand?: string | null;
     warrantyEnd?: string | null;
+    price?: number | null;
     slot?: number | null;
   }[];
 }): Promise<ActionResult> {
@@ -50,11 +52,15 @@ export async function addBatteryReplacement(input: {
     const existing = await prisma.assetUpsDetail.findUnique({ where: { assetId: input.assetId } });
 
     const validBatteries = (input.batteries ?? []).filter(
-      (b) => b.serialNo?.trim() || b.warrantyEnd
+      (b) => b.serialNo?.trim() || b.warrantyNo?.trim() || b.warrantyEnd || b.price != null
     );
     const summarySerialNo = validBatteries.length
       ? validBatteries[0].serialNo?.trim() || null
       : input.batterySerialNo ?? null;
+
+    // ราคารวม = ผลรวมราคาต่อก้อน (ถ้ามี) ไม่งั้นใช้ราคารวมที่ส่งมา (backward compat)
+    const batteryTotal = validBatteries.reduce((sum, b) => sum + (b.price ?? 0), 0);
+    const totalPrice = batteryTotal > 0 ? batteryTotal : (input.price ?? null);
 
     await prisma.$transaction(async (tx) => {
       const rep = await tx.upsBatteryReplacement.create({
@@ -63,7 +69,7 @@ export async function addBatteryReplacement(input: {
           replacedDate,
           batteryBrand: input.batteryBrand ?? null,
           batterySerialNo: input.batterySerialNo ?? null,
-          price: input.price ?? null,
+          price: totalPrice,
           vendorId: input.vendorId ?? null,
           performedBy: input.performedBy ?? null,
           nextDueDate,
@@ -78,8 +84,10 @@ export async function addBatteryReplacement(input: {
             assetId: input.assetId,
             slot: b.slot ?? i + 1,
             serialNo: b.serialNo?.trim() || null,
+            warrantyNo: b.warrantyNo?.trim() || null,
             brand: b.brand?.trim() || null,
             warrantyEnd: parseDateInput(b.warrantyEnd),
+            price: b.price ?? null,
           })),
         });
       }
