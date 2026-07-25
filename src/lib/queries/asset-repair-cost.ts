@@ -8,7 +8,7 @@ export async function getAssetRepairAggregates(
   const result = new Map<number, RepairAggregate>();
   if (assetIds.length === 0) return result;
 
-  const [tickets, visits] = await Promise.all([
+  const [tickets, visits, batteries, toners] = await Promise.all([
     prisma.repairTicket.findMany({
       where: { assetId: { in: assetIds }, status: { not: "cancelled" } },
       select: { assetId: true, cost: true },
@@ -16,6 +16,15 @@ export async function getAssetRepairAggregates(
     prisma.maintenanceVisit.findMany({
       where: { assetId: { in: assetIds }, deletedAt: null, status: { not: "cancelled" } },
       select: { assetId: true, kind: true, totalCost: true },
+    }),
+    // วัสดุสิ้นเปลือง: แบต UPS + หมึกปริ้นเตอร์ (นับเป็นต้นทุนต่อเครื่อง)
+    prisma.upsBatteryReplacement.findMany({
+      where: { assetId: { in: assetIds } },
+      select: { assetId: true, price: true },
+    }),
+    prisma.printerTonerReplacement.findMany({
+      where: { assetId: { in: assetIds } },
+      select: { assetId: true, price: true },
     }),
   ]);
 
@@ -31,14 +40,20 @@ export async function getAssetRepairAggregates(
     arr.push({ kind: v.kind, totalCost: v.totalCost != null ? Number(v.totalCost) : null });
     visitsByAsset.set(v.assetId, arr);
   }
+  const consumablesByAsset = new Map<number, (number | null)[]>();
+  for (const b of [...batteries, ...toners]) {
+    const arr = consumablesByAsset.get(b.assetId) ?? [];
+    arr.push(b.price != null ? Number(b.price) : null);
+    consumablesByAsset.set(b.assetId, arr);
+  }
 
   for (const id of assetIds) {
-    result.set(id, mergeRepairAggregate(ticketsByAsset.get(id) ?? [], visitsByAsset.get(id) ?? []));
+    result.set(id, mergeRepairAggregate(ticketsByAsset.get(id) ?? [], visitsByAsset.get(id) ?? [], consumablesByAsset.get(id) ?? []));
   }
   return result;
 }
 
 export async function getAssetRepairAggregate(assetId: number): Promise<RepairAggregate> {
   const map = await getAssetRepairAggregates([assetId]);
-  return map.get(assetId) ?? { totalCost: 0, correctiveCount: 0 };
+  return map.get(assetId) ?? { totalCost: 0, repairCost: 0, consumableCost: 0, correctiveCount: 0 };
 }

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { parseUsefulLifeConfig, usefulLifeYears } from "./config";
 import { assetAgeYears, straightLineBookValue, tco, replacementFiscalYearBE } from "./calc";
+import { getAssetRepairAggregates } from "@/lib/queries/asset-repair-cost";
 import { currentFiscalYearBE } from "@/lib/utils";
 
 export const USEFUL_LIFE_KEY = "lifecycle_useful_life";
@@ -29,32 +30,24 @@ export async function getLifecycleReport(): Promise<LifecycleReport> {
     const settings = await getAppSettings([USEFUL_LIFE_KEY]);
     const config = parseUsefulLifeConfig(settings[USEFUL_LIFE_KEY]);
 
-    const [assets, repairSums] = await Promise.all([
-      prisma.asset.findMany({
-        where: { status: { in: ["active", "spare"] } },
-        select: {
-          id: true, assetId: true, deviceName: true, brand: true, dateAdded: true, purchasePrice: true,
-          category: { select: { code: true, nameTh: true } },
-        },
-        orderBy: { assetId: "asc" },
-      }),
-      prisma.repairTicket.groupBy({
-        by: ["assetId"],
-        where: { deletedAt: null, cost: { not: null } },
-        _sum: { cost: true },
-      }),
-    ]);
+    const assets = await prisma.asset.findMany({
+      where: { status: { in: ["active", "spare"] } },
+      select: {
+        id: true, assetId: true, deviceName: true, brand: true, dateAdded: true, purchasePrice: true,
+        category: { select: { code: true, nameTh: true } },
+      },
+      orderBy: { assetId: "asc" },
+    });
 
-    const repairByAsset = new Map<number, number>(
-      repairSums.map((r) => [r.assetId, Number(r._sum.cost ?? 0)])
-    );
+    // ต้นทุนต่อเครื่อง = ซ่อม (ticket) + บำรุงนอกสถานที่ (visit) + วัสดุสิ้นเปลือง (แบต/หมึก) — แหล่งเดียวกับหน้ารายละเอียด
+    const aggregates = await getAssetRepairAggregates(assets.map((a) => a.id));
 
     const rows: LifecycleRow[] = assets.map((a) => {
       const price = Number(a.purchasePrice ?? 0);
       const life = usefulLifeYears(config, a.category.code);
       const ageYears = assetAgeYears(a.dateAdded, asOf);
       const bookValue = ageYears == null ? price : straightLineBookValue({ price, usefulLifeYears: life, ageYears });
-      const repairCostTotal = repairByAsset.get(a.id) ?? 0;
+      const repairCostTotal = aggregates.get(a.id)?.totalCost ?? 0;
       return {
         assetId: a.assetId,
         label: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
