@@ -222,8 +222,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
   // ── ภาพรวมด่วน: อายุการใช้งาน / เหลือประกัน / ค่าเสื่อม (สำหรับเติมการ์ดข้อมูล) ──
   const repairAgg = await getAssetRepairAggregate(asset.id);
-  const repairCostTotal = repairAgg.totalCost; // repair tickets + maintenance visits
-  const tco = Number(asset.purchasePrice ?? 0) + repairCostTotal;
+  const repairCostTotal = repairAgg.totalCost; // ซ่อม (ticket) + บำรุงนอกสถานที่ (visit) + วัสดุ (หมึก/แบต)
+  const tco = Number(asset.purchasePrice ?? 0) + repairCostTotal; // TCO = ทุน + ทุกต้นทุนดำเนินงาน (ไม่ใช่ค่าเสื่อม)
   const dep = asset.purchasePrice != null && asset.dateAdded
     ? calcNBV(Number(asset.purchasePrice), asset.dateAdded, getUsefulLife(asset.category.code, asset.itemType))
     : null;

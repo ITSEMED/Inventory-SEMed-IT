@@ -19,7 +19,7 @@ test("health spec: 4 KPIs + flat issue table", () => {
 
 test("lifecycle spec: KPIs + forecast bars + row table", () => {
   const spec = buildLifecycleSpec({
-    rows: [{ assetId: "A1", label: "A1 · PC", categoryCode: "01", categoryNameTh: "คอม", ageYears: 2, usefulLifeYears: 5, purchasePrice: 20000, bookValue: 12000, repairCostTotal: 500, tco: 20500, replacementFiscalYearBE: 2572, href: "/assets/item/A1" }],
+    rows: [{ assetId: "A1", label: "A1 · PC", categoryCode: "01", categoryNameTh: "คอม", ageYears: 2, usefulLifeYears: 5, purchasePrice: 20000, bookValue: 12000, repairCost: 500, consumableCost: 300, tco: 20800, replacementFiscalYearBE: 2572, href: "/assets/item/A1" }],
     forecastByYear: [{ fiscalYearBE: 2572, count: 3, estimatedCost: 60000 }],
     totals: { assetCount: 1, totalBookValue: 12000, totalTco: 20500 }, ok: true,
   });

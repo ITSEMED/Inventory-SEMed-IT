@@ -51,12 +51,12 @@ export function buildLifecycleSpec(report: LifecycleReport, opts?: { generatedAt
     }],
     table: {
       heading: "รายเครื่อง",
-      columns: ["อุปกรณ์", "อายุ/ใช้งาน", "มูลค่าคงเหลือ", "ค่าซ่อม+วัสดุ", "TCO", "เปลี่ยนปีงบ"],
-      colFlex: [3, 1.2, 1.4, 1.4, 1.4, 1.1],
+      columns: ["อุปกรณ์", "อายุ/ใช้งาน", "มูลค่าคงเหลือ", "ค่าซ่อม", "ค่าวัสดุ", "TCO", "เปลี่ยนปีงบ"],
+      colFlex: [2.8, 1.1, 1.3, 1.2, 1.2, 1.3, 1.0],
       rows: report.rows.map((r) => [
         r.label,
         `${r.ageYears == null ? "-" : r.ageYears.toFixed(1)}/${r.usefulLifeYears}`,
-        num(r.bookValue), num(r.repairCostTotal), num(r.tco),
+        num(r.bookValue), num(r.repairCost), num(r.consumableCost), num(r.tco),
         r.replacementFiscalYearBE?.toString() ?? "-",
       ]),
     },

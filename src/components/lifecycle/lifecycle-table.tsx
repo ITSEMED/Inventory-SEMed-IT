@@ -26,8 +26,8 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
   function exportCsv() {
     downloadCsv(
       "lifecycle-report",
-      ["asset_id", "หมวด", "อายุ(ปี)", "อายุใช้งาน(ปี)", "ราคาซื้อ", "มูลค่าคงเหลือ", "ค่าซ่อม+วัสดุ", "TCO", "ปีที่ควรเปลี่ยน"],
-      rows.map((r) => [r.assetId, r.categoryNameTh, age(r.ageYears), r.usefulLifeYears, r.purchasePrice, Math.round(r.bookValue), r.repairCostTotal, Math.round(r.tco), r.replacementFiscalYearBE ?? "-"])
+      ["asset_id", "หมวด", "อายุ(ปี)", "อายุใช้งาน(ปี)", "ราคาซื้อ", "มูลค่าคงเหลือ", "ค่าซ่อม", "ค่าวัสดุ(หมึก/แบต)", "TCO", "ปีที่ควรเปลี่ยน"],
+      rows.map((r) => [r.assetId, r.categoryNameTh, age(r.ageYears), r.usefulLifeYears, r.purchasePrice, Math.round(r.bookValue), Math.round(r.repairCost), Math.round(r.consumableCost), Math.round(r.tco), r.replacementFiscalYearBE ?? "-"])
     );
   }
 
@@ -55,7 +55,8 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
               <th className="py-2 pr-3 font-medium">อุปกรณ์</th>
               <th className="py-2 pr-3 font-medium">อายุ</th>
               <th className="py-2 pr-3 text-right font-medium">มูลค่าคงเหลือ</th>
-              <th className="py-2 pr-3 text-right font-medium">ค่าซ่อม+วัสดุ</th>
+              <th className="py-2 pr-3 text-right font-medium">ค่าซ่อม</th>
+              <th className="py-2 pr-3 text-right font-medium">ค่าวัสดุ</th>
               <th className="py-2 pr-3 text-right font-medium">TCO</th>
               <th className="py-2 pr-3 font-medium">เปลี่ยนปีงบ</th>
               <th className="py-2 font-medium"></th>
@@ -67,7 +68,8 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
                 <td className="py-2 pr-3 font-medium text-foreground">{r.label}</td>
                 <td className="py-2 pr-3 tabular-nums text-muted-foreground">{r.ageYears == null ? "-" : `${age(r.ageYears)}/${r.usefulLifeYears}`}</td>
                 <td className="py-2 pr-3 text-right tabular-nums text-foreground">{num(r.bookValue)}</td>
-                <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{num(r.repairCostTotal)}</td>
+                <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{num(r.repairCost)}</td>
+                <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{num(r.consumableCost)}</td>
                 <td className="py-2 pr-3 text-right tabular-nums text-foreground">{num(r.tco)}</td>
                 <td className="py-2 pr-3 tabular-nums text-muted-foreground">{r.replacementFiscalYearBE ?? "-"}</td>
                 <td className="py-2">
