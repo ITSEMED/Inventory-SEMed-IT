@@ -437,16 +437,19 @@ model UpsBatteryReplacement {
   price           Decimal?  @db.Decimal(12, 2)
   vendorId        Int?      @map("vendor_id")
   performedBy     Int?      @map("performed_by")
+  repairTicketId  Int?      @map("repair_ticket_id") // ผูกใบซ่อม (ออปชัน)
   nextDueDate     DateTime? @map("next_due_date") @db.Date
   notes           String?
   createdAt       DateTime  @default(now()) @map("created_at")
 
-  asset     Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  vendor    Vendor?   @relation(fields: [vendorId], references: [id])
-  performer Employee? @relation(fields: [performedBy], references: [id])
-  batteries UpsBattery[]
+  asset        Asset         @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  vendor       Vendor?       @relation(fields: [vendorId], references: [id])
+  performer    Employee?     @relation(fields: [performedBy], references: [id])
+  repairTicket RepairTicket? @relation(fields: [repairTicketId], references: [id])
+  batteries    UpsBattery[]
 
   @@index([assetId])
+  @@index([repairTicketId])
   @@map("ups_battery_replacements")
 }
 
@@ -484,14 +487,17 @@ model PrinterTonerReplacement {
   pageCount      Int?      @map("page_count")                       // เลขมิเตอร์/จำนวนหน้า ณ เวลาเปลี่ยน (ออปชัน)
   vendorId       Int?      @map("vendor_id")
   performedBy    Int?      @map("performed_by")
+  repairTicketId Int?      @map("repair_ticket_id") // ผูกใบซ่อม (ออปชัน)
   notes          String?
   createdAt      DateTime  @default(now()) @map("created_at")
 
-  asset     Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  vendor    Vendor?   @relation(fields: [vendorId], references: [id])
-  performer Employee? @relation(fields: [performedBy], references: [id])
+  asset        Asset         @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  vendor       Vendor?       @relation(fields: [vendorId], references: [id])
+  performer    Employee?     @relation(fields: [performedBy], references: [id])
+  repairTicket RepairTicket? @relation(fields: [repairTicketId], references: [id])
 
   @@index([assetId])
+  @@index([repairTicketId])
   @@map("printer_toner_replacements")
 }
 
@@ -670,6 +676,8 @@ model RepairTicket {
   assetComponent AssetComponent? @relation(fields: [assetComponentId], references: [id], onDelete: SetNull)
   sourceRequest RepairRequest?
   attachments   RepairAttachment[]
+  batteryReplacements UpsBatteryReplacement[]
+  tonerReplacements   PrinterTonerReplacement[]
 
   @@index([assetId])
   @@index([status])

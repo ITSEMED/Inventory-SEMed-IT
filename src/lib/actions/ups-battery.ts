@@ -17,6 +17,7 @@ export async function addBatteryReplacement(input: {
   price?: number | null;
   vendorId?: number | null;
   performedBy?: number | null;
+  repairTicketId?: number | null;
   nextDueDate?: string | null;
   notes?: string | null;
   batteries?: {
@@ -72,6 +73,7 @@ export async function addBatteryReplacement(input: {
           price: totalPrice,
           vendorId: input.vendorId ?? null,
           performedBy: input.performedBy ?? null,
+          repairTicketId: input.repairTicketId ?? null,
           nextDueDate,
           notes: input.notes ?? null,
         },

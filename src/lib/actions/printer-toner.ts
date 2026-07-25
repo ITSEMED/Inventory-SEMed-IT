@@ -20,6 +20,7 @@ export async function addTonerReplacement(input: {
   pageCount?: number | null;
   vendorId?: number | null;
   performedBy?: number | null;
+  repairTicketId?: number | null;
   notes?: string | null;
 }): Promise<ActionResult> {
   try {
@@ -40,6 +41,7 @@ export async function addTonerReplacement(input: {
         pageCount: input.pageCount != null ? Math.floor(input.pageCount) : null,
         vendorId: input.vendorId ?? null,
         performedBy: input.performedBy ?? null,
+        repairTicketId: input.repairTicketId ?? null,
         notes: input.notes?.trim() || null,
       },
     });
