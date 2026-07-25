@@ -230,6 +230,7 @@ model Employee {
   printerTonerReplacements PrinterTonerReplacement[]
   appUser        AppUser?
 
+  @@index([departmentId])
   @@map("employees")
 }
 
@@ -641,6 +642,7 @@ model AssetMovement {
 
   @@index([assetId])
   @@index([movementDate])
+  @@index([createdAt])
   @@map("asset_movements")
 }
 
@@ -681,6 +683,7 @@ model RepairTicket {
 
   @@index([assetId])
   @@index([status])
+  @@index([status, createdAt])
   @@map("repair_tickets")
 }
 
@@ -1011,6 +1014,7 @@ model AuditLog {
 
   @@index([entity])
   @@index([createdAt])
+  @@index([entity, createdAt])
   @@map("audit_logs")
 }
 
@@ -1043,6 +1047,7 @@ model AssetInspection {
   inspector      Employee? @relation(fields: [inspectedBy], references: [id])
 
   @@unique([assetId, fiscalYear])
+  @@index([fiscalYear])
   @@map("asset_inspections")
 }
 
@@ -1159,6 +1164,7 @@ model SoftwareLicense {
   installations LicenseInstallation[]
   keys          LicenseKey[]
 
+  @@index([departmentId])
   @@map("software_licenses")
 }
 
@@ -1273,6 +1279,7 @@ model StockTransaction {
 
   @@index([stockItemId])
   @@index([txnDate])
+  @@index([createdAt])
   @@map("stock_transactions")
 }
 
