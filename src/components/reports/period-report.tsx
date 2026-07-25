@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
-import { BarReport } from "./report-charts";
+import { BarReport } from "./lazy-charts";
 import { formatCurrency } from "@/lib/utils";
 import { ShoppingCart, ArrowUpFromLine, ArrowDownToLine, AlertTriangle } from "lucide-react";
 

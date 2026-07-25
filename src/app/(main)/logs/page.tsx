@@ -9,9 +9,11 @@ import { getOperator } from "@/lib/actions/_session";
 import { LogsView, type LogRow } from "@/components/logs/logs-view";
 import { Activity, Plus, Pencil, Trash2, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { AuditAction } from "@prisma/client";
 
 const WINDOW_CHOICES = [1, 3, 6, 12, 24] as const;
 const ACTION_KEYS = ["create", "update", "delete", "view"];
+const ROW_CAP = 2000; // ดึงแถวล่าสุดสูงสุดเท่านี้ (กัน payload 50k); การนับใช้ groupBy จริง
 
 export default async function LogsPage({ searchParams }: { searchParams: Promise<{ months?: string; action?: string }> }) {
   const sp = await searchParams;
@@ -32,29 +34,37 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
 
   const cutoff = new Date();
   cutoff.setMonth(cutoff.getMonth() - monthsBack);
-  const logs = await prisma.auditLog.findMany({
-    where: { createdAt: { gte: cutoff } },
-    orderBy: { createdAt: "desc" },
-    take: 50000, // เพดานกันหลุด (แต่ดึงย้อนหลังตามช่วงที่เลือกได้ครบ)
-  });
+  // นับจริงต่อ action ด้วย groupBy (ทั้งหน้าต่างเวลา) + ดึงเฉพาะแถวล่าสุดที่ cap ไว้ (กรอง action ฝั่ง server)
+  const [countRows, logs] = await Promise.all([
+    prisma.auditLog.groupBy({ by: ["action"], where: { createdAt: { gte: cutoff } }, _count: { _all: true } }),
+    prisma.auditLog.findMany({
+      where: { createdAt: { gte: cutoff }, ...(action !== "all" ? { action: action as AuditAction } : {}) },
+      orderBy: { createdAt: "desc" },
+      take: ROW_CAP,
+    }),
+  ]);
   const rows: LogRow[] = logs.map((l) => ({
     id: l.id, entity: l.entity, entityId: l.entityId, entityRef: l.entityRef,
     action: l.action, summary: l.summary, byEmail: l.byEmail, createdAt: l.createdAt.toISOString(),
   }));
 
-  const count = (a: string) => rows.filter((r) => r.action === a).length;
+  const countByAction = new Map(countRows.map((c) => [c.action as string, c._count._all]));
+  const totalCount = countRows.reduce((s, c) => s + c._count._all, 0);
+  const shownTotal = action === "all" ? totalCount : (countByAction.get(action) ?? 0);
+  const truncated = rows.length >= ROW_CAP;
+  const cnt = (a: string) => countByAction.get(a) ?? 0;
   const stats = [
-    { act: "all", label: "ทั้งหมด", value: rows.length, icon: Activity, cls: "text-primary bg-primary/10 border-primary/25" },
-    { act: "create", label: "เพิ่ม", value: count("create"), icon: Plus, cls: "text-emerald-500 bg-emerald-500/10 border-emerald-500/25" },
-    { act: "update", label: "แก้ไข", value: count("update"), icon: Pencil, cls: "text-amber-500 bg-amber-500/10 border-amber-500/25" },
-    { act: "delete", label: "ลบ", value: count("delete"), icon: Trash2, cls: "text-red-500 bg-red-500/10 border-red-500/25" },
-    { act: "view", label: "เปิดดูความลับ", value: count("view"), icon: Eye, cls: "text-violet-500 bg-violet-500/10 border-violet-500/25" },
+    { act: "all", label: "ทั้งหมด", value: totalCount, icon: Activity, cls: "text-primary bg-primary/10 border-primary/25" },
+    { act: "create", label: "เพิ่ม", value: cnt("create"), icon: Plus, cls: "text-emerald-500 bg-emerald-500/10 border-emerald-500/25" },
+    { act: "update", label: "แก้ไข", value: cnt("update"), icon: Pencil, cls: "text-amber-500 bg-amber-500/10 border-amber-500/25" },
+    { act: "delete", label: "ลบ", value: cnt("delete"), icon: Trash2, cls: "text-red-500 bg-red-500/10 border-red-500/25" },
+    { act: "view", label: "เปิดดูความลับ", value: cnt("view"), icon: Eye, cls: "text-violet-500 bg-violet-500/10 border-violet-500/25" },
   ];
   const cardHref = (act: string) => `/logs?months=${monthsBack}${act === "all" ? "" : `&action=${act}`}`;
 
   return (
     <div className="flex flex-col">
-      <TopBar title="บันทึกการใช้งาน (Log)" subtitle={`ย้อนหลัง ${monthsBack} เดือน · ${rows.length.toLocaleString("th-TH")} รายการ`} />
+      <TopBar title="บันทึกการใช้งาน (Log)" subtitle={`ย้อนหลัง ${monthsBack} เดือน · ${shownTotal.toLocaleString("th-TH")} รายการ`} />
       <div className="px-6 pt-4"><BackButton fallback="/settings" label="กลับหน้าตั้งค่า" /></div>
       <div className="flex-1 space-y-5 p-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -75,6 +85,9 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
             );
           })}
         </div>
+        {truncated && (
+          <p className="text-2xs text-muted-foreground">แสดง {ROW_CAP.toLocaleString("th-TH")} รายการล่าสุด จากทั้งหมด {shownTotal.toLocaleString("th-TH")} — เลือกช่วงเวลาให้แคบลง หรือกดการ์ดเพื่อกรองประเภท เพื่อดูให้ครบ</p>
+        )}
         <LogsView logs={rows} nowMs={Date.now()} monthsBack={monthsBack} initialAction={action} />
       </div>
     </div>

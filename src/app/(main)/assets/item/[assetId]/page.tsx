@@ -25,7 +25,7 @@ import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
 import { CreateVisitDialog } from "@/components/maintenance/create-visit-dialog";
 import { VisitDetailDialog, type VisitDetailFull } from "@/components/maintenance/visit-detail-dialog";
-import { getSignedUrl, getSignedUrls } from "@/lib/media";
+import { getSignedUrls } from "@/lib/media";
 import { getAssetRepairAggregate } from "@/lib/queries/asset-repair-cost";
 import { formatDate, formatCurrency, currentFiscalYearBE, cn } from "@/lib/utils";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
@@ -213,13 +213,23 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     .map((c) => ({ id: c.id, label: COMPONENT_LABEL[c.componentType] ?? c.componentType, serialNo: c.serialNo, warrantyEnd: c.warrantyEnd!, daysLeft: daysTo(c.warrantyEnd!) }))
     .sort((a, b) => a.warrantyEnd.getTime() - b.warrantyEnd.getTime());
 
-  // Sign media URLs (primary photo + all movement attachments) in batch
-  const photoUrl = await getSignedUrl(asset.imageUrl);
-  const empPhotoUrl = asset.assignedEmployee?.photoPath ? await getSignedUrl(asset.assignedEmployee.photoPath) : null;
-  const docSigned = await getSignedUrls(asset.attachments.map((a) => a.filePath));
-  const assetDocs = asset.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, kind: a.kind, url: docSigned[a.filePath] ?? null }));
-  const attachmentPaths = asset.movements.flatMap((m) => m.attachments.map((a) => a.filePath));
-  const signed = await getSignedUrls(attachmentPaths);
+  // Sign ALL media paths in ONE batch + fetch cost aggregate concurrently (แทน 6 await เรียงกัน → 1 รอบ)
+  const allMediaPaths = [
+    ...(asset.imageUrl ? [asset.imageUrl] : []),
+    ...(asset.assignedEmployee?.photoPath ? [asset.assignedEmployee.photoPath] : []),
+    ...asset.attachments.map((a) => a.filePath),
+    ...asset.movements.flatMap((m) => m.attachments.map((a) => a.filePath)),
+    ...asset.repairTickets.flatMap((t) => t.attachments.map((a) => a.filePath)),
+    ...asset.maintenanceVisits.map((v) => v.signaturePath).filter((p): p is string => !!p),
+  ];
+  const [allSigned, repairAgg] = await Promise.all([
+    getSignedUrls(allMediaPaths),
+    getAssetRepairAggregate(asset.id),
+  ]);
+  const photoUrl = asset.imageUrl ? (allSigned[asset.imageUrl] ?? null) : null;
+  const empPhotoUrl = asset.assignedEmployee?.photoPath ? (allSigned[asset.assignedEmployee.photoPath] ?? null) : null;
+  const signed = allSigned;
+  const assetDocs = asset.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, kind: a.kind, url: allSigned[a.filePath] ?? null }));
   const movementItems: MovementItem[] = asset.movements.map((m) => ({
     ...m,
     attachments: m.attachments.map((a) => ({
@@ -231,8 +241,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   })) as unknown as MovementItem[];
   const spec = asset.computerSpecs;
 
-  // ── ภาพรวมด่วน: อายุการใช้งาน / เหลือประกัน / ค่าเสื่อม (สำหรับเติมการ์ดข้อมูล) ──
-  const repairAgg = await getAssetRepairAggregate(asset.id);
+  // ── ภาพรวมด่วน: อายุการใช้งาน / เหลือประกัน / ค่าเสื่อม (repairAgg คำนวณขนานด้านบนแล้ว) ──
   const repairCostTotal = repairAgg.totalCost; // ซ่อม (ticket) + บำรุงนอกสถานที่ (visit) + วัสดุ (หมึก/แบต)
   const tco = Number(asset.purchasePrice ?? 0) + repairCostTotal; // TCO = ทุน + ทุกต้นทุนดำเนินงาน (ไม่ใช่ค่าเสื่อม)
   const dep = asset.purchasePrice != null && asset.dateAdded
@@ -244,8 +253,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     : null;
 
   // ── ข้อมูลใบซ่อมแบบเต็ม (สำหรับปุ่มรับคืน/ดูรายละเอียด/ลบ ในหน้าอุปกรณ์) ──
-  const repairAttachPaths = asset.repairTickets.flatMap((t) => t.attachments.map((a) => a.filePath));
-  const repairSigned = await getSignedUrls(repairAttachPaths);
+  const repairSigned = allSigned;
   const repairFull = new Map<number, RepairTicketFull>(asset.repairTickets.map((t) => [t.id, {
     id: t.id, ticketNo: t.ticketNo, type: t.type, status: t.status,
     assetId: asset.assetId, assetName: asset.deviceName ?? asset.brand ?? asset.category.nameTh,
@@ -265,7 +273,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
   // ── ประวัติช่างเข้าซ่อมบำรุง (on-site) ──
   const assetLabel = asset.deviceName ?? asset.brand ?? asset.category.nameTh;
-  const maintenanceSigned = await getSignedUrls(asset.maintenanceVisits.map((v) => v.signaturePath).filter((p): p is string => !!p));
+  const maintenanceSigned = allSigned;
   const maintenanceVisits: VisitDetailFull[] = asset.maintenanceVisits.map((v) => ({
     id: v.id, visitNo: v.visitNo, assetId: asset.assetId, assetLabel,
     visitDate: v.visitDate.toISOString(), kind: v.kind, status: v.status,
