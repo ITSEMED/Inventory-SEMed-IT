@@ -453,8 +453,10 @@ model UpsBattery {
   assetId       Int       @map("asset_id")
   slot          Int?
   serialNo      String?   @map("serial_no") @db.VarChar(100)
+  warrantyNo    String?   @map("warranty_no") @db.VarChar(100) // เลขประกัน (แยกจาก S/N — เช่นสั่งจาก Advice)
   brand         String?   @db.VarChar(100)
   warrantyEnd   DateTime? @map("warranty_end") @db.Date
+  price         Decimal?  @db.Decimal(12, 2) // ราคาต่อก้อน
   installedDate DateTime  @default(now()) @map("installed_date") @db.Date
   createdAt     DateTime  @default(now()) @map("created_at")
 

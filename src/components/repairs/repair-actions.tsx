@@ -155,12 +155,17 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
                   if (!up.ok) toast.error(up.error ?? "แนบไฟล์ไม่สำเร็จ");
                 }
                 // บันทึกแบตที่เปลี่ยน (ถ้ากรอกไว้ และเป็น UPS ที่รู้ Asset.id)
-                const validBatteries = batteries.filter((b) => b.serialNo.trim() || b.warrantyEnd);
+                const validBatteries = batteries.filter((b) => b.serialNo.trim() || b.warrantyNo.trim() || b.warrantyEnd || b.price);
                 if (isUps && assetDbId != null && validBatteries.length > 0) {
                   const bres = await addBatteryReplacement({
                     assetId: assetDbId,
                     replacedDate: returnedDate || todayISO(),
-                    batteries: validBatteries,
+                    batteries: validBatteries.map((b) => ({
+                      serialNo: b.serialNo || null,
+                      warrantyNo: b.warrantyNo || null,
+                      warrantyEnd: b.warrantyEnd || null,
+                      price: b.price ? Number(b.price) : null,
+                    })),
                   });
                   if (!bres.success) toast.warning("ปิดงานแล้ว แต่บันทึกแบตเตอรี่ไม่สำเร็จ");
                 }

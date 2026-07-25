@@ -3,22 +3,37 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Plus, X } from "lucide-react";
 
-export type BatteryRow = { serialNo: string; warrantyEnd: string };
+export type BatteryRow = { serialNo: string; warrantyNo: string; warrantyEnd: string; price: string };
+
+export const emptyBattery: BatteryRow = { serialNo: "", warrantyNo: "", warrantyEnd: "", price: "" };
 
 export function BatteryRows({ value, onChange }: { value: BatteryRow[]; onChange: (v: BatteryRow[]) => void }) {
   const set = (i: number, k: keyof BatteryRow, v: string) => onChange(value.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   return (
     <div className="grid gap-2">
       {value.map((r, i) => (
-        <div key={i} className="flex items-end gap-2">
-          <div className="grid flex-1 gap-1"><label className="text-xs text-muted-foreground">S/N ก้อน {i + 1}</label>
-            <Input value={r.serialNo} onChange={(e) => set(i, "serialNo", e.target.value)} /></div>
-          <div className="grid gap-1"><label className="text-xs text-muted-foreground">ประกันหมด</label>
-            <Input type="date" value={r.warrantyEnd} onChange={(e) => set(i, "warrantyEnd", e.target.value)} /></div>
-          <Button type="button" variant="ghost" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}><X className="h-4 w-4" /></Button>
+        <div key={i} className="rounded-xl border border-border p-2.5">
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">ก้อน {i + 1}</span>
+            <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">S/N</label>
+              <Input value={r.serialNo} onChange={(e) => set(i, "serialNo", e.target.value)} /></div>
+            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">เลขประกัน</label>
+              <Input value={r.warrantyNo} onChange={(e) => set(i, "warrantyNo", e.target.value)} placeholder="ถ้ามีแยกจาก S/N" /></div>
+            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">ประกันหมด</label>
+              <Input type="date" value={r.warrantyEnd} onChange={(e) => set(i, "warrantyEnd", e.target.value)} /></div>
+            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">ราคา/ก้อน</label>
+              <Input type="number" inputMode="numeric" value={r.price} onChange={(e) => set(i, "price", e.target.value)} /></div>
+          </div>
         </div>
       ))}
-      <Button type="button" variant="outline" size="sm" className="w-fit gap-1" onClick={() => onChange([...value, { serialNo: "", warrantyEnd: "" }])}><Plus className="h-3.5 w-3.5" /> เพิ่มก้อน</Button>
+      <Button type="button" variant="outline" size="sm" className="w-fit gap-1" onClick={() => onChange([...value, { ...emptyBattery }])}>
+        <Plus className="h-3.5 w-3.5" /> เพิ่มก้อน
+      </Button>
     </div>
   );
 }

@@ -34,7 +34,7 @@ type HistoryItem = {
   performerName: string | null;
   nextDueDate: string | null;
   notes: string | null;
-  batteries?: { serialNo: string | null; warrantyEnd: string | null }[];
+  batteries?: { serialNo: string | null; warrantyNo: string | null; warrantyEnd: string | null; price: number | null }[];
 };
 
 type Option = { id: number; name: string };
@@ -43,7 +43,6 @@ const emptyForm = {
   replacedDate: "",
   batteryBrand: "",
   batterySerialNo: "",
-  price: "",
   vendorId: "",
   performedBy: "",
   nextDueDate: "",
@@ -70,6 +69,8 @@ export function UpsBatteryHistory({
   const [batteries, setBatteries] = useState<BatteryRow[]>([]);
   const [pending, startTransition] = useTransition();
 
+  const batteryTotal = batteries.reduce((s, b) => s + (b.price ? Number(b.price) : 0), 0);
+
   const dueInDays = daysUntil(currentDetail.nextBatteryChangeDate);
   const isDueSoon = dueInDays != null && dueInDays <= 30;
 
@@ -88,12 +89,18 @@ export function UpsBatteryHistory({
         replacedDate: form.replacedDate,
         batteryBrand: form.batteryBrand || null,
         batterySerialNo: form.batterySerialNo || null,
-        price: form.price ? Number(form.price) : null,
         vendorId: form.vendorId ? Number(form.vendorId) : null,
         performedBy: form.performedBy ? Number(form.performedBy) : null,
         nextDueDate: form.nextDueDate || null,
         notes: form.notes || null,
-        batteries: batteries.filter((b) => b.serialNo.trim() || b.warrantyEnd),
+        batteries: batteries
+          .filter((b) => b.serialNo.trim() || b.warrantyNo.trim() || b.warrantyEnd || b.price)
+          .map((b) => ({
+            serialNo: b.serialNo || null,
+            warrantyNo: b.warrantyNo || null,
+            warrantyEnd: b.warrantyEnd || null,
+            price: b.price ? Number(b.price) : null,
+          })),
       });
       if (res.success) {
         toast.success("บันทึกการเปลี่ยนแบตแล้ว");
@@ -183,8 +190,11 @@ export function UpsBatteryHistory({
                   <ul className="mt-1 space-y-0.5">
                     {h.batteries.map((b, i) => (
                       <li key={i} className="text-xs text-muted-foreground">
-                        {b.serialNo && <span className="font-mono text-primary">S/N {b.serialNo}</span>}
-                        {b.warrantyEnd && <span className="ml-2">ประกัน {formatDate(b.warrantyEnd)}</span>}
+                        <span className="text-muted-foreground/60">ก้อน {i + 1}:</span>
+                        {b.serialNo && <span className="ml-1 font-mono text-primary">S/N {b.serialNo}</span>}
+                        {b.warrantyNo && <span className="ml-2">เลขประกัน {b.warrantyNo}</span>}
+                        {b.warrantyEnd && <span className="ml-2">ประกันถึง {formatDate(b.warrantyEnd)}</span>}
+                        {b.price != null && <span className="ml-2 tabular-nums">{formatCurrency(b.price)}</span>}
                       </li>
                     ))}
                   </ul>
@@ -219,12 +229,14 @@ export function UpsBatteryHistory({
               <Input value={form.batteryBrand} onChange={(e) => update("batteryBrand", e.target.value)} />
             </div>
             <div className="col-span-2 space-y-1">
-              <Label>แบตที่เปลี่ยน</Label>
+              <Label>แบตที่เปลี่ยน (ราคาต่อก้อน)</Label>
               <BatteryRows value={batteries} onChange={setBatteries} />
             </div>
             <div className="space-y-1">
-              <Label>ราคา</Label>
-              <Input type="number" value={form.price} onChange={(e) => update("price", e.target.value)} />
+              <Label>ราคารวม</Label>
+              <div className="flex h-9 items-center rounded-md border border-border bg-muted/40 px-3 text-sm font-medium tabular-nums text-foreground">
+                {batteryTotal > 0 ? formatCurrency(batteryTotal) : "—"}
+              </div>
             </div>
             <div className="space-y-1">
               <Label>ผู้จำหน่าย</Label>
