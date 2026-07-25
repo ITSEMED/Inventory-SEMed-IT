@@ -11,7 +11,7 @@ export const USEFUL_LIFE_KEY = "lifecycle_useful_life";
 export type LifecycleRow = {
   assetId: string; label: string; categoryCode: string; categoryNameTh: string;
   ageYears: number | null; usefulLifeYears: number;
-  purchasePrice: number; bookValue: number; repairCostTotal: number; tco: number;
+  purchasePrice: number; bookValue: number; repairCost: number; consumableCost: number; tco: number;
   replacementFiscalYearBE: number | null; href: string;
 };
 
@@ -47,7 +47,9 @@ export async function getLifecycleReport(): Promise<LifecycleReport> {
       const life = usefulLifeYears(config, a.category.code);
       const ageYears = assetAgeYears(a.dateAdded, asOf);
       const bookValue = ageYears == null ? price : straightLineBookValue({ price, usefulLifeYears: life, ageYears });
-      const repairCostTotal = aggregates.get(a.id)?.totalCost ?? 0;
+      const agg = aggregates.get(a.id);
+      const repairCost = agg?.repairCost ?? 0;       // ซ่อม (ticket + visit)
+      const consumableCost = agg?.consumableCost ?? 0; // วัสดุสิ้นเปลือง (หมึก + แบต)
       return {
         assetId: a.assetId,
         label: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
@@ -57,8 +59,9 @@ export async function getLifecycleReport(): Promise<LifecycleReport> {
         usefulLifeYears: life,
         purchasePrice: price,
         bookValue,
-        repairCostTotal,
-        tco: tco(price, repairCostTotal),
+        repairCost,
+        consumableCost,
+        tco: tco(price, repairCost + consumableCost),
         replacementFiscalYearBE: replacementFiscalYearBE(a.dateAdded, life),
         href: `/assets/item/${a.assetId}`,
       };
