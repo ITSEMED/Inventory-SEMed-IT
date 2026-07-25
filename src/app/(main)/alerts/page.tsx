@@ -1,11 +1,11 @@
 import { TopBar } from "@/components/layout/topbar";
-import { getAlerts } from "@/lib/alerts";
+import { getCachedAlerts } from "@/lib/alerts";
 import { AlertsBoard } from "@/components/alerts/alerts-board";
 
 export const dynamic = "force-dynamic";
 
 export default async function AlertsPage() {
-  const a = await getAlerts();
+  const a = await getCachedAlerts();
   return (
     <div className="flex flex-col">
       <TopBar title="การแจ้งเตือน" subtitle={`${a.urgentCount} รายการเร่งด่วน · ยังไม่ตรวจ PM ปีนี้ ${a.notInspected} เครื่อง`} />

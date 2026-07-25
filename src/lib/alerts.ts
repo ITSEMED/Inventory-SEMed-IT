@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { currentFiscalYearBE } from "@/lib/utils";
 
@@ -192,3 +193,6 @@ export async function getAlerts(): Promise<Alerts> {
 
   return { warranty, warrantyExpired, upsBattery, sim, software, lowStock, outOfStock, noOwner, overdueRepair, pendingRequests, pmOverdue, ispContract, componentWarranty, notInspected, urgentCount };
 }
+
+/** cached — dashboard/alerts เข้าบ่อย; ยอมช้าได้ ≤2 นาที เพื่อลด ~15 query ต่อการโหลด */
+export const getCachedAlerts = unstable_cache(getAlerts, ["dashboard-alerts"], { revalidate: 120 });
