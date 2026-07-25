@@ -263,6 +263,7 @@ export async function issueStockToInternal(input: {
           },
         });
         created.push({ id: asset.id, assetId: asset.assetId });
+        if (category.code === "05") await tx.assetUpsDetail.create({ data: { assetId: asset.id } });
 
         await tx.assetMovement.create({
           data: {

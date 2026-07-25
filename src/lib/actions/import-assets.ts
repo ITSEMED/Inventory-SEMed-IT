@@ -108,6 +108,19 @@ export async function importAssets(rows: ImportAssetRow[]): Promise<{ ok: boolea
     if (data.length) {
       const res = await prisma.asset.createMany({ data, skipDuplicates: true });
       created = res.count;
+
+      // เติมระเบียนย่อยของ UPS (asset_ups_details) ให้แถวที่เพิ่งสร้างในหมวด 05
+      const upsCategoryId = catByCode.get("05");
+      if (upsCategoryId) {
+        const upsAssetIds = data.filter((r) => r.categoryId === upsCategoryId).map((r) => r.assetId);
+        if (upsAssetIds.length) {
+          const upsCreated = await prisma.asset.findMany({ where: { assetId: { in: upsAssetIds } }, select: { id: true } });
+          await prisma.assetUpsDetail.createMany({
+            data: upsCreated.map((a) => ({ assetId: a.id })),
+            skipDuplicates: true,
+          });
+        }
+      }
     }
     await logAudit({ entity: "asset", action: "create", byEmail: email, summary: `นำเข้าอุปกรณ์ ${created} รายการ (ข้าม ${skipped})` });
     revalidatePath("/assets");

@@ -318,6 +318,7 @@ export async function createAsset(input: {
       },
     });
     if (input.categoryCode === "01") await prisma.assetComputerSpec.create({ data: { assetId: created.id, deviceType: d.deviceType || null } });
+    if (input.categoryCode === "05") await prisma.assetUpsDetail.create({ data: { assetId: created.id } });
     await prisma.assetMovement.create({ data: { assetId: created.id, movementType: "receive", movementDate: new Date(), performedByEmail: email, notes: "เพิ่มอุปกรณ์เข้าระบบ" } });
     await logAudit({ entity: "asset", entityId: created.id, entityRef: assetId, action: "create", byEmail: email, summary: "เพิ่มอุปกรณ์ใหม่" });
     revalidate(input.revalidatePaths ?? []);
