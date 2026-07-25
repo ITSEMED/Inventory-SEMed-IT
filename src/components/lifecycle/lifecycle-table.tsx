@@ -26,7 +26,7 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
   function exportCsv() {
     downloadCsv(
       "lifecycle-report",
-      ["asset_id", "หมวด", "อายุ(ปี)", "อายุใช้งาน(ปี)", "ราคาซื้อ", "มูลค่าคงเหลือ", "ค่าซ่อมสะสม", "TCO", "ปีที่ควรเปลี่ยน"],
+      ["asset_id", "หมวด", "อายุ(ปี)", "อายุใช้งาน(ปี)", "ราคาซื้อ", "มูลค่าคงเหลือ", "ค่าซ่อม+วัสดุ", "TCO", "ปีที่ควรเปลี่ยน"],
       rows.map((r) => [r.assetId, r.categoryNameTh, age(r.ageYears), r.usefulLifeYears, r.purchasePrice, Math.round(r.bookValue), r.repairCostTotal, Math.round(r.tco), r.replacementFiscalYearBE ?? "-"])
     );
   }
@@ -55,7 +55,7 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
               <th className="py-2 pr-3 font-medium">อุปกรณ์</th>
               <th className="py-2 pr-3 font-medium">อายุ</th>
               <th className="py-2 pr-3 text-right font-medium">มูลค่าคงเหลือ</th>
-              <th className="py-2 pr-3 text-right font-medium">ค่าซ่อมสะสม</th>
+              <th className="py-2 pr-3 text-right font-medium">ค่าซ่อม+วัสดุ</th>
               <th className="py-2 pr-3 text-right font-medium">TCO</th>
               <th className="py-2 pr-3 font-medium">เปลี่ยนปีงบ</th>
               <th className="py-2 font-medium"></th>

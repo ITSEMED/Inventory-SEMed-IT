@@ -15,6 +15,7 @@ import { formatDate, formatCurrency } from "@/lib/utils";
 import { addTonerReplacement, deleteTonerReplacement } from "@/lib/actions/printer-toner";
 
 type Option = { id: number; name: string };
+type TicketOption = { id: number; ticketNo: string };
 
 export type TonerHistoryItem = {
   id: number;
@@ -27,6 +28,7 @@ export type TonerHistoryItem = {
   pageCount: number | null;
   vendorName: string | null;
   performerName: string | null;
+  repairTicketNo: string | null;
   notes: string | null;
 };
 
@@ -40,16 +42,18 @@ const emptyForm = {
   pageCount: "",
   vendorId: "",
   performedBy: "",
+  repairTicketId: "",
   notes: "",
 };
 
 export function PrinterTonerHistory({
-  assetId, history, vendors, employees,
+  assetId, history, vendors, employees, openTickets,
 }: {
   assetId: number;
   history: TonerHistoryItem[];
   vendors: Option[];
   employees: Option[];
+  openTickets: TicketOption[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -77,6 +81,7 @@ export function PrinterTonerHistory({
         pageCount: form.pageCount ? Number(form.pageCount) : null,
         vendorId: form.vendorId ? Number(form.vendorId) : null,
         performedBy: form.performedBy ? Number(form.performedBy) : null,
+        repairTicketId: form.repairTicketId ? Number(form.repairTicketId) : null,
         notes: form.notes || null,
       });
       if (res.success) {
@@ -146,6 +151,7 @@ export function PrinterTonerHistory({
                   {h.pageCount != null && <>มิเตอร์ {h.pageCount.toLocaleString("th-TH")} · </>}
                   {h.vendorName && <>ผู้จำหน่าย: {h.vendorName} · </>}
                   {h.performerName && <>ผู้ดำเนินการ: {h.performerName}</>}
+                  {h.repairTicketNo && <> · ใบซ่อม: {h.repairTicketNo}</>}
                 </p>
                 {h.notes && <p className="text-xs text-muted-foreground">หมายเหตุ: {h.notes}</p>}
               </div>
@@ -211,6 +217,13 @@ export function PrinterTonerHistory({
               <Select value={form.performedBy} onChange={(e) => update("performedBy", e.target.value)}>
                 <option value="">-</option>
                 {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+              </Select>
+            </div>
+            <div className="col-span-2 space-y-1">
+              <Label>ผูกกับใบซ่อม (ถ้ามี)</Label>
+              <Select value={form.repairTicketId} onChange={(e) => update("repairTicketId", e.target.value)} disabled={openTickets.length === 0}>
+                <option value="">{openTickets.length ? "ไม่ผูก" : "ไม่มีใบซ่อมที่เปิดอยู่"}</option>
+                {openTickets.map((t) => <option key={t.id} value={t.id}>{t.ticketNo}</option>)}
               </Select>
             </div>
             <div className="col-span-2 space-y-1">

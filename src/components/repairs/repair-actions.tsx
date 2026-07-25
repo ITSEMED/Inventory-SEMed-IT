@@ -160,6 +160,7 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
                   const bres = await addBatteryReplacement({
                     assetId: assetDbId,
                     replacedDate: returnedDate || todayISO(),
+                    repairTicketId: id, // เปลี่ยนแบตตอนปิดงานซ่อม → ผูกกับใบซ่อมนี้อัตโนมัติ
                     batteries: validBatteries.map((b) => ({
                       serialNo: b.serialNo || null,
                       warrantyNo: b.warrantyNo || null,

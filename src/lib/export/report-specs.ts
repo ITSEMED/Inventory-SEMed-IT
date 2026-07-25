@@ -51,7 +51,7 @@ export function buildLifecycleSpec(report: LifecycleReport, opts?: { generatedAt
     }],
     table: {
       heading: "รายเครื่อง",
-      columns: ["อุปกรณ์", "อายุ/ใช้งาน", "มูลค่าคงเหลือ", "ค่าซ่อมสะสม", "TCO", "เปลี่ยนปีงบ"],
+      columns: ["อุปกรณ์", "อายุ/ใช้งาน", "มูลค่าคงเหลือ", "ค่าซ่อม+วัสดุ", "TCO", "เปลี่ยนปีงบ"],
       colFlex: [3, 1.2, 1.4, 1.4, 1.4, 1.1],
       rows: report.rows.map((r) => [
         r.label,

@@ -24,22 +24,28 @@ export type VisitCostInput = {
 };
 
 export type RepairAggregate = {
-  totalCost: number;
+  totalCost: number;      // ซ่อม/บำรุง + วัสดุสิ้นเปลือง (แบต/หมึก)
+  repairCost: number;     // ticket + visit (งานซ่อม/บำรุง)
+  consumableCost: number; // แบต UPS + หมึกปริ้นเตอร์
   correctiveCount: number;
 };
 
 /**
- * Merge repair-ticket costs with maintenance-visit costs.
- * - totalCost: every ticket cost + every visit totalCost (both kinds).
- * - correctiveCount: visits with kind "corrective" only (breakdown-frequency
- *   signal). Ticket counts are added by callers as before.
+ * Merge repair-ticket costs + maintenance-visit costs + consumable costs (แบต/หมึก).
+ * - repairCost: every ticket cost + every visit totalCost (both kinds).
+ * - consumableCost: battery/toner replacement prices (นับเป็นต้นทุนแต่แยกหมวดจาก "ซ่อม").
+ * - totalCost: repairCost + consumableCost.
+ * - correctiveCount: visits with kind "corrective" only (breakdown-frequency signal).
  */
 export function mergeRepairAggregate(
   ticketCosts: (number | null)[],
   visits: VisitCostInput[],
+  consumableCosts: (number | null)[] = [],
 ): RepairAggregate {
   const ticketTotal = ticketCosts.reduce<number>((s, c) => s + (c ?? 0), 0);
   const visitTotal = visits.reduce<number>((s, v) => s + (v.totalCost ?? 0), 0);
+  const consumableTotal = consumableCosts.reduce<number>((s, c) => s + (c ?? 0), 0);
   const correctiveCount = visits.filter((v) => v.kind === "corrective").length;
-  return { totalCost: ticketTotal + visitTotal, correctiveCount };
+  const repairCost = ticketTotal + visitTotal;
+  return { totalCost: repairCost + consumableTotal, repairCost, consumableCost: consumableTotal, correctiveCount };
 }

@@ -34,10 +34,12 @@ type HistoryItem = {
   performerName: string | null;
   nextDueDate: string | null;
   notes: string | null;
+  repairTicketNo: string | null;
   batteries?: { serialNo: string | null; warrantyNo: string | null; warrantyEnd: string | null; price: number | null }[];
 };
 
 type Option = { id: number; name: string };
+type TicketOption = { id: number; ticketNo: string };
 
 const emptyForm = {
   replacedDate: "",
@@ -45,6 +47,7 @@ const emptyForm = {
   batterySerialNo: "",
   vendorId: "",
   performedBy: "",
+  repairTicketId: "",
   nextDueDate: "",
   notes: "",
 };
@@ -55,6 +58,7 @@ export function UpsBatteryHistory({
   history,
   vendors,
   employees,
+  openTickets,
 }: {
   assetId: number;
   assetIdStr: string;
@@ -62,6 +66,7 @@ export function UpsBatteryHistory({
   history: HistoryItem[];
   vendors: Option[];
   employees: Option[];
+  openTickets: TicketOption[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -91,6 +96,7 @@ export function UpsBatteryHistory({
         batterySerialNo: form.batterySerialNo || null,
         vendorId: form.vendorId ? Number(form.vendorId) : null,
         performedBy: form.performedBy ? Number(form.performedBy) : null,
+        repairTicketId: form.repairTicketId ? Number(form.repairTicketId) : null,
         nextDueDate: form.nextDueDate || null,
         notes: form.notes || null,
         batteries: batteries
@@ -183,6 +189,7 @@ export function UpsBatteryHistory({
                   {h.price != null && <>ราคา {formatCurrency(h.price)} · </>}
                   {h.vendorName && <>ผู้จำหน่าย: {h.vendorName} · </>}
                   {h.performerName && <>ผู้ดำเนินการ: {h.performerName} · </>}
+                  {h.repairTicketNo && <>ใบซ่อม: {h.repairTicketNo} · </>}
                   {h.nextDueDate && <>ครบกำหนดถัดไป: {formatDate(h.nextDueDate)}</>}
                 </p>
                 {h.notes && <p className="text-xs text-muted-foreground">หมายเหตุ: {h.notes}</p>}
@@ -254,6 +261,13 @@ export function UpsBatteryHistory({
                 {employees.map((e) => (
                   <option key={e.id} value={e.id}>{e.name}</option>
                 ))}
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>ผูกกับใบซ่อม (ถ้ามี)</Label>
+              <Select value={form.repairTicketId} onChange={(e) => update("repairTicketId", e.target.value)} disabled={openTickets.length === 0}>
+                <option value="">{openTickets.length ? "ไม่ผูก" : "ไม่มีใบซ่อมที่เปิดอยู่"}</option>
+                {openTickets.map((t) => <option key={t.id} value={t.id}>{t.ticketNo}</option>)}
               </Select>
             </div>
             <div className="space-y-1">

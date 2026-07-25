@@ -49,3 +49,20 @@ test("mergeRepairAggregate: correctiveCount นับเฉพาะ visit corre
   assert.equal(agg.correctiveCount, 2);
   assert.equal(agg.totalCost, 800 + 300);
 });
+
+test("mergeRepairAggregate: วัสดุสิ้นเปลือง (แบต/หมึก) แยกหมวดแต่รวมใน totalCost", () => {
+  const agg = mergeRepairAggregate(
+    [1000],
+    [{ kind: "corrective", totalCost: 500 }],
+    [800, null, 200], // แบต/หมึก
+  );
+  assert.equal(agg.repairCost, 1500);
+  assert.equal(agg.consumableCost, 1000);
+  assert.equal(agg.totalCost, 2500);
+});
+
+test("mergeRepairAggregate: ไม่ส่ง consumables → consumableCost = 0 (backward compat)", () => {
+  const agg = mergeRepairAggregate([100], []);
+  assert.equal(agg.consumableCost, 0);
+  assert.equal(agg.totalCost, 100);
+});

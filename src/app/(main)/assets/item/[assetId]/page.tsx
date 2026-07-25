@@ -150,11 +150,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         maintenanceVisits: { where: { deletedAt: null }, orderBy: { visitDate: "desc" }, include: { parts: true } },
         upsBatteryReplacements: {
           orderBy: { replacedDate: "desc" },
-          include: { vendor: true, performer: true, batteries: { orderBy: { slot: "asc" } } },
+          include: { vendor: true, performer: true, repairTicket: { select: { ticketNo: true } }, batteries: { orderBy: { slot: "asc" } } },
         },
         printerTonerReplacements: {
           orderBy: { replacedDate: "desc" },
-          include: { vendor: true, performer: true },
+          include: { vendor: true, performer: true, repairTicket: { select: { ticketNo: true } } },
         },
         components: {
           orderBy: [{ status: "asc" }, { installedDate: "desc" }],
@@ -197,6 +197,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   if (!asset) notFound();
 
   const isComputer = asset.category.code === "01";
+  // ใบซ่อมที่เปิดอยู่ของเครื่องนี้ — สำหรับผูกการเปลี่ยนแบต/หมึก (ออปชัน)
+  const openTickets = asset.repairTickets
+    .filter((t) => t.status === "open" || t.status === "in_progress")
+    .map((t) => ({ id: t.id, ticketNo: t.ticketNo }));
 
   // Sign media URLs (primary photo + all movement attachments) in batch
   const photoUrl = await getSignedUrl(asset.imageUrl);
@@ -742,6 +746,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 performerName: h.performer?.fullName ?? null,
                 nextDueDate: h.nextDueDate ? h.nextDueDate.toISOString() : null,
                 notes: h.notes,
+                repairTicketNo: h.repairTicket?.ticketNo ?? null,
                 batteries: h.batteries.map((b) => ({
                   serialNo: b.serialNo,
                   warrantyNo: b.warrantyNo,
@@ -751,6 +756,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               }))}
               vendors={vendors}
               employees={(itEmployees.length ? itEmployees : employees).map((e) => ({ id: e.id, name: e.fullName }))}
+              openTickets={openTickets}
             />
           </Card>
         )}
@@ -771,10 +777,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 pageCount: h.pageCount,
                 vendorName: h.vendor?.name ?? null,
                 performerName: h.performer?.fullName ?? null,
+                repairTicketNo: h.repairTicket?.ticketNo ?? null,
                 notes: h.notes,
               }))}
               vendors={vendors}
               employees={(itEmployees.length ? itEmployees : employees).map((e) => ({ id: e.id, name: e.fullName }))}
+              openTickets={openTickets}
             />
           </Card>
         )}
