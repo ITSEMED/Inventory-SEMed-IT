@@ -27,7 +27,7 @@ import { CreateVisitDialog } from "@/components/maintenance/create-visit-dialog"
 import { VisitDetailDialog, type VisitDetailFull } from "@/components/maintenance/visit-detail-dialog";
 import { getSignedUrl, getSignedUrls } from "@/lib/media";
 import { getAssetRepairAggregate } from "@/lib/queries/asset-repair-cost";
-import { formatDate, formatCurrency, currentFiscalYearBE } from "@/lib/utils";
+import { formatDate, formatCurrency, currentFiscalYearBE, cn } from "@/lib/utils";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
@@ -66,6 +66,10 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+const COMPONENT_LABEL: Record<string, string> = {
+  cpu: "CPU", ram: "RAM", storage: "Storage/SSD", gpu: "การ์ดจอ", motherboard: "เมนบอร์ด",
+  psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วนอื่น",
+};
 const MV_KIND_TH: Record<string, string> = { corrective: "ซ่อมเสีย", preventive: "บำรุงรักษา" };
 const MV_STATUS_TH: Record<string, string> = { open: "กำลังดำเนินการ", completed: "เสร็จสิ้น", cancelled: "ยกเลิก" };
 
@@ -201,6 +205,13 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   const openTickets = asset.repairTickets
     .filter((t) => t.status === "open" || t.status === "in_progress")
     .map((t) => ({ id: t.id, ticketNo: t.ticketNo }));
+
+  // ประกันรายชิ้นส่วน (คอม) — แยกจากประกันตัวเครื่อง เพราะแต่ละชิ้น (SSD/RAM/…) ประกันคนละเวลา
+  const daysTo = (d: Date) => Math.round((new Date(new Date(d).toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+  const componentWarranties = asset.components
+    .filter((c) => c.status === "active" && c.warrantyEnd)
+    .map((c) => ({ id: c.id, label: COMPONENT_LABEL[c.componentType] ?? c.componentType, serialNo: c.serialNo, warrantyEnd: c.warrantyEnd!, daysLeft: daysTo(c.warrantyEnd!) }))
+    .sort((a, b) => a.warrantyEnd.getTime() - b.warrantyEnd.getTime());
 
   // Sign media URLs (primary photo + all movement attachments) in batch
   const photoUrl = await getSignedUrl(asset.imageUrl);
@@ -373,7 +384,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <Field label="สาขา / อาคาร" value={asset.site?.name} />
               <Field label="สถานที่" value={asset.location} />
               <Field label="วันที่รับเข้า" value={asset.dateAdded ? formatDate(asset.dateAdded) : "-"} />
-              <Field label="ประกันหมด" value={asset.warrantyEnd ? formatDate(asset.warrantyEnd) : "-"} />
+              <Field label={isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด"} value={asset.warrantyEnd ? formatDate(asset.warrantyEnd) : "-"} />
               <Field label="ราคา" value={asset.purchasePrice ? formatCurrency(Number(asset.purchasePrice)) : "-"} />
               <Field label="ผู้ขาย" value={asset.vendor?.name} />
               <Field label="วิธีได้มา" value={asset.acquisitionSource ? ACQUISITION_TH[asset.acquisitionSource] : "-"} />
@@ -416,6 +427,26 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 )}
                 {dep && <Chip label="มูลค่าคงเหลือ (NBV)" value={formatCurrency(dep.nbv)} />}
                 {tco > 0 && <Chip label="ต้นทุนรวม (TCO)" value={formatCurrency(tco)} />}
+              </div>
+            )}
+
+            {/* ประกันรายชิ้นส่วน — เมื่อมีชิ้นส่วนที่ประกันคนละเวลา (กันสับสนกับประกันตัวเครื่อง) */}
+            {isComputer && componentWarranties.length > 0 && (
+              <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
+                <p className="mb-1.5 text-xs font-medium text-muted-foreground">ประกันรายชิ้นส่วน</p>
+                <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+                  {componentWarranties.map((c) => (
+                    <div key={c.id} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 truncate text-foreground">
+                        {c.label}
+                        {c.serialNo && <span className="ml-1.5 font-mono text-2xs text-muted-foreground">{c.serialNo}</span>}
+                      </span>
+                      <span className={cn("shrink-0 tabular-nums", c.daysLeft < 0 ? "text-red-500" : c.daysLeft < 90 ? "text-amber-500" : "text-muted-foreground")}>
+                        {formatDate(c.warrantyEnd)} {c.daysLeft >= 0 ? `· เหลือ ${c.daysLeft} วัน` : "· หมดแล้ว"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
