@@ -47,11 +47,13 @@ export function StockRowActions({
   const [issueForm, setIssueForm] = useState<IssueFormValue>(EMPTY_ISSUE_FORM);
   // ร้านตอนรับเข้า (ประวัติการซื้อ)
   const [receiveVendor, setReceiveVendor] = useState("");
+  // ราคา/หน่วยตอนรับเข้า — ผูกกับครั้งที่ซื้อนี้ (ไม่ใช่ราคาคงที่ของสินค้า) และอัปเดตราคาปัจจุบันให้อัตโนมัติ
+  const [receiveUnitPrice, setReceiveUnitPrice] = useState("");
 
   function reset() {
     setQty(""); setNewOnHand(""); setDocumentNo(""); setNote("");
     setIssueForm(EMPTY_ISSUE_FORM);
-    setReceiveVendor("");
+    setReceiveVendor(""); setReceiveUnitPrice("");
   }
 
   function run(fn: () => Promise<{ ok: boolean; error?: string; createdAssetId?: string }>, msg: string) {
@@ -141,6 +143,9 @@ export function StockRowActions({
                 <Combobox value={receiveVendor} onChange={setReceiveVendor} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
               </Field>
             </div>
+            <Field label="ราคา/หน่วย (ไม่บังคับ — เว้นว่างถ้าราคาเท่าเดิม)">
+              <Input type="number" min={0} value={receiveUnitPrice} onChange={(e) => setReceiveUnitPrice(e.target.value)} placeholder="เช่น 90" />
+            </Field>
             <Field label="เลขที่เอกสาร">
               <Input value={documentNo} onChange={(e) => setDocumentNo(e.target.value)} />
             </Field>
@@ -154,6 +159,7 @@ export function StockRowActions({
               onClick={() => run(() => receiveStock({
                 stockItemId, quantity: Number(qty), documentNo: documentNo || null, note: note || null,
                 vendorName: receiveVendor || null,
+                unitPrice: receiveUnitPrice ? Number(receiveUnitPrice) : null,
               }), "รับของเข้าคลังเรียบร้อย")}>
               ยืนยันรับเข้า
             </Button>

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
+import { getAssetRepairAggregates } from "@/lib/queries/asset-repair-cost";
 import type { AssetRow } from "@/components/assets/asset-list-table";
 
 /** Fetch assets of a category, mapped to the client table row shape, + departments. */
@@ -42,7 +43,11 @@ export async function getCategoryAssets(code: string): Promise<{
   // Batch-sign photo URLs (used by the card/grid view) so the list page
   // doesn't need one storage round-trip per asset.
   const photoPaths = assets.map((a) => a.imageUrl).filter((p): p is string => !!p);
-  const signedPhotos = await getSignedUrls(photoPaths);
+  const [signedPhotos, repairAggs] = await Promise.all([
+    getSignedUrls(photoPaths),
+    // "ซ่อม N ครั้ง · ฿X" — คำนวณครั้งเดียวทั้งหมวด แหล่งเดียวกับหน้ารายละเอียดอุปกรณ์ (getAssetRepairAggregates)
+    getAssetRepairAggregates(assets.map((a) => a.id)),
+  ]);
 
   const rows: AssetRow[] = assets.map((a) => ({
     id: a.id,
@@ -85,6 +90,8 @@ export async function getCategoryAssets(code: string): Promise<{
     label: a.networkDetails?.label ?? null,
     inspectedYears: a.inspections.map((i) => i.fiscalYear),
     photoUrl: a.imageUrl ? signedPhotos[a.imageUrl] ?? null : null,
+    repairCount: repairAggs.get(a.id)?.repairCount ?? 0,
+    repairCost: repairAggs.get(a.id)?.repairCost ?? 0,
   }));
 
   const stats = {

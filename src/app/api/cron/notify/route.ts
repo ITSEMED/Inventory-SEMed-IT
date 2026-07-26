@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAlerts } from "@/lib/alerts";
-import { postDiscord, formatAlertsDigest } from "@/lib/notify";
+import { postDiscord, postTelegram, formatAlertsDigest, formatAlertsDigestText } from "@/lib/notify";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -18,11 +18,18 @@ export async function GET(request: NextRequest) {
 
   try {
     const alerts = await getAlerts();
-    const payload = formatAlertsDigest(alerts);
-    if (!payload) return NextResponse.json({ success: true, sent: false, reason: "no alerts" });
-    const r = await postDiscord(payload);
-    if (!r.ok) return NextResponse.json({ success: false, error: r.error }, { status: 500 });
-    return NextResponse.json({ success: true, sent: true, urgent: alerts.urgentCount });
+    const discordPayload = formatAlertsDigest(alerts);
+    const telegramText = formatAlertsDigestText(alerts);
+    if (!discordPayload && !telegramText) return NextResponse.json({ success: true, sent: false, reason: "no alerts" });
+    // ยิงทั้งสองช่องทางพร้อมกัน — ช่องไหนไม่ได้ตั้งค่าไว้จะคืน ok:false เงียบๆ (เห็นได้ในตารางประวัติการส่ง) ไม่ทำให้อีกช่องพลอยไม่ส่ง
+    const [discordResult, telegramResult] = await Promise.all([
+      discordPayload ? postDiscord(discordPayload) : Promise.resolve(null),
+      telegramText ? postTelegram(telegramText) : Promise.resolve(null),
+    ]);
+    if (discordResult && !discordResult.ok && telegramResult && !telegramResult.ok) {
+      return NextResponse.json({ success: false, error: `Discord: ${discordResult.error} · Telegram: ${telegramResult.error}` }, { status: 500 });
+    }
+    return NextResponse.json({ success: true, sent: true, urgent: alerts.urgentCount, discord: discordResult?.ok ?? null, telegram: telegramResult?.ok ?? null });
   } catch (e) {
     return NextResponse.json(
       { success: false, error: e instanceof Error ? e.message : "notify failed" },

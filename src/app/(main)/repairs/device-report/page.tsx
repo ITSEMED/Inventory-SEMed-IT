@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { DeviceReportPicker } from "@/components/repairs/device-report-picker";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
+import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
 
 const STATUS_TH: Record<string, string> = { open: "รอส่ง", in_progress: "กำลังซ่อม", returned: "รับคืนแล้ว", cancelled: "ยกเลิก" };
 
@@ -55,7 +56,7 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
             String(i + 1),
             t.ticketNo,
             t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt),
-            t.type === "claim" ? "เคลม" : "ซ่อม",
+            REPAIR_TYPE_LABEL_SHORT[t.type],
             t.symptom ?? "-",
             [t.resolution, t.vendorName].filter(Boolean).join(" · ") || "-",
             t.cost != null ? formatCurrency(Number(t.cost)) : "-",
@@ -139,7 +140,7 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
                         <td className="px-3 py-2 font-semibold tabular-nums">{i + 1}</td>
                         <td className="px-3 py-2 font-mono text-primary">{t.ticketNo}</td>
                         <td className="px-3 py-2 whitespace-nowrap">{t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt)}</td>
-                        <td className="px-3 py-2">{t.type === "claim" ? "เคลม" : "ซ่อม"}</td>
+                        <td className="px-3 py-2">{REPAIR_TYPE_LABEL_SHORT[t.type]}</td>
                         <td className="px-3 py-2 max-w-[180px]">{t.symptom ?? "-"}</td>
                         <td className="px-3 py-2 max-w-[200px]">{[t.resolution, t.vendorName].filter(Boolean).join(" · ") || "-"}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{t.cost != null ? formatCurrency(Number(t.cost)) : "-"}</td>

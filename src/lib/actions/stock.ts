@@ -95,12 +95,15 @@ export async function updateStockItem(input: {
 // ─── รับเข้า / เบิก / คืน / ปรับยอด ─────────────────────────────────────────────
 export async function receiveStock(input: {
   stockItemId: number; quantity: number; documentNo?: string | null; note?: string | null; vendorName?: string | null;
+  /** ราคา/หน่วยของครั้งนี้ — ผูกกับ "ครั้งที่ซื้อ" (เก็บประวัติราคา+ร้านต่อรอบ) และอัปเดต StockItem.unitPrice เป็นราคาล่าสุดให้อัตโนมัติ */
+  unitPrice?: number | null;
 }): Promise<ActionResult> {
   const vendorId = await resolveVendorId(input.vendorName);
   return moveStock({
     stockItemId: input.stockItemId, quantity: input.quantity,
     documentNo: input.documentNo, note: input.note, vendorId,
     txnType: "receive", delta: Math.abs(input.quantity),
+    unitPrice: input.unitPrice ?? null,
   });
 }
 
@@ -386,6 +389,7 @@ async function moveStock(input: {
   txnType: "receive" | "issue" | "return";
   employeeId?: number | null; recipientName?: string | null; departmentId?: number | null;
   documentNo?: string | null; txnDate?: string | null; note?: string | null; vendorId?: number | null;
+  unitPrice?: number | null;
 }): Promise<ActionResult> {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
@@ -397,7 +401,11 @@ async function moveStock(input: {
       if (newOnHand < 0) {
         throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
       }
-      await tx.stockItem.update({ where: { id: item.id }, data: { onHand: newOnHand } });
+      await tx.stockItem.update({
+        where: { id: item.id },
+        // ราคาล่าสุดที่รับเข้า = ราคาปัจจุบันของสินค้า (ผูกกับครั้งที่ซื้อ ไม่ใช่ค่าคงที่ตายตัว)
+        data: { onHand: newOnHand, ...(input.unitPrice != null ? { unitPrice: input.unitPrice } : {}) },
+      });
       await tx.stockTransaction.create({
         data: {
           stockItemId: item.id,
@@ -412,6 +420,7 @@ async function moveStock(input: {
           txnDate: input.txnDate ? parseDateInput(input.txnDate) ?? new Date() : new Date(),
           note: input.note ?? null,
           vendorId: input.vendorId ?? null,
+          unitPrice: input.unitPrice ?? null,
         },
       });
     });

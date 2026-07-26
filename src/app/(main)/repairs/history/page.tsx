@@ -1,48 +1,67 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
-import { MovementsView, type MovEntry } from "@/components/movements/movements-view";
+import { RepairHistoryTable, type RepairHistoryRow } from "@/components/repairs/repair-history-table";
 
 export const dynamic = "force-dynamic";
 
-const REPAIR_STATUS: Record<string, string> = { open: "รอส่ง", in_progress: "กำลังซ่อม", returned: "รับคืนแล้ว", cancelled: "ยกเลิก" };
-
+/**
+ * ประวัติซ่อม/เคลม — ตาราง ไม่ใช่ไทม์ไลน์ (คำถามที่ 7 ในแผนยกเครื่อง)
+ * รวม RepairTicket (ส่งซ่อมนอก/เคลม/ซ่อมภายใน) + MaintenanceVisit (ช่างเข้าหน้างาน) เป็นตารางเดียว
+ * เพื่อให้ "ซ่อมกี่ครั้ง" ตรงกับตัวเลขในตารางอุปกรณ์ (ทั้งสองแหล่งเดียวกับ getAssetRepairAggregates)
+ * AuditLog ย้ายไปอยู่แท็บ "ประวัติ" ในหน้ารายละเอียดใบซ่อมแต่ละใบแทน (ไม่ปนกับแถวงานซ่อมอีกต่อไป)
+ */
 export default async function RepairHistoryPage() {
-  const [repairs, repairAudit] = await Promise.all([
+  const [tickets, visits] = await Promise.all([
     prisma.repairTicket.findMany({
       where: { status: { not: "cancelled" } },
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
-      orderBy: { createdAt: "desc" }, take: 300,
+      include: { asset: { select: { assetId: true, deviceName: true, brand: true, assignedEmployee: { select: { fullName: true } } } } },
+      orderBy: { createdAt: "desc" },
+      take: 500,
     }),
-    prisma.auditLog.findMany({ where: { entity: "repair" }, orderBy: { createdAt: "desc" }, take: 150 }),
+    prisma.maintenanceVisit.findMany({
+      where: { deletedAt: null, status: { not: "cancelled" } },
+      include: { asset: { select: { assetId: true, deviceName: true, brand: true, assignedEmployee: { select: { fullName: true } } } } },
+      orderBy: { visitDate: "desc" },
+      take: 500,
+    }),
   ]);
 
-  const entries: MovEntry[] = [
-    ...repairs.map((r): MovEntry => ({
-      key: `r${r.id}`, ts: r.createdAt.toISOString(), group: "repair",
-      type: `${r.type === "claim" ? "เคลม" : "ซ่อม"} · ${REPAIR_STATUS[r.status] ?? r.status}`,
-      title: `${r.ticketNo} · ${r.asset.assetId} ${r.asset.deviceName ?? r.asset.brand ?? ""}`,
-      href: `/repairs`,
-      detail: [
-        r.symptom ?? "",
-        r.vendorName ? `ร้าน: ${r.vendorName}` : "",
-        r.cost ? `ค่าซ่อม ${Number(r.cost).toLocaleString("th-TH")}฿` : "",
-        r.claimRef ? `RMA: ${r.claimRef}` : "",
-        r.resolution ?? "",
-      ].filter(Boolean).join(" · "),
-      documentNo: r.ticketNo, who: r.createdByEmail,
+  const rows: RepairHistoryRow[] = [
+    ...tickets.map((t): RepairHistoryRow => ({
+      key: `t${t.id}`,
+      no: t.ticketNo,
+      href: `/repairs/${t.ticketNo}`,
+      date: t.createdAt,
+      assetId: t.asset.assetId,
+      assetLabel: t.asset.deviceName ?? t.asset.brand ?? "-",
+      assignedUser: t.asset.assignedEmployee?.fullName ?? null,
+      kind: t.type,
+      detail: t.symptom,
+      vendorName: t.vendorName,
+      cost: t.cost != null ? Number(t.cost) : null,
+      status: t.status,
     })),
-    ...repairAudit.map((l): MovEntry => ({
-      key: `l${l.id}`, ts: l.createdAt.toISOString(), group: "audit",
-      type: l.action === "create" ? "เปิดใบงาน" : l.action === "delete" ? "ลบ" : "อัปเดต",
-      title: l.summary ?? "ใบงานซ่อม", href: "#", detail: l.entityRef ?? "", documentNo: null, who: l.byEmail,
+    ...visits.map((v): RepairHistoryRow => ({
+      key: `v${v.id}`,
+      no: v.visitNo,
+      href: `/maintenance?visit=${v.id}`,
+      date: v.visitDate,
+      assetId: v.asset.assetId,
+      assetLabel: v.asset.deviceName ?? v.asset.brand ?? "-",
+      assignedUser: v.asset.assignedEmployee?.fullName ?? null,
+      kind: "visit",
+      detail: v.workSummary,
+      vendorName: v.vendorName,
+      cost: v.totalCost != null ? Number(v.totalCost) : null,
+      status: v.status,
     })),
-  ].sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
+  ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
   return (
     <div className="flex flex-col">
-      <TopBar title="ประวัติซ่อม / เคลม" subtitle="บันทึกงานซ่อมและการเคลมทั้งหมด · สำหรับตรวจสอบ (Audit)" />
+      <TopBar title="ประวัติซ่อม / เคลม" subtitle="งานซ่อม เคลม และช่างเข้าหน้างานทั้งหมด — เปรียบเทียบ เรียง กรอง ส่งออก CSV ได้" />
       <div className="flex-1 p-6">
-        <MovementsView entries={entries} hideTabs showSummary />
+        <RepairHistoryTable data={rows} />
       </div>
     </div>
   );

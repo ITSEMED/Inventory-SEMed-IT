@@ -16,6 +16,8 @@ export default async function MaintenancePage() {
       include: {
         asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { code: true, nameTh: true } } } },
         parts: true,
+        signers: { orderBy: { signedAt: "asc" } },
+        attachments: { orderBy: { createdAt: "desc" } },
       },
       orderBy: { visitDate: "desc" },
     }),
@@ -26,7 +28,12 @@ export default async function MaintenancePage() {
     prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
-  const signed = await getSignedUrls(visits.map((v) => v.signaturePath).filter((p): p is string => !!p));
+  const mediaPaths = [
+    ...visits.map((v) => v.signaturePath).filter((p): p is string => !!p),
+    ...visits.flatMap((v) => v.signers.map((s) => s.signaturePath)),
+    ...visits.flatMap((v) => v.attachments.map((a) => a.filePath)),
+  ];
+  const signed = await getSignedUrls(mediaPaths);
 
   const visitRows: VisitRow[] = visits.map((v) => ({
     id: v.id,
@@ -35,6 +42,7 @@ export default async function MaintenancePage() {
     assetLabel: v.asset.deviceName ?? v.asset.brand ?? v.asset.category.nameTh,
     categoryNameTh: v.asset.category.nameTh,
     visitDate: v.visitDate.toISOString(),
+    completedDate: v.completedDate ? v.completedDate.toISOString() : null,
     kind: v.kind,
     status: v.status,
     vendorName: v.vendorName,
@@ -46,6 +54,8 @@ export default async function MaintenancePage() {
     laborCost: v.laborCost != null ? Number(v.laborCost) : null,
     totalCost: v.totalCost != null ? Number(v.totalCost) : null,
     parts: v.parts.map((p) => ({ name: p.name, quantity: p.quantity, unitPrice: Number(p.unitPrice), remark: p.remark })),
+    signers: v.signers.map((s) => ({ id: s.id, technicianName: s.technicianName, signatureUrl: signed[s.signaturePath] ?? null, signedAt: s.signedAt.toISOString(), note: s.note })),
+    attachments: v.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
   }));
 
   const assetOptions: AssetOption[] = assets.map((a) => ({

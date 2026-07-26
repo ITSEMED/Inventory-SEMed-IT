@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
+import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
 
 const STATUS_TH: Record<string, string> = { open: "รอส่ง", in_progress: "กำลังซ่อม", returned: "คืนแล้ว", cancelled: "ยกเลิก" };
 
@@ -40,7 +41,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
   const ticketRows: UnifiedRow[] = tickets.map((t) => ({
     no: t.ticketNo,
     asset: `${t.asset.assetId} ${t.asset.deviceName ?? t.asset.brand ?? ""}`.trim(),
-    typeLabel: t.type === "claim" ? "เคลม" : "ส่งซ่อม",
+    typeLabel: REPAIR_TYPE_LABEL_SHORT[t.type],
     detail: t.symptom ?? "-",
     vendor: t.vendorName ?? "-",
     startDate: t.sentDate ?? null,

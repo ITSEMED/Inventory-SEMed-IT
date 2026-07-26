@@ -13,7 +13,7 @@ export default async function StockPage() {
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
 
-  const [items, departments, categories, employees, sites, recentTxns, monthTxns, vendors] = await Promise.all([
+  const [items, departments, categories, employees, sites, recentTxns, monthTxns, vendors, latestReceives] = await Promise.all([
     prisma.stockItem.findMany({
       where: { isActive: true },
       include: { category: { select: { nameTh: true } } },
@@ -39,7 +39,17 @@ export default async function StockPage() {
       select: { issueType: true },
     }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+    // ร้านที่ซื้อล่าสุดต่อรายการ — เอาแถว receive ล่าสุดของแต่ละ stockItemId (เรียง desc แล้วเก็บตัวแรกที่เจอฝั่ง JS)
+    prisma.stockTransaction.findMany({
+      where: { txnType: "receive", vendorId: { not: null } },
+      orderBy: { createdAt: "desc" },
+      select: { stockItemId: true, vendor: { select: { name: true } } },
+    }),
   ]);
+  const latestVendorByItem = new Map<number, string>();
+  for (const t of latestReceives) {
+    if (!latestVendorByItem.has(t.stockItemId) && t.vendor) latestVendorByItem.set(t.stockItemId, t.vendor.name);
+  }
 
   const rows: StockRow[] = items.map((i) => ({
     id: i.id,
@@ -54,6 +64,7 @@ export default async function StockPage() {
     location: i.location,
     unitPrice: i.unitPrice ? Number(i.unitPrice) : null,
     canConvertToAsset: i.canConvertToAsset,
+    latestVendor: latestVendorByItem.get(i.id) ?? null,
   }));
 
   const lowCount = rows.filter((r) => r.onHand <= 0 || (r.reorderLevel > 0 && r.onHand <= r.reorderLevel)).length;

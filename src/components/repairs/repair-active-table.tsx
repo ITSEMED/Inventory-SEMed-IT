@@ -1,0 +1,176 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { toast } from "sonner";
+import { XCircle } from "lucide-react";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { formatDate, formatCurrency } from "@/lib/utils";
+import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
+import { RepairActions } from "@/components/repairs/repair-actions";
+import { cancelRepair } from "@/lib/actions/repairs";
+import type { RepairType } from "@prisma/client";
+
+export type RepairActiveRow = {
+  id: number;
+  ticketNo: string;
+  assetId: string;
+  assetDbId: number;
+  assetLabel: string;
+  categoryCode: string;
+  type: RepairType;
+  vendorName: string | null;
+  symptom: string | null;
+  sentDate: Date | null;
+  expectedReturn: Date | null;
+  cost: number | null;
+  status: string;
+  isComponentTicket: boolean;
+  needsApproval: boolean;
+  componentLabel: string | null;
+};
+
+const STATUS_BADGE: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
+  open: { label: "รอส่ง", variant: "spare" },
+  in_progress: { label: "กำลังซ่อม", variant: "repair" },
+  returned: { label: "รับคืนแล้ว", variant: "active" },
+  cancelled: { label: "ยกเลิก", variant: "retired" },
+};
+
+type QuickFilter = "all" | "overdue" | "needsApproval" | "claim" | "internal";
+
+export function RepairActiveTable({ rows, receiverNames }: { rows: RepairActiveRow[]; receiverNames: string[] }) {
+  const router = useRouter();
+  const [filter, setFilter] = useState<QuickFilter>("all");
+  const [pending, start] = useTransition();
+  const now = useMemo(() => new Date(), []);
+
+  const overdueCount = rows.filter((r) => r.expectedReturn && r.expectedReturn < now).length;
+  const approvalCount = rows.filter((r) => r.needsApproval).length;
+  const claimCount = rows.filter((r) => r.type === "claim").length;
+  const internalCount = rows.filter((r) => r.type === "internal").length;
+
+  const filtered = useMemo(() => {
+    switch (filter) {
+      case "overdue": return rows.filter((r) => r.expectedReturn && r.expectedReturn < now);
+      case "needsApproval": return rows.filter((r) => r.needsApproval);
+      case "claim": return rows.filter((r) => r.type === "claim");
+      case "internal": return rows.filter((r) => r.type === "internal");
+      default: return rows;
+    }
+  }, [rows, filter, now]);
+
+  function bulkCancel(selected: RepairActiveRow[], clear: () => void) {
+    if (!confirm(`ยกเลิกใบงาน ${selected.length} รายการ? (ไม่นับค่าใช้จ่าย และคืนสถานะเครื่อง)`)) return;
+    start(async () => {
+      let failed = 0;
+      for (const r of selected) {
+        const res = await cancelRepair({ id: r.id });
+        if (!res.ok) failed++;
+      }
+      if (failed > 0) toast.warning(`ยกเลิกไม่สำเร็จ ${failed} จาก ${selected.length} รายการ`);
+      else toast.success(`ยกเลิก ${selected.length} รายการแล้ว`);
+      clear();
+      router.refresh();
+    });
+  }
+
+  const columns: Column<RepairActiveRow>[] = [
+    {
+      key: "ticketNo", label: "เลขที่", fixed: true, sortable: true, sortValue: (r) => r.ticketNo, filterText: (r) => r.ticketNo,
+      render: (r) => <Link href={`/repairs/${r.ticketNo}`} className="font-mono text-xs text-primary hover:underline">{r.ticketNo}</Link>,
+    },
+    {
+      key: "asset", label: "อุปกรณ์", sortable: true, sortValue: (r) => r.assetLabel, filterText: (r) => [r.assetId, r.assetLabel].filter(Boolean).join(" "),
+      render: (r) => (
+        <div className="min-w-0">
+          <Link href={`/assets/item/${r.assetId}`} className="font-mono text-xs text-primary hover:underline">{r.assetId}</Link>
+          <p className="max-w-[160px] truncate text-xs text-muted-foreground">{r.assetLabel}</p>
+          {r.componentLabel && (
+            <span className="mt-0.5 inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-2xs font-medium text-sky-600 dark:text-sky-400">
+              เฉพาะชิ้นส่วน · {r.componentLabel}
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "type", label: "ประเภท", sortable: true, sortValue: (r) => REPAIR_TYPE_LABEL_SHORT[r.type], filterText: (r) => REPAIR_TYPE_LABEL_SHORT[r.type],
+      render: (r) => <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${REPAIR_TYPE_BADGE_CLASS[r.type]}`}>{REPAIR_TYPE_LABEL_SHORT[r.type]}</span>,
+    },
+    { key: "vendorName", label: "ร้าน/ศูนย์", filterText: (r) => r.vendorName ?? "", render: (r) => <span className="text-xs text-muted-foreground">{r.vendorName ?? "-"}</span> },
+    { key: "symptom", label: "อาการ", filterText: (r) => r.symptom ?? "", render: (r) => <span className="block max-w-[200px] truncate text-xs text-muted-foreground">{r.symptom ?? "-"}</span> },
+    {
+      key: "sentDate", label: "ส่งซ่อม", sortable: true, sortValue: (r) => r.sentDate?.getTime() ?? 0,
+      render: (r) => <span className="text-xs text-muted-foreground">{r.sentDate ? formatDate(r.sentDate) : "-"}</span>,
+    },
+    {
+      key: "cost", label: "ค่าซ่อม", sortable: true, sortValue: (r) => r.cost ?? 0,
+      render: (r) => (
+        <div className="text-right">
+          <span className="text-xs tabular-nums">{r.cost != null ? formatCurrency(r.cost) : "-"}</span>
+          {r.needsApproval && <p className="text-2xs font-medium text-amber-600 dark:text-amber-400">รออนุมัติ</p>}
+        </div>
+      ),
+      thClassName: "text-right",
+    },
+    {
+      key: "status", label: "สถานะ", sortable: true, sortValue: (r) => STATUS_BADGE[r.status]?.label ?? r.status,
+      render: (r) => <Badge variant={STATUS_BADGE[r.status]?.variant ?? "secondary"}>{STATUS_BADGE[r.status]?.label ?? r.status}</Badge>,
+    },
+    {
+      key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",
+      render: (r) => (
+        <RepairActions
+          id={r.id} cost={r.cost} receiverNames={receiverNames}
+          isComponentTicket={r.isComponentTicket} assetId={r.assetId} assetDbId={r.assetDbId} categoryCode={r.categoryCode}
+        />
+      ),
+    },
+  ];
+
+  const chips: { key: QuickFilter; label: string; count: number }[] = [
+    { key: "all", label: "ทั้งหมด", count: rows.length },
+    { key: "overdue", label: "เกินกำหนด", count: overdueCount },
+    { key: "needsApproval", label: "รออนุมัติ", count: approvalCount },
+    { key: "claim", label: "เคลม", count: claimCount },
+    { key: "internal", label: "ซ่อมภายใน", count: internalCount },
+  ];
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1.5">
+        {chips.map((c) => (
+          <button
+            key={c.key}
+            onClick={() => setFilter(c.key)}
+            className={`inline-flex min-h-[28px] touch-manipulation items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+              filter === c.key ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {c.label} <span className="rounded-full bg-foreground/[0.08] px-1.5 text-2xs">{c.count}</span>
+          </button>
+        ))}
+      </div>
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowKey={(r) => r.id}
+        tableId="repairs-active"
+        exportName="repairs-active"
+        searchText={(r) => [r.ticketNo, r.assetId, r.assetLabel, r.vendorName, r.symptom].filter(Boolean).join(" ")}
+        searchPlaceholder="ค้นหาเลขที่ใบ, อุปกรณ์, ร้าน…"
+        selectable
+        bulkActions={(selected, clear) => (
+          <Button variant="outline" size="sm" className="gap-1.5 text-xs text-destructive" disabled={pending} onClick={() => bulkCancel(selected, clear)}>
+            <XCircle className="h-3.5 w-3.5" aria-hidden="true" /> ยกเลิกที่เลือก ({selected.length})
+          </Button>
+        )}
+        emptyText="ไม่มีรายการ"
+      />
+    </div>
+  );
+}

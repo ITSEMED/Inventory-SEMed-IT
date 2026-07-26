@@ -7,6 +7,7 @@ import { getOperator, requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { parseDateInput } from "@/lib/utils";
+import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -35,7 +36,7 @@ async function nextTicketNo(client: Prisma.TransactionClient | typeof prisma = p
 /** เปิดใบงานซ่อม/เคลม → asset เข้าสถานะ repair + log movement repair_out */
 export async function openRepair(input: {
   assetId: number;
-  type: "repair" | "claim";
+  type: "repair" | "claim" | "internal";
   vendorName?: string | null;
   symptom?: string | null;
   cost?: number | null;
@@ -169,9 +170,15 @@ export async function closeRepair(input: {
     // ใบซ่อมชิ้นส่วนต้องรับคืนที่หน้ารายละเอียดเครื่อง (returnComponentFromRepair)
     // เพราะต้องบันทึกว่าได้ตัวเดิมคืน เปลี่ยนตัวใหม่ หรือเคลมไม่ผ่าน — closeRepair ไม่รู้เรื่องนี้
     // เช็คก่อนเขียนอะไรทั้งนั้น กันไม่ให้มีทางลัดมาปิดใบซ่อมชิ้นส่วนแบบไม่สมบูรณ์
-    const preCheck = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { assetComponentId: true } });
+    const preCheck = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { assetComponentId: true, cost: true, approvedAt: true } });
     if (preCheck?.assetComponentId != null) {
       return { ok: false, error: "ใบนี้เป็นใบซ่อมชิ้นส่วน ต้องรับคืนจากหน้ารายละเอียดเครื่อง เพื่อบันทึกว่าได้ตัวเดิมคืน เปลี่ยนตัวใหม่ หรือเคลมไม่ผ่าน" };
+    }
+    // ค่าใช้จ่ายสุดท้าย (ที่กำลังจะบันทึกตอนปิดงานนี้ ไม่ใช่ค่าประมาณเดิม) — เทียบกับวงเงินก่อนอนุญาตให้ปิดงาน
+    const finalCost = input.cost ?? (preCheck?.cost != null ? Number(preCheck.cost) : null);
+    const threshold = await getRepairApprovalThreshold();
+    if (needsRepairApproval(finalCost, threshold) && !preCheck?.approvedAt) {
+      return { ok: false, error: `ค่าซ่อม ${finalCost!.toLocaleString("th-TH")}฿ เกินวงเงินอนุมัติ (${threshold.toLocaleString("th-TH")}฿) — ต้องให้ผู้มีสิทธิ์อนุมัติก่อนจึงจะปิดงานได้` };
     }
     const returned = input.returnedDate ? parseDateInput(input.returnedDate) ?? new Date() : new Date();
     await prisma.$transaction(async (tx) => {
@@ -245,6 +252,70 @@ export async function cancelRepair(input: { id: number; backToStatus?: "spare" |
     });
     await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "ยกเลิกใบงานซ่อม (ไม่นับค่าใช้จ่าย)" });
     revalidateRepairs();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** อนุมัติใบซ่อมที่ค่าใช้จ่ายเกินวงเงิน — ปลดล็อกให้ปิดงานได้ (ดู closeRepair) ไม่ได้บล็อกงานระหว่างซ่อม */
+export async function approveRepair(input: { id: number }): Promise<ActionResult> {
+  try {
+    const op = await requireCap("repair:approve");
+    const ticket = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { ticketNo: true, cost: true } });
+    if (!ticket) return { ok: false, error: "ไม่พบใบงานซ่อม" };
+    const approverEmployee = op.email ? await prisma.employee.findUnique({ where: { email: op.email }, select: { id: true } }) : null;
+    await prisma.repairTicket.update({
+      where: { id: input.id },
+      data: { approvedBy: approverEmployee?.id ?? null, approvedAt: new Date() },
+    });
+    await logAudit({
+      entity: "repair", entityId: input.id, entityRef: ticket.ticketNo, action: "update", byEmail: op.email,
+      summary: `อนุมัติค่าซ่อมเกินวงเงิน (${ticket.cost != null ? Number(ticket.cost).toLocaleString("th-TH") : "-"}฿)`,
+    });
+    revalidateRepairs();
+    revalidatePath(`/repairs/${ticket.ticketNo}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** ถอนอนุมัติ (แก้ไขผิดพลาด) — กลับไปสถานะรออนุมัติ */
+export async function revokeRepairApproval(input: { id: number }): Promise<ActionResult> {
+  try {
+    const op = await requireCap("repair:approve");
+    const ticket = await prisma.repairTicket.update({ where: { id: input.id }, data: { approvedBy: null, approvedAt: null }, select: { ticketNo: true } });
+    await logAudit({ entity: "repair", entityId: input.id, entityRef: ticket.ticketNo, action: "update", byEmail: op.email, summary: "ถอนการอนุมัติค่าซ่อม" });
+    revalidateRepairs();
+    revalidatePath(`/repairs/${ticket.ticketNo}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** เพิ่มความคิดเห็น/บันทึกความคืบหน้าในใบซ่อม */
+export async function addRepairComment(input: { repairTicketId: number; body: string }): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("repair:write");
+    const body = input.body.trim();
+    if (!body) return { ok: false, error: "กรอกข้อความก่อน" };
+    const ticket = await prisma.repairTicket.findUnique({ where: { id: input.repairTicketId }, select: { ticketNo: true } });
+    if (!ticket) return { ok: false, error: "ไม่พบใบงานซ่อม" };
+    await prisma.repairComment.create({ data: { repairTicketId: input.repairTicketId, body, authorEmail: email } });
+    revalidatePath(`/repairs/${ticket.ticketNo}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function deleteRepairComment(input: { id: number }): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    const comment = await prisma.repairComment.delete({ where: { id: input.id }, select: { ticket: { select: { ticketNo: true } } } });
+    revalidatePath(`/repairs/${comment.ticket.ticketNo}`);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

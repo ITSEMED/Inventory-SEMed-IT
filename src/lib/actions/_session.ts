@@ -111,3 +111,8 @@ export async function requireCap(cap: Capability): Promise<Operator> {
   if (!granted.has(cap)) throw new ForbiddenError();
   return op;
 }
+
+/** เช็คสิทธิ์แบบไม่ throw — ใช้ตอน render UI แบบมีเงื่อนไข (เช่น ซ่อน/โชว์ปุ่มอนุมัติ) ไม่ใช่ตอน mutate */
+export async function hasCap(cap: Capability): Promise<boolean> {
+  try { await requireCap(cap); return true; } catch { return false; }
+}

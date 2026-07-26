@@ -13,6 +13,7 @@ import { AssetCardGrid } from "./asset-card-grid";
 import { ROW_CONFIG, careCounts, type RowVariant } from "./asset-row-config";
 import { CareChips } from "./care-chips";
 import { AssetRowView } from "./asset-row-view";
+import { RepairCountBadge } from "./repair-count-badge";
 
 export type AssetRow = {
   id: number;
@@ -57,6 +58,10 @@ export type AssetRow = {
   inspectedYears?: number[];
   /** Signed Supabase Storage URL for the asset photo (card/grid view). */
   photoUrl?: string | null;
+  /** "ซ่อม N ครั้ง" — มาจากแหล่งเดียว (getAssetRepairAggregates): ticket≠cancelled + visit corrective, ไม่กรองด้วยค่าใช้จ่าย */
+  repairCount?: number;
+  /** ค่าซ่อมสะสม (ticket.cost + visit.totalCost) — คู่กับ repairCount เสมอ ไม่ใช้แทนกัน (ดู [[repair-system-overhaul-plan]]) */
+  repairCost?: number;
 };
 
 type Dept = { id: number; name: string };
@@ -65,19 +70,20 @@ type Variant =
   | "mobile" | "phone" | "tablet" | "accesscontrol" | "network" | "ap" | "generic";
 
 // Columns visible by default per variant (everything else is in the คอลัมน์ menu)
+// "repairs" (ซ่อม N ครั้ง) โผล่ทุกหมวด — ดูง่ายว่าเครื่องไหนงอแงบ่อยโดยไม่ต้องกดเข้าไปดู
 const VISIBLE: Record<Variant, string[]> = {
-  computer: ["assetId", "deviceName", "brand", "assignedEmployee", "department", "deviceType", "monitors", "os", "edr", "status", "warrantyEnd"],
-  monitor: ["assetId", "brand", "screenSize", "serialNo", "parent", "assignedEmployee", "department", "status", "warrantyEnd"],
-  peripheral: ["assetId", "itemType", "brand", "assignedEmployee", "department", "status", "warrantyEnd"],
-  accessory: ["assetId", "itemType", "brand", "assignedEmployee", "department", "status", "warrantyEnd"],
-  ups: ["assetId", "brand", "serialNo", "assignedEmployee", "department", "battery", "status", "warrantyEnd"],
-  mobile: ["assetId", "brand", "phone", "imei", "sim", "assignedEmployee", "status"],
-  phone: ["assetId", "deskPhone", "brand", "assignedEmployee", "department", "status"],
-  tablet: ["assetId", "numberLabel", "brand", "phone", "imei", "assignedEmployee", "status"],
-  accesscontrol: ["assetId", "itemType", "label", "brand", "location", "site", "ip", "status"],
-  network: ["assetId", "itemType", "brand", "location", "ip", "status", "warrantyEnd"],
-  ap: ["assetId", "deviceName", "brand", "site", "ip", "status", "warrantyEnd"],
-  generic: ["assetId", "itemType", "brand", "assignedEmployee", "department", "location", "status", "warrantyEnd"],
+  computer: ["assetId", "deviceName", "brand", "assignedEmployee", "department", "deviceType", "monitors", "os", "edr", "repairs", "status", "warrantyEnd"],
+  monitor: ["assetId", "brand", "screenSize", "serialNo", "parent", "assignedEmployee", "department", "repairs", "status", "warrantyEnd"],
+  peripheral: ["assetId", "itemType", "brand", "assignedEmployee", "department", "repairs", "status", "warrantyEnd"],
+  accessory: ["assetId", "itemType", "brand", "assignedEmployee", "department", "repairs", "status", "warrantyEnd"],
+  ups: ["assetId", "brand", "serialNo", "assignedEmployee", "department", "battery", "repairs", "status", "warrantyEnd"],
+  mobile: ["assetId", "brand", "phone", "imei", "sim", "assignedEmployee", "repairs", "status"],
+  phone: ["assetId", "deskPhone", "brand", "assignedEmployee", "department", "repairs", "status"],
+  tablet: ["assetId", "numberLabel", "brand", "phone", "imei", "assignedEmployee", "repairs", "status"],
+  accesscontrol: ["assetId", "itemType", "label", "brand", "location", "site", "ip", "repairs", "status"],
+  network: ["assetId", "itemType", "brand", "location", "ip", "repairs", "status", "warrantyEnd"],
+  ap: ["assetId", "deviceName", "brand", "site", "ip", "repairs", "status", "warrantyEnd"],
+  generic: ["assetId", "itemType", "brand", "assignedEmployee", "department", "location", "repairs", "status", "warrantyEnd"],
 };
 
 export function AssetListTable({
@@ -187,6 +193,8 @@ export function AssetListTable({
       render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "-"}</span> },
     { key: "vendor", label: "ผู้ขาย", filterText: (r) => r.vendorName ?? "",
       render: (r) => <span className="text-xs text-muted-foreground">{r.vendorName ?? "-"}</span> },
+    { key: "repairs", label: "ซ่อม", sortable: true, sortValue: (r) => r.repairCount ?? 0,
+      render: (r) => <RepairCountBadge n={r.repairCount ?? 0} cost={r.repairCost} /> },
     { key: "status", label: "สถานะ", sortable: true, sortValue: (r) => statusConfig[r.status]?.label ?? r.status, filterText: (r) => statusConfig[r.status]?.label ?? r.status,
       render: (r) => <StatusBadge status={r.status} /> },
   ];

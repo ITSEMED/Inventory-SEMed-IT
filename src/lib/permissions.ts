@@ -9,6 +9,7 @@ export type Capability =
   | "asset:write"
   | "stock:write"
   | "repair:write"
+  | "repair:approve"
   | "procurement:write"
   | "pm:write"
   | "software:write"
@@ -27,6 +28,7 @@ export const CAPABILITIES: { key: Capability; label: string; adminDefault?: bool
   { key: "asset:write", label: "จัดการอุปกรณ์ (เพิ่ม/แก้/เบิก/คืน/สถานะ/รูป/เอกสาร)" },
   { key: "stock:write", label: "จัดการคลังวัสดุสิ้นเปลือง" },
   { key: "repair:write", label: "จัดการใบซ่อม/เคลม/คำร้องแจ้งซ่อม" },
+  { key: "repair:approve", label: "อนุมัติใบซ่อมที่ค่าใช้จ่ายเกินวงเงิน", adminDefault: true },
   { key: "procurement:write", label: "จัดการคำขอเบิกอุปกรณ์ (รับคำขอ/จ่ายอุปกรณ์)" },
   { key: "pm:write", label: "จัดการแผน PM" },
   { key: "software:write", label: "จัดการซอฟต์แวร์/License key" },

@@ -66,3 +66,14 @@ test("mergeRepairAggregate: ไม่ส่ง consumables → consumableCost = 
   assert.equal(agg.consumableCost, 0);
   assert.equal(agg.totalCost, 100);
 });
+
+test("mergeRepairAggregate: repairCount = ทุกใบซ่อม + visit corrective (ไม่กรองด้วยค่าใช้จ่าย)", () => {
+  const agg = mergeRepairAggregate(
+    [1000, null, 0], // 3 ใบ — รวมใบที่ไม่มีค่าใช้จ่าย (เคลม/ซ่อมในประกัน) ก็ยังนับ
+    [
+      { kind: "corrective", totalCost: null }, // ซ่อมเสีย ไม่มีค่าใช้จ่าย ก็ยังนับ
+      { kind: "preventive", totalCost: 300 },  // บำรุงตามรอบ ไม่นับเป็นครั้งซ่อม
+    ],
+  );
+  assert.equal(agg.repairCount, 4); // 3 tickets + 1 corrective visit
+});

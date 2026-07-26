@@ -155,14 +155,15 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
   return (
     <>
       {/* Mobile hamburger */}
-      <button onClick={() => setOpen(true)} className="fixed left-3 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card/80 text-foreground backdrop-blur md:hidden" aria-label="เมนู">
+      {/* พื้นที่กด 44px ตามขนาดขั้นต่ำสำหรับนิ้วบนมือถือ (เดิม 36px กดพลาดบ่อย) */}
+      <button onClick={() => setOpen(true)} className="fixed left-2 top-2.5 z-30 flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground md:hidden" aria-label="เปิดเมนู">
         <Menu className="h-4 w-4" />
       </button>
       {/* Backdrop */}
-      {open && <div className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm md:hidden" onClick={() => setOpen(false)} />}
+      {open && <div className="fixed inset-0 z-40 bg-background/70 md:hidden" onClick={() => setOpen(false)} />}
 
     <aside className={cn(
-      "no-print fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card/95 backdrop-blur-xl transition-transform md:bg-card/70 md:translate-x-0",
+      "no-print fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card transition-transform md:translate-x-0 md:bg-card/70 md:backdrop-blur-xl",
       open ? "translate-x-0" : "-translate-x-full"
     )}>
       {/* Top accent beam */}

@@ -9,7 +9,7 @@ import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { DepreciationStatus } from "@/lib/utils/depreciation";
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 10;
 
 export interface DepreciationRow {
   assetId: string;

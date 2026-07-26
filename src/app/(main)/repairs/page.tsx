@@ -1,16 +1,13 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { RepairActions } from "@/components/repairs/repair-actions";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
-import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
+import { RepairActiveTable, type RepairActiveRow } from "@/components/repairs/repair-active-table";
 import { RepairsDashboard, type RepairStats, type RepairLists } from "@/components/repairs/repairs-dashboard";
 import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
-import { getSignedUrls } from "@/lib/media";
 import { formatDate, formatCurrency } from "@/lib/utils";
-import { Wrench, FileBarChart, MonitorCheck } from "lucide-react";
+import { Wrench, FileBarChart, MonitorCheck, CalendarDays } from "lucide-react";
+import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +35,6 @@ export default async function RepairsPage() {
           networkDetails: { select: { ipAddress: true } },
         },
       },
-      attachments: true,
       // ใบที่ผูกกับชิ้นส่วน — เอาไปโชว์ป้ายกำกับให้รู้ว่าซ่อมเฉพาะชิ้น ไม่ใช่ทั้งเครื่อง
       assetComponent: { select: { componentType: true, brand: true, model: true, serialNo: true } },
     },
@@ -49,7 +45,7 @@ export default async function RepairsPage() {
   // งานยกเลิกไม่นับค่าใช้จ่าย และไม่โชว์ในประวัติ
   const notCancelled = tickets.filter((t) => t.status !== "cancelled");
   const totalCost = notCancelled.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
-  const [categories, employees, vendors] = await Promise.all([
+  const [categories, employees, vendors, threshold] = await Promise.all([
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.employee.findMany({
       where: { isActive: true, department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] } },
@@ -57,6 +53,7 @@ export default async function RepairsPage() {
       orderBy: { fullName: "asc" },
     }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+    getRepairApprovalThreshold(),
   ]);
   const vendorNames = vendors.map((v) => v.name);
   // รายชื่อสำหรับ dropdown "ผู้รับคืน" = พนักงาน + ชื่อที่เคยกรอกไว้
@@ -107,78 +104,19 @@ export default async function RepairsPage() {
       .map((t) => ({ ...toItem(t), meta: formatCurrency(Number(t.cost)) })),
   };
 
-  // sign attachment URLs in batch
-  const signed = await getSignedUrls(tickets.flatMap((t) => t.attachments.map((a) => a.filePath)));
-  const fullMap = new Map<number, RepairTicketFull>(tickets.map((t) => [t.id, {
-    id: t.id, ticketNo: t.ticketNo, type: t.type, status: t.status,
-    assetId: t.asset.assetId, assetName: t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh,
-    assignedUser: t.asset.assignedEmployee?.fullName ?? null,
-    serialNo: t.asset.serialNo, ipAddress: t.asset.networkDetails?.ipAddress ?? null,
-    vendorName: t.vendorName, symptom: t.symptom, resolution: t.resolution,
-    cost: t.cost ? Number(t.cost) : null, claimRef: t.claimRef,
-    sentDate: t.sentDate?.toISOString() ?? null, expectedReturn: t.expectedReturn?.toISOString() ?? null, returnedDate: t.returnedDate?.toISOString() ?? null,
-    technicianName: t.technicianName, createdByEmail: t.createdByEmail, createdAt: t.createdAt.toISOString(),
-    attachments: t.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
+  const activeRows: RepairActiveRow[] = active.map((t): RepairActiveRow => ({
+    id: t.id, ticketNo: t.ticketNo,
+    assetId: t.asset.assetId, assetDbId: t.asset.id, assetLabel: t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh,
+    categoryCode: t.asset.category.code,
+    type: t.type, vendorName: t.vendorName, symptom: t.symptom,
+    sentDate: t.sentDate, expectedReturn: t.expectedReturn,
+    cost: t.cost != null ? Number(t.cost) : null, status: t.status,
+    isComponentTicket: t.assetComponentId != null,
+    needsApproval: needsRepairApproval(t.cost != null ? Number(t.cost) : null, threshold) && !t.approvedAt,
     componentLabel: t.assetComponent
       ? [COMPONENT_TH[t.assetComponent.componentType] ?? t.assetComponent.componentType, t.assetComponent.brand, t.assetComponent.model].filter(Boolean).join(" ")
       : null,
-  }]));
-
-  const Table = ({ rows, showActions }: { rows: typeof tickets; showActions: boolean }) => (
-    <Card className="overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
-              <th className="px-4 py-2.5 text-left">เลขที่</th>
-              <th className="px-4 py-2.5 text-left">อุปกรณ์</th>
-              <th className="px-4 py-2.5 text-left">ประเภท</th>
-              <th className="px-4 py-2.5 text-left">ร้าน/ศูนย์</th>
-              <th className="px-4 py-2.5 text-left">อาการ</th>
-              <th className="px-4 py-2.5 text-left">ส่งซ่อม</th>
-              <th className="px-4 py-2.5 text-right">ค่าซ่อม</th>
-              <th className="px-4 py-2.5 text-left">สถานะ</th>
-              <th className="px-4 py-2.5" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map((t) => (
-              <tr key={t.id} className="hover:bg-foreground/[0.02]">
-                <td className="px-4 py-2.5 font-mono text-xs text-primary">{t.ticketNo}</td>
-                <td className="px-4 py-2.5">
-                  <Link href={`/assets/item/${t.asset.assetId}`} className="text-xs text-foreground hover:text-primary hover:underline">
-                    {t.asset.assetId}
-                  </Link>
-                  <p className="text-xs text-muted-foreground">{t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh}</p>
-                  {/* ป้ายกำกับ: ใบนี้ซ่อมเฉพาะชิ้นส่วน ไม่ใช่ทั้งเครื่อง — สำคัญเพราะเครื่องอาจยังใช้งานอยู่ */}
-                  {t.assetComponent && (
-                    <span className="mt-0.5 inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-2xs font-medium text-sky-600 dark:text-sky-400">
-                      เฉพาะชิ้นส่วน · {[COMPONENT_TH[t.assetComponent.componentType] ?? t.assetComponent.componentType, t.assetComponent.brand, t.assetComponent.model].filter(Boolean).join(" ")}
-                    </span>
-                  )}
-                </td>
-                <td className="px-4 py-2.5"><Badge variant={t.type === "claim" ? "spare" : "secondary"}>{t.type === "claim" ? "เคลม" : "ซ่อม"}</Badge></td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.vendorName ?? "-"}</td>
-                <td className="px-4 py-2.5 max-w-[200px] truncate text-xs text-muted-foreground">{t.symptom ?? "-"}</td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.sentDate ? formatDate(t.sentDate) : "-"}</td>
-                <td className="px-4 py-2.5 text-right text-xs tabular-nums">{t.cost ? formatCurrency(Number(t.cost)) : "-"}</td>
-                <td className="px-4 py-2.5"><Badge variant={STATUS_BADGE[t.status].variant}>{STATUS_BADGE[t.status].label}</Badge></td>
-                <td className="px-4 py-2.5 text-right">
-                  <div className="flex items-center justify-end gap-1.5">
-                    <RepairDetailDialog ticket={fullMap.get(t.id)!} />
-                    {showActions && <RepairActions id={t.id} cost={t.cost ? Number(t.cost) : null} receiverNames={receiverNames} isComponentTicket={t.assetComponentId != null} assetId={t.asset.assetId} assetDbId={t.asset.id} categoryCode={t.asset.category.code} />}
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr><td colSpan={9} className="px-4 py-8 text-center text-xs text-muted-foreground">ไม่มีรายการ</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </Card>
-  );
+  }));
 
   return (
     <div className="flex flex-col">
@@ -206,6 +144,9 @@ export default async function RepairsPage() {
               <Link href="/repairs/report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
                 <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
               </Link>
+              <Link href="/repairs/calendar" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
+                <CalendarDays className="h-3.5 w-3.5" /> ปฏิทินนัดซ่อม
+              </Link>
               <OpenRepairDialog categories={categories} vendorNames={vendorNames} />
             </div>
           </div>
@@ -216,7 +157,7 @@ export default async function RepairsPage() {
             <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-amber-500" /> กำลังซ่อม / รอส่ง ({active.length})</h2>
             <Link href="/repairs/history" className="text-xs text-primary hover:underline">ดูประวัติซ่อม/เคลมทั้งหมด →</Link>
           </div>
-          <Table rows={active} showActions />
+          <RepairActiveTable rows={activeRows} receiverNames={receiverNames} />
           <p className="mt-2 text-xs text-muted-foreground">ประวัติงานที่รับคืน/ยกเลิกแล้ว ดูได้ที่เมนู “ประวัติซ่อม / เคลม”</p>
         </div>
       </div>

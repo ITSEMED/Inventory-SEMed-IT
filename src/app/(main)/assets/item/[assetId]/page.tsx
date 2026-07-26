@@ -7,11 +7,14 @@ import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/assets/asset-table-shared";
 import { AssetActions } from "@/components/assets/asset-actions";
+import { RepairCountBadge } from "@/components/assets/repair-count-badge";
+import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
 import { LinkDeviceDialog } from "@/components/assets/link-device-dialog";
 import { UnlinkButton } from "@/components/assets/unlink-button";
 import { RevealField } from "@/components/assets/reveal-field";
 import { MovementTimeline, type MovementItem } from "@/components/assets/movement-timeline";
 import { AssetPhoto } from "@/components/assets/asset-photo";
+import { AssetInfoFields, type InfoFieldItem } from "@/components/assets/asset-info-fields";
 import { AssignedEmployeeCard } from "@/components/assets/assigned-employee-card";
 import { AssetDocuments } from "@/components/assets/asset-documents";
 import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
@@ -151,7 +154,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         linkedChildren: { include: { category: true }, orderBy: { assetId: "asc" } },
         inspections: { orderBy: { fiscalYear: "desc" } },
         repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "desc" }, include: { attachments: true } },
-        maintenanceVisits: { where: { deletedAt: null }, orderBy: { visitDate: "desc" }, include: { parts: true } },
+        maintenanceVisits: {
+          where: { deletedAt: null }, orderBy: { visitDate: "desc" },
+          include: { parts: true, signers: { orderBy: { signedAt: "asc" } }, attachments: { orderBy: { createdAt: "desc" } } },
+        },
         upsBatteryReplacements: {
           orderBy: { replacedDate: "desc" },
           include: { vendor: true, performer: true, repairTicket: { select: { ticketNo: true } }, batteries: { orderBy: { slot: "asc" } } },
@@ -221,6 +227,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ...asset.movements.flatMap((m) => m.attachments.map((a) => a.filePath)),
     ...asset.repairTickets.flatMap((t) => t.attachments.map((a) => a.filePath)),
     ...asset.maintenanceVisits.map((v) => v.signaturePath).filter((p): p is string => !!p),
+    ...asset.maintenanceVisits.flatMap((v) => v.signers.map((s) => s.signaturePath)),
+    ...asset.maintenanceVisits.flatMap((v) => v.attachments.map((a) => a.filePath)),
   ];
   const [allSigned, repairAgg] = await Promise.all([
     getSignedUrls(allMediaPaths),
@@ -276,12 +284,15 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   const maintenanceSigned = allSigned;
   const maintenanceVisits: VisitDetailFull[] = asset.maintenanceVisits.map((v) => ({
     id: v.id, visitNo: v.visitNo, assetId: asset.assetId, assetLabel,
-    visitDate: v.visitDate.toISOString(), kind: v.kind, status: v.status,
+    visitDate: v.visitDate.toISOString(), completedDate: v.completedDate ? v.completedDate.toISOString() : null,
+    kind: v.kind, status: v.status,
     vendorName: v.vendorName, technicianName: v.technicianName,
     signaturePath: v.signaturePath, signatureUrl: v.signaturePath ? (maintenanceSigned[v.signaturePath] ?? null) : null,
     signedAt: v.signedAt ? v.signedAt.toISOString() : null,
     workSummary: v.workSummary, laborCost: v.laborCost != null ? Number(v.laborCost) : null,
     parts: v.parts.map((p) => ({ name: p.name, quantity: p.quantity, unitPrice: Number(p.unitPrice), remark: p.remark })),
+    signers: v.signers.map((s) => ({ id: s.id, technicianName: s.technicianName, signatureUrl: maintenanceSigned[s.signaturePath] ?? null, signedAt: s.signedAt.toISOString(), note: s.note })),
+    attachments: v.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: maintenanceSigned[a.filePath] ?? null })),
   }));
   const isPrinter = asset.category.code === "14";
 
@@ -311,6 +322,27 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
   const revalidatePath = `/assets/item/${assetId}`;
   const Icon = CAT_ICON[asset.category.code] ?? Package;
+
+  // ── ฟิลด์ข้อมูลอุปกรณ์ 2 ชั้น: primary แสดงเสมอ (ถึงว่างก็โชว์ "+ ยังไม่ระบุ") · secondary ซ่อนเมื่อว่าง ──
+  const primaryFields: InfoFieldItem[] = [
+    { key: "assetId", label: "Asset ID", value: <span className="font-mono text-primary">{asset.assetId}</span>, empty: false },
+    { key: "brand", label: "ยี่ห้อ", value: asset.brand, empty: !asset.brand },
+    { key: "series", label: "รุ่น / Series", value: asset.series, empty: !asset.series },
+    { key: "serialNo", label: "Serial No.", value: asset.serialNo, empty: !asset.serialNo },
+    { key: "assignedEmployee", label: "ผู้ใช้งาน / ผู้เบิก", value: asset.assignedEmployee?.fullName, empty: !asset.assignedEmployee },
+    { key: "department", label: "แผนก", value: asset.department?.name, empty: !asset.department },
+    { key: "location", label: "สถานที่", value: asset.location, empty: !asset.location },
+    { key: "dateAdded", label: "วันที่รับเข้า", value: asset.dateAdded ? formatDate(asset.dateAdded) : null, empty: !asset.dateAdded },
+    { key: "warrantyEnd", label: isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด", value: asset.warrantyEnd ? formatDate(asset.warrantyEnd) : null, empty: !asset.warrantyEnd },
+  ];
+  const secondaryFields: InfoFieldItem[] = [
+    { key: "itemType", label: "ประเภท", value: asset.itemType, empty: !asset.itemType },
+    { key: "site", label: "สาขา / อาคาร", value: asset.site?.name, empty: !asset.site },
+    { key: "price", label: "ราคา", value: asset.purchasePrice ? formatCurrency(Number(asset.purchasePrice)) : null, empty: !asset.purchasePrice },
+    { key: "vendor", label: "ผู้ขาย", value: asset.vendor?.name, empty: !asset.vendor },
+    { key: "acquisition", label: "วิธีได้มา", value: asset.acquisitionSource ? ACQUISITION_TH[asset.acquisitionSource] : null, empty: !asset.acquisitionSource },
+    ...(asset.category.code === "02" ? [{ key: "screenSize", label: "ขนาดหน้าจอ", value: asset.screenSize as React.ReactNode, empty: !asset.screenSize }] : []),
+  ];
 
   return (
     <div className="flex flex-col">
@@ -381,22 +413,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               </div>
               <h2 className="font-manrope text-sm font-semibold">ข้อมูลอุปกรณ์</h2>
             </div>
+            <AssetInfoFields primary={primaryFields} secondary={secondaryFields} />
+            {(asset.mobileDetails || asset.phoneDetails?.phoneNumber || asset.networkDetails) && (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              <Field label="Asset ID" value={<span className="font-mono text-primary">{asset.assetId}</span>} />
-              {asset.itemType && <Field label="ประเภท" value={asset.itemType} />}
-              <Field label="ยี่ห้อ" value={asset.brand} />
-              <Field label="รุ่น / Series" value={asset.series} />
-              <Field label="Serial No." value={asset.serialNo} />
-              <Field label="ผู้ใช้งาน / ผู้เบิก" value={asset.assignedEmployee?.fullName} />
-              <Field label="แผนก" value={asset.department?.name} />
-              <Field label="สาขา / อาคาร" value={asset.site?.name} />
-              <Field label="สถานที่" value={asset.location} />
-              <Field label="วันที่รับเข้า" value={asset.dateAdded ? formatDate(asset.dateAdded) : "-"} />
-              <Field label={isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด"} value={asset.warrantyEnd ? formatDate(asset.warrantyEnd) : "-"} />
-              <Field label="ราคา" value={asset.purchasePrice ? formatCurrency(Number(asset.purchasePrice)) : "-"} />
-              <Field label="ผู้ขาย" value={asset.vendor?.name} />
-              <Field label="วิธีได้มา" value={asset.acquisitionSource ? ACQUISITION_TH[asset.acquisitionSource] : "-"} />
-              {asset.category.code === "02" && <Field label="ขนาดหน้าจอ" value={asset.screenSize} />}
               {/* มือถือ / แท็บเล็ต */}
               {asset.mobileDetails && (
                 <>
@@ -423,6 +442,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 </>
               )}
             </div>
+            )}
 
             {/* ภาพรวมด่วน — อายุ / ประกัน / ค่าเสื่อม / ต้นทุน */}
             {(ageYears != null || warrantyDays != null || dep || tco > 0) && (
@@ -635,18 +655,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-manrope text-sm font-semibold">งานซ่อม / เคลม</h2>
               <div className="flex items-center gap-2">
-                {(() => {
-                  // นับเฉพาะที่ซ่อมจบแล้ว (รับคืน) — ยกเลิกถูกกรองออกจาก query แล้ว
-                  const n = asset.repairTickets.filter((t) => t.status === "returned").length;
-                  if (n === 0) return null;
-                  const cost = asset.repairTickets.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
-                  const hot = n >= 3;
-                  return (
-                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${hot ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}>
-                      ซ่อมมาแล้ว {n} ครั้ง{hot ? " ⚠" : ""}{cost > 0 ? ` · รวม ${formatCurrency(cost)}` : ""}
-                    </span>
-                  );
-                })()}
+                {/* ตัวเลขเดียวกับคอลัมน์ "ซ่อม" ในตารางรายการ + dashboard เครื่องเสียเยอะ (getAssetRepairAggregates) —
+                    นับทุกใบที่ไม่ยกเลิก (รวมที่กำลังซ่อมอยู่) + visit corrective ไม่กรองด้วยค่าใช้จ่าย */}
+                <RepairCountBadge n={repairAgg.repairCount} cost={repairAgg.repairCost} />
                 <OpenRepairDialog
                   categories={repairCats}
                   prefillAsset={{ id: asset.id, assetId: asset.assetId, label: asset.deviceName ?? asset.brand ?? asset.category.nameTh }}
@@ -666,8 +677,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                   <div key={t.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border px-3 py-2 text-xs">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="font-mono text-primary">{t.ticketNo}</span>
-                        <span className={`rounded px-1.5 py-0.5 text-2xs ${t.type === "claim" ? "bg-sky-500/15 text-sky-500" : "bg-muted text-muted-foreground"}`}>{t.type === "claim" ? "เคลม" : "ซ่อม"}</span>
+                        <Link href={`/repairs/${t.ticketNo}`} className="font-mono text-primary hover:underline">{t.ticketNo}</Link>
+                        <span className={`rounded px-1.5 py-0.5 text-2xs ${REPAIR_TYPE_BADGE_CLASS[t.type] ?? "bg-muted text-muted-foreground"}`}>{REPAIR_TYPE_LABEL_SHORT[t.type] ?? t.type}</span>
                         {t.type === "claim" && t.claimOutcome && (
                           <span className="rounded bg-sky-500/10 px-1.5 py-0.5 text-2xs text-sky-500">{CLAIM_OUTCOME_LABEL[t.claimOutcome] ?? t.claimOutcome}</span>
                         )}
@@ -787,6 +798,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 notes: h.notes,
                 repairTicketNo: h.repairTicket?.ticketNo ?? null,
                 batteries: h.batteries.map((b) => ({
+                  id: b.id,
                   serialNo: b.serialNo,
                   warrantyNo: b.warrantyNo,
                   warrantyEnd: b.warrantyEnd ? b.warrantyEnd.toISOString() : null,

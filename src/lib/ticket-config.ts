@@ -18,6 +18,8 @@ export type TicketConfig = {
   discordEnabled: boolean;
   priorityLabels: Record<PriorityKey, string>;
   statusLabels: Record<StatusKey, string>;
+  /** วงเงิน (บาท) — ใบซ่อมที่ค่าใช้จ่ายเกินนี้ต้องอนุมัติก่อนปิดงานได้ (ดู [[repair-system-overhaul-plan]]) */
+  repairApprovalThreshold: number;
 };
 
 // ป้ายเริ่มต้นดึงจากแหล่งเดียว (shared.ts) กันค่าซ้ำ/หลุดสอดคล้อง
@@ -42,6 +44,7 @@ export const TICKET_DEFAULTS: TicketConfig = {
   discordEnabled: true,
   priorityLabels: DEFAULT_PRIORITY_LABELS,
   statusLabels: DEFAULT_STATUS_LABELS,
+  repairApprovalThreshold: 5000,
 };
 
 const PRIORITY_KEYS: PriorityKey[] = ["low", "medium", "high"];
@@ -51,6 +54,7 @@ const STATUS_KEYS: StatusKey[] = ["new", "reviewing", "on_hold", "converted", "c
 export const TICKET_CONFIG_KEYS: string[] = [
   "ticket_sla_high", "ticket_sla_medium", "ticket_sla_low", "ticket_sla_default",
   "ticket_max_files", "ticket_retention_days", "ticket_discord_enabled",
+  "repair_approval_threshold",
   ...PRIORITY_KEYS.map((k) => `ticket_prio_label_${k}`),
   ...STATUS_KEYS.map((k) => `ticket_status_label_${k}`),
 ];
@@ -75,6 +79,7 @@ export function parseTicketConfig(map: Record<string, string | null>): TicketCon
     maxFiles: intOr(map.ticket_max_files, TICKET_DEFAULTS.maxFiles, 1, 10),
     retentionDays: intOr(map.ticket_retention_days, TICKET_DEFAULTS.retentionDays, 7, 3650),
     discordEnabled: map.ticket_discord_enabled == null ? TICKET_DEFAULTS.discordEnabled : map.ticket_discord_enabled === "1",
+    repairApprovalThreshold: intOr(map.repair_approval_threshold, TICKET_DEFAULTS.repairApprovalThreshold, 0, 10_000_000),
     priorityLabels: {
       low: label(map.ticket_prio_label_low, DEFAULT_PRIORITY_LABELS.low),
       medium: label(map.ticket_prio_label_medium, DEFAULT_PRIORITY_LABELS.medium),

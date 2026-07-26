@@ -27,7 +27,13 @@ export type RepairAggregate = {
   totalCost: number;      // ซ่อม/บำรุง + วัสดุสิ้นเปลือง (แบต/หมึก)
   repairCost: number;     // ticket + visit (งานซ่อม/บำรุง)
   consumableCost: number; // แบต UPS + หมึกปริ้นเตอร์
-  correctiveCount: number;
+  correctiveCount: number; // visit ที่เป็นซ่อมเสียเท่านั้น (ไม่รวม preventive) — ไว้ดู breakdown
+  /**
+   * "ซ่อม N ครั้ง" ตัวเลขเดียวที่ใช้แสดงทั่วระบบ (ตาราง/badge/dashboard)
+   * = ใบซ่อมทุกใบ (ที่ไม่ถูกยกเลิก — กรองไว้ตั้งแต่ตอน query แล้ว) + visit ที่เป็น corrective
+   * ตั้งใจไม่กรองด้วยว่ามีค่าใช้จ่ายหรือไม่ — เคลม/ซ่อมในประกันไม่มีค่าใช้จ่ายแต่ยังนับเป็น "ครั้งที่เสีย"
+   */
+  repairCount: number;
 };
 
 /**
@@ -36,6 +42,7 @@ export type RepairAggregate = {
  * - consumableCost: battery/toner replacement prices (นับเป็นต้นทุนแต่แยกหมวดจาก "ซ่อม").
  * - totalCost: repairCost + consumableCost.
  * - correctiveCount: visits with kind "corrective" only (breakdown-frequency signal).
+ * - repairCount: ticketCosts.length + correctiveCount — "จำนวนครั้งซ่อม" ตัวเลขหลักที่แสดงทั้งระบบ
  */
 export function mergeRepairAggregate(
   ticketCosts: (number | null)[],
@@ -47,5 +54,11 @@ export function mergeRepairAggregate(
   const consumableTotal = consumableCosts.reduce<number>((s, c) => s + (c ?? 0), 0);
   const correctiveCount = visits.filter((v) => v.kind === "corrective").length;
   const repairCost = ticketTotal + visitTotal;
-  return { totalCost: repairCost + consumableTotal, repairCost, consumableCost: consumableTotal, correctiveCount };
+  return {
+    totalCost: repairCost + consumableTotal,
+    repairCost,
+    consumableCost: consumableTotal,
+    correctiveCount,
+    repairCount: ticketCosts.length + correctiveCount,
+  };
 }

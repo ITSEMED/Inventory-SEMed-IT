@@ -1,12 +1,44 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { parseDateInput } from "@/lib/utils";
 
 type ActionResult = { success: boolean; error?: string };
+type Tx = Prisma.TransactionClient;
+
+/**
+ * คำนวณสรุปแบต (AssetUpsDetail) ใหม่จากข้อมูลจริงที่เหลืออยู่เสมอ — ไม่ใช้ increment/decrement
+ * เพราะเคยพลาดมาแล้ว: เพิ่ม/ลบ/แก้ไขแต่ละทางใช้วิธีคำนวณต่างกัน (increment ตอนเพิ่ม, recompute ตอนลบ)
+ * ทำให้ตัวเลขเพี้ยนได้ถ้าแก้ไขซ้อนกัน — ฟังก์ชันนี้เป็นทางเดียวที่ใช้เขียนสรุป ณ ตอนนี้
+ */
+async function recomputeUpsSummary(tx: Tx, assetId: number): Promise<void> {
+  const replacements = await tx.upsBatteryReplacement.findMany({
+    where: { assetId },
+    orderBy: { replacedDate: "desc" },
+    include: { batteries: { orderBy: { slot: "asc" }, take: 1 } },
+  });
+  const latest = replacements[0];
+  await tx.assetUpsDetail.update({
+    where: { assetId },
+    data: {
+      batteryReplacementCount: replacements.length,
+      lastBatteryChangeDate: latest?.replacedDate ?? null,
+      nextBatteryChangeDate: latest?.nextDueDate ?? null,
+      batterySerialNo: latest?.batteries[0]?.serialNo ?? latest?.batterySerialNo ?? null,
+    },
+  });
+}
+
+/** ราคารวมของ 1 ครั้งที่เปลี่ยน = ผลรวมราคาต่อก้อนที่เหลืออยู่จริง (ไม่ใช่ค่าที่ตั้งไว้ตอนสร้างเฉยๆ) */
+async function recomputeReplacementPrice(tx: Tx, replacementId: number): Promise<void> {
+  const batteries = await tx.upsBattery.findMany({ where: { replacementId }, select: { price: true } });
+  const total = batteries.reduce((s, b) => s + (b.price != null ? Number(b.price) : 0), 0);
+  await tx.upsBatteryReplacement.update({ where: { id: replacementId }, data: { price: total > 0 ? total : null } });
+}
 
 /** บันทึกการเปลี่ยนแบตเตอรี่ UPS + อัปเดตสรุปล่าสุดใน AssetUpsDetail (ทำใน transaction เดียวกัน) */
 export async function addBatteryReplacement(input: {
@@ -50,14 +82,9 @@ export async function addBatteryReplacement(input: {
       nextDueDate.setFullYear(nextDueDate.getFullYear() + 2);
     }
 
-    const existing = await prisma.assetUpsDetail.findUnique({ where: { assetId: input.assetId } });
-
     const validBatteries = (input.batteries ?? []).filter(
       (b) => b.serialNo?.trim() || b.warrantyNo?.trim() || b.warrantyEnd || b.price != null
     );
-    const summarySerialNo = validBatteries.length
-      ? validBatteries[0].serialNo?.trim() || null
-      : input.batterySerialNo ?? null;
 
     // ราคารวม = ผลรวมราคาต่อก้อน (ถ้ามี) ไม่งั้นใช้ราคารวมที่ส่งมา (backward compat)
     const batteryTotal = validBatteries.reduce((sum, b) => sum + (b.price ?? 0), 0);
@@ -94,22 +121,7 @@ export async function addBatteryReplacement(input: {
         });
       }
 
-      await tx.assetUpsDetail.upsert({
-        where: { assetId: input.assetId },
-        create: {
-          assetId: input.assetId,
-          batterySerialNo: summarySerialNo,
-          batteryReplacementCount: 1,
-          lastBatteryChangeDate: replacedDate,
-          nextBatteryChangeDate: nextDueDate,
-        },
-        update: {
-          batterySerialNo: summarySerialNo ?? existing?.batterySerialNo ?? null,
-          batteryReplacementCount: { increment: 1 },
-          lastBatteryChangeDate: replacedDate,
-          nextBatteryChangeDate: nextDueDate,
-        },
-      });
+      await recomputeUpsSummary(tx, input.assetId);
     });
 
     await logAudit({
@@ -127,34 +139,14 @@ export async function addBatteryReplacement(input: {
   }
 }
 
-/**
- * ลบประวัติการเปลี่ยนแบต 1 รายการ (เช่น บันทึกผิด/ซ้ำ)
- *
- * NOTE: เพื่อความถูกต้องสมบูรณ์ ควร recompute lastBatteryChangeDate /
- * nextBatteryChangeDate / batteryReplacementCount ของ AssetUpsDetail ใหม่จาก
- * ประวัติที่เหลือหลังลบ — ที่นี่เลือกทำแบบนั้น (derive จาก record ที่เหลือ,
- * เรียงตาม replacedDate ล่าสุด) แทนการปล่อยให้ค่าสรุปเพี้ยนไปจากของจริง
- */
+/** ลบประวัติการเปลี่ยนแบตทั้งครั้ง (ทุกก้อนในครั้งนั้น) — เช่น บันทึกผิด/ซ้ำทั้งชุด */
 export async function deleteBatteryReplacement(id: number, assetId: number): Promise<ActionResult> {
   try {
     const { email } = await requireCap("asset:write");
 
-    await prisma.upsBatteryReplacement.delete({ where: { id } });
-
-    const remaining = await prisma.upsBatteryReplacement.findMany({
-      where: { assetId },
-      orderBy: { replacedDate: "desc" },
-    });
-
-    const latest = remaining[0];
-    await prisma.assetUpsDetail.update({
-      where: { assetId },
-      data: {
-        batteryReplacementCount: remaining.length,
-        lastBatteryChangeDate: latest?.replacedDate ?? null,
-        nextBatteryChangeDate: latest?.nextDueDate ?? null,
-        batterySerialNo: latest?.batterySerialNo ?? null,
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.upsBatteryReplacement.delete({ where: { id } });
+      await recomputeUpsSummary(tx, assetId);
     });
 
     await logAudit({
@@ -165,6 +157,146 @@ export async function deleteBatteryReplacement(id: number, assetId: number): Pro
       summary: `ลบประวัติเปลี่ยนแบต UPS #${id}`,
     });
 
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** แก้ไขข้อมูลของ "ครั้งที่เปลี่ยน" (วันที่/ยี่ห้อ/ร้าน/ผู้ทำ/หมายเหตุ) — ไม่แตะรายก้อนภายใน */
+export async function updateBatteryReplacement(input: {
+  id: number;
+  assetId: number;
+  replacedDate: string;
+  batteryBrand?: string | null;
+  vendorId?: number | null;
+  performedBy?: number | null;
+  nextDueDate?: string | null;
+  notes?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("asset:write");
+    const replacedDate = parseDateInput(input.replacedDate);
+    if (!replacedDate) return { success: false, error: "วันที่เปลี่ยนแบตไม่ถูกต้อง" };
+    const nextDueDate = input.nextDueDate ? parseDateInput(input.nextDueDate) : undefined;
+    if (input.nextDueDate && !nextDueDate) return { success: false, error: "วันครบกำหนดครั้งถัดไปไม่ถูกต้อง" };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.upsBatteryReplacement.update({
+        where: { id: input.id },
+        data: {
+          replacedDate,
+          batteryBrand: input.batteryBrand ?? null,
+          vendorId: input.vendorId ?? null,
+          performedBy: input.performedBy ?? null,
+          nextDueDate: nextDueDate ?? undefined,
+          notes: input.notes ?? null,
+        },
+      });
+      await recomputeUpsSummary(tx, input.assetId);
+    });
+
+    await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `แก้ไขรายการเปลี่ยนแบต UPS #${input.id}` });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * แก้ไขแบตรายก้อนเดียว (S/N, เลขประกัน, ยี่ห้อ, วันหมดประกัน, ราคา) — ไม่ต้องลบทิ้งทั้งชุดแล้วเพิ่มใหม่
+ * เคสจริง: กรอกเลขซีเรียลผิด หรือแบต 1 ใน 6 ก้อนต้องแก้ราคา
+ */
+export async function updateBattery(input: {
+  id: number;
+  assetId: number;
+  serialNo?: string | null;
+  warrantyNo?: string | null;
+  brand?: string | null;
+  warrantyEnd?: string | null;
+  price?: number | null;
+}): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("asset:write");
+    const battery = await prisma.upsBattery.findUnique({ where: { id: input.id }, select: { replacementId: true } });
+    if (!battery) return { success: false, error: "ไม่พบแบตเตอรี่รายการนี้" };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.upsBattery.update({
+        where: { id: input.id },
+        data: {
+          serialNo: input.serialNo?.trim() || null,
+          warrantyNo: input.warrantyNo?.trim() || null,
+          brand: input.brand?.trim() || null,
+          warrantyEnd: parseDateInput(input.warrantyEnd),
+          price: input.price ?? null,
+        },
+      });
+      await recomputeReplacementPrice(tx, battery.replacementId);
+      await recomputeUpsSummary(tx, input.assetId);
+    });
+
+    await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `แก้ไขแบตเตอรี่ UPS #${input.id}` });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ลบแบตรายก้อนเดียวออกจากครั้งที่เปลี่ยน (ก้อนอื่นในครั้งเดียวกันไม่หายตามไปด้วย) */
+export async function deleteBattery(id: number, assetId: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("asset:write");
+    const battery = await prisma.upsBattery.findUnique({ where: { id }, select: { replacementId: true } });
+    if (!battery) return { success: false, error: "ไม่พบแบตเตอรี่รายการนี้" };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.upsBattery.delete({ where: { id } });
+      await recomputeReplacementPrice(tx, battery.replacementId);
+      await recomputeUpsSummary(tx, assetId);
+    });
+
+    await logAudit({ entity: "asset", entityId: assetId, action: "delete", byEmail: email, summary: `ลบแบตเตอรี่ UPS #${id}` });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** เพิ่มแบตอีกก้อนเข้า "ครั้งที่เปลี่ยน" ที่มีอยู่แล้ว — ใช้ตอนเปลี่ยนทีละก้อนแล้วนึกออกว่าลืมก้อนไหน */
+export async function addBatteryToReplacement(input: {
+  replacementId: number;
+  assetId: number;
+  slot?: number | null;
+  serialNo?: string | null;
+  warrantyNo?: string | null;
+  brand?: string | null;
+  warrantyEnd?: string | null;
+  price?: number | null;
+}): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("asset:write");
+    await prisma.$transaction(async (tx) => {
+      await tx.upsBattery.create({
+        data: {
+          replacementId: input.replacementId,
+          assetId: input.assetId,
+          slot: input.slot ?? null,
+          serialNo: input.serialNo?.trim() || null,
+          warrantyNo: input.warrantyNo?.trim() || null,
+          brand: input.brand?.trim() || null,
+          warrantyEnd: parseDateInput(input.warrantyEnd),
+          price: input.price ?? null,
+        },
+      });
+      await recomputeReplacementPrice(tx, input.replacementId);
+      await recomputeUpsSummary(tx, input.assetId);
+    });
+    await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `เพิ่มแบตเตอรี่เข้ารายการ #${input.replacementId}` });
     revalidatePath("/assets/item/[assetId]", "page");
     return { success: true };
   } catch (e) {

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { BatteryCharging, Plus, Trash2, AlertTriangle, Loader2 } from "lucide-react";
+import { BatteryCharging, Plus, Trash2, AlertTriangle, Loader2, Pencil, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
-import { addBatteryReplacement, deleteBatteryReplacement } from "@/lib/actions/ups-battery";
+import { addBatteryReplacement, deleteBatteryReplacement, updateBatteryReplacement, updateBattery, deleteBattery } from "@/lib/actions/ups-battery";
 import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
 
 type CurrentDetail = {
@@ -35,7 +35,7 @@ type HistoryItem = {
   nextDueDate: string | null;
   notes: string | null;
   repairTicketNo: string | null;
-  batteries?: { serialNo: string | null; warrantyNo: string | null; warrantyEnd: string | null; price: number | null }[];
+  batteries?: { id: number; serialNo: string | null; warrantyNo: string | null; warrantyEnd: string | null; price: number | null }[];
 };
 
 type Option = { id: number; name: string };
@@ -51,6 +51,74 @@ const emptyForm = {
   nextDueDate: "",
   notes: "",
 };
+
+/** แถวแบตรายก้อน — แก้ไข/ลบเฉพาะก้อนนี้ได้ ไม่ต้องลบทั้งชุดแล้วเพิ่มใหม่ */
+function BatteryUnitRow({
+  battery, index, assetId, onChanged,
+}: {
+  battery: { id: number; serialNo: string | null; warrantyNo: string | null; warrantyEnd: string | null; price: number | null };
+  index: number;
+  assetId: number;
+  onChanged: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [pending, start] = useTransition();
+  const [serialNo, setSerialNo] = useState(battery.serialNo ?? "");
+  const [warrantyNo, setWarrantyNo] = useState(battery.warrantyNo ?? "");
+  const [warrantyEnd, setWarrantyEnd] = useState(battery.warrantyEnd ?? "");
+  const [price, setPrice] = useState(battery.price != null ? String(battery.price) : "");
+
+  function save() {
+    start(async () => {
+      const r = await updateBattery({
+        id: battery.id, assetId,
+        serialNo: serialNo || null, warrantyNo: warrantyNo || null,
+        warrantyEnd: warrantyEnd || null, price: price ? Number(price) : null,
+      });
+      if (r.success) { toast.success("แก้ไขแบตเตอรี่แล้ว"); setEditing(false); onChanged(); }
+      else toast.error(r.error ?? "แก้ไขไม่สำเร็จ");
+    });
+  }
+  function remove() {
+    if (!confirm(`ลบแบตก้อน ${index + 1} นี้?`)) return;
+    start(async () => {
+      const r = await deleteBattery(battery.id, assetId);
+      if (r.success) { toast.success("ลบแบตเตอรี่แล้ว"); onChanged(); }
+      else toast.error(r.error ?? "ลบไม่สำเร็จ");
+    });
+  }
+
+  if (editing) {
+    return (
+      <li className="mt-1 grid grid-cols-2 gap-1.5 rounded-lg border border-primary/30 bg-primary/[0.03] p-2 sm:grid-cols-4">
+        <Input value={serialNo} onChange={(e) => setSerialNo(e.target.value)} placeholder="S/N" aria-label="S/N" className="h-7 px-2 text-xs" />
+        <Input value={warrantyNo} onChange={(e) => setWarrantyNo(e.target.value)} placeholder="เลขประกัน" aria-label="เลขประกัน" className="h-7 px-2 text-xs" />
+        <DatePicker value={warrantyEnd} onChange={setWarrantyEnd} />
+        <div className="flex items-center gap-1">
+          <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="ราคา" aria-label="ราคา" className="h-7 px-2 text-xs" />
+          <button onClick={save} disabled={pending} aria-label="บันทึก" className="shrink-0 rounded p-1 text-emerald-600 hover:bg-emerald-500/10 disabled:opacity-50"><Check className="h-3.5 w-3.5" /></button>
+          <button onClick={() => setEditing(false)} disabled={pending} aria-label="ยกเลิกแก้ไข" className="shrink-0 rounded p-1 text-muted-foreground hover:bg-foreground/10"><X className="h-3.5 w-3.5" /></button>
+        </div>
+      </li>
+    );
+  }
+
+  return (
+    <li className="group flex items-center justify-between gap-2 text-xs text-muted-foreground">
+      <span>
+        <span className="text-muted-foreground/60">ก้อน {index + 1}:</span>
+        {battery.serialNo && <span className="ml-1 font-mono text-primary">S/N {battery.serialNo}</span>}
+        {battery.warrantyNo && <span className="ml-2">เลขประกัน {battery.warrantyNo}</span>}
+        {battery.warrantyEnd && <span className="ml-2">ประกันถึง {formatDate(battery.warrantyEnd)}</span>}
+        {battery.price != null && <span className="ml-2 tabular-nums">{formatCurrency(battery.price)}</span>}
+      </span>
+      <span className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <button onClick={() => setEditing(true)} aria-label={`แก้ไขแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-foreground/10 hover:text-foreground"><Pencil className="h-3 w-3" /></button>
+        <button onClick={remove} disabled={pending} aria-label={`ลบแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>
+      </span>
+    </li>
+  );
+}
 
 export function UpsBatteryHistory({
   assetId,
@@ -73,6 +141,38 @@ export function UpsBatteryHistory({
   const [form, setForm] = useState(emptyForm);
   const [batteries, setBatteries] = useState<BatteryRow[]>([]);
   const [pending, startTransition] = useTransition();
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editForm, setEditForm] = useState(emptyForm);
+
+  function startEdit(h: HistoryItem) {
+    setEditingId(h.id);
+    setEditForm({
+      replacedDate: h.replacedDate.slice(0, 10),
+      batteryBrand: h.batteryBrand ?? "",
+      batterySerialNo: h.batterySerialNo ?? "",
+      vendorId: vendors.find((v) => v.name === h.vendorName)?.id.toString() ?? "",
+      performedBy: employees.find((e) => e.name === h.performerName)?.id.toString() ?? "",
+      repairTicketId: "",
+      nextDueDate: h.nextDueDate ? h.nextDueDate.slice(0, 10) : "",
+      notes: h.notes ?? "",
+    });
+  }
+  function saveEdit(assetIdArg: number) {
+    if (!editForm.replacedDate || editingId == null) return;
+    startTransition(async () => {
+      const r = await updateBatteryReplacement({
+        id: editingId, assetId: assetIdArg,
+        replacedDate: editForm.replacedDate,
+        batteryBrand: editForm.batteryBrand || null,
+        vendorId: editForm.vendorId ? Number(editForm.vendorId) : null,
+        performedBy: editForm.performedBy ? Number(editForm.performedBy) : null,
+        nextDueDate: editForm.nextDueDate || null,
+        notes: editForm.notes || null,
+      });
+      if (r.success) { toast.success("แก้ไขแล้ว"); setEditingId(null); router.refresh(); }
+      else toast.error(r.error ?? "แก้ไขไม่สำเร็จ");
+    });
+  }
 
   const batteryTotal = batteries.reduce((s, b) => s + (b.price ? Number(b.price) : 0), 0);
 
@@ -178,43 +278,73 @@ export function UpsBatteryHistory({
       ) : (
         <div className="divide-y divide-border rounded-xl border border-border">
           {history.map((h) => (
-            <div key={h.id} className="flex items-start justify-between gap-3 px-4 py-3">
-              <div className="space-y-0.5">
-                <p className="text-sm font-medium text-foreground">
-                  {formatDate(h.replacedDate)}
-                  {h.batteryBrand && <span className="ml-2 text-xs text-muted-foreground">{h.batteryBrand}</span>}
-                  {h.batterySerialNo && <span className="ml-2 font-mono text-xs text-primary">{h.batterySerialNo}</span>}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {h.price != null && <>ราคา {formatCurrency(h.price)} · </>}
-                  {h.vendorName && <>ผู้จำหน่าย: {h.vendorName} · </>}
-                  {h.performerName && <>ผู้ดำเนินการ: {h.performerName} · </>}
-                  {h.repairTicketNo && <>ใบซ่อม: {h.repairTicketNo} · </>}
-                  {h.nextDueDate && <>ครบกำหนดถัดไป: {formatDate(h.nextDueDate)}</>}
-                </p>
-                {h.notes && <p className="text-xs text-muted-foreground">หมายเหตุ: {h.notes}</p>}
-                {h.batteries && h.batteries.length > 0 && (
-                  <ul className="mt-1 space-y-0.5">
-                    {h.batteries.map((b, i) => (
-                      <li key={i} className="text-xs text-muted-foreground">
-                        <span className="text-muted-foreground/60">ก้อน {i + 1}:</span>
-                        {b.serialNo && <span className="ml-1 font-mono text-primary">S/N {b.serialNo}</span>}
-                        {b.warrantyNo && <span className="ml-2">เลขประกัน {b.warrantyNo}</span>}
-                        {b.warrantyEnd && <span className="ml-2">ประกันถึง {formatDate(b.warrantyEnd)}</span>}
-                        {b.price != null && <span className="ml-2 tabular-nums">{formatCurrency(b.price)}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              <button
-                disabled={pending}
-                onClick={() => remove(h.id)}
-                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50"
-                title="ลบประวัตินี้"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+            <div key={h.id} className="px-4 py-3">
+              {editingId === h.id ? (
+                <div className="grid grid-cols-2 gap-2 rounded-lg border border-primary/30 bg-primary/[0.03] p-3 sm:grid-cols-3">
+                  <div className="space-y-1"><Label>วันที่เปลี่ยน</Label><DatePicker value={editForm.replacedDate} onChange={(v) => setEditForm((f) => ({ ...f, replacedDate: v }))} /></div>
+                  <div className="space-y-1"><Label>ยี่ห้อแบต</Label><Input value={editForm.batteryBrand} onChange={(e) => setEditForm((f) => ({ ...f, batteryBrand: e.target.value }))} /></div>
+                  <div className="space-y-1"><Label>ผู้จำหน่าย</Label>
+                    <Select value={editForm.vendorId} onChange={(e) => setEditForm((f) => ({ ...f, vendorId: e.target.value }))}>
+                      <option value="">-</option>
+                      {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                    </Select>
+                  </div>
+                  <div className="space-y-1"><Label>ผู้ดำเนินการ</Label>
+                    <Select value={editForm.performedBy} onChange={(e) => setEditForm((f) => ({ ...f, performedBy: e.target.value }))}>
+                      <option value="">-</option>
+                      {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                    </Select>
+                  </div>
+                  <div className="space-y-1"><Label>ครบกำหนดถัดไป</Label><DatePicker value={editForm.nextDueDate} onChange={(v) => setEditForm((f) => ({ ...f, nextDueDate: v }))} /></div>
+                  <div className="col-span-2 space-y-1 sm:col-span-3"><Label>หมายเหตุ</Label><Textarea value={editForm.notes} onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))} /></div>
+                  <div className="col-span-2 flex justify-end gap-2 sm:col-span-3">
+                    <Button variant="outline" size="sm" onClick={() => setEditingId(null)} disabled={pending}>ยกเลิก</Button>
+                    <Button size="sm" onClick={() => saveEdit(assetId)} disabled={pending} className="gap-1.5">{pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก</Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium text-foreground">
+                      {formatDate(h.replacedDate)}
+                      {h.batteryBrand && <span className="ml-2 text-xs text-muted-foreground">{h.batteryBrand}</span>}
+                      {h.batterySerialNo && <span className="ml-2 font-mono text-xs text-primary">{h.batterySerialNo}</span>}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {h.price != null && <>ราคา {formatCurrency(h.price)} · </>}
+                      {h.vendorName && <>ผู้จำหน่าย: {h.vendorName} · </>}
+                      {h.performerName && <>ผู้ดำเนินการ: {h.performerName} · </>}
+                      {h.repairTicketNo && <>ใบซ่อม: {h.repairTicketNo} · </>}
+                      {h.nextDueDate && <>ครบกำหนดถัดไป: {formatDate(h.nextDueDate)}</>}
+                    </p>
+                    {h.notes && <p className="text-xs text-muted-foreground">หมายเหตุ: {h.notes}</p>}
+                    {h.batteries && h.batteries.length > 0 && (
+                      <ul className="mt-1 space-y-0.5">
+                        {h.batteries.map((b, i) => (
+                          <BatteryUnitRow key={b.id} battery={b} index={i} assetId={assetId} onChanged={() => router.refresh()} />
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      onClick={() => startEdit(h)}
+                      className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+                      title="แก้ไขรายการนี้"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      disabled={pending}
+                      onClick={() => remove(h.id)}
+                      className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50"
+                      title="ลบประวัตินี้ทั้งชุด"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>

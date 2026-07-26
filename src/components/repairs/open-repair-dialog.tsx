@@ -3,7 +3,8 @@
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Loader2, Check, Wrench, ImagePlus, X } from "lucide-react";
+import { Plus, Loader2, Check, ImagePlus, X } from "lucide-react";
+import { RepairCountBadge } from "@/components/assets/repair-count-badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,26 +15,22 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { searchAssetsByCategory } from "@/lib/actions/lookups";
 import { openRepair } from "@/lib/actions/repairs";
+import { createMaintenanceVisit } from "@/lib/actions/maintenance-visits";
 import { uploadRepairAttachment } from "@/lib/actions/media";
 
 type Cat = { code: string; nameTh: string };
 type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null; user?: string | null; repairCount?: number };
+type WorkType = "internal" | "repair" | "claim" | "visit";
 
-// ป้ายจำนวนครั้งที่เคยซ่อม — ดูง่ายว่าเครื่องนี้ซ่อมมากี่รอบแล้ว
-function RepairCountBadge({ n }: { n: number }) {
-  if (!n) return <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-2xs font-medium text-emerald-500"><Wrench className="h-2.5 w-2.5" /> ยังไม่เคยซ่อม</span>;
-  const hot = n >= 3;
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-semibold ${hot ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}>
-      <Wrench className="h-2.5 w-2.5" /> เคยซ่อม {n} ครั้ง{hot ? " ⚠" : ""}
-    </span>
-  );
+function todayISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 export function OpenRepairDialog({ categories, prefillAsset, defaultType, triggerLabel, vendorNames = [] }: {
   categories: Cat[];
   prefillAsset?: { id: number; assetId: string; label: string };
-  defaultType?: "repair" | "claim";
+  defaultType?: "repair" | "claim" | "internal";
   triggerLabel?: string;
   vendorNames?: string[];
 }) {
@@ -45,7 +42,7 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
   const [results, setResults] = useState<Found[]>([]);
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<Found | null>(prefillAsset ?? null);
-  const [type, setType] = useState<"repair" | "claim">(defaultType ?? "repair");
+  const [type, setType] = useState<WorkType>(defaultType ?? "repair");
   const [vendorName, setVendorName] = useState("");
   const [cost, setCost] = useState("");
   const [expected, setExpected] = useState("");
@@ -53,8 +50,10 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
   const [claimRef, setClaimRef] = useState("");
   const [claimOutcome, setClaimOutcome] = useState("pending");
   const [replacementSerial, setReplacementSerial] = useState("");
+  const [visitDate, setVisitDate] = useState(todayISO());
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  const isVisit = type === "visit";
 
   useEffect(() => {
     if (!cat) { setResults([]); return; }
@@ -85,13 +84,22 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
     setCat(""); setQuery(""); setResults([]); setPicked(prefillAsset ?? null); setType(defaultType ?? "repair");
     setVendorName(""); setCost(""); setExpected(""); setSymptom("");
     setClaimRef(""); setClaimOutcome("pending"); setReplacementSerial("");
+    setVisitDate(todayISO());
     setPhotos([]);
   }
 
   function submit() {
     if (!picked) return;
-    if (!symptom.trim()) { toast.error("กรุณากรอกอาการ/รายละเอียด"); return; }
+    if (!isVisit && !symptom.trim()) { toast.error("กรุณากรอกอาการ/รายละเอียด"); return; }
     start(async () => {
+      // ช่างเข้าหน้างาน (on-site) → คนละตารางกับใบซ่อม (MaintenanceVisit ไม่ใช่ RepairTicket)
+      // รายละเอียดงาน/อะไหล่/ลายเซ็น กรอกต่อได้ที่หน้ารายละเอียดอุปกรณ์หลังสร้างแล้ว
+      if (isVisit) {
+        const r = await createMaintenanceVisit({ assetId: picked.id, visitDate, kind: "corrective", vendorName: vendorName || null });
+        if (r.success) { toast.success("บันทึกการเข้าซ่อมแล้ว"); setOpen(false); reset(); router.refresh(); }
+        else toast.error(r.error ?? "ผิดพลาด");
+        return;
+      }
       const r = await openRepair({
         assetId: picked.id, type, vendorName: vendorName || null, symptom: symptom || null,
         cost: cost ? Number(cost) : null, expectedReturn: expected || null,
@@ -120,7 +128,7 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
       </Button>
       <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>เปิดใบงานซ่อม / เคลม</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>เปิดใบงานซ่อม / เคลม / บันทึกช่างเข้าซ่อม</DialogTitle></DialogHeader>
           <div className="grid gap-3">
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
@@ -132,9 +140,11 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
               </div>
               <div className="grid gap-1.5">
                 <Label>งาน</Label>
-                <Select value={type} onChange={(e) => setType(e.target.value as "repair" | "claim")}>
-                  <option value="repair">ซ่อม</option>
+                <Select value={type} onChange={(e) => setType(e.target.value as WorkType)}>
+                  <option value="internal">ซ่อมภายใน (ทีม IT ทำเอง)</option>
+                  <option value="repair">ส่งซ่อมภายนอก</option>
                   <option value="claim">เคลมประกัน</option>
+                  <option value="visit">ช่างเข้าหน้างาน (on-site)</option>
                 </Select>
               </div>
             </div>
@@ -181,36 +191,56 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
                   </div>
                   <button onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="grid gap-1.5"><Label>ร้าน / ศูนย์ซ่อม</Label><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></div>
-                  <div className="grid gap-1.5"><Label>ค่าซ่อม (ประมาณ)</Label><Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} /></div>
-                  <div className="grid gap-1.5"><Label>คาดว่าจะได้คืน</Label><DatePicker value={expected} onChange={setExpected} /></div>
-                </div>
-                <div className="grid gap-1.5"><Label>อาการ / รายละเอียด <span className="text-destructive">*</span></Label><Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} /></div>
-                <div className="grid gap-1.5">
-                  <Label>แนบรูป (ไม่บังคับ)</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {photos.map((_, i) => (
-                      <div key={i} className="group relative h-16 w-16 overflow-hidden rounded-lg border border-border">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={photoPreviews[i]} alt={`รูปแนบ ${i + 1}`} className="h-full w-full object-cover" />
-                        <button
-                          type="button"
-                          aria-label={`ลบรูปที่ ${i + 1}`}
-                          onClick={() => removePhoto(i)}
-                          className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-sm hover:text-destructive"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                    <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-border text-2xs text-muted-foreground transition-colors hover:border-primary/45 hover:text-primary">
-                      <ImagePlus className="h-5 w-5" />
-                      เพิ่มรูป
-                      <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) addPhotos(e.target.files); e.target.value = ""; }} />
-                    </label>
+                {isVisit ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="grid gap-1.5"><Label>วันที่ช่างเข้า</Label><DatePicker value={visitDate} onChange={setVisitDate} /></div>
+                    <div className="grid gap-1.5"><Label>ร้าน/บริษัทช่าง (ถ้าจ้างนอก)</Label><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></div>
                   </div>
-                </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    {type !== "internal" && (
+                      <div className="grid gap-1.5"><Label>ร้าน / ศูนย์ซ่อม</Label><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></div>
+                    )}
+                    <div className="grid gap-1.5"><Label>ค่าซ่อม / ค่าอะไหล่ (ประมาณ)</Label><Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} /></div>
+                    {type !== "internal" && (
+                      <div className="grid gap-1.5"><Label>คาดว่าจะได้คืน</Label><DatePicker value={expected} onChange={setExpected} /></div>
+                    )}
+                  </div>
+                )}
+                {isVisit && (
+                  <p className="text-xs text-muted-foreground">
+                    กรอกอาการ/อะไหล่/ค่าใช้จ่าย/ลายเซ็นช่างเพิ่มเติมได้ที่หน้ารายละเอียดอุปกรณ์ หลังบันทึกการเข้าซ่อมแล้ว
+                  </p>
+                )}
+                {!isVisit && (
+                  <>
+                    <div className="grid gap-1.5"><Label>อาการ / รายละเอียด <span className="text-destructive">*</span></Label><Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} /></div>
+                    <div className="grid gap-1.5">
+                      <Label>แนบรูป (ไม่บังคับ)</Label>
+                      <div className="flex flex-wrap gap-2">
+                        {photos.map((_, i) => (
+                          <div key={i} className="group relative h-16 w-16 overflow-hidden rounded-lg border border-border">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={photoPreviews[i]} alt={`รูปแนบ ${i + 1}`} className="h-full w-full object-cover" />
+                            <button
+                              type="button"
+                              aria-label={`ลบรูปที่ ${i + 1}`}
+                              onClick={() => removePhoto(i)}
+                              className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-sm hover:text-destructive"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                        <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-border text-2xs text-muted-foreground transition-colors hover:border-primary/45 hover:text-primary">
+                          <ImagePlus className="h-5 w-5" />
+                          เพิ่มรูป
+                          <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) addPhotos(e.target.files); e.target.value = ""; }} />
+                        </label>
+                      </div>
+                    </div>
+                  </>
+                )}
                 {type === "claim" && (
                   <div className="grid grid-cols-2 gap-3 rounded-xl border border-sky-500/25 bg-sky-500/[0.04] p-3">
                     <div className="col-span-2 text-xs font-semibold uppercase tracking-wider text-sky-500">ข้อมูลการเคลมประกัน</div>
@@ -232,7 +262,7 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked || !symptom.trim()}>เปิดใบงาน</Button>
+            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked || (!isVisit && !symptom.trim())}>{isVisit ? "บันทึกการเข้าซ่อม" : "เปิดใบงาน"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

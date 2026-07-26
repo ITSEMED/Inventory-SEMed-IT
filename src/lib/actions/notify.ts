@@ -1,8 +1,12 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "./_session";
 import { getAlerts } from "@/lib/alerts";
-import { postDiscord, formatAlertsDigest } from "@/lib/notify";
+import { postDiscord, postTelegram, formatAlertsDigest } from "@/lib/notify";
+import { getNotifyConfig } from "@/lib/notify-config";
+import { encrypt } from "@/lib/crypto";
 
 /** ทดสอบส่งสรุป alert เข้า Discord ทันที (admin เท่านั้น) */
 export async function sendTestDigest(): Promise<{ ok: boolean; error?: string; sent?: boolean }> {
@@ -22,4 +26,67 @@ export async function sendTestDigest(): Promise<{ ok: boolean; error?: string; s
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
+}
+
+/** ทดสอบส่งข้อความเข้า Telegram ทันที (admin เท่านั้น) */
+export async function sendTestTelegram(): Promise<{ ok: boolean; error?: string; sent?: boolean }> {
+  try {
+    await requireAdmin();
+    const r = await postTelegram("🔔 ทดสอบการเชื่อมต่อ Telegram จากระบบ SEMed IT สำเร็จ");
+    return r.ok ? { ok: true, sent: true } : { ok: false, error: r.error };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** สถานะการตั้งค่าปัจจุบัน (ไม่คืนค่าจริงของ secret — บอกแค่ว่ามีการตั้งค่าไว้หรือยังและมาจากไหน) */
+export async function getNotifyStatus(): Promise<{
+  discordConfigured: boolean; discordFromSettings: boolean;
+  telegramConfigured: boolean; telegramFromSettings: boolean; telegramChatId: string | null;
+}> {
+  const cfg = await getNotifyConfig();
+  return {
+    discordConfigured: !!cfg.discordWebhookUrl,
+    discordFromSettings: cfg.discordFromSettings,
+    telegramConfigured: !!(cfg.telegramBotToken && cfg.telegramChatId),
+    telegramFromSettings: cfg.telegramFromSettings,
+    telegramChatId: cfg.telegramChatId,
+  };
+}
+
+/** บันทึกช่องทางแจ้งเตือน — เข้ารหัส secret ก่อนเก็บ (admin เท่านั้น เพราะเป็นข้อมูลอ่อนไหวระดับระบบ) */
+export async function saveNotifyConfig(input: {
+  discordWebhookUrl?: string | null;
+  telegramBotToken?: string | null;
+  telegramChatId?: string | null;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await requireAdmin();
+    const values: { key: string; value: string | null }[] = [];
+    if (input.discordWebhookUrl !== undefined) {
+      values.push({ key: "notify_discord_webhook", value: input.discordWebhookUrl?.trim() ? encrypt(input.discordWebhookUrl.trim()) : null });
+    }
+    if (input.telegramBotToken !== undefined) {
+      values.push({ key: "notify_telegram_bot_token", value: input.telegramBotToken?.trim() ? encrypt(input.telegramBotToken.trim()) : null });
+    }
+    if (input.telegramChatId !== undefined) {
+      values.push({ key: "notify_telegram_chat_id", value: input.telegramChatId?.trim() || null });
+    }
+    await prisma.$transaction(
+      values.map((v) => prisma.appSetting.upsert({ where: { key: v.key }, update: { value: v.value }, create: { key: v.key, value: v.value } }))
+    );
+    revalidatePath("/settings/backup");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export type NotifyLogRow = { id: number; channel: "discord" | "telegram"; success: boolean; message: string | null; createdAt: string };
+
+/** ประวัติการส่งล่าสุด — ทั้งทดสอบและอัตโนมัติจาก cron */
+export async function getRecentNotifyLog(): Promise<NotifyLogRow[]> {
+  await requireAdmin();
+  const rows = await prisma.notifyLog.findMany({ orderBy: { createdAt: "desc" }, take: 10 });
+  return rows.map((r) => ({ id: r.id, channel: r.channel, success: r.success, message: r.message, createdAt: r.createdAt.toISOString() }));
 }

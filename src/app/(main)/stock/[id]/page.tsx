@@ -40,6 +40,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
             department: { select: { name: true } },
             approver: { select: { fullName: true } },
             createdAsset: { select: { assetId: true } },
+            vendor: { select: { name: true } },
           },
           orderBy: [{ txnDate: "desc" }, { id: "desc" }],
           take: 200,
@@ -53,6 +54,24 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
 
   if (!item) notFound();
   const low = item.reorderLevel > 0 && item.onHand <= item.reorderLevel;
+
+  // เทียบราคาต่อร้าน — จากประวัติรับเข้าที่มีทั้งร้านและราคา (ผูกกับครั้งที่ซื้อ ไม่ใช่ราคาคงที่ของสินค้า)
+  const priceByVendor = new Map<string, { count: number; total: number; last: number; lastDate: Date }>();
+  for (const t of item.transactions) {
+    if (t.txnType !== "receive" || !t.vendor || t.unitPrice == null) continue;
+    const price = Number(t.unitPrice);
+    const existing = priceByVendor.get(t.vendor.name);
+    if (existing) {
+      existing.count += 1;
+      existing.total += price;
+      if (t.txnDate > existing.lastDate) { existing.last = price; existing.lastDate = t.txnDate; }
+    } else {
+      priceByVendor.set(t.vendor.name, { count: 1, total: price, last: price, lastDate: t.txnDate });
+    }
+  }
+  const vendorComparison = Array.from(priceByVendor.entries())
+    .map(([name, v]) => ({ name, count: v.count, avg: v.total / v.count, last: v.last }))
+    .sort((a, b) => a.avg - b.avg);
 
   return (
     <div className="flex flex-col">
@@ -86,6 +105,34 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
           </Card>
         )}
 
+        {vendorComparison.length > 0 && (
+          <Card className="p-4">
+            <h2 className="mb-2 font-manrope text-sm font-semibold">เทียบราคาต่อร้าน</h2>
+            <div className="overflow-x-auto rounded-xl border border-border">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border bg-foreground/[0.03] text-2xs uppercase tracking-wider text-muted-foreground">
+                    <th className="px-3 py-2 text-left">ร้าน</th>
+                    <th className="px-3 py-2 text-right">ซื้อมาแล้ว</th>
+                    <th className="px-3 py-2 text-right">ราคาเฉลี่ย</th>
+                    <th className="px-3 py-2 text-right">ราคาล่าสุด</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {vendorComparison.map((v, i) => (
+                    <tr key={v.name} className={i === 0 ? "bg-emerald-500/[0.04]" : undefined}>
+                      <td className="px-3 py-2 text-foreground">{v.name}{i === 0 && vendorComparison.length > 1 && <span className="ml-1.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-2xs font-medium text-emerald-600 dark:text-emerald-400">ถูกสุด</span>}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{v.count} ครั้ง</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-foreground">{formatCurrency(v.avg)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{formatCurrency(v.last)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+
         <Card className="overflow-hidden">
           <div className="border-b border-border px-4 py-3">
             <h2 className="font-manrope text-sm font-semibold">ประวัติการเคลื่อนไหว (Ledger)</h2>
@@ -101,6 +148,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                   <th className="px-4 py-2 text-right">จำนวน</th>
                   <th className="px-4 py-2 text-right">คงเหลือ</th>
                   <th className="px-4 py-2 text-left">ผู้เบิก / แผนก</th>
+                  <th className="px-4 py-2 text-left">ร้าน / ราคาซื้อ</th>
                   <th className="px-4 py-2 text-left">ปลายทาง</th>
                   <th className="px-4 py-2 text-left">เอกสาร / หมายเหตุ</th>
                 </tr>
@@ -121,6 +169,9 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                       <td className="px-4 py-2 text-right text-xs tabular-nums text-foreground">{t.balanceAfter}</td>
                       <td className="px-4 py-2 text-xs text-muted-foreground">
                         {t.employee?.fullName ?? "-"}{t.department ? ` · ${t.department.name}` : ""}
+                      </td>
+                      <td className="px-4 py-2 text-xs text-muted-foreground">
+                        {t.txnType === "receive" ? [t.vendor?.name, t.unitPrice != null ? formatCurrency(Number(t.unitPrice)) : null].filter(Boolean).join(" · ") || "-" : "-"}
                       </td>
                       <td className="px-4 py-2 text-xs">
                         {t.issueType === "customer" && (

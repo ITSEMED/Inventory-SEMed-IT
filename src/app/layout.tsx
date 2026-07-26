@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Manrope, Orbitron, Chakra_Petch, IBM_Plex_Sans_Thai, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -17,6 +17,20 @@ const chakra = Chakra_Petch({ variable: "--font-chakra", subsets: ["latin", "tha
 export const metadata: Metadata = {
   title: "SEMed IT Inventory",
   description: "ระบบจัดการทรัพย์สิน IT — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+};
+
+/**
+ * ไม่ล็อก maximumScale / userScalable — ผู้ใช้ต้องซูมได้เสมอ
+ * themeColor ทำให้แถบ URL ของเบราว์เซอร์มือถือกลืนกับพื้นหลังของธีมที่ใช้อยู่
+ */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover", // ให้ env(safe-area-inset-*) มีค่าจริงบนเครื่องที่มีรอยบาก
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f0f2fa" }, // = hsl(226 50% 96%)
+    { media: "(prefers-color-scheme: dark)", color: "#06080f" }, // = hsl(228 44% 4%)
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

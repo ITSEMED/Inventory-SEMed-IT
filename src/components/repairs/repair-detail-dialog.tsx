@@ -2,15 +2,18 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
 import type { LucideIcon } from "lucide-react";
-import { FileText, Paperclip, X, Loader2, ScrollText, ClipboardList, Truck, Wrench, PackageCheck, Ban, Store, Stethoscope, Receipt, ShieldCheck, User2, Hash, UserRound, Network } from "lucide-react";
+import { FileText, Paperclip, X, Loader2, ScrollText, ClipboardList, Truck, Wrench, PackageCheck, Ban, Store, Stethoscope, Receipt, ShieldCheck, User2, Hash, UserRound, Network, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { uploadRepairAttachment, removeRepairAttachment } from "@/lib/actions/media";
 import { deleteRepairTicket } from "@/lib/actions/repairs";
 import { Trash2 } from "lucide-react";
+import { REPAIR_TYPE_LABEL, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
+import type { RepairType } from "@prisma/client";
 
 export type RepairTicketFull = {
   id: number; ticketNo: string; type: string; status: string;
@@ -25,7 +28,7 @@ export type RepairTicketFull = {
   componentLabel?: string | null;
 };
 
-const STATUS: Record<string, { label: string; cls: string; dot: string }> = {
+export const REPAIR_STATUS_META: Record<string, { label: string; cls: string; dot: string }> = {
   open:        { label: "รอส่งซ่อม",  cls: "border-slate-500/30 bg-slate-500/15 text-slate-300", dot: "bg-slate-400" },
   in_progress: { label: "กำลังซ่อม",  cls: "border-amber-500/30 bg-amber-500/15 text-amber-500", dot: "bg-amber-500" },
   returned:    { label: "รับคืนแล้ว", cls: "border-emerald-500/30 bg-emerald-500/15 text-emerald-500", dot: "bg-emerald-500" },
@@ -35,7 +38,7 @@ const STATUS: Record<string, { label: string; cls: string; dot: string }> = {
 // ── Tracking timeline ──
 type Step = { key: string; label: string; date: string | null; hint?: string | null; Icon: LucideIcon };
 function buildSteps(t: RepairTicketFull): { steps: Step[]; reached: number; done: boolean; cancelled: boolean } {
-  const isClaim = t.type === "claim";
+  const sentLabel = t.type === "claim" ? "ส่งเคลม" : t.type === "internal" ? "เริ่มซ่อม" : "ส่งซ่อม";
   if (t.status === "cancelled") {
     return {
       cancelled: true, done: false, reached: 1,
@@ -47,7 +50,7 @@ function buildSteps(t: RepairTicketFull): { steps: Step[]; reached: number; done
   }
   const steps: Step[] = [
     { key: "open", label: "เปิดใบงาน", date: t.createdAt, Icon: ClipboardList },
-    { key: "sent", label: isClaim ? "ส่งเคลม" : "ส่งซ่อม", date: t.sentDate, hint: t.vendorName, Icon: Truck },
+    { key: "sent", label: sentLabel, date: t.sentDate, hint: t.vendorName, Icon: Truck },
     { key: "progress", label: "กำลังดำเนินการ", date: null, hint: t.technicianName, Icon: Wrench },
     { key: "done", label: "รับคืน / เสร็จสิ้น", date: t.returnedDate, hint: t.returnedDate ? null : (t.expectedReturn ? `คาดว่าจะคืน ${formatDate(t.expectedReturn)}` : null), Icon: PackageCheck },
   ];
@@ -55,7 +58,7 @@ function buildSteps(t: RepairTicketFull): { steps: Step[]; reached: number; done
   return { steps, reached, done: t.status === "returned", cancelled: false };
 }
 
-function RepairTimeline({ ticket }: { ticket: RepairTicketFull }) {
+export function RepairTimeline({ ticket }: { ticket: RepairTicketFull }) {
   const { steps, reached, done, cancelled } = buildSteps(ticket);
   return (
     <div className="surface hairline-top relative overflow-hidden p-4">
@@ -101,7 +104,7 @@ function RepairTimeline({ ticket }: { ticket: RepairTicketFull }) {
   );
 }
 
-function InfoTile({ Icon, label, value }: { Icon: LucideIcon; label: string; value: React.ReactNode }) {
+export function InfoTile({ Icon, label, value }: { Icon: LucideIcon; label: string; value: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-border bg-foreground/[0.02] p-2.5">
       <p className="flex items-center gap-1.5 text-2xs uppercase tracking-wider text-muted-foreground"><Icon className="h-3 w-3" /> {label}</p>
@@ -156,13 +159,16 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
             <DialogHeader>
               <DialogTitle className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-lg tracking-tight text-primary">{ticket.ticketNo}</span>
-                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${ticket.type === "claim" ? "border-sky-500/30 bg-sky-500/15 text-sky-500" : "border-border bg-muted text-muted-foreground"}`}>
-                  {ticket.type === "claim" ? "เคลมประกัน" : "ซ่อม"}
+                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${REPAIR_TYPE_BADGE_CLASS[ticket.type as RepairType] ?? "border-border bg-muted text-muted-foreground"}`}>
+                  {REPAIR_TYPE_LABEL[ticket.type as RepairType] ?? ticket.type}
                 </span>
-                <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-semibold ${STATUS[ticket.status]?.cls ?? ""}`}>
-                  <span className={`h-1.5 w-1.5 rounded-full ${STATUS[ticket.status]?.dot ?? "bg-muted"}`} />
-                  {STATUS[ticket.status]?.label ?? ticket.status}
+                <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-semibold ${REPAIR_STATUS_META[ticket.status]?.cls ?? ""}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${REPAIR_STATUS_META[ticket.status]?.dot ?? "bg-muted"}`} />
+                  {REPAIR_STATUS_META[ticket.status]?.label ?? ticket.status}
                 </span>
+                <Link href={`/repairs/${ticket.ticketNo}`} className="ml-auto inline-flex items-center gap-1 text-xs font-normal text-primary hover:underline">
+                  เปิดเต็มหน้า <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </Link>
               </DialogTitle>
             </DialogHeader>
             <p className="mt-1 text-sm text-foreground">

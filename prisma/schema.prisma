@@ -56,6 +56,23 @@ enum AlertType {
   low_stock
 }
 
+enum NotifyChannel {
+  discord
+  telegram
+}
+
+/// ประวัติการส่งแจ้งเตือนออกช่องทางภายนอก (ทั้งทดสอบและอัตโนมัติจาก cron) — ไว้วินิจฉัยว่าทำไมแจ้งเตือนไม่เข้า
+model NotifyLog {
+  id        Int           @id @default(autoincrement())
+  channel   NotifyChannel
+  success   Boolean
+  message   String? // สรุปเนื้อหาที่ส่ง หรือข้อความ error ถ้าไม่สำเร็จ
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("notify_logs")
+}
+
 enum RequestPriority {
   low
   medium
@@ -115,9 +132,13 @@ enum StockIssueType {
   internal // พนักงานเบิกใช้เอง — แปลงเป็น Asset ID
 }
 
+/// ชนิดงานซ่อม — ผู้ใช้เลือกจากประตูเดียว ("+ เปิดใบงานซ่อม") แล้วระบบเขียนลงตารางที่ถูกต้องเอง
+/// NB: ห้ามเปลี่ยนชื่อ `repair` เป็น `external` — ข้อมูลเดิมทั้งหมดใช้ค่านี้อยู่และมันคือ "ส่งซ่อมภายนอก" จริง
+///     เปลี่ยนแค่ป้ายที่แสดงผลก็พอ (ดู REPAIR_TYPE_LABEL)
 enum RepairType {
-  repair // ซ่อม
-  claim  // เคลมประกัน
+  repair   // ส่งซ่อมภายนอก (ส่งเครื่องออกไปร้าน)
+  claim    // เคลมประกัน
+  internal // ซ่อมภายใน — ทีม IT ซ่อมเอง ไม่ได้ส่งออก
 }
 
 enum RepairStatus {
@@ -228,6 +249,7 @@ model Employee {
   procurementRequests ProcurementRequest[] @relation("ProcurementRequester")
   upsBatteryReplacements UpsBatteryReplacement[]
   printerTonerReplacements PrinterTonerReplacement[]
+  repairTicketsApproved RepairTicket[] @relation("RepairTicketApprover")
   appUser        AppUser?
 
   @@index([departmentId])
@@ -669,15 +691,20 @@ model RepairTicket {
   technicianName String?      @map("technician_name") @db.VarChar(100)
   technicianSignature String? @map("technician_signature") // (เลิกใช้) base64 PNG เดิม — ย้ายไป signaturePath แล้ว
   signaturePath  String?      @map("signature_path") // path ลายเซ็นใน Supabase Storage (แทน base64 ใน DB)
+  /// เกินวงเงินอนุมัติ (AppSetting: repair_approval_threshold) แล้วยังไม่มีคนกดอนุมัติ → ปิดงานไม่ได้ (ทำงานต่อได้ปกติ)
+  approvedBy     Int?         @map("approved_by")
+  approvedAt     DateTime?    @map("approved_at")
   deletedAt      DateTime?    @map("deleted_at")  // soft-delete
   createdAt      DateTime     @default(now()) @map("created_at")
   updatedAt      DateTime     @updatedAt @map("updated_at")
 
-  asset  Asset   @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  vendor Vendor? @relation(fields: [vendorId], references: [id])
+  asset    Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  vendor   Vendor?   @relation(fields: [vendorId], references: [id])
+  approver Employee? @relation("RepairTicketApprover", fields: [approvedBy], references: [id])
   assetComponent AssetComponent? @relation(fields: [assetComponentId], references: [id], onDelete: SetNull)
   sourceRequest RepairRequest?
   attachments   RepairAttachment[]
+  comments      RepairComment[]
   batteryReplacements UpsBatteryReplacement[]
   tonerReplacements   PrinterTonerReplacement[]
 
@@ -685,6 +712,20 @@ model RepairTicket {
   @@index([status])
   @@index([status, createdAt])
   @@map("repair_tickets")
+}
+
+/// ความคิดเห็น/บันทึกความคืบหน้าในใบซ่อม — ไทม์ไลน์การพูดคุยระหว่างผู้แจ้ง/ช่าง/ผู้อนุมัติ
+model RepairComment {
+  id             Int      @id @default(autoincrement())
+  repairTicketId Int      @map("repair_ticket_id")
+  body           String
+  authorEmail    String?  @map("author_email") @db.VarChar(120)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  ticket RepairTicket @relation(fields: [repairTicketId], references: [id], onDelete: Cascade)
+
+  @@index([repairTicketId])
+  @@map("repair_comments")
 }
 
 model RepairAttachment {
@@ -710,9 +751,13 @@ model MaintenanceVisit {
   kind           MaintenanceKind   @default(corrective)
   status         MaintenanceStatus @default(open)
   visitDate      DateTime          @map("visit_date") @db.Date
+  /// วันจบงาน (แยกจากวันที่เข้า) — ช่างเข้าวันหนึ่งแต่จบงานอีกวันเป็นเรื่องปกติ (เช่นรอของ/นัดหลายรอบ)
+  /// null = ยังไม่จบงาน · ใช้คำนวณ "เวลาปิดงานเฉลี่ย" ในแดชบอร์ดซ่อม
+  completedDate  DateTime?         @map("completed_date") @db.Date
   vendorId       Int?              @map("vendor_id")
   vendorName     String?           @map("vendor_name") @db.VarChar(200)
   technicianName String?           @map("technician_name") @db.VarChar(100)
+  /// (เลิกใช้) ลายเซ็นช่างคนเดียว — ย้ายไป MaintenanceSigner แล้วเพื่อรองรับหลายคน/หลายรอบเข้า
   signaturePath  String?           @map("signature_path")
   signedAt       DateTime?         @map("signed_at")
   workSummary    String?           @map("work_summary")
@@ -724,14 +769,49 @@ model MaintenanceVisit {
   createdAt      DateTime          @default(now()) @map("created_at")
   updatedAt      DateTime          @updatedAt @map("updated_at")
 
-  asset  Asset             @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  vendor Vendor?           @relation(fields: [vendorId], references: [id])
-  parts  MaintenancePart[]
+  asset   Asset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  vendor  Vendor?             @relation(fields: [vendorId], references: [id])
+  parts   MaintenancePart[]
+  signers MaintenanceSigner[]
+  attachments MaintenanceAttachment[]
 
   @@index([assetId])
   @@index([status])
   @@index([visitDate])
   @@map("maintenance_visits")
+}
+
+/// ลายเซ็นช่างต่อ "รอบที่เข้ามา" — 1 งาน (MaintenanceVisit) อาจมีช่างหลายคนมาคนละวันจนกว่าจะจบงาน
+/// วันที่เซ็น (signedAt) แต่ละแถวคือไทม์ไลน์การเข้าหน้างานฟรี ไม่ต้องมีตาราง "รอบการเข้า" แยกต่างหาก
+model MaintenanceSigner {
+  id             Int      @id @default(autoincrement())
+  visitId        Int      @map("visit_id")
+  technicianName String   @map("technician_name") @db.VarChar(100)
+  signaturePath  String   @map("signature_path")
+  signedAt       DateTime @default(now()) @map("signed_at")
+  note           String?  @db.VarChar(300)
+
+  visit MaintenanceVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([visitId])
+  @@map("maintenance_signers")
+}
+
+/// ไฟล์แนบของงานช่างเข้าหน้างาน (รูปอะไหล่ที่เปลี่ยน/บิล) — เดิมมีแค่ signaturePath เดียว แนบรูปไม่ได้เลย
+model MaintenanceAttachment {
+  id              Int      @id @default(autoincrement())
+  visitId         Int      @map("visit_id")
+  filePath        String   @map("file_path")
+  fileName        String?  @map("file_name") @db.VarChar(200)
+  contentType     String?  @map("content_type") @db.VarChar(100)
+  kind            String?  @db.VarChar(30) // photo | receipt | doc
+  uploadedByEmail String?  @map("uploaded_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  visit MaintenanceVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([visitId])
+  @@map("maintenance_attachments")
 }
 
 model MaintenancePart {
@@ -1267,6 +1347,9 @@ model StockTransaction {
   createdAssetId Int?            @unique @map("created_asset_id") // asset ที่ถูกสร้างจากการเบิกใช้ในองค์กร (internal)
   siteId         Int?            @map("site_id") // อาคาร/สาขา ใช้ตอน generate asset id (internal)
   vendorId       Int?            @map("vendor_id") // ร้านที่ซื้อ (ตอน receive) — ประวัติการซื้อ
+  /// ราคา/หน่วย ณ ครั้งที่ทำรายการนี้ (เฉพาะ txnType=receive) — ผูกกับ "ครั้งที่ซื้อ" ไม่ใช่กับสินค้า
+  /// เพื่อเก็บประวัติราคาที่แท้จริงต่อร้าน/ต่อรอบ ราคาปัจจุบันของ StockItem.unitPrice อัปเดตตามค่าล่าสุดนี้
+  unitPrice      Decimal?        @map("unit_price") @db.Decimal(12, 2)
 
   stockItem    StockItem   @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
   employee     Employee?   @relation(fields: [employeeId], references: [id])

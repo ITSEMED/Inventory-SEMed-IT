@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
-import { Search, ChevronUp, ChevronDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, ArrowDownWideNarrow } from "lucide-react";
+import { Search, ChevronUp, ChevronDown, ChevronsUpDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, ArrowDownWideNarrow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Combobox } from "@/components/ui/combobox";
 
@@ -450,14 +450,27 @@ export function DataTable<T>({
                         <button
                           type="button"
                           onClick={() => toggleSort(col.key)}
-                          className="flex items-center gap-1 rounded uppercase tracking-wider transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                          title={
+                            sortKey === col.key
+                              ? sortDir === "asc" ? `${col.label} — เรียงน้อย→มาก (คลิกเพื่อสลับ)` : `${col.label} — เรียงมาก→น้อย (คลิกเพื่อสลับ)`
+                              : `เรียงตาม ${col.label}`
+                          }
+                          className={cn(
+                            // ปุ่มเรียงลำดับต้อง "ดูเหมือนกดได้" — เดิมลูกศรจาง 20% บนตัวอักษรจางอยู่แล้ว จนผู้ใช้ไม่รู้ว่าคลิกได้
+                            "group -mx-1.5 flex min-h-[24px] items-center gap-1 rounded px-1.5 uppercase tracking-wider",
+                            "transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
+                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                            sortKey === col.key && "text-foreground"
+                          )}
                         >
                           {col.label}
-                          {sortKey === col.key
-                            ? sortDir === "asc"
-                              ? <ChevronUp className="h-3 w-3" />
-                              : <ChevronDown className="h-3 w-3" />
-                            : <ChevronUp className="h-3 w-3 opacity-20" />}
+                          {sortKey === col.key ? (
+                            sortDir === "asc"
+                              ? <ChevronUp className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                              : <ChevronDown className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                          ) : (
+                            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-45 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+                          )}
                         </button>
                       ) : (
                         <div className="flex items-center gap-1">{col.label}</div>

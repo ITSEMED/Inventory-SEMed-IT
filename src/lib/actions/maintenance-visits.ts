@@ -95,6 +95,71 @@ export async function saveVisitSignature(
   }
 }
 
+/**
+ * เพิ่มลายเซ็นช่างต่อ "รอบที่เข้า" — ต่างจาก saveVisitSignature (คอลัมน์เดี่ยวเดิม ทับกันถ้าช่างคนที่ 2 มาเซ็น)
+ * 1 งานมีช่างหลายคน/หลายรอบเข้าได้ signedAt ของแต่ละแถวคือไทม์ไลน์การเข้าหน้างานฟรี ไม่ต้องมีตาราง "รอบ" แยก
+ */
+export async function addMaintenanceSigner(
+  visitId: number,
+  signatureDataUrl: string,
+  technicianName: string,
+  note?: string | null,
+): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    if (!signatureDataUrl.startsWith("data:image/png;base64,")) {
+      return { success: false, error: "รูปแบบลายเซ็นไม่ถูกต้อง" };
+    }
+    if (!technicianName.trim()) return { success: false, error: "กรุณากรอกชื่อช่าง" };
+    const visit = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true, deletedAt: true } });
+    if (!visit || visit.deletedAt) return { success: false, error: "ไม่พบรายการ" };
+
+    const buffer = Buffer.from(signatureDataUrl.split(",")[1], "base64");
+    const path = `maintenance/${visitId}/signer-${Date.now()}.png`;
+    const admin = createAdminClient();
+    const { error: upErr } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });
+    if (upErr) return { success: false, error: upErr.message };
+
+    const signer = await prisma.maintenanceSigner.create({
+      data: { visitId, technicianName: technicianName.trim(), signaturePath: path, note: note?.trim() || null },
+    });
+    revalidateAll(visit.assetId);
+    return { success: true, id: signer.id };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+export async function deleteMaintenanceSigner(signerId: number): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    const signer = await prisma.maintenanceSigner.findUnique({ where: { id: signerId }, include: { visit: { select: { assetId: true } } } });
+    if (!signer) return { success: false, error: "ไม่พบลายเซ็น" };
+    await prisma.maintenanceSigner.delete({ where: { id: signerId } });
+    await purgeMedia([signer.signaturePath]);
+    revalidateAll(signer.visit.assetId);
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** วันจบงาน — แยกจากวันที่เข้า (visitDate) เพราะช่างอาจเข้าวันหนึ่งแต่จบงานอีกวัน (รอของ/นัดหลายรอบ) */
+export async function setVisitCompletedDate(visitId: number, completedDate: string | null): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    const existing = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true, deletedAt: true } });
+    if (!existing || existing.deletedAt) return { success: false, error: "ไม่พบรายการ" };
+    const date = completedDate ? new Date(completedDate) : null;
+    if (completedDate && date && Number.isNaN(date.getTime())) return { success: false, error: "วันที่ไม่ถูกต้อง" };
+    await prisma.maintenanceVisit.update({ where: { id: visitId }, data: { completedDate: date } });
+    revalidateAll(existing.assetId);
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 export async function updateVisitDetails(
   visitId: number,
   input: { workSummary?: string | null; laborCost?: number | null; parts: PartInput[] },

@@ -4,9 +4,8 @@ import { useState, useTransition } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { runManualBackup, downloadBackup, removeBackup } from "@/lib/actions/backup";
-import { sendTestDigest } from "@/lib/actions/notify";
 import type { BackupFile, CategoryBreakdownRow } from "@/lib/backup";
-import { DatabaseBackup, Download, Trash2, Loader2, CheckCircle2, AlertTriangle, ShieldCheck, FileArchive, LayoutGrid, Bell } from "lucide-react";
+import { DatabaseBackup, Download, Trash2, Loader2, CheckCircle2, AlertTriangle, ShieldCheck, FileArchive, LayoutGrid } from "lucide-react";
 
 function formatBytes(bytes: number | null): string {
   if (bytes == null) return "-";
@@ -108,39 +107,8 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
     });
   }
 
-  function handleTestDiscord() {
-    setMessage(null);
-    startTransition(async () => {
-      const res = await sendTestDigest();
-      setMessage(res.ok
-        ? { type: "success", text: "ส่งข้อความทดสอบเข้า Discord แล้ว — เช็คห้องแชท" }
-        : { type: "error", text: res.error ?? "ส่ง Discord ไม่สำเร็จ" });
-    });
-  }
-
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Bell className="h-4.5 w-4.5 text-primary" /> แจ้งเตือน Discord
-            </CardTitle>
-            <CardDescription>
-              ส่งสรุปแจ้งเตือน (ประกัน/UPS/SIM/software/ของใกล้หมด) เข้า Discord อัตโนมัติทุกวัน (Vercel Cron)
-              — ต้องตั้ง <code>DISCORD_WEBHOOK_URL</code> และ <code>CRON_SECRET</code>
-            </CardDescription>
-          </div>
-          <button
-            onClick={handleTestDiscord}
-            disabled={isPending}
-            className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-all hover:bg-primary/15 disabled:opacity-50"
-          >
-            {isPending && !busyName ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
-            ทดสอบส่ง Discord
-          </button>
-        </CardHeader>
-      </Card>
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <div>

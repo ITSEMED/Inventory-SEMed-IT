@@ -55,5 +55,5 @@ export async function getAssetRepairAggregates(
 
 export async function getAssetRepairAggregate(assetId: number): Promise<RepairAggregate> {
   const map = await getAssetRepairAggregates([assetId]);
-  return map.get(assetId) ?? { totalCost: 0, repairCost: 0, consumableCost: 0, correctiveCount: 0 };
+  return map.get(assetId) ?? { totalCost: 0, repairCost: 0, consumableCost: 0, correctiveCount: 0, repairCount: 0 };
 }

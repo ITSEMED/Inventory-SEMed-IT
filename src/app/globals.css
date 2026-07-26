@@ -584,6 +584,42 @@
 .neb-vignette { background: radial-gradient(120% 100% at 50% 42%, transparent 52%, rgba(3,5,12,0.5) 100%); }
 :root:not(.dark) .neb-vignette { display: none; }
 
+/* ── มือถือ: ปิดฉากหลัง nebula ทั้งหมด ──────────────────────────────────────
+   เบราว์เซอร์มือถือย่อ/ขยายแถบ URL ระหว่างเลื่อนจอ → viewport เปลี่ยนขนาดทุกเฟรม
+   ทำให้เลเยอร์ position:fixed ทั้ง 4 ชั้น (+ blur 30px + ดาวในทุกการ์ด) ต้องวาดใหม่
+   ตลอด = จอกระพริบและกระตุกเฉพาะ dark mode (light ปิดเลเยอร์พวกนี้อยู่แล้ว จึงลื่น)
+   บนจอ < 768px สนามดาวแทบมองไม่เห็นอยู่แล้ว — ตัดทิ้งได้โดยไม่เสียอะไร */
+@media (max-width: 767px) {
+  .neb-stars,
+  .neb-stars-2,
+  .neb-stars-bright,
+  .neb-band,
+  .neb-vignette { display: none !important; }
+  .surface::before,
+  .surface::after { display: none !important; }
+}
+
+/* ── มือถือ: ชั้นพื้นฐานสำหรับการใช้งานด้วยนิ้ว ─────────────────────────────
+   1) iOS Safari ซูมหน้าจอเองเมื่อโฟกัสช่องกรอกที่ตัวอักษรเล็กกว่า 16px แล้ว "ไม่ซูมกลับ"
+      → เลย์เอาต์เพี้ยนทั้งหน้า · กันที่ต้นทางทีเดียว แทนไล่แก้ทุกคอมโพเนนต์
+      (ต้องใช้ !important เพราะ utility class ของ Tailwind มี specificity สูงกว่า element selector)
+   2) touch-action: manipulation ตัดดีเลย์ 300ms จากการรอตรวจ double-tap zoom ของปุ่ม/ลิงก์ */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+button,
+a,
+[role="button"],
+label,
+summary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: hsl(var(--primary) / 0.12);
+}
+
 /* ── Accessibility: respect reduced-motion ── */
 @media (prefers-reduced-motion: reduce) {
   *,

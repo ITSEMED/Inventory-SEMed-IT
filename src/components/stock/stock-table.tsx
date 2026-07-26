@@ -22,6 +22,8 @@ export type StockRow = {
   location: string | null;
   unitPrice: number | null;
   canConvertToAsset: boolean;
+  /** ร้านที่ซื้อครั้งล่าสุด (จากประวัติ receive) — ไม่ใช่ผู้ขายคงที่ของสินค้า อาจเปลี่ยนร้านได้ทุกครั้งที่ซื้อ */
+  latestVendor: string | null;
 };
 
 type Dept = { id: number; name: string };
@@ -113,7 +115,22 @@ export function StockTable({
     {
       key: "unitPrice",
       label: "ราคา/หน่วย",
+      sortable: true,
+      sortValue: (r) => r.unitPrice ?? 0,
       render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.unitPrice ? formatCurrency(r.unitPrice) : "-"}</span>,
+    },
+    {
+      key: "inventoryValue",
+      label: "มูลค่าคงคลัง",
+      sortable: true,
+      sortValue: (r) => r.onHand * (r.unitPrice ?? 0),
+      render: (r) => <span className="text-xs font-medium tabular-nums text-foreground">{r.unitPrice ? formatCurrency(r.onHand * r.unitPrice) : "-"}</span>,
+    },
+    {
+      key: "latestVendor",
+      label: "ร้านที่ซื้อล่าสุด",
+      filterText: (r) => r.latestVendor ?? "",
+      render: (r) => <span className="text-xs text-muted-foreground">{r.latestVendor ?? "-"}</span>,
     },
     {
       key: "status",
@@ -150,19 +167,27 @@ export function StockTable({
     },
   ];
 
+  const totalValue = data.reduce((s, r) => s + r.onHand * (r.unitPrice ?? 0), 0);
+
   return (
-    <DataTable
-      data={data}
-      columns={columns}
-      getRowKey={(r) => r.id}
-      searchText={(r) => [r.name, r.sku, r.categoryName, r.location].filter(Boolean).join(" ")}
-      searchPlaceholder="ค้นหาชื่อ, SKU..."
-      statusOf={(r) => stockStatus(r)}
-      statusFilters={filters}
-      onRowClick={(r) => router.push(`/stock/${r.id}`)}
-      emptyIcon={<Boxes className="h-10 w-10 text-muted-foreground/30" />}
-      emptyText="ยังไม่มีรายการสต๊อก — กด “เพิ่มรายการ” เพื่อเริ่ม"
-      toolbar={<NewStockItem categories={categories} />}
-    />
+    <div className="space-y-2">
+      <DataTable
+        data={data}
+        columns={columns}
+        getRowKey={(r) => r.id}
+        searchText={(r) => [r.name, r.sku, r.categoryName, r.location, r.latestVendor].filter(Boolean).join(" ")}
+        searchPlaceholder="ค้นหาชื่อ, SKU..."
+        statusOf={(r) => stockStatus(r)}
+        statusFilters={filters}
+        onRowClick={(r) => router.push(`/stock/${r.id}`)}
+        emptyIcon={<Boxes className="h-10 w-10 text-muted-foreground/30" />}
+        emptyText="ยังไม่มีรายการสต๊อก — กด “เพิ่มรายการ” เพื่อเริ่ม"
+        toolbar={<NewStockItem categories={categories} />}
+      />
+      <div className="flex items-center justify-end gap-2 rounded-xl border border-border bg-foreground/[0.02] px-4 py-2.5">
+        <span className="text-xs text-muted-foreground">มูลค่าคงคลังรวมทั้งหมด ({data.length} รายการ)</span>
+        <span className="font-manrope text-sm font-bold tabular-nums text-foreground">{formatCurrency(totalValue)}</span>
+      </div>
+    </div>
   );
 }

@@ -1,23 +1,27 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ScrollText, Plus, Trash2, ShieldCheck, User2, Store, Wrench } from "lucide-react";
+import { ScrollText, Plus, Trash2, User2, Store, Wrench, CalendarCheck2, Paperclip, FileText, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
+import { DatePicker } from "@/components/ui/date-picker";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { formatDate, formatDateTime, formatCurrency } from "@/lib/utils";
 import { computeLineTotal, computePartsCost, computeVisitTotal } from "@/lib/utils/maintenance-cost";
 import {
-  saveVisitSignature, updateVisitDetails,
-  completeMaintenanceVisit, cancelMaintenanceVisit, deleteMaintenanceVisit,
+  updateVisitDetails, completeMaintenanceVisit, cancelMaintenanceVisit, deleteMaintenanceVisit,
+  addMaintenanceSigner, deleteMaintenanceSigner, setVisitCompletedDate,
 } from "@/lib/actions/maintenance-visits";
+import { uploadMaintenanceAttachment, removeMaintenanceAttachment } from "@/lib/actions/media";
 
 export type VisitPart = { name: string; quantity: number; unitPrice: number; remark?: string | null };
+export type VisitSigner = { id: number; technicianName: string; signatureUrl: string | null; signedAt: string; note: string | null };
+export type VisitAttachment = { id: number; fileName: string | null; contentType: string | null; url: string | null };
 
 export type VisitDetailFull = {
   id: number;
@@ -25,9 +29,12 @@ export type VisitDetailFull = {
   assetId: string;
   assetLabel: string;
   visitDate: string;
+  /** วันจบงาน — แยกจากวันที่เข้า เพราะช่างอาจเข้าวันหนึ่งแต่จบงานอีกวัน (รอของ/นัดหลายรอบ) */
+  completedDate: string | null;
   kind: "corrective" | "preventive";
   status: "open" | "completed" | "cancelled";
   vendorName: string | null;
+  /** (เลิกใช้) ชื่อช่างคนแรกที่เคยเซ็นแบบคอลัมน์เดี่ยว — ดู signers สำหรับรายชื่อทั้งหมด */
   technicianName: string | null;
   signaturePath: string | null;
   signatureUrl: string | null;
@@ -35,6 +42,9 @@ export type VisitDetailFull = {
   workSummary: string | null;
   laborCost: number | null;
   parts: VisitPart[];
+  /** ลายเซ็นช่างทุกคน/ทุกรอบที่เข้า — เรียงตามเวลาเซ็น = ไทม์ไลน์การเข้าหน้างาน */
+  signers: VisitSigner[];
+  attachments: VisitAttachment[];
 };
 
 const STATUS: Record<string, { label: string; cls: string; dot: string }> = {
@@ -61,8 +71,10 @@ export function VisitDetailDialog({ visit, triggerLabel }: { visit: VisitDetailF
   const [workSummary, setWorkSummary] = useState(visit.workSummary ?? "");
   const [laborCost, setLaborCost] = useState(visit.laborCost != null ? String(visit.laborCost) : "");
   const [parts, setParts] = useState<VisitPart[]>(visit.parts.length > 0 ? visit.parts : []);
-  const [technicianName, setTechnicianName] = useState(visit.technicianName ?? "");
-  const [signature, setSignature] = useState<string | null>(null);
+  const [completedDate, setCompletedDate] = useState(visit.completedDate ? visit.completedDate.slice(0, 10) : "");
+  const [newTechnician, setNewTechnician] = useState("");
+  const [addingSignature, setAddingSignature] = useState(false);
+  const attachInputRef = useRef<HTMLInputElement>(null);
 
   const partsCost = computePartsCost(parts.map((p) => ({ quantity: Math.max(1, Number(p.quantity) || 1), unitPrice: Number(p.unitPrice) || 0 })));
   const laborNum = laborCost.trim() === "" ? 0 : Number(laborCost) || 0;
@@ -95,11 +107,46 @@ export function VisitDetailDialog({ visit, triggerLabel }: { visit: VisitDetailF
     });
   }
 
-  function saveSignatureNow() {
-    if (!signature || !technicianName.trim()) { toast.error("กรุณาเซ็นและกรอกชื่อช่าง"); return; }
+  function saveNewSigner(signatureDataUrl: string) {
+    if (!newTechnician.trim()) { toast.error("กรุณากรอกชื่อช่างก่อนเซ็น"); return; }
     start(async () => {
-      const r = await saveVisitSignature(visit.id, signature, technicianName);
-      if (r.success) { toast.success("บันทึกลายเซ็นแล้ว"); router.refresh(); } else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+      const r = await addMaintenanceSigner(visit.id, signatureDataUrl, newTechnician);
+      if (r.success) { toast.success("เพิ่มลายเซ็นแล้ว"); setNewTechnician(""); setAddingSignature(false); router.refresh(); }
+      else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+    });
+  }
+  function removeSigner(id: number) {
+    if (!confirm("ลบลายเซ็นนี้?")) return;
+    start(async () => {
+      const r = await deleteMaintenanceSigner(id);
+      if (r.success) { toast.success("ลบลายเซ็นแล้ว"); router.refresh(); } else toast.error(r.error ?? "ลบไม่สำเร็จ");
+    });
+  }
+
+  function saveCompletedDate(value: string) {
+    setCompletedDate(value);
+    start(async () => {
+      const r = await setVisitCompletedDate(visit.id, value || null);
+      if (r.success) { toast.success(value ? "บันทึกวันจบงานแล้ว" : "ล้างวันจบงานแล้ว"); router.refresh(); }
+      else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+    });
+  }
+
+  function onPickAttachment(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    start(async () => {
+      const r = await uploadMaintenanceAttachment(visit.id, fd, "photo");
+      if (r.ok) { toast.success("แนบไฟล์แล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+      if (attachInputRef.current) attachInputRef.current.value = "";
+    });
+  }
+  function removeAttachment(id: number) {
+    start(async () => {
+      const r = await removeMaintenanceAttachment(id);
+      if (r.ok) { toast.success("ลบไฟล์แล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
     });
   }
 
@@ -158,51 +205,102 @@ export function VisitDetailDialog({ visit, triggerLabel }: { visit: VisitDetailF
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <InfoTile Icon={Wrench} label="วันที่เข้า" value={formatDate(visit.visitDate)} />
               <InfoTile Icon={Store} label="ร้าน/บริษัท" value={visit.vendorName} />
-              <InfoTile Icon={User2} label="ช่าง" value={visit.technicianName} />
+              <InfoTile Icon={User2} label="จำนวนช่างที่เซ็น" value={visit.signers.length > 0 ? `${visit.signers.length} คน` : "-"} />
             </div>
 
-            {/* ลายเซ็น */}
-            {visit.signaturePath ? (
-              <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-                <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> ลายเซ็นช่าง (บันทึกแล้ว)
-                </p>
-                <div className="flex items-center gap-3">
-                  {visit.signatureUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={visit.signatureUrl} alt="ลายเซ็นช่าง" className="h-16 w-36 rounded-lg border border-border bg-white object-contain" />
-                  ) : (
-                    <div className="flex h-16 w-36 items-center justify-center rounded-lg border border-border bg-muted text-2xs text-muted-foreground">ไม่พบรูป</div>
-                  )}
-                  <div className="text-xs text-muted-foreground">
-                    <p>{visit.technicianName ?? "-"}</p>
-                    <p>{visit.signedAt ? formatDateTime(visit.signedAt) : "-"}</p>
-                  </div>
-                </div>
+            {/* วันจบงาน */}
+            <Field label="วันจบงาน (แยกจากวันที่เข้า — เผื่อรอของ/นัดหลายรอบ)">
+              <div className="flex items-center gap-2">
+                <DatePicker value={completedDate} onChange={saveCompletedDate} />
+                <CalendarCheck2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </div>
-            ) : (
-              <div className="rounded-xl border border-dashed border-border bg-foreground/[0.02] p-3">
-                <p className="mb-2 text-xs font-semibold text-foreground">ยังไม่มีลายเซ็นช่าง — เก็บตอนนี้</p>
-                <Field label="ชื่อช่าง / ผู้เข้างาน" className="mb-2">
-                  <Input value={technicianName} onChange={(e) => setTechnicianName(e.target.value)} placeholder="ชื่อ-นามสกุล" disabled={closed} />
-                </Field>
-                {signature ? (
-                  <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-white object-contain" />
-                    <Button size="sm" variant="primary" className="ml-auto text-xs" onClick={saveSignatureNow} loading={pending} disabled={closed}>บันทึกลายเซ็น</Button>
-                    <button type="button" onClick={() => setSignature(null)} className="text-xs text-muted-foreground hover:text-foreground">เซ็นใหม่</button>
+            </Field>
+
+            {/* ลายเซ็นช่าง — หลายคน/หลายรอบ */}
+            <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
+              <p className="mb-2 text-xs font-semibold text-foreground">ลายเซ็นช่าง ({visit.signers.length})</p>
+              {visit.signers.length > 0 && (
+                <div className="mb-3 space-y-2">
+                  {visit.signers.map((s) => (
+                    <div key={s.id} className="group flex items-center gap-3 rounded-lg border border-border px-2.5 py-2">
+                      {s.signatureUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={s.signatureUrl} alt={`ลายเซ็น ${s.technicianName}`} className="h-12 w-28 shrink-0 rounded-lg border border-border bg-white object-contain" />
+                      ) : (
+                        <div className="flex h-12 w-28 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-2xs text-muted-foreground">ไม่พบรูป</div>
+                      )}
+                      <div className="min-w-0 flex-1 text-xs text-muted-foreground">
+                        <p className="truncate font-medium text-foreground">{s.technicianName}</p>
+                        <p>{formatDateTime(s.signedAt)}</p>
+                      </div>
+                      {!closed && (
+                        <button onClick={() => removeSigner(s.id)} disabled={pending} aria-label={`ลบลายเซ็น ${s.technicianName}`}
+                          className="shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100">
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {!closed && (
+                addingSignature ? (
+                  <div className="space-y-2">
+                    <Field label="ชื่อช่าง / ผู้เข้างานคนนี้">
+                      <Input value={newTechnician} onChange={(e) => setNewTechnician(e.target.value)} placeholder="ชื่อ-นามสกุล" />
+                    </Field>
+                    <SignaturePad onSave={saveNewSigner} />
+                    <button type="button" onClick={() => { setAddingSignature(false); setNewTechnician(""); }} className="text-xs text-muted-foreground hover:text-foreground">ยกเลิก</button>
                   </div>
                 ) : (
-                  !closed && <SignaturePad onSave={setSignature} />
-                )}
-              </div>
-            )}
+                  <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setAddingSignature(true)}>
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" /> เพิ่มลายเซ็นช่าง
+                  </Button>
+                )
+              )}
+            </div>
 
             {/* สรุปงาน */}
             <Field label="สรุปงาน / อาการ+ผลการซ่อม">
               <Textarea value={workSummary} onChange={(e) => setWorkSummary(e.target.value)} disabled={closed} rows={3} />
             </Field>
+
+            {/* ไฟล์แนบ (รูปอะไหล่/บิล) */}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-semibold text-foreground">ไฟล์แนบ (รูปอะไหล่/บิล) — {visit.attachments.length}</p>
+                {!closed && (
+                  <>
+                    <input ref={attachInputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={onPickAttachment} />
+                    <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => attachInputRef.current?.click()}>
+                      {pending ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Paperclip className="h-3 w-3" aria-hidden="true" />} แนบไฟล์
+                    </Button>
+                  </>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {visit.attachments.length === 0 && <p className="text-xs text-muted-foreground">ยังไม่มีไฟล์แนบ</p>}
+                {visit.attachments.map((a) => {
+                  const isPdf = a.contentType === "application/pdf";
+                  return (
+                    <div key={a.id} className="group relative">
+                      <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-border bg-muted">
+                        {isPdf || !a.url
+                          ? <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground"><FileText className="h-4 w-4" aria-hidden="true" /><span className="text-2xs">{isPdf ? "PDF" : "ไฟล์"}</span></div>
+                          // eslint-disable-next-line @next/next/no-img-element
+                          : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-cover" />}
+                      </a>
+                      {!closed && (
+                        <button onClick={() => removeAttachment(a.id)} disabled={pending} aria-label="ลบไฟล์แนบนี้"
+                          className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100">
+                          <X className="h-2.5 w-2.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
 
             {/* Parts table */}
             <div>

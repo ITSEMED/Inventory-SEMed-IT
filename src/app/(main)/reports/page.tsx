@@ -5,12 +5,12 @@ import { BarReport, BudgetForecastChart } from "@/components/reports/lazy-charts
 import { PeriodReport, type PeriodEvent } from "@/components/reports/period-report";
 import { DepreciationSummary } from "@/components/reports/depreciation-summary";
 import { AssetDepreciationTable, type DepreciationRow } from "@/components/reports/asset-depreciation-table";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDateTime, formatDate } from "@/lib/utils";
 import { calcNBV, getUsefulLife, forecastBudget } from "@/lib/utils/depreciation";
-import { Wallet, Package, Wrench, TrendingUp } from "lucide-react";
+import { Wallet, Package, Wrench, TrendingUp, ArrowRightLeft, Users2, ShoppingCart } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
-import { formatDateTime } from "@/lib/utils";
+import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +87,59 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const topIssuedCategory = [...issuesByCat.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 8);
 
   const repairCost = repairAgg._sum.cost ? Number(repairAgg._sum.cost) : 0;
+
+  // ── สรุปเงิน: แยก "จ่ายออกจริง" กับ "โยกย้ายภายใน" (คำถามที่ 12) — ตัวเลขนี้เป็น all-time เจตนา
+  // เพราะเป็นภาพรวมสุขภาพการเงินสะสม ไม่ใช่ตัวเลขตามช่วงเวลาแบบการ์ดด้านบน อย่าเอาไปรวมกับ repairCost (range-scoped) ตรงๆ
+  const [repairAllTime, visitAllTime, stockReceives, stockIssuesAll] = await Promise.all([
+    prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" } }, _sum: { cost: true } }),
+    prisma.maintenanceVisit.aggregate({ where: { deletedAt: null, status: { not: "cancelled" } }, _sum: { totalCost: true } }),
+    prisma.stockTransaction.findMany({
+      where: { txnType: "receive" },
+      select: { quantity: true, unitPrice: true, txnDate: true, stockItem: { select: { name: true, unit: true } }, vendor: { select: { name: true } } },
+    }),
+    prisma.stockTransaction.findMany({
+      where: { txnType: "issue" },
+      select: {
+        quantity: true, issueType: true, txnDate: true, recipientOrg: true, recipientName: true,
+        stockItem: { select: { name: true, unit: true, unitPrice: true } },
+        employee: { select: { fullName: true } }, department: { select: { name: true } },
+        createdAsset: { select: { assetId: true } },
+      },
+    }),
+  ]);
+  const repairCostAllTime = (repairAllTime._sum.cost ? Number(repairAllTime._sum.cost) : 0) + (visitAllTime._sum.totalCost ? Number(visitAllTime._sum.totalCost) : 0);
+  const stockPurchaseTotal = stockReceives.reduce((s, t) => s + (t.unitPrice != null ? t.quantity * Number(t.unitPrice) : 0), 0);
+  const customerIssues = stockIssuesAll.filter((t) => t.issueType === "customer");
+  const internalIssues = stockIssuesAll.filter((t) => t.issueType !== "customer");
+  const estValue = (qty: number, unitPrice: number | null) => qty * (unitPrice != null ? Number(unitPrice) : 0);
+  const customerValueTotal = customerIssues.reduce((s, t) => s + estValue(t.quantity, t.stockItem.unitPrice != null ? Number(t.stockItem.unitPrice) : null), 0);
+  const internalValueTotal = internalIssues.reduce((s, t) => s + estValue(t.quantity, t.stockItem.unitPrice != null ? Number(t.stockItem.unitPrice) : null), 0);
+  const totalPaidOut = totalValue + stockPurchaseTotal + repairCostAllTime;
+
+  const paidOutItems: StatItem[] = [
+    { id: "assets", primary: "ซื้อทรัพย์สิน (Asset)", secondary: `${assets.length} ชิ้น`, meta: formatCurrency(totalValue) },
+    { id: "stock", primary: "ซื้อของเข้าคลัง (Stock)", secondary: `${stockReceives.length} ครั้งที่รับเข้า`, meta: formatCurrency(stockPurchaseTotal), href: "/stock" },
+    { id: "repair", primary: "ค่าซ่อม / เคลม / บำรุงรักษา", secondary: "ทั้งหมด (ไม่รวมยกเลิก)", meta: formatCurrency(repairCostAllTime), href: "/repairs" },
+  ];
+  const internalItems: StatItem[] = internalIssues
+    .sort((a, b) => b.txnDate.getTime() - a.txnDate.getTime())
+    .slice(0, 30)
+    .map((t, i): StatItem => ({
+      id: i,
+      primary: `${t.stockItem.name} ×${t.quantity} ${t.stockItem.unit}`,
+      secondary: [t.employee?.fullName ?? t.recipientName, t.department?.name].filter(Boolean).join(" · ") || "ไม่ระบุผู้เบิก",
+      meta: formatDate(t.txnDate),
+      href: t.createdAsset ? `/assets/item/${t.createdAsset.assetId}` : undefined,
+    }));
+  const customerItems: StatItem[] = customerIssues
+    .sort((a, b) => b.txnDate.getTime() - a.txnDate.getTime())
+    .slice(0, 30)
+    .map((t, i): StatItem => ({
+      id: i,
+      primary: `${t.stockItem.name} ×${t.quantity} ${t.stockItem.unit}`,
+      secondary: t.recipientOrg ?? "ไม่ระบุลูกค้า",
+      meta: formatDate(t.txnDate),
+    }));
 
   // ── Time-based events (ซื้อเข้า/จ่ายออก/รับเข้า/เสีย) ──
   const [buyAssets, moves, stockTx] = await Promise.all([
@@ -210,6 +263,27 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <Stat icon={Wrench} label="ค่าซ่อม/เคลมสะสม" value={formatCurrency(repairCost)} sub={`${repairCount} ใบงาน`} />
             <Stat icon={Package} label="หมวดที่เบิกมากสุด" value={topIssuedCategory[0]?.name ?? "-"} sub={topIssuedCategory[0] ? `${topIssuedCategory[0].value} ครั้ง` : ""} />
             <Stat icon={TrendingUp} label="ของสิ้นเปลืองเบิกมากสุด" value={topIssuedStock[0]?.name ?? "-"} sub={topIssuedStock[0] ? `${topIssuedStock[0].value} หน่วย` : ""} />
+          </div>
+        </section>
+
+        {/* ── สรุปเงิน: จ่ายออกจริง vs โยกย้ายภายใน (ตัวเลข all-time — กันไม่ให้เอาไปบวกกับตัวเลขตามช่วงเวลาด้านบนแล้วเข้าใจผิด) ── */}
+        <section className="space-y-4">
+          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
+            สรุปเงิน — จ่ายออกจริง vs เคลื่อนย้ายภายใน (สะสมทั้งหมด)
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            แยกเพราะความหมายต่างกัน: เบิกให้พนักงานไม่ใช่รายจ่าย (ของยังเป็นของบริษัท) ส่วนเบิกให้ลูกค้าคือของที่ออกจากบริษัทถาวร — คลิกการ์ดเพื่อดูรายการ
+          </p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <StatDetailDialog title="เงินที่จ่ายออกไปจริง" items={paidOutItems} empty="ยังไม่มีรายจ่าย">
+              <Stat icon={ShoppingCart} label="เงินที่จ่ายออกไปจริง" value={formatCurrency(totalPaidOut)} sub="ซื้อทรัพย์สิน + ซื้อเข้าคลัง + ค่าซ่อม" />
+            </StatDetailDialog>
+            <StatDetailDialog title="เบิกใช้ในองค์กร (ไม่ใช่รายจ่าย)" items={internalItems} empty="ยังไม่มีการเบิกใช้ภายใน" footerHref="/movements" footerLabel="ดูประวัติเบิก-จ่ายทั้งหมด →">
+              <Stat icon={ArrowRightLeft} label="เบิกใช้ในองค์กร (ประมาณการ)" value={formatCurrency(internalValueTotal)} sub={`${internalIssues.length} รายการ · ของยังเป็นของบริษัท`} />
+            </StatDetailDialog>
+            <StatDetailDialog title="มอบให้ลูกค้าถาวร" items={customerItems} empty="ยังไม่มีการส่งมอบให้ลูกค้า">
+              <Stat icon={Users2} label="มอบให้ลูกค้าถาวร (ประมาณการ)" value={formatCurrency(customerValueTotal)} sub={`${customerIssues.length} รายการ · ออกจากบริษัทแล้ว`} />
+            </StatDetailDialog>
           </div>
         </section>
 
