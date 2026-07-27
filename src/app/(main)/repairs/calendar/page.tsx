@@ -23,7 +23,7 @@ export default async function RepairCalendarPage() {
       orderBy: { visitDate: "asc" },
     }),
     prisma.repairTicket.findMany({
-      where: { status: { in: ["open", "in_progress"] }, expectedReturn: { gte: from, lte: to } },
+      where: { status: { in: ["open", "in_progress"] }, deletedAt: null, expectedReturn: { gte: from, lte: to } },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { expectedReturn: "asc" },
     }),

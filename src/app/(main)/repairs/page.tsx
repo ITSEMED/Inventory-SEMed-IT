@@ -8,6 +8,7 @@ import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { Wrench, FileBarChart, MonitorCheck, CalendarDays } from "lucide-react";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
+import { REPAIR_STATUS_LABEL } from "@/lib/repair-status";
 
 export const dynamic = "force-dynamic";
 
@@ -17,15 +18,9 @@ const COMPONENT_TH: Record<string, string> = {
   psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
 };
 
-const STATUS_BADGE: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
-  open: { label: "รอส่ง", variant: "spare" },
-  in_progress: { label: "กำลังซ่อม", variant: "repair" },
-  returned: { label: "รับคืนแล้ว", variant: "active" },
-  cancelled: { label: "ยกเลิก", variant: "retired" },
-};
-
 export default async function RepairsPage() {
   const tickets = await prisma.repairTicket.findMany({
+    where: { deletedAt: null },
     include: {
       asset: {
         select: {
@@ -44,7 +39,14 @@ export default async function RepairsPage() {
   const active = tickets.filter((t) => t.status === "open" || t.status === "in_progress");
   // งานยกเลิกไม่นับค่าใช้จ่าย และไม่โชว์ในประวัติ
   const notCancelled = tickets.filter((t) => t.status !== "cancelled");
-  const totalCost = notCancelled.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0);
+  // "ค่าซ่อมสะสม" ต้องนับใบซ่อม + ช่างเข้าหน้างานด้วย (ให้ตรงกับนิยามเดียวกันที่ /reports ใช้ —
+  // เดิมหน้านี้นับแค่ใบซ่อม ทำให้ตัวเลขหัวข้อเดียวกันไม่ตรงกับหน้า /reports)
+  const visitCosts = await prisma.maintenanceVisit.aggregate({
+    where: { deletedAt: null, status: { not: "cancelled" } },
+    _sum: { totalCost: true },
+  });
+  const totalCost = notCancelled.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0)
+    + (visitCosts._sum.totalCost != null ? Number(visitCosts._sum.totalCost) : 0);
   const [categories, employees, vendors, threshold] = await Promise.all([
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.employee.findMany({
@@ -90,7 +92,7 @@ export default async function RepairsPage() {
     href: `/assets/item/${t.asset.assetId}`,
     primary: `${t.ticketNo} · ${t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh}`,
     secondary: [t.vendorName, t.symptom].filter(Boolean).join(" · ") || t.asset.assetId,
-    badge: STATUS_BADGE[t.status]?.label,
+    badge: REPAIR_STATUS_LABEL[t.status],
     meta: t.sentDate ? formatDate(t.sentDate) : null,
   });
   const repairLists: RepairLists = {

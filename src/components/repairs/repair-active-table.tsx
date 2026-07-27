@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
+import { REPAIR_STATUS_LABEL, REPAIR_STATUS_BADGE_VARIANT } from "@/lib/repair-status";
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { cancelRepair } from "@/lib/actions/repairs";
 import type { RepairType } from "@prisma/client";
@@ -31,13 +32,6 @@ export type RepairActiveRow = {
   isComponentTicket: boolean;
   needsApproval: boolean;
   componentLabel: string | null;
-};
-
-const STATUS_BADGE: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
-  open: { label: "รอส่ง", variant: "spare" },
-  in_progress: { label: "กำลังซ่อม", variant: "repair" },
-  returned: { label: "รับคืนแล้ว", variant: "active" },
-  cancelled: { label: "ยกเลิก", variant: "retired" },
 };
 
 type QuickFilter = "all" | "overdue" | "needsApproval" | "claim" | "internal";
@@ -118,8 +112,8 @@ export function RepairActiveTable({ rows, receiverNames }: { rows: RepairActiveR
       thClassName: "text-right",
     },
     {
-      key: "status", label: "สถานะ", sortable: true, sortValue: (r) => STATUS_BADGE[r.status]?.label ?? r.status,
-      render: (r) => <Badge variant={STATUS_BADGE[r.status]?.variant ?? "secondary"}>{STATUS_BADGE[r.status]?.label ?? r.status}</Badge>,
+      key: "status", label: "สถานะ", sortable: true, sortValue: (r) => REPAIR_STATUS_LABEL[r.status as keyof typeof REPAIR_STATUS_LABEL] ?? r.status,
+      render: (r) => <Badge variant={REPAIR_STATUS_BADGE_VARIANT[r.status as keyof typeof REPAIR_STATUS_BADGE_VARIANT] ?? "secondary"}>{REPAIR_STATUS_LABEL[r.status as keyof typeof REPAIR_STATUS_LABEL] ?? r.status}</Badge>,
     },
     {
       key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",

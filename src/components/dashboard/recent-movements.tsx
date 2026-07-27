@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { ArrowRightLeft } from "lucide-react";
 import { formatDateTime } from "@/lib/utils";
+import { MOVEMENT_TYPE_LABEL_SHORT, MOVEMENT_TYPE_BADGE_VARIANT } from "@/lib/movement-type";
 import type { AssetMovement, Asset, AssetCategory, Employee, Department } from "@prisma/client";
 
 type MovementWithRels = AssetMovement & {
@@ -18,15 +19,10 @@ interface Props {
   movements: MovementWithRels[];
 }
 
-const typeConfig: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
-  assign:     { label: "จ่ายออก",    variant: "active" },
-  repair_out: { label: "ส่งซ่อม",    variant: "repair" },
-  repair_in:  { label: "รับซ่อมคืน", variant: "spare" },
-  receive:    { label: "รับเข้า",    variant: "spare" },
-  return:     { label: "รับคืน",     variant: "spare" },
-  retire:     { label: "ตัดจำหน่าย", variant: "retired" },
-  lost:       { label: "สูญหาย",     variant: "lost" },
-};
+const typeConfig: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = Object.fromEntries(
+  (Object.keys(MOVEMENT_TYPE_LABEL_SHORT) as (keyof typeof MOVEMENT_TYPE_LABEL_SHORT)[])
+    .map((k) => [k, { label: MOVEMENT_TYPE_LABEL_SHORT[k], variant: MOVEMENT_TYPE_BADGE_VARIANT[k] }])
+);
 
 export function RecentMovements({ movements }: Props) {
   return (

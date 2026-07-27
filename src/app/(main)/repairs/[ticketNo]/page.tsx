@@ -6,7 +6,7 @@ import { TopBar } from "@/components/layout/topbar";
 import { getSignedUrls } from "@/lib/media";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
-import { REPAIR_STATUS_META, RepairTimeline, InfoTile, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
+import { REPAIR_STATUS_META, RepairTimeline, InfoTile, type RepairTicketFull } from "@/components/repairs/repair-timeline";
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { RepairAttachmentsPanel } from "@/components/repairs/repair-attachments-panel";
 import { RepairComments } from "@/components/repairs/repair-comments";

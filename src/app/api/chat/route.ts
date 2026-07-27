@@ -1,10 +1,16 @@
 import { createClient } from "@/lib/supabase/server";
 import { assetTools, executeAssetTool } from "@/lib/ai/tools";
 import { geminiGenerate, type GeminiContent, type GeminiPart } from "@/lib/gemini";
+import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 const MAX_ITERATIONS = 6;
+
+// สถานะ asset ในคำอธิบายนี้ต้องตรงกับป้ายที่ UI ใช้จริงเสมอ (src/lib/asset-status.ts) —
+// เดิมฮาร์ดโค้ดแยกไว้เอง ("active=ใช้งานอยู่" ฯลฯ) ทำให้ตอบคนละคำกับ badge บนหน้าเว็บ
+const STATUS_DESC = (Object.keys(ASSET_STATUS_LABEL) as (keyof typeof ASSET_STATUS_LABEL)[])
+  .map((k) => `${k}=${ASSET_STATUS_LABEL[k]}`).join(", ");
 
 const SYSTEM_PROMPT = `คุณคือผู้ช่วย AI สำหรับระบบจัดการทรัพย์สินและอุปกรณ์ IT ของโรงพยาบาลซีเมดลีฟวิ่งแคร์ (SEMed)
 หน้าที่ของคุณคือตอบคำถามเกี่ยวกับอุปกรณ์ IT ขององค์กร เช่น คอมพิวเตอร์ จอ เครื่องพิมพ์ UPS โทรศัพท์ แท็บเล็ต อุปกรณ์เครือข่าย ฯลฯ
@@ -15,7 +21,7 @@ const SYSTEM_PROMPT = `คุณคือผู้ช่วย AI สำหร�
 - ถ้าค้นแล้วไม่พบข้อมูล ให้บอกผู้ใช้ตรง ๆ ว่าไม่พบ อย่าสมมติ
 - จัดรูปแบบคำตอบให้อ่านง่าย ถ้าเป็นหลายรายการให้ทำเป็นรายการ (bullet หรือเลขลำดับ) พร้อมข้อมูลสำคัญ เช่น รหัสทรัพย์สิน ชื่อเครื่อง แผนก สถานที่ ผู้ถือครอง สถานะ
 - รหัสหมวดหมู่: 01=คอมพิวเตอร์, 02=จอมอนิเตอร์, 03=คีย์บอร์ด/เมาส์, 04=อุปกรณ์เสริม, 05=UPS, 06=โทรศัพท์ตั้งโต๊ะ, 07=แท็บเล็ต, 08=ทีวี, 09=มือถือ, 10=ควบคุมการเข้าออก, 11=Access Point, 12=CCTV, 13=อุปกรณ์เครือข่าย, 14=เครื่องพิมพ์, 15=ซอฟต์แวร์
-- สถานะ: active=ใช้งานอยู่, spare=สำรอง, repair=ส่งซ่อม, retired=ชำรุด/ยกเลิก, lost=สูญหาย
+- สถานะ: ${STATUS_DESC}
 - ห้ามเปิดเผยหรือถามหาข้อมูลลับ (รหัสผ่าน, product key)
 - ถ้าถูกถามเรื่องที่ไม่เกี่ยวกับทรัพย์สิน/อุปกรณ์ IT ขององค์กร ให้ปฏิเสธอย่างสุภาพ`;
 

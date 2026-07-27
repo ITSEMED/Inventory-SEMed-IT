@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat } from "lucide-react";
+import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Trash2 as Trash2Icon } from "lucide-react";
 import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/assets/asset-table-shared";
 import { AssetActions } from "@/components/assets/asset-actions";
 import { RepairCountBadge } from "@/components/assets/repair-count-badge";
 import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
+import { REPAIR_STATUS_LABEL } from "@/lib/repair-status";
 import { LinkDeviceDialog } from "@/components/assets/link-device-dialog";
 import { UnlinkButton } from "@/components/assets/unlink-button";
 import { RevealField } from "@/components/assets/reveal-field";
@@ -30,8 +31,10 @@ import { CreateVisitDialog } from "@/components/maintenance/create-visit-dialog"
 import { VisitDetailDialog, type VisitDetailFull } from "@/components/maintenance/visit-detail-dialog";
 import { getSignedUrls } from "@/lib/media";
 import { getAssetRepairAggregate } from "@/lib/queries/asset-repair-cost";
-import { formatDate, formatCurrency, currentFiscalYearBE, cn } from "@/lib/utils";
+import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn } from "@/lib/utils";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
+import { ProblemNotesCard } from "@/components/assets/problem-note-dialog";
+import { WIPE_METHOD_LABEL, WIPE_METHOD_BADGE } from "@/lib/wipe-method";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
   "01": Cpu, "02": Monitor, "05": Zap,
@@ -184,6 +187,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           include: { toEmployee: true, fromEmployee: true, toDepartment: true, attachments: true },
           orderBy: [{ movementDate: "desc" }, { id: "desc" }],
         },
+        problemNotes: { orderBy: { createdAt: "desc" } },
+        disposals: { orderBy: { createdAt: "desc" } },
       },
     }),
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -576,9 +581,49 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               </div>
             </Card>
           )}
+
+          {/* ผู้เคยใช้งาน — ไทม์ไลน์ว่าเครื่องนี้ผ่านใครมาบ้าง
+              (ย้ายมาคอลัมน์ซ้าย (กว้างกว่า) พร้อมประวัติเคลื่อนไหว — เดิมอยู่คอลัมน์ขวาแคบๆ ทำให้รายการ
+              ที่ยาวอยู่แล้วอ่านอึดอัด และคอลัมน์ขวา (รูป+ผู้ใช้+เอกสาร สั้นๆ) จบเร็วกว่าจนเหลือช่องว่างลอยด้านล่าง) */}
+          <Card className="space-y-3 p-5">
+            <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
+              <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ผู้เคยใช้งาน
+              <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                {usageSegments.length}
+              </span>
+            </h2>
+            {usageSegments.length === 0 ? (
+              <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเบิกจ่ายให้ผู้ใช้</p>
+            ) : (
+              <ol className="space-y-2">
+                {usageSegments.map((s, i) => (
+                  <li key={i} className="flex items-start gap-2.5">
+                    <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${s.end == null ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
+                      <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm text-foreground">
+                        {s.name}
+                        {s.end == null && <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">ปัจจุบัน</span>}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {s.dept ? `${s.dept} · ` : ""}
+                        {formatDate(s.start)} – {s.end ? formatDate(s.end) : "ปัจจุบัน"}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+
+          <Card className="space-y-4 p-5">
+            <h2 className="font-manrope text-sm font-semibold">ประวัติเบิก-จ่าย / เคลื่อนไหว</h2>
+            <MovementTimeline movements={movementItems} />
+          </Card>
           </div>
 
-          {/* Right column: photo + movement history */}
+          {/* Right column: sidebar — รูป/ผู้ใช้ปัจจุบัน/เอกสาร เป็นการ์ดสั้นๆ ตายตัว เตี้ยกว่าคอลัมน์ซ้ายได้ตามปกติ (เหมือน sidebar ทั่วไป) */}
           <div className="space-y-5 lg:col-span-2">
             <Card className="space-y-3 p-5">
               <h2 className="font-manrope text-sm font-semibold">รูปประจำเครื่อง</h2>
@@ -600,43 +645,6 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               />
             )}
             <AssetDocuments assetId={asset.id} docs={assetDocs} />
-            {/* ผู้เคยใช้งาน — ไทม์ไลน์ว่าเครื่องนี้ผ่านใครมาบ้าง */}
-            <Card className="space-y-3 p-5">
-              <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
-                <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ผู้เคยใช้งาน
-                <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
-                  {usageSegments.length}
-                </span>
-              </h2>
-              {usageSegments.length === 0 ? (
-                <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเบิกจ่ายให้ผู้ใช้</p>
-              ) : (
-                <ol className="space-y-2">
-                  {usageSegments.map((s, i) => (
-                    <li key={i} className="flex items-start gap-2.5">
-                      <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${s.end == null ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
-                        <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-foreground">
-                          {s.name}
-                          {s.end == null && <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">ปัจจุบัน</span>}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {s.dept ? `${s.dept} · ` : ""}
-                          {formatDate(s.start)} – {s.end ? formatDate(s.end) : "ปัจจุบัน"}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </Card>
-
-            <Card className="space-y-4 p-5">
-              <h2 className="font-manrope text-sm font-semibold">ประวัติเบิก-จ่าย / เคลื่อนไหว</h2>
-              <MovementTimeline movements={movementItems} />
-            </Card>
           </div>
         </div>
 
@@ -689,7 +697,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <div className="text-right">
-                        <p className="text-muted-foreground">{t.status === "returned" ? "คืนแล้ว" : t.status === "in_progress" ? "กำลังซ่อม" : t.status === "open" ? "รอส่ง" : t.status}</p>
+                        <p className="text-muted-foreground">{REPAIR_STATUS_LABEL[t.status] ?? t.status}</p>
                         {t.cost != null && <p className="tabular-nums text-foreground">{formatCurrency(Number(t.cost))}</p>}
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -704,6 +712,44 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             )}
           </Card>
         </div>
+
+        {/* สาเหตุที่แท้จริง — เอาไว้ใช้กับเครื่องที่ซ่อมซ้ำๆ (ดูเลข "ซ่อม N ครั้ง" ด้านบนประกอบ) */}
+        <Card className="p-5">
+          <ProblemNotesCard
+            assetId={asset.id}
+            assetIdStr={asset.assetId}
+            notes={asset.problemNotes.map((n) => ({
+              id: n.id, rootCause: n.rootCause, permanentFix: n.permanentFix, resolved: n.resolved,
+              recordedByEmail: n.recordedByEmail, createdAt: n.createdAt.toISOString(),
+            }))}
+          />
+        </Card>
+
+        {/* ประวัติการปลดระวาง — โชว์เฉพาะเครื่องที่เคยปลดระวางมาก่อน (retire) */}
+        {asset.disposals.length > 0 && (
+          <Card className="space-y-3 p-5">
+            <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
+              <Trash2Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ประวัติการปลดระวาง
+            </h2>
+            <ol className="space-y-2">
+              {asset.disposals.map((d) => (
+                <li key={d.id} className="rounded-lg border border-border px-3 py-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className={`rounded px-1.5 py-0.5 text-2xs font-medium ${WIPE_METHOD_BADGE[d.wipeMethod] ?? "bg-muted text-muted-foreground"}`}>
+                      {WIPE_METHOD_LABEL[d.wipeMethod] ?? d.wipeMethod}
+                    </span>
+                    <span className="text-muted-foreground">{formatDateTime(d.createdAt)}</span>
+                  </div>
+                  {d.destination && <p className="mt-0.5 text-foreground">ปลายทาง: {d.destination}</p>}
+                  <p className="mt-0.5 text-muted-foreground">
+                    ผู้ทำ {d.performedByEmail ?? "-"}{d.verifiedByEmail ? ` · ผู้ตรวจสอบ ${d.verifiedByEmail}` : ""}
+                  </p>
+                  {d.notes && <p className="mt-0.5 text-muted-foreground">{d.notes}</p>}
+                </li>
+              ))}
+            </ol>
+          </Card>
+        )}
 
         {/* ประวัติช่างเข้าซ่อม — เครื่องพิมพ์แสดงเด่นด้านบนแล้ว ที่นี่แสดงแบบปกติสำหรับอุปกรณ์อื่น */}
         {!isPrinter && (

@@ -22,14 +22,18 @@ async function recomputeUpsSummary(tx: Tx, assetId: number): Promise<void> {
     include: { batteries: { orderBy: { slot: "asc" }, take: 1 } },
   });
   const latest = replacements[0];
-  await tx.assetUpsDetail.update({
+  const data = {
+    batteryReplacementCount: replacements.length,
+    lastBatteryChangeDate: latest?.replacedDate ?? null,
+    nextBatteryChangeDate: latest?.nextDueDate ?? null,
+    batterySerialNo: latest?.batteries[0]?.serialNo ?? latest?.batterySerialNo ?? null,
+  };
+  // upsert ไม่ใช่ update เฉยๆ — UPS ที่มีอยู่ก่อน chunk ที่เพิ่ม auto-create แถวนี้ให้ (b54150b)
+  // ยังไม่มีแถว AssetUpsDetail เลย บันทึกเปลี่ยนแบตครั้งแรกของเครื่องนั้นจะพัง P2025 ถ้าใช้ update
+  await tx.assetUpsDetail.upsert({
     where: { assetId },
-    data: {
-      batteryReplacementCount: replacements.length,
-      lastBatteryChangeDate: latest?.replacedDate ?? null,
-      nextBatteryChangeDate: latest?.nextDueDate ?? null,
-      batterySerialNo: latest?.batteries[0]?.serialNo ?? latest?.batterySerialNo ?? null,
-    },
+    update: data,
+    create: { assetId, ...data },
   });
 }
 

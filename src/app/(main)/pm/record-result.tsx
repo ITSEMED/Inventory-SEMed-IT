@@ -24,6 +24,7 @@ export function RecordResult({
   const router = useRouter();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
+  const [result, setResult] = useState<"ผ่าน" | "ไม่ผ่าน">("ผ่าน");
   const [checkedMap, setCheckedMap] = useState<Record<number, boolean>>({});
   const [expanded, setExpanded] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -34,6 +35,7 @@ export function RecordResult({
     if (preselected) {
       setSelectedId(preselected.id);
       setNotes(preselected.notes ?? "");
+      setResult("ผ่าน");
       setCheckedMap(Object.fromEntries(preselected.checklistItems.map((c) => [c.id, c.checked])));
       setExpanded(true);
     }
@@ -42,6 +44,7 @@ export function RecordResult({
   useEffect(() => {
     if (selected) {
       setNotes(selected.notes ?? "");
+      setResult("ผ่าน");
       setCheckedMap(Object.fromEntries(selected.checklistItems.map((c) => [c.id, c.checked])));
     }
   }, [selected?.id]);
@@ -71,9 +74,13 @@ export function RecordResult({
   function handleComplete() {
     if (!selected) return;
     startTransition(async () => {
-      const r = await completePmSchedule(selected.id, notes);
+      const r = await completePmSchedule(selected.id, notes, result);
       if (r.success) {
-        toast.success("ปิดงาน PM เรียบร้อย");
+        if (result === "ไม่ผ่าน") {
+          toast.warning(`ปิดงาน PM แล้ว — พบปัญหาที่ ${selected.deviceName} ลองเปิดใบซ่อมให้เครื่องนี้ต่อได้ที่หน้าอุปกรณ์`, { duration: 6000 });
+        } else {
+          toast.success("ปิดงาน PM เรียบร้อย");
+        }
         setSelectedId(null);
         setExpanded(false);
         onDoneSelect?.();
@@ -146,6 +153,14 @@ export function RecordResult({
                     </span>
                   </label>
                 ))}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground">ผลการตรวจ (บันทึกลงประวัติตรวจประจำปี)</label>
+                <Select value={result} onChange={(e) => setResult(e.target.value as "ผ่าน" | "ไม่ผ่าน")}>
+                  <option value="ผ่าน">ผ่าน</option>
+                  <option value="ไม่ผ่าน">ไม่ผ่าน — พบปัญหา</option>
+                </Select>
               </div>
 
               <div>

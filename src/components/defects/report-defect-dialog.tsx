@@ -3,7 +3,7 @@
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, Loader2, Check } from "lucide-react";
+import { AlertTriangle, Loader2, Check, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -12,8 +12,13 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { searchAssetsAny } from "@/lib/actions/lookups";
 import { retireAsset, markLost } from "@/lib/actions/assets";
+import { uploadAssetAttachment } from "@/lib/actions/media";
+import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
+import type { WipeMethod } from "@prisma/client";
 
-type Found = { id: number; assetId: string; label: string; category: string; status: string; user: string | null };
+type Found = { id: number; assetId: string; label: string; category: string; status: string; user: string | null; needsDisposal: boolean };
+
+const WIPE_METHOD_OPTIONS: WipeMethod[] = ["clear", "purge", "destroy"];
 
 export function ReportDefectDialog() {
   const router = useRouter();
@@ -25,6 +30,13 @@ export function ReportDefectDialog() {
   const [picked, setPicked] = useState<Found | null>(null);
   const [kind, setKind] = useState<"retire" | "lost">("retire");
   const [reason, setReason] = useState("");
+  // ── disposal (เฉพาะ retire + เครื่องที่เป็นคอม) ──
+  const [wipeMethod, setWipeMethod] = useState<WipeMethod | "">("");
+  const [destination, setDestination] = useState("");
+  const [verifiedBy, setVerifiedBy] = useState("");
+  const [disposalNotes, setDisposalNotes] = useState("");
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
+  const showDisposalForm = kind === "retire" && !!picked?.needsDisposal;
 
   useEffect(() => {
     if (!open) return;
@@ -37,15 +49,35 @@ export function ReportDefectDialog() {
     return () => { active = false; clearTimeout(t); };
   }, [query, open]);
 
-  function reset() { setQuery(""); setResults([]); setPicked(null); setKind("retire"); setReason(""); }
+  function reset() {
+    setQuery(""); setResults([]); setPicked(null); setKind("retire"); setReason("");
+    setWipeMethod(""); setDestination(""); setVerifiedBy(""); setDisposalNotes(""); setEvidenceFile(null);
+  }
 
   function submit() {
     if (!picked) return;
+    if (showDisposalForm && !wipeMethod) { toast.error("กรุณาเลือกวิธีล้างข้อมูลก่อนปลดระวางเครื่อง"); return; }
     start(async () => {
-      const fn = kind === "lost" ? markLost : retireAsset;
-      const r = await fn({ assetId: picked.id, note: reason || null, revalidatePaths: ["/defects"] });
-      if (r.ok) { toast.success(kind === "lost" ? "บันทึกอุปกรณ์สูญหาย" : "บันทึกอุปกรณ์ชำรุด"); setOpen(false); reset(); router.refresh(); }
-      else toast.error(r.error ?? "ผิดพลาด");
+      if (kind === "lost") {
+        const r = await markLost({ assetId: picked.id, note: reason || null, revalidatePaths: ["/defects"] });
+        if (r.ok) { toast.success("บันทึกอุปกรณ์สูญหาย"); setOpen(false); reset(); router.refresh(); }
+        else toast.error(r.error ?? "ผิดพลาด");
+        return;
+      }
+      const r = await retireAsset({
+        assetId: picked.id, note: reason || null, revalidatePaths: ["/defects"],
+        disposal: showDisposalForm && wipeMethod ? {
+          wipeMethod, destination: destination || null, verifiedByEmail: verifiedBy || null, notes: disposalNotes || null,
+        } : undefined,
+      });
+      if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
+      if (evidenceFile) {
+        const fd = new FormData();
+        fd.append("file", evidenceFile);
+        const up = await uploadAssetAttachment(picked.id, fd, "disposal");
+        if (!up.ok) toast.warning("บันทึกแล้ว แต่แนบหลักฐานไม่สำเร็จ");
+      }
+      toast.success("บันทึกอุปกรณ์ชำรุด"); setOpen(false); reset(); router.refresh();
     });
   }
 
@@ -94,6 +126,42 @@ export function ReportDefectDialog() {
                   <Label>สาเหตุ / รายละเอียด</Label>
                   <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="เช่น จอเสีย เปิดไม่ติด, ตกน้ำ, ใช้งานหนักจนพัง..." />
                 </div>
+
+                {showDisposalForm && (
+                  <div className="grid gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.04] p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                      หลักฐานการล้างข้อมูล (บังคับ — เครื่องนี้เป็นคอมพิวเตอร์)
+                    </p>
+                    <div className="grid gap-1.5">
+                      <Label>วิธีล้างข้อมูล <span className="text-destructive">*</span></Label>
+                      <Select value={wipeMethod} onChange={(e) => setWipeMethod(e.target.value as WipeMethod)}>
+                        <option value="">— เลือกวิธีล้างข้อมูล —</option>
+                        {WIPE_METHOD_OPTIONS.map((m) => <option key={m} value={m}>{WIPE_METHOD_LABEL[m]}</option>)}
+                      </Select>
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label>ปลายทาง (ผู้รับซาก/บริษัทกำจัด/เก็บคลังภายใน)</Label>
+                      <Input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="เช่น บริษัทรับซื้อซาก ABC, เก็บคลัง IT" />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label>ผู้ตรวจสอบ (ถ้ามี)</Label>
+                      <Input value={verifiedBy} onChange={(e) => setVerifiedBy(e.target.value)} placeholder="ชื่อ/อีเมลผู้ยืนยันว่าล้างข้อมูลแล้วจริง" />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label>หมายเหตุการปลดระวาง</Label>
+                      <Textarea value={disposalNotes} onChange={(e) => setDisposalNotes(e.target.value)} />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label>แนบหลักฐาน (ใบรับรองการทำลาย/รูปถ่าย — ถ้ามี)</Label>
+                      <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary/45 hover:text-primary">
+                        <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
+                        {evidenceFile ? evidenceFile.name : "เลือกไฟล์"}
+                        <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)} />
+                      </label>
+                    </div>
+                  </div>
+                )}
+
                 <p className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
                   ระบบจะตั้งสถานะอุปกรณ์เป็น “{kind === "lost" ? "สูญหาย" : "ชำรุด"}” ปลดผู้ใช้งาน และบันทึกลงประวัติ (นำไปออกรายงานได้)
                 </p>
@@ -102,7 +170,7 @@ export function ReportDefectDialog() {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked}>บันทึก</Button>
+            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked || (showDisposalForm && !wipeMethod)}>บันทึก</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

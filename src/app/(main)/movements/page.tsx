@@ -1,13 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { MovementsView, type MovEntry } from "@/components/movements/movements-view";
+import { MOVEMENT_TYPE_LABEL_SHORT } from "@/lib/movement-type";
 
 export const dynamic = "force-dynamic";
 
-const ASSET_LABEL: Record<string, string> = {
-  receive: "รับเข้าคลัง", assign: "เบิก", return: "คืน", transfer: "โอนย้าย", lost: "สูญหาย",
-  repair_out: "ส่งซ่อม", repair_in: "รับกลับจากซ่อม", retire: "จำหน่าย",
-};
+const ASSET_LABEL: Record<string, string> = MOVEMENT_TYPE_LABEL_SHORT;
 const STOCK_LABEL: Record<string, string> = { receive: "รับเข้า", issue: "เบิก", return: "คืน", adjust: "ปรับยอด" };
 
 export default async function MovementsPage() {

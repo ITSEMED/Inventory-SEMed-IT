@@ -7,15 +7,14 @@ import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
-
-const STATUS_TH: Record<string, string> = { open: "รอส่ง", in_progress: "กำลังซ่อม", returned: "คืนแล้ว", cancelled: "ยกเลิก" };
+import { REPAIR_STATUS_LABEL as STATUS_TH } from "@/lib/repair-status";
 
 export default async function RepairsReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange(sp);
 
   const tickets = await prisma.repairTicket.findMany({
-    where: { OR: [{ sentDate: { gte: range.from, lte: range.to } }, { createdAt: { gte: range.from, lte: range.to } }] },
+    where: { deletedAt: null, OR: [{ sentDate: { gte: range.from, lte: range.to } }, { createdAt: { gte: range.from, lte: range.to } }] },
     include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
     orderBy: [{ sentDate: "desc" }, { createdAt: "desc" }],
   });

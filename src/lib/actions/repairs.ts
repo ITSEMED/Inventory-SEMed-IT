@@ -351,7 +351,9 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
       await tx.assetMovement.deleteMany({ where: { documentNo: ticket.ticketNo } });
       if (machineWentToo) {
         const asset = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true } });
-        if (asset?.status === "repair") await tx.asset.update({ where: { id: ticket.assetId }, data: { status: "spare" } });
+        // กลับเป็น spare = คืนเข้าคลัง → ต้องล้างผู้ถือครองด้วย (Rule 2) เหมือน closeRepair/cancelRepair
+        // ไม่งั้นเครื่องจะค้างสถานะ "สำรองแต่มีเจ้าของ" ซึ่งผิดกฎเดียวกันที่ 2 ฟังก์ชันนั้นระวังอยู่แล้ว
+        if (asset?.status === "repair") await tx.asset.update({ where: { id: ticket.assetId }, data: { status: "spare", assignedTo: null, assignedDate: null } });
       }
       // ถ้าใบซ่อมนี้แปลงมาจากคำร้อง (RQ) → รีเซ็ตคำร้องต้นทางกลับ "กำลังตรวจสอบ" ก่อนลบใบซ่อม
       // เคลียร์ FK เองอย่างชัดเจน แทนที่จะพึ่ง onDelete: SetNull เฉย ๆ ไม่งั้นคำร้องจะค้างสถานะ
@@ -388,7 +390,8 @@ export async function deleteAssetRepairHistory(assetId: number): Promise<ActionR
       // อ่านก่อนลบ movement ด้านล่างไว้เผื่ออนาคต แม้ค่านี้ไม่ได้อิง movement ก็ตาม
       const asset = await tx.asset.findUnique({ where: { id: assetId }, select: { status: true } });
       await tx.assetMovement.deleteMany({ where: { documentNo: { in: nos } } });
-      if (asset?.status === "repair") await tx.asset.update({ where: { id: assetId }, data: { status: "spare" } });
+      // Rule 2: กลับเป็น spare ต้องไม่มีเจ้าของค้าง — เหมือน closeRepair/cancelRepair/deleteRepairTicket
+      if (asset?.status === "repair") await tx.asset.update({ where: { id: assetId }, data: { status: "spare", assignedTo: null, assignedDate: null } });
       await tx.repairTicket.deleteMany({ where: { assetId } });
     });
     await purgeStorage(paths);

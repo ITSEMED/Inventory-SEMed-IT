@@ -22,10 +22,17 @@ interface Body {
   website?: string; // honeypot
 }
 
+/** ดู clientIp() ใน api/report-issue/upload/route.ts — x-real-ip ก่อน แล้วค่อย fallback ไปตัวขวาสุด
+ *  ของ x-forwarded-for (ไม่ใช่ซ้ายสุดซึ่งผู้เรียกปลอมเองได้ ใช้หลบ rate-limit ได้) */
 function getClientIp(request: NextRequest): string {
+  const real = request.headers.get("x-real-ip");
+  if (real) return real.trim();
   const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return request.headers.get("x-real-ip") ?? "unknown";
+  if (forwarded) {
+    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+  return "unknown";
 }
 
 /** prefix ของวันนี้: PR-YYYYMMDD- */

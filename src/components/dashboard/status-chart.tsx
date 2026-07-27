@@ -1,8 +1,10 @@
 "use client";
 
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
 
-// คงสีสถานะเชิงความหมาย — spare ปรับเป็นน้ำเงิน Nebula ให้เข้าโทน
+// คงสีสถานะเชิงความหมาย — spare ปรับเป็นน้ำเงิน Nebula ให้เข้าโทน (เจตนาต่างจาก ASSET_STATUS_COLOR
+// ที่ใช้กับกราฟ/แผนที่อื่น — เป็นการออกแบบเฉพาะจุดนี้ ไม่ใช่ความไม่สอดคล้องที่ต้องแก้)
 const colorMap: Record<string, string> = {
   active:  "#22c55e",
   spare:   "#3c78ff",
@@ -10,9 +12,7 @@ const colorMap: Record<string, string> = {
   retired: "#71717a",
   lost:    "#ef4444",
 };
-const labelMap: Record<string, string> = {
-  active: "ใช้งานอยู่", spare: "สำรอง", repair: "ส่งซ่อม", retired: "ยกเลิก", lost: "สูญหาย",
-};
+const labelMap: Record<string, string> = ASSET_STATUS_LABEL;
 
 interface Props {
   statusMap: Record<string, number>;

@@ -4,9 +4,10 @@ import { useRef, useState } from "react";
 import { GoogleMap, Marker, InfoWindow, useJsApiLoader } from "@react-google-maps/api";
 import { MapPin, Building2 } from "lucide-react";
 import type { SiteMapData } from "./page";
+import { ASSET_STATUS_LABEL, ASSET_STATUS_COLOR } from "@/lib/asset-status";
 
-const STATUS_TH: Record<string, string> = { active: "ใช้งาน", spare: "สำรอง", repair: "ซ่อม", retired: "ยกเลิก", lost: "สูญหาย" };
-const STATUS_COLOR: Record<string, string> = { active: "#10b981", spare: "#0ea5e9", repair: "#f59e0b", retired: "#6b7280", lost: "#ef4444" };
+const STATUS_TH: Record<string, string> = ASSET_STATUS_LABEL;
+const STATUS_COLOR: Record<string, string> = ASSET_STATUS_COLOR;
 const DEFAULT_CENTER = { lat: 13.7563, lng: 100.5018 }; // กรุงเทพฯ
 
 export default function MapInner({ sites }: { sites: SiteMapData[] }) {

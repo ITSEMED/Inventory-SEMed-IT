@@ -2,14 +2,11 @@
 
 import { Badge } from "@/components/ui/badge";
 import type { StatusFilter } from "@/components/ui/data-table";
+import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
 
-export const statusConfig: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
-  active:  { label: "ใช้งาน",  variant: "active" },
-  spare:   { label: "สำรอง",   variant: "spare" },
-  repair:  { label: "ส่งซ่อม", variant: "repair" },
-  retired: { label: "ยกเลิก",  variant: "retired" },
-  lost:    { label: "สูญหาย",  variant: "lost" },
-};
+export const statusConfig: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = Object.fromEntries(
+  (Object.keys(ASSET_STATUS_LABEL) as (keyof typeof ASSET_STATUS_LABEL)[]).map((k) => [k, { label: ASSET_STATUS_LABEL[k], variant: ASSET_STATUS_BADGE_VARIANT[k] }])
+);
 
 export function StatusBadge({ status }: { status: string }) {
   const c = statusConfig[status] ?? statusConfig.spare;

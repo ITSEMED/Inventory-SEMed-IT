@@ -345,32 +345,48 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
     if (input.mode === "direct_asset") {
       const a = input.asset;
       if (!a?.assetId?.trim() || !a.categoryCode) return { success: false, error: "ต้องระบุหมวดและเลขครุภัณฑ์" };
-      const r = await createAsset({
-        assetId: a.assetId.trim(),
-        categoryCode: a.categoryCode,
-        data: {
-          deviceName: a.deviceName ?? null, brand: a.brand ?? null, series: a.series ?? null,
-          serialNo: a.serialNo ?? null, departmentId: input.departmentId ?? req.departmentId ?? null,
-          dateAdded: new Date().toISOString().slice(0, 10),
-          warrantyEnd: a.warrantyEnd ?? null, purchasePrice: a.purchasePrice ?? null,
-          vendorName: a.vendorName ?? null,
-          status: input.employeeId ? "active" : "spare",
-          // ผูก paper trail ไว้บนตัว asset: อ้างคำขอ + PO (คำขอเก็บผู้ขอ/ผู้อนุมัติ/เหตุผลครบ)
-          remark: `จัดซื้อตามคำขอ ${req.requestNo}${req.poNumber ? ` · PO ${req.poNumber}` : ""}`,
-        },
-        revalidatePaths: ["/procurement"],
-      });
-      if (!r.ok || !r.id || !r.assetId) return { success: false, error: r.error ?? "สร้างอุปกรณ์ไม่สำเร็จ" };
-      createdAssetIdStr = r.assetId;
-      createdAssetNumericId = r.id;
-      // มีผู้รับ → ผูกอุปกรณ์กับพนักงานทันที (บันทึก movement ให้ครบ)
-      if (input.employeeId) {
-        const ir = await issueAsset({
-          assetId: r.id, toEmployeeId: input.employeeId,
-          toDepartmentId: input.departmentId ?? req.departmentId ?? null,
-          documentNo: req.poNumber, note: `เบิกตามคำขอ ${req.requestNo}`,
+      // createAsset() และ issueAsset() ด้านล่างเป็น server action คนละตัว ไม่ได้อยู่ใน $transaction เดียวกัน
+      // (จะทำให้เป็น transaction เดียวได้ต้องรื้อ signature ของทั้งคู่ให้รับ tx ภายนอก — ผลกระทบกว้างเกินไปสำหรับจุดนี้)
+      // จึงกันเคส "สร้างเครื่องสำเร็จแต่ผูกผู้ใช้พัง" ด้วยการเช็ค item.createdAssetId ก่อนเสมอ:
+      // ถ้ามีอยู่แล้ว (รีทรายหลังพังครั้งก่อน) ใช้เครื่องเดิมต่อ ไม่สร้างซ้ำ (กันชน unique assetId)
+      if (item.createdAssetId) {
+        const existing = await prisma.asset.findUnique({ where: { id: item.createdAssetId }, select: { id: true, assetId: true } });
+        if (existing) { createdAssetIdStr = existing.assetId; createdAssetNumericId = existing.id; }
+      }
+      if (createdAssetNumericId == null) {
+        const r = await createAsset({
+          assetId: a.assetId.trim(),
+          categoryCode: a.categoryCode,
+          data: {
+            deviceName: a.deviceName ?? null, brand: a.brand ?? null, series: a.series ?? null,
+            serialNo: a.serialNo ?? null, departmentId: input.departmentId ?? req.departmentId ?? null,
+            dateAdded: new Date().toISOString().slice(0, 10),
+            warrantyEnd: a.warrantyEnd ?? null, purchasePrice: a.purchasePrice ?? null,
+            vendorName: a.vendorName ?? null,
+            status: input.employeeId ? "active" : "spare",
+            // ผูก paper trail ไว้บนตัว asset: อ้างคำขอ + PO (คำขอเก็บผู้ขอ/ผู้อนุมัติ/เหตุผลครบ)
+            remark: `จัดซื้อตามคำขอ ${req.requestNo}${req.poNumber ? ` · PO ${req.poNumber}` : ""}`,
+          },
+          revalidatePaths: ["/procurement"],
         });
-        if (!ir.ok) return { success: false, error: ir.error ?? "ผูกผู้ใช้งานไม่สำเร็จ" };
+        if (!r.ok || !r.id || !r.assetId) return { success: false, error: r.error ?? "สร้างอุปกรณ์ไม่สำเร็จ" };
+        createdAssetIdStr = r.assetId;
+        createdAssetNumericId = r.id;
+        // เช็คพอยต์ทันทีที่สร้างเครื่องสำเร็จ — ถ้าขั้นตอนถัดไป (ผูกผู้ใช้) พัง แล้วกดจ่ายซ้ำ
+        // รอบถัดไปจะเจอ item.createdAssetId ตรงนี้แล้วข้ามการสร้างเครื่องซ้ำไปเลย
+        await prisma.procurementRequestItem.update({ where: { id: itemId }, data: { createdAssetId: createdAssetNumericId } });
+      }
+      // มีผู้รับ → ผูกอุปกรณ์กับพนักงานทันที (บันทึก movement ให้ครบ) — ข้ามถ้าผูกไปแล้วจากรอบก่อน (status เป็น active แล้ว)
+      if (input.employeeId) {
+        const current = await prisma.asset.findUnique({ where: { id: createdAssetNumericId }, select: { assignedTo: true } });
+        if (!current?.assignedTo) {
+          const ir = await issueAsset({
+            assetId: createdAssetNumericId, toEmployeeId: input.employeeId,
+            toDepartmentId: input.departmentId ?? req.departmentId ?? null,
+            documentNo: req.poNumber, note: `เบิกตามคำขอ ${req.requestNo}`,
+          });
+          if (!ir.ok) return { success: false, error: ir.error ?? "ผูกผู้ใช้งานไม่สำเร็จ" };
+        }
       }
     } else {
       const stockItemId = input.stockItemId ?? item.stockItemId ?? item.createdStockItemId ?? null;

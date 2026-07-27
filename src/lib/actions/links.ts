@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap } from "./_session";
+import { requireCap, requireAuth } from "./_session";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -60,6 +60,7 @@ export async function unlinkDevice(input: {
 export async function searchLinkableDevices(query: string): Promise<
   { id: number; assetId: string; categoryCode: string; label: string }[]
 > {
+  await requireAuth();
   const rows = await prisma.asset.findMany({
     where: {
       parentAssetId: null,

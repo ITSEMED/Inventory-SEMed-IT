@@ -7,8 +7,7 @@ import { TopBar } from "@/components/layout/topbar";
 import { DeviceReportPicker } from "@/components/repairs/device-report-picker";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
-
-const STATUS_TH: Record<string, string> = { open: "รอส่ง", in_progress: "กำลังซ่อม", returned: "รับคืนแล้ว", cancelled: "ยกเลิก" };
+import { REPAIR_STATUS_LABEL as STATUS_TH } from "@/lib/repair-status";
 
 export default async function DeviceRepairReportPage({ searchParams }: { searchParams: Promise<{ assetId?: string }> }) {
   const sp = await searchParams;

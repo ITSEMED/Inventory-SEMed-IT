@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function RepairHistoryPage() {
   const [tickets, visits] = await Promise.all([
     prisma.repairTicket.findMany({
-      where: { status: { not: "cancelled" } },
+      where: { status: { not: "cancelled" }, deletedAt: null },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true, assignedEmployee: { select: { fullName: true } } } } },
       orderBy: { createdAt: "desc" },
       take: 500,

@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Prisma, type OsLicenseType } from "@prisma/client";
+import { Prisma, type OsLicenseType, type WipeMethod } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getOperator, requireCap } from "./_session";
+import { getOperator, requireCap, requireAuth } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId } from "@/lib/asset-id";
@@ -215,8 +215,55 @@ export async function returnFromRepair(input: {
 }
 export async function retireAsset(input: {
   assetId: number; note?: string | null; documentNo?: string | null; revalidatePaths?: string[];
+  /** บังคับกรอกก่อน retire ถ้าเครื่องนี้เป็นคอม (มี computerSpecs — อาจมีข้อมูลอ่อนไหวติดเครื่อง) */
+  disposal?: { wipeMethod: WipeMethod; destination?: string | null; verifiedByEmail?: string | null; notes?: string | null };
 }): Promise<ActionResult> {
-  return simpleStatusMove(input, "retire", "retired");
+  try {
+    const { email } = await requireCap("asset:write");
+    await prisma.$transaction(async (tx) => {
+      const asset = await tx.asset.findUniqueOrThrow({
+        where: { id: input.assetId },
+        include: { computerSpecs: { select: { assetId: true } } },
+      });
+      const needsDisposal = asset.computerSpecs != null;
+      if (needsDisposal && !input.disposal) {
+        throw new Error("อุปกรณ์นี้เป็นคอมพิวเตอร์ — กรุณากรอกแบบฟอร์มการปลดระวาง (วิธีล้างข้อมูล) ก่อนปลดระวางเครื่อง");
+      }
+      await tx.assetMovement.create({
+        data: {
+          assetId: asset.id,
+          movementType: "retire",
+          fromEmployeeId: asset.assignedTo,
+          fromDepartmentId: asset.departmentId,
+          fromLocation: asset.location,
+          movementDate: new Date(),
+          performedByEmail: email,
+          documentNo: input.documentNo ?? null,
+          notes: input.note ?? null,
+        },
+      });
+      if (input.disposal) {
+        await tx.assetDisposal.create({
+          data: {
+            assetId: asset.id,
+            wipeMethod: input.disposal.wipeMethod,
+            destination: input.disposal.destination?.trim() || null,
+            performedByEmail: email,
+            verifiedByEmail: input.disposal.verifiedByEmail?.trim() || null,
+            notes: input.disposal.notes?.trim() || null,
+          },
+        });
+      }
+      await tx.asset.update({
+        where: { id: asset.id },
+        data: { status: "retired", assignedTo: null, assignedDate: null },
+      });
+    });
+    revalidate(input.revalidatePaths ?? []);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
 }
 export async function markLost(input: {
   assetId: number; note?: string | null; documentNo?: string | null; revalidatePaths?: string[];
@@ -331,6 +378,7 @@ export async function createAsset(input: {
 /** เลข asset_id ถัดไปของหมวด (prefix = code ตัด 0 นำหน้า + maxSeq+1) — ไว้ pre-fill ในฟอร์มเพิ่ม */
 export async function nextAssetId(categoryCode: string): Promise<string> {
   try {
+    await requireAuth();
     const category = await prisma.assetCategory.findUnique({ where: { code: categoryCode }, select: { id: true, code: true } });
     if (!category) return "";
     const prefix = String(parseInt(category.code, 10));
@@ -704,6 +752,7 @@ export async function updateNetworkDetail(input: {
 export async function getAssetFieldOptions(categoryCode: string): Promise<{
   types: string[]; brands: string[]; series: string[]; vendors: string[];
 }> {
+  await requireAuth();
   const where = { category: { code: categoryCode } };
   const [types, brands, series, vendors] = await Promise.all([
     prisma.asset.findMany({ where: { ...where, itemType: { not: null } }, distinct: ["itemType"], select: { itemType: true }, orderBy: { itemType: "asc" } }),

@@ -6,7 +6,14 @@ import { requireCap } from "./_session";
 
 type ActionResult = { ok: boolean; error?: string };
 
-/** อ่านค่าตั้งค่าตาม key ที่ขอ → คืน Record (key→value|null) */
+/**
+ * อ่านค่าตั้งค่าตาม key ที่ขอ → คืน Record (key→value|null)
+ * ไม่คุมสิทธิ์ตรงนี้โดยตั้งใจ — ฟังก์ชันนี้ไม่เคยถูก import จากไฟล์ "use client" เลย (ตรวจแล้ว)
+ * จึงไม่ถูก bundle เป็น server-action endpoint ที่เรียกจากเบราว์เซอร์ได้ตรงๆ ผู้เรียกทั้งหมดคือ:
+ * (1) หน้าสาธารณะที่ hardcode เฉพาะ key ข้อความ (track/report-issue) (2) หน้า/lib ภายในที่มี auth
+ * ของตัวเองอยู่แล้วที่ชั้น page (3) cron (/api/cron/notify) ที่ไม่มี session ผู้ใช้เลย — ถ้าใส่ requireAuth
+ * ตรงนี้จะทำให้ cron แจ้งเตือนรายวันพังทันที ต้องแก้ที่ผู้เรียกแต่ละจุดแทนถ้าจะคุมสิทธิ์เพิ่ม
+ */
 export async function getAppSettings(keys: string[]): Promise<Record<string, string | null>> {
   const rows = await prisma.appSetting.findMany({ where: { key: { in: keys } } });
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));

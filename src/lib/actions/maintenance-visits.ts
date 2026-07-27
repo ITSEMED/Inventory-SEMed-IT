@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
@@ -33,29 +34,41 @@ export async function createMaintenanceVisit(input: {
     if (Number.isNaN(date.getTime())) return { success: false, error: "วันที่ไม่ถูกต้อง" };
 
     // running number per พ.ศ. year — recompute from the latest visitNo of that year
+    // visitNo เป็น @unique ชนกันได้ถ้าสองคนกดพร้อมกัน — retry เหมือน nextTicketNo ใน repairs.ts
     const buddhistYear = date.getFullYear() + 543;
-    const latest = await prisma.maintenanceVisit.findFirst({
-      where: { visitNo: { startsWith: `MV-${buddhistYear}-` } },
-      orderBy: { visitNo: "desc" },
-      select: { visitNo: true },
-    });
-    const lastRunning = latest ? parseVisitRunning(latest.visitNo, buddhistYear) : 0;
-    const visitNo = nextVisitNo(date.getFullYear(), lastRunning);
+    let createdId: number | undefined;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const latest = await prisma.maintenanceVisit.findFirst({
+          where: { visitNo: { startsWith: `MV-${buddhistYear}-` } },
+          orderBy: { visitNo: "desc" },
+          select: { visitNo: true },
+        });
+        const lastRunning = latest ? parseVisitRunning(latest.visitNo, buddhistYear) : 0;
+        const visitNo = nextVisitNo(date.getFullYear(), lastRunning);
 
-    const created = await prisma.maintenanceVisit.create({
-      data: {
-        visitNo,
-        assetId: input.assetId,
-        visitDate: date,
-        kind: input.kind,
-        vendorId: input.vendorId ?? null,
-        vendorName: input.vendorName?.trim() || null,
-        createdByEmail: op.email ?? null,
-      },
-      select: { id: true },
-    });
+        const created = await prisma.maintenanceVisit.create({
+          data: {
+            visitNo,
+            assetId: input.assetId,
+            visitDate: date,
+            kind: input.kind,
+            vendorId: input.vendorId ?? null,
+            vendorName: input.vendorName?.trim() || null,
+            createdByEmail: op.email ?? null,
+          },
+          select: { id: true },
+        });
+        createdId = created.id;
+        break; // สำเร็จ
+      } catch (e) {
+        const dup = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+        if (dup && attempt < 4) continue; // เลขชน → ลองใหม่ (สูงสุด 5 ครั้ง)
+        throw e;
+      }
+    }
     revalidateAll(input.assetId);
-    return { success: true, id: created.id };
+    return { success: true, id: createdId };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }

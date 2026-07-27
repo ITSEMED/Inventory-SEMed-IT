@@ -8,10 +8,21 @@ export const runtime = "nodejs";
 const MB = 1024 * 1024;
 const MAX_INPUT = 6 * MB; // รับไม่เกิน 6MB (จะถูกบีบให้เล็กลงมาก)
 
+/**
+ * IP ผู้เรียกจริง — ต้องอ่านให้ผู้เรียกปลอมไม่ได้ ไม่งั้น rate-limit ด้านล่างหมุน header ผ่านง่ายๆ
+ * x-real-ip ที่ Vercel edge ตั้งให้เชื่อถือได้สุด (ผู้เรียกเขียนทับไม่ได้)
+ * ถ้าไม่มี ค่อย fallback ไป x-forwarded-for แต่ต้องอ่าน "ตัวขวาสุด" (ค่าที่ edge เติมท้ายสุด)
+ * ไม่ใช่ตัวซ้ายสุด — ตัวซ้ายสุดคือค่าที่ client ใส่มาเองปลอมได้
+ */
 function clientIp(req: NextRequest): string {
+  const real = req.headers.get("x-real-ip");
+  if (real) return real.trim();
   const f = req.headers.get("x-forwarded-for");
-  if (f) return f.split(",")[0].trim();
-  return req.headers.get("x-real-ip") ?? "unknown";
+  if (f) {
+    const parts = f.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+  return "unknown";
 }
 
 /** ตรวจ magic bytes ว่าเป็นรูปจริง (กัน client ปลอมชนิดไฟล์) */
@@ -54,7 +65,10 @@ export async function POST(request: NextRequest) {
     const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, out, { contentType: "image/webp", upsert: false });
     if (error) return NextResponse.json({ error: "อัปโหลดไม่สำเร็จ" }, { status: 500 });
 
-    await prisma.auditLog.create({ data: { entity: "ticket_upload", entityRef: ip.slice(0, 60), action: "create", summary: "อัปโหลดรูปแนบ ticket" } }).catch(() => {});
+    // ตัวนับ rate-limit อิงแถวนี้ — ถ้าเขียนไม่สำเร็จแล้วเงียบ cap ด้านบนจะไม่ทำงานอีกเลย (นับเป็น 0 ตลอด)
+    // จึงต้อง log ไว้อย่างน้อยให้เห็นใน server log แม้จะไม่บล็อกการตอบกลับผู้ใช้
+    await prisma.auditLog.create({ data: { entity: "ticket_upload", entityRef: ip.slice(0, 60), action: "create", summary: "อัปโหลดรูปแนบ ticket" } })
+      .catch((e) => console.error("ticket_upload audit log failed (rate-limit counter degraded):", (e as Error).message));
     return NextResponse.json({ path, sizeKB: Math.round(out.length / 1024) });
   } catch {
     return NextResponse.json({ error: "เกิดข้อผิดพลาด" }, { status: 500 });

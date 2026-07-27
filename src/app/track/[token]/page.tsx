@@ -29,9 +29,26 @@ export default async function TrackPage({
   // ลิงก์เก่าที่เป็นเลขคำร้อง (RQ-20260721-0042) จะ normalize ไม่ได้ครบ 8 ตัว
   // หรือได้ค่าที่ไม่ตรงกับ token ใด → ตกไปที่หน้า "ไม่พบคำร้อง" เอง
   // ช่องโหว่ไล่เดาเลขจึงปิดโดยไม่ต้องเขียน logic ปฏิเสธแยก
+  // หน้านี้เป็นสาธารณะ (ใครถือรหัสติดตามก็เปิดได้) และ StatusTracker เป็น client component
+  // → ทุกฟิลด์ที่ส่งเป็น prop จะถูก serialize ลง RSC payload ให้เปิด view-source อ่านได้หมด
+  // จึงต้อง select เฉพาะที่หน้าจอใช้จริงเท่านั้น ห้าม include ทั้ง entity
+  // (ที่ต้องกันไว้: ipAddress ผู้แจ้ง, assignedToEmail, resolutionNote, extraData, attachments
+  //  และใบซ่อมทั้งใบ — ค่าซ่อม/ชื่อร้าน/ชื่อช่าง/เลขเคลม ล้วนเป็นข้อมูลภายใน)
   const [request, texts] = await Promise.all([
     normalized.length === TRACK_TOKEN_LENGTH
-      ? prisma.repairRequest.findUnique({ where: { trackToken: normalized }, include: { department: true, convertedTicket: true } })
+      ? prisma.repairRequest.findUnique({
+          where: { trackToken: normalized },
+          select: {
+            requestNo: true, trackToken: true, status: true,
+            createdAt: true, updatedAt: true,
+            description: true, location: true, problemTypes: true,
+            reporterName: true, reporterSurname: true, reporterPhone: true,
+            rating: true, ratingComment: true,
+            assignedToEmail: true, // ใช้หาชื่อผู้ดูแลด้านล่างเท่านั้น ไม่ส่งต่อให้ client
+            department: { select: { name: true } },
+            convertedTicket: { select: { status: true, sentDate: true, returnedDate: true, createdAt: true } },
+          },
+        })
       : Promise.resolve(null),
     getAppSettings(["track_title", "track_subtitle", "track_footer"]),
   ]);
@@ -42,6 +59,9 @@ export default async function TrackPage({
     ? await prisma.appUser.findUnique({ where: { email: request.assignedToEmail }, select: { fullName: true, firstName: true, lastName: true } })
     : null;
   const assignedToName = assignee ? ([assignee.firstName, assignee.lastName].filter(Boolean).join(" ").trim() || assignee.fullName || request!.assignedToEmail) : null;
+
+  // ตัด assignedToEmail ออกก่อนส่งให้ client component — ใช้หาชื่อผู้ดูแลข้างบนเสร็จแล้วเท่านั้น
+  const requestView = request ? (({ assignedToEmail: _assignedToEmail, ...rest }) => rest)(request) : null;
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10">
@@ -75,8 +95,8 @@ export default async function TrackPage({
           <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
           <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
 
-          {request ? (
-            <StatusTracker request={request} assignedToName={assignedToName} />
+          {requestView ? (
+            <StatusTracker request={requestView} assignedToName={assignedToName} />
           ) : (
             <div className="flex flex-col items-center gap-4 py-10 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-destructive/25 bg-destructive/10">

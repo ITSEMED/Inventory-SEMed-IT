@@ -14,7 +14,7 @@ import {
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
-  Coins,
+  Coins, Store,
 } from "lucide-react";
 
 const navGroups = [
@@ -105,6 +105,7 @@ const navGroups = [
       { href: "/reports",             label: "รายงานผู้บริหาร",   icon: BarChart3 },
       { href: "/reports/acquisitions", label: "ครุภัณฑ์รับเข้า",   icon: PackagePlus },
       { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
+      { href: "/reports/vendors",     label: "คะแนนร้านซ่อม (Vendor Scorecard)", icon: Store },
       { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },
       { href: "/reports/lifecycle",   label: "ค่าเสื่อม & เปลี่ยนเครื่อง", icon: Coins },
       { href: "/reports/compliance", label: "ตรวจสอบ & ISO", icon: ShieldCheck },

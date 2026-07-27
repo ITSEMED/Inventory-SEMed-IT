@@ -123,28 +123,42 @@ export async function createExpense(input: ExpenseInput): Promise<ActionResult &
     await requireCap("budget:write");
     if (!input.title?.trim()) return { ok: false, error: "กรุณาระบุรายการ" };
     if (!input.date) return { ok: false, error: "กรุณาระบุวันที่" };
-    const docNo = input.docNo?.trim() || (await nextExpenseNo(input.docType));
-    const row = await prisma.expense.create({
-      data: {
-        docNo,
-        docType: input.docType,
-        date: parseDateInput(input.date)!,
-        title: input.title.trim(),
-        vendorId: input.vendorId ?? null,
-        vendorName: input.vendorName?.trim() || null,
-        categoryId: input.categoryId,
-        baseAmount: input.baseAmount,
-        vatAmount: input.vatAmount ?? 0,
-        whtAmount: input.whtAmount ?? 0,
-        paymentChannel: input.paymentChannel,
-        status: input.status,
-        fiscalYearBE: input.fiscalYearBE,
-        assetId: input.assetId ?? null,
-        note: input.note?.trim() || null,
-      },
-    });
+    const userProvidedDocNo = !!input.docNo?.trim();
+
+    let row: { id: number } | undefined;
+    // เลขอัตโนมัติชนกันได้ถ้าสองคนกดพร้อมกัน (@unique) — retry เหมือน nextTicketNo ใน repairs.ts
+    // แต่ถ้าผู้ใช้พิมพ์เลขเองแล้วชน ไม่ต้อง retry (เลขซ้ำที่ผู้ใช้ตั้งใจพิมพ์เอง ต้องแจ้งตรงๆ ไม่ใช่สุ่มเลขใหม่ให้)
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const docNo = input.docNo?.trim() || (await nextExpenseNo(input.docType));
+        row = await prisma.expense.create({
+          data: {
+            docNo,
+            docType: input.docType,
+            date: parseDateInput(input.date)!,
+            title: input.title.trim(),
+            vendorId: input.vendorId ?? null,
+            vendorName: input.vendorName?.trim() || null,
+            categoryId: input.categoryId,
+            baseAmount: input.baseAmount,
+            vatAmount: input.vatAmount ?? 0,
+            whtAmount: input.whtAmount ?? 0,
+            paymentChannel: input.paymentChannel,
+            status: input.status,
+            fiscalYearBE: input.fiscalYearBE,
+            assetId: input.assetId ?? null,
+            note: input.note?.trim() || null,
+          },
+        });
+        break; // สำเร็จ
+      } catch (e) {
+        const dup = (e as { code?: string }).code === "P2002";
+        if (dup && !userProvidedDocNo && attempt < 4) continue; // เลขอัตโนมัติชน → ลองใหม่ (สูงสุด 5 ครั้ง)
+        throw e;
+      }
+    }
     revalidatePath("/budget", "layout");
-    return { ok: true, id: row.id };
+    return { ok: true, id: row!.id };
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") return { ok: false, error: "เลขที่เอกสารนี้ถูกใช้แล้ว" };
     return { ok: false, error: (e as Error).message };

@@ -39,8 +39,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     prisma.assetCategory.findMany({ select: { id: true, nameTh: true, code: true } }),
     prisma.assetMovement.groupBy({ by: ["assetId"], where: { movementType: "assign" }, _count: true }),
     prisma.stockTransaction.groupBy({ by: ["stockItemId"], where: { txnType: "issue" }, _sum: { quantity: true } }),
-    prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, createdAt: { gte: range.from, lte: range.to } }, _sum: { cost: true } }),
-    prisma.repairTicket.count({ where: { status: { not: "cancelled" }, createdAt: { gte: range.from, lte: range.to } } }),
+    prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } }, _sum: { cost: true } }),
+    prisma.repairTicket.count({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } } }),
   ]);
 
   const catName = new Map(categories.map((c) => [c.id, c.nameTh]));
@@ -91,7 +91,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   // ── สรุปเงิน: แยก "จ่ายออกจริง" กับ "โยกย้ายภายใน" (คำถามที่ 12) — ตัวเลขนี้เป็น all-time เจตนา
   // เพราะเป็นภาพรวมสุขภาพการเงินสะสม ไม่ใช่ตัวเลขตามช่วงเวลาแบบการ์ดด้านบน อย่าเอาไปรวมกับ repairCost (range-scoped) ตรงๆ
   const [repairAllTime, visitAllTime, stockReceives, stockIssuesAll] = await Promise.all([
-    prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" } }, _sum: { cost: true } }),
+    prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, deletedAt: null }, _sum: { cost: true } }),
     prisma.maintenanceVisit.aggregate({ where: { deletedAt: null, status: { not: "cancelled" } }, _sum: { totalCost: true } }),
     prisma.stockTransaction.findMany({
       where: { txnType: "receive" },

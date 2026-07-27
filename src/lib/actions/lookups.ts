@@ -33,7 +33,7 @@ export async function searchEmployees(query: string): Promise<
 
 /** ค้นหาอุปกรณ์ทุกหมวดที่ยังใช้งานอยู่ (สำหรับแจ้งชำรุด/รับคืนของเก่า) */
 export async function searchAssetsAny(query: string): Promise<
-  { id: number; assetId: string; label: string; category: string; status: string; user: string | null }[]
+  { id: number; assetId: string; label: string; category: string; status: string; user: string | null; needsDisposal: boolean }[]
 > {
   await requireAuth();
   const rows = await prisma.asset.findMany({
@@ -49,7 +49,12 @@ export async function searchAssetsAny(query: string): Promise<
           ]
         : undefined,
     },
-    include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } },
+    include: {
+      category: { select: { nameTh: true } },
+      assignedEmployee: { select: { fullName: true } },
+      // มี computerSpecs = เป็นคอม อาจมีข้อมูลอ่อนไหว (Windows key/AnyDesk/OM) → ต้องกรอกฟอร์ม disposal ก่อน retire
+      computerSpecs: { select: { assetId: true } },
+    },
     orderBy: { assetId: "asc" },
     take: 25,
   });
@@ -60,6 +65,7 @@ export async function searchAssetsAny(query: string): Promise<
     category: r.category.nameTh,
     status: r.status,
     user: r.assignedEmployee?.fullName ?? null,
+    needsDisposal: r.computerSpecs != null,
   }));
 }
 

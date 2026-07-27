@@ -15,6 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmployeeCombobox, type Emp } from "./employee-combobox";
 import { issueAsset, returnAsset, returnFromRepair, markAssetLost } from "@/lib/actions/assets";
 import { openRepair } from "@/lib/actions/repairs";
+import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
+import type { RepairType } from "@prisma/client";
 
 type Dept = { id: number; name: string };
 
@@ -45,7 +47,7 @@ export function AssetActions({
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   // repair form state
-  const [repairType, setRepairType] = useState<"repair" | "claim">("repair");
+  const [repairType, setRepairType] = useState<RepairType>("repair");
   const [vendorName, setVendorName] = useState("");
   const [cost, setCost] = useState("");
 
@@ -225,22 +227,27 @@ export function AssetActions({
           <div className="grid gap-3">
             <div className="grid grid-cols-2 gap-3">
               <Field label="ประเภท">
-                <Select value={repairType} onChange={(e) => setRepairType(e.target.value as "repair" | "claim")}>
-                  <option value="repair">ซ่อม</option>
-                  <option value="claim">เคลมประกัน</option>
+                <Select value={repairType} onChange={(e) => setRepairType(e.target.value as RepairType)}>
+                  <option value="internal">{REPAIR_TYPE_LABEL.internal}</option>
+                  <option value="repair">{REPAIR_TYPE_LABEL.repair}</option>
+                  <option value="claim">{REPAIR_TYPE_LABEL.claim}</option>
                 </Select>
               </Field>
-              <Field label="ร้าน / ศูนย์ซ่อม">
-                <Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} />
-              </Field>
+              {repairType !== "internal" && (
+                <Field label="ร้าน / ศูนย์ซ่อม">
+                  <Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} />
+                </Field>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="ค่าซ่อม (ประมาณ)">
+              <Field label="ค่าซ่อม / ค่าอะไหล่ (ประมาณ)">
                 <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
               </Field>
-              <Field label="คาดว่าจะได้คืน">
-                <DatePicker value={date} onChange={setDate} />
-              </Field>
+              {repairType !== "internal" && (
+                <Field label="คาดว่าจะได้คืน">
+                  <DatePicker value={date} onChange={setDate} />
+                </Field>
+              )}
             </div>
             <Field label="อาการ / รายละเอียด">
               <Textarea value={note} onChange={(e) => setNote(e.target.value)} />

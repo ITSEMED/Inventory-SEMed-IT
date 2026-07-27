@@ -1,6 +1,7 @@
 import { Wifi, Network, Camera, ShieldCheck, Phone, Cpu } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { PlaceAsset, PlacementDTO } from "./page";
+import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
 
 // สไตล์หมุดตามหมวดอุปกรณ์ (ใช้ร่วมกันระหว่างมุมมอง 2D และ 3D)
 export type CatStyle = { label: string; color: string; Icon: LucideIcon };
@@ -14,9 +15,7 @@ export const CAT: Record<string, CatStyle> = {
 export const FALLBACK: CatStyle = { label: "อุปกรณ์", color: "#94a3b8", Icon: Cpu };
 export const styleOf = (code: string) => CAT[code] ?? FALLBACK;
 
-export const STATUS_TH: Record<string, string> = {
-  active: "ใช้งาน", spare: "สำรอง", repair: "ซ่อม", retired: "ปลดระวาง", lost: "สูญหาย",
-};
+export const STATUS_TH: Record<string, string> = ASSET_STATUS_LABEL;
 
 // ป้ายหลักบนหมุด — โทรศัพท์เน้นเบอร์, Access Control เน้น label
 export function nameOf(p: PlacementDTO): string {

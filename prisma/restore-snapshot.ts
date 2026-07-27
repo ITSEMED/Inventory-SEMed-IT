@@ -1,52 +1,87 @@
 /**
- * Restore the DB to a snapshot taken by snapshot.ts.
+ * Restore the DB to a snapshot taken by snapshot.ts, or to a real daily backup
+ * produced by src/lib/backup.ts (createBackup()) and stored in the "db-backups"
+ * Supabase Storage bucket.
  * DESTRUCTIVE: wipes ALL current data and rebuilds from the snapshot file.
  * Always takes a safety snapshot of the current state first.
  *
  *   tsx prisma/restore-snapshot.ts <snapshot-file.json> --confirm
+ *   tsx prisma/restore-snapshot.ts --bucket-file <name-in-db-backups-bucket> --confirm
  *
  * Without --confirm it only prints what WOULD happen (dry run).
  */
 import { PrismaClient } from "@prisma/client";
+import { createClient } from "@supabase/supabase-js";
 import { readFileSync, writeFileSync, mkdirSync } from "fs";
 import { join } from "path";
+
+// เดินสาย client เองแบบเบาๆ แทนการ import src/lib/supabase/admin.ts / src/lib/backup.ts
+// (ทั้งสองไฟล์ขึ้นต้นด้วย `import "server-only"` ซึ่งเป็น virtual package ที่ resolve ได้เฉพาะตอน
+// build ผ่าน Next.js เท่านั้น — สคริปต์นี้รันตรงผ่าน tsx นอก Next จึงต้อง import ไม่ได้เด็ดขาด)
+const BACKUP_BUCKET = "db-backups"; // ต้องตรงกับ src/lib/backup.ts เสมอ
+function createAdminClient() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } }
+  );
+}
 
 const prisma = new PrismaClient({
   datasourceUrl: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
 });
 
-const fileArg = process.argv[2];
+const bucketFlagIndex = process.argv.indexOf("--bucket-file");
+const bucketFileArg = bucketFlagIndex !== -1 ? process.argv[bucketFlagIndex + 1] : null;
+const fileArg = bucketFileArg ? null : process.argv[2];
 const confirmed = process.argv.includes("--confirm");
 
-if (!fileArg) {
-  console.error("❌ ต้องระบุไฟล์ snapshot: tsx prisma/restore-snapshot.ts <file.json> --confirm");
+if (!fileArg && !bucketFileArg) {
+  console.error("❌ ต้องระบุไฟล์: tsx prisma/restore-snapshot.ts <file.json> --confirm");
+  console.error("   หรืออ่านจาก bucket จริง: tsx prisma/restore-snapshot.ts --bucket-file <name> --confirm");
   process.exit(1);
 }
 
-// Insert order: parents before children. Delete = reverse of this.
+/**
+ * Insert order: parents before children (matches src/lib/backup.ts collectAllTables()'s
+ * table list + order exactly, so restoring from either a snapshot.ts dump OR a real
+ * createBackup() daily backup file wipes+restores the SAME set of tables — no silent gaps.
+ * Delete = reverse of this.
+ */
 const INSERT_ORDER = [
-  "sites", "vendors", "assetCategories", "appUsers", "auditLogs",
-  "departments", "employees", "stockItems", "assets",
-  "assetComputerSpecs", "assetUpsDetails", "assetMobileDetails", "assetNetworkDetails",
-  "assetPhoneDetails", "assetTvDetails", "assetPrinterDetails",
-  "assetMovements", "movementAttachments", "repairTickets", "repairAttachments", "repairRequests",
-  "assetInspections", "pmSchedules", "pmChecklistItems", "alertNotifications",
-  "softwareLicenses", "licenseInstallations", "upsBatteryReplacements", "assetComponents",
-  "stockTransactions", "floorPlans", "devicePlacements", "licenseKeys",
+  "sites", "vendors", "assetCategories", "notifyLogs", "appSettings", "ticketFields", "rolePermissions", "budgetCategories",
+  "departments", "categoryCustomFields", "categoryFieldDefs", "employees", "appUsers", "budgetPlans", "budgetProjects",
+  "assets", "assetComputerSpecs", "assetUpsDetails", "assetMobileDetails", "assetNetworkDetails", "assetPhoneDetails",
+  "assetTvDetails", "assetPrinterDetails", "assetComponents", "assetMovements", "movementAttachments",
+  "repairTickets", "repairComments", "repairAttachments", "upsBatteryReplacements", "upsBatteries", "printerTonerReplacements",
+  "assetDisposals", "assetProblemNotes", "maintenanceVisits", "maintenanceSigners", "maintenanceAttachments", "maintenanceParts",
+  "assetAttachments", "assetInspections", "pmBatches", "pmSchedules", "pmChecklistItems",
+  "stockItems", "stockTransactions", "alertNotifications", "softwareLicenses", "licenseKeys", "licenseInstallations",
+  "repairRequests", "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements",
+  "budgetLines", "expenses", "auditLogs",
 ] as const;
 
 type Key = (typeof INSERT_ORDER)[number];
 
-// Map snapshot key → prisma delegate + physical table name (for sequence reset)
+// Map snapshot key → prisma delegate + physical table name (for sequence reset).
+// hasSeq: false = PK is not an autoincrement "id" column (composite key, string key, or
+// 1:1 detail table keyed by assetId) — skip the sequence-reset step for those.
 const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   sites: { delegate: prisma.site, table: "sites", hasSeq: true },
   vendors: { delegate: prisma.vendor, table: "vendors", hasSeq: true },
   assetCategories: { delegate: prisma.assetCategory, table: "asset_categories", hasSeq: true },
-  appUsers: { delegate: prisma.appUser, table: "app_users", hasSeq: true },
-  auditLogs: { delegate: prisma.auditLog, table: "audit_logs", hasSeq: true },
+  notifyLogs: { delegate: prisma.notifyLog, table: "notify_logs", hasSeq: true },
+  appSettings: { delegate: prisma.appSetting, table: "app_settings", hasSeq: false },
+  ticketFields: { delegate: prisma.ticketField, table: "ticket_fields", hasSeq: true },
+  rolePermissions: { delegate: prisma.rolePermission, table: "role_permissions", hasSeq: false },
+  budgetCategories: { delegate: prisma.budgetCategory, table: "budget_categories", hasSeq: true },
   departments: { delegate: prisma.department, table: "departments", hasSeq: true },
+  categoryCustomFields: { delegate: prisma.categoryCustomField, table: "category_custom_fields", hasSeq: true },
+  categoryFieldDefs: { delegate: prisma.categoryFieldDef, table: "category_field_defs", hasSeq: true },
   employees: { delegate: prisma.employee, table: "employees", hasSeq: true },
-  stockItems: { delegate: prisma.stockItem, table: "stock_items", hasSeq: true },
+  appUsers: { delegate: prisma.appUser, table: "app_users", hasSeq: true },
+  budgetPlans: { delegate: prisma.budgetPlan, table: "budget_plans", hasSeq: true },
+  budgetProjects: { delegate: prisma.budgetProject, table: "budget_projects", hasSeq: true },
   assets: { delegate: prisma.asset, table: "assets", hasSeq: true },
   assetComputerSpecs: { delegate: prisma.assetComputerSpec, table: "asset_computer_specs", hasSeq: false },
   assetUpsDetails: { delegate: prisma.assetUpsDetail, table: "asset_ups_details", hasSeq: false },
@@ -55,23 +90,41 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   assetPhoneDetails: { delegate: prisma.assetPhoneDetail, table: "asset_phone_details", hasSeq: false },
   assetTvDetails: { delegate: prisma.assetTvDetail, table: "asset_tv_details", hasSeq: false },
   assetPrinterDetails: { delegate: prisma.assetPrinterDetail, table: "asset_printer_details", hasSeq: false },
+  assetComponents: { delegate: prisma.assetComponent, table: "asset_components", hasSeq: true },
   assetMovements: { delegate: prisma.assetMovement, table: "asset_movements", hasSeq: true },
   movementAttachments: { delegate: prisma.movementAttachment, table: "movement_attachments", hasSeq: true },
   repairTickets: { delegate: prisma.repairTicket, table: "repair_tickets", hasSeq: true },
+  repairComments: { delegate: prisma.repairComment, table: "repair_comments", hasSeq: true },
   repairAttachments: { delegate: prisma.repairAttachment, table: "repair_attachments", hasSeq: true },
-  repairRequests: { delegate: prisma.repairRequest, table: "repair_requests", hasSeq: true },
+  upsBatteryReplacements: { delegate: prisma.upsBatteryReplacement, table: "ups_battery_replacements", hasSeq: true },
+  upsBatteries: { delegate: prisma.upsBattery, table: "ups_batteries", hasSeq: true },
+  printerTonerReplacements: { delegate: prisma.printerTonerReplacement, table: "printer_toner_replacements", hasSeq: true },
+  assetDisposals: { delegate: prisma.assetDisposal, table: "asset_disposals", hasSeq: true },
+  assetProblemNotes: { delegate: prisma.assetProblemNote, table: "asset_problem_notes", hasSeq: true },
+  maintenanceVisits: { delegate: prisma.maintenanceVisit, table: "maintenance_visits", hasSeq: true },
+  maintenanceSigners: { delegate: prisma.maintenanceSigner, table: "maintenance_signers", hasSeq: true },
+  maintenanceAttachments: { delegate: prisma.maintenanceAttachment, table: "maintenance_attachments", hasSeq: true },
+  maintenanceParts: { delegate: prisma.maintenancePart, table: "maintenance_parts", hasSeq: true },
+  assetAttachments: { delegate: prisma.assetAttachment, table: "asset_attachments", hasSeq: true },
   assetInspections: { delegate: prisma.assetInspection, table: "asset_inspections", hasSeq: true },
+  pmBatches: { delegate: prisma.pmBatch, table: "pm_batches", hasSeq: true },
   pmSchedules: { delegate: prisma.pmSchedule, table: "pm_schedules", hasSeq: true },
   pmChecklistItems: { delegate: prisma.pmChecklistItem, table: "pm_checklist_items", hasSeq: true },
+  stockItems: { delegate: prisma.stockItem, table: "stock_items", hasSeq: true },
+  stockTransactions: { delegate: prisma.stockTransaction, table: "stock_transactions", hasSeq: true },
   alertNotifications: { delegate: prisma.alertNotification, table: "alert_notifications", hasSeq: true },
   softwareLicenses: { delegate: prisma.softwareLicense, table: "software_licenses", hasSeq: true },
-  licenseInstallations: { delegate: prisma.licenseInstallation, table: "license_installations", hasSeq: true },
-  upsBatteryReplacements: { delegate: prisma.upsBatteryReplacement, table: "ups_battery_replacements", hasSeq: true },
-  assetComponents: { delegate: prisma.assetComponent, table: "asset_components", hasSeq: true },
-  stockTransactions: { delegate: prisma.stockTransaction, table: "stock_transactions", hasSeq: true },
-  floorPlans: { delegate: prisma.floorPlan, table: "floor_plans", hasSeq: true },
-  devicePlacements: { delegate: prisma.devicePlacement, table: "device_placements", hasSeq: true },
   licenseKeys: { delegate: prisma.licenseKey, table: "license_keys", hasSeq: true },
+  licenseInstallations: { delegate: prisma.licenseInstallation, table: "license_installations", hasSeq: true },
+  repairRequests: { delegate: prisma.repairRequest, table: "repair_requests", hasSeq: true },
+  procurementRequests: { delegate: prisma.procurementRequest, table: "procurement_requests", hasSeq: true },
+  procurementRequestItems: { delegate: prisma.procurementRequestItem, table: "procurement_request_items", hasSeq: true },
+  floorPlans: { delegate: prisma.floorPlan, table: "floor_plans", hasSeq: true },
+  floorRooms: { delegate: prisma.floorRoom, table: "floor_rooms", hasSeq: true },
+  devicePlacements: { delegate: prisma.devicePlacement, table: "device_placements", hasSeq: true },
+  budgetLines: { delegate: prisma.budgetLine, table: "budget_lines", hasSeq: true },
+  expenses: { delegate: prisma.expense, table: "expenses", hasSeq: true },
+  auditLogs: { delegate: prisma.auditLog, table: "audit_logs", hasSeq: true },
 };
 
 async function safetySnapshot() {
@@ -86,12 +139,25 @@ async function safetySnapshot() {
   return path;
 }
 
+async function loadSnapshotJson(): Promise<Record<string, any>> {
+  if (bucketFileArg) {
+    console.log(`📥 กำลังโหลดจาก bucket "${BACKUP_BUCKET}":`, bucketFileArg);
+    const admin = createAdminClient();
+    const { data, error } = await admin.storage.from(BACKUP_BUCKET).download(bucketFileArg);
+    if (error || !data) throw new Error(`โหลดไฟล์จาก bucket ไม่สำเร็จ: ${error?.message ?? "ไม่พบไฟล์"}`);
+    const text = await data.text();
+    return JSON.parse(text);
+  }
+  return JSON.parse(readFileSync(fileArg!, "utf-8"));
+}
+
 async function main() {
-  const raw = JSON.parse(readFileSync(fileArg, "utf-8"));
+  const raw = await loadSnapshotJson();
   const snap: Record<string, any[]> = raw.data;
+  const sourceLabel = bucketFileArg ? `bucket:${bucketFileArg}` : fileArg!;
 
   console.log(`\n${"─".repeat(56)}`);
-  console.log("  RESTORE จาก:", fileArg);
+  console.log("  RESTORE จาก:", sourceLabel);
   console.log("  โหมด:", confirmed ? "✍️  LIVE (จะเขียนทับข้อมูลจริง)" : "🔍 DRY RUN");
   console.log(`${"─".repeat(56)}`);
   let total = 0;
@@ -102,6 +168,13 @@ async function main() {
   }
   console.log(`   รวม: ${total} แถว`);
 
+  // เตือนตารางที่ไฟล์นี้ไม่มีข้อมูลเลย (ไฟล์เก่าจากก่อนแก้ backup ให้ครบ 58 ตาราง) — จะไม่ถูก restore กลับ
+  const missingKeys = INSERT_ORDER.filter((k) => !(k in snap));
+  if (missingKeys.length > 0) {
+    console.log(`\n⚠️  ไฟล์นี้ไม่มีข้อมูลของตาราง: ${missingKeys.join(", ")}`);
+    console.log("   ตารางเหล่านี้จะถูกล้างแต่ไม่ถูกเติมกลับ (ไฟล์ backup รุ่นเก่า หรือ snapshot ไม่ครบ)");
+  }
+
   if (!confirmed) {
     console.log("\n🔍 DRY RUN — ไม่มีอะไรถูกเขียน ใส่ --confirm เพื่อ restore จริง\n");
     return;
@@ -110,11 +183,16 @@ async function main() {
   const safety = await safetySnapshot();
   console.log("\n🛟 เซฟสภาพปัจจุบันไว้ก่อน:", safety);
 
-  // Asset self-reference: insert with parentAssetId=null, then patch afterwards.
+  // Self-references: insert with the FK null, then patch afterwards.
   const assetParents: { id: number; parentAssetId: number }[] = [];
   const assetsData = (snap.assets ?? []).map((a) => {
     if (a.parentAssetId != null) assetParents.push({ id: a.id, parentAssetId: a.parentAssetId });
     return { ...a, parentAssetId: null };
+  });
+  const componentReplacements: { id: number; replacedById: number }[] = [];
+  const componentsData = (snap.assetComponents ?? []).map((c) => {
+    if (c.replacedById != null) componentReplacements.push({ id: c.id, replacedById: c.replacedById });
+    return { ...c, replacedById: null };
   });
 
   await prisma.$transaction(async (tx) => {
@@ -125,16 +203,19 @@ async function main() {
     }
     // Insert (parents first)
     for (const key of INSERT_ORDER) {
-      const rows = key === "assets" ? assetsData : (snap[key] ?? []);
+      const rows = key === "assets" ? assetsData : key === "assetComponents" ? componentsData : (snap[key] ?? []);
       if (rows.length === 0) continue;
       // chunk to avoid huge single statements
       for (let i = 0; i < rows.length; i += 500) {
         await (tx as any)[modelProp(key)].createMany({ data: rows.slice(i, i + 500) });
       }
     }
-    // Patch asset self-references
+    // Patch self-references
     for (const p of assetParents) {
       await tx.asset.update({ where: { id: p.id }, data: { parentAssetId: p.parentAssetId } });
+    }
+    for (const c of componentReplacements) {
+      await tx.assetComponent.update({ where: { id: c.id }, data: { replacedById: c.replacedById } });
     }
   }, { timeout: 180000 });
 
@@ -153,18 +234,30 @@ async function main() {
 // snapshot key → prisma delegate property name
 function modelProp(key: Key): string {
   const map: Record<Key, string> = {
-    sites: "site", vendors: "vendor", assetCategories: "assetCategory", appUsers: "appUser",
-    auditLogs: "auditLog", departments: "department", employees: "employee", stockItems: "stockItem",
+    sites: "site", vendors: "vendor", assetCategories: "assetCategory", notifyLogs: "notifyLog",
+    appSettings: "appSetting", ticketFields: "ticketField", rolePermissions: "rolePermission",
+    budgetCategories: "budgetCategory", departments: "department", categoryCustomFields: "categoryCustomField",
+    categoryFieldDefs: "categoryFieldDef", employees: "employee", appUsers: "appUser",
+    budgetPlans: "budgetPlan", budgetProjects: "budgetProject",
     assets: "asset", assetComputerSpecs: "assetComputerSpec", assetUpsDetails: "assetUpsDetail",
     assetMobileDetails: "assetMobileDetail", assetNetworkDetails: "assetNetworkDetail",
     assetPhoneDetails: "assetPhoneDetail", assetTvDetails: "assetTvDetail", assetPrinterDetails: "assetPrinterDetail",
+    assetComponents: "assetComponent",
     assetMovements: "assetMovement", movementAttachments: "movementAttachment", repairTickets: "repairTicket",
-    repairAttachments: "repairAttachment",
-    repairRequests: "repairRequest", assetInspections: "assetInspection", pmSchedules: "pmSchedule",
+    repairComments: "repairComment", repairAttachments: "repairAttachment",
+    upsBatteryReplacements: "upsBatteryReplacement", upsBatteries: "upsBattery",
+    printerTonerReplacements: "printerTonerReplacement",
+    assetDisposals: "assetDisposal", assetProblemNotes: "assetProblemNote",
+    maintenanceVisits: "maintenanceVisit", maintenanceSigners: "maintenanceSigner",
+    maintenanceAttachments: "maintenanceAttachment", maintenanceParts: "maintenancePart",
+    assetAttachments: "assetAttachment",
+    repairRequests: "repairRequest", assetInspections: "assetInspection", pmBatches: "pmBatch", pmSchedules: "pmSchedule",
     pmChecklistItems: "pmChecklistItem", alertNotifications: "alertNotification", softwareLicenses: "softwareLicense",
-    licenseInstallations: "licenseInstallation", upsBatteryReplacements: "upsBatteryReplacement",
-    assetComponents: "assetComponent", stockTransactions: "stockTransaction",
-    floorPlans: "floorPlan", devicePlacements: "devicePlacement", licenseKeys: "licenseKey",
+    licenseKeys: "licenseKey", licenseInstallations: "licenseInstallation",
+    stockItems: "stockItem", stockTransactions: "stockTransaction",
+    procurementRequests: "procurementRequest", procurementRequestItems: "procurementRequestItem",
+    floorPlans: "floorPlan", floorRooms: "floorRoom", devicePlacements: "devicePlacement",
+    budgetLines: "budgetLine", expenses: "expense", auditLogs: "auditLog",
   };
   return map[key];
 }

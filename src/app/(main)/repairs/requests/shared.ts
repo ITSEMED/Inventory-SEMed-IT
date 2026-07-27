@@ -1,4 +1,5 @@
 import type { RepairStatus } from "@prisma/client";
+import { REPAIR_STATUS_LABEL } from "@/lib/repair-status";
 
 export type Extra = Record<string, { label: string; value: unknown }>;
 export type Row = {
@@ -25,7 +26,8 @@ export const PRIORITY_META: Record<string, { label: string; short: string; class
 };
 
 export const PRIORITY_RANK: Record<string, number> = { high: 3, medium: 2, low: 1 };
-export const REPAIR_STATUS: Record<string, string> = { open: "เปิดใบงาน", in_progress: "กำลังซ่อม", returned: "รับคืนแล้ว", cancelled: "ยกเลิก" };
+/** ป้ายสถานะใบซ่อม (ใช้โชว์ใบซ่อมที่แปลงมาจากคำร้องนี้) — ยึดจาก src/lib/repair-status.ts ที่เดียวทั้งระบบ */
+export const REPAIR_STATUS: Record<string, string> = REPAIR_STATUS_LABEL;
 
 /**
  * คอลัมน์บนบอร์ด

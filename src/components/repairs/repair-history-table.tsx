@@ -4,6 +4,7 @@ import Link from "next/link";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
+import { REPAIR_STATUS_LABEL } from "@/lib/repair-status";
 import type { RepairType } from "@prisma/client";
 
 export type RepairHistoryRow = {
@@ -25,10 +26,9 @@ export type RepairHistoryRow = {
 const KIND_LABEL: Record<string, string> = { ...REPAIR_TYPE_LABEL_SHORT, visit: "ช่างเข้าหน้างาน" };
 const KIND_BADGE: Record<string, string> = { ...REPAIR_TYPE_BADGE_CLASS, visit: "border-violet-500/30 bg-violet-500/15 text-violet-500" };
 
-const STATUS_LABEL: Record<string, string> = {
-  open: "รอส่ง/กำลังทำ", in_progress: "กำลังซ่อม", returned: "รับคืนแล้ว",
-  completed: "เสร็จสิ้น", cancelled: "ยกเลิก",
-};
+// แถวในตารางนี้ผสมทั้ง RepairTicket.status (RepairStatus) และ MaintenanceVisit.status (MaintenanceStatus)
+// เข้าคอลัมน์เดียว — ยึดป้ายจาก REPAIR_STATUS_LABEL (แหล่งเดียวกับทั้งระบบ) แล้วเติม "completed" ของ visit เพิ่ม
+const STATUS_LABEL: Record<string, string> = { ...REPAIR_STATUS_LABEL, completed: "เสร็จสิ้น" };
 
 export function RepairHistoryTable({ data }: { data: RepairHistoryRow[] }) {
   const columns: Column<RepairHistoryRow>[] = [

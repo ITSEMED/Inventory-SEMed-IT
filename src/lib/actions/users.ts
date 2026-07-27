@@ -17,6 +17,7 @@ function combineName(first?: string | null, last?: string | null): string | null
 }
 
 export async function listUsers() {
+  await requireCap("users:manage");
   return prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] });
 }
 

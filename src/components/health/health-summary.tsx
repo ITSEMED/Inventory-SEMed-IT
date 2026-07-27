@@ -30,11 +30,11 @@ export function HealthSummary({
         <span className="font-manrope text-4xl font-bold tabular-nums">{score}%</span>
         <span className="mt-1 text-xs font-semibold">สุขภาพข้อมูล · {BAND_LABEL[band]}</span>
       </Card>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {chips.map((c) => (
-          <a key={c.key} href={`#sev-${c.key}`} className="surface surface-interactive flex flex-col justify-center rounded-[22px] p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-            <span className={`flex items-center gap-1.5 text-xs font-medium ${c.cls}`}>
-              <c.icon className="h-4 w-4" aria-hidden /> {c.label}
+          <a key={c.key} href={`#sev-${c.key}`} className="surface surface-interactive flex min-w-0 flex-col justify-center rounded-[22px] p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+            <span className={`flex min-w-0 items-center gap-1.5 text-xs font-medium ${c.cls}`}>
+              <c.icon className="h-4 w-4 shrink-0" aria-hidden /> <span className="truncate">{c.label}</span>
             </span>
             <span className="mt-1 font-manrope text-2xl font-bold tabular-nums text-foreground">{c.n.toLocaleString()}</span>
           </a>

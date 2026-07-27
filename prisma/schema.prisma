@@ -397,6 +397,8 @@ model Asset {
   attachments      AssetAttachment[]
   budgetExpenses   Expense[]
   procurementReplacements ProcurementRequest[] @relation("ProcurementOldAsset")
+  disposals        AssetDisposal[]
+  problemNotes     AssetProblemNote[]
 
   @@index([categoryId])
   @@index([departmentId])
@@ -666,6 +668,48 @@ model AssetMovement {
   @@index([movementDate])
   @@index([createdAt])
   @@map("asset_movements")
+}
+
+/// วิธีล้างข้อมูลก่อนปลดระวางอุปกรณ์ (อิงคำศัพท์ NIST 800-88) — na = ไม่ใช่คอม/ไม่มีข้อมูลอ่อนไหวต้องล้าง
+enum WipeMethod {
+  clear
+  purge
+  destroy
+  na
+}
+
+/// หลักฐานการปลดระวาง/ทำลายอุปกรณ์ — บันทึกก่อนเปลี่ยนสถานะเป็น retired จริง
+/// ไม่ unique ต่อ assetId เพราะเครื่องคืนกลับมาใช้ใหม่แล้ว retire ซ้ำได้ (เก็บประวัติทุกครั้ง ไม่ทับกัน)
+model AssetDisposal {
+  id               Int        @id @default(autoincrement())
+  assetId          Int        @map("asset_id")
+  wipeMethod       WipeMethod @map("wipe_method")
+  destination      String?    @map("destination") @db.VarChar(200) // ผู้รับซาก/บริษัทกำจัด/เก็บคลังภายใน
+  performedByEmail String?    @map("performed_by_email") @db.VarChar(120)
+  verifiedByEmail  String?    @map("verified_by_email") @db.VarChar(120) // free text ยืนยันเอง — ยังไม่บังคับสิทธิ์แยก
+  notes            String?
+  createdAt        DateTime   @default(now()) @map("created_at")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([assetId])
+  @@map("asset_disposals")
+}
+
+/// บันทึกสาเหตุที่แท้จริง (root cause) + แนวทางแก้ถาวรของอุปกรณ์ที่เสียซ้ำๆ — แบบ append-only (ไม่ลบ/ไม่ทับของเก่า)
+model AssetProblemNote {
+  id              Int      @id @default(autoincrement())
+  assetId         Int      @map("asset_id")
+  rootCause       String   @map("root_cause")
+  permanentFix    String?  @map("permanent_fix")
+  resolved        Boolean  @default(false)
+  recordedByEmail String?  @map("recorded_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([assetId])
+  @@map("asset_problem_notes")
 }
 
 model RepairTicket {

@@ -2,15 +2,30 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { RepairRequest, RepairTicket, Department } from "@prisma/client";
+import type { RequestStatus, RepairStatus } from "@prisma/client";
 import { CheckCircle2, Circle, Clock, Wrench, PackageCheck, Star, Loader2 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
 
-type RequestWithRelations = RepairRequest & {
-  department: Department | null;
-  convertedTicket: RepairTicket | null;
+// เฉพาะฟิลด์ที่หน้านี้ใช้จริง — หน้าแม่ (page.tsx) เลือก select เท่านี้เพราะเป็นหน้าสาธารณะ
+// ห้ามขยาย type นี้ให้กว้างกว่านี้โดยไม่เช็คว่า page.tsx select เพิ่มด้วย ไม่งั้นข้อมูลภายในจะรั่วลง RSC payload
+type RequestWithRelations = {
+  requestNo: string;
+  trackToken: string | null;
+  status: RequestStatus;
+  createdAt: Date;
+  updatedAt: Date;
+  description: string;
+  location: string;
+  problemTypes: string[];
+  reporterName: string;
+  reporterSurname: string | null;
+  reporterPhone: string | null;
+  rating: number | null;
+  ratingComment: string | null;
+  department: { name: string } | null;
+  convertedTicket: { status: RepairStatus; sentDate: Date | null; returnedDate: Date | null; createdAt: Date } | null;
 };
 
 const PROBLEM_TYPE_LABELS: Record<string, string> = {

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { currentFiscalYearBE, parseDateInput } from "@/lib/utils";
-import type { PmDeviceType, Prisma } from "@prisma/client";
+import { Prisma, type PmDeviceType } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -45,7 +45,8 @@ async function writeInspectionFromPm(
     checklistItems: { label: string; checked: boolean }[];
     batch: { fiscalYear: number } | null;
     completedDate: Date | null;
-  }
+  },
+  result: "ผ่าน" | "ไม่ผ่าน"
 ): Promise<void> {
   if (task.assetId == null) return;
   const fiscalYear = task.batch?.fiscalYear ?? currentFiscalYearBE(task.dueDate);
@@ -57,8 +58,8 @@ async function writeInspectionFromPm(
   const inspectionDate = task.completedDate ?? new Date();
   await tx.assetInspection.upsert({
     where: { assetId_fiscalYear: { assetId: task.assetId, fiscalYear } },
-    update: { inspectionDate, result: "ผ่าน", notes, inspectedBy: task.assignedToId ?? undefined },
-    create: { assetId: task.assetId, fiscalYear, inspectionDate, result: "ผ่าน", notes, inspectedBy: task.assignedToId },
+    update: { inspectionDate, result, notes, inspectedBy: task.assignedToId ?? undefined },
+    create: { assetId: task.assetId, fiscalYear, inspectionDate, result, notes, inspectedBy: task.assignedToId },
   });
 }
 
@@ -80,23 +81,32 @@ export async function createPmSchedule(input: {
     if (!input.dueDate) return { success: false, error: "กรุณาระบุวันที่กำหนด PM" };
     if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
 
-    const pmNo = pmNoOf((await maxPmSeq()) + 1);
-
-    await prisma.pmSchedule.create({
-      data: {
-        pmNo,
-        deviceType: input.deviceType,
-        deviceName: input.deviceName.trim(),
-        location: input.location?.trim() || null,
-        assignedToId: input.assignedToId,
-        dueDate: parseDateInput(input.dueDate)!,
-        notes: input.notes?.trim() || null,
-        assetId: input.assetId ?? null,
-        checklistItems: {
-          create: input.checklistLabels.map((label, i) => ({ label, sortOrder: i })),
-        },
-      },
-    });
+    // เลข pmNo ชนกันได้ถ้าสองคนกดพร้อมกัน (@unique) — retry เหมือน nextTicketNo ใน repairs.ts
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const pmNo = pmNoOf((await maxPmSeq()) + 1);
+        await prisma.pmSchedule.create({
+          data: {
+            pmNo,
+            deviceType: input.deviceType,
+            deviceName: input.deviceName.trim(),
+            location: input.location?.trim() || null,
+            assignedToId: input.assignedToId,
+            dueDate: parseDateInput(input.dueDate)!,
+            notes: input.notes?.trim() || null,
+            assetId: input.assetId ?? null,
+            checklistItems: {
+              create: input.checklistLabels.map((label, i) => ({ label, sortOrder: i })),
+            },
+          },
+        });
+        break; // สำเร็จ
+      } catch (e) {
+        const dup = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+        if (dup && attempt < 4) continue; // เลขชน → ลองใหม่ (สูงสุด 5 ครั้ง)
+        throw e;
+      }
+    }
 
     revalidatePath("/pm");
     return { success: true };
@@ -188,8 +198,9 @@ export async function savePmProgress(scheduleId: number, notes?: string): Promis
   }
 }
 
-/** ปิดงาน PM (เสร็จสมบูรณ์) + บันทึกการตรวจประจำปีให้เครื่องนั้นอัตโนมัติ */
-export async function completePmSchedule(scheduleId: number, notes?: string): Promise<ActionResult> {
+/** ปิดงาน PM (เสร็จสมบูรณ์) + บันทึกการตรวจประจำปีให้เครื่องนั้นอัตโนมัติ
+ *  result: ผลตรวจจริงตามที่ช่างเลือกตอนปิดงาน — เดิมฮาร์ดโค้ด "ผ่าน" เสมอแม้เจอปัญหา แก้ให้ตรงกับจริง */
+export async function completePmSchedule(scheduleId: number, notes?: string, result: "ผ่าน" | "ไม่ผ่าน" = "ผ่าน"): Promise<ActionResult> {
   try {
     await requireCap("pm:write");
     const completedDate = new Date();
@@ -199,7 +210,7 @@ export async function completePmSchedule(scheduleId: number, notes?: string): Pr
         data: { status: "done", completedDate, notes: notes !== undefined ? notes : undefined },
         include: { checklistItems: { select: { label: true, checked: true } }, batch: { select: { fiscalYear: true } } },
       });
-      await writeInspectionFromPm(tx, task);
+      await writeInspectionFromPm(tx, task, result);
     });
 
     revalidatePath("/pm");

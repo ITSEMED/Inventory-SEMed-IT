@@ -10,7 +10,7 @@ export async function getAssetRepairAggregates(
 
   const [tickets, visits, batteries, toners] = await Promise.all([
     prisma.repairTicket.findMany({
-      where: { assetId: { in: assetIds }, status: { not: "cancelled" } },
+      where: { assetId: { in: assetIds }, status: { not: "cancelled" }, deletedAt: null },
       select: { assetId: true, cost: true },
     }),
     prisma.maintenanceVisit.findMany({

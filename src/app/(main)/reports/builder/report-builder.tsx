@@ -8,6 +8,7 @@ import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { parseRamGB } from "@/lib/report-fields";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
+import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
 
 export interface ReportRow {
   assetId: string; deviceName: string; brand: string; series: string; serialNo: string;
@@ -43,7 +44,7 @@ const NUMERIC_FIELDS = new Set<ColumnKey>(["purchasePrice", "ageYears", "warrant
 const GROUP_FIELDS: ColumnKey[] = ["category", "itemType", "status", "department", "site", "osLicense", "edr"];
 
 const STATUS_OPTIONS = ["active", "spare", "repair", "retired", "lost"];
-const STATUS_LABEL: Record<string, string> = { active: "ใช้งานอยู่", spare: "สำรอง", repair: "ส่งซ่อม", retired: "ชำรุด/ยกเลิก", lost: "สูญหาย" };
+const STATUS_LABEL: Record<string, string> = ASSET_STATUS_LABEL;
 
 type Operator = "eq" | "ne" | "contains" | "gt" | "lt";
 const OPERATORS: { value: Operator; label: string }[] = [

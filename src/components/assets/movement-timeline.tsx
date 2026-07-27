@@ -1,17 +1,14 @@
-import { formatDate, formatDateTime } from "@/lib/utils";
-import { ArrowRightLeft, Undo2, Wrench, PackageCheck, PackagePlus, Trash2, HelpCircle } from "lucide-react";
-import { MovementAttachments, type Attachment } from "./movement-attachments";
+"use client";
 
-const MOVEMENT_META: Record<string, { label: string; icon: typeof ArrowRightLeft; color: string }> = {
-  receive:    { label: "รับเข้าคลัง", icon: PackagePlus,    color: "text-sky-500" },
-  assign:     { label: "เบิก / จ่าย", icon: ArrowRightLeft, color: "text-emerald-500" },
-  return:     { label: "คืนเข้าคลัง", icon: Undo2,          color: "text-sky-500" },
-  repair_out: { label: "ส่งซ่อม",     icon: Wrench,         color: "text-amber-500" },
-  repair_in:  { label: "รับกลับจากซ่อม", icon: PackageCheck, color: "text-emerald-500" },
-  retire:     { label: "จำหน่าย / ยกเลิก", icon: Trash2,    color: "text-zinc-500" },
-  transfer:   { label: "โอนย้าย",     icon: ArrowRightLeft, color: "text-violet-500" },
-  lost:       { label: "สูญหาย",      icon: HelpCircle,     color: "text-red-500" },
-};
+import { useState } from "react";
+import { formatDate, formatDateTime } from "@/lib/utils";
+import { HelpCircle, ChevronDown, ChevronUp } from "lucide-react";
+import { MovementAttachments, type Attachment } from "./movement-attachments";
+import { MOVEMENT_TYPE_LABEL, MOVEMENT_TYPE_ICON, MOVEMENT_TYPE_COLOR } from "@/lib/movement-type";
+import type { MovementType } from "@prisma/client";
+
+/** จำนวนรายการที่โชว์ก่อนพับ — เครื่องที่มีประวัติเคลื่อนไหวเยอะ (เบิก/คืน/ซ่อมถี่ๆ) จะได้ไม่ทำหน้ายาวจนต้องเลื่อนไม่รู้จบ */
+const COLLAPSED_COUNT = 6;
 
 export type MovementItem = {
   id: number;
@@ -29,13 +26,20 @@ export type MovementItem = {
 };
 
 export function MovementTimeline({ movements }: { movements: MovementItem[] }) {
+  const [showAll, setShowAll] = useState(false);
   if (movements.length === 0) {
     return <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเคลื่อนไหว</p>;
   }
+  const hiddenCount = movements.length - COLLAPSED_COUNT;
+  const visible = showAll || hiddenCount <= 0 ? movements : movements.slice(0, COLLAPSED_COUNT);
   return (
+    <>
     <ol className="relative space-y-4 border-l border-border pl-5">
-      {movements.map((m) => {
-        const meta = MOVEMENT_META[m.movementType] ?? { label: m.movementType, icon: HelpCircle, color: "text-muted-foreground" };
+      {visible.map((m) => {
+        const key = m.movementType as MovementType;
+        const meta = MOVEMENT_TYPE_LABEL[key]
+          ? { label: MOVEMENT_TYPE_LABEL[key], icon: MOVEMENT_TYPE_ICON[key], color: MOVEMENT_TYPE_COLOR[key] }
+          : { label: m.movementType, icon: HelpCircle, color: "text-muted-foreground" };
         const Icon = meta.icon;
         return (
           <li key={m.id} className="relative">
@@ -64,5 +68,15 @@ export function MovementTimeline({ movements }: { movements: MovementItem[] }) {
         );
       })}
     </ol>
+    {hiddenCount > 0 && (
+      <button
+        type="button"
+        onClick={() => setShowAll((v) => !v)}
+        className="mt-3 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+      >
+        {showAll ? <>แสดงน้อยลง <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /></> : <>แสดงทั้งหมด ({movements.length}) <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></>}
+      </button>
+    )}
+    </>
   );
 }
