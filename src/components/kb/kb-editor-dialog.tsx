@@ -55,8 +55,13 @@ export function KbEditorDialog({
   const [contentMd, setContentMd] = useState(article?.contentMd ?? PLACEHOLDER);
   const [published, setPublished] = useState(article?.published ?? true);
 
+  // ยกเลิก/ปิดไดอะล็อกต้องคืนค่ากลับของเดิมเสมอ ไม่ว่าจะโหมดแก้ไขหรือสร้างใหม่ — ก่อนหน้านี้โหมดแก้ไข reset()
+  // เป็น no-op ทำให้แก้ไขแล้วกด "ยกเลิก" ข้อความที่พิมพ์ค้างอยู่ เปิดใบเดิมอีกครั้งเห็นของที่ยังไม่ได้บันทึกอยู่ดี
   function reset() {
-    if (isEdit) return;
+    if (isEdit && article) {
+      setTitle(article.title); setSummary(article.summary ?? ""); setContentMd(article.contentMd); setPublished(article.published);
+      return;
+    }
     setTitle(""); setSummary(""); setContentMd(PLACEHOLDER); setPublished(true);
   }
 
@@ -100,7 +105,10 @@ export function KbEditorDialog({
     });
   }
 
-  const publicUrl = article ? `${publicBaseUrl}/kb/${article.publicToken}` : "";
+  // publicBaseUrl มาจาก NEXT_PUBLIC_SITE_URL — ถ้ายังไม่ได้ตั้งค่า (เป็นค่าว่าง) QR จะเข้ารหัสแค่ path เปล่าๆ
+  // สแกนไม่ได้เพราะไม่มี scheme/host เลย → fallback ไปใช้ origin ของเบราว์เซอร์ปัจจุบันแทน (ฝั่ง client เท่านั้น)
+  const base = publicBaseUrl || (typeof window !== "undefined" ? window.location.origin : "");
+  const publicUrl = article && base ? `${base}/kb/${article.publicToken}` : "";
 
   return (
     <>

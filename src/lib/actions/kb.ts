@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { generateTrackToken } from "@/lib/track-token-server";
@@ -39,7 +40,7 @@ export async function createKbArticle(input: KbArticleInput): Promise<ActionResu
         });
         break;
       } catch (e) {
-        const dup = (e as { code?: string }).code === "P2002";
+        const dup = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
         if (dup && attempt < 4) continue;
         throw e;
       }
@@ -77,6 +78,7 @@ export async function deleteKbArticle(id: number): Promise<ActionResult> {
     revalidateAll();
     return { success: true };
   } catch (e) {
+    if ((e as { code?: string }).code === "P2025") return { success: false, error: "เอกสารนี้ถูกลบไปแล้ว" };
     return { success: false, error: (e as Error).message };
   }
 }

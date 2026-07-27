@@ -77,9 +77,11 @@ export async function getAlerts(): Promise<Alerts> {
       include: { category: { select: { nameTh: true } } },
       orderBy: { assetId: "asc" }, take: 100,
     }),
-    // ส่งซ่อมเกินกำหนดคืน
+    // ส่งซ่อมเกินกำหนดคืน — เทียบกับ "เที่ยงคืนวันนี้" ไม่ใช่ now ตรงๆ เพราะ expectedReturn เป็น @db.Date
+    // (เก็บเป็นเที่ยงคืน UTC) ถ้าเทียบกับ now แถวที่ครบกำหนด "วันนี้" จะเข้าเงื่อนไข lt:now ด้วย (เที่ยงคืน < เวลาปัจจุบันเสมอ)
+    // กลายเป็นนับซ้ำกับ dueTodayRepair ด้านล่าง
     prisma.repairTicket.findMany({
-      where: { status: { in: ["open", "in_progress"] }, expectedReturn: { lt: now }, deletedAt: null },
+      where: { status: { in: ["open", "in_progress"] }, expectedReturn: { lt: todayStart }, deletedAt: null },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { expectedReturn: "asc" },
     }),
@@ -95,9 +97,9 @@ export async function getAlerts(): Promise<Alerts> {
       select: { id: true, requestNo: true, reporterName: true, location: true, priority: true, createdAt: true },
       orderBy: { createdAt: "desc" }, take: 50,
     }),
-    // PM เกินกำหนด (ยังไม่เสร็จ)
+    // PM เกินกำหนด (ยังไม่เสร็จ) — เทียบกับเที่ยงคืนวันนี้ เหตุผลเดียวกับ overdueRepair ด้านบน
     prisma.pmSchedule.findMany({
-      where: { status: { not: "done" }, dueDate: { lt: now } },
+      where: { status: { not: "done" }, dueDate: { lt: todayStart } },
       select: { id: true, pmNo: true, deviceName: true, dueDate: true },
       orderBy: { dueDate: "asc" }, take: 50,
     }),
@@ -224,10 +226,19 @@ export async function getAlerts(): Promise<Alerts> {
     warranty.filter((w) => (w.days ?? 99) <= 30).length + upsBattery.length + sim.length + lowStock.length +
     software.filter((s) => (s.days ?? 99) <= 30).length +
     componentWarranty.filter((c) => (c.days ?? 99) <= 30).length +
-    outOfStock.length + noOwner.length + overdueRepair.length + pendingRequests.length + pmOverdue.length;
+    outOfStock.length + noOwner.length + overdueRepair.length + dueTodayRepair.length +
+    pendingRequests.length + pmOverdue.length + pmDueToday.length +
+    warrantyExpired.length +
+    contractExpiring.filter((c) => (c.days ?? 99) <= 30).length +
+    ispContract.filter((i) => (i.days ?? 99) <= 30).length;
 
   return { warranty, warrantyExpired, upsBattery, sim, software, lowStock, outOfStock, noOwner, overdueRepair, dueTodayRepair, pendingRequests, pmOverdue, pmDueToday, ispContract, contractExpiring, componentWarranty, notInspected, urgentCount };
 }
 
-/** cached — dashboard/alerts เข้าบ่อย; ยอมช้าได้ ≤2 นาที เพื่อลด ~15 query ต่อการโหลด */
-export const getCachedAlerts = unstable_cache(getAlerts, ["dashboard-alerts"], { revalidate: 120 });
+/**
+ * cached — dashboard/alerts เข้าบ่อย; ยอมช้าได้ ≤2 นาที เพื่อลด ~15 query ต่อการโหลด
+ * ["dashboard-alerts"] ที่ผ่านมาเป็นแค่ keyParts ไม่ใช่ tag จริง — revalidatePath("/alerts") จาก action อื่น
+ * invalidate ได้แค่ตอนอ่านซ้ำที่ path "/alerts" เอง (ผ่าน implicit soft tag) หน้าอื่นที่เรียก getCachedAlerts
+ * (เช่น /dashboard) ไม่โดน invalidate เลย — ใส่ tags จริงเพื่อให้ revalidateTag("dashboard-alerts") ใช้ได้ทุกหน้า
+ */
+export const getCachedAlerts = unstable_cache(getAlerts, ["dashboard-alerts"], { revalidate: 120, tags: ["dashboard-alerts"] });

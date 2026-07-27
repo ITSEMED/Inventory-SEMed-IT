@@ -16,7 +16,10 @@ function revalidateAll(assetId?: number) {
   revalidatePath("/maintenance");
   revalidatePath("/repairs/report");
   revalidatePath("/reports/maintenance");
-  if (assetId) revalidatePath(`/assets/item/${assetId}`);
+  // "/assets/item/[assetId]" คือ dynamic route pattern — assetId พารามิเตอร์ตัวจริงของ route คือรหัส asset
+  // แบบ string (เช่น "11001005") ไม่ใช่ Asset.id ตัวเลขที่มีอยู่ในมือ ณ จุดนี้ ต้องส่งเป็น pattern + type "page"
+  // ไม่งั้น revalidate ไป path ที่ไม่มีจริง หน้าอุปกรณ์ (ประวัติซ่อม/TCO) จะค้างข้อมูลเก่า
+  if (assetId) revalidatePath("/assets/item/[assetId]", "page");
 }
 
 export async function createMaintenanceVisit(input: {
@@ -99,9 +102,15 @@ export async function addMaintenanceSigner(
     const { error: upErr } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });
     if (upErr) return { success: false, error: upErr.message };
 
-    const signer = await prisma.maintenanceSigner.create({
-      data: { visitId, technicianName: technicianName.trim(), signaturePath: path, note: note?.trim() || null },
-    });
+    let signer: { id: number };
+    try {
+      signer = await prisma.maintenanceSigner.create({
+        data: { visitId, technicianName: technicianName.trim(), signaturePath: path, note: note?.trim() || null },
+      });
+    } catch (e) {
+      await purgeMedia([path]); // DB เขียนไม่สำเร็จ — ลบไฟล์ที่เพิ่งอัปโหลดทิ้ง กันไฟล์กำพร้า
+      throw e;
+    }
     revalidateAll(visit.assetId);
     return { success: true, id: signer.id };
   } catch (e) {

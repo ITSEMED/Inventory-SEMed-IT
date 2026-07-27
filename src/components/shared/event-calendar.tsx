@@ -60,7 +60,9 @@ export function EventCalendar({ events, kindMeta }: { events: CalendarEvent[]; k
   ];
   while (cells.length % 7 !== 0) cells.push(null);
 
-  const monthTotal = Array.from(byDay.values()).reduce((s, arr) => s + arr.length, 0);
+  // นับ "จำนวนรายการ" ไม่ใช่ "จำนวนช่องวันที่ถูกวาง" — event ช่วงหลายวัน (เช่น ยืม 3 วัน) ถูกใส่ใน byDay
+  // ซ้ำทุกวันในช่วงนั้นเพื่อให้วาดในทุกช่อง ถ้า sum ความยาว array ต่อวันจะนับ event เดียวเป็นหลายรายการ
+  const monthTotal = new Set(Array.from(byDay.values()).flat().map((e) => e.key)).size;
   const legendKinds = Object.entries(kindMeta);
 
   return (

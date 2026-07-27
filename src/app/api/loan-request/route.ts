@@ -69,9 +69,6 @@ export async function POST(request: NextRequest) {
     const asset = await prisma.asset.findUnique({ where: { id: body.assetId }, select: { id: true, isLoanable: true } });
     if (!asset || !asset.isLoanable) return NextResponse.json({ success: false, error: "ไม่พบอุปกรณ์ที่เลือก หรือเครื่องนี้ไม่เปิดให้ยืม" }, { status: 400 });
 
-    const conflict = await assetHasLoanConflict(asset.id, startDate!, endDate!);
-    if (conflict) return NextResponse.json({ success: false, error: "เครื่องนี้ถูกจองในช่วงเวลาที่เลือกแล้ว กรุณาเลือกเครื่องอื่นหรือวันอื่น" }, { status: 409 });
-
     let signaturePath: string | null = null;
     if (body.signatureDataUrl?.startsWith("data:image/png;base64,")) {
       const { createAdminClient, MEDIA_BUCKET } = await import("@/lib/supabase/admin");
@@ -86,33 +83,43 @@ export async function POST(request: NextRequest) {
     let loanNo = "";
     let trackToken = "";
     let created = false;
-    for (let attempt = 0; attempt < 6 && !created; attempt++) {
-      const latest = await prisma.assetLoan.findFirst({
-        where: { loanNo: { startsWith: `LN-${buddhistYear}-` } },
-        orderBy: { loanNo: "desc" },
-        select: { loanNo: true },
-      });
-      const lastRunning = latest ? parseLoanRunning(latest.loanNo, buddhistYear) : 0;
-      loanNo = nextLoanNo(startDate!.getFullYear(), lastRunning);
+    let conflictDetected = false;
+    for (let attempt = 0; attempt < 6 && !created && !conflictDetected; attempt++) {
       trackToken = generateTrackToken();
       try {
-        await prisma.assetLoan.create({
-          data: {
-            loanNo, trackToken, assetId: asset.id,
-            borrowerName: body.borrowerName!.trim(),
-            borrowerSurname: body.borrowerSurname?.trim() || null,
-            borrowerPhone: body.borrowerPhone?.trim() || null,
-            departmentId: body.departmentId ?? null,
-            purpose: body.purpose!.trim(), startDate: startDate!, endDate: endDate!,
-            status: "requested", signaturePath, ipAddress: ip,
-          },
-        });
+        // เช็คจองซ้อน + ออกเลขที่ + สร้างแถว อยู่ในทรานแซกชันเดียวกันแบบ Serializable
+        // กันสองคนส่งฟอร์มพร้อมกันจองเครื่อง/ช่วงวันเดียวกันแล้วผ่านการเช็คทั้งคู่ (race condition)
+        loanNo = await prisma.$transaction(async (tx) => {
+          const conflict = await assetHasLoanConflict(tx, asset.id, startDate!, endDate!);
+          if (conflict) throw new Error("LOAN_CONFLICT");
+          const latest = await tx.assetLoan.findFirst({
+            where: { loanNo: { startsWith: `LN-${buddhistYear}-` } },
+            orderBy: { loanNo: "desc" },
+            select: { loanNo: true },
+          });
+          const lastRunning = latest ? parseLoanRunning(latest.loanNo, buddhistYear) : 0;
+          const no = nextLoanNo(startDate!.getFullYear(), lastRunning);
+          await tx.assetLoan.create({
+            data: {
+              loanNo: no, trackToken, assetId: asset.id,
+              borrowerName: body.borrowerName!.trim(),
+              borrowerSurname: body.borrowerSurname?.trim() || null,
+              borrowerPhone: body.borrowerPhone?.trim() || null,
+              departmentId: body.departmentId ?? null,
+              purpose: body.purpose!.trim(), startDate: startDate!, endDate: endDate!,
+              status: "requested", signaturePath, ipAddress: ip,
+            },
+          });
+          return no;
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
         created = true;
       } catch (e) {
-        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue;
+        if (e instanceof Error && e.message === "LOAN_CONFLICT") { conflictDetected = true; continue; }
+        if (e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2002" || e.code === "P2034")) continue;
         throw e;
       }
     }
+    if (conflictDetected) return NextResponse.json({ success: false, error: "เครื่องนี้ถูกจองในช่วงเวลาที่เลือกแล้ว กรุณาเลือกเครื่องอื่นหรือวันอื่น" }, { status: 409 });
     if (!created) return NextResponse.json({ success: false, error: "ออกเลขที่ยืมไม่สำเร็จ กรุณาลองใหม่" }, { status: 503 });
 
     return NextResponse.json({ success: true, loanNo, trackToken });

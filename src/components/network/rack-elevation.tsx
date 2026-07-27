@@ -55,7 +55,6 @@ export function RackElevation({ totalU, devices, assets }: { totalU: number; dev
           </div>
         </div>
       );
-      u -= device.heightU - 1; // ข้ามช่อง U ที่ถูกใช้ไปแล้ว
       continue;
     }
     if (occupied.has(u)) continue;

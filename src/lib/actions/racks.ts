@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
-import type { NetworkPortStatus } from "@prisma/client";
+import { Prisma, type NetworkPortStatus } from "@prisma/client";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 
@@ -38,6 +38,7 @@ export async function deleteRack(id: number): Promise<ActionResult> {
     revalidateAll();
     return { success: true };
   } catch (e) {
+    if ((e as { code?: string }).code === "P2025") return { success: false, error: "ตู้ Rack นี้ถูกลบไปแล้ว" };
     return { success: false, error: (e as Error).message };
   }
 }
@@ -45,21 +46,34 @@ export async function deleteRack(id: number): Promise<ActionResult> {
 export async function addRackDevice(input: { rackId: number; assetId: number; startU: number; heightU?: number }): Promise<ActionResult> {
   try {
     await requireCap("network:write");
-    const rack = await prisma.rack.findUnique({ where: { id: input.rackId }, select: { totalU: true } });
-    if (!rack) return { success: false, error: "ไม่พบตู้ Rack" };
     const heightU = input.heightU && input.heightU > 0 ? input.heightU : 1;
-    if (input.startU < 1 || input.startU + heightU - 1 > rack.totalU) return { success: false, error: "ตำแหน่ง U เกินขนาดตู้" };
 
-    const existing = await prisma.rackDevice.findMany({ where: { rackId: input.rackId }, select: { startU: true, heightU: true } });
-    const overlap = existing.some((d) => input.startU <= d.startU + d.heightU - 1 && d.startU <= input.startU + heightU - 1);
-    if (overlap) return { success: false, error: "ตำแหน่งนี้ซ้อนทับกับอุปกรณ์อื่นในตู้แล้ว" };
+    // เช็คตำแหน่งซ้อนทับ + สร้างแถว ต้องอยู่ในทรานแซกชันเดียวกันแบบ Serializable
+    // ไม่งั้นสองคนเพิ่มอุปกรณ์ตำแหน่งเดียวกันพร้อมกัน จะเช็คผ่านทั้งคู่แล้ว insert ซ้อนทับกันได้จริง (race condition)
+    let createdId: number;
+    try {
+      createdId = await prisma.$transaction(async (tx) => {
+        const rack = await tx.rack.findUnique({ where: { id: input.rackId }, select: { totalU: true } });
+        if (!rack) throw new Error("ไม่พบตู้ Rack");
+        if (input.startU < 1 || input.startU + heightU - 1 > rack.totalU) throw new Error("ตำแหน่ง U เกินขนาดตู้");
 
-    const created = await prisma.rackDevice.create({
-      data: { rackId: input.rackId, assetId: input.assetId, startU: input.startU, heightU },
-      select: { id: true },
-    });
+        const existing = await tx.rackDevice.findMany({ where: { rackId: input.rackId }, select: { startU: true, heightU: true } });
+        const overlap = existing.some((d) => input.startU <= d.startU + d.heightU - 1 && d.startU <= input.startU + heightU - 1);
+        if (overlap) throw new Error("ตำแหน่งนี้ซ้อนทับกับอุปกรณ์อื่นในตู้แล้ว");
+
+        const created = await tx.rackDevice.create({
+          data: { rackId: input.rackId, assetId: input.assetId, startU: input.startU, heightU },
+          select: { id: true },
+        });
+        return created.id;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2034") return { success: false, error: "มีคนแก้ไขตู้นี้พร้อมกัน กรุณาลองใหม่อีกครั้ง" };
+      if ((e as { code?: string }).code === "P2002") return { success: false, error: "อุปกรณ์นี้อยู่ในตู้นี้แล้ว" };
+      return { success: false, error: (e as Error).message };
+    }
     revalidateAll();
-    return { success: true, id: created.id };
+    return { success: true, id: createdId };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }
@@ -72,6 +86,7 @@ export async function removeRackDevice(id: number): Promise<ActionResult> {
     revalidateAll();
     return { success: true };
   } catch (e) {
+    if ((e as { code?: string }).code === "P2025") return { success: false, error: "อุปกรณ์นี้ถูกเอาออกจากตู้ไปแล้ว" };
     return { success: false, error: (e as Error).message };
   }
 }

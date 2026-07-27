@@ -98,7 +98,9 @@ function section(label: string, items: AlertItem[], max = 6): string {
  */
 const DIGEST_SECTIONS: { key: keyof Alerts; label: string; throttle?: boolean }[] = [
   { key: "overdueRepair", label: "🛠️ ส่งซ่อมเกินกำหนดคืน" },
+  { key: "dueTodayRepair", label: "⏰ ส่งซ่อมครบกำหนดคืนวันนี้" },
   { key: "pmOverdue", label: "🗓️ PM เกินกำหนด" },
+  { key: "pmDueToday", label: "⏰ PM ครบกำหนดวันนี้" },
   { key: "pendingRequests", label: "📥 ใบแจ้งซ่อมรอรับเข้า" },
   { key: "noOwner", label: "⚠️ ใช้งานอยู่แต่ไม่มีผู้ถือครอง" },
   { key: "outOfStock", label: "📦 ของสิ้นเปลืองหมด" },

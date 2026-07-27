@@ -13,11 +13,13 @@ import { requireAuth } from "./_session";
 export async function getAlertPulse(): Promise<{ newRequests: number; overdueRepairs: number }> {
   try {
     await requireAuth();
-    const now = new Date();
+    // เทียบกับเที่ยงคืนวันนี้ ไม่ใช่ now ตรงๆ — expectedReturn เป็น @db.Date (เที่ยงคืน UTC)
+    // เทียบกับ now ตรงๆ จะนับใบที่ครบกำหนด "วันนี้" เป็นเกินกำหนดไปด้วยทั้งวัน (ดู src/lib/alerts.ts)
+    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
     const [newRequests, overdueRepairs] = await Promise.all([
       prisma.repairRequest.count({ where: { status: "new", deletedAt: null } }),
       prisma.repairTicket.count({
-        where: { status: { in: ["open", "in_progress"] }, expectedReturn: { lt: now }, deletedAt: null },
+        where: { status: { in: ["open", "in_progress"] }, expectedReturn: { lt: todayStart }, deletedAt: null },
       }),
     ]);
     return { newRequests, overdueRepairs };

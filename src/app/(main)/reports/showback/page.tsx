@@ -33,35 +33,41 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "fiscal" });
 
+  // เครื่องที่ "ยังเป็นทรัพย์สินขององค์กรอยู่" — รวม repair ด้วย เพราะเครื่องที่กำลังส่งซ่อมยังเป็นของแผนกเดิม
+  // (ตัด retired/lost ออกเพราะไม่ใช่ทรัพย์สินที่ถือครองแล้ว) ใช้ filter เดียวกันทั้งฝั่งมูลค่าและฝั่งต้นทุน
+  // กันปัญหาเดิม: เครื่อง status=repair ถูกตัดออกจากมูลค่าแต่ค่าซ่อมยังถูกนับ ทำให้ % ต่อแผนกเพี้ยน
+  const ownedStatus = ["active", "spare", "repair"] as const;
+
   const [assets, tickets, visits, batteries, toners, issues] = await Promise.all([
     // มูลค่าเครื่องที่ถือครองอยู่ตอนนี้ (สแนปช็อตปัจจุบัน — ไม่ผูกช่วงเวลา)
     prisma.asset.findMany({
-      where: { status: { in: ["active", "spare"] } },
+      where: { status: { in: [...ownedStatus] } },
       select: { departmentId: true, purchasePrice: true, department: { select: { name: true } } },
     }),
     // ค่าซ่อมภายนอก — เฉพาะที่เกิดในช่วงเวลาที่เลือก
     prisma.repairTicket.findMany({
-      where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } },
+      where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to }, asset: { status: { in: [...ownedStatus] } } },
       select: { cost: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
     }),
     // ค่าช่างเข้าหน้างาน (on-site) — เฉพาะที่เกิดในช่วงเวลาที่เลือก
     prisma.maintenanceVisit.findMany({
-      where: { deletedAt: null, status: { not: "cancelled" }, visitDate: { gte: range.from, lte: range.to } },
+      where: { deletedAt: null, status: { not: "cancelled" }, visitDate: { gte: range.from, lte: range.to }, asset: { status: { in: [...ownedStatus] } } },
       select: { totalCost: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
     }),
-    // แบต UPS ที่เปลี่ยนในช่วงเวลาที่เลือก
+    // แบต UPS ที่เปลี่ยนในช่วงเวลาที่เลือก — ยกเว้นที่ผูกกับใบซ่อม (นับอยู่ใน RepairTicket.cost แล้ว กันนับซ้ำ)
     prisma.upsBatteryReplacement.findMany({
-      where: { replacedDate: { gte: range.from, lte: range.to } },
+      where: { replacedDate: { gte: range.from, lte: range.to }, repairTicketId: null, asset: { status: { in: [...ownedStatus] } } },
       select: { price: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
     }),
-    // หมึกพิมพ์ที่เปลี่ยนในช่วงเวลาที่เลือก
+    // หมึกพิมพ์ที่เปลี่ยนในช่วงเวลาที่เลือก — ยกเว้นที่ผูกกับใบซ่อม (เหตุผลเดียวกับแบต)
     prisma.printerTonerReplacement.findMany({
-      where: { replacedDate: { gte: range.from, lte: range.to } },
+      where: { replacedDate: { gte: range.from, lte: range.to }, repairTicketId: null, asset: { status: { in: [...ownedStatus] } } },
       select: { price: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
     }),
     // วัสดุสิ้นเปลืองที่เบิกตรงถึงแผนก (ไม่ผูกเครื่องเฉพาะ) ในช่วงเวลาที่เลือก
+    // ยกเว้นรายการที่ถูกแปลงเป็น Asset ใหม่ (createdAssetId) — เครื่องนั้นถูกนับเป็น "มูลค่าเครื่องที่ถือครอง" ไปแล้ว
     prisma.stockTransaction.findMany({
-      where: { txnType: "issue", txnDate: { gte: range.from, lte: range.to } },
+      where: { txnType: "issue", txnDate: { gte: range.from, lte: range.to }, createdAssetId: null },
       select: { quantity: true, departmentId: true, department: { select: { name: true } }, stockItem: { select: { unitPrice: true } } },
     }),
   ]);
@@ -93,6 +99,9 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
   const totalAssetValue = rows.reduce((s, r) => s + r.assetValue, 0);
   const totalRepairCost = rows.reduce((s, r) => s + r.repairCost, 0);
   const totalConsumableCost = rows.reduce((s, r) => s + r.consumableCost, 0);
+  // ต้นทุนที่ "เกิดขึ้นจริงในช่วงเวลาที่เลือก" (ไม่รวมมูลค่าเครื่องซึ่งเป็นสแนปช็อตปัจจุบัน ไม่ขึ้นกับช่วงที่เลือก)
+  // แยกไว้ให้ดูเพราะ "รวมทั้งหมด"/"% ของต้นทุนรวม" ถูกมูลค่าเครื่องกลบจนแทบไม่ขยับตามช่วงเวลา
+  const totalPeriodCost = totalRepairCost + totalConsumableCost;
 
   const pieData = rows.filter((r) => r.totalCost > 0).map((r) => ({ name: r.departmentName, value: Math.round(r.totalCost) }));
   const barData = rows.filter((r) => r.totalCost > 0).slice(0, 15).map((r) => ({ name: r.departmentName, value: Math.round(r.totalCost) }));
@@ -103,7 +112,7 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
     "ค่าซ่อม (ช่วงที่เลือก)": r.repairCost,
     "วัสดุสิ้นเปลือง (ช่วงที่เลือก)": r.consumableCost,
     "รวมต้นทุน IT": r.totalCost,
-    "% ของงบรวม": grandTotal > 0 ? Math.round((r.totalCost / grandTotal) * 1000) / 10 : 0,
+    "% ของต้นทุนรวม (รวมมูลค่าเครื่อง)": grandTotal > 0 ? Math.round((r.totalCost / grandTotal) * 1000) / 10 : 0,
   }));
 
   const pdfCols = excelRows.length ? Object.keys(excelRows[0]) : [];
@@ -114,9 +123,10 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     kpis: [
       { label: "แผนกทั้งหมด", value: `${rows.length}` },
-      { label: "มูลค่าเครื่องรวม", value: formatCurrency(totalAssetValue) },
-      { label: "ค่าซ่อม+ช่างเข้าหน้างาน", value: formatCurrency(totalRepairCost) },
-      { label: "วัสดุสิ้นเปลือง", value: formatCurrency(totalConsumableCost) },
+      { label: "มูลค่าเครื่องรวม (ปัจจุบัน ไม่ผูกช่วงเวลา)", value: formatCurrency(totalAssetValue) },
+      { label: "ค่าซ่อม+ช่างเข้าหน้างาน (ช่วงที่เลือก)", value: formatCurrency(totalRepairCost) },
+      { label: "วัสดุสิ้นเปลือง (ช่วงที่เลือก)", value: formatCurrency(totalConsumableCost) },
+      { label: "รวมต้นทุนดำเนินงานช่วงนี้ (ไม่รวมมูลค่าเครื่อง)", value: formatCurrency(totalPeriodCost) },
     ],
     table: {
       heading: `ต้นทุน IT รายแผนก (${excelRows.length})`,
@@ -137,11 +147,12 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
         <div className="screen-only space-y-6">
           <section className="space-y-4">
             <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">สรุปภาพรวม</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <Stat icon={Building2} label="แผนกที่มีต้นทุน" value={rows.length.toLocaleString("th-TH")} />
-              <Stat icon={Wallet} label="มูลค่าเครื่องที่ถือครอง" value={formatCurrency(totalAssetValue)} />
+              <Stat icon={Wallet} label="มูลค่าเครื่องที่ถือครอง" value={formatCurrency(totalAssetValue)} sub="ปัจจุบัน — ไม่ผูกช่วงเวลาที่เลือก" />
               <Stat icon={Wrench} label="ค่าซ่อม + ช่างเข้าหน้างาน" value={formatCurrency(totalRepairCost)} sub={PERIOD_LABEL[range.period]} />
               <Stat icon={Boxes} label="วัสดุสิ้นเปลือง" value={formatCurrency(totalConsumableCost)} sub={PERIOD_LABEL[range.period]} />
+              <Stat icon={Wrench} label="รวมต้นทุนดำเนินงานช่วงนี้" value={formatCurrency(totalPeriodCost)} sub={`${PERIOD_LABEL[range.period]} · ไม่รวมมูลค่าเครื่อง`} />
             </div>
           </section>
 
@@ -164,7 +175,12 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
               </section>
 
               <section className="space-y-4">
-                <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">ต้นทุน IT รายแผนก</h2>
+                <div>
+                  <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">ต้นทุน IT รายแผนก</h2>
+                  <p className="mt-1 text-2xs text-muted-foreground">
+                    &ldquo;มูลค่าเครื่อง&rdquo; เป็นสแนปช็อตปัจจุบัน ไม่ผูกกับช่วงเวลาที่เลือก — ถ้าต้องการดูเฉพาะต้นทุนที่เกิดขึ้นจริงในช่วงนี้ ให้ดูที่การ์ด &ldquo;รวมต้นทุนดำเนินงานช่วงนี้&rdquo; ด้านบนแทน
+                  </p>
+                </div>
                 <Card className="overflow-x-auto p-0">
                   <table className="w-full text-xs">
                     <thead>
@@ -174,7 +190,7 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
                         <th className="px-3 py-2 text-right">ค่าซ่อม</th>
                         <th className="px-3 py-2 text-right">วัสดุสิ้นเปลือง</th>
                         <th className="px-3 py-2 text-right">รวม</th>
-                        <th className="px-3 py-2 text-right">% ของงบรวม</th>
+                        <th className="px-3 py-2 text-right">% ของต้นทุนรวม</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">

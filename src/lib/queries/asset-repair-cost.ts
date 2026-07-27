@@ -18,12 +18,14 @@ export async function getAssetRepairAggregates(
       select: { assetId: true, kind: true, totalCost: true },
     }),
     // วัสดุสิ้นเปลือง: แบต UPS + หมึกปริ้นเตอร์ (นับเป็นต้นทุนต่อเครื่อง)
+    // ยกเว้นรายการที่ผูกกับใบซ่อม (repairTicketId) — ค่าใช้จ่ายนั้นถูกกรอกไว้ใน RepairTicket.cost
+    // อยู่แล้วตอนปิดงาน (ช่อง "ค่าซ่อมจริง") นับซ้ำกับ repairCost ถ้าเอามาบวกอีกที
     prisma.upsBatteryReplacement.findMany({
-      where: { assetId: { in: assetIds } },
+      where: { assetId: { in: assetIds }, repairTicketId: null },
       select: { assetId: true, price: true },
     }),
     prisma.printerTonerReplacement.findMany({
-      where: { assetId: { in: assetIds } },
+      where: { assetId: { in: assetIds }, repairTicketId: null },
       select: { assetId: true, price: true },
     }),
   ]);

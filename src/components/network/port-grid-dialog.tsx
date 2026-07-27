@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Network, X } from "lucide-react";
+import { Network, X, Circle, CheckCircle2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -26,10 +26,10 @@ export type PortInfo = {
 
 type AssetOption = { id: number; assetId: string; label: string };
 
-const STATUS_META: Record<NetworkPortStatus, { label: string; cls: string }> = {
-  empty: { label: "ว่าง", cls: "border-border bg-muted/40 text-muted-foreground" },
-  in_use: { label: "ใช้งานอยู่", cls: "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" },
-  faulty: { label: "เสีย/มีปัญหา", cls: "border-red-500/40 bg-red-500/15 text-red-500" },
+const STATUS_META: Record<NetworkPortStatus, { label: string; cls: string; Icon: typeof Circle }> = {
+  empty: { label: "ว่าง", cls: "border-border bg-muted/40 text-muted-foreground", Icon: Circle },
+  in_use: { label: "ใช้งานอยู่", cls: "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", Icon: CheckCircle2 },
+  faulty: { label: "เสีย/มีปัญหา", cls: "border-red-500/40 bg-red-500/15 text-red-500", Icon: AlertTriangle },
 };
 
 export function PortGridDialog({
@@ -62,7 +62,7 @@ export function PortGridDialog({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-3 text-2xs text-muted-foreground">
               {Object.entries(STATUS_META).map(([k, m]) => (
-                <span key={k} className="flex items-center gap-1"><span className={`h-2.5 w-2.5 rounded border ${m.cls}`} /> {m.label}</span>
+                <span key={k} className="flex items-center gap-1"><m.Icon className="h-3 w-3" aria-hidden="true" /> {m.label}</span>
               ))}
             </div>
             <div className="flex gap-1 text-2xs">
@@ -82,8 +82,10 @@ export function PortGridDialog({
                 type="button"
                 onClick={() => setEditingPort(c.portNumber)}
                 title={c.roomLabel ? `${c.portNumber}: ${c.roomLabel}` : `พอร์ต ${c.portNumber}`}
-                className={`flex aspect-square flex-col items-center justify-center rounded-lg border text-2xs font-medium transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${STATUS_META[c.status].cls}`}
+                aria-label={`พอร์ต ${c.portNumber} — ${STATUS_META[c.status].label}${c.roomLabel ? ` · ${c.roomLabel}` : ""}`}
+                className={`flex aspect-square flex-col items-center justify-center gap-0.5 rounded-lg border text-2xs font-medium transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${STATUS_META[c.status].cls}`}
               >
+                {(() => { const Icon = STATUS_META[c.status].Icon; return <Icon className="h-3 w-3" aria-hidden="true" />; })()}
                 {c.portNumber}
               </button>
             ))}
@@ -93,9 +95,10 @@ export function PortGridDialog({
             <div className="mt-4 space-y-3 rounded-xl border border-border bg-foreground/[0.02] p-4">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold text-foreground">พอร์ตที่ {editing.portNumber}</p>
-                <button type="button" onClick={() => setEditingPort(null)} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" aria-hidden="true" /></button>
+                <button type="button" onClick={() => setEditingPort(null)} aria-label="ปิด" className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" aria-hidden="true" /></button>
               </div>
               <PortEditForm
+                key={editing.portNumber}
                 switchAssetId={switchAssetId}
                 port={editing}
                 assets={assets}

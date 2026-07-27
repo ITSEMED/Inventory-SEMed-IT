@@ -88,8 +88,21 @@ export function ContractDialog({
     ? assets.filter((a) => !pickedAssets.some((p) => p.id === a.id) && (a.assetId.toLowerCase().includes(q) || a.label.toLowerCase().includes(q))).slice(0, 20)
     : [];
 
+  // ยกเลิก/ปิดไดอะล็อกต้องคืนค่ากลับของเดิมเสมอ ไม่ว่าจะโหมดแก้ไขหรือสร้างใหม่ — ก่อนหน้านี้โหมดแก้ไข reset()
+  // เป็น no-op ทำให้แก้ไขแล้วกด "ยกเลิก" ข้อมูลที่พิมพ์ค้างอยู่ เปิดสัญญาเดิมอีกครั้งเห็นของที่ยังไม่ได้บันทึกอยู่ดี
   function reset() {
-    if (isEdit) return;
+    if (isEdit && contract) {
+      setTitle(contract.title); setKind(contract.kind);
+      setVendorName(contract.vendorName ?? (vendors.find((v) => v.id === contract.vendorId)?.name ?? ""));
+      setSiteId(contract.siteId != null ? String(contract.siteId) : ""); setSlaTerms(contract.slaTerms ?? "");
+      setContactName(contract.contactName ?? ""); setContactPhone(contract.contactPhone ?? "");
+      setContactEmail(contract.contactEmail ?? ""); setContactNote(contract.contactNote ?? "");
+      setValue(contract.value != null ? String(contract.value) : ""); setBillingCycle(contract.billingCycle ?? "");
+      setStartDate(contract.startDate?.slice(0, 10) ?? todayISO()); setEndDate(contract.endDate?.slice(0, 10) ?? "");
+      setAutoRenew(contract.autoRenew); setNotes(contract.notes ?? "");
+      setPickedAssets(assets.filter((a) => contract.assetIds.includes(a.id))); setAssetQuery("");
+      return;
+    }
     setTitle(""); setKind("ma"); setVendorName(""); setSiteId(""); setSlaTerms("");
     setContactName(""); setContactPhone(""); setContactEmail(""); setContactNote("");
     setValue(""); setBillingCycle(""); setStartDate(todayISO()); setEndDate(""); setAutoRenew(false);

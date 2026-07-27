@@ -1,11 +1,19 @@
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasLoanConflict } from "@/lib/utils/loan-overlap";
 
 const ACTIVE_STATUSES = ["requested", "approved", "picked_up"] as const;
 
-/** เครื่องนี้ถูกจองซ้อนทับกับช่วงวันที่ขอไหม (เทียบเฉพาะการจองที่ยัง active — ไม่รวม returned/cancelled) */
-export async function assetHasLoanConflict(assetId: number, startDate: Date, endDate: Date, excludeLoanId?: number): Promise<boolean> {
-  const existing = await prisma.assetLoan.findMany({
+type Db = PrismaClient | Prisma.TransactionClient;
+
+/**
+ * เครื่องนี้ถูกจองซ้อนทับกับช่วงวันที่ขอไหม (เทียบเฉพาะการจองที่ยัง active — ไม่รวม returned/cancelled)
+ * รับ `db` แยกจาก prisma global ได้ (ส่ง tx เข้ามา) — caller ที่ต้องกันจองซ้อนแบบ atomic (เช็ค+สร้างพร้อมกัน)
+ * ต้องเรียกผ่าน prisma.$transaction(..., {isolationLevel: Serializable}) ไม่งั้นสองคำขอพร้อมกันจะแซงกันได้
+ * (เช็คแล้วผ่านทั้งคู่ ก่อนจะ insert ทั้งคู่ — race condition คลาสสิก)
+ */
+export async function assetHasLoanConflict(db: Db, assetId: number, startDate: Date, endDate: Date, excludeLoanId?: number): Promise<boolean> {
+  const existing = await db.assetLoan.findMany({
     where: { assetId, status: { in: [...ACTIVE_STATUSES] }, id: excludeLoanId ? { not: excludeLoanId } : undefined },
     select: { startDate: true, endDate: true },
   });

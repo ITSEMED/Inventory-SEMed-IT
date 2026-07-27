@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
@@ -30,9 +30,12 @@ export type ContractInput = {
 
 function revalidateAll(assetIds?: number[]) {
   revalidatePath("/contracts");
+  revalidateTag("dashboard-alerts"); // getCachedAlerts ใช้โดย /alerts, /today, /dashboard พร้อมกัน
   revalidatePath("/alerts");
   revalidatePath("/today");
-  for (const id of assetIds ?? []) revalidatePath(`/assets/item/${id}`, "page");
+  // "/assets/item/[assetId]" คือ dynamic route pattern — ต้องส่งแบบนี้ + type "page" เพื่อ revalidate
+  // ทุกหน้าที่ match (asset.id เป็นตัวเลข แต่พารามิเตอร์จริงของ route คือรหัส asset แบบ string ไม่รู้ค่าตรงนี้)
+  if (assetIds?.length) revalidatePath("/assets/item/[assetId]", "page");
 }
 
 export async function createContract(input: ContractInput): Promise<ActionResult> {
