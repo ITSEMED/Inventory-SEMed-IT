@@ -290,6 +290,74 @@ export async function removeMaintenanceAttachment(id: number): Promise<ActionRes
   }
 }
 
+/** แนบไฟล์สัญญา (PDF/รูปสแกน) — หลายไฟล์ต่อสัญญา */
+export async function uploadContractAttachment(contractId: number, formData: FormData): Promise<ActionResult> {
+  try {
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
+    if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
+    const { email } = await requireCap("contract:write");
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
+    const path = `contracts/${contractId}/${Date.now()}-${safeName}`;
+    await uploadObject(path, file, "doc");
+    await prisma.contractAttachment.create({
+      data: { contractId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
+    });
+    revalidatePath("/contracts");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeContractAttachment(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("contract:write");
+    const att = await prisma.contractAttachment.findUniqueOrThrow({ where: { id } });
+    await removeObjects([att.filePath]).catch(() => {});
+    await prisma.contractAttachment.delete({ where: { id } });
+    revalidatePath("/contracts");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** แนบรูปประกอบ/PDF คู่มือต้นฉบับ ให้บทความคลังความรู้ (KEDB) */
+export async function uploadKbAttachment(kbArticleId: number, formData: FormData, kind?: string): Promise<ActionResult> {
+  try {
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
+    if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
+    await requireCap("kb:write");
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
+    const path = `kb/${kbArticleId}/${Date.now()}-${safeName}`;
+    await uploadObject(path, file, "doc");
+    await prisma.kbAttachment.create({
+      data: { kbArticleId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, kind: kind ?? null },
+    });
+    revalidatePath("/kb");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeKbAttachment(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("kb:write");
+    const att = await prisma.kbAttachment.findUniqueOrThrow({ where: { id } });
+    await removeObjects([att.filePath]).catch(() => {});
+    await prisma.kbAttachment.delete({ where: { id } });
+    revalidatePath("/kb");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 export async function removeMovementAttachment(id: number): Promise<ActionResult> {
   try {
     await requireCap("asset:write");

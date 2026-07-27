@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell,
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, PieChart, Pie, Legend,
 } from "recharts";
 
 // พาเลตต์ Nebula (น้ำเงิน→ม่วง→cyan→ส้ม→ชมพู)
@@ -44,6 +44,24 @@ export function BarReport({
           {data.map((_, i) => <Cell key={i} fill={colorful ? `url(#repGrad${i % PALETTE.length})` : "url(#repGradSolid)"} />)}
         </Bar>
       </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** สัดส่วนต้นทุนแยกตามหมวด (เช่นแผนก) — สีจากพาเลตต์เดียวกับ BarReport (color-blind-friendly, มีค่าตัวเลขกำกับ ไม่ใช้สีอย่างเดียว) */
+export function PieReport({ data, height = 280 }: { data: { name: string; value: number }[]; height?: number }) {
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <PieChart>
+        <Pie data={data} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={2}>
+          {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
+        </Pie>
+        <Tooltip
+          formatter={(v: number) => fmt(v)}
+          contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
+        />
+        <Legend wrapperStyle={{ fontSize: 11 }} />
+      </PieChart>
     </ResponsiveContainer>
   );
 }

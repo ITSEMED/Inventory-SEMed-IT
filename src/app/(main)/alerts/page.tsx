@@ -25,6 +25,7 @@ export default async function AlertsPage() {
             pendingRequests: a.pendingRequests,
             pmOverdue: a.pmOverdue,
             ispContract: a.ispContract,
+            contractExpiring: a.contractExpiring,
             notInspected: a.notInspected,
           }}
         />

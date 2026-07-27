@@ -12,7 +12,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { SignaturePad } from "@/components/repairs/signature-pad";
-import { createMaintenanceVisit, saveVisitSignature } from "@/lib/actions/maintenance-visits";
+import { createMaintenanceVisit, addMaintenanceSigner } from "@/lib/actions/maintenance-visits";
 
 export type AssetOption = { id: number; assetId: string; label: string; categoryCode: string; categoryNameTh: string };
 export type VendorOption = { id: number; name: string };
@@ -72,7 +72,7 @@ export function CreateVisitDialog({
       });
       if (!r.success || !r.id) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
       if (signature && technicianName.trim()) {
-        const sigResult = await saveVisitSignature(r.id, signature, technicianName);
+        const sigResult = await addMaintenanceSigner(r.id, signature, technicianName);
         if (!sigResult.success) toast.warning("บันทึกการเข้าซ่อมแล้ว แต่บันทึกลายเซ็นไม่สำเร็จ");
       }
       toast.success("บันทึกการเข้าซ่อมแล้ว");
@@ -139,6 +139,7 @@ export function CreateVisitDialog({
 
             <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
               <p className="mb-2 text-xs font-semibold text-foreground">ลายเซ็นช่าง (ไม่บังคับ — เก็บภายหลังก็ได้)</p>
+              <p className="mb-2 text-2xs text-muted-foreground">ถ้างานนี้ต้องเข้าหลายวัน/หลายช่าง เซ็นแค่คนแรกตอนนี้ก็พอ — เปิดใบงานภายหลังแล้วกด &ldquo;+ เพิ่มลายเซ็นช่าง&rdquo; ให้คนถัดไปเซ็นเพิ่มได้เรื่อยๆ</p>
               <Field label="ชื่อช่าง / ผู้เข้างาน" className="mb-2">
                 <Input value={technicianName} onChange={(e) => setTechnicianName(e.target.value)} placeholder="ชื่อ-นามสกุล" />
               </Field>

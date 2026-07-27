@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import {
   ShieldAlert, BatteryWarning, Signal, Boxes, ClipboardCheck, AppWindow, SlidersHorizontal,
-  UserX, ShieldOff, Wrench, Inbox, CalendarClock, Wifi, PackageX, ChevronDown, CheckCircle2, ArrowRight, Cpu,
+  UserX, ShieldOff, Wrench, Inbox, CalendarClock, Wifi, PackageX, ChevronDown, CheckCircle2, ArrowRight, Cpu, FileText,
 } from "lucide-react";
 import type { AlertItem } from "@/lib/alerts";
 
@@ -22,6 +22,7 @@ export type AlertsData = {
   pendingRequests: AlertItem[];
   pmOverdue: AlertItem[];
   ispContract: AlertItem[];
+  contractExpiring: AlertItem[];
   componentWarranty: AlertItem[];
   notInspected: number;
 };
@@ -43,6 +44,7 @@ const LIST_MODULES: ModuleMeta[] = [
   { key: "warranty", title: "ประกันใกล้หมด (90 วัน)", icon: ShieldAlert, severity: "warning", empty: "ไม่มีอุปกรณ์ประกันใกล้หมด" },
   { key: "sim", title: "SIM ใกล้หมดอายุ (30 วัน)", icon: Signal, severity: "warning", empty: "ไม่มี SIM ใกล้หมด" },
   { key: "ispContract", title: "สัญญา ISP ใกล้หมด (90 วัน)", icon: Wifi, severity: "warning", empty: "ไม่มีสัญญา ISP ใกล้หมด" },
+  { key: "contractExpiring", title: "สัญญา/MA ใกล้หมด (60 วัน)", icon: FileText, severity: "warning", empty: "ไม่มีสัญญาใกล้หมด" },
   { key: "componentWarranty", title: "ประกันชิ้นส่วนคอมใกล้หมด (90 วัน)", icon: Cpu, severity: "warning", empty: "ไม่มีชิ้นส่วนที่ประกันใกล้หมด" },
   { key: "software", title: "ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด (90 วัน)", icon: AppWindow, severity: "warning", empty: "ไม่มีซอฟต์แวร์ใกล้หมดอายุ" },
   { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", icon: Boxes, severity: "warning", empty: "สต๊อกเพียงพอ" },

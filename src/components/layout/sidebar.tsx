@@ -14,7 +14,7 @@ import {
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
-  Coins, Store,
+  Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server,
 } from "lucide-react";
 
 const navGroups = [
@@ -22,6 +22,7 @@ const navGroups = [
     label: "ภาพรวม",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/today",     label: "งานประจำวัน", icon: ListChecks },
       { href: "/assistant", label: "ผู้ช่วย AI", icon: Bot },
       { href: "/alerts",    label: "การแจ้งเตือน", icon: BellRing },
       { href: "/health",    label: "สุขภาพข้อมูล", icon: HeartPulse },
@@ -42,6 +43,9 @@ const navGroups = [
       { href: "/stock/report",     label: "รายงานคลังสิ้นเปลือง",  icon: FileBarChart },
       { href: "/pm",               label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },
       { href: "/movements",        label: "ประวัติเบิก-จ่าย",       icon: History },
+      { href: "/contracts",        label: "สัญญาบริการ / SLA",     icon: FileSignature },
+      { href: "/kb",               label: "คลังความรู้ (KEDB)",    icon: BookOpen },
+      { href: "/loans",            label: "ยืม-คืนอุปกรณ์",        icon: CalendarRange },
     ],
   },
   {
@@ -96,6 +100,7 @@ const navGroups = [
       { href: "/assets/cctv",            label: "กล้องวงจรปิด",     icon: Camera,     count: 12 },
       { href: "/assets/access-control",  label: "ระบบเข้าออก",      icon: ShieldCheck, count: 20 },
       { href: "/network/ipam",           label: "IPAM — แผนผัง IP",  icon: Globe },
+      { href: "/network/racks",          label: "Rack & Port Mapping", icon: Server },
       { href: "/network/floorplan",      label: "แผนผัง 3D อาคาร",   icon: Layers },
     ],
   },
@@ -106,6 +111,7 @@ const navGroups = [
       { href: "/reports/acquisitions", label: "ครุภัณฑ์รับเข้า",   icon: PackagePlus },
       { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
       { href: "/reports/vendors",     label: "คะแนนร้านซ่อม (Vendor Scorecard)", icon: Store },
+      { href: "/reports/showback",    label: "IT Showback (ต้นทุนรายแผนก)", icon: Building2 },
       { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },
       { href: "/reports/lifecycle",   label: "ค่าเสื่อม & เปลี่ยนเครื่อง", icon: Coins },
       { href: "/reports/compliance", label: "ตรวจสอบ & ISO", icon: ShieldCheck },

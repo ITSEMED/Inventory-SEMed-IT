@@ -109,6 +109,7 @@ const DIGEST_SECTIONS: { key: keyof Alerts; label: string; throttle?: boolean }[
   { key: "warranty", label: "🛡️ ประกันใกล้หมด (90 วัน)", throttle: true },
   { key: "componentWarranty", label: "🖥️ ประกันชิ้นส่วนคอมใกล้หมด (90 วัน)", throttle: true },
   { key: "ispContract", label: "🌐 สัญญา ISP ใกล้หมด (90 วัน)", throttle: true },
+  { key: "contractExpiring", label: "📄 สัญญา/MA ใกล้หมด (60 วัน)", throttle: true },
   { key: "software", label: "💿 Software หมดอายุ (90 วัน)", throttle: true },
 ];
 

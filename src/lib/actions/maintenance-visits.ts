@@ -74,42 +74,8 @@ export async function createMaintenanceVisit(input: {
   }
 }
 
-export async function saveVisitSignature(
-  visitId: number,
-  signatureDataUrl: string,
-  technicianName: string,
-): Promise<ActionResult> {
-  try {
-    await requireCap("repair:write");
-    if (!signatureDataUrl.startsWith("data:image/png;base64,")) {
-      return { success: false, error: "รูปแบบลายเซ็นไม่ถูกต้อง" };
-    }
-    const prev = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { signaturePath: true, assetId: true, deletedAt: true } });
-    if (!prev || prev.deletedAt) return { success: false, error: "ไม่พบรายการ" };
-
-    const buffer = Buffer.from(signatureDataUrl.split(",")[1], "base64");
-    const path = `maintenance/${visitId}/signature-${Date.now()}.png`;
-    const admin = createAdminClient();
-    const { error: upErr } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, {
-      contentType: "image/png",
-      upsert: false,
-    });
-    if (upErr) return { success: false, error: upErr.message };
-
-    await prisma.maintenanceVisit.update({
-      where: { id: visitId },
-      data: { signaturePath: path, signedAt: new Date(), technicianName: technicianName.trim() || null },
-    });
-    if (prev?.signaturePath) await purgeMedia([prev.signaturePath]);
-    revalidateAll(prev?.assetId);
-    return { success: true };
-  } catch (e) {
-    return { success: false, error: (e as Error).message };
-  }
-}
-
 /**
- * เพิ่มลายเซ็นช่างต่อ "รอบที่เข้า" — ต่างจาก saveVisitSignature (คอลัมน์เดี่ยวเดิม ทับกันถ้าช่างคนที่ 2 มาเซ็น)
+ * เพิ่มลายเซ็นช่างต่อ "รอบที่เข้า" — ทางเขียนเดียวสำหรับลายเซ็นทั้งหมด (ตอนสร้างใบครั้งแรกก็เรียกอันนี้เหมือนกัน)
  * 1 งานมีช่างหลายคน/หลายรอบเข้าได้ signedAt ของแต่ละแถวคือไทม์ไลน์การเข้าหน้างานฟรี ไม่ต้องมีตาราง "รอบ" แยก
  */
 export async function addMaintenanceSigner(

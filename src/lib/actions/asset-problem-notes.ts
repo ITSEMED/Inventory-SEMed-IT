@@ -6,20 +6,23 @@ import { requireCap } from "./_session";
 
 type ActionResult = { ok: boolean; error?: string };
 
-/** บันทึกสาเหตุที่แท้จริง (root cause) ของอุปกรณ์ที่เสียซ้ำๆ — append-only ไม่ทับของเก่า */
+/** บันทึกสาเหตุที่แท้จริง (root cause) ของอุปกรณ์ที่เสียซ้ำๆ หรือโน้ตทั่วไปต่อเครื่อง — append-only ไม่ทับของเก่า */
 export async function createProblemNote(input: {
   assetId: number;
   assetIdStr: string; // สำหรับ revalidatePath
+  kind?: "problem" | "note";
   rootCause: string;
   permanentFix?: string | null;
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("asset:write");
+    const kind = input.kind ?? "problem";
     const rootCause = input.rootCause.trim();
-    if (!rootCause) return { ok: false, error: "กรุณากรอกสาเหตุที่แท้จริง" };
+    if (!rootCause) return { ok: false, error: kind === "note" ? "กรุณากรอกโน้ต" : "กรุณากรอกสาเหตุที่แท้จริง" };
     await prisma.assetProblemNote.create({
       data: {
         assetId: input.assetId,
+        kind,
         rootCause,
         permanentFix: input.permanentFix?.trim() || null,
         recordedByEmail: email,

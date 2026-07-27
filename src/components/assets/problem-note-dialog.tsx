@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertOctagon, Plus, CheckCircle2, Circle } from "lucide-react";
+import { AlertOctagon, StickyNote, Plus, CheckCircle2, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -11,8 +11,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/utils";
 import { createProblemNote, markProblemNoteResolved } from "@/lib/actions/asset-problem-notes";
 
+export type NoteKind = "problem" | "note";
+
 export type ProblemNoteItem = {
   id: number;
+  kind: NoteKind;
   rootCause: string;
   permanentFix: string | null;
   resolved: boolean;
@@ -20,20 +23,31 @@ export type ProblemNoteItem = {
   createdAt: string;
 };
 
-/** การ์ดบันทึกสาเหตุที่แท้จริง (root cause) — ใช้กับเครื่องที่เสียซ้ำๆ บ่อยครั้ง (ดูเลข "ซ่อม N ครั้ง" ด้านบนประกอบ) */
+const KIND_TAB: { value: NoteKind; label: string }[] = [
+  { value: "problem", label: "สาเหตุที่แท้จริง" },
+  { value: "note", label: "โน้ตทั่วไป" },
+];
+
+/** การ์ดบันทึกสาเหตุที่แท้จริง (root cause) + โน้ตทั่วไปต่ออุปกรณ์ (เช่น พฤติกรรมผู้ใช้/สิ่งที่ต้องเช็คประจำ) */
 export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: number; assetIdStr: string; notes: ProblemNoteItem[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const [kind, setKind] = useState<NoteKind>("problem");
   const [rootCause, setRootCause] = useState("");
   const [permanentFix, setPermanentFix] = useState("");
 
+  function openDialog(initialKind: NoteKind) {
+    setKind(initialKind);
+    setOpen(true);
+  }
+
   function submit() {
-    if (!rootCause.trim()) { toast.error("กรุณากรอกสาเหตุที่แท้จริง"); return; }
+    if (!rootCause.trim()) { toast.error(kind === "note" ? "กรุณากรอกโน้ต" : "กรุณากรอกสาเหตุที่แท้จริง"); return; }
     start(async () => {
-      const r = await createProblemNote({ assetId, assetIdStr, rootCause, permanentFix: permanentFix || null });
+      const r = await createProblemNote({ assetId, assetIdStr, kind, rootCause, permanentFix: kind === "problem" ? (permanentFix || null) : null });
       if (r.ok) {
-        toast.success("บันทึกสาเหตุแล้ว");
+        toast.success("บันทึกแล้ว");
         setOpen(false); setRootCause(""); setPermanentFix("");
         router.refresh();
       } else toast.error(r.error ?? "ผิดพลาด");
@@ -52,36 +66,49 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
-          <AlertOctagon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> สาเหตุที่แท้จริง (Root Cause)
+          <AlertOctagon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> สาเหตุที่แท้จริง & โน้ตภายใน
         </h2>
-        <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> บันทึกสาเหตุ
-        </Button>
+        <div className="flex gap-1.5">
+          <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => openDialog("note")}>
+            <StickyNote className="h-3.5 w-3.5" aria-hidden="true" /> เพิ่มโน้ต
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => openDialog("problem")}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> บันทึกสาเหตุ
+          </Button>
+        </div>
       </div>
 
       {notes.length === 0 ? (
-        <p className="text-xs text-muted-foreground">ยังไม่มีบันทึกสาเหตุ — ถ้าเครื่องนี้เสียซ้ำๆ ลองบันทึกไว้เพื่อหาสาเหตุที่แท้จริงและวิธีแก้ถาวร</p>
+        <p className="text-xs text-muted-foreground">
+          ยังไม่มีบันทึก — ถ้าเครื่องนี้เสียซ้ำๆ ลองบันทึกสาเหตุที่แท้จริงไว้ หรือถ้ามีเรื่องอื่นต้องจดจำเฉพาะเครื่อง (เช่น &ldquo;user คนนี้บ่นเรื่อง WiFi ช้า เช็คทุกเดือน&rdquo;) ใช้ &ldquo;เพิ่มโน้ต&rdquo; ได้เลย
+        </p>
       ) : (
         <ol className="space-y-2">
           {notes.map((n) => (
             <li key={n.id} className="rounded-lg border border-border px-3 py-2 text-xs">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
+                  <span className="mb-1 inline-flex items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
+                    {n.kind === "note" ? <StickyNote className="h-2.5 w-2.5" aria-hidden="true" /> : <AlertOctagon className="h-2.5 w-2.5" aria-hidden="true" />}
+                    {n.kind === "note" ? "โน้ต" : "สาเหตุที่แท้จริง"}
+                  </span>
                   <p className="font-medium text-foreground">{n.rootCause}</p>
                   {n.permanentFix && <p className="mt-0.5 text-muted-foreground">แนวทางแก้ถาวร: {n.permanentFix}</p>}
                 </div>
-                <button
-                  onClick={() => toggleResolved(n.id, !n.resolved)}
-                  disabled={pending}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium transition-colors ${
-                    n.resolved
-                      ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                      : "border-border text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {n.resolved ? <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> : <Circle className="h-3 w-3" aria-hidden="true" />}
-                  {n.resolved ? "แก้ถาวรแล้ว" : "ยังไม่แก้ถาวร"}
-                </button>
+                {n.kind === "problem" && (
+                  <button
+                    onClick={() => toggleResolved(n.id, !n.resolved)}
+                    disabled={pending}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium transition-colors ${
+                      n.resolved
+                        ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        : "border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {n.resolved ? <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> : <Circle className="h-3 w-3" aria-hidden="true" />}
+                    {n.resolved ? "แก้ถาวรแล้ว" : "ยังไม่แก้ถาวร"}
+                  </button>
+                )}
               </div>
               <p className="mt-1 text-2xs text-muted-foreground">{n.recordedByEmail ?? "-"} · {formatDateTime(n.createdAt)}</p>
             </li>
@@ -91,16 +118,36 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>บันทึกสาเหตุที่แท้จริง</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{kind === "note" ? "เพิ่มโน้ตทั่วไป" : "บันทึกสาเหตุที่แท้จริง"}</DialogTitle></DialogHeader>
           <div className="grid gap-3">
-            <div className="grid gap-1.5">
-              <Label>สาเหตุที่แท้จริง (Root Cause) <span className="text-destructive">*</span></Label>
-              <Textarea value={rootCause} onChange={(e) => setRootCause(e.target.value)} placeholder="เช่น สายไฟ adapter หลวมจากโรงงาน ทำให้เครื่องดับกะทันหันซ้ำๆ" />
+            <div className="inline-flex w-fit rounded-lg border border-border p-0.5">
+              {KIND_TAB.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => setKind(t.value)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    kind === t.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
             <div className="grid gap-1.5">
-              <Label>แนวทางแก้ถาวร (ถ้ามี)</Label>
-              <Textarea value={permanentFix} onChange={(e) => setPermanentFix(e.target.value)} placeholder="เช่น เปลี่ยน adapter รุ่นใหม่ทั้งหมดในรุ่นนี้" />
+              <Label>{kind === "note" ? "โน้ต" : "สาเหตุที่แท้จริง (Root Cause)"} <span className="text-destructive">*</span></Label>
+              <Textarea
+                value={rootCause}
+                onChange={(e) => setRootCause(e.target.value)}
+                placeholder={kind === "note" ? "เช่น user คนนี้บ่นเรื่อง WiFi ช้า เช็คทุกเดือน" : "เช่น สายไฟ adapter หลวมจากโรงงาน ทำให้เครื่องดับกะทันหันซ้ำๆ"}
+              />
             </div>
+            {kind === "problem" && (
+              <div className="grid gap-1.5">
+                <Label>แนวทางแก้ถาวร (ถ้ามี)</Label>
+                <Textarea value={permanentFix} onChange={(e) => setPermanentFix(e.target.value)} placeholder="เช่น เปลี่ยน adapter รุ่นใหม่ทั้งหมดในรุ่นนี้" />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>

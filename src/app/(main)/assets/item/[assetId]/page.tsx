@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Trash2 as Trash2Icon } from "lucide-react";
+import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Trash2 as Trash2Icon, Network as NetworkIcon } from "lucide-react";
 import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
@@ -34,6 +34,8 @@ import { getAssetRepairAggregate } from "@/lib/queries/asset-repair-cost";
 import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn } from "@/lib/utils";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
 import { ProblemNotesCard } from "@/components/assets/problem-note-dialog";
+import { RelatedContractsCard } from "@/components/contracts/related-contracts-card";
+import { LoanableToggle } from "@/components/assets/loanable-toggle";
 import { WIPE_METHOD_LABEL, WIPE_METHOD_BADGE } from "@/lib/wipe-method";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
@@ -210,6 +212,22 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   ]);
 
   if (!asset) notFound();
+
+  // จุดที่เสียบพอร์ตเครือข่าย — ค้นย้อนกลับจาก NetworkPort.connectedAssetId (เช่น "เสียบพอร์ต 5 ของ Switch ชั้น 2")
+  const portConnection = await prisma.networkPort.findFirst({
+    where: { connectedAssetId: asset.id },
+    include: { switchAsset: { select: { assetId: true, deviceName: true, brand: true } } },
+  });
+
+  // สัญญาที่เกี่ยวข้อง — ผูกตรงกับเครื่องนี้ (ContractAsset) หรือผูกกับสาขาเดียวกัน
+  const relatedContracts = await prisma.contract.findMany({
+    where: {
+      deletedAt: null,
+      OR: [{ assets: { some: { assetId: asset.id } } }, ...(asset.siteId ? [{ siteId: asset.siteId }] : [])],
+    },
+    include: { vendor: { select: { name: true } } },
+    orderBy: { endDate: "asc" },
+  });
 
   const isComputer = asset.category.code === "01";
   // ใบซ่อมที่เปิดอยู่ของเครื่องนี้ — สำหรับผูกการเปลี่ยนแบต/หมึก (ออปชัน)
@@ -719,11 +737,41 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             assetId={asset.id}
             assetIdStr={asset.assetId}
             notes={asset.problemNotes.map((n) => ({
-              id: n.id, rootCause: n.rootCause, permanentFix: n.permanentFix, resolved: n.resolved,
+              id: n.id, kind: n.kind, rootCause: n.rootCause, permanentFix: n.permanentFix, resolved: n.resolved,
               recordedByEmail: n.recordedByEmail, createdAt: n.createdAt.toISOString(),
             }))}
           />
         </Card>
+
+        {portConnection && (
+          <Card className="flex items-center gap-3 p-4">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet-500/25 bg-violet-500/10">
+              <NetworkIcon className="h-4 w-4 text-violet-500" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1 text-xs">
+              <p className="font-semibold text-foreground">จุดเชื่อมต่อเครือข่าย</p>
+              <p className="text-muted-foreground">
+                เสียบพอร์ต {portConnection.portNumber} ของ{" "}
+                <Link href={`/assets/item/${portConnection.switchAsset.assetId}`} className="text-primary hover:underline">
+                  {portConnection.switchAsset.assetId} · {portConnection.switchAsset.deviceName ?? portConnection.switchAsset.brand ?? ""}
+                </Link>
+                {portConnection.roomLabel ? ` · ${portConnection.roomLabel}` : ""}
+                {portConnection.wallJack ? ` (${portConnection.wallJack})` : ""}
+              </p>
+            </div>
+          </Card>
+        )}
+
+        <LoanableToggle assetId={asset.id} isLoanable={asset.isLoanable} />
+
+        <RelatedContractsCard
+          contracts={relatedContracts.map((c) => ({
+            id: c.id, contractNo: c.contractNo, title: c.title, kind: c.kind,
+            vendorLabel: c.vendor?.name ?? c.vendorName ?? "",
+            endDate: c.endDate.toISOString(), daysLeft: daysTo(c.endDate),
+            contactName: c.contactName, contactPhone: c.contactPhone, contactEmail: c.contactEmail,
+          }))}
+        />
 
         {/* ประวัติการปลดระวาง — โชว์เฉพาะเครื่องที่เคยปลดระวางมาก่อน (retire) */}
         {asset.disposals.length > 0 && (

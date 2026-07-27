@@ -19,3 +19,8 @@ export const MaintenanceForecastChart = dynamic(
   () => import("./maintenance-forecast-chart").then((m) => m.MaintenanceForecastChart),
   { ssr: false, loading: Fallback },
 );
+
+export const PieReport = dynamic(
+  () => import("./report-charts").then((m) => m.PieReport),
+  { ssr: false, loading: Fallback },
+);

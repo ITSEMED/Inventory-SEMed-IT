@@ -1,0 +1,125 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireCap } from "./_session";
+import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
+import { assetHasLoanConflict } from "@/lib/queries/loan-conflicts";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
+
+export type ActionResult = { success: boolean; error?: string; id?: number };
+
+function revalidateAll() {
+  revalidatePath("/loans");
+  revalidatePath("/today");
+}
+
+async function issueLoanNo(startDate: Date): Promise<string> {
+  const buddhistYear = startDate.getFullYear() + 543;
+  for (let attempt = 0; ; attempt++) {
+    const latest = await prisma.assetLoan.findFirst({
+      where: { loanNo: { startsWith: `LN-${buddhistYear}-` } },
+      orderBy: { loanNo: "desc" },
+      select: { loanNo: true },
+    });
+    const lastRunning = latest ? parseLoanRunning(latest.loanNo, buddhistYear) : 0;
+    const loanNo = nextLoanNo(startDate.getFullYear(), lastRunning);
+    const exists = await prisma.assetLoan.findUnique({ where: { loanNo }, select: { id: true } });
+    if (!exists) return loanNo;
+    if (attempt >= 4) throw new Error("ออกเลขที่ยืมไม่สำเร็จ กรุณาลองใหม่");
+  }
+}
+
+/** IT สร้างรายการยืมให้เองโดยตรง (อนุมัติทันที) — ต่างจาก createLoanRequest ที่มาจากฟอร์มสาธารณะ (สถานะ requested รอตรวจ) */
+export async function createLoanDirect(input: {
+  assetId: number; borrowerName: string; borrowerSurname?: string | null; borrowerPhone?: string | null;
+  departmentId?: number | null; purpose: string; startDate: string; endDate: string; note?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const op = await requireCap("asset:write");
+    const borrowerName = input.borrowerName.trim();
+    if (!borrowerName) return { success: false, error: "กรุณากรอกชื่อผู้ยืม" };
+    const startDate = new Date(input.startDate);
+    const endDate = new Date(input.endDate);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return { success: false, error: "วันที่ไม่ถูกต้อง" };
+    if (endDate < startDate) return { success: false, error: "วันคืนต้องไม่ก่อนวันเริ่มยืม" };
+
+    const conflict = await assetHasLoanConflict(input.assetId, startDate, endDate);
+    if (conflict) return { success: false, error: "เครื่องนี้ถูกจองในช่วงเวลาที่เลือกแล้ว" };
+
+    const loanNo = await issueLoanNo(startDate);
+    const created = await prisma.assetLoan.create({
+      data: {
+        loanNo, assetId: input.assetId, borrowerName,
+        borrowerSurname: input.borrowerSurname?.trim() || null,
+        borrowerPhone: input.borrowerPhone?.trim() || null,
+        departmentId: input.departmentId ?? null,
+        purpose: input.purpose.trim(), startDate, endDate,
+        status: "approved", note: input.note?.trim() || null, createdByEmail: op.email ?? null,
+      },
+      select: { id: true },
+    });
+    revalidateAll();
+    return { success: true, id: created.id };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+async function setStatus(id: number, status: "approved" | "picked_up" | "returned" | "cancelled"): Promise<ActionResult> {
+  const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true } });
+  if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
+  await prisma.assetLoan.update({ where: { id }, data: { status } });
+  revalidateAll();
+  return { success: true };
+}
+
+export async function approveLoan(id: number): Promise<ActionResult> {
+  try { await requireCap("asset:write"); return await setStatus(id, "approved"); }
+  catch (e) { return { success: false, error: (e as Error).message }; }
+}
+export async function markLoanPickedUp(id: number): Promise<ActionResult> {
+  try { await requireCap("asset:write"); return await setStatus(id, "picked_up"); }
+  catch (e) { return { success: false, error: (e as Error).message }; }
+}
+export async function markLoanReturned(id: number): Promise<ActionResult> {
+  try { await requireCap("asset:write"); return await setStatus(id, "returned"); }
+  catch (e) { return { success: false, error: (e as Error).message }; }
+}
+export async function cancelLoan(id: number): Promise<ActionResult> {
+  try { await requireCap("asset:write"); return await setStatus(id, "cancelled"); }
+  catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
+/** ตั้งค่าว่าเครื่องนี้ให้ยืมชั่วคราวได้ไหม — ใช้ทีละเครื่องหรือ bulk ก็ได้ (ส่ง assetIds หลายตัว) */
+export async function setAssetsLoanable(assetIds: number[], isLoanable: boolean): Promise<ActionResult> {
+  try {
+    await requireCap("asset:write");
+    if (assetIds.length === 0) return { success: false, error: "ไม่ได้เลือกเครื่อง" };
+    await prisma.asset.updateMany({ where: { id: { in: assetIds } }, data: { isLoanable } });
+    revalidateAll();
+    for (const id of assetIds) revalidatePath(`/assets/item/${id}`, "page");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+export async function saveLoanSignature(id: number, signatureDataUrl: string): Promise<ActionResult> {
+  try {
+    await requireCap("asset:write");
+    if (!signatureDataUrl.startsWith("data:image/png;base64,")) return { success: false, error: "รูปแบบลายเซ็นไม่ถูกต้อง" };
+    const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { signaturePath: true } });
+    if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
+    const buffer = Buffer.from(signatureDataUrl.split(",")[1], "base64");
+    const path = `loans/${id}/signature-${Date.now()}.png`;
+    const admin = createAdminClient();
+    const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });
+    if (error) return { success: false, error: error.message };
+    await prisma.assetLoan.update({ where: { id }, data: { signaturePath: path } });
+    revalidateAll();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}

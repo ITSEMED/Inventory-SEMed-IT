@@ -194,6 +194,8 @@ model Site {
   stockItems  StockItem[]
   stockTransactions StockTransaction[]
   floorPlans  FloorPlan[]
+  contracts   Contract[]
+  racks       Rack[]
 
   @@map("sites")
 }
@@ -216,6 +218,7 @@ model Department {
   procurementRequests ProcurementRequest[]
   pmBatches      PmBatch[]
   budgetProjects BudgetProject[]
+  assetLoans     AssetLoan[]
 
   @@map("departments")
 }
@@ -271,6 +274,7 @@ model Vendor {
   printerTonerReplacements PrinterTonerReplacement[]
   budgetExpenses Expense[]
   stockTransactions StockTransaction[]
+  contracts Contract[]
   maintenanceVisits MaintenanceVisit[]
 
   @@map("vendors")
@@ -358,6 +362,7 @@ model Asset {
   warrantyEnd    DateTime?     @map("warranty_end") @db.Date
   warrantyAdvice String?       @map("warranty_advice")
   status         AssetStatus   @default(spare)
+  isLoanable     Boolean       @default(false) @map("is_loanable") // ตั้งค่าได้ว่าเครื่องนี้ให้ยืมชั่วคราวได้ไหม (ส่วนใหญ่คือโน้ตบุ๊ก/แท็บเล็ตสำรอง)
   remark         String?
   screenSize     String?       @map("screen_size") @db.VarChar(50)
   imageUrl       String?       @map("image_url")
@@ -399,6 +404,11 @@ model Asset {
   procurementReplacements ProcurementRequest[] @relation("ProcurementOldAsset")
   disposals        AssetDisposal[]
   problemNotes     AssetProblemNote[]
+  contracts        ContractAsset[]
+  loans            AssetLoan[]
+  rackPlacements   RackDevice[]
+  switchPorts      NetworkPort[] @relation("SwitchPorts")
+  connectedPorts   NetworkPort[] @relation("PortConnectedAsset")
 
   @@index([categoryId])
   @@index([departmentId])
@@ -696,10 +706,226 @@ model AssetDisposal {
   @@map("asset_disposals")
 }
 
-/// บันทึกสาเหตุที่แท้จริง (root cause) + แนวทางแก้ถาวรของอุปกรณ์ที่เสียซ้ำๆ — แบบ append-only (ไม่ลบ/ไม่ทับของเก่า)
+// ─── CONTRACTS & SLA ─────────────────────────────────────────────────────────
+
+enum ContractKind {
+  isp     // สัญญาอินเทอร์เน็ต/ISP รายสาขา
+  ma      // Maintenance Agreement — ซ่อม/บำรุงรักษา
+  lease   // เช่าเครื่อง/อุปกรณ์
+  support // สนับสนุนซอฟต์แวร์/ระบบ
+  other
+}
+
+/// สัญญาบริการ/MA/เช่า/ISP — ผูกได้ทั้งสาขา (siteId) และ/หรืออุปกรณ์เฉพาะ (ContractAsset)
+/// ข้อมูล ISP เดิมใน AssetNetworkDetail คงไว้ที่เดิม ไม่ย้าย — โมเดลนี้เป็นสัญญาเสริม ไม่ใช่ตัวแทน
+model Contract {
+  id             Int          @id @default(autoincrement())
+  contractNo     String       @unique @map("contract_no") @db.VarChar(30)
+  title          String       @db.VarChar(200)
+  kind           ContractKind
+  vendorId       Int?         @map("vendor_id")
+  vendorName     String?      @map("vendor_name") @db.VarChar(200)
+  siteId         Int?         @map("site_id")
+  slaTerms       String?      @map("sla_terms") // เช่น "มาถึงภายใน 4 ชม."
+  contactName    String?      @map("contact_name") @db.VarChar(120)
+  contactPhone   String?      @map("contact_phone") @db.VarChar(30)
+  contactEmail   String?      @map("contact_email") @db.VarChar(150)
+  contactNote    String?      @map("contact_note")
+  value          Decimal?     @db.Decimal(12, 2)
+  billingCycle   String?      @map("billing_cycle") @db.VarChar(30) // monthly/yearly/one-time
+  startDate      DateTime     @map("start_date") @db.Date
+  endDate        DateTime     @map("end_date") @db.Date
+  autoRenew      Boolean      @default(false) @map("auto_renew")
+  notes          String?
+  createdByEmail String?      @map("created_by_email") @db.VarChar(120)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  deletedAt      DateTime?    @map("deleted_at")
+
+  vendor      Vendor?              @relation(fields: [vendorId], references: [id])
+  site        Site?                @relation(fields: [siteId], references: [id])
+  assets      ContractAsset[]
+  attachments ContractAttachment[]
+
+  @@index([siteId])
+  @@index([endDate])
+  @@map("contracts")
+}
+
+model ContractAsset {
+  contractId Int @map("contract_id")
+  assetId    Int @map("asset_id")
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  asset    Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([contractId, assetId])
+  @@index([assetId])
+  @@map("contract_assets")
+}
+
+model ContractAttachment {
+  id              Int      @id @default(autoincrement())
+  contractId      Int      @map("contract_id")
+  filePath        String   @map("file_path")
+  fileName        String?  @map("file_name") @db.VarChar(200)
+  contentType     String?  @map("content_type") @db.VarChar(100)
+  uploadedByEmail String?  @map("uploaded_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([contractId])
+  @@map("contract_attachments")
+}
+
+// ─── VISUAL RACK & PORT MAPPING ──────────────────────────────────────────────
+// หมายเหตุ: AssetNetworkDetail.port (บรรทัดบน) เป็นเลขพอร์ตหลวมๆ ต่ออุปกรณ์ 1 ตัว (legacy, ไม่แตะ)
+// ต่างจาก NetworkPort ด้านล่างที่เป็นผังพอร์ตแบบมีโครงสร้างต่อสวิตช์ 1 ตัว (unique ต่อ [switchAssetId, portNumber])
+
+/// ตู้ Rack ทางกายภาพ 1 ตู้ — วางอยู่ที่สาขา/ชั้นไหน
+model Rack {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(100)
+  siteId      Int      @map("site_id")
+  floorPlanId Int?     @map("floor_plan_id")
+  totalU      Int      @default(42) @map("total_u")
+  location    String?  @db.VarChar(200)
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  site      Site       @relation(fields: [siteId], references: [id])
+  floorPlan FloorPlan? @relation(fields: [floorPlanId], references: [id])
+  devices   RackDevice[]
+
+  @@map("racks")
+}
+
+/// อุปกรณ์ (สวิตช์/เซิร์ฟเวอร์/ฯลฯ) ที่วางอยู่ในตู้ Rack ณ ตำแหน่ง U ไหน
+model RackDevice {
+  id       Int @id @default(autoincrement())
+  rackId   Int @map("rack_id")
+  assetId  Int @map("asset_id")
+  startU   Int @map("start_u")
+  heightU  Int @default(1) @map("height_u")
+
+  rack  Rack  @relation(fields: [rackId], references: [id], onDelete: Cascade)
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([rackId, assetId])
+  @@index([assetId])
+  @@map("rack_devices")
+}
+
+enum NetworkPortStatus {
+  empty  // ว่าง ไม่ได้เสียบ
+  in_use // ใช้งานอยู่
+  faulty // เสีย/มีปัญหา
+}
+
+/// ผังพอร์ตของสวิตช์ 1 ตัว — ใช้ตอบคำถามหน้างาน "สาย LAN เส้นนี้เสียบพอร์ตไหน ต่อไปห้องไหน เครื่องอะไร"
+model NetworkPort {
+  id             Int               @id @default(autoincrement())
+  switchAssetId  Int               @map("switch_asset_id")
+  portNumber     Int               @map("port_number")
+  label          String?           @db.VarChar(60)
+  wallJack       String?           @map("wall_jack") @db.VarChar(60)
+  roomLabel      String?           @map("room_label") @db.VarChar(100)
+  connectedAssetId Int?            @map("connected_asset_id")
+  status         NetworkPortStatus @default(empty)
+  notes          String?
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  switchAsset    Asset @relation("SwitchPorts", fields: [switchAssetId], references: [id], onDelete: Cascade)
+  connectedAsset Asset? @relation("PortConnectedAsset", fields: [connectedAssetId], references: [id], onDelete: SetNull)
+
+  @@unique([switchAssetId, portNumber])
+  @@map("network_ports")
+}
+
+// ─── ASSET LOAN / RESERVATION (ยืม-คืนชั่วคราว) ──────────────────────────────
+
+enum LoanStatus {
+  requested // ขอยืม (จากฟอร์มสาธารณะ) — รอ IT อนุมัติ
+  approved  // อนุมัติแล้ว รอมารับเครื่อง
+  picked_up // รับเครื่องไปแล้ว
+  returned  // คืนแล้ว
+  cancelled
+}
+
+/// การจอง/ยืมอุปกรณ์ชั่วคราว — เฉพาะเครื่องที่ตั้งค่า Asset.isLoanable ไว้เท่านั้น
+model AssetLoan {
+  id               Int        @id @default(autoincrement())
+  loanNo           String     @unique @map("loan_no") @db.VarChar(30)
+  assetId          Int        @map("asset_id")
+  borrowerName     String     @map("borrower_name") @db.VarChar(100)
+  borrowerSurname  String?    @map("borrower_surname") @db.VarChar(100)
+  borrowerPhone    String?    @map("borrower_phone") @db.VarChar(30)
+  departmentId     Int?       @map("department_id")
+  purpose          String
+  startDate        DateTime   @map("start_date") @db.Date
+  endDate          DateTime   @map("end_date") @db.Date
+  status           LoanStatus @default(requested)
+  signaturePath    String?    @map("signature_path")
+  trackToken       String?    @unique @map("track_token") @db.VarChar(8)
+  ipAddress        String?    @map("ip_address") @db.VarChar(45) // สำหรับ rate-limit คำขอจากฟอร์มสาธารณะ (ไม่ล็อกอิน)
+  note             String?
+  createdByEmail   String?    @map("created_by_email") @db.VarChar(120)
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
+
+  asset      Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id])
+
+  @@index([assetId, startDate, endDate])
+  @@map("asset_loans")
+}
+
+// ─── KNOWLEDGE BASE (KEDB) — เอกสารอิสระต่อรุ่นเครื่อง เข้าถึงผ่าน QR code ──────
+
+/// คลังความรู้/วิธีแก้ปัญหาที่เจอบ่อยต่อรุ่นอุปกรณ์ — ไม่ผูกกับ Asset ตัวใดตัวหนึ่ง (1 เอกสาร = 1 รุ่น = 1 QR ปริ้นแปะได้หลายเครื่อง)
+model KbArticle {
+  id              Int      @id @default(autoincrement())
+  publicToken     String   @unique @map("public_token") @db.VarChar(8)
+  title           String   @db.VarChar(200)
+  summary         String?  @db.VarChar(300)
+  contentMd       String   @map("content_md")
+  published       Boolean  @default(true)
+  createdByEmail  String?  @map("created_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  attachments KbAttachment[]
+
+  @@map("kb_articles")
+}
+
+model KbAttachment {
+  id          Int      @id @default(autoincrement())
+  kbArticleId Int      @map("kb_article_id")
+  filePath    String   @map("file_path")
+  fileName    String?  @map("file_name") @db.VarChar(200)
+  contentType String?  @map("content_type") @db.VarChar(100)
+  kind        String?  @db.VarChar(30) // image | manual (PDF คู่มือต้นฉบับ)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  article KbArticle @relation(fields: [kbArticleId], references: [id], onDelete: Cascade)
+
+  @@index([kbArticleId])
+  @@map("kb_attachments")
+}
+
+enum NoteKind {
+  problem // สาเหตุที่แท้จริง (root cause) ของเครื่องที่เสียซ้ำๆ
+  note    // โน้ตทั่วไป — จดจำเรื่องเฉพาะเครื่อง เช่น "user คนนี้บ่นเรื่อง WiFi ช้า เช็คทุกเดือน"
+}
+
+/// บันทึกสาเหตุที่แท้จริง (root cause) + แนวทางแก้ถาวรของอุปกรณ์ที่เสียซ้ำๆ, และโน้ตทั่วไปต่ออุปกรณ์ — แบบ append-only (ไม่ลบ/ไม่ทับของเก่า)
 model AssetProblemNote {
   id              Int      @id @default(autoincrement())
   assetId         Int      @map("asset_id")
+  kind            NoteKind @default(problem)
   rootCause       String   @map("root_cause")
   permanentFix    String?  @map("permanent_fix")
   resolved        Boolean  @default(false)
@@ -1426,6 +1652,7 @@ model FloorPlan {
   site       Site              @relation(fields: [siteId], references: [id], onDelete: Cascade)
   placements DevicePlacement[]
   rooms      FloorRoom[]
+  racks      Rack[]
 
   @@unique([siteId, floorNo])
   @@index([siteId])

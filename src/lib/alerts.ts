@@ -14,9 +14,12 @@ export type Alerts = {
   outOfStock: AlertItem[];    // ของสิ้นเปลืองหมด (0)
   noOwner: AlertItem[];       // active แต่ไม่มีผู้ถือครอง (ผิดกฎ)
   overdueRepair: AlertItem[]; // ส่งซ่อมเกินกำหนดคืน
+  dueTodayRepair: AlertItem[]; // ส่งซ่อมครบกำหนดคืนวันนี้ (ยังไม่เกิน)
   pendingRequests: AlertItem[]; // ใบแจ้งซ่อมรอรับเข้า
   pmOverdue: AlertItem[];     // PM เกินกำหนด
+  pmDueToday: AlertItem[];    // PM ครบกำหนดวันนี้ (ยังไม่เกิน)
   ispContract: AlertItem[];   // สัญญา ISP ใกล้หมด (90 วัน)
+  contractExpiring: AlertItem[]; // สัญญา/MA ใกล้หมด (60 วัน)
   componentWarranty: AlertItem[]; // ประกันชิ้นส่วนคอม (CPU/GPU/SSD…) ใกล้หมดใน 90 วัน
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
@@ -34,8 +37,11 @@ export async function getAlerts(): Promise<Alerts> {
   const in90 = new Date(Date.now() + 90 * 86400000);
   const in30 = new Date(Date.now() + 30 * 86400000);
   const currentBE = currentFiscalYearBE(now);
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
+  const in60 = new Date(Date.now() + 60 * 86400000);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, pendingRequestRows, pmOverdueRows, ispRows, componentWarrantyRows, activeCount, inspectedCount] = await Promise.all([
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -77,6 +83,12 @@ export async function getAlerts(): Promise<Alerts> {
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { expectedReturn: "asc" },
     }),
+    // ส่งซ่อมครบกำหนดคืนวันนี้ (ยังไม่เกิน — เพื่อให้ทีมตามงานก่อนจะกลายเป็นเกินกำหนด)
+    prisma.repairTicket.findMany({
+      where: { status: { in: ["open", "in_progress"] }, expectedReturn: { gte: todayStart, lte: todayEnd }, deletedAt: null },
+      include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
+      orderBy: { expectedReturn: "asc" },
+    }),
     // ใบแจ้งซ่อมรอรับเข้า (ยังไม่แปลงเป็นใบงาน)
     prisma.repairRequest.findMany({
       where: { status: "new", deletedAt: null },
@@ -86,6 +98,12 @@ export async function getAlerts(): Promise<Alerts> {
     // PM เกินกำหนด (ยังไม่เสร็จ)
     prisma.pmSchedule.findMany({
       where: { status: { not: "done" }, dueDate: { lt: now } },
+      select: { id: true, pmNo: true, deviceName: true, dueDate: true },
+      orderBy: { dueDate: "asc" }, take: 50,
+    }),
+    // PM ครบกำหนดวันนี้ (ยังไม่เกิน)
+    prisma.pmSchedule.findMany({
+      where: { status: { not: "done" }, dueDate: { gte: todayStart, lte: todayEnd } },
       select: { id: true, pmNo: true, deviceName: true, dueDate: true },
       orderBy: { dueDate: "asc" }, take: 50,
     }),
@@ -108,6 +126,12 @@ export async function getAlerts(): Promise<Alerts> {
       },
       include: { asset: { select: { assetId: true, deviceName: true } } },
       orderBy: { warrantyEnd: "asc" },
+    }),
+    // สัญญา/MA ใกล้หมด (60 วัน)
+    prisma.contract.findMany({
+      where: { deletedAt: null, endDate: { gte: now, lte: in60 } },
+      select: { id: true, contractNo: true, title: true, endDate: true },
+      orderBy: { endDate: "asc" },
     }),
     prisma.asset.count({ where: { status: { in: ["active", "spare"] } } }),
     // นับเฉพาะการตรวจของเครื่องที่ยัง active/spare (กัน undercount จากเครื่องที่ตรวจแล้วภายหลัง retire)
@@ -160,11 +184,18 @@ export async function getAlerts(): Promise<Alerts> {
     sub: t.expectedReturn ? `เกินกำหนดคืน ${Math.abs(daysTo(t.expectedReturn))} วัน` : "เกินกำหนดคืน",
     href: `/repairs`, days: t.expectedReturn ? daysTo(t.expectedReturn) : 0,
   }));
+  const dueTodayRepair: AlertItem[] = dueTodayRepairRows.map((t) => ({
+    assetId: t.asset.assetId, name: `${t.ticketNo} · ${t.asset.assetId} ${t.asset.deviceName ?? t.asset.brand ?? ""}`.trim(),
+    sub: "ครบกำหนดคืนวันนี้", href: `/repairs`, days: 0,
+  }));
   const pendingRequests: AlertItem[] = pendingRequestRows.map((r) => ({
     name: `${r.requestNo} · ${r.reporterName}`, sub: `${r.location} · รอรับเข้า`, href: `/repairs/requests`, days: null,
   }));
   const pmOverdue: AlertItem[] = pmOverdueRows.map((p) => ({
     name: `${p.pmNo} · ${p.deviceName}`, sub: `เกินกำหนด ${Math.abs(daysTo(p.dueDate))} วัน`, href: `/pm`, days: daysTo(p.dueDate),
+  }));
+  const pmDueToday: AlertItem[] = pmDueTodayRows.map((p) => ({
+    name: `${p.pmNo} · ${p.deviceName}`, sub: "ครบกำหนดวันนี้", href: `/pm`, days: 0,
   }));
   const ispContract: AlertItem[] = ispRows.filter((r) => r.asset.status !== "retired").map((r) => ({
     assetId: r.asset.assetId, name: `${r.asset.assetId} · ${r.asset.deviceName ?? r.asset.brand ?? "Router"}`,
@@ -184,6 +215,10 @@ export async function getAlerts(): Promise<Alerts> {
     days: daysTo(c.warrantyEnd!),
   }));
 
+  const contractExpiring: AlertItem[] = contractRows.map((c) => ({
+    name: `${c.contractNo} · ${c.title}`, sub: `สัญญาหมดใน ${daysTo(c.endDate)} วัน`, href: `/contracts`, days: daysTo(c.endDate),
+  }));
+
   const notInspected = Math.max(0, activeCount - inspectedCount);
   const urgentCount =
     warranty.filter((w) => (w.days ?? 99) <= 30).length + upsBattery.length + sim.length + lowStock.length +
@@ -191,7 +226,7 @@ export async function getAlerts(): Promise<Alerts> {
     componentWarranty.filter((c) => (c.days ?? 99) <= 30).length +
     outOfStock.length + noOwner.length + overdueRepair.length + pendingRequests.length + pmOverdue.length;
 
-  return { warranty, warrantyExpired, upsBattery, sim, software, lowStock, outOfStock, noOwner, overdueRepair, pendingRequests, pmOverdue, ispContract, componentWarranty, notInspected, urgentCount };
+  return { warranty, warrantyExpired, upsBattery, sim, software, lowStock, outOfStock, noOwner, overdueRepair, dueTodayRepair, pendingRequests, pmOverdue, pmDueToday, ispContract, contractExpiring, componentWarranty, notInspected, urgentCount };
 }
 
 /** cached — dashboard/alerts เข้าบ่อย; ยอมช้าได้ ≤2 นาที เพื่อลด ~15 query ต่อการโหลด */

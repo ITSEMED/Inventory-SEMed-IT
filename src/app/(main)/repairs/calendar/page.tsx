@@ -1,8 +1,13 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, HardHat, Truck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
-import { RepairCalendar, type RepairCalendarEvent } from "@/components/repairs/repair-calendar";
+import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
+
+const KIND_META: Record<string, CalendarKindMeta> = {
+  visit: { cls: "border-l-4 border-l-violet-500 bg-violet-500/5 text-violet-600 dark:text-violet-400", dotCls: "bg-violet-500", Icon: HardHat, legendLabel: "ช่างเข้าหน้างาน" },
+  expected: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", Icon: Truck, legendLabel: "คาดว่าจะได้คืนจากร้าน" },
+};
 
 export const dynamic = "force-dynamic";
 
@@ -29,15 +34,15 @@ export default async function RepairCalendarPage() {
     }),
   ]);
 
-  const events: RepairCalendarEvent[] = [
-    ...visits.map((v): RepairCalendarEvent => ({
+  const events: CalendarEvent[] = [
+    ...visits.map((v): CalendarEvent => ({
       key: `v${v.id}`,
       date: v.visitDate.toISOString(),
       kind: "visit",
       label: `${v.asset.deviceName ?? v.asset.brand ?? v.asset.assetId}`,
       href: `/assets/item/${v.asset.assetId}`,
     })),
-    ...tickets.map((t): RepairCalendarEvent => ({
+    ...tickets.map((t): CalendarEvent => ({
       key: `t${t.id}`,
       date: t.expectedReturn!.toISOString(),
       kind: "expected",
@@ -53,7 +58,7 @@ export default async function RepairCalendarPage() {
         <Link href="/repairs" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> กลับหน้างานซ่อม
         </Link>
-        <RepairCalendar events={events} />
+        <EventCalendar events={events} kindMeta={KIND_META} />
       </div>
     </div>
   );

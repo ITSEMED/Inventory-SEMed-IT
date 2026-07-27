@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
 import { SignaturePad } from "@/components/repairs/signature-pad";
+import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { formatDate, formatDateTime, formatCurrency } from "@/lib/utils";
 import { computeLineTotal, computePartsCost, computeVisitTotal } from "@/lib/utils/maintenance-cost";
 import {
@@ -218,14 +219,18 @@ export function VisitDetailDialog({ visit, triggerLabel }: { visit: VisitDetailF
 
             {/* ลายเซ็นช่าง — หลายคน/หลายรอบ */}
             <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-              <p className="mb-2 text-xs font-semibold text-foreground">ลายเซ็นช่าง ({visit.signers.length})</p>
+              <p className="mb-1 text-xs font-semibold text-foreground">ลายเซ็นช่าง ({visit.signers.length})</p>
+              <p className="mb-2 text-2xs text-muted-foreground">งานนี้เข้าได้หลายวัน/หลายคน — กด &ldquo;เพิ่มลายเซ็นช่าง&rdquo; ทุกครั้งที่มีช่างเข้าหน้างานรอบใหม่ รายชื่อจะเรียงตามเวลาเซ็นเป็นไทม์ไลน์ด้านล่าง</p>
               {visit.signers.length > 0 && (
                 <div className="mb-3 space-y-2">
                   {visit.signers.map((s) => (
                     <div key={s.id} className="group flex items-center gap-3 rounded-lg border border-border px-2.5 py-2">
                       {s.signatureUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={s.signatureUrl} alt={`ลายเซ็น ${s.technicianName}`} className="h-12 w-28 shrink-0 rounded-lg border border-border bg-white object-contain" />
+                        <ImageLightbox
+                          src={s.signatureUrl}
+                          alt={`ลายเซ็น ${s.technicianName}`}
+                          className="h-12 w-28 shrink-0 rounded-lg border border-border bg-white"
+                        />
                       ) : (
                         <div className="flex h-12 w-28 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-2xs text-muted-foreground">ไม่พบรูป</div>
                       )}
