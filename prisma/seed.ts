@@ -80,6 +80,31 @@ async function main() {
   }
   console.log(`✓ Vendors: ${vendors.length}`);
 
+  // ── Agent Computers: default software blacklist + EDR names ──
+  const blacklistKeywords = [
+    { keyword: "kmspico", category: "crack/kms/torrent" },
+    { keyword: "kms auto", category: "crack/kms/torrent" },
+    { keyword: "kms tools", category: "crack/kms/torrent" },
+    { keyword: "re-loader", category: "crack/kms/torrent" },
+    { keyword: "windows loader", category: "crack/kms/torrent" },
+    { keyword: "crack", category: "crack/kms/torrent" },
+    { keyword: "keygen", category: "crack/kms/torrent" },
+    { keyword: "utorrent", category: "crack/kms/torrent" },
+    { keyword: "bittorrent", category: "crack/kms/torrent" },
+    { keyword: "idm crack", category: "crack/kms/torrent" },
+    { keyword: "activator", category: "crack/kms/torrent" },
+  ];
+  for (const b of blacklistKeywords) {
+    await prisma.softwareBlacklistEntry.upsert({ where: { keyword: b.keyword }, update: {}, create: b });
+  }
+  console.log(`✓ Software blacklist keywords: ${blacklistKeywords.length}`);
+
+  const edrNames = ["sangfor"];
+  for (const keyword of edrNames) {
+    await prisma.edrProductName.upsert({ where: { keyword }, update: {}, create: { keyword } });
+  }
+  console.log(`✓ EDR product names: ${edrNames.length}`);
+
   console.log("\n✅ Seed complete!");
 }
 

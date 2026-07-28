@@ -1,0 +1,33 @@
+export const dynamic = "force-dynamic";
+import { Download } from "lucide-react";
+import { TopBar } from "@/components/layout/topbar";
+import { requireAuth } from "@/lib/actions/_session";
+import { getAgentDevices } from "@/lib/agent-computers-query";
+import { AgentDeviceListTable } from "@/components/agent-computers/agent-device-list-table";
+
+export default async function AgentComputersPage() {
+  await requireAuth();
+  const rows = await getAgentDevices();
+  const online = rows.filter((r) => r.online).length;
+
+  return (
+    <div className="flex flex-col">
+      <TopBar title="Agent Computers" subtitle={`ทั้งหมด ${rows.length} เครื่อง · ออนไลน์ ${online} เครื่อง`} />
+      <div className="flex-1 space-y-4 p-6">
+        <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            ติดตั้งสคริปต์นี้บนเครื่องที่ต้องการติดตาม — ก่อนรันต้องเพิ่ม Sangfor AV exclusion ให้สคริปต์ก่อน
+            (WMI query + สร้าง Scheduled Task + ยิง HTTPS ออก อาจถูก EDR ดักจับพฤติกรรม)
+          </p>
+          <a
+            href="/agent-computers/download"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/20 to-violet-500/10 px-3 py-2 text-xs font-medium text-primary transition-all hover:from-primary/30"
+          >
+            <Download className="h-3.5 w-3.5" /> ดาวน์โหลด Agent Installer
+          </a>
+        </div>
+        <AgentDeviceListTable data={rows} />
+      </div>
+    </div>
+  );
+}

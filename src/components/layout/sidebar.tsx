@@ -15,6 +15,7 @@ import {
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
   Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server, DoorOpen,
+  MonitorCog,
 } from "lucide-react";
 
 const navGroups = [
@@ -133,6 +134,13 @@ const navGroups = [
       { href: "/budget/expenses", label: "บันทึกเบิกจ่าย", icon: Receipt },
       { href: "/budget/compare",  label: "เปรียบเทียบงบ",  icon: GitCompareArrows },
       { href: "/budget/projects", label: "โครงการ (Gantt)", icon: GanttChartSquare },
+    ],
+  },
+  {
+    label: "Agent Computers",
+    items: [
+      { href: "/agent-computers",          label: "Agent Computers",         icon: MonitorCog },
+      { href: "/agent-computers/settings", label: "Blacklist / EDR Settings", icon: Settings },
     ],
   },
 ];

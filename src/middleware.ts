@@ -53,6 +53,8 @@ export async function middleware(request: NextRequest) {
 
     request.nextUrl.pathname.startsWith("/api/health") ||
     request.nextUrl.pathname.startsWith("/api/cron/") ||
+    // Agent Computers — เครื่องพนักงานยิงเข้ามาแบบไม่มี session, gate ด้วย AGENT_REPORT_SECRET ในตัว route เอง
+    request.nextUrl.pathname.startsWith("/api/agent/") ||
     // ลิงก์ recovery/SSO ต้องเข้าถึงได้ตอนยังไม่ล็อกอิน (ไม่งั้น code หาย)
     request.nextUrl.pathname.startsWith("/auth/callback") ||
     request.nextUrl.pathname.startsWith("/reset-password");

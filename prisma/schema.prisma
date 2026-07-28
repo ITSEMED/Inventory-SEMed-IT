@@ -466,6 +466,118 @@ model AssetUpsDetail {
   @@map("asset_ups_details")
 }
 
+// ─── AGENT COMPUTERS (read-only telemetry, no AD, no link to Asset in v1) ─────
+
+model AgentDevice {
+  id               Int       @id @default(autoincrement())
+  deviceUid        String    @unique @map("device_uid") @db.VarChar(100)
+  hostname         String    @map("hostname") @db.VarChar(150)
+  ipAddress        String?   @map("ip_address") @db.VarChar(64)
+  osName           String?   @map("os_name") @db.VarChar(150)
+  osBuild          String?   @map("os_build") @db.VarChar(50)
+  osGenuine        Boolean?  @map("os_genuine")
+  osLicenseChannel String?   @map("os_license_channel") @db.VarChar(50)
+  osPartialKey     String?   @map("os_partial_key") @db.VarChar(29)
+  cpuModel         String?   @map("cpu_model") @db.VarChar(200)
+  ramTotalMb       Int?      @map("ram_total_mb")
+  edrInstalled     Boolean   @default(false) @map("edr_installed")
+  edrProductName   String?   @map("edr_product_name") @db.VarChar(150)
+  agentVersion     String?   @map("agent_version") @db.VarChar(20)
+  lastHeartbeatAt  DateTime? @map("last_heartbeat_at")
+  lastFullScanAt   DateTime? @map("last_full_scan_at")
+  firstSeenAt      DateTime  @default(now()) @map("first_seen_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  disks      AgentDeviceDisk[]
+  ramModules AgentDeviceRamModule[]
+  software   AgentDeviceSoftware[]
+  flags      AgentDeviceFlag[]
+
+  @@index([hostname])
+  @@index([lastHeartbeatAt])
+  @@map("agent_devices")
+}
+
+model AgentDeviceDisk {
+  id        Int         @id @default(autoincrement())
+  deviceId  Int         @map("device_id")
+  model     String?     @db.VarChar(200)
+  sizeGb    Int?        @map("size_gb")
+  mediaType String?     @map("media_type") @db.VarChar(20)
+  device    AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("agent_device_disks")
+}
+
+model AgentDeviceRamModule {
+  id           Int         @id @default(autoincrement())
+  deviceId     Int         @map("device_id")
+  slot         String?     @db.VarChar(30)
+  capacityMb   Int?        @map("capacity_mb")
+  speedMhz     Int?        @map("speed_mhz")
+  manufacturer String?     @db.VarChar(100)
+  device       AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("agent_device_ram_modules")
+}
+
+model AgentDeviceSoftware {
+  id            Int         @id @default(autoincrement())
+  deviceId      Int         @map("device_id")
+  name          String      @db.VarChar(255)
+  version       String?     @db.VarChar(100)
+  publisher     String?     @db.VarChar(150)
+  installDate   String?     @map("install_date") @db.VarChar(20)
+  isBlacklisted Boolean     @default(false) @map("is_blacklisted")
+  matchedTerm   String?     @map("matched_term") @db.VarChar(100)
+  device        AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@index([deviceId, isBlacklisted])
+  @@map("agent_device_software")
+}
+
+model AgentDeviceFlag {
+  id        Int           @id @default(autoincrement())
+  deviceId  Int           @map("device_id")
+  kind      AgentFlagKind
+  detail    String?       @db.VarChar(255)
+  createdAt DateTime      @default(now()) @map("created_at")
+  device    AgentDevice   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("agent_device_flags")
+}
+
+enum AgentFlagKind {
+  blacklisted_software
+  edr_missing
+}
+
+model SoftwareBlacklistEntry {
+  id        Int      @id @default(autoincrement())
+  keyword   String   @unique @db.VarChar(100)
+  category  String?  @db.VarChar(50)
+  note      String?  @db.VarChar(255)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("software_blacklist_entries")
+}
+
+model EdrProductName {
+  id        Int      @id @default(autoincrement())
+  keyword   String   @unique @db.VarChar(100)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("edr_product_names")
+}
+
 // ─── UPS BATTERY REPLACEMENT HISTORY ──────────────────────────────────────────
 
 model UpsBatteryReplacement {
