@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import JSZip from "jszip";
 import { requireAuth } from "@/lib/actions/_session";
-import { renderAgentScript } from "@/lib/agent-computers/agent-script-template";
+import { renderAgentScript, renderInstallBat, AGENT_SCRIPT_FILENAME } from "@/lib/agent-computers/agent-script-template";
 
 export const runtime = "nodejs";
 
 const AGENT_VERSION = "1.0.0";
 
 /**
- * ดาวน์โหลดสคริปต์ติดตั้ง Agent Computers — ต้อง login ก่อน (requireAuth) เพราะสคริปต์
- * มี AGENT_REPORT_SECRET ฝังอยู่ข้างใน generate สดทุกครั้ง ไม่ใช้ไฟล์ static.
+ * ดาวน์โหลด Agent Computers installer — ต้อง login ก่อน (requireAuth) เพราะไฟล์ .ps1 ข้างในมี
+ * AGENT_REPORT_SECRET ฝังอยู่ generate สดทุกครั้ง ไม่ใช้ไฟล์ static.
+ * แพ็กเป็น .zip พร้อม install.bat (ดับเบิลคลิกแล้วขอสิทธิ์ Administrator + ติดตั้งให้อัตโนมัติ)
+ * เพื่อให้คนที่ไม่ถนัด PowerShell ใช้งานได้ง่ายขึ้น — สคริปต์ข้างในยังเหมือนเดิมทุกอย่าง.
  */
 export async function GET(request: NextRequest) {
   await requireAuth();
@@ -26,12 +29,18 @@ export async function GET(request: NextRequest) {
     `${request.nextUrl.protocol}//${request.headers.get("host") ?? request.nextUrl.host}`;
 
   const script = renderAgentScript({ serverUrl, sharedSecret: secret, agentVersion: AGENT_VERSION });
+  const bat = renderInstallBat();
 
-  return new NextResponse(script, {
+  const zip = new JSZip();
+  zip.file(AGENT_SCRIPT_FILENAME, script);
+  zip.file("install.bat", bat);
+  const buffer = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+
+  return new NextResponse(new Uint8Array(buffer), {
     status: 200,
     headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="agent-computers-install.ps1"',
+      "Content-Type": "application/zip",
+      "Content-Disposition": 'attachment; filename="agent-computers-installer.zip"',
       "Cache-Control": "no-store",
     },
   });

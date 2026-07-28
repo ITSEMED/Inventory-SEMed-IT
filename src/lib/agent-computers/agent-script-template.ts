@@ -4,6 +4,33 @@ export type AgentScriptConfig = {
   agentVersion: string;
 };
 
+/** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับ Content-Disposition ตอน zip */
+export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
+
+/**
+ * Launcher แบบดับเบิลคลิก — ผู้ใช้ทั่วไปดับเบิลคลิกไฟล์ .ps1 ตรงๆ ไม่ได้ (Windows เปิดด้วย Notepad
+ * เป็นค่าเริ่มต้น) จึงห่อด้วย .bat ที่ self-elevate (ขอสิทธิ์ Administrator ผ่าน UAC) แล้วเรียก
+ * agent-computers-install.ps1 -Install ให้อัตโนมัติ — ยังเป็นสถาปัตยกรรม PowerShell + Scheduled Task
+ * เดิมทุกอย่าง แค่ทำให้ "ดับเบิลคลิกแล้วติดตั้งเลย" ได้.
+ */
+export function renderInstallBat(): string {
+  return `@echo off
+net session >nul 2>&1
+if %errorLevel% == 0 (
+  goto :run
+) else (
+  echo กำลังขอสิทธิ์ Administrator...
+  powershell -NoProfile -Command "Start-Process '%~f0' -Verb RunAs"
+  exit /b
+)
+:run
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0${AGENT_SCRIPT_FILENAME}" -Install
+echo.
+echo ติดตั้งเสร็จแล้ว — กด Enter เพื่อปิดหน้าต่างนี้
+pause >nul
+`;
+}
+
 /**
  * สร้างสคริปต์ PowerShell ของ Agent Computers แบบฝัง secret/URL ตอน generate
  * (ไม่ใช่ไฟล์ static) เพื่อไม่ให้ secret ค้างอยู่ใน path สาธารณะ.
