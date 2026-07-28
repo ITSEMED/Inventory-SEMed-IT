@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import {
   ShieldAlert, BatteryWarning, Signal, Boxes, ClipboardCheck, AppWindow, SlidersHorizontal,
-  UserX, ShieldOff, Wrench, Inbox, CalendarClock, Wifi, PackageX, ChevronDown, CheckCircle2, ArrowRight, Cpu, FileText, Clock,
+  UserX, ShieldOff, Wrench, Inbox, CalendarClock, Wifi, PackageX, ChevronDown, CheckCircle2, ArrowRight, Cpu, FileText, Clock, CalendarRange,
 } from "lucide-react";
 import type { AlertItem } from "@/lib/alerts";
 
@@ -26,6 +26,7 @@ export type AlertsData = {
   ispContract: AlertItem[];
   contractExpiring: AlertItem[];
   componentWarranty: AlertItem[];
+  overdueLoan: AlertItem[];
   notInspected: number;
 };
 
@@ -41,6 +42,7 @@ const LIST_MODULES: ModuleMeta[] = [
   { key: "noOwner", title: "ใช้งานอยู่แต่ไม่มีผู้ถือครอง", icon: UserX, severity: "critical", empty: "ทุกเครื่องที่ใช้งานมีผู้ถือครอง" },
   { key: "overdueRepair", title: "ส่งซ่อมเกินกำหนดคืน", icon: Wrench, severity: "critical", empty: "ไม่มีงานซ่อมเกินกำหนด" },
   { key: "outOfStock", title: "ของสิ้นเปลืองหมด (0)", icon: PackageX, severity: "critical", empty: "ไม่มีของที่หมด" },
+  { key: "overdueLoan", title: "ยืมอุปกรณ์เกินกำหนดคืน", icon: CalendarRange, severity: "critical", empty: "ไม่มีของยืมค้างเกินกำหนด" },
   { key: "pmOverdue", title: "PM เกินกำหนด", icon: CalendarClock, severity: "critical", empty: "ไม่มี PM เกินกำหนด" },
   { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", icon: Clock, severity: "warning", empty: "ไม่มีงานซ่อมครบกำหนดวันนี้" },
   { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", icon: Clock, severity: "warning", empty: "ไม่มี PM ครบกำหนดวันนี้" },

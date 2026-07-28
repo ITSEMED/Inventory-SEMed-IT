@@ -25,6 +25,7 @@ import { PrinterTonerHistory } from "@/components/assets/printer-toner-history";
 import { ComponentBom, type ComponentRow } from "@/components/assets/component-bom";
 import { DeleteRepairHistoryButton } from "@/components/repairs/delete-history-button";
 import { RepairActions } from "@/components/repairs/repair-actions";
+import { RoomSelector } from "@/components/assets/room-selector";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/repair-detail-dialog";
 import { CreateVisitDialog } from "@/components/maintenance/create-visit-dialog";
@@ -138,13 +139,14 @@ function MaintenanceHistoryCard({
 export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await params;
 
-  const [asset, departments, vendors, componentBrandRows, employees, repairCats, itEmployees] = await Promise.all([
+  const [asset, departments, vendors, componentBrandRows, employees, repairCats, itEmployees, allRooms] = await Promise.all([
     prisma.asset.findUnique({
       where: { assetId },
       include: {
         category: { include: { customFields: { where: { active: true }, orderBy: { sortOrder: "asc" } } } },
         department: true,
         site: true,
+        floorRoom: { select: { id: true, label: true, floorPlan: { select: { name: true } } } },
         assignedEmployee: { include: { department: true, _count: { select: { assignedAssets: true } } } },
         attachments: { orderBy: { createdAt: "desc" } },
         vendor: true,
@@ -209,9 +211,26 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
       where: { isActive: true, department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] } },
       select: { id: true, fullName: true }, orderBy: { fullName: "asc" },
     }),
+    // ห้องทั้งหมดที่ผูกอุปกรณ์ได้ (kind = "room") — กรองตามอาคารของเครื่องนี้ทีหลัง
+    prisma.floorRoom.findMany({
+      where: { kind: "room" },
+      select: { id: true, label: true, floorPlan: { select: { siteId: true, floorNo: true, name: true } } },
+      orderBy: [{ floorPlan: { floorNo: "asc" } }, { sortOrder: "asc" }],
+    }),
   ]);
 
   if (!asset) notFound();
+
+  // เครื่องที่ระบุอาคารไว้แล้ว → เหลือเฉพาะห้องในอาคารนั้น (ห้อง "บัญชี" ของ 111 กับ 115 คนละห้อง)
+  // เครื่องที่ยังไม่ระบุอาคาร → แสดงทุกห้อง ไม่งั้นจะเลือกอะไรไม่ได้เลย
+  const roomOptions = allRooms
+    .filter((r) => asset.siteId == null || r.floorPlan.siteId === asset.siteId)
+    .map((r) => ({
+      id: r.id,
+      label: `${r.floorPlan.name} · ${r.label ?? "(ไม่ตั้งชื่อ)"}`,
+      siteId: r.floorPlan.siteId,
+      floorNo: r.floorPlan.floorNo,
+    }));
 
   // จุดที่เสียบพอร์ตเครือข่าย — ค้นย้อนกลับจาก NetworkPort.connectedAssetId (เช่น "เสียบพอร์ต 5 ของ Switch ชั้น 2")
   const portConnection = await prisma.networkPort.findFirst({
@@ -761,6 +780,13 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             </div>
           </Card>
         )}
+
+        <RoomSelector
+          assetId={asset.id}
+          currentRoomId={asset.floorRoom?.id ?? null}
+          currentRoomLabel={asset.floorRoom ? `${asset.floorRoom.floorPlan.name} · ${asset.floorRoom.label ?? "(ไม่ตั้งชื่อ)"}` : null}
+          rooms={roomOptions}
+        />
 
         <LoanableToggle assetId={asset.id} isLoanable={asset.isLoanable} />
 

@@ -20,6 +20,10 @@ export type Room = {
   label: string;
   kind?: RoomKind;
   accent?: RoomAccent;
+  /** FloorRoom.id — มีเฉพาะห้องที่วาดเองในฐานข้อมูล (ผัง hardcode ของอาคาร 115 ไม่มี) */
+  roomId?: number;
+  /** จำนวนอุปกรณ์ที่ผูกห้องนี้ไว้ (Asset.floorRoomId) — คอมไม่ได้ปักหมุด จึงนับจากตรงนี้แทน */
+  assetCount?: number;
 };
 
 export const ROOM_ACCENT: Record<RoomAccent, string> = {

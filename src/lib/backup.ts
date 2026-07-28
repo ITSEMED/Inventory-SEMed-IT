@@ -7,8 +7,23 @@ import { getSignedUrls } from "@/lib/media";
 import { postDiscord, postTelegram } from "@/lib/notify";
 
 export const BACKUP_BUCKET = "db-backups";
-const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 1;
 const RETENTION_COUNT = 30; // keep the most recent N backups
+
+/** รายชื่อ key ทุกตารางที่ createBackup() ต้อง dump — คู่กับ return ของ collectAllTables() ห้ามให้เพี้ยนกัน */
+export const EXPECTED_BACKUP_TABLE_KEYS = [
+  "sites", "vendors", "assetCategories", "notifyLogs", "appSettings", "ticketFields", "rolePermissions",
+  "budgetCategories", "departments", "categoryCustomFields", "categoryFieldDefs", "employees", "appUsers",
+  "budgetPlans", "budgetProjects", "assets", "assetComputerSpecs", "assetUpsDetails", "assetMobileDetails",
+  "assetNetworkDetails", "assetPhoneDetails", "assetTvDetails", "assetPrinterDetails", "assetComponents",
+  "assetMovements", "movementAttachments", "repairTickets", "repairComments", "repairAttachments",
+  "upsBatteryReplacements", "upsBatteries", "printerTonerReplacements", "assetDisposals", "assetProblemNotes",
+  "maintenanceVisits", "maintenanceSigners", "maintenanceAttachments", "maintenanceParts", "assetAttachments",
+  "assetInspections", "pmBatches", "pmSchedules", "pmChecklistItems", "stockItems", "stockTransactions",
+  "alertNotifications", "softwareLicenses", "licenseKeys", "licenseInstallations", "repairRequests",
+  "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements",
+  "budgetLines", "expenses", "auditLogs",
+] as const;
 
 // Backups issue ~24 sequential queries. The pooled DATABASE_URL (pgbouncer
 // transaction mode, port 6543) doesn't reliably hold prepared statements across
@@ -228,6 +243,14 @@ export async function getBackupDownloadUrl(name: string): Promise<string | null>
   const admin = createAdminClient();
   const { data } = await admin.storage.from(BACKUP_BUCKET).createSignedUrl(name, 300);
   return data?.signedUrl ?? null;
+}
+
+/** ดาวน์โหลดเนื้อไฟล์ backup ตรง ๆ (ไม่ผ่าน signed URL) — ใช้สำหรับตรวจสอบความสมบูรณ์ไฟล์ */
+export async function getBackupFileContents(name: string): Promise<string | null> {
+  const admin = createAdminClient();
+  const { data, error } = await admin.storage.from(BACKUP_BUCKET).download(name);
+  if (error || !data) return null;
+  return await data.text();
 }
 
 export async function deleteBackup(name: string): Promise<void> {

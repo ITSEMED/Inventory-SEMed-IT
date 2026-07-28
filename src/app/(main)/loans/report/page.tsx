@@ -1,0 +1,217 @@
+export const dynamic = "force-dynamic";
+
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
+import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { formatDate, formatDateTime } from "@/lib/utils";
+
+const STATUS_TH: Record<string, string> = {
+  requested: "รออนุมัติ", approved: "รอมารับ", picked_up: "กำลังยืม", returned: "คืนแล้ว", cancelled: "ยกเลิก",
+};
+
+const STATUS_BADGE: Record<string, string> = {
+  requested: "bg-sky-500/15 text-sky-600",
+  approved: "bg-violet-500/15 text-violet-600",
+  picked_up: "bg-amber-500/15 text-amber-600",
+  returned: "bg-emerald-500/15 text-emerald-600",
+  cancelled: "bg-muted text-muted-foreground",
+};
+
+export default async function LoanReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
+  const sp = await searchParams;
+  const range = resolveRange(sp);
+
+  const loans = await prisma.assetLoan.findMany({
+    where: { startDate: { gte: range.from, lte: range.to } },
+    include: {
+      asset: { select: { assetId: true, deviceName: true, brand: true } },
+      department: { select: { name: true } },
+    },
+    orderBy: { startDate: "desc" },
+  });
+
+  // เกินกำหนดคืน = ยังถือเครื่องอยู่ (picked_up) และเลยวันคืนแล้ว — เทียบเที่ยงคืนวันนี้ (endDate เป็น @db.Date)
+  // เกณฑ์เดียวกับ overdueLoan ใน src/lib/alerts.ts
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const isOverdue = (l: (typeof loans)[number]) => l.status === "picked_up" && l.endDate < todayStart;
+
+  const returned = loans.filter((l) => l.status === "returned").length;
+  const pickedUp = loans.filter((l) => l.status === "picked_up").length;
+  const overdue = loans.filter(isOverdue).length;
+  const cancelled = loans.filter((l) => l.status === "cancelled").length;
+
+  const borrowerName = (l: (typeof loans)[number]) => [l.borrowerName, l.borrowerSurname].filter(Boolean).join(" ") || "-";
+
+  function rank<T>(rows: T[], keyOf: (r: T) => string) {
+    const m = new Map<string, number>();
+    for (const r of rows) { const k = keyOf(r); m.set(k, (m.get(k) ?? 0) + 1); }
+    return Array.from(m.entries()).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+  }
+
+  const byBorrower = rank(loans, borrowerName);
+  const byDepartment = rank(loans, (l) => l.department?.name ?? "ไม่ระบุแผนก");
+  const byAsset = rank(loans, (l) => `${l.asset.assetId} · ${l.asset.deviceName ?? l.asset.brand ?? ""}`.trim());
+  const overdueByBorrower = rank(loans.filter(isOverdue), borrowerName);
+
+  const summary: { label: string; value: string; accent: string }[] = [
+    { label: "การยืมทั้งหมด", value: `${loans.length}`, accent: "#6366f1" },
+    { label: "คืนแล้ว", value: `${returned}`, accent: "#10b981" },
+    { label: "กำลังยืม", value: `${pickedUp}`, accent: "#f59e0b" },
+    { label: "เกินกำหนดคืน", value: `${overdue}`, accent: "#ef4444" },
+    { label: "ยกเลิก", value: `${cancelled}`, accent: "#94a3b8" },
+  ];
+
+  const pdfSpec = {
+    title: "รายงานการยืม-คืนอุปกรณ์",
+    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    generatedAt: formatDateTime(new Date()),
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    kpis: summary.map((s) => ({ label: s.label, value: s.value })),
+    // undefined เมื่อไม่มีข้อมูล — กัน PDF ขึ้นหัวข้อกราฟเปล่า (ยึดแบบเดียวกับ stock/report)
+    barGroups: loans.length
+      ? [
+          { heading: "ผู้ยืมบ่อยที่สุด", items: byBorrower.slice(0, 10).map((i) => ({ name: i.name, count: i.count })) },
+          { heading: "แผนกที่ยืมบ่อยที่สุด", items: byDepartment.slice(0, 10).map((i) => ({ name: i.name, count: i.count })) },
+          { heading: "อุปกรณ์ที่ถูกยืมบ่อยที่สุด", items: byAsset.slice(0, 10).map((i) => ({ name: i.name, count: i.count })) },
+        ]
+      : undefined,
+    table: {
+      heading: `รายการยืม (${loans.length})`,
+      columns: ["เลขที่", "อุปกรณ์", "ผู้ยืม", "แผนก", "ยืม", "กำหนดคืน", "สถานะ"],
+      colFlex: [1.1, 1.7, 1.4, 1.2, 1, 1, 1],
+      rows: loans.map((l) => [
+        l.loanNo,
+        `${l.asset.assetId} ${l.asset.deviceName ?? l.asset.brand ?? ""}`.trim(),
+        borrowerName(l),
+        l.department?.name ?? "-",
+        formatDate(l.startDate),
+        formatDate(l.endDate),
+        `${STATUS_TH[l.status] ?? l.status}${isOverdue(l) ? " (เกินกำหนด)" : ""}`,
+      ]),
+    },
+  };
+
+  const rankTables: { heading: string; col: string; rows: { name: string; count: number }[] }[] = [
+    { heading: "ผู้ยืมบ่อยที่สุด", col: "ผู้ยืม", rows: byBorrower },
+    { heading: "แผนกที่ยืมบ่อยที่สุด", col: "แผนก", rows: byDepartment },
+    { heading: "อุปกรณ์ที่ถูกยืมบ่อยที่สุด", col: "อุปกรณ์", rows: byAsset },
+    { heading: "ผู้ที่ค้างคืนเกินกำหนด", col: "ผู้ยืม", rows: overdueByBorrower },
+  ];
+
+  return (
+    <div className="flex flex-col p-6">
+      <Link href="/loans" className="no-print mb-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-3.5 w-3.5" /> กลับหน้ายืม-คืน
+      </Link>
+      <ReportToolbar basePath="/loans/report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="loan-report" />
+
+      <div className="print-root mt-4 overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">
+        {/* Header band */}
+        <div className="relative overflow-hidden border-b-4 border-primary/60 bg-gradient-to-r from-primary/10 via-card to-card px-6 py-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary print:border print:border-primary/30">
+                <span className="text-xl">📤</span>
+              </div>
+              <div>
+                <h1 className="font-manrope text-xl font-bold tracking-tight">รายงานการยืม-คืนอุปกรณ์</h1>
+                <p className="text-xs text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
+              </div>
+            </div>
+            <div className="text-right text-xs text-muted-foreground">
+              <p className="inline-block rounded-md bg-foreground/[0.06] px-2 py-0.5 text-xs font-medium text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</p>
+              <p className="mt-1">{range.label}</p>
+              <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-6">
+          <div className="mb-1.5 flex items-baseline gap-2">
+            <h2 className="text-sm font-semibold">สรุป</h2>
+            <span className="text-2xs text-muted-foreground">
+              * นับตามวันเริ่มยืมในช่วงที่เลือก · &quot;เกินกำหนดคืน&quot; คือสถานะ ณ ปัจจุบัน (ระบบไม่ได้เก็บวันคืนจริง จึงย้อนดูว่าคืนช้าหรือไม่ไม่ได้)
+            </span>
+          </div>
+          <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {summary.map((s) => (
+              <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
+                <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
+                <p className="text-xs text-muted-foreground">{s.label}</p>
+                <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {rankTables.map((t) => (
+              <div key={t.heading}>
+                <h2 className="mb-2 text-sm font-semibold">{t.heading}</h2>
+                <div className="overflow-hidden rounded-xl border border-border">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
+                        <th className="px-3 py-2">{t.col}</th>
+                        <th className="px-3 py-2 text-right">จำนวนครั้ง</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {t.rows.slice(0, 10).map((r, idx) => (
+                        <tr key={r.name} className={idx % 2 ? "bg-foreground/[0.015]" : ""}>
+                          <td className="px-3 py-2">{r.name}</td>
+                          <td className="px-3 py-2 text-right font-semibold tabular-nums">{r.count}</td>
+                        </tr>
+                      ))}
+                      {t.rows.length === 0 && <tr><td colSpan={2} className="py-4 text-center text-muted-foreground">ไม่มีข้อมูล</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <h2 className="mb-2 text-sm font-semibold">รายการยืม ({loans.length})</h2>
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
+                  <th className="px-3 py-2 whitespace-nowrap">เลขที่</th>
+                  <th className="px-3 py-2">อุปกรณ์</th>
+                  <th className="px-3 py-2">ผู้ยืม</th>
+                  <th className="px-3 py-2">แผนก</th>
+                  <th className="px-3 py-2 whitespace-nowrap">ยืม</th>
+                  <th className="px-3 py-2 whitespace-nowrap">กำหนดคืน</th>
+                  <th className="px-3 py-2">สถานะ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loans.map((l, idx) => (
+                  <tr key={l.id} className={`align-top ${idx % 2 ? "bg-foreground/[0.015]" : ""}`}>
+                    <td className="px-3 py-2 whitespace-nowrap font-mono">{l.loanNo}</td>
+                    <td className="px-3 py-2">
+                      <span className="font-mono text-primary">{l.asset.assetId}</span>
+                      <span className="ml-1.5 text-muted-foreground">{l.asset.deviceName ?? l.asset.brand ?? ""}</span>
+                    </td>
+                    <td className="px-3 py-2 font-medium">{borrowerName(l)}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{l.department?.name ?? "-"}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{formatDate(l.startDate)}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{formatDate(l.endDate)}</td>
+                    <td className="px-3 py-2">
+                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${STATUS_BADGE[l.status] ?? "bg-muted text-muted-foreground"}`}>
+                        {STATUS_TH[l.status] ?? l.status}
+                      </span>
+                      {isOverdue(l) && <span className="ml-1.5 inline-flex items-center rounded-full bg-red-500/15 px-2 py-0.5 text-2xs font-semibold text-red-600">เกินกำหนด</span>}
+                    </td>
+                  </tr>
+                ))}
+                {loans.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-muted-foreground">ไม่มีการยืมในช่วงนี้</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

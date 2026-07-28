@@ -47,9 +47,9 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
   const activeCount = visits.filter((v) => v.status === "open").length;
 
   return (
-    <div className="flex-1 space-y-6 p-6">
+    <div className="flex-1 space-y-6 p-4 sm:p-6">
       {/* Hero banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.12] via-card to-card p-5">
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.12] via-card to-card p-4 sm:p-5">
         <div className="pointer-events-none absolute inset-0 grid-bg opacity-40" />
         <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-primary/15 blur-3xl animate-float-orb" />
         <div className="relative flex flex-wrap items-center justify-between gap-4">
@@ -91,7 +91,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
       </Card>
 
       <div>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
             <HardHat className="h-4 w-4 text-amber-500" /> รายการเข้าซ่อมบำรุง ({filtered.length} / {visits.length}) · กำลังดำเนินการ {activeCount}
           </h2>

@@ -367,11 +367,15 @@ model Asset {
   screenSize     String?       @map("screen_size") @db.VarChar(50)
   imageUrl       String?       @map("image_url")
   parentAssetId  Int?          @map("parent_asset_id")
+  /// ห้องที่ติดตั้ง (Site → FloorPlan → FloorRoom) — คนละเรื่องกับ `location` ที่เป็นข้อความอิสระ
+  /// ใช้ตอบ "ห้องนี้มีอุปกรณ์อะไรบ้าง" เวลาเดินตรวจนับ/PM โดยไม่ต้องปักหมุดบนแผนผัง (คอมปักแล้วรก)
+  floorRoomId    Int?          @map("floor_room_id")
   customData     Json?         @map("custom_data")
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
 
   category         AssetCategory      @relation(fields: [categoryId], references: [id])
+  floorRoom        FloorRoom?         @relation(fields: [floorRoomId], references: [id], onDelete: SetNull)
   department       Department?        @relation(fields: [departmentId], references: [id])
   site             Site?              @relation(fields: [siteId], references: [id])
   assignedEmployee Employee?          @relation(fields: [assignedTo], references: [id])
@@ -416,6 +420,7 @@ model Asset {
   @@index([assignedTo])
   @@index([warrantyEnd])
   @@index([parentAssetId])
+  @@index([floorRoomId])
   @@map("assets")
 }
 
@@ -1674,6 +1679,7 @@ model FloorRoom {
   createdAt   DateTime @default(now()) @map("created_at")
 
   floorPlan   FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
+  assets      Asset[]
 
   @@index([floorPlanId])
   @@map("floor_rooms")

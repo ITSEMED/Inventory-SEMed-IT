@@ -61,6 +61,9 @@ export async function getAlertSummary(): Promise<AlertSummary> {
       a.pmOverdue.length
         ? { key: "pm", label: "PM เกินกำหนด", tone: "amber", count: a.pmOverdue.length, href: "/pm", items: top3(a.pmOverdue) }
         : null,
+      a.overdueLoan.length
+        ? { key: "loan", label: "ยืมอุปกรณ์เกินกำหนดคืน", tone: "red", count: a.overdueLoan.length, href: "/loans", items: top3(a.overdueLoan) }
+        : null,
       a.outOfStock.length || a.lowStock.length
         ? { key: "stock", label: "ของหมด / ใกล้หมด", tone: "amber", count: a.outOfStock.length + a.lowStock.length, href: "/stock", items: top3([...a.outOfStock, ...a.lowStock]) }
         : null,

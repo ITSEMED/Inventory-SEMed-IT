@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileBarChart } from "lucide-react";
+import { FileBarChart, Building2 } from "lucide-react";
 import { TopBar } from "@/components/layout/topbar";
 import { prisma } from "@/lib/prisma";
 import { StockTable, type StockRow } from "@/components/stock/stock-table";
@@ -13,7 +13,7 @@ export default async function StockPage() {
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
 
-  const [items, departments, categories, employees, sites, recentTxns, monthTxns, vendors, latestReceives] = await Promise.all([
+  const [items, departments, categories, employees, sites, recentTxns, monthTxns, vendors, latestReceives, pendingItems] = await Promise.all([
     prisma.stockItem.findMany({
       where: { isActive: true },
       include: { category: { select: { nameTh: true } } },
@@ -36,7 +36,7 @@ export default async function StockPage() {
     }),
     prisma.stockTransaction.findMany({
       where: { txnType: "issue", createdAt: { gte: monthStart } },
-      select: { issueType: true },
+      select: { issueType: true, quantity: true, stockItem: { select: { name: true, unit: true } } },
     }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     // ร้านที่ซื้อล่าสุดต่อรายการ — เอาแถว receive ล่าสุดของแต่ละ stockItemId (เรียง desc แล้วเก็บตัวแรกที่เจอฝั่ง JS)
@@ -44,6 +44,19 @@ export default async function StockPage() {
       where: { txnType: "receive", vendorId: { not: null } },
       orderBy: { createdAt: "desc" },
       select: { stockItemId: true, vendor: { select: { name: true } } },
+    }),
+    // ค้างเบิก — ดู "รายชิ้น" (ProcurementRequestItem) ไม่ใช่สถานะใบ จึงครอบคลุมใบที่จ่ายไปแล้วบางชิ้น
+    // กรองใบที่ถูกลบ/ตีกลับ/ยกเลิกออก ไม่งั้นรายการที่ไม่มีใครจะจ่ายแล้วยังค้างเป็นตัวเลขตลอดไป
+    prisma.procurementRequestItem.findMany({
+      where: {
+        status: { in: ["pending", "awaiting_stock"] },
+        request: { deletedAt: null, status: { notIn: ["rejected", "cancelled"] } },
+      },
+      select: {
+        id: true, itemDescription: true, quantity: true, status: true,
+        request: { select: { requestNo: true, reporterName: true, department: { select: { name: true } } } },
+      },
+      orderBy: { id: "desc" },
     }),
   ]);
   const latestVendorByItem = new Map<number, string>();
@@ -81,6 +94,18 @@ export default async function StockPage() {
     createdAssetId: t.createdAsset?.assetId ?? null,
     txnDate: t.txnDate,
   }));
+  // เบิกบ่อยเดือนนี้ — รวมจำนวนและนับครั้งต่อรายการ (ตรรกะเดียวกับ byItem ใน /stock/report แต่จำกัดเดือนปัจจุบัน)
+  const issuedMap = new Map<string, { qty: number; times: number }>();
+  for (const t of monthTxns) {
+    const k = t.stockItem?.name ?? "-";
+    const cur = issuedMap.get(k) ?? { qty: 0, times: 0 };
+    issuedMap.set(k, { qty: cur.qty + t.quantity, times: cur.times + 1 });
+  }
+  const topIssued = Array.from(issuedMap.entries())
+    .map(([name, v]) => ({ name, qty: v.qty, times: v.times }))
+    .sort((a, b) => b.qty - a.qty)
+    .slice(0, 5);
+
   const stats: StockStats = {
     totalItems: rows.length,
     lowCount,
@@ -89,6 +114,9 @@ export default async function StockPage() {
     monthCustomer: monthTxns.filter((t) => t.issueType === "customer").length,
     monthInternal: monthTxns.filter((t) => t.issueType !== "customer").length,
     recentIssues,
+    pendingIssueCount: pendingItems.filter((i) => i.status === "pending").length,
+    awaitingStockCount: pendingItems.filter((i) => i.status === "awaiting_stock").length,
+    topIssued,
   };
 
   // รายการเบื้องหลังตัวเลข (คลิกการ์ด → popup)
@@ -112,6 +140,14 @@ export default async function StockPage() {
       meta: formatDate(t.txnDate),
       href: t.createdAssetId ? `/assets/item/${t.createdAssetId}` : undefined,
     })),
+    pending: pendingItems.map((i) => ({
+      id: i.id,
+      primary: `${i.itemDescription} ×${i.quantity}`,
+      secondary: `${i.request.requestNo} · ${i.request.reporterName}${i.request.department ? ` (${i.request.department.name})` : ""}`,
+      meta: i.status === "pending" ? "พร้อมจ่าย" : "รอของเข้า",
+      badge: i.status === "pending" ? "พร้อมจ่าย" : "รอของเข้า",
+      href: "/procurement",
+    })),
   };
 
   return (
@@ -121,7 +157,10 @@ export default async function StockPage() {
         subtitle={`${rows.length} รายการ${lowCount > 0 ? ` · ${lowCount} รายการใกล้หมด/หมด` : ""}`}
       />
       <div className="flex-1 p-6">
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex flex-wrap justify-end gap-2">
+          <Link href="/stock/report/by-department" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+            <Building2 className="h-3.5 w-3.5" /> เบิกรายแผนก / รายคน
+          </Link>
           <Link href="/stock/report" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
             <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
           </Link>

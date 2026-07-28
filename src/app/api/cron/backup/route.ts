@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createBackup } from "@/lib/backup";
 import { runStorageGc } from "@/lib/storage-gc";
+import { runBackupIntegrityCheck } from "@/lib/backup-integrity";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -25,7 +26,12 @@ export async function GET(request: NextRequest) {
     if (new Date().getUTCDay() === 0) {
       try { gc = await runStorageGc(Date.now()); } catch (e) { console.error("weekly gc failed:", (e as Error).message); }
     }
-    return NextResponse.json({ success: true, path, tableCounts, mirrored, gc });
+    // ตรวจสอบความสมบูรณ์ไฟล์ backup สัปดาห์ละครั้ง (วันพุธ — คนละวันกับ GC กันงานหนักชนกันใน maxDuration เดียว)
+    let drill: Awaited<ReturnType<typeof runBackupIntegrityCheck>> | null = null;
+    if (new Date().getUTCDay() === 3) {
+      try { drill = await runBackupIntegrityCheck(); } catch (e) { console.error("weekly restore drill failed:", (e as Error).message); }
+    }
+    return NextResponse.json({ success: true, path, tableCounts, mirrored, gc, drill });
   } catch (e) {
     return NextResponse.json(
       { success: false, error: e instanceof Error ? e.message : "backup failed" },

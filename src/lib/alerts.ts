@@ -21,6 +21,7 @@ export type Alerts = {
   ispContract: AlertItem[];   // สัญญา ISP ใกล้หมด (90 วัน)
   contractExpiring: AlertItem[]; // สัญญา/MA ใกล้หมด (60 วัน)
   componentWarranty: AlertItem[]; // ประกันชิ้นส่วนคอม (CPU/GPU/SSD…) ใกล้หมดใน 90 วัน
+  overdueLoan: AlertItem[];   // ยืมอุปกรณ์ไปแล้วเลยกำหนดคืน
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
 };
@@ -41,7 +42,7 @@ export async function getAlerts(): Promise<Alerts> {
   const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
   const in60 = new Date(Date.now() + 60 * 86400000);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount] = await Promise.all([
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -138,6 +139,16 @@ export async function getAlerts(): Promise<Alerts> {
     prisma.asset.count({ where: { status: { in: ["active", "spare"] } } }),
     // นับเฉพาะการตรวจของเครื่องที่ยัง active/spare (กัน undercount จากเครื่องที่ตรวจแล้วภายหลัง retire)
     prisma.assetInspection.count({ where: { fiscalYear: currentBE, asset: { status: { in: ["active", "spare"] } } } }),
+    // ยืมอุปกรณ์แล้วเลยกำหนดคืน — เดิมระบบไม่เคยมองตารางนี้เลย ของยืมออกไปแล้วหายเงียบได้
+    // เทียบกับเที่ยงคืนวันนี้ (endDate เป็น @db.Date) เหตุผลเดียวกับ overdueRepair ด้านบน
+    prisma.assetLoan.findMany({
+      where: { status: "picked_up", endDate: { lt: todayStart } },
+      include: {
+        asset: { select: { assetId: true, deviceName: true, brand: true } },
+        department: { select: { name: true } },
+      },
+      orderBy: { endDate: "asc" }, take: 50,
+    }),
   ]);
 
   const warranty: AlertItem[] = warrantyRows.map((a) => ({
@@ -221,6 +232,13 @@ export async function getAlerts(): Promise<Alerts> {
     name: `${c.contractNo} · ${c.title}`, sub: `สัญญาหมดใน ${daysTo(c.endDate)} วัน`, href: `/contracts`, days: daysTo(c.endDate),
   }));
 
+  const overdueLoan: AlertItem[] = overdueLoanRows.map((l) => ({
+    assetId: l.asset.assetId,
+    name: `${l.loanNo} · ${l.asset.assetId} ${l.asset.deviceName ?? l.asset.brand ?? ""}`.trim(),
+    sub: `${l.borrowerName}${l.borrowerSurname ? ` ${l.borrowerSurname}` : ""}${l.department ? ` (${l.department.name})` : ""} · เกินกำหนดคืน ${Math.abs(daysTo(l.endDate))} วัน`,
+    href: `/loans`, days: daysTo(l.endDate),
+  }));
+
   const notInspected = Math.max(0, activeCount - inspectedCount);
   const urgentCount =
     warranty.filter((w) => (w.days ?? 99) <= 30).length + upsBattery.length + sim.length + lowStock.length +
@@ -230,9 +248,10 @@ export async function getAlerts(): Promise<Alerts> {
     pendingRequests.length + pmOverdue.length + pmDueToday.length +
     warrantyExpired.length +
     contractExpiring.filter((c) => (c.days ?? 99) <= 30).length +
-    ispContract.filter((i) => (i.days ?? 99) <= 30).length;
+    ispContract.filter((i) => (i.days ?? 99) <= 30).length +
+    overdueLoan.length;
 
-  return { warranty, warrantyExpired, upsBattery, sim, software, lowStock, outOfStock, noOwner, overdueRepair, dueTodayRepair, pendingRequests, pmOverdue, pmDueToday, ispContract, contractExpiring, componentWarranty, notInspected, urgentCount };
+  return { warranty, warrantyExpired, upsBattery, sim, software, lowStock, outOfStock, noOwner, overdueRepair, dueTodayRepair, pendingRequests, pmOverdue, pmDueToday, ispContract, contractExpiring, componentWarranty, overdueLoan, notInspected, urgentCount };
 }
 
 /**

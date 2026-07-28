@@ -14,14 +14,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { closeRepair, cancelRepair } from "@/lib/actions/repairs";
 import { uploadRepairAttachment } from "@/lib/actions/media";
 import { addBatteryReplacement } from "@/lib/actions/ups-battery";
+import { addTonerReplacement } from "@/lib/actions/printer-toner";
 import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
+import { TonerRows, type TonerRow } from "@/components/assets/toner-rows";
 
 function todayISO() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function RepairActions({ id, cost, receiverNames = [], isComponentTicket = false, assetId, assetDbId, categoryCode }: { id: number; cost: number | null; receiverNames?: string[]; /** true = ใบซ่อมเฉพาะชิ้นส่วน ต้องรับคืนที่หน้ารายละเอียดเครื่อง */ isComponentTicket?: boolean; assetId?: string; /** Asset.id (numeric PK) — จำเป็นสำหรับบันทึกแบต UPS หลังปิดงาน */ assetDbId?: number; /** AssetCategory.code — ใช้เช็คว่าเป็น UPS (05) เพื่อโชว์ฟอร์มแบต */ categoryCode?: string }) {
+export function RepairActions({ id, cost, receiverNames = [], isComponentTicket = false, assetId, assetDbId, categoryCode }: { id: number; cost: number | null; receiverNames?: string[]; /** true = ใบซ่อมเฉพาะชิ้นส่วน ต้องรับคืนที่หน้ารายละเอียดเครื่อง */ isComponentTicket?: boolean; assetId?: string; /** Asset.id (numeric PK) — จำเป็นสำหรับบันทึกแบต UPS หลังปิดงาน */ assetDbId?: number; /** AssetCategory.code — ใช้เช็คว่าเป็น UPS (05) เพื่อโชว์ฟอร์มแบต / ปริ้นเตอร์ (14) เพื่อโชว์ฟอร์มหมึก */ categoryCode?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -32,9 +34,11 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
   const [receivedBy, setReceivedBy] = useState("");
   const [receiptName, setReceiptName] = useState("");
   const [batteries, setBatteries] = useState<BatteryRow[]>([]);
+  const [toners, setToners] = useState<TonerRow[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const listId = `receivers-${id}`;
   const isUps = categoryCode === "05";
+  const isPrinter = categoryCode === "14";
 
   // ใบซ่อมเฉพาะชิ้นส่วน — ปุ่ม "รับคืน" ธรรมดาจะไม่บันทึกว่าได้ตัวเดิม/เปลี่ยนตัวใหม่/เคลมไม่ผ่าน
   // ต้องพาไปรับคืนที่หน้ารายละเอียดเครื่อง (returnComponentFromRepair) แทน ยกเลิกยังทำได้ตามปกติ
@@ -139,6 +143,13 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
                 <BatteryRows value={batteries} onChange={setBatteries} />
               </div>
             )}
+            {/* หมึกที่เปลี่ยน — เฉพาะปริ้นเตอร์ (cat 14), optional */}
+            {isPrinter && (
+              <div className="grid gap-1.5">
+                <Label>หมึก/ตลับที่เปลี่ยน (ถ้ามี)</Label>
+                <TonerRows value={toners} onChange={setToners} />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
@@ -170,9 +181,29 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
                   });
                   if (!bres.success) toast.warning("ปิดงานแล้ว แต่บันทึกแบตเตอรี่ไม่สำเร็จ");
                 }
+                // บันทึกหมึกที่เปลี่ยน (ถ้ากรอกไว้ และเป็นปริ้นเตอร์ที่รู้ Asset.id)
+                // addTonerReplacement รับทีละตลับ จึงวนเรียก — ต่างจาก addBatteryReplacement ที่รับเป็น array
+                const validToners = toners.filter((t) => t.cartridgeModel.trim() || t.serialNo.trim() || t.price || t.color);
+                if (isPrinter && assetDbId != null && validToners.length > 0) {
+                  const results = await Promise.all(validToners.map((t) =>
+                    addTonerReplacement({
+                      assetId: assetDbId,
+                      replacedDate: returnedDate || todayISO(),
+                      repairTicketId: id, // เปลี่ยนหมึกตอนปิดงานซ่อม → ผูกกับใบซ่อมนี้อัตโนมัติ
+                      cartridgeModel: t.cartridgeModel || null,
+                      color: t.color || null,
+                      quantity: t.quantity ? Number(t.quantity) : 1,
+                      serialNo: t.serialNo || null,
+                      price: t.price ? Number(t.price) : null,
+                    })
+                  ));
+                  const failed = results.filter((r) => !r.success).length;
+                  if (failed > 0) toast.warning(`ปิดงานแล้ว แต่บันทึกหมึกไม่สำเร็จ ${failed} รายการ`);
+                }
                 toast.success("รับคืนเรียบร้อย");
                 setOpen(false);
                 setBatteries([]);
+                setToners([]);
                 router.refresh();
               })}>
               ยืนยันรับคืน

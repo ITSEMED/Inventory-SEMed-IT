@@ -87,6 +87,7 @@ function RoomShape({ r, dim }: { r: Room; dim: boolean }) {
     );
   }
 
+  const hasCount = (r.assetCount ?? 0) > 0;
   const stroke = accent ?? (r.kind === "open" || r.kind === "void" ? "#3a5a72" : "#4a708c");
   const fill = accent ? hexA(accent, 0.1) : r.kind === "void" ? "rgba(30,45,60,.25)" : "rgba(56,113,148,.06)";
   const dash = r.kind === "open" || r.kind === "void" ? "5 5" : undefined;
@@ -107,7 +108,7 @@ function RoomShape({ r, dim }: { r: Room; dim: boolean }) {
       )}
       {!dim && (
         <text
-          x={cx} y={cy}
+          x={cx} y={hasCount ? cy - 6 : cy}
           fill={accent ?? "#8fb2c9"}
           fontSize={r.label.length > 14 ? "9.5" : "11"}
           fontWeight={accent ? 700 : 500}
@@ -115,6 +116,17 @@ function RoomShape({ r, dim }: { r: Room; dim: boolean }) {
           style={{ pointerEvents: "none" }}
         >
           {r.label}
+        </text>
+      )}
+      {/* จำนวนอุปกรณ์ในห้อง — คอม/จอ/UPS ไม่ได้ปักหมุด (ปักแล้วรก) จึงสรุปเป็นตัวเลขตรงนี้แทน */}
+      {!dim && hasCount && (
+        <text
+          x={cx} y={cy + 7}
+          fill="#c9dcea" fontSize="10" fontWeight={700}
+          textAnchor="middle" dominantBaseline="middle"
+          style={{ pointerEvents: "none" }}
+        >
+          {r.assetCount} เครื่อง
         </text>
       )}
     </g>

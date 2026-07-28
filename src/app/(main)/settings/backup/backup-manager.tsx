@@ -116,7 +116,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
               <ShieldCheck className="h-4.5 w-4.5 text-primary" /> สถานะการสำรองข้อมูล
             </CardTitle>
             <CardDescription>
-              ระบบสำรองข้อมูลอัตโนมัติทุกวันเวลา 03:00 น. (ผ่าน Vercel Cron) และเก็บย้อนหลังล่าสุด 30 ไฟล์
+              ระบบสำรองข้อมูลอัตโนมัติทุกวันเวลา 18:00 น. (ผ่าน Vercel Cron) และเก็บย้อนหลังล่าสุด 30 ไฟล์
               — ข้อมูลถูกเก็บแยกใน Supabase Storage bucket &quot;db-backups&quot; แยกจากฐานข้อมูลหลัก
             </CardDescription>
           </div>

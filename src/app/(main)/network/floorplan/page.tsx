@@ -134,6 +134,14 @@ async function getData() {
     }),
   ]);
 
+  // จำนวนอุปกรณ์ต่อห้อง — คอม/จอ/UPS ไม่ได้ปักหมุด (ปักแล้วรก) จึงโชว์เป็นตัวเลขบนห้องแทน
+  const roomAssetCounts = await prisma.asset.groupBy({
+    by: ["floorRoomId"],
+    where: { floorRoomId: { not: null }, status: { in: ["active", "spare"] } },
+    _count: { _all: true },
+  });
+  const countByRoom = new Map(roomAssetCounts.map((g) => [g.floorRoomId!, g._count._all]));
+
   const catCode = new Map(catRows.map((c) => [c.id, c.code]));
   const catIds = catRows.map((c) => c.id);
   // wave 2 — groupBy ที่ต้องใช้ catIds จาก wave 1 (ยิงคู่พร้อมกัน)
@@ -173,6 +181,7 @@ async function getData() {
         rooms = roomsRaw.map((r) => ({
           x: r.x * BUILDING.w, y: r.y * BUILDING.h, w: r.w * BUILDING.w, h: r.h * BUILDING.h,
           label: r.label ?? "", kind: (r.kind as Room["kind"]) ?? undefined, accent: (r.accent as Room["accent"]) ?? undefined,
+          roomId: r.id, assetCount: countByRoom.get(r.id) ?? 0,
         }));
       } else if (site.code === "115") {
         // อาคาร 115 เดิม — ใช้ผัง hardcode + label override

@@ -11,6 +11,7 @@ import invalidAssetId from "./rules/invalid-asset-id";
 import noImage from "./rules/no-image";
 import unlinkedUps from "./rules/unlinked-ups";
 import noWarrantyInfo from "./rules/no-warranty-info";
+import requiredFieldsUnfilled from "./rules/required-fields-unfilled";
 
 /** กฎทั้งหมด เรียงตามความรุนแรง (critical → warning → info) */
 export const RULES: Rule[] = [
@@ -19,6 +20,7 @@ export const RULES: Rule[] = [
   duplicateSerial,
   activeNoOwner,
   missingSerial,
+  requiredFieldsUnfilled,
   missingPriceSource,
   missingDateAdded,
   missingAssignmentActive,

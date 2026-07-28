@@ -1,0 +1,160 @@
+export const dynamic = "force-dynamic";
+
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
+import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { formatDateTime, formatCurrency } from "@/lib/utils";
+
+type Agg = { name: string; times: number; qty: number; value: number };
+
+export default async function StockByDepartmentReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
+  const sp = await searchParams;
+  const range = resolveRange(sp);
+
+  // เฉพาะการเบิกออก "ในองค์กร" — ของที่จ่ายให้ลูกค้าไม่ได้ตกเป็นภาระของแผนกไหน
+  const txns = await prisma.stockTransaction.findMany({
+    where: { txnType: "issue", issueType: { not: "customer" }, txnDate: { gte: range.from, lte: range.to } },
+    include: {
+      stockItem: { select: { name: true, unit: true, unitPrice: true } },
+      employee: { select: { fullName: true, department: { select: { name: true } } } },
+      department: { select: { name: true } },
+    },
+    orderBy: { txnDate: "desc" },
+  });
+
+  const lineValue = (t: (typeof txns)[number]) => t.quantity * Number(t.stockItem?.unitPrice ?? 0);
+
+  function aggregate(keyOf: (t: (typeof txns)[number]) => string): Agg[] {
+    const m = new Map<string, Agg>();
+    for (const t of txns) {
+      const name = keyOf(t);
+      const cur = m.get(name) ?? { name, times: 0, qty: 0, value: 0 };
+      cur.times += 1;
+      cur.qty += t.quantity;
+      cur.value += lineValue(t);
+      m.set(name, cur);
+    }
+    return Array.from(m.values()).sort((a, b) => b.value - a.value || b.qty - a.qty);
+  }
+
+  // แผนกของธุรกรรม: ใช้ departmentId ที่บันทึกไว้ก่อน ถ้าไม่มีค่อย fallback ไปแผนกของผู้รับ
+  const byDepartment = aggregate((t) => t.department?.name ?? t.employee?.department?.name ?? "ไม่ระบุแผนก");
+  const byPerson = aggregate((t) => t.employee?.fullName ?? t.recipientName ?? "ไม่ระบุผู้รับ");
+  const byItem = aggregate((t) => t.stockItem?.name ?? "-");
+
+  const totalQty = txns.reduce((s, t) => s + t.quantity, 0);
+  const totalValue = txns.reduce((s, t) => s + lineValue(t), 0);
+
+  const summary: { label: string; value: string; accent: string }[] = [
+    { label: "ครั้งที่เบิก", value: `${txns.length}`, accent: "#6366f1" },
+    { label: "จำนวนรวม (หน่วย)", value: `${totalQty}`, accent: "#f59e0b" },
+    { label: "มูลค่ารวม", value: formatCurrency(totalValue), accent: "#10b981" },
+    { label: "จำนวนแผนก", value: `${byDepartment.length}`, accent: "#06b6d4" },
+    { label: "จำนวนผู้เบิก", value: `${byPerson.length}`, accent: "#ec4899" },
+  ];
+
+  const tables: { heading: string; col: string; rows: Agg[] }[] = [
+    { heading: "เบิกรายแผนก", col: "แผนก", rows: byDepartment },
+    { heading: "เบิกรายคน", col: "ผู้เบิก", rows: byPerson },
+    { heading: "รายการที่ถูกเบิกมากสุด", col: "รายการ", rows: byItem },
+  ];
+
+  const pdfSpec = {
+    title: "รายงานการเบิกของสิ้นเปลือง รายแผนก / รายคน",
+    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    generatedAt: formatDateTime(new Date()),
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label} · เฉพาะการเบิกใช้ในองค์กร`,
+    kpis: summary.map((s) => ({ label: s.label, value: s.value })),
+    barGroups: txns.length
+      ? [
+          { heading: "เบิกรายแผนก (หน่วย)", items: byDepartment.slice(0, 10).map((d) => ({ name: d.name, count: d.qty })) },
+          { heading: "เบิกรายคน (หน่วย)", items: byPerson.slice(0, 10).map((d) => ({ name: d.name, count: d.qty })) },
+        ]
+      : undefined,
+    table: {
+      heading: `สรุปรายแผนก (${byDepartment.length})`,
+      columns: ["แผนก", "ครั้ง", "จำนวน", "มูลค่า"],
+      colFlex: [2.4, 0.8, 0.8, 1.2],
+      rows: byDepartment.map((d) => [d.name, `${d.times}`, `${d.qty}`, formatCurrency(d.value)]),
+    },
+  };
+
+  return (
+    <div className="flex flex-col p-6">
+      <Link href="/stock" className="no-print mb-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-3.5 w-3.5" /> กลับหน้าคลัง
+      </Link>
+      <ReportToolbar basePath="/stock/report/by-department" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="stock-by-department" />
+
+      <div className="print-root mt-4 overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">
+        <div className="relative overflow-hidden border-b-4 border-primary/60 bg-gradient-to-r from-primary/10 via-card to-card px-6 py-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary print:border print:border-primary/30">
+                <span className="text-xl">🏢</span>
+              </div>
+              <div>
+                <h1 className="font-manrope text-xl font-bold tracking-tight">การเบิกของสิ้นเปลือง รายแผนก / รายคน</h1>
+                <p className="text-xs text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
+              </div>
+            </div>
+            <div className="text-right text-xs text-muted-foreground">
+              <p className="inline-block rounded-md bg-foreground/[0.06] px-2 py-0.5 text-xs font-medium text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</p>
+              <p className="mt-1">{range.label}</p>
+              <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-6">
+          <div className="mb-1.5 flex items-baseline gap-2">
+            <h2 className="text-sm font-semibold">สรุป</h2>
+            <span className="text-2xs text-muted-foreground">
+              * เฉพาะการเบิก &quot;ใช้ในองค์กร&quot; · มูลค่าประมาณจากราคาต่อหน่วยปัจจุบัน (รายการที่ไม่ระบุราคาคิดเป็น 0)
+            </span>
+          </div>
+          <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {summary.map((s) => (
+              <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
+                <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
+                <p className="text-xs text-muted-foreground">{s.label}</p>
+                <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {tables.map((t) => (
+            <div key={t.heading} className="mb-5">
+              <h2 className="mb-2 text-sm font-semibold">{t.heading} ({t.rows.length})</h2>
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
+                      <th className="px-3 py-2">{t.col}</th>
+                      <th className="px-3 py-2 text-right">ครั้ง</th>
+                      <th className="px-3 py-2 text-right">จำนวน</th>
+                      <th className="px-3 py-2 text-right">มูลค่า</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {t.rows.map((r, idx) => (
+                      <tr key={r.name} className={idx % 2 ? "bg-foreground/[0.015]" : ""}>
+                        <td className="px-3 py-2 font-medium">{r.name}</td>
+                        <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{r.times}</td>
+                        <td className="px-3 py-2 text-right font-semibold tabular-nums">{r.qty}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.value)}</td>
+                      </tr>
+                    ))}
+                    {t.rows.length === 0 && <tr><td colSpan={4} className="py-6 text-center text-muted-foreground">ไม่มีการเบิกในช่วงนี้</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

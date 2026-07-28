@@ -102,6 +102,7 @@ const DIGEST_SECTIONS: { key: keyof Alerts; label: string; throttle?: boolean }[
   { key: "pmOverdue", label: "🗓️ PM เกินกำหนด" },
   { key: "pmDueToday", label: "⏰ PM ครบกำหนดวันนี้" },
   { key: "pendingRequests", label: "📥 ใบแจ้งซ่อมรอรับเข้า" },
+  { key: "overdueLoan", label: "📤 ยืมอุปกรณ์เกินกำหนดคืน" },
   { key: "noOwner", label: "⚠️ ใช้งานอยู่แต่ไม่มีผู้ถือครอง" },
   { key: "outOfStock", label: "📦 ของสิ้นเปลืองหมด" },
   { key: "warrantyExpired", label: "🛡️ ประกันหมดแล้ว" },

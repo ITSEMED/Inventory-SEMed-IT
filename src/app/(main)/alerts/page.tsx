@@ -28,6 +28,7 @@ export default async function AlertsPage() {
             pmDueToday: a.pmDueToday,
             ispContract: a.ispContract,
             contractExpiring: a.contractExpiring,
+            overdueLoan: a.overdueLoan,
             notInspected: a.notInspected,
           }}
         />

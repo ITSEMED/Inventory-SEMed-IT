@@ -180,7 +180,8 @@ export function VisitDetailDialog({ visit, triggerLabel }: { visit: VisitDetailF
         <ScrollText className="h-3.5 w-3.5" /> {triggerLabel ?? "รายละเอียด"}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto p-0">
+        {/* dvh ไม่ใช่ vh — บนมือถือ vh ไม่หักแถบเครื่องมือของเบราว์เซอร์ ปุ่มท้ายฟอร์มจะหลุดจอ */}
+        <DialogContent className="max-h-[88dvh] max-w-xl overflow-y-auto p-0">
           <div className="relative overflow-hidden border-b border-border bg-gradient-to-br from-primary/12 via-card to-card px-6 pb-4 pt-5">
             <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
             <DialogHeader>
@@ -317,8 +318,10 @@ export function VisitDetailDialog({ visit, triggerLabel }: { visit: VisitDetailF
                   </Button>
                 )}
               </div>
-              <div className="overflow-hidden rounded-xl border border-border">
-                <table className="w-full text-xs">
+              {/* overflow-x-auto ไม่ใช่ overflow-hidden — ตารางอะไหล่ 5 คอลัมน์ (มี input) กว้างเกินจอมือถือ
+                  ถ้า hidden จะถูกตัดหาย กดแก้ไม่ได้ ต้องให้เลื่อนแนวนอนแทน */}
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full min-w-[30rem] text-xs">
                   <thead>
                     <tr className="border-b border-border bg-foreground/[0.03] text-2xs uppercase tracking-wider text-muted-foreground">
                       <th className="px-2 py-1.5 text-left">รายการ</th>

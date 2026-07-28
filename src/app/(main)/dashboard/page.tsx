@@ -11,7 +11,7 @@ import { getOperator } from "@/lib/actions/_session";
 import { WelcomeBar } from "@/components/dashboard/welcome-bar";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
-import { Inbox, Wrench, ClipboardCheck, Boxes, HeartPulse } from "lucide-react";
+import { Inbox, Wrench, ClipboardCheck, Boxes, HeartPulse, CalendarRange } from "lucide-react";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
 
@@ -72,6 +72,10 @@ export default async function DashboardPage() {
     : "border-red-500/30 bg-red-500/10 text-red-400";
 
   const actions = [
+    // ยืมเกินกำหนดคืน — โชว์เฉพาะตอนมีของค้างจริง (ส่วนนี้คือ "ต้องดำเนินการ" การ์ดค่า 0 ถาวรจะกลายเป็น noise)
+    ...(alerts.overdueLoan.length > 0
+      ? [{ href: "/loans", icon: CalendarRange, label: "ยืมอุปกรณ์เกินกำหนดคืน", count: alerts.overdueLoan.length, sub: undefined as string | undefined, chip: "border-red-500/30 bg-red-500/10 text-red-400" }]
+      : []),
     { href: "/repairs/requests", icon: Inbox, label: "คำร้องแจ้งปัญหา (รอดำเนินการ)", count: reportedOpen, sub: undefined as string | undefined, chip: "border-amber-500/30 bg-amber-500/10 text-amber-400" },
     { href: "/repairs/requests", icon: ClipboardCheck, label: "ดำเนินการแล้ว", count: reportedDone, sub: `เหลือ ${reportedOpen.toLocaleString()} · ทั้งหมด ${reportedTotal.toLocaleString()}`, chip: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" },
     { href: "/repairs", icon: Wrench, label: "กำลังซ่อม/เคลม", count: statusMap["repair"] ?? 0, sub: undefined as string | undefined, chip: "border-red-500/30 bg-red-500/10 text-red-400" },

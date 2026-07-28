@@ -2,6 +2,7 @@
 
 import { requireCap } from "@/lib/actions/_session";
 import { createBackup, listBackups, getBackupDownloadUrl, deleteBackup, type BackupFile } from "@/lib/backup";
+import { runBackupIntegrityCheck, getLastRestoreDrillResult, type IntegrityCheckResult } from "@/lib/backup-integrity";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
@@ -60,4 +61,21 @@ export async function setNextRestoreDrillDue(dateIso: string): Promise<{ success
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "บันทึกไม่สำเร็จ" };
   }
+}
+
+/** ตรวจสอบความสมบูรณ์ของไฟล์ backup ล่าสุดทันที (ไม่ใช่การกู้คืนจริง — อ่านอย่างเดียว ปลอดภัยที่จะกดซ้ำ) */
+export async function runIntegrityCheckNow(): Promise<{ success: boolean; error?: string; result?: IntegrityCheckResult }> {
+  try {
+    await requireCap("backup:manage");
+    const result = await runBackupIntegrityCheck();
+    revalidatePath("/settings/backup");
+    return { success: true, result };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "ตรวจสอบล้มเหลว" };
+  }
+}
+
+export async function getLastRestoreDrillSummary(): Promise<IntegrityCheckResult | null> {
+  await requireCap("backup:manage");
+  return getLastRestoreDrillResult();
 }

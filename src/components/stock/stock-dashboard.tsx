@@ -1,4 +1,4 @@
-import { Boxes, AlertTriangle, Wallet, ArrowUpFromLine, Building2, Users } from "lucide-react";
+import { Boxes, AlertTriangle, Wallet, ArrowUpFromLine, Building2, Users, ClipboardList } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
 
@@ -13,6 +13,8 @@ export type StockIssueRow = {
   txnDate: string | Date;
 };
 
+export type TopIssuedRow = { name: string; qty: number; times: number };
+
 export type StockStats = {
   totalItems: number;
   lowCount: number;
@@ -21,17 +23,22 @@ export type StockStats = {
   monthCustomer: number;
   monthInternal: number;
   recentIssues: StockIssueRow[];
+  /** ค้างเบิก — นับ "รายชิ้น" ในใบขอ ไม่ใช่สถานะใบ จึงเห็นเคสที่จ่ายไปแล้วบางชิ้นด้วย */
+  pendingIssueCount: number;    // ของพร้อม รอ IT ไปจ่าย
+  awaitingStockCount: number;   // ของหมด ต้องไปสั่งก่อน
+  topIssued: TopIssuedRow[];    // เบิกบ่อยเดือนนี้
 };
 
 function StatCard({ icon: Icon, label, value, sub, tone = "primary" }: {
   icon: typeof Boxes; label: string; value: string; sub?: string;
-  tone?: "primary" | "amber" | "emerald" | "violet";
+  tone?: "primary" | "amber" | "emerald" | "violet" | "sky";
 }) {
   const tones: Record<string, string> = {
     primary: "border-primary/20 bg-primary/[0.06] text-primary",
     amber: "border-amber-500/20 bg-amber-500/[0.06] text-amber-500",
     emerald: "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-500",
     violet: "border-violet-500/20 bg-violet-500/[0.06] text-violet-500",
+    sky: "border-sky-500/20 bg-sky-500/[0.06] text-sky-500",
   };
   return (
     <div className="surface flex items-center gap-3 p-4">
@@ -47,12 +54,13 @@ function StatCard({ icon: Icon, label, value, sub, tone = "primary" }: {
   );
 }
 
-export type StockLists = { all: StatItem[]; low: StatItem[]; value: StatItem[]; issues: StatItem[] };
+export type StockLists = { all: StatItem[]; low: StatItem[]; value: StatItem[]; issues: StatItem[]; pending: StatItem[] };
 
 export function StockDashboard({ stats, lists }: { stats: StockStats; lists: StockLists }) {
+  const pendingTotal = stats.pendingIssueCount + stats.awaitingStockCount;
   return (
     <div className="mb-6 space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatDetailDialog title="รายการทั้งหมดในคลัง" items={lists.all} footerHref="/stock" footerLabel="ไปหน้าคลัง">
           <StatCard icon={Boxes} label="รายการทั้งหมด" value={`${stats.totalItems}`} sub="ในคลัง" />
         </StatDetailDialog>
@@ -66,8 +74,14 @@ export function StockDashboard({ stats, lists }: { stats: StockStats; lists: Sto
           <StatCard icon={ArrowUpFromLine} label="เบิกออกเดือนนี้" value={`${stats.monthIssueCount}`}
             sub={`ในองค์กร ${stats.monthInternal} · ลูกค้า ${stats.monthCustomer}`} tone="violet" />
         </StatDetailDialog>
+        <StatDetailDialog title="รายการค้างเบิก (ยังไม่ได้จ่าย)" items={lists.pending}
+          footerHref="/procurement" footerLabel="ไปหน้าคำขอเบิก" empty="ไม่มีรายการค้างเบิก">
+          <StatCard icon={ClipboardList} label="ค้างเบิก (รายชิ้น)" value={`${pendingTotal}`}
+            sub={`พร้อมจ่าย ${stats.pendingIssueCount} · รอของเข้า ${stats.awaitingStockCount}`} tone="sky" />
+        </StatDetailDialog>
       </div>
 
+      <div className="grid gap-4 lg:grid-cols-2">
       <div className="surface overflow-hidden">
         <div className="border-b border-border px-5 py-3">
           <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">การเบิกจ่ายล่าสุด</p>
@@ -99,6 +113,34 @@ export function StockDashboard({ stats, lists }: { stats: StockStats; lists: Sto
             ))
           )}
         </div>
+      </div>
+
+      <div className="surface overflow-hidden">
+        <div className="border-b border-border px-5 py-3">
+          <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">เบิกบ่อยเดือนนี้</p>
+          <p className="text-xs tracking-tight text-muted-foreground">5 รายการที่ถูกเบิกมากที่สุด</p>
+        </div>
+        <div className="divide-y divide-border">
+          {stats.topIssued.length === 0 ? (
+            <p className="px-5 py-6 text-center text-xs text-muted-foreground">ยังไม่มีการเบิกจ่ายเดือนนี้</p>
+          ) : (
+            stats.topIssued.map((r, i) => (
+              <div key={r.name} className="flex items-center justify-between gap-3 px-5 py-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-violet-500/20 bg-violet-500/10 text-2xs font-bold text-violet-500">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-foreground">{r.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">เบิก {r.times} ครั้ง</p>
+                  </div>
+                </div>
+                <span className="shrink-0 font-manrope text-sm font-bold tabular-nums text-foreground">{r.qty}</span>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
       </div>
     </div>
   );

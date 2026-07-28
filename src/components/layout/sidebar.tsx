@@ -14,7 +14,7 @@ import {
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
-  Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server,
+  Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server, DoorOpen,
 } from "lucide-react";
 
 const navGroups = [
@@ -41,11 +41,18 @@ const navGroups = [
       { href: "/procurement",      label: "คำขอเบิกอุปกรณ์",       icon: ShoppingCart },
       { href: "/stock",            label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
       { href: "/stock/report",     label: "รายงานคลังสิ้นเปลือง",  icon: FileBarChart },
+      { href: "/stock/report/by-department", label: "เบิกรายแผนก / รายคน", icon: Building2 },
       { href: "/pm",               label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },
       { href: "/movements",        label: "ประวัติเบิก-จ่าย",       icon: History },
       { href: "/contracts",        label: "สัญญาบริการ / SLA",     icon: FileSignature },
       { href: "/kb",               label: "คลังความรู้ (KEDB)",    icon: BookOpen },
-      { href: "/loans",            label: "ยืม-คืนอุปกรณ์",        icon: CalendarRange },
+    ],
+  },
+  {
+    label: "ยืม-คืนอุปกรณ์",
+    items: [
+      { href: "/loans",        label: "จัดการยืม-คืน",     icon: CalendarRange },
+      { href: "/loans/report", label: "รายงานการยืม",      icon: FileBarChart },
     ],
   },
   {
@@ -69,6 +76,7 @@ const navGroups = [
     label: "สาขา / อุปกรณ์",
     items: [
       { href: "/sites/map",     label: "แผนที่ทรัพย์สิน",        icon: MapPin },
+      { href: "/rooms",         label: "อุปกรณ์ตามห้อง",        icon: DoorOpen },
       { href: "/assets/labels", label: "พิมพ์ป้าย Barcode",     icon: Barcode },
     ],
   },
