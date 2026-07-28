@@ -108,8 +108,10 @@ export default async function DashboardPage() {
         <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">ต้องดำเนินการ</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* key ต้องมี label ด้วย — มีสองการ์ดที่ href เดียวกัน (/repairs/requests: รอดำเนินการ + ดำเนินการแล้ว)
+              ใช้ href อย่างเดียวทำให้ key ซ้ำ React reconcile ผิดตัวได้ */}
           {actions.map((a) => (
-            <Link key={a.href} href={a.href} className={ACTION_STYLE}>
+            <Link key={`${a.href}|${a.label}`} href={a.href} className={ACTION_STYLE}>
               <div className="flex items-center gap-3">
                 <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${a.chip}`}>
                   <a.icon className="h-[18px] w-[18px]" />
