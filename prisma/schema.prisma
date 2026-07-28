@@ -504,7 +504,8 @@ model AgentDeviceDisk {
   deviceId  Int         @map("device_id")
   model     String?     @db.VarChar(200)
   sizeGb    Int?        @map("size_gb")
-  mediaType String?     @map("media_type") @db.VarChar(20)
+  // Win32_DiskDrive.MediaType เป็นข้อความบรรยาย ไม่ใช่โค้ดสั้น — เช่น "External hard disk media" (24 ตัว)
+  mediaType String?     @map("media_type") @db.VarChar(64)
   device    AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@index([deviceId])
@@ -514,7 +515,8 @@ model AgentDeviceDisk {
 model AgentDeviceRamModule {
   id           Int         @id @default(autoincrement())
   deviceId     Int         @map("device_id")
-  slot         String?     @db.VarChar(30)
+  // DeviceLocator ยาวกว่าที่คิด — เช่น "Controller0-ChannelA-DIMM0" (26 ตัว)
+  slot         String?     @db.VarChar(64)
   capacityMb   Int?        @map("capacity_mb")
   speedMhz     Int?        @map("speed_mhz")
   manufacturer String?     @db.VarChar(100)

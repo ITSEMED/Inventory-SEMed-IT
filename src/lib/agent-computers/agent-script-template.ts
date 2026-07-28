@@ -4,14 +4,26 @@ export type AgentScriptConfig = {
   agentVersion: string;
 };
 
-/** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับ Content-Disposition ตอน zip */
+/** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับชื่อไฟล์ตอน zip */
 export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
+
+/**
+ * ⚠️ ข้อความที่ "ถูกเขียนลงไฟล์" ต้องเป็น ASCII ล้วนเท่านั้น (ห้ามภาษาไทย/em-dash/สัญลักษณ์พิเศษ)
+ *
+ * เหตุผล: Windows PowerShell 5.1 (powershell.exe ที่ติดมากับ Windows ทุกเครื่อง) อ่านไฟล์ .ps1
+ * ที่ไม่มี BOM เป็น ANSI codepage ของเครื่อง ไม่ใช่ UTF-8 — ตัวอักษรไทยจะกลายเป็น mojibake
+ * และทำให้ string terminator พัง → ParserError รันไม่ได้เลยทั้งไฟล์
+ * ส่วน cmd.exe (.bat) ก็ใช้ OEM codepage (874/437) แสดงไทยไม่ได้ และใส่ BOM ไม่ได้ด้วย
+ * (BOM จะทำให้บรรทัด @echo off เพี้ยน)
+ *
+ * คอมเมนต์ภาษาไทย "นอก" template literal (แบบที่คุณกำลังอ่านอยู่นี้) ปลอดภัย เพราะไม่ถูก emit ลงไฟล์
+ */
 
 /**
  * Launcher แบบดับเบิลคลิก — ผู้ใช้ทั่วไปดับเบิลคลิกไฟล์ .ps1 ตรงๆ ไม่ได้ (Windows เปิดด้วย Notepad
  * เป็นค่าเริ่มต้น) จึงห่อด้วย .bat ที่ self-elevate (ขอสิทธิ์ Administrator ผ่าน UAC) แล้วเรียก
- * agent-computers-install.ps1 -Install ให้อัตโนมัติ — ยังเป็นสถาปัตยกรรม PowerShell + Scheduled Task
- * เดิมทุกอย่าง แค่ทำให้ "ดับเบิลคลิกแล้วติดตั้งเลย" ได้.
+ * agent-computers-install.ps1 -Install ให้อัตโนมัติ — สถาปัตยกรรม PowerShell + Scheduled Task
+ * ยังเหมือนเดิมทุกอย่าง แค่ทำให้ "ดับเบิลคลิกแล้วติดตั้งเลย" ได้
  */
 export function renderInstallBat(): string {
   return `@echo off
@@ -19,31 +31,31 @@ net session >nul 2>&1
 if %errorLevel% == 0 (
   goto :run
 ) else (
-  echo กำลังขอสิทธิ์ Administrator...
+  echo Requesting Administrator permission...
   powershell -NoProfile -Command "Start-Process '%~f0' -Verb RunAs"
   exit /b
 )
 :run
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0${AGENT_SCRIPT_FILENAME}" -Install
 echo.
-echo ติดตั้งเสร็จแล้ว — กด Enter เพื่อปิดหน้าต่างนี้
+echo Done. Press any key to close this window.
 pause >nul
 `;
 }
 
 /**
  * สร้างสคริปต์ PowerShell ของ Agent Computers แบบฝัง secret/URL ตอน generate
- * (ไม่ใช่ไฟล์ static) เพื่อไม่ให้ secret ค้างอยู่ใน path สาธารณะ.
- * Plain string interpolation — ไม่ต้องใช้ templating library.
+ * (ไม่ใช่ไฟล์ static) เพื่อไม่ให้ secret ค้างอยู่ใน path สาธารณะ
+ * Plain string interpolation — ไม่ต้องใช้ templating library
  */
 export function renderAgentScript(config: AgentScriptConfig): string {
   const { serverUrl, sharedSecret, agentVersion } = config;
 
   return `#Requires -RunAsAdministrator
 <#
-  Agent Computers install/report script — SEMed IT
-  โหมด: -Mode heartbeat (default) | -Mode fullscan | -Install | -Uninstall
-  ติดตั้ง/ถอนถอน ต้องรันแบบ Administrator เพราะสร้าง/ลบ Scheduled Task ระดับ SYSTEM
+  Agent Computers install/report script - SEMed IT
+  Modes: -Mode heartbeat (default) | -Mode fullscan | -Install | -Uninstall
+  Install/Uninstall must run as Administrator (creates SYSTEM-level Scheduled Tasks).
 #>
 param(
   [string]$Mode = "heartbeat",
@@ -60,7 +72,7 @@ $AgentVersion  = "${agentVersion}"
 $DataDir      = "C:\\ProgramData\\AgentComputers"
 $DeviceIdFile = Join-Path $DataDir "device-uid.txt"
 $LogFile      = Join-Path $DataDir "agent.log"
-$ScriptPath   = Join-Path $DataDir "agent-computers-install.ps1"
+$ScriptPath   = Join-Path $DataDir "${AGENT_SCRIPT_FILENAME}"
 
 function Write-AgentLog([string]$Message) {
   try {
@@ -101,8 +113,9 @@ function Get-FirstIPv4 {
 function Invoke-AgentPost([string]$Path, $Payload) {
   $uri = "$ServerUrl/api/agent/$Path"
   $json = $Payload | ConvertTo-Json -Depth 6
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
   $headers = @{ Authorization = "Bearer $SharedSecret" }
-  Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body $json | Out-Null
+  Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body $bytes | Out-Null
 }
 
 function Send-Heartbeat {
@@ -188,18 +201,19 @@ function Install-Agent {
   $triggerFullScan = New-ScheduledTaskTrigger -Daily -At "03:00AM"
   Register-ScheduledTask -TaskName "AgentComputers-FullScan" -Action $actionFullScan -Trigger $triggerFullScan -User "SYSTEM" -RunLevel Highest -Force | Out-Null
 
-  Write-Host "ติดตั้งสำเร็จ — สร้าง Scheduled Task 2 ตัว (Heartbeat ทุก 20 นาที, Full Scan รายวัน 03:00)"
+  Write-Host "Installed. Created 2 scheduled tasks (Heartbeat every 20 min, Full Scan daily at 03:00)."
   Write-AgentLog "installed"
 
-  # รันครั้งแรกทันทีเพื่อยืนยันว่าเครื่องขึ้นในระบบ
+  Write-Host "Running first full scan now..."
   & $ScriptPath -Mode fullscan
+  Write-Host "First scan sent. Check the Agent Computers page on the website."
 }
 
 function Uninstall-Agent {
   Unregister-ScheduledTask -TaskName "AgentComputers-Heartbeat" -Confirm:$false -ErrorAction SilentlyContinue
   Unregister-ScheduledTask -TaskName "AgentComputers-FullScan" -Confirm:$false -ErrorAction SilentlyContinue
   Remove-Item -Path $DataDir -Recurse -Force -ErrorAction SilentlyContinue
-  Write-Host "ถอนการติดตั้งสำเร็จ"
+  Write-Host "Uninstalled."
 }
 
 try {
@@ -207,8 +221,9 @@ try {
   if ($Install) { Install-Agent; exit 0 }
   if ($Mode -eq "fullscan") { Send-FullScan } else { Send-Heartbeat }
 } catch {
+  Write-Host "ERROR: $($_.Exception.Message)"
   Write-AgentLog "ERROR: $($_.Exception.Message)"
-  # สคริปต์ต้องไม่ throw ออกไปนอก — เป็นงาน unattended ผ่าน Scheduled Task
+  # Never rethrow: this runs unattended from Scheduled Task.
   exit 0
 }
 `;

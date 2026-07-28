@@ -32,7 +32,10 @@ export async function GET(request: NextRequest) {
   const bat = renderInstallBat();
 
   const zip = new JSZip();
-  zip.file(AGENT_SCRIPT_FILENAME, script);
+  // BOM: Windows PowerShell 5.1 อ่านไฟล์ .ps1 ที่ไม่มี BOM เป็น ANSI codepage ของเครื่อง ไม่ใช่ UTF-8
+  // — ถ้าวันหลังมีใครใส่อักขระ non-ASCII ลงสคริปต์ BOM จะกัน ParserError ไว้ให้
+  // (.bat ใส่ BOM ไม่ได้ เพราะ cmd.exe จะอ่านบรรทัด @echo off เพี้ยน)
+  zip.file(AGENT_SCRIPT_FILENAME, "﻿" + script);
   zip.file("install.bat", bat);
   const buffer = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 

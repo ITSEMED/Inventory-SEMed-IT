@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { matchBlacklist, matchEdr } from "@/lib/agent-computers/matching";
+import { AGENT_FIELD_LIMITS as L, clamp } from "@/lib/agent-computers/limits";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -43,7 +44,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "invalid json" }, { status: 400 });
   }
 
-  const { deviceUid, hostname } = body;
+  // clamp ทุกค่าที่มาจาก agent ก่อนแตะ DB — ความยาวมาจากผู้ผลิตฮาร์ดแวร์ เราคุมไม่ได้ (ดู limits.ts)
+  const deviceUid = clamp(body.deviceUid, L.deviceUid);
+  const hostname = clamp(body.hostname, L.hostname);
   if (!deviceUid || !hostname) {
     return NextResponse.json({ success: false, error: "deviceUid and hostname are required" }, { status: 400 });
   }
@@ -72,42 +75,28 @@ export async function POST(request: NextRequest) {
     const flaggedSoftwareCount = blacklistMatches.size;
     const flaggedCount = flaggedSoftwareCount + (edrInstalled ? 0 : 1);
 
+    const scalars = {
+      hostname,
+      ipAddress: clamp(body.ipAddress, L.ipAddress),
+      agentVersion: clamp(body.agentVersion, L.agentVersion),
+      osName: clamp(body.os?.name, L.osName),
+      osBuild: clamp(body.os?.build, L.osBuild),
+      osGenuine: body.os?.genuine ?? null,
+      osLicenseChannel: clamp(body.os?.licenseChannel, L.osLicenseChannel),
+      osPartialKey: clamp(body.os?.partialKey, L.osPartialKey),
+      cpuModel: clamp(body.cpuModel, L.cpuModel),
+      ramTotalMb: body.ramTotalMb ?? null,
+      edrInstalled,
+      edrProductName: clamp(matchedEdrSoftware, L.edrProductName),
+      lastFullScanAt: new Date(),
+      lastHeartbeatAt: new Date(),
+    };
+
     await prisma.$transaction(async (tx) => {
       const device = await tx.agentDevice.upsert({
         where: { deviceUid },
-        update: {
-          hostname,
-          ipAddress: body.ipAddress ?? undefined,
-          agentVersion: body.agentVersion ?? undefined,
-          osName: body.os?.name ?? undefined,
-          osBuild: body.os?.build ?? undefined,
-          osGenuine: body.os?.genuine ?? undefined,
-          osLicenseChannel: body.os?.licenseChannel ?? undefined,
-          osPartialKey: body.os?.partialKey ?? undefined,
-          cpuModel: body.cpuModel ?? undefined,
-          ramTotalMb: body.ramTotalMb ?? undefined,
-          edrInstalled,
-          edrProductName: matchedEdrSoftware,
-          lastFullScanAt: new Date(),
-          lastHeartbeatAt: new Date(),
-        },
-        create: {
-          deviceUid,
-          hostname,
-          ipAddress: body.ipAddress ?? null,
-          agentVersion: body.agentVersion ?? null,
-          osName: body.os?.name ?? null,
-          osBuild: body.os?.build ?? null,
-          osGenuine: body.os?.genuine ?? null,
-          osLicenseChannel: body.os?.licenseChannel ?? null,
-          osPartialKey: body.os?.partialKey ?? null,
-          cpuModel: body.cpuModel ?? null,
-          ramTotalMb: body.ramTotalMb ?? null,
-          edrInstalled,
-          edrProductName: matchedEdrSoftware,
-          lastFullScanAt: new Date(),
-          lastHeartbeatAt: new Date(),
-        },
+        update: scalars,
+        create: { deviceUid, ...scalars },
       });
 
       await tx.agentDeviceDisk.deleteMany({ where: { deviceId: device.id } });
@@ -115,9 +104,9 @@ export async function POST(request: NextRequest) {
         await tx.agentDeviceDisk.createMany({
           data: disks.map((d) => ({
             deviceId: device.id,
-            model: d.model ?? null,
+            model: clamp(d.model, L.diskModel),
             sizeGb: d.sizeGb ?? null,
-            mediaType: d.mediaType ?? null,
+            mediaType: clamp(d.mediaType, L.diskMediaType),
           })),
         });
       }
@@ -127,10 +116,10 @@ export async function POST(request: NextRequest) {
         await tx.agentDeviceRamModule.createMany({
           data: ramModules.map((r) => ({
             deviceId: device.id,
-            slot: r.slot ?? null,
+            slot: clamp(r.slot, L.ramSlot),
             capacityMb: r.capacityMb ?? null,
             speedMhz: r.speedMhz ?? null,
-            manufacturer: r.manufacturer ?? null,
+            manufacturer: clamp(r.manufacturer, L.ramManufacturer),
           })),
         });
       }
@@ -142,10 +131,10 @@ export async function POST(request: NextRequest) {
             .filter((s) => s.name)
             .map((s) => ({
               deviceId: device.id,
-              name: s.name as string,
-              version: s.version ?? null,
-              publisher: s.publisher ?? null,
-              installDate: s.installDate ?? null,
+              name: clamp(s.name, L.softwareName) as string,
+              version: clamp(s.version, L.softwareVersion),
+              publisher: clamp(s.publisher, L.softwarePublisher),
+              installDate: clamp(s.installDate, L.softwareInstallDate),
               isBlacklisted: blacklistMatches.has(s.name as string),
               matchedTerm: blacklistMatches.get(s.name as string) ?? null,
             })),
@@ -155,7 +144,11 @@ export async function POST(request: NextRequest) {
       await tx.agentDeviceFlag.deleteMany({ where: { deviceId: device.id } });
       const flagRows: { deviceId: number; kind: "blacklisted_software" | "edr_missing"; detail: string | null }[] = [];
       for (const [name, keyword] of blacklistMatches) {
-        flagRows.push({ deviceId: device.id, kind: "blacklisted_software", detail: `${name} (matched: ${keyword})` });
+        flagRows.push({
+          deviceId: device.id,
+          kind: "blacklisted_software",
+          detail: clamp(`${name} (matched: ${keyword})`, L.flagDetail),
+        });
       }
       if (!edrInstalled) {
         flagRows.push({ deviceId: device.id, kind: "edr_missing", detail: null });

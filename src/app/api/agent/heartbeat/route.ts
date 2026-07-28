@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { AGENT_FIELD_LIMITS as L, clamp } from "@/lib/agent-computers/limits";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -22,7 +23,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "invalid json" }, { status: 400 });
   }
 
-  const { deviceUid, hostname, ipAddress, agentVersion } = body;
+  // clamp ทุกค่าที่มาจาก agent ก่อนแตะ DB (ดู limits.ts)
+  const deviceUid = clamp(body.deviceUid, L.deviceUid);
+  const hostname = clamp(body.hostname, L.hostname);
+  const ipAddress = clamp(body.ipAddress, L.ipAddress);
+  const agentVersion = clamp(body.agentVersion, L.agentVersion);
   if (!deviceUid || !hostname) {
     return NextResponse.json({ success: false, error: "deviceUid and hostname are required" }, { status: 400 });
   }
@@ -30,19 +35,8 @@ export async function POST(request: NextRequest) {
   try {
     await prisma.agentDevice.upsert({
       where: { deviceUid },
-      update: {
-        hostname,
-        ipAddress: ipAddress ?? undefined,
-        agentVersion: agentVersion ?? undefined,
-        lastHeartbeatAt: new Date(),
-      },
-      create: {
-        deviceUid,
-        hostname,
-        ipAddress: ipAddress ?? null,
-        agentVersion: agentVersion ?? null,
-        lastHeartbeatAt: new Date(),
-      },
+      update: { hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date() },
+      create: { deviceUid, hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date() },
     });
     return NextResponse.json({ success: true });
   } catch (e) {
