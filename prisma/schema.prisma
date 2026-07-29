@@ -1143,6 +1143,13 @@ enum NetworkPortStatus {
   faulty // เสีย/มีปัญหา
 }
 
+enum NetworkPortMode {
+  access
+  trunk
+  uplink
+  other
+}
+
 /// ผังพอร์ตของสวิตช์ 1 ตัว — ใช้ตอบคำถามหน้างาน "สาย LAN เส้นนี้เสียบพอร์ตไหน ต่อไปห้องไหน เครื่องอะไร"
 model NetworkPort {
   id               Int               @id @default(autoincrement())
@@ -1153,6 +1160,9 @@ model NetworkPort {
   roomLabel        String?           @map("room_label") @db.VarChar(100)
   connectedAssetId Int?              @map("connected_asset_id")
   status           NetworkPortStatus @default(empty)
+  portMode         NetworkPortMode?  @map("port_mode")
+  // เช่น "20" (access) หรือ "10,20,30" (trunk) — เก็บเป็นข้อความอิสระ ไม่บังคับ format
+  vlanIds          String?           @map("vlan_ids") @db.VarChar(100)
   notes            String?
   updatedAt        DateTime          @updatedAt @map("updated_at")
 

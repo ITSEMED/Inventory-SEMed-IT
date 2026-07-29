@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { X, Circle, CheckCircle2, AlertTriangle } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -11,7 +11,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { upsertNetworkPort } from "@/lib/actions/racks";
-import type { NetworkPortStatus } from "@prisma/client";
+import type { NetworkPortStatus, NetworkPortMode } from "@prisma/client";
 
 export type PortInfo = {
   portNumber: number;
@@ -21,24 +21,44 @@ export type PortInfo = {
   connectedAssetId: number | null;
   connectedAssetLabel: string | null;
   status: NetworkPortStatus;
+  portMode: NetworkPortMode | null;
+  vlanIds: string | null;
   notes: string | null;
 };
 
 type AssetOption = { id: number; assetId: string; label: string };
 
-const STATUS_META: Record<NetworkPortStatus, { label: string; cls: string; Icon: typeof Circle }> = {
-  empty: { label: "ว่าง", cls: "border-border bg-muted/40 text-muted-foreground", Icon: Circle },
-  in_use: { label: "ใช้งานอยู่", cls: "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", Icon: CheckCircle2 },
-  faulty: { label: "เสีย/มีปัญหา", cls: "border-red-500/40 bg-red-500/15 text-red-500", Icon: AlertTriangle },
+const STATUS_DOT: Record<NetworkPortStatus, string> = {
+  empty: "bg-zinc-500",
+  in_use: "bg-emerald-400 shadow-[0_0_4px_1px_rgba(52,211,153,0.7)]",
+  faulty: "bg-red-500 shadow-[0_0_4px_1px_rgba(239,68,68,0.7)]",
+};
+const STATUS_LABEL: Record<NetworkPortStatus, string> = { empty: "ว่าง", in_use: "ใช้งานอยู่", faulty: "เสีย/มีปัญหา" };
+const STATUS_BADGE: Record<NetworkPortStatus, string> = {
+  empty: "border-border bg-muted/40 text-muted-foreground",
+  in_use: "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  faulty: "border-red-500/40 bg-red-500/15 text-red-500",
 };
 
-// พรีเซ็ตขนาดสวิตช์ — 28 = 24 Gigabit + 4 SFP (เช่น Ruijie RG-NBS3100-24GT4SFP ที่ใช้งานจริงในองค์กร)
-// ผังจะเว้นช่องว่างเล็กๆ ก่อนพอร์ต SFP 4 ตัวสุดท้าย ให้เหมือนหน้าตาสวิตช์จริง แยกจากพอร์ต RJ45 ชัดเจน
+const PORT_MODE_LABEL: Record<NetworkPortMode, string> = { access: "Access", trunk: "Trunk", uplink: "Uplink", other: "อื่นๆ" };
+const PORT_MODE_BADGE: Record<NetworkPortMode, string> = {
+  access: "border-sky-500/40 bg-sky-500/15 text-sky-600 dark:text-sky-400",
+  trunk: "border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-400",
+  uplink: "border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  other: "border-border bg-muted/40 text-muted-foreground",
+};
+
+// พรีเซ็ตให้ตรงกับสวิตช์ที่ใช้จริงในองค์กร (Ruijie RG-NBS3100-24GT4SFP = 24 Gigabit + 4 SFP)
 const PORT_PRESETS = [
-  { value: 24, label: "24 พอร์ต" },
-  { value: 28, label: "24 + 4 SFP" },
-  { value: 48, label: "48 พอร์ต" },
+  { total: 24, sfp: 0, label: "24 พอร์ต" },
+  { total: 28, sfp: 4, label: "24 + 4 SFP" },
+  { total: 48, sfp: 0, label: "48 พอร์ต" },
+  { total: 52, sfp: 4, label: "48 + 4 SFP" },
 ];
+
+function portType(n: number, total: number, sfp: number): "gigabit" | "sfp" {
+  return n > total - sfp ? "sfp" : "gigabit";
+}
 
 export function PortPanel({
   switchAssetId, switchLabel, portCount, ports, assets,
@@ -47,16 +67,66 @@ export function PortPanel({
 }) {
   const router = useRouter();
   const [editingPort, setEditingPort] = useState<number | null>(null);
-  const [gridSize, setGridSize] = useState(portCount);
+  const preset = PORT_PRESETS.find((p) => p.total >= portCount) ?? PORT_PRESETS[PORT_PRESETS.length - 1];
+  const [selectedPreset, setSelectedPreset] = useState(preset);
   const [pending, start] = useTransition();
 
   const byNumber = new Map(ports.map((p) => [p.portNumber, p]));
-  const cells = Array.from({ length: gridSize }, (_, i) => i + 1).map((n) => byNumber.get(n) ?? {
-    portNumber: n, label: null, wallJack: null, roomLabel: null, connectedAssetId: null, connectedAssetLabel: null, status: "empty" as NetworkPortStatus, notes: null,
+  const cells = Array.from({ length: selectedPreset.total }, (_, i) => i + 1).map((n) => byNumber.get(n) ?? {
+    portNumber: n, label: null, wallJack: null, roomLabel: null, connectedAssetId: null, connectedAssetLabel: null,
+    status: "empty" as NetworkPortStatus, portMode: null, vlanIds: null, notes: null,
   });
 
-  const sfpStartsAt = gridSize === 28 ? 25 : null;
   const editing = editingPort != null ? cells.find((c) => c.portNumber === editingPort) ?? null : null;
+  const gigabitCount = selectedPreset.total - selectedPreset.sfp;
+  const gigabitCells = cells.filter((c) => c.portNumber <= gigabitCount);
+  const sfpCells = cells.filter((c) => c.portNumber > gigabitCount);
+
+  // จับคู่คอลัมน์ละ 2 ช่อง (บน=เลขคี่, ล่าง=เลขคู่) แล้วจัดกลุ่มคอลัมน์ละ 4 — เลียนแบบหน้าปัดสวิตช์จริงที่พอร์ต RJ45 เรียงเป็นโมดูลซ้อนคู่
+  const columns: { top: (typeof cells)[number]; bottom: (typeof cells)[number] | null }[] = [];
+  for (let i = 0; i < gigabitCells.length; i += 2) {
+    columns.push({ top: gigabitCells[i], bottom: gigabitCells[i + 1] ?? null });
+  }
+  const columnGroups: (typeof columns)[] = [];
+  for (let i = 0; i < columns.length; i += 4) columnGroups.push(columns.slice(i, i + 4));
+
+  function Jack({ cell }: { cell: (typeof cells)[number] }) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditingPort(cell.portNumber)}
+        title={cell.roomLabel ? `พอร์ต ${cell.portNumber}: ${cell.roomLabel}` : `พอร์ต ${cell.portNumber}`}
+        aria-label={`พอร์ต ${cell.portNumber} — ${STATUS_LABEL[cell.status]}${cell.roomLabel ? ` · ${cell.roomLabel}` : ""}`}
+        className={`relative flex h-6 w-7 items-center justify-center rounded-[3px] border border-zinc-950/60 bg-gradient-to-b from-zinc-500 to-zinc-700 shadow-inner transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+          editingPort === cell.portNumber ? "ring-2 ring-primary" : ""
+        }`}
+      >
+        <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full ring-1 ring-black/40" >
+          <span className={`block h-full w-full rounded-full ${STATUS_DOT[cell.status]}`} />
+        </span>
+        <span className="text-[8px] font-semibold leading-none text-zinc-300">{cell.portNumber}</span>
+      </button>
+    );
+  }
+
+  function SfpCage({ cell }: { cell: (typeof cells)[number] }) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditingPort(cell.portNumber)}
+        title={cell.roomLabel ? `พอร์ต ${cell.portNumber}: ${cell.roomLabel}` : `SFP ${cell.portNumber}`}
+        aria-label={`พอร์ต SFP ${cell.portNumber} — ${STATUS_LABEL[cell.status]}${cell.roomLabel ? ` · ${cell.roomLabel}` : ""}`}
+        className={`relative flex h-6 w-9 items-center justify-center rounded-sm border border-zinc-950/60 bg-gradient-to-b from-amber-800/70 to-zinc-800 shadow-inner transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+          editingPort === cell.portNumber ? "ring-2 ring-primary" : ""
+        }`}
+      >
+        <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full ring-1 ring-black/40">
+          <span className={`block h-full w-full rounded-full ${STATUS_DOT[cell.status]}`} />
+        </span>
+        <span className="text-[7px] font-semibold leading-none text-amber-200">{cell.portNumber}</span>
+      </button>
+    );
+  }
 
   return (
     <Card>
@@ -64,8 +134,8 @@ export function PortPanel({
         <CardTitle className="text-sm">ผังพอร์ต — {switchLabel}</CardTitle>
         <div className="flex gap-1 text-2xs">
           {PORT_PRESETS.map((p) => (
-            <button key={p.value} type="button" onClick={() => setGridSize(p.value)}
-              className={`rounded-md border px-2 py-0.5 font-medium ${gridSize === p.value ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}>
+            <button key={p.total} type="button" onClick={() => setSelectedPreset(p)}
+              className={`rounded-md border px-2 py-0.5 font-medium ${selectedPreset.total === p.total ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}>
               {p.label}
             </button>
           ))}
@@ -73,43 +143,49 @@ export function PortPanel({
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-3 text-2xs text-muted-foreground">
-          {Object.entries(STATUS_META).map(([k, m]) => (
-            <span key={k} className="flex items-center gap-1"><m.Icon className="h-3 w-3" aria-hidden="true" /> {m.label}</span>
+          {(Object.keys(STATUS_LABEL) as NetworkPortStatus[]).map((k) => (
+            <span key={k} className="flex items-center gap-1"><span className={`h-2 w-2 rounded-full ${STATUS_DOT[k]}`} /> {STATUS_LABEL[k]}</span>
           ))}
+          <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm bg-gradient-to-b from-zinc-500 to-zinc-700" /> Gigabit</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm bg-gradient-to-b from-amber-800/70 to-zinc-800" /> SFP</span>
         </div>
 
-        {/* กริดเลียนแบบหน้าปัดสวิตช์จริง: แถวเดียว 12 คอลัมน์ (ห่อบรรทัดอัตโนมัติ) — พอร์ต SFP แยกกลุ่มด้วยเส้นคั่น */}
-        <div className="flex flex-wrap gap-1.5">
-          {cells.map((c) => {
-            const isSfp = sfpStartsAt != null && c.portNumber >= sfpStartsAt;
-            const isFirstSfp = isSfp && c.portNumber === sfpStartsAt;
-            const meta = STATUS_META[c.status];
-            return (
-              <button
-                key={c.portNumber}
-                type="button"
-                onClick={() => setEditingPort(c.portNumber)}
-                title={c.roomLabel ? `${c.portNumber}: ${c.roomLabel}` : `พอร์ต ${c.portNumber}`}
-                aria-label={`พอร์ต ${c.portNumber} — ${meta.label}${c.roomLabel ? ` · ${c.roomLabel}` : ""}`}
-                style={isFirstSfp ? { marginLeft: "0.5rem" } : undefined}
-                className={`relative flex h-10 w-10 flex-col items-center justify-center gap-0.5 rounded-md border text-2xs font-medium transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${meta.cls} ${
-                  isSfp ? "rounded-full" : ""
-                } ${editingPort === c.portNumber ? "ring-2 ring-primary" : ""}`}
-              >
-                <meta.Icon className="h-3 w-3" aria-hidden="true" />
-                {c.portNumber}
-              </button>
-            );
-          })}
+        {/* หน้าปัดสวิตช์จำลอง — แถบสีเข้มคงที่ไม่ผูกกับ light/dark theme ของแอป เพราะจำลองตัวเครื่องจริง */}
+        <div className="overflow-x-auto rounded-lg border border-zinc-700 bg-zinc-900 p-3">
+          <div className="flex w-max items-center gap-4">
+            <div className="flex gap-3">
+              {columnGroups.map((group, gi) => (
+                <div key={gi} className="flex gap-1 rounded-sm bg-zinc-800/60 p-1">
+                  {group.map((col, ci) => (
+                    <div key={ci} className="flex flex-col gap-1">
+                      <Jack cell={col.top} />
+                      {col.bottom && <Jack cell={col.bottom} />}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+            {sfpCells.length > 0 && (
+              <>
+                <div className="h-10 w-px bg-zinc-700" />
+                <div className="flex flex-col gap-1 rounded-sm bg-zinc-800/60 p-1">
+                  <div className="flex gap-1">{sfpCells.slice(0, Math.ceil(sfpCells.length / 2)).map((c) => <SfpCage key={c.portNumber} cell={c} />)}</div>
+                  <div className="flex gap-1">{sfpCells.slice(Math.ceil(sfpCells.length / 2)).map((c) => <SfpCage key={c.portNumber} cell={c} />)}</div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
-        {sfpStartsAt != null && (
-          <p className="-mt-2 text-2xs text-muted-foreground">พอร์ตกลม = SFP uplink (25-{gridSize})</p>
-        )}
 
         {editing && (
           <div className="space-y-3 rounded-xl border border-border bg-foreground/[0.02] p-4">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-foreground">พอร์ตที่ {editing.portNumber}</p>
+              <p className="text-sm font-semibold text-foreground">
+                พอร์ตที่ {editing.portNumber}
+                <span className="ml-2 text-2xs font-normal text-muted-foreground">
+                  ({portType(editing.portNumber, selectedPreset.total, selectedPreset.sfp) === "sfp" ? "SFP" : "Gigabit RJ45"})
+                </span>
+              </p>
               <button type="button" onClick={() => setEditingPort(null)} aria-label="ปิด" className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" aria-hidden="true" /></button>
             </div>
             <PortEditForm
@@ -127,7 +203,7 @@ export function PortPanel({
           </div>
         )}
 
-        {/* ตารางรายละเอียด — ใส่ข้อมูล wall jack/ห้อง/เครื่องปลายทางเต็มๆ ที่ยัดในกริดเล็กๆ ไม่ได้ */}
+        {/* ตารางรายละเอียด — ใส่ข้อมูล wall jack/ห้อง/เครื่องปลายทาง/โหมด+VLAN เต็มๆ ที่ยัดในกริดเล็กๆ ไม่ได้ */}
         <div className="max-h-80 overflow-y-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
@@ -137,6 +213,7 @@ export function PortPanel({
                 <th className="py-1.5 pr-2">Wall Jack</th>
                 <th className="py-1.5 pr-2">ห้อง/สถานที่</th>
                 <th className="py-1.5 pr-2">เครื่องปลายทาง</th>
+                <th className="py-1.5 pr-2">โหมด / VLAN</th>
                 <th className="py-1.5 pr-3">สถานะ</th>
               </tr>
             </thead>
@@ -152,10 +229,17 @@ export function PortPanel({
                   <td className="py-1.5 pr-2">{c.wallJack ?? "-"}</td>
                   <td className="py-1.5 pr-2">{c.roomLabel ?? "-"}</td>
                   <td className="py-1.5 pr-2 text-muted-foreground">{c.connectedAssetLabel ?? "-"}</td>
+                  <td className="py-1.5 pr-2">
+                    {c.portMode ? (
+                      <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs ${PORT_MODE_BADGE[c.portMode]}`}>
+                        {PORT_MODE_LABEL[c.portMode]}{c.vlanIds ? ` · VLAN ${c.vlanIds}` : ""}
+                      </span>
+                    ) : "-"}
+                  </td>
                   <td className="py-1.5 pr-3">
-                    <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs ${STATUS_META[c.status].cls}`}>
-                      {(() => { const Icon = STATUS_META[c.status].Icon; return <Icon className="h-3 w-3" aria-hidden="true" />; })()}
-                      {STATUS_META[c.status].label}
+                    <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs ${STATUS_BADGE[c.status]}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[c.status]}`} />
+                      {STATUS_LABEL[c.status]}
                     </span>
                   </td>
                 </tr>
@@ -170,12 +254,14 @@ export function PortPanel({
 
 function PortEditForm({ port, assets, pending, onSave }: {
   port: PortInfo; assets: AssetOption[]; pending: boolean;
-  onSave: (v: { label: string | null; wallJack: string | null; roomLabel: string | null; connectedAssetId: number | null; status: NetworkPortStatus; notes: string | null }) => void;
+  onSave: (v: { label: string | null; wallJack: string | null; roomLabel: string | null; connectedAssetId: number | null; status: NetworkPortStatus; portMode: NetworkPortMode | null; vlanIds: string | null; notes: string | null }) => void;
 }) {
   const [label, setLabel] = useState(port.label ?? "");
   const [wallJack, setWallJack] = useState(port.wallJack ?? "");
   const [roomLabel, setRoomLabel] = useState(port.roomLabel ?? "");
   const [status, setStatus] = useState<NetworkPortStatus>(port.status);
+  const [portMode, setPortMode] = useState<NetworkPortMode | "">(port.portMode ?? "");
+  const [vlanIds, setVlanIds] = useState(port.vlanIds ?? "");
   const [notes, setNotes] = useState(port.notes ?? "");
   const [assetQuery, setAssetQuery] = useState(port.connectedAssetLabel ?? "");
   const [connectedAssetId, setConnectedAssetId] = useState<number | null>(port.connectedAssetId);
@@ -204,6 +290,20 @@ function PortEditForm({ port, assets, pending, onSave }: {
         <Field label="Wall Jack" hint="เช่น ห้องตรวจ 3"><Input value={wallJack} onChange={(e) => setWallJack(e.target.value)} /></Field>
         <Field label="ห้อง/สถานที่" hint="ไม่บังคับ"><Input value={roomLabel} onChange={(e) => setRoomLabel(e.target.value)} /></Field>
       </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="โหมดพอร์ต" hint="ไม่บังคับ">
+          <Select value={portMode} onChange={(e) => setPortMode(e.target.value as NetworkPortMode | "")}>
+            <option value="">ไม่ระบุ</option>
+            <option value="access">Access</option>
+            <option value="trunk">Trunk</option>
+            <option value="uplink">Uplink</option>
+            <option value="other">อื่นๆ</option>
+          </Select>
+        </Field>
+        <Field label="VLAN ID" hint={portMode === "trunk" ? "คั่นด้วยจุลภาค เช่น 10,20,30" : "เช่น 20"}>
+          <Input value={vlanIds} onChange={(e) => setVlanIds(e.target.value)} />
+        </Field>
+      </div>
       <Field label="เครื่องปลายทาง" hint="ค้นหา Asset ID/ชื่อ — ไม่บังคับ">
         <Combobox value={assetQuery} onChange={onAssetQueryChange} options={assetNames} allowCreate={false} />
       </Field>
@@ -211,7 +311,10 @@ function PortEditForm({ port, assets, pending, onSave }: {
       <div className="flex justify-end gap-2">
         <Button
           variant="primary" size="sm" loading={pending}
-          onClick={() => onSave({ label: label || null, wallJack: wallJack || null, roomLabel: roomLabel || null, connectedAssetId, status, notes: notes || null })}
+          onClick={() => onSave({
+            label: label || null, wallJack: wallJack || null, roomLabel: roomLabel || null, connectedAssetId,
+            status, portMode: portMode || null, vlanIds: vlanIds || null, notes: notes || null,
+          })}
         >
           บันทึก
         </Button>

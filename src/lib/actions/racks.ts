@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
-import { Prisma, type NetworkPortStatus } from "@prisma/client";
+import { Prisma, type NetworkPortStatus, type NetworkPortMode } from "@prisma/client";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 
@@ -95,7 +95,7 @@ export async function removeRackDevice(id: number): Promise<ActionResult> {
 export async function upsertNetworkPort(input: {
   switchAssetId: number; portNumber: number; label?: string | null;
   wallJack?: string | null; roomLabel?: string | null; connectedAssetId?: number | null;
-  status: NetworkPortStatus; notes?: string | null;
+  status: NetworkPortStatus; portMode?: NetworkPortMode | null; vlanIds?: string | null; notes?: string | null;
 }): Promise<ActionResult> {
   try {
     await requireCap("network:write");
@@ -105,12 +105,14 @@ export async function upsertNetworkPort(input: {
         switchAssetId: input.switchAssetId, portNumber: input.portNumber,
         label: input.label?.trim() || null, wallJack: input.wallJack?.trim() || null,
         roomLabel: input.roomLabel?.trim() || null, connectedAssetId: input.connectedAssetId ?? null,
-        status: input.status, notes: input.notes?.trim() || null,
+        status: input.status, portMode: input.portMode ?? null, vlanIds: input.vlanIds?.trim() || null,
+        notes: input.notes?.trim() || null,
       },
       update: {
         label: input.label?.trim() || null, wallJack: input.wallJack?.trim() || null,
         roomLabel: input.roomLabel?.trim() || null, connectedAssetId: input.connectedAssetId ?? null,
-        status: input.status, notes: input.notes?.trim() || null,
+        status: input.status, portMode: input.portMode ?? null, vlanIds: input.vlanIds?.trim() || null,
+        notes: input.notes?.trim() || null,
       },
     });
     revalidateAll();
