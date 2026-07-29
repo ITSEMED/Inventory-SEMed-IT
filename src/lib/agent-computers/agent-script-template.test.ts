@@ -8,7 +8,20 @@ const CONFIG = {
   agentVersion: "1.0.0",
 };
 
-/** ตำแหน่งอักขระ non-ASCII ตัวแรก (คืน -1 ถ้าเป็น ASCII ล้วน) พร้อม context ไว้ debug */
+/**
+ * ตัดคอมเมนต์ PowerShell ออก (block `<# #>` และบรรทัดที่ขึ้นต้นด้วย `#`)
+ * เพื่อให้ assertion ตรวจ "โค้ดจริง" ไม่ใช่ข้อความอธิบาย — ไม่งั้นคอมเมนต์ที่เตือนว่า
+ * "ห้ามใช้ X" จะถูกนับว่าเป็นการใช้ X เอง
+ */
+function stripPsComments(s: string): string {
+  return s
+    .replace(/<#[\s\S]*?#>/g, "")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("#"))
+    .join("\n");
+}
+
+/** ตำแหน่งอักขระ non-ASCII ตัวแรก (คืน null ถ้าเป็น ASCII ล้วน) พร้อม context ไว้ debug */
 function firstNonAscii(s: string): { index: number; char: string; context: string } | null {
   for (let i = 0; i < s.length; i++) {
     if (s.charCodeAt(i) > 127) {
@@ -40,6 +53,30 @@ test("ps1 ฝัง serverUrl/secret/version ที่ส่งเข้าไ�
 
 test("install.bat เรียกไฟล์ .ps1 ชื่อเดียวกับที่ zip ใส่ให้ (กันชื่อไฟล์หลุด sync)", () => {
   assert.ok(renderInstallBat().includes(`"%~dp0${AGENT_SCRIPT_FILENAME}"`));
+});
+
+// Regression: [TimeSpan]::MaxValue กลายเป็น "P99999999DT23H59M59S" ตอนแปลงเป็น Task XML
+// ซึ่ง Task Scheduler ปฏิเสธ ("value which is incorrectly formatted or out of range") → ติดตั้งไม่ผ่าน
+// วิธีที่ถูกคือ "ไม่ส่ง" -RepetitionDuration เลย จะได้ XML ที่ไม่มี <Duration> = ทำซ้ำไม่มีกำหนด
+test("ps1 ต้องไม่ใช้ TimeSpan::MaxValue เป็น RepetitionDuration (Task Scheduler ไม่รับ)", () => {
+  const code = stripPsComments(renderAgentScript(CONFIG));
+  assert.ok(
+    !code.includes("[TimeSpan]::MaxValue"),
+    "ห้ามใช้ [TimeSpan]::MaxValue — Task Scheduler จะปฏิเสธค่า P99999999DT23H59M59S"
+  );
+  assert.ok(
+    !code.includes("-RepetitionDuration"),
+    "ห้ามส่ง -RepetitionDuration — ละไว้เพื่อให้ทำซ้ำแบบไม่มีกำหนด"
+  );
+  assert.ok(code.includes("-RepetitionInterval"), "ยังต้องมี -RepetitionInterval สำหรับ heartbeat");
+});
+
+test("ps1 สร้าง Scheduled Task ครบทั้ง heartbeat และ fullscan แบบ SYSTEM", () => {
+  const script = renderAgentScript(CONFIG);
+  assert.ok(script.includes('-TaskName "AgentComputers-Heartbeat"'));
+  assert.ok(script.includes('-TaskName "AgentComputers-FullScan"'));
+  // ต้องรันเป็น SYSTEM ไม่ต้องรอผู้ใช้ล็อกอิน
+  assert.equal((script.match(/-User "SYSTEM"/g) ?? []).length, 2);
 });
 
 test("install.bat self-elevate ผ่าน UAC แล้วรัน -Install", () => {
