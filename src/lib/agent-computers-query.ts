@@ -196,6 +196,9 @@ export async function getAgentDevice(id: number) {
       software: { orderBy: [{ isBlacklisted: "desc" }, { name: "asc" }] },
       flags: { orderBy: { createdAt: "desc" } },
       changes: { orderBy: { createdAt: "desc" }, take: 100 },
+      monitors: true,
+      localAdmins: { orderBy: { name: "asc" } },
+      autostarts: { orderBy: { name: "asc" } },
     },
   });
   if (!device) return null;

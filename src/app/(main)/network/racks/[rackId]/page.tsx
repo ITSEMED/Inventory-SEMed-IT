@@ -1,0 +1,73 @@
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { TopBar } from "@/components/layout/topbar";
+import { BackButton } from "@/components/assets/back-button";
+import { RackDetailView, type RackDetailDevice } from "@/components/network/rack-detail-view";
+import type { PortInfo } from "@/components/network/port-panel";
+
+export const dynamic = "force-dynamic";
+
+export default async function RackDetailPage({ params }: { params: Promise<{ rackId: string }> }) {
+  const { rackId } = await params;
+  const id = Number(rackId);
+  if (!Number.isInteger(id)) notFound();
+
+  const rack = await prisma.rack.findUnique({
+    where: { id },
+    include: {
+      site: { select: { name: true } },
+      devices: {
+        include: { asset: { select: { id: true, assetId: true, deviceName: true, brand: true } } },
+        orderBy: { startU: "desc" },
+      },
+    },
+  });
+  if (!rack) notFound();
+
+  const switchAssetIds = rack.devices.map((d) => d.assetId);
+  const [ports, assets] = await Promise.all([
+    switchAssetIds.length
+      ? prisma.networkPort.findMany({
+          where: { switchAssetId: { in: switchAssetIds } },
+          include: { connectedAsset: { select: { assetId: true, deviceName: true, brand: true } } },
+          orderBy: { portNumber: "asc" },
+        })
+      : Promise.resolve([]),
+    prisma.asset.findMany({ select: { id: true, assetId: true, deviceName: true, brand: true }, orderBy: { assetId: "asc" } }),
+  ]);
+
+  const portsByAsset = new Map<number, PortInfo[]>();
+  for (const p of ports) {
+    const arr = portsByAsset.get(p.switchAssetId) ?? [];
+    arr.push({
+      portNumber: p.portNumber, label: p.label, wallJack: p.wallJack, roomLabel: p.roomLabel,
+      connectedAssetId: p.connectedAssetId,
+      connectedAssetLabel: p.connectedAsset ? `${p.connectedAsset.assetId} · ${p.connectedAsset.deviceName ?? p.connectedAsset.brand ?? ""}` : null,
+      status: p.status, notes: p.notes,
+    });
+    portsByAsset.set(p.switchAssetId, arr);
+  }
+
+  const devices: RackDetailDevice[] = rack.devices.map((d) => ({
+    id: d.id, assetId: d.assetId,
+    assetLabel: `${d.asset.assetId} · ${d.asset.deviceName ?? d.asset.brand ?? ""}`,
+    startU: d.startU, heightU: d.heightU,
+    ports: portsByAsset.get(d.assetId) ?? [],
+    defaultPortCount: 24,
+  }));
+
+  return (
+    <div className="flex flex-col">
+      <TopBar title={rack.name} subtitle={`${rack.site.name}${rack.location ? ` · ${rack.location}` : ""} · ${rack.totalU}U`} />
+      <div className="flex-1 space-y-4 p-6">
+        <BackButton fallback="/network/racks" label="กลับไปรายการตู้ Rack" />
+        <RackDetailView
+          rackId={rack.id}
+          totalU={rack.totalU}
+          devices={devices}
+          assets={assets.map((a) => ({ id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "" }))}
+        />
+      </div>
+    </div>
+  );
+}

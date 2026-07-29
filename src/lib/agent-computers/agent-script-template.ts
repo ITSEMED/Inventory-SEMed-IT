@@ -217,6 +217,163 @@ function Get-GpuBrand([string]$PnpDeviceId) {
   return $null
 }
 
+function Get-ChassisType([int[]]$ChassisTypes) {
+  if (-not $ChassisTypes -or $ChassisTypes.Count -eq 0) { return $null }
+  $code = $ChassisTypes[0]
+  $map = @{
+    3 = "Desktop"; 4 = "Desktop"; 5 = "Desktop"; 6 = "Desktop"; 7 = "Desktop"
+    8 = "Laptop"; 9 = "Laptop"; 10 = "Laptop"; 14 = "Laptop"; 30 = "Tablet"
+    31 = "Laptop"; 32 = "Laptop"; 23 = "Server"; 17 = "Server"; 28 = "Server"
+  }
+  if ($map.ContainsKey($code)) { return $map[$code] }
+  return "Other"
+}
+
+# Battery health via root\wmi (design vs full-charge capacity) - only present on laptops.
+# Not available on all systems even when a battery exists (vendor/driver dependent) - null on failure.
+function Get-BatteryInfo {
+  $result = @{ present = $false; healthPercent = $null }
+  try {
+    $battery = Get-CimInstance Win32_Battery -ErrorAction Stop | Select-Object -First 1
+    if (-not $battery) { return $result }
+    $result.present = $true
+    $design = Get-CimInstance -Namespace "root\\wmi" -ClassName BatteryStaticData -ErrorAction Stop | Select-Object -First 1
+    $full = Get-CimInstance -Namespace "root\\wmi" -ClassName BatteryFullChargedCapacity -ErrorAction Stop | Select-Object -First 1
+    if ($design.DesignedCapacity -and $full.FullChargedCapacity -and $design.DesignedCapacity -gt 0) {
+      $result.healthPercent = [math]::Round(($full.FullChargedCapacity / $design.DesignedCapacity) * 100)
+    }
+  } catch {}
+  return $result
+}
+
+# Primary network adapter = the one actually carrying the IP used for Get-FirstIPv4.
+function Get-NetworkAdapterInfo {
+  $result = @{ macAddress = $null; speedMbps = $null; dhcpEnabled = $null }
+  try {
+    $nic = Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "IPEnabled=TRUE" -ErrorAction Stop | Select-Object -First 1
+    if (-not $nic) { return $result }
+    $result.macAddress = $nic.MACAddress
+    $result.dhcpEnabled = $nic.DHCPEnabled
+    $phys = Get-CimInstance Win32_NetworkAdapter -Filter "Index=$($nic.Index)" -ErrorAction SilentlyContinue
+    if ($phys.Speed) { $result.speedMbps = [math]::Round($phys.Speed / 1000000) }
+  } catch {}
+  return $result
+}
+
+function Get-TpmInfo {
+  $result = @{ present = $false; version = $null; enabled = $null }
+  try {
+    $tpm = Get-CimInstance -Namespace "root\\cimv2\\Security\\MicrosoftTpm" -ClassName Win32_Tpm -ErrorAction Stop
+    if ($tpm) {
+      $result.present = $true
+      $result.version = $tpm.SpecVersion
+      $result.enabled = [bool]$tpm.IsEnabled_InitialValue
+    }
+  } catch {}
+  return $result
+}
+
+# Confirm-SecureBootUEFI throws on legacy BIOS (no UEFI) - null means "not applicable/unknown", not "off".
+function Get-SecureBootStatus {
+  try {
+    return [bool](Confirm-SecureBootUEFI -ErrorAction Stop)
+  } catch { return $null }
+}
+
+# Get-BitLockerVolume needs the BitLocker module, absent on Windows Home - null means "unknown", not "off".
+function Get-BitlockerStatus {
+  try {
+    $vol = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop
+    if ($vol) { return $vol.VolumeStatus.ToString() }
+  } catch {}
+  return $null
+}
+
+# Windows Defender status only - orgs using a third-party EDR (e.g. Sangfor here) commonly disable
+# Defender on purpose, so this is informational only, never treated as a problem by itself.
+function Get-DefenderStatus {
+  $result = @{ enabled = $null; upToDate = $null }
+  try {
+    $status = Get-MpComputerStatus -ErrorAction Stop
+    $result.enabled = [bool]$status.AntivirusEnabled
+    $result.upToDate = [bool]($status.AntivirusSignatureAge -le 7)
+  } catch {}
+  return $result
+}
+
+function Get-FirewallStatus {
+  try {
+    $profiles = Get-NetFirewallProfile -ErrorAction Stop
+    return [bool]($profiles | Where-Object { $_.Enabled -eq $true } | Select-Object -First 1)
+  } catch { return $null }
+}
+
+function Get-PendingRebootStatus {
+  try {
+    if (Test-Path "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootPending") { return $true }
+    if (Test-Path "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired") { return $true }
+    $pending = Get-ItemProperty "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager" -Name PendingFileRenameOperations -ErrorAction SilentlyContinue
+    if ($pending) { return $true }
+    return $false
+  } catch { return $null }
+}
+
+# WmiMonitorID (root\wmi) stores manufacturer/model/serial as arrays of char codes, not plain strings.
+function ConvertFrom-WmiMonitorString([byte[]]$Codes) {
+  if (-not $Codes) { return $null }
+  $chars = $Codes | Where-Object { $_ -ne 0 } | ForEach-Object { [char]$_ }
+  $s = -join $chars
+  return $s.Trim()
+}
+
+function Get-Monitors {
+  $monitors = @()
+  try {
+    Get-CimInstance -Namespace "root\\wmi" -ClassName WmiMonitorID -ErrorAction Stop | ForEach-Object {
+      $monitors += @{
+        manufacturer = ConvertFrom-WmiMonitorString $_.ManufacturerName
+        model        = ConvertFrom-WmiMonitorString $_.UserFriendlyName
+        serialNo     = ConvertFrom-WmiMonitorString $_.SerialNumberID
+      }
+    }
+  } catch {}
+  return $monitors
+}
+
+function Get-LocalAdmins {
+  $admins = @()
+  try {
+    Get-LocalGroupMember -Group "Administrators" -ErrorAction Stop | ForEach-Object {
+      $admins += @{ name = $_.Name; source = $_.PrincipalSource.ToString() }
+    }
+  } catch {}
+  return $admins
+}
+
+function Get-AutostartEntries {
+  $entries = @()
+  $regPaths = @(
+    @{ path = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"; loc = "HKLM Run" }
+    @{ path = "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"; loc = "HKLM Run (Wow6432Node)" }
+    @{ path = "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"; loc = "HKCU Run" }
+  )
+  foreach ($p in $regPaths) {
+    try {
+      $props = Get-ItemProperty -Path $p.path -ErrorAction Stop
+      $props.PSObject.Properties |
+        Where-Object { $_.Name -notmatch '^PS(Path|ParentPath|ChildName|Provider)$' } |
+        ForEach-Object { $entries += @{ name = $_.Name; command = $_.Value.ToString(); location = $p.loc } }
+    } catch {}
+  }
+  try {
+    $startupDir = [Environment]::GetFolderPath("Startup")
+    Get-ChildItem -Path $startupDir -File -ErrorAction Stop | ForEach-Object {
+      $entries += @{ name = $_.BaseName; command = $_.FullName; location = "Startup folder" }
+    }
+  } catch {}
+  return $entries
+}
+
 function Send-FullScan {
   # -- system / mainboard / BIOS --
   $cs  = Get-CimInstance Win32_ComputerSystem
@@ -273,6 +430,21 @@ function Send-FullScan {
 
   $software = Get-InstalledSoftware
 
+  # -- chassis / battery / network / security / monitors / local admins / autostart --
+  $enclosure = Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue
+  $chassisType = Get-ChassisType $enclosure.ChassisTypes
+  $battery = Get-BatteryInfo
+  $netInfo = Get-NetworkAdapterInfo
+  $tpm = Get-TpmInfo
+  $secureBoot = Get-SecureBootStatus
+  $bitlocker = Get-BitlockerStatus
+  $defender = Get-DefenderStatus
+  $firewall = Get-FirewallStatus
+  $pendingReboot = Get-PendingRebootStatus
+  $monitors = Get-Monitors
+  $localAdmins = Get-LocalAdmins
+  $autostarts = Get-AutostartEntries
+
   $payload = @{
     deviceUid    = Get-DeviceUid
     hostname     = $env:COMPUTERNAME
@@ -310,6 +482,25 @@ function Send-FullScan {
     lastPatchKb  = if ($lastPatchRaw) { $lastPatchRaw.HotFixID } else { $null }
     lastPatchAt  = if ($lastPatchRaw) { Format-IsoDate $lastPatchRaw.InstalledOn } else { $null }
     software     = @($software)
+    chassisType         = $chassisType
+    batteryPresent      = $battery.present
+    batteryHealthPercent = $battery.healthPercent
+    macAddress          = $netInfo.macAddress
+    netSpeedMbps        = $netInfo.speedMbps
+    dhcpEnabled         = $netInfo.dhcpEnabled
+    tpmPresent          = $tpm.present
+    tpmVersion          = $tpm.version
+    tpmEnabled          = $tpm.enabled
+    secureBootEnabled   = $secureBoot
+    bitlockerStatus     = $bitlocker
+    defenderEnabled     = $defender.enabled
+    defenderUpToDate    = $defender.upToDate
+    firewallEnabled     = $firewall
+    lastBootAt          = Format-IsoDate $os.LastBootUpTime
+    pendingReboot       = $pendingReboot
+    monitors            = @($monitors)
+    localAdmins         = @($localAdmins)
+    autostarts          = @($autostarts)
   }
   Invoke-AgentPost -Path "full-scan" -Payload $payload
   Write-AgentLog "full-scan sent ($($software.Count) software rows, $($patches.Count) patches)"

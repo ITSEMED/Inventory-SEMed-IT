@@ -13,6 +13,9 @@ const BASE: PrevSnapshot = {
   diskSerials: ["DISK-A", "DISK-B"],
   ramSerials: ["RAM-1", "RAM-2"],
   softwareNames: ["Google Chrome", "7-Zip"],
+  secureBootEnabled: true,
+  bitlockerStatus: "FullyEncrypted",
+  localAdminNames: ["Administrator", "itsupport"],
 };
 
 test("เครื่องใหม่ (ไม่มี prev) ไม่ถือว่ามีอะไรเปลี่ยน", () => {
@@ -108,6 +111,42 @@ test("Feature update (22H2 -> 23H2) -> os_release", () => {
   const c = changes.find((c) => c.kind === "os_release");
   assert.ok(c);
   assert.equal(c!.severity, "info");
+});
+
+test("เพิ่มสมาชิก local admin ใหม่ -> security_local_admin (critical)", () => {
+  const changes = detectChanges(BASE, { ...BASE, localAdminNames: [...BASE.localAdminNames, "hacker"] });
+  const c = changes.find((c) => c.kind === "security_local_admin");
+  assert.ok(c);
+  assert.equal(c!.severity, "critical");
+  assert.match(c!.detail, /hacker/);
+});
+
+test("ถอนสมาชิก local admin -> security_local_admin (warning)", () => {
+  const changes = detectChanges(BASE, { ...BASE, localAdminNames: ["Administrator"] });
+  const c = changes.find((c) => c.kind === "security_local_admin");
+  assert.ok(c);
+  assert.equal(c!.severity, "warning");
+});
+
+test("Secure Boot ถูกปิด -> security_secure_boot (critical)", () => {
+  const changes = detectChanges(BASE, { ...BASE, secureBootEnabled: false });
+  const c = changes.find((c) => c.kind === "security_secure_boot");
+  assert.ok(c);
+  assert.equal(c!.severity, "critical");
+});
+
+test("Secure Boot ถูกเปิด -> security_secure_boot (info ไม่ใช่ critical)", () => {
+  const changes = detectChanges({ ...BASE, secureBootEnabled: false }, { ...BASE, secureBootEnabled: true });
+  const c = changes.find((c) => c.kind === "security_secure_boot");
+  assert.ok(c);
+  assert.equal(c!.severity, "info");
+});
+
+test("BitLocker ถูกปิด (decrypted) -> security_bitlocker (critical)", () => {
+  const changes = detectChanges(BASE, { ...BASE, bitlockerStatus: "FullyDecrypted" });
+  const c = changes.find((c) => c.kind === "security_bitlocker");
+  assert.ok(c);
+  assert.equal(c!.severity, "critical");
 });
 
 test("isStalePatch: null = ไม่ค้าง (ไม่มีข้อมูลพอจะฟันธง)", () => {

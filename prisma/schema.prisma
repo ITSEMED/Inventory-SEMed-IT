@@ -515,6 +515,33 @@ model AgentDevice {
   ramTotalMb      Int?      @map("ram_total_mb")
   ramSlotsUsed    Int?      @map("ram_slots_used")
   ramSlotsTotal   Int?      @map("ram_slots_total")
+  // Desktop/Laptop/Server/... จาก Win32_SystemEnclosure.ChassisTypes
+  chassisType     String?   @map("chassis_type") @db.VarChar(30)
+
+  // ── แบตเตอรี่ (โน้ตบุ๊กเท่านั้น) ──
+  batteryPresent       Boolean? @map("battery_present")
+  batteryHealthPercent Int?     @map("battery_health_percent") // FullChargedCapacity / DesignedCapacity * 100
+
+  // ── network adapter หลัก (ตัวเดียวกับที่ใช้หา ipAddress) ──
+  macAddress   String?  @map("mac_address") @db.VarChar(20)
+  netSpeedMbps Int?     @map("net_speed_mbps")
+  dhcpEnabled  Boolean? @map("dhcp_enabled")
+
+  // ── ความปลอดภัยระดับเครื่อง ──
+  tpmPresent        Boolean? @map("tpm_present")
+  tpmVersion        String?  @map("tpm_version") @db.VarChar(30)
+  tpmEnabled        Boolean? @map("tpm_enabled")
+  secureBootEnabled Boolean? @map("secure_boot_enabled") // null = อ่านไม่ได้ (เครื่องไม่ใช่ UEFI/legacy BIOS)
+  bitlockerStatus   String?  @map("bitlocker_status") @db.VarChar(30) // FullyEncrypted/FullyDecrypted/... null = อ่านไม่ได้ (Windows Home ไม่มี BitLocker module)
+  // สถานะ Windows Defender/Firewall ของ built-in Windows — แสดงเป็นข้อมูลอย่างเดียว ไม่ผูก flag/change
+  // เพราะเครื่ององค์กรนี้ใช้ Sangfor เป็น EDR หลัก ซึ่งปกติจะปิด Defender เองโดยตั้งใจ ไม่ใช่ปัญหา
+  defenderEnabled   Boolean? @map("defender_enabled")
+  defenderUpToDate  Boolean? @map("defender_up_to_date")
+  firewallEnabled   Boolean? @map("firewall_enabled")
+
+  // ── ปฏิบัติการ ──
+  lastBootAt    DateTime? @map("last_boot_at")
+  pendingReboot Boolean?  @map("pending_reboot")
 
   edrInstalled    Boolean   @default(false) @map("edr_installed")
   edrProductName  String?   @map("edr_product_name") @db.VarChar(150)
@@ -525,14 +552,17 @@ model AgentDevice {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  disks      AgentDeviceDisk[]
-  ramModules AgentDeviceRamModule[]
-  volumes    AgentDeviceVolume[]
-  software   AgentDeviceSoftware[]
-  patches    AgentDevicePatch[]
-  flags      AgentDeviceFlag[]
-  changes    AgentDeviceChange[]
-  heartbeats AgentHeartbeatBucket[]
+  disks       AgentDeviceDisk[]
+  ramModules  AgentDeviceRamModule[]
+  volumes     AgentDeviceVolume[]
+  software    AgentDeviceSoftware[]
+  patches     AgentDevicePatch[]
+  flags       AgentDeviceFlag[]
+  changes     AgentDeviceChange[]
+  heartbeats  AgentHeartbeatBucket[]
+  monitors    AgentDeviceMonitor[]
+  localAdmins AgentDeviceLocalAdmin[]
+  autostarts  AgentDeviceAutostart[]
 
   @@index([hostname])
   @@index([lastHeartbeatAt])
@@ -585,6 +615,44 @@ model AgentDeviceVolume {
 
   @@index([deviceId])
   @@map("agent_device_volumes")
+}
+
+/// จอมอนิเตอร์ที่ต่ออยู่ (WmiMonitorID, root\wmi) — แทนที่ทุกครั้ง เทียบกับ asset หมวด Monitor (02) ได้
+model AgentDeviceMonitor {
+  id           Int         @id @default(autoincrement())
+  deviceId     Int         @map("device_id")
+  manufacturer String?     @db.VarChar(100)
+  model        String?     @db.VarChar(100)
+  serialNo     String?     @map("serial_no") @db.VarChar(100)
+  device       AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("agent_device_monitors")
+}
+
+/// สมาชิกกลุ่ม local Administrators — แทนที่ทุกครั้ง (ความปลอดภัย: ใครมีสิทธิ์ admin บนเครื่องนี้บ้าง)
+model AgentDeviceLocalAdmin {
+  id       Int         @id @default(autoincrement())
+  deviceId Int         @map("device_id")
+  name     String      @db.VarChar(150)
+  source   String?     @db.VarChar(30) // Local/ActiveDirectory/... (PrincipalSource)
+  device   AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("agent_device_local_admins")
+}
+
+/// โปรแกรมที่ตั้ง auto-start (registry Run keys + Startup folder) — แทนที่ทุกครั้ง
+model AgentDeviceAutostart {
+  id       Int         @id @default(autoincrement())
+  deviceId Int         @map("device_id")
+  name     String?     @db.VarChar(150)
+  command  String?     @db.VarChar(500)
+  location String?     @db.VarChar(100)
+  device   AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("agent_device_autostarts")
 }
 
 /// รายการ Windows Update (KB) ที่ติดตั้งแล้ว — แทนที่ทุกครั้ง ไม่เก็บ history ของรายการเอง
@@ -667,6 +735,9 @@ enum AgentChangeKind {
   software_removed
   hardware_disk
   hardware_ram
+  security_local_admin
+  security_secure_boot
+  security_bitlocker
 }
 
 enum AgentChangeSeverity {

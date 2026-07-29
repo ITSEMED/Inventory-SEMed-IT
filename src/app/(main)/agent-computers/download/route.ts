@@ -5,7 +5,7 @@ import { renderAgentScript, renderInstallBat, AGENT_SCRIPT_FILENAME } from "@/li
 
 export const runtime = "nodejs";
 
-const AGENT_VERSION = "1.1.1";
+const AGENT_VERSION = "1.2.0";
 
 /**
  * ดาวน์โหลด Agent Computers installer — ต้อง login ก่อน (requireAuth) เพราะไฟล์ .ps1 ข้างในมี

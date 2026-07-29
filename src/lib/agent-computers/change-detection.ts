@@ -17,7 +17,10 @@ export type ChangeInput = {
     | "software_installed"
     | "software_removed"
     | "hardware_disk"
-    | "hardware_ram";
+    | "hardware_ram"
+    | "security_local_admin"
+    | "security_secure_boot"
+    | "security_bitlocker";
   severity: "info" | "warning" | "critical";
   field?: string;
   oldValue?: string | null;
@@ -36,6 +39,9 @@ export type PrevSnapshot = {
   diskSerials: string[];
   ramSerials: string[];
   softwareNames: string[];
+  secureBootEnabled: boolean | null;
+  bitlockerStatus: string | null;
+  localAdminNames: string[];
 };
 
 export type NextSnapshot = PrevSnapshot;
@@ -153,6 +159,49 @@ export function detectChanges(prev: PrevSnapshot | null, next: NextSnapshot): Ch
         ramRemoved.length > 0
           ? `แถบ RAM ถูกถอดออก (serial: ${ramRemoved.join(", ")})`
           : `พบแถบ RAM ใหม่ (serial: ${ramAdded.join(", ")})`,
+    });
+  }
+
+  const prevAdmins = new Set(prev.localAdminNames);
+  const nextAdmins = new Set(next.localAdminNames);
+  const adminsAdded = [...nextAdmins].filter((n) => !prevAdmins.has(n));
+  const adminsRemoved = [...prevAdmins].filter((n) => !nextAdmins.has(n));
+  if (adminsAdded.length > 0) {
+    changes.push({
+      kind: "security_local_admin",
+      severity: "critical",
+      detail: `เพิ่มสมาชิก local Administrators: ${adminsAdded.join(", ")}`,
+    });
+  }
+  if (adminsRemoved.length > 0) {
+    changes.push({
+      kind: "security_local_admin",
+      severity: "warning",
+      detail: `ถอนสมาชิก local Administrators: ${adminsRemoved.join(", ")}`,
+    });
+  }
+
+  if (prev.secureBootEnabled !== next.secureBootEnabled && next.secureBootEnabled != null) {
+    const disabled = prev.secureBootEnabled === true && next.secureBootEnabled === false;
+    changes.push({
+      kind: "security_secure_boot",
+      severity: disabled ? "critical" : "info",
+      field: "secureBootEnabled",
+      oldValue: String(prev.secureBootEnabled ?? "-"),
+      newValue: String(next.secureBootEnabled),
+      detail: disabled ? "Secure Boot ถูกปิด" : "Secure Boot เปิดใช้งาน",
+    });
+  }
+
+  if (prev.bitlockerStatus !== next.bitlockerStatus && next.bitlockerStatus) {
+    const decrypted = prev.bitlockerStatus === "FullyEncrypted" && next.bitlockerStatus !== "FullyEncrypted";
+    changes.push({
+      kind: "security_bitlocker",
+      severity: decrypted ? "critical" : "info",
+      field: "bitlockerStatus",
+      oldValue: prev.bitlockerStatus,
+      newValue: next.bitlockerStatus,
+      detail: `สถานะ BitLocker เปลี่ยน: ${prev.bitlockerStatus ?? "-"} -> ${next.bitlockerStatus}`,
     });
   }
 

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import {
   Cpu, HardDrive, MemoryStick, ShieldAlert, ShieldCheck, KeyRound, MonitorPlay,
   CircuitBoard, LayoutGrid, History, Save, PackageCheck,
+  Monitor, BatteryMedium, Wifi, Lock, Users, Zap, RefreshCw,
 } from "lucide-react";
 import { TopBar } from "@/components/layout/topbar";
 import { BackButton } from "@/components/assets/back-button";
@@ -31,6 +32,13 @@ function GenuineBadge({ genuine }: { genuine: boolean | null }) {
   return <span className="text-muted-foreground">-</span>;
 }
 
+/** true/false/null (อ่านไม่ได้ เช่น legacy BIOS ไม่มี Secure Boot, Windows Home ไม่มี BitLocker module) */
+function TriStateBadge({ value, onLabel, offLabel }: { value: boolean | null; onLabel: string; offLabel: string }) {
+  if (value === true) return <Badge variant="active">{onLabel}</Badge>;
+  if (value === false) return <Badge variant="destructive">{offLabel}</Badge>;
+  return <span className="text-xs text-muted-foreground">ไม่มีข้อมูล</span>;
+}
+
 export default async function AgentDeviceDetailPage({ params }: { params: Promise<{ deviceId: string }> }) {
   await requireAuth();
   const { deviceId } = await params;
@@ -56,6 +64,8 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
           <Badge variant="secondary">สแกนล่าสุด: {formatDateTime(device.lastFullScanAt)}</Badge>
           {device.ipAddress && <Badge variant="outline">{device.ipAddress}</Badge>}
           {device.agentVersion && <Badge variant="outline">agent {device.agentVersion}</Badge>}
+          {device.chassisType && <Badge variant="outline">{device.chassisType}</Badge>}
+          {device.pendingReboot && <Badge variant="repair"><RefreshCw className="mr-1 h-3 w-3" /> ค้าง reboot</Badge>}
           {device.flags.length > 0 && <Badge variant="destructive">ข้อควรระวัง {device.flags.length}</Badge>}
         </div>
 
@@ -79,6 +89,10 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
                   <p className="text-xs text-muted-foreground">เครื่อง</p>
                   <p className="font-medium">{device.manufacturer ?? "-"} {device.model ?? ""}</p>
                   <p className="text-xs text-muted-foreground">Serial: <span className="font-mono">{device.serialNo ?? "-"}</span></p>
+                  <p className="text-xs text-muted-foreground">
+                    บูตล่าสุด: {formatDateTime(device.lastBootAt)}
+                    {device.batteryPresent && device.batteryHealthPercent != null ? ` · แบต ${device.batteryHealthPercent}%` : ""}
+                  </p>
                 </CardContent>
               </Card>
               <Card>
@@ -136,12 +150,28 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
                   <div className="flex justify-between"><span className="text-muted-foreground">Mainboard</span><span>{device.baseboard ?? "-"}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Serial Mainboard</span><SerialValue value={device.baseboardSerial} /></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">BIOS</span><span>{device.biosVersion ?? "-"} {device.biosDate ? `(${formatDateTime(device.biosDate)})` : ""}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">ประเภทเครื่อง</span><span>{device.chassisType ?? "-"}</span></div>
+                  {device.batteryPresent && (
+                    <div className="flex justify-between"><span className="flex items-center gap-1 text-muted-foreground"><BatteryMedium className="h-3.5 w-3.5" /> สุขภาพแบตเตอรี่</span><span>{device.batteryHealthPercent != null ? `${device.batteryHealthPercent}%` : "ไม่มีข้อมูล"}</span></div>
+                  )}
                   {canWrite && (
                     <DeviceSerialForm deviceId={device.id} serialNo={device.serialNo} baseboardSerial={device.baseboardSerial} />
                   )}
                 </CardContent>
               </Card>
 
+              <Card>
+                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Wifi className="h-4 w-4" /> เครือข่าย</CardTitle></CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <div className="flex justify-between"><span className="text-muted-foreground">IP</span><span>{device.ipAddress ?? "-"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">MAC</span><span className="font-mono">{device.macAddress ?? "-"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">ความเร็ว</span><span>{device.netSpeedMbps ? `${device.netSpeedMbps} Mbps` : "-"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">DHCP</span><span>{device.dhcpEnabled == null ? "-" : device.dhcpEnabled ? "เปิด" : "Static IP"}</span></div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Cpu className="h-4 w-4" /> CPU / GPU</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm">
@@ -159,6 +189,19 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
                   <div className="flex justify-between"><span className="text-muted-foreground">Socket</span><span>{device.cpuSocket ?? "-"}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">แคช L3</span><span>{device.cpuL3CacheKb ? `${(device.cpuL3CacheKb / 1024).toFixed(1)} MB` : "-"}</span></div>
                   <div className="flex items-center justify-between pt-1"><span className="flex items-center gap-1 text-muted-foreground"><MonitorPlay className="h-3.5 w-3.5" /> การ์ดจอ</span><span>{device.gpuBrand ? `${device.gpuBrand} · ` : ""}{device.gpuName ?? "-"}</span></div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Monitor className="h-4 w-4" /> จอมอนิเตอร์ ({device.monitors.length})</CardTitle></CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  {device.monitors.map((m) => (
+                    <div key={m.id} className="flex justify-between border-b border-border/50 pb-1 last:border-0 last:pb-0">
+                      <span>{m.manufacturer ?? "-"} {m.model ?? ""}</span>
+                      <span className="font-mono text-xs text-muted-foreground">{m.serialNo ?? "-"}</span>
+                    </div>
+                  ))}
+                  {device.monitors.length === 0 && <p className="text-muted-foreground">ไม่มีข้อมูล (อาจไม่รองรับ DDC/CI หรือใช้จอโน้ตบุ๊กในตัว)</p>}
                 </CardContent>
               </Card>
             </div>
@@ -312,6 +355,29 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
                 </div>
               </CardContent>
             </Card>
+
+            <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Zap className="h-4 w-4" /> โปรแกรม Auto-start ({device.autostarts.length})</CardTitle></CardHeader>
+              <CardContent>
+                <div className="max-h-72 overflow-y-auto">
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
+                      <tr className="text-left"><th className="py-1.5 pr-2">ชื่อ</th><th className="py-1.5 pr-2">คำสั่ง</th><th className="py-1.5">ตำแหน่ง</th></tr>
+                    </thead>
+                    <tbody>
+                      {device.autostarts.map((a) => (
+                        <tr key={a.id}>
+                          <td className="py-1.5 pr-2 font-medium">{a.name ?? "-"}</td>
+                          <td className="max-w-xs truncate py-1.5 pr-2 text-muted-foreground" title={a.command ?? undefined}>{a.command ?? "-"}</td>
+                          <td className="py-1.5 text-muted-foreground">{a.location ?? "-"}</td>
+                        </tr>
+                      ))}
+                      {device.autostarts.length === 0 && <tr><td colSpan={3} className="py-4 text-center text-muted-foreground">ไม่มีข้อมูล</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* ── ความปลอดภัย ── */}
@@ -335,6 +401,38 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
                 </CardContent>
               </Card>
             </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <Card>
+                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Lock className="h-4 w-4" /> TPM / Secure Boot / BitLocker</CardTitle></CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <div className="flex items-center justify-between"><span className="text-muted-foreground">TPM</span><TriStateBadge value={device.tpmPresent} onLabel={device.tpmVersion ? `มี (${device.tpmVersion})` : "มี"} offLabel="ไม่มี" /></div>
+                  <div className="flex items-center justify-between"><span className="text-muted-foreground">Secure Boot</span><TriStateBadge value={device.secureBootEnabled} onLabel="เปิด" offLabel="ปิด" /></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">BitLocker</span><span>{device.bitlockerStatus ?? "ไม่มีข้อมูล"}</span></div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4" /> Windows Defender / Firewall</CardTitle></CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <div className="flex items-center justify-between"><span className="text-muted-foreground">Defender</span><TriStateBadge value={device.defenderEnabled} onLabel="เปิด" offLabel="ปิด" /></div>
+                  <div className="flex items-center justify-between"><span className="text-muted-foreground">Firewall</span><TriStateBadge value={device.firewallEnabled} onLabel="เปิด" offLabel="ปิด" /></div>
+                  <p className="text-2xs text-muted-foreground">แสดงเป็นข้อมูลอย่างเดียว — เครื่องที่ใช้ EDR หลัก (Sangfor) มักปิด Defender เองโดยตั้งใจ ไม่ถือเป็นปัญหา</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Users className="h-4 w-4" /> Local Administrators ({device.localAdmins.length})</CardTitle></CardHeader>
+              <CardContent className="space-y-1.5 text-sm">
+                {device.localAdmins.map((a) => (
+                  <div key={a.id} className="flex justify-between">
+                    <span>{a.name}</span>
+                    <span className="text-xs text-muted-foreground">{a.source ?? "-"}</span>
+                  </div>
+                ))}
+                {device.localAdmins.length === 0 && <p className="text-muted-foreground">ไม่มีข้อมูล</p>}
+              </CardContent>
+            </Card>
 
             <Card>
               <CardHeader><CardTitle className="flex items-center gap-2 text-sm text-destructive"><ShieldAlert className="h-4 w-4" /> ข้อควรระวัง ({device.flags.length})</CardTitle></CardHeader>

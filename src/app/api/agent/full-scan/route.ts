@@ -44,6 +44,25 @@ type FullScanBody = {
   lastPatchKb?: string;
   lastPatchAt?: string;
   software?: { name?: string; version?: string; publisher?: string; installDate?: string }[];
+  chassisType?: string;
+  batteryPresent?: boolean;
+  batteryHealthPercent?: number;
+  macAddress?: string;
+  netSpeedMbps?: number;
+  dhcpEnabled?: boolean;
+  tpmPresent?: boolean;
+  tpmVersion?: string;
+  tpmEnabled?: boolean;
+  secureBootEnabled?: boolean | null;
+  bitlockerStatus?: string | null;
+  defenderEnabled?: boolean | null;
+  defenderUpToDate?: boolean | null;
+  firewallEnabled?: boolean | null;
+  lastBootAt?: string;
+  pendingReboot?: boolean | null;
+  monitors?: { manufacturer?: string; model?: string; serialNo?: string }[];
+  localAdmins?: { name?: string; source?: string }[];
+  autostarts?: { name?: string; command?: string; location?: string }[];
 };
 
 function toDate(v: string | undefined | null): Date | null {
@@ -84,6 +103,9 @@ export async function POST(request: NextRequest) {
   const volumes = body.volumes ?? [];
   const patches = body.patches ?? [];
   const software = body.software ?? [];
+  const monitors = body.monitors ?? [];
+  const localAdmins = body.localAdmins ?? [];
+  const autostarts = body.autostarts ?? [];
 
   try {
     const [blacklistEntries, edrNames, existing] = await Promise.all([
@@ -102,9 +124,12 @@ export async function POST(request: NextRequest) {
           edrInstalled: true,
           serialNo: true,
           baseboardSerial: true,
+          secureBootEnabled: true,
+          bitlockerStatus: true,
           disks: { select: { serialNo: true } },
           ramModules: { select: { serialNo: true } },
           software: { select: { name: true } },
+          localAdmins: { select: { name: true } },
         },
       }),
     ]);
@@ -174,6 +199,22 @@ export async function POST(request: NextRequest) {
       lastPatchAt,
       edrInstalled,
       edrProductName: clamp(matchedEdrSoftware, L.edrProductName),
+      chassisType: clamp(body.chassisType, L.chassisType),
+      batteryPresent: body.batteryPresent ?? null,
+      batteryHealthPercent: body.batteryHealthPercent ?? null,
+      macAddress: clamp(body.macAddress, L.macAddress),
+      netSpeedMbps: body.netSpeedMbps ?? null,
+      dhcpEnabled: body.dhcpEnabled ?? null,
+      tpmPresent: body.tpmPresent ?? null,
+      tpmVersion: clamp(body.tpmVersion, L.tpmVersion),
+      tpmEnabled: body.tpmEnabled ?? null,
+      secureBootEnabled: body.secureBootEnabled ?? null,
+      bitlockerStatus: clamp(body.bitlockerStatus, L.bitlockerStatus),
+      defenderEnabled: body.defenderEnabled ?? null,
+      defenderUpToDate: body.defenderUpToDate ?? null,
+      firewallEnabled: body.firewallEnabled ?? null,
+      lastBootAt: toDate(body.lastBootAt),
+      pendingReboot: body.pendingReboot ?? null,
       lastFullScanAt: new Date(),
       lastHeartbeatAt: new Date(),
     };
@@ -191,8 +232,14 @@ export async function POST(request: NextRequest) {
           diskSerials: existing.disks.map((d) => d.serialNo).filter((s): s is string => !!s),
           ramSerials: existing.ramModules.map((r) => r.serialNo).filter((s): s is string => !!s),
           softwareNames: existing.software.map((s) => s.name),
+          secureBootEnabled: existing.secureBootEnabled,
+          bitlockerStatus: existing.bitlockerStatus,
+          localAdminNames: existing.localAdmins.map((a) => a.name),
         }
       : null;
+    const clampedLocalAdminNames = localAdmins
+      .map((a) => clamp(a.name, L.localAdminName))
+      .filter((n): n is string => !!n);
     const changes = detectChanges(prevSnapshot, {
       osRelease: scalars.osRelease,
       osGenuine: scalars.osGenuine,
@@ -204,6 +251,9 @@ export async function POST(request: NextRequest) {
       diskSerials: disks.map((d) => d.serialNo).filter((s): s is string => !!s),
       ramSerials: ramModules.map((r) => r.serialNo).filter((s): s is string => !!s),
       softwareNames,
+      secureBootEnabled: scalars.secureBootEnabled,
+      bitlockerStatus: scalars.bitlockerStatus,
+      localAdminNames: clampedLocalAdminNames,
     });
 
     const hourBucket = new Date();
@@ -287,6 +337,43 @@ export async function POST(request: NextRequest) {
             installDate: s.installDate,
             isBlacklisted: blacklistMatches.has(s.name),
             matchedTerm: blacklistMatches.get(s.name) ?? null,
+          })),
+        });
+      }
+
+      await tx.agentDeviceMonitor.deleteMany({ where: { deviceId: device.id } });
+      if (monitors.length > 0) {
+        await tx.agentDeviceMonitor.createMany({
+          data: monitors.map((m) => ({
+            deviceId: device.id,
+            manufacturer: clamp(m.manufacturer, L.monitorManufacturer),
+            model: clamp(m.model, L.monitorModel),
+            serialNo: clamp(m.serialNo, L.monitorSerialNo),
+          })),
+        });
+      }
+
+      await tx.agentDeviceLocalAdmin.deleteMany({ where: { deviceId: device.id } });
+      if (localAdmins.length > 0) {
+        await tx.agentDeviceLocalAdmin.createMany({
+          data: localAdmins
+            .filter((a) => a.name)
+            .map((a) => ({
+              deviceId: device.id,
+              name: clamp(a.name, L.localAdminName) as string,
+              source: clamp(a.source, L.localAdminSource),
+            })),
+        });
+      }
+
+      await tx.agentDeviceAutostart.deleteMany({ where: { deviceId: device.id } });
+      if (autostarts.length > 0) {
+        await tx.agentDeviceAutostart.createMany({
+          data: autostarts.map((a) => ({
+            deviceId: device.id,
+            name: clamp(a.name, L.autostartName),
+            command: clamp(a.command, L.autostartCommand),
+            location: clamp(a.location, L.autostartLocation),
           })),
         });
       }

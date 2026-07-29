@@ -10,6 +10,9 @@ export const CHANGE_KIND_LABEL: Record<AgentChangeKind, string> = {
   software_removed: "ถอนซอฟต์แวร์",
   hardware_disk: "ฮาร์ดแวร์ (ดิสก์)",
   hardware_ram: "ฮาร์ดแวร์ (RAM)",
+  security_local_admin: "สมาชิก local Administrators",
+  security_secure_boot: "Secure Boot",
+  security_bitlocker: "BitLocker",
 };
 
 export const SEVERITY_LABEL: Record<AgentChangeSeverity, string> = {
