@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import type { AgentChangeKind, AgentChangeSeverity } from "@prisma/client";
+import { isStalePatch } from "@/lib/agent-computers/change-detection";
 
 /** ~2x heartbeat cadence (20-30 min) — code constant, not a DB column, so it can be tuned freely. */
 export const ONLINE_THRESHOLD_MINUTES = 45;
@@ -8,9 +10,15 @@ export type AgentDeviceRow = {
   deviceUid: string;
   hostname: string;
   ipAddress: string | null;
+  manufacturer: string | null;
+  model: string | null;
   osName: string | null;
+  osRelease: string | null;
   osGenuine: boolean | null;
+  officeGenuine: boolean | null;
   edrInstalled: boolean;
+  lastPatchAt: Date | null;
+  stalePatch: boolean;
   online: boolean;
   lastHeartbeatAt: Date | null;
   lastFullScanAt: Date | null;
@@ -30,9 +38,14 @@ export async function getAgentDevices(): Promise<AgentDeviceRow[]> {
       deviceUid: true,
       hostname: true,
       ipAddress: true,
+      manufacturer: true,
+      model: true,
       osName: true,
+      osRelease: true,
       osGenuine: true,
+      officeGenuine: true,
       edrInstalled: true,
+      lastPatchAt: true,
       lastHeartbeatAt: true,
       lastFullScanAt: true,
       _count: { select: { flags: true } },
@@ -45,14 +58,131 @@ export async function getAgentDevices(): Promise<AgentDeviceRow[]> {
     deviceUid: d.deviceUid,
     hostname: d.hostname,
     ipAddress: d.ipAddress,
+    manufacturer: d.manufacturer,
+    model: d.model,
     osName: d.osName,
+    osRelease: d.osRelease,
     osGenuine: d.osGenuine,
+    officeGenuine: d.officeGenuine,
     edrInstalled: d.edrInstalled,
+    lastPatchAt: d.lastPatchAt,
+    stalePatch: isStalePatch(d.lastPatchAt),
     online: isOnline(d.lastHeartbeatAt),
     lastHeartbeatAt: d.lastHeartbeatAt,
     lastFullScanAt: d.lastFullScanAt,
     flagCount: d._count.flags,
   }));
+}
+
+export type AgentOverviewStats = {
+  total: number;
+  online: number;
+  offline: number;
+  edrMissing: number;
+  blacklistedSoftwareCount: number;
+  licenseNotGenuineCount: number;
+  stalePatchCount: number;
+  criticalChangesLast7d: number;
+};
+
+/** สำหรับการ์ด "ต้องดำเนินการ" 6 อย่างบนหน้าภาพรวม */
+export async function getAgentOverviewStats(): Promise<AgentOverviewStats> {
+  const [devices, blacklistedSoftwareCount, criticalChangesLast7d] = await Promise.all([
+    prisma.agentDevice.findMany({
+      select: { lastHeartbeatAt: true, edrInstalled: true, osGenuine: true, officeGenuine: true, lastPatchAt: true },
+    }),
+    prisma.agentDeviceFlag.count({ where: { kind: "blacklisted_software" } }),
+    prisma.agentDeviceChange.count({
+      where: { severity: "critical", createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } },
+    }),
+  ]);
+
+  const online = devices.filter((d) => isOnline(d.lastHeartbeatAt)).length;
+  return {
+    total: devices.length,
+    online,
+    offline: devices.length - online,
+    edrMissing: devices.filter((d) => !d.edrInstalled).length,
+    blacklistedSoftwareCount,
+    licenseNotGenuineCount: devices.filter((d) => d.osGenuine === false || d.officeGenuine === false).length,
+    stalePatchCount: devices.filter((d) => isStalePatch(d.lastPatchAt)).length,
+    criticalChangesLast7d,
+  };
+}
+
+export type HeartbeatHourPoint = { hour: Date; count: number };
+
+/** จุดข้อมูลสำหรับกราฟ "เครื่องออนไลน์ย้อนหลัง 72 ชม." — เติมชั่วโมงที่ไม่มีข้อมูลเป็น 0 */
+export async function getHeartbeatSeries72h(): Promise<HeartbeatHourPoint[]> {
+  const since = new Date(Date.now() - 72 * 60 * 60 * 1000);
+  const buckets = await prisma.agentHeartbeatBucket.findMany({
+    where: { hourBucket: { gte: since } },
+    select: { hourBucket: true, deviceId: true },
+  });
+
+  const countByHour = new Map<number, Set<number>>();
+  for (const b of buckets) {
+    const key = b.hourBucket.getTime();
+    if (!countByHour.has(key)) countByHour.set(key, new Set());
+    countByHour.get(key)!.add(b.deviceId);
+  }
+
+  const now = new Date();
+  now.setMinutes(0, 0, 0);
+  const points: HeartbeatHourPoint[] = [];
+  for (let i = 71; i >= 0; i--) {
+    const hour = new Date(now.getTime() - i * 60 * 60 * 1000);
+    points.push({ hour, count: countByHour.get(hour.getTime())?.size ?? 0 });
+  }
+  return points;
+}
+
+export type AgentChangeRow = {
+  id: number;
+  deviceId: number;
+  hostname: string;
+  kind: AgentChangeKind;
+  severity: AgentChangeSeverity;
+  detail: string | null;
+  createdAt: Date;
+};
+
+export type AgentChangeFilter = {
+  kind?: AgentChangeKind;
+  severity?: AgentChangeSeverity;
+  deviceId?: number;
+  days?: number; // ย้อนหลังกี่วัน (ไม่ระบุ = ทั้งหมดที่ยังไม่ถูกลบตาม retention 90 วัน)
+};
+
+/** สำหรับหน้า "การเปลี่ยนแปลงล่าสุด" ที่รวมทุกเครื่อง — ใช้ filter เดียวกับที่ UI เลือกได้ */
+export async function getAgentChanges(filter: AgentChangeFilter = {}): Promise<AgentChangeRow[]> {
+  const where: Record<string, unknown> = {};
+  if (filter.kind) where.kind = filter.kind;
+  if (filter.severity) where.severity = filter.severity;
+  if (filter.deviceId) where.deviceId = filter.deviceId;
+  if (filter.days) where.createdAt = { gte: new Date(Date.now() - filter.days * 24 * 60 * 60 * 1000) };
+
+  const changes = await prisma.agentDeviceChange.findMany({
+    where,
+    include: { device: { select: { hostname: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 500,
+  });
+
+  return changes.map((c) => ({
+    id: c.id,
+    deviceId: c.deviceId,
+    hostname: c.device.hostname,
+    kind: c.kind,
+    severity: c.severity,
+    detail: c.detail,
+    createdAt: c.createdAt,
+  }));
+}
+
+/** รายชื่อเครื่อง (id+hostname) สำหรับ dropdown filter ในหน้าการเปลี่ยนแปลง */
+export async function getAgentDeviceOptions(): Promise<{ id: number; hostname: string }[]> {
+  return prisma.agentDevice.findMany({ select: { id: true, hostname: true }, orderBy: { hostname: "asc" } });
 }
 
 export async function getAgentDevice(id: number) {
@@ -61,8 +191,11 @@ export async function getAgentDevice(id: number) {
     include: {
       disks: true,
       ramModules: true,
+      volumes: { orderBy: { driveLetter: "asc" } },
+      patches: { orderBy: { installedOn: "desc" } },
       software: { orderBy: [{ isBlacklisted: "desc" }, { name: "asc" }] },
       flags: { orderBy: { createdAt: "desc" } },
+      changes: { orderBy: { createdAt: "desc" }, take: 100 },
     },
   });
   if (!device) return null;

@@ -20,10 +20,10 @@ enum AssetStatus {
 
 /// วิธีได้มาของครุภัณฑ์ (สำหรับรายงานรับเข้า — แยกซื้อตรง/แปลงจากคลัง/บริจาค/โอน)
 enum AcquisitionSource {
-  purchase    // ซื้อ (จัดซื้อ — นำเข้าตรง หรือผ่านคำร้อง)
-  from_stock  // แปลงจากวัสดุสิ้นเปลือง (ตัดสต็อก)
-  donation    // รับบริจาค
-  transfer    // โอนย้ายภายใน
+  purchase // ซื้อ (จัดซื้อ — นำเข้าตรง หรือผ่านคำร้อง)
+  from_stock // แปลงจากวัสดุสิ้นเปลือง (ตัดสต็อก)
+  donation // รับบริจาค
+  transfer // โอนย้ายภายใน
 }
 
 enum OsLicenseType {
@@ -82,7 +82,7 @@ enum RequestPriority {
 enum RequestStatus {
   new
   reviewing
-  on_hold    // รอข้อมูลจากผู้แจ้ง
+  on_hold // รอข้อมูลจากผู้แจ้ง
   converted
   closed
 }
@@ -122,9 +122,9 @@ enum ComponentStatus {
 
 enum StockTxnType {
   receive // รับเข้าคลัง (+)
-  issue   // เบิก (−)
-  return  // คืนเข้าคลัง (+)
-  adjust  // ปรับยอด (±)
+  issue // เบิก (−)
+  return // คืนเข้าคลัง (+)
+  adjust // ปรับยอด (±)
 }
 
 enum StockIssueType {
@@ -136,27 +136,27 @@ enum StockIssueType {
 /// NB: ห้ามเปลี่ยนชื่อ `repair` เป็น `external` — ข้อมูลเดิมทั้งหมดใช้ค่านี้อยู่และมันคือ "ส่งซ่อมภายนอก" จริง
 ///     เปลี่ยนแค่ป้ายที่แสดงผลก็พอ (ดู REPAIR_TYPE_LABEL)
 enum RepairType {
-  repair   // ส่งซ่อมภายนอก (ส่งเครื่องออกไปร้าน)
-  claim    // เคลมประกัน
+  repair // ส่งซ่อมภายนอก (ส่งเครื่องออกไปร้าน)
+  claim // เคลมประกัน
   internal // ซ่อมภายใน — ทีม IT ซ่อมเอง ไม่ได้ส่งออก
 }
 
 enum RepairStatus {
-  open        // เปิดใบงาน / รอส่ง
+  open // เปิดใบงาน / รอส่ง
   in_progress // กำลังซ่อม
-  returned    // รับคืนแล้ว
-  cancelled   // ยกเลิก
+  returned // รับคืนแล้ว
+  cancelled // ยกเลิก
 }
 
 enum MaintenanceStatus {
-  open        // กำลังดำเนินการ / รอราคา
-  completed   // ลงอะไหล่+ราคาครบ ปิดงาน
+  open // กำลังดำเนินการ / รอราคา
+  completed // ลงอะไหล่+ราคาครบ ปิดงาน
   cancelled
 }
 
 enum MaintenanceKind {
-  corrective  // ซ่อมเสีย (นับเป็นครั้งซ่อม)
-  preventive  // บำรุงรักษาตามรอบ/สัญญา (ช่างนอก) — ไม่นับเป็นครั้งซ่อม
+  corrective // ซ่อมเสีย (นับเป็นครั้งซ่อม)
+  preventive // บำรุงรักษาตามรอบ/สัญญา (ช่างนอก) — ไม่นับเป็นครั้งซ่อม
 }
 
 enum AuditAction {
@@ -167,130 +167,130 @@ enum AuditAction {
 }
 
 enum UserRole {
-  admin  // จัดการทุกอย่าง + ผู้ใช้
-  staff  // เพิ่ม/แก้/เบิก/ซ่อม
+  admin // จัดการทุกอย่าง + ผู้ใช้
+  staff // เพิ่ม/แก้/เบิก/ซ่อม
   viewer // ดูอย่างเดียว
 }
 
 // ─── LOOKUP TABLES ───────────────────────────────────────────────────────────
 
 model Site {
-  id          Int          @id @default(autoincrement())
-  code        String       @unique @db.VarChar(10)
-  name        String       @db.VarChar(100)
-  address     String?
-  latitude    Float?
-  longitude   Float?
+  id                Int                @id @default(autoincrement())
+  code              String             @unique @db.VarChar(10)
+  name              String             @db.VarChar(100)
+  address           String?
+  latitude          Float?
+  longitude         Float?
   // ── รูปทรง/ตำแหน่งอาคารสำหรับแผนผัง 3D (แก้ไขได้เอง) ──
-  shape         String? @map("shape")           // โมเดลตึก: tower|block|long|L|U|T|house
-  buildingW     Float?  @map("building_w")      // ความกว้างอาคาร (เมตร) — อัตราส่วนผัง (default 26)
-  buildingH     Float?  @map("building_h")      // ความลึกอาคาร (เมตร) (default 15)
-  campusX       Float?  @map("campus_x")        // ตำแหน่ง X บนแผนผังรวม (topology)
-  campusZ       Float?  @map("campus_z")        // ตำแหน่ง Z บนแผนผังรวม
-  defaultFloors Int?    @map("default_floors")  // จำนวนชั้น (ถ้ายังไม่มีแปลน)
-  createdAt   DateTime     @default(now()) @map("created_at")
-  departments Department[]
-  assets      Asset[]
-  stockItems  StockItem[]
+  shape             String?            @map("shape") // โมเดลตึก: tower|block|long|L|U|T|house
+  buildingW         Float?             @map("building_w") // ความกว้างอาคาร (เมตร) — อัตราส่วนผัง (default 26)
+  buildingH         Float?             @map("building_h") // ความลึกอาคาร (เมตร) (default 15)
+  campusX           Float?             @map("campus_x") // ตำแหน่ง X บนแผนผังรวม (topology)
+  campusZ           Float?             @map("campus_z") // ตำแหน่ง Z บนแผนผังรวม
+  defaultFloors     Int?               @map("default_floors") // จำนวนชั้น (ถ้ายังไม่มีแปลน)
+  createdAt         DateTime           @default(now()) @map("created_at")
+  departments       Department[]
+  assets            Asset[]
+  stockItems        StockItem[]
   stockTransactions StockTransaction[]
-  floorPlans  FloorPlan[]
-  contracts   Contract[]
-  racks       Rack[]
+  floorPlans        FloorPlan[]
+  contracts         Contract[]
+  racks             Rack[]
 
   @@map("sites")
 }
 
 model Department {
-  id             Int               @id @default(autoincrement())
-  code           String            @unique @db.VarChar(10)
-  name           String            @db.VarChar(100)
-  siteId         Int?              @map("site_id")
-  deletedAt      DateTime?         @map("deleted_at")  // soft-delete
-  createdAt      DateTime          @default(now()) @map("created_at")
-  site           Site?             @relation(fields: [siteId], references: [id])
-  employees      Employee[]
-  assets         Asset[]
-  movementsFrom  AssetMovement[]   @relation("MovementFromDept")
-  movementsTo    AssetMovement[]   @relation("MovementToDept")
-  softwareLicenses SoftwareLicense[]
-  stockTransactions StockTransaction[] @relation("StockTxnDept")
-  repairRequests RepairRequest[]
+  id                  Int                  @id @default(autoincrement())
+  code                String               @unique @db.VarChar(10)
+  name                String               @db.VarChar(100)
+  siteId              Int?                 @map("site_id")
+  deletedAt           DateTime?            @map("deleted_at") // soft-delete
+  createdAt           DateTime             @default(now()) @map("created_at")
+  site                Site?                @relation(fields: [siteId], references: [id])
+  employees           Employee[]
+  assets              Asset[]
+  movementsFrom       AssetMovement[]      @relation("MovementFromDept")
+  movementsTo         AssetMovement[]      @relation("MovementToDept")
+  softwareLicenses    SoftwareLicense[]
+  stockTransactions   StockTransaction[]   @relation("StockTxnDept")
+  repairRequests      RepairRequest[]
   procurementRequests ProcurementRequest[]
-  pmBatches      PmBatch[]
-  budgetProjects BudgetProject[]
-  assetLoans     AssetLoan[]
+  pmBatches           PmBatch[]
+  budgetProjects      BudgetProject[]
+  assetLoans          AssetLoan[]
 
   @@map("departments")
 }
 
 model Employee {
-  id             Int               @id @default(autoincrement())
-  employeeCode   String?           @unique @map("employee_code") @db.VarChar(20)
-  fullName       String            @map("full_name") @db.VarChar(100)
-  email          String?           @unique @db.VarChar(100)
-  phone          String?           @db.VarChar(30)
-  jobTitle       String?           @map("job_title") @db.VarChar(120)
-  nickname       String?           @db.VarChar(50)
-  photoPath      String?           @map("photo_path")
-  departmentId   Int?              @map("department_id")
-  m365Plan       String?           @map("m365_plan") @db.VarChar(20)  // null | "basic" | "standard" — นับ seat license M365
-  isActive       Boolean           @default(true) @map("is_active")
-  deletedAt      DateTime?         @map("deleted_at")  // soft-delete
-  createdAt      DateTime          @default(now()) @map("created_at")
-  updatedAt      DateTime          @updatedAt @map("updated_at")
-  department     Department?       @relation(fields: [departmentId], references: [id])
-  assignedAssets Asset[]
-  movementsFrom  AssetMovement[]   @relation("MovementFromEmp")
-  movementsTo    AssetMovement[]   @relation("MovementToEmp")
-  movementsBy    AssetMovement[]   @relation("MovementBy")
-  inspections    AssetInspection[]
-  pmSchedules    PmSchedule[]
-  pmBatches      PmBatch[]
-  stockTransactions   StockTransaction[]
-  stockTransactionsBy StockTransaction[] @relation("StockTxnBy")
-  stockTransactionsApproved StockTransaction[] @relation("StockTxnApprover")
-  procurementRequests ProcurementRequest[] @relation("ProcurementRequester")
-  upsBatteryReplacements UpsBatteryReplacement[]
-  printerTonerReplacements PrinterTonerReplacement[]
-  repairTicketsApproved RepairTicket[] @relation("RepairTicketApprover")
-  appUser        AppUser?
+  id                        Int                       @id @default(autoincrement())
+  employeeCode              String?                   @unique @map("employee_code") @db.VarChar(20)
+  fullName                  String                    @map("full_name") @db.VarChar(100)
+  email                     String?                   @unique @db.VarChar(100)
+  phone                     String?                   @db.VarChar(30)
+  jobTitle                  String?                   @map("job_title") @db.VarChar(120)
+  nickname                  String?                   @db.VarChar(50)
+  photoPath                 String?                   @map("photo_path")
+  departmentId              Int?                      @map("department_id")
+  m365Plan                  String?                   @map("m365_plan") @db.VarChar(20) // null | "basic" | "standard" — นับ seat license M365
+  isActive                  Boolean                   @default(true) @map("is_active")
+  deletedAt                 DateTime?                 @map("deleted_at") // soft-delete
+  createdAt                 DateTime                  @default(now()) @map("created_at")
+  updatedAt                 DateTime                  @updatedAt @map("updated_at")
+  department                Department?               @relation(fields: [departmentId], references: [id])
+  assignedAssets            Asset[]
+  movementsFrom             AssetMovement[]           @relation("MovementFromEmp")
+  movementsTo               AssetMovement[]           @relation("MovementToEmp")
+  movementsBy               AssetMovement[]           @relation("MovementBy")
+  inspections               AssetInspection[]
+  pmSchedules               PmSchedule[]
+  pmBatches                 PmBatch[]
+  stockTransactions         StockTransaction[]
+  stockTransactionsBy       StockTransaction[]        @relation("StockTxnBy")
+  stockTransactionsApproved StockTransaction[]        @relation("StockTxnApprover")
+  procurementRequests       ProcurementRequest[]      @relation("ProcurementRequester")
+  upsBatteryReplacements    UpsBatteryReplacement[]
+  printerTonerReplacements  PrinterTonerReplacement[]
+  repairTicketsApproved     RepairTicket[]            @relation("RepairTicketApprover")
+  appUser                   AppUser?
 
   @@index([departmentId])
   @@map("employees")
 }
 
 model Vendor {
-  id        Int      @id @default(autoincrement())
-  name      String   @db.VarChar(200)
-  contact   String?  @db.VarChar(100)
-  phone     String?  @db.VarChar(50)
-  website   String?  @db.VarChar(200)
-  remark    String?
-  createdAt DateTime @default(now()) @map("created_at")
-  assets    Asset[]
-  repairTickets RepairTicket[]
-  assetComponents AssetComponent[]
-  upsBatteryReplacements UpsBatteryReplacement[]
+  id                       Int                       @id @default(autoincrement())
+  name                     String                    @db.VarChar(200)
+  contact                  String?                   @db.VarChar(100)
+  phone                    String?                   @db.VarChar(50)
+  website                  String?                   @db.VarChar(200)
+  remark                   String?
+  createdAt                DateTime                  @default(now()) @map("created_at")
+  assets                   Asset[]
+  repairTickets            RepairTicket[]
+  assetComponents          AssetComponent[]
+  upsBatteryReplacements   UpsBatteryReplacement[]
   printerTonerReplacements PrinterTonerReplacement[]
-  budgetExpenses Expense[]
-  stockTransactions StockTransaction[]
-  contracts Contract[]
-  maintenanceVisits MaintenanceVisit[]
+  budgetExpenses           Expense[]
+  stockTransactions        StockTransaction[]
+  contracts                Contract[]
+  maintenanceVisits        MaintenanceVisit[]
 
   @@map("vendors")
 }
 
 model AssetCategory {
-  id      Int     @id @default(autoincrement())
-  code    String  @unique @db.VarChar(5)
-  nameEn  String  @map("name_en") @db.VarChar(100)
-  nameTh  String  @map("name_th") @db.VarChar(100)
-  assets  Asset[]
-  stockItems StockItem[]
+  id                  Int                      @id @default(autoincrement())
+  code                String                   @unique @db.VarChar(5)
+  nameEn              String                   @map("name_en") @db.VarChar(100)
+  nameTh              String                   @map("name_th") @db.VarChar(100)
+  assets              Asset[]
+  stockItems          StockItem[]
   procurementRequests ProcurementRequest[]
-  procurementItems ProcurementRequestItem[] @relation("CategoryProcItems")
-  customFields CategoryCustomField[]
-  fieldDefs CategoryFieldDef[]
+  procurementItems    ProcurementRequestItem[] @relation("CategoryProcItems")
+  customFields        CategoryCustomField[]
+  fieldDefs           CategoryFieldDef[]
 
   @@map("asset_categories")
 }
@@ -316,6 +316,7 @@ model CategoryCustomField {
   createdAt  DateTime        @default(now()) @map("created_at")
   updatedAt  DateTime        @updatedAt @map("updated_at")
   category   AssetCategory   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
   @@index([categoryId])
   @@map("category_custom_fields")
 }
@@ -341,78 +342,78 @@ model CategoryFieldDef {
 // ─── CORE ASSET ──────────────────────────────────────────────────────────────
 
 model Asset {
-  id             Int           @id @default(autoincrement())
-  assetId        String        @unique @map("asset_id") @db.VarChar(20)
-  assetCode      String?       @map("asset_code") @db.VarChar(50)
-  categoryId     Int           @map("category_id")
-  itemType       String?       @map("item_type") @db.VarChar(50)
-  deviceName     String?       @map("device_name") @db.VarChar(100)
-  brand          String?       @db.VarChar(100)
-  series         String?       @db.VarChar(100)
-  serialNo       String?       @map("serial_no") @db.VarChar(100)
-  departmentId   Int?          @map("department_id")
-  location       String?       @db.VarChar(100)
-  siteId         Int?          @map("site_id")
-  assignedTo     Int?          @map("assigned_to")
-  assignedDate   DateTime?     @map("assigned_date") @db.Date
-  dateAdded      DateTime?     @map("date_added") @db.Date
-  acquisitionSource AcquisitionSource? @map("acquisition_source")  // วิธีได้มา (nullable — legacy = ไม่ระบุ)
-  purchasePrice  Decimal?      @map("purchase_price") @db.Decimal(12, 2)
-  vendorId       Int?          @map("vendor_id")
-  warrantyEnd    DateTime?     @map("warranty_end") @db.Date
-  warrantyAdvice String?       @map("warranty_advice")
-  status         AssetStatus   @default(spare)
-  isLoanable     Boolean       @default(false) @map("is_loanable") // ตั้งค่าได้ว่าเครื่องนี้ให้ยืมชั่วคราวได้ไหม (ส่วนใหญ่คือโน้ตบุ๊ก/แท็บเล็ตสำรอง)
-  remark         String?
-  screenSize     String?       @map("screen_size") @db.VarChar(50)
-  imageUrl       String?       @map("image_url")
-  parentAssetId  Int?          @map("parent_asset_id")
+  id                Int                @id @default(autoincrement())
+  assetId           String             @unique @map("asset_id") @db.VarChar(20)
+  assetCode         String?            @map("asset_code") @db.VarChar(50)
+  categoryId        Int                @map("category_id")
+  itemType          String?            @map("item_type") @db.VarChar(50)
+  deviceName        String?            @map("device_name") @db.VarChar(100)
+  brand             String?            @db.VarChar(100)
+  series            String?            @db.VarChar(100)
+  serialNo          String?            @map("serial_no") @db.VarChar(100)
+  departmentId      Int?               @map("department_id")
+  location          String?            @db.VarChar(100)
+  siteId            Int?               @map("site_id")
+  assignedTo        Int?               @map("assigned_to")
+  assignedDate      DateTime?          @map("assigned_date") @db.Date
+  dateAdded         DateTime?          @map("date_added") @db.Date
+  acquisitionSource AcquisitionSource? @map("acquisition_source") // วิธีได้มา (nullable — legacy = ไม่ระบุ)
+  purchasePrice     Decimal?           @map("purchase_price") @db.Decimal(12, 2)
+  vendorId          Int?               @map("vendor_id")
+  warrantyEnd       DateTime?          @map("warranty_end") @db.Date
+  warrantyAdvice    String?            @map("warranty_advice")
+  status            AssetStatus        @default(spare)
+  isLoanable        Boolean            @default(false) @map("is_loanable") // ตั้งค่าได้ว่าเครื่องนี้ให้ยืมชั่วคราวได้ไหม (ส่วนใหญ่คือโน้ตบุ๊ก/แท็บเล็ตสำรอง)
+  remark            String?
+  screenSize        String?            @map("screen_size") @db.VarChar(50)
+  imageUrl          String?            @map("image_url")
+  parentAssetId     Int?               @map("parent_asset_id")
   /// ห้องที่ติดตั้ง (Site → FloorPlan → FloorRoom) — คนละเรื่องกับ `location` ที่เป็นข้อความอิสระ
   /// ใช้ตอบ "ห้องนี้มีอุปกรณ์อะไรบ้าง" เวลาเดินตรวจนับ/PM โดยไม่ต้องปักหมุดบนแผนผัง (คอมปักแล้วรก)
-  floorRoomId    Int?          @map("floor_room_id")
-  customData     Json?         @map("custom_data")
-  createdAt      DateTime      @default(now()) @map("created_at")
-  updatedAt      DateTime      @updatedAt @map("updated_at")
+  floorRoomId       Int?               @map("floor_room_id")
+  customData        Json?              @map("custom_data")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
 
-  category         AssetCategory      @relation(fields: [categoryId], references: [id])
-  floorRoom        FloorRoom?         @relation(fields: [floorRoomId], references: [id], onDelete: SetNull)
-  department       Department?        @relation(fields: [departmentId], references: [id])
-  site             Site?              @relation(fields: [siteId], references: [id])
-  assignedEmployee Employee?          @relation(fields: [assignedTo], references: [id])
-  vendor           Vendor?            @relation(fields: [vendorId], references: [id])
-  parentAsset      Asset?             @relation("AssetLink", fields: [parentAssetId], references: [id], onDelete: SetNull)
-  linkedChildren   Asset[]            @relation("AssetLink")
-  computerSpecs    AssetComputerSpec?
-  upsDetails       AssetUpsDetail?
-  mobileDetails    AssetMobileDetail?
-  networkDetails   AssetNetworkDetail?
-  phoneDetails     AssetPhoneDetail?
-  tvDetails        AssetTvDetail?
-  printerDetails   AssetPrinterDetail?
-  movements            AssetMovement[]
-  inspections          AssetInspection[]
-  alerts               AlertNotification[]
-  licenseInstallations LicenseInstallation[]
-  repairTickets    RepairTicket[]
-  maintenanceVisits MaintenanceVisit[]
-  pmSchedules      PmSchedule[]
-  components       AssetComponent[]
-  upsBatteryReplacements UpsBatteryReplacement[]
+  category                 AssetCategory             @relation(fields: [categoryId], references: [id])
+  floorRoom                FloorRoom?                @relation(fields: [floorRoomId], references: [id], onDelete: SetNull)
+  department               Department?               @relation(fields: [departmentId], references: [id])
+  site                     Site?                     @relation(fields: [siteId], references: [id])
+  assignedEmployee         Employee?                 @relation(fields: [assignedTo], references: [id])
+  vendor                   Vendor?                   @relation(fields: [vendorId], references: [id])
+  parentAsset              Asset?                    @relation("AssetLink", fields: [parentAssetId], references: [id], onDelete: SetNull)
+  linkedChildren           Asset[]                   @relation("AssetLink")
+  computerSpecs            AssetComputerSpec?
+  upsDetails               AssetUpsDetail?
+  mobileDetails            AssetMobileDetail?
+  networkDetails           AssetNetworkDetail?
+  phoneDetails             AssetPhoneDetail?
+  tvDetails                AssetTvDetail?
+  printerDetails           AssetPrinterDetail?
+  movements                AssetMovement[]
+  inspections              AssetInspection[]
+  alerts                   AlertNotification[]
+  licenseInstallations     LicenseInstallation[]
+  repairTickets            RepairTicket[]
+  maintenanceVisits        MaintenanceVisit[]
+  pmSchedules              PmSchedule[]
+  components               AssetComponent[]
+  upsBatteryReplacements   UpsBatteryReplacement[]
   printerTonerReplacements PrinterTonerReplacement[]
-  upsBatteries     UpsBattery[]
-  stockOrigin      StockTransaction?
-  placements       DevicePlacement[]
-  licenseKeys      LicenseKey[]
-  attachments      AssetAttachment[]
-  budgetExpenses   Expense[]
-  procurementReplacements ProcurementRequest[] @relation("ProcurementOldAsset")
-  disposals        AssetDisposal[]
-  problemNotes     AssetProblemNote[]
-  contracts        ContractAsset[]
-  loans            AssetLoan[]
-  rackPlacements   RackDevice[]
-  switchPorts      NetworkPort[] @relation("SwitchPorts")
-  connectedPorts   NetworkPort[] @relation("PortConnectedAsset")
+  upsBatteries             UpsBattery[]
+  stockOrigin              StockTransaction?
+  placements               DevicePlacement[]
+  licenseKeys              LicenseKey[]
+  attachments              AssetAttachment[]
+  budgetExpenses           Expense[]
+  procurementReplacements  ProcurementRequest[]      @relation("ProcurementOldAsset")
+  disposals                AssetDisposal[]
+  problemNotes             AssetProblemNote[]
+  contracts                ContractAsset[]
+  loans                    AssetLoan[]
+  rackPlacements           RackDevice[]
+  switchPorts              NetworkPort[]             @relation("SwitchPorts")
+  connectedPorts           NetworkPort[]             @relation("PortConnectedAsset")
 
   @@index([categoryId])
   @@index([departmentId])
@@ -469,44 +470,86 @@ model AssetUpsDetail {
 // ─── AGENT COMPUTERS (read-only telemetry, no AD, no link to Asset in v1) ─────
 
 model AgentDevice {
-  id               Int       @id @default(autoincrement())
-  deviceUid        String    @unique @map("device_uid") @db.VarChar(100)
-  hostname         String    @map("hostname") @db.VarChar(150)
-  ipAddress        String?   @map("ip_address") @db.VarChar(64)
-  osName           String?   @map("os_name") @db.VarChar(150)
-  osBuild          String?   @map("os_build") @db.VarChar(50)
-  osGenuine        Boolean?  @map("os_genuine")
-  osLicenseChannel String?   @map("os_license_channel") @db.VarChar(50)
-  osPartialKey     String?   @map("os_partial_key") @db.VarChar(29)
-  cpuModel         String?   @map("cpu_model") @db.VarChar(200)
-  ramTotalMb       Int?      @map("ram_total_mb")
-  edrInstalled     Boolean   @default(false) @map("edr_installed")
-  edrProductName   String?   @map("edr_product_name") @db.VarChar(150)
-  agentVersion     String?   @map("agent_version") @db.VarChar(20)
-  lastHeartbeatAt  DateTime? @map("last_heartbeat_at")
-  lastFullScanAt   DateTime? @map("last_full_scan_at")
-  firstSeenAt      DateTime  @default(now()) @map("first_seen_at")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
+  id        Int     @id @default(autoincrement())
+  deviceUid String  @unique @map("device_uid") @db.VarChar(100)
+  hostname  String  @map("hostname") @db.VarChar(150)
+  ipAddress String? @map("ip_address") @db.VarChar(64)
+
+  // ── OS / patch ──
+  osName        String?   @map("os_name") @db.VarChar(150)
+  osBuild       String?   @map("os_build") @db.VarChar(50)
+  // UBR = ท่อนหลังของ build (19045.6466) — ตัวชี้ระดับแพตช์จริง; osBuild อย่างเดียวบอกอะไรไม่ได้
+  osUbr         Int?      @map("os_ubr")
+  // DisplayVersion เช่น "22H2" — ใช้ดู feature update / EOL
+  osRelease     String?   @map("os_release") @db.VarChar(20)
+  osInstalledAt DateTime? @map("os_installed_at")
+  lastPatchAt   DateTime? @map("last_patch_at")
+  lastPatchKb   String?   @map("last_patch_kb") @db.VarChar(20)
+
+  // ── license ──
+  osGenuine        Boolean? @map("os_genuine")
+  osLicenseChannel String?  @map("os_license_channel") @db.VarChar(50)
+  osPartialKey     String?  @map("os_partial_key") @db.VarChar(29)
+  officeName       String?  @map("office_name") @db.VarChar(150)
+  officeGenuine    Boolean? @map("office_genuine")
+  officeChannel    String?  @map("office_channel") @db.VarChar(50)
+  officePartialKey String?  @map("office_partial_key") @db.VarChar(29)
+
+  // ── เครื่อง / CPU ──
+  manufacturer    String?   @db.VarChar(150)
+  model           String?   @db.VarChar(150)
+  serialNo        String?   @map("serial_no") @db.VarChar(150)
+  baseboard       String?   @db.VarChar(150)
+  baseboardSerial String?   @map("baseboard_serial") @db.VarChar(150)
+  biosVersion     String?   @map("bios_version") @db.VarChar(150)
+  biosDate        DateTime? @map("bios_date")
+  cpuModel        String?   @map("cpu_model") @db.VarChar(200)
+  cpuCores        Int?      @map("cpu_cores")
+  cpuThreads      Int?      @map("cpu_threads")
+  cpuClockMhz     Int?      @map("cpu_clock_mhz")
+  cpuSocket       String?   @map("cpu_socket") @db.VarChar(64)
+  cpuL3CacheKb    Int?      @map("cpu_l3_cache_kb")
+  gpuName         String?   @map("gpu_name") @db.VarChar(200)
+  ramTotalMb      Int?      @map("ram_total_mb")
+  ramSlotsUsed    Int?      @map("ram_slots_used")
+  ramSlotsTotal   Int?      @map("ram_slots_total")
+
+  edrInstalled    Boolean   @default(false) @map("edr_installed")
+  edrProductName  String?   @map("edr_product_name") @db.VarChar(150)
+  agentVersion    String?   @map("agent_version") @db.VarChar(20)
+  lastHeartbeatAt DateTime? @map("last_heartbeat_at")
+  lastFullScanAt  DateTime? @map("last_full_scan_at")
+  firstSeenAt     DateTime  @default(now()) @map("first_seen_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
   disks      AgentDeviceDisk[]
   ramModules AgentDeviceRamModule[]
+  volumes    AgentDeviceVolume[]
   software   AgentDeviceSoftware[]
+  patches    AgentDevicePatch[]
   flags      AgentDeviceFlag[]
+  changes    AgentDeviceChange[]
+  heartbeats AgentHeartbeatBucket[]
 
   @@index([hostname])
   @@index([lastHeartbeatAt])
+  @@index([lastPatchAt])
   @@map("agent_devices")
 }
 
 model AgentDeviceDisk {
-  id        Int         @id @default(autoincrement())
-  deviceId  Int         @map("device_id")
-  model     String?     @db.VarChar(200)
-  sizeGb    Int?        @map("size_gb")
+  id            Int         @id @default(autoincrement())
+  deviceId      Int         @map("device_id")
+  model         String?     @db.VarChar(200)
+  serialNo      String?     @map("serial_no") @db.VarChar(150)
+  sizeGb        Int?        @map("size_gb")
   // Win32_DiskDrive.MediaType เป็นข้อความบรรยาย ไม่ใช่โค้ดสั้น — เช่น "External hard disk media" (24 ตัว)
-  mediaType String?     @map("media_type") @db.VarChar(64)
-  device    AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  mediaType     String?     @map("media_type") @db.VarChar(64)
+  interfaceType String?     @map("interface_type") @db.VarChar(20) // NVMe/SATA/USB/SCSI (MSFT_PhysicalDisk.BusType)
+  firmware      String?     @db.VarChar(100)
+  healthStatus  String?     @map("health_status") @db.VarChar(20) // Healthy/Warning/Unhealthy/Unknown (SMART)
+  device        AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@index([deviceId])
   @@map("agent_device_disks")
@@ -520,10 +563,40 @@ model AgentDeviceRamModule {
   capacityMb   Int?        @map("capacity_mb")
   speedMhz     Int?        @map("speed_mhz")
   manufacturer String?     @db.VarChar(100)
+  partNumber   String?     @map("part_number") @db.VarChar(100)
+  serialNo     String?     @map("serial_no") @db.VarChar(100)
   device       AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@index([deviceId])
   @@map("agent_device_ram_modules")
+}
+
+/// พาร์ทิชัน/ไดรฟ์ตัวอักษร (C:, D:, ...) — แทนที่ทุกครั้ง เหมือน disks/ramModules
+model AgentDeviceVolume {
+  id          Int         @id @default(autoincrement())
+  deviceId    Int         @map("device_id")
+  driveLetter String      @map("drive_letter") @db.VarChar(4)
+  sizeGb      Int?        @map("size_gb")
+  freeGb      Int?        @map("free_gb")
+  fileSystem  String?     @map("file_system") @db.VarChar(20)
+  device      AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("agent_device_volumes")
+}
+
+/// รายการ Windows Update (KB) ที่ติดตั้งแล้ว — แทนที่ทุกครั้ง ไม่เก็บ history ของรายการเอง
+/// (ประวัติการเปลี่ยนแปลงเรื่องแพตช์ไปอยู่ที่ AgentDeviceChange แทน)
+model AgentDevicePatch {
+  id          Int         @id @default(autoincrement())
+  deviceId    Int         @map("device_id")
+  kb          String      @db.VarChar(20)
+  description String?     @db.VarChar(100)
+  installedOn DateTime?   @map("installed_on")
+  device      AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("agent_device_patches")
 }
 
 model AgentDeviceSoftware {
@@ -557,6 +630,47 @@ model AgentDeviceFlag {
 enum AgentFlagKind {
   blacklisted_software
   edr_missing
+  stale_patch
+}
+
+/// ประวัติการเปลี่ยนแปลงของเครื่อง — เขียนเฉพาะตอนพบความต่างจาก snapshot ก่อนหน้า
+/// (ไม่ใช่ทุกรอบ scan) เพื่อไม่ให้พื้นที่โตตามจำนวนรอบสแกน แต่โตตามจำนวนการเปลี่ยนแปลงจริง
+/// ไม่ติดตามการเปลี่ยนเวอร์ชันซอฟต์แวร์ (Chrome/Edge อัปเดตเองบ่อยเกินจนกลายเป็น noise)
+/// เก็บ 90 วัน ลบของเก่าไปพ่วงกับ cron notify รายวัน (free plan จำกัด cron ไว้ 2 ตัว)
+model AgentDeviceChange {
+  id        Int                 @id @default(autoincrement())
+  deviceId  Int                 @map("device_id")
+  kind      AgentChangeKind
+  severity  AgentChangeSeverity @default(info)
+  field     String?             @db.VarChar(50) // เช่น "osGenuine", "edrInstalled"
+  oldValue  String?             @map("old_value") @db.VarChar(255)
+  newValue  String?             @map("new_value") @db.VarChar(255)
+  detail    String?             @db.VarChar(255) // ข้อความอ่านง่ายสำเร็จรูป
+  createdAt DateTime            @default(now()) @map("created_at")
+  device    AgentDevice         @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, createdAt])
+  @@index([createdAt])
+  @@index([severity, createdAt])
+  @@map("agent_device_changes")
+}
+
+enum AgentChangeKind {
+  os_patch
+  os_release
+  license_windows
+  license_office
+  edr
+  software_installed
+  software_removed
+  hardware_disk
+  hardware_ram
+}
+
+enum AgentChangeSeverity {
+  info
+  warning
+  critical
 }
 
 model SoftwareBlacklistEntry {
@@ -578,6 +692,20 @@ model EdrProductName {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("edr_product_names")
+}
+
+/// นับ heartbeat แบบ "1 แถวต่อเครื่องต่อชั่วโมง" (ไม่ใช่ 1 แถวต่อ heartbeat) — สำหรับกราฟ
+/// "เครื่องออนไลน์ย้อนหลัง 72 ชม." เท่านั้น ไม่ใช่ audit log ละเอียด
+/// เก็บ 7 วัน ลบของเก่าไปพ่วงกับ cron notify รายวัน — 219 เครื่อง × 24ชม. × 7วัน ≈ 37,000 แถว ≈ 3MB
+model AgentHeartbeatBucket {
+  id         Int         @id @default(autoincrement())
+  deviceId   Int         @map("device_id")
+  hourBucket DateTime    @map("hour_bucket") // ปัดลงถึงชั่วโมง (UTC)
+  device     AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@unique([deviceId, hourBucket])
+  @@index([hourBucket])
+  @@map("agent_heartbeat_buckets")
 }
 
 // ─── UPS BATTERY REPLACEMENT HISTORY ──────────────────────────────────────────
@@ -630,20 +758,20 @@ model UpsBattery {
 
 // ประวัติการเปลี่ยนหมึกปริ้นเตอร์/เครื่องถ่ายเอกสาร — เพื่อคิดต้นทุนหมึกต่อเครื่อง (โดยเฉพาะเครื่องถ่ายเอกสารส่วนกลาง)
 model PrinterTonerReplacement {
-  id             Int       @id @default(autoincrement())
-  assetId        Int       @map("asset_id")
-  replacedDate   DateTime  @map("replaced_date") @db.Date
-  cartridgeModel String?   @map("cartridge_model") @db.VarChar(100) // รุ่นหมึก/ตลับ
-  color          String?   @db.VarChar(30)                          // สี (Black/Cyan/Magenta/Yellow) — เครื่องถ่ายเอกสารมีหลายสี
-  quantity       Int       @default(1)                              // จำนวนตลับ
-  serialNo       String?   @map("serial_no") @db.VarChar(100)
-  price          Decimal?  @db.Decimal(12, 2)                       // ราคารวมครั้งนี้
-  pageCount      Int?      @map("page_count")                       // เลขมิเตอร์/จำนวนหน้า ณ เวลาเปลี่ยน (ออปชัน)
-  vendorId       Int?      @map("vendor_id")
-  performedBy    Int?      @map("performed_by")
-  repairTicketId Int?      @map("repair_ticket_id") // ผูกใบซ่อม (ออปชัน)
+  id             Int      @id @default(autoincrement())
+  assetId        Int      @map("asset_id")
+  replacedDate   DateTime @map("replaced_date") @db.Date
+  cartridgeModel String?  @map("cartridge_model") @db.VarChar(100) // รุ่นหมึก/ตลับ
+  color          String?  @db.VarChar(30) // สี (Black/Cyan/Magenta/Yellow) — เครื่องถ่ายเอกสารมีหลายสี
+  quantity       Int      @default(1) // จำนวนตลับ
+  serialNo       String?  @map("serial_no") @db.VarChar(100)
+  price          Decimal? @db.Decimal(12, 2) // ราคารวมครั้งนี้
+  pageCount      Int?     @map("page_count") // เลขมิเตอร์/จำนวนหน้า ณ เวลาเปลี่ยน (ออปชัน)
+  vendorId       Int?     @map("vendor_id")
+  performedBy    Int?     @map("performed_by")
+  repairTicketId Int?     @map("repair_ticket_id") // ผูกใบซ่อม (ออปชัน)
   notes          String?
-  createdAt      DateTime  @default(now()) @map("created_at")
+  createdAt      DateTime @default(now()) @map("created_at")
 
   asset        Asset         @relation(fields: [assetId], references: [id], onDelete: Cascade)
   vendor       Vendor?       @relation(fields: [vendorId], references: [id])
@@ -680,11 +808,11 @@ model AssetComponent {
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")
 
-  asset  Asset   @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  vendor Vendor? @relation(fields: [vendorId], references: [id])
+  asset        Asset           @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  vendor       Vendor?         @relation(fields: [vendorId], references: [id])
   claimTickets RepairTicket[]
-  replacedBy AssetComponent?  @relation("ComponentReplacement", fields: [replacedById], references: [id], onDelete: SetNull)
-  replaces   AssetComponent?  @relation("ComponentReplacement")
+  replacedBy   AssetComponent? @relation("ComponentReplacement", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces     AssetComponent? @relation("ComponentReplacement")
 
   @@index([assetId])
   @@index([status])
@@ -711,30 +839,30 @@ model AssetMobileDetail {
 }
 
 model AssetNetworkDetail {
-  assetId        Int       @id @map("asset_id")
-  ipAddress      String?   @map("ip_address") @db.VarChar(45)
-  port           Int?
-  label          String?   @db.VarChar(50)
-  deviceNumber   Int?      @map("device_number")
-  simNumber      String?   @map("sim_number") @db.VarChar(30)
-  simRenewalDate DateTime? @map("sim_renewal_date") @db.Date
+  assetId           Int       @id @map("asset_id")
+  ipAddress         String?   @map("ip_address") @db.VarChar(45)
+  port              Int?
+  label             String?   @db.VarChar(50)
+  deviceNumber      Int?      @map("device_number")
+  simNumber         String?   @map("sim_number") @db.VarChar(30)
+  simRenewalDate    DateTime? @map("sim_renewal_date") @db.Date
   // ── network/clinic ──
-  publicIp        String?  @map("public_ip") @db.VarChar(45)
-  dhcpRange       String?  @map("dhcp_range") @db.VarChar(80)
-  macAddress      String?  @map("mac_address") @db.VarChar(30)
-  firmwareVersion String?  @map("firmware_version") @db.VarChar(60)
-  loginUser       String?  @map("login_user") @db.VarChar(60)
-  loginPassEnc    String?  @map("login_pass_enc") // เข้ารหัส
-  hikconnectPassEnc String? @map("hikconnect_pass_enc") // เข้ารหัส (กล้อง/CCTV)
+  publicIp          String?   @map("public_ip") @db.VarChar(45)
+  dhcpRange         String?   @map("dhcp_range") @db.VarChar(80)
+  macAddress        String?   @map("mac_address") @db.VarChar(30)
+  firmwareVersion   String?   @map("firmware_version") @db.VarChar(60)
+  loginUser         String?   @map("login_user") @db.VarChar(60)
+  loginPassEnc      String?   @map("login_pass_enc") // เข้ารหัส
+  hikconnectPassEnc String?   @map("hikconnect_pass_enc") // เข้ารหัส (กล้อง/CCTV)
   // ── Router ISP ──
-  ispProvider       String?  @map("isp_provider") @db.VarChar(60)
-  ispPackage        String?  @map("isp_package") @db.VarChar(120)
-  ispMonthlyPrice   Decimal? @map("isp_monthly_price") @db.Decimal(10, 2)
-  ispContractMonths Int?     @map("isp_contract_months")
+  ispProvider       String?   @map("isp_provider") @db.VarChar(60)
+  ispPackage        String?   @map("isp_package") @db.VarChar(120)
+  ispMonthlyPrice   Decimal?  @map("isp_monthly_price") @db.Decimal(10, 2)
+  ispContractMonths Int?      @map("isp_contract_months")
   ispContractEnd    DateTime? @map("isp_contract_end") @db.Date
-  ispSpeedDown      String?  @map("isp_speed_down") @db.VarChar(30)
-  ispSpeedUp        String?  @map("isp_speed_up") @db.VarChar(30)
-  asset          Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  ispSpeedDown      String?   @map("isp_speed_down") @db.VarChar(30)
+  ispSpeedUp        String?   @map("isp_speed_up") @db.VarChar(30)
+  asset             Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@map("asset_network_details")
 }
@@ -785,12 +913,12 @@ model AssetMovement {
   notes            String?
   createdAt        DateTime     @default(now()) @map("created_at")
 
-  asset          Asset       @relation(fields: [assetId], references: [id])
-  fromEmployee   Employee?   @relation("MovementFromEmp", fields: [fromEmployeeId], references: [id])
-  toEmployee     Employee?   @relation("MovementToEmp", fields: [toEmployeeId], references: [id])
-  fromDepartment Department? @relation("MovementFromDept", fields: [fromDepartmentId], references: [id])
-  toDepartment   Department? @relation("MovementToDept", fields: [toDepartmentId], references: [id])
-  performer      Employee?   @relation("MovementBy", fields: [performedBy], references: [id])
+  asset          Asset                @relation(fields: [assetId], references: [id])
+  fromEmployee   Employee?            @relation("MovementFromEmp", fields: [fromEmployeeId], references: [id])
+  toEmployee     Employee?            @relation("MovementToEmp", fields: [toEmployeeId], references: [id])
+  fromDepartment Department?          @relation("MovementFromDept", fields: [fromDepartmentId], references: [id])
+  toDepartment   Department?          @relation("MovementToDept", fields: [toDepartmentId], references: [id])
+  performer      Employee?            @relation("MovementBy", fields: [performedBy], references: [id])
   attachments    MovementAttachment[]
 
   @@index([assetId])
@@ -828,9 +956,9 @@ model AssetDisposal {
 // ─── CONTRACTS & SLA ─────────────────────────────────────────────────────────
 
 enum ContractKind {
-  isp     // สัญญาอินเทอร์เน็ต/ISP รายสาขา
-  ma      // Maintenance Agreement — ซ่อม/บำรุงรักษา
-  lease   // เช่าเครื่อง/อุปกรณ์
+  isp // สัญญาอินเทอร์เน็ต/ISP รายสาขา
+  ma // Maintenance Agreement — ซ่อม/บำรุงรักษา
+  lease // เช่าเครื่อง/อุปกรณ์
   support // สนับสนุนซอฟต์แวร์/ระบบ
   other
 }
@@ -913,8 +1041,8 @@ model Rack {
   notes       String?
   createdAt   DateTime @default(now()) @map("created_at")
 
-  site      Site       @relation(fields: [siteId], references: [id])
-  floorPlan FloorPlan? @relation(fields: [floorPlanId], references: [id])
+  site      Site         @relation(fields: [siteId], references: [id])
+  floorPlan FloorPlan?   @relation(fields: [floorPlanId], references: [id])
   devices   RackDevice[]
 
   @@map("racks")
@@ -922,11 +1050,11 @@ model Rack {
 
 /// อุปกรณ์ (สวิตช์/เซิร์ฟเวอร์/ฯลฯ) ที่วางอยู่ในตู้ Rack ณ ตำแหน่ง U ไหน
 model RackDevice {
-  id       Int @id @default(autoincrement())
-  rackId   Int @map("rack_id")
-  assetId  Int @map("asset_id")
-  startU   Int @map("start_u")
-  heightU  Int @default(1) @map("height_u")
+  id      Int @id @default(autoincrement())
+  rackId  Int @map("rack_id")
+  assetId Int @map("asset_id")
+  startU  Int @map("start_u")
+  heightU Int @default(1) @map("height_u")
 
   rack  Rack  @relation(fields: [rackId], references: [id], onDelete: Cascade)
   asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
@@ -937,25 +1065,25 @@ model RackDevice {
 }
 
 enum NetworkPortStatus {
-  empty  // ว่าง ไม่ได้เสียบ
+  empty // ว่าง ไม่ได้เสียบ
   in_use // ใช้งานอยู่
   faulty // เสีย/มีปัญหา
 }
 
 /// ผังพอร์ตของสวิตช์ 1 ตัว — ใช้ตอบคำถามหน้างาน "สาย LAN เส้นนี้เสียบพอร์ตไหน ต่อไปห้องไหน เครื่องอะไร"
 model NetworkPort {
-  id             Int               @id @default(autoincrement())
-  switchAssetId  Int               @map("switch_asset_id")
-  portNumber     Int               @map("port_number")
-  label          String?           @db.VarChar(60)
-  wallJack       String?           @map("wall_jack") @db.VarChar(60)
-  roomLabel      String?           @map("room_label") @db.VarChar(100)
-  connectedAssetId Int?            @map("connected_asset_id")
-  status         NetworkPortStatus @default(empty)
-  notes          String?
-  updatedAt      DateTime          @updatedAt @map("updated_at")
+  id               Int               @id @default(autoincrement())
+  switchAssetId    Int               @map("switch_asset_id")
+  portNumber       Int               @map("port_number")
+  label            String?           @db.VarChar(60)
+  wallJack         String?           @map("wall_jack") @db.VarChar(60)
+  roomLabel        String?           @map("room_label") @db.VarChar(100)
+  connectedAssetId Int?              @map("connected_asset_id")
+  status           NetworkPortStatus @default(empty)
+  notes            String?
+  updatedAt        DateTime          @updatedAt @map("updated_at")
 
-  switchAsset    Asset @relation("SwitchPorts", fields: [switchAssetId], references: [id], onDelete: Cascade)
+  switchAsset    Asset  @relation("SwitchPorts", fields: [switchAssetId], references: [id], onDelete: Cascade)
   connectedAsset Asset? @relation("PortConnectedAsset", fields: [connectedAssetId], references: [id], onDelete: SetNull)
 
   @@unique([switchAssetId, portNumber])
@@ -966,32 +1094,32 @@ model NetworkPort {
 
 enum LoanStatus {
   requested // ขอยืม (จากฟอร์มสาธารณะ) — รอ IT อนุมัติ
-  approved  // อนุมัติแล้ว รอมารับเครื่อง
+  approved // อนุมัติแล้ว รอมารับเครื่อง
   picked_up // รับเครื่องไปแล้ว
-  returned  // คืนแล้ว
+  returned // คืนแล้ว
   cancelled
 }
 
 /// การจอง/ยืมอุปกรณ์ชั่วคราว — เฉพาะเครื่องที่ตั้งค่า Asset.isLoanable ไว้เท่านั้น
 model AssetLoan {
-  id               Int        @id @default(autoincrement())
-  loanNo           String     @unique @map("loan_no") @db.VarChar(30)
-  assetId          Int        @map("asset_id")
-  borrowerName     String     @map("borrower_name") @db.VarChar(100)
-  borrowerSurname  String?    @map("borrower_surname") @db.VarChar(100)
-  borrowerPhone    String?    @map("borrower_phone") @db.VarChar(30)
-  departmentId     Int?       @map("department_id")
-  purpose          String
-  startDate        DateTime   @map("start_date") @db.Date
-  endDate          DateTime   @map("end_date") @db.Date
-  status           LoanStatus @default(requested)
-  signaturePath    String?    @map("signature_path")
-  trackToken       String?    @unique @map("track_token") @db.VarChar(8)
-  ipAddress        String?    @map("ip_address") @db.VarChar(45) // สำหรับ rate-limit คำขอจากฟอร์มสาธารณะ (ไม่ล็อกอิน)
-  note             String?
-  createdByEmail   String?    @map("created_by_email") @db.VarChar(120)
-  createdAt        DateTime   @default(now()) @map("created_at")
-  updatedAt        DateTime   @updatedAt @map("updated_at")
+  id              Int        @id @default(autoincrement())
+  loanNo          String     @unique @map("loan_no") @db.VarChar(30)
+  assetId         Int        @map("asset_id")
+  borrowerName    String     @map("borrower_name") @db.VarChar(100)
+  borrowerSurname String?    @map("borrower_surname") @db.VarChar(100)
+  borrowerPhone   String?    @map("borrower_phone") @db.VarChar(30)
+  departmentId    Int?       @map("department_id")
+  purpose         String
+  startDate       DateTime   @map("start_date") @db.Date
+  endDate         DateTime   @map("end_date") @db.Date
+  status          LoanStatus @default(requested)
+  signaturePath   String?    @map("signature_path")
+  trackToken      String?    @unique @map("track_token") @db.VarChar(8)
+  ipAddress       String?    @map("ip_address") @db.VarChar(45) // สำหรับ rate-limit คำขอจากฟอร์มสาธารณะ (ไม่ล็อกอิน)
+  note            String?
+  createdByEmail  String?    @map("created_by_email") @db.VarChar(120)
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
 
   asset      Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
   department Department? @relation(fields: [departmentId], references: [id])
@@ -1004,16 +1132,16 @@ model AssetLoan {
 
 /// คลังความรู้/วิธีแก้ปัญหาที่เจอบ่อยต่อรุ่นอุปกรณ์ — ไม่ผูกกับ Asset ตัวใดตัวหนึ่ง (1 เอกสาร = 1 รุ่น = 1 QR ปริ้นแปะได้หลายเครื่อง)
 model KbArticle {
-  id              Int      @id @default(autoincrement())
-  publicToken     String   @unique @map("public_token") @db.VarChar(8)
-  title           String   @db.VarChar(200)
-  summary         String?  @db.VarChar(300)
-  contentMd       String   @map("content_md")
-  published       Boolean  @default(true)
-  createdByEmail  String?  @map("created_by_email") @db.VarChar(120)
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
-  deletedAt       DateTime? @map("deleted_at")
+  id             Int       @id @default(autoincrement())
+  publicToken    String    @unique @map("public_token") @db.VarChar(8)
+  title          String    @db.VarChar(200)
+  summary        String?   @db.VarChar(300)
+  contentMd      String    @map("content_md")
+  published      Boolean   @default(true)
+  createdByEmail String?   @map("created_by_email") @db.VarChar(120)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
 
   attachments KbAttachment[]
 
@@ -1037,7 +1165,7 @@ model KbAttachment {
 
 enum NoteKind {
   problem // สาเหตุที่แท้จริง (root cause) ของเครื่องที่เสียซ้ำๆ
-  note    // โน้ตทั่วไป — จดจำเรื่องเฉพาะเครื่อง เช่น "user คนนี้บ่นเรื่อง WiFi ช้า เช็คทุกเดือน"
+  note // โน้ตทั่วไป — จดจำเรื่องเฉพาะเครื่อง เช่น "user คนนี้บ่นเรื่อง WiFi ช้า เช็คทุกเดือน"
 }
 
 /// บันทึกสาเหตุที่แท้จริง (root cause) + แนวทางแก้ถาวรของอุปกรณ์ที่เสียซ้ำๆ, และโน้ตทั่วไปต่ออุปกรณ์ — แบบ append-only (ไม่ลบ/ไม่ทับของเก่า)
@@ -1058,42 +1186,42 @@ model AssetProblemNote {
 }
 
 model RepairTicket {
-  id             Int          @id @default(autoincrement())
-  ticketNo       String       @unique @map("ticket_no") @db.VarChar(30)
-  assetId        Int          @map("asset_id")
-  type           RepairType   @default(repair)
-  status         RepairStatus @default(open)
-  vendorId       Int?         @map("vendor_id")
-  vendorName     String?      @map("vendor_name") @db.VarChar(200)
-  symptom        String?      // อาการ
-  resolution     String?      // ผลการซ่อม
-  cost           Decimal?     @db.Decimal(12, 2)
-  claimRef       String?      @map("claim_ref") @db.VarChar(100)
-  claimOutcome   String?      @map("claim_outcome") @db.VarChar(20) // pending | approved | rejected | replaced | repaired
-  replacementSerial String?   @map("replacement_serial") @db.VarChar(100) // S/N ของเครื่อง/ชิ้นส่วนที่ได้เปลี่ยนมา
-  assetComponentId Int?       @map("asset_component_id") // เคลมชิ้นส่วนเฉพาะ (ออปชัน)
-  sentDate       DateTime?    @map("sent_date") @db.Date
-  expectedReturn DateTime?    @map("expected_return") @db.Date
-  returnedDate   DateTime?    @map("returned_date") @db.Date
-  receivedBy     String?      @map("received_by") @db.VarChar(100) // ชื่อผู้รับคืนอุปกรณ์
-  createdByEmail String?      @map("created_by_email") @db.VarChar(120)
-  technicianName String?      @map("technician_name") @db.VarChar(100)
-  technicianSignature String? @map("technician_signature") // (เลิกใช้) base64 PNG เดิม — ย้ายไป signaturePath แล้ว
-  signaturePath  String?      @map("signature_path") // path ลายเซ็นใน Supabase Storage (แทน base64 ใน DB)
+  id                  Int          @id @default(autoincrement())
+  ticketNo            String       @unique @map("ticket_no") @db.VarChar(30)
+  assetId             Int          @map("asset_id")
+  type                RepairType   @default(repair)
+  status              RepairStatus @default(open)
+  vendorId            Int?         @map("vendor_id")
+  vendorName          String?      @map("vendor_name") @db.VarChar(200)
+  symptom             String? // อาการ
+  resolution          String? // ผลการซ่อม
+  cost                Decimal?     @db.Decimal(12, 2)
+  claimRef            String?      @map("claim_ref") @db.VarChar(100)
+  claimOutcome        String?      @map("claim_outcome") @db.VarChar(20) // pending | approved | rejected | replaced | repaired
+  replacementSerial   String?      @map("replacement_serial") @db.VarChar(100) // S/N ของเครื่อง/ชิ้นส่วนที่ได้เปลี่ยนมา
+  assetComponentId    Int?         @map("asset_component_id") // เคลมชิ้นส่วนเฉพาะ (ออปชัน)
+  sentDate            DateTime?    @map("sent_date") @db.Date
+  expectedReturn      DateTime?    @map("expected_return") @db.Date
+  returnedDate        DateTime?    @map("returned_date") @db.Date
+  receivedBy          String?      @map("received_by") @db.VarChar(100) // ชื่อผู้รับคืนอุปกรณ์
+  createdByEmail      String?      @map("created_by_email") @db.VarChar(120)
+  technicianName      String?      @map("technician_name") @db.VarChar(100)
+  technicianSignature String?      @map("technician_signature") // (เลิกใช้) base64 PNG เดิม — ย้ายไป signaturePath แล้ว
+  signaturePath       String?      @map("signature_path") // path ลายเซ็นใน Supabase Storage (แทน base64 ใน DB)
   /// เกินวงเงินอนุมัติ (AppSetting: repair_approval_threshold) แล้วยังไม่มีคนกดอนุมัติ → ปิดงานไม่ได้ (ทำงานต่อได้ปกติ)
-  approvedBy     Int?         @map("approved_by")
-  approvedAt     DateTime?    @map("approved_at")
-  deletedAt      DateTime?    @map("deleted_at")  // soft-delete
-  createdAt      DateTime     @default(now()) @map("created_at")
-  updatedAt      DateTime     @updatedAt @map("updated_at")
+  approvedBy          Int?         @map("approved_by")
+  approvedAt          DateTime?    @map("approved_at")
+  deletedAt           DateTime?    @map("deleted_at") // soft-delete
+  createdAt           DateTime     @default(now()) @map("created_at")
+  updatedAt           DateTime     @updatedAt @map("updated_at")
 
-  asset    Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  vendor   Vendor?   @relation(fields: [vendorId], references: [id])
-  approver Employee? @relation("RepairTicketApprover", fields: [approvedBy], references: [id])
-  assetComponent AssetComponent? @relation(fields: [assetComponentId], references: [id], onDelete: SetNull)
-  sourceRequest RepairRequest?
-  attachments   RepairAttachment[]
-  comments      RepairComment[]
+  asset               Asset                     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  vendor              Vendor?                   @relation(fields: [vendorId], references: [id])
+  approver            Employee?                 @relation("RepairTicketApprover", fields: [approvedBy], references: [id])
+  assetComponent      AssetComponent?           @relation(fields: [assetComponentId], references: [id], onDelete: SetNull)
+  sourceRequest       RepairRequest?
+  attachments         RepairAttachment[]
+  comments            RepairComment[]
   batteryReplacements UpsBatteryReplacement[]
   tonerReplacements   PrinterTonerReplacement[]
 
@@ -1118,14 +1246,14 @@ model RepairComment {
 }
 
 model RepairAttachment {
-  id             Int      @id @default(autoincrement())
-  repairTicketId Int      @map("repair_ticket_id")
-  filePath       String   @map("file_path")
-  fileName       String?  @map("file_name") @db.VarChar(200)
-  contentType    String?  @map("content_type") @db.VarChar(100)
-  kind           String?  @db.VarChar(30) // receipt | photo | claim | doc
-  uploadedByEmail String? @map("uploaded_by_email") @db.VarChar(120)
-  createdAt      DateTime @default(now()) @map("created_at")
+  id              Int      @id @default(autoincrement())
+  repairTicketId  Int      @map("repair_ticket_id")
+  filePath        String   @map("file_path")
+  fileName        String?  @map("file_name") @db.VarChar(200)
+  contentType     String?  @map("content_type") @db.VarChar(100)
+  kind            String?  @db.VarChar(30) // receipt | photo | claim | doc
+  uploadedByEmail String?  @map("uploaded_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
 
   ticket RepairTicket @relation(fields: [repairTicketId], references: [id], onDelete: Cascade)
 
@@ -1158,10 +1286,10 @@ model MaintenanceVisit {
   createdAt      DateTime          @default(now()) @map("created_at")
   updatedAt      DateTime          @updatedAt @map("updated_at")
 
-  asset   Asset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  vendor  Vendor?             @relation(fields: [vendorId], references: [id])
-  parts   MaintenancePart[]
-  signers MaintenanceSigner[]
+  asset       Asset                   @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  vendor      Vendor?                 @relation(fields: [vendorId], references: [id])
+  parts       MaintenancePart[]
+  signers     MaintenanceSigner[]
   attachments MaintenanceAttachment[]
 
   @@index([assetId])
@@ -1204,13 +1332,13 @@ model MaintenanceAttachment {
 }
 
 model MaintenancePart {
-  id        Int      @id @default(autoincrement())
-  visitId   Int      @map("visit_id")
-  name      String   @db.VarChar(200)
-  quantity  Int      @default(1)
-  unitPrice Decimal  @map("unit_price") @db.Decimal(12, 2)
-  lineTotal Decimal  @map("line_total") @db.Decimal(12, 2)
-  remark    String?  @db.VarChar(300)
+  id        Int     @id @default(autoincrement())
+  visitId   Int     @map("visit_id")
+  name      String  @db.VarChar(200)
+  quantity  Int     @default(1)
+  unitPrice Decimal @map("unit_price") @db.Decimal(12, 2)
+  lineTotal Decimal @map("line_total") @db.Decimal(12, 2)
+  remark    String? @db.VarChar(300)
 
   visit MaintenanceVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
 
@@ -1220,14 +1348,14 @@ model MaintenancePart {
 
 // เอกสารแนบต่ออุปกรณ์ (ใบเสร็จ/PO/ใบประกัน/เอกสาร)
 model AssetAttachment {
-  id             Int      @id @default(autoincrement())
-  assetId        Int      @map("asset_id")
-  filePath       String   @map("file_path")
-  fileName       String?  @map("file_name") @db.VarChar(200)
-  contentType    String?  @map("content_type") @db.VarChar(100)
-  kind           String?  @db.VarChar(30) // receipt | po | warranty | doc
-  uploadedByEmail String? @map("uploaded_by_email") @db.VarChar(120)
-  createdAt      DateTime @default(now()) @map("created_at")
+  id              Int      @id @default(autoincrement())
+  assetId         Int      @map("asset_id")
+  filePath        String   @map("file_path")
+  fileName        String?  @map("file_name") @db.VarChar(200)
+  contentType     String?  @map("content_type") @db.VarChar(100)
+  kind            String?  @db.VarChar(30) // receipt | po | warranty | doc
+  uploadedByEmail String?  @map("uploaded_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
 
   asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
@@ -1247,36 +1375,36 @@ model RolePermission {
 // ─── PUBLIC REPAIR REQUESTS (no-login intake form) ───────────────────────────
 
 model RepairRequest {
-  id               Int             @id @default(autoincrement())
-  requestNo        String          @unique @map("request_no") @db.VarChar(30)
+  id                Int             @id @default(autoincrement())
+  requestNo         String          @unique @map("request_no") @db.VarChar(30)
   /// รหัสลับสำหรับผู้แจ้งใช้ติดตามเรื่อง — เลขคำร้องเดาได้ จึงใช้ตัวนี้เป็นกุญแจแทน
   /// nullable เพราะแถวที่สร้างก่อนฟีเจอร์นี้ยังไม่มีค่า (backfill แล้วแต่ไม่บังคับ NOT NULL)
-  trackToken       String?         @unique @map("track_token") @db.VarChar(8)
-  reporterName     String          @map("reporter_name") @db.VarChar(100)
-  reporterSurname  String?         @map("reporter_surname") @db.VarChar(100)
-  reporterPhone    String?         @map("reporter_phone") @db.VarChar(30)
-  departmentId     Int?            @map("department_id")
-  problemTypes     String[]        @map("problem_types")
-  description      String
-  incidentDate     DateTime?       @map("incident_date") @db.Date
-  location         String          @db.VarChar(200)
-  priority         RequestPriority @default(medium)
-  status           RequestStatus   @default(new)
-  extraData        Json?           @map("extra_data")       // คำตอบของ custom fields (จาก TicketField)
-  attachments      String[]        @default([])             // path รูปแนบใน Supabase Storage (ไม่เก็บใน DB)
-  assignedToEmail  String?         @map("assigned_to_email") @db.VarChar(120)
-  resolutionNote   String?         @map("resolution_note")
-  convertedTicketId Int?           @unique @map("converted_ticket_id")
-  ipAddress        String?         @map("ip_address") @db.VarChar(45)
-  rating           Int?
-  ratingComment    String?         @map("rating_comment")
-  ratedAt          DateTime?       @map("rated_at")
-  closedAt         DateTime?       @map("closed_at")          // เวลาปิดงาน (closed/converted) — สำหรับ KPI เวลาแก้/ปิดต่อเดือน
+  trackToken        String?         @unique @map("track_token") @db.VarChar(8)
+  reporterName      String          @map("reporter_name") @db.VarChar(100)
+  reporterSurname   String?         @map("reporter_surname") @db.VarChar(100)
+  reporterPhone     String?         @map("reporter_phone") @db.VarChar(30)
+  departmentId      Int?            @map("department_id")
+  problemTypes      String[]        @map("problem_types")
+  description       String
+  incidentDate      DateTime?       @map("incident_date") @db.Date
+  location          String          @db.VarChar(200)
+  priority          RequestPriority @default(medium)
+  status            RequestStatus   @default(new)
+  extraData         Json?           @map("extra_data") // คำตอบของ custom fields (จาก TicketField)
+  attachments       String[]        @default([]) // path รูปแนบใน Supabase Storage (ไม่เก็บใน DB)
+  assignedToEmail   String?         @map("assigned_to_email") @db.VarChar(120)
+  resolutionNote    String?         @map("resolution_note")
+  convertedTicketId Int?            @unique @map("converted_ticket_id")
+  ipAddress         String?         @map("ip_address") @db.VarChar(45)
+  rating            Int?
+  ratingComment     String?         @map("rating_comment")
+  ratedAt           DateTime?       @map("rated_at")
+  closedAt          DateTime?       @map("closed_at") // เวลาปิดงาน (closed/converted) — สำหรับ KPI เวลาแก้/ปิดต่อเดือน
   /// soft-delete — เดิมลบถาวรทันทีทำให้เรื่องร้องเรียนหายโดยตอบไม่ได้ว่าใครลบ
   /// ลบแล้วไปอยู่ถังขยะ กู้คืนได้ ลบถาวรได้เฉพาะ admin
-  deletedAt        DateTime?       @map("deleted_at")
-  createdAt        DateTime        @default(now()) @map("created_at")
-  updatedAt        DateTime        @updatedAt @map("updated_at")
+  deletedAt         DateTime?       @map("deleted_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
 
   department      Department?   @relation(fields: [departmentId], references: [id])
   convertedTicket RepairTicket? @relation(fields: [convertedTicketId], references: [id])
@@ -1292,82 +1420,82 @@ model RepairRequest {
 
 /// สถานะคำร้องขอ/จัดซื้อ — ต้นน้ำก่อนของเข้าคลัง/เบิก (จบด้วยการเรียก stock actions เดิม)
 enum ProcurementStatus {
-  requested   // แจ้ง
-  verified    // IT ตรวจ+เซ็นว่าเสียจริง/จำเป็นจริง
-  approved    // อนุมัติให้จัดซื้อ
-  ordered     // ส่งจัดซื้อแล้ว (มีเลข PO)
-  received    // ของเข้าคลังแล้ว
-  issued      // เบิกจ่ายแล้ว (สร้าง asset)
-  rejected    // ตีกลับ
-  cancelled   // ยกเลิก
+  requested // แจ้ง
+  verified // IT ตรวจ+เซ็นว่าเสียจริง/จำเป็นจริง
+  approved // อนุมัติให้จัดซื้อ
+  ordered // ส่งจัดซื้อแล้ว (มีเลข PO)
+  received // ของเข้าคลังแล้ว
+  issued // เบิกจ่ายแล้ว (สร้าง asset)
+  rejected // ตีกลับ
+  cancelled // ยกเลิก
 }
 
 /// สถานะการจ่ายของ "รายการ" ในคำขอ — คนละเรื่องกับ ProcurementStatus ที่เป็นขั้นของ "ใบ"
 enum ProcurementItemStatus {
-  pending         // รอจ่าย — ของพร้อม รอ IT ดำเนินการ
-  awaiting_stock  // รอของเข้า — ของหมด / ต้องสั่งก่อน
-  issued          // จ่ายแล้ว
-  cancelled       // ตัดออกจากใบ
+  pending // รอจ่าย — ของพร้อม รอ IT ดำเนินการ
+  awaiting_stock // รอของเข้า — ของหมด / ต้องสั่งก่อน
+  issued // จ่ายแล้ว
+  cancelled // ตัดออกจากใบ
 }
 
 /// คำร้องขออุปกรณ์ใหม่/ทดแทน — intake ต้นน้ำ เข้าได้ทั้งฟอร์มสาธารณะและ IT คีย์เอง
 model ProcurementRequest {
-  id               Int               @id @default(autoincrement())
-  requestNo        String            @unique @map("request_no") @db.VarChar(30)   // PR-YYYYMMDD-NNNN
+  id         Int     @id @default(autoincrement())
+  requestNo  String  @unique @map("request_no") @db.VarChar(30) // PR-YYYYMMDD-NNNN
   /// รหัสลับให้ผู้แจ้งใช้ติดตามเรื่อง (เหมือน RepairRequest) — nullable สำหรับแถวที่ IT คีย์เอง
-  trackToken       String?           @unique @map("track_token") @db.VarChar(8)
-  source           String            @default("internal") @db.VarChar(10)         // "public" | "internal"
+  trackToken String? @unique @map("track_token") @db.VarChar(8)
+  source     String  @default("internal") @db.VarChar(10) // "public" | "internal"
 
-  reporterName     String            @map("reporter_name") @db.VarChar(100)
-  reporterPhone    String?           @map("reporter_phone") @db.VarChar(30)
-  requesterEmployeeId Int?           @map("requester_employee_id")   // ผู้ขอ (FK) — ใช้ assign asset ตอนจ่าย
-  departmentId     Int?              @map("department_id")
+  reporterName        String  @map("reporter_name") @db.VarChar(100)
+  reporterPhone       String? @map("reporter_phone") @db.VarChar(30)
+  requesterEmployeeId Int?    @map("requester_employee_id") // ผู้ขอ (FK) — ใช้ assign asset ตอนจ่าย
+  departmentId        Int?    @map("department_id")
 
   /// @deprecated Phase 8a ย้ายไป ProcurementRequestItem — คงไว้ 1 รอบปล่อยเป็นตาข่ายกันพลาด ห้ามอ่านในโค้ดใหม่
-  itemDescription  String?           @map("item_description")                     // "USB to LAN" (free-text / ชื่อที่พิมพ์เอง)
-  stockItemId      Int?              @map("stock_item_id")                        // ลิงก์รายการคลังที่เลือก (null = พิมพ์เอง)
+  itemDescription String?         @map("item_description") // "USB to LAN" (free-text / ชื่อที่พิมพ์เอง)
+  stockItemId     Int?            @map("stock_item_id") // ลิงก์รายการคลังที่เลือก (null = พิมพ์เอง)
   /// @deprecated Phase 8a → ProcurementRequestItem.quantity
-  quantity         Int?              @default(1)
-  categoryId       Int?              @map("category_id")                          // หมวด asset ที่จะสร้างตอนเบิก (default 04)
-  requestKind      String            @default("new") @map("request_kind") @db.VarChar(20)  // new | replace_broken | replace_lost
-  neededByDate     DateTime?         @map("needed_by_date") @db.Date              // วันที่ต้องการของ
-  reason           String?                                                        // เหตุผล/justification
-  priority         RequestPriority   @default(medium)                             // reuse enum เดิม
-  attachments      String[]          @default([])                                // path รูปของที่เสีย
+  quantity        Int?            @default(1)
+  categoryId      Int?            @map("category_id") // หมวด asset ที่จะสร้างตอนเบิก (default 04)
+  requestKind     String          @default("new") @map("request_kind") @db.VarChar(20) // new | replace_broken | replace_lost
+  neededByDate    DateTime?       @map("needed_by_date") @db.Date // วันที่ต้องการของ
+  reason          String? // เหตุผล/justification
+  priority        RequestPriority @default(medium) // reuse enum เดิม
+  attachments     String[]        @default([]) // path รูปของที่เสีย
 
   /// ของเก่าที่จะถูกแทนที่ (ถ้าเป็น asset ที่ track อยู่ → auto-retire ตอนเบิก)
-  oldAssetId       Int?              @map("old_asset_id")
+  oldAssetId Int? @map("old_asset_id")
 
-  status           ProcurementStatus @default(requested)
+  status ProcurementStatus @default(requested)
 
   // audit ราย step — คนเดียวทำได้ทั้ง flow แต่บันทึกว่าใครทำขั้นไหน
-  verifiedByEmail  String?           @map("verified_by_email") @db.VarChar(120)
-  verifiedAt       DateTime?         @map("verified_at")
-  verifyNote       String?           @map("verify_note")
-  approvedByEmail  String?           @map("approved_by_email") @db.VarChar(120)
-  approvedAt       DateTime?         @map("approved_at")
-  approveNote      String?           @map("approve_note")
+  verifiedByEmail String?   @map("verified_by_email") @db.VarChar(120)
+  verifiedAt      DateTime? @map("verified_at")
+  verifyNote      String?   @map("verify_note")
+  approvedByEmail String?   @map("approved_by_email") @db.VarChar(120)
+  approvedAt      DateTime? @map("approved_at")
+  approveNote     String?   @map("approve_note")
 
   // PO ภายนอก — เก็บแค่เลขอ้างอิง ไม่มีโมดูล PO
-  poNumber         String?           @map("po_number") @db.VarChar(50)
-  vendorName       String?           @map("vendor_name") @db.VarChar(200)
-  orderedAt        DateTime?         @map("ordered_at")
+  poNumber   String?   @map("po_number") @db.VarChar(50)
+  vendorName String?   @map("vendor_name") @db.VarChar(200)
+  orderedAt  DateTime? @map("ordered_at")
 
   // ผลลัพธ์ปลายน้ำ
-  createdStockItemId Int?            @map("created_stock_item_id")
-  createdAssetId   Int?              @map("created_asset_id")
-  resolutionNote   String?           @map("resolution_note")
-  closedAt         DateTime?         @map("closed_at")
-  deletedAt        DateTime?         @map("deleted_at")                           // soft-delete → ถังขยะ
-  ipAddress        String?           @map("ip_address") @db.VarChar(45)
-  createdAt        DateTime          @default(now()) @map("created_at")
-  updatedAt        DateTime          @updatedAt @map("updated_at")
+  createdStockItemId Int?      @map("created_stock_item_id")
+  createdAssetId     Int?      @map("created_asset_id")
+  resolutionNote     String?   @map("resolution_note")
+  closedAt           DateTime? @map("closed_at")
+  deletedAt          DateTime? @map("deleted_at") // soft-delete → ถังขยะ
+  ipAddress          String?   @map("ip_address") @db.VarChar(45)
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
 
-  department Department?    @relation(fields: [departmentId], references: [id])
-  category   AssetCategory? @relation(fields: [categoryId], references: [id])
-  oldAsset   Asset?         @relation("ProcurementOldAsset", fields: [oldAssetId], references: [id])
-  stockItem  StockItem?     @relation(fields: [stockItemId], references: [id])
-  requester  Employee?      @relation("ProcurementRequester", fields: [requesterEmployeeId], references: [id])
+  department Department?              @relation(fields: [departmentId], references: [id])
+  category   AssetCategory?           @relation(fields: [categoryId], references: [id])
+  oldAsset   Asset?                   @relation("ProcurementOldAsset", fields: [oldAssetId], references: [id])
+  stockItem  StockItem?               @relation(fields: [stockItemId], references: [id])
+  requester  Employee?                @relation("ProcurementRequester", fields: [requesterEmployeeId], references: [id])
   items      ProcurementRequestItem[]
 
   @@index([status])
@@ -1380,27 +1508,27 @@ model ProcurementRequest {
 /// oldAssetId / createdAssetId เก็บเป็น Int เปล่า (ไม่ทำ relation) แล้ว batch-fetch ชื่อทีหลัง
 /// เพื่อไม่ต้องเพิ่ม back-relation บน Asset ซึ่งมีของผูกอยู่เยอะ
 model ProcurementRequestItem {
-  id                 Int      @id @default(autoincrement())
-  requestId          Int      @map("request_id")
-  lineNo             Int      @map("line_no")
+  id        Int @id @default(autoincrement())
+  requestId Int @map("request_id")
+  lineNo    Int @map("line_no")
 
-  itemDescription    String   @map("item_description")
-  stockItemId        Int?     @map("stock_item_id")
-  quantity           Int      @default(1)
-  categoryId         Int?     @map("category_id")
-  requestKind        String   @default("new") @map("request_kind") @db.VarChar(20)
-  oldAssetId         Int?     @map("old_asset_id")
+  itemDescription String @map("item_description")
+  stockItemId     Int?   @map("stock_item_id")
+  quantity        Int    @default(1)
+  categoryId      Int?   @map("category_id")
+  requestKind     String @default("new") @map("request_kind") @db.VarChar(20)
+  oldAssetId      Int?   @map("old_asset_id")
 
   status             ProcurementItemStatus @default(pending)
-  issueMode          String?   @map("issue_mode") @db.VarChar(20)
-  createdStockItemId Int?      @map("created_stock_item_id")
-  createdAssetId     Int?      @map("created_asset_id")
-  issuedAt           DateTime? @map("issued_at")
-  issuedByEmail      String?   @map("issued_by_email") @db.VarChar(120)
-  resolutionNote     String?   @map("resolution_note")
+  issueMode          String?               @map("issue_mode") @db.VarChar(20)
+  createdStockItemId Int?                  @map("created_stock_item_id")
+  createdAssetId     Int?                  @map("created_asset_id")
+  issuedAt           DateTime?             @map("issued_at")
+  issuedByEmail      String?               @map("issued_by_email") @db.VarChar(120)
+  resolutionNote     String?               @map("resolution_note")
 
-  createdAt          DateTime @default(now()) @map("created_at")
-  updatedAt          DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   request   ProcurementRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   stockItem StockItem?         @relation("StockItemProcItems", fields: [stockItemId], references: [id])
@@ -1425,16 +1553,16 @@ enum TicketFieldType {
 /// นิยาม 1 ช่องกรอกของฟอร์มแจ้งปัญหา (public /report-issue)
 model TicketField {
   id          Int             @id @default(autoincrement())
-  key         String          @unique @db.VarChar(40)   // คีย์ที่ใช้เก็บใน extraData / อ้างคอลัมน์
+  key         String          @unique @db.VarChar(40) // คีย์ที่ใช้เก็บใน extraData / อ้างคอลัมน์
   label       String          @db.VarChar(150)
   type        TicketFieldType
   placeholder String?         @db.VarChar(200)
-  options     String[]        @default([])              // สำหรับ select/checkbox/radio
-  source      String?         @db.VarChar(20)           // "department" | "site" | null (ใช้ options)
-  mapsTo      String?         @db.VarChar(40)           // คอลัมน์ RepairRequest ที่ผูก (null = custom → extra_data)
+  options     String[]        @default([]) // สำหรับ select/checkbox/radio
+  source      String?         @db.VarChar(20) // "department" | "site" | null (ใช้ options)
+  mapsTo      String?         @db.VarChar(40) // คอลัมน์ RepairRequest ที่ผูก (null = custom → extra_data)
   required    Boolean         @default(false)
   active      Boolean         @default(true)
-  system      Boolean         @default(false)           // ฟิลด์แกน — แก้ได้บางส่วน ห้ามลบ
+  system      Boolean         @default(false) // ฟิลด์แกน — แก้ได้บางส่วน ห้ามลบ
   sortOrder   Int             @default(0) @map("sort_order")
   createdAt   DateTime        @default(now()) @map("created_at")
   updatedAt   DateTime        @updatedAt @map("updated_at")
@@ -1452,34 +1580,34 @@ model AppSetting {
 }
 
 model AppUser {
-  id        Int      @id @default(autoincrement())
-  email     String   @unique @db.VarChar(120)
-  fullName  String?  @map("full_name") @db.VarChar(100) // sync จาก firstName+lastName (backward-compat)
-  firstName String?  @map("first_name") @db.VarChar(60)
-  lastName  String?  @map("last_name") @db.VarChar(60)
-  jobTitle  String?  @map("job_title") @db.VarChar(120)
-  phone     String?  @db.VarChar(30)
-  photoPath String?  @map("photo_path")                 // storage path รูปบุคคล (แบบเดียวกับ Asset.imageUrl)
-  role      UserRole @default(staff)
-  isActive  Boolean  @default(true) @map("is_active")
-  employeeId Int?    @unique @map("employee_id")   // ผูกกับพนักงาน (ถือ/โอนอุปกรณ์ได้)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id         Int      @id @default(autoincrement())
+  email      String   @unique @db.VarChar(120)
+  fullName   String?  @map("full_name") @db.VarChar(100) // sync จาก firstName+lastName (backward-compat)
+  firstName  String?  @map("first_name") @db.VarChar(60)
+  lastName   String?  @map("last_name") @db.VarChar(60)
+  jobTitle   String?  @map("job_title") @db.VarChar(120)
+  phone      String?  @db.VarChar(30)
+  photoPath  String?  @map("photo_path") // storage path รูปบุคคล (แบบเดียวกับ Asset.imageUrl)
+  role       UserRole @default(staff)
+  isActive   Boolean  @default(true) @map("is_active")
+  employeeId Int?     @unique @map("employee_id") // ผูกกับพนักงาน (ถือ/โอนอุปกรณ์ได้)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
-  employee  Employee? @relation(fields: [employeeId], references: [id])
+  employee Employee? @relation(fields: [employeeId], references: [id])
 
   @@map("app_users")
 }
 
 model AuditLog {
-  id         Int         @id @default(autoincrement())
-  entity     String      @db.VarChar(40) // asset | stock_item | repair | ...
-  entityId   Int?        @map("entity_id")
-  entityRef  String?     @map("entity_ref") @db.VarChar(60) // human ref e.g. asset_id/name
-  action     AuditAction
-  summary    String?
-  byEmail    String?     @map("by_email") @db.VarChar(120)
-  createdAt  DateTime    @default(now()) @map("created_at")
+  id        Int         @id @default(autoincrement())
+  entity    String      @db.VarChar(40) // asset | stock_item | repair | ...
+  entityId  Int?        @map("entity_id")
+  entityRef String?     @map("entity_ref") @db.VarChar(60) // human ref e.g. asset_id/name
+  action    AuditAction
+  summary   String?
+  byEmail   String?     @map("by_email") @db.VarChar(120)
+  createdAt DateTime    @default(now()) @map("created_at")
 
   @@index([entity])
   @@index([createdAt])
@@ -1536,8 +1664,8 @@ model PmBatch {
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
 
-  department Department? @relation(fields: [departmentId], references: [id])
-  assignedTo Employee?   @relation(fields: [assignedToId], references: [id])
+  department Department?  @relation(fields: [departmentId], references: [id])
+  assignedTo Employee?    @relation(fields: [assignedToId], references: [id])
   tasks      PmSchedule[]
 
   @@index([fiscalYear])
@@ -1572,11 +1700,11 @@ model PmSchedule {
 }
 
 model PmChecklistItem {
-  id         Int      @id @default(autoincrement())
-  scheduleId Int      @map("schedule_id")
-  label      String   @db.VarChar(200)
-  checked    Boolean  @default(false)
-  sortOrder  Int      @default(0) @map("sort_order")
+  id         Int     @id @default(autoincrement())
+  scheduleId Int     @map("schedule_id")
+  label      String  @db.VarChar(200)
+  checked    Boolean @default(false)
+  sortOrder  Int     @default(0) @map("sort_order")
 
   schedule PmSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
 
@@ -1602,34 +1730,34 @@ model AlertNotification {
 }
 
 model SoftwareLicense {
-  id            Int         @id @default(autoincrement())
-  assetId       String?     @unique @map("asset_id") @db.VarChar(20)
-  softwareName  String?     @map("software_name") @db.VarChar(200)
-  licenseType   String?     @map("license_type") @db.VarChar(100)
-  licenseKey    String?     @map("license_key")
-  totalSeats    Int?        @map("total_seats")
-  publisher     String?     @db.VarChar(100)
-  version       String?     @db.VarChar(50)
-  logoUrl       String?     @map("logo_url")
-  vendorName    String?     @map("vendor_name") @db.VarChar(200)
-  vendorContact String?     @map("vendor_contact") @db.VarChar(120)
-  departmentId  Int?        @map("department_id")
-  assignedAsset Int?        @map("assigned_asset")
-  expiryDate    DateTime?   @map("expiry_date") @db.Date
-  purchaseDate  DateTime?   @map("purchase_date") @db.Date  // วันที่ซื้อครั้งแรก (ใช้คิด days-since)
-  purchasePrice Decimal?    @map("purchase_price") @db.Decimal(12, 2)  // ยอดรวม (= pricePerSeat × totalSeats)
-  pricePerSeat  Decimal?    @map("price_per_seat") @db.Decimal(12, 2)
-  seatSource    String?     @map("seat_source") @db.VarChar(30)  // null=กรอกเอง | "edr" | "m365_basic" | "m365_standard"
+  id            Int                   @id @default(autoincrement())
+  assetId       String?               @unique @map("asset_id") @db.VarChar(20)
+  softwareName  String?               @map("software_name") @db.VarChar(200)
+  licenseType   String?               @map("license_type") @db.VarChar(100)
+  licenseKey    String?               @map("license_key")
+  totalSeats    Int?                  @map("total_seats")
+  publisher     String?               @db.VarChar(100)
+  version       String?               @db.VarChar(50)
+  logoUrl       String?               @map("logo_url")
+  vendorName    String?               @map("vendor_name") @db.VarChar(200)
+  vendorContact String?               @map("vendor_contact") @db.VarChar(120)
+  departmentId  Int?                  @map("department_id")
+  assignedAsset Int?                  @map("assigned_asset")
+  expiryDate    DateTime?             @map("expiry_date") @db.Date
+  purchaseDate  DateTime?             @map("purchase_date") @db.Date // วันที่ซื้อครั้งแรก (ใช้คิด days-since)
+  purchasePrice Decimal?              @map("purchase_price") @db.Decimal(12, 2) // ยอดรวม (= pricePerSeat × totalSeats)
+  pricePerSeat  Decimal?              @map("price_per_seat") @db.Decimal(12, 2)
+  seatSource    String?               @map("seat_source") @db.VarChar(30) // null=กรอกเอง | "edr" | "m365_basic" | "m365_standard"
   /// ช่วงสัญญา: null=ยังไม่ระบุ | "perpetual"=ถาวร | "annual"=รายปี | "monthly"=เช่ารายเดือน
   /// แยกจาก licenseType (ซึ่งบอก "ได้สิทธิ์มายังไง" เช่น OEM/Volume) — ตัวนี้บอก "จ่ายเป็นรอบยังไง"
   /// ใช้คิดค่าใช้จ่ายต่อปีได้: monthly ×12 · annual ×1 · perpetual = จ่ายครั้งเดียว ไม่นับเป็นค่าใช้จ่ายประจำ
-  billingCycle  String?     @map("billing_cycle") @db.VarChar(20)
-  cancelledAt   DateTime?   @map("cancelled_at")  // ยกเลิกการใช้งาน (ยังอยู่ในรายการ ต่างจาก deletedAt)
+  billingCycle  String?               @map("billing_cycle") @db.VarChar(20)
+  cancelledAt   DateTime?             @map("cancelled_at") // ยกเลิกการใช้งาน (ยังอยู่ในรายการ ต่างจาก deletedAt)
   notes         String?
-  deletedAt     DateTime?   @map("deleted_at")  // soft-delete
-  createdAt     DateTime    @default(now()) @map("created_at")
-  updatedAt     DateTime    @updatedAt @map("updated_at")
-  department    Department? @relation(fields: [departmentId], references: [id])
+  deletedAt     DateTime?             @map("deleted_at") // soft-delete
+  createdAt     DateTime              @default(now()) @map("created_at")
+  updatedAt     DateTime              @updatedAt @map("updated_at")
+  department    Department?           @relation(fields: [departmentId], references: [id])
   installations LicenseInstallation[]
   keys          LicenseKey[]
 
@@ -1646,10 +1774,10 @@ enum LicenseKeyStatus {
 model LicenseKey {
   id         Int              @id @default(autoincrement())
   licenseId  Int              @map("license_id")
-  keyEnc     String           @map("key_enc")              // product key (เข้ารหัส)
+  keyEnc     String           @map("key_enc") // product key (เข้ารหัส)
   keyMasked  String?          @map("key_masked") @db.VarChar(40) // 5 ตัวท้ายไว้โชว์โดยไม่ต้องถอดรหัส
   status     LicenseKeyStatus @default(available)
-  assetDbId  Int?             @map("asset_db_id")           // เครื่องที่ผูกคีย์ (null = ยังอยู่ในคลัง)
+  assetDbId  Int?             @map("asset_db_id") // เครื่องที่ผูกคีย์ (null = ยังอยู่ในคลัง)
   assignedAt DateTime?        @map("assigned_at")
   note       String?
   createdAt  DateTime         @default(now()) @map("created_at")
@@ -1663,13 +1791,13 @@ model LicenseKey {
 }
 
 model LicenseInstallation {
-  id              Int             @id @default(autoincrement())
-  licenseId       Int             @map("license_id")
-  assetDbId       Int             @map("asset_db_id")
-  installedAt     DateTime        @default(now()) @map("installed_at") @db.Date
-  installedByEmail String?        @map("installed_by_email") @db.VarChar(120)
-  notes           String?
-  createdAt       DateTime        @default(now()) @map("created_at")
+  id               Int      @id @default(autoincrement())
+  licenseId        Int      @map("license_id")
+  assetDbId        Int      @map("asset_db_id")
+  installedAt      DateTime @default(now()) @map("installed_at") @db.Date
+  installedByEmail String?  @map("installed_by_email") @db.VarChar(120)
+  notes            String?
+  createdAt        DateTime @default(now()) @map("created_at")
 
   license SoftwareLicense @relation(fields: [licenseId], references: [id], onDelete: Cascade)
   asset   Asset           @relation(fields: [assetDbId], references: [id], onDelete: Cascade)
@@ -1699,12 +1827,12 @@ model StockItem {
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
-  category     AssetCategory?      @relation(fields: [categoryId], references: [id])
-  site         Site?               @relation(fields: [siteId], references: [id])
-  transactions StockTransaction[]
-  alerts       AlertNotification[]
+  category            AssetCategory?           @relation(fields: [categoryId], references: [id])
+  site                Site?                    @relation(fields: [siteId], references: [id])
+  transactions        StockTransaction[]
+  alerts              AlertNotification[]
   procurementRequests ProcurementRequest[]
-  procurementItems ProcurementRequestItem[] @relation("StockItemProcItems")
+  procurementItems    ProcurementRequestItem[] @relation("StockItemProcItems")
 
   @@index([categoryId])
   @@index([siteId])
@@ -1712,20 +1840,20 @@ model StockItem {
 }
 
 model StockTransaction {
-  id               Int             @id @default(autoincrement())
-  stockItemId      Int             @map("stock_item_id")
-  txnType          StockTxnType    @map("txn_type")
-  quantity         Int             // always positive; sign implied by txnType
-  balanceAfter     Int             @map("balance_after")
-  employeeId       Int?            @map("employee_id")   // ผู้เบิก (FK)
-  recipientName    String?         @map("recipient_name") @db.VarChar(120) // ผู้เบิกแบบพิมพ์ชื่อเอง
-  departmentId     Int?            @map("department_id") // แผนกที่เบิก
-  performedBy      Int?            @map("performed_by")
-  performedByEmail String?         @map("performed_by_email") @db.VarChar(120)
-  txnDate          DateTime        @default(now()) @map("txn_date") @db.Date
-  documentNo       String?         @map("document_no") @db.VarChar(50)
+  id               Int          @id @default(autoincrement())
+  stockItemId      Int          @map("stock_item_id")
+  txnType          StockTxnType @map("txn_type")
+  quantity         Int // always positive; sign implied by txnType
+  balanceAfter     Int          @map("balance_after")
+  employeeId       Int?         @map("employee_id") // ผู้เบิก (FK)
+  recipientName    String?      @map("recipient_name") @db.VarChar(120) // ผู้เบิกแบบพิมพ์ชื่อเอง
+  departmentId     Int?         @map("department_id") // แผนกที่เบิก
+  performedBy      Int?         @map("performed_by")
+  performedByEmail String?      @map("performed_by_email") @db.VarChar(120)
+  txnDate          DateTime     @default(now()) @map("txn_date") @db.Date
+  documentNo       String?      @map("document_no") @db.VarChar(50)
   note             String?
-  createdAt        DateTime        @default(now()) @map("created_at")
+  createdAt        DateTime     @default(now()) @map("created_at")
 
   // เบิกให้ลูกค้า vs เบิกใช้ในองค์กร (เฉพาะ txnType = issue ของ item ที่ canConvertToAsset)
   issueType      StockIssueType? @map("issue_type")
@@ -1757,16 +1885,16 @@ model StockTransaction {
 
 // ── แปลนอาคาร (Network Floor Plan) ─────────────────────────────
 model FloorPlan {
-  id         Int      @id @default(autoincrement())
-  siteId     Int      @map("site_id")
-  floorNo    Int      @map("floor_no")          // ชั้นที่ (1..N)
-  name       String   @db.VarChar(60)           // "ชั้น 1", "ชั้น 3 (Server Room)"
-  imageUrl   String   @map("image_url")         // /floorplans/115/floor-1.png
-  imageW     Int      @map("image_w")           // px กว้างจริงของรูป
-  imageH     Int      @map("image_h")           // px สูงจริงของรูป
-  labelOverrides Json? @map("label_overrides")  // แก้ชื่อห้อง (legacy — index-based override)
-  outline    Json?                              // เส้นรอบอาคารของชั้น: [[x,y],...] normalized 0..1 (null = สี่เหลี่ยมเต็ม)
-  createdAt  DateTime @default(now()) @map("created_at")
+  id             Int      @id @default(autoincrement())
+  siteId         Int      @map("site_id")
+  floorNo        Int      @map("floor_no") // ชั้นที่ (1..N)
+  name           String   @db.VarChar(60) // "ชั้น 1", "ชั้น 3 (Server Room)"
+  imageUrl       String   @map("image_url") // /floorplans/115/floor-1.png
+  imageW         Int      @map("image_w") // px กว้างจริงของรูป
+  imageH         Int      @map("image_h") // px สูงจริงของรูป
+  labelOverrides Json?    @map("label_overrides") // แก้ชื่อห้อง (legacy — index-based override)
+  outline        Json? // เส้นรอบอาคารของชั้น: [[x,y],...] normalized 0..1 (null = สี่เหลี่ยมเต็ม)
+  createdAt      DateTime @default(now()) @map("created_at")
 
   site       Site              @relation(fields: [siteId], references: [id], onDelete: Cascade)
   placements DevicePlacement[]
@@ -1782,18 +1910,18 @@ model FloorPlan {
 model FloorRoom {
   id          Int      @id @default(autoincrement())
   floorPlanId Int      @map("floor_plan_id")
-  x           Float                              // มุมซ้ายบน (0..1 ของความกว้างอาคาร)
+  x           Float // มุมซ้ายบน (0..1 ของความกว้างอาคาร)
   y           Float
-  w           Float                              // ความกว้าง (สัดส่วน 0..1)
+  w           Float // ความกว้าง (สัดส่วน 0..1)
   h           Float
   label       String?  @db.VarChar(60)
-  kind        String?  @db.VarChar(20)           // room | stair | lift | open | void | label
-  accent      String?  @db.VarChar(20)           // server | it | cctv | control | meeting | net
+  kind        String?  @db.VarChar(20) // room | stair | lift | open | void | label
+  accent      String?  @db.VarChar(20) // server | it | cctv | control | meeting | net
   sortOrder   Int      @default(0) @map("sort_order")
   createdAt   DateTime @default(now()) @map("created_at")
 
-  floorPlan   FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
-  assets      Asset[]
+  floorPlan FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
+  assets    Asset[]
 
   @@index([floorPlanId])
   @@map("floor_rooms")
@@ -1804,14 +1932,14 @@ model DevicePlacement {
   id          Int      @id @default(autoincrement())
   floorPlanId Int      @map("floor_plan_id")
   assetId     Int      @map("asset_id")
-  x           Float                              // 0..1 สัดส่วนแนวนอนบนรูป
-  y           Float                              // 0..1 สัดส่วนแนวตั้งบนรูป
-  label       String?  @db.VarChar(60)           // override ป้ายกำกับ (ไม่ใส่ = ใช้ชื่อ asset)
+  x           Float // 0..1 สัดส่วนแนวนอนบนรูป
+  y           Float // 0..1 สัดส่วนแนวตั้งบนรูป
+  label       String?  @db.VarChar(60) // override ป้ายกำกับ (ไม่ใส่ = ใช้ชื่อ asset)
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  floorPlan   FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
-  asset       Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  floorPlan FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
+  asset     Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@index([floorPlanId])
   @@index([assetId])
@@ -1820,39 +1948,39 @@ model DevicePlacement {
 
 // ─── IT BUDGET (งบประมาณ IT) ─────────────────────────────────────────────────
 enum BudgetDocStatus {
-  draft      // ร่าง
-  submitted  // จัดทำ
-  reviewing  // ตรวจสอบ
-  approved   // อนุมัติ
+  draft // ร่าง
+  submitted // จัดทำ
+  reviewing // ตรวจสอบ
+  approved // อนุมัติ
 }
 
 enum BudgetCapex {
   capex // รายจ่ายลงทุน
-  opex  // รายจ่ายดำเนินงาน
+  opex // รายจ่ายดำเนินงาน
 }
 
 enum ExpenseDocType {
-  po      // ใบสั่งซื้อ (จองงบ)
+  po // ใบสั่งซื้อ (จองงบ)
   invoice // ใบแจ้งหนี้ (จ่ายจริง)
 }
 
 enum ExpenseStatus {
   committed // จองงบ
-  paid      // จ่ายแล้ว
+  paid // จ่ายแล้ว
 }
 
 enum PaymentChannel {
   transfer // เงินโอน
-  cash     // เงินสด
-  cheque   // เช็ค
-  credit   // บัตรเครดิต
+  cash // เงินสด
+  cheque // เช็ค
+  credit // บัตรเครดิต
 }
 
 enum BudgetProjectStatus {
-  pending     // รอเริ่ม
+  pending // รอเริ่ม
   in_progress // กำลังทำ
-  done        // เสร็จแล้ว
-  delayed     // ล่าช้า
+  done // เสร็จแล้ว
+  delayed // ล่าช้า
 }
 
 /// หมวดงบประมาณ (Hardware/Software/ค่าบริการ/ค่าเช่า/Project/PeopleWare)

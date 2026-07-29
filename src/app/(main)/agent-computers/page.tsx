@@ -1,33 +1,88 @@
 export const dynamic = "force-dynamic";
-import { Download } from "lucide-react";
+import Link from "next/link";
+import { Wifi, WifiOff, ShieldAlert, ShieldX, KeyRound, Clock, History, ArrowRight, Monitor } from "lucide-react";
 import { TopBar } from "@/components/layout/topbar";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { requireAuth } from "@/lib/actions/_session";
-import { getAgentDevices } from "@/lib/agent-computers-query";
-import { AgentDeviceListTable } from "@/components/agent-computers/agent-device-list-table";
+import { getAgentOverviewStats, getHeartbeatSeries72h } from "@/lib/agent-computers-query";
+import { HeartbeatChart } from "@/components/agent-computers/heartbeat-chart";
 
-export default async function AgentComputersPage() {
+function StatCard({ icon: Icon, label, value, tone }: { icon: typeof Wifi; label: string; value: number | string; tone?: "good" | "bad" }) {
+  return (
+    <Card>
+      <CardContent className="flex items-center gap-3 p-4">
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone === "bad" ? "bg-destructive/10 text-destructive" : tone === "good" ? "bg-emerald-500/10 text-emerald-500" : "bg-primary/10 text-primary"}`}>
+          <Icon className="h-5 w-5" />
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className="text-xl font-semibold tabular-nums">{value}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ActionCard({ href, icon: Icon, label, hint, count }: { href: string; icon: typeof ShieldAlert; label: string; hint: string; count: number }) {
+  const isZero = count === 0;
+  return (
+    <Link
+      href={href}
+      className={`group flex flex-col gap-2 rounded-xl border p-4 transition-all ${
+        isZero ? "border-border bg-card/50" : "border-destructive/30 bg-destructive/5 hover:border-destructive/50"
+      }`}
+    >
+      <div className="flex items-center justify-between">
+        <Icon className={`h-4 w-4 ${isZero ? "text-muted-foreground" : "text-destructive"}`} />
+        <span className={`text-2xl font-semibold tabular-nums ${isZero ? "text-muted-foreground" : "text-destructive"}`}>{count}</span>
+      </div>
+      <div>
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      </div>
+      {!isZero && (
+        <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-destructive">
+          จัดการ <ArrowRight className="h-3 w-3" />
+        </span>
+      )}
+    </Link>
+  );
+}
+
+export default async function AgentComputersOverviewPage() {
   await requireAuth();
-  const rows = await getAgentDevices();
-  const online = rows.filter((r) => r.online).length;
+  const [stats, series] = await Promise.all([getAgentOverviewStats(), getHeartbeatSeries72h()]);
 
   return (
     <div className="flex flex-col">
-      <TopBar title="Agent Computers" subtitle={`ทั้งหมด ${rows.length} เครื่อง · ออนไลน์ ${online} เครื่อง`} />
-      <div className="flex-1 space-y-4 p-6">
-        <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            แตกไฟล์ .zip ที่ดาวน์โหลดแล้วดับเบิลคลิก <code className="rounded bg-muted px-1">install.bat</code> —
-            จะขอสิทธิ์ Administrator (UAC) แล้วติดตั้งให้อัตโนมัติ. ก่อนรันต้องเพิ่ม Sangfor AV exclusion
-            ให้ไฟล์ทั้งสองก่อน (WMI query + สร้าง Scheduled Task + ยิง HTTPS ออก อาจถูก EDR ดักจับพฤติกรรม)
-          </p>
-          <a
-            href="/agent-computers/download"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/20 to-violet-500/10 px-3 py-2 text-xs font-medium text-primary transition-all hover:from-primary/30"
-          >
-            <Download className="h-3.5 w-3.5" /> ดาวน์โหลด Agent Installer (.zip)
-          </a>
+      <TopBar title="Agent Computers" subtitle="ภาพรวมระบบตรวจสอบเครื่องคอมพิวเตอร์ทั้งองค์กร" />
+      <div className="flex-1 space-y-6 p-6">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+          <StatCard icon={Monitor} label="เครื่องทั้งหมด" value={stats.total} />
+          <StatCard icon={Wifi} label="ออนไลน์" value={stats.online} tone="good" />
+          <StatCard icon={WifiOff} label="ออฟไลน์" value={stats.offline} tone={stats.offline > 0 ? "bad" : undefined} />
         </div>
-        <AgentDeviceListTable data={rows} />
+
+        <div>
+          <h2 className="mb-3 text-sm font-semibold text-muted-foreground">ต้องดำเนินการ</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ActionCard href="/agent-computers/devices" icon={WifiOff} label="เครื่องเงียบผิดปกติ" hint={`ไม่มี heartbeat เกิน ${45} นาที`} count={stats.offline} />
+            <ActionCard href="/agent-computers/devices" icon={ShieldX} label="ไม่มี EDR ติดตั้ง" hint="เครื่องที่ไม่พบ EDR" count={stats.edrMissing} />
+            <ActionCard href="/agent-computers/devices" icon={ShieldAlert} label="พบซอฟต์แวร์ต้องสงสัย" hint="ตรงกับ blacklist keyword" count={stats.blacklistedSoftwareCount} />
+            <ActionCard href="/agent-computers/devices" icon={KeyRound} label="Windows/Office ไม่แท้" hint="license ไม่ genuine" count={stats.licenseNotGenuineCount} />
+            <ActionCard href="/agent-computers/devices" icon={Clock} label="ค้างแพตช์เกิน 60 วัน" hint="ไม่ได้อัปเดต Windows Update นาน" count={stats.stalePatchCount} />
+            <ActionCard href="/agent-computers/changes" icon={History} label="การเปลี่ยนแปลงสำคัญ" hint="ระดับ critical ใน 7 วันล่าสุด" count={stats.criticalChangesLast7d} />
+          </div>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">เครื่องออนไลน์ย้อนหลัง 72 ชั่วโมง</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <HeartbeatChart data={series} />
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

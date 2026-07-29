@@ -33,11 +33,20 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await prisma.agentDevice.upsert({
+    const device = await prisma.agentDevice.upsert({
       where: { deviceUid },
       update: { hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date() },
       create: { deviceUid, hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date() },
     });
+
+    const hourBucket = new Date();
+    hourBucket.setMinutes(0, 0, 0);
+    await prisma.agentHeartbeatBucket.upsert({
+      where: { deviceId_hourBucket: { deviceId: device.id, hourBucket } },
+      update: {},
+      create: { deviceId: device.id, hourBucket },
+    });
+
     return NextResponse.json({ success: true });
   } catch (e) {
     return NextResponse.json(

@@ -79,6 +79,23 @@ test("ps1 สร้าง Scheduled Task ครบทั้ง heartbeat แล�
   assert.equal((script.match(/-User "SYSTEM"/g) ?? []).length, 2);
 });
 
+// Regression: PowerShell 5.1's ConvertTo-Json serializes [DateTime] as the legacy
+// "/Date(epoch-ms)/" format (and for some WMI-sourced DateTime like QuickFixEngineering.InstalledOn,
+// a nested {value, DateTime} object on top of that) -- neither parses with JS `new Date(...)` on the
+// server, so biosDate/os.installedAt/lastPatchAt silently came back null. Every DateTime property
+// read from CIM must go through Format-IsoDate before being placed into the payload.
+test("ทุกค่าที่เป็น DateTime จาก CIM ต้องผ่าน Format-IsoDate ก่อนใส่ payload (กัน /Date(...)/ ที่ server parse ไม่ได้)", () => {
+  const code = stripPsComments(renderAgentScript(CONFIG));
+  assert.ok(code.includes("function Format-IsoDate"), "ต้องมีฟังก์ชัน Format-IsoDate นิยามอยู่");
+  assert.ok(code.includes("biosDate = Format-IsoDate $bios.ReleaseDate"), "biosDate ต้องผ่าน Format-IsoDate");
+  assert.ok(code.includes("installedAt = Format-IsoDate $os.InstallDate"), "os.installedAt ต้องผ่าน Format-IsoDate");
+  assert.ok(code.includes("installedOn = Format-IsoDate $_.InstalledOn"), "patches[].installedOn ต้องผ่าน Format-IsoDate");
+  assert.ok(code.includes("lastPatchAt  = if ($lastPatchRaw) { Format-IsoDate $lastPatchRaw.InstalledOn }"), "lastPatchAt ต้องผ่าน Format-IsoDate");
+  // ห้ามมีการ assign ค่า [DateTime] ดิบๆ ลง payload โดยไม่ผ่าน Format-IsoDate
+  assert.ok(!code.includes("biosDate = $bios.ReleaseDate"), "biosDate ต้องไม่ใช้ค่าดิบ");
+  assert.ok(!code.includes("installedAt = $os.InstallDate"), "os.installedAt ต้องไม่ใช้ค่าดิบ");
+});
+
 test("install.bat self-elevate ผ่าน UAC แล้วรัน -Install", () => {
   const bat = renderInstallBat();
   assert.ok(bat.includes("-Verb RunAs"), "ต้องมี Start-Process -Verb RunAs สำหรับขอสิทธิ์ admin");

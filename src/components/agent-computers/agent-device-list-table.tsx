@@ -11,6 +11,7 @@ export function AgentDeviceListTable({ data }: { data: AgentDeviceRow[] }) {
 
   const columns: Column<AgentDeviceRow>[] = [
     { key: "hostname", label: "ชื่อเครื่อง", sortable: true, sortValue: (r) => r.hostname, filterText: (r) => r.hostname, render: (r) => <span className="font-medium">{r.hostname}</span> },
+    { key: "model", label: "รุ่นเครื่อง", defaultHidden: true, filterText: (r) => `${r.manufacturer ?? ""} ${r.model ?? ""}`, render: (r) => <span className="text-muted-foreground">{r.manufacturer ?? "-"} {r.model ?? ""}</span> },
     { key: "ip", label: "IP", filterText: (r) => r.ipAddress ?? "", render: (r) => r.ipAddress ?? "-" },
     {
       key: "online",
@@ -22,19 +23,36 @@ export function AgentDeviceListTable({ data }: { data: AgentDeviceRow[] }) {
     {
       key: "os",
       label: "OS",
-      filterText: (r) => r.osName ?? "",
+      filterText: (r) => `${r.osName ?? ""} ${r.osRelease ?? ""}`,
       render: (r) => (
         <div className="flex items-center gap-1.5">
-          <span>{r.osName ?? "-"}</span>
+          <span>{r.osName ?? "-"}{r.osRelease ? ` (${r.osRelease})` : ""}</span>
           {r.osGenuine === true && <Badge variant="active">แท้</Badge>}
           {r.osGenuine === false && <Badge variant="destructive">ไม่แท้</Badge>}
         </div>
       ),
     },
     {
+      key: "office",
+      label: "Office",
+      defaultHidden: true,
+      render: (r) => {
+        if (r.officeGenuine === true) return <Badge variant="active">แท้</Badge>;
+        if (r.officeGenuine === false) return <Badge variant="destructive">ไม่แท้</Badge>;
+        return <span className="text-muted-foreground">-</span>;
+      },
+    },
+    {
       key: "edr",
       label: "EDR",
       render: (r) => (r.edrInstalled ? <Badge variant="active">ติดตั้งแล้ว</Badge> : <Badge variant="destructive">ไม่มี</Badge>),
+    },
+    {
+      key: "patch",
+      label: "แพตช์",
+      sortable: true,
+      sortValue: (r) => (r.lastPatchAt ? new Date(r.lastPatchAt).getTime() : 0),
+      render: (r) => (r.stalePatch ? <Badge variant="destructive">ค้างแพตช์</Badge> : <span className="text-muted-foreground">{r.lastPatchAt ? formatDateTime(r.lastPatchAt) : "-"}</span>),
     },
     {
       key: "flags",
@@ -44,7 +62,7 @@ export function AgentDeviceListTable({ data }: { data: AgentDeviceRow[] }) {
       render: (r) => (r.flagCount > 0 ? <Badge variant="destructive">{r.flagCount} รายการ</Badge> : <Badge variant="secondary">-</Badge>),
     },
     { key: "lastHeartbeat", label: "Heartbeat ล่าสุด", sortable: true, sortValue: (r) => (r.lastHeartbeatAt ? new Date(r.lastHeartbeatAt).getTime() : 0), render: (r) => (r.lastHeartbeatAt ? formatDateTime(r.lastHeartbeatAt) : "-") },
-    { key: "lastFullScan", label: "สแกนล่าสุด", sortable: true, sortValue: (r) => (r.lastFullScanAt ? new Date(r.lastFullScanAt).getTime() : 0), render: (r) => (r.lastFullScanAt ? formatDateTime(r.lastFullScanAt) : "-") },
+    { key: "lastFullScan", label: "สแกนล่าสุด", defaultHidden: true, sortable: true, sortValue: (r) => (r.lastFullScanAt ? new Date(r.lastFullScanAt).getTime() : 0), render: (r) => (r.lastFullScanAt ? formatDateTime(r.lastFullScanAt) : "-") },
   ];
 
   return (

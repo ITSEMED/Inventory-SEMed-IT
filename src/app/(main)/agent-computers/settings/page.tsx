@@ -14,7 +14,7 @@ export default async function AgentComputersSettingsPage() {
     return (
       <div className="flex flex-col">
         <TopBar title="ตั้งค่า Agent Computers" subtitle="Blacklist ซอฟต์แวร์ / รายชื่อ EDR" />
-        <div className="px-6 pt-4"><BackButton fallback="/agent-computers" label="กลับ" /></div>
+        <div className="px-6 pt-4"><BackButton fallback="/agent-computers/devices" label="กลับ" /></div>
         <div className="flex-1 p-6"><p className="text-sm text-muted-foreground">ไม่มีสิทธิ์แก้ไขหน้านี้</p></div>
       </div>
     );
@@ -28,7 +28,7 @@ export default async function AgentComputersSettingsPage() {
   return (
     <div className="flex flex-col">
       <TopBar title="ตั้งค่า Agent Computers" subtitle="Blacklist ซอฟต์แวร์ / รายชื่อ EDR" />
-      <div className="px-6 pt-4"><BackButton fallback="/agent-computers" label="กลับ" /></div>
+      <div className="px-6 pt-4"><BackButton fallback="/agent-computers/devices" label="กลับ" /></div>
       <div className="flex-1 p-6">
         <BlacklistSettings blacklist={blacklist} edrNames={edrNames} />
       </div>

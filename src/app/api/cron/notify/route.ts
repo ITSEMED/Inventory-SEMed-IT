@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAlerts } from "@/lib/alerts";
 import { postDiscord, postTelegram, formatAlertsDigest, formatAlertsDigestText } from "@/lib/notify";
+import { cleanupAgentComputersRetention } from "@/lib/agent-computers/retention";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -14,6 +15,14 @@ export async function GET(request: NextRequest) {
   const auth = request.headers.get("authorization");
   if (!secret || auth !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  // ทำความสะอาดข้อมูลเก่าของ Agent Computers ก่อน — แยก try/catch ของตัวเอง เพราะเป็นแค่งาน
+  // housekeeping ไม่ควรทำให้การแจ้งเตือน Discord/Telegram รายวันพังไปด้วยถ้าลบไม่สำเร็จ
+  try {
+    await cleanupAgentComputersRetention();
+  } catch {
+    // เงียบไว้ — ลองใหม่พรุ่งนี้ ไม่ใช่เรื่องเร่งด่วน
   }
 
   try {

@@ -139,7 +139,9 @@ const navGroups = [
   {
     label: "Agent Computers",
     items: [
-      { href: "/agent-computers",          label: "Agent Computers",         icon: MonitorCog },
+      { href: "/agent-computers",          label: "ภาพรวม",                   icon: MonitorCog },
+      { href: "/agent-computers/devices",  label: "รายการเครื่อง",            icon: Monitor },
+      { href: "/agent-computers/changes",  label: "การเปลี่ยนแปลงล่าสุด",     icon: History },
       { href: "/agent-computers/settings", label: "Blacklist / EDR Settings", icon: Settings },
     ],
   },
