@@ -32,6 +32,12 @@ function resolvedSlot(p: PortInfo): number {
   return p.slotIndex ?? p.portNumber - 1;
 }
 
+function chunk<T>(arr: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+
 /** ทูลทิปพอร์ต — ให้ wall jack เป็นตัวหลัก (คำถามหน้างานคือ "สายนี้ไปไหน" ไม่ใช่ห้อง) */
 function jackTooltip(portLabel: string, cell: PortInfo): string {
   if (cell.wallJack && cell.roomLabel) return `${portLabel}: ${cell.wallJack} (${cell.roomLabel})`;
@@ -95,13 +101,9 @@ export function PortPanel({
   const gigabitCells = slotOrder.slice(0, gigabitCount);
   const sfpCells = slotOrder.slice(gigabitCount);
 
-  // จับคู่คอลัมน์ละ 2 ช่อง (บน/ล่าง) แล้วจัดกลุ่มคอลัมน์ละ 4 — เลียนแบบหน้าปัดสวิตช์จริงที่พอร์ต RJ45 เรียงเป็นโมดูลซ้อนคู่
-  const columns: { top: (typeof cells)[number]; bottom: (typeof cells)[number] | null }[] = [];
-  for (let i = 0; i < gigabitCells.length; i += 2) {
-    columns.push({ top: gigabitCells[i], bottom: gigabitCells[i + 1] ?? null });
-  }
-  const columnGroups: (typeof columns)[] = [];
-  for (let i = 0; i < columns.length; i += 4) columnGroups.push(columns.slice(i, i + 4));
+  // เลย์เอาต์เดียวกับหน้าปัดสวิตช์จริง (Ruijie RG-NBS3100-24GT4SFP-P): 2 แถว x 12 ช่อง
+  // เรียงซ้ายไปขวา (แถวบน 1-12, แถวล่าง 13-24) จัดกลุ่มละ 6 ช่องเว้นช่องว่างตรงกลางแถว
+  const rows = chunk(gigabitCells, 12);
 
   function handleDrop(targetPortNumber: number, sourcePortNumber: number) {
     if (sourcePortNumber === targetPortNumber) return;
@@ -186,27 +188,37 @@ export function PortPanel({
           <span className="text-muted-foreground/70">· ลากพอร์ตสลับตำแหน่งได้ ถ้าไม่ตรงกับเครื่องจริง</span>
         </div>
 
-        {/* หน้าปัดสวิตช์จำลอง — แถบสีเข้มคงที่ไม่ผูกกับ light/dark theme ของแอป เพราะจำลองตัวเครื่องจริง */}
-        <div className="overflow-x-auto rounded-lg border border-zinc-700 bg-zinc-900 p-3">
-          <div className="flex w-max items-center gap-4">
-            <div className="flex gap-3">
-              {columnGroups.map((group, gi) => (
-                <div key={gi} className="flex gap-1 rounded-sm bg-zinc-800/60 p-1">
-                  {group.map((col, ci) => (
-                    <div key={ci} className="flex flex-col gap-1">
-                      <Jack cell={col.top} />
-                      {col.bottom && <Jack cell={col.bottom} />}
+        {/* หน้าปัดสวิตช์จำลอง — โครงสร้าง/การจัดวางเลียนแบบตัวเครื่องจริง (2 แถว x 12 จัดกลุ่มละ 6 + ช่อง SFP)
+            แถบสีเข้มคงที่ไม่ผูกกับ light/dark theme ของแอป เพราะจำลองตัวเครื่องจริง ไม่ใส่โลโก้/QR ของผู้ผลิต */}
+        <div className="overflow-x-auto rounded-md border border-zinc-700 bg-gradient-to-b from-zinc-800 via-zinc-900 to-black p-4 shadow-lg">
+          <div className="flex w-max items-center gap-5">
+            {/* แถบสถานะซ้าย — ตกแต่งเฉยๆ ไม่ผูกข้อมูลจริง เหมือนไฟ Status/Power บนตัวเครื่อง */}
+            <div className="flex shrink-0 flex-col items-center gap-2 border-r border-zinc-700/60 pr-4 text-[6px] uppercase tracking-wide text-zinc-500">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_3px_1px_rgba(52,211,153,0.6)]" />
+              <span>Status</span>
+            </div>
+
+            {/* พอร์ต Gigabit — 2 แถว x 12 จัดกลุ่มละ 6 */}
+            <div className="flex flex-col gap-2.5">
+              {rows.map((row, ri) => (
+                <div key={ri} className="flex gap-3">
+                  {chunk(row, 6).map((group, gi) => (
+                    <div key={gi} className="flex gap-1 rounded-sm bg-zinc-800/60 p-1">
+                      {group.map((c) => <Jack key={c.portNumber} cell={c} />)}
                     </div>
                   ))}
                 </div>
               ))}
             </div>
+
             {sfpCells.length > 0 && (
               <>
-                <div className="h-10 w-px bg-zinc-700" />
-                <div className="flex flex-col gap-1 rounded-sm bg-zinc-800/60 p-1">
-                  <div className="flex gap-1">{sfpCells.slice(0, Math.ceil(sfpCells.length / 2)).map((c) => <SfpCage key={c.portNumber} cell={c} />)}</div>
-                  <div className="flex gap-1">{sfpCells.slice(Math.ceil(sfpCells.length / 2)).map((c) => <SfpCage key={c.portNumber} cell={c} />)}</div>
+                <div className="h-14 w-px bg-zinc-700" />
+                <div className="flex flex-col items-center gap-1.5">
+                  <span className="text-[6px] uppercase tracking-wide text-zinc-500">SFP</span>
+                  <div className="flex gap-1 rounded-sm bg-zinc-800/60 p-1">
+                    {sfpCells.map((c) => <SfpCage key={c.portNumber} cell={c} />)}
+                  </div>
                 </div>
               </>
             )}
