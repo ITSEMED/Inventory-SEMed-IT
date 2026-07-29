@@ -510,6 +510,8 @@ model AgentDevice {
   cpuSocket       String?   @map("cpu_socket") @db.VarChar(64)
   cpuL3CacheKb    Int?      @map("cpu_l3_cache_kb")
   gpuName         String?   @map("gpu_name") @db.VarChar(200)
+  // ยี่ห้อบอร์ด GPU (ASUS/MSI/Gigabyte/...) เดาจาก PCI Subsystem Vendor ID — ไม่แม่นยำ 100%
+  gpuBrand        String?   @map("gpu_brand") @db.VarChar(50)
   ramTotalMb      Int?      @map("ram_total_mb")
   ramSlotsUsed    Int?      @map("ram_slots_used")
   ramSlotsTotal   Int?      @map("ram_slots_total")

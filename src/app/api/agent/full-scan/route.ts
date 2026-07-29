@@ -34,6 +34,7 @@ type FullScanBody = {
   office?: { name?: string; genuine?: boolean; channel?: string; partialKey?: string } | null;
   cpu?: { model?: string; cores?: number; threads?: number; clockMhz?: number; socket?: string; l3CacheKb?: number };
   gpuName?: string;
+  gpuBrand?: string;
   ramTotalMb?: number;
   ramSlotsUsed?: number;
   disks?: { model?: string; serialNo?: string; sizeGb?: number; mediaType?: string; interfaceType?: string; firmware?: string; healthStatus?: string }[];
@@ -99,6 +100,8 @@ export async function POST(request: NextRequest) {
           officeChannel: true,
           lastPatchKb: true,
           edrInstalled: true,
+          serialNo: true,
+          baseboardSerial: true,
           disks: { select: { serialNo: true } },
           ramModules: { select: { serialNo: true } },
           software: { select: { name: true } },
@@ -138,9 +141,11 @@ export async function POST(request: NextRequest) {
       agentVersion: clamp(body.agentVersion, L.agentVersion),
       manufacturer: clamp(body.system?.manufacturer, L.manufacturer),
       model: clamp(body.system?.model, L.model),
-      serialNo: clamp(body.system?.serialNo, L.serialNo),
+      // เครื่องประกอบเอง/บอร์ดขายปลีกจำนวนมากไม่มี serial จาก BIOS มาแต่ต้น - ถ้าผู้ใช้กรอกเองไว้
+      // (ผ่านฟอร์มแก้ไข) แล้ว agent สแกนใหม่ได้ null อีก ต้องไม่เขียนทับค่าที่กรอกเองทิ้ง
+      serialNo: clamp(body.system?.serialNo, L.serialNo) ?? existing?.serialNo ?? null,
       baseboard: clamp(body.system?.baseboard, L.baseboard),
-      baseboardSerial: clamp(body.system?.baseboardSerial, L.baseboardSerial),
+      baseboardSerial: clamp(body.system?.baseboardSerial, L.baseboardSerial) ?? existing?.baseboardSerial ?? null,
       biosVersion: clamp(body.system?.biosVersion, L.biosVersion),
       biosDate: toDate(body.system?.biosDate),
       osName: clamp(body.os?.name, L.osName),
@@ -162,6 +167,7 @@ export async function POST(request: NextRequest) {
       cpuSocket: clamp(body.cpu?.socket, L.cpuSocket),
       cpuL3CacheKb: body.cpu?.l3CacheKb ?? null,
       gpuName: clamp(body.gpuName, L.gpuName),
+      gpuBrand: clamp(body.gpuBrand, L.gpuBrand),
       ramTotalMb: body.ramTotalMb ?? null,
       ramSlotsUsed: body.ramSlotsUsed ?? null,
       lastPatchKb: clamp(body.lastPatchKb, L.lastPatchKb),

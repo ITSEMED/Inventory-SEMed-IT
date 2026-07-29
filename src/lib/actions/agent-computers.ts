@@ -2,11 +2,36 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { AGENT_FIELD_LIMITS as L, clamp } from "@/lib/agent-computers/limits";
 import { requireCap } from "./_session";
 
 type Result = { ok: boolean; error?: string };
 
 const SETTINGS_PATH = "/agent-computers/settings";
+
+/**
+ * แก้ serial เครื่อง/mainboard เอง — สำหรับเครื่องประกอบเองที่ BIOS ไม่มี serial มาให้
+ * full-scan ครั้งถัดไปจะไม่เขียนทับค่านี้ทิ้ง ถ้า agent อ่านได้แค่ null (ดู full-scan/route.ts)
+ */
+export async function updateAgentDeviceSerial(
+  deviceId: number,
+  data: { serialNo?: string; baseboardSerial?: string }
+): Promise<Result> {
+  try {
+    await requireCap("agent:write");
+    await prisma.agentDevice.update({
+      where: { id: deviceId },
+      data: {
+        serialNo: clamp(data.serialNo, L.serialNo),
+        baseboardSerial: clamp(data.baseboardSerial, L.baseboardSerial),
+      },
+    });
+    revalidatePath(`/agent-computers/${deviceId}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
 
 export async function addBlacklistEntry(keyword: string, category?: string): Promise<Result> {
   try {

@@ -200,6 +200,23 @@ function Get-DiskHealthMap {
   return $map
 }
 
+# AIB brand is not exposed by any WMI class - only the chip name is (e.g. "NVIDIA GeForce GTX 1060").
+# Best-effort guess from the PCI Subsystem Vendor ID in PNPDeviceID (SUBSYS_ddddvvvv, last 4 hex = vendor).
+# Heuristic, not guaranteed correct (reference-design boards often report the chip vendor's own ID).
+function Get-GpuBrand([string]$PnpDeviceId) {
+  if ([string]::IsNullOrWhiteSpace($PnpDeviceId)) { return $null }
+  if ($PnpDeviceId -notmatch 'SUBSYS_[0-9A-Fa-f]{4}([0-9A-Fa-f]{4})') { return $null }
+  $vendorId = $Matches[1].ToUpper()
+  $vendorMap = @{
+    "1043" = "ASUS"; "1462" = "MSI"; "1458" = "Gigabyte"; "19DA" = "Zotac"
+    "3842" = "EVGA"; "1569" = "Palit"; "7377" = "Colorful"; "846D" = "Inno3D"
+    "196E" = "PNY"; "174B" = "PC Partner"; "1DA2" = "Sapphire"; "148C" = "PowerColor"
+    "1002" = "AMD"; "10DE" = "NVIDIA"; "8086" = "Intel"
+  }
+  if ($vendorMap.ContainsKey($vendorId)) { return $vendorMap[$vendorId] }
+  return $null
+}
+
 function Send-FullScan {
   # -- system / mainboard / BIOS --
   $cs  = Get-CimInstance Win32_ComputerSystem
@@ -208,7 +225,9 @@ function Send-FullScan {
 
   # -- CPU / GPU --
   $cpuInfo = Get-CimInstance Win32_Processor | Select-Object -First 1
-  $gpuName = (Get-CimInstance Win32_VideoController | Select-Object -First 1).Name
+  $gpuInfo = Get-CimInstance Win32_VideoController | Select-Object -First 1
+  $gpuName = $gpuInfo.Name
+  $gpuBrand = Get-GpuBrand $gpuInfo.PNPDeviceID
 
   # -- RAM --
   $ramSticks = Get-CimInstance Win32_PhysicalMemory
@@ -274,10 +293,14 @@ function Send-FullScan {
     }
     office = if ($officeLic) { @{ name = $officeLic.name; genuine = $officeLic.genuine; channel = $officeLic.channel; partialKey = $officeLic.partialKey } } else { $null }
     cpu = @{
-      model = $cpuInfo.Name; cores = $cpuInfo.NumberOfCores; threads = $cpuInfo.NumberOfLogicalProcessors
+      # NumberOfCores from WMI is known to undercount E-cores on hybrid Intel CPUs (12th gen+) on
+      # some Windows builds - cores is left as-is (best available), but logical thread count is
+      # reliable from [Environment]::ProcessorCount (OS-reported, not the buggy WMI field).
+      model = $cpuInfo.Name; cores = $cpuInfo.NumberOfCores; threads = [Environment]::ProcessorCount
       clockMhz = $cpuInfo.MaxClockSpeed; socket = $cpuInfo.SocketDesignation; l3CacheKb = $cpuInfo.L3CacheSize
     }
     gpuName      = $gpuName
+    gpuBrand     = $gpuBrand
     ramTotalMb   = $ramTotalMb
     ramSlotsUsed = @($ramSticks).Count
     disks        = @($disks)

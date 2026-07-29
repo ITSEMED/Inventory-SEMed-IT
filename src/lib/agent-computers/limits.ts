@@ -30,6 +30,7 @@ export const AGENT_FIELD_LIMITS = {
   cpuModel: 200,
   cpuSocket: 64,
   gpuName: 200,
+  gpuBrand: 50,
   edrProductName: 150,
   agentVersion: 20,
   diskModel: 200,

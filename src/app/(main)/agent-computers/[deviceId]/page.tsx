@@ -8,14 +8,21 @@ import { BackButton } from "@/components/assets/back-button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { requireAuth } from "@/lib/actions/_session";
+import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { getAgentDevice } from "@/lib/agent-computers-query";
 import { formatDateTime } from "@/lib/utils";
 import { FLAG_KIND_LABEL, CHANGE_KIND_LABEL, SEVERITY_LABEL, SEVERITY_BADGE_VARIANT } from "@/lib/agent-computers/labels";
+import { DeviceSerialForm } from "@/components/agent-computers/device-serial-form";
 
 function gb(mb: number | null | undefined): string {
   if (mb == null) return "-";
   return `${(mb / 1024).toFixed(1)} GB`;
+}
+
+/** เครื่องประกอบเอง/บอร์ดขายปลีกจำนวนมากไม่มี serial จาก BIOS มาแต่ต้น - บอกให้ชัดกว่าเขียนแค่ "-" */
+function SerialValue({ value }: { value: string | null }) {
+  if (value) return <span className="font-mono">{value}</span>;
+  return <span className="text-2xs text-muted-foreground">ไม่มี (BIOS ไม่ได้ตั้งค่าไว้)</span>;
 }
 
 function GenuineBadge({ genuine }: { genuine: boolean | null }) {
@@ -32,6 +39,7 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
 
   const device = await getAgentDevice(id);
   if (!device) notFound();
+  const canWrite = await hasCap("agent:write");
 
   const totalDiskGb = device.disks.reduce((sum, d) => sum + (d.sizeGb ?? 0), 0);
   const blacklistedCount = device.software.filter((s) => s.isBlacklisted).length;
@@ -124,10 +132,13 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
                 <CardContent className="space-y-2 text-sm">
                   <div className="flex justify-between"><span className="text-muted-foreground">ผู้ผลิต</span><span>{device.manufacturer ?? "-"}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">รุ่น</span><span>{device.model ?? "-"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Serial เครื่อง</span><span className="font-mono">{device.serialNo ?? "-"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Serial เครื่อง</span><SerialValue value={device.serialNo} /></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Mainboard</span><span>{device.baseboard ?? "-"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Serial Mainboard</span><span className="font-mono">{device.baseboardSerial ?? "-"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Serial Mainboard</span><SerialValue value={device.baseboardSerial} /></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">BIOS</span><span>{device.biosVersion ?? "-"} {device.biosDate ? `(${formatDateTime(device.biosDate)})` : ""}</span></div>
+                  {canWrite && (
+                    <DeviceSerialForm deviceId={device.id} serialNo={device.serialNo} baseboardSerial={device.baseboardSerial} />
+                  )}
                 </CardContent>
               </Card>
 
@@ -135,11 +146,19 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
                 <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Cpu className="h-4 w-4" /> CPU / GPU</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm">
                   <div className="flex justify-between"><span className="text-muted-foreground">CPU</span><span>{device.cpuModel ?? "-"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">คอร์ / เธรด</span><span>{device.cpuCores ?? "-"} / {device.cpuThreads ?? "-"}</span></div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">คอร์ / เธรด</span>
+                    <span>
+                      {device.cpuCores ?? "-"} / {device.cpuThreads ?? "-"}
+                      <span className="ml-1 text-2xs text-muted-foreground" title="จำนวนคอร์อาจนับต่ำกว่าจริงบน CPU ที่มี P-core/E-core (Intel รุ่น 12 ขึ้นไป) เพราะข้อจำกัดของ Windows — จำนวนเธรดถูกต้องเสมอ">
+                        (คอร์อาจคลาดเคลื่อนบน CPU รุ่นใหม่)
+                      </span>
+                    </span>
+                  </div>
                   <div className="flex justify-between"><span className="text-muted-foreground">สัญญาณนาฬิกา</span><span>{device.cpuClockMhz ? `${device.cpuClockMhz} MHz` : "-"}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Socket</span><span>{device.cpuSocket ?? "-"}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">แคช L3</span><span>{device.cpuL3CacheKb ? `${(device.cpuL3CacheKb / 1024).toFixed(1)} MB` : "-"}</span></div>
-                  <div className="flex items-center justify-between pt-1"><span className="flex items-center gap-1 text-muted-foreground"><MonitorPlay className="h-3.5 w-3.5" /> การ์ดจอ</span><span>{device.gpuName ?? "-"}</span></div>
+                  <div className="flex items-center justify-between pt-1"><span className="flex items-center gap-1 text-muted-foreground"><MonitorPlay className="h-3.5 w-3.5" /> การ์ดจอ</span><span>{device.gpuBrand ? `${device.gpuBrand} · ` : ""}{device.gpuName ?? "-"}</span></div>
                 </CardContent>
               </Card>
             </div>
