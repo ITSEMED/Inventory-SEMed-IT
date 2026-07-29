@@ -1,22 +1,35 @@
-/* IT Performance Board — self-contained dark "kiosk" theme, independent of the app's light/dark toggle */
+/* IT Performance Board — recolored to the site's own "Nebula" dark palette (see globals.css .dark block)
+   Deliberately pinned to those dark-mode values regardless of the site's light/dark toggle — this page
+   is a fixed-dark kiosk/board, but its colors + fonts are the same tokens the rest of the app uses. */
 
 .pb-root {
-  --pb-bg: #03101a;
-  --pb-bg2: #071e2b;
-  --pb-panel: linear-gradient(160deg, rgba(12, 38, 53, 0.92), rgba(7, 30, 43, 0.55));
-  --pb-line: rgba(49, 220, 198, 0.24);
-  --pb-acc: #31dcc6;
-  --pb-acc2: #ffc24b;
-  --pb-warn: #ff7a6b;
-  --pb-text: #ddf3f5;
-  --pb-dim: #7fa3b0;
-  --pb-ghost: #446374;
+  /* raw HSL triples copied from globals.css .dark — kept literal (not var(--background) etc.)
+     so the board stays dark even if the site itself is toggled to light mode */
+  --pb-bg-h: 228 44% 4%;
+  --pb-card-h: 230 34% 9%;
+  --pb-primary-h: 222 100% 62%;
+  --pb-warm-h: 22 100% 60%;
+  --pb-violet-h: 257 72% 64%;
+  --pb-fg-h: 220 40% 97%;
+  --pb-muted-h: 224 22% 62%;
+  --pb-destructive-h: 0 72% 58%;
+
+  --pb-bg: hsl(var(--pb-bg-h));
+  --pb-bg2: hsl(var(--pb-card-h));
+  --pb-panel: linear-gradient(160deg, hsl(var(--pb-card-h) / 0.92), hsl(var(--pb-bg-h) / 0.55));
+  --pb-line: hsl(var(--pb-primary-h) / 0.26);
+  --pb-acc: hsl(var(--pb-primary-h));
+  --pb-acc2: hsl(var(--pb-warm-h));
+  --pb-warn: hsl(var(--pb-destructive-h));
+  --pb-text: hsl(var(--pb-fg-h));
+  --pb-dim: hsl(var(--pb-muted-h));
+  --pb-ghost: hsl(var(--pb-muted-h) / 0.55);
   --pb-radius: 14px;
   --pb-blur: none;
-  --pb-glow: 0 0 26px rgba(49, 220, 198, 0.2);
-  --pb-fdisp: "Chakra Petch", sans-serif;
-  --pb-fbody: "Bai Jamjuree", system-ui, sans-serif;
-  --pb-grid: rgba(49, 220, 198, 0.06);
+  --pb-glow: 0 0 26px hsl(var(--pb-primary-h) / 0.28);
+  --pb-fdisp: var(--font-chakra), sans-serif;
+  --pb-fbody: var(--font-plex-thai), system-ui, sans-serif;
+  --pb-grid: hsl(var(--pb-primary-h) / 0.07);
   --pb-fs: 1;
 
   background: var(--pb-bg);
@@ -26,39 +39,30 @@
   min-height: 100%;
 }
 
+/* Aurora — violet/magenta accent (bg stays the same site background, only accent + panel treatment change) */
 .pb-root[data-pb-variant="glass"] {
-  --pb-bg: #0a0718;
-  --pb-bg2: #160f31;
-  --pb-panel: linear-gradient(150deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02));
-  --pb-line: rgba(255, 255, 255, 0.18);
-  --pb-acc: #c9f24e;
-  --pb-acc2: #ff5fa2;
-  --pb-warn: #ff7a9c;
-  --pb-text: #f1edff;
-  --pb-dim: #a79cd2;
-  --pb-ghost: #6e64a0;
+  --pb-panel: linear-gradient(150deg, hsl(var(--pb-fg-h) / 0.06), hsl(var(--pb-fg-h) / 0.015));
+  --pb-line: hsl(var(--pb-violet-h) / 0.3);
+  --pb-acc: hsl(var(--pb-violet-h));
+  --pb-acc2: #f472b6;
+  --pb-warn: hsl(var(--pb-destructive-h));
   --pb-radius: 22px;
   --pb-blur: blur(16px);
-  --pb-glow: 0 20px 60px rgba(201, 242, 78, 0.12);
-  --pb-grid: rgba(255, 255, 255, 0.04);
+  --pb-glow: 0 20px 60px hsl(var(--pb-violet-h) / 0.2);
+  --pb-grid: hsl(var(--pb-violet-h) / 0.06);
 }
 
+/* Terminal — cyan monospace-forward, sharp edges */
 .pb-root[data-pb-variant="terminal"] {
-  --pb-bg: #060806;
-  --pb-bg2: #0b100c;
-  --pb-panel: linear-gradient(160deg, rgba(107, 255, 142, 0.06), rgba(6, 8, 6, 0.6));
-  --pb-line: rgba(107, 255, 142, 0.3);
-  --pb-acc: #6bff8e;
-  --pb-acc2: #ffb000;
-  --pb-warn: #ff6b5a;
-  --pb-text: #d8ffe2;
-  --pb-dim: #77a583;
-  --pb-ghost: #4e7158;
+  --pb-line: rgba(34, 211, 238, 0.3);
+  --pb-acc: #22d3ee;
+  --pb-acc2: hsl(var(--pb-warm-h));
+  --pb-warn: hsl(var(--pb-destructive-h));
   --pb-radius: 2px;
   --pb-blur: none;
-  --pb-glow: 0 0 22px rgba(107, 255, 142, 0.18);
-  --pb-fdisp: "IBM Plex Mono", monospace;
-  --pb-grid: rgba(107, 255, 142, 0.07);
+  --pb-glow: 0 0 22px rgba(34, 211, 238, 0.22);
+  --pb-fdisp: var(--font-plex-mono), monospace;
+  --pb-grid: rgba(34, 211, 238, 0.07);
 }
 
 .pb-root[data-pb-mode="tv"] {

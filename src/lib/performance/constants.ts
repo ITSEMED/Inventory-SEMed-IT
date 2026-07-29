@@ -1,8 +1,5 @@
 import type { LeaveType } from "@prisma/client";
 
-/** รหัสแผนกที่นับเป็น "ทีมไอที" — seed data มี 2 แถวที่เข้าข่าย (10xx สารสนเทศ, 50xx เทคโนโลยีสารสนเทศ) */
-export const IT_DEPARTMENT_CODES = ["10xx", "50xx"];
-
 export const MAX_SKILL_LEVEL = 5;
 export const MIN_SKILLS = 3;
 

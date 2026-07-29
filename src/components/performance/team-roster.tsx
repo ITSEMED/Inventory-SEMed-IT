@@ -56,7 +56,7 @@ export function TeamRoster({
             </div>
             <div
               style={{
-                position: "absolute", left: 8, top: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11,
+                position: "absolute", left: 8, top: 8, fontFamily: "var(--font-plex-mono),monospace", fontSize: 11,
                 padding: "2px 7px", borderRadius: 4, background: "color-mix(in oklch, var(--pb-bg) 70%, transparent)", color: "var(--pb-acc2)",
               }}
             >

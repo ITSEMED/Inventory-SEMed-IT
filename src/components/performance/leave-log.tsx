@@ -8,7 +8,7 @@ const TYPE_COLOR: Record<LeaveType, string> = {
   annual: "var(--pb-acc)",
   personal: "var(--pb-acc2)",
   sick: "var(--pb-warn)",
-  other: "#8e9cff",
+  other: "hsl(var(--violet))",
 };
 
 function formatDate(d: string): string {
@@ -60,14 +60,14 @@ export function LeaveLog({
               padding: "11px 0", borderTop: "1px solid var(--pb-line)", fontSize: "13.5px", color: "var(--pb-dim)",
             }}
           >
-            <span style={{ fontFamily: "'IBM Plex Mono',monospace", color: "var(--pb-text)" }}>{formatDate(r.date)}</span>
+            <span style={{ fontFamily: "var(--font-plex-mono),monospace", color: "var(--pb-text)" }}>{formatDate(r.date)}</span>
             <span>
               <span style={{ display: "inline-block", padding: "2px 10px", borderRadius: 999, fontSize: "11.5px", background: `color-mix(in oklch, ${TYPE_COLOR[r.type]} 18%, transparent)`, color: TYPE_COLOR[r.type] }}>
                 {LEAVE_LABELS[r.type]}
               </span>{" "}
               {r.note}
             </span>
-            <span style={{ fontFamily: "'IBM Plex Mono',monospace" }}>{r.days}&nbsp;วัน</span>
+            <span style={{ fontFamily: "var(--font-plex-mono),monospace" }}>{r.days}&nbsp;วัน</span>
             <span style={{ fontSize: "11.5px", color: r.planned ? "var(--pb-dim)" : "var(--pb-warn)" }}>{r.planned ? "แจ้งล่วงหน้า" : "ไม่แจ้ง"}</span>
             {canEdit && (
               <button onClick={() => onDelete(r.id)} aria-label="ลบรายการลา" style={{ color: "var(--pb-ghost)", fontSize: 12 }}>

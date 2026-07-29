@@ -25,8 +25,8 @@ type Layout = "command" | "cinema" | "poster";
 type Mode = "desk" | "tv";
 
 const VARIANTS: { key: Variant; name: string }[] = [
-  { key: "neon", name: "Neon HUD" },
-  { key: "glass", name: "Glass" },
+  { key: "neon", name: "Nebula" },
+  { key: "glass", name: "Aurora" },
   { key: "terminal", name: "Terminal" },
 ];
 const LAYOUTS: { key: Layout; name: string }[] = [
@@ -159,7 +159,7 @@ export function PerformanceBoard({
             </div>
           </div>
           <span style={{ flex: 1 }} />
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: "var(--pb-dim)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: "var(--font-plex-mono),monospace", fontSize: 12, color: "var(--pb-dim)" }}>
             <span className="pb-anim-blink" style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--pb-acc)" }} />
             <span>{clock}</span>
           </div>
@@ -191,7 +191,7 @@ export function PerformanceBoard({
         </div>
 
         {/* ── Today strip ── */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 0", fontFamily: "'IBM Plex Mono',monospace", fontSize: "11.5px", letterSpacing: ".08em", color: "var(--pb-dim)", borderBottom: "1px solid var(--pb-line)", overflow: "hidden" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 0", fontFamily: "var(--font-plex-mono),monospace", fontSize: "11.5px", letterSpacing: ".08em", color: "var(--pb-dim)", borderBottom: "1px solid var(--pb-line)", overflow: "hidden" }}>
           <span style={{ color: "var(--pb-acc2)", textTransform: "uppercase" }}>ลาวันนี้</span>
           <span>{away.length ? away.map((x) => x.fullName).join(" · ") : "ไม่มีใครลา — ทีมครบ"}</span>
         </div>
@@ -210,7 +210,7 @@ export function PerformanceBoard({
                 return (
                   <div key={s.id} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 6, alignItems: "center" }}>
                     <span style={{ fontSize: "12.5px", color: "var(--pb-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.label}</span>
-                    <span style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: "12.5px", color: "var(--pb-acc)" }}>{lv}/{MAX_SKILL_LEVEL}</span>
+                    <span style={{ fontFamily: "var(--font-plex-mono),monospace", fontSize: "12.5px", color: "var(--pb-acc)" }}>{lv}/{MAX_SKILL_LEVEL}</span>
                     <div style={{ gridColumn: "1/-1", height: 3, borderRadius: 3, background: "var(--pb-line)", overflow: "hidden" }}>
                       <div style={{ height: "100%", borderRadius: 3, background: "var(--pb-acc)", width: `${(lv / MAX_SKILL_LEVEL) * 100}%`, transition: "width .5s ease" }} />
                     </div>
@@ -251,7 +251,7 @@ export function PerformanceBoard({
             <div className="pb-panel" style={{ position: "relative", padding: 18, display: "flex", alignItems: "center", gap: 20, overflow: "hidden", boxShadow: "var(--pb-glow)" }}>
               <div className="pb-anim-run" style={{ position: "absolute", left: 0, top: 0, height: 1, width: "30%", background: "linear-gradient(90deg,transparent,var(--pb-acc),transparent)" }} />
               <CircularGauge value={reducedMotion ? scoreBreak.total : scoreShown} max={100} size={126}>
-                <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: "calc(34px * var(--pb-fs))", fontWeight: 600, color: "var(--pb-text)", lineHeight: 1 }}>{reducedMotion ? scoreBreak.total : scoreShown}</div>
+                <div style={{ fontFamily: "var(--font-plex-mono),monospace", fontSize: "calc(34px * var(--pb-fs))", fontWeight: 600, color: "var(--pb-text)", lineHeight: 1 }}>{reducedMotion ? scoreBreak.total : scoreShown}</div>
                 <div style={{ fontSize: 10, letterSpacing: ".24em", textTransform: "uppercase", color: "var(--pb-ghost)", marginTop: 4 }}>score</div>
               </CircularGauge>
               <div style={{ flex: 1, minWidth: 140 }}>
@@ -261,10 +261,10 @@ export function PerformanceBoard({
                 </div>
                 <div style={{ display: "grid", gap: 7 }}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, alignItems: "center", fontSize: "11.5px", color: "var(--pb-dim)" }}>
-                    <span>ทักษะ (70)</span><span style={{ fontFamily: "'IBM Plex Mono',monospace", color: "var(--pb-text)" }}>{scoreBreak.skillPart} / 70</span>
+                    <span>ทักษะ (70)</span><span style={{ fontFamily: "var(--font-plex-mono),monospace", color: "var(--pb-text)" }}>{scoreBreak.skillPart} / 70</span>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, alignItems: "center", fontSize: "11.5px", color: "var(--pb-dim)" }}>
-                    <span>วินัยการลา (30)</span><span style={{ fontFamily: "'IBM Plex Mono',monospace", color: "var(--pb-text)" }}>{scoreBreak.attendancePart} / 30</span>
+                    <span>วินัยการลา (30)</span><span style={{ fontFamily: "var(--font-plex-mono),monospace", color: "var(--pb-text)" }}>{scoreBreak.attendancePart} / 30</span>
                   </div>
                 </div>
               </div>
@@ -286,9 +286,9 @@ export function PerformanceBoard({
                   style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: 4, opacity: on ? 1 : 0.75, transition: "transform .2s,opacity .2s" }}
                 >
                   <CircularGauge value={used} max={quota} size={132} strokeWidth={4}
-                    color={type === "sick" ? "var(--pb-warn)" : type === "personal" ? "var(--pb-acc2)" : type === "other" ? "#8e9cff" : "var(--pb-acc)"}>
-                    <span style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: "calc(26px * var(--pb-fs))", color: "var(--pb-text)", lineHeight: 1 }}>{used}</span>
-                    <span style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: "calc(12px * var(--pb-fs))", color: "var(--pb-ghost)", marginTop: 3 }}>/{quota}&nbsp;วัน</span>
+                    color={type === "sick" ? "var(--pb-warn)" : type === "personal" ? "var(--pb-acc2)" : type === "other" ? "hsl(var(--violet))" : "var(--pb-acc)"}>
+                    <span style={{ fontFamily: "var(--font-plex-mono),monospace", fontSize: "calc(26px * var(--pb-fs))", color: "var(--pb-text)", lineHeight: 1 }}>{used}</span>
+                    <span style={{ fontFamily: "var(--font-plex-mono),monospace", fontSize: "calc(12px * var(--pb-fs))", color: "var(--pb-ghost)", marginTop: 3 }}>/{quota}&nbsp;วัน</span>
                   </CircularGauge>
                   <div style={{ textAlign: "center", minWidth: 0 }}>
                     <div style={{ fontSize: "calc(14px * var(--pb-fs))", color: "var(--pb-text)", lineHeight: 1.3 }}>{LEAVE_LABELS[type]}</div>

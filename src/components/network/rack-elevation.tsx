@@ -75,9 +75,14 @@ export function RackElevation({
               : "border-primary/25 bg-primary/[0.04] hover:border-primary/40 hover:bg-primary/[0.08]"
           } ${dragOverU === u ? "ring-2 ring-amber-400" : ""} ${pending ? "opacity-70" : ""}`}
         >
-          <span className="w-8 shrink-0 self-center text-2xs tabular-nums text-muted-foreground">U{u}</span>
+          <span className="w-10 shrink-0 self-center text-2xs tabular-nums text-muted-foreground">
+            {device.heightU > 1 ? `U${u}-${u + device.heightU - 1}` : `U${u}`}
+          </span>
           <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-            <span className="min-w-0 truncate text-xs font-medium text-foreground">{device.assetLabel}</span>
+            <span className="min-w-0 truncate text-xs font-medium text-foreground">
+              {device.assetLabel}
+              {device.heightU > 1 && <span className="ml-1.5 rounded bg-primary/10 px-1 py-0.5 text-2xs font-normal text-primary">{device.heightU}U</span>}
+            </span>
             <Trash2
               onClick={(e) => onRemove(e, device.id)}
               aria-label={`เอา ${device.assetLabel} ออกจากตู้`}
@@ -99,7 +104,7 @@ export function RackElevation({
         className={`flex items-center gap-2 rounded-lg border border-dashed border-border/60 px-2 py-1 transition-colors ${dragOverU === u ? "border-amber-400 bg-amber-400/10" : ""}`}
         style={{ minHeight: "30px" }}
       >
-        <span className="w-8 shrink-0 text-2xs tabular-nums text-muted-foreground/60">U{u}</span>
+        <span className="w-10 shrink-0 text-2xs tabular-nums text-muted-foreground/60">U{u}</span>
         <span className="text-2xs text-muted-foreground/40">ว่าง</span>
       </div>
     );

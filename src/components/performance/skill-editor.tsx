@@ -57,7 +57,7 @@ export function SkillEditor({
               aria-valuetext={`${val} จาก ${MAX_SKILL_LEVEL}`}
               style={{ width: "100%", background: `linear-gradient(90deg, var(--pb-acc) ${pct}%, var(--pb-line) ${pct}%)` }}
             />
-            <span style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 14, textAlign: "right", color: "var(--pb-acc)" }}>{val}</span>
+            <span style={{ fontFamily: "var(--font-plex-mono),monospace", fontSize: 14, textAlign: "right", color: "var(--pb-acc)" }}>{val}</span>
             {canEdit && (
               <button
                 onClick={() => onDelete(s.id)}

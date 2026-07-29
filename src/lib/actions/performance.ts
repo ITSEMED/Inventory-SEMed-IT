@@ -5,7 +5,7 @@ import type { LeaveType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap, requireStaff } from "./_session";
 import { getSignedUrls } from "@/lib/media";
-import { IT_DEPARTMENT_CODES, MIN_SKILLS } from "@/lib/performance/constants";
+import { MIN_SKILLS } from "@/lib/performance/constants";
 import type { BoardEmployee, BoardLeaveEntry, BoardSkill } from "@/components/performance/types";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -13,45 +13,54 @@ type ActionResult = { ok: boolean; error?: string };
 const PATH = "/performance";
 
 // ── อ่านข้อมูลบอร์ด ──
+// Roster = บัญชีผู้ใช้งานจริง (แท็บ "ผู้ใช้งาน" ใน Settings) ที่ผูกกับพนักงาน — ไม่ใช้รหัสแผนกเดา
 export async function listBoardData(year: number): Promise<{ employees: BoardEmployee[]; skills: BoardSkill[] }> {
   await requireStaff();
 
-  const [employeeRows, skillRows] = await Promise.all([
-    prisma.employee.findMany({
-      where: { deletedAt: null, isActive: true, department: { code: { in: IT_DEPARTMENT_CODES } } },
+  const [userRows, skillRows] = await Promise.all([
+    prisma.appUser.findMany({
+      where: { isActive: true, employeeId: { not: null } },
       include: {
-        department: { select: { name: true } },
-        skillLevels: { select: { skillId: true, level: true } },
-        leaveEntries: {
-          where: { date: { gte: new Date(`${year}-01-01`), lt: new Date(`${year + 1}-01-01`) } },
-          orderBy: { date: "desc" },
+        employee: {
+          include: {
+            department: { select: { name: true } },
+            skillLevels: { select: { skillId: true, level: true } },
+            leaveEntries: {
+              where: { date: { gte: new Date(`${year}-01-01`), lt: new Date(`${year + 1}-01-01`) } },
+              orderBy: { date: "desc" },
+            },
+          },
         },
       },
-      orderBy: { fullName: "asc" },
+      orderBy: [{ role: "asc" }, { fullName: "asc" }],
     }),
     prisma.performanceSkill.findMany({ where: { deletedAt: null }, orderBy: { sortOrder: "asc" } }),
   ]);
 
-  const paths = employeeRows.flatMap((e) => [e.photoPath, e.clipPath]).filter((p): p is string => !!p);
+  const rows = userRows.filter((u): u is typeof u & { employee: NonNullable<(typeof u)["employee"]> } => !!u.employee);
+  const paths = rows.flatMap((u) => [u.employee.photoPath, u.photoPath, u.employee.clipPath]).filter((p): p is string => !!p);
   const signed = await getSignedUrls(paths);
 
-  const employees: BoardEmployee[] = employeeRows.map((e) => ({
-    id: e.id,
-    fullName: e.fullName,
-    jobTitle: e.jobTitle,
-    departmentName: e.department?.name ?? null,
-    photoUrl: e.photoPath ? signed[e.photoPath] ?? null : null,
-    clipUrl: e.clipPath ? signed[e.clipPath] ?? null : null,
-    skillLevels: Object.fromEntries(e.skillLevels.map((s) => [s.skillId, s.level])),
-    leaveEntries: e.leaveEntries.map((l) => ({
-      id: l.id,
-      type: l.type,
-      date: l.date.toISOString().slice(0, 10),
-      days: l.days,
-      note: l.note,
-      planned: l.planned,
-    })),
-  }));
+  const employees: BoardEmployee[] = rows.map((u) => {
+    const photoPath = u.employee.photoPath ?? u.photoPath;
+    return {
+      id: u.employee.id,
+      fullName: u.employee.fullName || u.fullName || u.email,
+      jobTitle: u.employee.jobTitle ?? u.jobTitle,
+      departmentName: u.employee.department?.name ?? null,
+      photoUrl: photoPath ? signed[photoPath] ?? null : null,
+      clipUrl: u.employee.clipPath ? signed[u.employee.clipPath] ?? null : null,
+      skillLevels: Object.fromEntries(u.employee.skillLevels.map((s) => [s.skillId, s.level])),
+      leaveEntries: u.employee.leaveEntries.map((l) => ({
+        id: l.id,
+        type: l.type,
+        date: l.date.toISOString().slice(0, 10),
+        days: l.days,
+        note: l.note,
+        planned: l.planned,
+      })),
+    };
+  });
 
   const skills: BoardSkill[] = skillRows.map((s) => ({ id: s.id, key: s.key, label: s.label, sortOrder: s.sortOrder }));
 
