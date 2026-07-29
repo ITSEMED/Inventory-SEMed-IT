@@ -10,24 +10,29 @@ type ActionResult = { ok: boolean; error?: string };
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const DOC_TYPES = [...IMAGE_TYPES, "application/pdf"];
+const VIDEO_TYPES = ["video/mp4"];
 const MB = 1024 * 1024;
 
-type UploadKind = "image" | "doc";
+type UploadKind = "image" | "doc" | "video";
 
 /** ตรวจชนิดไฟล์จาก magic bytes จริง (กัน client ปลอม file.type) → คืนชนิดที่ตรวจได้ หรือ null */
-function sniffKind(buf: Buffer): "png" | "jpeg" | "gif" | "webp" | "pdf" | null {
+function sniffKind(buf: Buffer): "png" | "jpeg" | "gif" | "webp" | "pdf" | "mp4" | null {
   if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "png";
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg";
   if (buf.length >= 4 && buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return "gif";
   if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return "webp";
   if (buf.length >= 5 && buf.toString("ascii", 0, 5) === "%PDF-") return "pdf";
+  // MP4/MOV container: bytes 4-7 spell "ftyp"
+  if (buf.length >= 12 && buf.toString("ascii", 4, 8) === "ftyp") return "mp4";
   return null;
 }
 
 /** ยืนยันว่าเนื้อหาไฟล์ตรงกับชนิดที่อนุญาต — โยน error ถ้าไม่ตรง */
 function assertContentAllowed(buf: Buffer, allow: UploadKind): void {
   const kind = sniffKind(buf);
-  const ok = allow === "image" ? kind !== null && kind !== "pdf" : kind !== null;
+  const ok = allow === "image" ? kind !== null && kind !== "pdf" && kind !== "mp4"
+    : allow === "video" ? kind === "mp4"
+    : kind !== null;
   if (!ok) throw new Error("ชนิดไฟล์ไม่ถูกต้อง (เนื้อหาไฟล์ไม่ตรงกับที่อนุญาต)");
 }
 
@@ -36,7 +41,7 @@ function extFor(file: File): string {
   if (fromName) return fromName.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
   const map: Record<string, string> = {
     "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp",
-    "image/gif": "gif", "application/pdf": "pdf",
+    "image/gif": "gif", "application/pdf": "pdf", "video/mp4": "mp4",
   };
   return map[file.type] ?? "bin";
 }
@@ -161,6 +166,28 @@ export async function uploadEmployeePhoto(employeeId: number, formData: FormData
     await prisma.appUser.updateMany({ where: { employeeId }, data: { photoPath: path } }).catch(() => {});
 
     revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+// ─── คลิปโปรไฟล์ .mp4 (IT Performance Board) ──────────────────────────────────
+export async function uploadEmployeeClip(employeeId: number, formData: FormData): Promise<ActionResult> {
+  try {
+    await requireCap("performance:write");
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!VIDEO_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะไฟล์ .mp4" };
+    if (file.size > 20 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 20MB" };
+
+    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true } });
+    const path = `employees/${employeeId}/clip-${Date.now()}.${extFor(file)}`;
+    await uploadObject(path, file, "video");
+    if (emp.clipPath && emp.clipPath !== path) await removeObjects([emp.clipPath]).catch(() => {});
+    await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: path } });
+
+    revalidatePath("/performance");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

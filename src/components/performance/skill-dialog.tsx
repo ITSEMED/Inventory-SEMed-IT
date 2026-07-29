@@ -1,0 +1,56 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import type { BoardSkill } from "./types";
+
+export function SkillDialog({
+  open,
+  onOpenChange,
+  skill,
+  onSubmit,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** null = สร้างทักษะใหม่, มีค่า = แก้ชื่อทักษะเดิม */
+  skill: BoardSkill | null;
+  onSubmit: (input: { skillId: number | null; label: string }) => Promise<boolean>;
+}) {
+  const id = useId();
+  const [label, setLabel] = useState(skill?.label ?? "");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => { setLabel(skill?.label ?? ""); }, [skill, open]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{skill ? "แก้ไขชื่อทักษะ" : "เพิ่มทักษะใหม่"}</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-1.5">
+          <Label htmlFor={`${id}-label`}>ชื่อทักษะ</Label>
+          <Input id={`${id}-label`} placeholder="Network" value={label} onChange={(e) => setLabel(e.target.value)} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
+          <Button
+            loading={saving}
+            disabled={!label.trim()}
+            onClick={async () => {
+              setSaving(true);
+              const ok = await onSubmit({ skillId: skill?.id ?? null, label });
+              setSaving(false);
+              if (ok) onOpenChange(false);
+            }}
+          >
+            บันทึก
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

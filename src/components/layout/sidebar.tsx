@@ -15,7 +15,7 @@ import {
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
   Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server, DoorOpen,
-  MonitorCog,
+  MonitorCog, Radar,
 } from "lucide-react";
 
 const navGroups = [
@@ -27,6 +27,7 @@ const navGroups = [
       { href: "/assistant", label: "ผู้ช่วย AI", icon: Bot },
       { href: "/alerts",    label: "การแจ้งเตือน", icon: BellRing },
       { href: "/health",    label: "สุขภาพข้อมูล", icon: HeartPulse },
+      { href: "/performance", label: "IT Performance Board", icon: Radar },
     ],
   },
   {

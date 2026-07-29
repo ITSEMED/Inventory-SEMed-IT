@@ -8,7 +8,7 @@ export default async function NetworkRacksPage() {
   const racks = await prisma.rack.findMany({
     include: {
       site: { select: { name: true } },
-      devices: { select: { assetId: true } },
+      devices: { select: { assetId: true, startU: true, heightU: true } },
     },
     orderBy: { name: "asc" },
   });
@@ -33,6 +33,7 @@ export default async function NetworkRacksPage() {
     return {
       id: r.id, name: r.name, siteId: r.siteId, siteName: r.site.name, totalU: r.totalU, location: r.location,
       deviceCount: r.devices.length, portSummary: summary,
+      devices: r.devices.map((d) => ({ startU: d.startU, heightU: d.heightU })),
     };
   });
 

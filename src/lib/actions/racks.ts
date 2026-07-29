@@ -91,6 +91,51 @@ export async function removeRackDevice(id: number): Promise<ActionResult> {
   }
 }
 
+/** ลากอุปกรณ์ไปวางตำแหน่ง U ใหม่ — ถ้าตำแหน่งว่างก็ย้ายเฉยๆ ถ้าตรงกับอุปกรณ์อื่นพอดี (สูง U เท่ากัน) จะสลับตำแหน่งกัน */
+export async function moveRackDevice(input: { deviceId: number; targetStartU: number }): Promise<ActionResult> {
+  try {
+    await requireCap("network:write");
+    try {
+      await prisma.$transaction(async (tx) => {
+        const device = await tx.rackDevice.findUnique({ where: { id: input.deviceId } });
+        if (!device) throw new Error("ไม่พบอุปกรณ์นี้ในตู้");
+        const rack = await tx.rack.findUnique({ where: { id: device.rackId }, select: { totalU: true } });
+        if (!rack) throw new Error("ไม่พบตู้ Rack");
+        if (input.targetStartU < 1 || input.targetStartU + device.heightU - 1 > rack.totalU) throw new Error("ตำแหน่ง U เกินขนาดตู้");
+        if (input.targetStartU === device.startU) return;
+
+        const others = await tx.rackDevice.findMany({ where: { rackId: device.rackId, id: { not: device.id } } });
+        const targetEnd = input.targetStartU + device.heightU - 1;
+        const overlapping = others.filter((d) => input.targetStartU <= d.startU + d.heightU - 1 && d.startU <= targetEnd);
+
+        if (overlapping.length === 0) {
+          await tx.rackDevice.update({ where: { id: device.id }, data: { startU: input.targetStartU } });
+          return;
+        }
+        if (overlapping.length === 1) {
+          const other = overlapping[0];
+          const exactMatch = other.startU === input.targetStartU && other.startU + other.heightU - 1 === targetEnd;
+          if (exactMatch && other.heightU === device.heightU) {
+            const originalStart = device.startU;
+            await tx.rackDevice.update({ where: { id: device.id }, data: { startU: input.targetStartU } });
+            await tx.rackDevice.update({ where: { id: other.id }, data: { startU: originalStart } });
+            return;
+          }
+          throw new Error("ขนาด U ไม่เท่ากัน ไม่สามารถสลับตำแหน่งได้");
+        }
+        throw new Error("ตำแหน่งนี้ซ้อนทับกับอุปกรณ์มากกว่า 1 ชิ้น");
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2034") return { success: false, error: "มีคนแก้ไขตู้นี้พร้อมกัน กรุณาลองใหม่อีกครั้ง" };
+      return { success: false, error: (e as Error).message };
+    }
+    revalidateAll();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 /** ตั้ง/แก้ปลายทางของพอร์ตสวิตช์ 1 พอร์ต — สร้างแถวใหม่ถ้ายังไม่เคยตั้งค่าพอร์ตนี้มาก่อน (upsert ตาม unique [switchAssetId, portNumber]) */
 export async function upsertNetworkPort(input: {
   switchAssetId: number; portNumber: number; label?: string | null;
@@ -114,6 +159,45 @@ export async function upsertNetworkPort(input: {
         status: input.status, portMode: input.portMode ?? null, vlanIds: input.vlanIds?.trim() || null,
         notes: input.notes?.trim() || null,
       },
+    });
+    revalidateAll();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * สลับตำแหน่งแสดงผล (slotIndex) ของพอร์ต 2 ช่องในกริด — ใช้ตอนลากพอร์ตให้ตรงกับเครื่องจริง
+ * portNumber (identity/ข้อมูลจริง) ไม่เปลี่ยน สลับแค่ "ตำแหน่งที่แสดง" เท่านั้น
+ */
+export async function swapNetworkPortSlots(input: { switchAssetId: number; portNumberA: number; portNumberB: number }): Promise<ActionResult> {
+  try {
+    await requireCap("network:write");
+    if (input.portNumberA === input.portNumberB) return { success: true };
+    await prisma.$transaction(async (tx) => {
+      const [a, b] = await Promise.all([
+        tx.networkPort.findUnique({
+          where: { switchAssetId_portNumber: { switchAssetId: input.switchAssetId, portNumber: input.portNumberA } },
+          select: { slotIndex: true },
+        }),
+        tx.networkPort.findUnique({
+          where: { switchAssetId_portNumber: { switchAssetId: input.switchAssetId, portNumber: input.portNumberB } },
+          select: { slotIndex: true },
+        }),
+      ]);
+      const slotA = a?.slotIndex ?? input.portNumberA - 1;
+      const slotB = b?.slotIndex ?? input.portNumberB - 1;
+      await tx.networkPort.upsert({
+        where: { switchAssetId_portNumber: { switchAssetId: input.switchAssetId, portNumber: input.portNumberA } },
+        create: { switchAssetId: input.switchAssetId, portNumber: input.portNumberA, status: "empty", slotIndex: slotB },
+        update: { slotIndex: slotB },
+      });
+      await tx.networkPort.upsert({
+        where: { switchAssetId_portNumber: { switchAssetId: input.switchAssetId, portNumber: input.portNumberB } },
+        create: { switchAssetId: input.switchAssetId, portNumber: input.portNumberB, status: "empty", slotIndex: slotA },
+        update: { slotIndex: slotA },
+      });
     });
     revalidateAll();
     return { success: true };

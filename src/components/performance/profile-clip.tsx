@@ -1,0 +1,177 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Camera, RefreshCw, Repeat } from "lucide-react";
+import type { BoardEmployee } from "./types";
+
+const MAX_CLIP_MB = 20;
+
+export function ProfileClip({
+  employee,
+  canEdit,
+  replaySignal,
+  onUpload,
+}: {
+  employee: BoardEmployee;
+  canEdit: boolean;
+  replaySignal: number;
+  onUpload: (file: File) => Promise<boolean>;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const rewindTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [loopClip, setLoopClip] = useState(true);
+  const [sweeping, setSweeping] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const rewind = (v: HTMLVideoElement) => {
+    if (rewindTimer.current) clearInterval(rewindTimer.current);
+    rewindTimer.current = setInterval(() => {
+      if (!v.isConnected) { if (rewindTimer.current) clearInterval(rewindTimer.current); return; }
+      const t = v.currentTime - 1 / 24;
+      if (t <= 0.04) {
+        if (rewindTimer.current) clearInterval(rewindTimer.current);
+        v.currentTime = 0;
+        v.play().catch(() => {});
+      } else {
+        v.currentTime = t;
+      }
+    }, 40);
+  };
+
+  const playClip = () => {
+    const v = videoRef.current;
+    if (!v || !employee.clipUrl) return;
+    if (v.src !== employee.clipUrl) v.src = employee.clipUrl;
+    v.muted = true;
+    v.playsInline = true;
+    v.loop = false;
+    v.currentTime = 0;
+    v.play().catch(() => {});
+  };
+
+  useEffect(() => {
+    if (rewindTimer.current) clearInterval(rewindTimer.current);
+    setSweeping(!reducedMotion);
+    const t = setTimeout(() => setSweeping(false), 1200);
+    playClip();
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [employee.id, employee.clipUrl, replaySignal]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const onEnded = () => { if (loopClip) rewind(v); };
+    v.addEventListener("ended", onEnded);
+    return () => v.removeEventListener("ended", onEnded);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loopClip, employee.clipUrl]);
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > MAX_CLIP_MB * 1024 * 1024) {
+      alert(`ไฟล์ต้องไม่เกิน ${MAX_CLIP_MB}MB`);
+      return;
+    }
+    setUploading(true);
+    await onUpload(file);
+    setUploading(false);
+  };
+
+  return (
+    <div>
+      <div
+        onMouseMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty("--pb-px", (((e.clientX - r.left) / r.width) - 0.5).toFixed(3));
+          e.currentTarget.style.setProperty("--pb-py", (((e.clientY - r.top) / r.height) - 0.5).toFixed(3));
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.setProperty("--pb-px", "0");
+          e.currentTarget.style.setProperty("--pb-py", "0");
+        }}
+        className="pb-panel"
+        style={{
+          position: "relative", aspectRatio: "3/4", overflow: "hidden",
+          background: "linear-gradient(180deg, color-mix(in oklch, var(--pb-acc) 7%, transparent), transparent 60%)",
+        }}
+      >
+        {employee.clipUrl ? (
+          <video
+            ref={videoRef}
+            className={reducedMotion ? undefined : "pb-anim-in"}
+            style={{
+              position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover",
+              transform: "translate3d(calc(var(--pb-px, 0) * 16px), calc(var(--pb-py, 0) * 12px), 0)",
+            }}
+          />
+        ) : (
+          <div style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", justifyItems: "center", gap: 10, color: "var(--pb-ghost)", fontSize: "12.5px" }}>
+            <Camera aria-hidden size={40} strokeWidth={1.3} />
+            <span>ยังไม่มีคลิปโปรไฟล์ (.mp4)</span>
+          </div>
+        )}
+
+        {sweeping && (
+          <div
+            style={{
+              position: "absolute", left: 0, right: 0, height: "34%", pointerEvents: "none",
+              background: "linear-gradient(180deg, transparent, color-mix(in oklch, var(--pb-acc) 26%, transparent), transparent)",
+              animation: "pbSweep 1.15s cubic-bezier(.4,0,.2,1) both",
+            }}
+          />
+        )}
+
+        {(["left-12-top-12-l-t", "right-12-top-12-r-t", "left-12-bottom-12-l-b", "right-12-bottom-12-r-b"] as const).map((key, i) => (
+          <div
+            key={key}
+            style={{
+              position: "absolute",
+              left: i % 2 === 0 ? 12 : undefined,
+              right: i % 2 === 1 ? 12 : undefined,
+              top: i < 2 ? 12 : undefined,
+              bottom: i >= 2 ? 12 : undefined,
+              width: 26, height: 26, opacity: 0.7,
+              borderLeft: i % 2 === 0 ? "1.5px solid var(--pb-acc)" : undefined,
+              borderRight: i % 2 === 1 ? "1.5px solid var(--pb-acc)" : undefined,
+              borderTop: i < 2 ? "1.5px solid var(--pb-acc)" : undefined,
+              borderBottom: i >= 2 ? "1.5px solid var(--pb-acc)" : undefined,
+            }}
+          />
+        ))}
+      </div>
+
+      {canEdit && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+          <button
+            onClick={() => fileRef.current?.click()}
+            disabled={uploading}
+            style={{ border: "1px solid var(--pb-line)", borderRadius: 999, padding: "6px 14px", fontSize: 12, color: "var(--pb-dim)", display: "inline-flex", alignItems: "center", gap: 6 }}
+          >
+            <Camera size={14} aria-hidden /> {uploading ? "กำลังอัปโหลด…" : "เลือกคลิป .mp4"}
+          </button>
+          <button
+            onClick={playClip}
+            disabled={!employee.clipUrl}
+            style={{ border: "1px solid var(--pb-line)", borderRadius: 999, padding: "6px 14px", fontSize: 12, color: "var(--pb-dim)", display: "inline-flex", alignItems: "center", gap: 6 }}
+          >
+            <RefreshCw size={14} aria-hidden /> เล่นซ้ำ
+          </button>
+          <button
+            onClick={() => { const on = !loopClip; if (!on && rewindTimer.current) clearInterval(rewindTimer.current); setLoopClip(on); }}
+            aria-pressed={loopClip}
+            className={loopClip ? "pb-variant-on" : undefined}
+            style={{ border: "1px solid var(--pb-line)", borderRadius: 999, padding: "6px 14px", fontSize: 12, color: "var(--pb-dim)", display: "inline-flex", alignItems: "center", gap: 6 }}
+          >
+            <Repeat size={14} aria-hidden /> วนไป–กลับ
+          </button>
+          <input ref={fileRef} type="file" accept="video/mp4" onChange={handleFile} className="sr-only" />
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,84 @@
+"use client";
+
+import { useId, useState } from "react";
+import type { LeaveType } from "@prisma/client";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { LEAVE_LABELS, LEAVE_TYPES } from "@/lib/performance/constants";
+
+export function AddLeaveDialog({
+  open,
+  onOpenChange,
+  defaultType,
+  onSubmit,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  defaultType: LeaveType;
+  onSubmit: (input: { type: LeaveType; date: string; days: number; planned: boolean; note: string }) => Promise<boolean>;
+}) {
+  const id = useId();
+  const [type, setType] = useState<LeaveType>(defaultType);
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [days, setDays] = useState(1);
+  const [planned, setPlanned] = useState(true);
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const reset = () => { setType(defaultType); setDate(new Date().toISOString().slice(0, 10)); setDays(1); setPlanned(true); setNote(""); };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>บันทึกการลา</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-type`}>ประเภท</Label>
+            <Select id={`${id}-type`} value={type} onChange={(e) => setType(e.target.value as LeaveType)}>
+              {LEAVE_TYPES.map((t) => <option key={t} value={t}>{LEAVE_LABELS[t]}</option>)}
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-date`}>วันที่</Label>
+            <Input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-days`}>จำนวนวัน</Label>
+            <Input id={`${id}-days`} type="number" min={1} value={days} onChange={(e) => setDays(Number(e.target.value))} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-planned`}>การแจ้งล่วงหน้า</Label>
+            <Select id={`${id}-planned`} value={planned ? "1" : "0"} onChange={(e) => setPlanned(e.target.value === "1")}>
+              <option value="1">แจ้งล่วงหน้า</option>
+              <option value="0">ไม่แจ้งล่วงหน้า (ลาฉุกเฉิน)</option>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-note`}>หมายเหตุ</Label>
+            <Textarea id={`${id}-note`} placeholder="ไม่บังคับ…" value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
+          <Button
+            loading={saving}
+            onClick={async () => {
+              setSaving(true);
+              const ok = await onSubmit({ type, date, days, planned, note });
+              setSaving(false);
+              if (ok) { onOpenChange(false); reset(); }
+            }}
+          >
+            บันทึก
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

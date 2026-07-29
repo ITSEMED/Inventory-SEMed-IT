@@ -43,7 +43,7 @@ export default async function RackDetailPage({ params }: { params: Promise<{ rac
       portNumber: p.portNumber, label: p.label, wallJack: p.wallJack, roomLabel: p.roomLabel,
       connectedAssetId: p.connectedAssetId,
       connectedAssetLabel: p.connectedAsset ? `${p.connectedAsset.assetId} · ${p.connectedAsset.deviceName ?? p.connectedAsset.brand ?? ""}` : null,
-      status: p.status, portMode: p.portMode, vlanIds: p.vlanIds, notes: p.notes,
+      status: p.status, portMode: p.portMode, vlanIds: p.vlanIds, notes: p.notes, slotIndex: p.slotIndex,
     });
     portsByAsset.set(p.switchAssetId, arr);
   }

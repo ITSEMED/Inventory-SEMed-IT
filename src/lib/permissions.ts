@@ -25,7 +25,8 @@ export type Capability =
   | "budget:approve"
   | "contract:write"
   | "kb:write"
-  | "agent:write";
+  | "agent:write"
+  | "performance:write";
 
 export const CAPABILITIES: { key: Capability; label: string; adminDefault?: boolean }[] = [
   { key: "asset:write", label: "จัดการอุปกรณ์ (เพิ่ม/แก้/เบิก/คืน/สถานะ/รูป/เอกสาร)" },
@@ -48,6 +49,7 @@ export const CAPABILITIES: { key: Capability; label: string; adminDefault?: bool
   { key: "contract:write", label: "จัดการสัญญาบริการ/MA" },
   { key: "kb:write", label: "จัดการคลังความรู้ (KEDB)" },
   { key: "agent:write", label: "จัดการ Agent Computers (blacklist/EDR settings)" },
+  { key: "performance:write", label: "แก้ไข IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์)", adminDefault: true },
 ];
 
 export const ALL_CAPS: Capability[] = CAPABILITIES.map((c) => c.key);

@@ -1,10 +1,10 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
-import { removeRackDevice } from "@/lib/actions/racks";
+import { removeRackDevice, moveRackDevice } from "@/lib/actions/racks";
 
 export type RackDeviceItem = {
   id: number;
@@ -17,6 +17,7 @@ export type RackDeviceItem = {
 /**
  * ผังหน้าปัดตู้ Rack (U-grid) วาดจากบนลงล่าง — U สูงสุดอยู่บนสุดตามธรรมเนียมตู้ Rack จริง
  * คลิกอุปกรณ์เพื่อเลือก (ให้คอลัมน์ข้างๆ แสดงผังพอร์ตของอุปกรณ์นั้น) — ไม่ได้เปิด dialog ในตัวเองอีกต่อไป
+ * ลากอุปกรณ์ไปวางตำแหน่ง U อื่นได้ — ช่องว่างจะย้ายเข้าไป ถ้าลากทับอุปกรณ์อื่นที่สูง U เท่ากันจะสลับตำแหน่งกัน
  */
 export function RackElevation({
   totalU, devices, selectedAssetId, onSelect,
@@ -25,6 +26,7 @@ export function RackElevation({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [dragOverU, setDragOverU] = useState<number | null>(null);
 
   const byStartU = new Map(devices.map((d) => [d.startU, d]));
   const occupied = new Set<number>();
@@ -39,6 +41,17 @@ export function RackElevation({
     });
   }
 
+  function onDrop(e: React.DragEvent, targetStartU: number) {
+    e.preventDefault();
+    setDragOverU(null);
+    const deviceId = Number(e.dataTransfer.getData("text/plain"));
+    if (!deviceId) return;
+    start(async () => {
+      const r = await moveRackDevice({ deviceId, targetStartU });
+      if (r.success) { router.refresh(); } else toast.error(r.error ?? "ย้ายไม่สำเร็จ");
+    });
+  }
+
   const rows: React.ReactNode[] = [];
   for (let u = totalU; u >= 1; u--) {
     const device = byStartU.get(u);
@@ -48,13 +61,19 @@ export function RackElevation({
         <button
           key={`d${device.id}`}
           type="button"
+          draggable
+          onDragStart={(e) => e.dataTransfer.setData("text/plain", String(device.id))}
+          onDragOver={(e) => e.preventDefault()}
+          onDragEnter={() => setDragOverU(u)}
+          onDragLeave={() => setDragOverU((prev) => (prev === u ? null : prev))}
+          onDrop={(e) => onDrop(e, u)}
           onClick={() => onSelect(device.assetId)}
           style={{ minHeight: `${device.heightU * 30}px` }}
-          className={`group flex w-full items-stretch gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors ${
+          className={`group flex w-full cursor-grab items-stretch gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors active:cursor-grabbing ${
             selected
               ? "border-primary bg-primary/10 ring-1 ring-primary/50"
               : "border-primary/25 bg-primary/[0.04] hover:border-primary/40 hover:bg-primary/[0.08]"
-          }`}
+          } ${dragOverU === u ? "ring-2 ring-amber-400" : ""} ${pending ? "opacity-70" : ""}`}
         >
           <span className="w-8 shrink-0 self-center text-2xs tabular-nums text-muted-foreground">U{u}</span>
           <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
@@ -71,7 +90,15 @@ export function RackElevation({
     }
     if (occupied.has(u)) continue;
     rows.push(
-      <div key={`e${u}`} className="flex items-center gap-2 rounded-lg border border-dashed border-border/60 px-2 py-1" style={{ minHeight: "30px" }}>
+      <div
+        key={`e${u}`}
+        onDragOver={(e) => e.preventDefault()}
+        onDragEnter={() => setDragOverU(u)}
+        onDragLeave={() => setDragOverU((prev) => (prev === u ? null : prev))}
+        onDrop={(e) => onDrop(e, u)}
+        className={`flex items-center gap-2 rounded-lg border border-dashed border-border/60 px-2 py-1 transition-colors ${dragOverU === u ? "border-amber-400 bg-amber-400/10" : ""}`}
+        style={{ minHeight: "30px" }}
+      >
         <span className="w-8 shrink-0 text-2xs tabular-nums text-muted-foreground/60">U{u}</span>
         <span className="text-2xs text-muted-foreground/40">ว่าง</span>
       </div>

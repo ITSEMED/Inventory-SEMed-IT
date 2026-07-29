@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { upsertNetworkPort } from "@/lib/actions/racks";
+import { upsertNetworkPort, swapNetworkPortSlots } from "@/lib/actions/racks";
 import type { NetworkPortStatus, NetworkPortMode } from "@prisma/client";
 
 export type PortInfo = {
@@ -24,7 +24,21 @@ export type PortInfo = {
   portMode: NetworkPortMode | null;
   vlanIds: string | null;
   notes: string | null;
+  slotIndex: number | null;
 };
+
+/** ตำแหน่งแสดงผลจริง — ถ้ายังไม่เคยลากปรับ (slotIndex เป็น null) ใช้ portNumber-1 แทน */
+function resolvedSlot(p: PortInfo): number {
+  return p.slotIndex ?? p.portNumber - 1;
+}
+
+/** ทูลทิปพอร์ต — ให้ wall jack เป็นตัวหลัก (คำถามหน้างานคือ "สายนี้ไปไหน" ไม่ใช่ห้อง) */
+function jackTooltip(portLabel: string, cell: PortInfo): string {
+  if (cell.wallJack && cell.roomLabel) return `${portLabel}: ${cell.wallJack} (${cell.roomLabel})`;
+  if (cell.wallJack) return `${portLabel}: ${cell.wallJack}`;
+  if (cell.roomLabel) return `${portLabel}: ${cell.roomLabel}`;
+  return portLabel;
+}
 
 type AssetOption = { id: number; assetId: string; label: string };
 
@@ -56,10 +70,6 @@ const PORT_PRESETS = [
   { total: 52, sfp: 4, label: "48 + 4 SFP" },
 ];
 
-function portType(n: number, total: number, sfp: number): "gigabit" | "sfp" {
-  return n > total - sfp ? "sfp" : "gigabit";
-}
-
 export function PortPanel({
   switchAssetId, switchLabel, portCount, ports, assets,
 }: {
@@ -74,15 +84,18 @@ export function PortPanel({
   const byNumber = new Map(ports.map((p) => [p.portNumber, p]));
   const cells = Array.from({ length: selectedPreset.total }, (_, i) => i + 1).map((n) => byNumber.get(n) ?? {
     portNumber: n, label: null, wallJack: null, roomLabel: null, connectedAssetId: null, connectedAssetLabel: null,
-    status: "empty" as NetworkPortStatus, portMode: null, vlanIds: null, notes: null,
+    status: "empty" as NetworkPortStatus, portMode: null, vlanIds: null, notes: null, slotIndex: null,
   });
 
   const editing = editingPort != null ? cells.find((c) => c.portNumber === editingPort) ?? null : null;
   const gigabitCount = selectedPreset.total - selectedPreset.sfp;
-  const gigabitCells = cells.filter((c) => c.portNumber <= gigabitCount);
-  const sfpCells = cells.filter((c) => c.portNumber > gigabitCount);
+  // เรียงตาม "ตำแหน่งแสดงผล" (slotIndex ที่ลากปรับได้) ไม่ใช่ portNumber ตรงๆ — รูปทรง
+  // Gigabit/SFP เป็นสมบัติของ "ตำแหน่งทางกายภาพ" ไม่ใช่ของ portNumber จึงตัดตามตำแหน่งหลังเรียงแล้ว
+  const slotOrder = [...cells].sort((a, b) => resolvedSlot(a) - resolvedSlot(b));
+  const gigabitCells = slotOrder.slice(0, gigabitCount);
+  const sfpCells = slotOrder.slice(gigabitCount);
 
-  // จับคู่คอลัมน์ละ 2 ช่อง (บน=เลขคี่, ล่าง=เลขคู่) แล้วจัดกลุ่มคอลัมน์ละ 4 — เลียนแบบหน้าปัดสวิตช์จริงที่พอร์ต RJ45 เรียงเป็นโมดูลซ้อนคู่
+  // จับคู่คอลัมน์ละ 2 ช่อง (บน/ล่าง) แล้วจัดกลุ่มคอลัมน์ละ 4 — เลียนแบบหน้าปัดสวิตช์จริงที่พอร์ต RJ45 เรียงเป็นโมดูลซ้อนคู่
   const columns: { top: (typeof cells)[number]; bottom: (typeof cells)[number] | null }[] = [];
   for (let i = 0; i < gigabitCells.length; i += 2) {
     columns.push({ top: gigabitCells[i], bottom: gigabitCells[i + 1] ?? null });
@@ -90,16 +103,31 @@ export function PortPanel({
   const columnGroups: (typeof columns)[] = [];
   for (let i = 0; i < columns.length; i += 4) columnGroups.push(columns.slice(i, i + 4));
 
+  function handleDrop(targetPortNumber: number, sourcePortNumber: number) {
+    if (sourcePortNumber === targetPortNumber) return;
+    start(async () => {
+      const r = await swapNetworkPortSlots({ switchAssetId, portNumberA: sourcePortNumber, portNumberB: targetPortNumber });
+      if (r.success) { router.refresh(); } else toast.error(r.error ?? "สลับตำแหน่งไม่สำเร็จ");
+    });
+  }
+
   function Jack({ cell }: { cell: (typeof cells)[number] }) {
+    const [dragOver, setDragOver] = useState(false);
     return (
       <button
         type="button"
+        draggable
         onClick={() => setEditingPort(cell.portNumber)}
-        title={cell.roomLabel ? `พอร์ต ${cell.portNumber}: ${cell.roomLabel}` : `พอร์ต ${cell.portNumber}`}
-        aria-label={`พอร์ต ${cell.portNumber} — ${STATUS_LABEL[cell.status]}${cell.roomLabel ? ` · ${cell.roomLabel}` : ""}`}
+        onDragStart={(e) => e.dataTransfer.setData("text/plain", String(cell.portNumber))}
+        onDragOver={(e) => e.preventDefault()}
+        onDragEnter={() => setDragOver(true)}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => { e.preventDefault(); setDragOver(false); handleDrop(cell.portNumber, Number(e.dataTransfer.getData("text/plain"))); }}
+        title={jackTooltip(`พอร์ต ${cell.portNumber}`, cell)}
+        aria-label={`${jackTooltip(`พอร์ต ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
         className={`relative flex h-6 w-7 items-center justify-center rounded-[3px] border border-zinc-950/60 bg-gradient-to-b from-zinc-500 to-zinc-700 shadow-inner transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
           editingPort === cell.portNumber ? "ring-2 ring-primary" : ""
-        }`}
+        } ${dragOver ? "ring-2 ring-amber-400" : ""}`}
       >
         <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full ring-1 ring-black/40" >
           <span className={`block h-full w-full rounded-full ${STATUS_DOT[cell.status]}`} />
@@ -110,15 +138,22 @@ export function PortPanel({
   }
 
   function SfpCage({ cell }: { cell: (typeof cells)[number] }) {
+    const [dragOver, setDragOver] = useState(false);
     return (
       <button
         type="button"
+        draggable
         onClick={() => setEditingPort(cell.portNumber)}
-        title={cell.roomLabel ? `พอร์ต ${cell.portNumber}: ${cell.roomLabel}` : `SFP ${cell.portNumber}`}
-        aria-label={`พอร์ต SFP ${cell.portNumber} — ${STATUS_LABEL[cell.status]}${cell.roomLabel ? ` · ${cell.roomLabel}` : ""}`}
+        onDragStart={(e) => e.dataTransfer.setData("text/plain", String(cell.portNumber))}
+        onDragOver={(e) => e.preventDefault()}
+        onDragEnter={() => setDragOver(true)}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => { e.preventDefault(); setDragOver(false); handleDrop(cell.portNumber, Number(e.dataTransfer.getData("text/plain"))); }}
+        title={jackTooltip(`SFP ${cell.portNumber}`, cell)}
+        aria-label={`${jackTooltip(`SFP ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
         className={`relative flex h-6 w-9 items-center justify-center rounded-sm border border-zinc-950/60 bg-gradient-to-b from-amber-800/70 to-zinc-800 shadow-inner transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
           editingPort === cell.portNumber ? "ring-2 ring-primary" : ""
-        }`}
+        } ${dragOver ? "ring-2 ring-amber-400" : ""}`}
       >
         <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full ring-1 ring-black/40">
           <span className={`block h-full w-full rounded-full ${STATUS_DOT[cell.status]}`} />
@@ -148,6 +183,7 @@ export function PortPanel({
           ))}
           <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm bg-gradient-to-b from-zinc-500 to-zinc-700" /> Gigabit</span>
           <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm bg-gradient-to-b from-amber-800/70 to-zinc-800" /> SFP</span>
+          <span className="text-muted-foreground/70">· ลากพอร์ตสลับตำแหน่งได้ ถ้าไม่ตรงกับเครื่องจริง</span>
         </div>
 
         {/* หน้าปัดสวิตช์จำลอง — แถบสีเข้มคงที่ไม่ผูกกับ light/dark theme ของแอป เพราะจำลองตัวเครื่องจริง */}
@@ -183,7 +219,7 @@ export function PortPanel({
               <p className="text-sm font-semibold text-foreground">
                 พอร์ตที่ {editing.portNumber}
                 <span className="ml-2 text-2xs font-normal text-muted-foreground">
-                  ({portType(editing.portNumber, selectedPreset.total, selectedPreset.sfp) === "sfp" ? "SFP" : "Gigabit RJ45"})
+                  ({resolvedSlot(editing) >= gigabitCount ? "SFP" : "Gigabit RJ45"})
                 </span>
               </p>
               <button type="button" onClick={() => setEditingPort(null)} aria-label="ปิด" className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" aria-hidden="true" /></button>
