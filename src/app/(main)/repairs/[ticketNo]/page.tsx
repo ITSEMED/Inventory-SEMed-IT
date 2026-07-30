@@ -10,6 +10,7 @@ import { REPAIR_STATUS_META, RepairTimeline, InfoTile, type RepairTicketFull } f
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { RepairAttachmentsPanel } from "@/components/repairs/repair-attachments-panel";
 import { RepairComments } from "@/components/repairs/repair-comments";
+import { RepairPartsCard } from "@/components/repairs/repair-parts-card";
 import { RepairDetailTabs } from "@/components/repairs/repair-detail-tabs";
 import { RepairApproveButton } from "@/components/repairs/repair-approve-button";
 import { getOperator, hasCap } from "@/lib/actions/_session";
@@ -42,6 +43,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
       approver: { select: { fullName: true } },
       attachments: true,
       comments: { orderBy: { createdAt: "asc" } },
+      stockTransactions: { include: { stockItem: { select: { name: true, unit: true } } }, orderBy: { createdAt: "desc" } },
       assetComponent: { select: { componentType: true, brand: true, model: true } },
     },
   });
@@ -160,7 +162,26 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
               ),
             },
             { key: "attachments", label: "ไฟล์แนบ", count: full.attachments.length, content: <RepairAttachmentsPanel ticketId={ticket.id} attachments={full.attachments} /> },
-            { key: "comments", label: "ความคิดเห็น", count: ticket.comments.length, content: <RepairComments repairTicketId={ticket.id} currentEmail={operator.email} comments={ticket.comments.map((c) => ({ id: c.id, body: c.body, authorEmail: c.authorEmail, createdAt: c.createdAt.toISOString() }))} /> },
+            {
+              key: "parts", label: "อะไหล่ที่เบิก", count: ticket.stockTransactions.length,
+              content: (
+                <RepairPartsCard
+                  mode="ticket"
+                  ticketId={ticket.id}
+                  issued={ticket.stockTransactions.map((t) => ({ id: t.id, stockItemName: t.stockItem.name, quantity: t.quantity, unit: t.stockItem.unit, note: t.note, createdAt: t.createdAt.toISOString() }))}
+                />
+              ),
+            },
+            {
+              key: "comments", label: "ความคิดเห็น", count: ticket.comments.length,
+              content: (
+                <RepairComments
+                  target={{ repairTicketId: ticket.id }}
+                  currentEmail={operator.email}
+                  comments={ticket.comments.map((c) => ({ id: c.id, body: c.body, authorEmail: c.authorEmail, createdAt: c.createdAt.toISOString(), internal: c.internal }))}
+                />
+              ),
+            },
             {
               key: "history", label: "ประวัติ", count: auditLog.length,
               content: auditLog.length === 0 ? (

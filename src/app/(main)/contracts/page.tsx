@@ -15,9 +15,12 @@ export default async function ContractsPage() {
     include: {
       contracts: {
         where: { deletedAt: null },
-        select: { id: true, contractNo: true, title: true, endDate: true, value: true },
+        select: {
+          id: true, contractNo: true, title: true, endDate: true, value: true,
+          // "ทรัพย์สินที่ดูแล" ต้องนับจากเครื่องที่ผูกกับสัญญาบริการ (ContractAsset) ไม่ใช่ Asset.vendorId ("ผู้ขาย")
+          assets: { select: { assetId: true } },
+        },
       },
-      assets: { select: { id: true } },
     },
     orderBy: { name: "asc" },
   });
@@ -25,15 +28,20 @@ export default async function ContractsPage() {
   const expiring: ExpiringContract[] = [];
   const rows: VendorListRow[] = vendors.map((v) => {
     let expiringCount = 0;
+    let expiredCount = 0;
     let totalValue = 0;
+    const assetIds = new Set<number>();
     for (const c of v.contracts) {
       const value = c.value != null ? Number(c.value) : null;
       if (value != null) totalValue += value;
       const daysLeft = daysTo(c.endDate);
-      if (daysLeft >= 0 && daysLeft <= 60) {
+      if (daysLeft < 0) {
+        expiredCount++;
+      } else if (daysLeft <= 60) {
         expiringCount++;
         expiring.push({ id: c.id, contractNo: c.contractNo, title: c.title, vendorId: v.id, vendorLabel: v.name, value, daysLeft });
       }
+      for (const ca of c.assets) assetIds.add(ca.assetId);
     }
     return {
       id: v.id,
@@ -44,15 +52,17 @@ export default async function ContractsPage() {
       serviceType: v.serviceType,
       contractCount: v.contracts.length,
       expiringCount,
-      assetCount: v.assets.length,
+      expiredCount,
+      assetCount: assetIds.size,
       totalValue,
     };
   });
   expiring.sort((a, b) => a.daysLeft - b.daysLeft);
 
+  // "ใช้งานอยู่" ต้องไม่นับสัญญาที่วันหมดอายุผ่านไปแล้ว (deletedAt: null แค่แปลว่ายังไม่ถูกลบ ไม่ได้แปลว่ายังไม่หมดอายุ)
   const stats = {
-    activeVendorCount: rows.filter((r) => r.contractCount > 0).length,
-    activeContractCount: rows.reduce((sum, r) => sum + r.contractCount, 0),
+    activeVendorCount: rows.filter((r) => r.contractCount - r.expiredCount > 0).length,
+    activeContractCount: rows.reduce((sum, r) => sum + (r.contractCount - r.expiredCount), 0),
     expiringSoonCount: rows.reduce((sum, r) => sum + r.expiringCount, 0),
     totalContractValue: rows.reduce((sum, r) => sum + r.totalValue, 0),
   };

@@ -3,12 +3,18 @@ import { REPAIR_STATUS_LABEL } from "@/lib/repair-status";
 
 export type Extra = Record<string, { label: string; value: unknown }>;
 export type Row = {
-  id: number; requestNo: string; trackToken: string | null; reporterName: string; reporterPhone: string | null; departmentName: string | null;
+  id: number; requestNo: string; trackToken: string | null; reporterName: string; reporterPhone: string | null;
+  departmentId: number | null; departmentName: string | null;
   location: string; problemTypes: string[]; description: string; priority: string; status: string;
-  incidentDate: string | null; createdAt: string; dueDate: string; overdue: boolean; assignedToEmail: string | null; resolutionNote: string | null;
+  incidentDate: string | null; createdAt: string;
+  /** SLA "แก้ไขเสร็จ" (เดิม) */
+  dueDate: string; overdue: boolean;
+  /** SLA "ตอบรับ" (ใหม่) — ตอบรับแล้ว = respondedAt ไม่ null */
+  responseDueDate: string; respondedAt: string | null; responseOverdue: boolean;
+  assignedToEmail: string | null; resolutionNote: string | null;
   extraData: Extra | null; attachments: (string | null)[]; convertedTicketId?: number | null; convertedTicket: { ticketNo: string; status: RepairStatus } | null;
 };
-export type Staff = { email: string | null; fullName: string | null };
+export type Staff = { email: string | null; fullName: string | null; team: string | null; level: string | null };
 
 export const STATUS_META: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
   new: { label: "ใหม่", variant: "spare" },

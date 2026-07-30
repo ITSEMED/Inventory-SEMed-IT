@@ -89,8 +89,11 @@ export function AssigneePill({ row, staff, nameOf, disabled, onAssign }: { row: 
           s.email ? (
             <DropdownMenuItem key={s.email} onSelect={() => onAssign(s.email)}>
               <Avatar name={s.fullName ?? s.email} email={s.email} />
-              <span className="truncate">{s.fullName ?? s.email}</span>
-              {row.assignedToEmail === s.email && <Check className="ml-auto h-3.5 w-3.5 text-primary" />}
+              <span className="min-w-0 flex-1 truncate">
+                {s.fullName ?? s.email}
+                {(s.team || s.level) && <span className="ml-1 text-muted-foreground">· {[s.team, s.level].filter(Boolean).join(" ")}</span>}
+              </span>
+              {row.assignedToEmail === s.email && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary" />}
             </DropdownMenuItem>
           ) : null
         )}

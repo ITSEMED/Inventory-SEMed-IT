@@ -10,10 +10,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { Combobox } from "@/components/ui/combobox";
 import { buildIssuePayload } from "@/components/procurement/issue-asset-extras";
 import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValue } from "./issue-stock-form";
-import { receiveStock, adjustStock, issueStockToCustomer, issueStockToInternal } from "@/lib/actions/stock";
+import { ReceiveStockDialog } from "./receive-stock-dialog";
+import { adjustStock, issueStockToCustomer, issueStockToInternal } from "@/lib/actions/stock";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
@@ -39,21 +39,14 @@ export function StockRowActions({
 }) {
   const [open, setOpen] = useState<null | "receive" | "issue" | "adjust">(null);
   const [pending, startTransition] = useTransition();
-  const [qty, setQty] = useState("");
   const [newOnHand, setNewOnHand] = useState("");
-  const [documentNo, setDocumentNo] = useState("");
   const [note, setNote] = useState("");
   // ฟอร์มเบิก (ใช้ร่วมกับ procurement)
   const [issueForm, setIssueForm] = useState<IssueFormValue>(EMPTY_ISSUE_FORM);
-  // ร้านตอนรับเข้า (ประวัติการซื้อ)
-  const [receiveVendor, setReceiveVendor] = useState("");
-  // ราคา/หน่วยตอนรับเข้า — ผูกกับครั้งที่ซื้อนี้ (ไม่ใช่ราคาคงที่ของสินค้า) และอัปเดตราคาปัจจุบันให้อัตโนมัติ
-  const [receiveUnitPrice, setReceiveUnitPrice] = useState("");
 
   function reset() {
-    setQty(""); setNewOnHand(""); setDocumentNo(""); setNote("");
+    setNewOnHand(""); setNote("");
     setIssueForm(EMPTY_ISSUE_FORM);
-    setReceiveVendor(""); setReceiveUnitPrice("");
   }
 
   function run(fn: () => Promise<{ ok: boolean; error?: string; createdAssetId?: string }>, msg: string) {
@@ -128,44 +121,11 @@ export function StockRowActions({
       </Dialog>
 
       {/* รับเข้า */}
-      <Dialog open={open === "receive"} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>รับของเข้าคลัง</DialogTitle>
-            <DialogDescription>คงเหลือปัจจุบัน {onHand} {unit}</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label={`จำนวนที่รับเข้า (${unit})`}>
-                <Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} />
-              </Field>
-              <Field label="ร้านที่ซื้อ (ประวัติการซื้อ)">
-                <Combobox value={receiveVendor} onChange={setReceiveVendor} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
-              </Field>
-            </div>
-            <Field label="ราคา/หน่วย (ไม่บังคับ — เว้นว่างถ้าราคาเท่าเดิม)">
-              <Input type="number" min={0} value={receiveUnitPrice} onChange={(e) => setReceiveUnitPrice(e.target.value)} placeholder="เช่น 90" />
-            </Field>
-            <Field label="เลขที่เอกสาร">
-              <Input value={documentNo} onChange={(e) => setDocumentNo(e.target.value)} />
-            </Field>
-            <Field label="หมายเหตุ">
-              <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
-            </Field>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending}
-              onClick={() => run(() => receiveStock({
-                stockItemId, quantity: Number(qty), documentNo: documentNo || null, note: note || null,
-                vendorName: receiveVendor || null,
-                unitPrice: receiveUnitPrice ? Number(receiveUnitPrice) : null,
-              }), "รับของเข้าคลังเรียบร้อย")}>
-              ยืนยันรับเข้า
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ReceiveStockDialog
+        open={open === "receive"}
+        onOpenChange={(o) => setOpen(o ? "receive" : null)}
+        stockItemId={stockItemId} unit={unit} onHand={onHand} vendorNames={vendorNames}
+      />
 
       {/* ปรับยอด */}
       <Dialog open={open === "adjust"} onOpenChange={(o) => !o && setOpen(null)}>

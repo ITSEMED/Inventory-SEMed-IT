@@ -118,7 +118,7 @@ export async function grantUserFromEmployee(input: { employeeId: number; passwor
 }
 
 /** สร้างผู้ใช้ใหม่ (Supabase auth + AppUser) */
-export async function createUser(input: { email: string; password: string; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role: UserRole }): Promise<ActionResult & { id?: number }> {
+export async function createUser(input: { email: string; password: string; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role: UserRole; team?: string; level?: string }): Promise<ActionResult & { id?: number }> {
   try {
     const op = await requireCap("users:manage");
     const email = input.email.trim().toLowerCase();
@@ -131,10 +131,12 @@ export async function createUser(input: { email: string; password: string; first
     const jobTitle = input.jobTitle?.trim() || null;
     const phone = input.phone?.trim() || null;
     const fullName = combineName(firstName, lastName);
+    const team = input.team?.trim() || null;
+    const level = input.level?.trim() || null;
     const row = await prisma.appUser.upsert({
       where: { email },
-      create: { email, firstName, lastName, jobTitle, phone, fullName, role: input.role },
-      update: { firstName, lastName, jobTitle, phone, fullName, role: input.role, isActive: true },
+      create: { email, firstName, lastName, jobTitle, phone, fullName, role: input.role, team, level },
+      update: { firstName, lastName, jobTitle, phone, fullName, role: input.role, isActive: true, team, level },
     });
     await ensureEmployeeLink(row.id, { email, fullName, phone, jobTitle });
     await logAudit({ entity: "user", entityRef: email, action: "create", byEmail: op.email, summary: `เพิ่มผู้ใช้ (${input.role})` });
@@ -146,7 +148,7 @@ export async function createUser(input: { email: string; password: string; first
 }
 
 /** แก้ไขข้อมูลผู้ใช้ (ชื่อ-สกุล/ตำแหน่ง/สิทธิ์/รหัสพนักงาน) */
-export async function updateUser(input: { id: number; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role?: UserRole; employeeCode?: string }): Promise<ActionResult> {
+export async function updateUser(input: { id: number; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role?: UserRole; employeeCode?: string; team?: string; level?: string }): Promise<ActionResult> {
   try {
     const op = await requireCap("users:manage");
     const firstName = input.firstName?.trim() || null;
@@ -159,6 +161,8 @@ export async function updateUser(input: { id: number; firstName?: string; lastNa
         phone: input.phone?.trim() || null,
         fullName: combineName(firstName, lastName),
         ...(input.role ? { role: input.role } : {}),
+        ...(input.team !== undefined ? { team: input.team.trim() || null } : {}),
+        ...(input.level !== undefined ? { level: input.level.trim() || null } : {}),
       },
     });
     await ensureEmployeeLink(u.id, { email: u.email, fullName: u.fullName, phone: u.phone, jobTitle: u.jobTitle });

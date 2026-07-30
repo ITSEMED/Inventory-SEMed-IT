@@ -11,7 +11,6 @@ import { assignRequest, updateRequestStatus, bulkAssignRequests, bulkUpdateReque
 import { BoardFilters } from "./board-filters";
 import { RequestBoard } from "./request-board";
 import { RequestList } from "./request-list";
-import { RequestDetailDialog } from "./request-detail-dialog";
 import { ACCENT, COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
 import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
 
@@ -20,7 +19,7 @@ const TICK_MS = 60_000;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
-export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels }: { requests: Row[]; staff: Staff[]; vendorNames: string[]; serverNow: number; labels: TicketLabels }) {
+export function RequestsInbox({ requests, staff, serverNow, labels }: { requests: Row[]; staff: Staff[]; serverNow: number; labels: TicketLabels }) {
   const router = useRouter();
   const [, startRow] = useTransition();
   // ค้างเฉพาะการ์ดที่กำลังอัปเดต — ไม่ freeze ทั้งกระดาน
@@ -34,7 +33,7 @@ export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels 
   const [view, setView] = useState<"board" | "list">("board");
   const [columnFilter, setColumnFilter] = useState<ColumnKey | null>(null);
   const [mobileColumn, setMobileColumn] = useState<ColumnKey>("new");
-  const [detailId, setDetailId] = useState<number | null>(null);
+  const openDetail = (r: Row) => router.push(`/repairs/requests/${r.id}`);
 
   // การ์ด/แถวขยับทันทีที่กด ไม่ต้องรอ server — รับได้ทั้งใบเดียวและหลายใบพร้อมกัน
   const [rows, applyPatch] = useOptimistic(requests, (state: Row[], patch: Patch | Patch[]) => {
@@ -88,7 +87,7 @@ export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels 
     const row = live.find((r) => r.id === id);
     if (!row || columnOf(row) === colKey) return; // ไม่พบ/คอลัมน์เดิม → ไม่ทำอะไร
     if (row.status === "converted") { toast.error("คำร้องที่แปลงเป็นใบซ่อมแล้ว เปลี่ยนสถานะจากหน้ารายละเอียด"); return; }
-    if (colKey === "repairing") { setDetailId(id); toast.info("เปิดใบซ่อม: เลือกอุปกรณ์ในหน้ารายละเอียด"); return; } // pseudo-status ต้องเลือกอุปกรณ์
+    if (colKey === "repairing") { router.push(`/repairs/requests/${id}`); toast.info("เปิดใบซ่อม: เลือกอุปกรณ์ในหน้ารายละเอียด"); return; } // pseudo-status ต้องเลือกอุปกรณ์
     onStatus(row, colKey); // new / reviewing / on_hold / closed
   };
   const onAssign = (r: Row, email: string | null) =>
@@ -160,19 +159,6 @@ export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels 
   }, [baseFiltered]);
   const overdueCount = useMemo(() => live.filter((r) => r.overdue).length, [live]);
 
-  // dialog อ่านค่าล่าสุดจาก rows เสมอ (หลัง refresh) ไม่ใช่ snapshot ตอนกด
-  const detailRow = detailId !== null ? live.find((r) => r.id === detailId) ?? null : null;
-
-  // ปิด dialog แล้วโฟกัสต้องกลับไปที่การ์ดเดิม (dialog เปิดด้วย state ไม่ใช่ Radix Trigger
-  // Radix จึงไม่รู้ว่าจะคืนโฟกัสไปไหน — คนใช้คีย์บอร์ดจะหลุดไปต้นหน้า)
-  const closeDetail = () => {
-    const id = detailId;
-    setDetailId(null);
-    requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>(`[data-request-card="${id}"]`)?.focus();
-    });
-  };
-
   // คอลัมน์ที่ผูกกับสถานะใช้ป้ายที่ตั้งค่าได้; "repairing" เป็น pseudo-status ไม่มีใน labels → ใช้ default
   const colLabel = (c: (typeof COLUMNS)[number]) => labels.status[c.key] ?? c.label;
 
@@ -230,15 +216,13 @@ export function RequestsInbox({ requests, staff, vendorNames, serverNow, labels 
           <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการที่ตรงเงื่อนไข</Card>
         ) : (
           <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} busyIds={busyIds}
-            onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign} onDropCard={onDropCard} mobileColumn={mobileColumn} />
+            onOpen={openDetail} onStatus={onStatus} onAssign={onAssign} onDropCard={onDropCard} mobileColumn={mobileColumn} />
         )
       ) : (
         <RequestList rows={baseSearched} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
-          onOpen={(r) => setDetailId(r.id)} onStatus={onStatus} onAssign={onAssign}
+          onOpen={openDetail} onStatus={onStatus} onAssign={onAssign}
           onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign} />
       )}
-
-      {detailRow && <RequestDetailDialog request={detailRow} staff={staff} vendorNames={vendorNames} onClose={closeDetail} />}
     </div>
     </TicketLabelsProvider>
   );

@@ -10,7 +10,7 @@ import { fmtRelDue } from "./list-logic";
 import { StatusPill, AssigneePill } from "./row-selects";
 
 /** หัวตารางกับแถวต้องใช้ template เดียวกันเสมอ — export ไว้ใช้ร่วม */
-export const ROW_GRID = "grid grid-cols-[34px_3.1fr_1.05fr_1.55fr_1.5fr_1.6fr_1.1fr] items-center gap-3";
+export const ROW_GRID = "grid grid-cols-[34px_2.7fr_0.95fr_1.35fr_1.1fr_1.5fr_1.5fr_1.1fr] items-center gap-3";
 
 /** แถบความเร่งด่วนซ้ายมือ — สีชุดเดียวกับการ์ดบนบอร์ด (text-* ทำให้ currentColor เรืองแสงตรงสี) */
 const PRIO_BAR: Record<string, string> = {
@@ -74,7 +74,6 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
           </div>
           <div className="mt-0.5 truncate text-xs font-medium text-foreground">{r.description || "—"}</div>
           <div className="mt-0.5 flex items-center gap-2 truncate text-2xs text-muted-foreground/80">
-            {r.location && <span className="inline-flex items-center gap-0.5"><MapPin className="h-3 w-3" />{r.location}</span>}
             {attachments > 0 && <span className="inline-flex items-center gap-0.5"><Paperclip className="h-3 w-3" />{attachments}</span>}
             {r.convertedTicket && (
               <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
@@ -105,17 +104,22 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
         </div>
       </div>
 
-      {/* 5. สถานะ */}
+      {/* 5. สถานที่ */}
+      <div className="pointer-events-none relative min-w-0 truncate text-2xs text-muted-foreground">
+        {r.location ? <span className="inline-flex items-center gap-0.5"><MapPin className="h-3 w-3 shrink-0" />{r.location}</span> : "—"}
+      </div>
+
+      {/* 6. สถานะ */}
       <div className="relative z-10 min-w-0">
         <StatusPill row={r} disabled={busy} onStatus={onStatus} />
       </div>
 
-      {/* 6. ผู้รับผิดชอบ */}
+      {/* 7. ผู้รับผิดชอบ */}
       <div className="relative z-10 min-w-0">
         <AssigneePill row={r} staff={staff} nameOf={nameOf} disabled={busy} onAssign={onAssign} />
       </div>
 
-      {/* 7. กำหนด */}
+      {/* 8. กำหนด */}
       <div className={cn("pointer-events-none relative inline-flex items-center gap-1.5 text-2xs font-semibold",
         due.overdue ? "text-red-600 dark:text-red-400" : isOpenish(r.status) ? "text-muted-foreground" : "text-muted-foreground/60")}>
         <Clock className="h-3 w-3 shrink-0" />{due.text}

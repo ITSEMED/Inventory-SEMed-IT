@@ -257,3 +257,26 @@ export async function searchAll(query: string): Promise<
   }
   return out.slice(0, 20);
 }
+
+/** ค้นหาอะไหล่ในคลัง (สำหรับเบิกอะไหล่เข้าใบซ่อม) */
+export async function searchStockItems(query: string): Promise<
+  { id: number; name: string; sku: string | null; onHand: number; unit: string }[]
+> {
+  await requireAuth();
+  const rows = await prisma.stockItem.findMany({
+    where: {
+      isActive: true,
+      OR: query
+        ? [
+            { name: { contains: query, mode: "insensitive" } },
+            { sku: { contains: query, mode: "insensitive" } },
+            { brand: { contains: query, mode: "insensitive" } },
+            { model: { contains: query, mode: "insensitive" } },
+          ]
+        : undefined,
+    },
+    orderBy: { name: "asc" },
+    take: 25,
+  });
+  return rows.map((r) => ({ id: r.id, name: r.name, sku: r.sku, onHand: r.onHand, unit: r.unit }));
+}

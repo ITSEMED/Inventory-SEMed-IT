@@ -1,0 +1,154 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Search, Plus, X, Boxes } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { cn, formatDateTime } from "@/lib/utils";
+import { searchStockItems } from "@/lib/actions/lookups";
+import { issueStock } from "@/lib/actions/stock";
+
+type StockOption = { id: number; name: string; sku: string | null; onHand: number; unit: string };
+export type PendingPart = { stockItemId: number; name: string; unit: string; quantity: number; note: string | null };
+export type IssuedPart = { id: number; stockItemName: string; quantity: number; unit: string; note: string | null; createdAt: string };
+
+function PartPicker({ onPick }: { onPick: (item: StockOption) => void }) {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<StockOption[]>([]);
+  const [searching, setSearching] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function doSearch(text: string) {
+    setQ(text);
+    if (timer.current) clearTimeout(timer.current);
+    if (text.trim().length < 2) { setResults([]); setSearching(false); return; }
+    setSearching(true);
+    timer.current = setTimeout(async () => {
+      try { setResults(await searchStockItems(text)); } catch { /* */ }
+      setSearching(false);
+    }, 250);
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input value={q} onChange={(e) => doSearch(e.target.value)} placeholder="ค้นหาอะไหล่: ชื่อ/รหัส… (≥2 ตัว)" aria-label="ค้นหาอะไหล่" className="pl-8" />
+      </div>
+      {q.trim().length >= 2 && (
+        <div className="max-h-36 overflow-y-auto rounded-lg border border-border" role="listbox">
+          {searching && <p className="px-2.5 py-1.5 text-xs text-muted-foreground">ค้นหา…</p>}
+          {!searching && results.length === 0 && <p className="px-2.5 py-1.5 text-xs text-muted-foreground">ไม่พบ</p>}
+          {results.map((r) => (
+            <button
+              key={r.id} type="button"
+              onClick={() => { onPick(r); setQ(""); setResults([]); }}
+              className="flex w-full items-center justify-between border-b border-border px-2.5 py-1.5 text-left text-xs last:border-0 hover:bg-foreground/[0.04]"
+            >
+              <span className="min-w-0 truncate">{r.name} {r.sku && <span className="font-mono text-muted-foreground">({r.sku})</span>}</span>
+              <span className="shrink-0 text-2xs text-muted-foreground">คงเหลือ {r.onHand} {r.unit}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * เบิกอะไหล่เข้าใบซ่อม — 2 โหมด
+ * - "ticket": เบิกตรงเข้าใบซ่อมที่เปิดอยู่แล้ว (เรียก issueStock ทันที)
+ * - "pending": ยังไม่มีใบซ่อม (อยู่ในหน้าคำร้องที่ยังไม่แปลง) — สะสมรายการไว้ก่อน ส่งให้ parent ตอนกด "เปิดใบซ่อม"
+ */
+export function RepairPartsCard(
+  props:
+    | { mode: "ticket"; ticketId: number; issued: IssuedPart[] }
+    | { mode: "pending"; pending: PendingPart[]; onPendingChange: (parts: PendingPart[]) => void }
+) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  const [staged, setStaged] = useState<StockOption | null>(null);
+  const [qty, setQty] = useState("1");
+  const [note, setNote] = useState("");
+
+  function pick(item: StockOption) { setStaged(item); setQty("1"); setNote(""); }
+  function cancelStaged() { setStaged(null); setQty("1"); setNote(""); }
+
+  function confirmStaged() {
+    if (!staged) return;
+    const q = Math.max(1, parseInt(qty, 10) || 1);
+    if (props.mode === "ticket") {
+      start(async () => {
+        const r = await issueStock({ stockItemId: staged.id, quantity: q, note: note || null, repairTicketId: props.ticketId });
+        if (!r.ok) { toast.error(r.error ?? "เบิกอะไหล่ไม่สำเร็จ"); return; }
+        toast.success("เบิกอะไหล่แล้ว");
+        cancelStaged();
+        router.refresh();
+      });
+    } else {
+      props.onPendingChange([...props.pending, { stockItemId: staged.id, name: staged.name, unit: staged.unit, quantity: q, note: note || null }]);
+      cancelStaged();
+    }
+  }
+
+  function removePending(idx: number) {
+    if (props.mode !== "pending") return;
+    props.onPendingChange(props.pending.filter((_, i) => i !== idx));
+  }
+
+  return (
+    <div className="space-y-2.5">
+      <PartPicker onPick={pick} />
+
+      {staged && (
+        <div className="space-y-1.5 rounded-lg border border-primary/30 bg-primary/5 p-2.5">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="min-w-0 flex-1 truncate">{staged.name}</span>
+            <Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} className="h-7 w-16" aria-label="จำนวน" />
+            <span className="shrink-0 text-2xs text-muted-foreground">{staged.unit}</span>
+            <button onClick={cancelStaged} className="shrink-0 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+          </div>
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="หมายเหตุ (ไม่บังคับ)" className="h-8 text-xs" />
+          <Button size="sm" className="w-full gap-1.5" loading={busy} onClick={confirmStaged}>
+            <Plus className="h-3.5 w-3.5" /> {props.mode === "ticket" ? "เบิกอะไหล่" : "เพิ่มในรายการ"}
+          </Button>
+        </div>
+      )}
+
+      {props.mode === "pending" && !staged && (
+        <p className="text-2xs text-muted-foreground">เลือกอะไหล่แล้วจะถูกเบิกให้อัตโนมัติตอนกด &ldquo;เปิดใบซ่อม&rdquo; ด้านล่าง</p>
+      )}
+
+      {props.mode === "ticket" && (
+        props.issued.length === 0 ? (
+          <p className="flex items-center gap-1.5 text-2xs text-muted-foreground"><Boxes className="h-3.5 w-3.5" /> ยังไม่มีการเบิกอะไหล่</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {props.issued.map((p) => (
+              <li key={p.id} className="rounded-lg border border-border px-2.5 py-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-foreground">{p.stockItemName}</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{p.quantity} {p.unit}</span>
+                </div>
+                <p className="mt-0.5 text-2xs text-muted-foreground">{formatDateTime(p.createdAt)}{p.note ? ` · ${p.note}` : ""}</p>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+
+      {props.mode === "pending" && props.pending.length > 0 && (
+        <ul className="space-y-1.5">
+          {props.pending.map((p, i) => (
+            <li key={i} className={cn("flex items-center justify-between gap-2 rounded-lg border border-border px-2.5 py-1.5 text-xs")}>
+              <span className="min-w-0 truncate">{p.name} × {p.quantity} {p.unit}</span>
+              <button onClick={() => removePending(i)} className="shrink-0 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

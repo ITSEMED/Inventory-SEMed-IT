@@ -4,6 +4,7 @@ import { TopBar } from "@/components/layout/topbar";
 import { prisma } from "@/lib/prisma";
 import { StockTable, type StockRow } from "@/components/stock/stock-table";
 import { StockDashboard, type StockStats, type StockIssueRow, type StockLists } from "@/components/stock/stock-dashboard";
+import { RestockBanner, type RestockItem } from "@/components/stock/restock-banner";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -81,6 +82,11 @@ export default async function StockPage() {
   }));
 
   const lowCount = rows.filter((r) => r.onHand <= 0 || (r.reorderLevel > 0 && r.onHand <= r.reorderLevel)).length;
+  // แถบ "ต้องเติมสต็อก" — หมดก่อน แล้วค่อยใกล้หมด, เรียงคงเหลือน้อยสุดก่อนในแต่ละกลุ่ม
+  const restockItems: RestockItem[] = rows
+    .filter((r) => r.onHand <= 0 || (r.reorderLevel > 0 && r.onHand <= r.reorderLevel))
+    .map((r) => ({ id: r.id, name: r.name, unit: r.unit, onHand: r.onHand, reorderLevel: r.reorderLevel, status: r.onHand <= 0 ? ("out" as const) : ("low" as const) }))
+    .sort((a, b) => (a.status === b.status ? a.onHand - b.onHand : a.status === "out" ? -1 : 1));
   const employeeOptions = employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }));
 
   const inventoryValue = items.reduce((sum, i) => sum + i.onHand * (i.unitPrice ? Number(i.unitPrice) : 0), 0);
@@ -166,6 +172,7 @@ export default async function StockPage() {
           </Link>
         </div>
         <StockDashboard stats={stats} lists={stockLists} />
+        <RestockBanner items={restockItems} vendorNames={vendors.map((v) => v.name)} />
         <StockTable data={rows} departments={departments} categories={categories} employees={employeeOptions} sites={sites} vendorNames={vendors.map((v) => v.name)} />
       </div>
     </div>

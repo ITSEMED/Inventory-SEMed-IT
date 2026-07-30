@@ -17,10 +17,10 @@ export const metadata = {
 export default async function KbCategoryPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
 
-  const category = await prisma.assetCategory.findUnique({ where: { code }, select: { nameTh: true } });
+  const category = await prisma.kbCategory.findUnique({ where: { code }, select: { name: true } });
   const articles = category
     ? await prisma.kbArticle.findMany({
-        where: { category: { code }, published: true, deletedAt: null },
+        where: { kbCategory: { code }, published: true, deletedAt: null },
         select: { publicToken: true, title: true, summary: true },
         orderBy: { title: "asc" },
       })
@@ -46,7 +46,7 @@ export default async function KbCategoryPage({ params }: { params: Promise<{ cod
                 <SearchX className="h-8 w-8 text-destructive" />
               </div>
               <div>
-                <h2 className="font-manrope text-lg font-semibold text-foreground">ไม่พบหมวดอุปกรณ์นี้</h2>
+                <h2 className="font-manrope text-lg font-semibold text-foreground">ไม่พบหมวดนี้</h2>
                 <p className="mt-1 text-sm text-muted-foreground">QR อาจไม่ถูกต้อง หรือหมวดถูกลบไปแล้ว</p>
               </div>
             </div>
@@ -56,13 +56,13 @@ export default async function KbCategoryPage({ params }: { params: Promise<{ cod
                 <BookOpen className="h-8 w-8 text-muted-foreground/50" />
               </div>
               <div>
-                <h2 className="font-manrope text-lg font-semibold text-foreground">ยังไม่มีเอกสารในหมวด{category.nameTh}</h2>
+                <h2 className="font-manrope text-lg font-semibold text-foreground">ยังไม่มีเอกสารในหมวด{category.name}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">เอกสารอาจยังไม่ได้เผยแพร่</p>
               </div>
             </div>
           ) : (
             <>
-              <h1 className="font-manrope text-xl font-bold tracking-tight text-display">{category.nameTh}</h1>
+              <h1 className="font-manrope text-xl font-bold tracking-tight text-display">{category.name}</h1>
               <p className="mt-1 text-sm text-muted-foreground">เลือกเอกสารที่ต้องการ — {articles.length} เรื่อง</p>
               <div className="mt-5 space-y-2">
                 {articles.map((a) => (

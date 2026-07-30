@@ -45,6 +45,8 @@ export type Person = {
   lastName?: string | null;
   nickname?: string | null;
   m365Plan?: string | null;   // null | "basic" | "standard"
+  team?: string | null;       // เฉพาะ kind=user — ใช้โชว์ในหน้ามอบหมายงาน/Dispatch Board
+  level?: string | null;
 };
 
 type HistoryItem = { action: string; item: string; date: string };
@@ -437,6 +439,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
     code: m.employeeCode ?? "", nickname: m.nickname ?? "", m365Plan: m.m365Plan ?? "",
     email: m.email, phone: m.phone, departmentId: m.departmentId ? String(m.departmentId) : "",
     userRole: (m.userRole ?? "staff") as UserRole,
+    team: m.team ?? "", level: m.level ?? "",
   });
 
   useEffect(() => {
@@ -460,7 +463,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
     startTx(async () => {
       const r = kind === "employee"
         ? await updateEmployee({ id: m.id, fullName: f.name.trim(), employeeCode: f.code.trim() || null, email: f.email || null, phone: f.phone || null, jobTitle: f.role || null, departmentId: f.departmentId ? Number(f.departmentId) : null, nickname: f.nickname.trim() || null, m365Plan: f.m365Plan || null })
-        : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, phone: f.phone || undefined, role: f.userRole, employeeCode: f.code });
+        : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, phone: f.phone || undefined, role: f.userRole, employeeCode: f.code, team: f.team, level: f.level });
       setSaving(false);
       if (r.ok) { toast.success("บันทึกแล้ว"); onSaved(); } else toast.error(r.error ?? "ผิดพลาด");
     });
@@ -529,6 +532,12 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                   </div>
                 );
               })()}
+              {kind === "user" && (m.team || m.level) && (
+                <div style={{ ...CARD, gridColumn: "1 / -1" }}>
+                  <p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>ทีมงาน / ระดับ</p>
+                  <p style={{ margin: "5px 0 0", fontSize: 13, color: "#cdd8f0" }}>{[m.team, m.level].filter(Boolean).join(" · ")}</p>
+                </div>
+              )}
             </div>
 
             {/* Devices */}
@@ -707,6 +716,11 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                   </select>
                 </div>
                 <p style={{ margin: 0, fontSize: 11, color: "#5f6f92" }}>รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                  <div><label style={LBL}>ทีมงาน</label><input value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })} placeholder="เช่น ทีม Service Desk" style={FIELD} /></div>
+                  <div><label style={LBL}>ระดับ</label><input value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })} placeholder="เช่น L1" style={FIELD} /></div>
+                </div>
+                <p style={{ margin: 0, fontSize: 11, color: "#5f6f92" }}>ใช้แสดงในหน้ามอบหมายงาน/กระดานมอบหมายงาน — พิมพ์เองได้อิสระ</p>
                 </>
               )}
             </div>

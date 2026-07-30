@@ -7,12 +7,15 @@ import type { Row } from "./shared";
 function row(p: Partial<Row> & { id: number }): Row {
   return {
     id: p.id, requestNo: p.requestNo ?? `RQ-${p.id}`, trackToken: null,
-    reporterName: "ก", reporterPhone: null, departmentName: null, location: "",
+    reporterName: "ก", reporterPhone: null, departmentId: null, departmentName: null, location: "",
     problemTypes: [], description: "", priority: p.priority ?? "medium",
     status: p.status ?? "new", incidentDate: null,
     createdAt: p.createdAt ?? "2026-07-01T00:00:00.000Z",
     dueDate: p.dueDate ?? "2026-07-02T00:00:00.000Z",
-    overdue: p.overdue ?? false, assignedToEmail: p.assignedToEmail ?? null,
+    overdue: p.overdue ?? false,
+    responseDueDate: p.responseDueDate ?? "2026-07-02T00:00:00.000Z",
+    respondedAt: p.respondedAt ?? null, responseOverdue: p.responseOverdue ?? false,
+    assignedToEmail: p.assignedToEmail ?? null,
     resolutionNote: null, extraData: null, attachments: [],
     convertedTicketId: null, convertedTicket: p.convertedTicket ?? null,
   };

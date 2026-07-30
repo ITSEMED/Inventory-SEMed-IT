@@ -118,7 +118,10 @@ export function VendorDetailView({ vendor, contracts, vendorAssets, allAssets, v
         <div className="space-y-5">
           <Card className="p-5">
             <CardHeader className="flex-row items-center justify-between space-y-0 p-0 pb-3">
-              <CardTitle className="text-sm">สัญญา — {contracts.length} ฉบับ</CardTitle>
+              <CardTitle className="text-sm">สัญญา</CardTitle>
+              <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-2xs font-semibold tabular-nums text-muted-foreground">
+                {contracts.length} ฉบับ
+              </span>
             </CardHeader>
             <CardContent className="space-y-2 p-0">
               {contracts.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">ยังไม่มีสัญญา</p>}
@@ -147,8 +150,11 @@ export function VendorDetailView({ vendor, contracts, vendorAssets, allAssets, v
           </Card>
 
           <Card className="p-5">
-            <CardHeader className="p-0 pb-3">
-              <CardTitle className="text-sm">ทรัพย์สินที่ดูแล — {vendorAssets.length} รายการ</CardTitle>
+            <CardHeader className="flex-row items-center justify-between space-y-0 p-0 pb-3">
+              <CardTitle className="text-sm">ทรัพย์สินที่ดูแล</CardTitle>
+              <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-2xs font-semibold tabular-nums text-muted-foreground">
+                {vendorAssets.length} รายการ
+              </span>
             </CardHeader>
             <CardContent className="space-y-2 p-0">
               {vendorAssets.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">ยังไม่มีทรัพย์สิน</p>}

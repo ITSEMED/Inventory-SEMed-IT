@@ -47,7 +47,11 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/api/report-issue") ||
     request.nextUrl.pathname.startsWith("/track") ||
     request.nextUrl.pathname.startsWith("/api/track") ||
-    request.nextUrl.pathname.startsWith("/kb/") || // คลังความรู้ (KEDB) — เข้าถึงผ่าน QR code ไม่ต้องล็อกอิน
+    // คลังความรู้ (KEDB) — เข้าถึงผ่าน QR code ไม่ต้องล็อกอิน แต่จำกัดเฉพาะ path สาธารณะจริงๆ เท่านั้น
+    // (/kb/{token} 1 segment และ /kb/category/{code}) — ห้ามใช้ startsWith("/kb/") เฉยๆ เพราะจะดึงหน้าเจ้าหน้าที่
+    // ที่อยู่ใต้ /kb/ ด้วยกัน (เช่น /kb/article/[id]) ให้กลายเป็นสาธารณะไปด้วยโดยไม่ตั้งใจ
+    request.nextUrl.pathname.startsWith("/kb/category/") ||
+    /^\/kb\/[^/]+$/.test(request.nextUrl.pathname) ||
     request.nextUrl.pathname.startsWith("/loan-request") ||
     request.nextUrl.pathname.startsWith("/api/loan-request") ||
 

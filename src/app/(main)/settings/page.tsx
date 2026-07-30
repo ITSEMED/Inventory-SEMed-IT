@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const op = await getOperator();
-  const [users, employees, departments, vendors, categories] = await Promise.all([
+  const [users, employees, departments, vendors, categories, kbCategories] = await Promise.all([
     prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] }),
     prisma.employee.findMany({
       where: { deletedAt: null },
@@ -34,6 +34,7 @@ export default async function SettingsPage() {
       orderBy: { name: "asc" },
     }),
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
+    prisma.kbCategory.findMany({ include: { _count: { select: { articles: { where: { deletedAt: null } } } } }, orderBy: { name: "asc" } }),
   ]);
 
   // sign รูป (ผู้ใช้ + พนักงาน) แบบ batch เดียว
@@ -64,6 +65,7 @@ export default async function SettingsPage() {
       employeeCode: emp?.employeeCode ?? null,
       ownedAssets: emp ? emp._count.assignedAssets : null,
       disbursed: emp ? emp._count.stockTransactions : null,
+      team: u.team, level: u.level,
       assets: emp ? emp.assignedAssets.map((a) => ({
         id: a.id,
         tag: a.assetId,
@@ -114,6 +116,7 @@ export default async function SettingsPage() {
             usage: v._count.assets + v._count.repairTickets + v._count.assetComponents + v._count.upsBatteryReplacements + v._count.budgetExpenses,
           }))}
           categories={categories}
+          kbCategories={kbCategories.map((c) => ({ id: c.id, name: c.name, code: c.code, articleCount: c._count.articles }))}
         />
       </div>
     </div>

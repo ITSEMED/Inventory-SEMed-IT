@@ -24,7 +24,7 @@ interface Props {
   onBulkAssign: (ids: number[], email: string | null) => void;
 }
 
-const HEAD = ["คำร้อง / รายละเอียด", "ประเภท", "ผู้แจ้ง", "สถานะ", "ผู้รับผิดชอบ", "กำหนด"];
+const HEAD = ["คำร้อง / รายละเอียด", "ประเภท", "ผู้แจ้ง", "สถานที่", "สถานะ", "ผู้รับผิดชอบ", "กำหนด"];
 
 export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onStatus, onAssign, onBulkStatus, onBulkAssign }: Props) {
   const { status: statusLabels } = useTicketLabels();

@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
-import { BookOpen, SearchX, FileText } from "lucide-react";
+import { BookOpen, SearchX } from "lucide-react";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 import { MarkdownView } from "@/components/kb/markdown-view";
+import { KbAttachmentGrid } from "@/components/kb/kb-attachment-grid";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,11 @@ export default async function KbPublicPage({ params }: { params: Promise<{ token
   const paths = article?.attachments.map((a) => a.filePath) ?? [];
   const signed = paths.length ? await getSignedUrls(paths) : {};
 
+  // นับ view count แบบ fire-and-forget — ไม่ await กันหน้าโหลดช้าเพราะรอเขียน DB
+  if (article) {
+    void prisma.kbArticle.update({ where: { publicToken: token }, data: { viewCount: { increment: 1 } } }).catch(() => {});
+  }
+
   return (
     <div className="relative flex min-h-screen justify-center overflow-hidden bg-background px-4 py-10">
       <NebulaAmbient />
@@ -49,29 +55,9 @@ export default async function KbPublicPage({ params }: { params: Promise<{ token
               {article.summary && <p className="mt-1 text-sm text-muted-foreground">{article.summary}</p>}
               <div className="mt-5"><MarkdownView content={article.contentMd} /></div>
 
-              {article.attachments.length > 0 && (
-                <div className="mt-6 border-t border-border pt-4">
-                  <p className="mb-2 text-xs font-semibold text-foreground">ไฟล์แนบ</p>
-                  <div className="flex flex-wrap gap-2">
-                    {article.attachments.map((a) => {
-                      const url = signed[a.filePath];
-                      const isPdf = a.contentType === "application/pdf";
-                      if (!url) return null;
-                      return (
-                        <a key={a.id} href={url} target="_blank" rel="noopener noreferrer"
-                          className="flex h-20 w-20 flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground transition-colors hover:border-primary/40">
-                          {isPdf ? (
-                            <><FileText className="h-5 w-5" aria-hidden="true" /><span className="text-2xs">คู่มือ PDF</span></>
-                          ) : (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={url} alt={a.fileName ?? "รูปประกอบ"} className="h-full w-full object-cover" />
-                          )}
-                        </a>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+              <div className="mt-6">
+                <KbAttachmentGrid attachments={article.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null }))} />
+              </div>
             </>
           ) : (
             <div className="flex flex-col items-center gap-4 py-10 text-center">

@@ -295,16 +295,34 @@ export async function revokeRepairApproval(input: { id: number }): Promise<Actio
   }
 }
 
-/** เพิ่มความคิดเห็น/บันทึกความคืบหน้าในใบซ่อม */
-export async function addRepairComment(input: { repairTicketId: number; body: string }): Promise<ActionResult> {
+/**
+ * เพิ่มความคิดเห็น/บันทึกความคืบหน้า — ใช้ร่วมกันทั้งใบซ่อมและคำร้อง (ระบุมาอย่างใดอย่างหนึ่งเท่านั้น)
+ * internal=true = บันทึกภายใน (ผู้แจ้งไม่เห็น) — ตอนนี้หน้า track สาธารณะยังไม่โชว์คอมเมนต์เลยไม่ว่าค่าไหนก็ตาม เก็บไว้เผื่อเปิดทีหลัง
+ */
+export async function addRepairComment(input: { repairTicketId?: number; repairRequestId?: number; body: string; internal?: boolean }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("repair:write");
     const body = input.body.trim();
     if (!body) return { ok: false, error: "กรอกข้อความก่อน" };
-    const ticket = await prisma.repairTicket.findUnique({ where: { id: input.repairTicketId }, select: { ticketNo: true } });
-    if (!ticket) return { ok: false, error: "ไม่พบใบงานซ่อม" };
-    await prisma.repairComment.create({ data: { repairTicketId: input.repairTicketId, body, authorEmail: email } });
-    revalidatePath(`/repairs/${ticket.ticketNo}`);
+    const hasTicket = input.repairTicketId != null;
+    const hasRequest = input.repairRequestId != null;
+    if (hasTicket === hasRequest) return { ok: false, error: "ต้องระบุใบซ่อมหรือคำร้องอย่างใดอย่างหนึ่งเท่านั้น" };
+
+    let revalPath: string;
+    if (hasTicket) {
+      const ticket = await prisma.repairTicket.findUnique({ where: { id: input.repairTicketId }, select: { ticketNo: true } });
+      if (!ticket) return { ok: false, error: "ไม่พบใบงานซ่อม" };
+      revalPath = `/repairs/${ticket.ticketNo}`;
+    } else {
+      const req = await prisma.repairRequest.findUnique({ where: { id: input.repairRequestId }, select: { id: true } });
+      if (!req) return { ok: false, error: "ไม่พบคำร้อง" };
+      revalPath = `/repairs/requests/${req.id}`;
+    }
+
+    await prisma.repairComment.create({
+      data: { repairTicketId: input.repairTicketId ?? null, repairRequestId: input.repairRequestId ?? null, body, authorEmail: email, internal: input.internal ?? false },
+    });
+    revalidatePath(revalPath);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -314,8 +332,11 @@ export async function addRepairComment(input: { repairTicketId: number; body: st
 export async function deleteRepairComment(input: { id: number }): Promise<ActionResult> {
   try {
     await requireCap("repair:write");
-    const comment = await prisma.repairComment.delete({ where: { id: input.id }, select: { ticket: { select: { ticketNo: true } } } });
-    revalidatePath(`/repairs/${comment.ticket.ticketNo}`);
+    const comment = await prisma.repairComment.delete({
+      where: { id: input.id },
+      select: { ticket: { select: { ticketNo: true } }, request: { select: { id: true } } },
+    });
+    revalidatePath(comment.ticket ? `/repairs/${comment.ticket.ticketNo}` : `/repairs/requests/${comment.request!.id}`);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

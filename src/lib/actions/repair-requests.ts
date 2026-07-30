@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { openRepair, deleteRepairTicket } from "./repairs";
+import { issueStock } from "./stock";
 import { pickBulkTargets } from "./repair-requests.pure";
 import type { RequestPriority } from "@prisma/client";
 
@@ -34,15 +35,17 @@ async function auditRequest(id: number, action: "update" | "delete", summary: st
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
   try {
     const op = await requireCap("repair:write");
-    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true } });
+    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, respondedAt: true } });
     // บันทึกเวลาปิดงานเพื่อ KPI (เวลาแก้เฉลี่ย/ปิดต่อเดือน) · reopen → เคลียร์
     const closedAt =
       status === "closed" || status === "converted" ? new Date()
       : status === "reviewing" || status === "new" ? null
       : undefined; // on_hold → คงค่าเดิม
+    // ตอบรับครั้งแรก = สถานะเปลี่ยนออกจาก "new" — ใช้เทียบ SLA ตอบรับ (ตั้งครั้งเดียว ไม่ทับค่าเดิม)
+    const respondedAt = status !== "new" && before?.respondedAt == null ? new Date() : undefined;
     await prisma.repairRequest.update({
       where: { id },
-      data: { status, ...(closedAt !== undefined ? { closedAt } : {}) },
+      data: { status, ...(closedAt !== undefined ? { closedAt } : {}), ...(respondedAt !== undefined ? { respondedAt } : {}) },
     });
     await auditRequest(id, "update", `เปลี่ยนสถานะ ${STATUS_TH[before?.status as RequestStatusValue] ?? before?.status ?? "-"} → ${STATUS_TH[status]}`, op.email);
     revalidatePath("/repairs/requests");
@@ -87,12 +90,43 @@ export async function convertRequestToTicket(input: {
       vendorName: input.vendorName ?? null, cost: input.cost ?? null,
     });
     if (!r.ok || r.id == null) return { success: false, error: r.error ?? "เปิดใบซ่อมไม่สำเร็จ" };
-    await prisma.repairRequest.update({ where: { id: input.requestId }, data: { convertedTicketId: r.id, status: "converted", closedAt: new Date() } });
+    await prisma.repairRequest.update({
+      where: { id: input.requestId },
+      data: { convertedTicketId: r.id, status: "converted", closedAt: new Date(), respondedAt: req.respondedAt ?? new Date() },
+    });
     await auditRequest(input.requestId, "update", `แปลงเป็นใบซ่อม ${r.ticketNo}`, op.email);
     revalidatePath("/repairs/requests");
     revalidatePath("/repairs");
     return { success: true, ticketNo: r.ticketNo };
   } catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
+/**
+ * แปลงคำร้อง → ใบซ่อม พร้อมเบิกอะไหล่ที่เลือกไว้ในคราวเดียว (เรียกตอนกดเบิกอะไหล่จากคำร้องที่ยังไม่แปลง)
+ * ถ้าเปิดใบซ่อมสำเร็จแต่เบิกอะไหล่บางรายการพลาด (เช่นของหมด) — ไม่ rollback การเปิดใบซ่อม
+ * เพราะใบซ่อมเปิดถูกต้องแล้ว ผู้ใช้ไปเบิกต่อจากหน้าใบซ่อมได้
+ */
+export async function convertRequestAndIssueParts(input: {
+  requestId: number;
+  assetId: number;
+  type?: "repair" | "claim";
+  expectedReturn?: string | null;
+  vendorName?: string | null;
+  cost?: number | null;
+  parts: { stockItemId: number; quantity: number; note?: string | null }[];
+}): Promise<ActionResult & { ticketNo?: string }> {
+  const converted = await convertRequestToTicket({
+    requestId: input.requestId, assetId: input.assetId, type: input.type,
+    expectedReturn: input.expectedReturn, vendorName: input.vendorName, cost: input.cost,
+  });
+  if (!converted.success || !converted.ticketNo) return converted;
+  const ticket = await prisma.repairTicket.findUnique({ where: { ticketNo: converted.ticketNo }, select: { id: true } });
+  if (!ticket) return converted;
+  for (const p of input.parts) {
+    const r = await issueStock({ stockItemId: p.stockItemId, quantity: p.quantity, note: p.note ?? null, repairTicketId: ticket.id });
+    if (!r.ok) return { success: true, ticketNo: converted.ticketNo, error: `เปิดใบซ่อมแล้ว แต่เบิกอะไหล่บางรายการไม่สำเร็จ: ${r.error}` };
+  }
+  return { success: true, ticketNo: converted.ticketNo };
 }
 
 export async function assignRequest(id: number, email: string | null): Promise<ActionResult> {
@@ -167,7 +201,7 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
 
     const rows = await prisma.repairRequest.findMany({
       where: { id: { in: ids }, deletedAt: null },
-      select: { id: true, status: true, requestNo: true },
+      select: { id: true, status: true, requestNo: true, respondedAt: true },
     });
     const targets = new Set(pickBulkTargets(rows, "status"));
 
@@ -176,9 +210,10 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
 
     for (const r of rows) {
       if (!targets.has(r.id)) continue;
+      const respondedAt = status !== "new" && r.respondedAt == null ? new Date() : undefined;
       await prisma.repairRequest.update({
         where: { id: r.id },
-        data: { status, ...(closedAt !== undefined ? { closedAt } : {}) },
+        data: { status, ...(closedAt !== undefined ? { closedAt } : {}), ...(respondedAt !== undefined ? { respondedAt } : {}) },
       });
       // logAudit ต่อ 1 คำร้อง — updateMany จะข้ามตรงนี้ ทำให้ตอบผู้ตรวจไม่ได้ว่าใครปิดเรื่องไหน
       await logAudit({

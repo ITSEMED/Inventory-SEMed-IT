@@ -33,6 +33,9 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
   const [sla, setSla] = useState<Record<PriorityKey, string>>({
     high: String(config.slaHours.high), medium: String(config.slaHours.medium), low: String(config.slaHours.low),
   });
+  const [slaResponse, setSlaResponse] = useState<Record<PriorityKey, string>>({
+    high: String(config.slaResponseHours.high), medium: String(config.slaResponseHours.medium), low: String(config.slaResponseHours.low),
+  });
   const [slaDefault, setSlaDefault] = useState(String(config.slaDefault));
   const [maxFiles, setMaxFiles] = useState(String(config.maxFiles));
   const [retentionDays, setRetentionDays] = useState(String(config.retentionDays));
@@ -43,6 +46,7 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
 
   function reset() {
     setSla({ high: String(TICKET_DEFAULTS.slaHours.high), medium: String(TICKET_DEFAULTS.slaHours.medium), low: String(TICKET_DEFAULTS.slaHours.low) });
+    setSlaResponse({ high: String(TICKET_DEFAULTS.slaResponseHours.high), medium: String(TICKET_DEFAULTS.slaResponseHours.medium), low: String(TICKET_DEFAULTS.slaResponseHours.low) });
     setSlaDefault(String(TICKET_DEFAULTS.slaDefault));
     setMaxFiles(String(TICKET_DEFAULTS.maxFiles));
     setRetentionDays(String(TICKET_DEFAULTS.retentionDays));
@@ -56,6 +60,7 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
   function save() {
     const values: Record<string, string> = {
       ticket_sla_high: sla.high, ticket_sla_medium: sla.medium, ticket_sla_low: sla.low,
+      ticket_sla_response_high: slaResponse.high, ticket_sla_response_medium: slaResponse.medium, ticket_sla_response_low: slaResponse.low,
       ticket_sla_default: slaDefault,
       ticket_max_files: maxFiles,
       ticket_retention_days: retentionDays,
@@ -74,8 +79,20 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       {/* ---------- SLA ---------- */}
-      <Section icon={<Timer className="h-4 w-4" />} title="SLA — เวลาที่ต้องดำเนินการให้เสร็จ"
+      <Section icon={<Timer className="h-4 w-4" />} title="SLA — เวลาที่ต้องดำเนินการ"
         desc="นับจากเวลาที่ผู้แจ้งส่งคำร้อง ถ้าเกินกำหนดจะขึ้นธง “เกินกำหนด” บนบอร์ดคำร้อง">
+        <p className="mb-1.5 text-xs font-medium text-muted-foreground">กำหนดตอบรับ (First Response) — นับถึงตอนเปลี่ยนสถานะออกจาก “ใหม่” ครั้งแรก</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {PRIORITY_ORDER.map((k) => (
+            <Field key={k} label={`${prioLabels[k]} · ${PRIORITY_HINT[k]}`} hint={`= ${humanHours(parseInt(slaResponse[k], 10))}`}>
+              <div className="flex items-center gap-2">
+                <Input type="number" min={1} inputMode="numeric" value={slaResponse[k]} onChange={(e) => setSlaResponse((p) => ({ ...p, [k]: e.target.value }))} className="w-24" />
+                <span className="text-sm text-muted-foreground">ชม.</span>
+              </div>
+            </Field>
+          ))}
+        </div>
+        <p className="mb-1.5 mt-4 text-xs font-medium text-muted-foreground">กำหนดแก้ไขเสร็จ (Resolve)</p>
         <div className="grid gap-3 sm:grid-cols-3">
           {PRIORITY_ORDER.map((k) => (
             <Field key={k} label={`${prioLabels[k]} · ${PRIORITY_HINT[k]}`} hint={`= ${humanHours(parseInt(sla[k], 10))}`}>

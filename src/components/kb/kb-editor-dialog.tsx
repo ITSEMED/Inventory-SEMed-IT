@@ -25,7 +25,7 @@ export type KbArticleDetail = {
   summary: string | null;
   contentMd: string;
   published: boolean;
-  categoryId: number | null;
+  kbCategoryId: number | null;
   attachments: KbAttachmentItem[];
 };
 
@@ -58,7 +58,7 @@ export function KbEditorDialog({
   const [summary, setSummary] = useState(article?.summary ?? "");
   const [contentMd, setContentMd] = useState(article?.contentMd ?? PLACEHOLDER);
   const [published, setPublished] = useState(article?.published ?? true);
-  const [categoryId, setCategoryId] = useState(article?.categoryId != null ? String(article.categoryId) : "");
+  const [kbCategoryId, setKbCategoryId] = useState(article?.kbCategoryId != null ? String(article.kbCategoryId) : "");
   // ไฟล์ที่เลือกไว้ตอนสร้างเอกสารใหม่ — ยังไม่มี article.id ให้อัปโหลด รอจนกด "บันทึก" แล้วค่อยทยอยอัปโหลดต่อ
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
 
@@ -68,19 +68,19 @@ export function KbEditorDialog({
     setPendingFiles([]);
     if (isEdit && article) {
       setTitle(article.title); setSummary(article.summary ?? ""); setContentMd(article.contentMd); setPublished(article.published);
-      setCategoryId(article.categoryId != null ? String(article.categoryId) : "");
+      setKbCategoryId(article.kbCategoryId != null ? String(article.kbCategoryId) : "");
       return;
     }
-    setTitle(""); setSummary(""); setContentMd(PLACEHOLDER); setPublished(true); setCategoryId("");
+    setTitle(""); setSummary(""); setContentMd(PLACEHOLDER); setPublished(true); setKbCategoryId("");
   }
 
   // เทียบกับค่าตั้งต้นเพื่อรู้ว่ามีอะไรแก้ไว้ยังไม่ได้บันทึก — กันปิดไดอะล็อกทิ้งข้อมูลเงียบๆ
   const initial = useMemo(() => ({
     title: article?.title ?? "", summary: article?.summary ?? "", contentMd: article?.contentMd ?? PLACEHOLDER,
-    published: article?.published ?? true, categoryId: article?.categoryId != null ? String(article.categoryId) : "",
+    published: article?.published ?? true, kbCategoryId: article?.kbCategoryId != null ? String(article.kbCategoryId) : "",
   }), [article]);
   const dirty = title !== initial.title || summary !== initial.summary || contentMd !== initial.contentMd
-    || published !== initial.published || categoryId !== initial.categoryId || pendingFiles.length > 0;
+    || published !== initial.published || kbCategoryId !== initial.kbCategoryId || pendingFiles.length > 0;
 
   function closeDialog() {
     if (dirty && !confirm("มีข้อมูลที่ยังไม่ได้บันทึก ต้องการปิดโดยไม่บันทึกใช่ไหม?")) return;
@@ -92,16 +92,16 @@ export function KbEditorDialog({
     e.preventDefault();
     if (!title.trim()) { toast.error("กรุณากรอกชื่อเรื่อง"); return; }
     if (!contentMd.trim()) { toast.error("กรุณากรอกเนื้อหา"); return; }
-    const categoryIdValue = categoryId ? Number(categoryId) : null;
+    const kbCategoryIdValue = kbCategoryId ? Number(kbCategoryId) : null;
     start(async () => {
       if (isEdit) {
-        const r = await updateKbArticle(article!.id, { title, summary: summary || null, contentMd, published, categoryId: categoryIdValue });
+        const r = await updateKbArticle(article!.id, { title, summary: summary || null, contentMd, published, kbCategoryId: kbCategoryIdValue });
         if (!r.success) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
         toast.success("แก้ไขเอกสารแล้ว");
         setOpen(false); reset(); router.refresh();
         return;
       }
-      const r = await createKbArticle({ title, summary: summary || null, contentMd, published, categoryId: categoryIdValue });
+      const r = await createKbArticle({ title, summary: summary || null, contentMd, published, kbCategoryId: kbCategoryIdValue });
       if (!r.success || !r.id) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
       // ทยอยอัปโหลดไฟล์ที่เลือกไว้ก่อนบันทึก — เอกสารสร้างสำเร็จแล้ว ต่อให้บางไฟล์หลุดก็เปิดแก้ไขมาแนบใหม่ได้
       let failed = 0;
@@ -174,8 +174,8 @@ export function KbEditorDialog({
             <Field label="สรุปย่อ" hint="ไม่บังคับ — แสดงใต้ชื่อเรื่อง">
               <Input value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="เช่น เครื่องถ่ายเอกสารส่วนกลาง อาคาร 111" />
             </Field>
-            <Field label="หมวดอุปกรณ์" hint="ไม่บังคับ — ใช้จัดหมวดในสารบัญ และเปิดปุ่ม QR ต่อหมวดถ้ามีหลายเอกสาร">
-              <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            <Field label="หมวดคลังความรู้" hint="ไม่บังคับ — ใช้จัดหมวดในสารบัญ และเปิดปุ่ม QR ต่อหมวดถ้ามีหลายเอกสาร">
+              <Select value={kbCategoryId} onChange={(e) => setKbCategoryId(e.target.value)}>
                 <option value="">ไม่ระบุ / ทั่วไป</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.nameTh}</option>)}
               </Select>

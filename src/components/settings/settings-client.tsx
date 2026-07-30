@@ -15,6 +15,7 @@ import { backfillUserEmployees } from "@/lib/actions/users";
 import { roleLabel } from "@/lib/user-display";
 import { PeopleDirectory, type Person } from "./people-directory";
 import { VendorTab, type VendorRow } from "./vendor-tab";
+import { KbCategoryTab, type KbCategoryRow } from "./kb-category-tab";
 import { CustomFieldsTab } from "./custom-fields-tab";
 import type { UserRole } from "@prisma/client";
 
@@ -24,6 +25,7 @@ type AppUser = {
   employeeCode: string | null;
   ownedAssets: number | null; disbursed: number | null;
   assets: { id: number; tag: string; type: string; model: string; serial: string }[];
+  team: string | null; level: string | null;
 };
 export type EmpCard = {
   id: number; empId: string; name: string; nickname: string | null; code: string | null; email: string | null; phone: string | null;
@@ -54,7 +56,7 @@ function userToPerson(u: AppUser): Person {
     subtitle: u.jobTitle || roleLabel(u.role), role: u.jobTitle ?? "", dept: "", departmentId: null,
     email: u.email, phone: u.phone ?? "", permLabel: roleLabel(u.role), isAdmin: u.role === "admin", isActive: u.isActive,
     deviceCount: u.ownedAssets ?? 0, disbursed: u.disbursed, photoUrl: u.photoUrl, assets: u.assets,
-    userRole: u.role, firstName: u.firstName, lastName: u.lastName,
+    userRole: u.role, firstName: u.firstName, lastName: u.lastName, team: u.team, level: u.level,
   };
 }
 function empToPerson(e: EmpCard): Person {
@@ -177,18 +179,19 @@ function MergeTab({ items }: { items: NamedItem[] }) {
   );
 }
 
-export function SettingsClient({ role, users, employees, departments, vendors, categories }: {
+export function SettingsClient({ role, users, employees, departments, vendors, categories, kbCategories }: {
   role: UserRole | null;
   users: AppUser[];
   employees: EmpCard[];
   departments: NamedItem[];
   vendors: VendorRow[];
   categories: { code: string; nameTh: string }[];
+  kbCategories: KbCategoryRow[];
 }) {
   const router = useRouter();
   const params = useSearchParams();
   const isAdmin = role === "admin";
-  const VALID = ["users", "emp", "dept", "vendor", "customfields", "system"];
+  const VALID = ["users", "emp", "dept", "vendor", "kbcat", "customfields", "system"];
   const urlTab = params.get("tab");
   const tab = urlTab && VALID.includes(urlTab) ? urlTab : "users";
   // ผูก tab กับ URL (?tab=) → กดย้อนกลับจากหน้าย่อยระบบแล้วกลับมาแท็บเดิม
@@ -197,13 +200,14 @@ export function SettingsClient({ role, users, employees, departments, vendors, c
 
   return (
     <div className="space-y-4">
-      <Tabs active={tab} onChange={setTab} tabs={[{ k: "users", l: "ผู้ใช้งาน" }, { k: "emp", l: "พนักงาน" }, { k: "dept", l: "แผนก" }, { k: "vendor", l: "ผู้จำหน่าย" }, ...(isAdmin ? [{ k: "customfields", l: "ช่องเพิ่มเติม" }, { k: "system", l: "ระบบ" }] : [])]} />
+      <Tabs active={tab} onChange={setTab} tabs={[{ k: "users", l: "ผู้ใช้งาน" }, { k: "emp", l: "พนักงาน" }, { k: "dept", l: "แผนก" }, { k: "vendor", l: "ผู้จำหน่าย" }, ...(isAdmin ? [{ k: "kbcat", l: "หมวดคลังความรู้" }, { k: "customfields", l: "ช่องเพิ่มเติม" }, { k: "system", l: "ระบบ" }] : [])]} />
       {tab === "users" && (isAdmin
         ? <div className="space-y-3"><BackfillBar /><PeopleDirectory kind="user" people={users.map(userToPerson)} departments={deptOpts} /></div>
         : <p className="p-4 text-sm text-muted-foreground">เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการผู้ใช้ได้</p>)}
       {tab === "emp" && <PeopleDirectory kind="employee" people={employees.map(empToPerson)} departments={deptOpts} />}
       {tab === "dept" && <MergeTab items={departments} />}
       {tab === "vendor" && <VendorTab vendors={vendors} />}
+      {tab === "kbcat" && isAdmin && <KbCategoryTab categories={kbCategories} />}
       {tab === "customfields" && isAdmin && <CustomFieldsTab categories={categories} />}
       {tab === "system" && isAdmin && <SystemTab />}
     </div>

@@ -11,8 +11,11 @@ export type PriorityKey = "low" | "medium" | "high";
 export type StatusKey = "new" | "reviewing" | "on_hold" | "converted" | "closed";
 
 export type TicketConfig = {
+  /** SLA "แก้ไขเสร็จ" (เดิม) */
   slaHours: Record<PriorityKey, number>;
   slaDefault: number;
+  /** SLA "ตอบรับ" — เส้นตายที่สอง แยกจาก slaHours (แก้ไขเสร็จ) */
+  slaResponseHours: Record<PriorityKey, number>;
   maxFiles: number;
   retentionDays: number;
   discordEnabled: boolean;
@@ -39,6 +42,7 @@ const DEFAULT_STATUS_LABELS: Record<StatusKey, string> = {
 export const TICKET_DEFAULTS: TicketConfig = {
   slaHours: { high: 4, medium: 24, low: 72 },
   slaDefault: 24,
+  slaResponseHours: { high: 1, medium: 4, low: 8 },
   maxFiles: 3,
   retentionDays: 90,
   discordEnabled: true,
@@ -53,6 +57,7 @@ const STATUS_KEYS: StatusKey[] = ["new", "reviewing", "on_hold", "converted", "c
 /** รายชื่อ key ทั้งหมดใน AppSetting ที่หน้านี้ใช้ */
 export const TICKET_CONFIG_KEYS: string[] = [
   "ticket_sla_high", "ticket_sla_medium", "ticket_sla_low", "ticket_sla_default",
+  "ticket_sla_response_high", "ticket_sla_response_medium", "ticket_sla_response_low",
   "ticket_max_files", "ticket_retention_days", "ticket_discord_enabled",
   "repair_approval_threshold",
   ...PRIORITY_KEYS.map((k) => `ticket_prio_label_${k}`),
@@ -76,6 +81,11 @@ export function parseTicketConfig(map: Record<string, string | null>): TicketCon
       low: intOr(map.ticket_sla_low, TICKET_DEFAULTS.slaHours.low, 1, 24 * 30),
     },
     slaDefault: intOr(map.ticket_sla_default, TICKET_DEFAULTS.slaDefault, 1, 24 * 30),
+    slaResponseHours: {
+      high: intOr(map.ticket_sla_response_high, TICKET_DEFAULTS.slaResponseHours.high, 1, 24 * 30),
+      medium: intOr(map.ticket_sla_response_medium, TICKET_DEFAULTS.slaResponseHours.medium, 1, 24 * 30),
+      low: intOr(map.ticket_sla_response_low, TICKET_DEFAULTS.slaResponseHours.low, 1, 24 * 30),
+    },
     maxFiles: intOr(map.ticket_max_files, TICKET_DEFAULTS.maxFiles, 1, 10),
     retentionDays: intOr(map.ticket_retention_days, TICKET_DEFAULTS.retentionDays, 7, 3650),
     discordEnabled: map.ticket_discord_enabled == null ? TICKET_DEFAULTS.discordEnabled : map.ticket_discord_enabled === "1",

@@ -116,6 +116,8 @@ export async function returnStock(input: {
 export async function issueStock(input: {
   stockItemId: number; quantity: number; employeeId?: number | null; recipientName?: string | null; departmentId?: number | null;
   documentNo?: string | null; txnDate?: string | null; note?: string | null;
+  /** ผูกการเบิกนี้กับใบซ่อม — ไม่บังคับ (การเบิกทั่วไปไม่ต้องผูก) */
+  repairTicketId?: number | null;
 }): Promise<ActionResult> {
   return moveStock({ ...input, txnType: "issue", delta: -Math.abs(input.quantity) });
 }
@@ -390,6 +392,7 @@ async function moveStock(input: {
   employeeId?: number | null; recipientName?: string | null; departmentId?: number | null;
   documentNo?: string | null; txnDate?: string | null; note?: string | null; vendorId?: number | null;
   unitPrice?: number | null;
+  repairTicketId?: number | null;
 }): Promise<ActionResult> {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
@@ -421,11 +424,16 @@ async function moveStock(input: {
           note: input.note ?? null,
           vendorId: input.vendorId ?? null,
           unitPrice: input.unitPrice ?? null,
+          repairTicketId: input.repairTicketId ?? null,
         },
       });
     });
     await syncLowStockAlert(input.stockItemId);
     revalidateStock(input.stockItemId);
+    if (input.repairTicketId) {
+      const t = await prisma.repairTicket.findUnique({ where: { id: input.repairTicketId }, select: { ticketNo: true } });
+      if (t) revalidatePath(`/repairs/${t.ticketNo}`);
+    }
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

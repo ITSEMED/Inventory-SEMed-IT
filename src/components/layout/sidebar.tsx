@@ -62,6 +62,7 @@ const navGroups = [
     label: "Ticket Support",
     items: [
       { href: "/repairs/requests",        label: "คำร้องแจ้งปัญหา (ใหม่)", icon: Inbox },
+      { href: "/repairs/dispatch",        label: "กระดานมอบหมายงาน",      icon: Users },
       { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา",  icon: FileBarChart },
       { href: "/settings/ticket-form",    label: "ตั้งค่าฟอร์ม Ticket",     icon: Settings },
       { href: "/kb",                      label: "คลังความรู้ (KEDB)",     icon: BookOpen },
