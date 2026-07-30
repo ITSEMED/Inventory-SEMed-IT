@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Camera, RefreshCw, Repeat, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { createClient } from "@/lib/supabase/client";
+import { confirmEmployeeClip, createClipUploadTicket, removeEmployeeClip } from "@/lib/actions/media";
 import type { BoardEmployee } from "./types";
 
 const MAX_CLIP_MB = 20;
@@ -10,14 +13,15 @@ export function ProfileClip({
   employee,
   canEdit,
   replaySignal,
-  onUpload,
-  onRemove,
+  onUploaded,
+  onRemoved,
 }: {
   employee: BoardEmployee;
   canEdit: boolean;
   replaySignal: number;
-  onUpload: (file: File) => Promise<boolean>;
-  onRemove: () => Promise<boolean>;
+  /** เรียกหลังอัปโหลด+บันทึกสำเร็จ — ส่ง object URL สำหรับพรีวิวทันทีในแท็บนี้ (URL จริงจาก signed URL ต้องรอโหลดหน้าใหม่) */
+  onUploaded: (previewUrl: string) => void;
+  onRemoved: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -76,13 +80,34 @@ export function ProfileClip({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    if (file.type !== "video/mp4") {
+      toast.error("รองรับเฉพาะไฟล์ .mp4");
+      return;
+    }
     if (file.size > MAX_CLIP_MB * 1024 * 1024) {
-      alert(`ไฟล์ต้องไม่เกิน ${MAX_CLIP_MB}MB`);
+      toast.error(`ไฟล์ต้องไม่เกิน ${MAX_CLIP_MB}MB`);
       return;
     }
     setUploading(true);
     try {
-      await onUpload(file);
+      // ขอ "ตั๋วอัปโหลด" จากเซิร์ฟเวอร์ก่อน แล้วส่งไฟล์ตรงไปที่ Supabase Storage จาก browser เลย —
+      // ไม่ผ่าน server action เพราะ Vercel จำกัด body ของ serverless function ไว้แค่ ~4.5MB (ปรับไม่ได้)
+      const ticket = await createClipUploadTicket(employee.id);
+      if (!ticket.ok) { toast.error(ticket.error); return; }
+
+      const supabase = createClient();
+      const { error: uploadError } = await supabase.storage
+        .from(ticket.bucket)
+        .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: "video/mp4" });
+      if (uploadError) { toast.error(uploadError.message); return; }
+
+      const confirm = await confirmEmployeeClip(employee.id, ticket.path);
+      if (!confirm.ok) { toast.error(confirm.error ?? "บันทึกไม่สำเร็จ"); return; }
+
+      onUploaded(URL.createObjectURL(file));
+      toast.success("อัปโหลดคลิปสำเร็จ");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "อัปโหลดไม่สำเร็จ");
     } finally {
       setUploading(false);
     }
@@ -92,7 +117,12 @@ export function ProfileClip({
     if (!window.confirm("ลบคลิปโปรไฟล์นี้? (ไม่มีการอัปโหลดใหม่แทน)")) return;
     setRemoving(true);
     try {
-      await onRemove();
+      const res = await removeEmployeeClip(employee.id);
+      if (!res.ok) { toast.error(res.error ?? "ลบไม่สำเร็จ"); return; }
+      onRemoved();
+      toast.success("ลบคลิปแล้ว");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "ลบไม่สำเร็จ");
     } finally {
       setRemoving(false);
     }

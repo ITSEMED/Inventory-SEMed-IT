@@ -10,10 +10,9 @@ type ActionResult = { ok: boolean; error?: string };
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const DOC_TYPES = [...IMAGE_TYPES, "application/pdf"];
-const VIDEO_TYPES = ["video/mp4"];
 const MB = 1024 * 1024;
 
-type UploadKind = "image" | "doc" | "video";
+type UploadKind = "image" | "doc";
 
 /** ตรวจชนิดไฟล์จาก magic bytes จริง (กัน client ปลอม file.type) → คืนชนิดที่ตรวจได้ หรือ null */
 function sniffKind(buf: Buffer): "png" | "jpeg" | "gif" | "webp" | "pdf" | "mp4" | null {
@@ -31,7 +30,6 @@ function sniffKind(buf: Buffer): "png" | "jpeg" | "gif" | "webp" | "pdf" | "mp4"
 function assertContentAllowed(buf: Buffer, allow: UploadKind): void {
   const kind = sniffKind(buf);
   const ok = allow === "image" ? kind !== null && kind !== "pdf" && kind !== "mp4"
-    : allow === "video" ? kind === "mp4"
     : kind !== null;
   if (!ok) throw new Error("ชนิดไฟล์ไม่ถูกต้อง (เนื้อหาไฟล์ไม่ตรงกับที่อนุญาต)");
 }
@@ -173,17 +171,33 @@ export async function uploadEmployeePhoto(employeeId: number, formData: FormData
 }
 
 // ─── คลิปโปรไฟล์ .mp4 (IT Performance Board) ──────────────────────────────────
-export async function uploadEmployeeClip(employeeId: number, formData: FormData): Promise<ActionResult> {
+// อัปโหลดตรงจาก browser → Supabase Storage (ไม่ผ่าน server action เป็น multipart body) เพราะ Vercel
+// จำกัดขนาด request body ของ Serverless Function ไว้แค่ ~4.5MB แบบ hard limit (ปรับด้วย next.config
+// ไม่ได้) ซึ่งคลิปโปรไฟล์ยอมให้ถึง 20MB — เดิม proxy ผ่าน server action แล้วไฟล์เกิน 4.5MB จะโดน Vercel
+// ตัดก่อนถึง Next.js เลย ผลคือ client เห็น error "unexpected response" ที่เข้าใจยากมาก
+// ไฟล์นี้จึงออก "ตั๋วอัปโหลด" (signed upload URL) ให้ client เอาไปยิงตรงหา Supabase แทน
+export async function createClipUploadTicket(
+  employeeId: number
+): Promise<{ ok: true; bucket: string; path: string; token: string } | { ok: false; error: string }> {
   try {
     await requireCap("performance:write");
-    const file = formData.get("file") as File | null;
-    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
-    if (!VIDEO_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะไฟล์ .mp4" };
-    if (file.size > 20 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 20MB" };
+    const admin = createAdminClient();
+    const path = `employees/${employeeId}/clip-${Date.now()}.mp4`;
+    const { data, error } = await admin.storage.from(MEDIA_BUCKET).createSignedUploadUrl(path);
+    if (error || !data) return { ok: false, error: error?.message ?? "สร้างลิงก์อัปโหลดไม่สำเร็จ" };
+    return { ok: true, bucket: MEDIA_BUCKET, path: data.path, token: data.token };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** เรียกหลัง client อัปโหลดไฟล์ตรงไปที่ signed URL สำเร็จแล้ว — ผูก path เข้ากับพนักงาน + ลบคลิปเก่า */
+export async function confirmEmployeeClip(employeeId: number, path: string): Promise<ActionResult> {
+  try {
+    await requireCap("performance:write");
+    if (!path.startsWith(`employees/${employeeId}/clip-`)) return { ok: false, error: "path ไม่ถูกต้อง" };
 
     const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true } });
-    const path = `employees/${employeeId}/clip-${Date.now()}.${extFor(file)}`;
-    await uploadObject(path, file, "video");
     if (emp.clipPath && emp.clipPath !== path) await removeObjects([emp.clipPath]).catch(() => {});
     await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: path } });
 

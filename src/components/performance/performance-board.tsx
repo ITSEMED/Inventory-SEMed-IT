@@ -9,7 +9,6 @@ import { toast } from "sonner";
 import {
   addLeaveEntry, addSkill, deleteLeaveEntry, deleteSkill, listBoardData, renameSkill, setSkillLevel,
 } from "@/lib/actions/performance";
-import { removeEmployeeClip, uploadEmployeeClip } from "@/lib/actions/media";
 import { computeScore, gradeOf, isAwayToday, usedDays } from "@/lib/performance/scoring";
 import { LEAVE_LABELS, LEAVE_QUOTAS as DEFAULT_LEAVE_QUOTAS, LEAVE_TYPES, MAX_SKILL_LEVEL } from "@/lib/performance/constants";
 import { Select } from "@/components/ui/select";
@@ -194,33 +193,12 @@ export function PerformanceBoard({
               employee={me}
               canEdit={canEdit}
               replaySignal={replaySignal}
-              onUpload={async (file) => {
-                const fd = new FormData();
-                fd.append("file", file);
-                try {
-                  const res = await uploadEmployeeClip(me.id, fd);
-                  if (!res.ok) { toast.error(res.error ?? "อัปโหลดไม่สำเร็จ"); return false; }
-                  const previewUrl = URL.createObjectURL(file);
-                  setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: previewUrl } : e)));
-                  setReplaySignal((n) => n + 1);
-                  toast.success("อัปโหลดคลิปสำเร็จ");
-                  return true;
-                } catch (err) {
-                  toast.error(err instanceof Error ? err.message : "อัปโหลดไม่สำเร็จ");
-                  return false;
-                }
+              onUploaded={(previewUrl) => {
+                setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: previewUrl } : e)));
+                setReplaySignal((n) => n + 1);
               }}
-              onRemove={async () => {
-                try {
-                  const res = await removeEmployeeClip(me.id);
-                  if (!res.ok) { toast.error(res.error ?? "ลบไม่สำเร็จ"); return false; }
-                  setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: null } : e)));
-                  toast.success("ลบคลิปแล้ว");
-                  return true;
-                } catch (err) {
-                  toast.error(err instanceof Error ? err.message : "ลบไม่สำเร็จ");
-                  return false;
-                }
+              onRemoved={() => {
+                setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: null } : e)));
               }}
             />
           </div>
