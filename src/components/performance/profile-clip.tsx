@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, RefreshCw, Repeat } from "lucide-react";
+import { Camera, RefreshCw, Repeat, Trash2 } from "lucide-react";
 import type { BoardEmployee } from "./types";
 
 const MAX_CLIP_MB = 20;
@@ -11,11 +11,13 @@ export function ProfileClip({
   canEdit,
   replaySignal,
   onUpload,
+  onRemove,
 }: {
   employee: BoardEmployee;
   canEdit: boolean;
   replaySignal: number;
   onUpload: (file: File) => Promise<boolean>;
+  onRemove: () => Promise<boolean>;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -23,6 +25,7 @@ export function ProfileClip({
   const [loopClip, setLoopClip] = useState(true);
   const [sweeping, setSweeping] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const rewind = (v: HTMLVideoElement) => {
@@ -82,6 +85,16 @@ export function ProfileClip({
       await onUpload(file);
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleRemove = async () => {
+    if (!window.confirm("ลบคลิปโปรไฟล์นี้? (ไม่มีการอัปโหลดใหม่แทน)")) return;
+    setRemoving(true);
+    try {
+      await onRemove();
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -172,6 +185,15 @@ export function ProfileClip({
           >
             <Repeat size={14} aria-hidden /> วนไป–กลับ
           </button>
+          {employee.clipUrl && (
+            <button
+              onClick={handleRemove}
+              disabled={removing}
+              style={{ border: "1px solid var(--pb-line)", borderRadius: 999, padding: "6px 14px", fontSize: 12, color: "var(--pb-warn)", display: "inline-flex", alignItems: "center", gap: 6 }}
+            >
+              <Trash2 size={14} aria-hidden /> {removing ? "กำลังลบ…" : "ลบคลิป"}
+            </button>
+          )}
           <input ref={fileRef} type="file" accept="video/mp4" onChange={handleFile} className="sr-only" />
         </div>
       )}

@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import {
   addLeaveEntry, addSkill, deleteLeaveEntry, deleteSkill, listBoardData, renameSkill, setSkillLevel,
 } from "@/lib/actions/performance";
-import { uploadEmployeeClip } from "@/lib/actions/media";
+import { removeEmployeeClip, uploadEmployeeClip } from "@/lib/actions/media";
 import { computeScore, gradeOf, isAwayToday, usedDays } from "@/lib/performance/scoring";
 import { LEAVE_LABELS, LEAVE_QUOTAS, LEAVE_TYPES, MAX_SKILL_LEVEL } from "@/lib/performance/constants";
 import { Select } from "@/components/ui/select";
@@ -204,6 +204,18 @@ export function PerformanceBoard({
                   return true;
                 } catch (err) {
                   toast.error(err instanceof Error ? err.message : "อัปโหลดไม่สำเร็จ");
+                  return false;
+                }
+              }}
+              onRemove={async () => {
+                try {
+                  const res = await removeEmployeeClip(me.id);
+                  if (!res.ok) { toast.error(res.error ?? "ลบไม่สำเร็จ"); return false; }
+                  setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: null } : e)));
+                  toast.success("ลบคลิปแล้ว");
+                  return true;
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "ลบไม่สำเร็จ");
                   return false;
                 }
               }}

@@ -194,6 +194,19 @@ export async function uploadEmployeeClip(employeeId: number, formData: FormData)
   }
 }
 
+export async function removeEmployeeClip(employeeId: number): Promise<ActionResult> {
+  try {
+    await requireCap("performance:write");
+    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true } });
+    if (emp.clipPath) await removeObjects([emp.clipPath]).catch(() => {});
+    await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: null } });
+    revalidatePath("/performance");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 export async function removeUserPhoto(userId: number): Promise<ActionResult> {
   try {
     await requireCap("asset:write");

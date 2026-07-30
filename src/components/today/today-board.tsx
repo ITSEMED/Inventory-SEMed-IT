@@ -29,10 +29,12 @@ const MODULES: { key: Key; title: string; icon: typeof Wrench; urgency: Urgency;
   { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", icon: Boxes, urgency: "backlog", empty: "สต๊อกเพียงพอ" },
 ];
 
+// สีอิงภาษาคัดแยกอาการฉุกเฉินของ รพ. (แดง/เหลือง/เขียว) แทนฟ้าที่ไม่มีความหมายเชิงคัดแยกในบริบทนี้ —
+// เขียวยังสอดคล้องกับสี "ปกติ/ใช้งานอยู่" ที่ใช้ทั่วแอปอยู่แล้ว (เช่น PortPanel, IPAM)
 const URGENCY_META: Record<Urgency, { label: string; icon: typeof Flame; text: string; ring: string; bar: string; chipBg: string; glow: string }> = {
   overdue: { label: "เกินกำหนด", icon: Flame, text: "text-rose-400", ring: "border-rose-500/25", bar: "bg-rose-500", chipBg: "bg-rose-500/10 text-rose-400 border-rose-500/25", glow: "hsl(0 84% 60%)" },
   today: { label: "วันนี้", icon: Sun, text: "text-amber-400", ring: "border-amber-500/25", bar: "bg-amber-500", chipBg: "bg-amber-500/10 text-amber-300 border-amber-500/25", glow: "hsl(38 92% 55%)" },
-  backlog: { label: "งานค้าง", icon: Layers, text: "text-sky-400", ring: "border-sky-500/25", bar: "bg-sky-500", chipBg: "bg-sky-500/10 text-sky-400 border-sky-500/25", glow: "hsl(199 89% 55%)" },
+  backlog: { label: "งานค้าง", icon: Layers, text: "text-emerald-400", ring: "border-emerald-500/25", bar: "bg-emerald-500", chipBg: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25", glow: "hsl(152 60% 45%)" },
 };
 
 /** ระยะหน่วง reveal ต่อการ์ด/แถว ให้เข้าจอไล่กันเป็นจังหวะเดียว ไม่ใช่กระพริบพร้อมกันหมด */
@@ -68,7 +70,7 @@ function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]
               <span className="hidden shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/50 sm:inline">{String(i + 1).padStart(2, "0")}</span>
               <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
               <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">{it.sub}</span>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 -translate-x-1 text-muted-foreground/0 transition-all group-hover/row:translate-x-0 group-hover/row:text-muted-foreground" aria-hidden="true" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 -translate-x-1 text-muted-foreground/0 transition-[transform,color] group-hover/row:translate-x-0 group-hover/row:text-muted-foreground" aria-hidden="true" />
             </Link>
           ))}
         </div>
@@ -101,7 +103,7 @@ function HeroStrip({ total, groups }: { total: number; groups: Record<Urgency, (
             <a
               key={u}
               href={`#section-${u}`}
-              className={`neb-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-transform hover:-translate-y-0.5 ${meta.text}`}
+              className={`neb-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${meta.text}`}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
               {meta.label}
