@@ -194,23 +194,25 @@
   border: 1px solid hsl(var(--hue) 70% 60% / 0.35);
 }
 
+/* ป้ายชื่อ — เดิมทาสีเต็มแผ่นด้วย hue ล้วน (S65/L46) แข่งกับตัวหนังสือตลอดเวลา ไม่ใช่แค่ตอน hover
+   เปลี่ยนเป็นพื้นเข้มกลางๆ + ใช้ hue เป็น "เส้นเน้น" ด้านบนกับสีของตำแหน่งงานแทน ชื่อคนอ่านง่ายบนพื้นเข้มเสมอไม่ว่าจะสีอะไร */
 .cs-plate {
   position: relative;
   flex: none;
   height: calc(80px * var(--cs-fs));
-  background: hsl(var(--hue) 65% 46%);
+  background: linear-gradient(180deg, hsl(var(--hue) 34% 16%), hsl(var(--hue) 30% 10%));
   display: flex;
   flex-direction: column;
   justify-content: center;
   padding: 10px 18px 12px;
-  border-top: 1px solid rgba(0, 0, 0, 0.25);
+  border-top: 3px solid hsl(var(--hue) 80% 56%);
 }
 .cs-plate .cs-name {
   font-weight: 800;
   font-style: italic;
   font-size: calc(21px * var(--cs-fs));
   letter-spacing: -0.01em;
-  color: #0a0a0f;
+  color: var(--cs-ink);
   line-height: 1.05;
   transform: skewX(-4deg);
   white-space: nowrap;
@@ -223,7 +225,7 @@
   font-size: calc(10.5px * var(--cs-fs));
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(10, 10, 15, 0.62);
+  color: hsl(var(--hue) 65% 68%);
 }
 
 .cs-attract-ring {
