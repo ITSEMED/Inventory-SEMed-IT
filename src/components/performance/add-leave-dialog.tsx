@@ -34,50 +34,51 @@ export function AddLeaveDialog({
   return (
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>บันทึกการลา</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-type`}>ประเภท</Label>
-            <Select id={`${id}-type`} value={type} onChange={(e) => setType(e.target.value as LeaveType)}>
-              {LEAVE_TYPES.map((t) => <option key={t} value={t}>{LEAVE_LABELS[t]}</option>)}
-            </Select>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSaving(true);
+            const ok = await onSubmit({ type, date, days, planned, note: note.trim() });
+            setSaving(false);
+            if (ok) { onOpenChange(false); reset(); }
+          }}
+          className="grid gap-4"
+        >
+          <DialogHeader>
+            <DialogTitle>บันทึกการลา</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-type`}>ประเภท</Label>
+              <Select id={`${id}-type`} value={type} onChange={(e) => setType(e.target.value as LeaveType)}>
+                {LEAVE_TYPES.map((t) => <option key={t} value={t}>{LEAVE_LABELS[t]}</option>)}
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-date`}>วันที่</Label>
+              <Input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-days`}>จำนวนวัน</Label>
+              <Input id={`${id}-days`} type="number" min={1} value={days} onChange={(e) => setDays(Number(e.target.value))} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-planned`}>การแจ้งล่วงหน้า</Label>
+              <Select id={`${id}-planned`} value={planned ? "1" : "0"} onChange={(e) => setPlanned(e.target.value === "1")}>
+                <option value="1">แจ้งล่วงหน้า</option>
+                <option value="0">ไม่แจ้งล่วงหน้า (ลาฉุกเฉิน)</option>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-note`}>หมายเหตุ</Label>
+              <Textarea id={`${id}-note`} placeholder="ไม่บังคับ…" value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-date`}>วันที่</Label>
-            <Input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-days`}>จำนวนวัน</Label>
-            <Input id={`${id}-days`} type="number" min={1} value={days} onChange={(e) => setDays(Number(e.target.value))} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-planned`}>การแจ้งล่วงหน้า</Label>
-            <Select id={`${id}-planned`} value={planned ? "1" : "0"} onChange={(e) => setPlanned(e.target.value === "1")}>
-              <option value="1">แจ้งล่วงหน้า</option>
-              <option value="0">ไม่แจ้งล่วงหน้า (ลาฉุกเฉิน)</option>
-            </Select>
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-note`}>หมายเหตุ</Label>
-            <Textarea id={`${id}-note`} placeholder="ไม่บังคับ…" value={note} onChange={(e) => setNote(e.target.value)} />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
-          <Button
-            loading={saving}
-            onClick={async () => {
-              setSaving(true);
-              const ok = await onSubmit({ type, date, days, planned, note });
-              setSaving(false);
-              if (ok) { onOpenChange(false); reset(); }
-            }}
-          >
-            บันทึก
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
+            <Button type="submit" loading={saving}>บันทึก</Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

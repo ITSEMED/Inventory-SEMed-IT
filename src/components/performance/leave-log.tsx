@@ -44,7 +44,7 @@ export function LeaveLog({
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: canEdit ? "96px 1fr 74px 64px 26px" : "96px 1fr 74px 64px",
+          gridTemplateColumns: canEdit ? "96px minmax(0,1fr) 74px 64px 26px" : "96px minmax(0,1fr) 74px 64px",
           gap: 10, fontFamily: "var(--pb-fdisp)", fontSize: "10.5px", letterSpacing: ".18em",
           textTransform: "uppercase", color: "var(--pb-ghost)", paddingBottom: 10,
         }}
@@ -56,12 +56,12 @@ export function LeaveLog({
           <div
             key={r.id}
             style={{
-              display: "grid", gridTemplateColumns: canEdit ? "96px 1fr 74px 64px 26px" : "96px 1fr 74px 64px", gap: 10, alignItems: "center",
+              display: "grid", gridTemplateColumns: canEdit ? "96px minmax(0,1fr) 74px 64px 26px" : "96px minmax(0,1fr) 74px 64px", gap: 10, alignItems: "center",
               padding: "11px 0", borderTop: "1px solid var(--pb-line)", fontSize: "13.5px", color: "var(--pb-dim)",
             }}
           >
             <span style={{ fontFamily: "var(--font-plex-mono),monospace", color: "var(--pb-text)" }}>{formatDate(r.date)}</span>
-            <span>
+            <span style={{ minWidth: 0, overflowWrap: "break-word" }}>
               <span style={{ display: "inline-block", padding: "2px 10px", borderRadius: 999, fontSize: "11.5px", background: `color-mix(in oklch, ${TYPE_COLOR[r.type]} 18%, transparent)`, color: TYPE_COLOR[r.type] }}>
                 {LEAVE_LABELS[r.type]}
               </span>{" "}
@@ -70,7 +70,11 @@ export function LeaveLog({
             <span style={{ fontFamily: "var(--font-plex-mono),monospace" }}>{r.days}&nbsp;วัน</span>
             <span style={{ fontSize: "11.5px", color: r.planned ? "var(--pb-dim)" : "var(--pb-warn)" }}>{r.planned ? "แจ้งล่วงหน้า" : "ไม่แจ้ง"}</span>
             {canEdit && (
-              <button onClick={() => onDelete(r.id)} aria-label="ลบรายการลา" style={{ color: "var(--pb-ghost)", fontSize: 12 }}>
+              <button
+                onClick={() => onDelete(r.id)}
+                aria-label="ลบรายการลา"
+                style={{ color: "var(--pb-ghost)", fontSize: 12, minHeight: 24, minWidth: 24, padding: "4px 6px", justifySelf: "end", touchAction: "manipulation" }}
+              >
                 ลบ
               </button>
             )}

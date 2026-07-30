@@ -41,6 +41,11 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     optimizePackageImports: ["lucide-react", "recharts", "date-fns"],
+    // ค่า default ของ Server Actions คือ 1MB — คลิปโปรไฟล์ (.mp4) รองรับถึง 20MB (ดู MAX_CLIP_MB)
+    // จึงต้องขยายเพดานให้ครอบคลุม + เผื่อ overhead ของ multipart encoding
+    serverActions: {
+      bodySizeLimit: "25mb",
+    },
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

@@ -28,28 +28,29 @@ export function SkillDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{skill ? "แก้ไขชื่อทักษะ" : "เพิ่มทักษะใหม่"}</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-label`}>ชื่อทักษะ</Label>
-          <Input id={`${id}-label`} placeholder="Network" value={label} onChange={(e) => setLabel(e.target.value)} />
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
-          <Button
-            loading={saving}
-            disabled={!label.trim()}
-            onClick={async () => {
-              setSaving(true);
-              const ok = await onSubmit({ skillId: skill?.id ?? null, label });
-              setSaving(false);
-              if (ok) onOpenChange(false);
-            }}
-          >
-            บันทึก
-          </Button>
-        </DialogFooter>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!label.trim()) return;
+            setSaving(true);
+            const ok = await onSubmit({ skillId: skill?.id ?? null, label: label.trim() });
+            setSaving(false);
+            if (ok) onOpenChange(false);
+          }}
+          className="grid gap-4"
+        >
+          <DialogHeader>
+            <DialogTitle>{skill ? "แก้ไขชื่อทักษะ" : "เพิ่มทักษะใหม่"}</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-label`}>ชื่อทักษะ</Label>
+            <Input id={`${id}-label`} placeholder="Network" value={label} onChange={(e) => setLabel(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
+            <Button type="submit" loading={saving} disabled={!label.trim()}>บันทึก</Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

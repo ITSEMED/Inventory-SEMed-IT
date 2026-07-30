@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { LeaveType } from "@prisma/client";
 import { toast } from "sonner";
 import {
@@ -25,15 +26,32 @@ type Layout = "command" | "cinema" | "poster";
 type Mode = "desk" | "tv";
 
 const VARIANTS: { key: Variant; name: string }[] = [
-  { key: "neon", name: "Nebula" },
-  { key: "glass", name: "Aurora" },
-  { key: "terminal", name: "Terminal" },
+  { key: "neon", name: "Brass" },
+  { key: "glass", name: "Signal" },
+  { key: "terminal", name: "Alert" },
 ];
 const LAYOUTS: { key: Layout; name: string }[] = [
   { key: "command", name: "Command" },
   { key: "cinema", name: "Cinema" },
   { key: "poster", name: "Poster" },
 ];
+const MODES: { key: Mode; name: string }[] = [
+  { key: "desk", name: "Desktop" },
+  { key: "tv", name: "TV" },
+];
+
+/** APG radiogroup: ลูกศรซ้าย/ขวา(หรือขึ้น/ลง) เลื่อนโฟกัส+เลือกในกลุ่ม, Home/End ไปหัว/ท้าย */
+function radioGroupKeyDown(e: React.KeyboardEvent<HTMLDivElement>, index: number, count: number, select: (i: number) => void) {
+  let next = -1;
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (index + 1) % count;
+  else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (index - 1 + count) % count;
+  else if (e.key === "Home") next = 0;
+  else if (e.key === "End") next = count - 1;
+  else return;
+  e.preventDefault();
+  select(next);
+  e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
+}
 
 function usePersisted<T extends string>(key: string, fallback: T): [T, (v: T) => void] {
   const [value, setValue] = useState<T>(fallback);
@@ -58,14 +76,27 @@ export function PerformanceBoard({
   years: number[];
   canEdit: boolean;
 }) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [employees, setEmployees] = useState(initialEmployees);
   const [skills, setSkills] = useState(initialSkills);
-  const [year, setYear] = useState(initialYear);
   const [variant, setVariant] = usePersisted<Variant>("pb-variant", "neon");
   const [layout, setLayout] = usePersisted<Layout>("pb-layout", "command");
   const [mode, setMode] = usePersisted<Mode>("pb-mode", "desk");
-  const [selectedId, setSelectedId] = useState(initialEmployees[0]?.id ?? 0);
-  const [filter, setFilter] = useState<LeaveType | null>(null);
+  // ปี / พนักงานที่เลือก / ตัวกรองการลา — ต้อง deep-link ได้ (แชร์ลิงก์, back/forward คืนสถานะ) จึงอ่าน/เขียนผ่าน URL query
+  const [year, setYear] = useState(() => {
+    const fromUrl = Number(searchParams.get("year"));
+    return years.includes(fromUrl) ? fromUrl : initialYear;
+  });
+  const [selectedId, setSelectedId] = useState(() => {
+    const fromUrl = Number(searchParams.get("employee"));
+    return initialEmployees.some((e) => e.id === fromUrl) ? fromUrl : (initialEmployees[0]?.id ?? 0);
+  });
+  const [filter, setFilter] = useState<LeaveType | null>(() => {
+    const fromUrl = searchParams.get("filter");
+    return (LEAVE_TYPES as readonly string[]).includes(fromUrl ?? "") ? (fromUrl as LeaveType) : null;
+  });
   const [clock, setClock] = useState("");
   const [rotate, setRotate] = useState(false);
   const [replaySignal, setReplaySignal] = useState(0);
@@ -79,6 +110,14 @@ export function PerformanceBoard({
     setClock(fmt());
     const t = setInterval(() => setClock(fmt()), 1000);
     return () => clearInterval(t);
+  }, []);
+
+  // ลิงก์ที่แชร์มาอาจระบุปีต่างจากปีปัจจุบันที่เซิร์ฟเวอร์ดึงมาให้ตอนแรก — ถ้า URL ขอปีอื่น ต้อง fetch ข้อมูลปีนั้นซ้ำฝั่ง client
+  useEffect(() => {
+    if (year !== initialYear) {
+      listBoardData(year).then((data) => { setEmployees(data.employees); setSkills(data.skills); });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const me = useMemo(() => employees.find((e) => e.id === selectedId) ?? employees[0], [employees, selectedId]);
@@ -105,13 +144,26 @@ export function PerformanceBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, targetScore, replaySignal]);
 
-  const selectEmployee = (id: number) => { setSelectedId(id); setFilter(null); setReplaySignal((n) => n + 1); };
+  const updateUrl = (patch: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null) params.delete(k);
+      else params.set(k, v);
+    }
+    router.replace(`?${params.toString()}`, { scroll: false });
+  };
+
+  const selectEmployee = (id: number) => {
+    setSelectedId(id); setFilter(null); setReplaySignal((n) => n + 1);
+    updateUrl({ employee: String(id), filter: null });
+  };
 
   const changeYear = async (y: number) => {
     setYear(y);
     const data = await listBoardData(y);
     setEmployees(data.employees);
     setSkills(data.skills);
+    updateUrl({ year: String(y) });
   };
 
   const toggleRotate = () => {
@@ -150,7 +202,7 @@ export function PerformanceBoard({
       <div style={{ position: "relative", maxWidth: 1560, margin: "0 auto" }}>
 
         {/* ── Header ── */}
-        <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap", paddingBottom: 14, borderBottom: "1px solid var(--pb-line)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap", paddingBottom: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span style={{ width: 38, height: 38, border: "1.5px solid var(--pb-acc)", borderRadius: "50%", display: "grid", placeItems: "center", fontFamily: "var(--pb-fdisp)", fontSize: 12, fontWeight: 700, letterSpacing: ".06em", color: "var(--pb-acc)", boxShadow: "var(--pb-glow)" }}>IT</span>
             <div>
@@ -163,25 +215,44 @@ export function PerformanceBoard({
             <span className="pb-anim-blink" style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--pb-acc)" }} />
             <span>{clock}</span>
           </div>
-          <div role="radiogroup" aria-label="ธีมสี" style={{ display: "flex", gap: 6, padding: 4, border: "1px solid var(--pb-line)", borderRadius: 999 }}>
+          <div
+            role="radiogroup"
+            aria-label="ธีมสี"
+            onKeyDown={(e) => radioGroupKeyDown(e, VARIANTS.findIndex((v) => v.key === variant), VARIANTS.length, (i) => setVariant(VARIANTS[i].key))}
+            style={{ display: "flex", gap: 6, padding: 4, border: "1px solid var(--pb-line)", borderRadius: 999 }}
+          >
             {VARIANTS.map((v) => (
-              <button key={v.key} role="radio" aria-checked={variant === v.key} onClick={() => setVariant(v.key)} className={variant === v.key ? "pb-variant-on" : undefined}
+              <button key={v.key} role="radio" aria-checked={variant === v.key} tabIndex={variant === v.key ? 0 : -1} onClick={() => setVariant(v.key)} className={variant === v.key ? "pb-variant-on" : undefined}
                 style={{ padding: "6px 14px", borderRadius: 999, fontSize: 12, letterSpacing: ".1em", textTransform: "uppercase", fontFamily: "var(--pb-fdisp)", color: "var(--pb-dim)", whiteSpace: "nowrap" }}>
                 {v.name}
               </button>
             ))}
           </div>
-          <div role="radiogroup" aria-label="เลย์เอาต์" style={{ display: "flex", gap: 6, padding: 4, border: "1px solid var(--pb-line)", borderRadius: 999 }}>
+          <div
+            role="radiogroup"
+            aria-label="เลย์เอาต์"
+            onKeyDown={(e) => radioGroupKeyDown(e, LAYOUTS.findIndex((l) => l.key === layout), LAYOUTS.length, (i) => setLayout(LAYOUTS[i].key))}
+            style={{ display: "flex", gap: 6, padding: 4, border: "1px solid var(--pb-line)", borderRadius: 999 }}
+          >
             {LAYOUTS.map((l) => (
-              <button key={l.key} role="radio" aria-checked={layout === l.key} onClick={() => setLayout(l.key)} className={layout === l.key ? "pb-variant-on" : undefined}
+              <button key={l.key} role="radio" aria-checked={layout === l.key} tabIndex={layout === l.key ? 0 : -1} onClick={() => setLayout(l.key)} className={layout === l.key ? "pb-variant-on" : undefined}
                 style={{ padding: "6px 13px", borderRadius: 999, fontSize: 12, letterSpacing: ".08em", color: "var(--pb-dim)", whiteSpace: "nowrap" }}>
                 {l.name}
               </button>
             ))}
           </div>
-          <div role="radiogroup" aria-label="โหมดแสดงผล" style={{ display: "flex", gap: 6, padding: 4, border: "1px solid var(--pb-line)", borderRadius: 999 }}>
-            <button role="radio" aria-checked={mode === "desk"} onClick={() => setMode("desk")} className={mode === "desk" ? "pb-variant-on" : undefined} style={{ padding: "6px 14px", borderRadius: 999, fontSize: 12, letterSpacing: ".08em", color: "var(--pb-dim)" }}>Desktop</button>
-            <button role="radio" aria-checked={mode === "tv"} onClick={() => setMode("tv")} className={mode === "tv" ? "pb-variant-on" : undefined} style={{ padding: "6px 14px", borderRadius: 999, fontSize: 12, letterSpacing: ".08em", color: "var(--pb-dim)" }}>TV</button>
+          <div
+            role="radiogroup"
+            aria-label="โหมดแสดงผล"
+            onKeyDown={(e) => radioGroupKeyDown(e, MODES.findIndex((m) => m.key === mode), MODES.length, (i) => setMode(MODES[i].key))}
+            style={{ display: "flex", gap: 6, padding: 4, border: "1px solid var(--pb-line)", borderRadius: 999 }}
+          >
+            {MODES.map((m) => (
+              <button key={m.key} role="radio" aria-checked={mode === m.key} tabIndex={mode === m.key ? 0 : -1} onClick={() => setMode(m.key)} className={mode === m.key ? "pb-variant-on" : undefined}
+                style={{ padding: "6px 14px", borderRadius: 999, fontSize: 12, letterSpacing: ".08em", color: "var(--pb-dim)" }}>
+                {m.name}
+              </button>
+            ))}
           </div>
           <div style={{ width: 92 }}>
             <Select aria-label="ปี" value={String(year)} onChange={(e) => changeYear(Number(e.target.value))}>
@@ -189,6 +260,8 @@ export function PerformanceBoard({
             </Select>
           </div>
         </div>
+
+        <div className="pb-tear" style={{ margin: "0 22px" }} />
 
         {/* ── Today strip ── */}
         <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 0", fontFamily: "var(--font-plex-mono),monospace", fontSize: "11.5px", letterSpacing: ".08em", color: "var(--pb-dim)", borderBottom: "1px solid var(--pb-line)", overflow: "hidden" }}>
@@ -228,13 +301,18 @@ export function PerformanceBoard({
               onUpload={async (file) => {
                 const fd = new FormData();
                 fd.append("file", file);
-                const res = await uploadEmployeeClip(me.id, fd);
-                if (!res.ok) { toast.error(res.error ?? "อัปโหลดไม่สำเร็จ"); return false; }
-                const previewUrl = URL.createObjectURL(file);
-                setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: previewUrl } : e)));
-                setReplaySignal((n) => n + 1);
-                toast.success("อัปโหลดคลิปสำเร็จ");
-                return true;
+                try {
+                  const res = await uploadEmployeeClip(me.id, fd);
+                  if (!res.ok) { toast.error(res.error ?? "อัปโหลดไม่สำเร็จ"); return false; }
+                  const previewUrl = URL.createObjectURL(file);
+                  setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: previewUrl } : e)));
+                  setReplaySignal((n) => n + 1);
+                  toast.success("อัปโหลดคลิปสำเร็จ");
+                  return true;
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "อัปโหลดไม่สำเร็จ");
+                  return false;
+                }
               }}
             />
           </div>
@@ -255,8 +333,11 @@ export function PerformanceBoard({
                 <div style={{ fontSize: 10, letterSpacing: ".24em", textTransform: "uppercase", color: "var(--pb-ghost)", marginTop: 4 }}>score</div>
               </CircularGauge>
               <div style={{ flex: 1, minWidth: 140 }}>
-                <div style={{ fontFamily: "var(--pb-fdisp)", fontSize: "calc(26px * var(--pb-fs))", fontWeight: 700, color: "var(--pb-acc2)", lineHeight: 1 }}>{grade}</div>
-                <div style={{ fontSize: 12, color: "var(--pb-dim)", margin: "6px 0 10px" }}>
+                <div key={`${me.id}-${grade}`} className="pb-stamp pb-anim-stamp" style={{ fontFamily: "var(--pb-fdisp)" }}>
+                  <span style={{ fontSize: "calc(22px * var(--pb-fs))", fontWeight: 700, lineHeight: 1 }}>{grade}</span>
+                  <span style={{ fontSize: 8.5, letterSpacing: ".2em", textTransform: "uppercase", opacity: 0.85 }}>Verified</span>
+                </div>
+                <div style={{ fontSize: 12, color: "var(--pb-dim)", margin: "10px 0 10px" }}>
                   {scoreBreak.unplannedDays ? `ลาไม่ล่วงหน้า ${scoreBreak.unplannedDays} วันในปีนี้` : "ไม่มีการลาแบบไม่แจ้งล่วงหน้า"}
                 </div>
                 <div style={{ display: "grid", gap: 7 }}>
@@ -280,7 +361,11 @@ export function PerformanceBoard({
               return (
                 <button
                   key={type}
-                  onClick={() => setFilter((f) => (f === type ? null : type))}
+                  onClick={() => {
+                    const next = filter === type ? null : type;
+                    setFilter(next);
+                    updateUrl({ filter: next });
+                  }}
                   aria-pressed={on}
                   className="pb-anim-up"
                   style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: 4, opacity: on ? 1 : 0.75, transition: "transform .2s,opacity .2s" }}
@@ -337,7 +422,8 @@ export function PerformanceBoard({
         )}
 
         {/* ── Team roster ── */}
-        <div style={{ marginTop: 34, borderTop: "1px solid var(--pb-line)", paddingTop: 18 }}>
+        <div className="pb-tear" style={{ margin: "34px 22px 0" }} />
+        <div style={{ paddingTop: 18 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, fontFamily: "var(--pb-fdisp)", fontSize: "10.5px", letterSpacing: ".26em", textTransform: "uppercase", color: "var(--pb-ghost)", marginBottom: 14 }}>
             ทีมไอที · {employees.length} คน
             <span style={{ flex: 1, height: 1, background: "var(--pb-line)" }} />

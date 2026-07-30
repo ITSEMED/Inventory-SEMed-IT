@@ -78,8 +78,11 @@ export function ProfileClip({
       return;
     }
     setUploading(true);
-    await onUpload(file);
-    setUploading(false);
+    try {
+      await onUpload(file);
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (

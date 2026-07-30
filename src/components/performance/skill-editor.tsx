@@ -62,7 +62,7 @@ export function SkillEditor({
               <button
                 onClick={() => onDelete(s.id)}
                 aria-label={`ลบทักษะ ${s.label}`}
-                style={{ color: "var(--pb-ghost)", fontSize: 15, textAlign: "right" }}
+                style={{ color: "var(--pb-ghost)", fontSize: 15, width: 24, height: 24, display: "grid", placeItems: "center", justifySelf: "end", touchAction: "manipulation" }}
               >
                 ×
               </button>
