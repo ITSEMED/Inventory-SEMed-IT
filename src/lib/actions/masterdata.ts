@@ -298,10 +298,15 @@ export async function listVendors() {
   await requireStaff();
   return prisma.vendor.findMany({ include: { _count: { select: { assets: true } } }, orderBy: { name: "asc" } });
 }
-export async function renameVendor(input: { id: number; name: string; contact?: string | null; phone?: string | null; website?: string | null }): Promise<ActionResult> {
+export async function renameVendor(input: {
+  id: number; name: string;
+  contact?: string | null; phone?: string | null; website?: string | null;
+  rating?: number | null; email?: string | null; taxId?: string | null; address?: string | null; serviceType?: string | null;
+}): Promise<ActionResult> {
   try {
     await requireCap("masterdata:write");
     if (!input.name.trim()) return { ok: false, error: "ต้องระบุชื่อผู้จำหน่าย" };
+    if (input.rating != null && (input.rating < 1 || input.rating > 5)) return { ok: false, error: "คะแนนต้องอยู่ระหว่าง 1-5" };
     await prisma.vendor.update({
       where: { id: input.id },
       data: {
@@ -309,6 +314,11 @@ export async function renameVendor(input: { id: number; name: string; contact?: 
         ...(input.contact !== undefined ? { contact: input.contact?.trim() || null } : {}),
         ...(input.phone !== undefined ? { phone: input.phone?.trim() || null } : {}),
         ...(input.website !== undefined ? { website: input.website?.trim() || null } : {}),
+        ...(input.rating !== undefined ? { rating: input.rating } : {}),
+        ...(input.email !== undefined ? { email: input.email?.trim() || null } : {}),
+        ...(input.taxId !== undefined ? { taxId: input.taxId?.trim() || null } : {}),
+        ...(input.address !== undefined ? { address: input.address?.trim() || null } : {}),
+        ...(input.serviceType !== undefined ? { serviceType: input.serviceType?.trim() || null } : {}),
       },
     });
     revalidateVendors();
@@ -321,6 +331,7 @@ function revalidateVendors() {
   revalidatePath("/settings");
   revalidatePath("/assets", "layout"); // หน้ารายละเอียดอุปกรณ์ (BOM/UPS) ใช้รายชื่อนี้
   revalidatePath("/repairs");
+  revalidatePath("/contracts", "layout"); // หน้ารายชื่อ/รายละเอียดผู้ให้บริการ
 }
 
 export async function createVendor(input: { name: string; contact?: string | null; phone?: string | null; website?: string | null }): Promise<ActionResult & { id?: number }> {

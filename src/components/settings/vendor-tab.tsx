@@ -6,8 +6,10 @@ import { Plus, Pencil, Trash2, Merge, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { StarRating } from "@/components/ui/star-rating";
 import { createVendor, renameVendor, deleteVendor, mergeVendors } from "@/lib/actions/masterdata";
 
 export type VendorRow = {
@@ -16,11 +18,16 @@ export type VendorRow = {
   contact: string | null;
   phone: string | null;
   website: string | null;
+  rating: number | null;
+  email: string | null;
+  taxId: string | null;
+  address: string | null;
+  serviceType: string | null;
   /** จำนวนของที่ผูกอยู่รวมทุกตาราง — 0 = ลบได้ */
   usage: number;
 };
 
-const EMPTY = { name: "", contact: "", phone: "", website: "" };
+const EMPTY = { name: "", contact: "", phone: "", website: "", email: "", taxId: "", address: "", serviceType: "", rating: null as number | null };
 
 export function VendorTab({ vendors }: { vendors: VendorRow[] }) {
   const [pending, start] = useTransition();
@@ -46,7 +53,10 @@ export function VendorTab({ vendors }: { vendors: VendorRow[] }) {
 
   const openAdd = () => { setForm(EMPTY); setAdding(true); };
   const openEdit = (v: VendorRow) => {
-    setForm({ name: v.name, contact: v.contact ?? "", phone: v.phone ?? "", website: v.website ?? "" });
+    setForm({
+      name: v.name, contact: v.contact ?? "", phone: v.phone ?? "", website: v.website ?? "",
+      email: v.email ?? "", taxId: v.taxId ?? "", address: v.address ?? "", serviceType: v.serviceType ?? "", rating: v.rating,
+    });
     setEdit(v);
   };
   const closeForm = () => { setAdding(false); setEdit(null); };
@@ -122,6 +132,30 @@ export function VendorTab({ vendors }: { vendors: VendorRow[] }) {
               <label className="mb-1 block text-xs text-muted-foreground">เว็บไซต์</label>
               <Input value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="https://…" />
             </div>
+            {edit && (
+              <>
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">ประเภทบริการ</label>
+                  <Input value={form.serviceType} onChange={(e) => setForm({ ...form, serviceType: e.target.value })} placeholder="เช่น เช่าและซ่อมเครื่องพิมพ์" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">อีเมล</label>
+                  <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">เลขผู้เสียภาษี</label>
+                  <Input value={form.taxId} onChange={(e) => setForm({ ...form, taxId: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">ที่อยู่</label>
+                  <Textarea value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} rows={2} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">คะแนน</label>
+                  <StarRating value={form.rating} onChange={(v) => setForm({ ...form, rating: v })} />
+                </div>
+              </>
+            )}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={closeForm} disabled={pending}>ยกเลิก</Button>

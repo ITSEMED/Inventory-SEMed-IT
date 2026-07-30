@@ -15,8 +15,12 @@ import {
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
   Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server, DoorOpen,
-  MonitorCog, Radar,
+  MonitorCog, Radar, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
+
+const RAIL_KEY = "sidebar-rail-collapsed";
+const RAIL_W = "4.5rem";
+const FULL_W = "16rem";
 
 const navGroups = [
   {
@@ -167,6 +171,17 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [pathname]); // close drawer on navigate
 
+  // โหมดหุบเป็นแถบไอคอน (rail) — เฉพาะจอ md ขึ้นไป, จำค่าไว้ผ่าน localStorage
+  const [rail, setRail] = useState(false);
+  useEffect(() => {
+    const saved = window.localStorage.getItem(RAIL_KEY);
+    if (saved === "1") setRail(true);
+  }, []);
+  useEffect(() => {
+    window.localStorage.setItem(RAIL_KEY, rail ? "1" : "0");
+    document.documentElement.style.setProperty("--sidebar-w", rail ? RAIL_W : FULL_W);
+  }, [rail]);
+
   const activeHref = findActiveHref(pathname);
 
   // เริ่มต้น: พับทุกกลุ่ม เหลือเปิดเฉพาะกลุ่มที่มีหน้าปัจจุบัน (ผู้ใช้กดกางเองได้)
@@ -189,17 +204,29 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
       {open && <div className="fixed inset-0 z-40 bg-background/70 md:hidden" onClick={() => setOpen(false)} />}
 
     <aside className={cn(
-      "no-print fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card transition-transform md:translate-x-0 md:bg-card/70 md:backdrop-blur-xl",
+      "no-print fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card transition-transform duration-200 md:translate-x-0 md:bg-card/70 md:backdrop-blur-xl",
+      rail && "md:w-[4.5rem]",
       open ? "translate-x-0" : "-translate-x-full"
-    )}>
+    )} style={{ transitionProperty: "transform, width" }}>
       {/* Top accent beam */}
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
       {/* Right edge subtle glow */}
       <div className="pointer-events-none absolute right-0 top-1/4 h-1/2 w-px bg-gradient-to-b from-transparent via-primary/20 to-transparent" />
 
+      {/* Rail toggle — desktop only, floats on the right edge */}
+      <button
+        onClick={() => setRail((v) => !v)}
+        aria-pressed={rail}
+        aria-label={rail ? "ขยายเมนู" : "หุบเมนูเป็นแถบไอคอน"}
+        title={rail ? "ขยายเมนู" : "หุบเมนู"}
+        className="absolute -right-3 top-8 z-10 hidden h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-[0_2px_10px_-2px_rgba(0,0,0,0.5)] transition-colors hover:border-primary/40 hover:text-primary md:flex"
+      >
+        {rail ? <PanelLeftOpen className="h-3.5 w-3.5" /> : <PanelLeftClose className="h-3.5 w-3.5" />}
+      </button>
+
       {/* Logo */}
-      <div className="flex h-16 items-center gap-3 border-b border-border px-5">
-        <div className="relative">
+      <div className={cn("flex h-16 items-center gap-3 border-b border-border px-5", rail && "md:justify-center md:px-0")}>
+        <div className="relative shrink-0">
           {/* layered glow */}
           <div className="pointer-events-none absolute -inset-1.5 rounded-2xl bg-gradient-to-br from-primary/40 via-violet-500/25 to-transparent opacity-70 blur-md" aria-hidden />
           <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/35 bg-gradient-to-br from-primary/30 via-primary/12 to-violet-500/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-8px_hsl(var(--primary)/0.7)]">
@@ -211,7 +238,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-400" />
           </span>
         </div>
-        <div className="min-w-0">
+        <div className={cn("min-w-0", rail && "md:hidden")}>
           <p className="text-gradient font-manrope text-base font-bold leading-tight tracking-tight">SEMed IT</p>
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Inventory System</p>
         </div>
@@ -227,20 +254,25 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
               <button
                 onClick={() => toggleGroup(group.label)}
                 aria-expanded={!isCollapsed}
-                className="mb-1.5 flex w-full items-center justify-between rounded px-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className={cn(
+                  "mb-1.5 flex w-full items-center justify-between rounded px-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  rail && "md:hidden"
+                )}
               >
                 <span>{group.label}</span>
                 <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform duration-200", isCollapsed && "-rotate-90")} />
               </button>
-              {!isCollapsed && group.items.map((item) => {
+              {(rail || !isCollapsed) && group.items.map((item) => {
                 const active = item.href === activeHref;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     aria-current={active ? "page" : undefined}
+                    title={rail ? item.label : undefined}
                     className={cn(
                       "group relative mb-0.5 flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                      rail && "md:justify-center md:px-0",
                       active
                         ? "bg-gradient-to-r from-primary/25 via-violet-500/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
                         : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
@@ -248,7 +280,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                   >
                     {active && (
                       <>
-                        <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet-500 glow-primary-sm" />
+                        <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet-500 glow-primary-sm", rail && "md:hidden")} />
                         <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/20" />
                       </>
                     )}
@@ -258,10 +290,11 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                     )}>
                       <item.icon className="h-3.5 w-3.5" />
                     </span>
-                    <span className="flex-1 truncate font-medium tracking-tight">{item.label}</span>
+                    <span className={cn("flex-1 truncate font-medium tracking-tight", rail && "md:hidden")}>{item.label}</span>
                     {"count" in item && (
                       <span className={cn(
                         "rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums tracking-tight transition-colors",
+                        rail && "md:hidden",
                         active
                           ? "bg-primary/15 text-primary"
                           : "bg-muted text-muted-foreground group-hover:bg-foreground/[0.06]"
@@ -272,7 +305,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                   </Link>
                 );
               })}
-              {isCollapsed && groupHasActive && (
+              {!rail && isCollapsed && groupHasActive && (
                 <p className="px-2 text-2xs text-primary/70">• มีหน้าที่กำลังดูอยู่ในกลุ่มนี้</p>
               )}
             </div>
@@ -285,22 +318,43 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
         {(role === "admin" || role == null) && (
           <Link
             href="/settings"
-            className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+            title={rail ? "ตั้งค่า" : undefined}
+            className={cn("flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground", rail && "md:justify-center md:px-0")}
           >
-            <Settings className="h-3.5 w-3.5" />
-            ตั้งค่า
+            <Settings className="h-3.5 w-3.5 shrink-0" />
+            <span className={cn(rail && "md:hidden")}>ตั้งค่า</span>
           </Link>
         )}
         {(role === "admin" || role === "staff") && (
           <Link
             href="/assets/import"
-            className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
+            title={rail ? "นำเข้า Excel" : undefined}
+            className={cn("flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground", rail && "md:justify-center md:px-0")}
           >
-            <UploadCloud className="h-3.5 w-3.5" />
-            นำเข้า Excel
+            <UploadCloud className="h-3.5 w-3.5 shrink-0" />
+            <span className={cn(rail && "md:hidden")}>นำเข้า Excel</span>
           </Link>
         )}
-        <ProfileMenu email={email} name={name} role={role} jobTitle={jobTitle} photoUrl={photoUrl} />
+        {rail ? (
+          <button
+            type="button"
+            onClick={() => setRail(false)}
+            title={name?.trim() || email || "โปรไฟล์"}
+            className="hidden w-full items-center justify-center rounded-xl px-2 py-2 transition-all duration-200 hover:bg-foreground/[0.04] md:flex"
+          >
+            {photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoUrl} alt="" className="h-8 w-8 shrink-0 rounded-xl border border-primary/25 object-cover" />
+            ) : (
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-xs font-bold text-primary">
+                {(name?.trim() || email || "?").charAt(0).toUpperCase()}
+              </div>
+            )}
+          </button>
+        ) : null}
+        <div className={cn(rail && "md:hidden")}>
+          <ProfileMenu email={email} name={name} role={role} jobTitle={jobTitle} photoUrl={photoUrl} />
+        </div>
       </div>
 
       {/* Mobile close */}

@@ -269,6 +269,11 @@ model Vendor {
   phone                    String?                   @db.VarChar(50)
   website                  String?                   @db.VarChar(200)
   remark                   String?
+  rating                   Int?                      @db.SmallInt
+  email                    String?                   @db.VarChar(150)
+  taxId                    String?                   @map("tax_id") @db.VarChar(20)
+  address                  String?
+  serviceType              String?                   @map("service_type") @db.VarChar(150)
   createdAt                DateTime                  @default(now()) @map("created_at")
   assets                   Asset[]
   repairTickets            RepairTicket[]

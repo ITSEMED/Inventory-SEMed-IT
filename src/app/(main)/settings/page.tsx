@@ -26,7 +26,11 @@ export default async function SettingsPage() {
     // นับของที่ผูกกับผู้จำหน่ายทุกทาง — ใช้ทั้งโชว์ในตารางและกันลบรายที่ยังมีของอยู่
     // (Vendor ไม่มี soft-delete ลบทั้งที่ยังผูกอยู่จะทำให้ FK พัง)
     prisma.vendor.findMany({
-      include: { _count: { select: { assets: true, repairTickets: true, assetComponents: true, upsBatteryReplacements: true, budgetExpenses: true } } },
+      select: {
+        id: true, name: true, contact: true, phone: true, website: true,
+        rating: true, email: true, taxId: true, address: true, serviceType: true,
+        _count: { select: { assets: true, repairTickets: true, assetComponents: true, upsBatteryReplacements: true, budgetExpenses: true } },
+      },
       orderBy: { name: "asc" },
     }),
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
@@ -106,6 +110,7 @@ export default async function SettingsPage() {
           departments={departments.map((d) => ({ id: d.id, name: d.name, code: d.code, assetCount: d._count.assets, employeeCount: d._count.employees, sub: `${d._count.assets} ชิ้น · ${d._count.employees} คน` }))}
           vendors={vendors.map((v) => ({
             id: v.id, name: v.name, contact: v.contact, phone: v.phone, website: v.website,
+            rating: v.rating, email: v.email, taxId: v.taxId, address: v.address, serviceType: v.serviceType,
             usage: v._count.assets + v._count.repairTickets + v._count.assetComponents + v._count.upsBatteryReplacements + v._count.budgetExpenses,
           }))}
           categories={categories}

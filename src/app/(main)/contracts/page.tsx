@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
-import { getSignedUrls } from "@/lib/media";
-import { ContractsView, type ContractRow } from "@/components/contracts/contracts-view";
+import { VendorListView, type VendorListRow, type ExpiringContract } from "@/components/contracts/vendor-list-view";
 
 export const dynamic = "force-dynamic";
 
@@ -12,57 +11,57 @@ function daysTo(d: Date): number {
 }
 
 export default async function ContractsPage() {
-  const [contracts, assets, vendors, sites] = await Promise.all([
-    prisma.contract.findMany({
-      where: { deletedAt: null },
-      include: {
-        vendor: { select: { name: true } },
-        site: { select: { name: true } },
-        assets: { select: { assetId: true } },
-        attachments: { orderBy: { createdAt: "desc" } },
+  const vendors = await prisma.vendor.findMany({
+    include: {
+      contracts: {
+        where: { deletedAt: null },
+        select: { id: true, contractNo: true, title: true, endDate: true, value: true },
       },
-      orderBy: { endDate: "asc" },
-    }),
-    prisma.asset.findMany({ select: { id: true, assetId: true, deviceName: true, brand: true }, orderBy: { assetId: "asc" } }),
-    prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-  ]);
-
-  const allPaths = contracts.flatMap((c) => c.attachments.map((a) => a.filePath));
-  const signed = allPaths.length ? await getSignedUrls(allPaths) : {};
-
-  const rows: ContractRow[] = contracts.map((c) => ({
-    id: c.id,
-    contractNo: c.contractNo,
-    title: c.title,
-    kind: c.kind,
-    vendorLabel: c.vendor?.name ?? c.vendorName ?? "",
-    siteName: c.site?.name ?? null,
-    endDate: c.endDate.toISOString(),
-    daysLeft: daysTo(c.endDate),
-    autoRenew: c.autoRenew,
-    assetCount: c.assets.length,
-    detail: {
-      id: c.id, contractNo: c.contractNo, title: c.title, kind: c.kind,
-      vendorId: c.vendorId, vendorName: c.vendorName, siteId: c.siteId,
-      slaTerms: c.slaTerms, contactName: c.contactName, contactPhone: c.contactPhone, contactEmail: c.contactEmail, contactNote: c.contactNote,
-      value: c.value != null ? Number(c.value) : null, billingCycle: c.billingCycle,
-      startDate: c.startDate.toISOString(), endDate: c.endDate.toISOString(), autoRenew: c.autoRenew, notes: c.notes,
-      assetIds: c.assets.map((a) => a.assetId),
-      attachments: c.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
+      assets: { select: { id: true } },
     },
-  }));
+    orderBy: { name: "asc" },
+  });
+
+  const expiring: ExpiringContract[] = [];
+  const rows: VendorListRow[] = vendors.map((v) => {
+    let expiringCount = 0;
+    let totalValue = 0;
+    for (const c of v.contracts) {
+      const value = c.value != null ? Number(c.value) : null;
+      if (value != null) totalValue += value;
+      const daysLeft = daysTo(c.endDate);
+      if (daysLeft >= 0 && daysLeft <= 60) {
+        expiringCount++;
+        expiring.push({ id: c.id, contractNo: c.contractNo, title: c.title, vendorId: v.id, vendorLabel: v.name, value, daysLeft });
+      }
+    }
+    return {
+      id: v.id,
+      name: v.name,
+      contact: v.contact,
+      phone: v.phone,
+      rating: v.rating,
+      serviceType: v.serviceType,
+      contractCount: v.contracts.length,
+      expiringCount,
+      assetCount: v.assets.length,
+      totalValue,
+    };
+  });
+  expiring.sort((a, b) => a.daysLeft - b.daysLeft);
+
+  const stats = {
+    activeVendorCount: rows.filter((r) => r.contractCount > 0).length,
+    activeContractCount: rows.reduce((sum, r) => sum + r.contractCount, 0),
+    expiringSoonCount: rows.reduce((sum, r) => sum + r.expiringCount, 0),
+    totalContractValue: rows.reduce((sum, r) => sum + r.totalValue, 0),
+  };
 
   return (
     <div className="flex flex-col">
-      <TopBar title="สัญญาบริการ / SLA" subtitle="สัญญา ISP, MA, เช่าเครื่อง — วันหมดสัญญาแจ้งเตือนอัตโนมัติที่ /alerts" />
+      <TopBar title="สัญญาบริการ / SLA" subtitle="ภาพรวมผู้ให้บริการภายนอกและสัญญาบริการ" />
       <div className="flex-1 p-6">
-        <ContractsView
-          rows={rows}
-          assets={assets.map((a) => ({ id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "" }))}
-          vendors={vendors}
-          sites={sites}
-        />
+        <VendorListView vendors={rows} stats={stats} expiring={expiring} />
       </div>
     </div>
   );

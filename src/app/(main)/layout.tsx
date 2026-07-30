@@ -9,7 +9,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   const { role, email, name, jobTitle, photoPath } = await getOperator();
   const [photoUrl, welcomeCard] = await Promise.all([getSignedUrl(photoPath), getOperatorCard()]);
   return (
-    <div className="app-root relative flex h-screen overflow-hidden bg-background">
+    <div className="app-root relative flex h-screen overflow-hidden bg-background" style={{ "--sidebar-w": "16rem" } as React.CSSProperties}>
       {/* ── Nebula ambient background (ทุกหน้า) — ตามต้นฉบับ Nebula Dashboard ── */}
       {/* deep-space color wash */}
       <div className="no-print fixed inset-0 z-0" style={{ pointerEvents: "none", background: "radial-gradient(1000px 720px at 88% 0%, rgba(60,120,255,0.18), transparent 54%), radial-gradient(720px 1000px at 96% 60%, rgba(255,120,45,0.14), transparent 50%)" }} />
@@ -29,7 +29,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       <div className="no-print neb-vignette pointer-events-none fixed inset-0 z-0" />
 
       <Sidebar role={role} email={email} name={name} jobTitle={jobTitle} photoUrl={photoUrl} />
-      <div className="print-content relative z-10 flex flex-1 flex-col overflow-hidden md:ml-64">
+      <div className="print-content relative z-10 flex flex-1 flex-col overflow-hidden transition-[margin-left] duration-200 md:ml-[var(--sidebar-w)]">
         <main className="flex-1 overflow-y-auto overflow-x-hidden">{children}</main>
       </div>
       <IdleLogout />

@@ -14,6 +14,7 @@ import { LEAVE_LABELS, LEAVE_QUOTAS as DEFAULT_LEAVE_QUOTAS, LEAVE_TYPES, MAX_SK
 import { Select } from "@/components/ui/select";
 import { usePersisted } from "./use-persisted";
 import { ModeToggle, type Mode } from "./mode-toggle";
+import { FullscreenButton } from "./fullscreen-button";
 import { SkillRadar } from "./skill-radar";
 import { CircularGauge } from "./circular-gauge";
 import { SkillEditor } from "./skill-editor";
@@ -149,6 +150,7 @@ export function PerformanceBoard({
             <span>{clock}</span>
           </div>
           <ModeToggle mode={mode} setMode={setMode} />
+          <FullscreenButton />
           <div style={{ width: 92 }}>
             <Select aria-label="ปี" value={String(year)} onChange={(e) => changeYear(Number(e.target.value))}>
               {years.map((y) => <option key={y} value={y}>{y}</option>)}
