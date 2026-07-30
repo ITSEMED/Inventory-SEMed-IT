@@ -11,7 +11,7 @@ import {
 } from "@/lib/actions/performance";
 import { removeEmployeeClip, uploadEmployeeClip } from "@/lib/actions/media";
 import { computeScore, gradeOf, isAwayToday, usedDays } from "@/lib/performance/scoring";
-import { LEAVE_LABELS, LEAVE_QUOTAS, LEAVE_TYPES, MAX_SKILL_LEVEL } from "@/lib/performance/constants";
+import { LEAVE_LABELS, LEAVE_QUOTAS as DEFAULT_LEAVE_QUOTAS, LEAVE_TYPES, MAX_SKILL_LEVEL } from "@/lib/performance/constants";
 import { Select } from "@/components/ui/select";
 import { usePersisted } from "./use-persisted";
 import { ModeToggle, type Mode } from "./mode-toggle";
@@ -30,12 +30,15 @@ export function PerformanceBoard({
   initialYear,
   years,
   canEdit,
+  leaveQuotas = DEFAULT_LEAVE_QUOTAS,
 }: {
   initialEmployees: BoardEmployee[];
   initialSkills: BoardSkill[];
   initialYear: number;
   years: number[];
   canEdit: boolean;
+  /** โควตาวันลาต่อปี ต่อประเภท — มาจาก Settings > ระบบ > โควตาวันลา (fallback เป็นค่า default ถ้าไม่ได้ส่งมา) */
+  leaveQuotas?: Record<LeaveType, number>;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -259,7 +262,7 @@ export function PerformanceBoard({
 
           <div className="pb-area-rings" style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: "22px 20px", paddingTop: 20, borderTop: "1px solid var(--pb-line)" }}>
             {LEAVE_TYPES.map((type) => {
-              const quota = LEAVE_QUOTAS[type];
+              const quota = leaveQuotas[type];
               const used = usedDays(me.leaveEntries, type, year);
               const count = me.leaveEntries.filter((e) => e.type === type && e.date.startsWith(String(year))).length;
               const on = filter === type;

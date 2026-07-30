@@ -11,6 +11,8 @@ const csp = [
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.supabase.co",
+  // คลิปโปรไฟล์ (.mp4) โหลดจาก Supabase Storage ตรง — ไม่มี media-src จะ fallback ไป default-src 'self' แล้ว <video> ถูกบล็อกทั้งหมด (การ์ดขึ้นดำ/ว่างเปล่า)
+  "media-src 'self' blob: https://*.supabase.co",
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
   "frame-ancestors 'none'",

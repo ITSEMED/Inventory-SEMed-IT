@@ -6,7 +6,8 @@
   --pb-bg-h: 220 30% 6%;
   --pb-card-h: 222 26% 10%;
   --pb-fg-h: 42 28% 94%;
-  --pb-muted-h: 220 14% 63%;
+  /* เพิ่มความสว่าง/ทึบของสีรอง — เดิมจางเกินไปจนอ่านตัวเลข/ป้ายกำกับยาก โดยเฉพาะ Plex Sans Thai ที่ตัวบางอยู่แล้วบนพื้นมืด */
+  --pb-muted-h: 220 16% 72%;
   --pb-destructive-h: 356 72% 56%;
 
   /* "Brass" — default accent pairing (warm brass + verdigris) */
@@ -22,7 +23,8 @@
   --pb-warn: hsl(var(--pb-destructive-h));
   --pb-text: hsl(var(--pb-fg-h));
   --pb-dim: hsl(var(--pb-muted-h));
-  --pb-ghost: hsl(var(--pb-muted-h) / 0.55);
+  /* เดิม 0.55 จางเกินไปสำหรับตัวเลข/ข้อความที่ต้องอ่านจริง (โควตาวันลา, จำนวนครั้ง) ไม่ใช่แค่ป้ายกำกับตกแต่ง */
+  --pb-ghost: hsl(var(--pb-muted-h) / 0.78);
   --pb-radius: 3px;
   --pb-blur: none;
   --pb-glow: 0 0 0 1px hsl(var(--pb-acc-h) / 0.14), 0 18px 40px hsl(220 60% 2% / 0.5);
@@ -35,7 +37,8 @@
   background: var(--pb-bg);
   color: var(--pb-text);
   font-family: var(--pb-fbody);
-  font-weight: 300;
+  /* เดิม 300 (เบาสุด) บางเกินไปสำหรับ Plex Sans Thai บนพื้นมืด — ตัวหนังสือ/วรรณยุกต์เล็กจางจนอ่านยาก */
+  font-weight: 400;
   min-height: 100%;
   /* บอร์ดนี้มืดเสมอไม่ว่าธีมเว็บจะเป็นอะไร — บังคับ native chrome (date picker, spinner) ให้เข้าธีมมืดด้วย */
   color-scheme: dark;

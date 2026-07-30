@@ -3,11 +3,12 @@ import type { LeaveType } from "@prisma/client";
 export const MAX_SKILL_LEVEL = 5;
 export const MIN_SKILLS = 3;
 
+/** โควตาวันลามาตรฐาน (วัน/ปี) — ค่าเริ่มต้น แก้ทับได้ที่ Settings > ระบบ > โควตาวันลา */
 export const LEAVE_QUOTAS: Record<LeaveType, number> = {
   annual: 6,
-  personal: 3,
+  personal: 5,
   sick: 30,
-  other: 5,
+  other: 10,
 };
 
 export const LEAVE_LABELS: Record<LeaveType, string> = {

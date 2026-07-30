@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import type { LeaveType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireCap, requireStaff } from "./_session";
+import { requireAdmin, requireCap, requireStaff } from "./_session";
 import { getSignedUrls } from "@/lib/media";
-import { MIN_SKILLS } from "@/lib/performance/constants";
+import { setAppSettings } from "./app-settings";
+import { MIN_SKILLS, LEAVE_QUOTAS } from "@/lib/performance/constants";
+import { LEAVE_QUOTA_KEY } from "@/lib/performance/leave-quota-config";
 import type { BoardEmployee, BoardLeaveEntry, BoardSkill } from "@/components/performance/types";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -165,6 +167,24 @@ export async function deleteLeaveEntry(id: number): Promise<ActionResult> {
     await prisma.leaveEntry.delete({ where: { id } });
     revalidatePath(PATH);
     return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** บันทึกโควตาวันลา (map: LeaveType → จำนวนวัน as string) ที่ Settings > ระบบ ค่าว่าง/≤0 = ตัดออก (ใช้ default) */
+export async function saveLeaveQuotaConfig(map: Record<string, string>): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    const clean: Record<string, number> = {};
+    for (const [type, raw] of Object.entries(map)) {
+      if (!(type in LEAVE_QUOTAS)) continue;
+      const n = Math.floor(Number(raw));
+      if (Number.isFinite(n) && n > 0 && n <= 365) clean[type] = n;
+    }
+    const res = await setAppSettings({ [LEAVE_QUOTA_KEY]: JSON.stringify(clean) });
+    if (res.ok) revalidatePath(PATH);
+    return res;
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

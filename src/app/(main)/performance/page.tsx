@@ -1,6 +1,8 @@
 import "./board.css";
 import { requireStaff, hasCap } from "@/lib/actions/_session";
 import { listBoardData } from "@/lib/actions/performance";
+import { getAppSettings } from "@/lib/actions/app-settings";
+import { LEAVE_QUOTA_KEY, parseLeaveQuotaConfig, resolveLeaveQuotas } from "@/lib/performance/leave-quota-config";
 import { PerformanceBoard } from "@/components/performance/performance-board";
 import { CharacterSelect } from "@/components/performance/character-select";
 import { TopBar } from "@/components/layout/topbar";
@@ -17,7 +19,10 @@ export default async function PerformancePage({
   const { employee } = await searchParams;
 
   const year = new Date().getFullYear();
-  const [data, canEdit] = await Promise.all([listBoardData(year), hasCap("performance:write")]);
+  const [data, canEdit, settings] = await Promise.all([
+    listBoardData(year), hasCap("performance:write"), getAppSettings([LEAVE_QUOTA_KEY]),
+  ]);
+  const leaveQuotas = resolveLeaveQuotas(parseLeaveQuotaConfig(settings[LEAVE_QUOTA_KEY]));
 
   // ไม่มี ?employee= → หน้าเลือกตัวละครก่อนเสมอ (ยังไม่เห็นคะแนนใครจนกว่าจะเลือก)
   const selectedId = employee ? Number(employee) : null;
@@ -38,6 +43,7 @@ export default async function PerformancePage({
           initialYear={year}
           years={[year - 1, year, year + 1]}
           canEdit={canEdit}
+          leaveQuotas={leaveQuotas}
         />
       )}
     </div>
