@@ -172,7 +172,7 @@ export function PortPanel({
         <div className="flex gap-1 text-2xs">
           {PORT_PRESETS.map((p) => (
             <button key={p.total} type="button" onClick={() => setSelectedPreset(p)}
-              className={`rounded-md border px-2 py-0.5 font-medium ${selectedPreset.total === p.total ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}>
+              className={`rounded-md border px-2 py-0.5 font-medium ${selectedPreset.total === p.total ? "border-orange-400/50 bg-orange-400/10 text-orange-600 dark:text-orange-400" : "border-border text-muted-foreground hover:text-foreground"}`}>
               {p.label}
             </button>
           ))}
@@ -194,7 +194,7 @@ export function PortPanel({
           <div className="flex w-max items-center gap-5">
             {/* แถบสถานะซ้าย — ตกแต่งเฉยๆ ไม่ผูกข้อมูลจริง เหมือนไฟ Status/Power บนตัวเครื่อง */}
             <div className="flex shrink-0 flex-col items-center gap-2 border-r border-zinc-700/60 pr-4 text-[6px] uppercase tracking-wide text-zinc-500">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_3px_1px_rgba(52,211,153,0.6)]" />
+              <span className="motion-safe:animate-pulse h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_4px_1.5px_rgba(52,211,153,0.7)]" />
               <span>Status</span>
             </div>
 

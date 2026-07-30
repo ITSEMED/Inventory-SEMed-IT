@@ -10,6 +10,7 @@ import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
 import { validateAndCleanCustomData } from "./custom-fields";
 import { validateBaseRequired } from "./field-defs";
+import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -208,10 +209,64 @@ export async function sendToRepair(input: {
 }): Promise<ActionResult> {
   return simpleStatusMove(input, "repair_out", "repair");
 }
+/**
+ * ปุ่ม "รับกลับ" ในหน้ารายการอุปกรณ์ — ต้องปิดใบซ่อมที่เปิดค้างอยู่ (RepairTicket.status → returned) ไปพร้อมกัน
+ * ไม่งั้นหน้า /repairs ยังจะขึ้นให้กด "รับคืน" ซ้ำ ทั้งที่เครื่องถูกตั้งเป็น spare ไปแล้ว (asset กับ ticket ไม่ sync กัน)
+ * ใบซ่อมเฉพาะชิ้นส่วน (assetComponentId != null) ไม่แตะ — ต้องรับคืนที่หน้ารายละเอียดเครื่องเท่านั้น
+ */
 export async function returnFromRepair(input: {
   assetId: number; note?: string | null; documentNo?: string | null; revalidatePaths?: string[];
 }): Promise<ActionResult> {
-  return simpleStatusMove(input, "repair_in", "spare");
+  try {
+    const { email } = await requireCap("asset:write");
+    const openTicket = await prisma.repairTicket.findFirst({
+      where: { assetId: input.assetId, status: { in: ["open", "in_progress"] }, assetComponentId: null },
+      orderBy: { id: "desc" },
+    });
+    if (openTicket) {
+      await requireCap("repair:write");
+      const threshold = await getRepairApprovalThreshold();
+      const cost = openTicket.cost != null ? Number(openTicket.cost) : null;
+      if (needsRepairApproval(cost, threshold) && !openTicket.approvedAt) {
+        return { ok: false, error: `ใบซ่อม ${openTicket.ticketNo} ค่าซ่อม ${cost!.toLocaleString("th-TH")}฿ เกินวงเงินอนุมัติ (${threshold.toLocaleString("th-TH")}฿) — ต้องให้ผู้มีสิทธิ์อนุมัติที่หน้า /repairs ก่อนจึงจะรับคืนได้` };
+      }
+    }
+    await prisma.$transaction(async (tx) => {
+      const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
+      const now = new Date();
+      await tx.assetMovement.create({
+        data: {
+          assetId: asset.id,
+          movementType: "repair_in",
+          fromEmployeeId: asset.assignedTo,
+          fromDepartmentId: asset.departmentId,
+          fromLocation: asset.location,
+          movementDate: now,
+          performedByEmail: email,
+          documentNo: input.documentNo ?? openTicket?.ticketNo ?? null,
+          notes: input.note ?? null,
+        },
+      });
+      await tx.asset.update({
+        where: { id: asset.id },
+        data: { status: "spare", assignedTo: null, assignedDate: null },
+      });
+      if (openTicket) {
+        await tx.repairTicket.update({
+          where: { id: openTicket.id },
+          data: { status: "returned", returnedDate: now },
+        });
+      }
+    });
+    if (openTicket) {
+      await logAudit({ entity: "repair", entityId: openTicket.id, action: "update", byEmail: email, summary: "รับคืนจากซ่อม (ปุ่มรับกลับหน้ารายการอุปกรณ์)" });
+      revalidatePath("/repairs");
+    }
+    revalidate(input.revalidatePaths ?? []);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
 }
 export async function retireAsset(input: {
   assetId: number; note?: string | null; documentNo?: string | null; revalidatePaths?: string[];

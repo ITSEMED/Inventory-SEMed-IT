@@ -1,9 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
-import { Card } from "@/components/ui/card";
-import { BookOpen } from "lucide-react";
 import { getSignedUrls } from "@/lib/media";
-import { KbEditorDialog } from "@/components/kb/kb-editor-dialog";
+import { KbList, type KbCategoryGroup } from "@/components/kb/kb-list";
 
 export const dynamic = "force-dynamic";
 
@@ -12,53 +10,39 @@ function siteUrl(): string {
 }
 
 export default async function KbListPage() {
-  const articles = await prisma.kbArticle.findMany({
-    where: { deletedAt: null },
-    include: { attachments: { orderBy: { createdAt: "desc" } } },
-    orderBy: { updatedAt: "desc" },
-  });
+  const [articles, categories] = await Promise.all([
+    prisma.kbArticle.findMany({
+      where: { deletedAt: null },
+      include: { attachments: { orderBy: { createdAt: "desc" } }, category: { select: { code: true, nameTh: true } } },
+      orderBy: { updatedAt: "desc" },
+    }),
+    prisma.assetCategory.findMany({ select: { id: true, code: true, nameTh: true }, orderBy: { code: "asc" } }),
+  ]);
 
   const allPaths = articles.flatMap((a) => a.attachments.map((x) => x.filePath));
   const signed = allPaths.length ? await getSignedUrls(allPaths) : {};
   const base = siteUrl();
 
+  const toCard = (a: (typeof articles)[number]) => ({
+    id: a.id, publicToken: a.publicToken, title: a.title, summary: a.summary, contentMd: a.contentMd,
+    published: a.published, categoryId: a.categoryId,
+    attachments: a.attachments.map((x) => ({ id: x.id, fileName: x.fileName, contentType: x.contentType, url: signed[x.filePath] ?? null })),
+  });
+
+  // สารบัญ — จัดกลุ่มตามหมวดอุปกรณ์ (เรียงตามรหัสหมวด) เอกสารที่ไม่ผูกหมวดไปกองท้ายสุด
+  const groups: KbCategoryGroup[] = [];
+  for (const cat of categories) {
+    const inCat = articles.filter((a) => a.category?.code === cat.code).map(toCard);
+    if (inCat.length > 0) groups.push({ code: cat.code, nameTh: cat.nameTh, articles: inCat });
+  }
+  const uncategorized = articles.filter((a) => a.categoryId == null).map(toCard);
+  if (uncategorized.length > 0) groups.push({ code: null, nameTh: "ทั่วไป / ไม่ระบุอุปกรณ์", articles: uncategorized });
+
   return (
     <div className="flex flex-col">
       <TopBar title="คลังความรู้ (KEDB)" subtitle="เอกสารวิธีแก้ปัญหาต่อรุ่นอุปกรณ์ — ปริ้น QR ไปแปะเครื่องได้ทันที ไม่ต้องล็อกอินสแกน" />
-      <div className="flex-1 space-y-4 p-6">
-        <div className="flex justify-end"><KbEditorDialog publicBaseUrl={base} /></div>
-        {articles.length === 0 ? (
-          <Card className="flex flex-col items-center justify-center gap-3 p-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-              <BookOpen className="h-6 w-6 text-primary" />
-            </div>
-            <p className="font-manrope text-sm font-semibold text-foreground">ยังไม่มีเอกสาร</p>
-            <p className="max-w-md text-xs text-muted-foreground">สร้างเอกสารตามรุ่นเครื่อง แล้วปริ้น QR ไปแปะที่เครื่องนั้นๆ ได้เลย</p>
-          </Card>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {articles.map((a) => (
-              <Card key={a.id} className="flex flex-col gap-2 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="min-w-0 flex-1 truncate font-manrope text-sm font-semibold text-foreground">{a.title}</h3>
-                  {!a.published && <span className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-2xs font-medium text-amber-500">ร่าง</span>}
-                </div>
-                {a.summary && <p className="line-clamp-2 text-xs text-muted-foreground">{a.summary}</p>}
-                <p className="text-2xs text-muted-foreground">{a.attachments.length} ไฟล์แนบ</p>
-                <div className="mt-auto pt-2">
-                  <KbEditorDialog
-                    publicBaseUrl={base}
-                    triggerVariant="outline"
-                    article={{
-                      id: a.id, publicToken: a.publicToken, title: a.title, summary: a.summary, contentMd: a.contentMd, published: a.published,
-                      attachments: a.attachments.map((x) => ({ id: x.id, fileName: x.fileName, contentType: x.contentType, url: signed[x.filePath] ?? null })),
-                    }}
-                  />
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
+      <div className="flex-1 p-6">
+        <KbList groups={groups} categories={categories.map((c) => ({ id: c.id, nameTh: c.nameTh }))} publicBaseUrl={base} />
       </div>
     </div>
   );

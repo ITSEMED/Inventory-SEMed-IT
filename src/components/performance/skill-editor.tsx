@@ -55,7 +55,7 @@ export function SkillEditor({
               onChange={(e) => onLevelChange(s.id, Number(e.target.value))}
               aria-label={`ระดับทักษะ ${s.label}`}
               aria-valuetext={`${val} จาก ${MAX_SKILL_LEVEL}`}
-              style={{ width: "100%", background: `linear-gradient(90deg, var(--pb-acc) ${pct}%, var(--pb-line) ${pct}%)` }}
+              style={{ width: "100%", "--pb-fill": `linear-gradient(90deg, var(--pb-acc) ${pct}%, var(--pb-line) ${pct}%)` } as React.CSSProperties}
             />
             <span style={{ fontFamily: "var(--font-plex-mono),monospace", fontSize: 14, textAlign: "right", color: "var(--pb-acc)" }}>{val}</span>
             {canEdit && (

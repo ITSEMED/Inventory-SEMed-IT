@@ -2,23 +2,44 @@ import "./board.css";
 import { requireStaff, hasCap } from "@/lib/actions/_session";
 import { listBoardData } from "@/lib/actions/performance";
 import { PerformanceBoard } from "@/components/performance/performance-board";
+import { CharacterSelect } from "@/components/performance/character-select";
+import { TopBar } from "@/components/layout/topbar";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "IT Performance Board" };
 
-export default async function PerformancePage() {
+export default async function PerformancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ employee?: string }>;
+}) {
   await requireStaff();
+  const { employee } = await searchParams;
 
   const year = new Date().getFullYear();
   const [data, canEdit] = await Promise.all([listBoardData(year), hasCap("performance:write")]);
 
+  // ไม่มี ?employee= → หน้าเลือกตัวละครก่อนเสมอ (ยังไม่เห็นคะแนนใครจนกว่าจะเลือก)
+  const selectedId = employee ? Number(employee) : null;
+  const showSelect = !selectedId || !data.employees.some((e) => e.id === selectedId);
+
   return (
-    <PerformanceBoard
-      initialEmployees={data.employees}
-      initialSkills={data.skills}
-      initialYear={year}
-      years={[year - 1, year, year + 1]}
-      canEdit={canEdit}
-    />
+    <div className="flex flex-col">
+      <TopBar
+        title="IT Performance Board"
+        subtitle={showSelect ? "เลือกดูข้อมูลพนักงาน" : "คะแนนการทำงาน · ทักษะ · วันลา"}
+      />
+      {showSelect ? (
+        <CharacterSelect employees={data.employees} />
+      ) : (
+        <PerformanceBoard
+          initialEmployees={data.employees}
+          initialSkills={data.skills}
+          initialYear={year}
+          years={[year - 1, year, year + 1]}
+          canEdit={canEdit}
+        />
+      )}
+    </div>
   );
 }

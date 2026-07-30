@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Card } from "@/components/ui/card";
-import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2 } from "lucide-react";
+import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, Flame, Sun, Layers } from "lucide-react";
 import type { AlertItem } from "@/lib/alerts";
 
 export type TodayData = {
@@ -30,21 +29,29 @@ const MODULES: { key: Key; title: string; icon: typeof Wrench; urgency: Urgency;
   { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", icon: Boxes, urgency: "backlog", empty: "สต๊อกเพียงพอ" },
 ];
 
-const URGENCY_META: Record<Urgency, { label: string; text: string; ring: string; bar: string; chipBg: string }> = {
-  overdue: { label: "เกินกำหนด", text: "text-rose-400", ring: "border-rose-500/25", bar: "bg-rose-500", chipBg: "bg-rose-500/10 text-rose-400 border-rose-500/25" },
-  today: { label: "วันนี้", text: "text-amber-400", ring: "border-amber-500/25", bar: "bg-amber-500", chipBg: "bg-amber-500/10 text-amber-300 border-amber-500/25" },
-  backlog: { label: "งานค้าง", text: "text-sky-400", ring: "border-sky-500/25", bar: "bg-sky-500", chipBg: "bg-sky-500/10 text-sky-400 border-sky-500/25" },
+const URGENCY_META: Record<Urgency, { label: string; icon: typeof Flame; text: string; ring: string; bar: string; chipBg: string; glow: string }> = {
+  overdue: { label: "เกินกำหนด", icon: Flame, text: "text-rose-400", ring: "border-rose-500/25", bar: "bg-rose-500", chipBg: "bg-rose-500/10 text-rose-400 border-rose-500/25", glow: "hsl(0 84% 60%)" },
+  today: { label: "วันนี้", icon: Sun, text: "text-amber-400", ring: "border-amber-500/25", bar: "bg-amber-500", chipBg: "bg-amber-500/10 text-amber-300 border-amber-500/25", glow: "hsl(38 92% 55%)" },
+  backlog: { label: "งานค้าง", icon: Layers, text: "text-sky-400", ring: "border-sky-500/25", bar: "bg-sky-500", chipBg: "bg-sky-500/10 text-sky-400 border-sky-500/25", glow: "hsl(199 89% 55%)" },
 };
 
-function TodayCard({ m, items }: { m: (typeof MODULES)[number]; items: AlertItem[] }) {
+/** ระยะหน่วง reveal ต่อการ์ด/แถว ให้เข้าจอไล่กันเป็นจังหวะเดียว ไม่ใช่กระพริบพร้อมกันหมด */
+function stagger(i: number, base = 0): React.CSSProperties {
+  return { animationDelay: `${base + i * 45}ms`, animationFillMode: "both" };
+}
+
+function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]; items: AlertItem[]; cardIndex: number; dense?: boolean }) {
   const meta = URGENCY_META[m.urgency];
   const Icon = m.icon;
   if (items.length === 0) return null;
   return (
-    <Card className="relative overflow-hidden p-0">
-      <span className={`absolute inset-y-0 left-0 w-1 ${meta.bar}`} aria-hidden="true" />
-      <div className="p-4 pl-5">
-        <div className="mb-2.5 flex items-center gap-2.5">
+    <div
+      className="surface surface-interactive relative animate-in fade-in slide-in-from-bottom-2 overflow-hidden rounded-[22px] p-0 duration-500"
+      style={stagger(cardIndex, 80)}
+    >
+      <span className={`absolute inset-y-0 left-0 w-[3px] ${meta.bar} ${m.urgency === "overdue" ? "shadow-[0_0_12px_currentColor]" : ""}`} aria-hidden="true" style={m.urgency === "overdue" ? { color: meta.glow, animation: "neb-pulseGlow 2.2s ease-in-out infinite" } : undefined} />
+      <div className={dense ? "p-4 pl-5" : "p-5 pl-6"}>
+        <div className="mb-3 flex items-center gap-2.5">
           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${meta.ring} bg-foreground/[0.03]`}>
             <Icon className={`h-4 w-4 ${meta.text}`} aria-hidden="true" />
           </span>
@@ -56,50 +63,104 @@ function TodayCard({ m, items }: { m: (typeof MODULES)[number]; items: AlertItem
             <Link
               key={`${it.href}-${i}`}
               href={it.href}
-              className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="group/row flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
+              <span className="hidden shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/50 sm:inline">{String(i + 1).padStart(2, "0")}</span>
               <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
               <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">{it.sub}</span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 -translate-x-1 text-muted-foreground/0 transition-all group-hover/row:translate-x-0 group-hover/row:text-muted-foreground" aria-hidden="true" />
             </Link>
           ))}
         </div>
       </div>
-    </Card>
+    </div>
+  );
+}
+
+function HeroStrip({ total, groups }: { total: number; groups: Record<Urgency, (typeof MODULES[number] & { count: number })[]> }) {
+  const ORDER: Urgency[] = ["overdue", "today", "backlog"];
+  const countOf = (u: Urgency) => groups[u].reduce((s, m) => s + m.count, 0);
+  return (
+    <div className="surface relative flex flex-wrap items-center gap-5 overflow-hidden rounded-[22px] p-5">
+      <div className="flex items-baseline gap-3">
+        <span className="text-gradient-primary font-manrope text-4xl font-bold tabular-nums leading-none">{total}</span>
+        <span className="text-xs leading-tight text-muted-foreground">
+          รายการที่ทีม
+          <br />
+          ต้องลงมือทำ
+        </span>
+      </div>
+      <span className="hidden h-10 w-px bg-border/60 sm:block" aria-hidden="true" />
+      <div className="flex flex-1 flex-wrap gap-2">
+        {ORDER.map((u) => {
+          const meta = URGENCY_META[u];
+          const Icon = meta.icon;
+          const count = countOf(u);
+          if (count === 0) return null;
+          return (
+            <a
+              key={u}
+              href={`#section-${u}`}
+              className={`neb-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-transform hover:-translate-y-0.5 ${meta.text}`}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              {meta.label}
+              <span className="tabular-nums font-semibold">{count}</span>
+            </a>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
 export function TodayBoard({ data }: { data: TodayData }) {
   const total = MODULES.reduce((s, m) => s + data[m.key].length, 0);
-  const groups: Record<Urgency, typeof MODULES> = { overdue: [], today: [], backlog: [] };
-  for (const m of MODULES) if (data[m.key].length > 0) groups[m.urgency].push(m);
+  const groupsRaw: Record<Urgency, typeof MODULES> = { overdue: [], today: [], backlog: [] };
+  for (const m of MODULES) if (data[m.key].length > 0) groupsRaw[m.urgency].push(m);
+  // แนบจำนวนไว้กับแต่ละกลุ่มให้ HeroStrip ใช้นับรวมโดยไม่ต้อง query data ซ้ำ
+  const groups = Object.fromEntries(
+    Object.entries(groupsRaw).map(([u, ms]) => [u, ms.map((m) => ({ ...m, count: data[m.key].length }))])
+  ) as Record<Urgency, (typeof MODULES[number] & { count: number })[]>;
 
   if (total === 0) {
     return (
-      <Card className="flex flex-col items-center justify-center gap-2 p-10 text-center">
-        <CheckCircle2 className="h-9 w-9 text-emerald-500" aria-hidden="true" />
-        <p className="text-sm font-semibold text-foreground">ไม่มีงานค้างวันนี้</p>
-        <p className="text-xs text-muted-foreground">งานของทีมทั้งหมดอยู่ในเกณฑ์ปกติ</p>
-      </Card>
+      <div className="surface aurora-ring flex flex-col items-center justify-center gap-3 rounded-[28px] p-14 text-center">
+        <div className="relative flex h-16 w-16 items-center justify-center">
+          <span className="absolute inset-0 rounded-full bg-emerald-500/15" style={{ animation: "neb-pulseGlow 2.4s ease-in-out infinite" }} aria-hidden="true" />
+          <CheckCircle2 className="relative h-10 w-10 text-emerald-500" aria-hidden="true" />
+        </div>
+        <p className="font-manrope text-base font-semibold text-foreground">ไม่มีงานค้างวันนี้ 🎉</p>
+        <p className="text-xs text-muted-foreground">งานของทีมทั้งหมดอยู่ในเกณฑ์ปกติ — เช็คอีกครั้งพรุ่งนี้</p>
+      </div>
     );
   }
 
   const ORDER: Urgency[] = ["overdue", "today", "backlog"];
+  let cardIndex = 0;
   return (
-    <div className="space-y-7">
-      {ORDER.map((u) =>
-        groups[u].length > 0 ? (
-          <section key={u} className="space-y-3">
+    <div className="space-y-8">
+      <HeroStrip total={total} groups={groups} />
+      {ORDER.map((u) => {
+        if (groups[u].length === 0) return null;
+        const meta = URGENCY_META[u];
+        const overdue = u === "overdue";
+        return (
+          <section key={u} id={`section-${u}`} className="scroll-mt-20 space-y-3">
             <div className="flex items-center gap-2">
-              <span className={`h-2 w-2 rounded-full ${URGENCY_META[u].bar}`} aria-hidden="true" />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{URGENCY_META[u].label}</h2>
+              <h2 className={`section-title font-manrope text-xs font-semibold uppercase tracking-wider ${meta.text}`}>{meta.label}</h2>
               <span className="ml-1 h-px flex-1 bg-border/60" aria-hidden="true" />
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {groups[u].map((m) => <TodayCard key={m.key} m={m} items={data[m.key]} />)}
+            <div className={overdue ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
+              {groups[u].map((m) => {
+                const el = <TodayCard key={m.key} m={m} items={data[m.key]} cardIndex={cardIndex} dense={!overdue} />;
+                cardIndex += 1;
+                return el;
+              })}
             </div>
           </section>
-        ) : null
-      )}
+        );
+      })}
     </div>
   );
 }

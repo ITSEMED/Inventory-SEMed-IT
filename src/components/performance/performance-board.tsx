@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import type { LeaveType } from "@prisma/client";
 import { toast } from "sonner";
 import {
@@ -11,57 +13,16 @@ import { uploadEmployeeClip } from "@/lib/actions/media";
 import { computeScore, gradeOf, isAwayToday, usedDays } from "@/lib/performance/scoring";
 import { LEAVE_LABELS, LEAVE_QUOTAS, LEAVE_TYPES, MAX_SKILL_LEVEL } from "@/lib/performance/constants";
 import { Select } from "@/components/ui/select";
+import { usePersisted } from "./use-persisted";
+import { ModeToggle, type Mode } from "./mode-toggle";
 import { SkillRadar } from "./skill-radar";
 import { CircularGauge } from "./circular-gauge";
-import { TeamRoster } from "./team-roster";
 import { SkillEditor } from "./skill-editor";
 import { LeaveLog } from "./leave-log";
 import { ProfileClip } from "./profile-clip";
 import { AddLeaveDialog } from "./add-leave-dialog";
 import { SkillDialog } from "./skill-dialog";
 import type { BoardEmployee, BoardSkill } from "./types";
-
-type Variant = "neon" | "glass" | "terminal";
-type Layout = "command" | "cinema" | "poster";
-type Mode = "desk" | "tv";
-
-const VARIANTS: { key: Variant; name: string }[] = [
-  { key: "neon", name: "Brass" },
-  { key: "glass", name: "Signal" },
-  { key: "terminal", name: "Alert" },
-];
-const LAYOUTS: { key: Layout; name: string }[] = [
-  { key: "command", name: "Command" },
-  { key: "cinema", name: "Cinema" },
-  { key: "poster", name: "Poster" },
-];
-const MODES: { key: Mode; name: string }[] = [
-  { key: "desk", name: "Desktop" },
-  { key: "tv", name: "TV" },
-];
-
-/** APG radiogroup: ลูกศรซ้าย/ขวา(หรือขึ้น/ลง) เลื่อนโฟกัส+เลือกในกลุ่ม, Home/End ไปหัว/ท้าย */
-function radioGroupKeyDown(e: React.KeyboardEvent<HTMLDivElement>, index: number, count: number, select: (i: number) => void) {
-  let next = -1;
-  if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (index + 1) % count;
-  else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (index - 1 + count) % count;
-  else if (e.key === "Home") next = 0;
-  else if (e.key === "End") next = count - 1;
-  else return;
-  e.preventDefault();
-  select(next);
-  e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
-}
-
-function usePersisted<T extends string>(key: string, fallback: T): [T, (v: T) => void] {
-  const [value, setValue] = useState<T>(fallback);
-  useEffect(() => {
-    const saved = window.localStorage.getItem(key) as T | null;
-    if (saved) setValue(saved);
-  }, [key]);
-  const set = (v: T) => { setValue(v); window.localStorage.setItem(key, v); };
-  return [value, set];
-}
 
 export function PerformanceBoard({
   initialEmployees,
@@ -81,8 +42,6 @@ export function PerformanceBoard({
 
   const [employees, setEmployees] = useState(initialEmployees);
   const [skills, setSkills] = useState(initialSkills);
-  const [variant, setVariant] = usePersisted<Variant>("pb-variant", "neon");
-  const [layout, setLayout] = usePersisted<Layout>("pb-layout", "command");
   const [mode, setMode] = usePersisted<Mode>("pb-mode", "desk");
   // ปี / พนักงานที่เลือก / ตัวกรองการลา — ต้อง deep-link ได้ (แชร์ลิงก์, back/forward คืนสถานะ) จึงอ่าน/เขียนผ่าน URL query
   const [year, setYear] = useState(() => {
@@ -98,12 +57,10 @@ export function PerformanceBoard({
     return (LEAVE_TYPES as readonly string[]).includes(fromUrl ?? "") ? (fromUrl as LeaveType) : null;
   });
   const [clock, setClock] = useState("");
-  const [rotate, setRotate] = useState(false);
   const [replaySignal, setReplaySignal] = useState(0);
   const [scoreShown, setScoreShown] = useState(0);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [skillDialog, setSkillDialog] = useState<{ open: boolean; skill: BoardSkill | null }>({ open: false, skill: null });
-  const rotateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const fmt = () => new Date().toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -122,12 +79,7 @@ export function PerformanceBoard({
 
   const me = useMemo(() => employees.find((e) => e.id === selectedId) ?? employees[0], [employees, selectedId]);
 
-  const scoreOf = (emp: BoardEmployee) => {
-    const levels = skills.map((s) => emp.skillLevels[s.id] ?? 0);
-    return computeScore(levels, emp.leaveEntries, year).total;
-  };
-
-  const targetScore = me ? scoreOf(me) : 0;
+  const targetScore = me ? computeScore(skills.map((s) => me.skillLevels[s.id] ?? 0), me.leaveEntries, year).total : 0;
   const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // count-up animation ตอนเปลี่ยนคนที่เลือก (ข้ามถ้า reduced-motion)
@@ -153,11 +105,6 @@ export function PerformanceBoard({
     router.replace(`?${params.toString()}`, { scroll: false });
   };
 
-  const selectEmployee = (id: number) => {
-    setSelectedId(id); setFilter(null); setReplaySignal((n) => n + 1);
-    updateUrl({ employee: String(id), filter: null });
-  };
-
   const changeYear = async (y: number) => {
     setYear(y);
     const data = await listBoardData(y);
@@ -165,28 +112,6 @@ export function PerformanceBoard({
     setSkills(data.skills);
     updateUrl({ year: String(y) });
   };
-
-  const toggleRotate = () => {
-    if (rotate) {
-      if (rotateTimer.current) clearTimeout(rotateTimer.current);
-      setRotate(false);
-      return;
-    }
-    setRotate(true);
-    const step = () => {
-      rotateTimer.current = setTimeout(() => {
-        setEmployees((cur) => {
-          const i = cur.findIndex((e) => e.id === selectedId);
-          const next = cur[(i + 1) % cur.length];
-          if (next) selectEmployee(next.id);
-          return cur;
-        });
-        step();
-      }, 9000);
-    };
-    step();
-  };
-  useEffect(() => () => { if (rotateTimer.current) clearTimeout(rotateTimer.current); }, []);
 
   const away = employees.filter((e) => isAwayToday(e.leaveEntries));
 
@@ -198,11 +123,17 @@ export function PerformanceBoard({
   const grade = gradeOf(scoreBreak.total);
 
   return (
-    <div className="pb-root" data-pb-variant={variant} data-pb-mode={mode} style={{ position: "relative", minHeight: "100%", padding: "20px 26px 46px", overflow: "hidden" }}>
+    <div className="pb-root" data-pb-mode={mode} style={{ position: "relative", minHeight: "100%", padding: "20px 26px 46px", overflow: "hidden" }}>
       <div style={{ position: "relative", maxWidth: 1560, margin: "0 auto" }}>
 
         {/* ── Header ── */}
         <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap", paddingBottom: 14 }}>
+          <Link
+            href="/performance"
+            style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, color: "var(--pb-acc)", border: "1px solid var(--pb-line)", padding: "7px 14px", borderRadius: 999, whiteSpace: "nowrap" }}
+          >
+            <ArrowLeft size={14} aria-hidden /> กลับไปเลือกตัวละคร
+          </Link>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span style={{ width: 38, height: 38, border: "1.5px solid var(--pb-acc)", borderRadius: "50%", display: "grid", placeItems: "center", fontFamily: "var(--pb-fdisp)", fontSize: 12, fontWeight: 700, letterSpacing: ".06em", color: "var(--pb-acc)", boxShadow: "var(--pb-glow)" }}>IT</span>
             <div>
@@ -215,45 +146,7 @@ export function PerformanceBoard({
             <span className="pb-anim-blink" style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--pb-acc)" }} />
             <span>{clock}</span>
           </div>
-          <div
-            role="radiogroup"
-            aria-label="ธีมสี"
-            onKeyDown={(e) => radioGroupKeyDown(e, VARIANTS.findIndex((v) => v.key === variant), VARIANTS.length, (i) => setVariant(VARIANTS[i].key))}
-            style={{ display: "flex", gap: 6, padding: 4, border: "1px solid var(--pb-line)", borderRadius: 999 }}
-          >
-            {VARIANTS.map((v) => (
-              <button key={v.key} role="radio" aria-checked={variant === v.key} tabIndex={variant === v.key ? 0 : -1} onClick={() => setVariant(v.key)} className={variant === v.key ? "pb-variant-on" : undefined}
-                style={{ padding: "6px 14px", borderRadius: 999, fontSize: 12, letterSpacing: ".1em", textTransform: "uppercase", fontFamily: "var(--pb-fdisp)", color: "var(--pb-dim)", whiteSpace: "nowrap" }}>
-                {v.name}
-              </button>
-            ))}
-          </div>
-          <div
-            role="radiogroup"
-            aria-label="เลย์เอาต์"
-            onKeyDown={(e) => radioGroupKeyDown(e, LAYOUTS.findIndex((l) => l.key === layout), LAYOUTS.length, (i) => setLayout(LAYOUTS[i].key))}
-            style={{ display: "flex", gap: 6, padding: 4, border: "1px solid var(--pb-line)", borderRadius: 999 }}
-          >
-            {LAYOUTS.map((l) => (
-              <button key={l.key} role="radio" aria-checked={layout === l.key} tabIndex={layout === l.key ? 0 : -1} onClick={() => setLayout(l.key)} className={layout === l.key ? "pb-variant-on" : undefined}
-                style={{ padding: "6px 13px", borderRadius: 999, fontSize: 12, letterSpacing: ".08em", color: "var(--pb-dim)", whiteSpace: "nowrap" }}>
-                {l.name}
-              </button>
-            ))}
-          </div>
-          <div
-            role="radiogroup"
-            aria-label="โหมดแสดงผล"
-            onKeyDown={(e) => radioGroupKeyDown(e, MODES.findIndex((m) => m.key === mode), MODES.length, (i) => setMode(MODES[i].key))}
-            style={{ display: "flex", gap: 6, padding: 4, border: "1px solid var(--pb-line)", borderRadius: 999 }}
-          >
-            {MODES.map((m) => (
-              <button key={m.key} role="radio" aria-checked={mode === m.key} tabIndex={mode === m.key ? 0 : -1} onClick={() => setMode(m.key)} className={mode === m.key ? "pb-variant-on" : undefined}
-                style={{ padding: "6px 14px", borderRadius: 999, fontSize: 12, letterSpacing: ".08em", color: "var(--pb-dim)" }}>
-                {m.name}
-              </button>
-            ))}
-          </div>
+          <ModeToggle mode={mode} setMode={setMode} />
           <div style={{ width: 92 }}>
             <Select aria-label="ปี" value={String(year)} onChange={(e) => changeYear(Number(e.target.value))}>
               {years.map((y) => <option key={y} value={y}>{y}</option>)}
@@ -270,7 +163,7 @@ export function PerformanceBoard({
         </div>
 
         {/* ── Hero ── */}
-        <div className="pb-hero" data-pb-layout={layout}>
+        <div className="pb-hero">
           <div className="pb-area-radar pb-panel" style={{ padding: "20px 18px 16px", overflow: "hidden" }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 2 }}>
               <span style={{ fontFamily: "var(--pb-fdisp)", fontSize: 11, letterSpacing: ".26em", textTransform: "uppercase", color: "var(--pb-acc)" }}>Skill radar</span>
@@ -420,19 +313,6 @@ export function PerformanceBoard({
             />
           </div>
         )}
-
-        {/* ── Team roster ── */}
-        <div className="pb-tear" style={{ margin: "34px 22px 0" }} />
-        <div style={{ paddingTop: 18 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, fontFamily: "var(--pb-fdisp)", fontSize: "10.5px", letterSpacing: ".26em", textTransform: "uppercase", color: "var(--pb-ghost)", marginBottom: 14 }}>
-            ทีมไอที · {employees.length} คน
-            <span style={{ flex: 1, height: 1, background: "var(--pb-line)" }} />
-            <button onClick={toggleRotate} style={{ fontSize: 11, letterSpacing: ".06em", textTransform: "none", color: "var(--pb-dim)" }}>
-              {rotate ? "■ หยุดหมุนอัตโนมัติ" : "▶ หมุนอัตโนมัติ"}
-            </button>
-          </div>
-          <TeamRoster employees={employees} selectedId={me.id} onSelect={selectEmployee} scoreOf={scoreOf} />
-        </div>
       </div>
 
       <AddLeaveDialog

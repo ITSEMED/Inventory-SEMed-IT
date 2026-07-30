@@ -48,7 +48,7 @@ export function QrButton({ url, title }: { url: string; title: string }) {
         <DialogContent className="flex max-w-sm flex-col items-center gap-4">
           <DialogHeader><DialogTitle>QR Code — {title}</DialogTitle></DialogHeader>
           {loading ? (
-            <div className="flex h-64 w-64 items-center justify-center rounded-xl border border-border bg-muted/30 text-xs text-muted-foreground">กำลังสร้าง...</div>
+            <div className="flex h-64 w-64 items-center justify-center rounded-xl border border-border bg-muted/30 text-xs text-muted-foreground">กำลังสร้าง…</div>
           ) : dataUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={dataUrl} alt={`QR code สำหรับ ${title}`} className="h-64 w-64 rounded-xl border border-border bg-white p-2" />

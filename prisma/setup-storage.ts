@@ -1,33 +1,41 @@
 /**
- * Create the private Supabase Storage bucket for asset media.
+ * Create/sync the private Supabase Storage bucket for asset media.
  *   tsx prisma/setup-storage.ts
  * Idempotent — safe to re-run.
+ *
+ * ใช้ Storage REST API ตรงๆ แทน @supabase/supabase-js — SDK client พยายาม init Realtime
+ * (WebSocket) ตอน createClient() เสมอ ซึ่ง crash บน Node รันสคริปต์ตรงๆ (Node < 22 ไม่มี native
+ * WebSocket ในบริบทนี้) ทั้งที่สคริปต์นี้ต้องการแค่ Storage API เท่านั้น
  */
-import { createClient } from "@supabase/supabase-js";
-
 const BUCKET = "asset-media";
 
 async function main() {
-  const admin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } }
-  );
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  const headers = { Authorization: `Bearer ${key}`, apikey: key, "Content-Type": "application/json" };
 
-  const { data: buckets, error: listErr } = await admin.storage.listBuckets();
-  if (listErr) { console.error("❌ listBuckets:", listErr.message); process.exit(1); }
+  const listRes = await fetch(`${url}/storage/v1/bucket`, { headers });
+  if (!listRes.ok) { console.error("❌ listBuckets:", await listRes.text()); process.exit(1); }
+  const buckets = (await listRes.json()) as { id: string; name: string }[];
 
-  if (buckets?.some((b) => b.name === BUCKET)) {
-    console.log(`✅ bucket "${BUCKET}" มีอยู่แล้ว`);
+  // ต้องครอบคลุมทุกชนิดไฟล์ที่ uploadObject() ใน src/lib/actions/media.ts ยอมรับ (ดู IMAGE_TYPES/DOC_TYPES/VIDEO_TYPES)
+  // — คลิปโปรไฟล์ (.mp4) กว้างสุด 20MB (ดู MAX_CLIP_MB ใน profile-clip.tsx) จึงต้องตั้ง fileSizeLimit ให้เผื่อมากกว่านั้น
+  const config = {
+    public: false,
+    file_size_limit: "25MB",
+    allowed_mime_types: ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf", "video/mp4"],
+  };
+
+  if (buckets.some((b) => b.name === BUCKET)) {
+    // bucket มีอยู่แล้ว — เดิม script คืนเฉยๆ ตรงนี้ ทำให้แก้ allowedMimeTypes/fileSizeLimit ใน config ด้านบนไม่มีผลกับ bucket จริงเลย
+    const res = await fetch(`${url}/storage/v1/bucket/${BUCKET}`, { method: "PUT", headers, body: JSON.stringify(config) });
+    if (!res.ok) { console.error("❌ updateBucket:", await res.text()); process.exit(1); }
+    console.log(`✅ ซิงก์ config bucket "${BUCKET}" ที่มีอยู่แล้วเรียบร้อย (mime types, ขนาดไฟล์)`);
     return;
   }
 
-  const { error } = await admin.storage.createBucket(BUCKET, {
-    public: false,
-    fileSizeLimit: "10MB",
-    allowedMimeTypes: ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"],
-  });
-  if (error) { console.error("❌ createBucket:", error.message); process.exit(1); }
+  const res = await fetch(`${url}/storage/v1/bucket`, { method: "POST", headers, body: JSON.stringify({ id: BUCKET, name: BUCKET, ...config }) });
+  if (!res.ok) { console.error("❌ createBucket:", await res.text()); process.exit(1); }
   console.log(`✅ สร้าง bucket "${BUCKET}" (private) เรียบร้อย`);
 }
 

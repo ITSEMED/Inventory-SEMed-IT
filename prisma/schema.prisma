@@ -294,6 +294,7 @@ model AssetCategory {
   procurementItems    ProcurementRequestItem[] @relation("CategoryProcItems")
   customFields        CategoryCustomField[]
   fieldDefs           CategoryFieldDef[]
+  kbArticles          KbArticle[]
 
   @@map("asset_categories")
 }
@@ -1227,13 +1228,16 @@ model KbArticle {
   summary        String?   @db.VarChar(300)
   contentMd      String    @map("content_md")
   published      Boolean   @default(true)
+  categoryId     Int?      @map("category_id")
   createdByEmail String?   @map("created_by_email") @db.VarChar(120)
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
   deletedAt      DateTime? @map("deleted_at")
 
+  category    AssetCategory? @relation(fields: [categoryId], references: [id])
   attachments KbAttachment[]
 
+  @@index([categoryId])
   @@map("kb_articles")
 }
 

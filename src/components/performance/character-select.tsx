@@ -1,0 +1,190 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import "@/app/(main)/performance/select.css";
+import { ModeToggle, type Mode } from "./mode-toggle";
+import type { BoardEmployee } from "./types";
+
+const ATTRACT_IDLE_MS = 15000;
+const ATTRACT_STEP_MS = 1800;
+const CONFIRM_MS = 380;
+
+/** สีประจำตัวการ์ดคงที่ต่อคน — derive จาก id ตรงๆ ไม่ต้องเก็บในฐานข้อมูล */
+function hueOf(id: number): number {
+  return (id * 47) % 360;
+}
+
+function initials(name: string): string {
+  return name.trim().slice(0, 1).toUpperCase();
+}
+
+function FighterCard({
+  employee,
+  spotlit,
+  confirming,
+  onSelect,
+  onHoverPlay,
+}: {
+  employee: BoardEmployee;
+  spotlit: boolean;
+  confirming: boolean;
+  onSelect: () => void;
+  onHoverPlay: (playing: boolean) => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const hue = hueOf(employee.id);
+  const [hoverCapable, setHoverCapable] = useState(true);
+
+  useEffect(() => {
+    setHoverCapable(window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+  }, []);
+
+  useEffect(() => {
+    if (spotlit) videoRef.current?.play().catch(() => {});
+  }, [spotlit]);
+
+  const play = () => { onHoverPlay(true); videoRef.current?.play().catch(() => {}); };
+  const stop = () => {
+    onHoverPlay(false);
+    const v = videoRef.current;
+    if (v) { v.pause(); v.currentTime = 0; }
+  };
+
+  return (
+    <button
+      type="button"
+      className={`cs-fighter${confirming ? " cs-confirming" : ""}${spotlit ? " cs-spotlit" : ""}`}
+      style={{ "--hue": hue } as React.CSSProperties}
+      onClick={onSelect}
+      onMouseEnter={hoverCapable ? play : undefined}
+      onMouseLeave={hoverCapable ? stop : undefined}
+      onFocus={hoverCapable ? play : undefined}
+      onBlur={hoverCapable ? stop : undefined}
+      aria-label={`เลือกดูข้อมูลของ ${employee.fullName}`}
+    >
+      <div className="cs-attract-ring" aria-hidden />
+      <div className="cs-portrait">
+        {employee.clipUrl ? (
+          <>
+            <span className="cs-play-hint">{hoverCapable ? "HOVER · PLAY" : ""}</span>
+            <video
+              ref={videoRef}
+              src={employee.clipUrl}
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              autoPlay={!hoverCapable}
+              aria-hidden
+            />
+          </>
+        ) : (
+          <div className="cs-portrait-fallback" aria-hidden>{initials(employee.fullName)}</div>
+        )}
+      </div>
+      <div className="cs-plate">
+        <span className="cs-name">{employee.fullName}</span>
+        <span className="cs-role">{employee.jobTitle ?? employee.departmentName ?? ""}</span>
+      </div>
+    </button>
+  );
+}
+
+export function CharacterSelect({ employees }: { employees: BoardEmployee[] }) {
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>("desk");
+  const [confirmingId, setConfirmingId] = useState<number | null>(null);
+  const [spotlitIndex, setSpotlitIndex] = useState<number | null>(null);
+  const [userHovering, setUserHovering] = useState(false);
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const attractTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("pb-mode") as Mode | null;
+    if (saved) setMode(saved);
+  }, []);
+  const setModeAndSave = (m: Mode) => { setMode(m); window.localStorage.setItem("pb-mode", m); };
+
+  // attract mode: ไม่มีใครโต้ตอบนานพอ → ไล่ spotlight ทีละการ์ด, มีการโต้ตอบเมื่อไหร่หยุดทันที
+  const stopAttract = () => {
+    if (attractTimer.current) { clearInterval(attractTimer.current); attractTimer.current = null; }
+    setSpotlitIndex(null);
+  };
+  const armIdleTimer = () => {
+    if (idleTimer.current) clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => {
+      let i = 0;
+      attractTimer.current = setInterval(() => {
+        setSpotlitIndex(i % employees.length);
+        i += 1;
+      }, ATTRACT_STEP_MS);
+    }, ATTRACT_IDLE_MS);
+  };
+
+  useEffect(() => {
+    if (userHovering) return; // ระหว่างชี้การ์ดอยู่ ไม่ต้องนับถอยหลัง attract
+    armIdleTimer();
+    const onActivity = () => { stopAttract(); armIdleTimer(); };
+    window.addEventListener("pointermove", onActivity);
+    window.addEventListener("keydown", onActivity);
+    window.addEventListener("touchstart", onActivity);
+    return () => {
+      window.removeEventListener("pointermove", onActivity);
+      window.removeEventListener("keydown", onActivity);
+      window.removeEventListener("touchstart", onActivity);
+      if (idleTimer.current) clearTimeout(idleTimer.current);
+      if (attractTimer.current) clearInterval(attractTimer.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userHovering, employees.length]);
+
+  const handleSelect = (id: number) => {
+    stopAttract();
+    setConfirmingId(id);
+    setTimeout(() => router.push(`/performance?employee=${id}`), CONFIRM_MS);
+  };
+
+  if (employees.length === 0) {
+    return (
+      <div className="cs-root" data-cs-mode={mode}>
+        <div className="cs-bg" aria-hidden />
+        <div className="cs-grain" aria-hidden />
+        <div className="cs-content" style={{ alignItems: "center", justifyContent: "center" }}>
+          <p style={{ color: "var(--cs-muted)", fontSize: 14 }}>ยังไม่มีพนักงานในแผนกไอที</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cs-root" data-cs-mode={mode}>
+      <div className="cs-bg" aria-hidden />
+      <div className="cs-grain" aria-hidden />
+      <div className="cs-content">
+        <div className="cs-masthead">
+          <div>
+            <div className="cs-ribbon"><span>SEMed IT PERFORMANCE BOARD - เลือกดูข้อมูลพนักงาน</span></div>
+            <div className="cs-ribbon-sub">ทีมไอที · {employees.length} คน</div>
+          </div>
+          <ModeToggle mode={mode} setMode={setModeAndSave} />
+        </div>
+
+        <div className="cs-roster-wrap">
+          <div className="cs-roster">
+            {employees.map((emp, i) => (
+              <FighterCard
+                key={emp.id}
+                employee={emp}
+                spotlit={spotlitIndex === i}
+                confirming={confirmingId === emp.id}
+                onSelect={() => handleSelect(emp.id)}
+                onHoverPlay={setUserHovering}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

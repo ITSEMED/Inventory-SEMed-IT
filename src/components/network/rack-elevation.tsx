@@ -69,12 +69,15 @@ export function RackElevation({
           onDrop={(e) => onDrop(e, u)}
           onClick={() => onSelect(device.assetId)}
           style={{ minHeight: `${device.heightU * 30}px` }}
-          className={`group flex w-full cursor-grab items-stretch gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors active:cursor-grabbing ${
+          className={`group relative flex w-full cursor-grab items-stretch gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors active:cursor-grabbing ${
             selected
-              ? "border-primary bg-primary/10 ring-1 ring-primary/50"
+              ? "border-orange-400/70 bg-orange-400/10 shadow-[0_0_0_1px_rgba(251,146,60,0.4),0_0_16px_-2px_rgba(251,146,60,0.5)]"
               : "border-primary/25 bg-primary/[0.04] hover:border-primary/40 hover:bg-primary/[0.08]"
           } ${dragOverU === u ? "ring-2 ring-amber-400" : ""} ${pending ? "opacity-70" : ""}`}
         >
+          {/* หมุดยึด — ตกแต่งเฉยๆ เลียนแบบสกรูยึดอุปกรณ์เข้าราง */}
+          <span className="absolute left-0.5 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-foreground/20" />
+          <span className="absolute right-0.5 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-foreground/20" />
           <span className="w-10 shrink-0 self-center text-2xs tabular-nums text-muted-foreground">
             {device.heightU > 1 ? `U${u}-${u + device.heightU - 1}` : `U${u}`}
           </span>

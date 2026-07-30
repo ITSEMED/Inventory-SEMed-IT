@@ -1,0 +1,253 @@
+/* IT Performance Board — Character Select. Deliberately its own visual world (fighting-game roster
+   select), separate from the Field Dossier score board. Approved via mockup before implementation. */
+
+.cs-root {
+  --cs-void: #07070c;
+  --cs-panel: #131620;
+  --cs-line: #2a2e3d;
+  --cs-ink: #f4f3ef;
+  --cs-muted: #8b8fa6;
+  --cs-hot: #ff2f5e;
+  --cs-volt: #c8ff3f;
+  --cs-fs: 1;
+  /* alias ให้ component ที่ใช้ร่วมกับบอร์ดคะแนน (เช่น ModeToggle ที่อ้าง var(--pb-*)) render ถูกสีในหน้านี้ด้วย โดยไม่ต้อง fork component แยก */
+  --pb-line: var(--cs-line);
+  --pb-dim: var(--cs-muted);
+  --pb-acc: var(--cs-hot);
+  --pb-glow: 0 0 14px hsl(340 100% 55% / 0.5);
+
+  position: relative;
+  min-height: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--cs-void);
+  color: var(--cs-ink);
+  font-family: ui-sans-serif, "Segoe UI", system-ui, sans-serif;
+  overflow: hidden;
+  padding: 0 0 28px;
+}
+.cs-root[data-cs-mode="tv"] { --cs-fs: 1.4; }
+
+/* reset ปุ่มทั่วไป (เช่น ModeToggle) — ไม่แตะ .cs-fighter เพราะการ์ดกำหนด background/border ของตัวเองไว้ชัดเจนแล้ว */
+.cs-root button:not(.cs-fighter) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.cs-root :focus-visible { outline: 2px solid var(--cs-hot); outline-offset: 2px; }
+
+.cs-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.cs-bg::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(900px 500px at 12% -10%, hsl(340 100% 55% / 0.16), transparent 60%),
+    radial-gradient(700px 480px at 96% 10%, hsl(72 100% 60% / 0.1), transparent 55%),
+    radial-gradient(1100px 700px at 50% 120%, hsl(230 60% 30% / 0.3), transparent 60%);
+}
+.cs-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(115deg, hsl(0 0% 100% / 0.025) 0 2px, transparent 2px 64px);
+  mix-blend-mode: screen;
+}
+.cs-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.cs-content {
+  position: relative;
+  z-index: 2;
+  max-width: 1800px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 30px 40px 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.cs-masthead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 30px;
+  animation: cs-dropIn 0.6s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.cs-ribbon {
+  position: relative;
+  display: inline-block;
+  background: var(--cs-hot);
+  color: #0a0a0f;
+  padding: calc(11px * var(--cs-fs)) 32px calc(11px * var(--cs-fs)) 20px;
+  font-weight: 800;
+  font-style: italic;
+  font-size: calc(21px * var(--cs-fs));
+  letter-spacing: -0.01em;
+  transform: skewX(-9deg);
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 0% 100%);
+  box-shadow: 0 10px 30px -8px hsl(340 100% 55% / 0.55);
+}
+.cs-ribbon span { display: inline-block; transform: skewX(9deg); }
+.cs-ribbon-sub {
+  margin-top: 9px;
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--cs-muted);
+  padding-left: 4px;
+}
+
+.cs-roster-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.cs-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 264px));
+  gap: 24px;
+  justify-content: center;
+  width: 100%;
+}
+
+.cs-fighter {
+  --hue: 340;
+  position: relative;
+  background: var(--cs-panel);
+  border: 1px solid var(--cs-line);
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+  color: var(--cs-ink);
+  font: inherit;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+  animation: cs-cardIn 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.2, 1), box-shadow 0.35s ease, border-color 0.3s ease;
+}
+.cs-fighter::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.16;
+  background: linear-gradient(165deg, hsl(var(--hue) 90% 55%), transparent 60%);
+  transition: opacity 0.3s ease;
+}
+.cs-fighter:hover,
+.cs-fighter:focus-visible {
+  transform: translateY(-10px) scale(1.035);
+  outline: none;
+  border-color: hsl(var(--hue) 90% 60% / 0.8);
+  box-shadow: 0 28px 56px -16px rgba(0, 0, 0, 0.7), 0 0 44px -8px hsl(var(--hue) 90% 55% / 0.55);
+  z-index: 5;
+}
+.cs-fighter:hover::before { opacity: 0.32; }
+.cs-fighter.cs-confirming {
+  transform: translateY(-10px) scale(1.08);
+  border-color: hsl(var(--hue) 95% 65%);
+  box-shadow: 0 0 0 3px hsl(var(--hue) 90% 60% / 0.6), 0 0 60px -6px hsl(var(--hue) 90% 55% / 0.8);
+  z-index: 10;
+}
+
+.cs-portrait { position: relative; aspect-ratio: 9 / 16; overflow: hidden; flex: none; background: #000; }
+.cs-portrait video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cs-portrait-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 18px;
+  background: radial-gradient(120% 90% at 50% 20%, hsl(var(--hue) 40% 22%), hsl(var(--hue) 30% 10%) 70%);
+  font-size: 76px;
+  font-weight: 800;
+  font-style: italic;
+  color: hsl(var(--hue) 60% 78% / 0.5);
+}
+.cs-play-hint {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  font-family: ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: hsl(var(--hue) 70% 75%);
+  background: rgba(0, 0, 0, 0.45);
+  padding: 3px 7px;
+  opacity: 0.85;
+  border: 1px solid hsl(var(--hue) 70% 60% / 0.35);
+}
+
+.cs-plate {
+  position: relative;
+  flex: none;
+  height: calc(80px * var(--cs-fs));
+  background: hsl(var(--hue) 65% 46%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 10px 18px 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.25);
+}
+.cs-plate .cs-name {
+  font-weight: 800;
+  font-style: italic;
+  font-size: calc(21px * var(--cs-fs));
+  letter-spacing: -0.01em;
+  color: #0a0a0f;
+  line-height: 1.05;
+  transform: skewX(-4deg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cs-plate .cs-role {
+  margin-top: 4px;
+  font-family: ui-monospace, monospace;
+  font-size: calc(10.5px * var(--cs-fs));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(10, 10, 15, 0.62);
+}
+
+.cs-attract-ring {
+  position: absolute;
+  inset: -3px;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  border: 2px solid var(--cs-volt);
+  box-shadow: 0 0 0 4px hsl(72 100% 60% / 0.18), 0 0 30px hsl(72 100% 60% / 0.5);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+}
+.cs-fighter.cs-spotlit .cs-attract-ring { opacity: 1; animation: cs-ringPulse 1.4s ease-in-out infinite; }
+
+@keyframes cs-dropIn { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+@keyframes cs-cardIn { from { opacity: 0; transform: translateY(22px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes cs-ringPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-fighter, .cs-masthead, .cs-attract-ring { animation: none !important; }
+  .cs-fighter:hover, .cs-fighter:focus-visible, .cs-fighter.cs-confirming { transform: none !important; }
+}
+
+@media (max-width: 767px) {
+  .cs-root { padding-top: 56px; } /* เว้นที่ให้ปุ่มแฮมเบอร์เกอร์มือถือของ Sidebar (fixed top-left) */
+  .cs-content { padding: 20px 20px 0; }
+}

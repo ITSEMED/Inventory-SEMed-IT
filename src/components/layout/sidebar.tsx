@@ -44,10 +44,7 @@ const navGroups = [
       { href: "/stock",            label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
       { href: "/stock/report",     label: "รายงานคลังสิ้นเปลือง",  icon: FileBarChart },
       { href: "/stock/report/by-department", label: "เบิกรายแผนก / รายคน", icon: Building2 },
-      { href: "/pm",               label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },
       { href: "/movements",        label: "ประวัติเบิก-จ่าย",       icon: History },
-      { href: "/contracts",        label: "สัญญาบริการ / SLA",     icon: FileSignature },
-      { href: "/kb",               label: "คลังความรู้ (KEDB)",    icon: BookOpen },
     ],
   },
   {
@@ -63,6 +60,7 @@ const navGroups = [
       { href: "/repairs/requests",        label: "คำร้องแจ้งปัญหา (ใหม่)", icon: Inbox },
       { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา",  icon: FileBarChart },
       { href: "/settings/ticket-form",    label: "ตั้งค่าฟอร์ม Ticket",     icon: Settings },
+      { href: "/kb",                      label: "คลังความรู้ (KEDB)",     icon: BookOpen },
     ],
   },
   {
@@ -71,7 +69,10 @@ const navGroups = [
       { href: "/repairs",          label: "งานซ่อม / เคลม",        icon: Wrench },
       { href: "/repairs/history",  label: "ประวัติซ่อม / เคลม",     icon: History },
       { href: "/maintenance",      label: "ช่างเข้าซ่อมบำรุง (on-site)", icon: HardHat },
+      { href: "/pm",                 label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },
       { href: "/defects",          label: "อุปกรณ์ชำรุด / เสีย",    icon: TrendingDown },
+      { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
+      { href: "/reports/vendors",     label: "คะแนนร้านซ่อม (Vendor Scorecard)", icon: Store },
     ],
   },
   {
@@ -119,8 +120,6 @@ const navGroups = [
     items: [
       { href: "/reports",             label: "รายงานผู้บริหาร",   icon: BarChart3 },
       { href: "/reports/acquisitions", label: "ครุภัณฑ์รับเข้า",   icon: PackagePlus },
-      { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
-      { href: "/reports/vendors",     label: "คะแนนร้านซ่อม (Vendor Scorecard)", icon: Store },
       { href: "/reports/showback",    label: "IT Showback (ต้นทุนรายแผนก)", icon: Building2 },
       { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },
       { href: "/reports/lifecycle",   label: "ค่าเสื่อม & เปลี่ยนเครื่อง", icon: Coins },
@@ -135,6 +134,7 @@ const navGroups = [
       { href: "/budget/expenses", label: "บันทึกเบิกจ่าย", icon: Receipt },
       { href: "/budget/compare",  label: "เปรียบเทียบงบ",  icon: GitCompareArrows },
       { href: "/budget/projects", label: "โครงการ (Gantt)", icon: GanttChartSquare },
+      { href: "/contracts",       label: "สัญญาบริการ / SLA", icon: FileSignature },
     ],
   },
   {
@@ -289,15 +289,6 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
           >
             <Settings className="h-3.5 w-3.5" />
             ตั้งค่า
-          </Link>
-        )}
-        {(role === "admin" || role == null) && (
-          <Link
-            href="/settings/lifecycle"
-            className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground"
-          >
-            <Coins className="h-3.5 w-3.5" />
-            อายุใช้งานอุปกรณ์
           </Link>
         )}
         {(role === "admin" || role === "staff") && (

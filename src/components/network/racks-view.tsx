@@ -41,10 +41,14 @@ export function RacksView({ racks, sites }: { racks: RackSummaryItem[]; sites: S
       ) : (
         // "ทางเดินห้องเซิร์ฟเวอร์" — พื้นไล่เฉดจำลองพื้นกระเบื้อง ตู้เรียงกันเป็นแถวเหมือนยืนมองเข้าไป
         <div className="relative overflow-x-auto rounded-2xl border border-zinc-800 bg-[radial-gradient(ellipse_at_top,rgba(63,63,70,0.35),rgba(9,9,11,0.9)_70%)] px-6 pb-8 pt-10">
-          <div className="flex w-max items-end gap-8">
-            {filtered.map((r) => (
-              <RackCabinet key={r.id} rack={r} onDelete={(e) => onDeleteRack(e, r.id)} />
-            ))}
+          <div className="flex w-max flex-col">
+            {/* รางเคเบิลด้านบน — สายแพตช์จากแต่ละตู้ลากขึ้นมาต่อที่นี่ */}
+            <div className="mb-5 h-1.5 rounded-full bg-gradient-to-b from-zinc-600 to-zinc-800 shadow-[0_2px_6px_rgba(0,0,0,0.5)]" />
+            <div className="flex items-end gap-8">
+              {filtered.map((r) => (
+                <RackCabinet key={r.id} rack={r} onDelete={(e) => onDeleteRack(e, r.id)} />
+              ))}
+            </div>
           </div>
           {/* พื้นห้อง */}
           <div

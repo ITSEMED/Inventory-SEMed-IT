@@ -13,6 +13,7 @@ export type KbArticleInput = {
   summary?: string | null;
   contentMd: string;
   published?: boolean;
+  categoryId?: number | null;
 };
 
 function revalidateAll() {
@@ -34,6 +35,7 @@ export async function createKbArticle(input: KbArticleInput): Promise<ActionResu
             publicToken: generateTrackToken(),
             title, summary: input.summary?.trim() || null,
             contentMd: input.contentMd, published: input.published ?? true,
+            categoryId: input.categoryId ?? null,
             createdByEmail: op.email ?? null,
           },
           select: { id: true, publicToken: true },
@@ -62,7 +64,10 @@ export async function updateKbArticle(id: number, input: KbArticleInput): Promis
     if (!existing || existing.deletedAt) return { success: false, error: "ไม่พบเอกสาร" };
     await prisma.kbArticle.update({
       where: { id },
-      data: { title, summary: input.summary?.trim() || null, contentMd: input.contentMd, published: input.published ?? true },
+      data: {
+        title, summary: input.summary?.trim() || null, contentMd: input.contentMd, published: input.published ?? true,
+        categoryId: input.categoryId ?? null,
+      },
     });
     revalidateAll();
     return { success: true, id };

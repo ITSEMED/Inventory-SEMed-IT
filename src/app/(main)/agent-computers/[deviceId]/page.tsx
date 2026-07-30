@@ -14,6 +14,7 @@ import { getAgentDevice } from "@/lib/agent-computers-query";
 import { formatDateTime } from "@/lib/utils";
 import { FLAG_KIND_LABEL, CHANGE_KIND_LABEL, SEVERITY_LABEL, SEVERITY_BADGE_VARIANT } from "@/lib/agent-computers/labels";
 import { DeviceSerialForm } from "@/components/agent-computers/device-serial-form";
+import { DeviceSoftwareTab } from "@/components/agent-computers/device-software-tab";
 
 function gb(mb: number | null | undefined): string {
   if (mb == null) return "-";
@@ -299,62 +300,7 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
 
           {/* ── ซอฟต์แวร์ ── */}
           <TabsContent value="software" className="space-y-4">
-            <Card>
-              <CardHeader><CardTitle className="text-sm">ซอฟต์แวร์ที่ติดตั้ง ({device.software.length})</CardTitle></CardHeader>
-              <CardContent>
-                <div className="max-h-[28rem] overflow-y-auto">
-                  <table className="w-full text-sm">
-                    <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
-                      <tr className="text-left">
-                        <th className="py-1.5 pr-2">ชื่อ</th>
-                        <th className="py-1.5 pr-2">เวอร์ชัน</th>
-                        <th className="py-1.5 pr-2">ผู้พัฒนา</th>
-                        <th className="py-1.5">วันที่ติดตั้ง</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {device.software.map((s) => (
-                        <tr key={s.id} className={s.isBlacklisted ? "bg-destructive/5" : ""}>
-                          <td className="py-1.5 pr-2">
-                            <span title={s.isBlacklisted ? `ตรงกับคำต้องสงสัย: ${s.matchedTerm}` : undefined}>{s.name}</span>
-                            {s.isBlacklisted && <Badge variant="destructive" className="ml-1.5">ต้องสงสัย</Badge>}
-                          </td>
-                          <td className="py-1.5 pr-2 text-muted-foreground">{s.version ?? "-"}</td>
-                          <td className="py-1.5 pr-2 text-muted-foreground">{s.publisher ?? "-"}</td>
-                          <td className="py-1.5 text-muted-foreground">{s.installDate ?? "-"}</td>
-                        </tr>
-                      ))}
-                      {device.software.length === 0 && (
-                        <tr><td colSpan={4} className="py-4 text-center text-muted-foreground">ยังไม่มีข้อมูลซอฟต์แวร์ — รอ full scan ครั้งแรก</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader><CardTitle className="text-sm">Windows Update ({device.patches.length} KB)</CardTitle></CardHeader>
-              <CardContent>
-                <div className="max-h-72 overflow-y-auto">
-                  <table className="w-full text-sm">
-                    <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
-                      <tr className="text-left"><th className="py-1.5 pr-2">KB</th><th className="py-1.5 pr-2">คำอธิบาย</th><th className="py-1.5">วันที่ติดตั้ง</th></tr>
-                    </thead>
-                    <tbody>
-                      {device.patches.map((p) => (
-                        <tr key={p.id}>
-                          <td className="py-1.5 pr-2 font-medium">{p.kb}</td>
-                          <td className="py-1.5 pr-2 text-muted-foreground">{p.description ?? "-"}</td>
-                          <td className="py-1.5 text-muted-foreground">{formatDateTime(p.installedOn)}</td>
-                        </tr>
-                      ))}
-                      {device.patches.length === 0 && <tr><td colSpan={3} className="py-4 text-center text-muted-foreground">ไม่มีข้อมูล</td></tr>}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
+            <DeviceSoftwareTab software={device.software} patches={device.patches} />
 
             <Card>
               <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Zap className="h-4 w-4" /> โปรแกรม Auto-start ({device.autostarts.length})</CardTitle></CardHeader>

@@ -109,17 +109,18 @@ function SiteManager({ siteRecords, activeSiteName }: { siteRecords: SiteRecord[
 const GATEWAY_OCTETS = new Set([1, 254]);
 const RESERVED_OCTETS = new Set([0, 255]);
 
+/** สีเข้มคงที่ไม่ผูกกับ light/dark ของแอป — กริดนี้จำลอง patch panel จริง เหมือน PortPanel */
 function getBlockStyle(octet: number, isUsed: boolean): string {
   if (RESERVED_OCTETS.has(octet)) {
-    return "bg-muted/20 border border-border/30 text-muted-foreground/25 cursor-default";
+    return "bg-zinc-800/50 border border-zinc-700/40 text-zinc-700 cursor-default";
   }
   if (GATEWAY_OCTETS.has(octet)) {
-    return "bg-amber-500/20 border border-amber-500/40 text-amber-400 cursor-default";
+    return "bg-amber-500/25 border border-amber-400/50 text-amber-300 cursor-default";
   }
   if (isUsed) {
-    return "bg-primary/20 border border-primary/40 text-primary cursor-pointer hover:bg-primary/30 hover:border-primary/60 transition-colors";
+    return "bg-gradient-to-b from-zinc-300 to-zinc-500 border border-black/40 text-zinc-900 shadow-[0_1px_1px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.3)] cursor-pointer hover:from-orange-200 hover:to-orange-400 transition-colors";
   }
-  return "bg-muted/30 border border-border/50 text-muted-foreground/40 cursor-default";
+  return "bg-zinc-900/60 border border-zinc-800/60 text-zinc-700 cursor-default";
 }
 
 export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
@@ -150,19 +151,19 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
         <div className="flex flex-wrap justify-center gap-2">
           <Link
             href="/assets/network"
-            className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-all hover:bg-primary/15"
+            className="rounded-xl border border-orange-400/30 bg-orange-400/10 px-4 py-2 text-sm font-medium text-orange-600 transition-all hover:bg-orange-400/15 dark:text-orange-400"
           >
             อุปกรณ์เครือข่าย
           </Link>
           <Link
             href="/assets/ap"
-            className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-all hover:bg-primary/15"
+            className="rounded-xl border border-orange-400/30 bg-orange-400/10 px-4 py-2 text-sm font-medium text-orange-600 transition-all hover:bg-orange-400/15 dark:text-orange-400"
           >
             Access Point
           </Link>
           <Link
             href="/assets/access-control"
-            className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-all hover:bg-primary/15"
+            className="rounded-xl border border-orange-400/30 bg-orange-400/10 px-4 py-2 text-sm font-medium text-orange-600 transition-all hover:bg-orange-400/15 dark:text-orange-400"
           >
             ระบบเข้าออก
           </Link>
@@ -214,7 +215,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
               className={cn(
                 "flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold font-manrope transition-all",
                 selectedSite === s.siteKey
-                  ? "border-primary/50 bg-primary/15 text-primary shadow-sm"
+                  ? "border-orange-400/50 bg-orange-400/15 text-orange-600 shadow-sm dark:text-orange-400"
                   : s.siteKey === ALL_KEY
                   ? "border-cyan-500/40 bg-cyan-500/5 text-cyan-500 hover:bg-cyan-500/10"
                   : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
@@ -225,7 +226,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
               <span
                 className={cn(
                   "ml-0.5 rounded-md px-1.5 py-0.5 text-2xs tabular-nums",
-                  selectedSite === s.siteKey ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"
+                  selectedSite === s.siteKey ? "bg-orange-400/20 text-orange-600 dark:text-orange-400" : "bg-muted text-muted-foreground"
                 )}
               >
                 {s.count}
@@ -247,7 +248,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
             className={cn(
               "rounded-xl border px-3 py-1.5 text-xs font-medium font-manrope transition-all",
               activeSubnet === s.subnet
-                ? "border-primary/40 bg-primary/15 text-primary"
+                ? "border-orange-400/40 bg-orange-400/15 text-orange-600 dark:text-orange-400"
                 : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
             )}
           >
@@ -256,7 +257,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
               className={cn(
                 "ml-1.5 rounded-md px-1 py-0.5 text-2xs tabular-nums",
                 activeSubnet === s.subnet
-                  ? "bg-primary/20 text-primary"
+                  ? "bg-orange-400/20 text-orange-600 dark:text-orange-400"
                   : "bg-muted text-muted-foreground"
               )}
             >
@@ -273,7 +274,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
           {
             label: "ใช้งานอยู่",
             value: usedCount.toString(),
-            accent: "text-primary",
+            accent: "text-orange-500 dark:text-orange-400",
           },
           { label: "ว่าง", value: freeCount.toString(), accent: "text-emerald-400" },
           {
@@ -314,7 +315,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
               ? "bg-red-400"
               : utilPct >= 60
               ? "bg-amber-400"
-              : "bg-primary"
+              : "bg-orange-400"
           )}
           style={{ width: `${utilPct}%` }}
         />
@@ -323,7 +324,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
       {/* Legend */}
       <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
         {[
-          { color: "bg-primary/20 border border-primary/40", label: "ใช้งานอยู่" },
+          { color: "bg-orange-400/20 border border-orange-400/40", label: "ใช้งานอยู่" },
           { color: "bg-amber-500/20 border border-amber-500/40", label: "Gateway (.1, .254)" },
           { color: "bg-muted/30 border border-border/50", label: "ว่าง" },
           { color: "bg-muted/20 border border-border/30", label: "Reserved (.0, .255)" },
@@ -337,8 +338,14 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
 
       {/* Grid + Tooltip panel */}
       <div className="flex gap-4">
-        {/* 16×16 IP Grid */}
-        <div className="flex-1 rounded-xl border border-border bg-card p-4">
+        {/* 16×16 IP Grid — จำลอง patch panel จริง สีเข้มคงที่ไม่ผูกกับ light/dark ของแอป เหมือน PortPanel */}
+        <div className="relative flex-1 overflow-hidden rounded-lg border border-zinc-800 bg-gradient-to-b from-zinc-900 via-zinc-950 to-black p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+          {/* หมุดยึดมุมแผง */}
+          <span className="absolute left-2 top-2 h-1.5 w-1.5 rounded-full bg-gradient-to-br from-zinc-400 to-zinc-700" />
+          <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-gradient-to-br from-zinc-400 to-zinc-700" />
+          <span className="absolute bottom-2 left-2 h-1.5 w-1.5 rounded-full bg-gradient-to-br from-zinc-400 to-zinc-700" />
+          <span className="absolute bottom-2 right-2 h-1.5 w-1.5 rounded-full bg-gradient-to-br from-zinc-400 to-zinc-700" />
+
           <div
             className="grid gap-0.5"
             style={{
@@ -358,7 +365,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                   className={cn(
                     "relative flex aspect-square items-center justify-center rounded text-2xs font-mono font-semibold select-none",
                     getBlockStyle(i, isUsed),
-                    isSelected && "ring-2 ring-primary ring-offset-1 ring-offset-card"
+                    isSelected && "ring-2 ring-orange-400 ring-offset-1 ring-offset-zinc-950"
                   )}
                   onClick={() => setSelectedOctet(isUsed ? (selectedOctet === i ? null : i) : selectedOctet)}
                   title={
@@ -379,9 +386,9 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
 
           {/* X-axis hint */}
           <div className="mt-2 flex items-center justify-between px-0.5">
-            <span className="text-2xs text-muted-foreground/50">.0</span>
-            <span className="text-2xs text-muted-foreground/50">← last octet →</span>
-            <span className="text-2xs text-muted-foreground/50">.255</span>
+            <span className="text-2xs text-zinc-600">.0</span>
+            <span className="text-2xs text-zinc-600">← last octet →</span>
+            <span className="text-2xs text-zinc-600">.255</span>
           </div>
         </div>
 
