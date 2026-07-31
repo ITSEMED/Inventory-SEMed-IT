@@ -15,7 +15,7 @@ import {
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
   Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server, DoorOpen,
-  MonitorCog, Radar, PanelLeftClose, PanelLeftOpen,
+  MonitorCog, Radar, PanelLeftClose, PanelLeftOpen, QrCode,
 } from "lucide-react";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
@@ -75,6 +75,7 @@ const navGroups = [
       { href: "/repairs/history",  label: "ประวัติซ่อม / เคลม",     icon: History },
       { href: "/maintenance",      label: "ช่างเข้าซ่อมบำรุง (on-site)", icon: HardHat },
       { href: "/pm",                 label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },
+      { href: "/pm/labels",          label: "พิมพ์สติ๊กเกอร์ QR (PM)", icon: QrCode },
       { href: "/defects",          label: "อุปกรณ์ชำรุด / เสีย",    icon: TrendingDown },
       { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
       { href: "/reports/vendors",     label: "คะแนนร้านซ่อม (Vendor Scorecard)", icon: Store },
