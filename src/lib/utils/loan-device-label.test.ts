@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loanDeviceLabel, loanDeviceIconKey } from "./loan-device-label";
+import { loanDeviceLabel, loanDeviceIconKey, loanDeviceSublabel } from "./loan-device-label";
 
 const computer = { categoryCode: "01", categoryNameTh: "เครื่องคอมพิวเตอร์" };
 
@@ -49,4 +49,30 @@ test("loanDeviceIconKey: หมวดอื่น map ตามรหัสห�
   assert.equal(loanDeviceIconKey({ categoryCode: "02", categoryNameTh: "จอมอนิเตอร์", itemType: null }), "monitor");
   assert.equal(loanDeviceIconKey({ categoryCode: "09", categoryNameTh: "โทรศัพท์มือถือ", itemType: null }), "phone");
   assert.equal(loanDeviceIconKey({ categoryCode: "04", categoryNameTh: "อุปกรณ์เสริม", itemType: null }), "other");
+});
+
+test("loanDeviceSublabel: ครบทั้งสี่ฟิลด์ต้องต่อกันด้วยช่องว่างและรวม screenSize ด้วย", () => {
+  assert.equal(
+    loanDeviceSublabel({ brand: "Dell", series: "Latitude 5420", screenSize: "14 นิ้ว", deviceName: "NB-IT-01" }),
+    "Dell Latitude 5420 14 นิ้ว",
+  );
+});
+
+test("loanDeviceSublabel: มี brand/series แต่ screenSize เป็น null ต้องไม่มีช่องว่างเกิน", () => {
+  assert.equal(
+    loanDeviceSublabel({ brand: "Dell", series: "Latitude 5420", screenSize: null, deviceName: "NB-IT-01" }),
+    "Dell Latitude 5420",
+  );
+});
+
+test("loanDeviceSublabel: brand/series/screenSize ว่างหมด fallback เป็น deviceName", () => {
+  assert.equal(
+    loanDeviceSublabel({ brand: null, series: null, screenSize: null, deviceName: "NB-IT-01" }),
+    "NB-IT-01",
+  );
+});
+
+test("loanDeviceSublabel: ไม่มีข้อมูลเลยคืนสตริงว่าง", () => {
+  assert.equal(loanDeviceSublabel({ brand: null, series: null, screenSize: null, deviceName: null }), "");
+  assert.equal(loanDeviceSublabel({ brand: "", series: "", screenSize: "", deviceName: "" }), "");
 });

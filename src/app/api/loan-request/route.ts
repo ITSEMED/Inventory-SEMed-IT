@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
-import { assetHasLoanConflict } from "@/lib/queries/loan-conflicts";
+import { assetHasLoanConflict, LOANABLE_ASSET_STATUSES } from "@/lib/queries/loan-conflicts";
 import { parseDateInput } from "@/lib/utils";
 
 export const runtime = "nodejs";
@@ -66,8 +66,10 @@ export async function POST(request: NextRequest) {
     if (startDate && endDate && endDate < startDate) errors.push("วันที่คืนต้องไม่ก่อนวันที่จะใช้");
     if (errors.length > 0) return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
 
-    const asset = await prisma.asset.findUnique({ where: { id: body.assetId }, select: { id: true, isLoanable: true } });
-    if (!asset || !asset.isLoanable) return NextResponse.json({ success: false, error: "ไม่พบอุปกรณ์ที่เลือก หรือเครื่องนี้ไม่เปิดให้ยืม" }, { status: 400 });
+    const asset = await prisma.asset.findUnique({ where: { id: body.assetId }, select: { id: true, isLoanable: true, status: true } });
+    if (!asset || !asset.isLoanable || !LOANABLE_ASSET_STATUSES.includes(asset.status as (typeof LOANABLE_ASSET_STATUSES)[number])) {
+      return NextResponse.json({ success: false, error: "ไม่พบอุปกรณ์ที่เลือก หรือเครื่องนี้ไม่เปิดให้ยืม" }, { status: 400 });
+    }
 
     let signaturePath: string | null = null;
     if (body.signatureDataUrl?.startsWith("data:image/png;base64,")) {

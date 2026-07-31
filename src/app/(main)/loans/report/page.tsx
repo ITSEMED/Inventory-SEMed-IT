@@ -29,7 +29,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
       asset: { select: { assetId: true, deviceName: true, brand: true } },
       department: { select: { name: true } },
     },
-    orderBy: { startDate: "desc" },
+    orderBy: { createdAt: "desc" },
   });
 
   // เกินกำหนดคืน = ยังถือเครื่องอยู่ (picked_up) และเลยวันคืนแล้ว — เทียบเที่ยงคืนวันนี้ (endDate เป็น @db.Date)

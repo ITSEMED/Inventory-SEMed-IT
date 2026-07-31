@@ -1,8 +1,12 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasLoanConflict } from "@/lib/utils/loan-overlap";
+import { loanDeviceSublabel } from "@/lib/utils/loan-device-label";
 
 const ACTIVE_STATUSES = ["requested", "approved", "picked_up"] as const;
+
+/** สถานะเครื่องที่ยังให้ยืมได้ — ใช้ทั้งฝั่งอ่าน (picker) และฝั่งเขียน (POST /api/loan-request) กันไม่ให้เพี้ยนจากกัน */
+export const LOANABLE_ASSET_STATUSES = ["active", "spare"] as const;
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -31,7 +35,7 @@ export async function assetHasLoanConflict(db: Db, assetId: number, startDate: D
  */
 export async function getLoanableAssetsWithBookings() {
   const assets = await prisma.asset.findMany({
-    where: { isLoanable: true, status: { in: ["active", "spare"] } },
+    where: { isLoanable: true, status: { in: [...LOANABLE_ASSET_STATUSES] } },
     select: {
       id: true, assetId: true, deviceName: true, brand: true, series: true,
       screenSize: true, itemType: true, imageUrl: true,
@@ -53,8 +57,7 @@ export async function getLoanableAssetsWithBookings() {
       categoryCode: a.category.code,
       categoryNameTh: a.category.nameTh,
       itemType: a.itemType,
-      // บรรทัดรอง: ยี่ห้อ + รุ่น + ขนาดจอ — ถ้าไม่มีเลยค่อยใช้ชื่อที่ IT ตั้ง
-      sublabel: [a.brand, a.series, a.screenSize].filter(Boolean).join(" ") || a.deviceName || "",
+      sublabel: loanDeviceSublabel({ brand: a.brand, series: a.series, screenSize: a.screenSize, deviceName: a.deviceName }),
       imagePath: a.imageUrl,
       bookedUntil: current ? current.endDate.toISOString() : null,
       bookedPurpose: current ? current.purpose : null,

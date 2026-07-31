@@ -60,3 +60,15 @@ export function loanDeviceIconKey(a: LoanDeviceInput): LoanDeviceIconKey {
   }
   return CATEGORY_ICON[a.categoryCode] ?? "other";
 }
+
+export type LoanDeviceSublabelInput = {
+  brand: string | null;
+  series: string | null;
+  screenSize: string | null;
+  deviceName: string | null;
+};
+
+/** บรรทัดรอง: ยี่ห้อ + รุ่น + ขนาดจอ — ถ้าไม่มีเลยค่อยใช้ชื่อที่ IT ตั้ง */
+export function loanDeviceSublabel(a: LoanDeviceSublabelInput): string {
+  return [a.brand, a.series, a.screenSize].filter(Boolean).join(" ") || a.deviceName || "";
+}
