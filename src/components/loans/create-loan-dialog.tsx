@@ -13,8 +13,18 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { createLoanDirect } from "@/lib/actions/loans";
 import { formatDate } from "@/lib/utils";
+import { loanDeviceLabel } from "@/lib/utils/loan-device-label";
 
-type AssetOption = { id: number; assetId: string; label: string; bookedUntil: string | null; bookedPurpose: string | null };
+type AssetOption = {
+  id: number;
+  assetId: string;
+  categoryCode: string;
+  categoryNameTh: string;
+  itemType: string | null;
+  sublabel: string;
+  bookedUntil: string | null;
+  bookedPurpose: string | null;
+};
 type DepartmentOption = { id: number; name: string };
 
 function todayISO(): string {
@@ -75,7 +85,7 @@ export function CreateLoanDialog({ assets, departments }: { assets: AssetOption[
                 <option value="">เลือกอุปกรณ์</option>
                 {assets.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.assetId} · {a.label}{a.bookedUntil ? ` — ติดจองถึง ${formatDate(a.bookedUntil)}` : ""}
+                    {a.assetId} · {loanDeviceLabel(a)}{a.sublabel ? ` (${a.sublabel})` : ""}{a.bookedUntil ? ` — ติดจองถึง ${formatDate(a.bookedUntil)}` : ""}
                   </option>
                 ))}
               </Select>
