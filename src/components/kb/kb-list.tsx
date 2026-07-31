@@ -157,7 +157,7 @@ export function KbList({
                         <div className="mt-auto flex items-center gap-1.5 pt-2">
                           <QrButton url={publicUrl} title={a.title} />
                           <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs">
-                            <Link href={`/kb/${a.id}/edit`}><Pencil className="h-3.5 w-3.5" /> แก้ไข</Link>
+                            <Link href={`/kb/edit/${a.id}`}><Pencil className="h-3.5 w-3.5" /> แก้ไข</Link>
                           </Button>
                         </div>
                       </Card>
