@@ -1,0 +1,208 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Loader2, Paperclip, FileText, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { DatePicker } from "@/components/ui/date-picker";
+import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
+import { LoanAccessoriesEditor } from "@/components/loans/loan-accessories-editor";
+import { SignaturePad } from "@/components/repairs/signature-pad";
+import {
+  markLoanPickedUp, markLoanReturned, type LoanCustodyInput, type LoanConditionGrade,
+} from "@/lib/actions/loans";
+import { searchItStaff } from "@/lib/actions/lookups";
+import { uploadLoanAttachment, removeLoanAttachment } from "@/lib/actions/media";
+
+export type LoanCustodyDialogData = {
+  id: number;
+  loanNo: string;
+  assetLabel: string;
+  /** ผู้ยืมในใบ — ใช้เป็นค่าตั้งต้นของช่อง "ผู้รับอุปกรณ์/ผู้คืนของ" */
+  borrowerFullName: string;
+  /** ของแถมเริ่มต้นจากตัวเครื่อง (เฉพาะตอน handover) — ตอน return ใช้ค่าที่บันทึกไว้ตอน handover แทน */
+  defaultAccessories: string[];
+  attachments: { id: number; fileName: string | null; contentType: string | null; url: string | null }[];
+};
+
+const CONDITION_LABEL: Record<LoanConditionGrade, string> = {
+  good: "สมบูรณ์", minor_flaw: "มีตำหนิเล็กน้อย", damaged: "ชำรุด",
+};
+
+function todayISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function LoanCustodyDialog({
+  loan, phase, currentUserName, trigger,
+}: {
+  loan: LoanCustodyDialogData;
+  phase: "handover" | "returned";
+  /** ชื่อคนที่ล็อกอินอยู่ — ใช้เติมช่องผู้ส่งมอบ/ผู้รับคืนอัตโนมัติ แก้ได้ */
+  currentUserName: string;
+  trigger: React.ReactNode;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const [uploading, setUploading] = useState(false);
+
+  const isHandover = phase === "handover";
+  const title = isHandover ? "ส่งมอบเครื่อง" : "รับเครื่องคืน";
+  const byLabel = isHandover ? "ผู้ส่งมอบ" : "ผู้รับคืน";
+  const toLabel = isHandover ? "ผู้รับอุปกรณ์" : "ผู้คืนของ";
+
+  const [byEmp, setByEmp] = useState<Emp | null>({ id: null, fullName: currentUserName, department: null });
+  const [toEmp, setToEmp] = useState<Emp | null>({ id: null, fullName: loan.borrowerFullName, department: null });
+  const [at, setAt] = useState(todayISO());
+  const [condition, setCondition] = useState<LoanConditionGrade>("good");
+  const [note, setNote] = useState("");
+  const [accessories, setAccessories] = useState<string[]>(
+    loan.defaultAccessories.map((name) => name) // แสดงเป็นรายชื่อล้วนก่อน แปลงเป็น included:true ตอน submit
+  );
+  const [signature, setSignature] = useState<string | null>(null);
+
+  function submit() {
+    if (!byEmp?.fullName.trim()) { toast.error(`กรุณาเลือก${byLabel}`); return; }
+    if (!toEmp?.fullName.trim()) { toast.error(`กรุณาเลือก${toLabel}`); return; }
+    const input: LoanCustodyInput = {
+      at, byEmployeeId: byEmp.id, by: byEmp.fullName,
+      toEmployeeId: toEmp.id, to: toEmp.fullName,
+      condition, note: note || null,
+      accessories: accessories.map((name) => ({ name, included: true })),
+      signatureDataUrl: signature ?? undefined,
+    };
+    start(async () => {
+      const action = isHandover ? markLoanPickedUp : markLoanReturned;
+      const r = await action(loan.id, input);
+      if (r.success) {
+        toast.success(isHandover ? "บันทึกส่งมอบแล้ว" : "บันทึกรับคืนแล้ว");
+        setOpen(false);
+        router.refresh();
+      } else {
+        toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+      }
+    });
+  }
+
+  function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    setUploading(true);
+    (async () => {
+      const r = await uploadLoanAttachment(loan.id, fd, phase);
+      if (r.ok) { toast.success("แนบรูปแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+      setUploading(false);
+      e.target.value = "";
+    })();
+  }
+
+  function onRemoveFile(id: number) {
+    start(async () => {
+      const r = await removeLoanAttachment(id);
+      if (r.ok) { toast.success("ลบรูปแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
+
+  return (
+    <>
+      <span onClick={() => setOpen(true)}>{trigger}</span>
+      <Dialog open={open} onOpenChange={setOpen}>
+        {/* dvh ไม่ใช่ vh — บนมือถือ vh ไม่หักแถบเครื่องมือของเบราว์เซอร์ ปุ่มยืนยันจะหลุดจอ */}
+        <DialogContent className="max-h-[88dvh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{title} · {loan.loanNo}</DialogTitle>
+          </DialogHeader>
+          <p className="-mt-2 text-xs text-muted-foreground">{loan.assetLabel}</p>
+
+          <div className="grid gap-3">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={byLabel}>
+                <EmployeeCombobox value={byEmp} onChange={setByEmp} search={searchItStaff} placeholder="เลือกเจ้าหน้าที่..." />
+              </Field>
+              <Field label={toLabel}>
+                <EmployeeCombobox value={toEmp} onChange={setToEmp} placeholder="เลือกพนักงาน..." />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={`วันที่${isHandover ? "ส่งมอบ" : "รับคืน"}`}>
+                <DatePicker value={at} onChange={setAt} />
+              </Field>
+              <Field label="สภาพเครื่อง">
+                <Select value={condition} onChange={(e) => setCondition(e.target.value as LoanConditionGrade)}>
+                  {(Object.entries(CONDITION_LABEL) as [LoanConditionGrade, string][]).map(([v, label]) => (
+                    <option key={v} value={v}>{label}</option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+
+            <Field label="ของที่ส่งไปด้วย" hint={isHandover ? "แก้เพิ่ม/ลบได้เฉพาะใบนี้ ไม่กระทบค่าตั้งต้นที่ตัวเครื่อง" : undefined}>
+              <LoanAccessoriesEditor items={accessories} onChange={setAccessories} />
+            </Field>
+
+            <Field label="หมายเหตุ" hint="ไม่บังคับ">
+              <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+            </Field>
+
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-foreground">รูปสภาพเครื่อง</p>
+              <div className="flex flex-wrap gap-2">
+                {loan.attachments.filter((a) => true).map((a) => {
+                  const isPdf = a.contentType === "application/pdf";
+                  return (
+                    <div key={a.id} className="group relative">
+                      <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-border bg-muted">
+                        {isPdf || !a.url
+                          ? <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground"><FileText className="h-4 w-4" aria-hidden="true" /><span className="text-2xs">{isPdf ? "PDF" : "ไฟล์"}</span></div>
+                          // eslint-disable-next-line @next/next/no-img-element
+                          : <img src={a.url} alt={a.fileName ?? "รูปสภาพเครื่อง"} className="h-full w-full object-cover" />}
+                      </a>
+                      <button onClick={() => onRemoveFile(a.id)} disabled={pending} aria-label="ลบรูปนี้"
+                        className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100">
+                        <X className="h-2.5 w-2.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                })}
+                <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted-foreground transition-colors hover:text-foreground">
+                  <input type="file" accept="image/*,application/pdf" className="hidden" onChange={onPickFile} disabled={uploading} />
+                  {uploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Paperclip className="h-4 w-4" aria-hidden="true" />}
+                  <span className="text-2xs">แนบรูป</span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-foreground">ลายเซ็น{toLabel}</p>
+              {signature ? (
+                <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-white object-contain" />
+                  <span className="flex-1 text-xs text-emerald-600 dark:text-emerald-400">เซ็นแล้ว</span>
+                  <button type="button" onClick={() => setSignature(null)} className="text-xs text-muted-foreground hover:text-foreground">เซ็นใหม่</button>
+                </div>
+              ) : (
+                <SignaturePad onSave={setSignature} />
+              )}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="primary" onClick={submit} loading={pending}>ยืนยัน{title}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
