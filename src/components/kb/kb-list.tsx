@@ -3,15 +3,28 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { BookOpen, Search, Eye, TrendingUp, FolderOpen } from "lucide-react";
-import { KbEditorDialog, type KbArticleDetail, type KbCategoryOption } from "./kb-editor-dialog";
+import { BookOpen, Search, Eye, TrendingUp, FolderOpen, Plus, Pencil, Wrench, Wifi, ShieldCheck, Printer, KeyRound, FileText, type LucideIcon } from "lucide-react";
+import { type KbArticleDetail } from "./kb-article-form";
 import { QrButton } from "./qr-button";
 
 export type KbArticleCard = KbArticleDetail & { articleCode: string; kbCategoryName: string | null; viewCount: number };
 export type KbCategoryOpt = { id: number; name: string; code: string | null; count: number };
+
+// เดาไอคอนจากคำในชื่อหมวด — ไม่มีฟิลด์ไอคอนจริงใน DB นี้แค่ตกแต่งให้ตรงธีมของแต่ละหมวดคร่าวๆ
+function categoryIcon(name: string): LucideIcon {
+  const n = name.toLowerCase();
+  if (n.includes("แก้ปัญหา")) return Wrench;
+  if (n.includes("เครือข่าย") || n.includes("อินเทอร์เน็ต") || n.includes("wifi")) return Wifi;
+  if (n.includes("มั่นคง") || n.includes("ปลอดภัย")) return ShieldCheck;
+  if (n.includes("เครื่องพิมพ์") || n.includes("สแกน")) return Printer;
+  if (n.includes("บัญชี") || n.includes("สิทธิ์")) return KeyRound;
+  if (n.includes("นโยบาย") || n.includes("ระเบียบ")) return FileText;
+  return BookOpen;
+}
 
 function matches(article: KbArticleCard, q: string): boolean {
   if (!q) return true;
@@ -20,11 +33,10 @@ function matches(article: KbArticleCard, q: string): boolean {
 }
 
 export function KbList({
-  articles, categories, editorCategories, topViewed, publicBaseUrl,
+  articles, categories, topViewed, publicBaseUrl,
 }: {
   articles: KbArticleCard[];
   categories: KbCategoryOpt[];
-  editorCategories: KbCategoryOption[];
   topViewed: KbArticleCard[];
   publicBaseUrl: string;
 }) {
@@ -89,7 +101,9 @@ export function KbList({
               </Select>
             </div>
           </div>
-          <KbEditorDialog publicBaseUrl={publicBaseUrl} categories={editorCategories} />
+          <Button asChild variant="primary" size="sm" className="gap-1.5 text-xs">
+            <Link href="/kb/new"><Plus className="h-3.5 w-3.5" /> เพิ่มเอกสาร</Link>
+          </Button>
         </div>
 
         {articles.length === 0 ? (
@@ -109,6 +123,7 @@ export function KbList({
             const publishedCount = group.articles.filter((a) => a.published).length;
             const showCategoryQr = group.code != null && publishedCount >= 2;
             const categoryUrl = group.code != null ? `${publicBaseUrl}/kb/category/${group.code}` : "";
+            const CategoryIcon = categoryIcon(group.name);
 
             return (
               <div key={group.id ?? "__none__"} className="space-y-3">
@@ -124,6 +139,9 @@ export function KbList({
                     const publicUrl = `${publicBaseUrl}/kb/${a.publicToken}`;
                     return (
                       <Card key={a.id} className="flex flex-col gap-2 p-4">
+                        <div className="flex items-center gap-1.5 text-2xs font-medium uppercase tracking-wide text-primary">
+                          <CategoryIcon className="h-3 w-3" aria-hidden="true" /> {group.name}
+                        </div>
                         <div className="flex items-start justify-between gap-2">
                           <Link href={`/kb/article/${a.id}`} className="min-w-0 flex-1 truncate font-manrope text-sm font-semibold text-foreground hover:text-primary hover:underline">
                             {a.title}
@@ -138,7 +156,9 @@ export function KbList({
                         </p>
                         <div className="mt-auto flex items-center gap-1.5 pt-2">
                           <QrButton url={publicUrl} title={a.title} />
-                          <KbEditorDialog publicBaseUrl={publicBaseUrl} categories={editorCategories} triggerVariant="outline" article={a} />
+                          <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs">
+                            <Link href={`/kb/${a.id}/edit`}><Pencil className="h-3.5 w-3.5" /> แก้ไข</Link>
+                          </Button>
                         </div>
                       </Card>
                     );

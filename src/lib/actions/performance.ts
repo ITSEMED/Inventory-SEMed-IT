@@ -40,7 +40,7 @@ export async function listBoardData(year: number): Promise<{ employees: BoardEmp
   ]);
 
   const rows = userRows.filter((u): u is typeof u & { employee: NonNullable<(typeof u)["employee"]> } => !!u.employee);
-  const paths = rows.flatMap((u) => [u.employee.photoPath, u.photoPath, u.employee.clipPath]).filter((p): p is string => !!p);
+  const paths = rows.flatMap((u) => [u.employee.photoPath, u.photoPath, u.employee.clipPath, u.employee.clipPosterPath]).filter((p): p is string => !!p);
   const signed = await getSignedUrls(paths);
 
   const employees: BoardEmployee[] = rows.map((u) => {
@@ -52,6 +52,7 @@ export async function listBoardData(year: number): Promise<{ employees: BoardEmp
       departmentName: u.employee.department?.name ?? null,
       photoUrl: photoPath ? signed[photoPath] ?? null : null,
       clipUrl: u.employee.clipPath ? signed[u.employee.clipPath] ?? null : null,
+      clipPosterUrl: u.employee.clipPosterPath ? signed[u.employee.clipPosterPath] ?? null : null,
       skillLevels: Object.fromEntries(u.employee.skillLevels.map((s) => [s.skillId, s.level])),
       leaveEntries: u.employee.leaveEntries.map((l) => ({
         id: l.id,

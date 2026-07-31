@@ -1,10 +1,9 @@
 export const dynamic = "force-dynamic";
 
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { BackLink } from "@/components/ui/back-link";
 import { formatDateTime, formatCurrency } from "@/lib/utils";
 
 type Agg = { name: string; times: number; qty: number; value: number };
@@ -83,9 +82,7 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
 
   return (
     <div className="flex flex-col p-6">
-      <Link href="/stock" className="no-print mb-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3.5 w-3.5" /> กลับหน้าคลัง
-      </Link>
+      <BackLink href="/stock" label="กลับหน้าคลัง" className="no-print mb-3" />
       <ReportToolbar basePath="/stock/report/by-department" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="stock-by-department" />
 
       <div className="print-root mt-4 overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">

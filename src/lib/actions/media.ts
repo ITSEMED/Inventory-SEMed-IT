@@ -178,28 +178,45 @@ export async function uploadEmployeePhoto(employeeId: number, formData: FormData
 // ไฟล์นี้จึงออก "ตั๋วอัปโหลด" (signed upload URL) ให้ client เอาไปยิงตรงหา Supabase แทน
 export async function createClipUploadTicket(
   employeeId: number
-): Promise<{ ok: true; bucket: string; path: string; token: string } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; bucket: string; path: string; token: string; posterPath: string; posterToken: string }
+  | { ok: false; error: string }
+> {
   try {
     await requireCap("performance:write");
     const admin = createAdminClient();
-    const path = `employees/${employeeId}/clip-${Date.now()}.mp4`;
-    const { data, error } = await admin.storage.from(MEDIA_BUCKET).createSignedUploadUrl(path);
-    if (error || !data) return { ok: false, error: error?.message ?? "สร้างลิงก์อัปโหลดไม่สำเร็จ" };
-    return { ok: true, bucket: MEDIA_BUCKET, path: data.path, token: data.token };
+    const ts = Date.now();
+    const path = `employees/${employeeId}/clip-${ts}.mp4`;
+    const posterPath = `employees/${employeeId}/clip-poster-${ts}.jpg`;
+    const [clipTicket, posterTicket] = await Promise.all([
+      admin.storage.from(MEDIA_BUCKET).createSignedUploadUrl(path),
+      admin.storage.from(MEDIA_BUCKET).createSignedUploadUrl(posterPath),
+    ]);
+    if (clipTicket.error || !clipTicket.data) return { ok: false, error: clipTicket.error?.message ?? "สร้างลิงก์อัปโหลดไม่สำเร็จ" };
+    if (posterTicket.error || !posterTicket.data) return { ok: false, error: posterTicket.error?.message ?? "สร้างลิงก์อัปโหลดภาพตัวอย่างไม่สำเร็จ" };
+    return {
+      ok: true, bucket: MEDIA_BUCKET,
+      path: clipTicket.data.path, token: clipTicket.data.token,
+      posterPath: posterTicket.data.path, posterToken: posterTicket.data.token,
+    };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
 }
 
-/** เรียกหลัง client อัปโหลดไฟล์ตรงไปที่ signed URL สำเร็จแล้ว — ผูก path เข้ากับพนักงาน + ลบคลิปเก่า */
-export async function confirmEmployeeClip(employeeId: number, path: string): Promise<ActionResult> {
+/** เรียกหลัง client อัปโหลดไฟล์ตรงไปที่ signed URL สำเร็จแล้ว — ผูก path เข้ากับพนักงาน + ลบคลิป/poster เก่า
+ *  posterPath ไม่บังคับ — เผื่อ browser จับภาพเฟรมแรกไม่สำเร็จ (เช่นไม่รองรับ) ก็ยังบันทึกคลิปได้ปกติ แค่ไม่มีภาพตัวอย่าง */
+export async function confirmEmployeeClip(employeeId: number, path: string, posterPath?: string | null): Promise<ActionResult> {
   try {
     await requireCap("performance:write");
     if (!path.startsWith(`employees/${employeeId}/clip-`)) return { ok: false, error: "path ไม่ถูกต้อง" };
+    if (posterPath && !posterPath.startsWith(`employees/${employeeId}/clip-poster-`)) return { ok: false, error: "poster path ไม่ถูกต้อง" };
 
-    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true } });
-    if (emp.clipPath && emp.clipPath !== path) await removeObjects([emp.clipPath]).catch(() => {});
-    await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: path } });
+    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true, clipPosterPath: true } });
+    const stale = [emp.clipPath && emp.clipPath !== path ? emp.clipPath : null, emp.clipPosterPath && emp.clipPosterPath !== posterPath ? emp.clipPosterPath : null]
+      .filter((p): p is string => !!p);
+    if (stale.length) await removeObjects(stale).catch(() => {});
+    await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: path, clipPosterPath: posterPath ?? null } });
 
     revalidatePath("/performance");
     return { ok: true };
@@ -211,9 +228,10 @@ export async function confirmEmployeeClip(employeeId: number, path: string): Pro
 export async function removeEmployeeClip(employeeId: number): Promise<ActionResult> {
   try {
     await requireCap("performance:write");
-    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true } });
-    if (emp.clipPath) await removeObjects([emp.clipPath]).catch(() => {});
-    await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: null } });
+    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true, clipPosterPath: true } });
+    const stale = [emp.clipPath, emp.clipPosterPath].filter((p): p is string => !!p);
+    if (stale.length) await removeObjects(stale).catch(() => {});
+    await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: null, clipPosterPath: null } });
     revalidatePath("/performance");
     return { ok: true };
   } catch (e) {

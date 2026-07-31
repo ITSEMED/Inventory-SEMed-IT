@@ -3,6 +3,21 @@ import { getSignedUrls } from "@/lib/media";
 import { getAssetRepairAggregates } from "@/lib/queries/asset-repair-cost";
 import type { AssetRow } from "@/components/assets/asset-list-table";
 
+// Prisma ไม่ JOIN relation ที่ซ้อนกัน แต่ยิงเป็น query แยก "หนึ่งอันต่อหนึ่ง relation" แล้วเย็บใน JS
+// → ทุก relation ที่ใส่มา = อีก 1 round-trip + payload ที่ส่งต่อไป client
+// ตารางรายละเอียดพวกนี้ผูกกับหมวดแบบ 1:1 อยู่แล้ว (คอมพิวเตอร์ไม่มีวันมี mobileDetails) การดึงมา
+// ทุกหมวดจึงได้ null เปล่าๆ ทุกแถว — ดึงเฉพาะหมวดที่ใช้จริง ลดทั้งเวลา query และขนาดข้อมูลที่ส่ง
+const NEEDS: Record<string, readonly string[]> = {
+  computerSpecs:  ["01"],
+  upsDetails:     ["05"],
+  mobileDetails:  ["07", "09"],
+  networkDetails: ["10", "11", "13"],
+  phoneDetails:   ["06"],
+  linkedChildren: ["01"], // จอที่ผูกกับคอม — โชว์เฉพาะหน้าคอมพิวเตอร์
+  parentAsset:    ["02"], // "ผูกกับคอม" — โชว์เฉพาะหน้าจอมอนิเตอร์
+};
+const needs = (rel: keyof typeof NEEDS, code: string) => NEEDS[rel].includes(code);
+
 /** Fetch assets of a category, mapped to the client table row shape, + departments. */
 export async function getCategoryAssets(code: string): Promise<{
   rows: AssetRow[];
@@ -21,18 +36,20 @@ export async function getCategoryAssets(code: string): Promise<{
         assignedEmployee: { select: { fullName: true } },
         site: { select: { name: true, code: true } },
         vendor: { select: { name: true } },
-        upsDetails: { select: { nextBatteryChangeDate: true } },
-        computerSpecs: { select: { deviceType: true, cpu: true, ram: true, osLicenseType: true, edrInstalled: true } },
-        mobileDetails: { select: { phoneNumber: true, imei: true, simPackage: true, simPackagePrice: true, simBillingCycle: true, numberLabel: true } },
-        networkDetails: { select: { ipAddress: true, port: true, deviceNumber: true, label: true } },
-        phoneDetails: { select: { phoneNumber: true } },
-        parentAsset: { select: { assetId: true, deviceName: true } },
+        ...(needs("upsDetails", code) && { upsDetails: { select: { nextBatteryChangeDate: true } } }),
+        ...(needs("computerSpecs", code) && { computerSpecs: { select: { deviceType: true, cpu: true, ram: true, osLicenseType: true, edrInstalled: true } } }),
+        ...(needs("mobileDetails", code) && { mobileDetails: { select: { phoneNumber: true, imei: true, simPackage: true, simPackagePrice: true, simBillingCycle: true, numberLabel: true } } }),
+        ...(needs("networkDetails", code) && { networkDetails: { select: { ipAddress: true, port: true, deviceNumber: true, label: true } } }),
+        ...(needs("phoneDetails", code) && { phoneDetails: { select: { phoneNumber: true } } }),
+        ...(needs("parentAsset", code) && { parentAsset: { select: { assetId: true, deviceName: true } } }),
         // จอ/อุปกรณ์ที่ผูกกับเครื่องนี้ (แสดงในหน้าคอมพิวเตอร์) — เฉพาะจอมอนิเตอร์ (หมวด 02)
-        linkedChildren: {
-          where: { category: { code: "02" } },
-          select: { assetId: true, brand: true, series: true, screenSize: true },
-          orderBy: { assetId: "asc" },
-        },
+        ...(needs("linkedChildren", code) && {
+          linkedChildren: {
+            where: { category: { code: "02" } },
+            select: { assetId: true, brand: true, series: true, screenSize: true },
+            orderBy: { assetId: "asc" as const },
+          },
+        }),
         inspections: { select: { fiscalYear: true } },
       },
       orderBy: { assetId: "asc" },
@@ -49,7 +66,19 @@ export async function getCategoryAssets(code: string): Promise<{
     getAssetRepairAggregates(assets.map((a) => a.id)),
   ]);
 
-  const rows: AssetRow[] = assets.map((a) => ({
+  // relation ที่ไม่เกี่ยวกับหมวดนี้ไม่ได้ถูก select มา (ดู NEEDS ด้านบน) — อ่านผ่านตัวช่วยที่ยอมให้ field หายไป
+  // ผลลัพธ์เท่าเดิมทุกประการ เพราะถ้าดึงมาก็เป็น null/[] อยู่ดี
+  type Rel = Partial<{
+    upsDetails: { nextBatteryChangeDate: Date | null } | null;
+    computerSpecs: { deviceType: string | null; cpu: string | null; ram: string | null; osLicenseType: string | null; edrInstalled: boolean | null } | null;
+    mobileDetails: { phoneNumber: string | null; imei: string | null; simPackage: string | null; simPackagePrice: unknown; simBillingCycle: string | null; numberLabel: string | null } | null;
+    networkDetails: { ipAddress: string | null; port: number | null; deviceNumber: number | null; label: string | null } | null;
+    phoneDetails: { phoneNumber: string | null } | null;
+    parentAsset: { assetId: string; deviceName: string | null } | null;
+    linkedChildren: { assetId: string; brand: string | null; series: string | null; screenSize: string | null }[];
+  }>;
+
+  const rows: AssetRow[] = (assets as (typeof assets[number] & Rel)[]).map((a) => ({
     id: a.id,
     assetId: a.assetId,
     itemType: a.itemType,
@@ -71,7 +100,7 @@ export async function getCategoryAssets(code: string): Promise<{
     dateAdded: a.dateAdded,
     upsNextBattery: a.upsDetails?.nextBatteryChangeDate ?? null,
     parentComputer: a.parentAsset ? { assetId: a.parentAsset.assetId, deviceName: a.parentAsset.deviceName } : null,
-    linkedMonitors: a.linkedChildren.map((m) => ({ assetId: m.assetId, brand: m.brand, series: m.series, screenSize: m.screenSize })),
+    linkedMonitors: (a.linkedChildren ?? []).map((m) => ({ assetId: m.assetId, brand: m.brand, series: m.series, screenSize: m.screenSize })),
     cpu: a.computerSpecs?.cpu ?? null,
     ram: a.computerSpecs?.ram ?? null,
     deviceType: a.computerSpecs?.deviceType ?? null,

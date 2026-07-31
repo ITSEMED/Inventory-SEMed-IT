@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { ArrowLeft, HardHat, Truck } from "lucide-react";
+import { HardHat, Truck } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
@@ -55,9 +55,7 @@ export default async function RepairCalendarPage() {
     <div className="flex flex-col">
       <TopBar title="ปฏิทินนัดซ่อม" subtitle="ช่างเข้าหน้างาน และวันคาดว่าจะได้เครื่องคืนจากร้าน" />
       <div className="flex-1 space-y-4 p-6">
-        <Link href="/repairs" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> กลับหน้างานซ่อม
-        </Link>
+        <BackLink href="/repairs" label="กลับหน้างานซ่อม" />
         <EventCalendar events={events} kindMeta={KIND_META} />
       </div>
     </div>

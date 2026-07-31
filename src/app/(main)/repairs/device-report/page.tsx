@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
-import Link from "next/link";
-import { ArrowLeft, Wrench, Calendar, Coins, RotateCcw } from "lucide-react";
+import { Wrench, Calendar, Coins, RotateCcw } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { DeviceReportPicker } from "@/components/repairs/device-report-picker";
@@ -69,9 +69,7 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
     <div className="flex flex-col">
       <TopBar title="รายงานประวัติซ่อมรายเครื่อง" subtitle="เลือกอุปกรณ์เพื่อดูประวัติการซ่อมทั้งหมด — พิมพ์เป็น PDF ได้" />
       <div className="flex-1 space-y-4 p-6">
-        <Link href="/repairs" className="no-print inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-3.5 w-3.5" /> กลับหน้างานซ่อม
-        </Link>
+        <BackLink href="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
 
         <DeviceReportPicker current={asset ? { id: asset.id, assetId: asset.assetId, label: asset.deviceName ?? asset.brand ?? "-", category: asset.category.nameTh } : null} pdfSpec={pdfSpec} pdfName={asset ? `device-report-${asset.assetId}` : undefined} />
 

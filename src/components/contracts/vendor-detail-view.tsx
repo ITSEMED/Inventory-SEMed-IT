@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { toast } from "sonner";
-import { ChevronLeft, Phone, Mail, Pencil } from "lucide-react";
+import { Phone, Mail, Pencil } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -110,9 +110,7 @@ export function VendorDetailView({ vendor, contracts, vendorAssets, allAssets, v
 
   return (
     <div className="space-y-4">
-      <Link href="/contracts" className="inline-flex w-fit items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
-        <ChevronLeft className="h-3.5 w-3.5" /> กลับ
-      </Link>
+      <BackLink href="/contracts" label="กลับ" className="w-fit" />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-5">

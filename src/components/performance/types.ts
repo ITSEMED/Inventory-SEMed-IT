@@ -23,6 +23,8 @@ export type BoardEmployee = {
   departmentName: string | null;
   photoUrl: string | null;
   clipUrl: string | null;
+  /** เฟรมแรกของคลิป (JPG) — โชว์แทนจอดำก่อนวิดีโอโหลดเฟรมจริงทัน */
+  clipPosterUrl: string | null;
   skillLevels: Record<number, number>; // skillId -> level 0-5
   leaveEntries: BoardLeaveEntry[];
 };

@@ -1,13 +1,16 @@
 "use client";
 
-import { Printer } from "lucide-react";
-import { KbEditorDialog, type KbArticleDetail, type KbCategoryOption } from "./kb-editor-dialog";
+import Link from "next/link";
+import { Pencil, Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
-/** ปุ่ม "แก้ไข" (เปิด KbEditorDialog เดิม) + "พิมพ์" บนหน้ารายละเอียด — แยกเป็น client component เพราะต้องใช้ window.print() */
-export function KbDetailActions({ article, categories }: { article: KbArticleDetail; categories: KbCategoryOption[] }) {
+/** ปุ่ม "แก้ไข" (ไปหน้า /kb/[id]/edit) + "พิมพ์" บนหน้ารายละเอียด — แยกเป็น client component เพราะต้องใช้ window.print() */
+export function KbDetailActions({ articleId }: { articleId: number }) {
   return (
     <div className="flex items-center gap-2">
-      <KbEditorDialog publicBaseUrl="" categories={categories} triggerVariant="outline" article={article} />
+      <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs">
+        <Link href={`/kb/${articleId}/edit`}><Pencil className="h-3.5 w-3.5" /> แก้ไข</Link>
+      </Button>
       <button
         type="button"
         onClick={() => window.print()}

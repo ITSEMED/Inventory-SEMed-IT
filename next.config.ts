@@ -48,6 +48,15 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "25mb",
     },
+    // Client-side Router Cache — Next.js 15 ตั้ง dynamic = 0 เป็นค่าเริ่มต้น แปลว่า "ไม่ cache เลย"
+    // เกือบทุกหน้าในระบบนี้เป็น force-dynamic → ทุกคลิก (รวมถึง "กดย้อนกลับ") ยิงเซิร์ฟเวอร์ใหม่หมด
+    // เสียเวลา TTFB ~150-250ms ทุกครั้งแม้เพิ่งดูหน้านั้นไปเมื่อกี้
+    // 30 วิ = กลับไปหน้าเดิมภายในครึ่งนาทีได้ทันที แต่ยังสดพอสำหรับข้อมูลคลัง/งานซ่อม
+    // (ข้อมูลหลังบันทึกยังอัปเดตทันทีเสมอ เพราะ server action เรียก revalidatePath อยู่แล้ว)
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

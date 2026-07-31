@@ -4,6 +4,8 @@ import { BookOpen, SearchX } from "lucide-react";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 import { MarkdownView } from "@/components/kb/markdown-view";
 import { KbAttachmentGrid } from "@/components/kb/kb-attachment-grid";
+import { KbTagChips } from "@/components/kb/kb-tag-chips";
+import { KbFeedbackWidget } from "@/components/kb/kb-feedback-widget";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +24,9 @@ export default async function KbPublicPage({ params }: { params: Promise<{ token
         where: { publicToken: token, published: true, deletedAt: null },
         select: {
           title: true, summary: true, contentMd: true, updatedAt: true,
+          helpfulCount: true, notHelpfulCount: true,
           attachments: { orderBy: { createdAt: "asc" }, select: { id: true, filePath: true, fileName: true, contentType: true, kind: true } },
+          tags: { select: { tag: { select: { name: true } } } },
         },
       })
     : null;
@@ -57,6 +61,11 @@ export default async function KbPublicPage({ params }: { params: Promise<{ token
 
               <div className="mt-6">
                 <KbAttachmentGrid attachments={article.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null }))} />
+              </div>
+
+              <div className="mt-6 space-y-4">
+                <KbTagChips tags={article.tags.map((t) => t.tag.name)} />
+                <KbFeedbackWidget publicToken={token} helpfulCount={article.helpfulCount} notHelpfulCount={article.notHelpfulCount} />
               </div>
             </>
           ) : (

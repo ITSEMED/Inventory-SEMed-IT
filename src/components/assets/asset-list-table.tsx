@@ -115,6 +115,10 @@ export function AssetListTable({
   const shownData = useMemo(() => (rule ? data.filter((r) => rule.match(r)) : data), [data, rule]);
 
   // Full superset of columns — user toggles visibility via the คอลัมน์ menu
+  // ⚠️ ต้องครอบ useMemo: DataTable ใช้ `columns` เป็น dependency ของ useMemo ทั้ง colOptions และ filtered
+  // ถ้าสร้าง array ใหม่ทุก render (แบบเดิม) dependency จะเปลี่ยนทุกครั้ง → คำนวณตัวเลือกตัวกรองใหม่หมด
+  // (ทุกคอลัมน์ × ทุกแถว + sort ภาษาไทย) ทุกครั้งที่พิมพ์ค้นหา/กดอะไรก็ตาม ทั้งที่ข้อมูลไม่ได้เปลี่ยนเลย
+  const columns: Column<AssetRow>[] = useMemo(() => {
   const raw: (Column<AssetRow> & { key: string })[] = [
     { key: "assetId", label: "Asset ID", fixed: true, sortable: true, sortValue: (r) => r.assetId, filterText: (r) => r.assetId,
       render: (r) => <span className="font-mono text-xs font-medium text-primary">{r.assetId}</span> },
@@ -199,16 +203,20 @@ export function AssetListTable({
       render: (r) => <StatusBadge status={r.status} /> },
   ];
 
-  const columns: Column<AssetRow>[] = raw.map((c) => ({ ...c, defaultHidden: c.fixed ? false : hiddenByDefault(c.key) }));
+    const cols: Column<AssetRow>[] = raw.map((c) => ({ ...c, defaultHidden: c.fixed ? false : hiddenByDefault(c.key) }));
 
-  columns.push({
-    key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",
-    render: (r) => (
-      <div className="flex justify-end">
-        <AssetActions assetId={r.id} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={revalidatePaths} />
-      </div>
-    ),
-  });
+    cols.push({
+      key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",
+      render: (r) => (
+        <div className="flex justify-end">
+          <AssetActions assetId={r.id} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={revalidatePaths} />
+        </div>
+      ),
+    });
+    return cols;
+    // `vis`/`revalidatePaths` derive จาก variant/revalidatePath ตรงๆ จึงใส่ต้นทางแทนตัวแปรที่สร้างใหม่ทุก render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [variant, departments, revalidatePath]);
 
   return (
     <div className="space-y-4">

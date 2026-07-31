@@ -1,10 +1,9 @@
 export const dynamic = "force-dynamic";
 
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { BackLink } from "@/components/ui/back-link";
 import { formatDate, formatDateTime } from "@/lib/utils";
 
 const STATUS_TH: Record<string, string> = {
@@ -102,9 +101,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
 
   return (
     <div className="flex flex-col p-6">
-      <Link href="/loans" className="no-print mb-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3.5 w-3.5" /> กลับหน้ายืม-คืน
-      </Link>
+      <BackLink href="/loans" label="กลับหน้ายืม-คืน" className="no-print mb-3" />
       <ReportToolbar basePath="/loans/report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="loan-report" />
 
       <div className="print-root mt-4 overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">

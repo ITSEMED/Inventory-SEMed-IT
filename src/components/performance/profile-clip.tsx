@@ -25,26 +25,44 @@ export function ProfileClip({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const rewindTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const rewindTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rewindStepHandler = useRef<(() => void) | null>(null);
   const [loopClip, setLoopClip] = useState(true);
   const [sweeping, setSweeping] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [removing, setRemoving] = useState(false);
   const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // เดินหน้าถอยด้วย v.currentTime เอง (video ไม่มี playbackRate ติดลบให้ใช้ตรง ๆ)
+  // ก่อนหน้านี้ลดเวลาทุก 40ms ด้วย setInterval แบบไม่รอ browser seek เสร็จก่อน — seek ผ่านวิดีโอบิตอัตรา
+  // สูงต้อง decode จาก keyframe ก่อนหน้าใหม่ทุกครั้ง ถ้าช้ากว่า 40ms ก็จะค้าง (queue ค้าง) แต่ตัวจับเวลานับ
+  // ครบตามรอบไปเรื่อย ๆ พอถึงเงื่อนไขจบก็เด้งไปเล่นจากต้นทันที ดูเหมือน "ค้างแล้วเริ่มใหม่" — เปลี่ยนมา
+  // เดินตาม event "seeked" จริงแทน (มี fallback timeout กันเหนียวเผื่อบางเบราว์เซอร์ไม่ยิง seeked ให้ step เล็ก ๆ)
+  const cancelRewind = (v: HTMLVideoElement) => {
+    if (rewindTimer.current) { clearTimeout(rewindTimer.current); rewindTimer.current = null; }
+    if (rewindStepHandler.current) { v.removeEventListener("seeked", rewindStepHandler.current); rewindStepHandler.current = null; }
+  };
+
   const rewind = (v: HTMLVideoElement) => {
-    if (rewindTimer.current) clearInterval(rewindTimer.current);
-    rewindTimer.current = setInterval(() => {
-      if (!v.isConnected) { if (rewindTimer.current) clearInterval(rewindTimer.current); return; }
-      const t = v.currentTime - 1 / 24;
+    cancelRewind(v);
+    const STEP = 1 / 24;
+    const FALLBACK_MS = 120;
+
+    const step = () => {
+      cancelRewind(v);
+      if (!v.isConnected) return;
+      const t = v.currentTime - STEP;
       if (t <= 0.04) {
-        if (rewindTimer.current) clearInterval(rewindTimer.current);
         v.currentTime = 0;
         v.play().catch(() => {});
-      } else {
-        v.currentTime = t;
+        return;
       }
-    }, 40);
+      rewindStepHandler.current = step;
+      v.addEventListener("seeked", step, { once: true });
+      rewindTimer.current = setTimeout(step, FALLBACK_MS);
+      v.currentTime = t;
+    };
+    step();
   };
 
   const playClip = () => {
@@ -59,7 +77,7 @@ export function ProfileClip({
   };
 
   useEffect(() => {
-    if (rewindTimer.current) clearInterval(rewindTimer.current);
+    if (videoRef.current) cancelRewind(videoRef.current);
     setSweeping(!reducedMotion);
     const t = setTimeout(() => setSweeping(false), 1200);
     playClip();
@@ -75,6 +93,41 @@ export function ProfileClip({
     return () => v.removeEventListener("ended", onEnded);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loopClip, employee.clipUrl]);
+
+  // จับเฟรมแรก ๆ ของคลิปเป็น JPG ตอนอัปโหลด — ไว้โชว์แทนจอดำก่อนวิดีโอจริงโหลดเฟรมทัน
+  // (preload="metadata" ของ <video> ไม่ดึงพิกเซลจริงมาวาด จอจะดำเปล่าจนกว่าจะเริ่มเล่น)
+  const captureFramePoster = (file: File): Promise<Blob | null> =>
+    new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement("video");
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = "auto";
+      v.src = url;
+      let done = false;
+      const finish = (blob: Blob | null) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timeout);
+        URL.revokeObjectURL(url);
+        resolve(blob);
+      };
+      const timeout = setTimeout(() => finish(null), 8000);
+      v.addEventListener("loadeddata", () => {
+        // ขยับจากเฟรม 0 เล็กน้อย — ไฟล์บางตัวเฟรมแรกเป็นดำ/เฟรมเปล่าก่อน encoder จะ warm up
+        v.currentTime = Math.min(0.15, (v.duration || 1) / 2);
+      }, { once: true });
+      v.addEventListener("seeked", () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = v.videoWidth || 480;
+        canvas.height = v.videoHeight || 640;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) { finish(null); return; }
+        ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => finish(blob), "image/jpeg", 0.82);
+      }, { once: true });
+      v.addEventListener("error", () => finish(null), { once: true });
+    });
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -101,7 +154,17 @@ export function ProfileClip({
         .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: "video/mp4" });
       if (uploadError) { toast.error(uploadError.message); return; }
 
-      const confirm = await confirmEmployeeClip(employee.id, ticket.path);
+      // เฟรม poster เป็นแค่ของเสริม — จับ/อัปโหลดไม่สำเร็จก็ยังบันทึกคลิปได้ปกติ แค่ไม่มีภาพตัวอย่าง
+      let posterPath: string | null = null;
+      const posterBlob = await captureFramePoster(file).catch(() => null);
+      if (posterBlob) {
+        const { error: posterError } = await supabase.storage
+          .from(ticket.bucket)
+          .uploadToSignedUrl(ticket.posterPath, ticket.posterToken, posterBlob, { contentType: "image/jpeg" });
+        if (!posterError) posterPath = ticket.posterPath;
+      }
+
+      const confirm = await confirmEmployeeClip(employee.id, ticket.path, posterPath);
       if (!confirm.ok) { toast.error(confirm.error ?? "บันทึกไม่สำเร็จ"); return; }
 
       onUploaded(URL.createObjectURL(file));
@@ -149,6 +212,8 @@ export function ProfileClip({
         {employee.clipUrl ? (
           <video
             ref={videoRef}
+            poster={employee.clipPosterUrl ?? undefined}
+            preload="auto"
             className={reducedMotion ? undefined : "pb-anim-in"}
             style={{
               position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover",
@@ -208,7 +273,7 @@ export function ProfileClip({
             <RefreshCw size={14} aria-hidden /> เล่นซ้ำ
           </button>
           <button
-            onClick={() => { const on = !loopClip; if (!on && rewindTimer.current) clearInterval(rewindTimer.current); setLoopClip(on); }}
+            onClick={() => { const on = !loopClip; if (!on && videoRef.current) cancelRewind(videoRef.current); setLoopClip(on); }}
             aria-pressed={loopClip}
             className={loopClip ? "pb-variant-on" : undefined}
             style={{ border: "1px solid var(--pb-line)", borderRadius: 999, padding: "6px 14px", fontSize: 12, color: "var(--pb-dim)", display: "inline-flex", alignItems: "center", gap: 6 }}

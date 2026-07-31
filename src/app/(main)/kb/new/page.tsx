@@ -1,0 +1,19 @@
+import { prisma } from "@/lib/prisma";
+import { KbArticleForm } from "@/components/kb/kb-article-form";
+
+export const dynamic = "force-dynamic";
+
+function siteUrl(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "");
+}
+
+export default async function KbNewPage() {
+  const categories = await prisma.kbCategory.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+
+  return (
+    <KbArticleForm
+      publicBaseUrl={siteUrl()}
+      categories={categories.map((c) => ({ id: c.id, nameTh: c.name }))}
+    />
+  );
+}

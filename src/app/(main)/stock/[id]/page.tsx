@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Undo2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Undo2, Boxes, Wallet, TriangleAlert, Store, MapPin, type LucideIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { BackLink } from "@/components/ui/back-link";
 import { StockRowActions } from "@/components/stock/stock-row-actions";
 import { formatDateTime, formatCurrency } from "@/lib/utils";
 
@@ -15,12 +16,23 @@ const TXN_META: Record<string, { label: string; icon: typeof ArrowDownToLine; co
   adjust:  { label: "ปรับยอด", icon: SlidersHorizontal, color: "text-amber-500", sign: "±" },
 };
 
-function Stat({ label, value, accent }: { label: string; value: React.ReactNode; accent?: string }) {
+function Stat({
+  label, value, sub, icon: Icon, accent,
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub?: React.ReactNode;
+  icon: LucideIcon;
+  accent?: string;
+}) {
   return (
-    <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className={`text-lg font-semibold tabular-nums ${accent ?? "text-foreground"}`}>{value}</p>
-    </div>
+    <Card className="flex flex-col gap-1.5 rounded-[22px] p-4">
+      <span className={`flex items-center gap-1.5 text-xs font-medium text-muted-foreground`}>
+        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {label}
+      </span>
+      <span className={`font-manrope text-2xl font-bold tabular-nums ${accent ?? "text-foreground"}`}>{value}</span>
+      {sub}
+    </Card>
   );
 }
 
@@ -40,7 +52,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
             department: { select: { name: true } },
             approver: { select: { fullName: true } },
             createdAsset: { select: { assetId: true } },
-            vendor: { select: { name: true } },
+            vendor: { select: { name: true, phone: true } },
           },
           orderBy: [{ txnDate: "desc" }, { id: "desc" }],
           take: 200,
@@ -56,7 +68,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const low = item.reorderLevel > 0 && item.onHand <= item.reorderLevel;
 
   // เทียบราคาต่อร้าน — จากประวัติรับเข้าที่มีทั้งร้านและราคา (ผูกกับครั้งที่ซื้อ ไม่ใช่ราคาคงที่ของสินค้า)
-  const priceByVendor = new Map<string, { count: number; total: number; last: number; lastDate: Date }>();
+  const priceByVendor = new Map<string, { count: number; total: number; last: number; lastDate: Date; phone: string | null }>();
   for (const t of item.transactions) {
     if (t.txnType !== "receive" || !t.vendor || t.unitPrice == null) continue;
     const price = Number(t.unitPrice);
@@ -66,21 +78,24 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
       existing.total += price;
       if (t.txnDate > existing.lastDate) { existing.last = price; existing.lastDate = t.txnDate; }
     } else {
-      priceByVendor.set(t.vendor.name, { count: 1, total: price, last: price, lastDate: t.txnDate });
+      priceByVendor.set(t.vendor.name, { count: 1, total: price, last: price, lastDate: t.txnDate, phone: t.vendor.phone });
     }
   }
   const vendorComparison = Array.from(priceByVendor.entries())
     .map(([name, v]) => ({ name, count: v.count, avg: v.total / v.count, last: v.last }))
     .sort((a, b) => a.avg - b.avg);
+  // ผู้ขายหลัก = ร้านที่รับเข้าบ่อยที่สุด (นับครั้ง ไม่ใช่ถูกสุด) — ใช้ในการ์ดสถิติ
+  const mainVendor = Array.from(priceByVendor.entries())
+    .map(([name, v]) => ({ name, count: v.count, phone: v.phone }))
+    .sort((a, b) => b.count - a.count)[0] ?? null;
+  const inventoryValue = item.unitPrice != null ? item.onHand * Number(item.unitPrice) : null;
 
   return (
     <div className="flex flex-col">
       <TopBar title={item.name} subtitle={item.sku ?? item.category?.nameTh ?? undefined} />
       <div className="flex-1 space-y-5 p-6">
         <div className="flex items-center justify-between">
-          <Link href="/stock" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-3.5 w-3.5" /> กลับคลัง
-          </Link>
+          <BackLink href="/stock" label="กลับคลัง" />
           <StockRowActions
             stockItemId={item.id}
             unit={item.unit}
@@ -92,18 +107,25 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="คงเหลือ" value={`${item.onHand} ${item.unit}`} accent={item.onHand <= 0 ? "text-red-500" : low ? "text-amber-500" : "text-foreground"} />
-          <Stat label="จุดสั่งซื้อ" value={item.reorderLevel || "-"} />
-          <Stat label="ราคา/หน่วย" value={item.unitPrice ? formatCurrency(Number(item.unitPrice)) : "-"} />
-          <Stat label="ที่จัดเก็บ" value={<span className="text-sm">{item.location ?? "-"}</span>} />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <Stat
+            label="คงเหลือปัจจุบัน" icon={Boxes}
+            value={`${item.onHand} ${item.unit}`}
+            accent={item.onHand <= 0 ? "text-red-500" : low ? "text-amber-500" : "text-foreground"}
+            sub={low && (
+              <span className="inline-flex w-fit items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-2xs font-medium text-amber-600 dark:text-amber-400">
+                <TriangleAlert className="h-3 w-3" aria-hidden="true" /> ต่ำกว่าจุดสั่งซื้อ
+              </span>
+            )}
+          />
+          <Stat label="มูลค่าคงคลัง" icon={Wallet} value={inventoryValue != null ? formatCurrency(inventoryValue) : "-"}
+            sub={item.unitPrice != null && <span className="text-2xs text-muted-foreground">ราคา {formatCurrency(Number(item.unitPrice))}/หน่วย</span>} />
+          <Stat label="จุดสั่งซื้อ" icon={TriangleAlert} value={item.reorderLevel || "-"} />
+          <Stat label="ผู้ขายหลัก" icon={Store}
+            value={mainVendor ? <span className="text-base font-semibold">{mainVendor.name}</span> : "-"}
+            sub={mainVendor && <span className="text-2xs text-muted-foreground">{mainVendor.phone ?? `ซื้อแล้ว ${mainVendor.count} ครั้ง`}</span>} />
+          <Stat label="ที่จัดเก็บ" icon={MapPin} value={<span className="text-base font-semibold">{item.location ?? "-"}</span>} />
         </div>
-
-        {low && (
-          <Card className="border-amber-500/30 bg-amber-500/[0.06] p-3">
-            <p className="text-xs text-amber-600 dark:text-amber-400">⚠️ ยอดคงเหลือถึงจุดสั่งซื้อแล้ว ควรเติมสต๊อก</p>
-          </Card>
-        )}
 
         {vendorComparison.length > 0 && (
           <Card className="p-4">
@@ -151,6 +173,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                   <th className="px-4 py-2 text-left">ร้าน / ราคาซื้อ</th>
                   <th className="px-4 py-2 text-left">ปลายทาง</th>
                   <th className="px-4 py-2 text-left">เอกสาร / หมายเหตุ</th>
+                  <th className="px-4 py-2 text-left">ผู้ทำรายการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -192,6 +215,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                         {t.documentNo && <Badge variant="secondary" className="mr-1">{t.documentNo}</Badge>}
                         {t.note ?? ""}
                       </td>
+                      <td className="px-4 py-2 text-xs text-muted-foreground">{t.performedByEmail ?? "-"}</td>
                     </tr>
                   );
                 })}

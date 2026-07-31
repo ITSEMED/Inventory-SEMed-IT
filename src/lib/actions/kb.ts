@@ -15,11 +15,37 @@ export type KbArticleInput = {
   contentMd: string;
   published?: boolean;
   kbCategoryId?: number | null;
+  tags?: string[];
 };
 
 function revalidateAll() {
   revalidatePath("/kb");
   revalidatePath("/kb/article/[id]", "page");
+}
+
+// trim, ตัดความยาว, ตัดซ้ำแบบไม่สนตัวพิมพ์เล็กใหญ่ (เก็บตัวพิมพ์ที่พิมพ์มาก่อน)
+function normalizeTags(tags?: string[]): string[] {
+  if (!tags) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of tags) {
+    const name = raw.trim().slice(0, 50);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(name);
+  }
+  return result;
+}
+
+// ลบแท็กเดิมของบทความทั้งหมดแล้วผูกใหม่ตามรายชื่อที่ส่งมา — upsert ตามชื่อกันแท็กซ้ำข้ามบทความ
+async function syncKbArticleTags(tx: Prisma.TransactionClient, articleId: number, tagNames: string[]) {
+  await tx.kbArticleTag.deleteMany({ where: { kbArticleId: articleId } });
+  for (const name of tagNames) {
+    const tag = await tx.kbTag.upsert({ where: { name }, update: {}, create: { name } });
+    await tx.kbArticleTag.create({ data: { kbArticleId: articleId, kbTagId: tag.id } });
+  }
 }
 
 export async function createKbArticle(input: KbArticleInput): Promise<ActionResult> {
@@ -31,6 +57,7 @@ export async function createKbArticle(input: KbArticleInput): Promise<ActionResu
 
     const gregorianYear = new Date().getFullYear();
     const buddhistYear = gregorianYear + 543;
+    const tags = normalizeTags(input.tags);
 
     let created;
     for (let attempt = 0; ; attempt++) {
@@ -43,7 +70,7 @@ export async function createKbArticle(input: KbArticleInput): Promise<ActionResu
           });
           const lastRunning = latest ? parseKbArticleRunning(latest.articleCode, buddhistYear) : 0;
           const articleCode = nextKbArticleCode(gregorianYear, lastRunning);
-          return tx.kbArticle.create({
+          const article = await tx.kbArticle.create({
             data: {
               publicToken: generateTrackToken(),
               articleCode,
@@ -54,6 +81,8 @@ export async function createKbArticle(input: KbArticleInput): Promise<ActionResu
             },
             select: { id: true, publicToken: true },
           });
+          if (tags.length) await syncKbArticleTags(tx, article.id, tags);
+          return article;
         });
         break;
       } catch (e) {
@@ -78,14 +107,18 @@ export async function updateKbArticle(id: number, input: KbArticleInput): Promis
     const existing = await prisma.kbArticle.findUnique({ where: { id }, select: { deletedAt: true, contentMd: true } });
     if (!existing || existing.deletedAt) return { success: false, error: "ไม่พบเอกสาร" };
     const contentChanged = existing.contentMd !== input.contentMd;
-    await prisma.kbArticle.update({
-      where: { id },
-      data: {
-        title, summary: input.summary?.trim() || null, contentMd: input.contentMd, published: input.published ?? true,
-        kbCategoryId: input.kbCategoryId ?? null,
-        updatedByEmail: op.email ?? null,
-        ...(contentChanged ? { version: { increment: 1 } } : {}),
-      },
+    const tags = normalizeTags(input.tags);
+    await prisma.$transaction(async (tx) => {
+      await tx.kbArticle.update({
+        where: { id },
+        data: {
+          title, summary: input.summary?.trim() || null, contentMd: input.contentMd, published: input.published ?? true,
+          kbCategoryId: input.kbCategoryId ?? null,
+          updatedByEmail: op.email ?? null,
+          ...(contentChanged ? { version: { increment: 1 } } : {}),
+        },
+      });
+      await syncKbArticleTags(tx, id, tags);
     });
     revalidateAll();
     return { success: true, id };
@@ -102,6 +135,31 @@ export async function recordKbArticleView(id: number): Promise<void> {
     await prisma.kbArticle.update({ where: { id }, data: { viewCount: { increment: 1 } } });
   } catch {
     // เอกสารอาจถูกลบไปแล้ว — เงียบไว้ ไม่ใช่ error ที่ user ต้องรู้
+  }
+}
+
+// โหวต helpful/not-helpful จากหน้าสแกน QR สาธารณะ (/kb/[token]) — ไม่ล็อกอิน กันโหวตซ้ำด้วย localStorage ฝั่ง client เท่านั้น
+export async function voteKbArticleFeedback(publicToken: string, helpful: boolean): Promise<{ ok: boolean }> {
+  try {
+    await prisma.kbArticle.update({
+      where: { publicToken },
+      data: helpful ? { helpfulCount: { increment: 1 } } : { notHelpfulCount: { increment: 1 } },
+    });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+// สลับเผยแพร่/ร่างแบบเร็วจากหน้ารายละเอียด โดยไม่ต้องเข้าหน้าแก้ไขเต็ม
+export async function setKbArticleStatus(id: number, published: boolean): Promise<ActionResult> {
+  try {
+    await requireCap("kb:write");
+    await prisma.kbArticle.update({ where: { id }, data: { published } });
+    revalidateAll();
+    return { success: true, id };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
   }
 }
 

@@ -233,6 +233,8 @@ model Employee {
   nickname                  String?                   @db.VarChar(50)
   photoPath                 String?                   @map("photo_path")
   clipPath                  String?                   @map("clip_path") // คลิปโปรไฟล์ .mp4 (IT Performance Board)
+  /// เฟรมแรกของคลิป capture ตอนอัปโหลด (JPG) — โชว์แทนจอดำตอนวิดีโอยังโหลดเฟรมจริงไม่ทัน
+  clipPosterPath             String?                   @map("clip_poster_path")
   departmentId              Int?                      @map("department_id")
   m365Plan                  String?                   @map("m365_plan") @db.VarChar(20) // null | "basic" | "standard" — นับ seat license M365
   isActive                  Boolean                   @default(true) @map("is_active")
@@ -1249,6 +1251,9 @@ model KbArticle {
   /// นับ +1 ทุกครั้งที่ contentMd เปลี่ยน (ไม่นับแก้ metadata เช่นสลับ published)
   version        Int       @default(1)
   viewCount      Int       @default(0) @map("view_count")
+  /// โหวตจากหน้าสแกน QR สาธารณะ (/kb/[token]) เท่านั้น — กันซ้ำด้วย localStorage ฝั่ง client ไม่ผูกกับ user
+  helpfulCount    Int       @default(0) @map("helpful_count")
+  notHelpfulCount Int       @default(0) @map("not_helpful_count")
   createdByEmail String?   @map("created_by_email") @db.VarChar(120)
   updatedByEmail String?   @map("updated_by_email") @db.VarChar(120)
   createdAt      DateTime  @default(now()) @map("created_at")
@@ -1257,9 +1262,30 @@ model KbArticle {
 
   kbCategory  KbCategory?    @relation(fields: [kbCategoryId], references: [id])
   attachments KbAttachment[]
+  tags        KbArticleTag[]
 
   @@index([kbCategoryId])
   @@map("kb_articles")
+}
+
+/// แท็กอิสระต่อบทความ (เช่น sla, ช่องทาง, ความเร่งด่วน) — ผู้เขียนพิมพ์เองตอนสร้าง/แก้ไข ไม่ใช่ enum ตายตัว
+model KbTag {
+  id       Int            @id @default(autoincrement())
+  name     String         @unique @db.VarChar(50)
+  articles KbArticleTag[]
+
+  @@map("kb_tags")
+}
+
+model KbArticleTag {
+  kbArticleId Int @map("kb_article_id")
+  kbTagId     Int @map("kb_tag_id")
+
+  article KbArticle @relation(fields: [kbArticleId], references: [id], onDelete: Cascade)
+  tag     KbTag     @relation(fields: [kbTagId], references: [id], onDelete: Cascade)
+
+  @@id([kbArticleId, kbTagId])
+  @@map("kb_article_tags")
 }
 
 model KbAttachment {

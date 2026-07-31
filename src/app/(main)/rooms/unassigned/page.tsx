@@ -1,9 +1,8 @@
 export const dynamic = "force-dynamic";
 
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
+import { BackLink } from "@/components/ui/back-link";
 import { RoomRosterTable, type RosterRow } from "@/components/rooms/room-roster-table";
 
 export default async function UnassignedRoomPage() {
@@ -34,9 +33,7 @@ export default async function UnassignedRoomPage() {
     <div className="flex flex-col">
       <TopBar title="อุปกรณ์ที่ยังไม่ระบุห้อง" subtitle={`${rows.length} เครื่อง · เรียงตามแผนกเพื่อใช้กับเครื่องมือกรอกทีเดียวทั้งแผนก`} />
       <div className="flex-1 space-y-4 p-6">
-        <Link href="/rooms" className="no-print inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-3.5 w-3.5" /> กลับรายการห้อง
-        </Link>
+        <BackLink href="/rooms" label="กลับรายการห้อง" className="no-print" />
         <p className="text-xs text-muted-foreground">
           ข้อความในวงเล็บหลังชื่ออุปกรณ์คือช่อง &quot;สถานที่&quot; แบบข้อความเดิม — ใช้เป็นเบาะแสว่าควรผูกกับห้องไหน
         </p>

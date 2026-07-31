@@ -13,7 +13,11 @@ export default async function KbListPage() {
   const [articles, categories] = await Promise.all([
     prisma.kbArticle.findMany({
       where: { deletedAt: null },
-      include: { attachments: { orderBy: { createdAt: "desc" } }, kbCategory: { select: { id: true, name: true } } },
+      include: {
+        attachments: { orderBy: { createdAt: "desc" } },
+        kbCategory: { select: { id: true, name: true } },
+        tags: { select: { tag: { select: { name: true } } } },
+      },
       orderBy: { updatedAt: "desc" },
     }),
     prisma.kbCategory.findMany({ select: { id: true, name: true, code: true }, orderBy: { name: "asc" } }),
@@ -27,6 +31,7 @@ export default async function KbListPage() {
     id: a.id, publicToken: a.publicToken, articleCode: a.articleCode, title: a.title, summary: a.summary, contentMd: a.contentMd,
     published: a.published, kbCategoryId: a.kbCategoryId, kbCategoryName: a.kbCategory?.name ?? null, viewCount: a.viewCount,
     attachments: a.attachments.map((x) => ({ id: x.id, fileName: x.fileName, contentType: x.contentType, url: signed[x.filePath] ?? null })),
+    tags: a.tags.map((t) => t.tag.name),
   }));
 
   const categoryOpts: KbCategoryOpt[] = categories.map((c) => ({
@@ -42,7 +47,6 @@ export default async function KbListPage() {
         <KbList
           articles={cards}
           categories={categoryOpts}
-          editorCategories={categories.map((c) => ({ id: c.id, nameTh: c.name }))}
           topViewed={topViewed}
           publicBaseUrl={base}
         />

@@ -102,6 +102,7 @@ function FighterCard({
             <video
               ref={videoRef}
               src={employee.clipUrl}
+              poster={employee.clipPosterUrl ?? undefined}
               muted
               loop
               playsInline

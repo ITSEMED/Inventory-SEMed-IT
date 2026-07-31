@@ -539,7 +539,10 @@
     radial-gradient(1.1px 1.1px at 70% 90%, rgba(255,255,255,0.65), transparent 60%),
     radial-gradient(0.8px 0.8px at 4% 34%, rgba(220,230,255,0.6), transparent 60%);
   background-size: 230px 205px; background-repeat: repeat;
-  animation: neb-twinkle 3.6s ease-in-out infinite, neb-starScroll1 90s linear infinite;
+  /* เดิมมี neb-starScroll1 ด้วย — animate background-position ซึ่งไม่ใช่ compositor-friendly
+     บังคับ repaint เต็มจอทุกเฟรมตลอดเวลา ทำให้ทั้งเว็บหน่วง (คลิกอะไรก็ช้า) ตัดออก
+     เหลือ twinkle ที่ animate opacity อย่างเดียว = composite ล้วน ไม่ repaint */
+  animation: neb-twinkle 3.6s ease-in-out infinite;
 }
 .neb-stars-2 {
   position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.9;
@@ -553,7 +556,7 @@
     radial-gradient(0.8px 0.8px at 74% 52%, rgba(255,245,240,0.58), transparent 60%),
     radial-gradient(1px 1px at 10% 88%, rgba(220,230,255,0.6), transparent 60%);
   background-size: 270px 250px; background-repeat: repeat;
-  animation: neb-twinkleFast 5s ease-in-out infinite -2.6s, neb-starScroll2 118s linear infinite;
+  animation: neb-twinkleFast 5s ease-in-out infinite -2.6s;
 }
 /* ชั้นดาวสว่าง (ดวงใหญ่ มีรัศมีสี) — "ระยิบระยับลอยชัด" ตามต้นฉบับ */
 .neb-stars-bright {
@@ -566,7 +569,7 @@
     radial-gradient(2.6px 2.6px at 12% 72%, rgba(230,235,255,1), rgba(160,195,255,0.5) 40%, transparent 70%),
     radial-gradient(2.6px 2.6px at 58% 34%, rgba(255,250,240,1), rgba(255,210,190,0.45) 40%, transparent 70%);
   background-size: 620px 560px; background-repeat: repeat;
-  animation: neb-twinkleFast 2.6s ease-in-out infinite, neb-starScroll2 130s linear infinite;
+  animation: neb-twinkleFast 2.6s ease-in-out infinite;
 }
 /* แถบทางช้างเผือกทแยง (nebula band) */
 .neb-band {
