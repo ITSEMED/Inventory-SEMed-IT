@@ -1,16 +1,18 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarRange } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { setAssetsLoanable } from "@/lib/actions/loans";
+import { setAssetsLoanable, setAssetLoanAccessories } from "@/lib/actions/loans";
+import { LoanAccessoriesEditor } from "@/components/loans/loan-accessories-editor";
 
 /** ตั้งค่าว่าเครื่องนี้เปิดให้ยืมชั่วคราวได้ไหม — โผล่ในหน้ายืม (/loans) และฟอร์มสาธารณะ /loan-request ทันทีที่เปิด */
-export function LoanableToggle({ assetId, isLoanable }: { assetId: number; isLoanable: boolean }) {
+export function LoanableToggle({ assetId, isLoanable, loanAccessories }: { assetId: number; isLoanable: boolean; loanAccessories: string[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [accessories, setAccessories] = useState(loanAccessories);
 
   function toggle() {
     start(async () => {
@@ -20,23 +22,41 @@ export function LoanableToggle({ assetId, isLoanable }: { assetId: number; isLoa
     });
   }
 
+  function saveAccessories(next: string[]) {
+    setAccessories(next); // อัปเดต UI ทันที ไม่รอ server
+    start(async () => {
+      const r = await setAssetLoanAccessories(assetId, next);
+      if (!r.success) toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+    });
+  }
+
   return (
-    <Card className="flex items-center justify-between gap-3 p-4">
-      <div className="flex items-center gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-foreground/[0.03]">
-          <CalendarRange className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        </span>
-        <div>
-          <p className="text-xs font-semibold text-foreground">ยืมชั่วคราวได้</p>
-          <p className="text-2xs text-muted-foreground">เปิดแล้วจะโผล่ในตัวเลือกที่ /loans และฟอร์มขอยืมสาธารณะ</p>
+    <Card className="space-y-3 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-foreground/[0.03]">
+            <CalendarRange className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-xs font-semibold text-foreground">ยืมชั่วคราวได้</p>
+            <p className="text-2xs text-muted-foreground">เปิดแล้วจะโผล่ในตัวเลือกที่ /loans และฟอร์มขอยืมสาธารณะ</p>
+          </div>
         </div>
+        <button
+          type="button" role="switch" aria-checked={isLoanable} disabled={pending} onClick={toggle}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${isLoanable ? "bg-primary" : "bg-muted"} disabled:opacity-50`}
+        >
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${isLoanable ? "translate-x-5" : "translate-x-0.5"}`} />
+        </button>
       </div>
-      <button
-        type="button" role="switch" aria-checked={isLoanable} disabled={pending} onClick={toggle}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${isLoanable ? "bg-primary" : "bg-muted"} disabled:opacity-50`}
-      >
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${isLoanable ? "translate-x-5" : "translate-x-0.5"}`} />
-      </button>
+      {isLoanable && (
+        <div className="border-t border-border pt-3">
+          <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+            ของที่ต้องส่งไปพร้อมเครื่อง (ค่าตั้งต้นตอนส่งมอบ — แก้ต่อใบได้อิสระ)
+          </p>
+          <LoanAccessoriesEditor items={accessories} onChange={saveAccessories} />
+        </div>
+      )}
     </Card>
   );
 }

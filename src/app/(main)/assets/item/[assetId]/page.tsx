@@ -793,7 +793,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           rooms={roomOptions}
         />
 
-        <LoanableToggle assetId={asset.id} isLoanable={asset.isLoanable} />
+        <LoanableToggle assetId={asset.id} isLoanable={asset.isLoanable} loanAccessories={asset.loanAccessories} />
 
         <RelatedContractsCard
           contracts={relatedContracts.map((c) => ({
