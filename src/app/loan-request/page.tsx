@@ -3,6 +3,9 @@ import { Cpu, ShieldCheck } from "lucide-react";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 import { getLoanableAssetsWithBookings } from "@/lib/queries/loan-conflicts";
 import { LoanRequestForm } from "./loan-request-form";
+import { getSignedUrls } from "@/lib/media";
+import { loanDeviceLabel, loanDeviceIconKey } from "@/lib/utils/loan-device-label";
+import type { LoanableAsset } from "./loan-device-picker";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +15,26 @@ export const metadata = {
 };
 
 export default async function LoanRequestPage() {
-  const [assets, departments] = await Promise.all([
+  const [rawAssets, departments] = await Promise.all([
     getLoanableAssetsWithBookings(),
     prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
+
+  // sign เฉพาะรูปของเครื่องที่เปิดให้ยืม — หน้านี้ไม่ต้องล็อกอิน จึงจำกัดขอบเขตให้แคบที่สุด
+  const signed = await getSignedUrls(rawAssets.map((a) => a.imagePath).filter((p): p is string => !!p));
+
+  // แปลงเป็นข้อความ/คีย์ไอคอนฝั่ง server แล้วส่งลงไปเป็น string ล้วน
+  // (ห้ามส่ง component ของ lucide ข้าม boundary — client เป็นคน map คีย์เป็นไอคอนเอง)
+  const assets: LoanableAsset[] = rawAssets.map((a) => ({
+    id: a.id,
+    assetId: a.assetId,
+    label: loanDeviceLabel(a),
+    sublabel: a.sublabel,
+    iconKey: loanDeviceIconKey(a),
+    imageUrl: a.imagePath ? (signed[a.imagePath] ?? null) : null,
+    bookedUntil: a.bookedUntil,
+    bookedPurpose: a.bookedPurpose,
+  }));
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10">

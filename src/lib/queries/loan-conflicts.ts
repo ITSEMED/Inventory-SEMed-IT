@@ -20,12 +20,22 @@ export async function assetHasLoanConflict(db: Db, assetId: number, startDate: D
   return hasLoanConflict({ startDate, endDate }, existing);
 }
 
-/** สรุปช่วงที่เครื่องติดจองอยู่ (ถ้ามี) — ใช้โชว์ใน dropdown เลือกเครื่องยืม */
+/**
+ * เครื่องที่เปิดให้ยืม พร้อมสรุปช่วงที่ติดจอง — ใช้ในฟอร์มขอยืมสาธารณะ
+ *
+ * กรอง status ด้วย ไม่ใช่แค่ isLoanable — เครื่องที่ส่งซ่อม/ปลดระวางแล้วแต่ลืมปิดสวิตช์
+ * ต้องไม่โผล่ให้พนักงานจอง
+ *
+ * select category/itemType/imageUrl มาด้วย เพราะฟอร์มต้องบอกให้ได้ว่า "มันคืออะไร"
+ * (ดู loanDeviceLabel) ไม่ใช่โชว์แค่รหัสเครื่องกับชื่อที่ IT ตั้งเอง
+ */
 export async function getLoanableAssetsWithBookings() {
   const assets = await prisma.asset.findMany({
-    where: { isLoanable: true },
+    where: { isLoanable: true, status: { in: ["active", "spare"] } },
     select: {
-      id: true, assetId: true, deviceName: true, brand: true,
+      id: true, assetId: true, deviceName: true, brand: true, series: true,
+      screenSize: true, itemType: true, imageUrl: true,
+      category: { select: { code: true, nameTh: true } },
       loans: {
         where: { status: { in: [...ACTIVE_STATUSES] } },
         select: { endDate: true, purpose: true },
@@ -38,7 +48,14 @@ export async function getLoanableAssetsWithBookings() {
   return assets.map((a) => {
     const current = a.loans.find((l) => l.endDate >= now);
     return {
-      id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "",
+      id: a.id,
+      assetId: a.assetId,
+      categoryCode: a.category.code,
+      categoryNameTh: a.category.nameTh,
+      itemType: a.itemType,
+      // บรรทัดรอง: ยี่ห้อ + รุ่น + ขนาดจอ — ถ้าไม่มีเลยค่อยใช้ชื่อที่ IT ตั้ง
+      sublabel: [a.brand, a.series, a.screenSize].filter(Boolean).join(" ") || a.deviceName || "",
+      imagePath: a.imageUrl,
       bookedUntil: current ? current.endDate.toISOString() : null,
       bookedPurpose: current ? current.purpose : null,
     };

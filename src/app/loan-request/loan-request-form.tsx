@@ -11,8 +11,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { formatDate } from "@/lib/utils";
+import { LoanDevicePicker, type LoanableAsset } from "./loan-device-picker";
 
-type AssetOption = { id: number; assetId: string; label: string; bookedUntil: string | null; bookedPurpose: string | null };
 type DepartmentOption = { id: number; name: string };
 
 function todayISO(): string {
@@ -20,7 +20,7 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function LoanRequestForm({ assets, departments }: { assets: AssetOption[]; departments: DepartmentOption[] }) {
+export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset[]; departments: DepartmentOption[] }) {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ loanNo: string } | null>(null);
   const [honeypot, setHoneypot] = useState("");
@@ -83,19 +83,15 @@ export function LoanRequestForm({ assets, departments }: { assets: AssetOption[]
     <form onSubmit={submit} className="grid gap-3">
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
-      <Field label="อุปกรณ์ที่ต้องการยืม">
-        <Select value={assetId} onChange={(e) => setAssetId(e.target.value)}>
-          <option value="">เลือกอุปกรณ์</option>
-          {assets.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.assetId} · {a.label}{a.bookedUntil ? ` — ติดจองถึง ${formatDate(a.bookedUntil)}` : ""}
-            </option>
-          ))}
-        </Select>
+      <div>
+        <p className="mb-1.5 text-sm font-medium text-foreground">อุปกรณ์ที่ต้องการยืม</p>
+        <LoanDevicePicker assets={assets} value={assetId} onChange={setAssetId} />
         {picked?.bookedUntil && (
-          <p className="mt-1 text-xs text-amber-500">เครื่องนี้ติดจองถึง {formatDate(picked.bookedUntil)}{picked.bookedPurpose ? ` (${picked.bookedPurpose})` : ""} — เลือกวันหลังจากนั้น หรือเลือกเครื่องอื่น</p>
+          <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+            เครื่องนี้ติดจองถึง {formatDate(picked.bookedUntil)}{picked.bookedPurpose ? ` (${picked.bookedPurpose})` : ""} — เลือกวันหลังจากนั้น หรือเลือกเครื่องอื่น
+          </p>
         )}
-      </Field>
+      </div>
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="ชื่อ"><Input value={borrowerName} onChange={(e) => setBorrowerName(e.target.value)} required /></Field>
