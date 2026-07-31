@@ -38,6 +38,8 @@ import { ProblemNotesCard } from "@/components/assets/problem-note-dialog";
 import { RelatedContractsCard } from "@/components/contracts/related-contracts-card";
 import { LoanableToggle } from "@/components/assets/loanable-toggle";
 import { WIPE_METHOD_LABEL, WIPE_METHOD_BADGE } from "@/lib/wipe-method";
+import { getNameMap } from "@/lib/user-names.server";
+import { resolveName } from "@/lib/user-names";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
   "01": Cpu, "02": Monitor, "05": Zap,
@@ -272,9 +274,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ...asset.maintenanceVisits.flatMap((v) => v.signers.map((s) => s.signaturePath)),
     ...asset.maintenanceVisits.flatMap((v) => v.attachments.map((a) => a.filePath)),
   ];
-  const [allSigned, repairAgg] = await Promise.all([
+  const [allSigned, repairAgg, nameMap] = await Promise.all([
     getSignedUrls(allMediaPaths),
     getAssetRepairAggregate(asset.id),
+    getNameMap([...asset.repairTickets.map((t) => t.createdByEmail), ...asset.maintenanceVisits.map((v) => v.createdByEmail)]),
   ]);
   const photoUrl = asset.imageUrl ? (allSigned[asset.imageUrl] ?? null) : null;
   const empPhotoUrl = asset.assignedEmployee?.photoPath ? (allSigned[asset.assignedEmployee.photoPath] ?? null) : null;
@@ -312,7 +315,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     vendorName: t.vendorName, symptom: t.symptom, resolution: t.resolution,
     cost: t.cost ? Number(t.cost) : null, claimRef: t.claimRef,
     sentDate: t.sentDate?.toISOString() ?? null, expectedReturn: t.expectedReturn?.toISOString() ?? null, returnedDate: t.returnedDate?.toISOString() ?? null,
-    technicianName: t.technicianName, createdByEmail: t.createdByEmail, createdAt: t.createdAt.toISOString(),
+    technicianName: t.technicianName, createdByEmail: t.createdByEmail,
+    createdByName: resolveName(nameMap, t.createdByEmail), createdAt: t.createdAt.toISOString(),
     attachments: t.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: repairSigned[a.filePath] ?? null })),
   }]));
   const receiverNames = Array.from(new Set([
@@ -335,6 +339,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     parts: v.parts.map((p) => ({ name: p.name, quantity: p.quantity, unitPrice: Number(p.unitPrice), remark: p.remark })),
     signers: v.signers.map((s) => ({ id: s.id, technicianName: s.technicianName, signatureUrl: maintenanceSigned[s.signaturePath] ?? null, signedAt: s.signedAt.toISOString(), note: s.note })),
     attachments: v.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: maintenanceSigned[a.filePath] ?? null })),
+    createdByEmail: v.createdByEmail, createdByName: resolveName(nameMap, v.createdByEmail), createdAt: v.createdAt.toISOString(),
   }));
   const isPrinter = asset.category.code === "14";
 

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
 import { TopBar } from "@/components/layout/topbar";
+import { BackLink } from "@/components/ui/back-link";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { toRow } from "../requests/row-mapper";
 import { DispatchBoardView } from "@/components/repairs/dispatch-board-view";
@@ -27,7 +28,8 @@ export default async function DispatchBoardPage() {
   return (
     <div className="flex flex-col">
       <TopBar title="กระดานมอบหมายงาน" subtitle="จ่ายงานคำร้องที่ยังไม่มีคนรับผิดชอบ · ดูภาระงานรายคน" />
-      <div className="flex-1 p-6">
+      <div className="flex-1 space-y-4 p-6">
+        <BackLink href="/repairs" label="ไปหน้าศูนย์งานซ่อม" />
         <DispatchBoardView rows={rows} staff={staff} departments={departments} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
       </div>
     </div>

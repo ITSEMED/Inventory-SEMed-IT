@@ -28,6 +28,7 @@ const navGroups = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/today",     label: "งานประจำวัน", icon: ListChecks },
+      { href: "/today/calendar", label: "ปฏิทินงานประจำวัน", icon: CalendarRange },
       { href: "/assistant", label: "ผู้ช่วย AI", icon: Bot },
       { href: "/alerts",    label: "การแจ้งเตือน", icon: BellRing },
       { href: "/health",    label: "สุขภาพข้อมูล", icon: HeartPulse },

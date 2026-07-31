@@ -9,6 +9,8 @@ import { formatDate, formatCurrency } from "@/lib/utils";
 import { Wrench, FileBarChart, MonitorCheck, CalendarDays } from "lucide-react";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { REPAIR_STATUS_LABEL } from "@/lib/repair-status";
+import { getNameMap } from "@/lib/user-names.server";
+import { resolveName } from "@/lib/user-names";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +49,7 @@ export default async function RepairsPage() {
   });
   const totalCost = notCancelled.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0)
     + (visitCosts._sum.totalCost != null ? Number(visitCosts._sum.totalCost) : 0);
-  const [categories, employees, vendors, threshold] = await Promise.all([
+  const [categories, employees, vendors, threshold, nameMap] = await Promise.all([
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.employee.findMany({
       where: { isActive: true, department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] } },
@@ -56,6 +58,7 @@ export default async function RepairsPage() {
     }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     getRepairApprovalThreshold(),
+    getNameMap(active.map((t) => t.createdByEmail)),
   ]);
   const vendorNames = vendors.map((v) => v.name);
   // รายชื่อสำหรับ dropdown "ผู้รับคืน" = พนักงาน + ชื่อที่เคยกรอกไว้
@@ -118,6 +121,8 @@ export default async function RepairsPage() {
     componentLabel: t.assetComponent
       ? [COMPONENT_TH[t.assetComponent.componentType] ?? t.assetComponent.componentType, t.assetComponent.brand, t.assetComponent.model].filter(Boolean).join(" ")
       : null,
+    createdByEmail: t.createdByEmail,
+    createdByName: resolveName(nameMap, t.createdByEmail),
   }));
 
   return (

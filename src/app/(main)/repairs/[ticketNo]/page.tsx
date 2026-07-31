@@ -7,7 +7,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { getSignedUrls } from "@/lib/media";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
-import { REPAIR_STATUS_META, RepairTimeline, InfoTile, type RepairTicketFull } from "@/components/repairs/repair-timeline";
+import { REPAIR_STATUS_META, RepairTimeline, FactGrid, Fact, LongTextCard, MetaFooter, type RepairTicketFull } from "@/components/repairs/repair-timeline";
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { RepairAttachmentsPanel } from "@/components/repairs/repair-attachments-panel";
 import { RepairComments } from "@/components/repairs/repair-comments";
@@ -16,6 +16,8 @@ import { RepairDetailTabs } from "@/components/repairs/repair-detail-tabs";
 import { RepairApproveButton } from "@/components/repairs/repair-approve-button";
 import { getOperator, hasCap } from "@/lib/actions/_session";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
+import { getNameMap } from "@/lib/user-names.server";
+import { resolveName } from "@/lib/user-names";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +52,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
   });
   if (!ticket) notFound();
 
-  const [signed, auditLog, employees, operator, canApprove, threshold] = await Promise.all([
+  const [signed, auditLog, employees, operator, canApprove, threshold, nameMap] = await Promise.all([
     getSignedUrls(ticket.attachments.map((a) => a.filePath)),
     prisma.auditLog.findMany({ where: { entity: "repair", entityRef: ticketNo }, orderBy: { createdAt: "desc" } }),
     prisma.employee.findMany({
@@ -61,6 +63,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
     getOperator(),
     hasCap("repair:approve"),
     getRepairApprovalThreshold(),
+    getNameMap([ticket.createdByEmail]),
   ]);
 
   const full: RepairTicketFull = {
@@ -71,7 +74,8 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
     vendorName: ticket.vendorName, symptom: ticket.symptom, resolution: ticket.resolution,
     cost: ticket.cost != null ? Number(ticket.cost) : null, claimRef: ticket.claimRef,
     sentDate: ticket.sentDate?.toISOString() ?? null, expectedReturn: ticket.expectedReturn?.toISOString() ?? null, returnedDate: ticket.returnedDate?.toISOString() ?? null,
-    technicianName: ticket.technicianName, createdByEmail: ticket.createdByEmail, createdAt: ticket.createdAt.toISOString(),
+    technicianName: ticket.technicianName, createdByEmail: ticket.createdByEmail,
+    createdByName: resolveName(nameMap, ticket.createdByEmail), createdAt: ticket.createdAt.toISOString(),
     attachments: ticket.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
     componentLabel: ticket.assetComponent
       ? [COMPONENT_TH[ticket.assetComponent.componentType] ?? ticket.assetComponent.componentType, ticket.assetComponent.brand, ticket.assetComponent.model].filter(Boolean).join(" ")
@@ -145,18 +149,18 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
               key: "detail", label: "รายละเอียด",
               content: (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    <InfoTile Icon={Store} label="ร้าน/ศูนย์" value={ticket.vendorName ?? ticket.vendor?.name} />
-                    <InfoTile Icon={Receipt} label="ค่าซ่อม" value={cost != null ? formatCurrency(cost) : "-"} />
-                    <InfoTile Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
-                    <InfoTile Icon={Stethoscope} label="อาการ" value={ticket.symptom} />
-                    <InfoTile Icon={Wrench} label="ผลการซ่อม" value={ticket.resolution} />
-                    <InfoTile Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
+                  <FactGrid>
+                    <Fact Icon={Store} label="ร้าน/ศูนย์" value={ticket.vendorName ?? ticket.vendor?.name} />
+                    <Fact Icon={Receipt} label="ค่าซ่อม" value={cost != null ? formatCurrency(cost) : "-"} emphasize />
+                    <Fact Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
+                    <Fact Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
+                  </FactGrid>
+                  <div className="grid gap-3 lg:grid-cols-2">
+                    <LongTextCard Icon={Stethoscope} title="อาการที่แจ้ง" body={ticket.symptom} emptyText="ไม่ได้ระบุอาการ" accent="border-l-amber-500/60" />
+                    <LongTextCard Icon={Wrench} title="ผลการซ่อม / สิ่งที่ทำ" body={ticket.resolution} emptyText="ยังไม่ได้บันทึกผลการซ่อม" accent="border-l-emerald-500/60" />
                   </div>
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Hash className="h-3 w-3" aria-hidden="true" /> เปิดใบงานโดย {ticket.createdByEmail ?? "-"} · {formatDateTime(ticket.createdAt)}
-                  </p>
                   <RepairTimeline ticket={full} />
+                  <MetaFooter Icon={Hash} name={full.createdByName} email={ticket.createdByEmail} date={ticket.createdAt.toISOString()} />
                 </div>
               ),
             },

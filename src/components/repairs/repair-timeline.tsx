@@ -10,7 +10,7 @@ export type RepairTicketFull = {
   vendorName: string | null; symptom: string | null; resolution: string | null;
   cost: number | null; claimRef: string | null;
   sentDate: string | null; expectedReturn: string | null; returnedDate: string | null;
-  technicianName: string | null; createdByEmail: string | null; createdAt: string;
+  technicianName: string | null; createdByEmail: string | null; createdByName: string | null; createdAt: string;
   attachments: { id: number; fileName: string | null; contentType: string | null; url: string | null }[];
   /** ไม่ null = ใบนี้ซ่อมเฉพาะชิ้นส่วน ไม่ใช่ทั้งเครื่อง */
   componentLabel?: string | null;
@@ -92,11 +92,48 @@ export function RepairTimeline({ ticket }: { ticket: RepairTicketFull }) {
   );
 }
 
-export function InfoTile({ Icon, label, value }: { Icon: LucideIcon; label: string; value: React.ReactNode }) {
+// ── ชุดคอมโพเนนต์เลย์เอาต์รายละเอียดใบซ่อม (ไม่มี hook — render ฝั่ง server ได้เหมือน RepairTimeline) ──
+// ปัญหาเดิมของ InfoTile: label 2xs + value ตัดคำ (truncate) ทำให้ช่อง "อาการ"/"ผลการซ่อม" ซึ่งเป็น
+// ข้อความยาวถูกตัดจบบรรทัดเดียวจนอ่านไม่รู้เรื่อง — แยกเป็นสองแบบตามลักษณะข้อมูล: ค่าสั้น (Fact) vs ข้อความยาว (LongTextCard)
+
+/** ค่าสั้นแบบ scalar เท่านั้น (ร้าน/ค่าซ่อม/เลขเคลม/ชื่อช่าง ฯลฯ) — ห้ามใช้กับข้อความยาวที่อาจตัดคำ */
+export function Fact({ Icon, label, value, emphasize }: { Icon: LucideIcon; label: string; value: React.ReactNode; emphasize?: boolean }) {
   return (
-    <div className="rounded-xl border border-border bg-foreground/[0.02] p-2.5">
-      <p className="flex items-center gap-1.5 text-2xs uppercase tracking-wider text-muted-foreground"><Icon className="h-3 w-3" /> {label}</p>
-      <p className="mt-0.5 truncate text-xs font-medium text-foreground">{value ?? "-"}</p>
+    <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
+      <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted-foreground"><Icon className="h-3.5 w-3.5" /> {label}</p>
+      <p className={`mt-1 break-words font-medium text-foreground ${emphasize ? "text-lg tabular-nums text-primary" : "text-sm"}`}>{value ?? "-"}</p>
     </div>
+  );
+}
+
+export function FactGrid({ children }: { children: React.ReactNode }) {
+  return <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">{children}</div>;
+}
+
+/** ข้อความยาวไม่จำกัดความยาว (อาการที่แจ้ง/ผลการซ่อม) — ไม่ truncate เด็ดขาด แสดง emptyText เมื่อว่าง */
+export function LongTextCard({ Icon, title, body, emptyText, accent = "border-l-border" }: {
+  Icon: LucideIcon; title: string; body: string | null; emptyText: string; accent?: string;
+}) {
+  return (
+    <div className={`rounded-xl border border-border border-l-4 ${accent} bg-foreground/[0.02] p-3.5`}>
+      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-foreground"><Icon className="h-3.5 w-3.5 text-muted-foreground" /> {title}</p>
+      {body ? (
+        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{body}</p>
+      ) : (
+        <p className="text-sm italic text-muted-foreground">{emptyText}</p>
+      )}
+    </div>
+  );
+}
+
+/** แถบ "เปิดใบงานโดย ..." ท้ายรายละเอียด — hover ที่ชื่อเห็นอีเมลจริง (title attr) */
+export function MetaFooter({ Icon, name, email, date }: { Icon: LucideIcon; name: string | null; email: string | null; date: string }) {
+  return (
+    <p className="flex items-center gap-1.5 rounded-lg border border-border/60 bg-foreground/[0.015] px-3 py-2 text-xs text-muted-foreground">
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      เปิดใบงานโดย <span className="font-medium text-foreground" title={email ?? undefined}>{name ?? "ไม่ทราบผู้เปิด"}</span>
+      <span aria-hidden="true">·</span>
+      {formatDateTime(date)}
+    </p>
   );
 }

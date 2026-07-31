@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildTodayCalendarEvents, type TodayCalendarSources } from "./today-calendar";
+
+const EMPTY: TodayCalendarSources = { visits: [], pm: [], repairs: [], loans: [], contracts: [] };
+
+test("buildTodayCalendarEvents: ทุกแหล่งว่าง → คืน array ว่าง", () => {
+  assert.deepEqual(buildTodayCalendarEvents(EMPTY), []);
+});
+
+test("buildTodayCalendarEvents: map ทั้ง 5 แหล่งครบ พร้อม key/kind/href ที่ถูกต้อง", () => {
+  const events = buildTodayCalendarEvents({
+    visits: [{ id: 1, visitNo: "MV-2569-0001", visitDate: "2026-07-31", assetLabel: "Notebook Dell" }],
+    pm: [{ id: 2, pmNo: "PM-2569-0002", dueDate: "2026-08-01", deviceName: "Printer Canon" }],
+    repairs: [{ id: 3, ticketNo: "RP-2569-0003", expectedReturn: "2026-08-02", assetLabel: "UPS APC" }],
+    loans: [{ id: 4, loanNo: "LN-2569-0004", startDate: "2026-08-01", endDate: "2026-08-03", borrowerLabel: "สมชาย ใจดี" }],
+    contracts: [{ id: 5, contractNo: "CT-2569-0005", title: "MA เครื่องพิมพ์", endDate: "2026-08-10", vendorId: 7 }],
+  });
+  assert.equal(events.length, 5);
+  assert.deepEqual(events.find((e) => e.key === "visit1"), { key: "visit1", date: "2026-07-31", kind: "visit", label: "Notebook Dell", href: "/maintenance/MV-2569-0001" });
+  assert.deepEqual(events.find((e) => e.key === "pm2"), { key: "pm2", date: "2026-08-01", kind: "pm", label: "Printer Canon", href: "/pm" });
+  assert.deepEqual(events.find((e) => e.key === "repair3"), { key: "repair3", date: "2026-08-02", kind: "repair", label: "RP-2569-0003 · UPS APC", href: "/repairs/RP-2569-0003" });
+  assert.deepEqual(events.find((e) => e.key === "loan4"), { key: "loan4", date: "2026-08-01", endDate: "2026-08-03", kind: "loan", label: "LN-2569-0004 · สมชาย ใจดี", href: "/loans" });
+  assert.deepEqual(events.find((e) => e.key === "contract5"), { key: "contract5", date: "2026-08-10", kind: "contract", label: "CT-2569-0005 · MA เครื่องพิมพ์", href: "/contracts/7" });
+});
+
+test("buildTodayCalendarEvents: สัญญาไม่มี vendorId → href กลับไปหน้ารายการ", () => {
+  const events = buildTodayCalendarEvents({
+    ...EMPTY,
+    contracts: [{ id: 9, contractNo: "CT-9", title: "ไม่มี vendor", endDate: "2026-09-01", vendorId: null }],
+  });
+  assert.equal(events[0].href, "/contracts");
+});
+
+test("buildTodayCalendarEvents: ยืมข้ามหลายวันมี endDate ติดมาด้วย (event เดียว ไม่ใช่หลาย event)", () => {
+  const events = buildTodayCalendarEvents({
+    ...EMPTY,
+    loans: [{ id: 1, loanNo: "LN-1", startDate: "2026-08-01", endDate: "2026-08-05", borrowerLabel: "ทดสอบ" }],
+  });
+  assert.equal(events.length, 1);
+  assert.equal(events[0].date, "2026-08-01");
+  assert.equal(events[0].endDate, "2026-08-05");
+});

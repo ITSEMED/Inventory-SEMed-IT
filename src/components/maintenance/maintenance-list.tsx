@@ -106,6 +106,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                   <th className="px-4 py-2.5 text-left">วันที่</th>
                   <th className="px-4 py-2.5 text-left">ประเภท</th>
                   <th className="px-4 py-2.5 text-left">ช่าง/ร้าน</th>
+                  <th className="px-4 py-2.5 text-left">ผู้บันทึก</th>
                   <th className="px-4 py-2.5 text-right">ยอดรวม</th>
                   <th className="px-4 py-2.5 text-left">สถานะ</th>
                   <th className="px-4 py-2.5 text-center">เซ็นแล้ว?</th>
@@ -123,6 +124,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatDate(v.visitDate)}</td>
                     <td className="px-4 py-2.5"><Badge variant="secondary">{KIND_LABEL[v.kind]}</Badge></td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{v.technicianName ?? v.vendorName ?? "-"}</td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground" title={v.createdByEmail ?? undefined}>{v.createdByName ?? "-"}</td>
                     <td className="px-4 py-2.5 text-right text-xs tabular-nums">{v.totalCost != null ? formatCurrency(v.totalCost) : "-"}</td>
                     <td className="px-4 py-2.5"><Badge variant={STATUS_BADGE[v.status].variant}>{STATUS_BADGE[v.status].label}</Badge></td>
                     <td className="px-4 py-2.5 text-center">
@@ -138,7 +140,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                   </tr>
                 ))}
                 {filtered.length === 0 && (
-                  <tr><td colSpan={9} className="px-4 py-8 text-center text-xs text-muted-foreground">ไม่มีรายการ</td></tr>
+                  <tr><td colSpan={10} className="px-4 py-8 text-center text-xs text-muted-foreground">ไม่มีรายการ</td></tr>
                 )}
               </tbody>
             </table>

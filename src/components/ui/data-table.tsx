@@ -5,6 +5,8 @@ import { Card } from "@/components/ui/card";
 import { Search, ChevronUp, ChevronDown, ChevronsUpDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, ArrowDownWideNarrow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Combobox } from "@/components/ui/combobox";
+import { DatePicker } from "@/components/ui/date-picker";
+import { inDateRange } from "@/lib/utils/date-range";
 
 export type Column<T> = {
   key: string;
@@ -67,6 +69,8 @@ interface DataTableProps<T> {
   bulkActions?: (selected: T[], clear: () => void) => ReactNode;
   /** มุมมองทางเลือกนอกจากตาราง (เช่น การ์ด/แถว) — ปุ่มสลับโผล่ใน toolbar อัตโนมัติ */
   views?: DataTableView<T>[];
+  /** ตัวกรองช่วงวันที่ (ออปชัน) — โผล่ในแผงตัวกรองเดียวกับ per-column filter */
+  dateRange?: { key: string; label: string; valueOf: (row: T) => Date | string | null };
 }
 
 export function DataTable<T>({
@@ -87,8 +91,11 @@ export function DataTable<T>({
   selectable,
   bulkActions,
   views,
+  dateRange,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [viewMode, setViewMode] = useState<string>("table");
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [selected, setSelected] = useState<Set<string | number>>(new Set());
@@ -193,6 +200,7 @@ export function DataTable<T>({
         const col = columns.find((c) => c.key === key);
         if (col && !colText(col, r).toLowerCase().includes(val.toLowerCase())) return false;
       }
+      if (dateRange && !inDateRange(dateRange.valueOf(r), dateFrom, dateTo)) return false;
       return true;
     });
     if (sortKey) {
@@ -211,7 +219,7 @@ export function DataTable<T>({
       }
     }
     return rows;
-  }, [data, search, statusFilter, statusOf, searchText, sortKey, sortDir, columns, colFilters]);
+  }, [data, search, statusFilter, statusOf, searchText, sortKey, sortDir, columns, colFilters, dateRange, dateFrom, dateTo]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, totalPages);
@@ -260,7 +268,7 @@ export function DataTable<T>({
               />
             </div>
           )}
-          {filterableColumns.length > 0 && (
+          {(filterableColumns.length > 0 || dateRange) && (
             <button
               onClick={() => setShowFilters((s) => !s)}
               className={cn("flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors",
@@ -346,9 +354,19 @@ export function DataTable<T>({
         </div>
       </div>
 
-      {/* Per-column filters */}
-      {showFilters && filterableColumns.length > 0 && (
+      {/* Per-column filters + ช่วงวันที่ */}
+      {showFilters && (filterableColumns.length > 0 || dateRange) && (
         <div className="surface relative z-30 flex flex-wrap gap-2 rounded-xl p-3">
+          {dateRange && (
+            <div className="flex flex-col gap-1">
+              <span className="px-1 text-xs text-muted-foreground">{dateRange.label}</span>
+              <div className="flex items-center gap-1.5">
+                <DatePicker value={dateFrom} onChange={(v) => { setDateFrom(v); setPage(1); }} max={dateTo || undefined} />
+                <span className="text-xs text-muted-foreground">–</span>
+                <DatePicker value={dateTo} onChange={(v) => { setDateTo(v); setPage(1); }} min={dateFrom || undefined} />
+              </div>
+            </div>
+          )}
           {filterableColumns.filter((c) => !hidden.has(c.key)).map((c) => (
             <div key={c.key} className="flex flex-col gap-1">
               <span className="px-1 text-xs text-muted-foreground">{c.label}</span>
@@ -363,8 +381,13 @@ export function DataTable<T>({
               </div>
             </div>
           ))}
-          {Object.values(colFilters).some((v) => v.trim()) && (
-            <button onClick={() => setColFilters({})} className="self-end text-xs text-muted-foreground hover:text-foreground">ล้างตัวกรอง</button>
+          {(Object.values(colFilters).some((v) => v.trim()) || dateFrom || dateTo) && (
+            <button
+              onClick={() => { setColFilters({}); setDateFrom(""); setDateTo(""); }}
+              className="self-end text-xs text-muted-foreground hover:text-foreground"
+            >
+              ล้างตัวกรอง
+            </button>
           )}
         </div>
       )}

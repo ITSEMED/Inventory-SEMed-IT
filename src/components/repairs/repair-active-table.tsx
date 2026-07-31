@@ -32,6 +32,8 @@ export type RepairActiveRow = {
   isComponentTicket: boolean;
   needsApproval: boolean;
   componentLabel: string | null;
+  createdByEmail: string | null;
+  createdByName: string | null;
 };
 
 type QuickFilter = "all" | "overdue" | "needsApproval" | "claim" | "internal";
@@ -116,6 +118,11 @@ export function RepairActiveTable({ rows, receiverNames }: { rows: RepairActiveR
       render: (r) => <Badge variant={REPAIR_STATUS_BADGE_VARIANT[r.status as keyof typeof REPAIR_STATUS_BADGE_VARIANT] ?? "secondary"}>{REPAIR_STATUS_LABEL[r.status as keyof typeof REPAIR_STATUS_LABEL] ?? r.status}</Badge>,
     },
     {
+      key: "createdBy", label: "ผู้สร้างรายการ", sortable: true,
+      sortValue: (r) => r.createdByName ?? "", filterText: (r) => r.createdByName ?? "",
+      render: (r) => <span className="text-xs text-muted-foreground" title={r.createdByEmail ?? undefined}>{r.createdByName ?? "-"}</span>,
+    },
+    {
       key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",
       render: (r) => (
         <RepairActions
@@ -155,8 +162,9 @@ export function RepairActiveTable({ rows, receiverNames }: { rows: RepairActiveR
         getRowKey={(r) => r.id}
         tableId="repairs-active"
         exportName="repairs-active"
-        searchText={(r) => [r.ticketNo, r.assetId, r.assetLabel, r.vendorName, r.symptom].filter(Boolean).join(" ")}
+        searchText={(r) => [r.ticketNo, r.assetId, r.assetLabel, r.vendorName, r.symptom, r.createdByName].filter(Boolean).join(" ")}
         searchPlaceholder="ค้นหาเลขที่ใบ, อุปกรณ์, ร้าน…"
+        onRowClick={(r) => router.push(`/repairs/${r.ticketNo}`)}
         selectable
         bulkActions={(selected, clear) => (
           <Button variant="outline" size="sm" className="gap-1.5 text-xs text-destructive" disabled={pending} onClick={() => bulkCancel(selected, clear)}>

@@ -7,13 +7,13 @@ import { toast } from "sonner";
 import { FileText, Paperclip, X, Loader2, ScrollText, Store, Stethoscope, Receipt, ShieldCheck, User2, Hash, UserRound, Network, ExternalLink, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatCurrency, formatDateTime } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import { uploadRepairAttachment, removeRepairAttachment } from "@/lib/actions/media";
 import { deleteRepairTicket } from "@/lib/actions/repairs";
 import { Trash2 } from "lucide-react";
 import { REPAIR_TYPE_LABEL, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
 import type { RepairType } from "@prisma/client";
-import { REPAIR_STATUS_META, RepairTimeline, InfoTile, type RepairTicketFull } from "@/components/repairs/repair-timeline";
+import { REPAIR_STATUS_META, RepairTimeline, FactGrid, Fact, LongTextCard, MetaFooter, type RepairTicketFull } from "@/components/repairs/repair-timeline";
 
 export type { RepairTicketFull };
 
@@ -96,20 +96,19 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
           </div>
 
           <div className="space-y-4 p-6 pt-4">
-            {/* info tiles */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <InfoTile Icon={Store} label="ร้าน/ศูนย์" value={ticket.vendorName} />
-              <InfoTile Icon={Receipt} label="ค่าซ่อม" value={ticket.cost != null ? formatCurrency(ticket.cost) : "-"} />
-              <InfoTile Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
-              <InfoTile Icon={Stethoscope} label="อาการ" value={ticket.symptom} />
-              <InfoTile Icon={Wrench} label="ผลการซ่อม" value={ticket.resolution} />
-              <InfoTile Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
+            <FactGrid>
+              <Fact Icon={Store} label="ร้าน/ศูนย์" value={ticket.vendorName} />
+              <Fact Icon={Receipt} label="ค่าซ่อม" value={ticket.cost != null ? formatCurrency(ticket.cost) : "-"} emphasize />
+              <Fact Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
+              <Fact Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
+            </FactGrid>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <LongTextCard Icon={Stethoscope} title="อาการที่แจ้ง" body={ticket.symptom} emptyText="ไม่ได้ระบุอาการ" accent="border-l-amber-500/60" />
+              <LongTextCard Icon={Wrench} title="ผลการซ่อม / สิ่งที่ทำ" body={ticket.resolution} emptyText="ยังไม่ได้บันทึกผลการซ่อม" accent="border-l-emerald-500/60" />
             </div>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Hash className="h-3 w-3" /> เปิดใบงานโดย {ticket.createdByEmail ?? "-"} · {formatDateTime(ticket.createdAt)}
-            </p>
 
             <RepairTimeline ticket={ticket} />
+            <MetaFooter Icon={Hash} name={ticket.createdByName} email={ticket.createdByEmail} date={ticket.createdAt} />
 
             <div>
             <div className="mb-2 flex items-center justify-between">

@@ -1,12 +1,11 @@
-import { HardHat, Truck } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
 
 const KIND_META: Record<string, CalendarKindMeta> = {
-  visit: { cls: "border-l-4 border-l-violet-500 bg-violet-500/5 text-violet-600 dark:text-violet-400", dotCls: "bg-violet-500", Icon: HardHat, legendLabel: "ช่างเข้าหน้างาน" },
-  expected: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", Icon: Truck, legendLabel: "คาดว่าจะได้คืนจากร้าน" },
+  visit: { cls: "border-l-4 border-l-violet-500 bg-violet-500/5 text-violet-600 dark:text-violet-400", dotCls: "bg-violet-500", legendLabel: "ช่างเข้าหน้างาน" },
+  expected: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", legendLabel: "คาดว่าจะได้คืนจากร้าน" },
 };
 
 export const dynamic = "force-dynamic";

@@ -34,8 +34,8 @@ const STATUS_META: Record<LoanStatus, { label: string; cls: string }> = {
 };
 
 const CAL_KIND_META: Record<string, CalendarKindMeta> = {
-  approved: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", Icon: PackageCheck, legendLabel: "อนุมัติแล้ว รอรับเครื่อง" },
-  picked_up: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", Icon: Laptop, legendLabel: "กำลังยืม" },
+  approved: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "อนุมัติแล้ว รอรับเครื่อง" },
+  picked_up: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", legendLabel: "กำลังยืม" },
 };
 
 function ActiveActions({ loan, pending, onApprove, onPickup, onReturn, onCancel }: {

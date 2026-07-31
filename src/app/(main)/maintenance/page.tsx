@@ -4,15 +4,21 @@ import { TopBar } from "@/components/layout/topbar";
 import { MaintenanceList, type VisitRow } from "@/components/maintenance/maintenance-list";
 import type { AssetOption, VendorOption } from "@/components/maintenance/create-visit-dialog";
 import { getSignedUrls } from "@/lib/media";
+import { getNameMap } from "@/lib/user-names.server";
+import { resolveName } from "@/lib/user-names";
 
 export const dynamic = "force-dynamic";
+
+// งานที่ยังเปิดอยู่ = เอาหมดไม่จำกัดอายุ (ต้องเห็นต่อให้ค้างมานาน) · งานที่ปิดแล้ว = เอาแค่ 18 เดือนล่าสุด
+// (เดิม query ทุกใบไม่จำกัดจำนวน แล้ว sign URL ไฟล์แนบของทุกใบทุก request — โหลดช้าขึ้นเรื่อยๆ ตามข้อมูลสะสม)
+const CLOSED_CUTOFF = new Date(Date.now() - 18 * 30 * 86400000);
 
 export default async function MaintenancePage() {
   await requireAuth();
 
   const [visits, assets, vendors] = await Promise.all([
     prisma.maintenanceVisit.findMany({
-      where: { deletedAt: null },
+      where: { deletedAt: null, OR: [{ status: "open" }, { visitDate: { gte: CLOSED_CUTOFF } }] },
       include: {
         asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { code: true, nameTh: true } } } },
         parts: true,
@@ -27,13 +33,16 @@ export default async function MaintenancePage() {
     }),
     prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
-
   const mediaPaths = [
     ...visits.map((v) => v.signaturePath).filter((p): p is string => !!p),
     ...visits.flatMap((v) => v.signers.map((s) => s.signaturePath)),
     ...visits.flatMap((v) => v.attachments.map((a) => a.filePath)),
   ];
-  const signed = await getSignedUrls(mediaPaths);
+  // getSignedUrls กับ getNameMap ไม่ขึ้นกับกันเอง (ต่างพึ่ง visits ที่มีอยู่แล้ว) — รันขนานแทนเรียงต่อกัน
+  const [signed, nameMap] = await Promise.all([
+    getSignedUrls(mediaPaths),
+    getNameMap(visits.map((v) => v.createdByEmail)),
+  ]);
 
   const visitRows: VisitRow[] = visits.map((v) => ({
     id: v.id,
@@ -56,6 +65,9 @@ export default async function MaintenancePage() {
     parts: v.parts.map((p) => ({ name: p.name, quantity: p.quantity, unitPrice: Number(p.unitPrice), remark: p.remark })),
     signers: v.signers.map((s) => ({ id: s.id, technicianName: s.technicianName, signatureUrl: signed[s.signaturePath] ?? null, signedAt: s.signedAt.toISOString(), note: s.note })),
     attachments: v.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
+    createdByEmail: v.createdByEmail,
+    createdByName: resolveName(nameMap, v.createdByEmail),
+    createdAt: v.createdAt.toISOString(),
   }));
 
   const assetOptions: AssetOption[] = assets.map((a) => ({

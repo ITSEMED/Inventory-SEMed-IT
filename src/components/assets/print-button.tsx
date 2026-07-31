@@ -1,6 +1,8 @@
 "use client";
 
-export function PrintButton({ children, hidePrint = false }: { children?: React.ReactNode; hidePrint?: boolean }) {
+import { BackButton } from "@/components/assets/back-button";
+
+export function PrintButton({ children, hidePrint = false, backFallback = "/assets" }: { children?: React.ReactNode; hidePrint?: boolean; backFallback?: string }) {
   return (
     <div className="print:hidden flex items-center gap-3 border-b bg-gray-100 px-4 py-3">
       {!hidePrint && (
@@ -12,13 +14,11 @@ export function PrintButton({ children, hidePrint = false }: { children?: React.
         </button>
       )}
       {children}
-      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-      <a
-        href="javascript:history.back()"
-        className="ml-auto rounded border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-      >
-        ← กลับ
-      </a>
+      {/* javascript:history.back() เดิมพังถ้ามี CSP และ no-op ถ้าเปิดในแท็บใหม่ (history ว่าง) —
+          BackButton เช็ค history.length ก่อนแล้ว fallback ไปหน้าที่กำหนด */}
+      <div className="ml-auto">
+        <BackButton fallback={backFallback} label="กลับ" />
+      </div>
     </div>
   );
 }

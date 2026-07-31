@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
@@ -21,6 +22,8 @@ export type RepairHistoryRow = {
   vendorName: string | null;
   cost: number | null;
   status: string;
+  createdByEmail: string | null;
+  createdByName: string | null;
 };
 
 const KIND_LABEL: Record<string, string> = { ...REPAIR_TYPE_LABEL_SHORT, visit: "ช่างเข้าหน้างาน" };
@@ -63,14 +66,22 @@ export function RepairHistoryTable({ data }: { data: RepairHistoryRow[] }) {
       render: (r) => <span className="text-xs text-muted-foreground">{r.vendorName ?? "-"}</span>,
     },
     {
-      key: "cost", label: "ค่าใช้จ่าย", sortable: true, sortValue: (r) => r.cost ?? 0,
+      key: "cost", label: "ค่าใช้จ่าย", sortable: true, sortValue: (r) => r.cost ?? 0, filterText: (r) => (r.cost != null && r.cost > 0 ? formatCurrency(r.cost) : ""),
       render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.cost != null && r.cost > 0 ? formatCurrency(r.cost) : "-"}</span>,
     },
     {
       key: "status", label: "สถานะ", sortable: true, sortValue: (r) => STATUS_LABEL[r.status] ?? r.status, filterText: (r) => STATUS_LABEL[r.status] ?? r.status,
       render: (r) => <span className="text-xs text-foreground">{STATUS_LABEL[r.status] ?? r.status}</span>,
     },
+    {
+      key: "createdBy", label: "ผู้สร้างรายการ", sortable: true,
+      sortValue: (r) => r.createdByName ?? "", filterText: (r) => r.createdByName ?? "",
+      render: (r) => <span className="text-xs text-muted-foreground" title={r.createdByEmail ?? undefined}>{r.createdByName ?? "-"}</span>,
+    },
   ];
+
+  const router = useRouter();
+  const isActive = (r: RepairHistoryRow) => r.status === "open" || r.status === "in_progress";
 
   return (
     <DataTable
@@ -79,8 +90,16 @@ export function RepairHistoryTable({ data }: { data: RepairHistoryRow[] }) {
       getRowKey={(r) => r.key}
       tableId="repair-history"
       exportName="repair-history"
-      searchText={(r) => [r.no, r.assetId, r.assetLabel, r.assignedUser, r.detail, r.vendorName].filter(Boolean).join(" ")}
+      searchText={(r) => [r.no, r.assetId, r.assetLabel, r.assignedUser, r.detail, r.vendorName, r.createdByName].filter(Boolean).join(" ")}
       searchPlaceholder="ค้นหาเลขที่ใบ, อุปกรณ์, ร้าน…"
+      onRowClick={(r) => router.push(r.href)}
+      statusOf={(r) => (isActive(r) ? "active" : "done")}
+      statusFilters={[
+        { key: "all", label: "ทั้งหมด", count: data.length },
+        { key: "active", label: "ยังไม่จบงาน", count: data.filter(isActive).length },
+        { key: "done", label: "จบแล้ว", count: data.filter((r) => !isActive(r)).length },
+      ]}
+      dateRange={{ key: "date", label: "ช่วงวันที่", valueOf: (r) => r.date }}
     />
   );
 }

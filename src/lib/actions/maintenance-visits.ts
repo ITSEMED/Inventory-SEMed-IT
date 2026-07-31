@@ -16,6 +16,9 @@ function revalidateAll(assetId?: number) {
   revalidatePath("/maintenance");
   revalidatePath("/repairs/report");
   revalidatePath("/reports/maintenance");
+  // หน้า /repairs/history และ /today/calendar ก็อ่าน MaintenanceVisit แต่เดิมไม่ได้ revalidate ไว้ — ค้างข้อมูลเก่า
+  revalidatePath("/repairs/history");
+  revalidatePath("/today/calendar");
   // "/assets/item/[assetId]" คือ dynamic route pattern — assetId พารามิเตอร์ตัวจริงของ route คือรหัส asset
   // แบบ string (เช่น "11001005") ไม่ใช่ Asset.id ตัวเลขที่มีอยู่ในมือ ณ จุดนี้ ต้องส่งเป็น pattern + type "page"
   // ไม่งั้น revalidate ไป path ที่ไม่มีจริง หน้าอุปกรณ์ (ประวัติซ่อม/TCO) จะค้างข้อมูลเก่า
