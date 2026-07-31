@@ -10,7 +10,6 @@ import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { SignaturePad } from "@/components/repairs/signature-pad";
-import { formatDate } from "@/lib/utils";
 import { formatTrackToken } from "@/lib/track-token";
 import { LoanDevicePicker, type LoanableAsset } from "./loan-device-picker";
 
@@ -23,10 +22,21 @@ function todayISO(): string {
 
 export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset[]; departments: DepartmentOption[] }) {
   const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<{ loanNo: string; trackToken: string | null } | null>(null);
+  const [result, setResult] = useState<{
+    created: { loanNo: string; assetLabel: string }[];
+    skipped: { assetLabel: string }[];
+    requestGroupToken: string | null;
+  } | null>(null);
   const [honeypot, setHoneypot] = useState("");
 
-  const [assetId, setAssetId] = useState("");
+  const [assetIds, setAssetIds] = useState<Set<number>>(new Set());
+  function toggleAsset(id: number) {
+    setAssetIds((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
   const [borrowerName, setBorrowerName] = useState("");
   const [borrowerSurname, setBorrowerSurname] = useState("");
   const [borrowerPhone, setBorrowerPhone] = useState("");
@@ -38,7 +48,7 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!assetId) { toast.error("กรุณาเลือกอุปกรณ์"); return; }
+    if (assetIds.size === 0) { toast.error("กรุณาเลือกอุปกรณ์อย่างน้อย 1 ชิ้น"); return; }
     if (!borrowerName.trim()) { toast.error("กรุณากรอกชื่อ-นามสกุล"); return; }
     if (!purpose.trim()) { toast.error("กรุณาระบุงานที่ใช้"); return; }
     if (!startDate || !endDate) { toast.error("กรุณาเลือกวันที่จะใช้และวันที่คืน"); return; }
@@ -48,14 +58,14 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          assetId: Number(assetId), borrowerName, borrowerSurname: borrowerSurname || undefined,
+          assetIds: Array.from(assetIds), borrowerName, borrowerSurname: borrowerSurname || undefined,
           borrowerPhone: borrowerPhone || undefined, departmentId: departmentId ? Number(departmentId) : undefined,
           purpose, startDate, endDate, signatureDataUrl: signature ?? undefined, website: honeypot,
         }),
       });
       const data = await res.json();
       if (!data.success) { toast.error(data.error ?? "ส่งคำขอไม่สำเร็จ"); return; }
-      setResult({ loanNo: data.loanNo, trackToken: data.trackToken ?? null });
+      setResult({ created: data.created, skipped: data.skipped, requestGroupToken: data.requestGroupToken ?? null });
     } catch {
       toast.error("เกิดข้อผิดพลาด กรุณาลองใหม่");
     } finally {
@@ -70,15 +80,32 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
           <CheckCircle2 className="h-8 w-8 text-emerald-500" />
         </div>
         <div>
-          <h2 className="font-manrope text-lg font-semibold text-foreground">ส่งคำขอยืมแล้ว</h2>
-          <p className="mt-1 text-sm text-muted-foreground">เลขที่คำขอ <span className="font-mono text-primary">{result.loanNo}</span></p>
+          <h2 className="font-manrope text-lg font-semibold text-foreground">
+            ส่งคำขอยืมแล้ว {result.created.length} เครื่อง
+          </h2>
+          <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">
+            {result.created.map((c) => (
+              <li key={c.loanNo}><span className="font-mono text-primary">{c.loanNo}</span> · {c.assetLabel}</li>
+            ))}
+          </ul>
         </div>
 
-        {result.trackToken && (
+        {result.skipped.length > 0 && (
+          <div className="w-full rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3 text-left">
+            <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+              {result.skipped.length} เครื่องถูกจองไปแล้วในช่วงที่เลือก — ลองใหม่แยกต่างหากด้วยวันอื่น
+            </p>
+            <ul className="mt-1 text-xs text-muted-foreground">
+              {result.skipped.map((s, i) => <li key={i}>· {s.assetLabel}</li>)}
+            </ul>
+          </div>
+        )}
+
+        {result.requestGroupToken && (
           <div className="w-full rounded-xl border border-primary/25 bg-primary/[0.06] p-4">
-            <p className="text-xs text-muted-foreground">รหัสติดตาม — เก็บไว้ใช้ดูสถานะเอง</p>
-            <p className="mt-1 font-mono text-2xl font-bold tracking-widest text-primary">{formatTrackToken(result.trackToken)}</p>
-            <a href={`/track-loan/${result.trackToken}`} className="mt-2 inline-block text-xs text-primary underline-offset-2 hover:underline">
+            <p className="text-xs text-muted-foreground">รหัสติดตาม — เก็บไว้ใช้ดูสถานะทุกเครื่องในคำขอนี้</p>
+            <p className="mt-1 font-mono text-2xl font-bold tracking-widest text-primary">{formatTrackToken(result.requestGroupToken)}</p>
+            <a href={`/track-loan/${result.requestGroupToken}`} className="mt-2 inline-block text-xs text-primary underline-offset-2 hover:underline">
               เปิดหน้าติดตามสถานะ →
             </a>
           </div>
@@ -89,18 +116,16 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
     );
   }
 
-  const picked = assets.find((a) => String(a.id) === assetId);
-
   return (
     <form onSubmit={submit} className="grid gap-3">
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
       <div>
-        <p className="mb-1.5 text-sm font-medium text-foreground">อุปกรณ์ที่ต้องการยืม</p>
-        <LoanDevicePicker assets={assets} value={assetId} onChange={setAssetId} />
-        {picked?.bookedUntil && (
-          <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
-            เครื่องนี้ติดจองถึง {formatDate(picked.bookedUntil)}{picked.bookedPurpose ? ` (${picked.bookedPurpose})` : ""} — เลือกวันหลังจากนั้น หรือเลือกเครื่องอื่น
+        <p className="mb-1.5 text-sm font-medium text-foreground">อุปกรณ์ที่ต้องการยืม (เลือกได้มากกว่า 1 ชิ้น)</p>
+        <LoanDevicePicker assets={assets} value={assetIds} onToggle={toggleAsset} />
+        {assetIds.size > 0 && (
+          <p className="mt-2 text-xs text-primary">
+            เลือกแล้ว {assetIds.size} เครื่อง: {assets.filter((a) => assetIds.has(a.id)).map((a) => a.label).join(", ")}
           </p>
         )}
       </div>

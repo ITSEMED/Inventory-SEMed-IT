@@ -28,15 +28,12 @@ const ICON: Record<LoanDeviceIconKey, LucideIcon> = {
 };
 
 /**
- * เลือกอุปกรณ์ด้วยการ์ด — ใช้ radio จริงซ่อนไว้ใต้ label เพื่อให้ได้ keyboard navigation
- * และ form semantics ฟรี (ลูกศรเลื่อนระหว่างตัวเลือกได้เองตามพฤติกรรมของ radio group)
- *
- * เครื่องที่ติดจองยังเลือกได้ ไม่ disable — ผู้ใช้อาจขอยืมวันหลังจากที่จองหมดแล้ว
- * ป้ายวันเป็นข้อมูลประกอบ การเช็คชนจริงทำฝั่ง server ตอน submit
+ * เลือกอุปกรณ์ได้หลายชิ้นด้วยการ์ด checkbox — ใช้ checkbox จริงซ่อนไว้ใต้ label เพื่อ keyboard navigation
+ * เครื่องที่ติดจองยังเลือกได้ ไม่ disable — การเช็คชนจริงทำฝั่ง server ตอน submit ต่อเครื่อง
  */
 export function LoanDevicePicker({
-  assets, value, onChange,
-}: { assets: LoanableAsset[]; value: string; onChange: (v: string) => void }) {
+  assets, value, onToggle,
+}: { assets: LoanableAsset[]; value: Set<number>; onToggle: (id: number) => void }) {
   if (assets.length === 0) {
     return (
       <p className="rounded-xl border border-border bg-foreground/[0.02] px-3 py-6 text-center text-sm text-muted-foreground">
@@ -46,10 +43,10 @@ export function LoanDevicePicker({
   }
 
   return (
-    <div role="radiogroup" aria-label="อุปกรณ์ที่ต้องการยืม" className="grid grid-cols-2 gap-2.5">
+    <div role="group" aria-label="อุปกรณ์ที่ต้องการยืม (เลือกได้มากกว่า 1 ชิ้น)" className="grid grid-cols-2 gap-2.5">
       {assets.map((a) => {
         const Icon = ICON[a.iconKey];
-        const selected = String(a.id) === value;
+        const selected = value.has(a.id);
         return (
           <label
             key={a.id}
@@ -60,11 +57,9 @@ export function LoanDevicePicker({
             )}
           >
             <input
-              type="radio"
-              name="loan-asset"
-              value={a.id}
+              type="checkbox"
               checked={selected}
-              onChange={(e) => onChange(e.target.value)}
+              onChange={() => onToggle(a.id)}
               className="sr-only"
             />
             <span className="mb-2 flex h-14 items-center justify-center overflow-hidden rounded-lg bg-foreground/[0.04]">
