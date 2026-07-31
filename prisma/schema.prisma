@@ -377,6 +377,8 @@ model Asset {
   remark            String?
   screenSize        String?            @map("screen_size") @db.VarChar(50)
   imageUrl          String?            @map("image_url")
+  /// token สุ่ม 8 ตัวสำหรับหน้าสาธารณะ /pm/[token] — สร้างแบบ lazy ตอนพิมพ์สติ๊กเกอร์ครั้งแรก ไม่ backfill
+  pmPublicToken     String?            @unique @map("pm_public_token") @db.VarChar(8)
   parentAssetId     Int?               @map("parent_asset_id")
   /// ห้องที่ติดตั้ง (Site → FloorPlan → FloorRoom) — คนละเรื่องกับ `location` ที่เป็นข้อความอิสระ
   /// ใช้ตอบ "ห้องนี้มีอุปกรณ์อะไรบ้าง" เวลาเดินตรวจนับ/PM โดยไม่ต้องปักหมุดบนแผนผัง (คอมปักแล้วรก)
