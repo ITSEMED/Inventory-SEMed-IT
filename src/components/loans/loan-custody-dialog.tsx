@@ -27,7 +27,7 @@ export type LoanCustodyDialogData = {
   borrowerFullName: string;
   /** ของแถมเริ่มต้นจากตัวเครื่อง (เฉพาะตอน handover) — ตอน return ใช้ค่าที่บันทึกไว้ตอน handover แทน */
   defaultAccessories: string[];
-  attachments: { id: number; fileName: string | null; contentType: string | null; url: string | null }[];
+  attachments: { id: number; phase: "handover" | "returned"; fileName: string | null; contentType: string | null; url: string | null }[];
 };
 
 const CONDITION_LABEL: Record<LoanConditionGrade, string> = {
@@ -157,7 +157,7 @@ export function LoanCustodyDialog({
             <div>
               <p className="mb-1.5 text-sm font-medium text-foreground">รูปสภาพเครื่อง</p>
               <div className="flex flex-wrap gap-2">
-                {loan.attachments.filter((a) => true).map((a) => {
+                {loan.attachments.filter((a) => a.phase === phase).map((a) => {
                   const isPdf = a.contentType === "application/pdf";
                   return (
                     <div key={a.id} className="group relative">

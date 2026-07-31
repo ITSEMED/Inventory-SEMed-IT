@@ -8,9 +8,10 @@ import { Laptop, PackageCheck, Undo2, X, Clock, Copy } from "lucide-react";
 import { formatTrackToken } from "@/lib/track-token";
 import { Card } from "@/components/ui/card";
 import { formatDate } from "@/lib/utils";
-import { approveLoan, markLoanPickedUp, markLoanReturned, cancelLoan } from "@/lib/actions/loans";
+import { approveLoan, cancelLoan } from "@/lib/actions/loans";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
 import type { LoanStatus } from "@prisma/client";
+import { LoanCustodyDialog, type LoanCustodyDialogData } from "@/components/loans/loan-custody-dialog";
 
 export type LoanRow = {
   id: number;
@@ -25,6 +26,9 @@ export type LoanRow = {
   endDate: string;
   status: LoanStatus;
   trackToken: string | null;
+  assetLoanAccessories: string[];
+  handoverAccessories: string[];
+  attachments: { id: number; phase: "handover" | "returned"; fileName: string | null; contentType: string | null; url: string | null }[];
 };
 
 const STATUS_META: Record<LoanStatus, { label: string; cls: string }> = {
@@ -61,10 +65,16 @@ function CopyTrackLink({ token }: { token: string }) {
   );
 }
 
-function ActiveActions({ loan, pending, onApprove, onPickup, onReturn, onCancel }: {
-  loan: LoanRow; pending: boolean;
-  onApprove: () => void; onPickup: () => void; onReturn: () => void; onCancel: () => void;
+function ActiveActions({ loan, pending, currentUserName, onApprove, onCancel }: {
+  loan: LoanRow; pending: boolean; currentUserName: string;
+  onApprove: () => void; onCancel: () => void;
 }) {
+  const custodyData: LoanCustodyDialogData = {
+    id: loan.id, loanNo: loan.loanNo, assetLabel: `${loan.assetId} · ${loan.assetLabel}`,
+    borrowerFullName: loan.borrowerFullName,
+    defaultAccessories: loan.status === "approved" ? loan.assetLoanAccessories : loan.handoverAccessories,
+    attachments: loan.attachments.filter((a) => a.phase === (loan.status === "approved" ? "handover" : "returned")),
+  };
   return (
     <div className="flex flex-wrap gap-1.5">
       {loan.status === "requested" && (
@@ -73,14 +83,24 @@ function ActiveActions({ loan, pending, onApprove, onPickup, onReturn, onCancel 
         </button>
       )}
       {loan.status === "approved" && (
-        <button onClick={onPickup} disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-2xs font-medium text-amber-600 hover:bg-amber-500/15 disabled:opacity-50 dark:text-amber-400">
-          <Laptop className="h-3 w-3" aria-hidden="true" /> รับเครื่องแล้ว
-        </button>
+        <LoanCustodyDialog
+          loan={custodyData} phase="handover" currentUserName={currentUserName}
+          trigger={
+            <button disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-2xs font-medium text-amber-600 hover:bg-amber-500/15 disabled:opacity-50 dark:text-amber-400">
+              <Laptop className="h-3 w-3" aria-hidden="true" /> รับเครื่องแล้ว
+            </button>
+          }
+        />
       )}
       {loan.status === "picked_up" && (
-        <button onClick={onReturn} disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-2xs font-medium text-emerald-600 hover:bg-emerald-500/15 disabled:opacity-50 dark:text-emerald-400">
-          <Undo2 className="h-3 w-3" aria-hidden="true" /> คืนแล้ว
-        </button>
+        <LoanCustodyDialog
+          loan={custodyData} phase="returned" currentUserName={currentUserName}
+          trigger={
+            <button disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-2xs font-medium text-emerald-600 hover:bg-emerald-500/15 disabled:opacity-50 dark:text-emerald-400">
+              <Undo2 className="h-3 w-3" aria-hidden="true" /> คืนแล้ว
+            </button>
+          }
+        />
       )}
       {(loan.status === "requested" || loan.status === "approved") && (
         <button onClick={onCancel} disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-1 text-2xs font-medium text-destructive hover:bg-destructive/15 disabled:opacity-50">
@@ -91,7 +111,7 @@ function ActiveActions({ loan, pending, onApprove, onPickup, onReturn, onCancel 
   );
 }
 
-export function LoansView({ loans }: { loans: LoanRow[] }) {
+export function LoansView({ loans, currentUserName }: { loans: LoanRow[]; currentUserName: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
 
@@ -137,10 +157,8 @@ export function LoansView({ loans }: { loans: LoanRow[] }) {
                 <p className="text-xs text-muted-foreground">{l.purpose}</p>
                 <p className="text-xs tabular-nums text-muted-foreground">{formatDate(l.startDate)} – {formatDate(l.endDate)}</p>
                 <ActiveActions
-                  loan={l} pending={pending}
+                  loan={l} pending={pending} currentUserName={currentUserName}
                   onApprove={() => act(approveLoan, l.id, "อนุมัติแล้ว")}
-                  onPickup={() => act(markLoanPickedUp, l.id, "บันทึกรับเครื่องแล้ว")}
-                  onReturn={() => act(markLoanReturned, l.id, "บันทึกคืนแล้ว")}
                   onCancel={() => act(cancelLoan, l.id, "ยกเลิกแล้ว")}
                 />
                 {l.trackToken && <CopyTrackLink token={l.trackToken} />}

@@ -5,18 +5,27 @@ import { CreateLoanDialog } from "@/components/loans/create-loan-dialog";
 import { LoansView, type LoanRow } from "@/components/loans/loans-view";
 import { LoanStatsCards, type LoanStats } from "@/components/loans/loan-stats";
 import { LoanRequestLink } from "@/components/loans/loan-request-link";
+import { getSignedUrls } from "@/lib/media";
+import { getOperator } from "@/lib/actions/_session";
 
 export const dynamic = "force-dynamic";
 
 export default async function LoansPage() {
-  const [loans, assets, departments] = await Promise.all([
+  const [loans, assets, departments, operator] = await Promise.all([
     prisma.assetLoan.findMany({
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true } }, department: { select: { name: true } } },
+      include: {
+        asset: { select: { assetId: true, deviceName: true, brand: true, loanAccessories: true } },
+        department: { select: { name: true } },
+        attachments: { orderBy: { createdAt: "desc" } },
+      },
       orderBy: { startDate: "desc" },
     }),
     getLoanableAssetsWithBookings(),
     prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    getOperator(),
   ]);
+
+  const signed = await getSignedUrls(loans.flatMap((l) => l.attachments.map((a) => a.filePath)));
 
   const rows: LoanRow[] = loans.map((l) => ({
     id: l.id, loanNo: l.loanNo, assetId: l.asset.assetId, assetLabel: l.asset.deviceName ?? l.asset.brand ?? "",
@@ -24,6 +33,9 @@ export default async function LoansPage() {
     borrowerPhone: l.borrowerPhone, departmentName: l.department?.name ?? null,
     purpose: l.purpose, startDate: l.startDate.toISOString(), endDate: l.endDate.toISOString(), status: l.status,
     trackToken: l.trackToken,
+    assetLoanAccessories: l.asset.loanAccessories,
+    handoverAccessories: Array.isArray(l.handoverAccessories) ? (l.handoverAccessories as { name: string; included: boolean }[]).map((a) => a.name) : [],
+    attachments: l.attachments.map((a) => ({ id: a.id, phase: a.phase, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
   }));
 
   // เทียบกับเที่ยงคืนวันนี้ (endDate เป็น @db.Date) — เกณฑ์เดียวกับ overdueLoan ใน src/lib/alerts.ts
@@ -44,7 +56,7 @@ export default async function LoansPage() {
           <LoanRequestLink publicUrl={`${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/loan-request`} />
           <CreateLoanDialog assets={assets} departments={departments} />
         </div>
-        <LoansView loans={rows} />
+        <LoansView loans={rows} currentUserName={operator.name ?? operator.email ?? ""} />
       </div>
     </div>
   );
