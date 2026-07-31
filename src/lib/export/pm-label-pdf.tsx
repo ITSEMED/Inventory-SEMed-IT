@@ -19,11 +19,11 @@ Font.register({
 });
 Font.registerHyphenationCallback((w) => [w]);
 
-export type PmLabelItem = { assetId: string; deviceName: string; qrDataUrl: string };
+export type PmLabelItem = { assetId: string; qrDataUrl: string };
 export type PmLabelPdfOpts = PmLabelLayoutOpts & { rowGapMm?: number };
 
 function PmLabelDoc({ items, opts }: { items: PmLabelItem[]; opts: PmLabelPdfOpts }) {
-  const { w, h, m, qr, fontPt, gap, textAreaW, lineH } = pmLabelLayout(opts);
+  const { w, h, m, qr, fontPt, gap, textAreaW } = pmLabelLayout(opts);
   const rowGap = (opts.rowGapMm ?? 0) * MM_PT;
   const pageW = w * 2 + rowGap; // 2 ดวง/แถว
 

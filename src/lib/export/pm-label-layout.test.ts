@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pmLabelLayout, pmLabelOverflowLines, MM_PT } from "./pm-label-layout";
+import { pmLabelLayout, MM_PT } from "./pm-label-layout";
 
 test("pmLabelLayout: ค่าเริ่มต้น 40x30mm ให้ QR 16mm และเหลือพื้นที่ข้อความฝั่งขวา", () => {
   const l = pmLabelLayout({});
@@ -16,16 +16,4 @@ test("pmLabelLayout: ปรับ qrMm ใหญ่ขึ้น ทำให้ 
   const small = pmLabelLayout({ qrMm: 14 });
   const big = pmLabelLayout({ qrMm: 20 });
   assert.ok(big.textAreaW < small.textAreaW);
-});
-
-test("pmLabelLayout: maxLines ไม่ติดลบแม้ป้ายเล็กมาก", () => {
-  const l = pmLabelLayout({ heightMm: 5, qrMm: 16 });
-  assert.ok(l.maxLines >= 0);
-});
-
-test("pmLabelOverflowLines: ข้อความพอดีคืน 0, เกินคืนจำนวนบรรทัดที่ล้น", () => {
-  const l = pmLabelLayout({});
-  assert.equal(pmLabelOverflowLines({}, 0), 0);
-  assert.equal(pmLabelOverflowLines({}, l.maxLines), 0);
-  assert.equal(pmLabelOverflowLines({}, l.maxLines + 3), 3);
 });

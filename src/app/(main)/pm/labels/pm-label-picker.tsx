@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CheckSquare, Square, Printer, Download, Loader2, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ export interface PmLabelAssetRow {
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
 export function PmLabelPicker({ rows }: { rows: PmLabelAssetRow[] }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState<"download" | "print" | null>(null);
@@ -68,7 +70,7 @@ export function PmLabelPicker({ rows }: { rows: PmLabelAssetRow[] }) {
       if (!token) continue; // สร้าง token ไม่สำเร็จ — ข้ามเครื่องนี้ ไม่ทำให้ทั้งชุดพัง
       const url = `${SITE_URL.replace(/\/+$/, "")}/pm/${token}`;
       const qrDataUrl = await QRCode.toDataURL(url, { width: 480, margin: 2, errorCorrectionLevel: "M" });
-      items.push({ assetId: row.assetId, deviceName: row.deviceName, qrDataUrl });
+      items.push({ assetId: row.assetId, qrDataUrl });
     }
     return items;
   }
@@ -81,6 +83,7 @@ export function PmLabelPicker({ rows }: { rows: PmLabelAssetRow[] }) {
       const { downloadPmLabelPdf } = await import("@/lib/export/pm-label-pdf");
       await downloadPmLabelPdf(items, {}, `pm-labels-${new Date().toISOString().slice(0, 10)}`);
       toast.success(`สร้างสติ๊กเกอร์ ${items.length} ใบแล้ว`);
+      router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "สร้างสติ๊กเกอร์ไม่สำเร็จ");
     } finally {
@@ -95,6 +98,7 @@ export function PmLabelPicker({ rows }: { rows: PmLabelAssetRow[] }) {
       if (items.length === 0) { toast.error("ไม่มีเครื่องที่สร้างสติ๊กเกอร์ได้"); return; }
       const { printPmLabelPdf } = await import("@/lib/export/pm-label-pdf");
       await printPmLabelPdf(items, {});
+      router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "พิมพ์สติ๊กเกอร์ไม่สำเร็จ");
     } finally {

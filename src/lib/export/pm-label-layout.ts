@@ -34,13 +34,5 @@ export function pmLabelLayout(opts: PmLabelLayoutOpts) {
   const qr = Math.min((opts.qrMm ?? 16) * MM_PT, availH);
   const textAreaW = Math.max(0, availW - qr - gap);
 
-  const lineH = fontPt * 1.2 + 0.3; // ต้องตรงกับ st.line ใน pm-label-pdf.tsx
-  const maxLines = Math.max(0, Math.floor(availH / lineH));
-
-  return { w, h, m, qr, fontPt, gap, textAreaW, lineH, maxLines };
-}
-
-/** กี่บรรทัดที่จะถูกตัดทิ้ง ถ้าใส่ข้อความ n บรรทัดลงป้ายนี้ */
-export function pmLabelOverflowLines(opts: PmLabelLayoutOpts, lineCount: number): number {
-  return Math.max(0, lineCount - pmLabelLayout(opts).maxLines);
+  return { w, h, m, qr, fontPt, gap, textAreaW };
 }
