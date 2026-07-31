@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 import { LoanStatusView, type LoanStatusData } from "@/components/loans/loan-status-view";
-import { loanDeviceLabel, loanDeviceSublabel } from "@/lib/utils/loan-device-label";
+import { loanDeviceLabel } from "@/lib/utils/loan-device-label";
 
 export const dynamic = "force-dynamic";
 
@@ -18,31 +18,30 @@ export default async function TrackLoanStatusPage({ params }: { params: Promise<
   const normalized = normalizeTrackToken(token);
 
   const raw = normalized.length === TRACK_TOKEN_LENGTH
-    ? await prisma.assetLoan.findUnique({
-        where: { trackToken: normalized },
+    ? await prisma.assetLoan.findMany({
+        where: { OR: [{ trackToken: normalized }, { requestGroupToken: normalized }] },
         include: {
           department: { select: { name: true } },
-          asset: { select: { assetId: true, itemType: true, brand: true, series: true, screenSize: true, deviceName: true, category: { select: { code: true, nameTh: true } } } },
+          asset: { select: { assetId: true, itemType: true, brand: true, series: true, deviceName: true, category: { select: { code: true, nameTh: true } } } },
         },
+        orderBy: { id: "asc" },
       })
-    : null;
+    : [];
 
-  const loan: LoanStatusData | null = raw
-    ? {
-        loanNo: raw.loanNo,
-        assetLabel: [
-          loanDeviceLabel({ categoryCode: raw.asset.category.code, categoryNameTh: raw.asset.category.nameTh, itemType: raw.asset.itemType }),
-          loanDeviceSublabel({ brand: raw.asset.brand, series: raw.asset.series, screenSize: raw.asset.screenSize, deviceName: raw.asset.deviceName }),
-        ].filter(Boolean).join(" · "),
-        assetId: raw.asset.assetId,
-        borrowerFullName: [raw.borrowerName, raw.borrowerSurname].filter(Boolean).join(" "),
-        departmentName: raw.department?.name ?? null,
-        purpose: raw.purpose,
-        startDate: raw.startDate.toISOString(),
-        endDate: raw.endDate.toISOString(),
-        status: raw.status,
-      }
-    : null;
+  const loans: LoanStatusData[] = raw.map((r) => ({
+    loanNo: r.loanNo,
+    assetLabel: [
+      loanDeviceLabel({ categoryCode: r.asset.category.code, categoryNameTh: r.asset.category.nameTh, itemType: r.asset.itemType }),
+      [r.asset.brand, r.asset.series].filter(Boolean).join(" ") || r.asset.deviceName || "",
+    ].filter(Boolean).join(" · "),
+    assetId: r.asset.assetId,
+    borrowerFullName: [r.borrowerName, r.borrowerSurname].filter(Boolean).join(" "),
+    departmentName: r.department?.name ?? null,
+    purpose: r.purpose,
+    startDate: r.startDate.toISOString(),
+    endDate: r.endDate.toISOString(),
+    status: r.status,
+  }));
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10">
@@ -64,8 +63,8 @@ export default async function TrackLoanStatusPage({ params }: { params: Promise<
 
         <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
           <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-          {loan ? (
-            <LoanStatusView loan={loan} />
+          {loans.length > 0 ? (
+            <LoanStatusView loans={loans} />
           ) : (
             <div className="flex flex-col items-center gap-4 py-10 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-destructive/25 bg-destructive/10">

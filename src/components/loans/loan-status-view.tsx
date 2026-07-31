@@ -28,7 +28,7 @@ const REACHED: Record<LoanStatus, number> = {
   requested: 0, approved: 1, picked_up: 2, returned: 3, cancelled: 0,
 };
 
-export function LoanStatusView({ loan }: { loan: LoanStatusData }) {
+function LoanStatusCard({ loan }: { loan: LoanStatusData }) {
   const cancelled = loan.status === "cancelled";
   const reached = REACHED[loan.status];
 
@@ -68,6 +68,21 @@ export function LoanStatusView({ loan }: { loan: LoanStatusData }) {
         <div><dt className="text-xs text-muted-foreground">กำหนดคืน</dt><dd className="text-foreground">{formatDate(loan.endDate)}</dd></div>
         <div className="col-span-2"><dt className="text-xs text-muted-foreground">ใช้สำหรับงาน</dt><dd className="whitespace-pre-wrap break-words text-foreground">{loan.purpose}</dd></div>
       </dl>
+    </div>
+  );
+}
+
+export function LoanStatusView({ loans }: { loans: LoanStatusData[] }) {
+  return (
+    <div className="flex flex-col gap-6">
+      {loans.length > 1 && (
+        <p className="text-xs text-muted-foreground">คำขอนี้มี {loans.length} เครื่อง</p>
+      )}
+      {loans.map((loan, i) => (
+        <div key={loan.loanNo} className={i > 0 ? "border-t border-border pt-6" : undefined}>
+          <LoanStatusCard loan={loan} />
+        </div>
+      ))}
     </div>
   );
 }
