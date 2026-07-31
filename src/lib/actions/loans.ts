@@ -10,6 +10,20 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { purgeMedia } from "@/lib/storage-cleanup";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
+export type LoanConditionGrade = "good" | "minor_flaw" | "damaged";
+export type LoanAccessoryItem = { name: string; included: boolean };
+
+export type LoanCustodyInput = {
+  at: string;
+  byEmployeeId: number | null;
+  by: string;
+  toEmployeeId: number | null;
+  to: string;
+  condition: LoanConditionGrade;
+  note?: string | null;
+  accessories: LoanAccessoryItem[];
+  signatureDataUrl?: string | null;
+};
 
 function revalidateAll() {
   revalidatePath("/loans");
@@ -47,8 +61,6 @@ export async function createLoanDirect(input: {
     if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return { success: false, error: "วันที่ไม่ถูกต้อง" };
     if (endDate < startDate) return { success: false, error: "วันคืนต้องไม่ก่อนวันเริ่มยืม" };
 
-    // เช็คจองซ้อน + ออกเลขที่ + สร้างแถว ต้องอยู่ในทรานแซกชันเดียวกันแบบ Serializable
-    // ไม่งั้นสองคนกดยืมเครื่องเดียวกัน+ช่วงเดียวกันพร้อมกัน จะเช็คผ่านทั้งคู่แล้ว insert ซ้อนกันได้จริง (race condition)
     let createdId: number;
     try {
       createdId = await prisma.$transaction(async (tx) => {
@@ -69,7 +81,6 @@ export async function createLoanDirect(input: {
         return created.id;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (e) {
-      // P2034 = write conflict จาก serializable isolation — อีกฝั่งชนะไปเช็คไม่ทัน ให้ผู้ใช้ลองใหม่
       if ((e as { code?: string }).code === "P2034") {
         return { success: false, error: "มีคนกำลังจองเครื่องนี้พร้อมกัน กรุณาลองใหม่อีกครั้ง" };
       }
@@ -82,7 +93,7 @@ export async function createLoanDirect(input: {
   }
 }
 
-async function setStatus(id: number, status: "approved" | "picked_up" | "returned" | "cancelled"): Promise<ActionResult> {
+async function setStatus(id: number, status: "approved" | "cancelled"): Promise<ActionResult> {
   const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true } });
   if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
   await prisma.assetLoan.update({ where: { id }, data: { status } });
@@ -94,17 +105,89 @@ export async function approveLoan(id: number): Promise<ActionResult> {
   try { await requireCap("asset:write"); return await setStatus(id, "approved"); }
   catch (e) { return { success: false, error: (e as Error).message }; }
 }
-export async function markLoanPickedUp(id: number): Promise<ActionResult> {
-  try { await requireCap("asset:write"); return await setStatus(id, "picked_up"); }
-  catch (e) { return { success: false, error: (e as Error).message }; }
-}
-export async function markLoanReturned(id: number): Promise<ActionResult> {
-  try { await requireCap("asset:write"); return await setStatus(id, "returned"); }
-  catch (e) { return { success: false, error: (e as Error).message }; }
-}
 export async function cancelLoan(id: number): Promise<ActionResult> {
   try { await requireCap("asset:write"); return await setStatus(id, "cancelled"); }
   catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
+/** อัปโหลดลายเซ็น (ถ้ามี) แล้วคืน path — ใช้ร่วมกันทั้ง handover/return, คืน null เงียบๆ ถ้าไม่ได้เซ็นหรือฟอร์แมตผิด */
+async function uploadCustodySignature(loanId: number, phase: "handover" | "returned", dataUrl: string | null | undefined): Promise<string | null> {
+  if (!dataUrl?.startsWith("data:image/png;base64,")) return null;
+  const buffer = Buffer.from(dataUrl.split(",")[1], "base64");
+  const path = `loans/${loanId}/${phase}-signature-${Date.now()}.png`;
+  const admin = createAdminClient();
+  const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });
+  return error ? null : path;
+}
+
+function validateCustodyInput(input: LoanCustodyInput): string | null {
+  if (!input.by.trim()) return "กรุณาเลือกผู้ส่งมอบ/ผู้รับคืน";
+  if (!input.to.trim()) return "กรุณาเลือกผู้รับอุปกรณ์/ผู้คืนของ";
+  const at = new Date(input.at);
+  if (Number.isNaN(at.getTime())) return "วันที่ไม่ถูกต้อง";
+  return null;
+}
+
+/** ขั้น "รับเครื่องแล้ว" (approved → picked_up) พร้อมข้อมูลส่งมอบเต็มชุด */
+export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Promise<ActionResult> {
+  try {
+    await requireCap("asset:write");
+    const err = validateCustodyInput(input);
+    if (err) return { success: false, error: err };
+    const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true } });
+    if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
+    if (existing.status !== "approved") return { success: false, error: "ใบนี้ต้องอนุมัติก่อนถึงจะส่งมอบได้" };
+
+    const signaturePath = await uploadCustodySignature(id, "handover", input.signatureDataUrl);
+    await prisma.assetLoan.update({
+      where: { id },
+      data: {
+        status: "picked_up",
+        handoverAt: new Date(input.at),
+        handoverByEmployeeId: input.byEmployeeId, handoverByName: input.by.trim(),
+        handoverToEmployeeId: input.toEmployeeId, handoverToName: input.to.trim(),
+        handoverCondition: input.condition,
+        handoverNote: input.note?.trim() || null,
+        handoverAccessories: input.accessories,
+        handoverSignaturePath: signaturePath,
+      },
+    });
+    revalidateAll();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ขั้น "คืนแล้ว" (picked_up → returned) พร้อมข้อมูลรับคืนเต็มชุด */
+export async function markLoanReturned(id: number, input: LoanCustodyInput): Promise<ActionResult> {
+  try {
+    await requireCap("asset:write");
+    const err = validateCustodyInput(input);
+    if (err) return { success: false, error: err };
+    const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true } });
+    if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
+    if (existing.status !== "picked_up") return { success: false, error: "ใบนี้ต้องอยู่ระหว่างยืมก่อนถึงจะรับคืนได้" };
+
+    const signaturePath = await uploadCustodySignature(id, "returned", input.signatureDataUrl);
+    await prisma.assetLoan.update({
+      where: { id },
+      data: {
+        status: "returned",
+        returnedAt: new Date(input.at),
+        returnedByEmployeeId: input.byEmployeeId, returnedByName: input.by.trim(),
+        returnedToEmployeeId: input.toEmployeeId, returnedToName: input.to.trim(),
+        returnedCondition: input.condition,
+        returnedNote: input.note?.trim() || null,
+        returnedAccessories: input.accessories,
+        returnedSignaturePath: signaturePath,
+      },
+    });
+    revalidateAll();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
 }
 
 /** ตั้งค่าว่าเครื่องนี้ให้ยืมชั่วคราวได้ไหม — ใช้ทีละเครื่องหรือ bulk ก็ได้ (ส่ง assetIds หลายตัว) */
@@ -114,8 +197,6 @@ export async function setAssetsLoanable(assetIds: number[], isLoanable: boolean)
     if (assetIds.length === 0) return { success: false, error: "ไม่ได้เลือกเครื่อง" };
     await prisma.asset.updateMany({ where: { id: { in: assetIds } }, data: { isLoanable } });
     revalidateAll();
-    // "/assets/item/[assetId]" คือ dynamic route pattern (assetId ในนี้คือรหัส asset แบบ string ไม่ใช่ id ตัวเลข
-    // ที่เรามีอยู่ในมือ) — ส่งเป็น pattern + type "page" เพื่อ revalidate ทุกหน้าที่ match แทนการเดา path ผิด
     revalidatePath("/assets/item/[assetId]", "page");
     return { success: true };
   } catch (e) {
@@ -123,25 +204,13 @@ export async function setAssetsLoanable(assetIds: number[], isLoanable: boolean)
   }
 }
 
-export async function saveLoanSignature(id: number, signatureDataUrl: string): Promise<ActionResult> {
+/** แก้รายการของแถมเริ่มต้นของเครื่อง (ใบยืมที่สร้างไปแล้วเก็บสำเนาของตัวเอง ไม่เปลี่ยนตามอันนี้) */
+export async function setAssetLoanAccessories(assetId: number, items: string[]): Promise<ActionResult> {
   try {
     await requireCap("asset:write");
-    if (!signatureDataUrl.startsWith("data:image/png;base64,")) return { success: false, error: "รูปแบบลายเซ็นไม่ถูกต้อง" };
-    const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { signaturePath: true } });
-    if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
-    const buffer = Buffer.from(signatureDataUrl.split(",")[1], "base64");
-    const path = `loans/${id}/signature-${Date.now()}.png`;
-    const admin = createAdminClient();
-    const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });
-    if (error) return { success: false, error: error.message };
-    try {
-      await prisma.assetLoan.update({ where: { id }, data: { signaturePath: path } });
-    } catch (e) {
-      await purgeMedia([path]); // DB เขียนไม่สำเร็จ — ลบไฟล์ที่เพิ่งอัปโหลดทิ้ง กันไฟล์กำพร้า
-      throw e;
-    }
-    if (existing.signaturePath) await purgeMedia([existing.signaturePath]); // ลบลายเซ็นเก่าทิ้ง (ไม่งั้นเซ็นซ้ำกี่ครั้งก็สะสมไฟล์ค้าง)
-    revalidateAll();
+    const cleaned = items.map((s) => s.trim()).filter(Boolean);
+    await prisma.asset.update({ where: { id: assetId }, data: { loanAccessories: cleaned } });
+    revalidatePath("/assets/item/[assetId]", "page");
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
