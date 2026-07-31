@@ -234,7 +234,7 @@ model Employee {
   photoPath                 String?                   @map("photo_path")
   clipPath                  String?                   @map("clip_path") // คลิปโปรไฟล์ .mp4 (IT Performance Board)
   /// เฟรมแรกของคลิป capture ตอนอัปโหลด (JPG) — โชว์แทนจอดำตอนวิดีโอยังโหลดเฟรมจริงไม่ทัน
-  clipPosterPath             String?                   @map("clip_poster_path")
+  clipPosterPath            String?                   @map("clip_poster_path")
   departmentId              Int?                      @map("department_id")
   m365Plan                  String?                   @map("m365_plan") @db.VarChar(20) // null | "basic" | "standard" — นับ seat license M365
   isActive                  Boolean                   @default(true) @map("is_active")
@@ -259,6 +259,10 @@ model Employee {
   appUser                   AppUser?
   skillLevels               EmployeeSkillLevel[]
   leaveEntries              LeaveEntry[]
+  loanHandoversGiven        AssetLoan[]               @relation("LoanHandoverBy")
+  loanHandoversReceived     AssetLoan[]               @relation("LoanHandoverTo")
+  loanReturnsGiven          AssetLoan[]               @relation("LoanReturnedBy")
+  loanReturnsReceived       AssetLoan[]               @relation("LoanReturnedTo")
 
   @@index([departmentId])
   @@map("employees")
@@ -374,6 +378,9 @@ model Asset {
   warrantyAdvice    String?            @map("warranty_advice")
   status            AssetStatus        @default(spare)
   isLoanable        Boolean            @default(false) @map("is_loanable") // ตั้งค่าได้ว่าเครื่องนี้ให้ยืมชั่วคราวได้ไหม (ส่วนใหญ่คือโน้ตบุ๊ก/แท็บเล็ตสำรอง)
+  /// ของที่ต้องส่งไปพร้อมเครื่องเวลาให้ยืม (สายชาร์จ/กระเป๋า/เมาส์) — ตั้งตอนเปิด isLoanable
+  /// ใช้เป็นค่าตั้งต้นของเช็คลิสต์ตอนส่งมอบ ใบยืมแต่ละใบเก็บสำเนาของตัวเองไว้ แก้เพิ่ม/ลบได้อิสระ ไม่ผูกกลับมาที่นี่
+  loanAccessories   String[]           @default([]) @map("loan_accessories")
   remark            String?
   screenSize        String?            @map("screen_size") @db.VarChar(50)
   imageUrl          String?            @map("image_url")
@@ -1198,32 +1205,94 @@ enum LoanStatus {
   cancelled
 }
 
+/// ระดับสภาพอุปกรณ์ตอนส่งมอบ/รับคืน — ใช้ dropdown ไม่ใช่ข้อความอิสระ เพื่อให้นับสถิติได้
+enum LoanConditionGrade {
+  good // สมบูรณ์
+  minor_flaw // มีตำหนิเล็กน้อย
+  damaged // ชำรุด
+}
+
+/// ระยะที่แนบไฟล์ — แยกรูปตอนส่งมอบกับตอนรับคืน เพื่อเทียบก่อน/หลังได้
+enum LoanAttachmentPhase {
+  handover
+  returned
+}
+
 /// การจอง/ยืมอุปกรณ์ชั่วคราว — เฉพาะเครื่องที่ตั้งค่า Asset.isLoanable ไว้เท่านั้น
 model AssetLoan {
-  id              Int        @id @default(autoincrement())
-  loanNo          String     @unique @map("loan_no") @db.VarChar(30)
-  assetId         Int        @map("asset_id")
-  borrowerName    String     @map("borrower_name") @db.VarChar(100)
-  borrowerSurname String?    @map("borrower_surname") @db.VarChar(100)
-  borrowerPhone   String?    @map("borrower_phone") @db.VarChar(30)
-  departmentId    Int?       @map("department_id")
-  purpose         String
-  startDate       DateTime   @map("start_date") @db.Date
-  endDate         DateTime   @map("end_date") @db.Date
-  status          LoanStatus @default(requested)
-  signaturePath   String?    @map("signature_path")
-  trackToken      String?    @unique @map("track_token") @db.VarChar(8)
-  ipAddress       String?    @map("ip_address") @db.VarChar(45) // สำหรับ rate-limit คำขอจากฟอร์มสาธารณะ (ไม่ล็อกอิน)
-  note            String?
-  createdByEmail  String?    @map("created_by_email") @db.VarChar(120)
-  createdAt       DateTime   @default(now()) @map("created_at")
-  updatedAt       DateTime   @updatedAt @map("updated_at")
+  id                Int        @id @default(autoincrement())
+  loanNo            String     @unique @map("loan_no") @db.VarChar(30)
+  assetId           Int        @map("asset_id")
+  borrowerName      String     @map("borrower_name") @db.VarChar(100)
+  borrowerSurname   String?    @map("borrower_surname") @db.VarChar(100)
+  borrowerPhone     String?    @map("borrower_phone") @db.VarChar(30)
+  departmentId      Int?       @map("department_id")
+  purpose           String
+  startDate         DateTime   @map("start_date") @db.Date
+  endDate           DateTime   @map("end_date") @db.Date
+  status            LoanStatus @default(requested)
+  /// ลายเซ็นผู้ยืม ณ ตอนส่งคำขอผ่านฟอร์มสาธารณะ — คนละอย่างกับ handoverSignaturePath/returnedSignaturePath
+  signaturePath     String?    @map("signature_path")
+  trackToken        String?    @unique @map("track_token") @db.VarChar(8)
+  /// ใบยืมหลายแถวที่เกิดจากการส่งฟอร์มครั้งเดียวกันมีค่านี้ตรงกัน (ยืมหลายเครื่องในคำขอเดียว)
+  /// ไม่ unique โดยตั้งใจ — คนละอย่างกับ trackToken ที่ยัง unique ต่อแถว
+  requestGroupToken String?    @map("request_group_token") @db.VarChar(8)
+  ipAddress         String?    @map("ip_address") @db.VarChar(45) // สำหรับ rate-limit คำขอจากฟอร์มสาธารณะ (ไม่ล็อกอิน)
+  note              String?
+  createdByEmail    String?    @map("created_by_email") @db.VarChar(120)
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
 
-  asset      Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  department Department? @relation(fields: [departmentId], references: [id])
+  // ── ส่งมอบ ──
+  handoverAt            DateTime?           @map("handover_at") @db.Date
+  handoverByEmployeeId  Int?                @map("handover_by_employee_id")
+  handoverByName        String?             @map("handover_by_name") @db.VarChar(100)
+  handoverToEmployeeId  Int?                @map("handover_to_employee_id")
+  handoverToName        String?             @map("handover_to_name") @db.VarChar(100)
+  handoverCondition     LoanConditionGrade? @map("handover_condition")
+  handoverNote          String?             @map("handover_note")
+  /// สำเนาเช็คลิสต์ตอนส่งมอบ [{name, included}] — ไม่ผูกกลับ Asset.loanAccessories
+  handoverAccessories   Json?               @map("handover_accessories")
+  handoverSignaturePath String?             @map("handover_signature_path")
+
+  // ── รับคืน ──
+  returnedAt            DateTime?           @map("returned_at") @db.Date
+  returnedByEmployeeId  Int?                @map("returned_by_employee_id")
+  returnedByName        String?             @map("returned_by_name") @db.VarChar(100)
+  returnedToEmployeeId  Int?                @map("returned_to_employee_id")
+  returnedToName        String?             @map("returned_to_name") @db.VarChar(100)
+  returnedCondition     LoanConditionGrade? @map("returned_condition")
+  returnedNote          String?             @map("returned_note")
+  returnedAccessories   Json?               @map("returned_accessories")
+  returnedSignaturePath String?             @map("returned_signature_path")
+
+  asset       Asset                 @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  department  Department?           @relation(fields: [departmentId], references: [id])
+  handoverBy  Employee?             @relation("LoanHandoverBy", fields: [handoverByEmployeeId], references: [id])
+  handoverTo  Employee?             @relation("LoanHandoverTo", fields: [handoverToEmployeeId], references: [id])
+  returnedBy  Employee?             @relation("LoanReturnedBy", fields: [returnedByEmployeeId], references: [id])
+  returnedTo  Employee?             @relation("LoanReturnedTo", fields: [returnedToEmployeeId], references: [id])
+  attachments AssetLoanAttachment[]
 
   @@index([assetId, startDate, endDate])
+  @@index([requestGroupToken])
   @@map("asset_loans")
+}
+
+model AssetLoanAttachment {
+  id              Int                 @id @default(autoincrement())
+  loanId          Int                 @map("loan_id")
+  phase           LoanAttachmentPhase
+  filePath        String              @map("file_path")
+  fileName        String?             @map("file_name") @db.VarChar(200)
+  contentType     String?             @map("content_type") @db.VarChar(100)
+  uploadedByEmail String?             @map("uploaded_by_email") @db.VarChar(120)
+  createdAt       DateTime            @default(now()) @map("created_at")
+
+  loan AssetLoan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@index([loanId])
+  @@map("asset_loan_attachments")
 }
 
 // ─── KNOWLEDGE BASE (KEDB) — เอกสารอิสระต่อรุ่นเครื่อง เข้าถึงผ่าน QR code ──────
@@ -1241,26 +1310,26 @@ model KbCategory {
 }
 
 model KbArticle {
-  id             Int       @id @default(autoincrement())
-  publicToken    String    @unique @map("public_token") @db.VarChar(8)
+  id              Int       @id @default(autoincrement())
+  publicToken     String    @unique @map("public_token") @db.VarChar(8)
   /// เลขบทความอ่านง่าย KB-<พ.ศ.>-<เลขรัน 5 หลัก> — ไม่เปลี่ยนหลังสร้าง
-  articleCode    String    @unique @map("article_code") @db.VarChar(20)
-  title          String    @db.VarChar(200)
-  summary        String?   @db.VarChar(300)
-  contentMd      String    @map("content_md")
-  published      Boolean   @default(true)
-  kbCategoryId   Int?      @map("kb_category_id")
+  articleCode     String    @unique @map("article_code") @db.VarChar(20)
+  title           String    @db.VarChar(200)
+  summary         String?   @db.VarChar(300)
+  contentMd       String    @map("content_md")
+  published       Boolean   @default(true)
+  kbCategoryId    Int?      @map("kb_category_id")
   /// นับ +1 ทุกครั้งที่ contentMd เปลี่ยน (ไม่นับแก้ metadata เช่นสลับ published)
-  version        Int       @default(1)
-  viewCount      Int       @default(0) @map("view_count")
+  version         Int       @default(1)
+  viewCount       Int       @default(0) @map("view_count")
   /// โหวตจากหน้าสแกน QR สาธารณะ (/kb/[token]) เท่านั้น — กันซ้ำด้วย localStorage ฝั่ง client ไม่ผูกกับ user
   helpfulCount    Int       @default(0) @map("helpful_count")
   notHelpfulCount Int       @default(0) @map("not_helpful_count")
-  createdByEmail String?   @map("created_by_email") @db.VarChar(120)
-  updatedByEmail String?   @map("updated_by_email") @db.VarChar(120)
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
-  deletedAt      DateTime? @map("deleted_at")
+  createdByEmail  String?   @map("created_by_email") @db.VarChar(120)
+  updatedByEmail  String?   @map("updated_by_email") @db.VarChar(120)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
 
   kbCategory  KbCategory?    @relation(fields: [kbCategoryId], references: [id])
   attachments KbAttachment[]
@@ -2271,7 +2340,7 @@ model EmployeeSkillLevel {
   employeeId Int              @map("employee_id")
   skillId    Int              @map("skill_id")
   level      Int              @default(0)
-  updatedAt  DateTime          @updatedAt @map("updated_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
   employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   skill      PerformanceSkill @relation(fields: [skillId], references: [id], onDelete: Cascade)
 
