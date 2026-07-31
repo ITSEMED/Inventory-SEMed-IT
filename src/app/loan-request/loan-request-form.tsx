@@ -11,6 +11,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { formatDate } from "@/lib/utils";
+import { formatTrackToken } from "@/lib/track-token";
 import { LoanDevicePicker, type LoanableAsset } from "./loan-device-picker";
 
 type DepartmentOption = { id: number; name: string };
@@ -22,7 +23,7 @@ function todayISO(): string {
 
 export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset[]; departments: DepartmentOption[] }) {
   const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<{ loanNo: string } | null>(null);
+  const [result, setResult] = useState<{ loanNo: string; trackToken: string | null } | null>(null);
   const [honeypot, setHoneypot] = useState("");
 
   const [assetId, setAssetId] = useState("");
@@ -54,7 +55,7 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
       });
       const data = await res.json();
       if (!data.success) { toast.error(data.error ?? "ส่งคำขอไม่สำเร็จ"); return; }
-      setResult({ loanNo: data.loanNo });
+      setResult({ loanNo: data.loanNo, trackToken: data.trackToken ?? null });
     } catch {
       toast.error("เกิดข้อผิดพลาด กรุณาลองใหม่");
     } finally {
@@ -71,8 +72,19 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
         <div>
           <h2 className="font-manrope text-lg font-semibold text-foreground">ส่งคำขอยืมแล้ว</h2>
           <p className="mt-1 text-sm text-muted-foreground">เลขที่คำขอ <span className="font-mono text-primary">{result.loanNo}</span></p>
-          <p className="mt-1 text-xs text-muted-foreground">รอ IT ตรวจสอบและอนุมัติ — ติดต่อฝ่าย IT หากต้องการสอบถามความคืบหน้า</p>
         </div>
+
+        {result.trackToken && (
+          <div className="w-full rounded-xl border border-primary/25 bg-primary/[0.06] p-4">
+            <p className="text-xs text-muted-foreground">รหัสติดตาม — เก็บไว้ใช้ดูสถานะเอง</p>
+            <p className="mt-1 font-mono text-2xl font-bold tracking-widest text-primary">{formatTrackToken(result.trackToken)}</p>
+            <a href={`/track-loan/${result.trackToken}`} className="mt-2 inline-block text-xs text-primary underline-offset-2 hover:underline">
+              เปิดหน้าติดตามสถานะ →
+            </a>
+          </div>
+        )}
+
+        <p className="text-xs text-muted-foreground">รอ IT ตรวจสอบและอนุมัติ</p>
       </div>
     );
   }
