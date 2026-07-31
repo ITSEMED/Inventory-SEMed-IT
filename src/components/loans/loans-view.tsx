@@ -4,7 +4,8 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
-import { Laptop, PackageCheck, Undo2, X, Clock } from "lucide-react";
+import { Laptop, PackageCheck, Undo2, X, Clock, Copy } from "lucide-react";
+import { formatTrackToken } from "@/lib/track-token";
 import { Card } from "@/components/ui/card";
 import { formatDate } from "@/lib/utils";
 import { approveLoan, markLoanPickedUp, markLoanReturned, cancelLoan } from "@/lib/actions/loans";
@@ -23,6 +24,7 @@ export type LoanRow = {
   startDate: string;
   endDate: string;
   status: LoanStatus;
+  trackToken: string | null;
 };
 
 const STATUS_META: Record<LoanStatus, { label: string; cls: string }> = {
@@ -37,6 +39,27 @@ const CAL_KIND_META: Record<string, CalendarKindMeta> = {
   approved: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "อนุมัติแล้ว รอรับเครื่อง" },
   picked_up: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", legendLabel: "กำลังยืม" },
 };
+
+/** คัดลอกลิงก์ติดตามให้ผู้ยืม — ลิงก์เปิดได้โดยไม่ต้องล็อกอิน */
+function CopyTrackLink({ token }: { token: string }) {
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(`${window.location.origin}/track-loan/${token}`);
+          toast.success("คัดลอกลิงก์ติดตามแล้ว");
+        } catch {
+          toast.error("คัดลอกไม่สำเร็จ");
+        }
+      }}
+      className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-2xs text-muted-foreground transition-colors hover:text-foreground"
+      title={`รหัสติดตาม ${formatTrackToken(token)}`}
+    >
+      <Copy className="h-3 w-3" aria-hidden="true" /> ลิงก์ติดตาม
+    </button>
+  );
+}
 
 function ActiveActions({ loan, pending, onApprove, onPickup, onReturn, onCancel }: {
   loan: LoanRow; pending: boolean;
@@ -120,6 +143,7 @@ export function LoansView({ loans }: { loans: LoanRow[] }) {
                   onReturn={() => act(markLoanReturned, l.id, "บันทึกคืนแล้ว")}
                   onCancel={() => act(cancelLoan, l.id, "ยกเลิกแล้ว")}
                 />
+                {l.trackToken && <CopyTrackLink token={l.trackToken} />}
               </Card>
             ))}
           </div>

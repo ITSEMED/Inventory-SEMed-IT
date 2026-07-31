@@ -23,6 +23,7 @@ export default async function LoansPage() {
     borrowerFullName: [l.borrowerName, l.borrowerSurname].filter(Boolean).join(" "),
     borrowerPhone: l.borrowerPhone, departmentName: l.department?.name ?? null,
     purpose: l.purpose, startDate: l.startDate.toISOString(), endDate: l.endDate.toISOString(), status: l.status,
+    trackToken: l.trackToken,
   }));
 
   // เทียบกับเที่ยงคืนวันนี้ (endDate เป็น @db.Date) — เกณฑ์เดียวกับ overdueLoan ใน src/lib/alerts.ts
