@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
+import { loanReportWhere } from "@/lib/utils/loan-report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { BackLink } from "@/components/ui/back-link";
 import { formatDate, formatDateTime } from "@/lib/utils";
@@ -23,7 +24,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
   const range = resolveRange(sp);
 
   const loans = await prisma.assetLoan.findMany({
-    where: { startDate: { gte: range.from, lte: range.to } },
+    where: loanReportWhere(range.from, range.to),
     include: {
       asset: { select: { assetId: true, deviceName: true, brand: true } },
       department: { select: { name: true } },
@@ -129,7 +130,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
           <div className="mb-1.5 flex items-baseline gap-2">
             <h2 className="text-sm font-semibold">สรุป</h2>
             <span className="text-2xs text-muted-foreground">
-              * นับตามวันเริ่มยืมในช่วงที่เลือก · &quot;เกินกำหนดคืน&quot; คือสถานะ ณ ปัจจุบัน (ระบบไม่ได้เก็บวันคืนจริง จึงย้อนดูว่าคืนช้าหรือไม่ไม่ได้)
+              * นับตามวันที่ทำรายการยืมในช่วงที่เลือก · &quot;เกินกำหนดคืน&quot; คือสถานะ ณ ปัจจุบัน
             </span>
           </div>
           <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
