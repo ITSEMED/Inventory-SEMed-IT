@@ -52,6 +52,10 @@ export async function middleware(request: NextRequest) {
     // ที่อยู่ใต้ /kb/ ด้วยกัน (เช่น /kb/article/[id]) ให้กลายเป็นสาธารณะไปด้วยโดยไม่ตั้งใจ
     request.nextUrl.pathname.startsWith("/kb/category/") ||
     /^\/kb\/[^/]+$/.test(request.nextUrl.pathname) ||
+    // สติ๊กเกอร์ QR ประวัติ PM — เข้าถึงผ่าน QR ไม่ต้องล็อกอิน
+    // ใช้ charset+length ของ generateTrackToken() เป๊ะ (ไม่ใช่ [^/]+ แบบ kb) เพราะ /pm/labels
+    // เป็น 1 segment เหมือนกัน ถ้าจับหลวมจะทำให้หน้าพิมพ์สติ๊กเกอร์ (ต้องล็อกอิน) กลายเป็นสาธารณะไปด้วย
+    /^\/pm\/[0-9A-HJKMNP-TV-Z]{8}$/.test(request.nextUrl.pathname) ||
     request.nextUrl.pathname.startsWith("/loan-request") ||
     request.nextUrl.pathname.startsWith("/api/loan-request") ||
 
