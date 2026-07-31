@@ -96,8 +96,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "ส่งคำขอบ่อยเกินไป กรุณาลองใหม่ภายหลัง" }, { status: 429 });
     }
 
+    // validate + cap ก่อนแตะ DB — กัน body ที่ไม่ใช่ array ของ number ล้มด้วย 500 ทั่วไป และกันขอทีเดียวหมดคลัง (จำกัด 10 ชิ้น/ครั้ง)
+    const assetIds = Array.isArray(body.assetIds)
+      ? [...new Set(body.assetIds.filter((id): id is number => Number.isInteger(id)))].slice(0, 10)
+      : [];
+
     const errors: string[] = [];
-    if (!body.assetIds || body.assetIds.length === 0) errors.push("กรุณาเลือกอุปกรณ์อย่างน้อย 1 ชิ้น");
+    if (assetIds.length === 0) errors.push("กรุณาเลือกอุปกรณ์อย่างน้อย 1 ชิ้น");
     if (!body.borrowerName || !body.borrowerName.trim()) errors.push("กรุณากรอกชื่อ-นามสกุล");
     if (!body.purpose || !body.purpose.trim()) errors.push("กรุณาระบุงานที่ใช้");
     const startDate = parseDateInput(body.startDate);
@@ -107,7 +112,7 @@ export async function POST(request: NextRequest) {
     if (errors.length > 0) return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
 
     const assets = await prisma.asset.findMany({
-      where: { id: { in: body.assetIds! } },
+      where: { id: { in: assetIds } },
       select: { id: true, isLoanable: true, status: true, deviceName: true, brand: true, itemType: true, category: { select: { code: true, nameTh: true } } },
     });
     const validAssets = assets.filter((a) => a.isLoanable && LOANABLE_ASSET_STATUSES.includes(a.status as (typeof LOANABLE_ASSET_STATUSES)[number]));
@@ -130,7 +135,6 @@ export async function POST(request: NextRequest) {
 
     const created: { loanNo: string; assetLabel: string }[] = [];
     const skipped: { assetLabel: string }[] = [];
-    let firstTrackToken: string | null = null;
 
     for (const asset of validAssets) {
       const label = loanDeviceLabel({ categoryCode: asset.category.code, categoryNameTh: asset.category.nameTh, itemType: asset.itemType });
@@ -144,7 +148,6 @@ export async function POST(request: NextRequest) {
       });
       if (result) {
         created.push({ loanNo: result.loanNo, assetLabel: label });
-        if (!firstTrackToken) firstTrackToken = result.trackToken;
       } else {
         skipped.push({ assetLabel: label });
       }

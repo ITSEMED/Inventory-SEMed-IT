@@ -139,19 +139,27 @@ export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Pro
     if (existing.status !== "approved") return { success: false, error: "ใบนี้ต้องอนุมัติก่อนถึงจะส่งมอบได้" };
 
     const signaturePath = await uploadCustodySignature(id, "handover", input.signatureDataUrl);
-    await prisma.assetLoan.update({
-      where: { id },
-      data: {
-        status: "picked_up",
-        handoverAt: new Date(input.at),
-        handoverByEmployeeId: input.byEmployeeId, handoverByName: input.by.trim(),
-        handoverToEmployeeId: input.toEmployeeId, handoverToName: input.to.trim(),
-        handoverCondition: input.condition,
-        handoverNote: input.note?.trim() || null,
-        handoverAccessories: input.accessories,
-        handoverSignaturePath: signaturePath,
-      },
-    });
+    if (input.signatureDataUrl && !signaturePath) {
+      return { success: false, error: "อัปโหลดลายเซ็นไม่สำเร็จ กรุณาลองใหม่" };
+    }
+    try {
+      await prisma.assetLoan.update({
+        where: { id },
+        data: {
+          status: "picked_up",
+          handoverAt: new Date(input.at),
+          handoverByEmployeeId: input.byEmployeeId, handoverByName: input.by.trim(),
+          handoverToEmployeeId: input.toEmployeeId, handoverToName: input.to.trim(),
+          handoverCondition: input.condition,
+          handoverNote: input.note?.trim() || null,
+          handoverAccessories: input.accessories,
+          handoverSignaturePath: signaturePath,
+        },
+      });
+    } catch (e) {
+      if (signaturePath) await purgeMedia([signaturePath]).catch((purgeErr) => console.error("purgeMedia cleanup failed", purgeErr));
+      return { success: false, error: (e as Error).message };
+    }
     revalidateAll();
     return { success: true };
   } catch (e) {
@@ -170,19 +178,27 @@ export async function markLoanReturned(id: number, input: LoanCustodyInput): Pro
     if (existing.status !== "picked_up") return { success: false, error: "ใบนี้ต้องอยู่ระหว่างยืมก่อนถึงจะรับคืนได้" };
 
     const signaturePath = await uploadCustodySignature(id, "returned", input.signatureDataUrl);
-    await prisma.assetLoan.update({
-      where: { id },
-      data: {
-        status: "returned",
-        returnedAt: new Date(input.at),
-        returnedByEmployeeId: input.byEmployeeId, returnedByName: input.by.trim(),
-        returnedToEmployeeId: input.toEmployeeId, returnedToName: input.to.trim(),
-        returnedCondition: input.condition,
-        returnedNote: input.note?.trim() || null,
-        returnedAccessories: input.accessories,
-        returnedSignaturePath: signaturePath,
-      },
-    });
+    if (input.signatureDataUrl && !signaturePath) {
+      return { success: false, error: "อัปโหลดลายเซ็นไม่สำเร็จ กรุณาลองใหม่" };
+    }
+    try {
+      await prisma.assetLoan.update({
+        where: { id },
+        data: {
+          status: "returned",
+          returnedAt: new Date(input.at),
+          returnedByEmployeeId: input.byEmployeeId, returnedByName: input.by.trim(),
+          returnedToEmployeeId: input.toEmployeeId, returnedToName: input.to.trim(),
+          returnedCondition: input.condition,
+          returnedNote: input.note?.trim() || null,
+          returnedAccessories: input.accessories,
+          returnedSignaturePath: signaturePath,
+        },
+      });
+    } catch (e) {
+      if (signaturePath) await purgeMedia([signaturePath]).catch((purgeErr) => console.error("purgeMedia cleanup failed", purgeErr));
+      return { success: false, error: (e as Error).message };
+    }
     revalidateAll();
     return { success: true };
   } catch (e) {

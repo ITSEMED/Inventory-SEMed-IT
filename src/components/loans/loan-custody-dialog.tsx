@@ -40,12 +40,12 @@ function todayISO(): string {
 }
 
 export function LoanCustodyDialog({
-  loan, phase, currentUserName, trigger,
+  loan, phase, currentUser, trigger,
 }: {
   loan: LoanCustodyDialogData;
   phase: "handover" | "returned";
-  /** ชื่อคนที่ล็อกอินอยู่ — ใช้เติมช่องผู้ส่งมอบ/ผู้รับคืนอัตโนมัติ แก้ได้ */
-  currentUserName: string;
+  /** คนที่ล็อกอินอยู่ — ใช้เติมช่องผู้ส่งมอบ/ผู้รับคืนอัตโนมัติ แก้ได้ — id เป็น employeeId จริงถ้าจับคู่อีเมลได้ ไม่งั้น null */
+  currentUser: { id: number | null; fullName: string };
   trigger: React.ReactNode;
 }) {
   const router = useRouter();
@@ -58,7 +58,7 @@ export function LoanCustodyDialog({
   const byLabel = isHandover ? "ผู้ส่งมอบ" : "ผู้รับคืน";
   const toLabel = isHandover ? "ผู้รับอุปกรณ์" : "ผู้คืนของ";
 
-  const [byEmp, setByEmp] = useState<Emp | null>({ id: null, fullName: currentUserName, department: null });
+  const [byEmp, setByEmp] = useState<Emp | null>({ id: currentUser.id, fullName: currentUser.fullName, department: null });
   const [toEmp, setToEmp] = useState<Emp | null>({ id: null, fullName: loan.borrowerFullName, department: null });
   const [at, setAt] = useState(todayISO());
   const [condition, setCondition] = useState<LoanConditionGrade>("good");

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 import { LoanStatusView, type LoanStatusData } from "@/components/loans/loan-status-view";
-import { loanDeviceLabel } from "@/lib/utils/loan-device-label";
+import { loanDeviceLabel, loanDeviceSublabel } from "@/lib/utils/loan-device-label";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export default async function TrackLoanStatusPage({ params }: { params: Promise<
         where: { OR: [{ trackToken: normalized }, { requestGroupToken: normalized }] },
         include: {
           department: { select: { name: true } },
-          asset: { select: { assetId: true, itemType: true, brand: true, series: true, deviceName: true, category: { select: { code: true, nameTh: true } } } },
+          asset: { select: { assetId: true, itemType: true, brand: true, series: true, screenSize: true, deviceName: true, category: { select: { code: true, nameTh: true } } } },
         },
         orderBy: { id: "asc" },
       })
@@ -32,7 +32,7 @@ export default async function TrackLoanStatusPage({ params }: { params: Promise<
     loanNo: r.loanNo,
     assetLabel: [
       loanDeviceLabel({ categoryCode: r.asset.category.code, categoryNameTh: r.asset.category.nameTh, itemType: r.asset.itemType }),
-      [r.asset.brand, r.asset.series].filter(Boolean).join(" ") || r.asset.deviceName || "",
+      loanDeviceSublabel({ brand: r.asset.brand, series: r.asset.series, screenSize: r.asset.screenSize, deviceName: r.asset.deviceName }),
     ].filter(Boolean).join(" · "),
     assetId: r.asset.assetId,
     borrowerFullName: [r.borrowerName, r.borrowerSurname].filter(Boolean).join(" "),

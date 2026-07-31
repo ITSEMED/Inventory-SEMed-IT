@@ -65,14 +65,15 @@ function CopyTrackLink({ token }: { token: string }) {
   );
 }
 
-function ActiveActions({ loan, pending, currentUserName, onApprove, onCancel }: {
-  loan: LoanRow; pending: boolean; currentUserName: string;
+function ActiveActions({ loan, pending, currentUser, onApprove, onCancel }: {
+  loan: LoanRow; pending: boolean; currentUser: { id: number | null; fullName: string };
   onApprove: () => void; onCancel: () => void;
 }) {
   const custodyData: LoanCustodyDialogData = {
     id: loan.id, loanNo: loan.loanNo, assetLabel: `${loan.assetId} · ${loan.assetLabel}`,
     borrowerFullName: loan.borrowerFullName,
     defaultAccessories: loan.status === "approved" ? loan.assetLoanAccessories : loan.handoverAccessories,
+    // กรองซ้ำโดยตั้งใจ — loan-custody-dialog เองก็กรองซ้ำอีกชั้นด้วย attachments ที่ส่งเข้าไปตรงๆ (ไม่ใช่ผ่าน custodyData) กันรูป handover/return ปนกันถ้าใครลบการกรองจุดใดจุดหนึ่งออกในอนาคต
     attachments: loan.attachments.filter((a) => a.phase === (loan.status === "approved" ? "handover" : "returned")),
   };
   return (
@@ -84,7 +85,7 @@ function ActiveActions({ loan, pending, currentUserName, onApprove, onCancel }: 
       )}
       {loan.status === "approved" && (
         <LoanCustodyDialog
-          loan={custodyData} phase="handover" currentUserName={currentUserName}
+          loan={custodyData} phase="handover" currentUser={currentUser}
           trigger={
             <button disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-2xs font-medium text-amber-600 hover:bg-amber-500/15 disabled:opacity-50 dark:text-amber-400">
               <Laptop className="h-3 w-3" aria-hidden="true" /> รับเครื่องแล้ว
@@ -94,7 +95,7 @@ function ActiveActions({ loan, pending, currentUserName, onApprove, onCancel }: 
       )}
       {loan.status === "picked_up" && (
         <LoanCustodyDialog
-          loan={custodyData} phase="returned" currentUserName={currentUserName}
+          loan={custodyData} phase="returned" currentUser={currentUser}
           trigger={
             <button disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-2xs font-medium text-emerald-600 hover:bg-emerald-500/15 disabled:opacity-50 dark:text-emerald-400">
               <Undo2 className="h-3 w-3" aria-hidden="true" /> คืนแล้ว
@@ -111,7 +112,7 @@ function ActiveActions({ loan, pending, currentUserName, onApprove, onCancel }: 
   );
 }
 
-export function LoansView({ loans, currentUserName }: { loans: LoanRow[]; currentUserName: string }) {
+export function LoansView({ loans, currentUser }: { loans: LoanRow[]; currentUser: { id: number | null; fullName: string } }) {
   const router = useRouter();
   const [pending, start] = useTransition();
 
@@ -157,7 +158,7 @@ export function LoansView({ loans, currentUserName }: { loans: LoanRow[]; curren
                 <p className="text-xs text-muted-foreground">{l.purpose}</p>
                 <p className="text-xs tabular-nums text-muted-foreground">{formatDate(l.startDate)} – {formatDate(l.endDate)}</p>
                 <ActiveActions
-                  loan={l} pending={pending} currentUserName={currentUserName}
+                  loan={l} pending={pending} currentUser={currentUser}
                   onApprove={() => act(approveLoan, l.id, "อนุมัติแล้ว")}
                   onCancel={() => act(cancelLoan, l.id, "ยกเลิกแล้ว")}
                 />

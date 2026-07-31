@@ -25,6 +25,11 @@ export default async function LoansPage() {
     getOperator(),
   ]);
 
+  // ผูก FK พนักงานของผู้ล็อกอินเอง (ตาม pattern ใน approveRepair) — ให้ default "ผู้ส่งมอบ/ผู้รับคืน" มี employeeId จริงแทนที่จะเป็น null เสมอ
+  const operatorEmployee = operator.email
+    ? await prisma.employee.findUnique({ where: { email: operator.email }, select: { id: true } })
+    : null;
+
   const signed = await getSignedUrls(loans.flatMap((l) => l.attachments.map((a) => a.filePath)));
 
   const rows: LoanRow[] = loans.map((l) => ({
@@ -56,7 +61,7 @@ export default async function LoansPage() {
           <LoanRequestLink publicUrl={`${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/loan-request`} />
           <CreateLoanDialog assets={assets} departments={departments} />
         </div>
-        <LoansView loans={rows} currentUserName={operator.name ?? operator.email ?? ""} />
+        <LoansView loans={rows} currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }} />
       </div>
     </div>
   );
