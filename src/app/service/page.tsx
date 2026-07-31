@@ -17,6 +17,7 @@ const SERVICES: { href: string; icon: LucideIcon; title: string; desc: string; a
   { href: "/procurement-request", icon: ShoppingCart, title: "ขอเบิกอุปกรณ์", desc: "ขอเบิกของสิ้นเปลืองหรืออุปกรณ์ IT ใหม่", accent: "violet" },
   { href: "/loan-request", icon: Laptop, title: "ขอยืมอุปกรณ์", desc: "ยืมโน้ตบุ๊ก แท็บเล็ต หรืออุปกรณ์สำรองชั่วคราว", accent: "emerald" },
   { href: "/track", icon: Search, title: "ติดตามเรื่องแจ้งซ่อม", desc: "ใช้รหัสติดตามที่ได้รับ ดูความคืบหน้าเรื่องที่แจ้งไว้", accent: "primary" },
+  { href: "/track-request", icon: Search, title: "ติดตามคำขอเบิกอุปกรณ์", desc: "ใช้รหัสติดตามที่ได้ตอนขอเบิก ดูว่าจ่ายของหรือยัง", accent: "primary" },
   { href: "/track-loan", icon: Search, title: "ติดตามการยืมอุปกรณ์", desc: "ใช้รหัสติดตามที่ได้ตอนขอยืม ดูว่าอนุมัติหรือยัง", accent: "primary" },
 ];
 
