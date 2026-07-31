@@ -7,6 +7,29 @@ import { generateTrackToken } from "@/lib/track-token-server";
 
 export type PmTokenResult = { ok: true; token: string } | { ok: false; error: string };
 
+/** เขียน token ใหม่แบบ atomic ให้เครื่องที่ยืนยันแล้วว่ายังไม่มี token (pmPublicToken: null)
+ *  ใช้ทั้งจาก getOrCreatePmPublicToken (เดี่ยว) และ getOrCreatePmPublicTokens (ชุด) — แยกออกมา
+ *  กันโค้ด retry ซ้ำกัน และให้เวอร์ชันชุดไม่ต้อง findUnique/requireCap ซ้ำทั้งที่ findMany + requireCap
+ *  ระดับบนเช็คไปแล้วว่าแถวนี้มีอยู่จริงและยังไม่มี token */
+async function mintPmPublicToken(assetId: number): Promise<string | null> {
+  for (let attempt = 0; ; attempt++) {
+    const token = generateTrackToken();
+    try {
+      const r = await prisma.asset.updateMany({ where: { id: assetId, pmPublicToken: null }, data: { pmPublicToken: token } });
+      if (r.count === 0) {
+        // มีคนอื่นตั้ง token ให้เครื่องนี้ไปแล้วระหว่างที่เรากำลังเขียน — อ่านค่าที่เขาตั้งไว้แทน
+        const winner = await prisma.asset.findUnique({ where: { id: assetId }, select: { pmPublicToken: true } });
+        return winner?.pmPublicToken ?? null;
+      }
+      return token;
+    } catch (e) {
+      const dup = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+      if (dup && attempt < 4) continue;
+      throw e;
+    }
+  }
+}
+
 /** คืน pmPublicToken เดิมถ้ามีอยู่แล้ว ไม่งั้นสร้างใหม่ (สุ่ม 8 ตัว, retry ถ้าชนกัน) แล้วบันทึกทันที
  *  เรียกตอนกดพิมพ์สติ๊กเกอร์ครั้งแรกของเครื่องนั้น — token ผูกกับเครื่องตลอดชีพ ไม่มีวันเปลี่ยน */
 export async function getOrCreatePmPublicToken(assetId: number): Promise<PmTokenResult> {
@@ -16,34 +39,18 @@ export async function getOrCreatePmPublicToken(assetId: number): Promise<PmToken
     if (!existing) return { ok: false, error: "ไม่พบอุปกรณ์นี้" };
     if (existing.pmPublicToken) return { ok: true, token: existing.pmPublicToken };
 
-    for (let attempt = 0; ; attempt++) {
-      const token = generateTrackToken();
-      try {
-        // where กัน race: ถ้าระหว่างที่เรา findUnique มีคำขออื่นตั้ง token ให้เครื่องนี้ไปแล้ว
-        // (pmPublicToken ไม่ null อีกต่อไป) count จะเป็น 0 แทนที่จะ throw — ไปอ่านค่าที่เขาตั้งไว้แทน
-        // ไม่ใช่คืน token ของเราเองที่ไม่ได้ถูกบันทึกจริง (สติ๊กเกอร์จะพิมพ์ QR ที่ตายไปแล้ว)
-        const r = await prisma.asset.updateMany({ where: { id: assetId, pmPublicToken: null }, data: { pmPublicToken: token } });
-        if (r.count === 0) {
-          const winner = await prisma.asset.findUnique({ where: { id: assetId }, select: { pmPublicToken: true } });
-          if (winner?.pmPublicToken) return { ok: true, token: winner.pmPublicToken };
-          throw new Error("ตั้ง token ไม่สำเร็จ");
-        }
-        return { ok: true, token };
-      } catch (e) {
-        const dup = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
-        if (dup && attempt < 4) continue;
-        throw e;
-      }
-    }
+    const token = await mintPmPublicToken(assetId);
+    if (!token) return { ok: false, error: "ตั้ง token ไม่สำเร็จ" };
+    return { ok: true, token };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
 }
 
 /** เวอร์ชันหลายเครื่องพร้อมกัน (ปุ่ม "สร้าง PDF" เลือกได้หลายแถว) — ข้ามตัวที่ล้มเหลว ไม่ทำให้ทั้งชุดพัง
- *  อ่านทุกเครื่องครั้งเดียวด้วย findMany แทนวน findUnique ทีละตัว — ตอนพิมพ์ครั้งแรกอาจเลือกพร้อมกัน
- *  เป็นร้อยเครื่อง การยิง 1 query อ่านทั้งหมดก่อน แล้วมิ้นต์ token เฉพาะตัวที่ยังไม่มี ลดจาก 2N round-trip
- *  ตามลำดับเหลือ 1 round-trip อ่าน + N round-trip เขียนเฉพาะตัวที่ต้องสร้างจริง */
+ *  อ่านทุกเครื่องครั้งเดียวด้วย findMany แล้ว mint token ตรงๆ เฉพาะตัวที่ต้องสร้าง (ไม่เรียก
+ *  getOrCreatePmPublicToken ซ้ำ เพราะจะ findUnique/requireCap ซ้ำทั้งที่เช็คไปแล้วข้างบน)
+ *  ตอนพิมพ์ครั้งแรกอาจเลือกพร้อมกันเป็นร้อยเครื่อง เหลือ 1 อ่าน + เฉพาะ N เขียนที่ต้องสร้างจริง */
 export async function getOrCreatePmPublicTokens(assetIds: number[]): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   if (assetIds.length === 0) return out;
@@ -59,8 +66,12 @@ export async function getOrCreatePmPublicTokens(assetIds: number[]): Promise<Map
     else needsToken.push(a.id);
   }
   for (const id of needsToken) {
-    const r = await getOrCreatePmPublicToken(id);
-    if (r.ok) out.set(id, r.token);
+    try {
+      const token = await mintPmPublicToken(id);
+      if (token) out.set(id, token);
+    } catch {
+      // ข้ามเครื่องนี้ ไม่ทำให้ทั้งชุดพัง
+    }
   }
   return out;
 }
