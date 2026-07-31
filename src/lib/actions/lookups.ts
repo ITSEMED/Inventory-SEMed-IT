@@ -31,6 +31,39 @@ export async function searchEmployees(query: string): Promise<
   }));
 }
 
+/**
+ * ค้นหาเฉพาะพนักงานที่มีบัญชีล็อกอิน (AppUser) — ใช้เลือก "ผู้ส่งมอบ/ผู้รับคืน" ฝั่ง IT
+ * ต่างจาก searchEmployees ตรงที่กรอง appUser.isActive แทนที่จะกรอง Employee.deletedAt เฉยๆ
+ * เพราะในระบบนี้คนที่มีบัญชีล็อกอิน = เจ้าหน้าที่ IT โดยธรรมชาติ รายชื่ออัปเดตเองเมื่อมีคนเข้า/ออก
+ */
+export async function searchItStaff(query: string): Promise<
+  { id: number; fullName: string; department: string | null }[]
+> {
+  await requireAuth();
+  const rows = await prisma.employee.findMany({
+    where: {
+      deletedAt: null,
+      appUser: { isActive: true },
+      ...(query
+        ? {
+            OR: [
+              { fullName: { contains: query, mode: "insensitive" } },
+              { employeeCode: { contains: query, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    },
+    include: { department: true },
+    orderBy: { fullName: "asc" },
+    take: 25,
+  });
+  return rows.map((e) => ({
+    id: e.id,
+    fullName: e.fullName,
+    department: e.department?.name ?? null,
+  }));
+}
+
 /** ค้นหาอุปกรณ์ทุกหมวดที่ยังใช้งานอยู่ (สำหรับแจ้งชำรุด/รับคืนของเก่า) */
 export async function searchAssetsAny(query: string): Promise<
   { id: number; assetId: string; label: string; category: string; status: string; user: string | null; needsDisposal: boolean }[]

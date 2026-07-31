@@ -13,11 +13,13 @@ export function EmployeeCombobox({
   onChange,
   placeholder = "เลือกผู้เบิก...",
   allowCustom = true,
+  search = searchEmployees,
 }: {
   value: Emp | null;
   onChange: (emp: Emp | null) => void;
   placeholder?: string;
   allowCustom?: boolean;
+  search?: (query: string) => Promise<Emp[]>;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -33,7 +35,7 @@ export function EmployeeCombobox({
     setFailed(false);
     const t = setTimeout(async () => {
       try {
-        const r = await searchEmployees(query);
+        const r = await search(query);
         if (active) setResults(r);
       } catch {
         // อย่าค้างที่ "กำลังค้นหา" ถ้า action ล้ม (สิทธิ์/เซิร์ฟเวอร์ค้าง) — โชว์ปุ่มลองใหม่แทน
@@ -43,7 +45,7 @@ export function EmployeeCombobox({
       }
     }, 200);
     return () => { active = false; clearTimeout(t); };
-  }, [query, open]);
+  }, [query, open, search]);
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
