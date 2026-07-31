@@ -131,6 +131,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
             <h2 className="text-sm font-semibold">สรุป</h2>
             <span className="text-2xs text-muted-foreground">
               * นับตามวันที่ทำรายการยืมในช่วงที่เลือก · &quot;เกินกำหนดคืน&quot; คือสถานะ ณ ปัจจุบัน
+              (ระบบยังไม่ได้เก็บวันคืนจริง จึงย้อนดูว่าคืนช้าหรือไม่ในอดีตไม่ได้)
             </span>
           </div>
           <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
