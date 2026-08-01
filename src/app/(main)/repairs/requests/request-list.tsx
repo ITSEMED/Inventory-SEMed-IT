@@ -74,7 +74,7 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
 
   // เปลี่ยนแท็บหรือคำค้น (จำนวนแถวเปลี่ยน) → ล้างการเลือก กันสั่งงานใส่แถวที่มองไม่เห็นอยู่
   const rowsKey = rows.length;
-  useEffect(() => { setSelected(new Set()); setPage(1); }, [tab, rowsKey]);
+  useEffect(() => { setSelected(new Set()); setPage(1); setSelectedId(null); setComments([]); setCommentsError(null); }, [tab, rowsKey]);
 
   const { items: pageItems, totalPages, page: clampedPage } = useMemo(() => paginate(visible, page, PAGE_SIZE), [visible, page]);
   useEffect(() => { if (clampedPage !== page) setPage(clampedPage); }, [clampedPage, page]);
@@ -185,10 +185,10 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
               </div>
               <div className="max-h-[calc(100dvh-22rem)] overflow-y-auto">
                 {pageItems.map((r) => (
-                  <div key={r.id} onClick={() => selectRow(r)} className={cn("cursor-pointer", selectedId === r.id && "bg-primary/[0.05]")}>
+                  <div key={r.id} className={cn(selectedId === r.id && "bg-primary/[0.05]")}>
                     <RequestRow row={r} staff={staff} nameOf={nameOf} nowMs={nowMs}
                       busy={busyIds.has(r.id)} selected={selected.has(r.id)} onToggle={() => toggleRow(r.id)}
-                      onOpen={() => { onOpen(r); }} onStatus={(s) => onStatus(r, s)} onAssign={(e) => onAssign(r, e)} />
+                      onOpen={() => selectRow(r)} onStatus={(s) => onStatus(r, s)} onAssign={(e) => onAssign(r, e)} />
                   </div>
                 ))}
               </div>
@@ -230,7 +230,8 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
               const selectedRow = rows.find((r) => r.id === selectedId);
               return selectedRow ? (
                 <div className="p-5">
-                  <RequestDetailPanel request={selectedRow} staff={staff} vendorNames={vendorNames} comments={comments} currentEmail={currentEmail} variant="panel" />
+                  <RequestDetailPanel request={selectedRow} staff={staff} vendorNames={vendorNames} comments={comments} currentEmail={currentEmail} variant="panel"
+                    onCommentsChanged={() => loadDetail(selectedRow.id)} />
                 </div>
               ) : (
                 <p className="flex h-40 items-center justify-center p-6 text-center text-sm text-muted-foreground">ไม่พบคำร้องนี้ (อาจถูกลบไปแล้ว)</p>

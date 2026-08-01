@@ -38,7 +38,7 @@ export async function getRequestDetail(id: number): Promise<{ success: true; com
   try {
     await requireAuth();
     const request = await prisma.repairRequest.findUnique({
-      where: { id },
+      where: { id, deletedAt: null },
       select: { comments: { orderBy: { createdAt: "asc" } } },
     });
     if (!request) return { success: false, error: "ไม่พบคำร้อง" };

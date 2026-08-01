@@ -13,7 +13,7 @@ import { addRepairComment, deleteRepairComment } from "@/lib/actions/repairs";
 export type RepairCommentItem = { id: number; body: string; authorEmail: string | null; createdAt: string; internal: boolean };
 export type RepairCommentTarget = { repairTicketId: number; repairRequestId?: never } | { repairRequestId: number; repairTicketId?: never };
 
-export function RepairComments({ target, comments, currentEmail }: { target: RepairCommentTarget; comments: RepairCommentItem[]; currentEmail: string | null }) {
+export function RepairComments({ target, comments, currentEmail, onChanged }: { target: RepairCommentTarget; comments: RepairCommentItem[]; currentEmail: string | null; onChanged?: () => void }) {
   const router = useRouter();
   const [body, setBody] = useState("");
   const [internal, setInternal] = useState(false);
@@ -24,7 +24,7 @@ export function RepairComments({ target, comments, currentEmail }: { target: Rep
     if (!text) return;
     start(async () => {
       const r = await addRepairComment({ ...target, body: text, internal });
-      if (r.ok) { setBody(""); router.refresh(); }
+      if (r.ok) { setBody(""); router.refresh(); onChanged?.(); }
       else toast.error(r.error ?? "บันทึกความคิดเห็นไม่สำเร็จ");
     });
   }
@@ -38,7 +38,7 @@ export function RepairComments({ target, comments, currentEmail }: { target: Rep
     if (!confirm("ลบความคิดเห็นนี้?")) return;
     start(async () => {
       const r = await deleteRepairComment({ id });
-      if (r.ok) router.refresh();
+      if (r.ok) { router.refresh(); onChanged?.(); }
       else toast.error(r.error ?? "ลบไม่สำเร็จ");
     });
   }

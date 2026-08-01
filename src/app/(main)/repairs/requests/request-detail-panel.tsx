@@ -28,10 +28,12 @@ import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, WORKFLOW_
 import { useTicketLabels } from "./ticket-labels";
 import { formatTrackToken } from "@/lib/track-token";
 
-export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, variant }: {
+export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, variant, onCommentsChanged }: {
   request: Row; staff: Staff[]; vendorNames: string[]; comments: RepairCommentItem[]; currentEmail: string | null;
   /** "panel" = ใช้ในมุมมอง "รายการ" (มีปุ่ม "ดูรายละเอียดเต็ม", ไม่มี BackLink) — "full" = หน้าเต็ม /repairs/requests/[id] */
   variant: "panel" | "full";
+  /** "panel" เท่านั้น: comments เป็น client state ใน RequestList — เรียกเพื่อ refetch หลังเพิ่ม/ลบความคิดเห็น */
+  onCommentsChanged?: () => void;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -276,7 +278,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
           <Card className="space-y-3 p-5">
             <CardTitle className="text-sm">ความคิดเห็น</CardTitle>
-            <RepairComments target={{ repairRequestId: request.id }} comments={comments} currentEmail={currentEmail} />
+            <RepairComments target={{ repairRequestId: request.id }} comments={comments} currentEmail={currentEmail} onChanged={onCommentsChanged} />
           </Card>
         </div>
 
