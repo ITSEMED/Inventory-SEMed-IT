@@ -3,7 +3,7 @@ import { TopBar } from "@/components/layout/topbar";
 import { getLoanableAssetsWithBookings } from "@/lib/queries/loan-conflicts";
 import { CreateLoanDialog } from "@/components/loans/create-loan-dialog";
 import { LoansView, type LoanRow } from "@/components/loans/loans-view";
-import { LoanStatsCards, type LoanStats } from "@/components/loans/loan-stats";
+import type { LoanStats } from "@/components/loans/loan-stats";
 import { LoanRequestLink } from "@/components/loans/loan-request-link";
 import { getSignedUrls } from "@/lib/media";
 import { getOperator } from "@/lib/actions/_session";
@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function LoansPage() {
   const [loans, assets, departments, operator] = await Promise.all([
     prisma.assetLoan.findMany({
+      where: { status: { not: "returned" } }, // ประวัติ (returned/cancelled) ย้ายไป /loans/history แล้ว — cancelled ยังอยู่เผื่อยกเลิกจากที่นี่
       include: {
         asset: { select: { assetId: true, deviceName: true, brand: true, loanAccessories: true } },
         department: { select: { name: true } },
@@ -25,7 +26,6 @@ export default async function LoansPage() {
     getOperator(),
   ]);
 
-  // ผูก FK พนักงานของผู้ล็อกอินเอง (ตาม pattern ใน approveRepair) — ให้ default "ผู้ส่งมอบ/ผู้รับคืน" มี employeeId จริงแทนที่จะเป็น null เสมอ
   const operatorEmployee = operator.email
     ? await prisma.employee.findUnique({ where: { email: operator.email }, select: { id: true } })
     : null;
@@ -43,7 +43,6 @@ export default async function LoansPage() {
     attachments: l.attachments.map((a) => ({ id: a.id, phase: a.phase, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
   }));
 
-  // เทียบกับเที่ยงคืนวันนี้ (endDate เป็น @db.Date) — เกณฑ์เดียวกับ overdueLoan ใน src/lib/alerts.ts
   const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
   const stats: LoanStats = {
     overdue: loans.filter((l) => l.status === "picked_up" && l.endDate < todayStart).length,
@@ -54,14 +53,13 @@ export default async function LoansPage() {
 
   return (
     <div className="flex flex-col">
-      <TopBar title="ยืม-คืนอุปกรณ์ชั่วคราว" subtitle="ปฏิทินการจอง + คำขอยืมจากฟอร์มสาธารณะ /loan-request" />
+      <TopBar title="ยืม-คืนอุปกรณ์ชั่วคราว" subtitle="คิวงานวันนี้ — อนุมัติ ส่งมอบ ทวงคืน" />
       <div className="flex-1 space-y-4 p-6">
-        <LoanStatsCards stats={stats} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <LoanRequestLink publicUrl={`${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/loan-request`} />
           <CreateLoanDialog assets={assets} departments={departments} />
         </div>
-        <LoansView loans={rows} currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }} />
+        <LoansView loans={rows} currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }} stats={stats} />
       </div>
     </div>
   );

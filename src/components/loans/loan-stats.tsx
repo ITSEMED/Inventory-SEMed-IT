@@ -1,4 +1,6 @@
-import { CalendarRange, AlertTriangle, Inbox, PackageCheck } from "lucide-react";
+import { AlertTriangle, Inbox, PackageCheck, Laptop } from "lucide-react";
+import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+import type { LoanStatusTab } from "@/components/loans/loan-status-tabs";
 
 export type LoanStats = {
   outstanding: number; // รับเครื่องไปแล้ว ยังไม่คืน และยังไม่เกินกำหนด
@@ -7,39 +9,26 @@ export type LoanStats = {
   approved: number;    // อนุมัติแล้ว รอมารับเครื่อง
 };
 
-function StatCard({ icon: Icon, label, value, sub, tone = "primary" }: {
-  icon: typeof CalendarRange; label: string; value: string; sub?: string;
-  tone?: "primary" | "amber" | "red" | "emerald";
-}) {
-  const tones: Record<string, string> = {
-    primary: "border-primary/20 bg-primary/[0.06] text-primary",
-    amber: "border-amber-500/20 bg-amber-500/[0.06] text-amber-500",
-    red: "border-red-500/20 bg-red-500/[0.06] text-red-500",
-    emerald: "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-500",
-  };
-  return (
-    <div className="surface flex items-center gap-3 p-4">
-      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${tones[tone]}`}>
-        <Icon className="h-5 w-5" />
-      </div>
-      <div className="min-w-0">
-        <p className="text-xs tracking-tight text-muted-foreground">{label}</p>
-        <p className="font-manrope text-xl font-bold tabular-nums text-foreground">{value}</p>
-        {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
-      </div>
-    </div>
-  );
-}
-
-/** แถบสรุปสถานะการยืม — เน้น "เกินกำหนดคืน" ที่เดิมไม่มีใครเห็นเลยจนของหายเงียบ */
-export function LoanStatsCards({ stats }: { stats: LoanStats }) {
+/**
+ * การ์ดสรุป 4 ใบ — กดแล้วสลับแท็บในตารางด้านล่างไปที่สถานะนั้นเลย ไม่ต้องเปิด dialog แยก
+ * (ต่างจาก /repairs/history ที่การ์ดเปิด StatDetailDialog เพราะหน้านั้นไม่มีแท็บอยู่แล้ว)
+ * "เกินกำหนดคืน" ไม่มีแท็บของตัวเอง (เป็นเซตย่อยของ "กำลังยืม") กดแล้วพาไปแท็บ picked_up เหมือนกัน
+ */
+export function LoanStatsCards({ stats, onSelectTab }: { stats: LoanStats; onSelectTab: (tab: LoanStatusTab) => void }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <StatCard icon={AlertTriangle} tone="red" label="เกินกำหนดคืน" value={`${stats.overdue}`}
-        sub={stats.overdue > 0 ? "ต้องตามคืนด่วน" : "ไม่มีของค้าง"} />
-      <StatCard icon={CalendarRange} tone="amber" label="กำลังยืมอยู่" value={`${stats.outstanding}`} sub="ยังไม่ถึงกำหนดคืน" />
-      <StatCard icon={Inbox} tone="primary" label="คำขอรออนุมัติ" value={`${stats.requested}`} sub="จากฟอร์มสาธารณะ" />
-      <StatCard icon={PackageCheck} tone="emerald" label="อนุมัติแล้ว รอมารับ" value={`${stats.approved}`} />
+      <button type="button" onClick={() => onSelectTab("requested")} className="text-left">
+        <StatTile label="รออนุมัติ" value={`${stats.requested}`} sub="จากฟอร์มสาธารณะ" icon={Inbox} accent={STAT_TILE_ACCENTS.primary} />
+      </button>
+      <button type="button" onClick={() => onSelectTab("approved")} className="text-left">
+        <StatTile label="รอมารับ" value={`${stats.approved}`} sub="อนุมัติแล้ว รอรับเครื่อง" icon={PackageCheck} accent={STAT_TILE_ACCENTS.violet} />
+      </button>
+      <button type="button" onClick={() => onSelectTab("picked_up")} className="text-left">
+        <StatTile label="กำลังยืม" value={`${stats.outstanding + stats.overdue}`} sub="ยังไม่คืน" icon={Laptop} accent={STAT_TILE_ACCENTS.amber} />
+      </button>
+      <button type="button" onClick={() => onSelectTab("picked_up")} className="text-left">
+        <StatTile label="เกินกำหนดคืน" value={`${stats.overdue}`} sub={stats.overdue > 0 ? "ต้องตามคืนด่วน" : "ไม่มีของค้าง"} icon={AlertTriangle} accent={STAT_TILE_ACCENTS.red} />
+      </button>
     </div>
   );
 }
