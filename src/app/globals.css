@@ -246,6 +246,10 @@
   :root:not(.dark) .surface::before,
   :root:not(.dark) .surface::after { display: none; }
   .surface-interactive {
+    /* scale() ขยายจากจุดกึ่งกลางโดย default — การ์ดที่สูงมาก (เช่นลิสต์ยาวไม่มีเพดาน) จะขยับขอบบนขึ้น
+       ไปทับหัวข้อ/ข้อความด้านบนตอน hover ได้เห็นชัด ยิ่งการ์ดสูงยิ่งขยับมาก ตรึงจุดขยายไว้ที่ขอบบนแทน
+       กันปัญหานี้ไม่ว่าการ์ดจะสูงแค่ไหน */
+    transform-origin: top;
     transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
       box-shadow 0.4s ease, border-color 0.4s ease, background-color 0.4s ease;
   }

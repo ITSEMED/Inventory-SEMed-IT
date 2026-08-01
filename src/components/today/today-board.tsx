@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, Flame, Sun, Layers } from "lucide-react";
+import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, ChevronDown, Flame, Sun, Layers } from "lucide-react";
 import type { AlertItem, NoOwnerAlertItem, StockAlertItem, PendingRequestAlertItem } from "@/lib/alerts";
 import { AssignOwnerRow } from "@/components/today/assign-owner-row";
 import { QuickReceiveStockRow } from "@/components/today/quick-receive-stock-row";
@@ -46,10 +47,17 @@ function stagger(i: number, base = 0): React.CSSProperties {
   return { animationDelay: `${base + i * 45}ms`, animationFillMode: "both" };
 }
 
+// จำนวนแถวที่โชว์ก่อนกด "ดูทั้งหมด" — เดิมไม่มีเพดาน หมวดที่มีรายการเป็นร้อย (เช่น "ไม่มีผู้ถือครอง")
+// ทำให้การ์ดสูงเป็นพันพิกเซล ทั้งหน้ายาวลงไปเรื่อยๆ (ตามรูปแบบเดียวกับ AlertCard ใน alerts-board.tsx)
+const TOP = 5;
+
 function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]; items: AlertItem[]; cardIndex: number; dense?: boolean }) {
+  const [showAll, setShowAll] = useState(false);
   const meta = URGENCY_META[m.urgency];
   const Icon = m.icon;
   if (items.length === 0) return null;
+  const shown = showAll ? items : items.slice(0, TOP);
+  const rest = items.length - shown.length;
   return (
     <div
       className="surface surface-interactive relative animate-in fade-in slide-in-from-bottom-2 overflow-hidden rounded-[22px] p-0 duration-500"
@@ -65,7 +73,7 @@ function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]
           <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums ${meta.chipBg}`}>{items.length}</span>
         </div>
         <div className="-mx-2 divide-y divide-border/60">
-          {items.map((it, i) => {
+          {shown.map((it, i) => {
             if (m.key === "noOwner") {
               return <AssignOwnerRow key={`${it.href}-${i}`} item={it as NoOwnerAlertItem} />;
             }
@@ -92,6 +100,16 @@ function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]
             );
           })}
         </div>
+        {items.length > TOP && (
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            {showAll ? "ย่อ" : `ดูทั้งหมด (+${rest})`}
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAll ? "rotate-180" : ""}`} aria-hidden="true" />
+          </button>
+        )}
       </div>
     </div>
   );
