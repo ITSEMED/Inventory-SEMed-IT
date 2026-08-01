@@ -38,6 +38,39 @@ export async function createSite(code: string, name: string): Promise<ActionResu
   }
 }
 
+/** ลบอาคาร/คลินิก — บล็อกถ้ายังมีข้อมูลผูกอยู่ (กันลบแล้วอุปกรณ์/แผนก/สัญญากำพร้า) */
+export async function deleteSite(siteId: number): Promise<ActionResult> {
+  try {
+    await requireCap("network:write");
+    const [depts, assets, contracts, racks, stock, floors] = await Promise.all([
+      prisma.department.count({ where: { siteId } }),
+      prisma.asset.count({ where: { siteId } }),
+      prisma.contract.count({ where: { siteId } }),
+      prisma.rack.count({ where: { siteId } }),
+      prisma.stockItem.count({ where: { siteId } }),
+      prisma.floorPlan.count({ where: { siteId } }),
+    ]);
+    const blockers: string[] = [];
+    if (depts) blockers.push(`${depts} แผนก`);
+    if (assets) blockers.push(`${assets} อุปกรณ์`);
+    if (contracts) blockers.push(`${contracts} สัญญาบริการ`);
+    if (racks) blockers.push(`${racks} ตู้ Rack`);
+    if (stock) blockers.push(`${stock} รายการคลัง`);
+    if (floors) blockers.push(`${floors} ผังชั้น`);
+    if (blockers.length > 0) {
+      return { success: false, error: `ลบไม่ได้ — ยังมีข้อมูลผูกกับสาขานี้อยู่: ${blockers.join(", ")}` };
+    }
+
+    await prisma.site.delete({ where: { id: siteId } });
+    revalidatePath("/network/ipam");
+    revalidatePath("/sites/map");
+    revalidatePath("/settings/sites");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 /** Update the GPS coordinates of a site (building), used to correct the seeded placeholder values. */
 export async function updateSiteCoords(
   siteId: number,

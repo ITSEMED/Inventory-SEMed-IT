@@ -1,9 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, MapPin } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { updateSiteCoords } from "@/lib/actions/sites";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Field } from "@/components/ui/field";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { updateSiteCoords, renameSite, createSite, deleteSite } from "@/lib/actions/sites";
 
 interface SiteRow {
   id: number;
@@ -13,12 +18,23 @@ interface SiteRow {
   longitude: number | null;
 }
 
-function SiteCoordRow({ site }: { site: SiteRow }) {
+function SiteCard({ site }: { site: SiteRow }) {
+  const router = useRouter();
   const [lat, setLat] = useState(site.latitude?.toString() ?? "");
   const [lng, setLng] = useState(site.longitude?.toString() ?? "");
   const [isPending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // แก้ชื่อสาขา
+  const [editingName, setEditingName] = useState(false);
+  const [name, setName] = useState(site.name);
+  const [nameSaving, startNameSave] = useTransition();
+
+  // ลบสาขา
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [delPending, startDel] = useTransition();
+  const [delError, setDelError] = useState<string | null>(null);
 
   const handleSave = () => {
     setError(null);
@@ -38,12 +54,44 @@ function SiteCoordRow({ site }: { site: SiteRow }) {
     });
   };
 
+  const saveName = () => {
+    if (!name.trim() || name.trim() === site.name) { setEditingName(false); setName(site.name); return; }
+    startNameSave(async () => {
+      const result = await renameSite(site.id, name);
+      if (result.success) { setEditingName(false); router.refresh(); }
+      else setError(result.error ?? "แก้ชื่อไม่สำเร็จ");
+    });
+  };
+
+  const handleDelete = () => {
+    setDelError(null);
+    startDel(async () => {
+      const result = await deleteSite(site.id);
+      if (result.success) router.refresh();
+      else { setDelError(result.error ?? "ลบไม่สำเร็จ"); setConfirmDel(false); }
+    });
+  };
+
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="mb-3 flex items-center gap-2">
-        <MapPin className="h-4 w-4 text-primary" />
-        <span className="font-manrope font-semibold text-foreground">{site.name}</span>
-        <span className="text-xs text-muted-foreground">รหัส {site.code}</span>
+        <MapPin className="h-4 w-4 shrink-0 text-primary" />
+        {editingName ? (
+          <div className="flex flex-1 items-center gap-1.5">
+            <Input value={name} onChange={(e) => setName(e.target.value)} className="h-7 text-sm" autoFocus
+              onKeyDown={(e) => { if (e.key === "Enter") saveName(); if (e.key === "Escape") { setEditingName(false); setName(site.name); } }} />
+            <Button size="sm" className="h-7 px-2" loading={nameSaving} onClick={saveName}>บันทึก</Button>
+          </div>
+        ) : (
+          <>
+            <span className="font-manrope font-semibold text-foreground">{site.name}</span>
+            <span className="text-xs text-muted-foreground">รหัส {site.code}</span>
+            <button type="button" onClick={() => setEditingName(true)} title="แก้ไขชื่อ"
+              className="ml-auto text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded">
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -87,7 +135,7 @@ function SiteCoordRow({ site }: { site: SiteRow }) {
             isPending && "opacity-60"
           )}
         >
-          {isPending ? "กำลังบันทึก…" : "บันทึก"}
+          {isPending ? "กำลังบันทึก…" : "บันทึกพิกัด"}
         </button>
 
         {saved && (
@@ -95,17 +143,87 @@ function SiteCoordRow({ site }: { site: SiteRow }) {
             <Check className="h-3.5 w-3.5" /> บันทึกแล้ว
           </span>
         )}
+
+        <button type="button" onClick={() => setConfirmDel(true)}
+          className="ml-auto flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40">
+          <Trash2 className="h-3.5 w-3.5" /> ลบสาขา
+        </button>
       </div>
+
+      {delError && <p className="mt-2 text-xs text-red-500">{delError}</p>}
+
+      {confirmDel && (
+        <div className="mt-3 space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs">
+          <p className="text-destructive">ลบสาขา &quot;{site.name}&quot;? กู้คืนไม่ได้</p>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setConfirmDel(false)} disabled={delPending}>ยกเลิก</Button>
+            <Button size="sm" variant="destructive" loading={delPending} onClick={handleDelete}>ยืนยันลบ</Button>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function AddSiteDialog() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const submit = () => {
+    setError(null);
+    startTransition(async () => {
+      const result = await createSite(code, name);
+      if (result.success) {
+        setOpen(false);
+        setCode("");
+        setName("");
+        router.refresh();
+      } else {
+        setError(result.error ?? "เพิ่มสาขาไม่สำเร็จ");
+      }
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm"><Plus className="h-3.5 w-3.5" /> เพิ่มสาขาใหม่</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>เพิ่มสาขา/อาคารใหม่</DialogTitle>
+        </DialogHeader>
+        <Field label="รหัสสาขา (เช่น 111, 115, 123)">
+          <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="111" />
+        </Field>
+        <Field label="ชื่อสาขา/อาคาร">
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="อาคาร 111" />
+        </Field>
+        {error && <p className="text-xs text-red-500">{error}</p>}
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
+          <Button loading={pending} disabled={!code.trim() || !name.trim()} onClick={submit}>เพิ่มสาขา</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 export function SiteCoordsForm({ sites }: { sites: SiteRow[] }) {
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {sites.map((site) => (
-        <SiteCoordRow key={site.id} site={site} />
-      ))}
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <AddSiteDialog />
+      </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {sites.map((site) => (
+          <SiteCard key={site.id} site={site} />
+        ))}
+      </div>
     </div>
   );
 }
