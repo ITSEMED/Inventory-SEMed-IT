@@ -45,6 +45,7 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
   const [, startDetailLoad] = useTransition();
+  const latestRequestId = useRef<number | null>(null);
 
   function selectRow(r: Row) {
     setSelectedId(r.id);
@@ -52,11 +53,13 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
   }
 
   function loadDetail(id: number) {
+    latestRequestId.current = id;
     setComments([]);
     setCommentsError(null);
     setCommentsLoading(true);
     startDetailLoad(async () => {
       const result = await getRequestDetail(id);
+      if (latestRequestId.current !== id) return; // มีการเลือกแถวใหม่แล้ว ผลลัพธ์นี้เก่าเกินไป ไม่ต้องอัปเดต
       setCommentsLoading(false);
       if (result.success) setComments(result.comments);
       else setCommentsError(result.error);
