@@ -1,0 +1,189 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Store, User2, Building2, CalendarClock, PackageCheck, Undo2, Copy } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { TopBar } from "@/components/layout/topbar";
+import { BackLink } from "@/components/ui/back-link";
+import { Card } from "@/components/ui/card";
+import { getSignedUrls } from "@/lib/media";
+import { getOperator } from "@/lib/actions/_session";
+import { formatDate, formatDateTime } from "@/lib/utils";
+import { Fact, FactGrid, LongTextCard, MetaFooter } from "@/components/repairs/repair-timeline";
+import { LoanTimeline } from "@/components/loans/loan-timeline";
+import { LoanCustodyDialog, type LoanCustodyDialogData } from "@/components/loans/loan-custody-dialog";
+import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
+import type { LoanConditionGrade } from "@/lib/actions/loans";
+
+export const dynamic = "force-dynamic";
+
+const CONDITION_LABEL: Record<LoanConditionGrade, string> = {
+  good: "สมบูรณ์", minor_flaw: "มีตำหนิเล็กน้อย", damaged: "ชำรุด",
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  requested: "รอตรวจ", approved: "อนุมัติแล้ว รอรับเครื่อง", picked_up: "กำลังยืม", returned: "คืนแล้ว", cancelled: "ยกเลิก",
+};
+
+function AccessoryList({ items }: { items: unknown }) {
+  const names = Array.isArray(items) ? (items as { name: string }[]).map((a) => a.name) : [];
+  if (names.length === 0) return <span className="text-xs text-muted-foreground">ไม่มีรายการ</span>;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {names.map((n, i) => (
+        <span key={`${n}-${i}`} className="rounded-lg border border-border bg-foreground/[0.03] px-2 py-1 text-xs text-foreground">{n}</span>
+      ))}
+    </div>
+  );
+}
+
+function CustodyBlock({ title, Icon, at, byName, toName, condition, note, accessories, attachments }: {
+  title: string; Icon: typeof PackageCheck; at: Date | null; byName: string | null; toName: string | null;
+  condition: LoanConditionGrade | null; note: string | null; accessories: unknown;
+  attachments: { id: number; url: string | null; contentType: string | null; fileName: string | null }[];
+}) {
+  if (!at) {
+    return (
+      <Card className="p-4">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {title}</h3>
+        <p className="mt-2 text-xs text-muted-foreground">ยังไม่ถึงขั้นตอนนี้</p>
+      </Card>
+    );
+  }
+  return (
+    <Card className="space-y-3 p-4">
+      <div className="flex items-center justify-between">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Icon className="h-4 w-4 text-primary" aria-hidden="true" /> {title}</h3>
+        <span className="text-xs tabular-nums text-muted-foreground">{formatDate(at)}</span>
+      </div>
+      <FactGrid>
+        <Fact Icon={User2} label="ผู้ดำเนินการ (IT)" value={byName} />
+        <Fact Icon={User2} label="ผู้รับ/ผู้คืน" value={toName} />
+        <Fact Icon={PackageCheck} label="สภาพเครื่อง" value={condition ? CONDITION_LABEL[condition] : "-"} />
+      </FactGrid>
+      <div>
+        <p className="mb-1.5 text-xs font-medium text-muted-foreground">ของที่ส่งไปด้วย ณ ตอนนั้น</p>
+        <AccessoryList items={accessories} />
+      </div>
+      {note && <LongTextCard Icon={CalendarClock} title="หมายเหตุ" body={note} emptyText="-" accent="border-l-amber-500/60" />}
+      {attachments.length > 0 && (
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-muted-foreground">รูปสภาพเครื่อง ({attachments.length})</p>
+          <div className="flex flex-wrap gap-2">
+            {attachments.map((a) => (
+              <a key={a.id} href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-border bg-muted">
+                {a.contentType === "application/pdf" || !a.url
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <div className="flex h-full w-full items-center justify-center text-2xs text-muted-foreground">{a.contentType === "application/pdf" ? "PDF" : "ไฟล์"}</div>
+                  // eslint-disable-next-line @next/next/no-img-element
+                  : <img src={a.url} alt={a.fileName ?? "รูปสภาพเครื่อง"} className="h-full w-full object-cover" />}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+export default async function LoanDetailPage({ params }: { params: Promise<{ loanNo: string }> }) {
+  const { loanNo } = await params;
+
+  const loan = await prisma.assetLoan.findUnique({
+    where: { loanNo },
+    include: {
+      asset: { select: { assetId: true, deviceName: true, brand: true, loanAccessories: true } },
+      department: { select: { name: true } },
+      attachments: { orderBy: { createdAt: "desc" } },
+    },
+  });
+  if (!loan) notFound();
+
+  const [signed, operator] = await Promise.all([
+    getSignedUrls(loan.attachments.map((a) => a.filePath)),
+    getOperator(),
+  ]);
+  const operatorEmployee = operator.email
+    ? await prisma.employee.findUnique({ where: { email: operator.email }, select: { id: true } })
+    : null;
+
+  const attachmentsOf = (phase: "handover" | "returned") =>
+    loan.attachments.filter((a) => a.phase === phase).map((a) => ({ id: a.id, url: signed[a.filePath] ?? null, contentType: a.contentType, fileName: a.fileName }));
+
+  const borrowerFullName = [loan.borrowerName, loan.borrowerSurname].filter(Boolean).join(" ");
+  const assetLabel = loan.asset.deviceName ?? loan.asset.brand ?? "";
+
+  const custodyData: LoanCustodyDialogData = {
+    id: loan.id, loanNo: loan.loanNo, assetLabel: `${loan.asset.assetId} · ${assetLabel}`,
+    borrowerFullName,
+    defaultAccessories: loan.status === "approved"
+      ? loan.asset.loanAccessories
+      : (Array.isArray(loan.handoverAccessories) ? (loan.handoverAccessories as { name: string }[]).map((a) => a.name) : []),
+    attachments: attachmentsOf(loan.status === "approved" ? "handover" : "returned").map((a) => ({ ...a, phase: (loan.status === "approved" ? "handover" : "returned") as "handover" | "returned" })),
+  };
+
+  return (
+    <div className="flex flex-col">
+      <TopBar title={`ใบยืม ${loan.loanNo}`} subtitle={assetLabel} />
+      <div className="flex-1 space-y-4 p-6">
+        <BackLink href="/loans" label="กลับหน้ายืม-คืน" />
+
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5">
+          <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
+          <div className="relative flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-lg tracking-tight text-primary">{loan.loanNo}</span>
+                <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-2xs font-semibold text-primary">{STATUS_LABEL[loan.status] ?? loan.status}</span>
+              </div>
+              <p className="mt-1.5 text-sm text-foreground">
+                <Link href={`/assets/item/${loan.asset.assetId}`} className="font-mono text-primary/90 hover:underline">{loan.asset.assetId}</Link>
+                <span className="mx-1.5 text-muted-foreground">·</span>
+                <span className="text-muted-foreground">{assetLabel}</span>
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {loan.status === "approved" && (
+                <LoanCustodyDialog
+                  loan={custodyData} phase="handover" currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }}
+                  trigger={<button className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-600 hover:bg-amber-500/15 dark:text-amber-400"><PackageCheck className="h-3.5 w-3.5" aria-hidden="true" /> รับเครื่องแล้ว</button>}
+                />
+              )}
+              {loan.status === "picked_up" && (
+                <LoanCustodyDialog
+                  loan={custodyData} phase="returned" currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }}
+                  trigger={<button className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400"><Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> คืนแล้ว</button>}
+                />
+              )}
+              {loan.trackToken && <CopyTrackLinkButton token={loan.trackToken} />}
+            </div>
+          </div>
+        </div>
+
+        <Card className="p-4">
+          <LoanTimeline loan={{ status: loan.status, createdAt: loan.createdAt.toISOString(), approvedAt: loan.status === "requested" ? null : loan.createdAt.toISOString(), handoverAt: loan.handoverAt?.toISOString() ?? null, returnedAt: loan.returnedAt?.toISOString() ?? null }} />
+        </Card>
+
+        <FactGrid>
+          <Fact Icon={User2} label="ผู้ยืม" value={borrowerFullName} />
+          <Fact Icon={Building2} label="แผนก" value={loan.department?.name} />
+          <Fact Icon={CalendarClock} label="ช่วงที่ขอยืม" value={`${formatDate(loan.startDate)} – ${formatDate(loan.endDate)}`} />
+          <Fact Icon={Store} label="เบอร์ติดต่อ" value={loan.borrowerPhone} />
+        </FactGrid>
+
+        <LongTextCard Icon={CalendarClock} title="วัตถุประสงค์การยืม" body={loan.purpose} emptyText="ไม่ได้ระบุ" accent="border-l-primary/60" />
+
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-muted-foreground">ของที่ต้องส่งไปด้วย (ค่าตั้งต้นของเครื่อง)</p>
+          <AccessoryList items={loan.asset.loanAccessories.map((name) => ({ name }))} />
+        </div>
+
+        <div className="grid gap-3 lg:grid-cols-2">
+          <CustodyBlock title="ส่งมอบ" Icon={PackageCheck} at={loan.handoverAt} byName={loan.handoverByName} toName={loan.handoverToName} condition={loan.handoverCondition} note={loan.handoverNote} accessories={loan.handoverAccessories} attachments={attachmentsOf("handover")} />
+          <CustodyBlock title="รับคืน" Icon={Undo2} at={loan.returnedAt} byName={loan.returnedByName} toName={loan.returnedToName} condition={loan.returnedCondition} note={loan.returnedNote} accessories={loan.returnedAccessories} attachments={attachmentsOf("returned")} />
+        </div>
+
+        <MetaFooter Icon={Copy} name={borrowerFullName} email={loan.createdByEmail} date={loan.createdAt.toISOString()} />
+      </div>
+    </div>
+  );
+}
