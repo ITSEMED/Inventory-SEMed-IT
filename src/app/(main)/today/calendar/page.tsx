@@ -27,7 +27,7 @@ export default async function TodayCalendarPage() {
   const [visits, pmSchedules, tickets, loans, contracts] = await Promise.all([
     prisma.maintenanceVisit.findMany({
       where: { deletedAt: null, status: { not: "cancelled" }, visitDate: { gte: from, lte: to } },
-      select: { id: true, visitNo: true, visitDate: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
+      select: { id: true, visitNo: true, visitDate: true, technicianName: true, vendorName: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
     prisma.pmSchedule.findMany({
       where: { status: { not: "done" }, dueDate: { gte: from, lte: to } },
@@ -51,6 +51,7 @@ export default async function TodayCalendarPage() {
     visits: visits.map((v) => ({
       id: v.id, visitNo: v.visitNo, visitDate: v.visitDate.toISOString(),
       assetLabel: v.asset.deviceName ?? v.asset.brand ?? v.asset.assetId,
+      technicianName: v.technicianName, vendorName: v.vendorName,
     })),
     pm: pmSchedules.map((p) => ({ id: p.id, pmNo: p.pmNo, dueDate: p.dueDate.toISOString(), deviceName: p.deviceName })),
     repairs: tickets.map((t) => ({
@@ -69,7 +70,9 @@ export default async function TodayCalendarPage() {
       <TopBar title="ปฏิทินงานประจำวัน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญาหมดอายุ" />
       <div className="flex-1 space-y-4 p-6">
         <BackLink href="/today" label="กลับหน้างานประจำวัน" />
-        <EventCalendar events={events} kindMeta={KIND_META} />
+        {/* เดิม maxPerDay default = 3 พอดีชนกับเคสจริง (เพิ่ม PM 3 เครื่องวันเดียว) เลยไม่เคยพับเป็น
+            "+N เพิ่มเติม" เลย ทำให้แถวปฏิทินยืดสูงเวลาวันไหนมีงานพอดี 3 ชิ้น ลดเพดานลงให้พับเร็วขึ้น */}
+        <EventCalendar events={events} kindMeta={KIND_META} maxPerDay={2} />
       </div>
     </div>
   );

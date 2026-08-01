@@ -10,14 +10,14 @@ test("buildTodayCalendarEvents: ทุกแหล่งว่าง → คื�
 
 test("buildTodayCalendarEvents: map ทั้ง 5 แหล่งครบ พร้อม key/kind/href ที่ถูกต้อง", () => {
   const events = buildTodayCalendarEvents({
-    visits: [{ id: 1, visitNo: "MV-2569-0001", visitDate: "2026-07-31", assetLabel: "Notebook Dell" }],
+    visits: [{ id: 1, visitNo: "MV-2569-0001", visitDate: "2026-07-31", assetLabel: "Notebook Dell", technicianName: "ช่างสมศักดิ์", vendorName: null }],
     pm: [{ id: 2, pmNo: "PM-2569-0002", dueDate: "2026-08-01", deviceName: "Printer Canon" }],
     repairs: [{ id: 3, ticketNo: "RP-2569-0003", expectedReturn: "2026-08-02", assetLabel: "UPS APC" }],
     loans: [{ id: 4, loanNo: "LN-2569-0004", startDate: "2026-08-01", endDate: "2026-08-03", borrowerLabel: "สมชาย ใจดี" }],
     contracts: [{ id: 5, contractNo: "CT-2569-0005", title: "MA เครื่องพิมพ์", endDate: "2026-08-10", vendorId: 7 }],
   });
   assert.equal(events.length, 5);
-  assert.deepEqual(events.find((e) => e.key === "visit1"), { key: "visit1", date: "2026-07-31", kind: "visit", label: "Notebook Dell", href: "/maintenance/MV-2569-0001" });
+  assert.deepEqual(events.find((e) => e.key === "visit1"), { key: "visit1", date: "2026-07-31", kind: "visit", label: "Notebook Dell · ช่างสมศักดิ์", href: "/maintenance/MV-2569-0001" });
   assert.deepEqual(events.find((e) => e.key === "pm2"), { key: "pm2", date: "2026-08-01", kind: "pm", label: "Printer Canon", href: "/pm" });
   assert.deepEqual(events.find((e) => e.key === "repair3"), { key: "repair3", date: "2026-08-02", kind: "repair", label: "RP-2569-0003 · UPS APC", href: "/repairs/RP-2569-0003" });
   assert.deepEqual(events.find((e) => e.key === "loan4"), { key: "loan4", date: "2026-08-01", endDate: "2026-08-03", kind: "loan", label: "LN-2569-0004 · สมชาย ใจดี", href: "/loans" });
@@ -30,6 +30,22 @@ test("buildTodayCalendarEvents: สัญญาไม่มี vendorId → href
     contracts: [{ id: 9, contractNo: "CT-9", title: "ไม่มี vendor", endDate: "2026-09-01", vendorId: null }],
   });
   assert.equal(events[0].href, "/contracts");
+});
+
+test("buildTodayCalendarEvents: label ของ visit fallback vendorName เมื่อไม่มี technicianName", () => {
+  const events = buildTodayCalendarEvents({
+    ...EMPTY,
+    visits: [{ id: 1, visitNo: "MV-1", visitDate: "2026-08-01", assetLabel: "PC", technicianName: null, vendorName: "ร้าน ABC" }],
+  });
+  assert.equal(events[0].label, "PC · ร้าน ABC");
+});
+
+test("buildTodayCalendarEvents: label ของ visit fallback ไม่ระบุช่าง เมื่อไม่มีทั้งคู่", () => {
+  const events = buildTodayCalendarEvents({
+    ...EMPTY,
+    visits: [{ id: 1, visitNo: "MV-1", visitDate: "2026-08-01", assetLabel: "PC", technicianName: null, vendorName: null }],
+  });
+  assert.equal(events[0].label, "PC · ไม่ระบุช่าง");
 });
 
 test("buildTodayCalendarEvents: ยืมข้ามหลายวันมี endDate ติดมาด้วย (event เดียว ไม่ใช่หลาย event)", () => {

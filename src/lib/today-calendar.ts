@@ -1,6 +1,6 @@
 import type { CalendarEvent } from "@/components/shared/event-calendar";
 
-export type VisitSource = { id: number; visitNo: string; visitDate: string; assetLabel: string };
+export type VisitSource = { id: number; visitNo: string; visitDate: string; assetLabel: string; technicianName: string | null; vendorName: string | null };
 export type PmSource = { id: number; pmNo: string; dueDate: string; deviceName: string };
 export type RepairSource = { id: number; ticketNo: string; expectedReturn: string; assetLabel: string };
 export type LoanSource = { id: number; loanNo: string; startDate: string; endDate: string; borrowerLabel: string };
@@ -21,7 +21,9 @@ export type TodayCalendarSources = {
 export function buildTodayCalendarEvents(sources: TodayCalendarSources): CalendarEvent[] {
   return [
     ...sources.visits.map((v): CalendarEvent => ({
-      key: `visit${v.id}`, date: v.visitDate, kind: "visit", label: v.assetLabel, href: `/maintenance/${v.visitNo}`,
+      key: `visit${v.id}`, date: v.visitDate, kind: "visit",
+      label: `${v.assetLabel} · ${v.technicianName ?? v.vendorName ?? "ไม่ระบุช่าง"}`,
+      href: `/maintenance/${v.visitNo}`,
     })),
     ...sources.pm.map((p): CalendarEvent => ({
       key: `pm${p.id}`, date: p.dueDate, kind: "pm", label: p.deviceName, href: `/pm`,
