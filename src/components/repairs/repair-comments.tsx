@@ -24,7 +24,8 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
     if (!text) return;
     start(async () => {
       const r = await addRepairComment({ ...target, body: text, internal });
-      if (r.ok) { setBody(""); router.refresh(); onChanged?.(); }
+      // มี onChanged (เช่น panel รายการ) แล้ว = ผู้เรียก refetch เองอยู่แล้ว ไม่ต้อง router.refresh() ซ้ำ
+      if (r.ok) { setBody(""); if (onChanged) onChanged(); else router.refresh(); }
       else toast.error(r.error ?? "บันทึกความคิดเห็นไม่สำเร็จ");
     });
   }
@@ -38,7 +39,7 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
     if (!confirm("ลบความคิดเห็นนี้?")) return;
     start(async () => {
       const r = await deleteRepairComment({ id });
-      if (r.ok) { router.refresh(); onChanged?.(); }
+      if (r.ok) { if (onChanged) onChanged(); else router.refresh(); }
       else toast.error(r.error ?? "ลบไม่สำเร็จ");
     });
   }

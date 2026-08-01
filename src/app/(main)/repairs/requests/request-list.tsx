@@ -66,14 +66,28 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
     });
   }
 
+  // เรียกซ้ำแบบเงียบๆ หลังเพิ่ม/ลบคอมเมนต์ในคำร้องที่เลือกอยู่ — ไม่ toggle commentsLoading/ล้าง comments
+  // ก่อน กัน panel ทั้งแผงกระพริบเป็น "กำลังโหลด" ทุกครั้งที่พิมพ์คอมเมนต์ (ต่างจาก loadDetail ที่ใช้ตอน
+  // เลือกแถวใหม่ หรือกดปุ่ม "ลองใหม่" หลัง error ซึ่งควรโชว์ loading state เต็มแผงตามปกติ)
+  function refreshComments(id: number) {
+    startDetailLoad(async () => {
+      const result = await getRequestDetail(id);
+      if (latestRequestId.current !== id) return;
+      if (result.success) setComments(result.comments);
+      // พลาดตอน refresh เงียบๆ ปล่อยคอมเมนต์เดิมที่โชว์อยู่ไว้ ไม่ต้องพัง panel ทั้งแผง
+    });
+  }
+
   const counts = useMemo(() => tabCounts(rows), [rows]);
   const visible = useMemo(() => listSort(rows.filter((r) => matchTab(r, tab)), sort), [rows, tab, sort]);
 
   const tabLabel = (t: (typeof LIST_TABS)[number]) =>
     t.label ?? statusLabels[t.key] ?? COLUMN_BY_KEY[t.key as ColumnKey]?.label ?? t.key;
 
-  // เปลี่ยนแท็บหรือคำค้น (จำนวนแถวเปลี่ยน) → ล้างการเลือก กันสั่งงานใส่แถวที่มองไม่เห็นอยู่
-  const rowsKey = rows.length;
+  // เปลี่ยนแท็บหรือคำค้น → ล้างการเลือก กันสั่งงานใส่แถวที่มองไม่เห็นอยู่
+  // ใช้ id ทุกแถวต่อกันเป็น key แทนแค่ "จำนวนแถว" — ถ้าค้นแล้วได้ผลลัพธ์คนละชุดแต่จำนวนเท่าเดิม (เช่น 3 แถว
+  // สลับเป็นอีก 3 แถว) จำนวนอย่างเดียวจะจับการเปลี่ยนแปลงไม่ได้ แถวที่เลือกค้างอยู่จะกลายเป็น "ไม่พบ" ผิดๆ
+  const rowsKey = useMemo(() => rows.map((r) => r.id).join(","), [rows]);
   useEffect(() => { setSelected(new Set()); setPage(1); setSelectedId(null); setComments([]); setCommentsError(null); }, [tab, rowsKey]);
 
   const { items: pageItems, totalPages, page: clampedPage } = useMemo(() => paginate(visible, page, PAGE_SIZE), [visible, page]);
@@ -231,7 +245,7 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
               return selectedRow ? (
                 <div className="p-5">
                   <RequestDetailPanel request={selectedRow} staff={staff} vendorNames={vendorNames} comments={comments} currentEmail={currentEmail} variant="panel"
-                    onCommentsChanged={() => loadDetail(selectedRow.id)} />
+                    onCommentsChanged={() => refreshComments(selectedRow.id)} />
                 </div>
               ) : (
                 <p className="flex h-40 items-center justify-center p-6 text-center text-sm text-muted-foreground">ไม่พบคำร้องนี้ (อาจถูกลบไปแล้ว)</p>
