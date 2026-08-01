@@ -3,10 +3,9 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckSquare, Square, Printer, Download, Loader2, QrCode, ExternalLink } from "lucide-react";
+import { Printer, Download, Loader2, QrCode, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DataTable, type Column, type StatusFilter } from "@/components/ui/data-table";
 import { getOrCreatePmPublicTokens } from "@/lib/actions/pm-labels";
 import { withTimeout } from "@/lib/export/csv";
 
@@ -24,45 +23,21 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 /** งานที่กำลังทำอยู่ — rowId มีค่าเมื่อกดปุ่มท้ายแถว (ใช้เลือกว่าจะหมุน spinner ที่ปุ่มไหน) */
 type Busy = { kind: "download" | "print" | "preview"; rowId?: number };
 
+const ICON_BTN =
+  "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
+
 export function PmLabelPicker({ rows }: { rows: PmLabelAssetRow[] }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState<Busy | null>(null);
 
-  const filteredRows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        r.assetId.toLowerCase().includes(q) ||
-        r.deviceName.toLowerCase().includes(q) ||
-        (r.departmentName ?? "").toLowerCase().includes(q)
-    );
-  }, [rows, query]);
-
-  const selectedRows = rows.filter((r) => selected.has(r.id));
-
-  function toggleRow(id: number) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  function toggleAll() {
-    if (filteredRows.every((r) => selected.has(r.id))) {
-      setSelected((prev) => {
-        const next = new Set(prev);
-        filteredRows.forEach((r) => next.delete(r.id));
-        return next;
-      });
-    } else {
-      setSelected((prev) => new Set([...prev, ...filteredRows.map((r) => r.id)]));
-    }
-  }
+  // ชิปกรองหมวด — นับจาก rows จริง หมวดไหนไม่มีของก็ไม่ต้องโชว์ชิป
+  const categoryFilters = useMemo<StatusFilter[]>(() => {
+    const counts = new Map<string, number>();
+    for (const r of rows) counts.set(r.categoryName, (counts.get(r.categoryName) ?? 0) + 1);
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([label, count]) => ({ key: label, label, count }));
+  }, [rows]);
 
   async function buildLabelItems(targets: PmLabelAssetRow[]) {
     if (!SITE_URL) throw new Error("ยังไม่ได้ตั้งค่า NEXT_PUBLIC_SITE_URL — QR จะไม่มี domain ให้สแกน");
@@ -82,10 +57,10 @@ export function PmLabelPicker({ rows }: { rows: PmLabelAssetRow[] }) {
     return items;
   }
 
-  async function handleDownload() {
+  async function handleDownload(targets: PmLabelAssetRow[]) {
     setBusy({ kind: "download" });
     try {
-      const items = await buildLabelItems(selectedRows);
+      const items = await buildLabelItems(targets);
       if (items.length === 0) { toast.error("ไม่มีเครื่องที่สร้างสติ๊กเกอร์ได้"); return; }
       const { downloadPmLabelPdf } = await import("@/lib/export/pm-label-pdf");
       await downloadPmLabelPdf(items, {}, `pm-labels-${new Date().toISOString().slice(0, 10)}`);
@@ -131,114 +106,109 @@ export function PmLabelPicker({ rows }: { rows: PmLabelAssetRow[] }) {
     }
   }
 
-  const allFilteredSelected = filteredRows.length > 0 && filteredRows.every((r) => selected.has(r.id));
+  const columns: Column<PmLabelAssetRow>[] = [
+    {
+      key: "assetId", label: "Asset ID", sortable: true, fixed: true,
+      sortValue: (r) => r.assetId, filterText: (r) => r.assetId,
+      render: (r) => <span className="font-mono text-xs" translate="no">{r.assetId}</span>,
+    },
+    {
+      key: "deviceName", label: "ชื่ออุปกรณ์", sortable: true,
+      sortValue: (r) => r.deviceName, filterText: (r) => r.deviceName,
+      render: (r) => <span className="block max-w-[220px] truncate">{r.deviceName}</span>,
+    },
+    {
+      key: "categoryName", label: "หมวด", sortable: true,
+      sortValue: (r) => r.categoryName, filterText: (r) => r.categoryName,
+      render: (r) => <span className="text-xs text-muted-foreground">{r.categoryName}</span>,
+    },
+    {
+      key: "departmentName", label: "แผนก", sortable: true,
+      sortValue: (r) => r.departmentName ?? "", filterText: (r) => r.departmentName ?? "",
+      render: (r) => <span className="block max-w-[180px] truncate text-xs text-muted-foreground">{r.departmentName ?? "-"}</span>,
+    },
+    {
+      key: "token", label: "สติ๊กเกอร์", sortable: true,
+      sortValue: (r) => (r.token ? 1 : 0),
+      filterText: (r) => (r.token ? "เคยพิมพ์แล้ว" : "ยังไม่เคยพิมพ์"),
+      render: (r) => r.token ? (
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-emerald-500">
+          <QrCode className="h-3 w-3" /> เคยพิมพ์แล้ว
+        </span>
+      ) : (
+        <span className="whitespace-nowrap text-xs text-muted-foreground">ยังไม่เคยพิมพ์</span>
+      ),
+    },
+    {
+      key: "actions", label: "พิมพ์", fixed: true, thClassName: "text-right", className: "text-right",
+      render: (r) => (
+        <div className="flex items-center justify-end gap-1">
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => handlePrint([r], r.id)}
+            aria-label={`พิมพ์สติ๊กเกอร์ ${r.assetId}`}
+            title="พิมพ์สติ๊กเกอร์ดวงนี้"
+            className={ICON_BTN}
+          >
+            {busy?.kind === "print" && busy.rowId === r.id
+              ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              : <Printer className="h-3.5 w-3.5" />}
+          </button>
+          {r.token ? (
+            <a
+              href={`/pm/${r.token}`}
+              target="_blank"
+              rel="noopener"
+              aria-label={`ดูตัวอย่างหน้าสแกนของ ${r.assetId}`}
+              title="เปิดหน้าที่ QR พาไป"
+              className={ICON_BTN}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => handlePreview(r)}
+              aria-label={`ดูตัวอย่างหน้าสแกนของ ${r.assetId}`}
+              title="เปิดหน้าที่ QR พาไป"
+              className={ICON_BTN}
+            >
+              {busy?.kind === "preview" && busy.rowId === r.id
+                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                : <ExternalLink className="h-3.5 w-3.5" />}
+            </button>
+          )}
+        </div>
+      ),
+    },
+  ];
 
   return (
-    <div className="flex-1 space-y-4 p-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="ค้นหา Asset ID, ชื่ออุปกรณ์, แผนก…"
-          className="max-w-xs"
-        />
-        <span className="text-xs text-muted-foreground">เลือกแล้ว {selected.size} เครื่อง</span>
-        <div className="ml-auto flex gap-2">
-          <Button variant="outline" size="sm" disabled={selected.size === 0 || busy !== null} onClick={handleDownload}>
-            {busy?.kind === "download" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} ดาวน์โหลด PDF
-          </Button>
-          <Button variant="primary" size="sm" disabled={selected.size === 0 || busy !== null} onClick={() => handlePrint(selectedRows)}>
-            {busy?.kind === "print" && busy.rowId === undefined ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />} พิมพ์
-          </Button>
-        </div>
-      </div>
-
-      <Card>
-        <CardContent className="p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="w-10 p-3">
-                  <button type="button" onClick={toggleAll} aria-label="เลือกทั้งหมด">
-                    {allFilteredSelected ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4" />}
-                  </button>
-                </th>
-                <th className="p-3">Asset ID</th>
-                <th className="p-3">ชื่ออุปกรณ์</th>
-                <th className="p-3">หมวด</th>
-                <th className="p-3">แผนก</th>
-                <th className="p-3">สติ๊กเกอร์</th>
-                <th className="w-24 p-3 text-right">พิมพ์</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRows.map((r) => (
-                <tr key={r.id} className="border-b border-border last:border-0">
-                  <td className="p-3">
-                    <button type="button" onClick={() => toggleRow(r.id)} aria-label={`เลือก ${r.assetId}`}>
-                      {selected.has(r.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4" />}
-                    </button>
-                  </td>
-                  <td className="p-3 font-mono text-xs">{r.assetId}</td>
-                  <td className="p-3">{r.deviceName}</td>
-                  <td className="p-3 text-xs text-muted-foreground">{r.categoryName}</td>
-                  <td className="p-3 text-xs text-muted-foreground">{r.departmentName ?? "-"}</td>
-                  <td className="p-3">
-                    {r.token ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-emerald-500">
-                        <QrCode className="h-3 w-3" /> เคยพิมพ์แล้ว
-                      </span>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">ยังไม่เคยพิมพ์</span>
-                    )}
-                  </td>
-                  <td className="p-3">
-                    <div className="flex items-center justify-end gap-1">
-                      <button
-                        type="button"
-                        disabled={busy !== null}
-                        onClick={() => handlePrint([r], r.id)}
-                        aria-label={`พิมพ์สติ๊กเกอร์ ${r.assetId}`}
-                        title="พิมพ์สติ๊กเกอร์ดวงนี้"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
-                      >
-                        {busy?.kind === "print" && busy.rowId === r.id
-                          ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          : <Printer className="h-3.5 w-3.5" />}
-                      </button>
-                      {r.token ? (
-                        <a
-                          href={`/pm/${r.token}`}
-                          target="_blank"
-                          rel="noopener"
-                          aria-label={`ดูตัวอย่างหน้าสแกนของ ${r.assetId}`}
-                          title="เปิดหน้าที่ QR พาไป"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={busy !== null}
-                          onClick={() => handlePreview(r)}
-                          aria-label={`ดูตัวอย่างหน้าสแกนของ ${r.assetId}`}
-                          title="เปิดหน้าที่ QR พาไป"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
-                        >
-                          {busy?.kind === "preview" && busy.rowId === r.id
-                            ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            : <ExternalLink className="h-3.5 w-3.5" />}
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
-    </div>
+    <DataTable
+        data={rows}
+        columns={columns}
+        getRowKey={(r) => r.id}
+        tableId="pm-labels"
+        exportName="pm-labels"
+        perPage={25}
+        searchPlaceholder="ค้นหา Asset ID, ชื่ออุปกรณ์, หมวด, แผนก…"
+        searchText={(r) => `${r.assetId} ${r.deviceName} ${r.categoryName} ${r.departmentName ?? ""}`}
+        statusOf={(r) => r.categoryName}
+        statusFilters={categoryFilters}
+        emptyText="ไม่พบอุปกรณ์ที่ตรงกับเงื่อนไข"
+        selectable
+        bulkActions={(selectedRows) => (
+          <>
+            <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => handleDownload(selectedRows)}>
+              {busy?.kind === "download" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} ดาวน์โหลด PDF
+            </Button>
+            <Button variant="primary" size="sm" disabled={busy !== null} onClick={() => handlePrint(selectedRows)}>
+              {busy?.kind === "print" && busy.rowId === undefined ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />} พิมพ์
+            </Button>
+          </>
+      )}
+    />
   );
 }

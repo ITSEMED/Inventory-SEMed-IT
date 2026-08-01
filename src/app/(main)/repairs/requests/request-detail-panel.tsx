@@ -14,6 +14,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Card, CardTitle } from "@/components/ui/card";
+import { SectionCard } from "@/components/ui/section-card";
 import { cn, formatDate } from "@/lib/utils";
 import {
   updateRequestStatus, setRequestPriority, assignRequest, setRequestResolution,
@@ -125,26 +126,30 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
     });
   }
 
+  const full = variant === "full";
+
   return (
     <div className="space-y-4">
-      {variant === "full" && <BackLink href="/repairs/requests" label="กลับ" className="w-fit" />}
+      {full && <BackLink href="/repairs/requests" label="กลับ" className="w-fit" />}
 
       {/* คนเปิดพาเนลอยากรู้ก่อนว่า "เรื่องอะไร" ไม่ใช่ "เลขอะไร" — อาการจึงเป็นพาดหัว
-          ส่วนเลขคำร้องลดเป็นบรรทัดกำกับด้านบน (เดิมกลับกัน อาการไปอยู่ล่างสุดเป็นตัวจาง) */}
+          ส่วนเลขคำร้องลดเป็นบรรทัดกำกับด้านบน (เดิมกลับกัน อาการไปอยู่ล่างสุดเป็นตัวจาง)
+          ขนาดตัวอักษรผูกกับ variant: "panel" อยู่ในคอลัมน์กว้าง 340px จึงต้องเล็ก
+          ส่วน "full" ได้เต็มหน้า ถ้าใช้ขนาดเดียวกันจะเล็กจนอ่านไม่ออกว่าเป็นหัวเรื่อง */}
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <Settings2 className="h-3.5 w-3.5 shrink-0 text-primary" />
-          <span className="font-mono text-2xs text-primary" translate="no">{request.requestNo}</span>
-          <span className="min-w-0 truncate text-2xs text-muted-foreground">
+          <Settings2 className={cn("shrink-0 text-primary", full ? "h-4 w-4" : "h-3.5 w-3.5")} />
+          <span className={cn("font-mono text-primary", full ? "text-sm" : "text-xs")} translate="no">{request.requestNo}</span>
+          <span className={cn("min-w-0 truncate text-muted-foreground", full ? "text-xs" : "text-2xs")}>
             {request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}
           </span>
-          {variant === "panel" && (
+          {!full && (
             <Link href={`/repairs/requests/${request.id}`} className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground">
               ดูรายละเอียดเต็ม →
             </Link>
           )}
         </div>
-        <h2 className="font-manrope text-base font-bold leading-snug tracking-tight text-foreground">
+        <h2 className={cn("font-manrope font-bold leading-snug tracking-tight text-foreground", full ? "text-xl" : "text-base")}>
           {request.description || "ไม่ได้ระบุอาการ"}
         </h2>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -161,6 +166,42 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
       <div className={cn("grid grid-cols-1 gap-5", variant === "full" && "lg:grid-cols-[1.4fr_1fr]")}>
         {/* ── ซ้าย ── */}
         <div className="space-y-5">
+          {/* ข้อมูลงาน/ผู้แจ้ง มาก่อน stepper โดยตั้งใจ — คนเปิดหน้านี้ต้องรู้ว่าใครแจ้ง ที่ไหน
+              ใครรับผิดชอบ ก่อนจะสนใจว่าตอนนี้อยู่ขั้นไหนของกระบวนการ */}
+          <SectionCard title="ข้อมูลงาน" contentClassName="grid grid-cols-2 gap-2.5">
+            <InfoBox icon={<Building2 className="h-3.5 w-3.5" />} label="แผนก" value={request.departmentName ?? "ไม่ระบุแผนก"} />
+            <InfoBox icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location} />
+            <InfoBox icon={<UserRound className="h-3.5 w-3.5" />} label="ผู้รับผิดชอบงาน" value={nameOf(request.assignedToEmail) ?? "ยังไม่มอบหมาย"} />
+            <InfoBox icon={<Timer className="h-3.5 w-3.5" />} label="ความสำคัญ" value={prioLabel(request.priority)} />
+          </SectionCard>
+
+          <Card className="space-y-3 p-5">
+            <CardTitle className="text-sm">ข้อมูลผู้แจ้ง</CardTitle>
+            <div className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
+              <Info icon={<Building2 className="h-3.5 w-3.5" />} label="ผู้แจ้ง" value={request.reporterName} />
+              {request.reporterPhone && <Info icon={<Phone className="h-3.5 w-3.5" />} label="เบอร์ติดต่อ" value={request.reporterPhone} />}
+              <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="แจ้งเมื่อ" value={formatDate(request.createdAt)} />
+              {request.incidentDate && <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="เริ่มมีปัญหา" value={formatDate(request.incidentDate)} />}
+            </div>
+            {request.trackToken && (
+              <div className="flex items-center gap-2 border-t border-border/70 pt-2.5">
+                <span className="text-xs text-muted-foreground">รหัสติดตามของผู้แจ้ง</span>
+                <span className="font-mono text-xs font-semibold tracking-widest text-primary">{formatTrackToken(request.trackToken)}</span>
+                <Button variant="outline" size="sm" className="ml-auto h-7" onClick={copyTrackLink}>
+                  {linkCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
+                  {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
+                </Button>
+              </div>
+            )}
+            {extras.length > 0 && (
+              <div className="space-y-0.5 border-t border-border/70 pt-2 text-xs">
+                {extras.map(([k, v]) => (
+                  <p key={k}><span className="text-muted-foreground">{v.label}:</span> <span className="text-foreground">{Array.isArray(v.value) ? v.value.join(", ") : String(v.value ?? "-")}</span></p>
+                ))}
+              </div>
+            )}
+          </Card>
+
           <Card className="space-y-3 p-5">
             <CardTitle className="text-sm">ขั้นตอนงาน</CardTitle>
             <div className="space-y-1.5">
@@ -194,43 +235,6 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 );
               })}
             </div>
-          </Card>
-
-          <Card className="p-5">
-            <CardTitle className="mb-3 text-sm">ข้อมูลงาน</CardTitle>
-            <div className="grid grid-cols-2 gap-2.5">
-              <InfoBox icon={<Building2 className="h-3.5 w-3.5" />} label="แผนก" value={request.departmentName ?? "ไม่ระบุแผนก"} />
-              <InfoBox icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location} />
-              <InfoBox icon={<UserRound className="h-3.5 w-3.5" />} label="ผู้รับผิดชอบงาน" value={nameOf(request.assignedToEmail) ?? "ยังไม่มอบหมาย"} />
-              <InfoBox icon={<Timer className="h-3.5 w-3.5" />} label="ความสำคัญ" value={prioLabel(request.priority)} />
-            </div>
-          </Card>
-
-          <Card className="space-y-3 p-5">
-            <CardTitle className="text-sm">ข้อมูลผู้แจ้ง</CardTitle>
-            <div className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
-              <Info icon={<Building2 className="h-3.5 w-3.5" />} label="ผู้แจ้ง" value={request.reporterName} />
-              {request.reporterPhone && <Info icon={<Phone className="h-3.5 w-3.5" />} label="เบอร์ติดต่อ" value={request.reporterPhone} />}
-              <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="แจ้งเมื่อ" value={formatDate(request.createdAt)} />
-              {request.incidentDate && <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="เริ่มมีปัญหา" value={formatDate(request.incidentDate)} />}
-            </div>
-            {request.trackToken && (
-              <div className="flex items-center gap-2 border-t border-border/70 pt-2.5">
-                <span className="text-xs text-muted-foreground">รหัสติดตามของผู้แจ้ง</span>
-                <span className="font-mono text-xs font-semibold tracking-widest text-primary">{formatTrackToken(request.trackToken)}</span>
-                <Button variant="outline" size="sm" className="ml-auto h-7" onClick={copyTrackLink}>
-                  {linkCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
-                  {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
-                </Button>
-              </div>
-            )}
-            {extras.length > 0 && (
-              <div className="space-y-0.5 border-t border-border/70 pt-2 text-xs">
-                {extras.map(([k, v]) => (
-                  <p key={k}><span className="text-muted-foreground">{v.label}:</span> <span className="text-foreground">{Array.isArray(v.value) ? v.value.join(", ") : String(v.value ?? "-")}</span></p>
-                ))}
-              </div>
-            )}
           </Card>
 
           <Card className="space-y-2.5 p-5">

@@ -256,7 +256,8 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
             <p className="p-10 text-center text-sm text-muted-foreground">ไม่มีคำร้องในหมวดนี้</p>
           ) : (
             <>
-              <div className={cn(ROW_GRID, "border-b border-border px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground")}>
+              {/* py-2.5 ให้เท่ากับแถวท้ายตาราง — เดิมมีแต่ pb-2 หัวคอลัมน์เลยแนบขอบบนการ์ด (Card เป็น p-0) */}
+              <div className={cn(ROW_GRID, "border-b border-border px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground")}>
                 <span className="flex items-center">
                   <input ref={headRef} type="checkbox" checked={allSelected} onChange={toggleAll}
                     aria-label="เลือกทุกคำร้องในหน้านี้"

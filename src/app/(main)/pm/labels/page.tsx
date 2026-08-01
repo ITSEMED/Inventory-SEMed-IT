@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { PmLabelPicker, type PmLabelAssetRow } from "./pm-label-picker";
 
 export const dynamic = "force-dynamic";
@@ -27,12 +27,11 @@ export default async function PmLabelsPage() {
   }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar
-        title="พิมพ์สติ๊กเกอร์ QR (PM)"
-        subtitle="เลือกอุปกรณ์แล้วพิมพ์สติ๊กเกอร์ QR ประวัติการตรวจเช็ค — ติดครั้งเดียวตลอดชีพเครื่อง"
-      />
+    <PageShell
+      title="พิมพ์สติ๊กเกอร์ QR (PM)"
+      subtitle="เลือกอุปกรณ์แล้วพิมพ์สติ๊กเกอร์ QR ประวัติการตรวจเช็ค — ติดครั้งเดียวตลอดชีพเครื่อง"
+    >
       <PmLabelPicker rows={rows} />
-    </div>
+    </PageShell>
   );
 }

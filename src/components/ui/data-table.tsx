@@ -396,6 +396,17 @@ export function DataTable<T>({
       {selectable && selected.size > 0 && bulkActions && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5">
           <span className="text-xs font-medium text-primary">เลือก {selected.size} รายการ</span>
+          {/* เช็กบ็อกซ์หัวตารางเลือกได้แค่แถวในหน้าปัจจุบัน — งานที่ต้องสั่งทีเดียวทั้งชุด
+              (เช่น พิมพ์สติ๊กเกอร์ทั้งหมวด) จะต้องไล่กดทีละหน้า จึงมีทางลัดนี้ให้ */}
+          {filtered.length > selected.size && (
+            <button
+              type="button"
+              onClick={() => setSelected(new Set(filtered.map(getRowKey)))}
+              className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+            >
+              เลือกทั้งหมด {filtered.length} รายการที่กรองอยู่
+            </button>
+          )}
           {bulkActions(data.filter((r) => selected.has(getRowKey(r))), () => setSelected(new Set()))}
           <button onClick={() => setSelected(new Set())} className="ml-auto text-xs text-muted-foreground hover:text-foreground">ยกเลิกเลือก</button>
         </div>
