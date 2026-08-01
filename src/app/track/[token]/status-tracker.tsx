@@ -84,7 +84,7 @@ function buildSteps(request: RequestWithRelations, assignedToName: string | null
   ];
 }
 
-export function StatusTracker({ request, assignedToName }: { request: RequestWithRelations; assignedToName: string | null }) {
+export function StatusTracker({ request, assignedToName, onHoldLabel }: { request: RequestWithRelations; assignedToName: string | null; onHoldLabel: string }) {
   const steps = buildSteps(request, assignedToName);
   const completed = steps[3].reached;
   const reporter = [request.reporterName, request.reporterSurname].filter(Boolean).join(" ");
@@ -121,7 +121,7 @@ export function StatusTracker({ request, assignedToName }: { request: RequestWit
           <span>แจ้งเมื่อ: {formatDate(request.createdAt)}</span>
         </div>
         {request.status === "on_hold" && (
-          <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">⏸ กำลังรอข้อมูลเพิ่มเติมจากผู้แจ้ง — เจ้าหน้าที่อาจติดต่อกลับ</p>
+          <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">⏸ สถานะ: {onHoldLabel} — เจ้าหน้าที่จะอัปเดตความคืบหน้าให้ทราบ</p>
         )}
         <div className="flex flex-wrap gap-1.5">
           {request.problemTypes.map((pt) => (

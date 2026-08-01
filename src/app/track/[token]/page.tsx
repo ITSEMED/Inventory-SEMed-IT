@@ -3,6 +3,7 @@ import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { Cpu, ShieldCheck, SearchX, ArrowLeft, Search } from "lucide-react";
 import { StatusTracker } from "./status-tracker";
 import { getAppSettings } from "@/lib/actions/app-settings";
+import { getTicketConfig } from "@/lib/ticket-config";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,7 @@ export default async function TrackPage({
   // จึงต้อง select เฉพาะที่หน้าจอใช้จริงเท่านั้น ห้าม include ทั้ง entity
   // (ที่ต้องกันไว้: ipAddress ผู้แจ้ง, assignedToEmail, resolutionNote, extraData, attachments
   //  และใบซ่อมทั้งใบ — ค่าซ่อม/ชื่อร้าน/ชื่อช่าง/เลขเคลม ล้วนเป็นข้อมูลภายใน)
-  const [request, texts] = await Promise.all([
+  const [request, texts, ticketCfg] = await Promise.all([
     normalized.length === TRACK_TOKEN_LENGTH
       ? prisma.repairRequest.findUnique({
           where: { trackToken: normalized },
@@ -51,6 +52,7 @@ export default async function TrackPage({
         })
       : Promise.resolve(null),
     getAppSettings(["track_title", "track_subtitle", "track_footer"]),
+    getTicketConfig(),
   ]);
   const t = { ...DEFAULTS, ...Object.fromEntries(Object.entries(texts).filter(([, v]) => v)) };
 
@@ -96,7 +98,7 @@ export default async function TrackPage({
           <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
 
           {requestView ? (
-            <StatusTracker request={requestView} assignedToName={assignedToName} />
+            <StatusTracker request={requestView} assignedToName={assignedToName} onHoldLabel={ticketCfg.statusLabels.on_hold} />
           ) : (
             <div className="flex flex-col items-center gap-4 py-10 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-destructive/25 bg-destructive/10">
