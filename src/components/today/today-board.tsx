@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, Flame, Sun, Layers } from "lucide-react";
-import type { AlertItem, NoOwnerAlertItem } from "@/lib/alerts";
+import type { AlertItem, NoOwnerAlertItem, StockAlertItem } from "@/lib/alerts";
 import { AssignOwnerRow } from "@/components/today/assign-owner-row";
+import { QuickReceiveStockRow } from "@/components/today/quick-receive-stock-row";
 
 export type TodayData = {
   overdueRepair: AlertItem[];
@@ -11,8 +12,8 @@ export type TodayData = {
   pendingRequests: AlertItem[];
   pmOverdue: AlertItem[];
   pmDueToday: AlertItem[];
-  outOfStock: AlertItem[];
-  lowStock: AlertItem[];
+  outOfStock: StockAlertItem[];
+  lowStock: StockAlertItem[];
   noOwner: NoOwnerAlertItem[];
 };
 
@@ -65,6 +66,9 @@ function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]
           {items.map((it, i) => {
             if (m.key === "noOwner") {
               return <AssignOwnerRow key={`${it.href}-${i}`} item={it as NoOwnerAlertItem} />;
+            }
+            if (m.key === "outOfStock" || m.key === "lowStock") {
+              return <QuickReceiveStockRow key={`${it.href}-${i}`} item={it as StockAlertItem} />;
             }
             return (
               <Link
