@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, Flame, Sun, Layers } from "lucide-react";
-import type { AlertItem } from "@/lib/alerts";
+import type { AlertItem, NoOwnerAlertItem } from "@/lib/alerts";
+import { AssignOwnerRow } from "@/components/today/assign-owner-row";
 
 export type TodayData = {
   overdueRepair: AlertItem[];
@@ -12,7 +13,7 @@ export type TodayData = {
   pmDueToday: AlertItem[];
   outOfStock: AlertItem[];
   lowStock: AlertItem[];
-  noOwner: AlertItem[];
+  noOwner: NoOwnerAlertItem[];
 };
 
 type Key = keyof TodayData;
@@ -61,18 +62,23 @@ function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]
           <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums ${meta.chipBg}`}>{items.length}</span>
         </div>
         <div className="-mx-2 divide-y divide-border/60">
-          {items.map((it, i) => (
-            <Link
-              key={`${it.href}-${i}`}
-              href={it.href}
-              className="group/row flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-              <span className="hidden shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/50 sm:inline">{String(i + 1).padStart(2, "0")}</span>
-              <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
-              <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">{it.sub}</span>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 -translate-x-1 text-muted-foreground/0 transition-[transform,color] group-hover/row:translate-x-0 group-hover/row:text-muted-foreground" aria-hidden="true" />
-            </Link>
-          ))}
+          {items.map((it, i) => {
+            if (m.key === "noOwner") {
+              return <AssignOwnerRow key={`${it.href}-${i}`} item={it as NoOwnerAlertItem} />;
+            }
+            return (
+              <Link
+                key={`${it.href}-${i}`}
+                href={it.href}
+                className="group/row flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                <span className="hidden shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/50 sm:inline">{String(i + 1).padStart(2, "0")}</span>
+                <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
+                <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">{it.sub}</span>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 -translate-x-1 text-muted-foreground/0 transition-[transform,color] group-hover/row:translate-x-0 group-hover/row:text-muted-foreground" aria-hidden="true" />
+              </Link>
+            );
+          })}
         </div>
       </div>
     </div>
