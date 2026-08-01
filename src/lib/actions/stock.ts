@@ -18,7 +18,8 @@ function revalidateStock(id?: number) {
 async function resolveVendorId(name?: string | null): Promise<number | null> {
   const n = name?.trim();
   if (!n) return null;
-  const found = await prisma.vendor.findFirst({ where: { name: n } });
+  // เทียบแบบไม่สนตัวพิมพ์ ไม่งั้น "Dell" กับ "dell" กลายเป็นคนละร้าน (แพตเทิร์นเดียวกับ masterdata.ts)
+  const found = await prisma.vendor.findFirst({ where: { name: { equals: n, mode: "insensitive" } } });
   if (found) return found.id;
   const created = await prisma.vendor.create({ data: { name: n } });
   return created.id;

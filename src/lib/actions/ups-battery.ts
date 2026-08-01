@@ -115,6 +115,9 @@ export async function addBatteryReplacement(input: {
           data: validBatteries.map((b, i) => ({
             replacementId: rep.id,
             assetId: input.assetId,
+            // ต้องระบุเอง ไม่งั้น @default(now()) ทำให้แบตทุกก้อนขึ้นว่าติดตั้ง "วันนี้"
+            // ทั้งที่บันทึกย้อนหลัง — วันติดตั้งของแบตต้องเป็นวันเดียวกับที่เปลี่ยนจริง
+            installedDate: replacedDate,
             slot: b.slot ?? i + 1,
             serialNo: b.serialNo?.trim() || null,
             warrantyNo: b.warrantyNo?.trim() || null,

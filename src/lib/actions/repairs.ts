@@ -62,7 +62,9 @@ export async function openRepair(input: {
           ticketNo = await nextTicketNo(tx);
           let vendorId: number | null = null;
           if (input.vendorName?.trim()) {
-            const v = await tx.vendor.findFirst({ where: { name: input.vendorName.trim() } }) ?? await tx.vendor.create({ data: { name: input.vendorName.trim() } });
+            // เทียบแบบไม่สนตัวพิมพ์ ไม่งั้น "Dell" กับ "dell" กลายเป็นคนละร้าน
+            const v = await tx.vendor.findFirst({ where: { name: { equals: input.vendorName.trim(), mode: "insensitive" } } })
+              ?? await tx.vendor.create({ data: { name: input.vendorName.trim() } });
             vendorId = v.id;
           }
           const ticket = await tx.repairTicket.create({

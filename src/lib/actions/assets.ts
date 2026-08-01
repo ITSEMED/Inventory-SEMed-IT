@@ -402,7 +402,10 @@ export async function createAsset(input: {
     if (!rb.ok) return { ok: false, error: rb.error };
     let vendorId: number | null = null;
     if (d.vendorName) {
-      const v = await prisma.vendor.findFirst({ where: { name: d.vendorName } }) ?? await prisma.vendor.create({ data: { name: d.vendorName } });
+      // เทียบแบบไม่สนตัวพิมพ์+ตัดช่องว่าง ไม่งั้น "Dell" / "dell" / "Dell " กลายเป็นคนละร้าน
+      const vname = d.vendorName.trim();
+      const v = await prisma.vendor.findFirst({ where: { name: { equals: vname, mode: "insensitive" } } })
+        ?? await prisma.vendor.create({ data: { name: vname } });
       vendorId = v.id;
     }
     // site from asset id prefix (12→123, 13→111, else 115)
@@ -499,8 +502,10 @@ export async function updateAsset(input: {
     let vendorId: number | undefined;
     if (d.vendorName !== undefined) {
       if (d.vendorName) {
-        const v = await prisma.vendor.findFirst({ where: { name: d.vendorName } })
-          ?? await prisma.vendor.create({ data: { name: d.vendorName } });
+        // เทียบแบบไม่สนตัวพิมพ์+ตัดช่องว่าง ไม่งั้น "Dell" / "dell" / "Dell " กลายเป็นคนละร้าน
+        const vname = d.vendorName.trim();
+        const v = await prisma.vendor.findFirst({ where: { name: { equals: vname, mode: "insensitive" } } })
+          ?? await prisma.vendor.create({ data: { name: vname } });
         vendorId = v.id;
       } else vendorId = undefined;
     }

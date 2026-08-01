@@ -15,7 +15,8 @@ export async function deleteDefectEntry(movementId: number): Promise<ActionResul
     const { email } = await requireCap("asset:write");
     const mv = await prisma.assetMovement.findUnique({
       where: { id: movementId },
-      select: { id: true, assetId: true, movementType: true },
+      // ดึงรหัสอุปกรณ์ที่คนอ่านออกมาด้วย ไว้ใส่ entityRef ของ audit log (assetId ในตารางนี้เป็น FK ตัวเลข)
+      select: { id: true, assetId: true, movementType: true, asset: { select: { assetId: true } } },
     });
     if (!mv) return { ok: false, error: "ไม่พบรายการ" };
     if (mv.movementType !== "retire" && mv.movementType !== "lost") {
@@ -28,6 +29,7 @@ export async function deleteDefectEntry(movementId: number): Promise<ActionResul
     await logAudit({
       entity: "asset",
       entityId: mv.assetId,
+      entityRef: mv.asset.assetId,
       action: "delete",
       byEmail: email,
       summary: "ลบรายการชำรุด/สูญหาย → คืนเป็นสำรอง",
@@ -51,7 +53,8 @@ export async function updateDefectEntry(input: {
     const { email } = await requireCap("asset:write");
     const mv = await prisma.assetMovement.findUnique({
       where: { id: input.movementId },
-      select: { id: true, assetId: true, movementType: true },
+      // ดึงรหัสอุปกรณ์ที่คนอ่านออกมาด้วย ไว้ใส่ entityRef ของ audit log (assetId ในตารางนี้เป็น FK ตัวเลข)
+      select: { id: true, assetId: true, movementType: true, asset: { select: { assetId: true } } },
     });
     if (!mv) return { ok: false, error: "ไม่พบรายการ" };
     if (mv.movementType !== "retire" && mv.movementType !== "lost") {
@@ -81,6 +84,7 @@ export async function updateDefectEntry(input: {
     await logAudit({
       entity: "asset",
       entityId: mv.assetId,
+      entityRef: mv.asset.assetId,
       action: "update",
       byEmail: email,
       summary: "แก้ไขรายการชำรุด/สูญหาย",
