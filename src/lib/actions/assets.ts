@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { Prisma, type OsLicenseType, type WipeMethod } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap, requireAuth } from "./_session";
@@ -84,6 +84,7 @@ export async function issueAsset(input: {
       });
     });
     revalidate(input.revalidatePaths ?? []);
+    revalidateTag("dashboard-alerts");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

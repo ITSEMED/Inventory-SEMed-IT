@@ -2,20 +2,27 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { currentFiscalYearBE } from "@/lib/utils";
+import { pendingRequestAgeDays } from "@/lib/utils/pending-request-age";
 
 export type AlertItem = { assetId?: string; name: string; sub: string; href: string; days?: number | null };
+/** เครื่องไม่มีผู้ถือครอง — มี id จริงของ Asset เพื่อเรียก issueAsset() มอบหมายเจ้าของได้ทันทีจาก /today */
+export type NoOwnerAlertItem = AlertItem & { id: number };
+/** ของสิ้นเปลืองหมด/ใกล้หมด — มี id จริงของ StockItem + จำนวนคงเหลือ/หน่วย เพื่อรับเข้าด่วนได้ทันทีจาก /today */
+export type StockAlertItem = AlertItem & { id: number; onHand: number; unit: string };
+/** ใบแจ้งซ่อมรอรับเข้า — มีจำนวนวันที่ค้างมาแล้ว (คำนวณจาก createdAt จริง) เพื่อเน้นแถวที่ค้างนานผิดปกติ */
+export type PendingRequestAlertItem = AlertItem & { ageDays: number };
 export type Alerts = {
   warranty: AlertItem[];      // ประกันหมดใน 90 วัน
   warrantyExpired: AlertItem[]; // ประกันหมดแล้ว
   upsBattery: AlertItem[];    // UPS เปลี่ยนแบตใน 30 วัน
   sim: AlertItem[];           // SIM หมดใน 30 วัน
   software: AlertItem[];      // Software license หมดอายุใน 90 วัน
-  lowStock: AlertItem[];      // ของสิ้นเปลืองต่ำกว่า reorder
-  outOfStock: AlertItem[];    // ของสิ้นเปลืองหมด (0)
-  noOwner: AlertItem[];       // active แต่ไม่มีผู้ถือครอง (ผิดกฎ)
+  lowStock: StockAlertItem[];      // ของสิ้นเปลืองต่ำกว่า reorder
+  outOfStock: StockAlertItem[];    // ของสิ้นเปลืองหมด (0)
+  noOwner: NoOwnerAlertItem[];       // active แต่ไม่มีผู้ถือครอง (ผิดกฎ)
   overdueRepair: AlertItem[]; // ส่งซ่อมเกินกำหนดคืน
   dueTodayRepair: AlertItem[]; // ส่งซ่อมครบกำหนดคืนวันนี้ (ยังไม่เกิน)
-  pendingRequests: AlertItem[]; // ใบแจ้งซ่อมรอรับเข้า
+  pendingRequests: PendingRequestAlertItem[]; // ใบแจ้งซ่อมรอรับเข้า
   pmOverdue: AlertItem[];     // PM เกินกำหนด
   pmDueToday: AlertItem[];    // PM ครบกำหนดวันนี้ (ยังไม่เกิน)
   ispContract: AlertItem[];   // สัญญา ISP ใกล้หมด (90 วัน)
@@ -177,19 +184,19 @@ export async function getAlerts(): Promise<Alerts> {
     sub: `${s.publisher ? s.publisher + " · " : ""}หมดอายุใน ${daysTo(s.expiryDate!)} วัน`,
     href: `/software`, days: daysTo(s.expiryDate!),
   }));
-  const lowStock: AlertItem[] = stockRows
+  const lowStock: StockAlertItem[] = stockRows
     .filter((s) => s.reorderLevel > 0 && s.onHand > 0 && s.onHand <= s.reorderLevel)
-    .map((s) => ({ name: s.name, sub: `คงเหลือ ${s.onHand}/${s.reorderLevel} ${s.unit}`, href: `/stock/${s.id}`, days: null }));
-  const outOfStock: AlertItem[] = stockRows
+    .map((s) => ({ id: s.id, onHand: s.onHand, unit: s.unit, name: s.name, sub: `คงเหลือ ${s.onHand}/${s.reorderLevel} ${s.unit}`, href: `/stock/${s.id}`, days: null }));
+  const outOfStock: StockAlertItem[] = stockRows
     .filter((s) => s.onHand === 0)
-    .map((s) => ({ name: s.name, sub: `หมด (0 ${s.unit})`, href: `/stock/${s.id}`, days: 0 }));
+    .map((s) => ({ id: s.id, onHand: s.onHand, unit: s.unit, name: s.name, sub: `หมด (0 ${s.unit})`, href: `/stock/${s.id}`, days: 0 }));
 
   const warrantyExpired: AlertItem[] = warrantyExpiredRows.map((a) => ({
     assetId: a.assetId, name: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
     sub: `ประกันหมดแล้ว (${daysTo(a.warrantyEnd!)} วัน)`, href: `/assets/item/${a.assetId}`, days: daysTo(a.warrantyEnd!),
   }));
-  const noOwner: AlertItem[] = noOwnerRows.map((a) => ({
-    assetId: a.assetId, name: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
+  const noOwner: NoOwnerAlertItem[] = noOwnerRows.map((a) => ({
+    id: a.id, assetId: a.assetId, name: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
     sub: "ใช้งานอยู่แต่ไม่มีผู้ถือครอง", href: `/assets/item/${a.assetId}`, days: null,
   }));
   const overdueRepair: AlertItem[] = overdueRepairRows.map((t) => ({
@@ -201,7 +208,8 @@ export async function getAlerts(): Promise<Alerts> {
     assetId: t.asset.assetId, name: `${t.ticketNo} · ${t.asset.assetId} ${t.asset.deviceName ?? t.asset.brand ?? ""}`.trim(),
     sub: "ครบกำหนดคืนวันนี้", href: `/repairs`, days: 0,
   }));
-  const pendingRequests: AlertItem[] = pendingRequestRows.map((r) => ({
+  const pendingRequests: PendingRequestAlertItem[] = pendingRequestRows.map((r) => ({
+    ageDays: pendingRequestAgeDays(r.createdAt, now),
     name: `${r.requestNo} · ${r.reporterName}`, sub: `${r.location} · รอรับเข้า`, href: `/repairs/requests`, days: null,
   }));
   const pmOverdue: AlertItem[] = pmOverdueRows.map((p) => ({

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap } from "./_session";
 import { computeNextAssetId } from "@/lib/asset-id";
@@ -430,6 +430,7 @@ async function moveStock(input: {
     });
     await syncLowStockAlert(input.stockItemId);
     revalidateStock(input.stockItemId);
+    revalidateTag("dashboard-alerts");
     if (input.repairTicketId) {
       const t = await prisma.repairTicket.findUnique({ where: { id: input.repairTicketId }, select: { ticketNo: true } });
       if (t) revalidatePath(`/repairs/${t.ticketNo}`);
