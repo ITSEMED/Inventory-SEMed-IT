@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
 import { TopBar } from "@/components/layout/topbar";
-import { BackButton } from "@/components/assets/back-button";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { getOperator } from "@/lib/actions/_session";
 import { RequestsInbox } from "./requests-inbox";
@@ -46,7 +45,6 @@ export default async function RepairRequestsPage() {
     <div className="flex flex-col">
       <TopBar title="คำร้องแจ้งปัญหา (แจ้งเข้ามาใหม่)" subtitle="รายการที่พนักงานแจ้งผ่านฟอร์ม · Ticket Support" />
       <div className="flex-1 space-y-4 p-6">
-        <BackButton fallback="/dashboard" label="กลับหน้า Dashboard" />
         <RequestsInbox requests={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }}
           vendorNames={vendors.map((v) => v.name)} currentEmail={operator.email} />
       </div>

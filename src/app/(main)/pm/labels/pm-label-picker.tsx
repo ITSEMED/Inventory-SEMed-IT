@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getOrCreatePmPublicTokens } from "@/lib/actions/pm-labels";
+import { withTimeout } from "@/lib/export/csv";
 
 export interface PmLabelAssetRow {
   id: number;
@@ -62,7 +63,9 @@ export function PmLabelPicker({ rows }: { rows: PmLabelAssetRow[] }) {
 
   async function buildLabelItems() {
     if (!SITE_URL) throw new Error("ยังไม่ได้ตั้งค่า NEXT_PUBLIC_SITE_URL — QR จะไม่มี domain ให้สแกน");
-    const tokenMap = await getOrCreatePmPublicTokens(selectedRows.map((r) => r.id));
+    // เดิมไม่มี timeout guard ตรงนี้ — ถ้า server action ค้าง (เช่น cold start/เน็ตช้า) ปุ่มจะหมุนค้างตลอดไป
+    // ไม่มีวันเสร็จหรือ error ให้เห็นเลย ใช้ withTimeout เดียวกับที่คุมขั้นตอน render PDF อยู่แล้วด้านล่าง
+    const tokenMap = await withTimeout(getOrCreatePmPublicTokens(selectedRows.map((r) => r.id)), 20000, "ดึงรหัสสติ๊กเกอร์");
     const QRCode = (await import("qrcode")).default;
     const items = [];
     for (const row of selectedRows) {

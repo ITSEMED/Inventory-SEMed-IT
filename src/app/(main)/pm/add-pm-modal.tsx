@@ -168,25 +168,32 @@ export function AddPmModal({
     if (checklistLabels.length === 0) return toast.error("กรุณาเลือกอย่างน้อย 1 รายการ");
 
     setSubmitting(true);
-    const r = await createPmSchedule({
-      deviceType,
-      deviceName,
-      location: location || null,
-      assignedToId: Number(assignedToId),
-      dueDate,
-      notes: notes || null,
-      assetId: pickedAsset?.id ?? null,
-      checklistLabels,
-    });
-    setSubmitting(false);
+    try {
+      const r = await createPmSchedule({
+        deviceType,
+        deviceName,
+        location: location || null,
+        assignedToId: Number(assignedToId),
+        dueDate,
+        notes: notes || null,
+        assetId: pickedAsset?.id ?? null,
+        checklistLabels,
+      });
 
-    if (r.success) {
-      toast.success("สร้างแผน PM สำเร็จ");
-      resetForm();
-      onOpenChange(false);
-      router.refresh();
-    } else {
-      toast.error(r.error ?? "สร้างแผนไม่สำเร็จ");
+      if (r.success) {
+        toast.success("สร้างแผน PM สำเร็จ");
+        resetForm();
+        onOpenChange(false);
+        router.refresh();
+      } else {
+        toast.error(r.error ?? "สร้างแผนไม่สำเร็จ");
+      }
+    } catch {
+      // เดิมไม่มี try/catch ตรงนี้ — ถ้า server action reject ตรงๆ (เช่น เน็ตหลุดระหว่างเรียก)
+      // แทนที่จะ resolve เป็น {success:false} จาก action เอง ปุ่มจะหมุนค้างตลอดไปโดยไม่มี toast แจ้งเลย
+      toast.error("สร้างแผนไม่สำเร็จ กรุณาลองใหม่");
+    } finally {
+      setSubmitting(false);
     }
   }
 
