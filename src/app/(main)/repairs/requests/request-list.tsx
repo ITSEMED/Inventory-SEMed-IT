@@ -12,6 +12,7 @@ import { RequestRow, ROW_GRID } from "./request-row";
 import { RequestCard } from "./request-card";
 import { RequestDetailPanel } from "./request-detail-panel";
 import { getRequestDetail } from "@/lib/actions/repair-requests";
+import { useUrlState } from "./use-url-state";
 import type { RepairCommentItem } from "@/components/repairs/repair-comments";
 
 const PAGE_SIZE = 12;
@@ -32,25 +33,54 @@ interface Props {
   currentEmail: string | null;
 }
 
-const HEAD = ["คำร้อง / รายละเอียด", "ประเภท", "ผู้แจ้ง", "สถานที่", "สถานะ", "ผู้รับผิดชอบ", "กำหนด"];
+const HEAD = ["เลขที่คำร้อง", "อาการ / รายละเอียด", "ผู้แจ้ง / แผนก", "ผู้รับผิดชอบ", "ความสำคัญ", "สถานะ", "SLA คงเหลือ"];
+
+/**
+ * การ์ดสถิติใหญ่ 6 ใบ — เลือกจาก LIST_TABS เดิม ไม่แตะ logic การกรอง
+ * ตัวที่ไม่ได้ขึ้นการ์ด (ยังไม่มอบหมาย / รอข้อมูลผู้แจ้ง) ยังเข้าถึงได้จากแถบชิปด้านล่าง
+ */
+const TAB_BY_KEY = Object.fromEntries(LIST_TABS.map((t) => [t.key, t])) as Record<ListTabKey, (typeof LIST_TABS)[number]>;
+
+const CARD_TABS: { key: ListTabKey; accent: string }[] = [
+  { key: "all", accent: "text-foreground" },
+  { key: "new", accent: "text-sky-500" },
+  { key: "reviewing", accent: "text-amber-500" },
+  { key: "repairing", accent: "text-cyan-500" },
+  { key: "closed", accent: "text-emerald-500" },
+  { key: "overdue", accent: "text-red-500" },
+];
 
 export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onStatus, onAssign, onBulkStatus, onBulkAssign, vendorNames, currentEmail }: Props) {
   const { status: statusLabels } = useTicketLabels();
-  const [tab, setTab] = useState<ListTabKey>("all");
+  const { params, set: setUrl } = useUrlState();
+
+  // แท็บ/หน้า/คำร้องที่เปิดอยู่ อ่านจาก URL — ค่าที่ไม่รู้จักตกกลับเป็นค่าตั้งต้น ไม่เชื่อ query string ดิบ
+  const rawTab = params.get("tab");
+  const tab: ListTabKey = LIST_TABS.some((t) => t.key === rawTab) ? (rawTab as ListTabKey) : "all";
+  const page = Math.max(1, Number(params.get("page")) || 1);
+  const selectedId = Number(params.get("id")) || null;
+
+  const setTab = (t: ListTabKey) => setUrl({ tab: t === "all" ? null : t, page: null, id: null });
+  const setPage = (p: number) => setUrl({ page: p === 1 ? null : p });
+
+  // panel ขวาโผล่เฉพาะ ≥1536px (ดูคอมเมนต์ที่ master-detail) — ต่ำกว่านั้นคลิกแถวต้องพาไปหน้ารายละเอียดเต็ม
+  // ไม่งั้นจะกด ?id= แล้วไม่มีอะไรเกิดขึ้นให้เห็น เริ่มที่ false เสมอเพื่อให้ render แรกตรงกับ server
+  const [showPanel, setShowPanel] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1536px)");
+    const sync = () => setShowPanel(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   const [sort, setSort] = useState<SortKey>("prio");
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
-  const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [comments, setComments] = useState<RepairCommentItem[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
   const [, startDetailLoad] = useTransition();
   const latestRequestId = useRef<number | null>(null);
-
-  function selectRow(r: Row) {
-    setSelectedId(r.id);
-    loadDetail(r.id);
-  }
 
   function loadDetail(id: number) {
     latestRequestId.current = id;
@@ -88,7 +118,15 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
   // ใช้ id ทุกแถวต่อกันเป็น key แทนแค่ "จำนวนแถว" — ถ้าค้นแล้วได้ผลลัพธ์คนละชุดแต่จำนวนเท่าเดิม (เช่น 3 แถว
   // สลับเป็นอีก 3 แถว) จำนวนอย่างเดียวจะจับการเปลี่ยนแปลงไม่ได้ แถวที่เลือกค้างอยู่จะกลายเป็น "ไม่พบ" ผิดๆ
   const rowsKey = useMemo(() => rows.map((r) => r.id).join(","), [rows]);
-  useEffect(() => { setSelected(new Set()); setPage(1); setSelectedId(null); setComments([]); setCommentsError(null); }, [tab, rowsKey]);
+  useEffect(() => { setSelected(new Set()); }, [tab, rowsKey]);
+
+  // โหลดรายละเอียดตาม id ใน URL — ทำให้ deep-link (?id=123) และปุ่ม Back เปิด panel ได้เอง
+  // ไม่ใส่ loadDetail ใน deps: มันสร้างใหม่ทุก render จะกลายเป็นลูปยิง server action ไม่จบ
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (selectedId == null) { setComments([]); setCommentsError(null); setCommentsLoading(false); return; }
+    loadDetail(selectedId);
+  }, [selectedId]);
 
   const { items: pageItems, totalPages, page: clampedPage } = useMemo(() => paginate(visible, page, PAGE_SIZE), [visible, page]);
   useEffect(() => { if (clampedPage !== page) setPage(clampedPage); }, [clampedPage, page]);
@@ -110,19 +148,43 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
 
   return (
     <div className="space-y-3">
-      {/* ---------- แถบสถิติ (คลิกกรอง — ใช้ LIST_TABS/tab/counts เดิม แค่เปลี่ยนหน้าตา) ---------- */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+      {/* ---------- การ์ดสถิติ (คลิกกรอง — ใช้ LIST_TABS/tab/counts เดิม แค่เปลี่ยนหน้าตา) ----------
+          ป้ายของสถานะมาจาก useTicketLabels() ที่แอดมินแก้เองได้ ยาวแค่ไหนก็ได้ → ต้อง truncate ทุกใบ */}
+      {/* 6 ใบเรียงเดียวเริ่มที่ 1600px ไม่ใช่ xl(1280) — media query วัดจากความกว้างจอ แต่พื้นที่จริง
+          ถูกหักด้วย sidebar 16rem ไปแล้ว ที่จอ 1280 การ์ดจะเหลือใบละ ~155px ซึ่งป้ายยาว ๆ อยู่ไม่ได้ */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 min-[1600px]:grid-cols-6">
+        {CARD_TABS.map(({ key, accent }) => {
+          const t = TAB_BY_KEY[key];
+          if (!t) return null;
+          const active = tab === key;
+          return (
+            <button key={key} type="button" onClick={() => setTab(key)} aria-pressed={active}
+              className={cn("surface flex min-w-0 flex-col items-start gap-1.5 rounded-xl p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45",
+                active && "border-primary/50 ring-1 ring-primary/40")}>
+              <span className="flex min-w-0 max-w-full items-center gap-1.5">
+                {t.dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", t.dot)} />}
+                <span className="truncate text-2xs font-medium text-muted-foreground">{tabLabel(t)}</span>
+              </span>
+              <span className={cn("font-manrope text-2xl font-bold tabular-nums leading-none", active ? "text-primary" : accent)}>
+                {counts[key]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ---------- ชิปกรอง — ครบทั้ง 8 ตัว รวมที่ไม่ได้ขึ้นการ์ด (ยังไม่มอบหมาย / รอข้อมูลผู้แจ้ง) ---------- */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-2xs text-muted-foreground">กรองตามสถานะ:</span>
         {LIST_TABS.map((t) => {
           const active = tab === t.key;
           return (
             <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={active}
-              className={cn("flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                active ? "border-primary/50 bg-primary/[0.07]" : "border-border hover:border-primary/30")}>
-              <span className="flex items-center gap-1.5">
-                {t.dot && <span className={cn("h-1.5 w-1.5 rounded-full", t.dot)} />}
-                <span className="text-2xs font-medium text-muted-foreground">{tabLabel(t)}</span>
-              </span>
-              <span className={cn("font-manrope text-lg font-bold tabular-nums", active ? "text-primary" : "text-foreground")}>{counts[t.key]}</span>
+              className={cn("neb-pill flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                active && "neb-pill-active")}>
+              {t.dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", t.dot)} />}
+              <span>{tabLabel(t)}</span>
+              <span className={cn("font-semibold tabular-nums", !active && "text-foreground")}>{counts[t.key]}</span>
             </button>
           );
         })}
@@ -182,8 +244,13 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
         </div>
       )}
 
-      {/* ---------- master-detail (จอกว้าง) ---------- */}
-      <div className="hidden min-[1100px]:grid min-[1100px]:grid-cols-[1.15fr_0.9fr] min-[1100px]:items-start min-[1100px]:gap-3.5">
+      {/* ---------- ตาราง (+ panel เมื่อจอกว้างพอ) ----------
+          คณิตศาสตร์ของพื้นที่เป็นตัวกำหนด 2 จุดสลับนี้ ไม่ใช่ความชอบ:
+          จอ 1280 → หัก sidebar 16rem เหลือเนื้อหา ~1008px · ถ้าเจียด 340px ให้ panel ตารางจะเหลือ ~646px
+          ซึ่งน้อยกว่าความกว้างขั้นต่ำของ 8 คอลัมน์รวมกัน (~594px) จนคอลัมน์อาการ/ผู้แจ้งแทบไม่เหลือที่
+          จึงแบ่งเป็น: <1280 การ์ด · 1280-1535 ตารางเต็มความกว้าง (คลิกแถว = ไปหน้ารายละเอียดเต็ม)
+          · ≥1536 ตาราง + panel ขวา (ความกว้างคงที่ ไม่ใช่ fr เพื่อให้ตารางโตตามจอ) */}
+      <div className="hidden min-[1280px]:grid min-[1280px]:items-start min-[1280px]:gap-3.5 min-[1536px]:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="overflow-hidden p-0">
           {visible.length === 0 ? (
             <p className="p-10 text-center text-sm text-muted-foreground">ไม่มีคำร้องในหมวดนี้</p>
@@ -195,14 +262,15 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
                     aria-label="เลือกทุกคำร้องในหน้านี้"
                     className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
                 </span>
-                {HEAD.map((h) => <span key={h}>{h}</span>)}
+                {/* min-w-0 + truncate สำคัญ: ถ้าไม่ใส่ หัวคอลัมน์ยาว ๆ จะตั้ง min-content ให้ทั้ง grid track */}
+                {HEAD.map((h) => <span key={h} className="min-w-0 truncate">{h}</span>)}
               </div>
               <div className="max-h-[calc(100dvh-22rem)] overflow-y-auto">
                 {pageItems.map((r) => (
                   <div key={r.id} className={cn(selectedId === r.id && "bg-primary/[0.05]")}>
                     <RequestRow row={r} staff={staff} nameOf={nameOf} nowMs={nowMs}
                       busy={busyIds.has(r.id)} selected={selected.has(r.id)} onToggle={() => toggleRow(r.id)}
-                      onOpen={() => selectRow(r)} onStatus={(s) => onStatus(r, s)} onAssign={(e) => onAssign(r, e)} />
+                      onOpen={() => (showPanel ? setUrl({ id: r.id }) : onOpen(r))} onStatus={(s) => onStatus(r, s)} onAssign={(e) => onAssign(r, e)} />
                   </div>
                 ))}
               </div>
@@ -228,7 +296,7 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
 
         {/* max-height ใช้สูตรเดียวกับ list ซ้าย (calc(100dvh-22rem)) ให้ขอบล่างของสองฝั่งอยู่แนวใกล้เคียงกัน
             แทนที่จะเป็นคนละสูตรที่ไม่เกี่ยวกันเลย (เดิม 100dvh-2rem ทำให้ panel ยาวเกินตารางไปมาก) */}
-        <div className="sticky top-4 max-h-[calc(100dvh-22rem)] overflow-y-auto rounded-2xl border border-border bg-card">
+        <div className="sticky top-4 hidden max-h-[calc(100dvh-22rem)] overflow-y-auto rounded-2xl border border-border bg-card min-[1536px]:block">
           {selectedId == null ? (
             <p className="flex h-40 items-center justify-center p-6 text-center text-sm text-muted-foreground">เลือกคำร้องทางซ้ายเพื่อดูรายละเอียด</p>
           ) : commentsLoading ? (
@@ -259,8 +327,8 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
         </div>
       </div>
 
-      {/* ---------- จอแคบ: กลับไปใช้การ์ดเดิม (grid 7 คอลัมน์แคบเกินไป) ---------- */}
-      <div className="space-y-2 min-[1100px]:hidden">
+      {/* ---------- จอแคบ: กลับไปใช้การ์ดเดิม (grid 8 คอลัมน์แคบเกินไป) ---------- */}
+      <div className="space-y-2 min-[1280px]:hidden">
         {visible.length === 0 ? (
           <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีคำร้องในหมวดนี้</Card>
         ) : (

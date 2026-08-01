@@ -23,7 +23,7 @@ export default async function PmLabelsPage() {
     deviceName: a.deviceName ?? a.assetId,
     categoryName: a.category.nameTh,
     departmentName: a.department?.name ?? null,
-    hasToken: a.pmPublicToken != null,
+    token: a.pmPublicToken,
   }));
 
   return (

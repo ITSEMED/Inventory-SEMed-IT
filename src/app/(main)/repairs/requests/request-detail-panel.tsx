@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -24,8 +24,9 @@ import { RepairComments, type RepairCommentItem } from "@/components/repairs/rep
 import { RepairPartsCard, type PendingPart } from "@/components/repairs/repair-parts-card";
 import { Settings2, Trash2, Wrench, Search, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, UserRound } from "lucide-react";
 import type { RequestPriority } from "@prisma/client";
-import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, WORKFLOW_STEPS, columnOf, fmtDue, stepIndexOf, type Row, type Staff } from "./shared";
+import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, WORKFLOW_STEPS, columnOf, fmtDue, isOpenish, stepIndexOf, type Row, type Staff } from "./shared";
 import { useTicketLabels } from "./ticket-labels";
+import { SlaBar } from "./sla-bar";
 import { formatTrackToken } from "@/lib/track-token";
 
 export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, variant, onCommentsChanged }: {
@@ -66,6 +67,16 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   const { priority: prioLabels, status: statusLabels } = useTicketLabels();
   const sm = STATUS_META[request.status] ?? STATUS_META.new;
   const pm = PRIORITY_META[request.priority] ?? PRIORITY_META.medium;
+
+  // นาฬิกาสำหรับแถบ SLA — เริ่มที่ null แล้วเซ็ตหลัง mount เพราะ Date.now() ฝั่ง server กับ client
+  // ไม่มีวันตรงกัน ถ้า render แถบตั้งแต่รอบแรกจะ hydration mismatch ทันที
+  // (หน้ารายการมี nowMs ส่งมาให้อยู่แล้ว แต่ /repairs/requests/[requestId] เป็น server page ไม่มี)
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
   const statusLabel = (k: string) => statusLabels[k] ?? STATUS_META[k]?.label ?? k;
   const prioLabel = (k: string) => prioLabels[k] ?? PRIORITY_META[k]?.short ?? k;
   const attachments = request.attachments.filter(Boolean) as string[];
@@ -118,19 +129,30 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
     <div className="space-y-4">
       {variant === "full" && <BackLink href="/repairs/requests" label="กลับ" className="w-fit" />}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Settings2 className="h-4 w-4 shrink-0 text-primary" />
-        <span className="font-mono text-sm text-primary">{request.requestNo}</span>
-        <Badge variant={sm.variant}>{statusLabel(request.status)}</Badge>
-        <Badge className={pm.className}>{prioLabel(request.priority)}</Badge>
-        {request.overdue && <Badge className="border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">เกินกำหนดแก้ไข</Badge>}
-        {request.responseOverdue && <Badge className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">เกินกำหนดตอบรับ</Badge>}
-        {variant === "panel" && (
-          <Link href={`/repairs/requests/${request.id}`} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground">
-            ดูรายละเอียดเต็ม →
-          </Link>
-        )}
-        <span className="w-full text-xs text-muted-foreground">{request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}</span>
+      {/* คนเปิดพาเนลอยากรู้ก่อนว่า "เรื่องอะไร" ไม่ใช่ "เลขอะไร" — อาการจึงเป็นพาดหัว
+          ส่วนเลขคำร้องลดเป็นบรรทัดกำกับด้านบน (เดิมกลับกัน อาการไปอยู่ล่างสุดเป็นตัวจาง) */}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Settings2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+          <span className="font-mono text-2xs text-primary" translate="no">{request.requestNo}</span>
+          <span className="min-w-0 truncate text-2xs text-muted-foreground">
+            {request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}
+          </span>
+          {variant === "panel" && (
+            <Link href={`/repairs/requests/${request.id}`} className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground">
+              ดูรายละเอียดเต็ม →
+            </Link>
+          )}
+        </div>
+        <h2 className="font-manrope text-base font-bold leading-snug tracking-tight text-foreground">
+          {request.description || "ไม่ได้ระบุอาการ"}
+        </h2>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant={sm.variant}>{statusLabel(request.status)}</Badge>
+          <Badge className={pm.className}>{prioLabel(request.priority)}</Badge>
+          {request.overdue && <Badge className="border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">เกินกำหนดแก้ไข</Badge>}
+          {request.responseOverdue && <Badge className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">เกินกำหนดตอบรับ</Badge>}
+        </div>
       </div>
 
       {/* variant="panel" อยู่ในคอลัมน์แคบ (~0.9fr ของ request-list.tsx) ไม่มีวันกว้างถึง lg (1024px)
@@ -289,18 +311,31 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
         <div className="space-y-5">
           <Card className="space-y-3 p-5">
             <CardTitle className="flex items-center gap-1.5 text-sm"><Timer className="h-3.5 w-3.5 text-primary" /> SLA</CardTitle>
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">กำหนดตอบรับ</span>
-                {request.respondedAt ? (
-                  <span className="text-emerald-600 dark:text-emerald-400">ตอบรับแล้ว · {formatDate(request.respondedAt)}</span>
-                ) : (
-                  <span className={request.responseOverdue ? "font-semibold text-amber-600 dark:text-amber-400" : "text-foreground"}>{fmtDue(request.responseDueDate)}</span>
+            <div className="space-y-3.5 text-xs">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="shrink-0 text-muted-foreground">กำหนดตอบรับ</span>
+                  {request.respondedAt ? (
+                    <span className="truncate text-emerald-600 dark:text-emerald-400">ตอบรับแล้ว · {formatDate(request.respondedAt)}</span>
+                  ) : (
+                    <span className={cn("truncate", request.responseOverdue ? "font-semibold text-amber-600 dark:text-amber-400" : "text-foreground")}>{fmtDue(request.responseDueDate)}</span>
+                  )}
+                </div>
+                {nowMs !== null && !request.respondedAt && (
+                  <SlaBar startIso={request.createdAt} dueIso={request.responseDueDate} nowMs={nowMs}
+                    closed={!isOpenish(request.status)} label={`SLA ตอบรับของคำร้อง ${request.requestNo}`} />
                 )}
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">กำหนดแก้ไขเสร็จ</span>
-                <span className={request.overdue ? "font-semibold text-red-600 dark:text-red-400" : "text-foreground"}>{fmtDue(request.dueDate)}</span>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="shrink-0 text-muted-foreground">กำหนดแก้ไขเสร็จ</span>
+                  <span className={cn("truncate", request.overdue ? "font-semibold text-red-600 dark:text-red-400" : "text-foreground")}>{fmtDue(request.dueDate)}</span>
+                </div>
+                {nowMs !== null && (
+                  <SlaBar startIso={request.createdAt} dueIso={request.dueDate} nowMs={nowMs}
+                    closed={!isOpenish(request.status)} label={`SLA แก้ไขเสร็จของคำร้อง ${request.requestNo}`} />
+                )}
               </div>
             </div>
           </Card>

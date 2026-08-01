@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
@@ -13,9 +13,11 @@ import { RequestBoard } from "./request-board";
 import { RequestList } from "./request-list";
 import { ACCENT, COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
 import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
+import { useUrlState } from "./use-url-state";
 
 const VIEW_KEY = "requests:view";
 const TICK_MS = 60_000;
+const SEARCH_DEBOUNCE_MS = 300;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
@@ -23,16 +25,23 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
   requests: Row[]; staff: Staff[]; serverNow: number; labels: TicketLabels; vendorNames: string[]; currentEmail: string | null;
 }) {
   const router = useRouter();
+  const { params, set: setUrl } = useUrlState();
   const [, startRow] = useTransition();
   // ค้างเฉพาะการ์ดที่กำลังอัปเดต — ไม่ freeze ทั้งกระดาน
   const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
   // นาฬิกาสำหรับคิด overdue ใหม่ — ตั้งต้นด้วยเวลาจาก server เพื่อให้ render แรกของ client
   // ตรงกับ HTML ที่ server ส่งมา (กัน hydration mismatch) แล้วค่อยเดินต่อเองหลัง mount
   const [nowMs, setNowMs] = useState(serverNow);
-  const [search, setSearch] = useState("");
+  const urlQuery = params.get("q") ?? "";
+  // ช่องค้นหาต้องตอบสนองทุกคีย์ที่พิมพ์ จึงเก็บ state ในเครื่องแล้วค่อย debounce ลง URL
+  const [search, setSearch] = useState(urlQuery);
+  const lastPushedQuery = useRef(urlQuery);
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [unassignedOnly, setUnassignedOnly] = useState(false);
-  const [view, setView] = useState<"board" | "list">("board");
+  // มุมมองอ่านจาก URL ก่อน (ลิงก์ที่แชร์กันชนะ) ถ้าไม่มีค่อยใช้ค่าที่จำไว้ใน localStorage
+  const urlView = params.get("view");
+  const [viewPref, setViewPref] = useState<"board" | "list">("board");
+  const view: "board" | "list" = urlView === "board" || urlView === "list" ? urlView : viewPref;
   const [columnFilter, setColumnFilter] = useState<ColumnKey | null>(null);
   const [mobileColumn, setMobileColumn] = useState<ColumnKey>("new");
   const openDetail = (r: Row) => router.push(`/repairs/requests/${r.id}`);
@@ -46,8 +55,26 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
-    if (saved === "board" || saved === "list") setView(saved);
+    if (saved === "board" || saved === "list") setViewPref(saved);
   }, []);
+
+  // Back/Forward หรือเปิดลิงก์ใหม่ → ดึงคำค้นจาก URL กลับเข้าช่อง (ข้ามค่าที่ตัวเองเพิ่งเขียนไป)
+  useEffect(() => {
+    if (urlQuery !== lastPushedQuery.current) {
+      lastPushedQuery.current = urlQuery;
+      setSearch(urlQuery);
+    }
+  }, [urlQuery]);
+
+  // replace ไม่ใช่ push — ไม่งั้นพิมพ์ 20 ตัวอักษรจะเกิด history 20 ขั้น กด Back ออกจากหน้าไม่ได้
+  useEffect(() => {
+    if (search === urlQuery) return;
+    const timer = setTimeout(() => {
+      lastPushedQuery.current = search;
+      setUrl({ q: search || null }, "replace");
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [search, urlQuery, setUrl]);
 
   // SLA เดินตลอดเวลา — ถ้าไม่เดินนาฬิกาเอง ธง "เกินกำหนด" จะค้างที่ค่าตอนโหลดหน้า
   // (งานด่วนสูง SLA 4 ชม. เจ้าหน้าที่เปิดบอร์ดทิ้งไว้ทั้งวันจะไม่มีวันเห็นแบดจ์แดง)
@@ -58,7 +85,12 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick); };
   }, []);
-  const switchView = (v: "board" | "list") => { setView(v); localStorage.setItem(VIEW_KEY, v); };
+  // เปลี่ยนมุมมองแล้วล้าง tab/page/id ของโหมดรายการทิ้ง — มันไม่มีความหมายบนบอร์ด
+  const switchView = (v: "board" | "list") => {
+    setViewPref(v);
+    localStorage.setItem(VIEW_KEY, v);
+    setUrl({ view: v, tab: null, page: null, id: null });
+  };
 
   // อีเมล → ชื่อจริง (กันโชว์อีเมลดิบ/gmail ส่วนตัว)
   const nameByEmail = useMemo(() => {

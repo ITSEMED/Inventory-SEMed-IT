@@ -2,28 +2,27 @@
 
 import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
-import { cn, formatDate } from "@/lib/utils";
-import { Clock, Paperclip, MapPin, Wrench } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Paperclip, MapPin, Wrench } from "lucide-react";
 import { PRIORITY_META, REPAIR_STATUS, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { useTicketLabels } from "./ticket-labels";
-import { fmtRelDue } from "./list-logic";
 import { StatusPill, AssigneePill } from "./row-selects";
+import { SlaBar } from "./sla-bar";
 
 /**
  * หัวตารางกับแถวต้องใช้ template เดียวกันเสมอ — export ไว้ใช้ร่วม
- * สัดส่วนเดิม (2.7/0.95/1.35/1.1/1.5/1.5/1.1) ออกแบบไว้ตอนตารางกว้างเต็มหน้า พอย้ายมาอยู่ในมุมมอง
- * master-detail เหลือแค่ ~1.15fr ของพื้นที่ (request-list.tsx) คอลัมน์ "สถานะ"/"ผู้รับผิดชอบ" ที่เป็นปุ่ม
- * dropdown (มีชื่อ+ไอคอน) เสี่ยงตัดคำ — ลดคอลัมน์ข้อความล้วนที่ตัดคำได้เนียนอยู่แล้ว (ประเภท/สถานที่/กำหนด)
- * ให้พื้นที่คอลัมน์ปุ่มสองอันนั้นแทน
+ *
+ * ทุก track ที่ตัดคำได้ต้องเป็น minmax(0, …) ห้ามเขียน `1fr` เปล่า ๆ เด็ดขาด
+ * เพราะ `1fr` = `minmax(auto, 1fr)` ซึ่งมีพื้นล่างเป็น min-content แปลว่าคอลัมน์
+ * "หดได้แค่ถึงคำที่ยาวที่สุดในนั้น" แล้วหยุด ส่วนเกินไปวาดทับเซลล์ข้าง ๆ (grid ไม่ clip ให้)
+ * นี่คือต้นเหตุจริงของอาการคอลัมน์ซ้อนทับเดิม ไม่ใช่แค่ badge ที่ shrink-0
+ *
+ * minmax(<px>, …) ใช้เฉพาะคอลัมน์ที่บีบต่ำกว่านั้นแล้วใช้งานไม่ได้จริง:
+ * เลขคำร้อง (เป็นรหัสอ้างอิง ตัดแล้วหมดประโยชน์), dropdown pill สองอัน, badge "ปานกลาง", แถบ SLA
+ * ที่เหลือ (อาการ / ผู้แจ้ง) ตัดด้วย … ได้โดยไม่เสียความหมาย จึงเป็น minmax(0, …)
  */
-export const ROW_GRID = "grid grid-cols-[34px_2.4fr_0.7fr_1.2fr_0.9fr_1.6fr_1.7fr_1.0fr] items-center gap-3";
-
-/** แถบความเร่งด่วนซ้ายมือ — สีชุดเดียวกับการ์ดบนบอร์ด (text-* ทำให้ currentColor เรืองแสงตรงสี) */
-const PRIO_BAR: Record<string, string> = {
-  high: "bg-red-500 text-red-500",
-  medium: "bg-sky-500 text-sky-500",
-  low: "bg-slate-400 text-slate-400",
-};
+export const ROW_GRID =
+  "grid grid-cols-[28px_minmax(124px,1.1fr)_minmax(0,2.1fr)_minmax(0,1.5fr)_minmax(100px,1.4fr)_minmax(80px,0.7fr)_minmax(108px,1.4fr)_minmax(96px,1.1fr)] items-center gap-2.5";
 
 interface Props {
   row: Row;
@@ -38,16 +37,22 @@ interface Props {
   onAssign: (email: string | null) => void;
 }
 
+/** เวลาที่แจ้ง — บรรทัดรองใต้เลขคำร้อง (วัน/เดือน + เวลา แบบสั้น) */
+function fmtReported(iso: string) {
+  return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
 function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggle, onOpen, onStatus, onAssign }: Props) {
   const { priority: prioLabels } = useTicketLabels();
   const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
   const attachments = r.attachments.filter(Boolean).length;
-  const due = fmtRelDue(r.dueDate, nowMs, !isOpenish(r.status));
+  const closed = !isOpenish(r.status);
   const types = r.problemTypes;
 
   return (
+    // overflow-hidden = กันซ้ำรอยเดิม: ถ้ามีอะไรล้น track มันต้องถูก clip ไม่ใช่ไปวาดทับเซลล์ข้าง ๆ
     <div
-      className={cn(ROW_GRID, "relative rounded-xl border-b border-border/50 px-3 py-3 transition-colors",
+      className={cn(ROW_GRID, "relative overflow-hidden rounded-xl border-b border-border/50 px-3 py-3.5 transition-colors",
         selected ? "bg-primary/[0.06]" : "hover:bg-muted/40", busy && "pointer-events-none opacity-60")}
     >
       {/*
@@ -65,72 +70,64 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
           className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
       </span>
 
-      {/* 2. คำร้อง / รายละเอียด */}
-      <div className="pointer-events-none relative flex min-w-0 items-stretch gap-3">
-        <span className={cn("w-[3px] shrink-0 rounded-full shadow-[0_0_8px_currentColor]", PRIO_BAR[r.priority] ?? PRIO_BAR.medium)} />
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-2xs text-primary">{r.requestNo}</span>
-            <Badge className={cn("shrink-0", pm.className)}>{prioLabels[r.priority] ?? pm.short}</Badge>
-            {r.overdue && (
-              <span className="inline-flex shrink-0 items-center rounded-md border border-red-500/30 bg-red-500/10 px-1.5 text-2xs font-semibold text-red-600 dark:text-red-400">
-                เกินกำหนด
-              </span>
-            )}
-          </div>
-          <div className="mt-0.5 truncate text-xs font-medium text-foreground">{r.description || "—"}</div>
-          <div className="mt-0.5 flex items-center gap-2 truncate text-2xs text-muted-foreground/80">
-            {attachments > 0 && <span className="inline-flex items-center gap-0.5"><Paperclip className="h-3 w-3" />{attachments}</span>}
-            {r.convertedTicket && (
-              <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
-                <Wrench className="h-3 w-3" />{r.convertedTicket.ticketNo} · {REPAIR_STATUS[r.convertedTicket.status] ?? r.convertedTicket.status}
-              </span>
-            )}
-          </div>
+      {/* 2. เลขที่คำร้อง */}
+      <div className="pointer-events-none relative min-w-0">
+        <div className="truncate font-mono text-2xs text-primary" translate="no">{r.requestNo}</div>
+        <div className="mt-0.5 truncate text-2xs tabular-nums text-muted-foreground">{fmtReported(r.createdAt)}</div>
+      </div>
+
+      {/* 3. อาการ / รายละเอียด */}
+      <div className="pointer-events-none relative min-w-0">
+        <div className="truncate text-xs font-medium text-foreground">{r.description || "—"}</div>
+        <div className="mt-0.5 flex min-w-0 items-center gap-2 text-2xs text-muted-foreground/80">
+          {types.length > 0 && (
+            <span className="truncate">{types[0]}{types.length > 1 ? ` +${types.length - 1}` : ""}</span>
+          )}
+          {attachments > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-0.5"><Paperclip className="h-3 w-3" />{attachments}</span>
+          )}
+          {r.convertedTicket && (
+            <span className="inline-flex min-w-0 items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
+              <Wrench className="h-3 w-3 shrink-0" />
+              <span className="truncate">{r.convertedTicket.ticketNo} · {REPAIR_STATUS[r.convertedTicket.status] ?? r.convertedTicket.status}</span>
+            </span>
+          )}
         </div>
       </div>
 
-      {/* 3. ประเภท */}
-      <div className="pointer-events-none relative min-w-0">
-        {types.length === 0 ? (
-          <span className="text-2xs text-muted-foreground">—</span>
-        ) : (
-          <span className="inline-flex max-w-full items-center gap-1">
-            {/* Badge เป็น flex item ของ span ข้างนอก — ไม่มี min-w-0 จะไม่ยอมหดตาม truncate เลย
-                (ค่าเริ่มต้น min-width ของ flex item คือ auto ไม่ใช่ 0) ข้อความเลยโดนตัดดื้อๆ ไม่มี "…" */}
-            <Badge variant="secondary" className="min-w-0 truncate">{types[0]}</Badge>
-            {types.length > 1 && <span className="shrink-0 text-2xs text-muted-foreground">+{types.length - 1}</span>}
-          </span>
-        )}
-      </div>
-
-      {/* 4. ผู้แจ้ง */}
+      {/* 4. ผู้แจ้ง / แผนก */}
       <div className="pointer-events-none relative min-w-0">
         <div className="truncate text-xs text-foreground">{r.reporterName}</div>
-        <div className="truncate text-2xs text-muted-foreground">
-          {[r.departmentName, formatDate(r.createdAt)].filter(Boolean).join(" · ")}
+        <div className="mt-0.5 flex min-w-0 items-center gap-1 text-2xs text-muted-foreground">
+          <span className="truncate">{r.departmentName ?? "ไม่ระบุแผนก"}</span>
+          {r.location && (
+            <>
+              <MapPin className="h-3 w-3 shrink-0" />
+              <span className="truncate">{r.location}</span>
+            </>
+          )}
         </div>
       </div>
 
-      {/* 5. สถานที่ */}
-      <div className="pointer-events-none relative min-w-0 truncate text-2xs text-muted-foreground">
-        {r.location ? <span className="inline-flex items-center gap-0.5"><MapPin className="h-3 w-3 shrink-0" />{r.location}</span> : "—"}
-      </div>
-
-      {/* 6. สถานะ */}
-      <div className="relative z-10 min-w-0">
-        <StatusPill row={r} disabled={busy} onStatus={onStatus} />
-      </div>
-
-      {/* 7. ผู้รับผิดชอบ */}
+      {/* 5. ผู้รับผิดชอบ */}
       <div className="relative z-10 min-w-0">
         <AssigneePill row={r} staff={staff} nameOf={nameOf} disabled={busy} onAssign={onAssign} />
       </div>
 
-      {/* 8. กำหนด */}
-      <div className={cn("pointer-events-none relative inline-flex items-center gap-1.5 text-2xs font-semibold",
-        due.overdue ? "text-red-600 dark:text-red-400" : isOpenish(r.status) ? "text-muted-foreground" : "text-muted-foreground/60")}>
-        <Clock className="h-3 w-3 shrink-0" />{due.text}
+      {/* 6. ความสำคัญ — มีคอลัมน์ของตัวเองแล้ว จึงไม่ต้องมีแถบสีซ้ายมือ/ข้อความซ้ำในเซลล์อื่นอีก */}
+      <div className="pointer-events-none relative min-w-0">
+        <Badge className={cn("max-w-full truncate", pm.className)}>{prioLabels[r.priority] ?? pm.short}</Badge>
+      </div>
+
+      {/* 7. สถานะ */}
+      <div className="relative z-10 min-w-0">
+        <StatusPill row={r} disabled={busy} onStatus={onStatus} />
+      </div>
+
+      {/* 8. SLA คงเหลือ */}
+      <div className="pointer-events-none relative min-w-0">
+        <SlaBar startIso={r.createdAt} dueIso={r.dueDate} nowMs={nowMs} closed={closed}
+          label={`SLA แก้ไขเสร็จของคำร้อง ${r.requestNo}`} />
       </div>
     </div>
   );
