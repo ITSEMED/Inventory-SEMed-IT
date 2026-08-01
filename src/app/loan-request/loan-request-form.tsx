@@ -11,6 +11,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { formatTrackToken } from "@/lib/track-token";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { LoanDevicePicker, type LoanableAsset } from "./loan-device-picker";
 
 type DepartmentOption = { id: number; name: string };
@@ -45,6 +46,14 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
   const [startDate, setStartDate] = useState(todayISO());
   const [endDate, setEndDate] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
+
+  // เตือนก่อนออกถ้ากรอกไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
+  // ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี result) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ ไม่นับ startDate เพราะ default เป็นวันนี้อยู่แล้ว
+  const dirty = !result && (
+    assetIds.size > 0 || !!borrowerName.trim() || !!borrowerSurname.trim() || !!borrowerPhone.trim() ||
+    !!departmentId || !!purpose.trim() || !!endDate || signature !== null
+  );
+  useUnsavedChangesGuard(dirty);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

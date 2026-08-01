@@ -11,6 +11,12 @@ import { type PickItem } from "@/components/procurement/stock-item-picker";
 import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "@/app/(main)/procurement/item-rows-editor";
 import { validateItems } from "@/lib/procurement";
 import { formatTrackToken } from "@/lib/track-token";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+
+// แถวรายการนับว่า "แตะแล้ว" ถ้าต่างจาก blankItemRow() ค่าเริ่มต้น — ใช้เช็คว่าฟอร์มมีอะไรที่ยังไม่ได้บันทึกหรือยัง
+function isItemTouched(i: ProcItemDraft): boolean {
+  return !!i.pick.stockItemId || !!i.pick.itemDescription || i.quantity !== "1" || i.requestKind !== "new" || !!i.categoryId || !!i.oldAsset;
+}
 
 export type EmpOpt = { id: number; fullName: string; department: string | null };
 
@@ -48,6 +54,13 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
   const [requestNo, setRequestNo] = useState<string | null>(null);
   const [trackToken, setTrackToken] = useState("");
   const [copied, setCopied] = useState<"no" | "code" | null>(null);
+
+  // เตือนก่อนออกถ้ากรอกไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
+  // ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี trackToken) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ
+  const dirty = !trackToken && (
+    !!reporterName.trim() || !!departmentId || !!neededByDate || !!reason.trim() || items.some(isItemTouched)
+  );
+  useUnsavedChangesGuard(dirty);
 
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { formatTrackToken } from "@/lib/track-token";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 
 type FieldDTO = {
   key: string; label: string; type: TicketFieldType; placeholder: string | null;
@@ -36,6 +37,11 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   const [requestNo, setRequestNo] = useState<string | null>(null);
   const [trackToken, setTrackToken] = useState<string>("");
   const [copied, setCopied] = useState<"no" | "code" | null>(null);
+
+  // เตือนก่อนออกถ้ากรอก/แนบรูปไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
+  // จนเสี่ยงข้อมูลหายโดยไม่รู้ตัว ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี trackToken) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ
+  const dirty = !trackToken && (files.length > 0 || Object.values(values).some((v) => (Array.isArray(v) ? v.length > 0 : !!v)));
+  useUnsavedChangesGuard(dirty);
 
   const getStr = (k: string) => (typeof values[k] === "string" ? (values[k] as string) : "");
   const getArr = (k: string) => (Array.isArray(values[k]) ? (values[k] as string[]) : []);
