@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowDownWideNarrow, ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { COLUMN_BY_KEY, EDITABLE_STATUSES, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
 import { useTicketLabels } from "./ticket-labels";
-import { LIST_TABS, matchTab, tabCounts, listSort, type ListTabKey, type SortKey } from "./list-logic";
+import { LIST_TABS, matchTab, tabCounts, listSort, paginate, type ListTabKey, type SortKey } from "./list-logic";
 import { RequestRow, ROW_GRID } from "./request-row";
 import { RequestCard } from "./request-card";
+import { RequestDetailPanel } from "./request-detail-panel";
+import { getRequestDetail } from "@/lib/actions/repair-requests";
+import type { RepairCommentItem } from "@/components/repairs/repair-comments";
+
+const PAGE_SIZE = 12;
 
 interface Props {
   rows: Row[];
@@ -22,15 +27,41 @@ interface Props {
   onAssign: (r: Row, email: string | null) => void;
   onBulkStatus: (ids: number[], s: EditableStatus) => void;
   onBulkAssign: (ids: number[], email: string | null) => void;
+  /** สำหรับ RequestDetailPanel (แปลงเป็นใบซ่อม + คอมเมนต์) */
+  vendorNames: string[];
+  currentEmail: string | null;
 }
 
 const HEAD = ["คำร้อง / รายละเอียด", "ประเภท", "ผู้แจ้ง", "สถานที่", "สถานะ", "ผู้รับผิดชอบ", "กำหนด"];
 
-export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onStatus, onAssign, onBulkStatus, onBulkAssign }: Props) {
+export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onStatus, onAssign, onBulkStatus, onBulkAssign, vendorNames, currentEmail }: Props) {
   const { status: statusLabels } = useTicketLabels();
   const [tab, setTab] = useState<ListTabKey>("all");
   const [sort, setSort] = useState<SortKey>("prio");
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [comments, setComments] = useState<RepairCommentItem[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsError, setCommentsError] = useState<string | null>(null);
+  const [, startDetailLoad] = useTransition();
+
+  function selectRow(r: Row) {
+    setSelectedId(r.id);
+    loadDetail(r.id);
+  }
+
+  function loadDetail(id: number) {
+    setComments([]);
+    setCommentsError(null);
+    setCommentsLoading(true);
+    startDetailLoad(async () => {
+      const result = await getRequestDetail(id);
+      setCommentsLoading(false);
+      if (result.success) setComments(result.comments);
+      else setCommentsError(result.error);
+    });
+  }
 
   const counts = useMemo(() => tabCounts(rows), [rows]);
   const visible = useMemo(() => listSort(rows.filter((r) => matchTab(r, tab)), sort), [rows, tab, sort]);
@@ -40,15 +71,18 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
 
   // เปลี่ยนแท็บหรือคำค้น (จำนวนแถวเปลี่ยน) → ล้างการเลือก กันสั่งงานใส่แถวที่มองไม่เห็นอยู่
   const rowsKey = rows.length;
-  useEffect(() => { setSelected(new Set()); }, [tab, rowsKey]);
+  useEffect(() => { setSelected(new Set()); setPage(1); }, [tab, rowsKey]);
 
-  const visibleIds = useMemo(() => visible.map((r) => r.id), [visible]);
-  const selectedIds = useMemo(() => visibleIds.filter((id) => selected.has(id)), [visibleIds, selected]);
-  const allSelected = visibleIds.length > 0 && selectedIds.length === visibleIds.length;
+  const { items: pageItems, totalPages, page: clampedPage } = useMemo(() => paginate(visible, page, PAGE_SIZE), [visible, page]);
+  useEffect(() => { if (clampedPage !== page) setPage(clampedPage); }, [clampedPage, page]);
+
+  const pageIds = useMemo(() => pageItems.map((r) => r.id), [pageItems]);
+  const selectedIds = useMemo(() => pageIds.filter((id) => selected.has(id)), [pageIds, selected]);
+  const allSelected = pageIds.length > 0 && selectedIds.length === pageIds.length;
 
   const toggleRow = (id: number) =>
     setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(visibleIds));
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(pageIds));
   const clearSelection = () => setSelected(new Set());
 
   // checkbox หัวตาราง: indeterminate ตั้งผ่าน DOM ได้อย่างเดียว (ไม่มี attribute ใน React)
@@ -128,29 +162,76 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
         </div>
       )}
 
-      {/* ---------- ตาราง (จอกว้าง) ---------- */}
-      <div className="hidden min-[1100px]:block">
-        {visible.length === 0 ? (
-          <Card className="p-10 text-center text-sm text-muted-foreground">ไม่มีคำร้องในหมวดนี้</Card>
-        ) : (
-          <>
-            <div className={cn(ROW_GRID, "border-b border-border px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground")}>
-              <span className="flex items-center">
-                <input ref={headRef} type="checkbox" checked={allSelected} onChange={toggleAll}
-                  aria-label="เลือกทุกคำร้องที่แสดงอยู่"
-                  className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
-              </span>
-              {HEAD.map((h) => <span key={h}>{h}</span>)}
+      {/* ---------- master-detail (จอกว้าง) ---------- */}
+      <div className="hidden min-[1100px]:grid min-[1100px]:grid-cols-[1.15fr_0.9fr] min-[1100px]:items-start min-[1100px]:gap-3.5">
+        <Card className="overflow-hidden p-0">
+          {visible.length === 0 ? (
+            <p className="p-10 text-center text-sm text-muted-foreground">ไม่มีคำร้องในหมวดนี้</p>
+          ) : (
+            <>
+              <div className={cn(ROW_GRID, "border-b border-border px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground")}>
+                <span className="flex items-center">
+                  <input ref={headRef} type="checkbox" checked={allSelected} onChange={toggleAll}
+                    aria-label="เลือกทุกคำร้องในหน้านี้"
+                    className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
+                </span>
+                {HEAD.map((h) => <span key={h}>{h}</span>)}
+              </div>
+              <div className="max-h-[calc(100dvh-22rem)] overflow-y-auto">
+                {pageItems.map((r) => (
+                  <div key={r.id} onClick={() => selectRow(r)} className={cn("cursor-pointer", selectedId === r.id && "bg-primary/[0.05]")}>
+                    <RequestRow row={r} staff={staff} nameOf={nameOf} nowMs={nowMs}
+                      busy={busyIds.has(r.id)} selected={selected.has(r.id)} onToggle={() => toggleRow(r.id)}
+                      onOpen={() => { onOpen(r); }} onStatus={(s) => onStatus(r, s)} onAssign={(e) => onAssign(r, e)} />
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2.5">
+                <span className="text-2xs text-muted-foreground">
+                  แสดง {pageItems.length === 0 ? 0 : (clampedPage - 1) * PAGE_SIZE + 1}–{(clampedPage - 1) * PAGE_SIZE + pageItems.length} จาก {visible.length} รายการ
+                </span>
+                <div className="flex items-center gap-1">
+                  <button type="button" disabled={clampedPage === 1} onClick={() => setPage(clampedPage - 1)}
+                    className="rounded-lg border border-border px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground">
+                    ‹ ก่อนหน้า
+                  </button>
+                  <span className="px-1.5 text-2xs tabular-nums text-muted-foreground">{clampedPage} / {totalPages}</span>
+                  <button type="button" disabled={clampedPage === totalPages} onClick={() => setPage(clampedPage + 1)}
+                    className="rounded-lg border border-border px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground">
+                    ถัดไป ›
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </Card>
+
+        <div className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-border bg-card">
+          {selectedId == null ? (
+            <p className="flex h-40 items-center justify-center p-6 text-center text-sm text-muted-foreground">เลือกคำร้องทางซ้ายเพื่อดูรายละเอียด</p>
+          ) : commentsLoading ? (
+            <p className="flex h-40 items-center justify-center p-6 text-center text-sm text-muted-foreground">กำลังโหลด…</p>
+          ) : commentsError ? (
+            <div className="flex h-40 flex-col items-center justify-center gap-2 p-6 text-center">
+              <p className="text-sm text-destructive">โหลดรายละเอียดไม่สำเร็จ: {commentsError}</p>
+              <button type="button" onClick={() => loadDetail(selectedId)}
+                className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+                ลองใหม่
+              </button>
             </div>
-            <div>
-              {visible.map((r) => (
-                <RequestRow key={r.id} row={r} staff={staff} nameOf={nameOf} nowMs={nowMs}
-                  busy={busyIds.has(r.id)} selected={selected.has(r.id)} onToggle={() => toggleRow(r.id)}
-                  onOpen={() => onOpen(r)} onStatus={(s) => onStatus(r, s)} onAssign={(e) => onAssign(r, e)} />
-              ))}
-            </div>
-          </>
-        )}
+          ) : (
+            (() => {
+              const selectedRow = rows.find((r) => r.id === selectedId);
+              return selectedRow ? (
+                <div className="p-5">
+                  <RequestDetailPanel request={selectedRow} staff={staff} vendorNames={vendorNames} comments={comments} currentEmail={currentEmail} variant="panel" />
+                </div>
+              ) : (
+                <p className="flex h-40 items-center justify-center p-6 text-center text-sm text-muted-foreground">ไม่พบคำร้องนี้ (อาจถูกลบไปแล้ว)</p>
+              );
+            })()
+          )}
+        </div>
       </div>
 
       {/* ---------- จอแคบ: กลับไปใช้การ์ดเดิม (grid 7 คอลัมน์แคบเกินไป) ---------- */}
