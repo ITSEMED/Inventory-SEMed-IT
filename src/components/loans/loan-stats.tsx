@@ -1,3 +1,5 @@
+"use client";
+
 import { AlertTriangle, Inbox, PackageCheck, Laptop } from "lucide-react";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import type { LoanStatusTab } from "@/components/loans/loan-status-tabs";

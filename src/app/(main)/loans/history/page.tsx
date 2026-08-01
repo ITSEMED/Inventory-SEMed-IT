@@ -17,7 +17,7 @@ export default async function LoansHistoryPage() {
   const loans = await prisma.assetLoan.findMany({
     where: { status: { in: ["returned", "cancelled"] } },
     include: { asset: { select: { assetId: true, deviceName: true, brand: true } }, department: { select: { name: true } } },
-    orderBy: { returnedAt: "desc" },
+    orderBy: [{ returnedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
     take: 500,
   });
 

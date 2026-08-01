@@ -13,6 +13,7 @@ import { LoanCustodyDialog, type LoanCustodyDialogData } from "@/components/loan
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 import { LoanStatusTabs, type LoanStatusTab } from "@/components/loans/loan-status-tabs";
 import { LoanStatsCards, type LoanStats } from "@/components/loans/loan-stats";
+import { timeAgo } from "@/lib/utils/time-ago";
 
 export type LoanRow = {
   id: number;
@@ -39,13 +40,6 @@ const STATUS_META: Record<LoanStatus, { label: string; cls: string }> = {
   returned: { label: "คืนแล้ว", cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-500" },
   cancelled: { label: "ยกเลิก", cls: "border-muted-foreground/30 bg-muted text-muted-foreground" },
 };
-
-function timeAgo(iso: string): string {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
-  if (days <= 0) return "วันนี้";
-  if (days === 1) return "เมื่อวาน";
-  return `${days} วันที่แล้ว`;
-}
 
 function ActiveActions({ loan, pending, currentUser, onApprove, onCancel }: {
   loan: LoanRow; pending: boolean; currentUser: { id: number | null; fullName: string };
@@ -138,13 +132,14 @@ export function LoansView({ loans, currentUser, stats }: { loans: LoanRow[]; cur
           {shown.map((l) => (
             <Card
               key={l.id}
-              className="cursor-pointer space-y-2.5 p-4 transition-colors hover:border-primary/40"
-              onClick={() => router.push(`/loans/${l.loanNo}`)}
+              className="relative space-y-2.5 p-4 transition-colors hover:border-primary/40"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-mono text-xs text-primary">{l.loanNo}</p>
-                  <Link href={`/assets/item/${l.assetId}`} onClick={(e) => e.stopPropagation()} className="text-base font-semibold text-foreground hover:underline">{l.assetId} · {l.assetLabel}</Link>
+                  <p className="font-mono text-xs text-primary">
+                    <Link href={`/loans/${l.loanNo}`} className="after:absolute after:inset-0 after:content-['']">{l.loanNo}</Link>
+                  </p>
+                  <Link href={`/assets/item/${l.assetId}`} className="relative z-10 text-base font-semibold text-foreground hover:underline">{l.assetId} · {l.assetLabel}</Link>
                 </div>
                 <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_META[l.status].cls}`}>{STATUS_META[l.status].label}</span>
               </div>
@@ -152,14 +147,16 @@ export function LoansView({ loans, currentUser, stats }: { loans: LoanRow[]; cur
               <p className="text-sm text-muted-foreground">{l.purpose}</p>
               <p className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
                 <span>{formatDate(l.startDate)} – {formatDate(l.endDate)}</span>
-                <span className="flex items-center gap-0.5 text-muted-foreground/70"><Clock className="h-3 w-3" aria-hidden="true" /> {timeAgo(l.startDate)}</span>
+                {timeAgo(l.startDate) && <span className="flex items-center gap-0.5 text-muted-foreground/70"><Clock className="h-3 w-3" aria-hidden="true" /> {timeAgo(l.startDate)}</span>}
               </p>
-              <ActiveActions
-                loan={l} pending={pending} currentUser={currentUser}
-                onApprove={() => act(approveLoan, l.id, "อนุมัติแล้ว")}
-                onCancel={() => act(cancelLoan, l.id, "ยกเลิกแล้ว")}
-              />
-              {l.trackToken && <div onClick={(e) => e.stopPropagation()}><CopyTrackLinkButton token={l.trackToken} /></div>}
+              <div className="relative z-10">
+                <ActiveActions
+                  loan={l} pending={pending} currentUser={currentUser}
+                  onApprove={() => act(approveLoan, l.id, "อนุมัติแล้ว")}
+                  onCancel={() => act(cancelLoan, l.id, "ยกเลิกแล้ว")}
+                />
+              </div>
+              {l.trackToken && <div className="relative z-10"><CopyTrackLinkButton token={l.trackToken} /></div>}
             </Card>
           ))}
         </div>

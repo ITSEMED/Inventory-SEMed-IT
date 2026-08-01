@@ -9,7 +9,7 @@ export type LoanTimelineData = {
   returnedAt: string | null;
 };
 
-type Step = { key: string; label: string; date: string | null; Icon: LucideIcon };
+type Step = { key: string; label: string; date: string | null; reached: boolean; Icon: LucideIcon };
 
 /** ไทม์ไลน์สถานะใบยืม — render ฝั่ง server ได้ (ไม่มี hook) เหมือน RepairTimeline */
 export function LoanTimeline({ loan }: { loan: LoanTimelineData }) {
@@ -21,17 +21,21 @@ export function LoanTimeline({ loan }: { loan: LoanTimelineData }) {
     );
   }
 
+  const STATUS_ORDER = ["requested", "approved", "picked_up", "returned"] as const;
+  const currentIndex = STATUS_ORDER.indexOf(loan.status as (typeof STATUS_ORDER)[number]);
+  const reachedAt = (stepIndex: number) => currentIndex >= stepIndex;
+
   const steps: Step[] = [
-    { key: "requested", label: "ขอยืม", date: loan.createdAt, Icon: FileText },
-    { key: "approved", label: "อนุมัติ", date: loan.approvedAt, Icon: CheckCircle2 },
-    { key: "picked_up", label: "ส่งมอบ", date: loan.handoverAt, Icon: Laptop },
-    { key: "returned", label: "รับคืน", date: loan.returnedAt, Icon: Undo2 },
+    { key: "requested", label: "ขอยืม", date: loan.createdAt, reached: reachedAt(0), Icon: FileText },
+    { key: "approved", label: "อนุมัติ", date: loan.approvedAt, reached: reachedAt(1), Icon: CheckCircle2 },
+    { key: "picked_up", label: "ส่งมอบ", date: loan.handoverAt, reached: reachedAt(2), Icon: Laptop },
+    { key: "returned", label: "รับคืน", date: loan.returnedAt, reached: reachedAt(3), Icon: Undo2 },
   ];
 
   return (
     <ol className="flex flex-col gap-0 sm:flex-row sm:items-start">
       {steps.map((s, i) => {
-        const done = s.date != null;
+        const done = s.reached;
         return (
           <li key={s.key} className="flex flex-1 items-start gap-2 sm:flex-col sm:items-center sm:text-center">
             <div className="flex flex-col items-center sm:w-full">
@@ -42,7 +46,7 @@ export function LoanTimeline({ loan }: { loan: LoanTimelineData }) {
             </div>
             <div className="pt-1 sm:pt-0">
               <p className={`text-xs font-semibold ${done ? "text-foreground" : "text-muted-foreground"}`}>{s.label}</p>
-              <p className="text-2xs text-muted-foreground">{s.date ? formatDateTime(s.date) : "ยังไม่ถึง"}</p>
+              <p className="text-2xs text-muted-foreground">{s.date ? formatDateTime(s.date) : done ? "—" : "ยังไม่ถึง"}</p>
             </div>
           </li>
         );

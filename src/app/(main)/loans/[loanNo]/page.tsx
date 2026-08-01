@@ -160,7 +160,9 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
         </div>
 
         <Card className="p-4">
-          <LoanTimeline loan={{ status: loan.status, createdAt: loan.createdAt.toISOString(), approvedAt: loan.status === "requested" ? null : loan.createdAt.toISOString(), handoverAt: loan.handoverAt?.toISOString() ?? null, returnedAt: loan.returnedAt?.toISOString() ?? null }} />
+          {/* ไม่มีคอลัมน์ approvedAt จริงในฐานข้อมูล — ไม่ fabricate ด้วย createdAt (จะซ้ำกับ "ขอยืม" เป๊ะๆ ทำให้เข้าใจผิด)
+              ปล่อยเป็น null แล้วให้ LoanTimeline ตัดสิน "ถึงขั้นตอนนี้แล้ว" จาก status โดยตรง ไม่ผูกกับว่ามี date หรือไม่ */}
+          <LoanTimeline loan={{ status: loan.status, createdAt: loan.createdAt.toISOString(), approvedAt: null, handoverAt: loan.handoverAt?.toISOString() ?? null, returnedAt: loan.returnedAt?.toISOString() ?? null }} />
         </Card>
 
         <FactGrid>

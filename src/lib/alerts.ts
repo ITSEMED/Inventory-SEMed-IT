@@ -236,7 +236,7 @@ export async function getAlerts(): Promise<Alerts> {
     assetId: l.asset.assetId,
     name: `${l.loanNo} · ${l.asset.assetId} ${l.asset.deviceName ?? l.asset.brand ?? ""}`.trim(),
     sub: `${l.borrowerName}${l.borrowerSurname ? ` ${l.borrowerSurname}` : ""}${l.department ? ` (${l.department.name})` : ""} · เกินกำหนดคืน ${Math.abs(daysTo(l.endDate))} วัน`,
-    href: `/loans`, days: daysTo(l.endDate),
+    href: `/loans/${l.loanNo}`, days: daysTo(l.endDate),
   }));
 
   const notInspected = Math.max(0, activeCount - inspectedCount);
