@@ -17,6 +17,9 @@ interface ReportFormProps { departments: Department[]; sites: Site[]; fields: Fi
 
 const OTHER = "__OTHER__";
 
+/** จำนวนรูปที่อัปโหลดพร้อมกันได้ — ดู uploadFiles() ว่าทำไมไม่ใช่ 1 และไม่ใช่ทั้งหมด */
+const UPLOAD_CONCURRENCY = 3;
+
 /** "วันที่เริ่มมีปัญหา" ย้อนหลังได้อย่างเดียว — เลือกวันอนาคตไม่ได้ */
 function todayISO(): string {
   const d = new Date();
@@ -70,15 +73,23 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
     const chosen = Array.from(list).filter((f) => f.type.startsWith("image/")).slice(0, room);
     if (chosen.length === 0) return;
     setUploading(true);
-    for (const file of chosen) {
+    // อัปโหลดทีละชุด ชุดละ 3 — คนแจ้งซ่อมถ่ายรูปจากมือถือบนไวไฟโรงพยาบาล
+    // ทีละใบจะช้าเป็นผลรวมของทุกใบ ส่วนยิงพร้อมกันหมดจะแย่งแบนด์วิดท์กันเองจนพังทั้งชุด
+    // แบ่งชุดยังคงลำดับรูปตามที่เลือก และให้ thumbnail ทยอยขึ้นระหว่างรอ
+    const uploadOne = async (file: File) => {
       const preview = URL.createObjectURL(file); // thumbnail จริง (ฝั่ง client)
       try {
         const fd = new FormData(); fd.append("file", file);
         const res = await fetch("/api/report-issue/upload", { method: "POST", body: fd });
         const data = await res.json();
-        if (res.ok && data.path) setFiles((p) => [...p, { path: data.path, sizeKB: data.sizeKB, preview }]);
-        else { URL.revokeObjectURL(preview); setSubmitError(data.error ?? "อัปโหลดรูปไม่สำเร็จ"); }
-      } catch { URL.revokeObjectURL(preview); setSubmitError("อัปโหลดรูปไม่สำเร็จ"); }
+        if (res.ok && data.path) return { path: data.path as string, sizeKB: data.sizeKB as number, preview };
+        URL.revokeObjectURL(preview); setSubmitError(data.error ?? "อัปโหลดรูปไม่สำเร็จ"); return null;
+      } catch { URL.revokeObjectURL(preview); setSubmitError("อัปโหลดรูปไม่สำเร็จ"); return null; }
+    };
+    for (let i = 0; i < chosen.length; i += UPLOAD_CONCURRENCY) {
+      const batch = await Promise.all(chosen.slice(i, i + UPLOAD_CONCURRENCY).map(uploadOne));
+      const ok = batch.filter((x): x is NonNullable<typeof x> => x !== null);
+      if (ok.length) setFiles((p) => [...p, ...ok]);
     }
     setUploading(false);
   }

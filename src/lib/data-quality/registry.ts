@@ -1,5 +1,6 @@
 import type { Rule } from "./types";
 import orphanOwner from "./rules/orphan-owner";
+import departedOwner from "./rules/departed-owner";
 import impossibleDates from "./rules/impossible-dates";
 import duplicateSerial from "./rules/duplicate-serial";
 import activeNoOwner from "./rules/active-no-owner";
@@ -16,6 +17,7 @@ import requiredFieldsUnfilled from "./rules/required-fields-unfilled";
 /** กฎทั้งหมด เรียงตามความรุนแรง (critical → warning → info) */
 export const RULES: Rule[] = [
   orphanOwner,
+  departedOwner,
   impossibleDates,
   duplicateSerial,
   activeNoOwner,

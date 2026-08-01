@@ -655,7 +655,38 @@ summary {
   /* คลาย constraint ความสูง/ระยะขอบของ layout เพื่อให้เนื้อหาไหลข้ามหน้าได้ */
   .app-root, .print-content, .print-content > main { height: auto !important; max-height: none !important; overflow: visible !important; margin-left: 0 !important; }
   .print-root { position: static !important; width: 100% !important; padding: 0 !important; }
-  /* กันตัดกลางแถว/บล็อก */
-  tr, .avoid-break, section { break-inside: avoid; }
+
+  /* กันตัดกลางแถว/บล็อก
+     หมายเหตุ: เคยใส่ section ไว้ด้วย แต่ section ที่สูงเกินหนึ่งหน้าจะดันตัวเองไปขึ้นหน้าใหม่
+     แล้วทิ้งหน้าเปล่าไว้ → ให้ section ไหลข้ามหน้าได้ ใครอยากกันตัดให้ใส่ .avoid-break เอง */
+  tr, .avoid-break { break-inside: avoid; }
+  section { break-inside: auto; }
+  h1, h2, h3, .section-title { break-after: avoid; }
+
+  /* ตารางกว้างเกินจอถูกครอบด้วย overflow-x-auto ไว้ตอนดูบนจอ
+     บนกระดาษไม่มี scrollbar ให้เลื่อน คอลัมน์ที่เกินจะถูกตัดหายไปเฉย ๆ → ต้องคลายทุกชั้น */
+  .print-root [class*="overflow-"] { overflow: visible !important; max-height: none !important; }
+
+  /* หัว/ท้ายตารางซ้ำทุกหน้า — ตารางยาวหลายหน้าจะได้อ่านออกว่าคอลัมน์ไหนคืออะไร */
+  thead { display: table-header-group; }
+  tfoot { display: table-footer-group; }
+
+  /* บังคับโทนอ่อนเสมอ ไม่งั้นสั่งพิมพ์ตอนอยู่โหมดมืดจะได้ตัวอักษรสว่างบนกระดาษขาว = อ่านไม่ออก */
+  .print-root, .print-root * {
+    color: #111 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .print-root [class*="border"] { border-color: #bbb !important; }
+
+  /* ชั้นตกแต่งของธีม Nebula (ดาว/ออร่า/เรืองแสง) กินหมึกและบังเนื้อหา */
+  .neb-stars, .neb-stars-2, .neb-stars-bright, .neb-band, .neb-orb, .neb-layer,
+  .neb-vignette, .aurora-ring, .noise-overlay, .dot-bg, .grid-bg,
+  .surface::before, .surface::after {
+    display: none !important;
+  }
+  .surface, .surface-interactive { backdrop-filter: none !important; }
+
   @page { margin: 12mm; size: A4; }
 }

@@ -7,7 +7,7 @@ test("clamp: ค่าที่สั้นกว่าเพดานคืน�
 });
 
 test("clamp: ตัดค่าที่ยาวเกินให้พอดีเพดาน", () => {
-  assert.equal(clamp("x".repeat(300), 255).length, 255);
+  assert.equal(clamp("x".repeat(300), 255)?.length, 255);
 });
 
 test("clamp: null/undefined/ค่าว่าง/ช่องว่างล้วน คืน null", () => {
