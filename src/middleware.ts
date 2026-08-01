@@ -43,8 +43,15 @@ export async function middleware(request: NextRequest) {
   // Public routes — no login required (landing portal + public repair-request intake form + tracking + health check + Vercel Cron)
   const isPublicRoute =
     request.nextUrl.pathname === "/" || // landing portal (เลือกระบบ) — ใช้ === กันไป match ทุก route
+    // พอร์ทัลพนักงาน (QR) — ทางเข้าหลักที่แปะ QR ไว้ ใช้ === เหมือน "/" เพราะไม่มี subroute
+    // ช่องค้นหารหัส (CombinedTrackLookup) เรียก server action ที่ POST กลับมา path เดิม จึงผ่าน gate นี้ด้วยบรรทัดเดียว
+    request.nextUrl.pathname === "/service" ||
     request.nextUrl.pathname.startsWith("/report-issue") ||
     request.nextUrl.pathname.startsWith("/api/report-issue") ||
+    // ฟอร์มขอเบิกสาธารณะ — ห้ามใช้ startsWith("/procurement") เด็ดขาด จะดึงหน้าเจ้าหน้าที่ /procurement/* เป็นสาธารณะไปด้วย
+    // api มีแค่ route เดียว (ไม่มี /upload แบบ report-issue) จึงใช้ === เช่นกัน
+    request.nextUrl.pathname === "/procurement-request" ||
+    request.nextUrl.pathname === "/api/procurement-request" ||
     request.nextUrl.pathname.startsWith("/track") ||
     request.nextUrl.pathname.startsWith("/api/track") ||
     // คลังความรู้ (KEDB) — เข้าถึงผ่าน QR code ไม่ต้องล็อกอิน แต่จำกัดเฉพาะ path สาธารณะจริงๆ เท่านั้น
