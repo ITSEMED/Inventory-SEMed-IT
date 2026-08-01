@@ -33,7 +33,7 @@ const navGroups = [
       { href: "/alerts",    label: "การแจ้งเตือน", icon: BellRing },
       { href: "/health",    label: "สุขภาพข้อมูล", icon: HeartPulse },
       { href: "/performance", label: "IT Performance Board", icon: Radar },
-      { href: "/service",   label: "พอร์ทัลพนักงาน (QR)", icon: QrCode },
+      { href: "/service",   label: "SEMed IT Services (QR)", icon: QrCode },
     ],
   },
   {

@@ -4,7 +4,7 @@ import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 import { CombinedTrackLookup } from "./combined-track-lookup";
 
 export const metadata = {
-  title: "บริการพนักงาน — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "SEMed IT Services — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
   description: "แจ้งปัญหา ขอเบิกอุปกรณ์ ขอยืมอุปกรณ์ หรือติดตามสถานะเรื่องที่แจ้งไว้ — ไม่ต้องเข้าสู่ระบบ",
 };
 
@@ -41,7 +41,7 @@ export default function ServicePortalPage() {
             <ShieldCheck className="relative z-10 h-8 w-8 text-primary" />
           </div>
           <div>
-            <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">บริการพนักงาน IT</h1>
+            <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">SEMed IT Services</h1>
             <p className="mt-1 text-xs tracking-wide text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · วันนี้ต้องการทำอะไร?</p>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { ReportForm } from "./report-form";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
+import { BackLink } from "@/components/ui/back-link";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,11 @@ export default async function ReportIssuePage() {
       <NebulaAmbient />
 
       <div className="relative z-10 w-full max-w-2xl">
+        {/* ทางออกกลับพอร์ทัล — คนที่สแกน QR แล้วกดผิดการ์ดต้องกลับได้โดยไม่ต้องสแกนใหม่ */}
+        <div className="mb-4">
+          <BackLink href="/service" label="กลับหน้าบริการ" />
+        </div>
+
         {/* Logo / header */}
         <div className="mb-8 flex flex-col items-center gap-4">
           <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
@@ -49,9 +55,9 @@ export default async function ReportIssuePage() {
             <p className="mt-1 text-xs tracking-wide text-muted-foreground">{t.form_subtitle}</p>
           </div>
 
-          {/* ทางเข้าเช็คคำร้องเดิม — ให้คนที่ปิดหน้าไปแล้วกลับมาเช็คได้ */}
+          {/* ทางเข้าเช็คคำร้องเดิม — ชี้ /service ที่ค้นหาได้ทั้งซ่อม/เบิก/ยืมในช่องเดียว ผู้แจ้งไม่ต้องรู้ว่าเรื่องตัวเองประเภทไหน */}
           <a
-            href="/track"
+            href="/service"
             className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-2 text-xs font-medium text-primary backdrop-blur-sm transition-all hover:border-primary/50 hover:bg-primary/[0.12] hover:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.6)]"
           >
             <Search className="h-3.5 w-3.5" />
@@ -75,7 +81,7 @@ export default async function ReportIssuePage() {
             โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Department
           </div>
           <p>{t.form_footer}</p>
-          <a href="/track" className="mt-1 text-primary underline-offset-2 hover:underline">ติดตามสถานะด้วยรหัสติดตาม →</a>
+          <a href="/service" className="mt-1 text-primary underline-offset-2 hover:underline">ติดตามสถานะด้วยรหัสติดตาม →</a>
         </div>
       </div>
     </div>
