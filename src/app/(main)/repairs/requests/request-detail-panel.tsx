@@ -22,14 +22,16 @@ import {
 import { searchAssetsAny } from "@/lib/actions/lookups";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
 import { RepairPartsCard, type PendingPart } from "@/components/repairs/repair-parts-card";
-import { Settings2, Trash2, Wrench, Search, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer } from "lucide-react";
+import { Settings2, Trash2, Wrench, Search, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, UserRound } from "lucide-react";
 import type { RequestPriority } from "@prisma/client";
-import { PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, type Row, type Staff } from "../shared";
-import { useTicketLabels } from "../ticket-labels";
+import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, WORKFLOW_STEPS, columnOf, fmtDue, stepIndexOf, type Row, type Staff } from "./shared";
+import { useTicketLabels } from "./ticket-labels";
 import { formatTrackToken } from "@/lib/track-token";
 
-export function RequestDetailView({ request, staff, vendorNames, comments, currentEmail }: {
+export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, variant }: {
   request: Row; staff: Staff[]; vendorNames: string[]; comments: RepairCommentItem[]; currentEmail: string | null;
+  /** "panel" = ใช้ในมุมมอง "รายการ" (มีปุ่ม "ดูรายละเอียดเต็ม", ไม่มี BackLink) — "full" = หน้าเต็ม /repairs/requests/[id] */
+  variant: "panel" | "full";
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -66,6 +68,7 @@ export function RequestDetailView({ request, staff, vendorNames, comments, curre
   const prioLabel = (k: string) => prioLabels[k] ?? PRIORITY_META[k]?.short ?? k;
   const attachments = request.attachments.filter(Boolean) as string[];
   const extras = request.extraData ? Object.entries(request.extraData) : [];
+  const nameOf = (email: string | null) => (email ? staff.find((s) => s.email === email)?.fullName ?? email : null);
 
   function apply(fn: () => Promise<{ success: boolean; error?: string }>, ok?: string) {
     start(async () => { const r = await fn(); if (r.success) { if (ok) toast.success(ok); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); });
@@ -111,7 +114,7 @@ export function RequestDetailView({ request, staff, vendorNames, comments, curre
 
   return (
     <div className="space-y-4">
-      <BackLink href="/repairs/requests" label="กลับ" className="w-fit" />
+      {variant === "full" && <BackLink href="/repairs/requests" label="กลับ" className="w-fit" />}
 
       <div className="flex flex-wrap items-center gap-2">
         <Settings2 className="h-4 w-4 shrink-0 text-primary" />
@@ -120,18 +123,67 @@ export function RequestDetailView({ request, staff, vendorNames, comments, curre
         <Badge className={pm.className}>{prioLabel(request.priority)}</Badge>
         {request.overdue && <Badge className="border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">เกินกำหนดแก้ไข</Badge>}
         {request.responseOverdue && <Badge className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">เกินกำหนดตอบรับ</Badge>}
-        <span className="text-xs text-muted-foreground">{request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}</span>
+        {variant === "panel" && (
+          <Link href={`/repairs/requests/${request.id}`} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground">
+            ดูรายละเอียดเต็ม →
+          </Link>
+        )}
+        <span className="w-full text-xs text-muted-foreground">{request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}</span>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
         {/* ── ซ้าย ── */}
         <div className="space-y-5">
           <Card className="space-y-3 p-5">
+            <CardTitle className="text-sm">ขั้นตอนงาน</CardTitle>
+            <div className="space-y-1.5">
+              {WORKFLOW_STEPS.map((step, i) => {
+                const current = stepIndexOf(request.status);
+                const state = i < current ? "done" : i === current ? "current" : "future";
+                const stateLabel = state === "done" ? "เสร็จแล้ว" : state === "current" ? "กำลังดำเนินการ" : "รอถึงคิว";
+                return (
+                  <div key={step.key} className={cn(
+                    "flex items-center gap-2.5 rounded-xl border px-3 py-2",
+                    state === "current" ? "border-primary/40 bg-primary/5" : state === "done" ? "border-emerald-500/30" : "border-border"
+                  )}>
+                    <span className={cn(
+                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 text-2xs font-bold",
+                      state === "done" ? "border-emerald-500 bg-emerald-500 text-white"
+                        : state === "current" ? "border-primary bg-primary/15 text-primary"
+                        : "border-border text-muted-foreground"
+                    )}>
+                      {state === "done" ? "✓" : i + 1}
+                    </span>
+                    <span className={cn("flex-1 text-xs font-medium", state === "future" ? "text-muted-foreground" : "text-foreground")}>{step.label}</span>
+                    <span className={cn(
+                      "rounded-full border px-2 py-0.5 text-2xs font-semibold",
+                      state === "done" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                        : state === "current" ? "border-primary/30 bg-primary/10 text-primary"
+                        : "border-border bg-muted/50 text-muted-foreground"
+                    )}>
+                      {stateLabel}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <CardTitle className="mb-3 text-sm">ข้อมูลงาน</CardTitle>
+            <div className="grid grid-cols-2 gap-2.5">
+              <InfoBox icon={<Building2 className="h-3.5 w-3.5" />} label="แผนก" value={request.departmentName ?? "ไม่ระบุแผนก"} />
+              <InfoBox icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location} />
+              <InfoBox icon={<UserRound className="h-3.5 w-3.5" />} label="ผู้รับผิดชอบงาน" value={nameOf(request.assignedToEmail) ?? "ยังไม่มอบหมาย"} />
+              <InfoBox icon={<Timer className="h-3.5 w-3.5" />} label="ความสำคัญ" value={prioLabel(request.priority)} />
+            </div>
+          </Card>
+
+          <Card className="space-y-3 p-5">
             <CardTitle className="text-sm">ข้อมูลผู้แจ้ง</CardTitle>
             <div className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
-              <Info icon={<Building2 className="h-3.5 w-3.5" />} label="ผู้แจ้ง" value={`${request.reporterName}${request.departmentName ? ` · ${request.departmentName}` : ""}`} />
+              <Info icon={<Building2 className="h-3.5 w-3.5" />} label="ผู้แจ้ง" value={request.reporterName} />
               {request.reporterPhone && <Info icon={<Phone className="h-3.5 w-3.5" />} label="เบอร์ติดต่อ" value={request.reporterPhone} />}
-              <Info icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location} />
               <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="แจ้งเมื่อ" value={formatDate(request.createdAt)} />
               {request.incidentDate && <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="เริ่มมีปัญหา" value={formatDate(request.incidentDate)} />}
             </div>
@@ -145,7 +197,6 @@ export function RequestDetailView({ request, staff, vendorNames, comments, curre
                 </Button>
               </div>
             )}
-            <p className="whitespace-pre-wrap border-t border-border/70 pt-2.5 text-sm text-foreground">{request.description || "—"}</p>
             {extras.length > 0 && (
               <div className="space-y-0.5 border-t border-border/70 pt-2 text-xs">
                 {extras.map(([k, v]) => (
@@ -153,8 +204,17 @@ export function RequestDetailView({ request, staff, vendorNames, comments, curre
                 ))}
               </div>
             )}
-            {attachments.length > 0 && (
-              <div className="flex flex-wrap gap-2 border-t border-border/70 pt-2.5">
+          </Card>
+
+          <Card className="space-y-2.5 p-5">
+            <CardTitle className="text-sm">รายละเอียด / อาการ</CardTitle>
+            <p className="whitespace-pre-wrap text-sm text-foreground">{request.description || "—"}</p>
+          </Card>
+
+          {attachments.length > 0 && (
+            <Card className="space-y-2.5 p-5">
+              <CardTitle className="text-sm">รูปแนบ</CardTitle>
+              <div className="flex flex-wrap gap-2">
                 {attachments.map((url, i) => (
                   <a key={i} href={url} target="_blank" rel="noopener noreferrer" title="เปิดรูปเต็ม"
                     className="block h-20 w-20 overflow-hidden rounded-lg border border-border transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
@@ -163,8 +223,8 @@ export function RequestDetailView({ request, staff, vendorNames, comments, curre
                   </a>
                 ))}
               </div>
-            )}
-          </Card>
+            </Card>
+          )}
 
           <Card className="space-y-3 p-5">
             <CardTitle className="flex items-center gap-1.5 text-sm"><Wrench className="h-3.5 w-3.5 text-primary" /> แปลงเป็นใบซ่อม</CardTitle>
@@ -245,10 +305,11 @@ export function RequestDetailView({ request, staff, vendorNames, comments, curre
             <Field label="สถานะ">
               {request.status === "closed" ? (
                 <Button variant="outline" size="sm" className="w-full" loading={pending} onClick={() => apply(() => reopenRequest(request.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
+              ) : columnOf(request) === "repairing" ? (
+                <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">ส่งซ่อมอยู่ — เปลี่ยนสถานะได้จากหน้าใบซ่อม</p>
               ) : (
                 <Select defaultValue={request.status} disabled={request.status === "converted"} onChange={(e) => apply(() => updateRequestStatus(request.id, e.target.value as "new" | "reviewing" | "on_hold" | "closed"), "อัปเดตสถานะแล้ว")}>
-                  <option value="new">{statusLabel("new")}</option><option value="reviewing">{statusLabel("reviewing")}</option><option value="on_hold">{statusLabel("on_hold")}</option><option value="closed">{statusLabel("closed")}</option>
-                  {request.status === "converted" && <option value="converted">{statusLabel("converted")}</option>}
+                  {EDITABLE_STATUSES.map((k) => <option key={k} value={k}>{statusLabel(k)}</option>)}
                 </Select>
               )}
             </Field>
@@ -303,5 +364,17 @@ function Info({ icon, label, value }: { icon: React.ReactNode; label: string; va
       <span className="text-muted-foreground">{label}:</span>
       <span className="min-w-0 flex-1 text-foreground">{value}</span>
     </p>
+  );
+}
+
+function InfoBox({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <div className="flex items-start gap-2 rounded-xl border border-border bg-foreground/[0.015] px-3 py-2.5">
+      <span className="mt-0.5 shrink-0 text-primary/75">{icon}</span>
+      <div className="min-w-0">
+        <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+        <p className="truncate text-sm font-semibold text-foreground">{value}</p>
+      </div>
+    </div>
   );
 }
