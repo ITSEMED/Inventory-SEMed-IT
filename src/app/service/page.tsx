@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Wrench, ShoppingCart, Laptop, Search, ShieldCheck, ChevronRight, type LucideIcon } from "lucide-react";
+import { Wrench, ShoppingCart, Laptop, ShieldCheck, ChevronRight, Search, type LucideIcon } from "lucide-react";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
+import { CombinedTrackLookup } from "./combined-track-lookup";
 
 export const metadata = {
   title: "บริการพนักงาน — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
@@ -8,17 +9,18 @@ export const metadata = {
 };
 
 /**
- * ทางเข้าเดียวสำหรับพนักงาน — เดิมมี 5 ลิงก์แยกกัน (report-issue / procurement-request / loan-request /
- * track / track-request) ต้องปริ้น QR แยกและอธิบายว่าอันไหนใช้ตอนไหน รวมเป็นหน้าเดียวแปะ QR อันเดียวได้
- * เพิ่มบริการใหม่ทีหลังก็แค่เพิ่มการ์ด ไม่ต้องปริ้น QR ใหม่ — ลิงก์เดิมทั้งหมดยังเข้าตรงได้เหมือนเดิม
+ * ทางเข้าเดียวสำหรับพนักงาน — เดิมมี 6 ลิงก์แยกกัน (report-issue / procurement-request / loan-request /
+ * track / track-request / track-loan) ต้องปริ้น QR แยกและอธิบายว่าอันไหนใช้ตอนไหน รวมเป็นหน้าเดียวแปะ QR
+ * อันเดียวได้ เพิ่มบริการใหม่ทีหลังก็แค่เพิ่มการ์ด ไม่ต้องปริ้น QR ใหม่ — ลิงก์เดิมทั้งหมดยังเข้าตรงได้เหมือนเดิม
+ *
+ * การ์ด "ติดตามสถานะ" เดิมมี 3 อันแยกตามประเภท (ซ่อม/เบิก/ยืม) ผู้แจ้งต้องรู้ก่อนว่าเรื่องของตัวเองเป็น
+ * ประเภทไหนถึงจะกดถูกการ์ด ทั้งที่รหัสหน้าตาเหมือนกันหมด — รวมเป็นช่องค้นหาเดียว (CombinedTrackLookup)
+ * ให้ resolveTrackToken() เดาประเภทให้แทน ดูรายละเอียดที่ src/lib/actions/track-lookup.ts
  */
 const SERVICES: { href: string; icon: LucideIcon; title: string; desc: string; accent: string }[] = [
   { href: "/report-issue", icon: Wrench, title: "แจ้งปัญหา / แจ้งซ่อม", desc: "อุปกรณ์เสีย ใช้งานไม่ได้ หรือต้องการให้ช่าง IT เข้าตรวจ", accent: "amber" },
   { href: "/procurement-request", icon: ShoppingCart, title: "ขอเบิกอุปกรณ์", desc: "ขอเบิกของสิ้นเปลืองหรืออุปกรณ์ IT ใหม่", accent: "violet" },
   { href: "/loan-request", icon: Laptop, title: "ขอยืมอุปกรณ์", desc: "ยืมโน้ตบุ๊ก แท็บเล็ต หรืออุปกรณ์สำรองชั่วคราว", accent: "emerald" },
-  { href: "/track", icon: Search, title: "ติดตามเรื่องแจ้งซ่อม", desc: "ใช้รหัสติดตามที่ได้รับ ดูความคืบหน้าเรื่องที่แจ้งไว้", accent: "primary" },
-  { href: "/track-request", icon: Search, title: "ติดตามคำขอเบิกอุปกรณ์", desc: "ใช้รหัสติดตามที่ได้ตอนขอเบิก ดูว่าจ่ายของหรือยัง", accent: "primary" },
-  { href: "/track-loan", icon: Search, title: "ติดตามการยืมอุปกรณ์", desc: "ใช้รหัสติดตามที่ได้ตอนขอยืม ดูว่าอนุมัติหรือยัง", accent: "primary" },
 ];
 
 const ACCENT: Record<string, string> = {
@@ -65,6 +67,20 @@ export default function ServicePortalPage() {
               </Link>
             );
           })}
+        </div>
+
+        <div className="surface mt-4 animate-in fade-in slide-in-from-bottom-2 rounded-2xl p-5 duration-500"
+          style={{ animationDelay: `${SERVICES.length * 80}ms`, animationFillMode: "both" }}>
+          <div className="mb-3 flex items-center gap-2">
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${ACCENT.primary}`}>
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="font-manrope text-sm font-semibold text-foreground">ติดตามสถานะ</p>
+              <p className="text-xs text-muted-foreground">ใช้รหัสติดตามเดียวกันได้ทั้งเรื่องแจ้งซ่อม / ขอเบิก / ขอยืม</p>
+            </div>
+          </div>
+          <CombinedTrackLookup />
         </div>
 
         <div className="mt-6 flex flex-col items-center gap-1.5 text-center text-xs tracking-tight text-muted-foreground">
