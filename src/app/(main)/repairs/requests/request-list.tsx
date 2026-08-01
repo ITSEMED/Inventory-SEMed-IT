@@ -226,7 +226,9 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
           )}
         </Card>
 
-        <div className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-border bg-card">
+        {/* max-height ใช้สูตรเดียวกับ list ซ้าย (calc(100dvh-22rem)) ให้ขอบล่างของสองฝั่งอยู่แนวใกล้เคียงกัน
+            แทนที่จะเป็นคนละสูตรที่ไม่เกี่ยวกันเลย (เดิม 100dvh-2rem ทำให้ panel ยาวเกินตารางไปมาก) */}
+        <div className="sticky top-4 max-h-[calc(100dvh-22rem)] overflow-y-auto rounded-2xl border border-border bg-card">
           {selectedId == null ? (
             <p className="flex h-40 items-center justify-center p-6 text-center text-sm text-muted-foreground">เลือกคำร้องทางซ้ายเพื่อดูรายละเอียด</p>
           ) : commentsLoading ? (
@@ -243,7 +245,9 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
             (() => {
               const selectedRow = rows.find((r) => r.id === selectedId);
               return selectedRow ? (
-                <div className="p-5">
+                // p-2.5 ไม่ใช่ p-5 — การ์ดข้างในมี p-5 ของตัวเองอยู่แล้ว เดิม wrapper นี้ซ้อน padding อีกชั้น
+                // ทำให้เนื้อหา panel เว้นขอบเยอะกว่าตารางฝั่งซ้ายที่ใช้ px-3 เกือบเท่าตัว
+                <div className="p-2.5">
                   <RequestDetailPanel request={selectedRow} staff={staff} vendorNames={vendorNames} comments={comments} currentEmail={currentEmail} variant="panel"
                     onCommentsChanged={() => refreshComments(selectedRow.id)} />
                 </div>

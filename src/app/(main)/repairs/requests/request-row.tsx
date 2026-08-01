@@ -9,8 +9,14 @@ import { useTicketLabels } from "./ticket-labels";
 import { fmtRelDue } from "./list-logic";
 import { StatusPill, AssigneePill } from "./row-selects";
 
-/** หัวตารางกับแถวต้องใช้ template เดียวกันเสมอ — export ไว้ใช้ร่วม */
-export const ROW_GRID = "grid grid-cols-[34px_2.7fr_0.95fr_1.35fr_1.1fr_1.5fr_1.5fr_1.1fr] items-center gap-3";
+/**
+ * หัวตารางกับแถวต้องใช้ template เดียวกันเสมอ — export ไว้ใช้ร่วม
+ * สัดส่วนเดิม (2.7/0.95/1.35/1.1/1.5/1.5/1.1) ออกแบบไว้ตอนตารางกว้างเต็มหน้า พอย้ายมาอยู่ในมุมมอง
+ * master-detail เหลือแค่ ~1.15fr ของพื้นที่ (request-list.tsx) คอลัมน์ "สถานะ"/"ผู้รับผิดชอบ" ที่เป็นปุ่ม
+ * dropdown (มีชื่อ+ไอคอน) เสี่ยงตัดคำ — ลดคอลัมน์ข้อความล้วนที่ตัดคำได้เนียนอยู่แล้ว (ประเภท/สถานที่/กำหนด)
+ * ให้พื้นที่คอลัมน์ปุ่มสองอันนั้นแทน
+ */
+export const ROW_GRID = "grid grid-cols-[34px_2.4fr_0.7fr_1.2fr_0.9fr_1.6fr_1.7fr_1.0fr] items-center gap-3";
 
 /** แถบความเร่งด่วนซ้ายมือ — สีชุดเดียวกับการ์ดบนบอร์ด (text-* ทำให้ currentColor เรืองแสงตรงสี) */
 const PRIO_BAR: Record<string, string> = {

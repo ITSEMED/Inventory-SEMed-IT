@@ -133,7 +133,10 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
         <span className="w-full text-xs text-muted-foreground">{request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}</span>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
+      {/* variant="panel" อยู่ในคอลัมน์แคบ (~0.9fr ของ request-list.tsx) ไม่มีวันกว้างถึง lg (1024px)
+          จริงๆ — เปิด 2 คอลัมน์เฉพาะ variant="full" ที่ได้ความกว้างเต็มหน้าเท่านั้น กัน layout คำนวณ
+          breakpoint ผิดจนยุบเป็นคอลัมน์เดียวเงียบๆ (ดูเหมือนตั้งใจ 2 คอลัมน์แต่ไม่เคยเห็นจริง) */}
+      <div className={cn("grid grid-cols-1 gap-5", variant === "full" && "lg:grid-cols-[1.4fr_1fr]")}>
         {/* ── ซ้าย ── */}
         <div className="space-y-5">
           <Card className="space-y-3 p-5">
