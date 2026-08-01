@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap } from "./_session";
+import { requireCap, requireAuth } from "./_session";
 import { logAudit } from "./audit";
+import type { RepairCommentItem } from "@/components/repairs/repair-comments";
 import { openRepair, deleteRepairTicket } from "./repairs";
 import { issueStock } from "./stock";
 import { pickBulkTargets } from "./repair-requests.pure";
@@ -30,6 +31,24 @@ const PRIORITY_TH: Record<string, string> = { low: "ต่ำ", medium: "ปา�
 async function auditRequest(id: number, action: "update" | "delete", summary: string, byEmail?: string | null) {
   const req = await prisma.repairRequest.findUnique({ where: { id }, select: { requestNo: true } });
   await logAudit({ entity: "repair_request", entityId: id, entityRef: req?.requestNo ?? null, action, summary, byEmail });
+}
+
+/** ดึงความคิดเห็นของคำร้องหนึ่งใบ — ใช้โหลด panel รายละเอียดแบบ lazy ตอนคลิกเลือกแถวในมุมมอง "รายการ" */
+export async function getRequestDetail(id: number): Promise<{ success: true; comments: RepairCommentItem[] } | { success: false; error: string }> {
+  try {
+    await requireAuth();
+    const request = await prisma.repairRequest.findUnique({
+      where: { id },
+      select: { comments: { orderBy: { createdAt: "asc" } } },
+    });
+    if (!request) return { success: false, error: "ไม่พบคำร้อง" };
+    const comments = request.comments.map((c) => ({
+      id: c.id, body: c.body, authorEmail: c.authorEmail, createdAt: c.createdAt.toISOString(), internal: c.internal,
+    }));
+    return { success: true, comments };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
 }
 
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
