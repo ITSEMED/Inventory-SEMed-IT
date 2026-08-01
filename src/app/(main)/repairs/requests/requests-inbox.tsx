@@ -19,7 +19,9 @@ const TICK_MS = 60_000;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
-export function RequestsInbox({ requests, staff, serverNow, labels }: { requests: Row[]; staff: Staff[]; serverNow: number; labels: TicketLabels }) {
+export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames, currentEmail }: {
+  requests: Row[]; staff: Staff[]; serverNow: number; labels: TicketLabels; vendorNames: string[]; currentEmail: string | null;
+}) {
   const router = useRouter();
   const [, startRow] = useTransition();
   // ค้างเฉพาะการ์ดที่กำลังอัปเดต — ไม่ freeze ทั้งกระดาน
@@ -221,7 +223,8 @@ export function RequestsInbox({ requests, staff, serverNow, labels }: { requests
       ) : (
         <RequestList rows={baseSearched} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
           onOpen={openDetail} onStatus={onStatus} onAssign={onAssign}
-          onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign} />
+          onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign}
+          vendorNames={vendorNames} currentEmail={currentEmail} />
       )}
     </div>
     </TicketLabelsProvider>
