@@ -31,7 +31,8 @@ const fmtDate = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");
 
 /**
  * เนื้อหาใบคำขอเบิก — ใช้ร่วมกันทั้งใน dialog (ProcurementInbox ส่ง onClose เพื่อปิด dialog เมื่อสำเร็จ)
- * และหน้าเต็ม /procurement/[requestNo] (ไม่ส่ง onClose — ไม่มี dialog ให้ปิด, แค่ router.refresh())
+ * และหน้าเต็ม /procurement/[requestNo] (ไม่ส่ง onClose — ไม่มี dialog ให้ปิด, router.refresh() ตามปกติ
+ * ยกเว้นตอนลบซึ่งจะ router.push("/procurement") แทนเพราะ URL ปัจจุบันจะ 404 หลังลบสำเร็จ)
  * หัวข้อ/badge สถานะ-ความเร่งด่วนไม่ได้อยู่ในนี้ — แต่ละที่ที่เรียกใช้ render header ของตัวเอง
  * (dialog ใช้ DialogTitle, หน้าเต็มใช้ header band) เพราะหน้าตาต่างกัน
  */
