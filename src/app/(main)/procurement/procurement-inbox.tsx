@@ -2,12 +2,12 @@
 
 import { useState, useEffect, useMemo, useTransition, useOptimistic } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Plus, ThumbsDown, Trash2, Ban, ExternalLink, LayoutGrid, List, Link2, Check, RotateCcw } from "lucide-react";
+import { Plus, ExternalLink, LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,18 +15,15 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
-import { PROC_STATUS_TH, PROC_CLOSED, PROC_INTERIM, procColumnOf, validateItems, type ProcColumnKey, type ItemStatus } from "@/lib/procurement";
+import { PROC_STATUS_TH, PROC_CLOSED, procColumnOf, validateItems, type ProcColumnKey } from "@/lib/procurement";
 import { sessionErrorToast } from "@/lib/session-error";
-import { formatTrackToken } from "@/lib/track-token";
 import { ProcurementBoard } from "./procurement-board";
 import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "./item-rows-editor";
-import { RequestItemsPanel, type PanelItem } from "./request-items-panel";
-import { IssueItemDialog, type IssueItem } from "./issue-item-dialog";
 import { RequisitionList } from "./requisition-list";
-import {
-  createProcurementRequest, rejectRequest, setProcStatus, cancelRequest, deleteRequest,
-  cancelRequestItem, markItemAwaitingStock, reopenProcRequest,
-} from "@/lib/actions/procurement-requests";
+import { ProcurementTicketBody } from "@/components/procurement/procurement-ticket-body";
+import { createProcurementRequest, setProcStatus } from "@/lib/actions/procurement-requests";
+import type { ProcRow } from "@/lib/queries/procurement-request-row";
+export type { ProcItemRow, ProcRow } from "@/lib/queries/procurement-request-row";
 
 const VIEW_KEY = "procurement:view";
 
@@ -35,11 +32,7 @@ type SiteOpt = { id: number; code: string; name: string };
 type Cat = { id: number; code: string; nameTh: string };
 type StockPick = PickItem & { canConvertToAsset: boolean };
 
-import type { ProcRow } from "@/lib/queries/procurement-request-row";
-export type { ProcItemRow, ProcRow } from "@/lib/queries/procurement-request-row";
-
 const PRIORITY_TH: Record<RequestPriority, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
-const fmtDate = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");
 const PRIORITY_CLASS: Record<RequestPriority, string> = {
   low: "bg-muted text-muted-foreground",
   medium: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
@@ -89,11 +82,9 @@ export function ProcurementInbox({
     return m;
   }, [optimisticRows]);
   const q = search.toLowerCase().trim();
-  // ผ่านช่องค้นหาอย่างเดียว — โหมดรายการใช้ชุดนี้ (มี tab กรองของตัวเอง)
   const searchedRows = useMemo(() => optimisticRows.filter((r) =>
     !q || [r.requestNo, r.reporterName, r.departmentName, ...r.items.map((i) => i.itemDescription)].some((s) => (s ?? "").toLowerCase().includes(q))
   ), [optimisticRows, q]);
-  // + กรองสถานะ (เฉพาะโหมดบอร์ด — ใช้ชิปสถานะร่วม)
   const rows = useMemo(() => (statusFilter === "all" ? searchedRows : searchedRows.filter((r) => r.status === statusFilter)), [searchedRows, statusFilter]);
 
   useEffect(() => {
@@ -102,11 +93,6 @@ export function ProcurementInbox({
   }, []);
   const switchView = (v: "board" | "list") => { setView(v); localStorage.setItem(VIEW_KEY, v); };
 
-  const [rejectReason, setRejectReason] = useState("");
-  const [rejecting, setRejecting] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
-  // จ่ายรายการ (dialog ซ้อน)
-  const [issuing, setIssuing] = useState<IssueItem | null>(null);
   // create form — หลายรายการ
   const [cEmp, setCEmp] = useState<Emp | null>(null);
   const [cDept, setCDept] = useState("");
@@ -117,7 +103,6 @@ export function ProcurementInbox({
   const [cErr, setCErr] = useState<{ dept?: string; items?: string }>({});
 
   function reset() {
-    setRejectReason(""); setRejecting(false);
     setCEmp(null); setCDept(""); setCNeededBy(""); setCReason(""); setCPriority("medium"); setCItems([blankItemRow()]); setCErr({});
   }
 
@@ -151,14 +136,6 @@ export function ProcurementInbox({
     setDialog(state);
   }
 
-  async function copyProcTrackLink(token: string) {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}/track-request/${token}`);
-      setLinkCopied(true);
-      setTimeout(() => setLinkCopied(false), 1500);
-    } catch { /* ignore */ }
-  }
-
   // NB: ต้อง try/catch — ถ้า server action reject (เช่น action-id ไม่ตรงหลัง deploy/รีสตาร์ท,
   // เน็ตหลุด) จะเด้ง error boundary โชว์ "ref: <digest>" แทน toast ที่อ่านรู้เรื่อง
   function run(fn: () => Promise<{ success: boolean; error?: string }>, msg: string) {
@@ -173,27 +150,7 @@ export function ProcurementInbox({
     });
   }
 
-  // ยืนยันก่อนทำงานที่ย้อนกลับยาก (กันกดพลาด) — ใช้แพทเทิร์นเดียวกับที่อื่นในระบบ
-  function confirmRun(message: string, fn: () => Promise<{ success: boolean; error?: string }>, msg: string, refreshOnly = false) {
-    if (typeof window !== "undefined" && !window.confirm(message)) return;
-    (refreshOnly ? runItem : run)(fn, msg);
-  }
-
-  // สั่งงานระดับรายการ (ตัดออก / รอของเข้า) — refresh แล้วอัปเดตใบในมือ
-  function runItem(fn: () => Promise<{ success: boolean; error?: string }>, msg: string) {
-    startTransition(async () => {
-      try {
-        const res = await fn();
-        if (res.success) { toast.success(msg); router.refresh(); }
-        else toast.error(res.error ?? "เกิดข้อผิดพลาด");
-      } catch {
-        sessionErrorToast();
-      }
-    });
-  }
-
   const trow = dialog?.type === "ticket" ? dialog.row : null;
-  const trowClosed = trow ? PROC_CLOSED.includes(trow.status) : false;
 
   const onDropCard = (id: number, col: ProcColumnKey) => {
     const row = rows.find((r) => r.id === id);
@@ -224,9 +181,6 @@ export function ProcurementInbox({
     });
   };
 
-  const stockById = useMemo(() => new Map(stockPick.map((s) => [s.id, s])), [stockPick]);
-  const panelItems: PanelItem[] = trow ? trow.items.map((i) => ({ id: i.id, lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity, status: i.status, createdAssetLabel: i.createdAssetLabel })) : [];
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -256,7 +210,6 @@ export function ProcurementInbox({
       <div className="flex flex-wrap items-center gap-2">
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่/ผู้ขอ/แผนก/อุปกรณ์…"
           className="h-8 w-56 rounded-lg border border-border bg-card/60 px-2.5 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" />
-        {/* ชิปกรองสถานะ — เฉพาะโหมดบอร์ด (โหมดรายการมี tab ของตัวเอง) */}
         {view === "board" && (<>
           <button onClick={() => setStatusFilter("all")} className={cn("rounded-full px-2.5 py-1 text-xs", statusFilter === "all" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>ทั้งหมด ({optimisticRows.length})</button>
           {(Object.keys(statusCounts) as ProcurementStatus[]).map((s) => (
@@ -312,7 +265,6 @@ export function ProcurementInbox({
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDialog(null)} disabled={pending}>ยกเลิก</Button>
-            {/* คงปุ่มไว้เสมอ (disable แค่ตอนไม่มีชื่อผู้ขอ) — ให้กดแล้วเห็น error inline ของ แผนก/รายการ */}
             <Button variant="primary" loading={pending} disabled={!cEmp?.fullName?.trim()} onClick={submitCreate}>
               บันทึกคำขอ
             </Button>
@@ -330,103 +282,21 @@ export function ProcurementInbox({
                   <span className="font-mono text-base">{trow.requestNo}</span>
                   <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", STATUS_CLASS[trow.status])}>{PROC_STATUS_TH[trow.status]}</span>
                   <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[trow.priority])}>{PRIORITY_TH[trow.priority]}</span>
+                  <Link href={`/procurement/${trow.requestNo}`} className="ml-auto inline-flex items-center gap-1 text-2xs font-normal text-muted-foreground hover:text-primary">
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" /> เปิดเต็มหน้า
+                  </Link>
                 </DialogTitle>
                 <DialogDescription>ผู้ขอ: {trow.reporterName} · {trow.items.length} รายการ</DialogDescription>
               </DialogHeader>
 
-              <div className="grid max-h-[68vh] gap-4 overflow-y-auto pr-1">
-                <div>
-                  <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">ข้อมูลคำขอ</p>
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border bg-muted/20 p-3 text-xs md:grid-cols-3">
-                    <Detail label="ผู้ขอ / แผนก" value={`${trow.reporterName}${trow.departmentName ? ` · ${trow.departmentName}` : ""}`} />
-                    <Detail label="ต้องการภายใน" value={fmtDate(trow.neededByDate)} />
-                    <Detail label="ยื่นเมื่อ" value={fmtDate(trow.createdAt)} />
-                    <Detail label="ที่มา" value={trow.source === "public" ? "ฟอร์มออนไลน์ (พนักงาน)" : "IT คีย์เอง"} />
-                    {trow.trackToken ? (
-                      <div className="space-y-0.5">
-                        <span className="block text-2xs text-muted-foreground">รหัสติดตาม</span>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs text-foreground">{formatTrackToken(trow.trackToken)}</span>
-                          <Button variant="outline" size="sm" className="h-7 gap-1" onClick={() => copyProcTrackLink(trow.trackToken!)}>
-                            {linkCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
-                            {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <Detail label="รหัสติดตาม" value="—" mono />
-                    )}
-                    {trow.reason && <Detail label="เหตุผล/รายละเอียด" value={trow.reason} span />}
-                  </div>
-                </div>
-
-                {!trowClosed && (
-                  <Field label="อัปเดตสถานะ (ระหว่างดำเนินการ)">
-                    <Select value={["requested", "verified", "ordered"].includes(trow.status) ? trow.status : "requested"}
-                      onChange={(e) => run(() => setProcStatus(trow.id, e.target.value as "requested" | "verified" | "ordered"), "อัปเดตสถานะแล้ว")}>
-                      {PROC_INTERIM.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-                    </Select>
-                  </Field>
-                )}
-
-                {/* รายการในใบ + จ่าย/รอ/ตัดรายชิ้น */}
-                <div>
-                  <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">รายการ ({trow.items.length})</p>
-                  <RequestItemsPanel items={panelItems} requestClosed={trowClosed}
-                    onIssue={(it) => {
-                      const full = trow.items.find((x) => x.id === it.id);
-                      if (full) setIssuing({ id: full.id, lineNo: full.lineNo, itemDescription: full.itemDescription, quantity: full.quantity, stockItemId: full.stockItemId, categoryId: full.categoryId, categoryCode: full.categoryCode });
-                    }}
-                    onAwaitStock={(it) => runItem(() => markItemAwaitingStock(it.id), "ตั้งเป็นรอของเข้าแล้ว")}
-                    onCancelItem={(it) => confirmRun(`ตัดรายการ #${it.lineNo} (${it.itemDescription}) ออกจากคำขอ?`, () => cancelRequestItem(it.id), "ตัดรายการออกแล้ว", true)} />
-                </div>
-              </div>
-
-              <DialogFooter className="flex-wrap gap-2">
-                {!trowClosed && !rejecting && (
-                  <Button variant="outline" size="sm" className="gap-1 border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => setRejecting(true)}><ThumbsDown className="h-3.5 w-3.5" /> ตีกลับ</Button>
-                )}
-                {!trowClosed && rejecting && (
-                  <div className="flex flex-1 items-center gap-2">
-                    <Input value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder="เหตุผลที่ตีกลับ" className="flex-1" />
-                    <Button variant="primary" size="sm" loading={pending} disabled={!rejectReason.trim()}
-                      onClick={() => run(() => rejectRequest(trow.id, rejectReason), "ตีกลับคำขอแล้ว")}>ยืนยันตีกลับ</Button>
-                    <Button variant="ghost" size="sm" onClick={() => { setRejecting(false); setRejectReason(""); }}>ยกเลิก</Button>
-                  </div>
-                )}
-                {!trowClosed && !rejecting && (
-                  <Button variant="ghost" size="sm" className="gap-1" onClick={() => confirmRun(`ยกเลิกคำขอ ${trow.requestNo}? รายการที่ยังไม่จ่ายจะถูกปิดทั้งหมด`, () => cancelRequest(trow.id), "ยกเลิกคำขอแล้ว")}><Ban className="h-3.5 w-3.5" /> ยกเลิกคำขอ</Button>
-                )}
-                {trowClosed && (trow.status === "rejected" || trow.status === "cancelled") && (
-                  <Button variant="outline" size="sm" className="gap-1" onClick={() => confirmRun(`เปิดเคส ${trow.requestNo} ใหม่? สถานะจะกลับไป "รอดำเนินการ"`, () => reopenProcRequest(trow.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
-                )}
-                {trowClosed && (
-                  <Button variant="ghost" size="sm" className="gap-1 text-destructive" onClick={() => confirmRun(`ลบคำขอ ${trow.requestNo}? (ย้ายไปถังขยะ กู้คืนได้)`, () => deleteRequest(trow.id), "ลบคำขอแล้ว")}><Trash2 className="h-3.5 w-3.5" /> ลบ</Button>
-                )}
-                {!rejecting && <Button variant="ghost" size="sm" onClick={() => setDialog(null)}>ปิด</Button>}
-              </DialogFooter>
+              <ProcurementTicketBody
+                row={trow} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendorNames}
+                onClose={() => setDialog(null)}
+              />
             </>
           )}
         </DialogContent>
       </Dialog>
-
-      {/* ── จ่ายรายการ (dialog ซ้อน) ── */}
-      {issuing && (
-        <IssueItemDialog item={issuing}
-          stock={issuing.stockItemId != null ? (() => { const s = stockById.get(issuing.stockItemId!); return s ? { canConvertToAsset: s.canConvertToAsset, onHand: s.onHand ?? 0 } : null; })() : null}
-          departments={departments} sites={sites} categories={categories.map((c) => ({ code: c.code, nameTh: c.nameTh }))} vendorNames={vendorNames}
-          onClose={() => setIssuing(null)}
-          onDone={() => { setIssuing(null); router.refresh(); }} />
-      )}
-    </div>
-  );
-}
-
-function Detail({ label, value, mono, amber, span }: { label: string; value: string; mono?: boolean; amber?: boolean; span?: boolean }) {
-  return (
-    <div className={cn("space-y-0.5", span && "col-span-2 md:col-span-3")}>
-      <span className="block text-2xs text-muted-foreground">{label}</span>
-      <span className={cn("block break-words text-sm text-foreground", mono && "font-mono text-xs", amber && "text-amber-600 dark:text-amber-400")}>{value}</span>
     </div>
   );
 }
