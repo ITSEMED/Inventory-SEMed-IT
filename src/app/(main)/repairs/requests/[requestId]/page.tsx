@@ -5,7 +5,7 @@ import { getSignedUrls } from "@/lib/media";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { getOperator } from "@/lib/actions/_session";
 import { toRow } from "../row-mapper";
-import { RequestDetailView } from "./request-detail-view";
+import { RequestDetailPanel } from "../request-detail-panel";
 import { STATUS_META, PRIORITY_META } from "../shared";
 
 export const dynamic = "force-dynamic";
@@ -48,12 +48,13 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         subtitle={`${cfg.statusLabels[row.status as keyof typeof cfg.statusLabels] ?? sm.label} · ${cfg.priorityLabels[row.priority as keyof typeof cfg.priorityLabels] ?? pm.short}`}
       />
       <div className="flex-1 p-6">
-        <RequestDetailView
+        <RequestDetailPanel
           request={row}
           staff={staff}
           vendorNames={vendors.map((v) => v.name)}
           comments={comments}
           currentEmail={operator.email}
+          variant="full"
         />
       </div>
     </div>
