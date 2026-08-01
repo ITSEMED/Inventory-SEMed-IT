@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/actions/_session";
 import { TopBar } from "@/components/layout/topbar";
-import { BackLink } from "@/components/ui/back-link";
+import { BackButton } from "@/components/assets/back-button";
 import { getSignedUrls } from "@/lib/media";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
@@ -60,7 +60,7 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
     <div className="flex flex-col">
       <TopBar title={`ใบงานเข้าหน้างาน ${visit.visitNo}`} subtitle={full.assetLabel} />
       <div className="flex-1 space-y-4 p-6">
-        <BackLink href="/maintenance" label="กลับรายการช่างเข้าหน้างาน" />
+        <BackButton fallback="/maintenance" label="กลับรายการช่างเข้าหน้างาน" />
         <div className="surface overflow-hidden rounded-2xl p-0">
           <VisitDetailHeader visit={full} />
           <div className="p-6 pt-4">

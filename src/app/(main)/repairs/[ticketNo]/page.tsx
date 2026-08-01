@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Store, Receipt, ShieldCheck, Stethoscope, Wrench, User2, Hash, UserRound, Network, ScrollText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
-import { BackLink } from "@/components/ui/back-link";
+import { BackButton } from "@/components/assets/back-button";
 import { getSignedUrls } from "@/lib/media";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
@@ -91,7 +91,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
     <div className="flex flex-col">
       <TopBar title={`ใบซ่อม ${ticket.ticketNo}`} subtitle={full.assetName} />
       <div className="flex-1 space-y-4 p-6">
-        <BackLink href="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
+        <BackButton fallback="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
 
         {/* Header band */}
         <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5">
