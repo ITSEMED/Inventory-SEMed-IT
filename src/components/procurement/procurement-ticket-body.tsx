@@ -102,9 +102,29 @@ export function ProcurementTicketBody({
     (itemLevel ? runItem : run)(fn, msg);
   }
 
+  // ลบคำขอต่างจากปุ่มอื่น — หลังลบสำเร็จ URL หน้าเต็ม /procurement/[requestNo] จะ 404 (soft delete)
+  // ในโหมด dialog (มี onClose) รีเฟรช + ปิด dialog ได้ตามปกติ, ในโหมดหน้าเต็ม (ไม่มี onClose)
+  // ต้อง push ออกจากหน้าไปที่ /procurement แทนการ refresh ในหน้าเดิม
+  function runDelete() {
+    const message = `ลบคำขอ ${row.requestNo}? (ย้ายไปถังขยะ กู้คืนได้)`;
+    if (typeof window !== "undefined" && !window.confirm(message)) return;
+    startTransition(async () => {
+      try {
+        const res = await deleteRequest(row.id);
+        if (res.success) {
+          toast.success("ลบคำขอแล้ว");
+          if (onClose) { router.refresh(); onClose(); }
+          else router.push("/procurement");
+        } else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+      } catch {
+        sessionErrorToast();
+      }
+    });
+  }
+
   return (
     <>
-      <div className="grid max-h-[68vh] gap-4 overflow-y-auto pr-1">
+      <div className={cn("grid gap-4", onClose && "max-h-[68vh] overflow-y-auto pr-1")}>
         <div>
           <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">ข้อมูลคำขอ</p>
           <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border bg-muted/20 p-3 text-xs md:grid-cols-3">
@@ -170,7 +190,7 @@ export function ProcurementTicketBody({
           <Button variant="outline" size="sm" className="gap-1" onClick={() => confirmRun(`เปิดเคส ${row.requestNo} ใหม่? สถานะจะกลับไป "รอดำเนินการ"`, () => reopenProcRequest(row.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
         )}
         {closed && (
-          <Button variant="ghost" size="sm" className="gap-1 text-destructive" onClick={() => confirmRun(`ลบคำขอ ${row.requestNo}? (ย้ายไปถังขยะ กู้คืนได้)`, () => deleteRequest(row.id), "ลบคำขอแล้ว")}><Trash2 className="h-3.5 w-3.5" /> ลบ</Button>
+          <Button variant="ghost" size="sm" className="gap-1 text-destructive" onClick={runDelete}><Trash2 className="h-3.5 w-3.5" /> ลบ</Button>
         )}
         {onClose && !rejecting && <Button variant="ghost" size="sm" onClick={onClose}>ปิด</Button>}
       </DialogFooter>
