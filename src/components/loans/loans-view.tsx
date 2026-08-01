@@ -33,7 +33,7 @@ export type LoanRow = {
   attachments: { id: number; phase: "handover" | "returned"; fileName: string | null; contentType: string | null; url: string | null }[];
 };
 
-const STATUS_META: Record<LoanStatus, { label: string; cls: string }> = {
+export const STATUS_META: Record<LoanStatus, { label: string; cls: string }> = {
   requested: { label: "รอตรวจ", cls: "border-sky-500/30 bg-sky-500/10 text-sky-500" },
   approved: { label: "อนุมัติแล้ว รอรับเครื่อง", cls: "border-primary/30 bg-primary/10 text-primary" },
   picked_up: { label: "กำลังยืม", cls: "border-amber-500/30 bg-amber-500/10 text-amber-500" },

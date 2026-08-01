@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Store, User2, Building2, CalendarClock, PackageCheck, Undo2, Copy } from "lucide-react";
+import { Store, User2, Building2, CalendarClock, PackageCheck, Undo2, Copy, Hash, Tag } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { BackButton } from "@/components/assets/back-button";
 import { Card } from "@/components/ui/card";
 import { getSignedUrls } from "@/lib/media";
 import { getOperator } from "@/lib/actions/_session";
-import { formatDate, formatDateTime } from "@/lib/utils";
+import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { Fact, FactGrid, LongTextCard, MetaFooter } from "@/components/repairs/repair-timeline";
 import { LoanTimeline } from "@/components/loans/loan-timeline";
 import { LoanCustodyDialog, type LoanCustodyDialogData } from "@/components/loans/loan-custody-dialog";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
+import { STATUS_META } from "@/components/loans/loans-view";
 import type { LoanConditionGrade } from "@/lib/actions/loans";
 
 export const dynamic = "force-dynamic";
@@ -20,18 +21,28 @@ const CONDITION_LABEL: Record<LoanConditionGrade, string> = {
   good: "สมบูรณ์", minor_flaw: "มีตำหนิเล็กน้อย", damaged: "ชำรุด",
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  requested: "รอตรวจ", approved: "อนุมัติแล้ว รอรับเครื่อง", picked_up: "กำลังยืม", returned: "คืนแล้ว", cancelled: "ยกเลิก",
-};
+type AccessoryEntry = { name: string; included?: boolean; reason?: string };
 
 function AccessoryList({ items }: { items: unknown }) {
-  const names = Array.isArray(items) ? (items as { name: string }[]).map((a) => a.name) : [];
-  if (names.length === 0) return <span className="text-xs text-muted-foreground">ไม่มีรายการ</span>;
+  const list = Array.isArray(items) ? (items as AccessoryEntry[]) : [];
+  if (list.length === 0) return <span className="text-xs text-muted-foreground">ไม่มีรายการ</span>;
   return (
     <div className="flex flex-wrap gap-1.5">
-      {names.map((n, i) => (
-        <span key={`${n}-${i}`} className="rounded-lg border border-border bg-foreground/[0.03] px-2 py-1 text-xs text-foreground">{n}</span>
-      ))}
+      {list.map((a, i) => {
+        const missing = a.included === false;
+        return (
+          <span
+            key={`${a.name}-${i}`}
+            title={missing && a.reason ? a.reason : undefined}
+            className={cn(
+              "rounded-lg border px-2 py-1 text-xs",
+              missing ? "border-amber-500/30 bg-amber-500/10 text-amber-600 line-through dark:text-amber-400" : "border-border bg-foreground/[0.03] text-foreground"
+            )}
+          >
+            {a.name}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -49,10 +60,18 @@ function CustodyBlock({ title, Icon, at, byName, toName, condition, note, access
       </Card>
     );
   }
+  const missingCount = Array.isArray(accessories) ? (accessories as AccessoryEntry[]).filter((a) => a.included === false).length : 0;
   return (
     <Card className="space-y-3 p-4">
       <div className="flex items-center justify-between">
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Icon className="h-4 w-4 text-primary" aria-hidden="true" /> {title}</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+          <Icon className="h-4 w-4 text-primary" aria-hidden="true" /> {title}
+          {missingCount > 0 && (
+            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-2xs font-semibold text-amber-600 dark:text-amber-400">
+              ของไม่ครบ {missingCount} รายการ
+            </span>
+          )}
+        </h3>
         <span className="text-xs tabular-nums text-muted-foreground">{formatDate(at)}</span>
       </div>
       <FactGrid>
@@ -91,7 +110,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
   const loan = await prisma.assetLoan.findUnique({
     where: { loanNo },
     include: {
-      asset: { select: { assetId: true, deviceName: true, brand: true, loanAccessories: true } },
+      asset: { select: { assetId: true, deviceName: true, brand: true, loanAccessories: true, serialNo: true, category: { select: { nameTh: true } } } },
       department: { select: { name: true } },
       attachments: { orderBy: { createdAt: "desc" } },
     },
@@ -133,7 +152,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-lg tracking-tight text-primary">{loan.loanNo}</span>
-                <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-2xs font-semibold text-primary">{STATUS_LABEL[loan.status] ?? loan.status}</span>
+                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${STATUS_META[loan.status].cls}`}>{STATUS_META[loan.status].label}</span>
               </div>
               <p className="mt-1.5 text-sm text-foreground">
                 <Link href={`/assets/item/${loan.asset.assetId}`} className="font-mono text-primary/90 hover:underline">{loan.asset.assetId}</Link>
@@ -170,6 +189,8 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
           <Fact Icon={Building2} label="แผนก" value={loan.department?.name} />
           <Fact Icon={CalendarClock} label="ช่วงที่ขอยืม" value={`${formatDate(loan.startDate)} – ${formatDate(loan.endDate)}`} />
           <Fact Icon={Store} label="เบอร์ติดต่อ" value={loan.borrowerPhone} />
+          <Fact Icon={Tag} label="หมวดหมู่" value={loan.asset.category.nameTh} />
+          <Fact Icon={Hash} label="Serial No." value={loan.asset.serialNo} />
         </FactGrid>
 
         <LongTextCard Icon={CalendarClock} title="วัตถุประสงค์การยืม" body={loan.purpose} emptyText="ไม่ได้ระบุ" accent="border-l-primary/60" />
