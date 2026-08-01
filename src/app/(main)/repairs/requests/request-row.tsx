@@ -96,7 +96,9 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
           <span className="text-2xs text-muted-foreground">—</span>
         ) : (
           <span className="inline-flex max-w-full items-center gap-1">
-            <Badge variant="secondary" className="truncate">{types[0]}</Badge>
+            {/* Badge เป็น flex item ของ span ข้างนอก — ไม่มี min-w-0 จะไม่ยอมหดตาม truncate เลย
+                (ค่าเริ่มต้น min-width ของ flex item คือ auto ไม่ใช่ 0) ข้อความเลยโดนตัดดื้อๆ ไม่มี "…" */}
+            <Badge variant="secondary" className="min-w-0 truncate">{types[0]}</Badge>
             {types.length > 1 && <span className="shrink-0 text-2xs text-muted-foreground">+{types.length - 1}</span>}
           </span>
         )}
