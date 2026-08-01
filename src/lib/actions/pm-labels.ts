@@ -65,13 +65,22 @@ export async function getOrCreatePmPublicTokens(assetIds: number[]): Promise<Map
     if (a.pmPublicToken) out.set(a.id, a.pmPublicToken);
     else needsToken.push(a.id);
   }
-  for (const id of needsToken) {
-    try {
-      const token = await mintPmPublicToken(id);
-      if (token) out.set(id, token);
-    } catch {
-      // ข้ามเครื่องนี้ ไม่ทำให้ทั้งชุดพัง
-    }
+  // mint แบบขนานทีละชุด — เดิม await ทีละเครื่องเรียงกัน ตอนพิมพ์ครั้งแรกแบบ "เลือกทั้งหมด" (~370 เครื่อง)
+  // = ยิง DB 370 รอบต่อกันเป็นทอดๆ กินเวลาหลายสิบวินาที เสี่ยงชน timeout ของ serverless ก่อนได้ token ครบ
+  // จำกัด 10 พร้อมกันไม่ให้ connection pool ของ Supabase ตัน — ยังแยก fail รายเครื่องเหมือนเดิม
+  const CONCURRENCY = 10;
+  for (let i = 0; i < needsToken.length; i += CONCURRENCY) {
+    const batch = needsToken.slice(i, i + CONCURRENCY);
+    const minted = await Promise.all(
+      batch.map(async (id) => {
+        try {
+          return [id, await mintPmPublicToken(id)] as const;
+        } catch {
+          return [id, null] as const; // ข้ามเครื่องนี้ ไม่ทำให้ทั้งชุดพัง
+        }
+      })
+    );
+    for (const [id, token] of minted) if (token) out.set(id, token);
   }
   return out;
 }
