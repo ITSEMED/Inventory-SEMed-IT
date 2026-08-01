@@ -65,3 +65,11 @@ export function avatarTone(key: string | null): string {
   for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
   return AVATAR_TONES[h % AVATAR_TONES.length];
 }
+
+/** ตัดหน้า (client-side) — clamp page ให้อยู่ในช่วง [1, totalPages] เสมอ กันหน้าเดิมค้างตอน filter เปลี่ยนแล้วรายการเหลือน้อยลง */
+export function paginate<T>(items: T[], page: number, pageSize: number): { items: T[]; totalPages: number; page: number } {
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const clamped = Math.min(Math.max(1, page), totalPages);
+  const start = (clamped - 1) * pageSize;
+  return { items: items.slice(start, start + pageSize), totalPages, page: clamped };
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LIST_TABS, matchTab, tabCounts, listSort, fmtRelDue, initials, avatarTone } from "./list-logic";
+import { LIST_TABS, matchTab, tabCounts, listSort, fmtRelDue, initials, avatarTone, paginate } from "./list-logic";
 import type { Row } from "./shared";
 
 /** สร้าง Row ปลอมสำหรับเทสต์ — ระบุเฉพาะฟิลด์ที่ตรรกะใช้ ที่เหลือใส่ค่าว่าง */
@@ -127,4 +127,33 @@ test("stepIndexOf: has exactly 4 steps matching EDITABLE_STATUSES order", () => 
     WORKFLOW_STEPS.map((s) => s.key),
     ["new", "reviewing", "on_hold", "closed"]
   );
+});
+
+const paginateItems = Array.from({ length: 25 }, (_, i) => i + 1);
+
+test("paginate: slices the requested page", () => {
+  const p1 = paginate(paginateItems, 1, 12);
+  assert.deepEqual(p1.items, paginateItems.slice(0, 12));
+  assert.equal(p1.totalPages, 3);
+  assert.equal(p1.page, 1);
+
+  const p3 = paginate(paginateItems, 3, 12);
+  assert.deepEqual(p3.items, [25]);
+});
+
+test("paginate: clamps a page number beyond the last page down to the last page", () => {
+  const p = paginate(paginateItems, 99, 12);
+  assert.equal(p.page, 3);
+  assert.deepEqual(p.items, [25]);
+});
+
+test("paginate: clamps page numbers below 1 up to 1", () => {
+  const p = paginate(paginateItems, 0, 12);
+  assert.equal(p.page, 1);
+});
+
+test("paginate: returns totalPages 1 (not 0) for an empty list", () => {
+  const p = paginate([], 1, 12);
+  assert.equal(p.totalPages, 1);
+  assert.deepEqual(p.items, []);
 });
