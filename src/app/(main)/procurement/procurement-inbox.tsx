@@ -35,38 +35,8 @@ type SiteOpt = { id: number; code: string; name: string };
 type Cat = { id: number; code: string; nameTh: string };
 type StockPick = PickItem & { canConvertToAsset: boolean };
 
-export type ProcItemRow = {
-  id: number; lineNo: number; itemDescription: string; quantity: number;
-  stockItemId: number | null; categoryId: number | null; categoryCode: string | null; categoryLabel: string | null;
-  status: ItemStatus; issueMode: string | null;
-  createdAssetLabel: string | null; oldAssetLabel: string | null;
-};
-
-export type ProcRow = {
-  id: number;
-  requestNo: string;
-  trackToken: string | null;
-  source: string;
-  reporterName: string;
-  reporterPhone: string | null;
-  requesterEmployeeId: number | null;
-  departmentId: number | null;
-  departmentName: string | null;
-  neededByDate: string | null;
-  reason: string | null;
-  priority: RequestPriority;
-  status: ProcurementStatus;
-  poNumber: string | null;
-  vendorName: string | null;
-  verifiedByEmail: string | null;
-  verifyNote: string | null;
-  approvedByEmail: string | null;
-  approveNote: string | null;
-  resolutionNote: string | null;
-  createdAt: string;
-  closedAt: string | null;
-  items: ProcItemRow[];
-};
+import type { ProcRow } from "@/lib/queries/procurement-request-row";
+export type { ProcItemRow, ProcRow } from "@/lib/queries/procurement-request-row";
 
 const PRIORITY_TH: Record<RequestPriority, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
 const fmtDate = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");

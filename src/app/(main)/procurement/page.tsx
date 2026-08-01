@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { toProcRow } from "@/lib/queries/procurement-request-row";
 import { TopBar } from "@/components/layout/topbar";
 import { ProcurementInbox } from "./procurement-inbox";
 
@@ -47,40 +48,7 @@ export default async function ProcurementPage() {
     : [];
   const assetById = new Map(assets.map((a) => [a.id, a]));
 
-  const rows = requests.map((r) => ({
-    id: r.id,
-    requestNo: r.requestNo,
-    trackToken: r.trackToken,
-    source: r.source,
-    reporterName: r.reporterName,
-    reporterPhone: r.reporterPhone,
-    requesterEmployeeId: r.requesterEmployeeId,
-    departmentId: r.departmentId,
-    departmentName: r.department?.name ?? null,
-    neededByDate: r.neededByDate ? r.neededByDate.toISOString() : null,
-    reason: r.reason,
-    priority: r.priority,
-    status: r.status,
-    poNumber: r.poNumber,
-    vendorName: r.vendorName,
-    verifiedByEmail: r.verifiedByEmail,
-    verifyNote: r.verifyNote,
-    approvedByEmail: r.approvedByEmail,
-    approveNote: r.approveNote,
-    resolutionNote: r.resolutionNote,
-    createdAt: r.createdAt.toISOString(),
-    closedAt: r.closedAt ? r.closedAt.toISOString() : null,
-    items: r.items.map((i) => ({
-      id: i.id, lineNo: i.lineNo,
-      itemDescription: i.itemDescription, quantity: i.quantity,
-      stockItemId: i.stockItemId, categoryId: i.categoryId,
-      categoryCode: i.category?.code ?? null,
-      categoryLabel: i.category ? `${i.category.code} · ${i.category.nameTh}` : null,
-      status: i.status, issueMode: i.issueMode,
-      createdAssetLabel: i.createdAssetId ? assetById.get(i.createdAssetId)?.assetId ?? null : null,
-      oldAssetLabel: i.oldAssetId ? assetById.get(i.oldAssetId)?.assetId ?? null : null,
-    })),
-  }));
+  const rows = requests.map((r) => toProcRow(r, assetById));
 
   return (
     <div className="flex flex-col">
