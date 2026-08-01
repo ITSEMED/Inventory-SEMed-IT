@@ -96,25 +96,28 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
 
   return (
     <div className="space-y-3">
-      {/* ---------- toolbar: แท็บกรอง (เลือกทีละอัน) + ปุ่มเรียง ---------- */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* ---------- แถบสถิติ (คลิกกรอง — ใช้ LIST_TABS/tab/counts เดิม แค่เปลี่ยนหน้าตา) ---------- */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
         {LIST_TABS.map((t) => {
           const active = tab === t.key;
           return (
             <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={active}
-              className={cn("flex h-8 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                active ? "neb-pill-active" : "neb-pill")}>
-              {!active && t.dot && <span className={cn("h-1.5 w-1.5 rounded-full", t.dot)} />}
-              {tabLabel(t)}
-              <span className={cn("rounded-full px-1.5 text-2xs font-semibold tabular-nums", active ? "bg-primary/20" : "bg-muted text-muted-foreground")}>
-                {counts[t.key]}
+              className={cn("flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                active ? "border-primary/50 bg-primary/[0.07]" : "border-border hover:border-primary/30")}>
+              <span className="flex items-center gap-1.5">
+                {t.dot && <span className={cn("h-1.5 w-1.5 rounded-full", t.dot)} />}
+                <span className="text-2xs font-medium text-muted-foreground">{tabLabel(t)}</span>
               </span>
+              <span className={cn("font-manrope text-lg font-bold tabular-nums", active ? "text-primary" : "text-foreground")}>{counts[t.key]}</span>
             </button>
           );
         })}
+      </div>
 
+      {/* ---------- ปุ่มเรียง ---------- */}
+      <div className="flex justify-end">
         <button type="button" onClick={() => setSort((s) => (s === "prio" ? "recent" : "prio"))}
-          className="ml-auto flex h-8 items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          className="flex h-8 items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <ArrowDownWideNarrow className="h-3.5 w-3.5" />
           เรียง: {sort === "prio" ? "ความเร่งด่วน" : "ล่าสุด"}
         </button>
