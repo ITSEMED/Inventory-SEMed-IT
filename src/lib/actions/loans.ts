@@ -11,7 +11,8 @@ import { purgeMedia } from "@/lib/storage-cleanup";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 export type LoanConditionGrade = "good" | "minor_flaw" | "damaged";
-export type LoanAccessoryItem = { name: string; included: boolean };
+/** reason ใส่เฉพาะตอน included=false (ของไม่ครบตอนคืน) — ไม่บังคับที่ระดับ type เพราะ handover ไม่มีเหตุผลให้กรอก */
+export type LoanAccessoryItem = { name: string; included: boolean; reason?: string };
 
 export type LoanCustodyInput = {
   at: string;
@@ -173,6 +174,9 @@ export async function markLoanReturned(id: number, input: LoanCustodyInput): Pro
     await requireCap("asset:write");
     const err = validateCustodyInput(input);
     if (err) return { success: false, error: err };
+    // ของที่ไม่ครบตอนคืนต้องมีเหตุผลกำกับเสมอ — เช็คซ้ำฝั่ง server กันเคส client ข้ามการตรวจ
+    const missingNoReason = input.accessories.find((a) => !a.included && !a.reason?.trim());
+    if (missingNoReason) return { success: false, error: `กรุณาระบุเหตุผลที่ไม่ได้คืน "${missingNoReason.name}"` };
     const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true } });
     if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
     if (existing.status !== "picked_up") return { success: false, error: "ใบนี้ต้องอยู่ระหว่างยืมก่อนถึงจะรับคืนได้" };

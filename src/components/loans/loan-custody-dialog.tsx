@@ -12,9 +12,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { LoanAccessoriesEditor } from "@/components/loans/loan-accessories-editor";
+import { LoanReturnChecklist } from "@/components/loans/loan-return-checklist";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import {
-  markLoanPickedUp, markLoanReturned, type LoanCustodyInput, type LoanConditionGrade,
+  markLoanPickedUp, markLoanReturned, type LoanCustodyInput, type LoanConditionGrade, type LoanAccessoryItem,
 } from "@/lib/actions/loans";
 import { searchItStaff } from "@/lib/actions/lookups";
 import { uploadLoanAttachment, removeLoanAttachment } from "@/lib/actions/media";
@@ -63,19 +64,25 @@ export function LoanCustodyDialog({
   const [at, setAt] = useState(todayISO());
   const [condition, setCondition] = useState<LoanConditionGrade>("good");
   const [note, setNote] = useState("");
-  const [accessories, setAccessories] = useState<string[]>(
-    loan.defaultAccessories.map((name) => name) // แสดงเป็นรายชื่อล้วนก่อน แปลงเป็น included:true ตอน submit
+  // ทั้งสองเฟสเก็บเป็น LoanAccessoryItem[] เหมือนกัน — handover ใช้แค่ name (ผ่าน LoanAccessoriesEditor ที่ยัง
+  // เป็น string[] เดิม) ส่วน return ใช้ included/reason เต็มรูปแบบผ่าน LoanReturnChecklist
+  const [accessories, setAccessories] = useState<LoanAccessoryItem[]>(
+    loan.defaultAccessories.map((name) => ({ name, included: true }))
   );
   const [signature, setSignature] = useState<string | null>(null);
 
   function submit() {
     if (!byEmp?.fullName.trim()) { toast.error(`กรุณาเลือก${byLabel}`); return; }
     if (!toEmp?.fullName.trim()) { toast.error(`กรุณาเลือก${toLabel}`); return; }
+    if (!isHandover) {
+      const missingNoReason = accessories.find((a) => !a.included && !a.reason?.trim());
+      if (missingNoReason) { toast.error(`กรุณาระบุเหตุผลที่ไม่ได้คืน "${missingNoReason.name}"`); return; }
+    }
     const input: LoanCustodyInput = {
       at, byEmployeeId: byEmp.id, by: byEmp.fullName,
       toEmployeeId: toEmp.id, to: toEmp.fullName,
       condition, note: note || null,
-      accessories: accessories.map((name) => ({ name, included: true })),
+      accessories,
       signatureDataUrl: signature ?? undefined,
     };
     start(async () => {
@@ -146,8 +153,18 @@ export function LoanCustodyDialog({
               </Field>
             </div>
 
-            <Field label="ของที่ส่งไปด้วย" hint={isHandover ? "แก้เพิ่ม/ลบได้เฉพาะใบนี้ ไม่กระทบค่าตั้งต้นที่ตัวเครื่อง" : undefined}>
-              <LoanAccessoriesEditor items={accessories} onChange={setAccessories} />
+            <Field
+              label={isHandover ? "ของที่ส่งไปด้วย" : "ตรวจรับของที่ต้องคืน"}
+              hint={isHandover ? "แก้เพิ่ม/ลบได้เฉพาะใบนี้ ไม่กระทบค่าตั้งต้นที่ตัวเครื่อง" : "ติ๊กออกถ้าไม่ได้คืน แล้วระบุเหตุผล"}
+            >
+              {isHandover ? (
+                <LoanAccessoriesEditor
+                  items={accessories.map((a) => a.name)}
+                  onChange={(names) => setAccessories(names.map((name) => ({ name, included: true })))}
+                />
+              ) : (
+                <LoanReturnChecklist items={accessories} onChange={setAccessories} />
+              )}
             </Field>
 
             <Field label="หมายเหตุ" hint="ไม่บังคับ">
