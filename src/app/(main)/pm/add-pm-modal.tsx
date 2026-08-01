@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Monitor, Printer, Network, Camera, Server, FileEdit, Plus } from "lucide-react";
+import { Loader2, Monitor, Printer, Network, Camera, Server, FileEdit, Plus, Search, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -20,7 +20,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { createPmSchedule } from "@/lib/actions/pm";
+import { searchAssetsAny } from "@/lib/actions/lookups";
 import type { EmployeeOption, PmDeviceTypeValue } from "./pm-dashboard";
+
+type AssetOption = { id: number; assetId: string; label: string };
 
 const DEVICE_TYPES: { value: PmDeviceTypeValue; label: string; icon: typeof Monitor }[] = [
   { value: "computer", label: "คอมพิวเตอร์", icon: Monitor },
@@ -61,6 +64,32 @@ export function AddPmModal({
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // ค้นหาอุปกรณ์ในระบบ (ไม่บังคับ) — เดิมมีแค่ช่องพิมพ์ชื่อ/สถานที่อิสระ ไม่มีทางผูก assetId เข้ากับ
+  // PmSchedule เลย ทั้งที่ createPmSchedule รับ assetId อยู่แล้ว ใช้ pattern เดียวกับค้นหาอุปกรณ์ตอนแปลง
+  // คำร้องซ่อมเป็นใบซ่อม (request-detail-panel.tsx)
+  const [assetQ, setAssetQ] = useState("");
+  const [assetResults, setAssetResults] = useState<AssetOption[]>([]);
+  const [pickedAsset, setPickedAsset] = useState<AssetOption | null>(null);
+  const [searchingAsset, setSearchingAsset] = useState(false);
+  const assetSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function doAssetSearch(text: string) {
+    setAssetQ(text);
+    if (assetSearchTimer.current) clearTimeout(assetSearchTimer.current);
+    if (text.trim().length < 2) { setAssetResults([]); setSearchingAsset(false); return; }
+    setSearchingAsset(true);
+    assetSearchTimer.current = setTimeout(async () => {
+      try { setAssetResults(await searchAssetsAny(text)); } catch { /* */ }
+      setSearchingAsset(false);
+    }, 250);
+  }
+  function pickAsset(a: AssetOption) {
+    setPickedAsset(a);
+    setAssetQ("");
+    setAssetResults([]);
+    if (!deviceName.trim()) setDeviceName(a.label); // เติมให้อัตโนมัติ ยังแก้เองได้ต่อ
+  }
+
   const templateItems = CHECKLIST_TEMPLATES[deviceType];
   const allItems = useMemo(() => [...templateItems, ...customItems], [templateItems, customItems]);
   const selectedCount = allItems.filter((i) => checkedItems.has(i)).length;
@@ -75,6 +104,9 @@ export function AddPmModal({
     setAssignedToId("");
     setDueDate("");
     setNotes("");
+    setAssetQ("");
+    setAssetResults([]);
+    setPickedAsset(null);
   }
 
   function handleSelectDeviceType(type: PmDeviceTypeValue) {
@@ -115,6 +147,7 @@ export function AddPmModal({
       assignedToId: Number(assignedToId),
       dueDate,
       notes: notes || null,
+      assetId: pickedAsset?.id ?? null,
       checklistLabels,
     });
     setSubmitting(false);
@@ -200,6 +233,36 @@ export function AddPmModal({
             <p className={cn("mt-1.5 text-xs", selectedCount === 0 ? "text-red-500" : "text-muted-foreground")}>
               {selectedCount === 0 ? "กรุณาเลือกอย่างน้อย 1 รายการ" : `สรุป: เลือก ${selectedCount} รายการงาน`}
             </p>
+          </div>
+
+          <div>
+            <Label className="mb-1 block text-xs">ค้นหาอุปกรณ์ในระบบ (ถ้ามี)</Label>
+            {pickedAsset ? (
+              <div className="flex items-center justify-between rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs">
+                <span><span className="font-mono text-primary">{pickedAsset.assetId}</span> {pickedAsset.label}</span>
+                <button type="button" onClick={() => setPickedAsset(null)} className="text-muted-foreground hover:text-foreground" aria-label="ยกเลิกเลือกอุปกรณ์">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input value={assetQ} onChange={(e) => doAssetSearch(e.target.value)} placeholder="ค้นหา Asset ID / ชื่อ / SN… (≥2 ตัว, ไม่บังคับ)" className="pl-8" />
+                {assetQ.trim().length >= 2 && (
+                  <div className="absolute z-10 mt-1 max-h-36 w-full overflow-y-auto rounded-lg border border-border bg-card shadow-lg" role="listbox">
+                    {searchingAsset && <p className="px-2.5 py-1.5 text-xs text-muted-foreground">ค้นหา…</p>}
+                    {!searchingAsset && assetResults.length === 0 && <p className="px-2.5 py-1.5 text-xs text-muted-foreground">ไม่พบ</p>}
+                    {assetResults.map((a) => (
+                      <button key={a.id} type="button" role="option" onClick={() => pickAsset(a)}
+                        className="block w-full border-b border-border px-2.5 py-1.5 text-left text-xs last:border-0 hover:bg-foreground/[0.04]">
+                        <span className="font-mono text-primary">{a.assetId}</span> <span className="text-muted-foreground">{a.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            <p className="mt-1 text-2xs text-muted-foreground">ไม่บังคับ — เผื่ออุปกรณ์ยังไม่ได้ลงทะเบียนในระบบ</p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
