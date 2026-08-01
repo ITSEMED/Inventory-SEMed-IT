@@ -8,6 +8,11 @@
 @layer base {
   :root {
     color-scheme: light;
+    /* ค่าเริ่มต้นความกว้าง sidebar — sidebar.tsx เขียนทับค่านี้ผ่าน document.documentElement
+       ตอนสลับโหมด rail; ต้องประกาศ default ที่ :root เท่านั้น ห้ามตั้ง inline style ซ้ำที่ .app-root
+       (ใน layout.tsx) เพราะ inline style บน descendant จะบังค่าที่ JS เซ็ตไว้ที่ :root ถาวร ทำให้เนื้อหา
+       ไม่ขยับตามตอนย่อ/ขยาย sidebar */
+    --sidebar-w: 16rem;
     /* ---------- LIGHT MODE (Nebula) ---------- */
     --background: 226 50% 96%;
     --foreground: 230 30% 12%;

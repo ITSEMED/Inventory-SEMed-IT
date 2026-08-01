@@ -9,7 +9,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   const { role, email, name, jobTitle, photoPath } = await getOperator();
   const [photoUrl, welcomeCard] = await Promise.all([getSignedUrl(photoPath), getOperatorCard()]);
   return (
-    <div className="app-root relative flex h-screen overflow-hidden bg-background" style={{ "--sidebar-w": "16rem" } as React.CSSProperties}>
+    <div className="app-root relative flex h-screen overflow-hidden bg-background">
       {/* ── Nebula ambient background (ทุกหน้า) — ตามต้นฉบับ Nebula Dashboard ── */}
       {/* deep-space color wash */}
       <div className="no-print fixed inset-0 z-0" style={{ pointerEvents: "none", background: "radial-gradient(1000px 720px at 88% 0%, rgba(60,120,255,0.18), transparent 54%), radial-gradient(720px 1000px at 96% 60%, rgba(255,120,45,0.14), transparent 50%)" }} />
