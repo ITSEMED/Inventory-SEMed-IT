@@ -56,8 +56,9 @@ const navGroups = [
   {
     label: "ยืม-คืนอุปกรณ์",
     items: [
-      { href: "/loans",        label: "จัดการยืม-คืน",     icon: CalendarRange },
-      { href: "/loans/report", label: "รายงานการยืม",      icon: FileBarChart },
+      { href: "/loans",         label: "จัดการยืม-คืน",     icon: CalendarRange },
+      { href: "/loans/history", label: "ประวัติการยืม",     icon: History },
+      { href: "/loans/report",  label: "รายงานการยืม",      icon: FileBarChart },
     ],
   },
   {
