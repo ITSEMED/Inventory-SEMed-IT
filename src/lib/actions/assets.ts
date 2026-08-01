@@ -41,6 +41,8 @@ export async function issueAsset(input: {
   movementDate?: string | null; // ISO date
   note?: string | null;
   revalidatePaths?: string[];
+  /** ถ้า true และเครื่องมีผู้ถือครองอยู่แล้ว (ข้อมูลเพิ่งเปลี่ยนหลัง cache) → ปฏิเสธแทนที่จะโอนย้ายเงียบๆ (กันแย่งกันมอบหมายจากหน้า /today ที่ข้อมูลอาจ stale) */
+  requireUnassigned?: boolean;
 }): Promise<ActionResult> {
   try {
     await requireCap("asset:write");
@@ -50,6 +52,9 @@ export async function issueAsset(input: {
     const { email } = await getOperator();
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
+      if (input.requireUnassigned && asset.assignedTo != null) {
+        throw new Error("อุปกรณ์นี้มีผู้ถือครองแล้ว — รีเฟรชหน้าจอแล้วลองใหม่");
+      }
       // ถ้าอุปกรณ์มีเจ้าของเดิมอยู่แล้ว และย้ายให้พนักงานคนใหม่ (คนละคน) → เป็น "โอนย้าย" ไม่ใช่ "เบิก"
       const isTransfer =
         asset.assignedTo != null &&

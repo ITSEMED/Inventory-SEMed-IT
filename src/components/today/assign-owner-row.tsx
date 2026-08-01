@@ -21,7 +21,7 @@ export function AssignOwnerRow({ item }: { item: NoOwnerAlertItem }) {
     const toEmployeeId = emp.id;
     startTransition(async () => {
       try {
-        const res = await issueAsset({ assetId: item.id, toEmployeeId });
+        const res = await issueAsset({ assetId: item.id, toEmployeeId, requireUnassigned: true });
         if (res.ok) { toast.success("มอบหมายเจ้าของแล้ว"); router.refresh(); }
         else toast.error(res.error ?? "มอบหมายไม่สำเร็จ");
       } catch {
@@ -39,6 +39,7 @@ export function AssignOwnerRow({ item }: { item: NoOwnerAlertItem }) {
         </div>
         <button
           type="button" onClick={assign} disabled={pending || !emp?.id}
+          aria-label={`มอบหมายเจ้าของ ${item.name}`}
           className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
         >
           <UserPlus2 className="h-3.5 w-3.5" aria-hidden="true" /> มอบหมาย

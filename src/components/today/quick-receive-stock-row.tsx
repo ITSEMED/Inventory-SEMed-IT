@@ -18,7 +18,7 @@ export function QuickReceiveStockRow({ item }: { item: StockAlertItem }) {
 
   function receive() {
     const quantity = Number(qty);
-    if (!quantity || quantity <= 0) { toast.error("กรุณากรอกจำนวนที่รับเข้า"); return; }
+    if (!Number.isInteger(quantity) || quantity <= 0) { toast.error("กรุณากรอกจำนวนที่รับเข้าเป็นจำนวนเต็มมากกว่า 0"); return; }
     startTransition(async () => {
       try {
         const res = await receiveStock({ stockItemId: item.id, quantity });
@@ -38,9 +38,11 @@ export function QuickReceiveStockRow({ item }: { item: StockAlertItem }) {
         <Input
           type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)}
           placeholder="จำนวน" className="h-8 w-20 text-xs"
+          aria-label={`จำนวนที่รับเข้า ${item.name}`}
         />
         <button
           type="button" onClick={receive} disabled={pending || !qty}
+          aria-label={`รับเข้า ${item.name}`}
           className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
         >
           <PackagePlus className="h-3.5 w-3.5" aria-hidden="true" /> รับเข้า

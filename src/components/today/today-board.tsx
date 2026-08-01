@@ -85,7 +85,7 @@ function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]
                 <span className="hidden shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/50 sm:inline">{String(i + 1).padStart(2, "0")}</span>
                 <span className={cn("min-w-0 flex-1 truncate text-xs", stale ? "font-semibold text-rose-400" : "text-foreground")}>{it.name}</span>
                 <span className={cn("shrink-0 whitespace-nowrap text-right text-xs tabular-nums", stale ? "text-rose-400" : "text-muted-foreground")}>
-                  {stale ? `ค้าง ${(it as PendingRequestAlertItem).ageDays} วัน` : it.sub}
+                  {stale ? `${it.sub} · ค้าง ${(it as PendingRequestAlertItem).ageDays} วัน` : it.sub}
                 </span>
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 -translate-x-1 text-muted-foreground/0 transition-[transform,color] group-hover/row:translate-x-0 group-hover/row:text-muted-foreground" aria-hidden="true" />
               </Link>
