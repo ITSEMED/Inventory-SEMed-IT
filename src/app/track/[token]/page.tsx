@@ -81,9 +81,9 @@ export default async function TrackPage({
             <p className="mt-1 text-xs tracking-wide text-muted-foreground">{t.track_subtitle}</p>
           </div>
 
-          {/* ย้อนกลับไปหน้าค้นหารหัสอื่น — ปิดวงนำทาง form ↔ ค้นหา ↔ สถานะ */}
+          {/* ย้อนกลับไปหน้าค้นหารหัสอื่น — ใช้ /service ที่ค้นหาได้ทั้งซ่อม/เบิก/ยืมในช่องเดียว ไม่ใช่แค่แจ้งซ่อม */}
           <a
-            href="/track"
+            href="/service"
             className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-2 text-xs font-medium text-primary backdrop-blur-sm transition-all hover:border-primary/50 hover:bg-primary/[0.12] hover:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.6)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -113,7 +113,7 @@ export default async function TrackPage({
               <p className="break-all font-mono text-xs text-muted-foreground">{token.slice(0, 40)}</p>
               {/* ไม่ทำทางตัน — เปิดทางกลับไปค้นหาใหม่ หรือแจ้งปัญหาใหม่ */}
               <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-                <a href="/track" className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/15">
+                <a href="/service" className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/15">
                   <Search className="h-3.5 w-3.5" /> ลองใส่รหัสใหม่
                 </a>
                 <a href="/report-issue" className="inline-flex items-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">

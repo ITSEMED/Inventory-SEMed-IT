@@ -56,7 +56,7 @@ export default async function TrackLoanStatusPage({ params }: { params: Promise<
             <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">ติดตามการยืมอุปกรณ์</h1>
             <p className="mt-1 text-xs tracking-wide text-muted-foreground">สถานะคำขอยืมอุปกรณ์ IT</p>
           </div>
-          <Link href="/track-loan" className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-2 text-xs font-medium text-primary backdrop-blur-sm transition-all hover:border-primary/50 hover:bg-primary/[0.12]">
+          <Link href="/service" className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-2 text-xs font-medium text-primary backdrop-blur-sm transition-all hover:border-primary/50 hover:bg-primary/[0.12]">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> ค้นหาด้วยรหัสอื่น <Search className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>

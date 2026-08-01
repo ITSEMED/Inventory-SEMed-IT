@@ -51,7 +51,7 @@ export default async function TrackRequestStatusPage({ params }: { params: Promi
             <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">ติดตามคำขอเบิกอุปกรณ์</h1>
             <p className="mt-1 text-xs tracking-wide text-muted-foreground">สถานะคำขอเบิกอุปกรณ์ IT</p>
           </div>
-          <a href="/track-request" className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-2 text-xs font-medium text-primary backdrop-blur-sm transition-all hover:border-primary/50 hover:bg-primary/[0.12]">
+          <a href="/service" className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-2 text-xs font-medium text-primary backdrop-blur-sm transition-all hover:border-primary/50 hover:bg-primary/[0.12]">
             <ArrowLeft className="h-3.5 w-3.5" /> ค้นหาด้วยรหัสอื่น <Search className="h-3.5 w-3.5" />
           </a>
         </div>
@@ -67,11 +67,11 @@ export default async function TrackRequestStatusPage({ params }: { params: Promi
               </div>
               <div>
                 <h2 className="font-manrope text-lg font-semibold text-foreground">ไม่พบคำขอนี้</h2>
-                <p className="mt-1 text-sm text-muted-foreground">กรุณาตรวจสอบรหัสติดตามอีกครั้ง (รหัสของคำขอเบิก แยกจากรหัสแจ้งซ่อม)</p>
+                <p className="mt-1 text-sm text-muted-foreground">กรุณาตรวจสอบรหัสติดตามอีกครั้ง</p>
               </div>
               <p className="break-all font-mono text-xs text-muted-foreground">{token.slice(0, 40)}</p>
               <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-                <a href="/track-request" className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/15">
+                <a href="/service" className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/15">
                   <Search className="h-3.5 w-3.5" /> ลองใส่รหัสใหม่
                 </a>
                 <a href="/procurement-request" className="inline-flex items-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
