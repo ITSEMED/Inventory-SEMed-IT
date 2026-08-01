@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, Flame, Sun, Layers } from "lucide-react";
-import type { AlertItem, NoOwnerAlertItem, StockAlertItem } from "@/lib/alerts";
+import type { AlertItem, NoOwnerAlertItem, StockAlertItem, PendingRequestAlertItem } from "@/lib/alerts";
 import { AssignOwnerRow } from "@/components/today/assign-owner-row";
 import { QuickReceiveStockRow } from "@/components/today/quick-receive-stock-row";
+import { PENDING_REQUEST_STALE_DAYS } from "@/lib/utils/pending-request-age";
+import { cn } from "@/lib/utils";
 
 export type TodayData = {
   overdueRepair: AlertItem[];
   dueTodayRepair: AlertItem[];
-  pendingRequests: AlertItem[];
+  pendingRequests: PendingRequestAlertItem[];
   pmOverdue: AlertItem[];
   pmDueToday: AlertItem[];
   outOfStock: StockAlertItem[];
@@ -70,15 +72,21 @@ function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]
             if (m.key === "outOfStock" || m.key === "lowStock") {
               return <QuickReceiveStockRow key={`${it.href}-${i}`} item={it as StockAlertItem} />;
             }
+            const stale = m.key === "pendingRequests" && (it as PendingRequestAlertItem).ageDays > PENDING_REQUEST_STALE_DAYS;
             return (
               <Link
                 key={`${it.href}-${i}`}
                 href={it.href}
-                className="group/row flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className={cn(
+                  "group/row flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  stale && "bg-rose-500/[0.06]"
+                )}
               >
                 <span className="hidden shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/50 sm:inline">{String(i + 1).padStart(2, "0")}</span>
-                <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
-                <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">{it.sub}</span>
+                <span className={cn("min-w-0 flex-1 truncate text-xs", stale ? "font-semibold text-rose-400" : "text-foreground")}>{it.name}</span>
+                <span className={cn("shrink-0 whitespace-nowrap text-right text-xs tabular-nums", stale ? "text-rose-400" : "text-muted-foreground")}>
+                  {stale ? `ค้าง ${(it as PendingRequestAlertItem).ageDays} วัน` : it.sub}
+                </span>
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 -translate-x-1 text-muted-foreground/0 transition-[transform,color] group-hover/row:translate-x-0 group-hover/row:text-muted-foreground" aria-hidden="true" />
               </Link>
             );
