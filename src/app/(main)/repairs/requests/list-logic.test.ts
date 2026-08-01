@@ -108,3 +108,23 @@ test("avatarTone: คีย์เดิมได้สีเดิมเสม�
   assert.equal(avatarTone("a@b.c"), avatarTone("a@b.c"));
   assert.equal(typeof avatarTone(null), "string");
 });
+
+import { WORKFLOW_STEPS, stepIndexOf } from "./shared";
+
+test("stepIndexOf: maps each editable status to its stepper index in order", () => {
+  assert.equal(stepIndexOf("new"), 0);
+  assert.equal(stepIndexOf("reviewing"), 1);
+  assert.equal(stepIndexOf("on_hold"), 2);
+  assert.equal(stepIndexOf("closed"), 3);
+});
+
+test("stepIndexOf: treats converted the same as closed (last step)", () => {
+  assert.equal(stepIndexOf("converted"), 3);
+});
+
+test("stepIndexOf: has exactly 4 steps matching EDITABLE_STATUSES order", () => {
+  assert.deepEqual(
+    WORKFLOW_STEPS.map((s) => s.key),
+    ["new", "reviewing", "on_hold", "closed"]
+  );
+});

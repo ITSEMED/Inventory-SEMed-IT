@@ -82,6 +82,21 @@ export const isOpenish = (status: string) => status === "new" || status === "rev
 export const EDITABLE_STATUSES = ["new", "reviewing", "on_hold", "closed"] as const;
 export type EditableStatus = (typeof EDITABLE_STATUSES)[number];
 
+/** ขั้นตอนงาน (stepper) — เรียงตรงกับ EDITABLE_STATUSES ทุกตัว ใช้แสดงในหน้ารายละเอียดคำร้อง */
+export const WORKFLOW_STEPS: { key: EditableStatus; label: string }[] = [
+  { key: "new", label: "ใหม่" },
+  { key: "reviewing", label: "คัดกรอง" },
+  { key: "on_hold", label: "พักไว้ / รอข้อมูล" },
+  { key: "closed", label: "ปิด / แปลงเป็นใบซ่อม" },
+];
+
+/** สถานะปัจจุบัน → index ใน WORKFLOW_STEPS — "converted" นับเป็นขั้นสุดท้ายเหมือน "closed" */
+export function stepIndexOf(status: string): number {
+  if (status === "converted") return WORKFLOW_STEPS.length - 1;
+  const idx = EDITABLE_STATUSES.indexOf(status as EditableStatus);
+  return idx === -1 ? 0 : idx;
+}
+
 /** คอลัมน์ของสถานะหนึ่ง ๆ (ใช้หา accent/ป้าย) */
 export const COLUMN_BY_KEY = Object.fromEntries(COLUMNS.map((c) => [c.key, c])) as Record<ColumnKey, (typeof COLUMNS)[number]>;
 
