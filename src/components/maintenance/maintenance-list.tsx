@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { HardHat, CheckCircle2 } from "lucide-react";
+import { HardHat, CheckCircle2, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { CreateVisitDialog, type AssetOption, type VendorOption } from "./create-visit-dialog";
-import { VisitDetailDialog, type VisitDetailFull } from "./visit-detail-dialog";
+import type { VisitDetailFull } from "./visit-detail-dialog";
 
 export type VisitRow = VisitDetailFull & {
   categoryNameTh: string;
@@ -116,7 +116,11 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
               <tbody className="divide-y divide-border">
                 {filtered.map((v) => (
                   <tr key={v.id} className="hover:bg-foreground/[0.02]">
-                    <td className="px-4 py-2.5 font-mono text-xs text-primary">{v.visitNo}</td>
+                    <td className="px-4 py-2.5">
+                      {/* เดิมเปิด dialog popup — หน้าเต็ม /maintenance/[visitNo] มีอยู่แล้วและใช้ body
+                          เดียวกับ dialog เก่า (กันพฤติกรรมสองที่เพี้ยน) จึงลิงก์ตรงไปเลยแทน มี URL แชร์ได้ */}
+                      <Link href={`/maintenance/${v.visitNo}`} className="font-mono text-xs text-primary hover:underline">{v.visitNo}</Link>
+                    </td>
                     <td className="px-4 py-2.5">
                       <Link href={`/assets/item/${v.assetId}`} className="text-xs text-foreground hover:text-primary hover:underline">{v.assetId}</Link>
                       <p className="text-xs text-muted-foreground">{v.assetLabel}</p>
@@ -135,7 +139,9 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                       )}
                     </td>
                     <td className="px-4 py-2.5 text-right">
-                      <VisitDetailDialog visit={v} />
+                      <Link href={`/maintenance/${v.visitNo}`} aria-label={`เปิดใบงาน ${v.visitNo}`} className="inline-flex text-muted-foreground transition-colors hover:text-primary">
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
                     </td>
                   </tr>
                 ))}
