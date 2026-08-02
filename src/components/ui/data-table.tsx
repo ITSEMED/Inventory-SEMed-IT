@@ -315,7 +315,7 @@ export function DataTable<T>({
               {showSortMenu && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowSortMenu(false)} />
-                  <div className="surface absolute right-0 z-50 mt-1 max-h-72 w-48 overflow-y-auto rounded-xl p-1.5 shadow-xl">
+                  <div className="surface-menu absolute right-0 z-50 mt-1 max-h-72 w-48 overflow-y-auto rounded-xl p-1.5 shadow-xl">
                     {sortableColumns.map((c) => (
                       <button key={c.key} onClick={() => { toggleSort(c.key); setShowSortMenu(false); }}
                         className={cn("flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs hover:bg-foreground/[0.05]",
@@ -339,7 +339,7 @@ export function DataTable<T>({
             {showColMenu && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowColMenu(false)} />
-                <div className="surface absolute right-0 z-50 mt-1 max-h-72 w-52 overflow-y-auto rounded-xl p-1.5 shadow-xl">
+                <div className="surface-menu absolute right-0 z-50 mt-1 max-h-72 w-52 overflow-y-auto rounded-xl p-1.5 shadow-xl">
                   {columns.filter((c) => !c.fixed && c.label).map((c) => (
                     <label key={c.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-foreground/[0.05]">
                       <input type="checkbox" checked={!hidden.has(c.key)} onChange={() => toggleCol(c.key)} />

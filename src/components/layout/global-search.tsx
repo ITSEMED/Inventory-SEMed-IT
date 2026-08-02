@@ -49,7 +49,7 @@ export function GlobalSearch() {
       />
       {loading && <Loader2 className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-muted-foreground" />}
       {open && results.length > 0 && (
-        <div className="surface absolute z-50 mt-1 max-h-80 w-96 overflow-y-auto rounded-xl shadow-[0_20px_60px_-16px_rgba(0,0,0,0.7),0_0_36px_-14px_hsl(var(--primary)/0.4)]">
+        <div className="surface-menu absolute z-50 mt-1 max-h-80 w-96 overflow-y-auto rounded-xl shadow-[0_20px_60px_-16px_rgba(0,0,0,0.7),0_0_36px_-14px_hsl(var(--primary)/0.4)]">
           {results.map((r) => (
             <button key={r.assetId} onClick={() => go(r.assetId)} className="flex w-full items-center justify-between border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
               <span><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-muted-foreground">{r.label}</span></span>

@@ -185,6 +185,24 @@
     );
     border-color: hsl(var(--border));
   }
+  /* ── เมนู/ป็อปอัปลอย — ต้องทึบเสมอ ──
+     .surface ออกแบบมาเป็นการ์ด "บนพื้นหลัง Nebula" จึงโปร่ง (--surface-alpha = 0.7 สว่าง / 0.26 มืด)
+     ซึ่งใช้กับของที่ลอยทับเนื้อหาไม่ได้ ตัวหนังสือในเมนูจะไปซ้อนกับตาราง/ข้อความข้างหลังจนอ่านยาก
+     โดยเฉพาะโหมดมืดที่ทึบแค่ 26% — blur ช่วยได้ไม่พอเมื่อข้างหลังมีตัวอักษรคมๆ
+     ตัวนี้ใช้ --card เต็มส่วน ไม่มี gradient ไม่มี blur (ไม่ต้องใช้เมื่อทึบแล้ว = เบากว่าด้วย) */
+  .surface-menu {
+    position: relative;
+    isolation: isolate;
+    background-color: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-pop);
+  }
+  .dark .surface-menu {
+    /* โหมดมืด: ยกให้สว่างกว่าพื้นการ์ดปกตินิดหนึ่ง เพื่อให้เห็นว่าเป็นชั้นที่ลอยอยู่ข้างบน */
+    background-color: hsl(230 32% 13%);
+    border-color: hsl(var(--border));
+  }
+
   /* hover → เรืองแสง nebula ฟ้า-ม่วง (จาก reference) ทุกการ์ด */
   .surface:hover {
     border-color: hsl(250 100% 80% / 0.45);

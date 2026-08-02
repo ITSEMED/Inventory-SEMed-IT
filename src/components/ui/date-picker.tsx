@@ -139,7 +139,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         ["--rdp-accent-color" as string]: "hsl(var(--primary))",
         ["--rdp-accent-background-color" as string]: "hsl(var(--primary) / 0.15)",
       }}
-      className="surface pointer-events-auto fixed z-[120] rounded-2xl border border-border/80 p-3 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),0_0_44px_-16px_hsl(var(--primary)/0.45)] animate-in fade-in-0 zoom-in-95 duration-150"
+      className="surface-menu pointer-events-auto fixed z-[120] rounded-2xl border border-border/80 p-3 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),0_0_44px_-16px_hsl(var(--primary)/0.45)] animate-in fade-in-0 zoom-in-95 duration-150"
     >
       {/* caption: ปุ่มเดือน / ปี แยกกัน — กดแล้วสลับเป็นตารางเลือกในตัวปฏิทินเอง
           (ไม่ใช้ <Select> เพราะมัน portal ด้วย z-100 จะไปโผล่ใต้ panel นี้ที่ z-120) */}

@@ -52,7 +52,7 @@ export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
     <div ref={rootRef} className="relative" onMouseEnter={openNow} onMouseLeave={closeSoon}>
       {/* ป๊อปอัพ (เปิดขึ้นบน) */}
       {open && (
-        <div className="surface absolute bottom-full left-0 right-0 mb-2 overflow-hidden rounded-2xl shadow-[0_20px_60px_-16px_rgba(0,0,0,0.7),0_0_40px_-14px_hsl(var(--primary)/0.4)] animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-1 duration-150">
+        <div className="surface-menu absolute bottom-full left-0 right-0 mb-2 overflow-hidden rounded-2xl shadow-[0_20px_60px_-16px_rgba(0,0,0,0.7),0_0_40px_-14px_hsl(var(--primary)/0.4)] animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-1 duration-150">
           {/* header */}
           <div className="flex items-center gap-2.5 border-b border-border p-3">
             <Avatar size={40} />
