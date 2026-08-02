@@ -52,6 +52,7 @@ export function VendorScorecardTable({ rows }: { rows: VendorScorecardDisplayRow
       columns={columns}
       getRowKey={(r) => r.vendorKey}
       tableId="vendor-scorecard"
+      urlState
       exportName="vendor-scorecard"
       searchText={(r) => r.vendorLabel}
       searchPlaceholder="ค้นหาร้าน/ศูนย์ซ่อม..."

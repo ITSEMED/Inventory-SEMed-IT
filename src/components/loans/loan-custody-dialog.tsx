@@ -181,6 +181,9 @@ export function LoanCustodyDialog({
                       <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-border bg-muted">
                         {isPdf || !a.url
                           ? <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground"><FileText className="h-4 w-4" aria-hidden="true" /><span className="text-2xs">{isPdf ? "PDF" : "ไฟล์"}</span></div>
+                          /* ใช้ <img> โดยตั้งใจ ไม่ใช่ next/image — url เป็น signed URL ของ Supabase
+                             ที่หมดอายุและเปลี่ยนทุกครั้งที่โหลดหน้า ตัว optimizer จะแคชตาม URL
+                             ทำให้ได้ภาพที่ลิงก์หมดอายุแล้ว และต้องประกาศ remotePatterns เพิ่มโดยไม่ได้อะไรกลับมา */
                           // eslint-disable-next-line @next/next/no-img-element
                           : <img src={a.url} alt={a.fileName ?? "รูปสภาพเครื่อง"} className="h-full w-full object-cover" />}
                       </a>
@@ -203,6 +206,7 @@ export function LoanCustodyDialog({
               <p className="mb-1.5 text-sm font-medium text-foreground">ลายเซ็น{toLabel}</p>
               {signature ? (
                 <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2">
+                  {/* ลายเซ็นเป็น data URL จาก canvas — next/image ทำอะไรกับมันไม่ได้ */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-white object-contain" />
                   <span className="flex-1 text-xs text-emerald-600 dark:text-emerald-400">เซ็นแล้ว</span>

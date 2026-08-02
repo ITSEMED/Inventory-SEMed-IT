@@ -104,6 +104,7 @@ export function PmTable({ rows, years }: { rows: PmRow[]; years: number[] }) {
         columns={columns}
         getRowKey={(r) => r.id}
         tableId="pm-table"
+      urlState
         searchText={(r) => [r.assetId, r.deviceName, r.brand, r.categoryName, r.location].filter(Boolean).join(" ")}
         searchPlaceholder="ค้นหาอุปกรณ์..."
         perPage={25}

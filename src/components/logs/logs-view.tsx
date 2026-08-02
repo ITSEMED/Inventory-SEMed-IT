@@ -280,6 +280,7 @@ export function LogsView({ logs, nowMs, monthsBack = 3, initialAction = "all" }:
         columns={columns}
         getRowKey={(r) => r.id}
         tableId="audit-logs"
+      urlState
         exportName="audit-logs"
         searchText={(r) => [r.summary, r.entityRef, r.byEmail, entityMeta(r.entity).label].filter(Boolean).join(" ")}
         searchPlaceholder="ค้นหารายละเอียด, อ้างอิง, ผู้ใช้..."

@@ -24,7 +24,24 @@ const BASE_FIELD_KEYS: { key: string; label: string }[] = [
   { key: "screenSize", label: "ขนาดหน้าจอ (นิ้ว)" },
   { key: "deskPhone", label: "เบอร์โต๊ะ" },
   { key: "status", label: "สถานะ" },
+
+  /* ── ฟิลด์ในตารางย่อย (allowlist เล็ก ๆ ไม่ใช่เฟรมเวิร์กทั่วไป) ──────────────
+     สามตัวนี้เป็น "ต้นทางของการแจ้งเตือน" ที่ขาดหนักที่สุด แต่เดิมตั้งบังคับไม่ได้เลย
+     เพราะ BASE_FIELD_KEYS มีแค่คอลัมน์บน Asset — วัดจากข้อมูลจริง:
+       UPS มีวันเปลี่ยนแบต 2/63 · มือถือมีวันหมด SIM 0/70 · เครือข่ายมีวันต่อ SIM 4/77
+     แจ้งเตือน UPS/SIM จึงแทบไม่มีข้อมูลให้ทำงาน ตราบใดที่ไม่มีอะไรบังคับให้กรอก
+     ⚠️ เพิ่มได้เฉพาะฟิลด์ที่ฟอร์มมีช่องให้กรอกจริง ไม่งั้นจะบังคับสิ่งที่กรอกไม่ได้ */
+  { key: "nextBatteryChangeDate", label: "วันเปลี่ยนแบต UPS ครั้งถัดไป" },
+  { key: "simExpiry", label: "วันหมดอายุ SIM" },
+  { key: "simRenewalDate", label: "วันต่ออายุ SIM (อุปกรณ์เครือข่าย)" },
 ];
+
+/** ฟิลด์ในตารางย่อย → หมวดที่มีช่องนั้นจริง (บังคับในหมวดอื่นคือบังคับสิ่งที่กรอกไม่ได้) */
+const SUB_FIELD_CATEGORIES: Record<string, string[]> = {
+  nextBatteryChangeDate: ["05"],
+  simExpiry: ["07", "09"],
+  simRenewalDate: ["13"],
+};
 const KEY_SET = new Set(BASE_FIELD_KEYS.map((f) => f.key));
 
 export type FieldDefRow = { fieldKey: string; labelOverride: string | null; visible: boolean; required: boolean; sortOrder: number };
@@ -97,16 +114,33 @@ export async function reorderFieldDefs(input: { categoryCode: string; orderedKey
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
-export async function validateBaseRequired(categoryCode: string, data: Record<string, unknown>): Promise<{ ok: true } | { ok: false; error: string }> {
+/**
+ * ตรวจช่องบังคับ
+ *
+ * `before` = ค่าเดิมของแถว (ส่งเฉพาะตอนแก้ไข) — ถ้าช่องนั้น**เดิมก็ว่างอยู่แล้ว** จะไม่บล็อก
+ *
+ * เหตุผล: ข้อมูลที่นำเข้ามามีช่องว่างเยอะมาก (ไม่มี Serial 43% · ไม่มีวันหมดประกัน 46%)
+ * ถ้าบังคับตอนแก้ไขด้วย คนที่แค่จะมาแก้ "สถานที่" ของเครื่องเก่าจะบันทึกไม่ได้เลย
+ * จนกว่าจะไปหาเลข Serial มากรอก — เท่ากับลงโทษคนที่พยายามแก้ข้อมูลให้ดีขึ้น
+ * สิ่งที่กฎนี้ควรห้ามคือ "ทำให้ช่องที่เคยมีค่ากลายเป็นว่าง" กับ "สร้างใหม่โดยไม่กรอก" ซึ่งยังห้ามอยู่
+ */
+export async function validateBaseRequired(
+  categoryCode: string,
+  data: Record<string, unknown>,
+  before?: Record<string, unknown>,
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const cfg = await resolveBaseFieldConfig(categoryCode);
+  const filled = (v: unknown) => v != null && String(v).trim() !== "";
   for (const f of BASE_FIELD_KEYS) {
-    if (!(f.key in data)) continue;               // partial patch: don't require a field not being set
+    if (!(f.key in data)) continue;
     if (f.key === "screenSize" && !["02", "08"].includes(categoryCode)) continue;
     if (f.key === "deskPhone" && categoryCode !== "06") continue;
+    const only = SUB_FIELD_CATEGORIES[f.key];
+    if (only && !only.includes(categoryCode)) continue;
     const c = cfg[f.key];
-    if (c.required && c.visible) {
-      const v = data[f.key];
-      if (v == null || String(v).trim() === "") return { ok: false, error: `กรุณากรอก "${c.label}"` };
+    if (c.required && c.visible && !filled(data[f.key])) {
+      if (before && !filled(before[f.key])) continue;
+      return { ok: false, error: `กรุณากรอก "${c.label}"` };
     }
   }
   return { ok: true };

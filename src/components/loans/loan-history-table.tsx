@@ -98,6 +98,7 @@ export function LoanHistoryTable({ data }: { data: LoanHistoryRow[] }) {
       columns={columns}
       getRowKey={(r) => r.key}
       tableId="loan-history"
+      urlState
       exportName="loan-history"
       searchText={(r) => [r.loanNo, r.assetId, r.assetLabel, r.borrowerFullName, r.departmentName].filter(Boolean).join(" ")}
       searchPlaceholder="ค้นหาเลขที่ใบ, อุปกรณ์, ผู้ยืม…"

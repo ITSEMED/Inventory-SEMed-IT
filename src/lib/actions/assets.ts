@@ -505,7 +505,8 @@ export async function updateAsset(input: {
       include: { vendor: { select: { name: true } }, category: { select: { code: true } } },
     });
     if (!before) return { ok: false, error: "ไม่พบอุปกรณ์" };
-    const rb = await validateBaseRequired(before.category.code, d as Record<string, unknown>);
+    // ส่งค่าเดิมเข้าไปด้วย — แถวเก่าที่ช่องบังคับว่างมาแต่ต้นต้องยังแก้ช่องอื่นได้
+    const rb = await validateBaseRequired(before.category.code, d as Record<string, unknown>, before as unknown as Record<string, unknown>);
     if (!rb.ok) return { ok: false, error: rb.error };
     let customDataToSet: Record<string, string> | undefined;
     if (d.customData !== undefined) {

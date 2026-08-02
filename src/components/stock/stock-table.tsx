@@ -174,7 +174,9 @@ export function StockTable({
       <DataTable
         data={data}
         columns={columns}
-        getRowKey={(r) => r.id}
+        tableId="stock"
+      urlState
+      getRowKey={(r) => r.id}
         searchText={(r) => [r.name, r.sku, r.categoryName, r.location, r.latestVendor].filter(Boolean).join(" ")}
         searchPlaceholder="ค้นหาชื่อ, SKU..."
         statusOf={(r) => stockStatus(r)}

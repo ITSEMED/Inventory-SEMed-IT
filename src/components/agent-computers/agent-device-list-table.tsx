@@ -75,6 +75,7 @@ export function AgentDeviceListTable({ data }: { data: AgentDeviceRow[] }) {
       onRowClick={(r) => router.push(`/agent-computers/${r.id}`)}
       emptyText="ยังไม่มีเครื่องรายงานเข้ามา — ดาวน์โหลด Agent Installer แล้วติดตั้งที่เครื่องเป้าหมาย"
       tableId="agent-computers"
+      urlState
     />
   );
 }

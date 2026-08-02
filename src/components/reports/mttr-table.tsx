@@ -43,6 +43,7 @@ export function MttrTable({ rows, tableId, groupLabel }: { rows: MttrGroup[]; ta
       searchText={(r) => r.label}
       searchPlaceholder={`ค้นหา${groupLabel}...`}
       tableId={tableId}
+      urlState
       exportName={`MTTR-${tableId}`}
       emptyText="ยังไม่มีใบซ่อมที่ปิดงานแล้วในช่วงนี้"
       perPage={15}

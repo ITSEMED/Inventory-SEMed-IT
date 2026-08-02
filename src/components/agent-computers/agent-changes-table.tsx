@@ -62,6 +62,7 @@ export function AgentChangesTable({ data }: { data: AgentChangeRow[] }) {
       onRowClick={(r) => router.push(`/agent-computers/${r.deviceId}`)}
       emptyText="ยังไม่มีการเปลี่ยนแปลงที่บันทึกไว้"
       tableId="agent-changes"
+      urlState
       toolbar={
         <select
           value={kindFilter}

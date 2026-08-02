@@ -136,6 +136,7 @@ export function VendorListView({ vendors, stats, expiring }: {
         columns={columns}
         getRowKey={(r) => r.id}
         tableId="contract-vendors"
+      urlState
         exportName="contract-vendors"
         searchText={(r) => `${r.name} ${r.contact ?? ""} ${r.phone ?? ""} ${r.serviceType ?? ""}`}
         searchPlaceholder="ค้นหาชื่อผู้ให้บริการ..."

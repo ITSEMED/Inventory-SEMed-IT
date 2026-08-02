@@ -1,3 +1,4 @@
+import { Breadcrumb } from "@/components/layout/breadcrumb";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Store, User2, Building2, CalendarClock, PackageCheck, Undo2, Copy, Hash, Tag } from "lucide-react";
@@ -168,6 +169,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
 
   return (
     <PageShell title={`ใบยืม ${loan.loanNo}`} subtitle={assetLabel}>
+        <Breadcrumb items={[{ label: "ยืม-คืนอุปกรณ์", href: "/loans" }, { label: loan.loanNo }]} />
         <BackButton fallback="/loans" label="กลับหน้ายืม-คืน" />
 
         <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5">

@@ -1,3 +1,4 @@
+import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Trash2 as Trash2Icon, Network as NetworkIcon } from "lucide-react";
@@ -400,6 +401,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-5 p-6">
         <div className="flex items-center justify-between">
+          <Breadcrumb items={[{ label: "ทะเบียนอุปกรณ์", href: "/assets" }, { label: asset.assetId }]} />
           <BackButton />
           <div className="flex items-center gap-2">
             <StatusBadge status={asset.status} />

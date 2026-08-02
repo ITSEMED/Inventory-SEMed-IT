@@ -1,3 +1,4 @@
+import { Breadcrumb } from "@/components/layout/breadcrumb";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Store, Receipt, ShieldCheck, Stethoscope, Wrench, User2, Hash, UserRound, Network, ScrollText } from "lucide-react";
@@ -89,6 +90,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
 
   return (
     <PageShell title={`ใบซ่อม ${ticket.ticketNo}`} subtitle={full.assetName}>
+        <div className="no-print"><Breadcrumb items={[{ label: "งานซ่อม / เคลม", href: "/repairs" }, { label: ticket.ticketNo }]} /></div>
         <BackButton fallback="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
 
         {/* Header band */}

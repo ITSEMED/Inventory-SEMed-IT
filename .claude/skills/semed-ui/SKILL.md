@@ -24,6 +24,27 @@ description: Use when building, changing, or reviewing ANY user interface in thi
    ห้ามทำกล่องความกว้างตายตัวรอบมัน ห้าม hardcode คำ
 7. **ห้ามเรียก `Date.now()` ตอน render** — รับ `nowMs` เข้ามาหรือเซ็ตหลัง mount (hydration)
 8. **สีสถานะมาจากแหล่งกลาง** (`asset-status.ts`, `repair-status.ts`, `ACCENT`, `STAT_TILE_ACCENTS`)
+
+9. **หน้าใหม่ใน `(main)` ต้องขึ้นด้วย `<PageShell>`** ห้ามประกอบ `<TopBar>` + กรอบเนื้อหาเอง
+   (ยกเว้น 6 หน้าสำหรับพิมพ์) — `(main)/layout.tsx` ไม่มี header ให้ ลืมแล้วหน้านั้นจะไม่มีค้นหา/สแกน/สลับธีม
+
+10. **ห้ามใส่ `overflow-x-auto` ใน `.print-root`** — คอลัมน์ขวาหายตอนพิมพ์ A4
+
+11. **สีกราฟมาจาก `chart-palette.ts`** ห้ามเขียน hex ตรง ๆ (ค่าโหมดสว่างจะค้างอยู่ในโหมดมืด)
+    · กราฟที่ตัวเลขมีผลต่อการตัดสินใจต้องมี `<ChartDataToggle>` ให้ดูเป็นตารางได้
+
+12. **ยืนยันการกระทำใช้ `useConfirm()` · ขอข้อความใช้ `usePrompt()`**
+    ห้าม `window.confirm` / `alert` / `prompt` เด็ดขาด
+
+13. **route ที่ query หนักต้องมี `loading.tsx`** ใช้ `<TableSkeleton>` และใส่หัวเรื่องจริงไว้ด้วย
+
+14. **ตารางที่คนกรองแล้วอยากแชร์ลิงก์ ใส่ `urlState`** · หน้าที่มีสองตารางต้องมี `tableId` ต่างกัน
+
+15. **ห้ามลบแถว `assetMovement` จริง** ใช้ void เสมอ และทุก query ต้องมี `voidedAt: null`
+    (ระบบนี้เป็นหลักฐาน ISO)
+
+> กฎ 9–15 มาจากบั๊กจริงที่เพิ่งแก้ไปทั้งหมด — ข้อ 11, 12, 15 มีเทสต์ใน
+> `src/lib/ui-conventions.test.ts` และ `src/lib/client-boundary.test.ts` คอยจับให้แล้ว
    ห้ามหยิบสี Tailwind ใหม่มาใช้เอง
 
 ## ใช้ของที่มีอยู่แล้ว

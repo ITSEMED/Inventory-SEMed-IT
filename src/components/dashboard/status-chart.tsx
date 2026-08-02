@@ -3,6 +3,7 @@
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
 import { CHART_STATUS_COLOR } from "@/lib/chart-palette";
+import { ChartDataToggle } from "@/components/ui/chart-data-toggle";
 
 // สีสถานะดึงจากแหล่งกลาง (asset-status.ts) ผ่านพาเลตกราฟ — DESIGN.md §1 ระบุไฟล์นั้นเป็นแหล่งเดียว
 // ของเดิมประกาศชุดสีของตัวเองที่นี่ ทำให้วงกลมบนหน้าแรกกับกราฟ/แผนที่หน้าอื่นสีไม่ตรงกัน
@@ -43,7 +44,7 @@ export function StatusChart({ statusMap }: Props) {
             <p className="text-xs text-muted-foreground">ยังไม่มีข้อมูล</p>
           </div>
         ) : (
-          <>
+          <ChartDataToggle rows={data}>
             <div style={{ filter: "drop-shadow(0 0 20px rgba(79,139,255,0.5))" }}>
             <ResponsiveContainer width="100%" height={200}>
               <PieChart>
@@ -74,7 +75,7 @@ export function StatusChart({ statusMap }: Props) {
                 </div>
               ))}
             </div>
-          </>
+          </ChartDataToggle>
         )}
       </div>
     </div>

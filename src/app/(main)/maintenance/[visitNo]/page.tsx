@@ -1,3 +1,4 @@
+import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/actions/_session";
@@ -58,6 +59,7 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
 
   return (
     <PageShell title={`ใบงานเข้าหน้างาน ${visit.visitNo}`} subtitle={full.assetLabel}>
+      <Breadcrumb items={[{ label: "ช่างเข้าซ่อมบำรุง", href: "/maintenance" }, { label: visit.visitNo }]} />
       <BackButton fallback="/maintenance" label="กลับรายการช่างเข้าหน้างาน" />
       <div className="surface overflow-hidden rounded-2xl p-0">
         <VisitDetailHeader visit={full} />

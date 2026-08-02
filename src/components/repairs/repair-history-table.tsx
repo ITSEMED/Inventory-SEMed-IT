@@ -89,6 +89,7 @@ export function RepairHistoryTable({ data }: { data: RepairHistoryRow[] }) {
       columns={columns}
       getRowKey={(r) => r.key}
       tableId="repair-history"
+      urlState
       exportName="repair-history"
       searchText={(r) => [r.no, r.assetId, r.assetLabel, r.assignedUser, r.detail, r.vendorName, r.createdByName].filter(Boolean).join(" ")}
       searchPlaceholder="ค้นหาเลขที่ใบ, อุปกรณ์, ร้าน…"
