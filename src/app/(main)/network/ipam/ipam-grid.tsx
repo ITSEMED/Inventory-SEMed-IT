@@ -41,6 +41,7 @@ interface IpamGridProps {
 }
 
 const ALL_KEY = "__all__";
+const IP_LIST_PAGE_SIZE = 25;
 
 /** แถบจัดการอาคาร/คลินิก — แก้ชื่อ + เพิ่มใหม่ */
 function SiteManager({ siteRecords, activeSiteName }: { siteRecords: SiteRecord[]; activeSiteName: string }) {
@@ -138,6 +139,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
     sites.length > 0 && sites[0].subnets.length > 0 ? sites[0].subnets[0].subnet : ""
   );
   const [selectedOctet, setSelectedOctet] = useState<number | null>(null);
+  const [listPage, setListPage] = useState(1);
 
   const currentSite = useMemo(
     () => sites.find((s) => s.siteKey === selectedSite) ?? sites[0],
@@ -196,6 +198,18 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
 
   const selectedEntry = selectedOctet !== null ? usedMap.get(selectedOctet) : null;
 
+  // ── รายการ IP ด้านล่าง: แบ่งหน้า ──
+  // วงที่ใช้เต็มมีได้ถึง ~254 แถว ถ้าโชว์ทั้งหมดหน้าจะยาวจนเลื่อนไม่จบและ DOM หนักโดยไม่จำเป็น
+  const sortedIps = useMemo(
+    () => [...(currentSubnetData?.ips ?? [])].sort((a, b) => a.last - b.last),
+    [currentSubnetData]
+  );
+  const listTotalPages = Math.max(1, Math.ceil(sortedIps.length / IP_LIST_PAGE_SIZE));
+  // เปลี่ยนอาคาร/subnet แล้วต้องกลับหน้า 1 ไม่งั้นค้างอยู่หน้าที่ไม่มีข้อมูลแล้ว
+  const clampedListPage = Math.min(listPage, listTotalPages);
+  const listStart = (clampedListPage - 1) * IP_LIST_PAGE_SIZE;
+  const pagedIps = sortedIps.slice(listStart, listStart + IP_LIST_PAGE_SIZE);
+
   const isCombined = selectedSite === ALL_KEY;
 
   return (
@@ -215,8 +229,8 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
             <button
               key={s.siteKey}
               onClick={() => {
-                setSelectedSite(s.siteKey);
-                setSelectedSubnet(s.subnets[0]?.subnet ?? "");
+                setSelectedSite(s.siteKey); setListPage(1);
+                setSelectedSubnet(s.subnets[0]?.subnet ?? ""); setListPage(1);
                 setSelectedOctet(null);
               }}
               className={cn(
@@ -249,7 +263,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
           <button
             key={s.subnet}
             onClick={() => {
-              setSelectedSubnet(s.subnet);
+              setSelectedSubnet(s.subnet); setListPage(1);
               setSelectedOctet(null);
             }}
             className={cn(
@@ -346,7 +360,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
       {/* Grid + Tooltip panel */}
       <div className="flex gap-4">
         {/* 16×16 IP Grid — จำลอง patch panel จริง สีเข้มคงที่ไม่ผูกกับ light/dark ของแอป เหมือน PortPanel */}
-        <div className="relative min-w-0 flex-1 overflow-x-auto rounded-lg border border-black bg-gradient-to-b from-[#3a3d47] to-[#101216] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_-2px_6px_rgba(0,0,0,0.5),0_16px_30px_-18px_rgba(0,0,0,0.75)]">
+        <div className="relative min-w-0 flex-1 overflow-x-auto rounded-lg border border-black bg-gradient-to-b from-[#3a3d47] to-[#101216] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_-2px_6px_rgba(0,0,0,0.5),0_16px_30px_-18px_rgba(0,0,0,0.75)]">
           {/* หมุดยึดมุมแผง */}
           <span className="absolute left-2 top-2 h-[5px] w-[5px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
           <span className="absolute right-2 top-2 h-[5px] w-[5px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
@@ -354,9 +368,9 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
           <span className="absolute bottom-2 right-2 h-[5px] w-[5px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
 
           <div
-            className="grid min-w-[34rem] gap-[3px]"
+            className="grid min-w-[38rem] gap-[5px]"
             style={{
-              gridTemplateColumns: "repeat(16, minmax(0, 1fr))",
+              gridTemplateColumns: "repeat(16, minmax(1.6rem, 1fr))",
             }}
           >
             {Array.from({ length: 256 }, (_, i) => {
@@ -371,7 +385,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                   disabled={!isUsed}
                   className={cn(
                     // สัดส่วนแจ็ค RJ45 (กว้างกว่าสูง) ไม่ใช่ช่องสี่เหลี่ยมจัตุรัสของตาราง
-                    "relative flex h-[22px] items-center justify-center rounded-[2px] font-mono text-[9px] font-bold leading-none select-none",
+                    "relative flex h-7 items-center justify-center rounded-[3px] font-mono text-[10px] font-bold leading-none select-none",
                     getBlockStyle(i, isUsed),
                     isSelected && "ring-2 ring-primary ring-offset-1 ring-offset-black"
                   )}
@@ -479,20 +493,23 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
         </div>
       </div>
 
-      {/* IP List Table */}
+      {/* IP List Table — แบ่งหน้า ไม่งั้นวงที่ใช้เต็มจะยาวเป็นร้อยแถวจนหน้าเลื่อนไม่จบ */}
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3">
           <h3 className="font-manrope text-sm font-semibold text-foreground">
             รายการ IP ที่ใช้งาน — {activeSubnet}.0/24
           </h3>
+          <span className="text-2xs tabular-nums text-muted-foreground">
+            {sortedIps.length === 0
+              ? "ไม่มีรายการ"
+              : `แสดง ${listStart + 1}–${listStart + pagedIps.length} จาก ${sortedIps.length} รายการ`}
+          </span>
         </div>
         <div className="divide-y divide-border">
-          {(currentSubnetData?.ips ?? []).length === 0 ? (
+          {sortedIps.length === 0 ? (
             <p className="px-5 py-4 text-sm text-muted-foreground">ไม่มีอุปกรณ์ใน subnet นี้</p>
           ) : (
-            [...(currentSubnetData?.ips ?? [])]
-              .sort((a, b) => a.last - b.last)
-              .map((entry) => (
+            pagedIps.map((entry) => (
                 <Link
                   key={entry.assetId}
                   href={`/assets/item/${entry.assetId}`}
@@ -522,6 +539,28 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
               ))
           )}
         </div>
+
+        {listTotalPages > 1 && (
+          <div className="flex items-center justify-between gap-2 border-t border-border px-5 py-2.5">
+            <button
+              type="button"
+              disabled={clampedListPage === 1}
+              onClick={() => setListPage(clampedListPage - 1)}
+              className="rounded-lg border border-border px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground"
+            >
+              ‹ ก่อนหน้า
+            </button>
+            <span className="text-2xs tabular-nums text-muted-foreground">หน้า {clampedListPage} / {listTotalPages}</span>
+            <button
+              type="button"
+              disabled={clampedListPage === listTotalPages}
+              onClick={() => setListPage(clampedListPage + 1)}
+              className="rounded-lg border border-border px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground"
+            >
+              ถัดไป ›
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

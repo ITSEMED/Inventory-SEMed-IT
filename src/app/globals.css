@@ -222,6 +222,18 @@
     --glow-strength: 0.35;
 
     color: hsl(var(--foreground));
+    position: relative;
+    isolation: isolate;
+  }
+  /* ฉากหลังห้องแบบ fixed เต็มจอ — ไม่พึ่งความสูงของ element
+     (ถ้าใช้พื้นหลังบน element ตรง ๆ แล้วเนื้อหาสั้นกว่าจอ จะเห็นดาวของธีมหลักโผล่ที่ขอบ)
+     z-index:-1 อยู่ในสแต็กของ .room-scope เอง จึงอยู่ใต้เนื้อหาแต่ยังทับชั้นดาวที่ z-0 ของหน้าแม่ */
+  .room-scope::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
     background-color: #07070a;
     background-image:
       radial-gradient(ellipse 60% 40% at 30% 0%, rgba(255, 138, 61, 0.10), transparent 60%),
