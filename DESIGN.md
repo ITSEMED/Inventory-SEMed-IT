@@ -81,6 +81,7 @@
 | การ์ดเนื้อหาธรรมดา | `<Card>` |
 | ฟอร์ม | `<Field>` ครอบเสมอ (จัดการ label/aria/description ให้) |
 | ตัวติดตามสถานะ (ขั้นตอน) | `<StepTracker>` — `src/components/ui/step-tracker.tsx` **ห้ามเขียน stepper เอง** |
+| ตัวติดตามใบยืม | `<LoanTracker>` — `src/components/loans/loan-tracker.tsx` (มีเส้นเชื่อมบอก "กำลังรอขั้นนี้" · เวลา/ผู้ทำต่อขั้น · แถบเวลาที่ใช้ไป/เกินกำหนด) ใช้เฉพาะหน้าใบยืม ที่อื่นใช้ `<StepTracker>` |
 | เพิ่ม/แก้หมวดแจ้งเตือน | `src/lib/alerts/registry.ts` **ที่เดียว** ห้ามไปไล่เพิ่มใน dashboard / `/today` / กระดิ่ง / digest ทีละที่ |
 
 ### แจ้งเตือน — สองชั้นเสมอ

@@ -795,3 +795,24 @@ summary {
 
   @page { margin: 12mm; size: A4; }
 }
+
+/* ── ไทม์ไลน์ใบยืม (แบบ 2d/2b) ─────────────────────────────────────────────
+   เส้นประไหลระหว่างขั้นที่ "กำลังรออยู่" + วงกลมขั้นปัจจุบันเต้นเบา ๆ
+   เป็นการบอกว่า "ยังไม่จบ กำลังรอสิ่งนี้" ซึ่งภาพนิ่งบอกไม่ได้
+   สีมาจาก currentColor เสมอ เพื่อให้ตัวเรียกคุมโทน (ปกติ/เกินกำหนด) ได้จากที่เดียว */
+@keyframes loan-flow { to { background-position: 28px 0; } }
+@keyframes loan-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 currentColor; }
+  70% { box-shadow: 0 0 0 10px transparent; }
+}
+.loan-connector-active {
+  background-image: repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 28px);
+  background-size: 28px 4px;
+  animation: loan-flow 1.4s linear infinite;
+}
+.loan-step-pulse { animation: loan-pulse 2.2s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .loan-connector-active { animation: none; }
+  .loan-step-pulse { animation: none; }
+}

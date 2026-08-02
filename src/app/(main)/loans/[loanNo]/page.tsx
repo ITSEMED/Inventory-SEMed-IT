@@ -9,7 +9,7 @@ import { getSignedUrls } from "@/lib/media";
 import { getOperator } from "@/lib/actions/_session";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { Fact, FactGrid, LongTextCard, MetaFooter } from "@/components/repairs/repair-timeline";
-import { LoanTimeline } from "@/components/loans/loan-timeline";
+import { LoanTracker } from "@/components/loans/loan-tracker";
 import { LoanCustodyDialog, type LoanCustodyDialogData } from "@/components/loans/loan-custody-dialog";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 // ต้อง import จาก lib โดยตรง — ถ้าดึงผ่าน loans-view.tsx (โมดูล "use client")
@@ -142,6 +142,25 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
     attachments: attachmentsOf(loan.status === "approved" ? "handover" : "returned").map((a) => ({ ...a, phase: (loan.status === "approved" ? "handover" : "returned") as "handover" | "returned" })),
   };
 
+  /* ปุ่มที่ทำได้จริงในสถานะปัจจุบัน — ดีไซน์มีปุ่ม "ขอต่ออายุการยืม" กับ "ส่งแจ้งเตือนอีกครั้ง" ด้วย
+     แต่ระบบยังไม่มี action รองรับทั้งคู่ จึงไม่ใส่ปุ่มที่กดแล้วไม่เกิดอะไรขึ้น */
+  const loanActions = (
+    <>
+      {loan.status === "approved" && (
+        <LoanCustodyDialog
+          loan={custodyData} phase="handover" currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }}
+          trigger={<button className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-600 hover:bg-amber-500/15 dark:text-amber-400"><PackageCheck className="h-3.5 w-3.5" aria-hidden="true" /> บันทึกส่งมอบ</button>}
+        />
+      )}
+      {loan.status === "picked_up" && (
+        <LoanCustodyDialog
+          loan={custodyData} phase="returned" currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }}
+          trigger={<button className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400"><Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> บันทึกรับคืน</button>}
+        />
+      )}
+    </>
+  );
+
   return (
     <div className="flex flex-col">
       <TopBar title={`ใบยืม ${loan.loanNo}`} subtitle={assetLabel} />
@@ -162,29 +181,32 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
                 <span className="text-muted-foreground">{assetLabel}</span>
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {loan.status === "approved" && (
-                <LoanCustodyDialog
-                  loan={custodyData} phase="handover" currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }}
-                  trigger={<button className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-600 hover:bg-amber-500/15 dark:text-amber-400"><PackageCheck className="h-3.5 w-3.5" aria-hidden="true" /> รับเครื่องแล้ว</button>}
-                />
-              )}
-              {loan.status === "picked_up" && (
-                <LoanCustodyDialog
-                  loan={custodyData} phase="returned" currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }}
-                  trigger={<button className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400"><Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> คืนแล้ว</button>}
-                />
-              )}
-              {loan.trackToken && <CopyTrackLinkButton token={loan.trackToken} />}
-            </div>
+            {/* ปุ่มดำเนินการย้ายไปอยู่ในตัวติดตามสถานะที่เดียว — อยู่ติดกับ "ตอนนี้ถึงไหน" ตรงกว่า */}
+            {loan.trackToken && <CopyTrackLinkButton token={loan.trackToken} />}
           </div>
         </div>
 
-        <Card className="p-4">
-          {/* ไม่มีคอลัมน์ approvedAt จริงในฐานข้อมูล — ไม่ fabricate ด้วย createdAt (จะซ้ำกับ "ขอยืม" เป๊ะๆ ทำให้เข้าใจผิด)
-              ปล่อยเป็น null แล้วให้ LoanTimeline ตัดสิน "ถึงขั้นตอนนี้แล้ว" จาก status โดยตรง ไม่ผูกกับว่ามี date หรือไม่ */}
-          <LoanTimeline loan={{ status: loan.status, createdAt: loan.createdAt.toISOString(), approvedAt: null, handoverAt: loan.handoverAt?.toISOString() ?? null, returnedAt: loan.returnedAt?.toISOString() ?? null }} />
-        </Card>
+        {/* ไม่มีคอลัมน์ approvedAt จริงในฐานข้อมูล — ไม่ fabricate ด้วย createdAt (จะซ้ำกับ "ขอยืม" เป๊ะๆ ทำให้เข้าใจผิด)
+            ปล่อยเป็น null แล้วให้ buildLoanSteps ตัดสิน "ถึงขั้นตอนนี้แล้ว" จาก status โดยตรง ไม่ผูกกับว่ามี date หรือไม่ */}
+        <LoanTracker
+          loan={{
+            status: loan.status,
+            createdAt: loan.createdAt.toISOString(),
+            approvedAt: null,
+            handoverAt: loan.handoverAt?.toISOString() ?? null,
+            returnedAt: loan.returnedAt?.toISOString() ?? null,
+            startDate: loan.startDate,
+            endDate: loan.endDate,
+            returnedAtDate: loan.returnedAt,
+          }}
+          steps={[
+            { at: loan.createdAt, by: borrowerFullName || null },
+            { at: null, by: null },
+            { at: loan.handoverAt, by: loan.handoverToName ?? loan.handoverByName },
+            { at: loan.returnedAt, by: loan.returnedByName ?? loan.returnedToName },
+          ]}
+          actions={loanActions}
+        />
 
         <FactGrid>
           <Fact Icon={User2} label="ผู้ยืม" value={borrowerFullName} />
