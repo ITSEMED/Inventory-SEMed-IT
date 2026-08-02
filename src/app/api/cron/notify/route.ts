@@ -1,7 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAlerts } from "@/lib/alerts";
+import { getAlerts, ALERT_QUERY_CAP } from "@/lib/alerts";
 import { postDiscord, postTelegram, formatAlertsDigest, formatAlertsDigestText } from "@/lib/notify";
 import { cleanupAgentComputersRetention } from "@/lib/agent-computers/retention";
+import { prisma } from "@/lib/prisma";
+import { ALERT_CATEGORIES } from "@/lib/alerts/registry";
+import { planReap, listsFromAlerts } from "@/lib/alerts/reaper";
+import type { Alerts } from "@/lib/alerts";
+
+/**
+ * กวาด ack ที่ไม่มี alert รองรับแล้วทิ้ง — ทำให้ "หายแล้วกลับมาเหมือนเดิม" เตือนใหม่ได้จริง
+ * (ลายนิ้วมือเงื่อนไขจับเคสนั้นไม่ได้) และทำให้ตาราง alert_acks อยู่ระดับหลักร้อยแถวตลอดไป
+ */
+async function reapAlertAcks(alerts: Alerts): Promise<number> {
+  const { keepKeys, skipCategories } = planReap({
+    lists: listsFromAlerts(alerts as unknown as Record<string, unknown>, ALERT_CATEGORIES.map((c) => c.key)),
+    suppressed: alerts.suppressed,
+    cap: ALERT_QUERY_CAP,
+  });
+  const r = await prisma.alertAck.deleteMany({
+    where: { alertKey: { notIn: keepKeys }, category: { notIn: skipCategories } },
+  });
+  return r.count;
+}
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -27,9 +47,12 @@ export async function GET(request: NextRequest) {
 
   try {
     const alerts = await getAlerts();
+    // แยก try/catch — เป็นงาน housekeeping ไม่ควรทำให้ digest รายวันไม่ส่ง
+    let reaped = 0;
+    try { reaped = await reapAlertAcks(alerts); } catch {}
     const discordPayload = formatAlertsDigest(alerts);
     const telegramText = formatAlertsDigestText(alerts);
-    if (!discordPayload && !telegramText) return NextResponse.json({ success: true, sent: false, reason: "no alerts" });
+    if (!discordPayload && !telegramText) return NextResponse.json({ success: true, sent: false, reason: "no alerts", reaped });
     // ยิงทั้งสองช่องทางพร้อมกัน — ช่องไหนไม่ได้ตั้งค่าไว้จะคืน ok:false เงียบๆ (เห็นได้ในตารางประวัติการส่ง) ไม่ทำให้อีกช่องพลอยไม่ส่ง
     const [discordResult, telegramResult] = await Promise.all([
       discordPayload ? postDiscord(discordPayload) : Promise.resolve(null),
@@ -38,7 +61,7 @@ export async function GET(request: NextRequest) {
     if (discordResult && !discordResult.ok && telegramResult && !telegramResult.ok) {
       return NextResponse.json({ success: false, error: `Discord: ${discordResult.error} · Telegram: ${telegramResult.error}` }, { status: 500 });
     }
-    return NextResponse.json({ success: true, sent: true, urgent: alerts.urgentCount, discord: discordResult?.ok ?? null, telegram: telegramResult?.ok ?? null });
+    return NextResponse.json({ success: true, sent: true, urgent: alerts.urgentCount, reaped, discord: discordResult?.ok ?? null, telegram: telegramResult?.ok ?? null });
   } catch (e) {
     return NextResponse.json(
       { success: false, error: e instanceof Error ? e.message : "notify failed" },

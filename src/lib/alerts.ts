@@ -4,9 +4,28 @@ import { prisma } from "@/lib/prisma";
 import { currentFiscalYearBE } from "@/lib/utils";
 import { pendingRequestAgeDays } from "@/lib/utils/pending-request-age";
 import { UNTRACEABLE_ASSET_WHERE, UNTRACEABLE_ASSET_REASON } from "@/lib/untraceable-asset";
-import { countRedTier } from "@/lib/alerts/registry";
+import { countRedTier, type AlertCategoryKey } from "@/lib/alerts/registry";
+import { buildAlertKey, conditionHash, isSuppressed } from "@/lib/alerts/ack-key";
 
-export type AlertItem = { assetId?: string; name: string; sub: string; href: string; days?: number | null };
+export type AlertItem = {
+  assetId?: string; name: string; sub: string; href: string; days?: number | null;
+  /** PK ของแถวที่ alert ชี้ไป (ห้ามใช้ assetId/ticketNo — คนแก้ได้) ใช้ประกอบรหัส ack */
+  entityId: number;
+  /** ฟิลด์ที่นิยาม "ปัญหาใบนี้" — ต่อประกัน/เลื่อน ETA แล้วค่านี้เปลี่ยน ack เดิมหมดผลเอง */
+  conditionParts: string;
+  /** เติมโดย applyAcks() — UI ส่งสองค่านี้กลับมาตอนกดรับทราบ/พัก */
+  ackKey?: string;
+  condHash?: string;
+};
+
+/** รายการที่ถูกกลบอยู่ตอนนี้ — สำหรับ toggle "แสดงรายการที่พักไว้ (N)" บนกระดาน */
+export type SuppressedAlert = {
+  category: AlertCategoryKey; alertKey: string; name: string; sub: string; href: string;
+  reason: string | null;
+  /** ISO string ไม่ใช่ Date — ค่านี้ผ่าน unstable_cache ซึ่ง serialize Date ไม่คงรูป */
+  snoozeUntil: string | null;
+  ackedByEmail: string | null;
+};
 /** เครื่องไม่มีผู้ถือครอง — มี id จริงของ Asset เพื่อเรียก issueAsset() มอบหมายเจ้าของได้ทันทีจาก /today */
 export type NoOwnerAlertItem = AlertItem & { id: number };
 /** ของสิ้นเปลืองหมด/ใกล้หมด — มี id จริงของ StockItem + จำนวนคงเหลือ/หน่วย เพื่อรับเข้าด่วนได้ทันทีจาก /today */
@@ -33,13 +52,64 @@ export type Alerts = {
   overdueLoan: AlertItem[];   // ยืมอุปกรณ์ไปแล้วเลยกำหนดคืน
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
+  suppressed: SuppressedAlert[]; // ที่ถูกรับทราบ/พักไว้ (ถูกตัดออกจาก 17 หมวดข้างบนแล้ว)
 };
+
+/**
+ * ตัดรายการที่ถูกรับทราบ/พักไว้ออก แล้วเติมรหัส ack ให้รายการที่เหลือ
+ *
+ * ทำที่นี่ที่เดียวปลายทางของ getAlerts() ทุก surface (หน้าแรก/today/กระดาน/กระดิ่ง/digest)
+ * จึงเคารพการปิดเตือนโดยอัตโนมัติ ไม่ต้องไล่ใส่ตัวกรองทีละหน้า
+ */
+async function applyAcks<T extends Record<string, AlertItem[]>>(
+  raw: T, now: Date,
+): Promise<{ visible: T; suppressed: SuppressedAlert[] }> {
+  // ตารางนี้เล็กตลอดไป (reaper ใน cron กวาดแถวที่เงื่อนไขหายแล้วทิ้งทุกวัน) ดึงทั้งตารางถูกกว่าไล่ query ทีละหมวด
+  const acks = await prisma.alertAck.findMany();
+  const byKey = new Map(acks.map((k) => [k.alertKey, k]));
+  const suppressed: SuppressedAlert[] = [];
+  const visible = {} as T;
+
+  for (const key of Object.keys(raw) as (keyof T & AlertCategoryKey)[]) {
+    const kept: AlertItem[] = [];
+    for (const item of raw[key]) {
+      const alertKey = buildAlertKey(key, item.entityId, item.days);
+      const hash = conditionHash(item.conditionParts);
+      const ack = byKey.get(alertKey);
+      if (ack && isSuppressed(ack, hash, now)) {
+        suppressed.push({
+          category: key, alertKey, name: item.name, sub: item.sub, href: item.href,
+          reason: ack.reason, snoozeUntil: ack.snoozeUntil?.toISOString() ?? null, ackedByEmail: ack.ackedByEmail,
+        });
+        continue;
+      }
+      kept.push({ ...item, ackKey: alertKey, condHash: hash });
+    }
+    visible[key] = kept as T[keyof T & AlertCategoryKey];
+  }
+  return { visible, suppressed };
+}
 
 /** วันคงเหลือ (นับจากเที่ยงคืนวันนี้) — ให้ตรงกับ daysUntil ที่ dashboard ใช้ */
 function daysTo(d: Date): number {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   return Math.ceil((d.getTime() - today.getTime()) / 86400000);
+}
+
+/**
+ * เพดานจำนวนแถวต่อหมวดใน getAlerts()
+ *
+ * reaper (src/lib/alerts/reaper.ts) ต้องรู้ค่านี้ — หมวดไหนที่ผลลัพธ์ชนเพดานแปลว่ารายการถูกตัด
+ * ถ้าไปกวาด ack ของหมวดนั้นจะลบ ack ที่ยังใช้อยู่ของรายการที่โผล่ไม่ถึง แล้ว alert จะเด้งกลับมาเอง
+ */
+export const ALERT_QUERY_CAP = {
+  warrantyExpired: 50, noOwner: 100, pendingRequests: 50, pmOverdue: 50, pmDueToday: 50, overdueLoan: 50,
+} as const;
+
+/** ส่วนวันที่ของลายนิ้วมือเงื่อนไข — เอาแค่ระดับวัน เพราะฟิลด์พวกนี้เป็น @db.Date */
+function ymd(d: Date | null | undefined): string {
+  return d ? d.toISOString().slice(0, 10) : "-";
 }
 
 export async function getAlerts(): Promise<Alerts> {
@@ -60,7 +130,7 @@ export async function getAlerts(): Promise<Alerts> {
     prisma.asset.findMany({
       where: { warrantyEnd: { lt: now }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
-      orderBy: { warrantyEnd: "desc" }, take: 50,
+      orderBy: { warrantyEnd: "desc" }, take: ALERT_QUERY_CAP.warrantyExpired,
     }),
     prisma.assetUpsDetail.findMany({
       where: { nextBatteryChangeDate: { gte: now, lte: in30 } },
@@ -86,7 +156,7 @@ export async function getAlerts(): Promise<Alerts> {
     prisma.asset.findMany({
       where: UNTRACEABLE_ASSET_WHERE,
       include: { category: { select: { nameTh: true } } },
-      orderBy: { assetId: "asc" }, take: 100,
+      orderBy: { assetId: "asc" }, take: ALERT_QUERY_CAP.noOwner,
     }),
     // ส่งซ่อมเกินกำหนดคืน — เทียบกับ "เที่ยงคืนวันนี้" ไม่ใช่ now ตรงๆ เพราะ expectedReturn เป็น @db.Date
     // (เก็บเป็นเที่ยงคืน UTC) ถ้าเทียบกับ now แถวที่ครบกำหนด "วันนี้" จะเข้าเงื่อนไข lt:now ด้วย (เที่ยงคืน < เวลาปัจจุบันเสมอ)
@@ -106,19 +176,19 @@ export async function getAlerts(): Promise<Alerts> {
     prisma.repairRequest.findMany({
       where: { status: "new", deletedAt: null },
       select: { id: true, requestNo: true, reporterName: true, location: true, priority: true, createdAt: true },
-      orderBy: { createdAt: "desc" }, take: 50,
+      orderBy: { createdAt: "desc" }, take: ALERT_QUERY_CAP.pendingRequests,
     }),
     // PM เกินกำหนด (ยังไม่เสร็จ) — เทียบกับเที่ยงคืนวันนี้ เหตุผลเดียวกับ overdueRepair ด้านบน
     prisma.pmSchedule.findMany({
       where: { status: { not: "done" }, dueDate: { lt: todayStart } },
       select: { id: true, pmNo: true, deviceName: true, dueDate: true },
-      orderBy: { dueDate: "asc" }, take: 50,
+      orderBy: { dueDate: "asc" }, take: ALERT_QUERY_CAP.pmOverdue,
     }),
     // PM ครบกำหนดวันนี้ (ยังไม่เกิน)
     prisma.pmSchedule.findMany({
       where: { status: { not: "done" }, dueDate: { gte: todayStart, lte: todayEnd } },
       select: { id: true, pmNo: true, deviceName: true, dueDate: true },
-      orderBy: { dueDate: "asc" }, take: 50,
+      orderBy: { dueDate: "asc" }, take: ALERT_QUERY_CAP.pmDueToday,
     }),
     // สัญญา ISP (Router) ใกล้หมดใน 90 วัน
     prisma.assetNetworkDetail.findMany({
@@ -157,71 +227,87 @@ export async function getAlerts(): Promise<Alerts> {
         asset: { select: { assetId: true, deviceName: true, brand: true } },
         department: { select: { name: true } },
       },
-      orderBy: { endDate: "asc" }, take: 50,
+      orderBy: { endDate: "asc" }, take: ALERT_QUERY_CAP.overdueLoan,
     }),
   ]);
 
   const warranty: AlertItem[] = warrantyRows.map((a) => ({
+    entityId: a.id, conditionParts: ymd(a.warrantyEnd),
     assetId: a.assetId, name: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
     sub: `ประกันหมดใน ${daysTo(a.warrantyEnd!)} วัน`, href: `/assets/item/${a.assetId}`, days: daysTo(a.warrantyEnd!),
   }));
   const upsBattery: AlertItem[] = upsRows.filter((u) => u.asset.status !== "retired").map((u) => ({
+    entityId: u.assetId, conditionParts: ymd(u.nextBatteryChangeDate),
     assetId: u.asset.assetId, name: `${u.asset.assetId} · ${u.asset.deviceName ?? u.asset.brand ?? "UPS"}`,
     sub: u.nextBatteryChangeDate ? `เปลี่ยนแบตใน ${daysTo(u.nextBatteryChangeDate)} วัน` : "ถึงกำหนดเปลี่ยนแบต",
     href: `/assets/item/${u.asset.assetId}`, days: u.nextBatteryChangeDate ? daysTo(u.nextBatteryChangeDate) : 0,
   }));
   const sim: AlertItem[] = [
     ...simRows.map((m) => ({
+      entityId: m.assetId, conditionParts: ymd(m.simExpiry),
       assetId: m.asset.assetId, name: `${m.asset.assetId} · ${m.asset.deviceName ?? m.asset.brand ?? "มือถือ"}`,
       sub: m.simExpiry ? `SIM หมดใน ${daysTo(m.simExpiry)} วัน` : "SIM ใกล้หมด", href: `/assets/item/${m.asset.assetId}`,
       days: m.simExpiry ? daysTo(m.simExpiry) : 0,
     })),
     ...netSimRows.filter((nrow) => nrow.asset.status !== "retired").map((nrow) => ({
+      entityId: nrow.assetId, conditionParts: ymd(nrow.simRenewalDate),
       assetId: nrow.asset.assetId, name: `${nrow.asset.assetId} · ${nrow.asset.deviceName ?? nrow.asset.brand ?? "อุปกรณ์เครือข่าย"}`,
       sub: nrow.simRenewalDate ? `SIM หมดใน ${daysTo(nrow.simRenewalDate)} วัน` : "SIM ใกล้หมด", href: `/assets/item/${nrow.asset.assetId}`,
       days: nrow.simRenewalDate ? daysTo(nrow.simRenewalDate) : 0,
     })),
   ];
   const software: AlertItem[] = softwareRows.map((s) => ({
+    entityId: s.id, conditionParts: ymd(s.expiryDate),
     name: s.softwareName ?? "Software",
     sub: `${s.publisher ? s.publisher + " · " : ""}หมดอายุใน ${daysTo(s.expiryDate!)} วัน`,
     href: `/software`, days: daysTo(s.expiryDate!),
   }));
+  // เงื่อนไขของสต๊อก = จุดสั่งซื้อ — ยกระดับ reorder คือดุลพินิจใหม่ ต้องถามใหม่
   const lowStock: StockAlertItem[] = stockRows
     .filter((s) => s.reorderLevel > 0 && s.onHand > 0 && s.onHand <= s.reorderLevel)
-    .map((s) => ({ id: s.id, onHand: s.onHand, unit: s.unit, name: s.name, sub: `คงเหลือ ${s.onHand}/${s.reorderLevel} ${s.unit}`, href: `/stock/${s.id}`, days: null }));
+    .map((s) => ({ entityId: s.id, conditionParts: String(s.reorderLevel), id: s.id, onHand: s.onHand, unit: s.unit, name: s.name, sub: `คงเหลือ ${s.onHand}/${s.reorderLevel} ${s.unit}`, href: `/stock/${s.id}`, days: null }));
   const outOfStock: StockAlertItem[] = stockRows
     .filter((s) => s.onHand === 0)
-    .map((s) => ({ id: s.id, onHand: s.onHand, unit: s.unit, name: s.name, sub: `หมด (0 ${s.unit})`, href: `/stock/${s.id}`, days: 0 }));
+    .map((s) => ({ entityId: s.id, conditionParts: String(s.reorderLevel), id: s.id, onHand: s.onHand, unit: s.unit, name: s.name, sub: `หมด (0 ${s.unit})`, href: `/stock/${s.id}`, days: 0 }));
 
   const warrantyExpired: AlertItem[] = warrantyExpiredRows.map((a) => ({
+    entityId: a.id, conditionParts: ymd(a.warrantyEnd),
     assetId: a.assetId, name: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
     sub: `ประกันหมดแล้ว (${daysTo(a.warrantyEnd!)} วัน)`, href: `/assets/item/${a.assetId}`, days: daysTo(a.warrantyEnd!),
   }));
   const noOwner: NoOwnerAlertItem[] = noOwnerRows.map((a) => ({
+    // เงื่อนไขไม่มีอะไรให้แปร มีแค่ "จริง/ไม่จริง" — ถ้าแก้แล้วรายการหายไปเอง reaper ลบ ack ทิ้งให้
+    entityId: a.id, conditionParts: "1",
     id: a.id, assetId: a.assetId, name: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
     sub: UNTRACEABLE_ASSET_REASON, href: `/assets/item/${a.assetId}`, days: null,
   }));
   const overdueRepair: AlertItem[] = overdueRepairRows.map((t) => ({
+    // เลื่อน ETA = คำสัญญาใหม่ ต้องถามใหม่
+    entityId: t.id, conditionParts: ymd(t.expectedReturn),
     assetId: t.asset.assetId, name: `${t.ticketNo} · ${t.asset.assetId} ${t.asset.deviceName ?? t.asset.brand ?? ""}`.trim(),
     sub: t.expectedReturn ? `เกินกำหนดคืน ${Math.abs(daysTo(t.expectedReturn))} วัน` : "เกินกำหนดคืน",
     href: `/repairs`, days: t.expectedReturn ? daysTo(t.expectedReturn) : 0,
   }));
   const dueTodayRepair: AlertItem[] = dueTodayRepairRows.map((t) => ({
+    entityId: t.id, conditionParts: ymd(t.expectedReturn),
     assetId: t.asset.assetId, name: `${t.ticketNo} · ${t.asset.assetId} ${t.asset.deviceName ?? t.asset.brand ?? ""}`.trim(),
     sub: "ครบกำหนดคืนวันนี้", href: `/repairs`, days: 0,
   }));
   const pendingRequests: PendingRequestAlertItem[] = pendingRequestRows.map((r) => ({
+    entityId: r.id, conditionParts: "1",
     ageDays: pendingRequestAgeDays(r.createdAt, now),
     name: `${r.requestNo} · ${r.reporterName}`, sub: `${r.location} · รอรับเข้า`, href: `/repairs/requests`, days: null,
   }));
   const pmOverdue: AlertItem[] = pmOverdueRows.map((p) => ({
+    entityId: p.id, conditionParts: ymd(p.dueDate),
     name: `${p.pmNo} · ${p.deviceName}`, sub: `เกินกำหนด ${Math.abs(daysTo(p.dueDate))} วัน`, href: `/pm`, days: daysTo(p.dueDate),
   }));
   const pmDueToday: AlertItem[] = pmDueTodayRows.map((p) => ({
+    entityId: p.id, conditionParts: ymd(p.dueDate),
     name: `${p.pmNo} · ${p.deviceName}`, sub: "ครบกำหนดวันนี้", href: `/pm`, days: 0,
   }));
   const ispContract: AlertItem[] = ispRows.filter((r) => r.asset.status !== "retired").map((r) => ({
+    entityId: r.assetId, conditionParts: ymd(r.ispContractEnd),
     assetId: r.asset.assetId, name: `${r.asset.assetId} · ${r.asset.deviceName ?? r.asset.brand ?? "Router"}`,
     sub: r.ispContractEnd ? `สัญญา ISP หมดใน ${daysTo(r.ispContractEnd)} วัน` : "สัญญา ISP ใกล้หมด",
     href: `/assets/item/${r.asset.assetId}`, days: r.ispContractEnd ? daysTo(r.ispContractEnd) : 0,
@@ -232,6 +318,7 @@ export async function getAlerts(): Promise<Alerts> {
     psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
   };
   const componentWarranty: AlertItem[] = componentWarrantyRows.map((c) => ({
+    entityId: c.id, conditionParts: ymd(c.warrantyEnd),
     assetId: c.asset.assetId,
     name: `${c.asset.assetId} · ${COMPONENT_LABEL[c.componentType] ?? c.componentType}${c.brand ? ` ${c.brand}` : ""}${c.model ? ` ${c.model}` : ""}`.trim(),
     sub: `ประกันชิ้นส่วนหมดใน ${daysTo(c.warrantyEnd!)} วัน${c.asset.deviceName ? ` · ${c.asset.deviceName}` : ""}`,
@@ -240,10 +327,12 @@ export async function getAlerts(): Promise<Alerts> {
   }));
 
   const contractExpiring: AlertItem[] = contractRows.map((c) => ({
+    entityId: c.id, conditionParts: ymd(c.endDate),
     name: `${c.contractNo} · ${c.title}`, sub: `สัญญาหมดใน ${daysTo(c.endDate)} วัน`, href: `/contracts`, days: daysTo(c.endDate),
   }));
 
   const overdueLoan: AlertItem[] = overdueLoanRows.map((l) => ({
+    entityId: l.id, conditionParts: `${l.loanNo}|${ymd(l.endDate)}`,
     assetId: l.asset.assetId,
     name: `${l.loanNo} · ${l.asset.assetId} ${l.asset.deviceName ?? l.asset.brand ?? ""}`.trim(),
     sub: `${l.borrowerName}${l.borrowerSurname ? ` ${l.borrowerSurname}` : ""}${l.department ? ` (${l.department.name})` : ""} · เกินกำหนดคืน ${Math.abs(daysTo(l.endDate))} วัน`,
@@ -251,15 +340,19 @@ export async function getAlerts(): Promise<Alerts> {
   }));
 
   const notInspected = Math.max(0, activeCount - inspectedCount);
-  // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว
-  // ของเดิมนับ warrantyExpired (229 รายการ) กับ lowStock เข้ามาด้วย เลขเลยค้างหลักร้อยตลอดจนไม่ได้บอกอะไร
-  const urgentCount = countRedTier({
+
+  // ตัดรายการที่ถูกรับทราบ/พักไว้ออกก่อนนับและก่อนส่งต่อทุก surface
+  const { visible, suppressed } = await applyAcks({
     warranty, warrantyExpired, upsBattery, sim, software, componentWarranty,
     ispContract, contractExpiring, lowStock, outOfStock, noOwner,
     overdueRepair, dueTodayRepair, pendingRequests, pmOverdue, pmDueToday, overdueLoan,
-  });
+  }, now);
 
-  return { warranty, warrantyExpired, upsBattery, sim, software, lowStock, outOfStock, noOwner, overdueRepair, dueTodayRepair, pendingRequests, pmOverdue, pmDueToday, ispContract, contractExpiring, componentWarranty, overdueLoan, notInspected, urgentCount };
+  // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว
+  // ของเดิมนับ warrantyExpired (229 รายการ) กับ lowStock เข้ามาด้วย เลขเลยค้างหลักร้อยตลอดจนไม่ได้บอกอะไร
+  const urgentCount = countRedTier(visible);
+
+  return { ...visible, notInspected, urgentCount, suppressed };
 }
 
 /**

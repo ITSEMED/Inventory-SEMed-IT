@@ -2371,3 +2371,24 @@ model LeaveEntry {
   @@index([employeeId])
   @@map("leave_entries")
 }
+
+/// การรับทราบ/พักการแจ้งเตือน — alert คำนวณสดจาก DB (ดู src/lib/alerts.ts)
+/// ตารางนี้เป็น "ชั้นกลบ" เท่านั้น ไม่ใช่แหล่งข้อมูลของ alert
+/// ไม่มี FK กับตารางอุปกรณ์โดยตั้งใจ — alert หลายหมวดไม่ได้ชี้ไปที่ asset และ reaper ใน cron กวาดแถวค้างให้เอง
+model AlertAck {
+  id            Int       @id @default(autoincrement())
+  /// "<category>:<entity>:<entityPk>[:b<bucket>]" — ประกอบที่ src/lib/alerts/ack-key.ts
+  alertKey      String    @unique @map("alert_key") @db.VarChar(120)
+  category      String    @db.VarChar(40)
+  /// ลายนิ้วมือของเงื่อนไขที่ทำให้เตือน — เงื่อนไขเปลี่ยน ค่านี้เปลี่ยน ack เดิมไม่แมตช์ alert กลับมาเอง
+  conditionHash String    @map("condition_hash") @db.VarChar(64)
+  /// null = รับทราบไม่มีกำหนด (อนุญาตเฉพาะหมวด kind="countdown")
+  snoozeUntil   DateTime? @map("snooze_until")
+  reason        String?   @db.VarChar(300)
+  ackedByEmail  String?   @map("acked_by_email") @db.VarChar(120)
+  ackedAt       DateTime  @default(now()) @map("acked_at")
+
+  @@index([category])
+  @@index([snoozeUntil])
+  @@map("alert_acks")
+}

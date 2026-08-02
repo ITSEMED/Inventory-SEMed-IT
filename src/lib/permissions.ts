@@ -26,7 +26,8 @@ export type Capability =
   | "contract:write"
   | "kb:write"
   | "agent:write"
-  | "performance:write";
+  | "performance:write"
+  | "alert:ack";
 
 export const CAPABILITIES: { key: Capability; label: string; adminDefault?: boolean }[] = [
   { key: "asset:write", label: "จัดการอุปกรณ์ (เพิ่ม/แก้/เบิก/คืน/สถานะ/รูป/เอกสาร)" },
@@ -50,6 +51,9 @@ export const CAPABILITIES: { key: Capability; label: string; adminDefault?: bool
   { key: "kb:write", label: "จัดการคลังความรู้ (KEDB)" },
   { key: "agent:write", label: "จัดการ Agent Computers (blacklist/EDR settings)" },
   { key: "performance:write", label: "แก้ไข IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์)", adminDefault: true },
+  // แยกจาก asset:write โดยตั้งใจ — การปิดเตือนคนละอำนาจกับการแก้ทรัพย์สิน
+  // และหลายหมวด (สัญญา/สต๊อก/ใบซ่อม/PM) ไม่ได้ผูกกับ asset เลย
+  { key: "alert:ack", label: "รับทราบ/พักการแจ้งเตือน" },
 ];
 
 export const ALL_CAPS: Capability[] = CAPABILITIES.map((c) => c.key);

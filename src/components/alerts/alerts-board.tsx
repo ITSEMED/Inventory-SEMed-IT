@@ -4,9 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 // ไอคอนของแต่ละหมวดมาจาก registry แล้ว — ที่เหลือคือไอคอนของตัวหน้าเอง
-import { ShieldAlert, ClipboardCheck, SlidersHorizontal, ChevronDown, CheckCircle2, ArrowRight } from "lucide-react";
-import type { AlertItem } from "@/lib/alerts";
-import { categoriesFor } from "@/lib/alerts/registry";
+import { ShieldAlert, ClipboardCheck, SlidersHorizontal, ChevronDown, CheckCircle2, ArrowRight, BellOff, BellRing } from "lucide-react";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import type { AlertItem, SuppressedAlert } from "@/lib/alerts";
+import { categoriesFor, ALERT_CATEGORY_BY_KEY, type AlertCategoryKey } from "@/lib/alerts/registry";
+import { AckDialog, type AckTarget } from "./ack-dialog";
+import { unackAlert } from "@/lib/actions/alert-acks";
 
 export type AlertsData = {
   warranty: AlertItem[];
@@ -27,9 +31,10 @@ export type AlertsData = {
   componentWarranty: AlertItem[];
   overdueLoan: AlertItem[];
   notInspected: number;
+  suppressed: SuppressedAlert[];
 };
 
-type ListKey = keyof Omit<AlertsData, "notInspected">;
+type ListKey = keyof Omit<AlertsData, "notInspected" | "suppressed">;
 type ModuleKey = ListKey | "pm";
 type Severity = "critical" | "warning" | "info";
 
@@ -57,24 +62,39 @@ const STORAGE_KEY = "alerts:hidden";
 const WIDE_KEY = "alerts:wide";
 const TOP = 5;
 
-// ── row: ชื่อ … วันคงเหลือ (แดงถ้าใกล้ครบ/เกิน) ──
-function AlertRow({ it }: { it: AlertItem }) {
+// ── row: ชื่อ … วันคงเหลือ (แดงถ้าใกล้ครบ/เกิน) + ปุ่มพักการแจ้งเตือน ──
+// ปุ่มอยู่นอก <Link> (ห้ามซ้อนปุ่มในลิงก์) และโผล่ตอน hover/โฟกัสเหมือนปุ่มลบในหน้าคำร้อง
+function AlertRow({ it, category, onAck }: { it: AlertItem; category: AlertCategoryKey; onAck?: (t: AckTarget) => void }) {
   const urgent = it.days != null && it.days <= 7;
+  const canAck = onAck && it.ackKey && it.condHash;
   return (
-    <Link
-      href={it.href}
-      className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-    >
-      <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
-      <span className={`shrink-0 whitespace-nowrap text-right text-xs tabular-nums ${urgent ? "font-semibold text-rose-400" : "text-muted-foreground"}`}>
-        {it.sub}
-      </span>
-    </Link>
+    <div className="group/row flex items-center rounded-lg transition-colors hover:bg-foreground/[0.04]">
+      <Link
+        href={it.href}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      >
+        <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
+        <span className={`shrink-0 whitespace-nowrap text-right text-xs tabular-nums ${urgent ? "font-semibold text-rose-400" : "text-muted-foreground"}`}>
+          {it.sub}
+        </span>
+      </Link>
+      {canAck && (
+        <button
+          type="button"
+          onClick={() => onAck({ alertKey: it.ackKey!, condHash: it.condHash!, category, name: it.name })}
+          aria-label={`พักการแจ้งเตือน ${it.name}`}
+          title="พักการแจ้งเตือน"
+          className="mr-1 shrink-0 rounded-md p-1.5 text-muted-foreground opacity-0 transition-all hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/row:opacity-100"
+        >
+          <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </div>
   );
 }
 
 // ── one alert module card (compound-ish: header + rows + expander) ──
-function AlertCard({ m, items }: { m: ModuleMeta; items: AlertItem[] }) {
+function AlertCard({ m, items, onAck }: { m: ModuleMeta; items: AlertItem[]; onAck?: (t: AckTarget) => void }) {
   const [showAll, setShowAll] = useState(false);
   const sev = SEV_META[m.severity];
   const shown = showAll ? items : items.slice(0, TOP);
@@ -92,7 +112,7 @@ function AlertCard({ m, items }: { m: ModuleMeta; items: AlertItem[] }) {
           <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums ${sev.chipBg}`}>{items.length}</span>
         </div>
         <div className="-mx-2 divide-y divide-border/60">
-          {shown.map((it, i) => <AlertRow key={`${it.href}-${i}`} it={it} />)}
+          {shown.map((it, i) => <AlertRow key={`${it.ackKey ?? it.href}-${i}`} it={it} category={m.key as AlertCategoryKey} onAck={onAck} />)}
         </div>
         {items.length > TOP && (
           <button
@@ -125,10 +145,73 @@ function SeverityGroup({ severity, children, count }: { severity: Severity; chil
   );
 }
 
-export function AlertsBoard({ data }: { data: AlertsData }) {
+/** รายการที่ถูกพักไว้ — ต้องเห็นได้เสมอ ไม่งั้น "ปิดเตือน" จะกลายเป็น "ลืมไปเลย" */
+function SuppressedPanel({ items, canAck }: { items: SuppressedAlert[]; canAck: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const router = useRouter();
+
+  async function restore(alertKey: string) {
+    setBusy(alertKey);
+    const res = await unackAlert(alertKey);
+    setBusy(null);
+    if (!res.success) { toast.error(res.error ?? "ยกเลิกไม่สำเร็จ"); return; }
+    toast.success("กลับมาแจ้งเตือนแล้ว");
+    router.refresh();
+  }
+
+  if (items.length === 0) return null;
+  return (
+    <Card className="p-4">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 text-left text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      >
+        <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
+        แสดงรายการที่พักไว้ ({items.length})
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <ul className="mt-3 divide-y divide-border/60">
+          {items.map((s) => (
+            <li key={s.alertKey} className="flex items-center gap-3 py-2">
+              <Link href={s.href} className="min-w-0 flex-1 truncate text-xs text-foreground hover:underline">
+                {s.name}
+                <span className="ml-2 text-muted-foreground">
+                  {ALERT_CATEGORY_BY_KEY[s.category]?.title}
+                  {s.snoozeUntil ? ` · กลับมาเตือน ${s.snoozeUntil.slice(0, 10)}` : " · รับทราบแล้ว"}
+                  {s.reason ? ` · ${s.reason}` : ""}
+                  {s.ackedByEmail ? ` · โดย ${s.ackedByEmail}` : ""}
+                </span>
+              </Link>
+              {canAck && (
+                <button
+                  type="button"
+                  onClick={() => restore(s.alertKey)}
+                  disabled={busy === s.alertKey}
+                  aria-label={`กลับมาแจ้งเตือน ${s.name}`}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <BellRing className="h-3.5 w-3.5" aria-hidden="true" /> เตือนอีกครั้ง
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+export function AlertsBoard({ data, canAck = false }: { data: AlertsData; canAck?: boolean }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [wide, setWide] = useState<Set<string>>(new Set());
   const [customizing, setCustomizing] = useState(false);
+  const [ackTarget, setAckTarget] = useState<AckTarget | null>(null);
+  const router = useRouter();
+  const onAck = canAck ? setAckTarget : undefined;
 
   useEffect(() => {
     try {
@@ -253,7 +336,7 @@ export function AlertsBoard({ data }: { data: AlertsData }) {
               <SeverityGroup key={s} severity={s} count={groupCounts[s]}>
                 {groups[s].map((m) => (
                   <div key={m.key} className={wide.has(m.key) ? "lg:col-span-2" : ""}>
-                    <AlertCard m={m} items={data[m.key]} />
+                    <AlertCard m={m} items={data[m.key]} onAck={onAck} />
                   </div>
                 ))}
                 {s === "info" && pmHasWork && (
@@ -287,6 +370,12 @@ export function AlertsBoard({ data }: { data: AlertsData }) {
           )}
         </div>
       )}
+
+      {/* อยู่นอกเงื่อนไข "ทุกอย่างปกติ" โดยตั้งใจ — ถ้ารายการทั้งหมดถูกพักไว้ หน้าจะขึ้นว่าปกติ
+          ซึ่งจริงแค่ครึ่งเดียว ต้องเห็นเสมอว่ามีของถูกกลบอยู่กี่รายการ */}
+      <SuppressedPanel items={data.suppressed} canAck={canAck} />
+
+      <AckDialog target={ackTarget} onOpenChange={(v) => { if (!v) setAckTarget(null); }} onDone={() => router.refresh()} />
     </div>
   );
 }
