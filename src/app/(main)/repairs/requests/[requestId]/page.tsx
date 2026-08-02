@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
+import { BackButton } from "@/components/assets/back-button";
 import { getSignedUrls } from "@/lib/media";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { getOperator } from "@/lib/actions/_session";
@@ -47,7 +48,11 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         title={`คำร้อง ${row.requestNo}`}
         subtitle={`${cfg.statusLabels[row.status as keyof typeof cfg.statusLabels] ?? sm.label} · ${cfg.priorityLabels[row.priority as keyof typeof cfg.priorityLabels] ?? pm.short}`}
       />
-      <div className="flex-1 p-6">
+      <div className="flex-1 space-y-4 p-6">
+        {/* จำเป็นหลังตัด panel ขวาออก — หน้านี้กลายเป็นทางเดียวที่ดูรายละเอียดได้
+            ถ้าไม่มีปุ่มกลับ ผู้ใช้จะต้องพึ่งปุ่มย้อนกลับของเบราว์เซอร์อย่างเดียว
+            router.back() พาไปลิสต์พร้อมตัวกรอง/หน้าเดิม เพราะ tab/page/q อยู่ใน URL อยู่แล้ว */}
+        <BackButton fallback="/repairs/requests" label="กลับหน้าคำร้อง" />
         <RequestDetailPanel
           request={row}
           staff={staff}

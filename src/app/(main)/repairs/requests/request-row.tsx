@@ -3,7 +3,7 @@
 import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { Paperclip, MapPin, Wrench } from "lucide-react";
+import { Paperclip, MapPin, Wrench, Trash2 } from "lucide-react";
 import { PRIORITY_META, REPAIR_STATUS, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { useTicketLabels } from "./ticket-labels";
 import { StatusPill, AssigneePill } from "./row-selects";
@@ -22,7 +22,7 @@ import { SlaBar } from "./sla-bar";
  * ที่เหลือ (อาการ / ผู้แจ้ง) ตัดด้วย … ได้โดยไม่เสียความหมาย จึงเป็น minmax(0, …)
  */
 export const ROW_GRID =
-  "grid grid-cols-[28px_minmax(124px,1.1fr)_minmax(0,2.1fr)_minmax(0,1.5fr)_minmax(100px,1.4fr)_minmax(80px,0.7fr)_minmax(108px,1.4fr)_minmax(96px,1.1fr)] items-center gap-2.5";
+  "grid grid-cols-[28px_minmax(124px,1.1fr)_minmax(0,2.1fr)_minmax(0,1.5fr)_minmax(100px,1.4fr)_minmax(80px,0.7fr)_minmax(108px,1.4fr)_minmax(96px,1.1fr)_34px] items-center gap-2.5";
 
 interface Props {
   row: Row;
@@ -35,6 +35,7 @@ interface Props {
   onOpen: () => void;
   onStatus: (s: EditableStatus) => void;
   onAssign: (email: string | null) => void;
+  onDelete: () => void;
 }
 
 /** เวลาที่แจ้ง — บรรทัดรองใต้เลขคำร้อง (วัน/เดือน + เวลา แบบสั้น) */
@@ -42,7 +43,7 @@ function fmtReported(iso: string) {
   return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggle, onOpen, onStatus, onAssign }: Props) {
+function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggle, onOpen, onStatus, onAssign, onDelete }: Props) {
   const { priority: prioLabels } = useTicketLabels();
   const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
   const attachments = r.attachments.filter(Boolean).length;
@@ -52,7 +53,7 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
   return (
     // overflow-hidden = กันซ้ำรอยเดิม: ถ้ามีอะไรล้น track มันต้องถูก clip ไม่ใช่ไปวาดทับเซลล์ข้าง ๆ
     <div
-      className={cn(ROW_GRID, "relative overflow-hidden rounded-xl border-b border-border/50 px-3 py-3.5 transition-colors",
+      className={cn(ROW_GRID, "group/row relative overflow-hidden rounded-xl border-b border-border/50 px-3 py-3.5 transition-colors",
         selected ? "bg-primary/[0.06]" : "hover:bg-muted/40", busy && "pointer-events-none opacity-60")}
     >
       {/*
@@ -128,6 +129,21 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
       <div className="pointer-events-none relative min-w-0">
         <SlaBar startIso={r.createdAt} dueIso={r.dueDate} nowMs={nowMs} closed={closed}
           label={`SLA แก้ไขเสร็จของคำร้อง ${r.requestNo}`} />
+      </div>
+
+      {/* 9. ลบ — จาง ๆ ไว้จนกว่าจะ hover/โฟกัสแถว เพื่อไม่ให้ปุ่มทำลายข้อมูลเด่นกว่าเนื้อหา
+             แต่ยังคลิกได้ตลอดและ Tab ถึงเสมอ (opacity ไม่ใช่ hidden) */}
+      <div className="relative z-10 flex justify-end">
+        <button
+          type="button"
+          onClick={onDelete}
+          disabled={busy}
+          aria-label={`ลบคำร้อง ${r.requestNo}`}
+          title={`ลบคำร้อง ${r.requestNo}`}
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground/45 opacity-60 transition-all hover:bg-destructive/10 hover:text-destructive hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 group-hover/row:opacity-100 disabled:pointer-events-none disabled:opacity-30"
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );

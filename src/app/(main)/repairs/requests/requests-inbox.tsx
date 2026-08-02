@@ -7,10 +7,11 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Search, LayoutGrid, List } from "lucide-react";
-import { assignRequest, updateRequestStatus, bulkAssignRequests, bulkUpdateRequestStatus } from "@/lib/actions/repair-requests";
+import { assignRequest, updateRequestStatus, bulkAssignRequests, bulkUpdateRequestStatus, deleteRequest } from "@/lib/actions/repair-requests";
 import { BoardFilters } from "./board-filters";
 import { RequestBoard } from "./request-board";
 import { RequestList } from "./request-list";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ACCENT, COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
 import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
 import { useUrlState } from "./use-url-state";
@@ -126,6 +127,24 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
   };
   const onAssign = (r: Row, email: string | null) =>
     act({ id: r.id, assignedToEmail: email }, () => assignRequest(r.id, email), email ? "มอบหมายแล้ว" : "ยกเลิกการมอบหมายแล้ว");
+
+  // ── ลบคำร้อง ──
+  // ไม่ optimistic: การลบเป็นการกระทำที่ย้อนยากกว่าเปลี่ยนสถานะ ให้เห็นผลจริงจากเซิร์ฟเวอร์ก่อน
+  // ยืนยันด้วย <ConfirmDialog> ไม่ใช่ window.confirm (ดู DESIGN.md — กล่องเบราว์เซอร์ไม่เข้าธีมและปิดถาวรได้)
+  const [toDelete, setToDelete] = useState<Row | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const confirmDelete = () => {
+    const target = toDelete;
+    if (!target) return;
+    setDeleting(true);
+    startRow(async () => {
+      try {
+        const res = await deleteRequest(target.id);
+        if (res.success) { toast.success(`ลบคำร้อง ${target.requestNo} แล้ว`); setToDelete(null); router.refresh(); }
+        else toast.error(res.error ?? "ลบไม่สำเร็จ");
+      } finally { setDeleting(false); }
+    });
+  };
 
   // สั่งงานหลายใบพร้อมกัน — optimistic ทั้งชุด แล้วรายงานตามจริงว่าทำได้กี่ใบ ข้ามกี่ใบ
   const actBulk = (
@@ -255,9 +274,33 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
       ) : (
         <RequestList rows={baseSearched} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
           onOpen={openDetail} onStatus={onStatus} onAssign={onAssign}
-          onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign}
-          vendorNames={vendorNames} currentEmail={currentEmail} />
+          onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign} onDelete={setToDelete} />
       )}
+
+      <ConfirmDialog
+        open={toDelete !== null}
+        onOpenChange={(v) => { if (!v) setToDelete(null); }}
+        title={`ลบคำร้อง ${toDelete?.requestNo ?? ""}?`}
+        description={
+          <>
+            <p>{toDelete?.description || "ไม่มีรายละเอียด"}</p>
+            <p className="mt-2">
+              ผู้แจ้ง {toDelete?.reporterName}
+              {toDelete?.departmentName ? ` · ${toDelete.departmentName}` : ""}
+            </p>
+            {/* บอกผลที่ตามมาให้ครบ ไม่ใช่แค่ถามซ้ำ — ใบซ่อมที่ผูกอยู่จะถูกลบไปด้วย (ดู deleteRequest) */}
+            {toDelete?.convertedTicket && (
+              <p className="mt-2 font-medium text-destructive">
+                มีใบซ่อม {toDelete.convertedTicket.ticketNo} ผูกอยู่ — จะถูกลบไปพร้อมกัน
+              </p>
+            )}
+            <p className="mt-2 text-xs">คำร้องจะถูกย้ายไปถังขยะ กู้คืนได้ที่ ตั้งค่า → ถังขยะ</p>
+          </>
+        }
+        confirmLabel="ลบคำร้อง"
+        pending={deleting}
+        onConfirm={confirmDelete}
+      />
     </div>
     </TicketLabelsProvider>
   );
