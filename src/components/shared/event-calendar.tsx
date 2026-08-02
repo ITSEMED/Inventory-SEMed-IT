@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ChevronLeft, ChevronRight, CalendarDays, List, AlertTriangle, CircleDot, Clock,
@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn, formatDate } from "@/lib/utils";
+import { useUrlState } from "@/lib/use-url-state";
 import { buildAgenda, eventTiming, type EventTiming } from "@/lib/utils/calendar-agenda";
 
 export type CalendarEvent = {
@@ -64,10 +65,23 @@ function startOfDay(d: Date): Date {
  * ปฏิทินรายเดือนใช้ซ้ำได้ทุกโมดูล — สไตล์ต่อ kind มาจาก prop (ไม่ hardcode ในตัวคอมโพเนนต์) รองรับ event ช่วงวัน (endDate)
  * legend กดเปิด/ปิดชนิดงานได้ (สำคัญเมื่อมีหลายชนิดปนกันเยอะ เช่นปฏิทินรวมงานประจำวัน)
  */
-export function EventCalendar({ events, kindMeta, maxPerDay = 3 }: { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; maxPerDay?: number }) {
+export function EventCalendar(props: { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; maxPerDay?: number }) {
+  // useSearchParams ต้องมี Suspense ครอบ ไม่งั้น next build ล้มในหน้าที่ยัง prerender ได้
+  // ครอบที่นี่ทีเดียว หน้าที่เรียกปฏิทินจึงไม่ต้องรู้เรื่องนี้ (แบบเดียวกับ DataTable)
+  return (
+    <Suspense fallback={<Card className="p-4"><div className="skeleton h-[28rem] rounded-xl" /></Card>}>
+      <EventCalendarInner {...props} />
+    </Suspense>
+  );
+}
+
+function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; maxPerDay?: number }) {
+  const { params, set } = useUrlState();
   const today = useMemo(() => new Date(), []);
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
-  const [hiddenKinds, setHiddenKinds] = useState<Set<string>>(new Set());
+  /* ชิปที่ปิดไว้เก็บใน URL — รีเฟรชหรือกด Back แล้วไม่รีเซ็ต และส่งลิงก์ "เฉพาะงาน PM" ให้คนอื่นได้
+     เก็บเป็น "ชนิดที่ซ่อน" ไม่ใช่ "ชนิดที่แสดง" เพื่อให้ URL เปล่า = แสดงทุกอย่างเสมอ */
+  const hiddenKinds = useMemo(() => new Set((params.get("hide") ?? "").split(",").filter(Boolean)), [params]);
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
   /* จอแคบตั้งต้นเป็น "รายการ" — ตารางเดือนที่ min-w 760px บังคับให้เลื่อนแนวนอน ซึ่งใช้งานไม่ได้จริง
      อ่านครั้งเดียวตอน mount (ไม่ผูก resize) พอสำหรับการเลือกค่าตั้งต้น และผู้ใช้สลับเองได้ตลอด */
@@ -77,11 +91,9 @@ export function EventCalendar({ events, kindMeta, maxPerDay = 3 }: { events: Cal
   const month = cursor.getMonth();
 
   function toggleKind(kind: string) {
-    setHiddenKinds((prev) => {
-      const next = new Set(prev);
-      next.has(kind) ? next.delete(kind) : next.add(kind);
-      return next;
-    });
+    const next = new Set(hiddenKinds);
+    next.has(kind) ? next.delete(kind) : next.add(kind);
+    set({ hide: next.size ? [...next].join(",") : null }, "replace");
   }
 
   const visibleEvents = useMemo(() => events.filter((e) => !hiddenKinds.has(e.kind)), [events, hiddenKinds]);

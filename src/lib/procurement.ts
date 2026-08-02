@@ -3,6 +3,12 @@ import type { ProcurementStatus } from "@prisma/client";
 
 // flow เบิก: รอดำเนินการ → (ตรวจของชำรุด) → (รอสั่งของ) → จ่ายแล้ว
 // reuse enum เดิม: verified = "กำลังตรวจสอบของชำรุด", ordered = "รอสั่งของ" (ไม่ทำ migration)
+/**
+ * ⚠️ `approved` กับ `received` เป็นค่าจาก flow เก่า — **ไม่มีโค้ดไหนเขียนสองค่านี้แล้ว**
+ * (ตรวจแล้ว: approveRequest ที่เคยเขียน approved ถูกลบทิ้งเพราะเป็นโค้ดตาย ส่วน received ไม่เคยมีใครเขียนเลย)
+ * คงไว้ในการแปลและใน STEP_INDEX เพื่อให้แถวเก่าที่ค้างสถานะนี้ยังแสดงผลถูก
+ * **ห้ามลบออกจาก enum โดยไม่ตรวจข้อมูลจริงก่อน** — เป็น migration ที่ย้อนยาก
+ */
 export const PROC_STATUS_TH: Record<ProcurementStatus, string> = {
   requested: "รอดำเนินการ",
   verified: "กำลังตรวจสอบอุปกรณ์ชำรุด",

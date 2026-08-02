@@ -1663,6 +1663,8 @@ model RepairRequest {
   @@index([status])
   @@index([createdAt])
   @@index([closedAt])
+  /// index นี้มีอยู่ใน DB จริงมาตลอดแต่ไม่เคยประกาศใน schema — ทำให้ migrate diff พ่น DROP INDEX ทุกครั้ง
+  @@index([deletedAt])
   @@index([ipAddress])
   @@map("repair_requests")
 }

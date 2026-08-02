@@ -30,10 +30,10 @@ import { useTicketLabels } from "./ticket-labels";
 import { SlaBar } from "./sla-bar";
 import { formatTrackToken } from "@/lib/track-token";
 
-export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, variant, onCommentsChanged }: {
+export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, onCommentsChanged }: {
   request: Row; staff: Staff[]; vendorNames: string[]; comments: RepairCommentItem[]; currentEmail: string | null;
-  /** "panel" = ใช้ในมุมมอง "รายการ" (มีปุ่ม "ดูรายละเอียดเต็ม", ไม่มี BackLink) — "full" = หน้าเต็ม /repairs/requests/[id] */
-  variant: "panel" | "full";
+  // เดิมมี prop variant: "panel" | "full" — พาเนลขวาถูกตัดออกไปแล้ว เหลือแต่หน้าเต็ม
+  // สาขา "panel" จึงกลายเป็นโค้ดตายทั้งชุด (ตรวจแล้วไม่มีใครเรียก) ตัดทิ้งพร้อม prop
   /** "panel" เท่านั้น: comments เป็น client state ใน RequestList — เรียกเพื่อ refetch หลังเพิ่ม/ลบความคิดเห็น */
   onCommentsChanged?: () => void;
 }) {
@@ -126,30 +126,22 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
     });
   }
 
-  const full = variant === "full";
-
   return (
     <div className="space-y-4">
-      {full && <BackLink href="/repairs/requests" label="กลับ" className="w-fit" />}
+      <BackLink href="/repairs/requests" label="กลับ" className="w-fit" />
 
       {/* คนเปิดพาเนลอยากรู้ก่อนว่า "เรื่องอะไร" ไม่ใช่ "เลขอะไร" — อาการจึงเป็นพาดหัว
           ส่วนเลขคำร้องลดเป็นบรรทัดกำกับด้านบน (เดิมกลับกัน อาการไปอยู่ล่างสุดเป็นตัวจาง)
-          ขนาดตัวอักษรผูกกับ variant: "panel" อยู่ในคอลัมน์กว้าง 340px จึงต้องเล็ก
-          ส่วน "full" ได้เต็มหน้า ถ้าใช้ขนาดเดียวกันจะเล็กจนอ่านไม่ออกว่าเป็นหัวเรื่อง */}
+          (เดิมกลับกัน อาการไปอยู่ล่างสุดเป็นตัวจาง) */}
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <Settings2 className={cn("shrink-0 text-primary", full ? "h-4 w-4" : "h-3.5 w-3.5")} />
-          <span className={cn("font-mono text-primary", full ? "text-sm" : "text-xs")} translate="no">{request.requestNo}</span>
-          <span className={cn("min-w-0 truncate text-muted-foreground", full ? "text-xs" : "text-2xs")}>
+          <Settings2 className="h-4 w-4 shrink-0 text-primary" />
+          <span className="font-mono text-sm text-primary" translate="no">{request.requestNo}</span>
+          <span className="min-w-0 truncate text-xs text-muted-foreground">
             {request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}
           </span>
-          {!full && (
-            <Link href={`/repairs/requests/${request.id}`} className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground">
-              ดูรายละเอียดเต็ม →
-            </Link>
-          )}
         </div>
-        <h2 className={cn("font-manrope font-bold leading-snug tracking-tight text-foreground", full ? "text-xl" : "text-base")}>
+        <h2 className="font-manrope text-xl font-bold leading-snug tracking-tight text-foreground">
           {request.description || "ไม่ได้ระบุอาการ"}
         </h2>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -160,10 +152,9 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
         </div>
       </div>
 
-      {/* variant="panel" อยู่ในคอลัมน์แคบ (~0.9fr ของ request-list.tsx) ไม่มีวันกว้างถึง lg (1024px)
-          จริงๆ — เปิด 2 คอลัมน์เฉพาะ variant="full" ที่ได้ความกว้างเต็มหน้าเท่านั้น กัน layout คำนวณ
+      {/* หน้าเต็มได้ความกว้างทั้งหน้า จึงเปิด 2 คอลัมน์ที่ lg ได้
           breakpoint ผิดจนยุบเป็นคอลัมน์เดียวเงียบๆ (ดูเหมือนตั้งใจ 2 คอลัมน์แต่ไม่เคยเห็นจริง) */}
-      <div className={cn("grid grid-cols-1 gap-5", variant === "full" && "lg:grid-cols-[1.4fr_1fr]")}>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
         {/* ── ซ้าย ── */}
         <div className="space-y-5">
           {/* ข้อมูลงาน/ผู้แจ้ง มาก่อน stepper โดยตั้งใจ — คนเปิดหน้านี้ต้องรู้ว่าใครแจ้ง ที่ไหน

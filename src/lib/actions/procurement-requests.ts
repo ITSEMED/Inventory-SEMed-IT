@@ -125,46 +125,15 @@ export async function createProcurementRequest(input: {
   }
 }
 
-// ── ตรวจ + เซ็นกำกับ (บันทึกใคร/เมื่อไหร่/หมายเหตุ) ────────────────────────────
-export async function verifyRequest(id: number, note?: string | null): Promise<ActionResult> {
-  try {
-    const op = await requireCap("procurement:write");
-    const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
-    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
-    if (req.status !== "requested") return { success: false, error: "ตรวจได้เฉพาะคำร้องสถานะ 'แจ้ง'" };
-    await prisma.procurementRequest.update({
-      where: { id },
-      data: { status: "verified", verifiedByEmail: op.email, verifiedAt: new Date(), verifyNote: note?.trim() || null },
-    });
-    await auditReq(id, "update", `ตรวจ+เซ็นกำกับ (เสียจริง/จำเป็นจริง)${note?.trim() ? ` · ${note.trim().slice(0, 120)}` : ""}`, op.email);
-    revalidate();
-    return { success: true };
-  } catch (e) {
-    return { success: false, error: (e as Error).message };
-  }
-}
-
-// ── อนุมัติ ────────────────────────────────────────────────────────────────────
-export async function approveRequest(id: number, note?: string | null): Promise<ActionResult> {
-  try {
-    const op = await requireCap("procurement:write");
-    const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
-    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
-    if (req.status !== "verified") return { success: false, error: "อนุมัติได้เฉพาะคำร้องที่ตรวจแล้ว" };
-    await prisma.procurementRequest.update({
-      where: { id },
-      data: { status: "approved", approvedByEmail: op.email, approvedAt: new Date(), approveNote: note?.trim() || null },
-    });
-    await auditReq(id, "update", `อนุมัติให้จัดซื้อ${note?.trim() ? ` · ${note.trim().slice(0, 120)}` : ""}`, op.email);
-    revalidate();
-    return { success: true };
-  } catch (e) {
-    return { success: false, error: (e as Error).message };
-  }
-}
-
 // ── ตั้งสถานะระหว่างทาง (IT) — รอดำเนินการ / กำลังตรวจของชำรุด / รอสั่งของ ────────
-export async function setProcStatus(id: number, status: "requested" | "verified" | "ordered"): Promise<ActionResult> {
+/**
+ * ตั้งสถานะระหว่างทาง + บันทึกเวลา/ผู้ทำ/หมายเหตุ
+ *
+ * เดิมมี verifyRequest()/approveRequest() ที่เขียนข้อมูลพวกนี้ครบ แต่ **ไม่เคยถูกเรียกจาก UI เลย**
+ * (โค้ดตาย) ส่วนดรอปดาวน์ที่คนใช้จริงเรียกตัวนี้ ซึ่งเขียนแค่ status → เวลาว่างทั้งตาราง
+ * รวมมาไว้ที่เดียวแล้ว ไม่ต้องมีสองทางที่ทำงานคนละครึ่ง
+ */
+export async function setProcStatus(id: number, status: "requested" | "verified" | "ordered", note?: string | null): Promise<ActionResult> {
   try {
     const op = await requireCap("procurement:write");
     const req = await prisma.procurementRequest.findUnique({
@@ -177,7 +146,11 @@ export async function setProcStatus(id: number, status: "requested" | "verified"
     // procurementStamp เขียนเวลาเฉพาะครั้งแรกที่เข้าสถานะนั้น (ย้อนกลับไม่รีเซ็ตของเดิม) — มีเทสต์คุม
     await prisma.procurementRequest.update({
       where: { id },
-      data: { status, ...procurementStamp(status, req, new Date(), op.email) },
+      data: {
+        status,
+        ...procurementStamp(status, req, new Date(), op.email),
+        ...(status === "verified" && note?.trim() ? { verifyNote: note.trim() } : {}),
+      },
     });
     const th: Record<string, string> = { requested: "รอดำเนินการ", verified: "กำลังตรวจสอบอุปกรณ์ชำรุด", ordered: "รอสั่งของ/รอของเข้า" };
     await auditReq(id, "update", `อัปเดตสถานะ → ${th[status]}`, op.email);

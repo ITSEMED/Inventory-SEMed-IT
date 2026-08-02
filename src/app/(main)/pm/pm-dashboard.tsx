@@ -31,7 +31,16 @@ import { deletePmSchedule, deletePmBatch } from "@/lib/actions/pm";
 import { AddPmModal } from "./add-pm-modal";
 import { BulkPmModal } from "./bulk-pm-modal";
 import { RecordResult } from "./record-result";
-import { PmCalendar } from "./pm-calendar";
+import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
+
+/* PM เคยมีปฏิทินของตัวเอง 132 บรรทัด แยกจาก EventCalendar ที่อีก 3 หน้าใช้อยู่
+   ยุบมาใช้ตัวกลางแล้วได้มุมมองรายการ/สถานะเลยกำหนด/ไอคอน มาฟรี และเลิก maintain สองตัว
+   จัดกลุ่มตามสถานะงาน (ไม่ใช่ชนิดอุปกรณ์) เพราะคำถามบนปฏิทินคือ "อันไหนยังไม่เสร็จ" */
+const PM_KIND_META: Record<string, CalendarKindMeta> = {
+  overdue: { cls: "border-l-4 border-l-red-500 bg-red-500/5 text-red-600 dark:text-red-400", dotCls: "bg-red-500", legendLabel: "ยังไม่เริ่ม", icon: "pm" },
+  in_progress: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", legendLabel: "กำลังตรวจ", icon: "pm" },
+  done: { cls: "border-l-4 border-l-cyan-500 bg-cyan-500/5 text-cyan-600 dark:text-cyan-400", dotCls: "bg-cyan-500", legendLabel: "ตรวจแล้ว", icon: "pm" },
+};
 
 export type PmDeviceTypeValue = "computer" | "printer" | "network" | "cctv" | "server" | "custom";
 export type PmStatusValue = "pending" | "in_progress" | "done";
@@ -296,7 +305,18 @@ export function PmDashboard({
         </>
       )}
 
-      {tab === "calendar" && <PmCalendar schedules={schedules} />}
+      {tab === "calendar" && (
+        <EventCalendar
+          events={schedules.map((s): CalendarEvent => ({
+            key: String(s.id),
+            date: s.dueDate,
+            kind: s.status === "done" ? "done" : s.status === "in_progress" ? "in_progress" : "overdue",
+            label: `${s.pmNo} · ${s.deviceName}`,
+            href: "/pm",
+          }))}
+          kindMeta={PM_KIND_META}
+        />
+      )}
 
       <AddPmModal open={addOpen} onOpenChange={setAddOpen} employees={employees} />
       <BulkPmModal open={bulkOpen} onOpenChange={setBulkOpen} employees={employees} assetOptions={assetOptions} departments={departments} />

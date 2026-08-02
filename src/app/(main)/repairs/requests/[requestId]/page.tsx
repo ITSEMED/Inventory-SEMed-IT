@@ -47,7 +47,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         title={`คำร้อง ${row.requestNo}`}
         subtitle={`${cfg.statusLabels[row.status as keyof typeof cfg.statusLabels] ?? sm.label} · ${cfg.priorityLabels[row.priority as keyof typeof cfg.priorityLabels] ?? pm.short}`}
       />
-      {/* ปุ่มกลับอยู่ใน RequestDetailPanel แล้วเมื่อ variant="full" (ดู BackLink ในไฟล์นั้น)
+      {/* ปุ่มกลับอยู่ใน RequestDetailPanel แล้ว (ดู BackLink ในไฟล์นั้น)
           อย่าเพิ่มที่นี่อีก — จะกลายเป็นสองปุ่มซ้อนกัน */}
       <div className="flex-1 p-6">
         <RequestDetailPanel
@@ -56,7 +56,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           vendorNames={vendors.map((v) => v.name)}
           comments={comments}
           currentEmail={operator.email}
-          variant="full"
+          
         />
       </div>
     </div>
