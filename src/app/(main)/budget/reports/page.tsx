@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { Card } from "@/components/ui/card";
 import { currentFiscalYearBE, formatCurrency, formatDate } from "@/lib/utils";
@@ -41,9 +41,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
   }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="รายงาน & ส่งออก" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`} />
-      <div className="flex-1 space-y-4 p-6">
+    <PageShell title="รายงาน & ส่งออก" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
         <BudgetSubnav year={year} />
 
         <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -121,7 +119,6 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
             </div>
           </Card>
         </div>
-      </div>
-    </div>
+    </PageShell>
   );
 }

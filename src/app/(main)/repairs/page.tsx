@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { RepairActiveTable, type RepairActiveRow } from "@/components/repairs/repair-active-table";
 import { RepairsDashboard, type RepairStats, type RepairLists } from "@/components/repairs/repairs-dashboard";
@@ -126,48 +126,47 @@ export default async function RepairsPage() {
   }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="งานซ่อม / เคลม" subtitle={`กำลังซ่อม ${active.length} รายการ · ค่าซ่อมสะสม ${formatCurrency(totalCost)}`} />
-      <div className="flex-1 space-y-6 p-4 sm:p-6">
-        {/* Hero banner — เทคโนโลยี/ล้ำ */}
-        <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.12] via-card to-card p-4 sm:p-5">
-          <div className="pointer-events-none absolute inset-0 grid-bg opacity-40" />
-          <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-primary/15 blur-3xl animate-float-orb" />
-          <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
-          <div className="relative flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
-                <Wrench className="h-6 w-6" />
-              </div>
-              <div>
-                <h1 className="font-manrope text-lg font-bold tracking-tight text-foreground">ศูนย์งานซ่อม / เคลม</h1>
-                <p className="text-xs text-muted-foreground">ติดตามสถานะการซ่อม · เก็บใบเสร็จ/หลักฐานครบสำหรับ Audit</p>
-              </div>
+    <PageShell title="งานซ่อม / เคลม" subtitle={`กำลังซ่อม ${active.length} รายการ · ค่าซ่อมสะสม ${formatCurrency(totalCost)}`}
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className="space-y-6 p-4 sm:p-6">
+      {/* Hero banner — เทคโนโลยี/ล้ำ */}
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.12] via-card to-card p-4 sm:p-5">
+        <div className="pointer-events-none absolute inset-0 grid-bg opacity-40" />
+        <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-primary/15 blur-3xl animate-float-orb" />
+        <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
+              <Wrench className="h-6 w-6" />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link href="/repairs/device-report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
-                <MonitorCheck className="h-3.5 w-3.5" /> รายงานรายเครื่อง
-              </Link>
-              <Link href="/repairs/report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
-                <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
-              </Link>
-              <Link href="/repairs/calendar" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
-                <CalendarDays className="h-3.5 w-3.5" /> ปฏิทินนัดซ่อม
-              </Link>
-              <OpenRepairDialog categories={categories} vendorNames={vendorNames} />
+            <div>
+              <h1 className="font-manrope text-lg font-bold tracking-tight text-foreground">ศูนย์งานซ่อม / เคลม</h1>
+              <p className="text-xs text-muted-foreground">ติดตามสถานะการซ่อม · เก็บใบเสร็จ/หลักฐานครบสำหรับ Audit</p>
             </div>
           </div>
-        </div>
-        <RepairsDashboard stats={repairStats} lists={repairLists} />
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-amber-500" /> กำลังซ่อม / รอส่ง ({active.length})</h2>
-            <Link href="/repairs/history" className="text-xs text-primary hover:underline">ดูประวัติซ่อม/เคลมทั้งหมด →</Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/repairs/device-report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
+              <MonitorCheck className="h-3.5 w-3.5" /> รายงานรายเครื่อง
+            </Link>
+            <Link href="/repairs/report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
+              <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
+            </Link>
+            <Link href="/repairs/calendar" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
+              <CalendarDays className="h-3.5 w-3.5" /> ปฏิทินนัดซ่อม
+            </Link>
+            <OpenRepairDialog categories={categories} vendorNames={vendorNames} />
           </div>
-          <RepairActiveTable rows={activeRows} receiverNames={receiverNames} />
-          <p className="mt-2 text-xs text-muted-foreground">ประวัติงานที่รับคืน/ยกเลิกแล้ว ดูได้ที่เมนู “ประวัติซ่อม / เคลม”</p>
         </div>
       </div>
-    </div>
+      <RepairsDashboard stats={repairStats} lists={repairLists} />
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-amber-500" /> กำลังซ่อม / รอส่ง ({active.length})</h2>
+          <Link href="/repairs/history" className="text-xs text-primary hover:underline">ดูประวัติซ่อม/เคลมทั้งหมด →</Link>
+        </div>
+        <RepairActiveTable rows={activeRows} receiverNames={receiverNames} />
+        <p className="mt-2 text-xs text-muted-foreground">ประวัติงานที่รับคืน/ยกเลิกแล้ว ดูได้ที่เมนู “ประวัติซ่อม / เคลม”</p>
+      </div>
+    </PageShell>
   );
 }

@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { Wrench, Calendar, Coins, RotateCcw } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { DeviceReportPicker } from "@/components/repairs/device-report-picker";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
@@ -66,9 +66,7 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
     : undefined;
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="รายงานประวัติซ่อมรายเครื่อง" subtitle="เลือกอุปกรณ์เพื่อดูประวัติการซ่อมทั้งหมด — พิมพ์เป็น PDF ได้" />
-      <div className="flex-1 space-y-4 p-6">
+    <PageShell title="รายงานประวัติซ่อมรายเครื่อง" subtitle="เลือกอุปกรณ์เพื่อดูประวัติการซ่อมทั้งหมด — พิมพ์เป็น PDF ได้">
         <BackLink href="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
 
         <DeviceReportPicker current={asset ? { id: asset.id, assetId: asset.assetId, label: asset.deviceName ?? asset.brand ?? "-", category: asset.category.nameTh } : null} pdfSpec={pdfSpec} pdfName={asset ? `device-report-${asset.assetId}` : undefined} />
@@ -160,7 +158,6 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </PageShell>
   );
 }

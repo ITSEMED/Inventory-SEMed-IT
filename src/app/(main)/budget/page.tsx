@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { Card } from "@/components/ui/card";
 import { Wallet, CircleCheck, TrendingUp, Clock, AlertTriangle, GanttChartSquare, ArrowRight } from "lucide-react";
@@ -45,9 +45,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
   const donut = sum.categories.map((c) => ({ name: c.nameTh, value: c.plan, color: c.color }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="Dashboard งบประมาณ" subtitle={`ภาพรวมงบ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`} />
-      <div className="flex-1 space-y-4 p-6">
+    <PageShell title="Dashboard งบประมาณ" subtitle={`ภาพรวมงบ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
         <BudgetSubnav year={year} />
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -137,7 +135,6 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
             )}
           </Card>
         </div>
-      </div>
-    </div>
+    </PageShell>
   );
 }

@@ -68,7 +68,7 @@
 
 | อยากได้ | ใช้ |
 |---|---|
-| เปลือกหน้า (หัวเรื่อง + กรอบเนื้อหา) | `<PageShell title subtitle>` — `src/components/layout/page-shell.tsx` |
+| เปลือกหน้า (หัวเรื่อง + กรอบเนื้อหา) | `<PageShell title subtitle>` — `src/components/layout/page-shell.tsx` · **ห้ามประกอบ `<TopBar>` + กรอบเนื้อหาเอง** ยกเว้น 6 หน้าสำหรับพิมพ์ (`assets/print/delivery`, `assets/print/rma`, `loans/report`, `repairs/report`, `stock/report`, `stock/report/by-department`) ที่จงใจไม่มี chrome · หน้าที่จงใจใช้ระยะห่างอื่นส่งผ่าน `className` พร้อมคอมเมนต์บอกเหตุผล |
 | การ์ดหัวข้อในหน้า | `<SectionCard title icon actions>` — `src/components/ui/section-card.tsx` |
 | ไม่มีข้อมูล / ค้นไม่เจอ | `<EmptyState icon title description action>` — `src/components/ui/empty-state.tsx` |
 | ตาราง | `<DataTable>` — `src/components/ui/data-table.tsx` (ดูข้อ 5) |

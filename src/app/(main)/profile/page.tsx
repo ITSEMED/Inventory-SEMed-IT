@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { LogOut, Mail, ShieldCheck, User, Briefcase, BadgeCheck, CircleDot, CalendarDays } from "lucide-react";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { ChangePasswordCard } from "@/components/profile/change-password-card";
@@ -34,9 +34,7 @@ export default async function ProfilePage() {
   ];
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="โปรไฟล์" subtitle="ข้อมูลบัญชีผู้ใช้งานของคุณ" />
-      <div className="flex-1 p-6">
+    <PageShell title="โปรไฟล์" subtitle="ข้อมูลบัญชีผู้ใช้งานของคุณ">
         <div className="mx-auto max-w-2xl space-y-5">
           <Card className="overflow-hidden p-0">
             {/* hero */}
@@ -94,7 +92,6 @@ export default async function ProfilePage() {
             ต้องการเปลี่ยนชื่อที่แสดงหรือสิทธิ์การใช้งาน? ติดต่อผู้ดูแลระบบ (Admin) ที่หน้า “ตั้งค่า”
           </p>
         </div>
-      </div>
-    </div>
+    </PageShell>
   );
 }

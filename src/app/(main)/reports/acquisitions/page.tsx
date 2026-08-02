@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { AcquisitionsReport } from "./acquisitions-report";
 
 export const dynamic = "force-dynamic";
@@ -30,11 +30,8 @@ export default async function AcquisitionsReportPage() {
   }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="รายงานครุภัณฑ์รับเข้า" subtitle="ครุภัณฑ์ที่ได้มาในแต่ละเดือน/ปี · แยกตามวิธีได้มา" />
-      <div className="flex-1 p-6">
-        <AcquisitionsReport rows={rows} />
-      </div>
-    </div>
+    <PageShell title="รายงานครุภัณฑ์รับเข้า" subtitle="ครุภัณฑ์ที่ได้มาในแต่ละเดือน/ปี · แยกตามวิธีได้มา">
+      <AcquisitionsReport rows={rows} />
+    </PageShell>
   );
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Store, Receipt, ShieldCheck, Stethoscope, Wrench, User2, Hash, UserRound, Network, ScrollText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BackButton } from "@/components/assets/back-button";
 import { getSignedUrls } from "@/lib/media";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
@@ -88,9 +88,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
   const receiverNames = Array.from(new Set(employees.map((e) => e.fullName))).sort();
 
   return (
-    <div className="flex flex-col">
-      <TopBar title={`ใบซ่อม ${ticket.ticketNo}`} subtitle={full.assetName} />
-      <div className="flex-1 space-y-4 p-6">
+    <PageShell title={`ใบซ่อม ${ticket.ticketNo}`} subtitle={full.assetName}>
         <BackButton fallback="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
 
         {/* Header band */}
@@ -202,7 +200,6 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
             },
           ]}
         />
-      </div>
-    </div>
+    </PageShell>
   );
 }

@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { Card } from "@/components/ui/card";
 import { currentFiscalYearBE, formatCurrency } from "@/lib/utils";
@@ -37,9 +37,7 @@ export default async function BudgetComparePage({ searchParams }: { searchParams
   const pct = sum.totals.plan ? Math.round((sum.totals.paid / sum.totals.plan) * 100) : 0;
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="เปรียบเทียบงบประมาณ" subtitle={`รายเดือน · รายปี · ตามหมวด — ปีงบ ${year}`} />
-      <div className="flex-1 space-y-4 p-6">
+    <PageShell title="เปรียบเทียบงบประมาณ" subtitle={`รายเดือน · รายปี · ตามหมวด — ปีงบ ${year}`}>
         <BudgetSubnav year={year} />
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -108,7 +106,6 @@ export default async function BudgetComparePage({ searchParams }: { searchParams
             </table>
           </Card>
         </div>
-      </div>
-    </div>
+    </PageShell>
   );
 }

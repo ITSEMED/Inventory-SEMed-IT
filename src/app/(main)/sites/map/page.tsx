@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { prisma } from "@/lib/prisma";
 import { SiteMap } from "./site-map";
 import type { AssetStatus } from "@prisma/client";
@@ -83,11 +83,8 @@ export default async function SiteMapPage() {
   });
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="แผนที่ทรัพย์สิน" subtitle="ภาพรวมอุปกรณ์ IT ตามสาขา/อาคาร" />
-      <div className="flex-1 p-6">
-        <SiteMap sites={data} />
-      </div>
-    </div>
+    <PageShell title="แผนที่ทรัพย์สิน" subtitle="ภาพรวมอุปกรณ์ IT ตามสาขา/อาคาร">
+      <SiteMap sites={data} />
+    </PageShell>
   );
 }

@@ -1,6 +1,6 @@
 import { Wrench, Clock3, Receipt, CalendarDays } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
@@ -91,9 +91,7 @@ export default async function RepairHistoryPage() {
   });
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="ประวัติซ่อม / เคลม" subtitle="งานซ่อม เคลม และช่างเข้าหน้างานทั้งหมด — เปรียบเทียบ เรียง กรอง ส่งออก CSV ได้" />
-      <div className="flex-1 space-y-4 p-6">
+    <PageShell title="ประวัติซ่อม / เคลม" subtitle="งานซ่อม เคลม และช่างเข้าหน้างานทั้งหมด — เปรียบเทียบ เรียง กรอง ส่งออก CSV ได้">
         <BackLink href="/repairs" label="กลับหน้างานซ่อม" />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -132,7 +130,6 @@ export default async function RepairHistoryPage() {
         </p>
 
         <RepairHistoryTable data={rows} />
-      </div>
-    </div>
+    </PageShell>
   );
 }

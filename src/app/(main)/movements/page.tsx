@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { MovementsView, type MovEntry } from "@/components/movements/movements-view";
 import { MOVEMENT_TYPE_LABEL_SHORT } from "@/lib/movement-type";
 
@@ -57,11 +57,8 @@ export default async function MovementsPage() {
   ].sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="ประวัติเบิก-จ่าย" subtitle="รายการเบิก-จ่ายอุปกรณ์และสต๊อกเท่านั้น · บันทึกระบบทั้งหมด (Audit Log) อยู่ที่ ตั้งค่า › บันทึกระบบ" />
-      <div className="flex-1 p-6">
-        <MovementsView entries={entries} hideTabs showSummary />
-      </div>
-    </div>
+    <PageShell title="ประวัติเบิก-จ่าย" subtitle="รายการเบิก-จ่ายอุปกรณ์และสต๊อกเท่านั้น · บันทึกระบบทั้งหมด (Audit Log) อยู่ที่ ตั้งค่า › บันทึกระบบ">
+      <MovementsView entries={entries} hideTabs showSummary />
+    </PageShell>
   );
 }

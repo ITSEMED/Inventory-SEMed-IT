@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { PmDashboard, type PmScheduleRow, type EmployeeOption, type PmAssetOption, type DepartmentOption, type PmBatchRow } from "./pm-dashboard";
 
 export const dynamic = "force-dynamic";
@@ -76,18 +76,15 @@ export default async function PmPage() {
   const completionRate = total ? Math.round((completed / total) * 100) : 0;
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="แผนงานบำรุงรักษา (PM)" subtitle="จัดการและติดตามแผน Preventive Maintenance" />
-      <div className="flex-1 p-6">
-        <PmDashboard
-          schedules={rows}
-          batches={batchRows}
-          employees={employeeOptions}
-          assetOptions={assetOptions}
-          departments={departmentOptions}
-          stats={{ total, completed, pending, completionRate }}
-        />
-      </div>
-    </div>
+    <PageShell title="แผนงานบำรุงรักษา (PM)" subtitle="จัดการและติดตามแผน Preventive Maintenance">
+      <PmDashboard
+        schedules={rows}
+        batches={batchRows}
+        employees={employeeOptions}
+        assetOptions={assetOptions}
+        departments={departmentOptions}
+        stats={{ total, completed, pending, completionRate }}
+      />
+    </PageShell>
   );
 }

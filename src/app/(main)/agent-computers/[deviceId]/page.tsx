@@ -4,7 +4,7 @@ import {
   CircuitBoard, LayoutGrid, History, Save, PackageCheck,
   Monitor, BatteryMedium, Wifi, Lock, Users, Zap, RefreshCw,
 } from "lucide-react";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BackButton } from "@/components/assets/back-button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -54,9 +54,7 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
   const blacklistedCount = device.software.filter((s) => s.isBlacklisted).length;
 
   return (
-    <div className="flex flex-col">
-      <TopBar title={device.hostname} subtitle={device.deviceUid} />
-      <div className="flex-1 space-y-4 p-6">
+    <PageShell title={device.hostname} subtitle={device.deviceUid}>
         <BackButton fallback="/agent-computers/devices" label="กลับไปรายการเครื่อง" />
 
         <div className="flex flex-wrap items-center gap-2">
@@ -416,7 +414,6 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
             </Card>
           </TabsContent>
         </Tabs>
-      </div>
-    </div>
+    </PageShell>
   );
 }

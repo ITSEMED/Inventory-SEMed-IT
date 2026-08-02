@@ -1,6 +1,6 @@
 import { CalendarRange, Undo2, AlertOctagon, CalendarDays } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
@@ -49,9 +49,7 @@ export default async function LoansHistoryPage() {
   });
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="ประวัติการยืม-คืน" subtitle="ใบที่คืนแล้วหรือยกเลิกแล้วทั้งหมด — เปรียบเทียบ เรียง กรอง ส่งออกได้" />
-      <div className="flex-1 space-y-4 p-6">
+    <PageShell title="ประวัติการยืม-คืน" subtitle="ใบที่คืนแล้วหรือยกเลิกแล้วทั้งหมด — เปรียบเทียบ เรียง กรอง ส่งออกได้">
         <BackLink href="/loans" label="กลับหน้ายืม-คืน" />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -88,7 +86,6 @@ export default async function LoansHistoryPage() {
         <p className="text-2xs text-muted-foreground">ดึงข้อมูลล่าสุด {formatDateTime(now)} · แสดง 500 รายการล่าสุด</p>
 
         <LoanHistoryTable data={rows} />
-      </div>
-    </div>
+    </PageShell>
   );
 }

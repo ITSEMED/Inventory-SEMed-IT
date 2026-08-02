@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { toProcRow } from "@/lib/queries/procurement-request-row";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { ProcurementInbox } from "./procurement-inbox";
 
 export const dynamic = "force-dynamic";
@@ -51,11 +51,8 @@ export default async function ProcurementPage() {
   const rows = requests.map((r) => toProcRow(r, assetById));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="คำขอเบิกอุปกรณ์" subtitle="พนักงานขอเบิกออนไลน์ → IT ตรวจ + จ่ายอุปกรณ์ (จากคลัง หรือสร้างเป็นอุปกรณ์ตรง)" />
-      <div className="flex-1 p-6">
-        <ProcurementInbox requests={rows} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} />
-      </div>
-    </div>
+    <PageShell title="คำขอเบิกอุปกรณ์" subtitle="พนักงานขอเบิกออนไลน์ → IT ตรวจ + จ่ายอุปกรณ์ (จากคลัง หรือสร้างเป็นอุปกรณ์ตรง)">
+      <ProcurementInbox requests={rows} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} />
+    </PageShell>
   );
 }

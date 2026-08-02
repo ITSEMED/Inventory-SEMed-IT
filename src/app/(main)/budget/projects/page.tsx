@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { currentFiscalYearBE } from "@/lib/utils";
 import { ProjectsClient } from "./projects-client";
@@ -30,12 +30,9 @@ export default async function BudgetProjectsPage({ searchParams }: { searchParam
   }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="แผนงานโครงการ (Gantt)" subtitle={`Timeline · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`} />
-      <div className="flex-1 space-y-4 p-6">
-        <BudgetSubnav year={year} />
-        <ProjectsClient year={year} departments={departments} rows={rows} />
-      </div>
-    </div>
+    <PageShell title="แผนงานโครงการ (Gantt)" subtitle={`Timeline · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
+      <BudgetSubnav year={year} />
+      <ProjectsClient year={year} departments={departments} rows={rows} />
+    </PageShell>
   );
 }

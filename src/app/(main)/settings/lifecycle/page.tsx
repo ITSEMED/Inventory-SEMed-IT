@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { requireAdmin } from "@/lib/actions/_session";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/actions/app-settings";
@@ -22,12 +22,11 @@ export default async function LifecycleSettingsPage() {
   });
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="อายุใช้งานอุปกรณ์" subtitle="กำหนดอายุใช้งานมาตรฐาน (ปี) ต่อหมวด สำหรับคำนวณค่าเสื่อมและแผนเปลี่ยนเครื่อง" />
-      <div className="flex-1 space-y-5 p-6">
-        <p className="text-sm text-muted-foreground">ช่องที่ไม่กรอก/ลบออก จะใช้ค่าเริ่มต้นของหมวดนั้น</p>
-        <LifecycleConfigForm categories={rows} />
-      </div>
-    </div>
+    <PageShell title="อายุใช้งานอุปกรณ์" subtitle="กำหนดอายุใช้งานมาตรฐาน (ปี) ต่อหมวด สำหรับคำนวณค่าเสื่อมและแผนเปลี่ยนเครื่อง"
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className="space-y-5 p-6">
+      <p className="text-sm text-muted-foreground">ช่องที่ไม่กรอก/ลบออก จะใช้ค่าเริ่มต้นของหมวดนั้น</p>
+      <LifecycleConfigForm categories={rows} />
+    </PageShell>
   );
 }

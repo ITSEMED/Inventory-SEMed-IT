@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { EventCalendar, type CalendarKindMeta } from "@/components/shared/event-calendar";
 import { buildTodayCalendarEvents } from "@/lib/today-calendar";
@@ -66,14 +66,11 @@ export default async function TodayCalendarPage() {
   });
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="ปฏิทินงานประจำวัน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญาหมดอายุ" />
-      <div className="flex-1 space-y-4 p-6">
-        <BackLink href="/today" label="กลับหน้างานประจำวัน" />
-        {/* เดิม maxPerDay default = 3 พอดีชนกับเคสจริง (เพิ่ม PM 3 เครื่องวันเดียว) เลยไม่เคยพับเป็น
-            "+N เพิ่มเติม" เลย ทำให้แถวปฏิทินยืดสูงเวลาวันไหนมีงานพอดี 3 ชิ้น ลดเพดานลงให้พับเร็วขึ้น */}
-        <EventCalendar events={events} kindMeta={KIND_META} maxPerDay={2} />
-      </div>
-    </div>
+    <PageShell title="ปฏิทินงานประจำวัน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญาหมดอายุ">
+      <BackLink href="/today" label="กลับหน้างานประจำวัน" />
+      {/* เดิม maxPerDay default = 3 พอดีชนกับเคสจริง (เพิ่ม PM 3 เครื่องวันเดียว) เลยไม่เคยพับเป็น
+          "+N เพิ่มเติม" เลย ทำให้แถวปฏิทินยืดสูงเวลาวันไหนมีงานพอดี 3 ชิ้น ลดเพดานลงให้พับเร็วขึ้น */}
+      <EventCalendar events={events} kindMeta={KIND_META} maxPerDay={2} />
+    </PageShell>
   );
 }

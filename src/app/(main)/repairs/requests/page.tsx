@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { getOperator } from "@/lib/actions/_session";
 import { RequestsInbox } from "./requests-inbox";
@@ -42,12 +42,9 @@ export default async function RepairRequestsPage() {
   const rows = requests.map((r) => toRow(r, cfg, now, signed));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="คำร้องแจ้งปัญหา (แจ้งเข้ามาใหม่)" subtitle="รายการที่พนักงานแจ้งผ่านฟอร์ม · Ticket Support" />
-      <div className="flex-1 space-y-4 p-6">
-        <RequestsInbox requests={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }}
-          vendorNames={vendors.map((v) => v.name)} currentEmail={operator.email} />
-      </div>
-    </div>
+    <PageShell title="คำร้องแจ้งปัญหา (แจ้งเข้ามาใหม่)" subtitle="รายการที่พนักงานแจ้งผ่านฟอร์ม · Ticket Support">
+      <RequestsInbox requests={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }}
+        vendorNames={vendors.map((v) => v.name)} currentEmail={operator.email} />
+    </PageShell>
   );
 }

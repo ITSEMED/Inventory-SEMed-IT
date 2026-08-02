@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { VendorListView, type VendorListRow, type ExpiringContract } from "@/components/contracts/vendor-list-view";
 
 export const dynamic = "force-dynamic";
@@ -68,11 +68,8 @@ export default async function ContractsPage() {
   };
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="สัญญาบริการ / SLA" subtitle="ภาพรวมผู้ให้บริการภายนอกและสัญญาบริการ" />
-      <div className="flex-1 p-6">
-        <VendorListView vendors={rows} stats={stats} expiring={expiring} />
-      </div>
-    </div>
+    <PageShell title="สัญญาบริการ / SLA" subtitle="ภาพรวมผู้ให้บริการภายนอกและสัญญาบริการ">
+      <VendorListView vendors={rows} stats={stats} expiring={expiring} />
+    </PageShell>
   );
 }

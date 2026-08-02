@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { requireStaff } from "@/lib/actions/_session";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
@@ -77,9 +77,9 @@ export default async function HealthPage() {
   });
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="สุขภาพข้อมูล" subtitle="ตรวจความถูกต้องและความครบถ้วนของข้อมูลทรัพย์สิน" />
-      <div className="flex-1 space-y-7 p-6">
+    <PageShell title="สุขภาพข้อมูล" subtitle="ตรวจความถูกต้องและความครบถ้วนของข้อมูลทรัพย์สิน"
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className="space-y-7 p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1"><HealthSummary score={report.score} band={band} counts={report.counts} /></div>
           <PdfExportButton spec={pdfSpec} name={`health-report`} />
@@ -102,7 +102,6 @@ export default async function HealthPage() {
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">นอกคะแนน (retired/lost)</h2>
           <RuleGroup data={retired} />
         </section>
-      </div>
-    </div>
+    </PageShell>
   );
 }

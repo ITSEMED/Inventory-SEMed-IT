@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
 import { requireAdmin } from "@/lib/actions/_session";
 import { currentFiscalYearBE } from "@/lib/utils";
@@ -22,9 +22,9 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
   const pdfSpec = report.ok ? buildComplianceSpec(report, { generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()) }) : null;
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="ตรวจสอบ & ISO Compliance" subtitle="การตรวจประจำปี · การเข้าถึงข้อมูลอ่อนไหว · ความรับผิดชอบการเปลี่ยนแปลง" />
-      <div className="flex-1 space-y-6 p-6">
+    <PageShell title="ตรวจสอบ & ISO Compliance" subtitle="การตรวจประจำปี · การเข้าถึงข้อมูลอ่อนไหว · ความรับผิดชอบการเปลี่ยนแปลง"
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className="space-y-6 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <FySelector value={fyBE} years={years} />
           {pdfSpec && <PdfExportButton spec={pdfSpec} name={`compliance-fy${fyBE}`} />}
@@ -34,7 +34,6 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
         ) : (
           <ComplianceSections report={report} />
         )}
-      </div>
-    </div>
+    </PageShell>
   );
 }

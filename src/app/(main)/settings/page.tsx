@@ -1,4 +1,4 @@
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { prisma } from "@/lib/prisma";
 import { getOperator } from "@/lib/actions/_session";
 import { getSignedUrls } from "@/lib/media";
@@ -102,9 +102,7 @@ export default async function SettingsPage() {
   }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="ตั้งค่าระบบ" subtitle="จัดการผู้ใช้งาน พนักงาน สิทธิ์ และข้อมูลหลัก" />
-      <div className="flex-1 p-6">
+    <PageShell title="ตั้งค่าระบบ" subtitle="จัดการผู้ใช้งาน พนักงาน สิทธิ์ และข้อมูลหลัก">
         <SettingsClient
           role={op.role}
           users={userCards}
@@ -118,7 +116,6 @@ export default async function SettingsPage() {
           categories={categories}
           kbCategories={kbCategories.map((c) => ({ id: c.id, name: c.name, code: c.code, articleCount: c._count.articles }))}
         />
-      </div>
-    </div>
+    </PageShell>
   );
 }

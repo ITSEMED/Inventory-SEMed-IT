@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { currentFiscalYearBE } from "@/lib/utils";
 import { ExpensesClient } from "./expenses-client";
@@ -40,17 +40,14 @@ export default async function BudgetExpensesPage({ searchParams }: { searchParam
   }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="บันทึกการเบิกจ่าย" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`} />
-      <div className="flex-1 space-y-4 p-6">
-        <BudgetSubnav year={year} />
-        <ExpensesClient
-          year={year}
-          categories={categories.map((c) => ({ id: c.id, nameTh: c.nameTh, color: c.color }))}
-          vendors={vendors}
-          rows={rows}
-        />
-      </div>
-    </div>
+    <PageShell title="บันทึกการเบิกจ่าย" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
+      <BudgetSubnav year={year} />
+      <ExpensesClient
+        year={year}
+        categories={categories.map((c) => ({ id: c.id, nameTh: c.nameTh, color: c.color }))}
+        vendors={vendors}
+        rows={rows}
+      />
+    </PageShell>
   );
 }

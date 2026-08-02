@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Trash2 as Trash2Icon, Network as NetworkIcon } from "lucide-react";
 import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/assets/asset-table-shared";
 import { AssetActions } from "@/components/assets/asset-actions";
@@ -396,9 +396,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   ];
 
   return (
-    <div className="flex flex-col">
-      <TopBar title={`${asset.assetId} · ${asset.category.nameTh}`} subtitle={asset.deviceName ?? asset.brand ?? undefined} />
-      <div className="flex-1 space-y-5 p-6">
+    <PageShell title={`${asset.assetId} · ${asset.category.nameTh}`} subtitle={asset.deviceName ?? asset.brand ?? undefined}
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className="space-y-5 p-6">
         <div className="flex items-center justify-between">
           <BackButton />
           <div className="flex items-center gap-2">
@@ -966,7 +966,6 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             />
           </Card>
         )}
-      </div>
-    </div>
+    </PageShell>
   );
 }

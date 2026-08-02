@@ -1,3 +1,4 @@
+import { PageShell } from "@/components/layout/page-shell";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
@@ -33,9 +34,8 @@ export default async function KbDetailPage({ params }: { params: Promise<{ id: s
   const signed = paths.length ? await getSignedUrls(paths) : {};
 
   return (
-    <div className="flex flex-col">
+    <PageShell title={article.title} subtitle={article.articleCode}>
       <KbViewTracker articleId={article.id} />
-      <div className="flex-1 space-y-4 p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
           <BackLink href="/kb" label="กลับ" />
           <KbDetailActions articleId={article.id} />
@@ -73,7 +73,6 @@ export default async function KbDetailPage({ params }: { params: Promise<{ id: s
             </Card>
           </div>
         </div>
-      </div>
-    </div>
+    </PageShell>
   );
 }

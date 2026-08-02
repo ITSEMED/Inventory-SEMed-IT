@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { RacksView, type RackSummaryItem } from "@/components/network/racks-view";
 
 export const dynamic = "force-dynamic";
@@ -40,11 +40,8 @@ export default async function NetworkRacksPage() {
   const sites = await prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="Visual Rack & Port Mapping" subtitle="ผังตู้ Rack และพอร์ตสวิตช์ — ตามหาสาย LAN หน้างานได้เร็วขึ้น" />
-      <div className="flex-1 p-6">
-        <RacksView racks={rackItems} sites={sites} />
-      </div>
-    </div>
+    <PageShell title="Visual Rack & Port Mapping" subtitle="ผังตู้ Rack และพอร์ตสวิตช์ — ตามหาสาย LAN หน้างานได้เร็วขึ้น">
+      <RacksView racks={rackItems} sites={sites} />
+    </PageShell>
   );
 }

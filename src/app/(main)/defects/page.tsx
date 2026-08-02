@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { ReportDefectDialog } from "@/components/defects/report-defect-dialog";
@@ -76,9 +76,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
   };
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="อุปกรณ์ชำรุด / สูญหาย" subtitle="บันทึก & รายงานอุปกรณ์ที่เสีย — ออกสรุปรายเดือน/ปีได้" />
-      <div className="flex-1 space-y-4 p-6">
+    <PageShell title="อุปกรณ์ชำรุด / สูญหาย" subtitle="บันทึก & รายงานอุปกรณ์ที่เสีย — ออกสรุปรายเดือน/ปีได้">
         <div className="no-print flex flex-wrap items-center justify-between gap-2">
           <ReportToolbar basePath="/defects" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="defects-report" />
           <ReportDefectDialog />
@@ -180,7 +178,6 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
           </div>
           </div>
         </div>
-      </div>
-    </div>
+    </PageShell>
   );
 }

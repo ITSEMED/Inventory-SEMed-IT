@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Undo2, Boxes, Wallet, TriangleAlert, Store, MapPin, type LucideIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BackLink } from "@/components/ui/back-link";
@@ -91,9 +91,9 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const inventoryValue = item.unitPrice != null ? item.onHand * Number(item.unitPrice) : null;
 
   return (
-    <div className="flex flex-col">
-      <TopBar title={item.name} subtitle={item.sku ?? item.category?.nameTh ?? undefined} />
-      <div className="flex-1 space-y-5 p-6">
+    <PageShell title={item.name} subtitle={item.sku ?? item.category?.nameTh ?? undefined}
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className="space-y-5 p-6">
         <div className="flex items-center justify-between">
           <BackLink href="/stock" label="กลับคลัง" />
           <StockRowActions
@@ -223,7 +223,6 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
             </table>
           )}
         </Card>
-      </div>
-    </div>
+    </PageShell>
   );
 }

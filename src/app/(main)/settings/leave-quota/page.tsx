@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { requireAdmin } from "@/lib/actions/_session";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { LEAVE_QUOTAS, LEAVE_LABELS, LEAVE_TYPES } from "@/lib/performance/constants";
@@ -16,12 +16,11 @@ export default async function LeaveQuotaSettingsPage() {
   const rows: LeaveQuotaRow[] = LEAVE_TYPES.map((type) => ({ type, label: LEAVE_LABELS[type], current: quotas[type] ?? LEAVE_QUOTAS[type] }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="โควตาวันลา" subtitle="กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท — ใช้แสดงผลในหน้า IT Performance Board" />
-      <div className="flex-1 space-y-5 p-6">
-        <p className="text-sm text-muted-foreground">ช่องที่ไม่กรอก/ลบออก จะใช้ค่าเริ่มต้นของประเภทนั้น</p>
-        <LeaveQuotaConfigForm rows={rows} />
-      </div>
-    </div>
+    <PageShell title="โควตาวันลา" subtitle="กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท — ใช้แสดงผลในหน้า IT Performance Board"
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className="space-y-5 p-6">
+      <p className="text-sm text-muted-foreground">ช่องที่ไม่กรอก/ลบออก จะใช้ค่าเริ่มต้นของประเภทนั้น</p>
+      <LeaveQuotaConfigForm rows={rows} />
+    </PageShell>
   );
 }

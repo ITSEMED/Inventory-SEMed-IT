@@ -1,6 +1,6 @@
 import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
 
 const KIND_META: Record<string, CalendarKindMeta> = {
@@ -40,12 +40,9 @@ export default async function LoansCalendarPage() {
   }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="ปฏิทินการจองยืม" subtitle="ใบที่อนุมัติแล้วและกำลังยืมอยู่ — เครื่องไหนว่างช่วงไหน" />
-      <div className="flex-1 space-y-4 p-6">
-        <BackLink href="/loans" label="กลับหน้ายืม-คืน" />
-        <EventCalendar events={events} kindMeta={KIND_META} />
-      </div>
-    </div>
+    <PageShell title="ปฏิทินการจองยืม" subtitle="ใบที่อนุมัติแล้วและกำลังยืมอยู่ — เครื่องไหนว่างช่วงไหน">
+      <BackLink href="/loans" label="กลับหน้ายืม-คืน" />
+      <EventCalendar events={events} kindMeta={KIND_META} />
+    </PageShell>
   );
 }

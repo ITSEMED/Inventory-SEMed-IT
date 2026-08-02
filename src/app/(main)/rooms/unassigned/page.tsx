@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { RoomRosterTable, type RosterRow } from "@/components/rooms/room-roster-table";
 
@@ -30,15 +30,12 @@ export default async function UnassignedRoomPage() {
   }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="อุปกรณ์ที่ยังไม่ระบุห้อง" subtitle={`${rows.length} เครื่อง · เรียงตามแผนกเพื่อใช้กับเครื่องมือกรอกทีเดียวทั้งแผนก`} />
-      <div className="flex-1 space-y-4 p-6">
-        <BackLink href="/rooms" label="กลับรายการห้อง" className="no-print" />
-        <p className="text-xs text-muted-foreground">
-          ข้อความในวงเล็บหลังชื่ออุปกรณ์คือช่อง &quot;สถานที่&quot; แบบข้อความเดิม — ใช้เป็นเบาะแสว่าควรผูกกับห้องไหน
-        </p>
-        <RoomRosterTable rows={rows} />
-      </div>
-    </div>
+    <PageShell title="อุปกรณ์ที่ยังไม่ระบุห้อง" subtitle={`${rows.length} เครื่อง · เรียงตามแผนกเพื่อใช้กับเครื่องมือกรอกทีเดียวทั้งแผนก`}>
+      <BackLink href="/rooms" label="กลับรายการห้อง" className="no-print" />
+      <p className="text-xs text-muted-foreground">
+        ข้อความในวงเล็บหลังชื่ออุปกรณ์คือช่อง &quot;สถานที่&quot; แบบข้อความเดิม — ใช้เป็นเบาะแสว่าควรผูกกับห้องไหน
+      </p>
+      <RoomRosterTable rows={rows} />
+    </PageShell>
   );
 }

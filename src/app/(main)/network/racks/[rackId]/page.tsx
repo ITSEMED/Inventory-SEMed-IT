@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BackButton } from "@/components/assets/back-button";
 import { RackDetailView, type RackDetailDevice } from "@/components/network/rack-detail-view";
 import type { PortInfo } from "@/components/network/port-panel";
@@ -57,17 +57,14 @@ export default async function RackDetailPage({ params }: { params: Promise<{ rac
   }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title={rack.name} subtitle={`${rack.site.name}${rack.location ? ` · ${rack.location}` : ""} · ${rack.totalU}U`} />
-      <div className="flex-1 space-y-4 p-6">
-        <BackButton fallback="/network/racks" label="กลับไปรายการตู้ Rack" />
-        <RackDetailView
-          rackId={rack.id}
-          totalU={rack.totalU}
-          devices={devices}
-          assets={assets.map((a) => ({ id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "" }))}
-        />
-      </div>
-    </div>
+    <PageShell title={rack.name} subtitle={`${rack.site.name}${rack.location ? ` · ${rack.location}` : ""} · ${rack.totalU}U`}>
+      <BackButton fallback="/network/racks" label="กลับไปรายการตู้ Rack" />
+      <RackDetailView
+        rackId={rack.id}
+        totalU={rack.totalU}
+        devices={devices}
+        assets={assets.map((a) => ({ id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "" }))}
+      />
+    </PageShell>
   );
 }

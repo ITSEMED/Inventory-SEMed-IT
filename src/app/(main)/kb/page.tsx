@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { getSignedUrls } from "@/lib/media";
 import { KbList, type KbArticleCard, type KbCategoryOpt } from "@/components/kb/kb-list";
 
@@ -41,16 +41,13 @@ export default async function KbListPage() {
   const topViewed = [...cards].sort((a, b) => b.viewCount - a.viewCount).slice(0, 5);
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="คลังความรู้ (KEDB)" subtitle="เอกสารวิธีแก้ปัญหาต่อรุ่นอุปกรณ์ — ปริ้น QR ไปแปะเครื่องได้ทันที ไม่ต้องล็อกอินสแกน" />
-      <div className="flex-1 p-6">
-        <KbList
-          articles={cards}
-          categories={categoryOpts}
-          topViewed={topViewed}
-          publicBaseUrl={base}
-        />
-      </div>
-    </div>
+    <PageShell title="คลังความรู้ (KEDB)" subtitle="เอกสารวิธีแก้ปัญหาต่อรุ่นอุปกรณ์ — ปริ้น QR ไปแปะเครื่องได้ทันที ไม่ต้องล็อกอินสแกน">
+      <KbList
+        articles={cards}
+        categories={categoryOpts}
+        topViewed={topViewed}
+        publicBaseUrl={base}
+      />
+    </PageShell>
   );
 }

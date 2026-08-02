@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Store, User2, Building2, CalendarClock, PackageCheck, Undo2, Copy, Hash, Tag } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BackButton } from "@/components/assets/back-button";
 import { Card } from "@/components/ui/card";
 import { getSignedUrls } from "@/lib/media";
@@ -167,9 +167,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
   );
 
   return (
-    <div className="flex flex-col">
-      <TopBar title={`ใบยืม ${loan.loanNo}`} subtitle={assetLabel} />
-      <div className="flex-1 space-y-4 p-6">
+    <PageShell title={`ใบยืม ${loan.loanNo}`} subtitle={assetLabel}>
         <BackButton fallback="/loans" label="กลับหน้ายืม-คืน" />
 
         <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5">
@@ -236,7 +234,6 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
         </div>
 
         <MetaFooter Icon={Copy} name={borrowerFullName} email={loan.createdByEmail} date={loan.createdAt.toISOString()} />
-      </div>
-    </div>
+    </PageShell>
   );
 }

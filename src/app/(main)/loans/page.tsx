@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { getLoanableAssetsWithBookings } from "@/lib/queries/loan-conflicts";
 import { CreateLoanDialog } from "@/components/loans/create-loan-dialog";
 import { LoansView, type LoanRow } from "@/components/loans/loans-view";
@@ -52,15 +52,12 @@ export default async function LoansPage() {
   };
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="ยืม-คืนอุปกรณ์ชั่วคราว" subtitle="คิวงานวันนี้ — อนุมัติ ส่งมอบ ทวงคืน" />
-      <div className="flex-1 space-y-4 p-6">
+    <PageShell title="ยืม-คืนอุปกรณ์ชั่วคราว" subtitle="คิวงานวันนี้ — อนุมัติ ส่งมอบ ทวงคืน">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <LoanRequestLink publicUrl={`${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/loan-request`} />
           <CreateLoanDialog assets={assets} departments={departments} />
         </div>
         <LoansView loans={rows} currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }} stats={stats} />
-      </div>
-    </div>
+    </PageShell>
   );
 }

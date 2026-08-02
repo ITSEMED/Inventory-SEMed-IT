@@ -1,3 +1,4 @@
+import { PageShell } from "@/components/layout/page-shell";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
@@ -31,7 +32,8 @@ export default async function KbEditPage({ params }: { params: Promise<{ id: str
   const signed = paths.length ? await getSignedUrls(paths) : {};
 
   return (
-    <KbArticleForm
+    <PageShell title="แก้ไขบทความ" subtitle={article.articleCode}>
+      <KbArticleForm
       publicBaseUrl={siteUrl()}
       categories={categories.map((c) => ({ id: c.id, nameTh: c.name }))}
       article={{
@@ -40,6 +42,7 @@ export default async function KbEditPage({ params }: { params: Promise<{ id: str
         attachments: article.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
         tags: article.tags.map((t) => t.tag.name),
       }}
-    />
+      />
+    </PageShell>
   );
 }
