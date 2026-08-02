@@ -252,7 +252,17 @@
     border-color: hsl(21 100% 62% / 0.45);
     box-shadow: 0 20px 48px -8px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 200, 150, 0.12), 0 0 22px rgba(255, 138, 61, 0.22);
   }
-  /* ชั้นบรรยากาศ Nebula ของหน้าแม่ (ดาว/ออร่า/แถบทางช้างเผือก) ต้องไม่โผล่ทะลุขึ้นมาในห้อง */
+  /* ⚠️ จุดที่พลาดไปสองรอบ: ดาวไม่ได้มาจากพื้นหลังของหน้า แต่ **ทุกการ์ด .surface มีชั้นดาว
+     เป็นของตัวเอง** ที่ ::before/::after (ดูนิยาม .surface ด้านบน) การแก้ background-image
+     ของ .surface อย่างเดียวจึงไม่พอ — ดาวยังลอยอยู่บนการ์ดทุกใบในห้องเซิร์ฟเวอร์
+     ห้องนี้เป็นสถานที่จริง ไม่ใช่อวกาศ จึงต้องปิดชั้นดาวทิ้งทั้งหมด */
+  .room-scope .surface::before,
+  .room-scope .surface::after,
+  .room-scope .surface-interactive::before,
+  .room-scope .surface-interactive::after {
+    display: none;
+  }
+  /* เผื่อกรณีชั้นบรรยากาศของหน้าแม่ถูก render ซ้อนเข้ามาในสโคปนี้ */
   .room-scope .neb-stars,
   .room-scope .neb-stars-2,
   .room-scope .neb-stars-bright,

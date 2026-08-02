@@ -209,9 +209,25 @@ export function PortPanel({
           <span className="text-muted-foreground/70">· ลากพอร์ตสลับตำแหน่งได้ ถ้าไม่ตรงกับเครื่องจริง</span>
         </div>
 
-        {/* หน้าปัดสวิตช์จำลอง — โครงสร้าง/การจัดวางเลียนแบบตัวเครื่องจริง (2 แถว x 12 จัดกลุ่มละ 6 + ช่อง SFP)
-            แถบสีเข้มคงที่ไม่ผูกกับ light/dark theme ของแอป เพราะจำลองตัวเครื่องจริง ไม่ใส่โลโก้/QR ของผู้ผลิต */}
+        {/* หน้าปัดสวิตช์จำลอง — เลียนแบบตัวเครื่องจริง (2 แถว x 12 จัดกลุ่มละ 6 + ช่อง SFP)
+            สีเข้มคงที่ไม่ผูกกับโหมดสว่าง/มืดของแอป เพราะจำลองวัตถุจริง
+            ไม่ใส่โลโก้/รุ่นของผู้ผลิต — ใช้ชื่ออุปกรณ์ในระบบแทน */}
         <div className="overflow-x-auto rounded-md border border-black bg-gradient-to-b from-[#3a3d47] to-[#101216] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_-2px_6px_rgba(0,0,0,0.5),0_16px_30px_-18px_rgba(0,0,0,0.75)]">
+          {/* ขอบบนตัวเครื่อง: ช่องระบายอากาศ + หูยึดเข้าราค 19 นิ้ว */}
+          <div className="mb-4 flex w-max items-center gap-3">
+            <span className="flex h-5 w-3 shrink-0 items-center justify-center rounded-sm bg-gradient-to-b from-[#5b606b] to-[#2b2e35] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)]" />
+            </span>
+            <span
+              aria-hidden="true"
+              className="h-3 flex-1 rounded-sm opacity-70"
+              style={{ backgroundImage: "repeating-linear-gradient(90deg, rgba(0,0,0,0.55) 0 2px, transparent 2px 5px)" }}
+            />
+            <span className="flex h-5 w-3 shrink-0 items-center justify-center rounded-sm bg-gradient-to-b from-[#5b606b] to-[#2b2e35] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)]" />
+            </span>
+          </div>
+
           <div className="flex w-max items-stretch gap-6">
             {/* หัวเครื่องฝั่งซ้าย — ไฟ Power/Status + แผ่นป้ายรุ่น เหมือนสวิตช์จริง
                 (ตกแต่ง ไม่ผูกข้อมูลจริง ยกเว้นชื่ออุปกรณ์บนป้าย) */}
@@ -230,13 +246,20 @@ export function PortPanel({
               </span>
             </div>
 
-            {/* พอร์ต Gigabit — 2 แถว x 12 จัดกลุ่มละ 6 */}
+            {/* พอร์ต Gigabit — 2 แถว x 12 จัดกลุ่มละ 6
+                เครื่องจริงพิมพ์เลขกำกับกลุ่มไว้บนตัวเครื่อง (1-6, 7-12, …) ไว้ไล่หาพอร์ตเร็ว ๆ */}
             <div className="flex flex-col justify-center gap-3">
               {rows.map((row, ri) => (
                 <div key={ri} className="flex gap-4">
                   {chunk(row, 6).map((group, gi) => (
-                    <div key={gi} className="flex gap-1.5 rounded bg-black/30 p-1.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.6)]">
-                      {group.map((c) => <Jack key={c.portNumber} cell={c} />)}
+                    <div key={gi} className="flex flex-col gap-1">
+                      <div className="flex gap-1.5 rounded bg-black/30 p-1.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.6)]">
+                        {group.map((c) => <Jack key={c.portNumber} cell={c} />)}
+                      </div>
+                      {/* เลขกำกับกลุ่มพิมพ์บนตัวเครื่อง — ตามช่วงตำแหน่งจริงบนหน้าปัด */}
+                      <span className="text-center text-[7px] font-medium tabular-nums tracking-wider text-[#7d818c]">
+                        {group.length > 0 && `${resolvedSlot(group[0]) + 1}–${resolvedSlot(group[group.length - 1]) + 1}`}
+                      </span>
                     </div>
                   ))}
                 </div>
