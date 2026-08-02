@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { BackLink } from "@/components/ui/back-link";
-import { cn } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 import { PROC_STATUS_TH } from "@/lib/procurement";
 import { toProcRow } from "@/lib/queries/procurement-request-row";
 import { ProcurementTicketBody } from "@/components/procurement/procurement-ticket-body";
@@ -60,6 +61,9 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
   const assetById = new Map(assets.map((a) => [a.id, a]));
 
   const row = toProcRow(request, assetById);
+  const oldAssets = request.items
+    .map((i) => (i.oldAssetId != null ? assetById.get(i.oldAssetId) : null))
+    .filter((a): a is NonNullable<typeof a> => a != null);
 
   return (
     <div className="flex flex-col">
@@ -95,8 +99,50 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
           }}
         />
 
+        {/* บันทึกการดำเนินการ — ฟิลด์พวกนี้มีข้อมูลอยู่แล้วแต่ไม่เคยแสดงที่ไหนเลย
+            (โรคเดียวกับ fromEmployee ของไทม์ไลน์อุปกรณ์) · ป็อปอัปใส่ไม่ไหว จึงอยู่เฉพาะหน้าเต็ม */}
+        {(request.verifiedAt || request.approvedAt || request.orderedAt || request.poNumber || request.closedAt || oldAssets.length > 0) && (
+          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">บันทึกการดำเนินการ</h2>
+            <dl className="grid gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              <ProcFact label="ตรวจของชำรุด" when={request.verifiedAt} by={request.verifiedByEmail} note={request.verifyNote} />
+              <ProcFact label="อนุมัติจัดซื้อ" when={request.approvedAt} by={request.approvedByEmail} note={request.approveNote} />
+              <ProcFact label="สั่งของ" when={request.orderedAt} by={null} note={[request.poNumber && `PO ${request.poNumber}`, request.vendorName].filter(Boolean).join(" · ") || null} />
+              <ProcFact label="ปิดเรื่อง" when={request.closedAt} by={null} note={request.resolutionNote} />
+              {oldAssets.length > 0 && (
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <dt className="text-2xs text-muted-foreground">ของเก่าที่จะถูกแทนที่</dt>
+                  <dd className="mt-1 flex flex-wrap gap-1.5">
+                    {oldAssets.map((a) => (
+                      <Link key={a.id} href={`/assets/item/${a.assetId}`}
+                        className="rounded-lg border border-border bg-foreground/[0.03] px-2 py-1 font-mono text-2xs text-primary hover:underline">
+                        {a.assetId}{a.deviceName ? ` · ${a.deviceName}` : ""}
+                      </Link>
+                    ))}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        )}
+
         <ProcurementTicketBody row={row} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} />
       </div>
+    </div>
+  );
+}
+
+/** ช่องหนึ่งของบันทึกการดำเนินการ — ไม่มีเวลาก็บอกตรง ๆ ไม่เดาจาก createdAt */
+function ProcFact({ label, when, by, note }: { label: string; when: Date | null; by: string | null; note: string | null }) {
+  if (!when && !note) return null;
+  return (
+    <div>
+      <dt className="text-2xs text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-foreground">
+        <span className="tabular-nums">{when ? formatDateTime(when) : "ไม่ได้บันทึกเวลา"}</span>
+        {by && <span className="text-muted-foreground"> · {by}</span>}
+        {note && <span className="block text-2xs text-muted-foreground">{note}</span>}
+      </dd>
     </div>
   );
 }

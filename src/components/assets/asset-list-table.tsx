@@ -228,6 +228,7 @@ export function AssetListTable({
         columns={columns}
         getRowKey={(r) => r.id}
         tableId={`assets-${variant}`}
+        urlState
         exportName={`assets-${variant}`}
         searchText={(r) => [r.assetId, r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.department?.name, r.location, r.phoneNumber, r.deskPhoneNumber, r.imei, r.ipAddress, r.label].filter(Boolean).join(" ")}
         searchPlaceholder="ค้นหา Asset ID, ยี่ห้อ, ผู้ใช้..."

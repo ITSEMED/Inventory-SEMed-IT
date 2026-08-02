@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useMemo, useEffect, type ReactNode } from "react";
+import { useState, useMemo, useEffect, useCallback, Suspense, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { Search, ChevronUp, ChevronDown, ChevronsUpDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, ArrowDownWideNarrow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { inDateRange } from "@/lib/utils/date-range";
+import { DataTableUrlSync } from "@/components/ui/data-table-url-sync";
+import type { TableUrlState } from "@/lib/utils/table-url-state";
 
 export type Column<T> = {
   key: string;
@@ -71,6 +73,12 @@ interface DataTableProps<T> {
   views?: DataTableView<T>[];
   /** ตัวกรองช่วงวันที่ (ออปชัน) — โผล่ในแผงตัวกรองเดียวกับ per-column filter */
   dateRange?: { key: string; label: string; valueOf: (row: T) => Date | string | null };
+  /**
+   * เก็บคำค้น/ตัวกรอง/การเรียง/หน้า ไว้ใน URL — **ไม่ใส่ = พฤติกรรมเดิมเป๊ะ**
+   * เปิดให้ตารางที่คนกรองแล้วอยากกด Back กลับมาเจอของเดิม หรืออยากแชร์ลิงก์
+   * หน้าที่มีสองตารางต้องส่ง `tableId` ต่างกัน (ใช้เป็น namespace ของ param)
+   */
+  urlState?: boolean;
 }
 
 export function DataTable<T>({
@@ -92,6 +100,7 @@ export function DataTable<T>({
   bulkActions,
   views,
   dateRange,
+  urlState,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -231,8 +240,27 @@ export function DataTable<T>({
     setPage(1);
   };
 
+  const urlSnapshot: TableUrlState = { search, statusFilter, sortKey, sortDir, page, dateFrom, dateTo, colFilters };
+  const restoreFromUrl = useCallback((s: TableUrlState) => {
+    setSearch(s.search);
+    setStatusFilter(s.statusFilter);
+    setSortKey(s.sortKey);
+    setSortDir(s.sortDir);
+    setPage(s.page);
+    setDateFrom(s.dateFrom);
+    setDateTo(s.dateTo);
+    setColFilters(s.colFilters);
+  }, []);
+
   return (
     <div className="space-y-4">
+      {/* useSearchParams ต้องมี Suspense ครอบ ไม่งั้น next build ล้มในหน้าที่ยัง prerender ได้
+          ครอบไว้ที่นี่ทีเดียว หน้าที่เรียก DataTable จึงไม่ต้องรู้เรื่องนี้ */}
+      {urlState && (
+        <Suspense fallback={null}>
+          <DataTableUrlSync ns={tableId} state={urlSnapshot} onRestore={restoreFromUrl} />
+        </Suspense>
+      )}
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">

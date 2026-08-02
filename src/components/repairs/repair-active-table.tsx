@@ -161,6 +161,7 @@ export function RepairActiveTable({ rows, receiverNames }: { rows: RepairActiveR
         columns={columns}
         getRowKey={(r) => r.id}
         tableId="repairs-active"
+        urlState
         exportName="repairs-active"
         searchText={(r) => [r.ticketNo, r.assetId, r.assetLabel, r.vendorName, r.symptom, r.createdByName].filter(Boolean).join(" ")}
         searchPlaceholder="ค้นหาเลขที่ใบ, อุปกรณ์, ร้าน…"
