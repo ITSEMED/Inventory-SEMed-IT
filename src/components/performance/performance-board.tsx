@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/use-confirm";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -40,6 +42,7 @@ export function PerformanceBoard({
   /** โควตาวันลาต่อปี ต่อประเภท — มาจาก Settings > ระบบ > โควตาวันลา (fallback เป็นค่า default ถ้าไม่ได้ส่งมา) */
   leaveQuotas?: Record<LeaveType, number>;
 }) {
+  const { confirm, dialog } = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -126,6 +129,7 @@ export function PerformanceBoard({
   const grade = gradeOf(scoreBreak.total);
 
   return (
+    <>
     <div className="pb-root" data-pb-mode={mode} style={{ position: "relative", minHeight: "100%", padding: "20px 26px 46px", overflow: "hidden" }}>
       <div style={{ position: "relative", maxWidth: 1560, margin: "0 auto" }}>
 
@@ -283,7 +287,7 @@ export function PerformanceBoard({
               onAdd={() => setSkillDialog({ open: true, skill: null })}
               onRename={(s) => setSkillDialog({ open: true, skill: s })}
               onDelete={async (skillId) => {
-                if (!window.confirm("ลบทักษะนี้? ข้อมูลระดับทักษะของทุกคนในรายการนี้จะหายไป")) return;
+                if (!(await confirm({ title: "ลบทักษะนี้?", description: "ข้อมูลระดับทักษะของทุกคนในรายการนี้จะหายไปด้วย" }))) return;
                 const res = await deleteSkill(skillId);
                 if (!res.ok) { toast.error(res.error ?? "ลบไม่สำเร็จ"); return; }
                 setSkills((cur) => cur.filter((s) => s.id !== skillId));
@@ -300,7 +304,7 @@ export function PerformanceBoard({
               canEdit={canEdit}
               onAdd={() => setLeaveDialogOpen(true)}
               onDelete={async (id) => {
-                if (!window.confirm("ลบบันทึกการลานี้?")) return;
+                if (!(await confirm({ title: "ลบบันทึกการลานี้?", description: "โควตาวันลาคงเหลือจะถูกคำนวณใหม่" }))) return;
                 const res = await deleteLeaveEntry(id);
                 if (!res.ok) { toast.error(res.error ?? "ลบไม่สำเร็จ"); return; }
                 setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, leaveEntries: e.leaveEntries.filter((x) => x.id !== id) } : e)));
@@ -340,5 +344,7 @@ export function PerformanceBoard({
         }}
       />
     </div>
+    {dialog}
+    </>
   );
 }

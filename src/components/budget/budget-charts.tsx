@@ -1,7 +1,8 @@
 "use client";
 
+import { CHART_COLOR, CHART_SERIES } from "@/lib/chart-palette";
+
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from "recharts";
-import { useTheme } from "next-themes";
 
 const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
 const fmtK = (n: number) => (Math.abs(n) >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}ล้าน` : Math.abs(n) >= 1000 ? `${Math.round(n / 1000)}K` : String(n));
@@ -22,37 +23,33 @@ function TT({ active, payload, label }: { active?: boolean; payload?: { name: st
 }
 
 export function PlanActualBars({ data }: { data: { plan: number; actual: number }[] }) {
-  const { resolvedTheme } = useTheme();
-  const tick = resolvedTheme === "light" ? "#5b6b90" : "#8ea6d8";
   const rows = data.map((d, i) => ({ month: MONTHS[i], ...d }));
   return (
     <ResponsiveContainer width="100%" height={280}>
       <BarChart data={rows} barGap={2} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-        <XAxis dataKey="month" tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} />
-        <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} width={44} />
+        <XAxis dataKey="month" tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
+        <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<TT />} cursor={{ fill: "hsl(var(--muted-foreground) / 0.08)" }} />
         <Legend iconType="circle" iconSize={8} formatter={(v) => <span className="text-xs text-muted-foreground">{v}</span>} />
-        <Bar dataKey="plan" name="แผน" fill="#8aa0c8" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="actual" name="จ่ายจริง" fill="#3c78ff" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="plan" name="แผน" fill={CHART_SERIES.plan} radius={[4, 4, 0, 0]} />
+        <Bar dataKey="actual" name="จ่ายจริง" fill={CHART_SERIES.actual} radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );
 }
 
 export function CumulativeLine({ data }: { data: { plan: number; actual: number }[] }) {
-  const { resolvedTheme } = useTheme();
-  const tick = resolvedTheme === "light" ? "#5b6b90" : "#8ea6d8";
   let cp = 0, ca = 0;
   const rows = data.map((d, i) => { cp += d.plan; ca += d.actual; return { month: MONTHS[i], plan: cp, actual: ca }; });
   return (
     <ResponsiveContainer width="100%" height={280}>
       <LineChart data={rows} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-        <XAxis dataKey="month" tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} />
-        <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} width={44} />
+        <XAxis dataKey="month" tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
+        <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<TT />} />
         <Legend iconType="plainline" iconSize={14} formatter={(v) => <span className="text-xs text-muted-foreground">{v}</span>} />
-        <Line type="monotone" dataKey="plan" name="แผนสะสม" stroke="#9aa7c8" strokeWidth={2} strokeDasharray="5 4" dot={false} />
-        <Line type="monotone" dataKey="actual" name="จ่ายจริงสะสม" stroke="#3c78ff" strokeWidth={2.5} dot={false} />
+        <Line type="monotone" dataKey="plan" name="แผนสะสม" stroke={CHART_SERIES.plan} strokeWidth={2} strokeDasharray="5 4" dot={false} />
+        <Line type="monotone" dataKey="actual" name="จ่ายจริงสะสม" stroke={CHART_SERIES.actual} strokeWidth={2.5} dot={false} />
       </LineChart>
     </ResponsiveContainer>
   );
@@ -74,15 +71,13 @@ export function CategoryDonut({ data }: { data: { name: string; value: number; c
 }
 
 export function YearlyBars({ data }: { data: { year: number; plan: number }[] }) {
-  const { resolvedTheme } = useTheme();
-  const tick = resolvedTheme === "light" ? "#5b6b90" : "#8ea6d8";
   return (
     <ResponsiveContainer width="100%" height={240}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-        <XAxis dataKey="year" tick={{ fontSize: 11, fill: tick }} axisLine={false} tickLine={false} />
-        <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} width={44} />
+        <XAxis dataKey="year" tick={{ fontSize: 11, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
+        <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<TT />} cursor={{ fill: "hsl(var(--muted-foreground) / 0.08)" }} />
-        <Bar dataKey="plan" name="งบรวม" fill="#3c78ff" radius={[5, 5, 0, 0]} />
+        <Bar dataKey="plan" name="งบรวม" fill={CHART_SERIES.total} radius={[5, 5, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );

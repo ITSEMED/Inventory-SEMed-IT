@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/use-confirm";
+
 import { useEffect, useRef, useState } from "react";
 import { Camera, RefreshCw, Repeat, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +25,7 @@ export function ProfileClip({
   onUploaded: (previewUrl: string) => void;
   onRemoved: () => void;
 }) {
+  const { confirm, dialog } = useConfirm();
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const rewindTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -177,7 +180,7 @@ export function ProfileClip({
   };
 
   const handleRemove = async () => {
-    if (!window.confirm("ลบคลิปโปรไฟล์นี้? (ไม่มีการอัปโหลดใหม่แทน)")) return;
+    if (!(await confirm({ title: "ลบคลิปโปรไฟล์นี้?", description: "คลิปจะถูกลบถาวรและไม่มีการอัปโหลดใหม่แทนให้อัตโนมัติ" }))) return;
     setRemoving(true);
     try {
       const res = await removeEmployeeClip(employee.id);
@@ -192,6 +195,7 @@ export function ProfileClip({
   };
 
   return (
+    <>
     <div>
       <div
         onMouseMove={(e) => {
@@ -293,5 +297,7 @@ export function ProfileClip({
         </div>
       )}
     </div>
+    {dialog}
+    </>
   );
 }

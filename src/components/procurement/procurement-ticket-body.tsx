@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/use-confirm";
+
 import { useState, useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -47,6 +49,7 @@ export function ProcurementTicketBody({
   vendorNames?: string[];
   onClose?: () => void;
 }) {
+  const { confirm, dialog } = useConfirm();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [rejectReason, setRejectReason] = useState("");
@@ -97,18 +100,18 @@ export function ProcurementTicketBody({
     });
   }
 
-  // ยืนยันก่อนทำงานที่ย้อนกลับยาก (กันกดพลาด) — ใช้แพทเทิร์นเดียวกับที่อื่นในระบบ
-  function confirmRun(message: string, fn: () => Promise<{ success: boolean; error?: string }>, msg: string, itemLevel = false) {
-    if (typeof window !== "undefined" && !window.confirm(message)) return;
+  // ยืนยันก่อนทำงานที่ย้อนกลับยาก (กันกดพลาด) — ใช้ <ConfirmDialog> ผ่าน useConfirm()
+  // ห้ามใช้ window.confirm: ไม่เข้าธีม บล็อกเธรด และผู้ใช้ปิดถาวรได้ (DESIGN.md §11)
+  async function confirmRun(message: string, fn: () => Promise<{ success: boolean; error?: string }>, msg: string, itemLevel = false) {
+    if (!(await confirm({ title: message, description: "ยืนยันเพื่อดำเนินการต่อ" }))) return;
     (itemLevel ? runItem : run)(fn, msg);
   }
 
   // ลบคำขอต่างจากปุ่มอื่น — หลังลบสำเร็จ URL หน้าเต็ม /procurement/[requestNo] จะ 404 (soft delete)
   // ในโหมด dialog (มี onClose) รีเฟรช + ปิด dialog ได้ตามปกติ, ในโหมดหน้าเต็ม (ไม่มี onClose)
   // ต้อง push ออกจากหน้าไปที่ /procurement แทนการ refresh ในหน้าเดิม
-  function runDelete() {
-    const message = `ลบคำขอ ${row.requestNo}? (ย้ายไปถังขยะ กู้คืนได้)`;
-    if (typeof window !== "undefined" && !window.confirm(message)) return;
+  async function runDelete() {
+    if (!(await confirm({ title: `ลบคำขอ ${row.requestNo}?`, description: "ย้ายไปถังขยะ กู้คืนได้ภายหลังจากหน้าตั้งค่า" }))) return;
     startTransition(async () => {
       try {
         const res = await deleteRequest(row.id);
@@ -203,6 +206,7 @@ export function ProcurementTicketBody({
           onClose={() => setIssuing(null)}
           onDone={() => { setIssuing(null); router.refresh(); }} />
       )}
+      {dialog}
     </>
   );
 }

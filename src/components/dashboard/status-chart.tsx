@@ -2,16 +2,11 @@
 
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
+import { CHART_STATUS_COLOR } from "@/lib/chart-palette";
 
-// คงสีสถานะเชิงความหมาย — spare ปรับเป็นน้ำเงิน Nebula ให้เข้าโทน (เจตนาต่างจาก ASSET_STATUS_COLOR
-// ที่ใช้กับกราฟ/แผนที่อื่น — เป็นการออกแบบเฉพาะจุดนี้ ไม่ใช่ความไม่สอดคล้องที่ต้องแก้)
-const colorMap: Record<string, string> = {
-  active:  "#22c55e",
-  spare:   "#3c78ff",
-  repair:  "#f59e0b",
-  retired: "#71717a",
-  lost:    "#ef4444",
-};
+// สีสถานะดึงจากแหล่งกลาง (asset-status.ts) ผ่านพาเลตกราฟ — DESIGN.md §1 ระบุไฟล์นั้นเป็นแหล่งเดียว
+// ของเดิมประกาศชุดสีของตัวเองที่นี่ ทำให้วงกลมบนหน้าแรกกับกราฟ/แผนที่หน้าอื่นสีไม่ตรงกัน
+const colorMap: Record<string, string> = CHART_STATUS_COLOR;
 const labelMap: Record<string, string> = ASSET_STATUS_LABEL;
 
 interface Props {

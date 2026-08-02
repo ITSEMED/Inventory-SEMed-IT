@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
+
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -46,6 +48,8 @@ const HANDLES: { mode: string; left: string; top: string; cursor: string }[] = [
 ];
 
 export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; onClose: () => void }) {
+  const { confirm, dialog } = useConfirm();
+  const { prompt, dialog: promptDialog } = usePrompt();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [siteId, setSiteId] = useState(buildings[0]?.siteId ?? 0);
@@ -154,14 +158,14 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
     if (!b) return;
     run(() => createFloor(b.siteId), "เพิ่มชั้นแล้ว");
   };
-  const renameFloorPrompt = () => {
+  const renameFloorPrompt = async () => {
     if (!floor) return;
-    const name = window.prompt("ชื่อชั้น", floor.name);
+    const name = await prompt({ title: "เปลี่ยนชื่อชั้น", label: "ชื่อชั้น", defaultValue: floor.name });
     if (name != null) run(() => updateFloor(floor.id, name), "เปลี่ยนชื่อแล้ว");
   };
-  const removeFloor = () => {
+  const removeFloor = async () => {
     if (!floor) return;
-    if (!window.confirm(`ลบ "${floor.name}" และห้องทั้งหมดในชั้นนี้?`)) return;
+    if (!(await confirm({ title: `ลบชั้น "${floor.name}"?`, description: "ห้องทั้งหมดในชั้นนี้จะถูกลบไปด้วย" }))) return;
     run(() => deleteFloor(floor.id), "ลบชั้นแล้ว");
     setFloorId(b?.floors.find((f) => f.id !== floor.id)?.id ?? null);
   };
@@ -188,6 +192,7 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
   }
 
   return (
+    <>
     <div className="flex h-full flex-col bg-slate-950/40">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-700/50 px-4 py-3">
@@ -353,6 +358,9 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
         </div>
       </div>
     </div>
+    {dialog}
+    {promptDialog}
+    </>
   );
 }
 
