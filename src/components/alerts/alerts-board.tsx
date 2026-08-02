@@ -3,11 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
-import {
-  ShieldAlert, BatteryWarning, Signal, Boxes, ClipboardCheck, AppWindow, SlidersHorizontal,
-  UserX, ShieldOff, Wrench, Inbox, CalendarClock, Wifi, PackageX, ChevronDown, CheckCircle2, ArrowRight, Cpu, FileText, Clock, CalendarRange,
-} from "lucide-react";
+// ไอคอนของแต่ละหมวดมาจาก registry แล้ว — ที่เหลือคือไอคอนของตัวหน้าเอง
+import { ShieldAlert, ClipboardCheck, SlidersHorizontal, ChevronDown, CheckCircle2, ArrowRight } from "lucide-react";
 import type { AlertItem } from "@/lib/alerts";
+import { categoriesFor } from "@/lib/alerts/registry";
 
 export type AlertsData = {
   warranty: AlertItem[];
@@ -36,26 +35,12 @@ type Severity = "critical" | "warning" | "info";
 
 type ModuleMeta = { key: ListKey; title: string; icon: typeof ShieldAlert; empty: string; severity: Severity };
 
-// ── module registry: จัดกลุ่มตามความเร่งด่วน ──
-const LIST_MODULES: ModuleMeta[] = [
-  { key: "warrantyExpired", title: "ประกันหมดแล้ว", icon: ShieldOff, severity: "critical", empty: "ไม่มีอุปกรณ์ประกันหมด" },
-  { key: "noOwner", title: "ใช้งานอยู่แต่ไม่มีผู้ถือครอง", icon: UserX, severity: "critical", empty: "ทุกเครื่องที่ใช้งานมีผู้ถือครอง" },
-  { key: "overdueRepair", title: "ส่งซ่อมเกินกำหนดคืน", icon: Wrench, severity: "critical", empty: "ไม่มีงานซ่อมเกินกำหนด" },
-  { key: "outOfStock", title: "ของสิ้นเปลืองหมด (0)", icon: PackageX, severity: "critical", empty: "ไม่มีของที่หมด" },
-  { key: "overdueLoan", title: "ยืมอุปกรณ์เกินกำหนดคืน", icon: CalendarRange, severity: "critical", empty: "ไม่มีของยืมค้างเกินกำหนด" },
-  { key: "pmOverdue", title: "PM เกินกำหนด", icon: CalendarClock, severity: "critical", empty: "ไม่มี PM เกินกำหนด" },
-  { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", icon: Clock, severity: "warning", empty: "ไม่มีงานซ่อมครบกำหนดวันนี้" },
-  { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", icon: Clock, severity: "warning", empty: "ไม่มี PM ครบกำหนดวันนี้" },
-  { key: "upsBattery", title: "UPS ต้องเปลี่ยนแบต (30 วัน)", icon: BatteryWarning, severity: "critical", empty: "ยังไม่มี UPS ที่ต้องเปลี่ยนแบต" },
-  { key: "warranty", title: "ประกันใกล้หมด (90 วัน)", icon: ShieldAlert, severity: "warning", empty: "ไม่มีอุปกรณ์ประกันใกล้หมด" },
-  { key: "sim", title: "SIM ใกล้หมดอายุ (30 วัน)", icon: Signal, severity: "warning", empty: "ไม่มี SIM ใกล้หมด" },
-  { key: "ispContract", title: "สัญญา ISP ใกล้หมด (90 วัน)", icon: Wifi, severity: "warning", empty: "ไม่มีสัญญา ISP ใกล้หมด" },
-  { key: "contractExpiring", title: "สัญญา/MA ใกล้หมด (60 วัน)", icon: FileText, severity: "warning", empty: "ไม่มีสัญญาใกล้หมด" },
-  { key: "componentWarranty", title: "ประกันชิ้นส่วนคอมใกล้หมด (90 วัน)", icon: Cpu, severity: "warning", empty: "ไม่มีชิ้นส่วนที่ประกันใกล้หมด" },
-  { key: "software", title: "ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด (90 วัน)", icon: AppWindow, severity: "warning", empty: "ไม่มีซอฟต์แวร์ใกล้หมดอายุ" },
-  { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", icon: Boxes, severity: "warning", empty: "สต๊อกเพียงพอ" },
-  { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีใบแจ้งซ่อมค้าง" },
-];
+// ── มาจาก registry ที่เดียว (src/lib/alerts/registry.ts) ──
+// เดิมลิสต์นี้ถูกเขียนซ้ำที่นี่ แล้วก็ไม่ตรงกับ /today, dashboard, กระดิ่ง และ digest ที่มีลิสต์ของตัวเอง
+// กระดานคือที่ที่ต้องครบที่สุด — registry การันตีด้วยเทสต์ว่าทุกหมวดมี surface "board"
+const LIST_MODULES: ModuleMeta[] = categoriesFor("board").map((c) => ({
+  key: c.key as ListKey, title: c.title, icon: c.icon, severity: c.severity, empty: c.empty,
+}));
 
 const ALL_MODULES: { key: ModuleKey; title: string }[] = [
   ...LIST_MODULES.map((m) => ({ key: m.key as ModuleKey, title: m.title })),

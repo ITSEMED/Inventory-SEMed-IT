@@ -33,13 +33,13 @@ export type LoanRow = {
   attachments: { id: number; phase: "handover" | "returned"; fileName: string | null; contentType: string | null; url: string | null }[];
 };
 
-export const STATUS_META: Record<LoanStatus, { label: string; cls: string }> = {
-  requested: { label: "รอตรวจ", cls: "border-sky-500/30 bg-sky-500/10 text-sky-500" },
-  approved: { label: "อนุมัติแล้ว รอรับเครื่อง", cls: "border-primary/30 bg-primary/10 text-primary" },
-  picked_up: { label: "กำลังยืม", cls: "border-amber-500/30 bg-amber-500/10 text-amber-500" },
-  returned: { label: "คืนแล้ว", cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-500" },
-  cancelled: { label: "ยกเลิก", cls: "border-muted-foreground/30 bg-muted text-muted-foreground" },
-};
+/**
+ * ย้ายไป src/lib/loan-status.ts แล้ว — ห้ามประกาศค่าคงที่ที่ทั้งสองฝั่งใช้ไว้ในโมดูล "use client"
+ * เพราะ server component ที่ import มา dot ใช้จะ throw ทั้งหน้า (ดูคอมเมนต์ในไฟล์นั้น)
+ * คง re-export ไว้เพื่อไม่ต้องแก้ผู้ใช้เดิมในไฟล์นี้
+ */
+import { LOAN_STATUS_META as STATUS_META } from "@/lib/loan-status";
+export { STATUS_META };
 
 function ActiveActions({ loan, pending, currentUser, onApprove, onCancel }: {
   loan: LoanRow; pending: boolean; currentUser: { id: number | null; fullName: string };

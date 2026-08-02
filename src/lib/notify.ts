@@ -3,6 +3,7 @@ import type { Alerts, AlertItem } from "@/lib/alerts";
 import { prisma } from "@/lib/prisma";
 import { getNotifyConfig } from "@/lib/notify-config";
 import { throttleSlowAlert } from "@/lib/utils/alert-throttle";
+import { categoriesFor } from "@/lib/alerts/registry";
 
 /** บันทึกทุกครั้งที่ส่ง (ทดสอบหรืออัตโนมัติจาก cron) — ไว้วินิจฉัยว่าทำไมแจ้งเตือนไม่เข้า ไม่ให้ล้มทั้ง flow ถ้าเขียน log ไม่สำเร็จ */
 async function logNotify(channel: "discord" | "telegram", success: boolean, message: string): Promise<void> {
@@ -89,36 +90,22 @@ function section(label: string, items: AlertItem[], max = 6): string {
 }
 
 /**
- * ทุกหมวดของ Alerts ที่ digest ต้องส่ง เรียงจากด่วนสุดไปหาแค่ควรรู้ — ต้องอัปเดตที่นี่ทุกครั้งที่เพิ่มหมวดใหม่ใน alerts.ts
- * (บั๊กเดิม: alerts.ts มี 13 หมวด แต่ digest ส่งแค่ 6 หมวด ที่เหลือเห็นได้เฉพาะเปิด /alerts เอง)
+ * หมวดที่ digest ต้องส่ง — มาจาก registry ที่เดียว (src/lib/alerts/registry.ts)
  *
- * throttle: true = หมวด "นับถอยหลังไกลๆ" (ประกัน/สัญญา/ใบอนุญาตที่ยังเหลือเวลาเป็นเดือน) — ส่งซ้ำทุกวันนาน 90 วัน
- * รายการเดิมกลายเป็น noise จนคนเลิกอ่าน จึงส่งเฉพาะสัปดาห์สุดท้าย (≤7 วัน) + เช็คพอยต์ทุก 7 วันก่อนหน้านั้น
- * (ดู throttleSlowAlert) ส่วน false = ปัญหาที่ "ค้างอยู่ตอนนี้" (เกินกำหนด/ของหมด/ไม่มีเจ้าของ) ต้องเตือนทุกวันจนกว่าจะแก้
+ * เดิมลิสต์นี้เขียนซ้ำไว้ที่นี่ ต้องไล่อัปเดตเองทุกครั้งที่เพิ่มหมวดใน alerts.ts
+ * แล้วก็ลืมจริง ๆ (บั๊กเดิม: alerts.ts มี 13 หมวด แต่ digest ส่งแค่ 6 ที่เหลือเห็นได้เฉพาะเปิด /alerts เอง)
+ * ตอนนี้ `surfaces` ใน registry เป็นตัวตัดสิน เพิ่มหมวดใหม่แล้ว digest ได้ไปเองอัตโนมัติ
  */
-const DIGEST_SECTIONS: { key: keyof Alerts; label: string; throttle?: boolean }[] = [
-  { key: "overdueRepair", label: "🛠️ ส่งซ่อมเกินกำหนดคืน" },
-  { key: "dueTodayRepair", label: "⏰ ส่งซ่อมครบกำหนดคืนวันนี้" },
-  { key: "pmOverdue", label: "🗓️ PM เกินกำหนด" },
-  { key: "pmDueToday", label: "⏰ PM ครบกำหนดวันนี้" },
-  { key: "pendingRequests", label: "📥 ใบแจ้งซ่อมรอรับเข้า" },
-  { key: "overdueLoan", label: "📤 ยืมอุปกรณ์เกินกำหนดคืน" },
-  { key: "noOwner", label: "⚠️ ใช้งานอยู่แต่ไม่มีผู้ถือครอง" },
-  { key: "outOfStock", label: "📦 ของสิ้นเปลืองหมด" },
-  { key: "warrantyExpired", label: "🛡️ ประกันหมดแล้ว" },
-  { key: "lowStock", label: "📦 ของสิ้นเปลืองต่ำกว่าจุดสั่งซื้อ" },
-  { key: "upsBattery", label: "🔋 UPS เปลี่ยนแบต (30 วัน)", throttle: true },
-  { key: "sim", label: "📱 SIM ใกล้หมด (30 วัน)", throttle: true },
-  { key: "warranty", label: "🛡️ ประกันใกล้หมด (90 วัน)", throttle: true },
-  { key: "componentWarranty", label: "🖥️ ประกันชิ้นส่วนคอมใกล้หมด (90 วัน)", throttle: true },
-  { key: "ispContract", label: "🌐 สัญญา ISP ใกล้หมด (90 วัน)", throttle: true },
-  { key: "contractExpiring", label: "📄 สัญญา/MA ใกล้หมด (60 วัน)", throttle: true },
-  { key: "software", label: "💿 Software หมดอายุ (90 วัน)", throttle: true },
-];
+const DIGEST_SECTIONS = categoriesFor("digest");
 
+/**
+ * throttleDigest = หมวดนับถอยหลังไกล ๆ (ประกัน/สัญญา/ใบอนุญาตที่เหลือเวลาเป็นเดือน)
+ * ส่งเฉพาะวันที่แตะเกณฑ์ 90/60/30/14/7/3/1 แทนที่จะส่งรายการเดิมซ้ำทุกวันนาน 90 วันจนเป็น noise
+ * ส่วนหมวดที่ค้างอยู่ตอนนี้ (เกินกำหนด/ของหมด/ตามหาตัวไม่เจอ) ส่งทุกวันจนกว่าจะมีคนแก้
+ */
 function digestSection(a: Alerts, s: (typeof DIGEST_SECTIONS)[number]): AlertItem[] {
   const items = a[s.key] as AlertItem[];
-  return s.throttle ? throttleSlowAlert(items) : items;
+  return s.throttleDigest ? throttleSlowAlert(items) : items;
 }
 
 function digestTotal(a: Alerts): number {
@@ -129,7 +116,7 @@ function digestTotal(a: Alerts): number {
 export function formatAlertsDigest(a: Alerts): { embeds: unknown[] } | null {
   if (digestTotal(a) === 0 && a.notInspected === 0) return null;
   const body = [
-    ...DIGEST_SECTIONS.map((s) => section(s.label, digestSection(a, s))),
+    ...DIGEST_SECTIONS.map((s) => section(s.digestLabel, digestSection(a, s))),
     a.notInspected > 0 ? `**🗓️ ยังไม่ตรวจ PM ปีนี้: ${a.notInspected} เครื่อง**` : "",
   ].filter(Boolean).join("\n\n");
   const description = body.length > 4000 ? body.slice(0, 3990) + "\n…" : body;
@@ -154,7 +141,7 @@ export function formatAlertsDigestText(a: Alerts): string | null {
     return `${label} (${items.length})\n${shown}${more}`;
   };
   const body = [
-    ...DIGEST_SECTIONS.map((s) => plainSection(s.label, digestSection(a, s))),
+    ...DIGEST_SECTIONS.map((s) => plainSection(s.digestLabel, digestSection(a, s))),
     a.notInspected > 0 ? `🗓️ ยังไม่ตรวจ PM ปีนี้: ${a.notInspected} เครื่อง` : "",
   ].filter(Boolean).join("\n\n");
   const base = siteBase();

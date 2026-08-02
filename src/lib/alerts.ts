@@ -3,6 +3,8 @@ import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { currentFiscalYearBE } from "@/lib/utils";
 import { pendingRequestAgeDays } from "@/lib/utils/pending-request-age";
+import { UNTRACEABLE_ASSET_WHERE, UNTRACEABLE_ASSET_REASON } from "@/lib/untraceable-asset";
+import { countRedTier } from "@/lib/alerts/registry";
 
 export type AlertItem = { assetId?: string; name: string; sub: string; href: string; days?: number | null };
 /** เครื่องไม่มีผู้ถือครอง — มี id จริงของ Asset เพื่อเรียก issueAsset() มอบหมายเจ้าของได้ทันทีจาก /today */
@@ -79,9 +81,10 @@ export async function getAlerts(): Promise<Alerts> {
       orderBy: { expiryDate: "asc" },
     }),
     prisma.stockItem.findMany({ where: { isActive: true }, select: { id: true, name: true, onHand: true, reorderLevel: true, unit: true } }),
-    // active แต่ไม่มีผู้ถือครอง (ผิด Business Rule 2)
+    // active แต่ตามหาตัวไม่เจอ — ไม่มีทั้งเจ้าของ แผนก และสถานที่ (Business Rule 2)
+    // where อยู่ที่ src/lib/untraceable-asset.ts ที่เดียว ใช้ร่วมกับกฎ /health
     prisma.asset.findMany({
-      where: { status: "active", assignedTo: null },
+      where: UNTRACEABLE_ASSET_WHERE,
       include: { category: { select: { nameTh: true } } },
       orderBy: { assetId: "asc" }, take: 100,
     }),
@@ -197,7 +200,7 @@ export async function getAlerts(): Promise<Alerts> {
   }));
   const noOwner: NoOwnerAlertItem[] = noOwnerRows.map((a) => ({
     id: a.id, assetId: a.assetId, name: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
-    sub: "ใช้งานอยู่แต่ไม่มีผู้ถือครอง", href: `/assets/item/${a.assetId}`, days: null,
+    sub: UNTRACEABLE_ASSET_REASON, href: `/assets/item/${a.assetId}`, days: null,
   }));
   const overdueRepair: AlertItem[] = overdueRepairRows.map((t) => ({
     assetId: t.asset.assetId, name: `${t.ticketNo} · ${t.asset.assetId} ${t.asset.deviceName ?? t.asset.brand ?? ""}`.trim(),
@@ -248,16 +251,13 @@ export async function getAlerts(): Promise<Alerts> {
   }));
 
   const notInspected = Math.max(0, activeCount - inspectedCount);
-  const urgentCount =
-    warranty.filter((w) => (w.days ?? 99) <= 30).length + upsBattery.length + sim.length + lowStock.length +
-    software.filter((s) => (s.days ?? 99) <= 30).length +
-    componentWarranty.filter((c) => (c.days ?? 99) <= 30).length +
-    outOfStock.length + noOwner.length + overdueRepair.length + dueTodayRepair.length +
-    pendingRequests.length + pmOverdue.length + pmDueToday.length +
-    warrantyExpired.length +
-    contractExpiring.filter((c) => (c.days ?? 99) <= 30).length +
-    ispContract.filter((i) => (i.days ?? 99) <= 30).length +
-    overdueLoan.length;
+  // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว
+  // ของเดิมนับ warrantyExpired (229 รายการ) กับ lowStock เข้ามาด้วย เลขเลยค้างหลักร้อยตลอดจนไม่ได้บอกอะไร
+  const urgentCount = countRedTier({
+    warranty, warrantyExpired, upsBattery, sim, software, componentWarranty,
+    ispContract, contractExpiring, lowStock, outOfStock, noOwner,
+    overdueRepair, dueTodayRepair, pendingRequests, pmOverdue, pmDueToday, overdueLoan,
+  });
 
   return { warranty, warrantyExpired, upsBattery, sim, software, lowStock, outOfStock, noOwner, overdueRepair, dueTodayRepair, pendingRequests, pmOverdue, pmDueToday, ispContract, contractExpiring, componentWarranty, overdueLoan, notInspected, urgentCount };
 }

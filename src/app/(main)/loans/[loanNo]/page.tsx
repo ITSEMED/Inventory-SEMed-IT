@@ -12,7 +12,9 @@ import { Fact, FactGrid, LongTextCard, MetaFooter } from "@/components/repairs/r
 import { LoanTimeline } from "@/components/loans/loan-timeline";
 import { LoanCustodyDialog, type LoanCustodyDialogData } from "@/components/loans/loan-custody-dialog";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
-import { STATUS_META } from "@/components/loans/loans-view";
+// ต้อง import จาก lib โดยตรง — ถ้าดึงผ่าน loans-view.tsx (โมดูล "use client")
+// ค่าจะกลายเป็น client reference แล้ว dot ใช้ฝั่ง server ไม่ได้ (หน้าพังทั้งหน้า)
+import { LOAN_STATUS_META } from "@/lib/loan-status";
 import type { LoanConditionGrade } from "@/lib/actions/loans";
 
 export const dynamic = "force-dynamic";
@@ -152,7 +154,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-lg tracking-tight text-primary">{loan.loanNo}</span>
-                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${STATUS_META[loan.status].cls}`}>{STATUS_META[loan.status].label}</span>
+                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${LOAN_STATUS_META[loan.status].cls}`}>{LOAN_STATUS_META[loan.status].label}</span>
               </div>
               <p className="mt-1.5 text-sm text-foreground">
                 <Link href={`/assets/item/${loan.asset.assetId}`} className="font-mono text-primary/90 hover:underline">{loan.asset.assetId}</Link>

@@ -234,9 +234,16 @@ NNNN = ลำดับภายใน category
 ## Business Rules
 
 1. `asset_id` ต้อง unique ทั่วทั้งระบบ
-2. อุปกรณ์ status = `active` ต้องมี `assigned_to` เสมอ
+2. อุปกรณ์ status = `active` ต้อง **ตามหาตัวได้** — คือมี `assigned_to` **หรือ** `location`/`department_id` อย่างน้อยหนึ่งอย่าง
+   > เดิมเขียนว่า "ต้องมี `assigned_to` เสมอ" ซึ่งกว้างเกินจริง — Access Point, กล้องวงจรปิด, ทีวี,
+   > อุปกรณ์เครือข่าย, Access Control, Software License ไม่มีทางมีเจ้าของเป็นคน มันอยู่บนผนัง/ในแร็ค
+   > กฎเดิมทำให้ 343 จาก 931 เครื่องติดธง ซึ่งส่วนใหญ่ไม่ใช่ความผิดพลาด
+   > **หมายเหตุตอนเขียน query:** สถานที่ของบางหมวดอยู่ในตารางย่อย ไม่ใช่ `Asset.location`
+   > (เช่น ทีวีใช้ `AssetTvDetail.locationDesc`)
 3. ต้องเก็บ Movement History ทุก transaction (assign/return/repair/retire)
 4. แจ้งเตือน `warranty_end` ล่วงหน้า 30/60/90 วัน
+   > เกณฑ์เต็มที่ระบบใช้จริง: `90/60/30/14/7/3/1/0` วัน — ดู `ESCALATION_DAYS` ใน
+   > `src/lib/utils/alert-throttle.ts` (แหล่งเดียว ห้ามเขียนเลขซ้ำที่อื่น)
 5. UPS Battery แจ้งเตือน `next_battery_change_date` ล่วงหน้า 30 วัน
 6. SIM ของ Tablet/Mobile แจ้งเตือน `sim_expiry` ล่วงหน้า 30 วัน
 7. Sensitive fields ต้องเข้ารหัสก่อนจัดเก็บ (AES-256 หรือ equivalent)

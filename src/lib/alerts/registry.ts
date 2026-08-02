@@ -1,0 +1,128 @@
+import {
+  ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
+  UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange,
+} from "lucide-react";
+import { isRedTier } from "@/lib/utils/alert-throttle";
+
+/**
+ * นิยามของ alert ทั้ง 17 หมวด — **แหล่งเดียว**
+ *
+ * เดิมข้อมูลชุดนี้กระจายอยู่ 5 ที่ที่ไม่ตรงกัน: LIST_MODULES ใน alerts-board.tsx,
+ * รายการที่ /today เลือกแสดง, การ์ดบน dashboard, กลุ่มในกระดิ่ง, และ DIGEST_SECTIONS ใน notify.ts
+ * เพิ่มหมวดใหม่ทีต้องไล่แก้ 5 จุด แล้วก็ลืมบางจุดทุกครั้ง
+ *
+ * ต่อจากนี้: เพิ่มหมวด = แก้ไฟล์นี้ไฟล์เดียว
+ *
+ * ⚠️ ไฟล์นี้ต้องไม่ import "server-only" — notify.ts (cron), RSC และคอมโพเนนต์ฝั่ง client
+ * ใช้ร่วมกันหมด ห้ามใส่ Prisma หรือ IO ลงมา
+ */
+
+export type AlertSurface = "dashboard" | "today" | "board" | "bell" | "digest";
+export type AlertSeverity = "critical" | "warning" | "info";
+
+/**
+ * countdown = นับถอยหลังสู่กำหนด (ประกัน/แบต/SIM/สัญญา) — มี `days` เสมอ และจะกลับมาเตือนเองที่เกณฑ์ถัดไป
+ * state    = สถานะที่ค้างอยู่ตอนนี้ (เกินกำหนด/ของหมด/ไม่มีเจ้าของ) — ไม่มีนับถอยหลัง แก้แล้วถึงจะหาย
+ *
+ * ความต่างนี้จะสำคัญมากในเฟส 2 (ack/snooze): ปิดเตือน countdown ปลอดภัยเพราะมันกลับมาเอง
+ * แต่ปิดเตือน state ถาวร = ซ่อนการละเมิด integrity ตลอดกาล
+ */
+export type AlertKind = "countdown" | "state";
+
+/** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software";
+
+/**
+ * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
+ *
+ *   always  = ค้างอยู่ตอนนี้ ต้องทำวันนี้ → เข้าเลขแดงทุกรายการ
+ *   byDays  = นับถอยหลัง → เข้าเลขแดงเฉพาะที่เหลือ ≤ RED_TIER_DAYS (30 วัน) ที่ไกลกว่านั้นแสดงในกระดิ่งได้แต่ไม่บวกเลข
+ *   never   = เรื้อรัง ทำวันนี้ก็ไม่จบ → ไม่เข้าเลขแดงเลย แต่ยังอยู่ในกระดาน/digest
+ *
+ * เหตุผลของ never: `warrantyExpired` มี 229 รายการจาก 931 เครื่อง เป็นสภาพปกติของฝูงอุปกรณ์ที่เริ่มมีอายุ
+ * ไม่ใช่งานที่ทำวันนี้แล้วจบ ถ้าเอาเข้าเลขแดง เลขจะค้างสามหลักตลอดเวลาแล้วคนจะเลิกดูกระดิ่ง
+ * ซึ่งคือโรคเดิม (alert fatigue) ที่แค่ย้ายที่จาก Discord มาอยู่บนเว็บ
+ */
+export type AlertRedRule = "always" | "byDays" | "never";
+
+export type AlertCategoryKey =
+  | "warranty" | "warrantyExpired" | "upsBattery" | "sim" | "software" | "componentWarranty"
+  | "ispContract" | "contractExpiring" | "lowStock" | "outOfStock" | "noOwner"
+  | "overdueRepair" | "dueTodayRepair" | "pendingRequests" | "pmOverdue" | "pmDueToday" | "overdueLoan";
+
+export type AlertCategoryMeta = {
+  key: AlertCategoryKey;
+  /** ชื่อบนกระดาน/หน้าเว็บ */
+  title: string;
+  /** ชื่อใน digest (มี emoji นำ เพราะ Discord/Telegram ไม่มีไอคอน) */
+  digestLabel: string;
+  icon: typeof ShieldAlert;
+  severity: AlertSeverity;
+  /** ข้อความตอนไม่มีรายการ — ต้องยืนยันว่า "ตรวจแล้วไม่มี" ไม่ใช่ "ไม่มีข้อมูล" */
+  empty: string;
+  href: string;
+  surfaces: AlertSurface[];
+  kind: AlertKind;
+  entity: AlertEntity;
+  redRule: AlertRedRule;
+  /** true = หมวดนับถอยหลังไกล ๆ ที่ digest ต้อง throttle ไม่ให้ส่งซ้ำทุกวัน */
+  throttleDigest?: boolean;
+};
+
+const ALL: AlertSurface[] = ["dashboard", "today", "board", "bell", "digest"];
+/** เรื้อรัง/ไม่ด่วน — ไม่ขึ้นหน้าแรกและ /today เพราะจะกลบงานที่ต้องทำวันนี้ */
+const QUIET: AlertSurface[] = ["board", "bell", "digest"];
+
+/** เรียงตามความเร่งด่วน (critical → warning → info) — ลำดับนี้คือลำดับที่แสดงบนกระดาน */
+export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
+  // ── ค้างอยู่ตอนนี้ ต้องทำวันนี้ ──
+  { key: "overdueRepair", title: "ส่งซ่อมเกินกำหนดคืน", digestLabel: "🛠️ ส่งซ่อมเกินกำหนดคืน", icon: Wrench, severity: "critical", empty: "ไม่มีงานซ่อมเกินกำหนด", href: "/repairs", surfaces: ALL, kind: "state", entity: "ticket", redRule: "always" },
+  { key: "outOfStock", title: "ของสิ้นเปลืองหมด (0)", digestLabel: "📦 ของสิ้นเปลืองหมด", icon: PackageX, severity: "critical", empty: "ไม่มีของที่หมด", href: "/stock", surfaces: ALL, kind: "state", entity: "stock", redRule: "always" },
+  { key: "overdueLoan", title: "ยืมอุปกรณ์เกินกำหนดคืน", digestLabel: "📤 ยืมอุปกรณ์เกินกำหนดคืน", icon: CalendarRange, severity: "critical", empty: "ไม่มีของยืมค้างเกินกำหนด", href: "/loans", surfaces: ALL, kind: "state", entity: "loan", redRule: "always" },
+  { key: "pmOverdue", title: "PM เกินกำหนด", digestLabel: "🗓️ PM เกินกำหนด", icon: CalendarClock, severity: "critical", empty: "ไม่มี PM เกินกำหนด", href: "/pm", surfaces: ALL, kind: "state", entity: "pm", redRule: "always" },
+  { key: "noOwner", title: "ใช้งานอยู่แต่ตามหาตัวไม่เจอ", digestLabel: "⚠️ ใช้งานอยู่แต่ตามหาตัวไม่เจอ", icon: UserX, severity: "critical", empty: "ทุกเครื่องที่ใช้งานตามหาตัวได้", href: "/alerts", surfaces: ALL, kind: "state", entity: "asset", redRule: "always" },
+  { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", digestLabel: "⏰ ส่งซ่อมครบกำหนดคืนวันนี้", icon: Clock, severity: "warning", empty: "ไม่มีงานซ่อมครบกำหนดวันนี้", href: "/repairs", surfaces: ALL, kind: "state", entity: "ticket", redRule: "always" },
+  { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", digestLabel: "⏰ PM ครบกำหนดวันนี้", icon: Clock, severity: "warning", empty: "ไม่มี PM ครบกำหนดวันนี้", href: "/pm", surfaces: ALL, kind: "state", entity: "pm", redRule: "always" },
+  { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", digestLabel: "📥 ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีใบแจ้งซ่อมค้าง", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
+
+  // ── นับถอยหลัง — แดงเมื่อ ≤30 วัน ที่เหลือแสดงได้แต่ไม่บวกเลข ──
+  { key: "upsBattery", title: "UPS ต้องเปลี่ยนแบต (30 วัน)", digestLabel: "🔋 UPS เปลี่ยนแบต (30 วัน)", icon: BatteryWarning, severity: "critical", empty: "ยังไม่มี UPS ที่ต้องเปลี่ยนแบต", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
+  { key: "sim", title: "SIM ใกล้หมดอายุ (30 วัน)", digestLabel: "📱 SIM ใกล้หมด (30 วัน)", icon: Signal, severity: "warning", empty: "ไม่มี SIM ใกล้หมด", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
+  { key: "warranty", title: "ประกันใกล้หมด (90 วัน)", digestLabel: "🛡️ ประกันใกล้หมด (90 วัน)", icon: ShieldAlert, severity: "warning", empty: "ไม่มีอุปกรณ์ประกันใกล้หมด", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
+  { key: "componentWarranty", title: "ประกันชิ้นส่วนคอมใกล้หมด (90 วัน)", digestLabel: "🖥️ ประกันชิ้นส่วนคอมใกล้หมด (90 วัน)", icon: Cpu, severity: "warning", empty: "ไม่มีชิ้นส่วนที่ประกันใกล้หมด", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "component", redRule: "byDays", throttleDigest: true },
+  { key: "ispContract", title: "สัญญา ISP ใกล้หมด (90 วัน)", digestLabel: "🌐 สัญญา ISP ใกล้หมด (90 วัน)", icon: Wifi, severity: "warning", empty: "ไม่มีสัญญา ISP ใกล้หมด", href: "/network", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
+  { key: "contractExpiring", title: "สัญญา/MA ใกล้หมด (60 วัน)", digestLabel: "📄 สัญญา/MA ใกล้หมด (60 วัน)", icon: FileText, severity: "warning", empty: "ไม่มีสัญญาใกล้หมด", href: "/contracts", surfaces: ALL, kind: "countdown", entity: "contract", redRule: "byDays", throttleDigest: true },
+  { key: "software", title: "ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด (90 วัน)", digestLabel: "💿 Software หมดอายุ (90 วัน)", icon: AppWindow, severity: "warning", empty: "ไม่มีซอฟต์แวร์ใกล้หมดอายุ", href: "/software", surfaces: ALL, kind: "countdown", entity: "software", redRule: "byDays", throttleDigest: true },
+
+  // ── เรื้อรัง — ไม่เข้าเลขแดงและไม่ขึ้นหน้าแรก ──
+  { key: "warrantyExpired", title: "ประกันหมดแล้ว", digestLabel: "🛡️ ประกันหมดแล้ว", icon: ShieldOff, severity: "critical", empty: "ไม่มีอุปกรณ์ประกันหมด", href: "/alerts", surfaces: QUIET, kind: "state", entity: "asset", redRule: "never" },
+  { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", digestLabel: "📦 ของสิ้นเปลืองต่ำกว่าจุดสั่งซื้อ", icon: Boxes, severity: "warning", empty: "สต๊อกเพียงพอ", href: "/stock", surfaces: ["today", ...QUIET], kind: "state", entity: "stock", redRule: "never" },
+];
+
+export const ALERT_CATEGORY_BY_KEY: Record<AlertCategoryKey, AlertCategoryMeta> =
+  Object.fromEntries(ALERT_CATEGORIES.map((c) => [c.key, c])) as Record<AlertCategoryKey, AlertCategoryMeta>;
+
+/** หมวดที่ surface นี้ต้องแสดง เรียงตามความเร่งด่วนเหมือนกันทุกที่ */
+export function categoriesFor(surface: AlertSurface): AlertCategoryMeta[] {
+  return ALERT_CATEGORIES.filter((c) => c.surfaces.includes(surface));
+}
+
+/** รูปร่างขั้นต่ำที่ใช้นับ — ไม่ผูกกับ Alerts ของ alerts.ts เพื่อให้เขียนเทสได้โดยไม่ต้องมี DB */
+export type CountableAlerts = Partial<Record<AlertCategoryKey, { days?: number | null }[]>>;
+
+/**
+ * เลขแดงบนกระดิ่ง — "ต้องลงมือวันนี้" เท่านั้น
+ *
+ * ของเดิมใน alerts.ts รวม warrantyExpired (229 รายการ) และ noOwner แบบกฎเก่า (343 รายการ) เข้าไปด้วย
+ * เลขจึงอยู่หลักร้อยตลอดเวลาและไม่ได้บอกอะไรเลย
+ */
+export function countRedTier(data: CountableAlerts): number {
+  let n = 0;
+  for (const c of ALERT_CATEGORIES) {
+    if (c.redRule === "never") continue;
+    const items = data[c.key];
+    if (!items) continue;
+    n += c.redRule === "always" ? items.length : items.filter((i) => isRedTier(i.days)).length;
+  }
+  return n;
+}
