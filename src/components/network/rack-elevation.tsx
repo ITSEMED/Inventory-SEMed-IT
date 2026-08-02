@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { removeRackDevice, moveRackDevice } from "@/lib/actions/racks";
+import { DEVICE_FACE } from "./rack-cabinet";
 
 export type RackDeviceItem = {
   id: number;
@@ -68,28 +69,29 @@ export function RackElevation({
           onDragLeave={() => setDragOverU((prev) => (prev === u ? null : prev))}
           onDrop={(e) => onDrop(e, u)}
           onClick={() => onSelect(device.assetId)}
-          style={{ minHeight: `${device.heightU * 30}px` }}
-          className={`group relative flex w-full cursor-grab items-stretch gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors active:cursor-grabbing ${
+          className={`group relative flex w-full cursor-grab items-stretch gap-2 rounded border px-2.5 py-1.5 text-left transition-shadow active:cursor-grabbing ${
             selected
-              ? "border-orange-400/70 bg-orange-400/10 shadow-[0_0_0_1px_rgba(251,146,60,0.4),0_0_16px_-2px_rgba(251,146,60,0.5)]"
-              : "border-primary/25 bg-primary/[0.04] hover:border-primary/40 hover:bg-primary/[0.08]"
-          } ${dragOverU === u ? "ring-2 ring-amber-400" : ""} ${pending ? "opacity-70" : ""}`}
+              ? "border-black/50 outline outline-2 outline-offset-1 outline-[#ff8a3d] shadow-[0_0_0_4px_rgba(255,138,61,0.15),0_2px_4px_rgba(0,0,0,0.55)]"
+              : "border-black/50 shadow-[0_2px_4px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.18)]"
+          } ${dragOverU === u ? "ring-2 ring-[#ff8a3d]" : ""} ${pending ? "opacity-70" : ""}`}
+          style={{ minHeight: `${device.heightU * 30}px`, background: DEVICE_FACE }}
         >
-          {/* หมุดยึด — ตกแต่งเฉยๆ เลียนแบบสกรูยึดอุปกรณ์เข้าราง */}
-          <span className="absolute left-0.5 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-foreground/20" />
-          <span className="absolute right-0.5 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-foreground/20" />
-          <span className="w-10 shrink-0 self-center text-2xs tabular-nums text-muted-foreground">
+          {/* สกรูยึดอุปกรณ์เข้าราง — หัวน็อตโลหะจริง ไม่ใช่จุดสีแบน */}
+          <span className="absolute left-1 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
+          <span className="absolute right-1 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
+          {/* ข้อความบนแผ่นหน้าอุปกรณ์เป็นสีเข้ม เพราะพื้นเป็นโลหะสีอ่อน */}
+          <span className="ml-2 w-11 shrink-0 self-center font-mono text-2xs tabular-nums text-[#0e0f11]/65">
             {device.heightU > 1 ? `U${u}-${u + device.heightU - 1}` : `U${u}`}
           </span>
           <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-            <span className="min-w-0 truncate text-xs font-medium text-foreground">
+            <span className="min-w-0 truncate text-xs font-semibold text-[#111318]">
               {device.assetLabel}
-              {device.heightU > 1 && <span className="ml-1.5 rounded bg-primary/10 px-1 py-0.5 text-2xs font-normal text-primary">{device.heightU}U</span>}
+              {device.heightU > 1 && <span className="ml-1.5 rounded bg-black/15 px-1 py-0.5 text-2xs font-medium text-[#111318]">{device.heightU}U</span>}
             </span>
             <Trash2
               onClick={(e) => onRemove(e, device.id)}
               aria-label={`เอา ${device.assetLabel} ออกจากตู้`}
-              className={`h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 ${pending ? "pointer-events-none opacity-50" : ""}`}
+              className={`mr-2 h-3.5 w-3.5 shrink-0 text-[#111318]/50 opacity-0 transition-opacity hover:text-[#7a1414] group-hover:opacity-100 ${pending ? "pointer-events-none opacity-50" : ""}`}
             />
           </div>
         </button>
@@ -104,17 +106,17 @@ export function RackElevation({
         onDragEnter={() => setDragOverU(u)}
         onDragLeave={() => setDragOverU((prev) => (prev === u ? null : prev))}
         onDrop={(e) => onDrop(e, u)}
-        className={`flex items-center gap-2 rounded-lg border border-dashed border-border/60 px-2 py-1 transition-colors ${dragOverU === u ? "border-amber-400 bg-amber-400/10" : ""}`}
+        className={`flex items-center gap-2 rounded border border-dashed border-[#33363e] px-2.5 py-1 transition-colors ${dragOverU === u ? "border-[#ff8a3d] bg-[#ff8a3d]/10" : ""}`}
         style={{ minHeight: "30px" }}
       >
-        <span className="w-10 shrink-0 text-2xs tabular-nums text-muted-foreground/60">U{u}</span>
-        <span className="text-2xs text-muted-foreground/40">ว่าง</span>
+        <span className="ml-2 w-11 shrink-0 font-mono text-2xs tabular-nums text-[#565a64]">U{u}</span>
+        <span className="text-2xs text-[#565a64]">ว่าง</span>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border-2 border-border bg-gradient-to-b from-muted/30 to-transparent p-2">
+    <div className="rounded-lg border border-black bg-[linear-gradient(180deg,#1b1d23,#101216)] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_24px_-16px_rgba(0,0,0,0.7)]">
       <div className="space-y-1">{rows}</div>
     </div>
   );

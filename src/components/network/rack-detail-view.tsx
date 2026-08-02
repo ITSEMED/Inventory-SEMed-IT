@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Card } from "@/components/ui/card";
 import { Server } from "lucide-react";
 import { AddRackDeviceDialog } from "./add-rack-device-dialog";
 import { RackElevation, type RackDeviceItem } from "./rack-elevation";
+import { ROOM_BG } from "./rack-cabinet";
 import { PortPanel, type PortInfo } from "./port-panel";
 
 type AssetOption = { id: number; assetId: string; label: string };
@@ -19,35 +19,39 @@ export function RackDetailView({
   const selected = devices.find((d) => d.assetId === selectedAssetId) ?? null;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_1fr] lg:items-start">
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-medium text-muted-foreground">อุปกรณ์ในตู้ ({devices.length})</p>
-          <AddRackDeviceDialog rackId={rackId} totalU={totalU} assets={assets} />
+    /* ห้องเดียวกับหน้าทางเดินตู้ Rack — เดินเข้ามาดูตู้เดียวแล้วต้องรู้สึกว่ายังอยู่ในห้องเดิม
+       ไม่ใช่กระโดดออกไปหน้าขาวคนละโลก (ดู ROOM_BG ใน rack-cabinet.tsx) */
+    <div className="rounded-2xl border border-[#1b1d23] p-5" style={{ background: ROOM_BG }}>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,20rem)_1fr] lg:items-start">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#8b8f9c]">อุปกรณ์ในตู้ ({devices.length})</p>
+            <AddRackDeviceDialog rackId={rackId} totalU={totalU} assets={assets} />
+          </div>
+          <div className="max-h-[720px] overflow-y-auto">
+            <RackElevation totalU={totalU} devices={devices} selectedAssetId={selectedAssetId} onSelect={setSelectedAssetId} />
+          </div>
         </div>
-        <div className="max-h-[720px] overflow-y-auto">
-          <RackElevation totalU={totalU} devices={devices} selectedAssetId={selectedAssetId} onSelect={setSelectedAssetId} />
-        </div>
-      </div>
 
-      <div>
-        {selected ? (
-          <PortPanel
-            switchAssetId={selected.assetId}
-            switchLabel={selected.assetLabel}
-            portCount={Math.max(selected.defaultPortCount, selected.ports.length)}
-            ports={selected.ports}
-            assets={assets}
-          />
-        ) : (
-          <Card className="flex flex-col items-center justify-center gap-3 p-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-              <Server className="h-6 w-6 text-primary" />
+        <div className="min-w-0">
+          {selected ? (
+            <PortPanel
+              switchAssetId={selected.assetId}
+              switchLabel={selected.assetLabel}
+              portCount={Math.max(selected.defaultPortCount, selected.ports.length)}
+              ports={selected.ports}
+              assets={assets}
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-black bg-[linear-gradient(180deg,#16181d,#0a0b0e)] p-16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff8a3d]/30 bg-[#ff8a3d]/10 shadow-[0_0_18px_-2px_rgba(255,138,61,0.35)]">
+                <Server className="h-6 w-6 text-[#ff8a3d]" />
+              </div>
+              <p className="font-manrope text-sm font-semibold text-[#f4efe7]">ยังไม่มีอุปกรณ์ในตู้นี้</p>
+              <p className="max-w-md text-xs text-[#8b8f9c]">เพิ่มอุปกรณ์ (สวิตช์/เซิร์ฟเวอร์) ลงในตู้ก่อน แล้วคลิกเลือกจากผังด้านซ้ายเพื่อดู/แก้ผังพอร์ต</p>
             </div>
-            <p className="font-manrope text-sm font-semibold text-foreground">ยังไม่มีอุปกรณ์ในตู้นี้</p>
-            <p className="max-w-md text-xs text-muted-foreground">เพิ่มอุปกรณ์ (สวิตช์/เซิร์ฟเวอร์) ลงในตู้ก่อน แล้วคลิกเลือกจากผังด้านซ้ายเพื่อดู/แก้ผังพอร์ต</p>
-          </Card>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
