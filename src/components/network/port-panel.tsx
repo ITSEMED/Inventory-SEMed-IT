@@ -3,8 +3,9 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { X } from "lucide-react";
+import { X, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
@@ -92,7 +93,13 @@ export function PortPanel({
   switchAssetId: number; switchLabel: string; portCount: number; ports: PortInfo[]; assets: AssetOption[];
 }) {
   const router = useRouter();
-  const [editingPort, setEditingPort] = useState<number | null>(null);
+  // คลิกพอร์ต = ดูข้อมูล (ไม่ใช่แก้ทันที) · กดปุ่มแก้ไขถึงจะเข้าโหมดกรอก · คลิกพอร์ตเดิมซ้ำ = ยกเลิกเลือก
+  const [selectedPort, setSelectedPort] = useState<number | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const togglePort = (n: number) => {
+    setIsEditing(false);
+    setSelectedPort((prev) => (prev === n ? null : n));
+  };
   const preset = PORT_PRESETS.find((p) => p.total >= portCount) ?? PORT_PRESETS[PORT_PRESETS.length - 1];
   const [selectedPreset, setSelectedPreset] = useState(preset);
   const [pending, start] = useTransition();
@@ -103,7 +110,7 @@ export function PortPanel({
     status: "empty" as NetworkPortStatus, portMode: null, vlanIds: null, notes: null, slotIndex: null,
   });
 
-  const editing = editingPort != null ? cells.find((c) => c.portNumber === editingPort) ?? null : null;
+  const selected = selectedPort != null ? cells.find((c) => c.portNumber === selectedPort) ?? null : null;
   const gigabitCount = selectedPreset.total - selectedPreset.sfp;
   // เรียงตาม "ตำแหน่งแสดงผล" (slotIndex ที่ลากปรับได้) ไม่ใช่ portNumber ตรงๆ — รูปทรง
   // Gigabit/SFP เป็นสมบัติของ "ตำแหน่งทางกายภาพ" ไม่ใช่ของ portNumber จึงตัดตามตำแหน่งหลังเรียงแล้ว
@@ -129,7 +136,7 @@ export function PortPanel({
       <button
         type="button"
         draggable
-        onClick={() => setEditingPort(cell.portNumber)}
+        onClick={() => togglePort(cell.portNumber)}
         onDragStart={(e) => e.dataTransfer.setData("text/plain", String(cell.portNumber))}
         onDragOver={(e) => e.preventDefault()}
         onDragEnter={() => setDragOver(true)}
@@ -137,15 +144,15 @@ export function PortPanel({
         onDrop={(e) => { e.preventDefault(); setDragOver(false); handleDrop(cell.portNumber, Number(e.dataTransfer.getData("text/plain"))); }}
         title={jackTooltip(`พอร์ต ${cell.portNumber}`, cell)}
         aria-label={`${jackTooltip(`พอร์ต ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
-        className={`relative flex h-[22px] w-[26px] items-center justify-center rounded-[2px] shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.2)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${JACK_BODY[cell.status]} ${
-          editingPort === cell.portNumber ? "ring-2 ring-primary" : ""
+        className={`relative flex h-8 w-9 items-center justify-center rounded-[3px] shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.2)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${JACK_BODY[cell.status]} ${
+          selectedPort === cell.portNumber ? "ring-2 ring-primary ring-offset-1 ring-offset-black" : ""
         } ${dragOver ? "ring-2 ring-primary" : ""}`}
       >
-        <span className="absolute -right-0.5 -top-0.5 h-[5px] w-[5px] rounded-full">
+        <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full">
           <span className={`block h-full w-full rounded-full ${STATUS_DOT[cell.status]}`} />
         </span>
         {/* ตัวเลขบนแจ็คเป็นสีเข้ม เพราะหน้าแจ็คเป็นโลหะสีอ่อน — ช่องว่างจะจางลงตามตัวแจ็ค */}
-        <span className={`text-[7px] font-bold leading-none ${cell.status === "empty" ? "text-white/45" : "text-[#1c1d20]"}`}>
+        <span className={`text-[10px] font-bold leading-none ${cell.status === "empty" ? "text-white/45" : "text-[#1c1d20]"}`}>
           {cell.portNumber}
         </span>
       </button>
@@ -158,7 +165,7 @@ export function PortPanel({
       <button
         type="button"
         draggable
-        onClick={() => setEditingPort(cell.portNumber)}
+        onClick={() => togglePort(cell.portNumber)}
         onDragStart={(e) => e.dataTransfer.setData("text/plain", String(cell.portNumber))}
         onDragOver={(e) => e.preventDefault()}
         onDragEnter={() => setDragOver(true)}
@@ -166,15 +173,15 @@ export function PortPanel({
         onDrop={(e) => { e.preventDefault(); setDragOver(false); handleDrop(cell.portNumber, Number(e.dataTransfer.getData("text/plain"))); }}
         title={jackTooltip(`SFP ${cell.portNumber}`, cell)}
         aria-label={`${jackTooltip(`SFP ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
-        className={`relative flex h-[22px] w-[34px] items-center justify-center rounded-[2px] bg-gradient-to-b from-[#a35a2e] to-[#3f2a1a] shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.15)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
-          editingPort === cell.portNumber ? "ring-2 ring-primary" : ""
+        className={`relative flex h-8 w-12 items-center justify-center rounded-[3px] bg-gradient-to-b from-[#a35a2e] to-[#3f2a1a] shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.15)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+          selectedPort === cell.portNumber ? "ring-2 ring-primary ring-offset-1 ring-offset-black" : ""
         } ${dragOver ? "ring-2 ring-primary" : ""}`}
       >
-        <span className="absolute -right-0.5 -top-0.5 h-[5px] w-[5px] rounded-full">
+        <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full">
           <span className={`block h-full w-full rounded-full ${STATUS_DOT[cell.status]}`} />
         </span>
         {/* ช่อง SFP เป็นทองแดง ตัวเลขจึงเป็นสีครีมอ่อนให้อ่านออกบนพื้นเข้ม */}
-        <span className="text-[7px] font-bold leading-none text-[#f4d9b8]">{cell.portNumber}</span>
+        <span className="text-[10px] font-bold leading-none text-[#f4d9b8]">{cell.portNumber}</span>
       </button>
     );
   }
@@ -204,20 +211,31 @@ export function PortPanel({
 
         {/* หน้าปัดสวิตช์จำลอง — โครงสร้าง/การจัดวางเลียนแบบตัวเครื่องจริง (2 แถว x 12 จัดกลุ่มละ 6 + ช่อง SFP)
             แถบสีเข้มคงที่ไม่ผูกกับ light/dark theme ของแอป เพราะจำลองตัวเครื่องจริง ไม่ใส่โลโก้/QR ของผู้ผลิต */}
-        <div className="overflow-x-auto rounded-md border border-black bg-gradient-to-b from-[#3a3d47] to-[#101216] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_-2px_6px_rgba(0,0,0,0.5),0_16px_30px_-18px_rgba(0,0,0,0.75)]">
-          <div className="flex w-max items-center gap-5">
-            {/* แถบสถานะซ้าย — ตกแต่งเฉยๆ ไม่ผูกข้อมูลจริง เหมือนไฟ Status/Power บนตัวเครื่อง */}
-            <div className="flex shrink-0 flex-col items-center gap-2 border-r border-white/10 pr-4 text-[6px] uppercase tracking-[0.08em] text-[#7d818c]">
-              <span className="motion-safe:animate-pulse h-1.5 w-1.5 rounded-full bg-[#3ddc97] shadow-[0_0_6px_2px_rgba(61,220,151,0.7)]" />
-              <span>Status</span>
+        <div className="overflow-x-auto rounded-md border border-black bg-gradient-to-b from-[#3a3d47] to-[#101216] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_-2px_6px_rgba(0,0,0,0.5),0_16px_30px_-18px_rgba(0,0,0,0.75)]">
+          <div className="flex w-max items-stretch gap-6">
+            {/* หัวเครื่องฝั่งซ้าย — ไฟ Power/Status + แผ่นป้ายรุ่น เหมือนสวิตช์จริง
+                (ตกแต่ง ไม่ผูกข้อมูลจริง ยกเว้นชื่ออุปกรณ์บนป้าย) */}
+            <div className="flex shrink-0 flex-col items-center justify-center gap-2 self-stretch border-r border-white/10 pr-5">
+              <div className="flex flex-col items-center gap-1">
+                <span className="motion-safe:animate-pulse h-2 w-2 rounded-full bg-[#3ddc97] shadow-[0_0_7px_2px_rgba(61,220,151,0.75)]" />
+                <span className="text-[7px] uppercase tracking-[0.12em] text-[#7d818c]">PWR</span>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#3ddc97]/50 shadow-[0_0_5px_1px_rgba(61,220,151,0.4)]" />
+                <span className="text-[7px] uppercase tracking-[0.12em] text-[#7d818c]">SYS</span>
+              </div>
+              {/* แผ่นป้ายรุ่นบนตัวเครื่อง — ปั๊มลึกลงไปในโลหะ */}
+              <span className="mt-1 max-w-[5.5rem] truncate rounded-sm bg-black/35 px-1.5 py-0.5 text-center text-[7px] font-semibold uppercase tracking-wide text-[#a8adb8] shadow-[inset_0_1px_2px_rgba(0,0,0,0.6)]">
+                {switchLabel.split("·").pop()?.trim() || switchLabel}
+              </span>
             </div>
 
             {/* พอร์ต Gigabit — 2 แถว x 12 จัดกลุ่มละ 6 */}
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col justify-center gap-3">
               {rows.map((row, ri) => (
-                <div key={ri} className="flex gap-3">
+                <div key={ri} className="flex gap-4">
                   {chunk(row, 6).map((group, gi) => (
-                    <div key={gi} className="flex gap-1 rounded-sm bg-black/25 p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]">
+                    <div key={gi} className="flex gap-1.5 rounded bg-black/30 p-1.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.6)]">
                       {group.map((c) => <Jack key={c.portNumber} cell={c} />)}
                     </div>
                   ))}
@@ -227,10 +245,10 @@ export function PortPanel({
 
             {sfpCells.length > 0 && (
               <>
-                <div className="h-14 w-px bg-zinc-700" />
-                <div className="flex flex-col items-center gap-1.5">
-                  <span className="text-[6px] uppercase tracking-wide text-zinc-500">SFP</span>
-                  <div className="flex gap-1 rounded-sm bg-black/25 p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]">
+                <div className="w-px self-stretch bg-white/10" />
+                <div className="flex flex-col items-center justify-center gap-2">
+                  <span className="text-[7px] uppercase tracking-[0.12em] text-[#7d818c]">SFP</span>
+                  <div className="flex gap-1.5 rounded bg-black/30 p-1.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.6)]">
                     {sfpCells.map((c) => <SfpCage key={c.portNumber} cell={c} />)}
                   </div>
                 </div>
@@ -239,33 +257,94 @@ export function PortPanel({
           </div>
         </div>
 
-        {editing && (
+        {/* เลือกพอร์ตแล้ว → แสดงข้อมูลพอร์ตนั้นอย่างเดียว การแก้ไขต้องกดปุ่มแยก
+            เพราะคลิกพอร์ตเพื่อ "ดูว่าสายนี้ไปไหน" เกิดบ่อยกว่าการแก้ผังหลายเท่า
+            เปิดฟอร์มกรอกทันทีทุกครั้งจึงขวางงานหลัก และเสี่ยงแก้ข้อมูลโดยไม่ได้ตั้งใจ */}
+        {selected && !isEditing && (
           <div className="space-y-3 rounded-xl border border-border bg-foreground/[0.02] p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-foreground">
-                พอร์ตที่ {editing.portNumber}
+                พอร์ตที่ {selected.portNumber}
                 <span className="ml-2 text-2xs font-normal text-muted-foreground">
-                  ({resolvedSlot(editing) >= gigabitCount ? "SFP" : "Gigabit RJ45"})
+                  ({resolvedSlot(selected) >= gigabitCount ? "SFP" : "Gigabit RJ45"})
                 </span>
               </p>
-              <button type="button" onClick={() => setEditingPort(null)} aria-label="ปิด" className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" aria-hidden="true" /></button>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={() => setIsEditing(true)}>
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> แก้ไข
+                </Button>
+                <button type="button" onClick={() => setSelectedPort(null)} aria-label={`ปิดข้อมูลพอร์ตที่ ${selected.portNumber}`}
+                  className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              <PortFact label="สถานะ">
+                <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-2xs font-medium", STATUS_BADGE[selected.status])}>
+                  <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT[selected.status])} />
+                  {STATUS_LABEL[selected.status]}
+                </span>
+              </PortFact>
+              <PortFact label="ป้ายกำกับพอร์ต">{selected.label}</PortFact>
+              <PortFact label="Wall Jack">{selected.wallJack}</PortFact>
+              <PortFact label="ห้อง / สถานที่">{selected.roomLabel}</PortFact>
+              <PortFact label="เครื่องปลายทาง">
+                {selected.connectedAssetLabel ?? <span className="text-muted-foreground">—</span>}
+              </PortFact>
+              <PortFact label="โหมด / VLAN">
+                {selected.portMode || selected.vlanIds ? (
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    {selected.portMode && (
+                      <span className={cn("rounded-full border px-2 py-0.5 text-2xs font-medium", PORT_MODE_BADGE[selected.portMode])}>
+                        {PORT_MODE_LABEL[selected.portMode]}
+                      </span>
+                    )}
+                    {selected.vlanIds && <span className="font-mono text-xs">VLAN {selected.vlanIds}</span>}
+                  </span>
+                ) : null}
+              </PortFact>
+              <div className="sm:col-span-2">
+                <PortFact label="หมายเหตุ">{selected.notes}</PortFact>
+              </div>
+            </dl>
+          </div>
+        )}
+
+        {selected && isEditing && (
+          <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/[0.04] p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-foreground">
+                แก้ไขพอร์ตที่ {selected.portNumber}
+                <span className="ml-2 text-2xs font-normal text-muted-foreground">
+                  ({resolvedSlot(selected) >= gigabitCount ? "SFP" : "Gigabit RJ45"})
+                </span>
+              </p>
+              <button type="button" onClick={() => setIsEditing(false)} aria-label="ยกเลิกการแก้ไข"
+                className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
             <PortEditForm
-              key={editing.portNumber}
-              port={editing}
+              key={selected.portNumber}
+              port={selected}
               assets={assets}
               pending={pending}
               onSave={(values) => {
                 start(async () => {
-                  const r = await upsertNetworkPort({ switchAssetId, portNumber: editing.portNumber, ...values });
-                  if (r.success) { toast.success("บันทึกแล้ว"); setEditingPort(null); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+                  const r = await upsertNetworkPort({ switchAssetId, portNumber: selected.portNumber, ...values });
+                  // บันทึกแล้วกลับไปโหมดดู ไม่ปิดทิ้ง — ผู้ใช้จะได้เห็นผลของสิ่งที่เพิ่งบันทึก
+                  if (r.success) { toast.success("บันทึกแล้ว"); setIsEditing(false); router.refresh(); }
+                  else toast.error(r.error ?? "ผิดพลาด");
                 });
               }}
             />
           </div>
         )}
 
-        {/* ตารางรายละเอียด — ใส่ข้อมูล wall jack/ห้อง/เครื่องปลายทาง/โหมด+VLAN เต็มๆ ที่ยัดในกริดเล็กๆ ไม่ได้ */}
+        {/* ตารางทั้งหมด — โผล่เมื่อไม่ได้เลือกพอร์ตไหนอยู่ (กดพอร์ตเดิมซ้ำเพื่อกลับมาหน้านี้) */}
+        {!selected && (
         <div className="max-h-80 overflow-y-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
@@ -283,8 +362,8 @@ export function PortPanel({
               {cells.map((c) => (
                 <tr
                   key={c.portNumber}
-                  onClick={() => setEditingPort(c.portNumber)}
-                  className={`cursor-pointer border-t border-border/50 hover:bg-muted/40 ${editingPort === c.portNumber ? "bg-primary/5" : ""}`}
+                  onClick={() => togglePort(c.portNumber)}
+                  className="cursor-pointer border-t border-border/50 hover:bg-muted/40"
                 >
                   <td className="py-1.5 pl-3 pr-2 tabular-nums text-muted-foreground">{c.portNumber}</td>
                   <td className="py-1.5 pr-2">{c.label ?? "-"}</td>
@@ -309,8 +388,22 @@ export function PortPanel({
             </tbody>
           </table>
         </div>
+        )}
       </CardContent>
     </Card>
+  );
+}
+
+/** ช่องข้อมูลพอร์ตในโหมดดู — ค่าว่างต้องขึ้น "—" ไม่ใช่ปล่อยว่างจนอ่านไม่ออกว่าคือไม่มีข้อมูลหรือหลุด */
+function PortFact({ label, children }: { label: string; children: React.ReactNode }) {
+  const empty = children === null || children === undefined || children === "";
+  return (
+    <div className="min-w-0">
+      <dt className="text-2xs uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 break-words text-sm text-foreground">
+        {empty ? <span className="text-muted-foreground">—</span> : children}
+      </dd>
+    </div>
   );
 }
 
