@@ -1,0 +1,59 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { missingRequiredFields, type RequiredCheckInput } from "./required-check";
+
+const cfg = (o: Record<string, { label: string; required?: boolean; visible?: boolean }>) =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { label: v.label, required: v.required ?? true, visible: v.visible ?? true }]));
+
+const base: RequiredCheckInput = {
+  categoryCode: "01",
+  values: { deviceName: "", brand: "", serialNo: "" },
+  fieldConfig: cfg({ deviceName: { label: "ชื่อเครื่อง" }, brand: { label: "ยี่ห้อ" }, serialNo: { label: "Serial No." } }),
+};
+
+test("คืนช่องที่ขาด **ทั้งหมดในครั้งเดียว** ไม่ใช่ทีละช่อง", () => {
+  const miss = missingRequiredFields(base);
+  assert.deepEqual(miss.map((m) => m.key), ["deviceName", "brand", "serialNo"]);
+  assert.deepEqual(miss.map((m) => m.label), ["ชื่อเครื่อง", "ยี่ห้อ", "Serial No."]);
+});
+
+test("กรอกครบแล้วไม่มีอะไรขาด", () => {
+  const miss = missingRequiredFields({ ...base, values: { deviceName: "PC-01", brand: "Dell", serialNo: "SN1" } });
+  assert.deepEqual(miss, []);
+});
+
+test("ช่องว่างล้วนถือว่าไม่ได้กรอก", () => {
+  assert.equal(missingRequiredFields({ ...base, values: { deviceName: "   ", brand: "Dell", serialNo: "SN1" } }).length, 1);
+});
+
+test("ช่องที่ไม่ได้ตั้งบังคับ หรือถูกซ่อนไว้ ไม่นับว่าขาด", () => {
+  const c = cfg({ deviceName: { label: "ชื่อเครื่อง", required: false }, brand: { label: "ยี่ห้อ", visible: false } });
+  assert.deepEqual(missingRequiredFields({ ...base, fieldConfig: c, values: { deviceName: "", brand: "" } }), []);
+});
+
+test("ไม่มี fieldConfig เลย (ยังโหลดไม่เสร็จ) ต้องไม่บล็อกผู้ใช้", () => {
+  assert.deepEqual(missingRequiredFields({ ...base, fieldConfig: undefined }), []);
+});
+
+// ── ช่องที่มีเฉพาะบางหมวด ────────────────────────────────────────────────────
+
+test("ขนาดจอบังคับเฉพาะจอมอนิเตอร์กับทีวี", () => {
+  const c = cfg({ screenSize: { label: "ขนาดจอ" } });
+  assert.equal(missingRequiredFields({ categoryCode: "02", values: { screenSize: "" }, fieldConfig: c }).length, 1);
+  assert.equal(missingRequiredFields({ categoryCode: "08", values: { screenSize: "" }, fieldConfig: c }).length, 1);
+  assert.equal(missingRequiredFields({ categoryCode: "01", values: { screenSize: "" }, fieldConfig: c }).length, 0,
+    "คอมพิวเตอร์ไม่มีช่องนี้ในฟอร์ม บังคับไปก็กรอกไม่ได้");
+});
+
+test("เบอร์โทรตั้งโต๊ะบังคับเฉพาะหมวดโทรศัพท์", () => {
+  const c = cfg({ deskPhone: { label: "เบอร์โทร" } });
+  assert.equal(missingRequiredFields({ categoryCode: "06", values: { deskPhone: "" }, fieldConfig: c }).length, 1);
+  assert.equal(missingRequiredFields({ categoryCode: "01", values: { deskPhone: "" }, fieldConfig: c }).length, 0);
+});
+
+test("ค่าที่ไม่ใช่สตริง (null/ตัวเลข) จัดการได้", () => {
+  const c = cfg({ purchasePrice: { label: "ราคา" } });
+  assert.equal(missingRequiredFields({ categoryCode: "01", values: { purchasePrice: null }, fieldConfig: c }).length, 1);
+  assert.equal(missingRequiredFields({ categoryCode: "01", values: { purchasePrice: "0" }, fieldConfig: c }).length, 0,
+    "ราคา 0 คือค่าที่กรอกแล้ว ไม่ใช่ช่องว่าง");
+});

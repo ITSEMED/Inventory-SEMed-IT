@@ -14,6 +14,9 @@ import { listCustomFields } from "@/lib/actions/custom-fields";
 import { resolveBaseFieldConfig, type ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions, type CustomFieldDef } from "./asset-form";
+import { assetIdTaken } from "@/lib/actions/assets";
+import { missingRequiredFields, type MissingField } from "@/lib/assets/required-check";
+import { useFormDraft } from "@/lib/use-form-draft";
 
 type Dept = { id: number; name: string };
 
@@ -30,6 +33,28 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [] });
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
   const [fieldConfig, setFieldConfig] = useState<ResolvedFieldConfig>();
+  /** ช่องที่ขาดทั้งหมด — เก็บไว้แสดงรวมกัน ไม่ใช่ toast ทีละอันแล้วหายไป */
+  const [missing, setMissing] = useState<MissingField[]>([]);
+  /** รหัสซ้ำหรือยัง — เช็กขณะพิมพ์ ไม่ต้องรอกดบันทึก */
+  const [idTaken, setIdTaken] = useState(false);
+
+  const { draft, applyDraft, clearDraft } = useFormDraft(
+    open ? `asset-draft:${categoryCode}` : null,
+    f,
+    (v) => setF(v),
+  );
+
+  // เช็กรหัสซ้ำแบบหน่วง — ของเดิมรู้ตอนกดบันทึก คือหลังกรอกครบ 30–40 ช่องแล้ว
+  useEffect(() => {
+    const id = f.assetId.trim();
+    if (!open || !id) { setIdTaken(false); return; }
+    let active = true;
+    const t = setTimeout(async () => {
+      const taken = await assetIdTaken(id);
+      if (active) setIdTaken(taken);
+    }, 400);
+    return () => { active = false; clearTimeout(t); };
+  }, [open, f.assetId]);
 
   // เปิดฟอร์ม → เติม asset_id เลขล่าสุด+1 อัตโนมัติ (แก้ไขได้) + โหลดตัวเลือก combobox + custom fields
   useEffect(() => {
@@ -44,29 +69,16 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
 
   function submit() {
     const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
-    if (fieldConfig) {
-      const checks: { key: keyof AssetFormState; cfgKey: string }[] = [
-        { key: "deviceName", cfgKey: "deviceName" }, { key: "itemType", cfgKey: "itemType" },
-        { key: "brand", cfgKey: "brand" }, { key: "series", cfgKey: "series" },
-        { key: "serialNo", cfgKey: "serialNo" }, { key: "location", cfgKey: "location" },
-        { key: "dateAdded", cfgKey: "dateAdded" }, { key: "warrantyEnd", cfgKey: "warrantyEnd" },
-        { key: "purchasePrice", cfgKey: "purchasePrice" }, { key: "vendorName", cfgKey: "vendorName" },
-        { key: "screenSize", cfgKey: "screenSize" }, { key: "deskPhone", cfgKey: "deskPhone" },
-        { key: "status", cfgKey: "status" },
-      ];
-      for (const c of checks) {
-        if (c.key === "screenSize" && !["02", "08"].includes(categoryCode)) continue;
-        if (c.key === "deskPhone" && categoryCode !== "06") continue;
-        const conf = fieldConfig[c.cfgKey];
-        if (conf?.required && conf?.visible) {
-          const v = f[c.key];
-          if (v == null || String(v).trim() === "") {
-            toast.error(`กรุณากรอก "${conf.label}"`);
-            return;
-          }
-        }
-      }
-    }
+    // รวมช่องที่ขาด **ทั้งหมดในครั้งเดียว** — ของเดิมเตือนตัวแรกที่เจอแล้ว return
+    // ผู้ใช้จึงต้องกดบันทึกวนหลายรอบกว่าจะรู้ว่าขาดอะไรบ้าง (ตรรกะอยู่ที่ required-check.ts มีเทสต์คุม)
+    const miss = missingRequiredFields({
+      categoryCode,
+      values: f as unknown as Record<string, unknown>,
+      fieldConfig: fieldConfig as Record<string, { label: string; required?: boolean; visible?: boolean }> | undefined,
+    });
+    setMissing(miss);
+    if (miss.length > 0) return;
+    if (idTaken) return;
     start(async () => {
       const res = await createAsset({
         assetId: f.assetId.trim(),
@@ -144,6 +156,8 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       setCreatedAssetId(res.assetId ?? f.assetId.trim());
       router.refresh();
       setF({ ...BLANK_ASSET_FORM });
+      setMissing([]);
+      clearDraft(); // บันทึกสำเร็จแล้ว ร่างไม่มีประโยชน์อีก
     });
   }
 
@@ -155,10 +169,41 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์ใหม่</DialogTitle></DialogHeader>
+
+          {/* ร่างที่ค้างอยู่ — ไม่เติมให้เอง เพราะผู้ใช้จะงงว่าค่าพวกนี้มาจากไหน ให้กดเลือกเอง */}
+          {draft && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.07] px-3 py-2 text-xs">
+              <span className="text-foreground">มีร่างที่กรอกค้างไว้</span>
+              <button type="button" onClick={applyDraft} className="rounded-lg border border-primary/40 bg-primary/10 px-2 py-1 font-medium text-primary hover:bg-primary/15">
+                กู้คืนร่าง
+              </button>
+              <button type="button" onClick={clearDraft} className="rounded-lg px-2 py-1 text-muted-foreground hover:text-foreground">
+                ทิ้งร่าง
+              </button>
+            </div>
+          )}
+
+          {/* รหัสซ้ำรู้ตั้งแต่ตอนพิมพ์ ไม่ต้องกรอกครบ 40 ช่องก่อนแล้วค่อยรู้ */}
+          {idTaken && (
+            <p className="rounded-xl border border-destructive/30 bg-destructive/[0.07] px-3 py-2 text-xs text-destructive">
+              รหัส <span className="font-mono font-semibold">{f.assetId.trim()}</span> ถูกใช้ไปแล้ว — เปลี่ยนเป็นรหัสอื่นก่อนบันทึก
+            </p>
+          )}
+
+          {/* ช่องที่ขาดแสดงรวมกันและค้างอยู่จนกว่าจะแก้ ไม่ใช่ toast ที่หายไปใน 4 วินาที */}
+          {missing.length > 0 && (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/[0.07] px-3 py-2 text-xs text-destructive">
+              <p className="font-semibold">ยังกรอกไม่ครบ {missing.length} ช่อง</p>
+              <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                {missing.map((m) => <li key={m.key}>· {m.label}</li>)}
+              </ul>
+            </div>
+          )}
+
           <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} customFields={customFields} fieldConfig={fieldConfig} />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!f.assetId.trim()}>เพิ่ม</Button>
+            <Button variant="primary" onClick={submit} loading={pending} disabled={!f.assetId.trim() || idTaken}>เพิ่ม</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

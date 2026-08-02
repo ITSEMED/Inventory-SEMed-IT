@@ -441,6 +441,24 @@ export async function createAsset(input: {
 }
 
 /** เลข asset_id ถัดไปของหมวด (prefix = code ตัด 0 นำหน้า + maxSeq+1) — ไว้ pre-fill ในฟอร์มเพิ่ม */
+/**
+ * รหัสนี้ถูกใช้ไปแล้วหรือยัง — ให้ฟอร์มเช็กขณะพิมพ์
+ *
+ * ของเดิมรู้ว่ารหัสชนตอนกดบันทึก (createAsset เช็กที่เซิร์ฟเวอร์) คือหลังกรอกครบ 30–40 ช่องแล้ว
+ * เบา ๆ พอที่จะเรียกแบบ debounce ได้ — select แค่คอลัมน์เดียวจาก unique index
+ */
+export async function assetIdTaken(assetId: string): Promise<boolean> {
+  try {
+    await requireAuth();
+    const id = assetId.trim();
+    if (!id) return false;
+    const row = await prisma.asset.findUnique({ where: { assetId: id }, select: { id: true } });
+    return row != null;
+  } catch {
+    return false;
+  }
+}
+
 export async function nextAssetId(categoryCode: string): Promise<string> {
   try {
     await requireAuth();
