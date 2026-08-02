@@ -152,7 +152,7 @@ export async function returnComponentFromRepair(input: {
       // และอาจปลุกเครื่องที่ retired/lost กลับมาเป็น spare ทั้งที่ไม่ควร
       const asset = await tx.asset.findUnique({ where: { id: old.assetId }, select: { status: true, assignedTo: true } });
       const sentMachine = await tx.assetMovement.findFirst({
-        where: { assetId: old.assetId, documentNo: ticket.ticketNo, movementType: "repair_out" },
+        where: { assetId: old.assetId, documentNo: ticket.ticketNo, movementType: "repair_out", voidedAt: null },
         select: { id: true },
       });
       if (sentMachine !== null) {

@@ -11,6 +11,7 @@ import { parseDateInput } from "@/lib/utils";
 import { validateAndCleanCustomData } from "./custom-fields";
 import { validateBaseRequired } from "./field-defs";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
+import { isLatestLiveMovement, assetStateFromMovement, MOVEMENT_CORRECTION_WARNING } from "@/lib/movement-correction";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -833,4 +834,104 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
     series: clean(series.map((s) => s.series)),
     vendors: clean(vendors.map((v) => v.name)),
   };
+}
+
+// ─── แก้รายการเคลื่อนย้ายที่คีย์ผิด (ยกเลิก + ลงใหม่) ─────────────────────────
+/**
+ * ห้ามแก้ทับและห้ามลบแถวจริง — ระบบนี้เป็นหลักฐาน ISO (ดู src/lib/movement-correction.ts)
+ * หนึ่ง transaction: void ของเดิม → insert แถวใหม่ที่ชี้กลับไปหาของเดิม → (ถ้าเป็นรายการล่าสุด) คำนวณสถานะใหม่
+ */
+export async function correctMovement(input: {
+  movementId: number;
+  reason: string;
+  movementType: MoveType | "transfer";
+  toEmployeeId?: number | null;
+  recipientName?: string | null;
+  toDepartmentId?: number | null;
+  toLocation?: string | null;
+  movementDate?: string | null;
+  documentNo?: string | null;
+  note?: string | null;
+  revalidatePaths?: string[];
+}): Promise<ActionResult & { warning?: string }> {
+  try {
+    await requireCap("asset:write");
+    const reason = input.reason.trim();
+    if (!reason) return { ok: false, error: "ต้องระบุเหตุผลที่แก้ไข" };
+    const { email } = await getOperator();
+
+    let warning: string | undefined;
+    let assetRef = "";
+    let summary = "";
+
+    await prisma.$transaction(async (tx) => {
+      const old = await tx.assetMovement.findUniqueOrThrow({ where: { id: input.movementId } });
+      if (old.voidedAt) throw new Error("รายการนี้ถูกยกเลิกไปแล้ว");
+
+      const siblings = await tx.assetMovement.findMany({
+        where: { assetId: old.assetId },
+        select: { id: true, movementDate: true, voidedAt: true },
+      });
+      const restate = isLatestLiveMovement(old.id, siblings);
+
+      const movementDate = input.movementDate ? (parseDateInput(input.movementDate) ?? old.movementDate) : old.movementDate;
+      await tx.assetMovement.update({
+        where: { id: old.id },
+        data: { voidedAt: new Date(), voidedByEmail: email, voidReason: reason },
+      });
+      const fresh = await tx.assetMovement.create({
+        data: {
+          assetId: old.assetId,
+          movementType: input.movementType,
+          // ต้นทางคัดลอกจากแถวเดิม — สิ่งที่คนคีย์ผิดคือ "ปลายทาง" ไม่ใช่ "ของเดิมมาจากไหน"
+          fromEmployeeId: old.fromEmployeeId,
+          fromDepartmentId: old.fromDepartmentId,
+          fromLocation: old.fromLocation,
+          toEmployeeId: input.toEmployeeId ?? null,
+          recipientName: input.toEmployeeId ? null : input.recipientName ?? null,
+          toDepartmentId: input.toDepartmentId ?? null,
+          toLocation: input.toLocation ?? null,
+          movementDate,
+          performedByEmail: email,
+          documentNo: input.documentNo ?? old.documentNo,
+          notes: input.note ?? old.notes,
+          correctsMovementId: old.id,
+        },
+      });
+
+      const asset = await tx.asset.findUniqueOrThrow({ where: { id: old.assetId }, select: { assetId: true } });
+      assetRef = asset.assetId;
+      summary = `แก้รายการเคลื่อนย้าย #${old.id} → #${fresh.id} · ${reason}`;
+
+      if (restate) {
+        const patch = assetStateFromMovement({
+          movementType: input.movementType,
+          toEmployeeId: input.toEmployeeId,
+          toDepartmentId: input.toDepartmentId,
+          toLocation: input.toLocation,
+        });
+        await tx.asset.update({
+          where: { id: old.assetId },
+          data: {
+            status: patch.status,
+            assignedTo: patch.assignedTo,
+            // แผนก/สถานที่ที่ปล่อยว่างไว้ในฟอร์ม = "ไม่ได้เปลี่ยน" ไม่ใช่ "ล้างทิ้ง"
+            departmentId: patch.departmentId ?? undefined,
+            location: patch.location ?? undefined,
+            assignedDate: patch.assignedTo != null ? movementDate : null,
+          },
+        });
+      } else {
+        warning = MOVEMENT_CORRECTION_WARNING;
+      }
+    });
+
+    await logAudit({ entity: "asset_movement", entityId: input.movementId, entityRef: assetRef, action: "update", summary, byEmail: email });
+    revalidate([...(input.revalidatePaths ?? []), "/movements", "/defects", "/reports/compliance"]);
+    revalidatePath("/assets/item/[assetId]", "page");
+    revalidateTag("dashboard-alerts");
+    return { ok: true, warning };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
 }

@@ -1005,6 +1005,17 @@ model AssetMovement {
   notes            String?
   createdAt        DateTime     @default(now()) @map("created_at")
 
+  /// ยกเลิกรายการที่คีย์ผิด — ห้ามลบแถวจริง (ระบบนี้เป็นหลักฐาน ISO) แถวที่ void ยังอยู่ในประวัติ
+  /// และต้องแสดงใน /reports/compliance พร้อมป้ายกำกับ ไม่ใช่ซ่อน
+  voidedAt           DateTime? @map("voided_at")
+  voidedByEmail      String?   @map("voided_by_email") @db.VarChar(120)
+  voidReason         String?   @map("void_reason")
+  /// แถวนี้คือ "รายการที่ถูกต้อง" ที่มาแทนแถวเก่าใบไหน
+  correctsMovementId Int?      @unique @map("corrects_movement_id")
+
+  corrects    AssetMovement? @relation("MovementCorrection", fields: [correctsMovementId], references: [id])
+  correctedBy AssetMovement? @relation("MovementCorrection")
+
   asset          Asset                @relation(fields: [assetId], references: [id])
   fromEmployee   Employee?            @relation("MovementFromEmp", fields: [fromEmployeeId], references: [id])
   toEmployee     Employee?            @relation("MovementToEmp", fields: [toEmployeeId], references: [id])
@@ -1016,6 +1027,7 @@ model AssetMovement {
   @@index([assetId])
   @@index([movementDate])
   @@index([createdAt])
+  @@index([voidedAt])
   @@map("asset_movements")
 }
 

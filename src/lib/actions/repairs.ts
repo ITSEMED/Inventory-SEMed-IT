@@ -241,12 +241,16 @@ export async function cancelRepair(input: { id: number; backToStatus?: "spare" |
       // ต้องเช็คจาก movement repair_out ของ "ใบนี้โดยเฉพาะ" (ไม่ใช่ asset.status)
       // เพราะเครื่องอาจมีใบซ่อมอื่นเปิดค้างอยู่พร้อมกัน — ต้องเช็คก่อนลบ movement ด้านล่าง
       const sentMachine = await tx.assetMovement.findFirst({
-        where: { assetId: ticket.assetId, documentNo: ticket.ticketNo, movementType: "repair_out" },
+        where: { assetId: ticket.assetId, documentNo: ticket.ticketNo, movementType: "repair_out", voidedAt: null },
         select: { id: true },
       });
       const machineWentToo = ticket.assetComponentId == null || sentMachine !== null;
-      // ลบร่องรอยการเคลื่อนไหวของใบงานที่ยกเลิก (ไม่บันทึกในประวัติเครื่อง)
-      await tx.assetMovement.deleteMany({ where: { documentNo: ticket.ticketNo } });
+      // ยกเลิก (ไม่ลบ) ร่องรอยการเคลื่อนไหวของใบงานที่ยกเลิก — ระบบนี้เป็นหลักฐาน ISO
+      // ของเดิมลบแถวจริง ประวัติเครื่องจึงหายไปเงียบ ๆ โดยไม่มีร่องรอยว่าเคยมี
+      await tx.assetMovement.updateMany({
+        where: { documentNo: ticket.ticketNo, voidedAt: null },
+        data: { voidedAt: new Date(), voidedByEmail: email, voidReason: `ยกเลิกใบซ่อม ${ticket.ticketNo}` },
+      });
       if (machineWentToo) {
         const back = input.backToStatus ?? "spare";
         await tx.asset.update({ where: { id: ticket.assetId }, data: { status: back, ...(back === "spare" ? { assignedTo: null, assignedDate: null } : {}) } });
@@ -367,11 +371,14 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
       // เพราะเครื่องอาจมีใบซ่อมอื่นเปิดค้างอยู่พร้อมกัน ทำให้ asset.status เป็น "repair"
       // จากใบอื่น — ต้องเช็คก่อนลบ movement ด้านล่าง ไม่งั้นจะหาไม่เจอเสมอ
       const sentMachine = await tx.assetMovement.findFirst({
-        where: { assetId: ticket.assetId, documentNo: ticket.ticketNo, movementType: "repair_out" },
+        where: { assetId: ticket.assetId, documentNo: ticket.ticketNo, movementType: "repair_out", voidedAt: null },
         select: { id: true },
       });
       const machineWentToo = ticket.assetComponentId == null || sentMachine !== null;
-      await tx.assetMovement.deleteMany({ where: { documentNo: ticket.ticketNo } });
+      await tx.assetMovement.updateMany({
+        where: { documentNo: ticket.ticketNo, voidedAt: null },
+        data: { voidedAt: new Date(), voidedByEmail: email, voidReason: `ลบใบซ่อม ${ticket.ticketNo}` },
+      });
       if (machineWentToo) {
         const asset = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true } });
         // กลับเป็น spare = คืนเข้าคลัง → ต้องล้างผู้ถือครองด้วย (Rule 2) เหมือน closeRepair/cancelRepair
@@ -412,7 +419,10 @@ export async function deleteAssetRepairHistory(assetId: number): Promise<ActionR
       // (ไม่มีใบของเครื่องอื่นมาปนได้) จึงไม่มีปัญหา "ใบอื่นเป็นคนทำให้เครื่องไป" แบบเคสต่อใบเดียว
       // อ่านก่อนลบ movement ด้านล่างไว้เผื่ออนาคต แม้ค่านี้ไม่ได้อิง movement ก็ตาม
       const asset = await tx.asset.findUnique({ where: { id: assetId }, select: { status: true } });
-      await tx.assetMovement.deleteMany({ where: { documentNo: { in: nos } } });
+      await tx.assetMovement.updateMany({
+        where: { documentNo: { in: nos }, voidedAt: null },
+        data: { voidedAt: new Date(), voidedByEmail: email, voidReason: "ลบประวัติซ่อมทั้งหมดของเครื่อง" },
+      });
       // Rule 2: กลับเป็น spare ต้องไม่มีเจ้าของค้าง — เหมือน closeRepair/cancelRepair/deleteRepairTicket
       if (asset?.status === "repair") await tx.asset.update({ where: { id: assetId }, data: { status: "spare", assignedTo: null, assignedDate: null } });
       await tx.repairTicket.deleteMany({ where: { assetId } });

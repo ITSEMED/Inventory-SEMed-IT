@@ -14,6 +14,7 @@ import { LinkDeviceDialog } from "@/components/assets/link-device-dialog";
 import { UnlinkButton } from "@/components/assets/unlink-button";
 import { RevealField } from "@/components/assets/reveal-field";
 import { MovementTimeline, type MovementItem } from "@/components/assets/movement-timeline";
+import { hasCap } from "@/lib/actions/_session";
 import { AssetPhoto } from "@/components/assets/asset-photo";
 import { AssetInfoFields, type InfoFieldItem } from "@/components/assets/asset-info-fields";
 import { AssignedEmployeeCard } from "@/components/assets/assigned-employee-card";
@@ -140,6 +141,7 @@ function MaintenanceHistoryCard({
 
 export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await params;
+  const canCorrect = await hasCap("asset:write");
 
   const [asset, departments, vendors, componentBrandRows, employees, repairCats, itEmployees, allRooms] = await Promise.all([
     prisma.asset.findUnique({
@@ -189,6 +191,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             replacedBy: { select: { serialNo: true } },
           },
         },
+        // ดึงแถวที่ถูกยกเลิกมาด้วยโดยตั้งใจ — ไทม์ไลน์ซ่อนไว้แต่มีปุ่ม "แสดงรายการที่ยกเลิก"
+        // (ที่อื่นทั้งหมดต้องกรอง voidedAt: null ดู DESIGN.md)
         movements: {
           include: { toEmployee: true, fromEmployee: true, toDepartment: true, attachments: true },
           orderBy: [{ movementDate: "desc" }, { id: "desc" }],
@@ -661,7 +665,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
           <Card className="space-y-4 p-5">
             <h2 className="font-manrope text-sm font-semibold">ประวัติเบิก-จ่าย / เคลื่อนไหว</h2>
-            <MovementTimeline movements={movementItems} />
+            <MovementTimeline movements={movementItems} canCorrect={canCorrect} departments={departments.map((d) => ({ id: d.id, name: d.name }))} />
           </Card>
           </div>
 

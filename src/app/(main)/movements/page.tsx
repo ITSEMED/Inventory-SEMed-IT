@@ -11,7 +11,7 @@ const STOCK_LABEL: Record<string, string> = { receive: "รับเข้า", 
 export default async function MovementsPage() {
   const [assetMoves, stockTxns] = await Promise.all([
     prisma.assetMovement.findMany({
-      where: { movementType: { in: ["assign", "return", "receive", "transfer", "lost"] } }, // ไม่รวมซ่อม (อยู่แท็บซ่อม)
+      where: { movementType: { in: ["assign", "return", "receive", "transfer", "lost"] }, voidedAt: null }, // ไม่รวมซ่อม (อยู่แท็บซ่อม) · ไม่รวมรายการที่ยกเลิก
       include: {
         asset: { select: { assetId: true, deviceName: true, brand: true } },
         toEmployee: { select: { fullName: true } }, fromEmployee: { select: { fullName: true } },

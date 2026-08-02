@@ -1,0 +1,146 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { PencilLine } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { DatePicker } from "@/components/ui/date-picker";
+import {
+  Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription,
+} from "@/components/ui/dialog";
+import { EmployeeCombobox, type Emp } from "./employee-combobox";
+import { MOVEMENT_TYPE_LABEL } from "@/lib/movement-type";
+import { correctMovement } from "@/lib/actions/assets";
+import type { MovementItem } from "./movement-timeline";
+
+/** ชนิดที่แก้ได้ — ตรงกับที่ correctMovement() รับ (ไม่มี lost เพราะมีหน้า /defects ของตัวเอง) */
+const CORRECTABLE = ["assign", "transfer", "return", "receive", "repair_out", "repair_in", "retire"] as const;
+type CorrectableType = (typeof CORRECTABLE)[number];
+
+function toISODate(d: string | Date | undefined): string {
+  if (!d) return "";
+  const v = typeof d === "string" ? new Date(d) : d;
+  return Number.isNaN(v.getTime()) ? "" : v.toISOString().slice(0, 10);
+}
+
+/**
+ * แก้รายการเคลื่อนย้ายที่คีย์ผิด — **ยกเลิกของเดิมแล้วลงใหม่** ไม่ใช่แก้ทับ
+ * ดูเหตุผลใน src/lib/movement-correction.ts (ระบบนี้เป็นหลักฐาน ISO)
+ */
+export function CorrectMovementDialog({
+  movement, departments, onOpenChange,
+}: {
+  movement: MovementItem | null;
+  departments: { id: number; name: string }[];
+  onOpenChange: (v: boolean) => void;
+}) {
+  const router = useRouter();
+  const [type, setType] = useState<CorrectableType>("assign");
+  const [emp, setEmp] = useState<Emp | null>(null);
+  const [departmentId, setDepartmentId] = useState<string>("");
+  const [location, setLocation] = useState("");
+  const [date, setDate] = useState("");
+  const [reason, setReason] = useState("");
+  const [pending, start] = useTransition();
+
+  useEffect(() => {
+    if (!movement) return;
+    const t = movement.movementType as CorrectableType;
+    setType(CORRECTABLE.includes(t) ? t : "assign");
+    setEmp(movement.toEmployee ? { id: null, fullName: movement.toEmployee.fullName, department: null, custom: true } : null);
+    setDepartmentId("");
+    setLocation(movement.toLocation ?? "");
+    setDate(toISODate(movement.movementDate));
+    setReason("");
+  }, [movement]);
+
+  function submit() {
+    if (!movement) return;
+    start(async () => {
+      const res = await correctMovement({
+        movementId: movement.id,
+        reason,
+        movementType: type,
+        toEmployeeId: emp?.id ?? null,
+        recipientName: emp && emp.id == null ? emp.fullName : null,
+        toDepartmentId: departmentId ? Number(departmentId) : null,
+        toLocation: location.trim() || null,
+        movementDate: date || null,
+      });
+      if (!res.ok) { toast.error(res.error ?? "แก้ไขไม่สำเร็จ"); return; }
+      // warning = แก้ประวัติได้ แต่สถานะปัจจุบันมาจากรายการที่ใหม่กว่า จึงไม่ถูกแตะ
+      if (res.warning) toast.warning(res.warning);
+      else toast.success("แก้ไขรายการแล้ว");
+      onOpenChange(false);
+      router.refresh();
+    });
+  }
+
+  return (
+    <Dialog open={movement != null} onOpenChange={(v) => { if (!pending) onOpenChange(v); }}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary">
+              <PencilLine className="h-4 w-4" aria-hidden="true" />
+            </span>
+            แก้รายการที่คีย์ผิด
+          </DialogTitle>
+          <DialogDescription asChild>
+            <div className="pt-1 text-sm leading-relaxed text-muted-foreground">
+              รายการเดิมจะถูกทำเครื่องหมาย “ยกเลิกแล้ว” และยังอยู่ในประวัติ (ดูได้จากปุ่ม “แสดงรายการที่ยกเลิก”)
+              ระบบจะลงรายการใหม่ที่ถูกต้องแทน — <span className="text-foreground">ไม่มีการลบข้อมูลเดิม</span>
+            </div>
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-4">
+          <Field label="ประเภทรายการ">
+            <Select value={type} onChange={(e) => setType(e.target.value as CorrectableType)}>
+              {CORRECTABLE.map((t) => <option key={t} value={t}>{MOVEMENT_TYPE_LABEL[t]}</option>)}
+            </Select>
+          </Field>
+
+          <Field label="ผู้ถือครอง / ผู้เบิก" hint="เว้นว่างได้ถ้ารายการนี้ไม่มีเจ้าของเป็นคน">
+            <EmployeeCombobox value={emp} onChange={setEmp} />
+          </Field>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="แผนก">
+              <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+                <option value="">— ไม่เปลี่ยน —</option>
+                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="สถานที่">
+              <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="เช่น อาคาร 115 ชั้น 3" />
+            </Field>
+          </div>
+
+          <Field label="วันที่ของรายการ">
+            <DatePicker value={date} onChange={setDate} />
+          </Field>
+
+          <Field label="เหตุผลที่แก้" hint="บันทึกลงประวัติพร้อมชื่อคุณ — จำเป็นสำหรับหลักฐาน ISO">
+            <Textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              rows={2}
+              placeholder="เช่น คีย์ชื่อผู้เบิกผิดคน"
+            />
+          </Field>
+        </div>
+
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>ยกเลิก</Button>
+          <Button loading={pending} disabled={!reason.trim()} onClick={submit}>บันทึกรายการที่ถูกต้อง</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

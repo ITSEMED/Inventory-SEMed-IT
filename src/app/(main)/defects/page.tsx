@@ -15,7 +15,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
   const range = resolveRange({ ...sp, period: sp.period ?? "year" }); // ค่าเริ่มต้น = ทั้งปี
 
   const events = await prisma.assetMovement.findMany({
-    where: { movementType: { in: ["retire", "lost"] }, movementDate: { gte: range.from, lte: range.to } },
+    where: { movementType: { in: ["retire", "lost"] }, movementDate: { gte: range.from, lte: range.to }, voidedAt: null },
     include: {
       asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } },
       fromDepartment: { select: { name: true } },

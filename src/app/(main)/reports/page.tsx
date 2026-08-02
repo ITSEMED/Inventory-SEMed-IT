@@ -37,7 +37,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const [assets, categories, issueByCat, stockIssues, repairAgg, repairCount] = await Promise.all([
     prisma.asset.findMany({ select: { purchasePrice: true, categoryId: true, dateAdded: true, status: true } }),
     prisma.assetCategory.findMany({ select: { id: true, nameTh: true, code: true } }),
-    prisma.assetMovement.groupBy({ by: ["assetId"], where: { movementType: "assign" }, _count: true }),
+    prisma.assetMovement.groupBy({ by: ["assetId"], where: { movementType: "assign", voidedAt: null }, _count: true }),
     prisma.stockTransaction.groupBy({ by: ["stockItemId"], where: { txnType: "issue" }, _sum: { quantity: true } }),
     prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } }, _sum: { cost: true } }),
     prisma.repairTicket.count({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } } }),
@@ -144,7 +144,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   // ── Time-based events (ซื้อเข้า/จ่ายออก/รับเข้า/เสีย) ──
   const [buyAssets, moves, stockTx] = await Promise.all([
     prisma.asset.findMany({ where: { dateAdded: { gte: range.from, lte: range.to } }, select: { assetId: true, deviceName: true, brand: true, purchasePrice: true, dateAdded: true } }),
-    prisma.assetMovement.findMany({ where: { movementType: { in: ["assign", "receive", "retire", "repair_out"] }, movementDate: { gte: range.from, lte: range.to } }, include: { asset: { select: { assetId: true, deviceName: true, brand: true } } } }),
+    prisma.assetMovement.findMany({ where: { movementType: { in: ["assign", "receive", "retire", "repair_out"] }, movementDate: { gte: range.from, lte: range.to }, voidedAt: null }, include: { asset: { select: { assetId: true, deviceName: true, brand: true } } } }),
     prisma.stockTransaction.findMany({ where: { txnType: { in: ["issue", "receive"] }, txnDate: { gte: range.from, lte: range.to } }, include: { stockItem: { select: { name: true, unit: true } } } }),
   ]);
   const be = (d: Date) => d.getFullYear() + 543;
