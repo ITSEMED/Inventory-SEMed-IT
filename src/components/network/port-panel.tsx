@@ -54,6 +54,16 @@ const STATUS_DOT: Record<NetworkPortStatus, string> = {
   faulty: "bg-red-500 shadow-[0_0_4px_1px_rgba(239,68,68,0.7)]",
 };
 const STATUS_LABEL: Record<NetworkPortStatus, string> = { empty: "ว่าง", in_use: "ใช้งานอยู่", faulty: "เสีย/มีปัญหา" };
+
+/**
+ * ตัวแจ็คเอง — ช่องที่ยังไม่ได้ใช้เป็นโลหะเข้มกว่า มองแวบเดียวก็เห็นว่าฝั่งไหนว่าง
+ * โดยไม่ต้องไล่อ่านจุดสถานะทีละดวง (จุดยังอยู่ ทำหน้าที่แยก "ใช้งาน" กับ "เสีย")
+ */
+const JACK_BODY: Record<NetworkPortStatus, string> = {
+  empty: "bg-gradient-to-b from-[#4a4e58] to-[#2b2e35]",
+  in_use: "bg-gradient-to-b from-[#8b909c] to-[#3f434c]",
+  faulty: "bg-gradient-to-b from-[#8b909c] to-[#3f434c]",
+};
 const STATUS_BADGE: Record<NetworkPortStatus, string> = {
   empty: "border-border bg-muted/40 text-muted-foreground",
   in_use: "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
@@ -127,14 +137,17 @@ export function PortPanel({
         onDrop={(e) => { e.preventDefault(); setDragOver(false); handleDrop(cell.portNumber, Number(e.dataTransfer.getData("text/plain"))); }}
         title={jackTooltip(`พอร์ต ${cell.portNumber}`, cell)}
         aria-label={`${jackTooltip(`พอร์ต ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
-        className={`relative flex h-6 w-7 items-center justify-center rounded-[3px] border border-zinc-950/60 bg-gradient-to-b from-zinc-500 to-zinc-700 shadow-inner transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+        className={`relative flex h-[22px] w-[26px] items-center justify-center rounded-[2px] shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.2)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${JACK_BODY[cell.status]} ${
           editingPort === cell.portNumber ? "ring-2 ring-primary" : ""
-        } ${dragOver ? "ring-2 ring-amber-400" : ""}`}
+        } ${dragOver ? "ring-2 ring-primary" : ""}`}
       >
-        <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full ring-1 ring-black/40" >
+        <span className="absolute -right-0.5 -top-0.5 h-[5px] w-[5px] rounded-full">
           <span className={`block h-full w-full rounded-full ${STATUS_DOT[cell.status]}`} />
         </span>
-        <span className="text-[8px] font-semibold leading-none text-zinc-300">{cell.portNumber}</span>
+        {/* ตัวเลขบนแจ็คเป็นสีเข้ม เพราะหน้าแจ็คเป็นโลหะสีอ่อน — ช่องว่างจะจางลงตามตัวแจ็ค */}
+        <span className={`text-[7px] font-bold leading-none ${cell.status === "empty" ? "text-white/45" : "text-[#1c1d20]"}`}>
+          {cell.portNumber}
+        </span>
       </button>
     );
   }
@@ -153,14 +166,15 @@ export function PortPanel({
         onDrop={(e) => { e.preventDefault(); setDragOver(false); handleDrop(cell.portNumber, Number(e.dataTransfer.getData("text/plain"))); }}
         title={jackTooltip(`SFP ${cell.portNumber}`, cell)}
         aria-label={`${jackTooltip(`SFP ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
-        className={`relative flex h-6 w-9 items-center justify-center rounded-sm border border-zinc-950/60 bg-gradient-to-b from-amber-800/70 to-zinc-800 shadow-inner transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+        className={`relative flex h-[22px] w-[34px] items-center justify-center rounded-[2px] bg-gradient-to-b from-[#a35a2e] to-[#3f2a1a] shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.15)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
           editingPort === cell.portNumber ? "ring-2 ring-primary" : ""
-        } ${dragOver ? "ring-2 ring-amber-400" : ""}`}
+        } ${dragOver ? "ring-2 ring-primary" : ""}`}
       >
-        <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full ring-1 ring-black/40">
+        <span className="absolute -right-0.5 -top-0.5 h-[5px] w-[5px] rounded-full">
           <span className={`block h-full w-full rounded-full ${STATUS_DOT[cell.status]}`} />
         </span>
-        <span className="text-[7px] font-semibold leading-none text-amber-200">{cell.portNumber}</span>
+        {/* ช่อง SFP เป็นทองแดง ตัวเลขจึงเป็นสีครีมอ่อนให้อ่านออกบนพื้นเข้ม */}
+        <span className="text-[7px] font-bold leading-none text-[#f4d9b8]">{cell.portNumber}</span>
       </button>
     );
   }
@@ -183,18 +197,18 @@ export function PortPanel({
           {(Object.keys(STATUS_LABEL) as NetworkPortStatus[]).map((k) => (
             <span key={k} className="flex items-center gap-1"><span className={`h-2 w-2 rounded-full ${STATUS_DOT[k]}`} /> {STATUS_LABEL[k]}</span>
           ))}
-          <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm bg-gradient-to-b from-zinc-500 to-zinc-700" /> Gigabit</span>
-          <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm bg-gradient-to-b from-amber-800/70 to-zinc-800" /> SFP</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm bg-gradient-to-b from-[#8b909c] to-[#3f434c]" /> Gigabit</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm bg-gradient-to-b from-[#a35a2e] to-[#3f2a1a]" /> SFP</span>
           <span className="text-muted-foreground/70">· ลากพอร์ตสลับตำแหน่งได้ ถ้าไม่ตรงกับเครื่องจริง</span>
         </div>
 
         {/* หน้าปัดสวิตช์จำลอง — โครงสร้าง/การจัดวางเลียนแบบตัวเครื่องจริง (2 แถว x 12 จัดกลุ่มละ 6 + ช่อง SFP)
             แถบสีเข้มคงที่ไม่ผูกกับ light/dark theme ของแอป เพราะจำลองตัวเครื่องจริง ไม่ใส่โลโก้/QR ของผู้ผลิต */}
-        <div className="overflow-x-auto rounded-md border border-zinc-700 bg-gradient-to-b from-zinc-800 via-zinc-900 to-black p-4 shadow-lg">
+        <div className="overflow-x-auto rounded-md border border-black bg-gradient-to-b from-[#3a3d47] to-[#101216] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_-2px_6px_rgba(0,0,0,0.5),0_16px_30px_-18px_rgba(0,0,0,0.75)]">
           <div className="flex w-max items-center gap-5">
             {/* แถบสถานะซ้าย — ตกแต่งเฉยๆ ไม่ผูกข้อมูลจริง เหมือนไฟ Status/Power บนตัวเครื่อง */}
-            <div className="flex shrink-0 flex-col items-center gap-2 border-r border-zinc-700/60 pr-4 text-[6px] uppercase tracking-wide text-zinc-500">
-              <span className="motion-safe:animate-pulse h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_4px_1.5px_rgba(52,211,153,0.7)]" />
+            <div className="flex shrink-0 flex-col items-center gap-2 border-r border-white/10 pr-4 text-[6px] uppercase tracking-[0.08em] text-[#7d818c]">
+              <span className="motion-safe:animate-pulse h-1.5 w-1.5 rounded-full bg-[#3ddc97] shadow-[0_0_6px_2px_rgba(61,220,151,0.7)]" />
               <span>Status</span>
             </div>
 
@@ -203,7 +217,7 @@ export function PortPanel({
               {rows.map((row, ri) => (
                 <div key={ri} className="flex gap-3">
                   {chunk(row, 6).map((group, gi) => (
-                    <div key={gi} className="flex gap-1 rounded-sm bg-zinc-800/60 p-1">
+                    <div key={gi} className="flex gap-1 rounded-sm bg-black/25 p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]">
                       {group.map((c) => <Jack key={c.portNumber} cell={c} />)}
                     </div>
                   ))}
@@ -216,7 +230,7 @@ export function PortPanel({
                 <div className="h-14 w-px bg-zinc-700" />
                 <div className="flex flex-col items-center gap-1.5">
                   <span className="text-[6px] uppercase tracking-wide text-zinc-500">SFP</span>
-                  <div className="flex gap-1 rounded-sm bg-zinc-800/60 p-1">
+                  <div className="flex gap-1 rounded-sm bg-black/25 p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]">
                     {sfpCells.map((c) => <SfpCage key={c.portNumber} cell={c} />)}
                   </div>
                 </div>

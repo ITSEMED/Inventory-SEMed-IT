@@ -110,17 +110,24 @@ const GATEWAY_OCTETS = new Set([1, 254]);
 const RESERVED_OCTETS = new Set([0, 255]);
 
 /** สีเข้มคงที่ไม่ผูกกับ light/dark ของแอป — กริดนี้จำลอง patch panel จริง เหมือน PortPanel */
+/**
+ * แต่ละ IP วาดเป็น "แจ็คบนแผงเทอร์มิเนตสาย" ไม่ใช่ช่องตาราง — วัสดุเดียวกับผังพอร์ตสวิตช์
+ * (ดู JACK_BODY ใน port-panel.tsx) เพื่อให้ทั้งกลุ่มโครงสร้างพื้นฐานเป็นภาษาภาพเดียวกัน
+ *
+ * ที่ใช้งานแล้ว = โลหะสีอ่อน (ตัวเลขจึงเป็นสีเข้ม) · ว่าง = โลหะเข้มจม ๆ
+ * แยกออกจากกันด้วย "ความสว่างของตัวแจ็ค" ไม่ใช่แค่สี — มองแวบเดียวเห็นว่าวงไหนเต็มแค่ไหน
+ */
 function getBlockStyle(octet: number, isUsed: boolean): string {
   if (RESERVED_OCTETS.has(octet)) {
-    return "bg-zinc-800/50 border border-zinc-700/40 text-zinc-700 cursor-default";
+    return "bg-black/40 text-white/25 cursor-default shadow-[inset_0_1px_2px_rgba(0,0,0,0.6)]";
   }
   if (GATEWAY_OCTETS.has(octet)) {
-    return "bg-amber-500/25 border border-amber-400/50 text-amber-300 cursor-default";
+    return "bg-gradient-to-b from-[#a35a2e] to-[#3f2a1a] text-[#f4d9b8] cursor-default shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.15)]";
   }
   if (isUsed) {
-    return "bg-gradient-to-b from-zinc-300 to-zinc-500 border border-black/40 text-zinc-900 shadow-[0_1px_1px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.3)] cursor-pointer hover:from-orange-200 hover:to-orange-400 transition-colors";
+    return "bg-gradient-to-b from-[#8b909c] to-[#3f434c] text-[#1c1d20] shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.2)] cursor-pointer transition-transform hover:-translate-y-0.5";
   }
-  return "bg-zinc-900/60 border border-zinc-800/60 text-zinc-700 cursor-default";
+  return "bg-gradient-to-b from-[#4a4e58] to-[#2b2e35] text-white/35 cursor-default opacity-60";
 }
 
 export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
@@ -339,15 +346,15 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
       {/* Grid + Tooltip panel */}
       <div className="flex gap-4">
         {/* 16×16 IP Grid — จำลอง patch panel จริง สีเข้มคงที่ไม่ผูกกับ light/dark ของแอป เหมือน PortPanel */}
-        <div className="relative flex-1 overflow-hidden rounded-lg border border-zinc-800 bg-gradient-to-b from-zinc-900 via-zinc-950 to-black p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+        <div className="relative min-w-0 flex-1 overflow-x-auto rounded-lg border border-black bg-gradient-to-b from-[#3a3d47] to-[#101216] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_-2px_6px_rgba(0,0,0,0.5),0_16px_30px_-18px_rgba(0,0,0,0.75)]">
           {/* หมุดยึดมุมแผง */}
-          <span className="absolute left-2 top-2 h-1.5 w-1.5 rounded-full bg-gradient-to-br from-zinc-400 to-zinc-700" />
-          <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-gradient-to-br from-zinc-400 to-zinc-700" />
-          <span className="absolute bottom-2 left-2 h-1.5 w-1.5 rounded-full bg-gradient-to-br from-zinc-400 to-zinc-700" />
-          <span className="absolute bottom-2 right-2 h-1.5 w-1.5 rounded-full bg-gradient-to-br from-zinc-400 to-zinc-700" />
+          <span className="absolute left-2 top-2 h-[5px] w-[5px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
+          <span className="absolute right-2 top-2 h-[5px] w-[5px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
+          <span className="absolute bottom-2 left-2 h-[5px] w-[5px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
+          <span className="absolute bottom-2 right-2 h-[5px] w-[5px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
 
           <div
-            className="grid gap-0.5"
+            className="grid min-w-[34rem] gap-[3px]"
             style={{
               gridTemplateColumns: "repeat(16, minmax(0, 1fr))",
             }}
@@ -363,9 +370,10 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                   type="button"
                   disabled={!isUsed}
                   className={cn(
-                    "relative flex aspect-square items-center justify-center rounded text-2xs font-mono font-semibold select-none",
+                    // สัดส่วนแจ็ค RJ45 (กว้างกว่าสูง) ไม่ใช่ช่องสี่เหลี่ยมจัตุรัสของตาราง
+                    "relative flex h-[22px] items-center justify-center rounded-[2px] font-mono text-[9px] font-bold leading-none select-none",
                     getBlockStyle(i, isUsed),
-                    isSelected && "ring-2 ring-orange-400 ring-offset-1 ring-offset-zinc-950"
+                    isSelected && "ring-2 ring-primary ring-offset-1 ring-offset-black"
                   )}
                   onClick={() => setSelectedOctet(isUsed ? (selectedOctet === i ? null : i) : selectedOctet)}
                   title={
@@ -378,6 +386,19 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                       : `${activeSubnet}.${i} — ว่าง`
                   }
                 >
+                  {/* ไฟ LED มุมบนขวาเหมือนแจ็คจริง — ตัวช่วยที่สองนอกจากความสว่างของตัวแจ็ค
+                      สีเขียว = มีเครื่องต่ออยู่ · สีส้ม = Gateway ของวง */}
+                  {(isUsed || GATEWAY_OCTETS.has(i)) && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute -right-0.5 -top-0.5 h-[5px] w-[5px] rounded-full",
+                        GATEWAY_OCTETS.has(i)
+                          ? "bg-[#ff8a3d] shadow-[0_0_4px_1px_rgba(255,138,61,0.75)]"
+                          : "bg-[#3ddc97] shadow-[0_0_4px_1px_rgba(61,220,151,0.75)]"
+                      )}
+                    />
+                  )}
                   {i}
                 </button>
               );
@@ -386,9 +407,9 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
 
           {/* X-axis hint */}
           <div className="mt-2 flex items-center justify-between px-0.5">
-            <span className="text-2xs text-zinc-600">.0</span>
-            <span className="text-2xs text-zinc-600">← last octet →</span>
-            <span className="text-2xs text-zinc-600">.255</span>
+            <span className="text-2xs text-muted-foreground/70">.0</span>
+            <span className="text-2xs text-muted-foreground/70">← last octet →</span>
+            <span className="text-2xs text-muted-foreground/70">.255</span>
           </div>
         </div>
 

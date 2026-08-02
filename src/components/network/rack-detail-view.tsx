@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Server } from "lucide-react";
 import { AddRackDeviceDialog } from "./add-rack-device-dialog";
 import { RackElevation, type RackDeviceItem } from "./rack-elevation";
-import { ROOM_BG } from "./rack-cabinet";
 import { PortPanel, type PortInfo } from "./port-panel";
 
 type AssetOption = { id: number; assetId: string; label: string };
@@ -19,9 +18,9 @@ export function RackDetailView({
   const selected = devices.find((d) => d.assetId === selectedAssetId) ?? null;
 
   return (
-    /* ห้องเดียวกับหน้าทางเดินตู้ Rack — เดินเข้ามาดูตู้เดียวแล้วต้องรู้สึกว่ายังอยู่ในห้องเดิม
-       ไม่ใช่กระโดดออกไปหน้าขาวคนละโลก (ดู ROOM_BG ใน rack-cabinet.tsx) */
-    <div className="rounded-2xl border border-border p-5" style={{ background: ROOM_BG }}>
+    /* แผงทึบสนิท ไม่ใช่ ROOM_BG ซ้อนอีกชั้น — ตัวหน้าถูกครอบด้วย .room-scope ที่วาดห้องให้แล้ว
+       ถ้าเอา gradient ห้องมาซ้อนข้างในอีก จะเห็นเป็นชั้น ๆ โปร่ง ๆ ทับกันแทนที่จะเป็นแผงเดียว */
+    <div className="rounded-2xl border border-border bg-[#0e1014] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       <div className="grid gap-5 lg:grid-cols-[minmax(0,20rem)_1fr] lg:items-start">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
