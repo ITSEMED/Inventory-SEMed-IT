@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { cn, formatDateTime } from "@/lib/utils";
 import { PROC_STATUS_TH } from "@/lib/procurement";
@@ -66,9 +66,10 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
     .filter((a): a is NonNullable<typeof a> => a != null);
 
   return (
-    <div className="flex flex-col">
-      <TopBar title={`คำขอเบิก ${row.requestNo}`} subtitle={`ผู้ขอ: ${row.reporterName}${row.departmentName ? ` · ${row.departmentName}` : ""}`} />
-      <div className="flex-1 space-y-4 p-6">
+
+    <PageShell title={`คำขอเบิก ${row.requestNo}`} subtitle={`ผู้ขอ: ${row.reporterName}${row.departmentName ? ` · ${row.departmentName}` : ""}`}
+
+    >
         <Breadcrumb items={[{ label: "คำขอเบิกอุปกรณ์", href: "/procurement" }, { label: row.requestNo }]} />
         <BackLink href="/procurement" label="กลับหน้าคำขอเบิกอุปกรณ์" />
 
@@ -127,8 +128,9 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
         )}
 
         <ProcurementTicketBody row={row} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} />
-      </div>
-    </div>
+
+    </PageShell>
+
   );
 }
 

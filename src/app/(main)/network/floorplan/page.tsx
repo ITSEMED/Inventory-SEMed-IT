@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { getOperator } from "@/lib/actions/_session";
 import { FloorPlanWorkspace } from "./floorplan-workspace";
 import { roomsForFloor, BUILDING, type Room } from "./floor-config";
@@ -211,14 +211,13 @@ export default async function FloorPlanPage() {
   const canEdit = op.role !== "viewer";
 
   return (
-    <div className="flex flex-col">
-      <TopBar
-        title="แผนผังเครือข่าย 3D"
-        subtitle="ผังตำแหน่งอุปกรณ์เครือข่ายรายอาคาร · มุมมองรวมแบบ Network Topology"
-      />
-      <div className="flex-1">
-        <FloorPlanWorkspace buildings={buildings} pickable={pickable} canEdit={canEdit} />
-      </div>
-    </div>
+    <PageShell
+      title="แผนผังเครือข่าย 3D"
+      subtitle="ผังตำแหน่งอุปกรณ์เครือข่ายรายอาคาร · มุมมองรวมแบบ Network Topology"
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className=""
+    >
+      <FloorPlanWorkspace buildings={buildings} pickable={pickable} canEdit={canEdit} />
+    </PageShell>
   );
 }

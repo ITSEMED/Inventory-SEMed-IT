@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { RepairRequestsReport } from "./repair-requests-report";
 
@@ -36,19 +36,18 @@ export default async function RepairRequestsReportPage() {
   const departmentOptions = departments.map((d) => ({ id: d.id, name: d.name }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar
-        title="รายงานคำร้องแจ้งปัญหา"
-        subtitle="Filter แผนก / ประเภท / วันที่ + สรุปรายสัปดาห์ รายเดือน รายปี"
+    <PageShell
+      title="รายงานคำร้องแจ้งปัญหา"
+      subtitle="Filter แผนก / ประเภท / วันที่ + สรุปรายสัปดาห์ รายเดือน รายปี"
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className="space-y-6 p-6"
+    >
+      <RepairRequestsReport
+        requests={rows}
+        departments={departmentOptions}
+        statusLabels={cfg.statusLabels}
+        priorityLabels={cfg.priorityLabels}
       />
-      <div className="flex-1 space-y-6 p-6">
-        <RepairRequestsReport
-          requests={rows}
-          departments={departmentOptions}
-          statusLabels={cfg.statusLabels}
-          priorityLabels={cfg.priorityLabels}
-        />
-      </div>
-    </div>
+    </PageShell>
   );
 }

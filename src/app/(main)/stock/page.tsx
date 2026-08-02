@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FileBarChart, Building2 } from "lucide-react";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { prisma } from "@/lib/prisma";
 import { StockTable, type StockRow } from "@/components/stock/stock-table";
 import { StockDashboard, type StockStats, type StockIssueRow, type StockLists } from "@/components/stock/stock-dashboard";
@@ -157,24 +157,21 @@ export default async function StockPage() {
   };
 
   return (
-    <div className="flex flex-col">
-      <TopBar
-        title="คลังอุปกรณ์สิ้นเปลือง"
-        subtitle={`${rows.length} รายการ${lowCount > 0 ? ` · ${lowCount} รายการใกล้หมด/หมด` : ""}`}
-      />
-      <div className="flex-1 p-6">
-        <div className="mb-4 flex flex-wrap justify-end gap-2">
-          <Link href="/stock/report/by-department" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
-            <Building2 className="h-3.5 w-3.5" /> เบิกรายแผนก / รายคน
-          </Link>
-          <Link href="/stock/report" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
-            <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
-          </Link>
-        </div>
-        <StockDashboard stats={stats} lists={stockLists} />
-        <RestockBanner items={restockItems} vendorNames={vendors.map((v) => v.name)} />
-        <StockTable data={rows} departments={departments} categories={categories} employees={employeeOptions} sites={sites} vendorNames={vendors.map((v) => v.name)} />
+    <PageShell
+      title="คลังอุปกรณ์สิ้นเปลือง"
+      subtitle={`${rows.length} รายการ${lowCount > 0 ? ` · ${lowCount} รายการใกล้หมด/หมด` : ""}`}
+    >
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <Link href="/stock/report/by-department" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+          <Building2 className="h-3.5 w-3.5" /> เบิกรายแผนก / รายคน
+        </Link>
+        <Link href="/stock/report" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+          <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
+        </Link>
       </div>
-    </div>
+      <StockDashboard stats={stats} lists={stockLists} />
+      <RestockBanner items={restockItems} vendorNames={vendors.map((v) => v.name)} />
+      <StockTable data={rows} departments={departments} categories={categories} employees={employeeOptions} sites={sites} vendorNames={vendors.map((v) => v.name)} />
+    </PageShell>
   );
 }

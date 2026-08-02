@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { StatsGrid } from "@/components/dashboard/stats-grid";
 import { StatusChart, CategoryChart } from "@/components/dashboard/lazy-charts";
 import { WarrantyAlert } from "@/components/dashboard/warranty-alert";
@@ -107,12 +107,12 @@ export default async function DashboardPage() {
   ];
 
   return (
-    <div className="flex flex-col">
-      <TopBar
-        title="Dashboard"
-        subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด"
-      />
-      <div className="flex-1 space-y-7 p-6">
+    <PageShell
+      title="Dashboard"
+      subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด"
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className="space-y-7 p-6"
+    >
         <WelcomeBar name={op.name} />
 
         <Link href="/health" className={ACTION_STYLE}>
@@ -163,7 +163,6 @@ export default async function DashboardPage() {
           <WarrantyAlert assets={warrantyAlerts} />
           <RecentMovements movements={recentMovements} />
         </div>
-      </div>
-    </div>
+    </PageShell>
   );
 }

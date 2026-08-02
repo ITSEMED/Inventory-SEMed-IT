@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { DoorOpen, ArrowRight, PackageSearch } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { BulkAssignRoom } from "@/components/rooms/bulk-assign-room";
 import type { RoomOption } from "@/lib/actions/asset-room";
 
@@ -40,12 +40,12 @@ export default async function RoomsPage() {
   const totalAssigned = rooms.reduce((s, r) => s + r._count.assets, 0);
 
   return (
-    <div className="flex flex-col">
-      <TopBar
-        title="อุปกรณ์ตามห้อง"
-        subtitle={`${rooms.length} ห้อง · ระบุห้องแล้ว ${totalAssigned} เครื่อง · ยังไม่ระบุ ${unassignedCount} เครื่อง`}
-      />
-      <div className="flex-1 space-y-5 p-6">
+    <PageShell
+      title="อุปกรณ์ตามห้อง"
+      subtitle={`${rooms.length} ห้อง · ระบุห้องแล้ว ${totalAssigned} เครื่อง · ยังไม่ระบุ ${unassignedCount} เครื่อง`}
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className="space-y-5 p-6"
+    >
         <BulkAssignRoom departments={departments} sites={sites} rooms={roomOptions} />
 
         {rooms.length === 0 ? (
@@ -94,7 +94,6 @@ export default async function RoomsPage() {
             </span>
           </Link>
         )}
-      </div>
-    </div>
+    </PageShell>
   );
 }

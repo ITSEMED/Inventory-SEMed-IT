@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
@@ -50,12 +50,12 @@ export default async function MttrReportPage({
   const o = vendorReport.overall; // ภาพรวมเหมือนกันทั้งสองมุมมอง ต่างแค่การจัดกลุ่ม
 
   return (
-    <div className="flex flex-col">
-      <TopBar
-        title="เวลาซ่อมเฉลี่ย (MTTR)"
-        subtitle="นับจากวันเปิดใบซ่อมถึงวันรับเครื่องคืน — เวลาที่ผู้ใช้รอจริง ไม่ใช่แค่เวลาที่ของอยู่ร้าน"
-      />
-      <div className="flex-1 space-y-6 p-6">
+    <PageShell
+      title="เวลาซ่อมเฉลี่ย (MTTR)"
+      subtitle="นับจากวันเปิดใบซ่อมถึงวันรับเครื่องคืน — เวลาที่ผู้ใช้รอจริง ไม่ใช่แค่เวลาที่ของอยู่ร้าน"
+      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
+      className="space-y-6 p-6"
+    >
         <ReportToolbar basePath="/reports/mttr" period={range.period} from={sp.from} to={sp.to} />
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -106,7 +106,6 @@ export default async function MttrReportPage({
           <h2 className="font-manrope text-sm font-semibold text-foreground">แยกตามหมวดอุปกรณ์</h2>
           <MttrTable rows={categoryReport.groups} tableId="mttr-category" groupLabel="หมวดอุปกรณ์" />
         </Card>
-      </div>
-    </div>
+    </PageShell>
   );
 }

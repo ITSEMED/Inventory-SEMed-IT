@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { IpamGrid } from "./ipam-grid";
 
 type IpEntry = {
@@ -111,14 +111,11 @@ export default async function IpamPage() {
   ]);
 
   return (
-    <div className="flex flex-col">
-      <TopBar
-        title="IPAM — แผนผัง IP Address"
-        subtitle="Visual IP Address Management · แยกตามอาคาร หรือดูรวมทั้งวง"
-      />
-      <div className="flex-1 p-6">
-        <IpamGrid sites={sites} siteRecords={siteRecords} />
-      </div>
-    </div>
+    <PageShell
+      title="IPAM — แผนผัง IP Address"
+      subtitle="Visual IP Address Management · แยกตามอาคาร หรือดูรวมทั้งวง"
+    >
+      <IpamGrid sites={sites} siteRecords={siteRecords} />
+    </PageShell>
   );
 }
