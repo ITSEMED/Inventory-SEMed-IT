@@ -1,56 +1,53 @@
-import { FileText, CheckCircle2, Laptop, Undo2, XCircle, type LucideIcon } from "lucide-react";
-import { formatDateTime } from "@/lib/utils";
+import type { ReactNode } from "react";
+import { FileText, CheckCircle2, Laptop, Undo2, XCircle } from "lucide-react";
+import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
+import { cn } from "@/lib/utils";
+import { LOAN_STATUS_META } from "@/lib/loan-status";
+import { buildLoanSteps, type LoanTimelineInput } from "@/lib/loan-timeline";
 
-export type LoanTimelineData = {
-  status: "requested" | "approved" | "picked_up" | "returned" | "cancelled";
-  createdAt: string;
-  approvedAt: string | null;
-  handoverAt: string | null;
-  returnedAt: string | null;
+export type LoanTimelineData = LoanTimelineInput;
+
+/** ไอคอนประจำขั้น — แยกจากตรรกะสถานะที่อยู่ใน src/lib/loan-timeline.ts (pure + มีเทสต์) */
+const STEP_ICON: Record<string, ReactNode> = {
+  requested: <FileText className="h-4 w-4" aria-hidden="true" />,
+  approved: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
+  picked_up: <Laptop className="h-4 w-4" aria-hidden="true" />,
+  returned: <Undo2 className="h-4 w-4" aria-hidden="true" />,
 };
 
-type Step = { key: string; label: string; date: string | null; reached: boolean; Icon: LucideIcon };
-
-/** ไทม์ไลน์สถานะใบยืม — render ฝั่ง server ได้ (ไม่มี hook) เหมือน RepairTimeline */
+/**
+ * ไทม์ไลน์สถานะใบยืม — render ฝั่ง server ได้ (ไม่มี hook)
+ *
+ * ของเดิมมีแค่สองสถานะ (ผ่าน/ไม่ผ่าน) ขั้นที่ทำไปแล้วกับขั้นที่กำลังรอจึงหน้าตาเหมือนกันเป๊ะ
+ * ทำให้ "แยกไม่ออกว่าถึงสถานะไหน" — ตอนนี้ใช้ StepTracker ตัวกลางที่มีสามสถานะจริง
+ * และมีแถบสรุปสถานะเป็นตัวหนังสือกำกับด้านบน เพื่อไม่ต้องตีความจากสี/ไอคอนอย่างเดียว
+ */
 export function LoanTimeline({ loan }: { loan: LoanTimelineData }) {
-  if (loan.status === "cancelled") {
-    return (
-      <div className="flex items-center gap-2 rounded-xl border border-muted-foreground/20 bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-        <XCircle className="h-4 w-4" aria-hidden="true" /> ใบนี้ถูกยกเลิกแล้ว
-      </div>
-    );
-  }
-
-  const STATUS_ORDER = ["requested", "approved", "picked_up", "returned"] as const;
-  const currentIndex = STATUS_ORDER.indexOf(loan.status as (typeof STATUS_ORDER)[number]);
-  const reachedAt = (stepIndex: number) => currentIndex >= stepIndex;
-
-  const steps: Step[] = [
-    { key: "requested", label: "ขอยืม", date: loan.createdAt, reached: reachedAt(0), Icon: FileText },
-    { key: "approved", label: "อนุมัติ", date: loan.approvedAt, reached: reachedAt(1), Icon: CheckCircle2 },
-    { key: "picked_up", label: "ส่งมอบ", date: loan.handoverAt, reached: reachedAt(2), Icon: Laptop },
-    { key: "returned", label: "รับคืน", date: loan.returnedAt, reached: reachedAt(3), Icon: Undo2 },
-  ];
+  const meta = LOAN_STATUS_META[loan.status];
+  const isCancelled = loan.status === "cancelled";
+  const steps: StepItem[] = buildLoanSteps(loan).map((s) => ({
+    ...s,
+    icon: s.state === "todo" ? undefined : STEP_ICON[s.key],
+  }));
 
   return (
-    <ol className="flex flex-col gap-0 sm:flex-row sm:items-start">
-      {steps.map((s, i) => {
-        const done = s.reached;
-        return (
-          <li key={s.key} className="flex flex-1 items-start gap-2 sm:flex-col sm:items-center sm:text-center">
-            <div className="flex flex-col items-center sm:w-full">
-              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 ${done ? "border-primary bg-primary/10 text-primary" : "border-border bg-muted text-muted-foreground"}`}>
-                <s.Icon className="h-4 w-4" aria-hidden="true" />
-              </span>
-              {i < steps.length - 1 && <span className={`hidden h-0.5 w-full sm:block ${done ? "bg-primary/40" : "bg-border"}`} />}
-            </div>
-            <div className="pt-1 sm:pt-0">
-              <p className={`text-xs font-semibold ${done ? "text-foreground" : "text-muted-foreground"}`}>{s.label}</p>
-              <p className="text-2xs text-muted-foreground">{s.date ? formatDateTime(s.date) : done ? "—" : "ยังไม่ถึง"}</p>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="space-y-4">
+      {/* ตอบ "ตอนนี้ถึงไหน" ทันทีเป็นข้อความ ไม่ต้องตีความไอคอนหรือสี */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground">สถานะตอนนี้</span>
+        <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold", meta.cls)}>
+          {isCancelled && <XCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+          {meta.label}
+        </span>
+        {isCancelled && <span className="text-xs text-muted-foreground">— หยุดที่ขั้นที่ทำไปแล้ว ไม่ได้ดำเนินการต่อ</span>}
+      </div>
+
+      {/* จอแคบให้เลื่อนแนวนอน ดีกว่าบีบ 4 ขั้นจนป้ายทับกันอ่านไม่ออก */}
+      <div className="-mx-1 overflow-x-auto px-1 pb-1">
+        <div className="min-w-[22rem]">
+          <StepTracker steps={steps} />
+        </div>
+      </div>
+    </div>
   );
 }

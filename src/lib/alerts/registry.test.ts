@@ -38,11 +38,21 @@ test("registry: countdown ต้องใช้ redRule byDays — ถ้า alw
   }
 });
 
-test("registry: หมวดเรื้อรังไม่ขึ้นหน้าแรก — กันไม่ให้กลบงานที่ต้องทำวันนี้", () => {
+test("registry: กองงานสะสมไม่ขึ้นหน้าแรกและไม่บวกเลขแดง", () => {
   const chronic = ALERT_CATEGORIES.filter((c) => c.redRule === "never").map((c) => c.key);
-  assert.deepEqual(chronic.sort(), ["lowStock", "warrantyExpired"]);
-  assert.ok(!ALERT_CATEGORY_BY_KEY.warrantyExpired.surfaces.includes("dashboard"));
+  assert.deepEqual(chronic.sort(), ["lowStock", "noOwner", "warrantyExpired"]);
+  for (const k of chronic) {
+    assert.ok(!ALERT_CATEGORY_BY_KEY[k as keyof typeof ALERT_CATEGORY_BY_KEY].surfaces.includes("dashboard"), `${k} ไม่ควรอยู่หน้าแรก`);
+  }
+  // noOwner/lowStock ยังอยู่ /today เพราะหน้านั้นกดแก้ทีละรายการได้ ทยอยเคลียร์กองได้จริง
+  assert.ok(ALERT_CATEGORY_BY_KEY.noOwner.surfaces.includes("today"));
   assert.ok(!ALERT_CATEGORY_BY_KEY.warrantyExpired.surfaces.includes("today"));
+});
+
+test("countRedTier: กองข้อมูลค้างต้องไม่ทำให้เลขแดงบวม (เคสจริง noOwner 92)", () => {
+  const backlog = Array.from({ length: 92 }, () => ({}));
+  const redToday = countRedTier({ noOwner: backlog, overdueRepair: [{}], warranty: [{ days: 12 }, { days: 20 }] });
+  assert.equal(redToday, 3, "ต้องนับแค่งานที่ทำวันนี้แล้วจบ ไม่ใช่ 95");
 });
 
 // ── เลขแดงบนกระดิ่ง ──────────────────────────────────────────────────────────

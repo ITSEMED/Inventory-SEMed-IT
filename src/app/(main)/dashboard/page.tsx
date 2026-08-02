@@ -7,11 +7,12 @@ import { StatusChart, CategoryChart } from "@/components/dashboard/lazy-charts";
 import { WarrantyAlert } from "@/components/dashboard/warranty-alert";
 import { RecentMovements } from "@/components/dashboard/recent-movements";
 import { getCachedAlerts } from "@/lib/alerts";
+import { isRedTier, RED_TIER_DAYS, WARRANTY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { getOperator } from "@/lib/actions/_session";
 import { WelcomeBar } from "@/components/dashboard/welcome-bar";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
-import { Inbox, Wrench, ClipboardCheck, Boxes, HeartPulse, CalendarRange } from "lucide-react";
+import { Inbox, Wrench, ClipboardCheck, Boxes, HeartPulse, CalendarRange, CalendarClock, ShieldAlert } from "lucide-react";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
 
@@ -41,8 +42,13 @@ async function getDashboardData() {
   // ตัวเลขรวม cache ได้; ส่วนที่มีวันที่ (ประกันใกล้หมด/เคลื่อนไหวล่าสุด) ดึงสดแต่เบา (take 5/6)
   const [counts, warrantyAlerts, recentMovements] = await Promise.all([
     getDashboardCounts(),
+    // การ์ดนี้ต้องการรายละเอียด (หมวด/ยี่ห้อ/ผู้ขาย) ที่ AlertItem ไม่มี จึง query แยกโดยตั้งใจ
+    // แต่ **หน้าต่างเวลาต้องมาจากแหล่งเดียวกับระบบเตือน** ไม่งั้นการ์ดกับ /alerts จะบอกคนละช่วง
     prisma.asset.findMany({
-      where: { warrantyEnd: { gte: new Date(), lte: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000) }, status: { in: ["active", "spare"] } },
+      where: {
+        warrantyEnd: { gte: new Date(), lte: new Date(Date.now() + WARRANTY_WINDOW_DAYS * 86400000) },
+        status: { in: ["active", "spare"] },
+      },
       include: { category: true, vendor: true },
       orderBy: { warrantyEnd: "asc" },
       take: 5,
@@ -71,10 +77,27 @@ export default async function DashboardPage() {
     : dqBand === "warn" ? "border-amber-500/30 bg-amber-500/10 text-amber-400"
     : "border-red-500/30 bg-red-500/10 text-red-400";
 
+  // การ์ด "ต้องดำเนินการ" ที่โผล่เฉพาะตอนมีของค้างจริง — การ์ดค่า 0 ถาวรจะกลายเป็น noise
+  // เดิมหน้าแรกมีแค่ยืมเกินกำหนด ทั้งที่ PM เกินกำหนด แบต UPS และ SIM ใกล้หมด
+  // ก็เป็น business rule เหมือนกัน แต่ไม่มีทางไปถึงสายตาใครเลยถ้าไม่เปิด /alerts เอง
+  const expiringSoon = [
+    ...alerts.warranty.filter((w) => isRedTier(w.days)),
+    ...alerts.upsBattery.filter((u) => isRedTier(u.days)),
+    ...alerts.sim.filter((s) => isRedTier(s.days)),
+    ...alerts.contractExpiring.filter((c) => isRedTier(c.days)),
+    ...alerts.ispContract.filter((i) => isRedTier(i.days)),
+  ];
+  const pmDue = alerts.pmOverdue.length + alerts.pmDueToday.length;
+
   const actions = [
-    // ยืมเกินกำหนดคืน — โชว์เฉพาะตอนมีของค้างจริง (ส่วนนี้คือ "ต้องดำเนินการ" การ์ดค่า 0 ถาวรจะกลายเป็น noise)
     ...(alerts.overdueLoan.length > 0
       ? [{ href: "/loans", icon: CalendarRange, label: "ยืมอุปกรณ์เกินกำหนดคืน", count: alerts.overdueLoan.length, sub: undefined as string | undefined, chip: "border-red-500/30 bg-red-500/10 text-red-400" }]
+      : []),
+    ...(pmDue > 0
+      ? [{ href: "/pm", icon: CalendarClock, label: "PM เกินกำหนด / ครบวันนี้", count: pmDue, sub: alerts.pmOverdue.length > 0 ? `เกินกำหนด ${alerts.pmOverdue.length}` : undefined as string | undefined, chip: "border-amber-500/30 bg-amber-500/10 text-amber-400" }]
+      : []),
+    ...(expiringSoon.length > 0
+      ? [{ href: "/alerts", icon: ShieldAlert, label: `ประกัน / แบต UPS / SIM ใกล้หมด (≤${RED_TIER_DAYS} วัน)`, count: expiringSoon.length, sub: undefined as string | undefined, chip: "border-sky-500/30 bg-sky-500/10 text-sky-400" }]
       : []),
     { href: "/repairs/requests", icon: Inbox, label: "คำร้องแจ้งปัญหา (รอดำเนินการ)", count: reportedOpen, sub: undefined as string | undefined, chip: "border-amber-500/30 bg-amber-500/10 text-amber-400" },
     { href: "/repairs/requests", icon: ClipboardCheck, label: "ดำเนินการแล้ว", count: reportedDone, sub: `เหลือ ${reportedOpen.toLocaleString()} · ทั้งหมด ${reportedTotal.toLocaleString()}`, chip: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" },

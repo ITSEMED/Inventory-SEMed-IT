@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Bell, ChevronRight, Inbox, Wrench, CalendarClock, PackageX, ShieldAlert, UserX, Check } from "lucide-react";
+import { Bell, ChevronRight, Inbox, Wrench, CalendarClock, CalendarRange, Clock, PackageX, ShieldAlert, ShieldOff, UserX, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePathname } from "next/navigation";
 import { getAlertPulse, getAlertSummary, type AlertGroup, type AlertTone } from "@/lib/actions/alerts";
@@ -17,13 +17,16 @@ const TONE: Record<AlertTone, { dot: string; text: string; ring: string }> = {
   sky:   { dot: "bg-sky-500",   text: "text-sky-600 dark:text-sky-400",     ring: "ring-sky-500/25" },
   slate: { dot: "bg-slate-400", text: "text-slate-600 dark:text-slate-300", ring: "ring-slate-500/25" },
 };
+// key ต้องตรงกับที่ getAlertSummary() สร้าง — ไม่ตรงจะตกไปใช้ไอคอนกระดิ่งกลาง ๆ แทน
 const ICON: Record<string, typeof Inbox> = {
-  requests: Inbox, repair: Wrench, pm: CalendarClock, stock: PackageX, expiry: ShieldAlert, noowner: UserX,
+  requests: Inbox, repair: Wrench, repairToday: Clock, loan: CalendarRange,
+  pm: CalendarClock, pmToday: Clock, outofstock: PackageX, expirySoon: ShieldAlert,
+  noowner: UserX, warrantyExpired: ShieldOff, lowstock: PackageX, expiryLater: ShieldAlert,
 };
 
 export function AlertBell() {
   const pathname = usePathname();
-  const [pulse, setPulse] = useState({ newRequests: 0, overdueRepairs: 0 });
+  const [pulse, setPulse] = useState({ newRequests: 0, redCount: 0 });
   const [groups, setGroups] = useState<AlertGroup[] | null>(null); // null = ยังไม่เคยโหลด
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [open, setOpen] = useState(false);
@@ -89,8 +92,9 @@ export function AlertBell() {
   const hoverOpen = () => { if (hoverTimer.current) clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(() => setOpen(true), HOVER_DELAY); };
   const hoverClose = () => { if (hoverTimer.current) clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(() => setOpen(false), 180); };
 
-  // badge = ตัวเลขจาก poll เบา (คำร้องใหม่ + ส่งซ่อมเกินกำหนด) ไม่ใช่ urgentCount เต็ม
-  const count = pulse.newRequests + pulse.overdueRepairs;
+  // badge = "ต้องลงมือวันนี้" เท่านั้น (ดู getAlertPulse) — กองงานสะสมอย่างของที่ตามหาตัวไม่เจอ
+  // หรือประกันที่หมดไปแล้ว ยังเห็นได้ใน popover/กระดาน แต่ไม่บวกเลข ไม่งั้นเลขค้างหลักร้อยจนคนเมิน
+  const count = pulse.redCount;
 
   return (
     <div ref={rootRef} className="relative" onMouseEnter={hoverOpen} onMouseLeave={hoverClose}>
@@ -124,7 +128,8 @@ export function AlertBell() {
         >
           <div className="flex items-center justify-between px-2 pb-2 pt-1">
             <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">การแจ้งเตือน</p>
-            {count > 0 && <span className="text-2xs tabular-nums text-muted-foreground">{count} รายการ</span>}
+            {/* บอกให้ชัดว่าเลขนี้คืออะไร — "N รายการ" ลอย ๆ ทำให้เข้าใจผิดว่าเป็นยอดรวมทุกอย่าง */}
+            {count > 0 && <span className="text-2xs tabular-nums text-muted-foreground">ต้องทำวันนี้ {count}</span>}
           </div>
 
           {groups === null ? (
@@ -144,7 +149,24 @@ export function AlertBell() {
             </div>
           ) : (
             <div className="max-h-[26rem] space-y-1 overflow-y-auto">
-              {groups.map((g) => <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />)}
+              {/* สองชั้น: "ต้องทำวันนี้" คือสิ่งที่เลขแดงนับ ส่วนกองงานสะสมเห็นได้แต่ไม่บวกเลข
+                  ถ้าไม่แยก กองที่มีเป็นร้อยจะกลบงานจริงไม่กี่รายการจนหาไม่เจอ */}
+              {groups.filter((g) => g.tier === "today").map((g) => (
+                <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />
+              ))}
+
+              {groups.some((g) => g.tier === "backlog") && (
+                <>
+                  <p className="flex items-center gap-2 px-2 pb-1 pt-3 text-2xs font-medium uppercase tracking-wider text-muted-foreground">
+                    <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
+                    ค้างสะสม · ไม่ต้องรีบวันนี้
+                    <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
+                  </p>
+                  {groups.filter((g) => g.tier === "backlog").map((g) => (
+                    <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />
+                  ))}
+                </>
+              )}
             </div>
           )}
 

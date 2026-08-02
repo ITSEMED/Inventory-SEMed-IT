@@ -80,7 +80,6 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "outOfStock", title: "ของสิ้นเปลืองหมด (0)", digestLabel: "📦 ของสิ้นเปลืองหมด", icon: PackageX, severity: "critical", empty: "ไม่มีของที่หมด", href: "/stock", surfaces: ALL, kind: "state", entity: "stock", redRule: "always" },
   { key: "overdueLoan", title: "ยืมอุปกรณ์เกินกำหนดคืน", digestLabel: "📤 ยืมอุปกรณ์เกินกำหนดคืน", icon: CalendarRange, severity: "critical", empty: "ไม่มีของยืมค้างเกินกำหนด", href: "/loans", surfaces: ALL, kind: "state", entity: "loan", redRule: "always" },
   { key: "pmOverdue", title: "PM เกินกำหนด", digestLabel: "🗓️ PM เกินกำหนด", icon: CalendarClock, severity: "critical", empty: "ไม่มี PM เกินกำหนด", href: "/pm", surfaces: ALL, kind: "state", entity: "pm", redRule: "always" },
-  { key: "noOwner", title: "ใช้งานอยู่แต่ตามหาตัวไม่เจอ", digestLabel: "⚠️ ใช้งานอยู่แต่ตามหาตัวไม่เจอ", icon: UserX, severity: "critical", empty: "ทุกเครื่องที่ใช้งานตามหาตัวได้", href: "/alerts", surfaces: ALL, kind: "state", entity: "asset", redRule: "always" },
   { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", digestLabel: "⏰ ส่งซ่อมครบกำหนดคืนวันนี้", icon: Clock, severity: "warning", empty: "ไม่มีงานซ่อมครบกำหนดวันนี้", href: "/repairs", surfaces: ALL, kind: "state", entity: "ticket", redRule: "always" },
   { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", digestLabel: "⏰ PM ครบกำหนดวันนี้", icon: Clock, severity: "warning", empty: "ไม่มี PM ครบกำหนดวันนี้", href: "/pm", surfaces: ALL, kind: "state", entity: "pm", redRule: "always" },
   { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", digestLabel: "📥 ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีใบแจ้งซ่อมค้าง", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
@@ -94,7 +93,11 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "contractExpiring", title: "สัญญา/MA ใกล้หมด (60 วัน)", digestLabel: "📄 สัญญา/MA ใกล้หมด (60 วัน)", icon: FileText, severity: "warning", empty: "ไม่มีสัญญาใกล้หมด", href: "/contracts", surfaces: ALL, kind: "countdown", entity: "contract", redRule: "byDays", throttleDigest: true },
   { key: "software", title: "ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด (90 วัน)", digestLabel: "💿 Software หมดอายุ (90 วัน)", icon: AppWindow, severity: "warning", empty: "ไม่มีซอฟต์แวร์ใกล้หมดอายุ", href: "/software", surfaces: ALL, kind: "countdown", entity: "software", redRule: "byDays", throttleDigest: true },
 
-  // ── เรื้อรัง — ไม่เข้าเลขแดงและไม่ขึ้นหน้าแรก ──
+  // ── กองงานสะสม — ต้องเห็นและทยอยแก้ แต่ไม่ใช่ "ต้องทำวันนี้" จึงไม่บวกเลขแดง ──
+  // วัดจากข้อมูลจริง: noOwner 92 + warrantyExpired 229 ถ้าเอาเข้าเลขแดง เลขจะค้างหลักร้อยตลอดเวลา
+  // จนคนเลิกดูกระดิ่ง = โรค alert fatigue เดิมที่แค่ย้ายที่จาก Discord มาอยู่บนเว็บ
+  // งานที่ต้องทำวันนี้จริง ๆ มีแค่ 5 รายการ เลขแดงต้องบอกเลขนั้น
+  { key: "noOwner", title: "ใช้งานอยู่แต่ตามหาตัวไม่เจอ", digestLabel: "⚠️ ใช้งานอยู่แต่ตามหาตัวไม่เจอ", icon: UserX, severity: "critical", empty: "ทุกเครื่องที่ใช้งานตามหาตัวได้", href: "/alerts", surfaces: ["today", ...QUIET], kind: "state", entity: "asset", redRule: "never" },
   { key: "warrantyExpired", title: "ประกันหมดแล้ว", digestLabel: "🛡️ ประกันหมดแล้ว", icon: ShieldOff, severity: "critical", empty: "ไม่มีอุปกรณ์ประกันหมด", href: "/alerts", surfaces: QUIET, kind: "state", entity: "asset", redRule: "never" },
   { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", digestLabel: "📦 ของสิ้นเปลืองต่ำกว่าจุดสั่งซื้อ", icon: Boxes, severity: "warning", empty: "สต๊อกเพียงพอ", href: "/stock", surfaces: ["today", ...QUIET], kind: "state", entity: "stock", redRule: "never" },
 ];

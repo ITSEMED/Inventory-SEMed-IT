@@ -3,36 +3,66 @@
 import { getAlerts } from "@/lib/alerts";
 import type { AlertItem } from "@/lib/alerts";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { requireAuth } from "./_session";
+import { RED_TIER_DAYS, isRedTier } from "@/lib/utils/alert-throttle";
 
 /**
- * ตัวเลขสำหรับกระดิ่ง — ตัวนี้ถูก poll ทุก 60 วิ จึงต้องถูกที่สุด
- * ⚠️ ห้ามเรียก getAlerts() ที่นี่: มันยิง 14 queries (สแกน asset/stock/PM/ใบซ่อมทั้งหมด)
- *    ซึ่งแพงเกินไปสำหรับงานที่รันบนนาฬิกา — ใช้ count() 2 ตัวพอ
+ * ตัวเลขสำหรับกระดิ่ง — ตัวนี้ถูก poll ทุก 60 วิ จึงต้องเบาที่สุด
+ *
+ * ⚠️ ห้ามเรียก getAlerts() ที่นี่: มันยิง findMany 14 ชุด (สแกน asset/stock/PM/ใบซ่อมทั้งก้อน
+ *    พร้อม include) แพงเกินสำหรับงานที่รันตามนาฬิกา — ที่นี่ใช้ `count()` ล้วนบนคอลัมน์ที่มี index
+ *
+ * `redCount` = "ต้องลงมือวันนี้" ตามที่ registry กำหนด (redRule !== "never")
+ * เดิมกระดิ่งนับแค่ 2 หมวด (คำร้องใหม่ + ซ่อมเกินกำหนด) จาก 17 หมวด — แบตเตอรี่ UPS
+ * ประกัน และ SIM ใกล้หมด จึงไม่มีทางไปถึงสายตาใครเลย ทั้งที่เป็น business rule ข้อ 4/5/6
+ *
+ * หมวดกองงานสะสม (noOwner 92 · ประกันหมดแล้ว 229) ตั้งใจไม่นับ — ทำวันนี้ก็ไม่จบ
+ * ถ้านับเข้ามาเลขจะค้างหลักร้อยตลอดจนคนเลิกดู (ดูเหตุผลเต็มใน registry.ts)
  */
-export async function getAlertPulse(): Promise<{ newRequests: number; overdueRepairs: number }> {
+export async function getAlertPulse(): Promise<{ newRequests: number; redCount: number }> {
   try {
     await requireAuth();
-    // เทียบกับเที่ยงคืนวันนี้ ไม่ใช่ now ตรงๆ — expectedReturn เป็น @db.Date (เที่ยงคืน UTC)
+    // เทียบกับเที่ยงคืนวันนี้ ไม่ใช่ now ตรงๆ — expectedReturn/dueDate เป็น @db.Date (เที่ยงคืน UTC)
     // เทียบกับ now ตรงๆ จะนับใบที่ครบกำหนด "วันนี้" เป็นเกินกำหนดไปด้วยทั้งวัน (ดู src/lib/alerts.ts)
+    const now = new Date();
     const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-    const [newRequests, overdueRepairs] = await Promise.all([
-      prisma.repairRequest.count({ where: { status: "new", deletedAt: null } }),
-      prisma.repairTicket.count({
-        where: { status: { in: ["open", "in_progress"] }, expectedReturn: { lt: todayStart }, deletedAt: null },
-      }),
-    ]);
-    return { newRequests, overdueRepairs };
+    const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
+    const redWindow = new Date(Date.now() + RED_TIER_DAYS * 86400000);
+    const openTicket = { status: { in: ["open", "in_progress"] }, deletedAt: null } satisfies Prisma.RepairTicketWhereInput;
+
+    const [newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan, warrantySoon, upsSoon, simSoon] =
+      await Promise.all([
+        prisma.repairRequest.count({ where: { status: "new", deletedAt: null } }),
+        prisma.repairTicket.count({ where: { ...openTicket, expectedReturn: { lt: todayStart } } }),
+        prisma.repairTicket.count({ where: { ...openTicket, expectedReturn: { gte: todayStart, lte: todayEnd } } }),
+        prisma.pmSchedule.count({ where: { status: { not: "done" }, dueDate: { lt: todayStart } } }),
+        prisma.pmSchedule.count({ where: { status: { not: "done" }, dueDate: { gte: todayStart, lte: todayEnd } } }),
+        prisma.stockItem.count({ where: { isActive: true, onHand: { lte: 0 } } }),
+        prisma.assetLoan.count({ where: { status: "picked_up", endDate: { lt: todayStart } } }),
+        prisma.asset.count({ where: { warrantyEnd: { gte: now, lte: redWindow }, status: { in: ["active", "spare"] } } }),
+        prisma.assetUpsDetail.count({ where: { nextBatteryChangeDate: { gte: now, lte: redWindow } } }),
+        prisma.assetMobileDetail.count({ where: { simExpiry: { gte: now, lte: redWindow } } }),
+      ]);
+
+    const redCount =
+      newRequests + overdueRepairs + dueTodayRepairs + pmOverdue + pmDueToday +
+      outOfStock + overdueLoan + warrantySoon + upsSoon + simSoon;
+
+    return { newRequests, redCount };
   } catch {
-    return { newRequests: 0, overdueRepairs: 0 };
+    return { newRequests: 0, redCount: 0 };
   }
 }
 
 export type AlertTone = "red" | "amber" | "sky" | "slate";
+/** today = ต้องลงมือวันนี้ (บวกเลขแดง) · backlog = กองงานสะสม ทำวันนี้ก็ไม่จบ (ไม่บวกเลข) */
+export type AlertTier = "today" | "backlog";
 export type AlertGroup = {
   key: string;
   label: string;
   tone: AlertTone;
+  tier: AlertTier;
   count: number;
   href: string;
   items: { name: string; sub: string; href: string }[]; // ตัวอย่าง 3 อันแรก
@@ -51,33 +81,41 @@ export async function getAlertSummary(): Promise<AlertSummary> {
     await requireAuth();
     const a = await getAlerts();
 
+    const g = (
+      key: string, label: string, tone: AlertTone, tier: AlertTier, href: string, items: AlertItem[]
+    ): AlertGroup | null => (items.length ? { key, label, tone, tier, count: items.length, href, items: top3(items) } : null);
+
     const raw: (AlertGroup | null)[] = [
-      a.pendingRequests.length
-        ? { key: "requests", label: "คำร้องใหม่รอรับเข้า", tone: "red", count: a.pendingRequests.length, href: "/repairs/requests", items: top3(a.pendingRequests) }
-        : null,
-      a.overdueRepair.length
-        ? { key: "repair", label: "ส่งซ่อมเกินกำหนดคืน", tone: "red", count: a.overdueRepair.length, href: "/repairs", items: top3(a.overdueRepair) }
-        : null,
-      a.pmOverdue.length
-        ? { key: "pm", label: "PM เกินกำหนด", tone: "amber", count: a.pmOverdue.length, href: "/pm", items: top3(a.pmOverdue) }
-        : null,
-      a.overdueLoan.length
-        ? { key: "loan", label: "ยืมอุปกรณ์เกินกำหนดคืน", tone: "red", count: a.overdueLoan.length, href: "/loans", items: top3(a.overdueLoan) }
-        : null,
-      a.outOfStock.length || a.lowStock.length
-        ? { key: "stock", label: "ของหมด / ใกล้หมด", tone: "amber", count: a.outOfStock.length + a.lowStock.length, href: "/stock", items: top3([...a.outOfStock, ...a.lowStock]) }
-        : null,
-      (() => {
-        const soon = [
-          ...a.warranty.filter((w) => (w.days ?? 99) <= 30), ...a.sim, ...a.upsBattery,
-          ...a.software.filter((s) => (s.days ?? 99) <= 30),
-          ...a.componentWarranty.filter((c) => (c.days ?? 99) <= 30), // CPU/GPU/SSD ที่ประกันใกล้หมด
-        ];
-        return soon.length ? { key: "expiry", label: "ประกัน / SIM / แบต UPS ใกล้หมด", tone: "sky" as const, count: soon.length, href: "/alerts", items: top3(soon) } : null;
-      })(),
-      a.noOwner.length
-        ? { key: "noowner", label: "ใช้งานอยู่แต่ไม่มีผู้ถือครอง", tone: "slate", count: a.noOwner.length, href: "/alerts", items: top3(a.noOwner) }
-        : null,
+      // ── ต้องลงมือวันนี้ (ตรงกับเลขแดงบนกระดิ่ง) ──
+      g("requests", "คำร้องใหม่รอรับเข้า", "red", "today", "/repairs/requests", a.pendingRequests),
+      g("repair", "ส่งซ่อมเกินกำหนดคืน", "red", "today", "/repairs", a.overdueRepair),
+      g("repairToday", "ส่งซ่อมครบกำหนดคืนวันนี้", "amber", "today", "/repairs", a.dueTodayRepair),
+      g("loan", "ยืมอุปกรณ์เกินกำหนดคืน", "red", "today", "/loans", a.overdueLoan),
+      g("pm", "PM เกินกำหนด", "amber", "today", "/pm", a.pmOverdue),
+      g("pmToday", "PM ครบกำหนดวันนี้", "amber", "today", "/pm", a.pmDueToday),
+      g("outofstock", "ของสิ้นเปลืองหมด", "red", "today", "/stock", a.outOfStock),
+      // นับถอยหลังที่เข้าเกณฑ์แดงแล้ว (≤ RED_TIER_DAYS) — ไกลกว่านั้นอยู่กลุ่ม backlog ด้านล่าง
+      g("expirySoon", `ประกัน / SIM / แบต UPS ใกล้หมด (≤${RED_TIER_DAYS} วัน)`, "sky", "today", "/alerts", [
+        ...a.warranty.filter((w) => isRedTier(w.days)),
+        ...a.sim.filter((s) => isRedTier(s.days)),
+        ...a.upsBattery.filter((u) => isRedTier(u.days)),
+        ...a.software.filter((s) => isRedTier(s.days)),
+        ...a.componentWarranty.filter((c) => isRedTier(c.days)),
+        ...a.ispContract.filter((i) => isRedTier(i.days)),
+        ...a.contractExpiring.filter((c) => isRedTier(c.days)),
+      ]),
+
+      // ── กองงานสะสม — เห็นได้แต่ไม่บวกเลขแดง ทำวันนี้ก็ไม่จบ ──
+      g("noowner", "ใช้งานอยู่แต่ตามหาตัวไม่เจอ", "slate", "backlog", "/alerts", a.noOwner),
+      g("warrantyExpired", "ประกันหมดไปแล้ว", "slate", "backlog", "/alerts", a.warrantyExpired),
+      g("lowstock", "ของสิ้นเปลืองใกล้หมด", "slate", "backlog", "/stock", a.lowStock),
+      g("expiryLater", "ประกัน / สัญญา ใกล้หมดในอีก 1–3 เดือน", "slate", "backlog", "/alerts", [
+        ...a.warranty.filter((w) => !isRedTier(w.days)),
+        ...a.componentWarranty.filter((c) => !isRedTier(c.days)),
+        ...a.software.filter((s) => !isRedTier(s.days)),
+        ...a.ispContract.filter((i) => !isRedTier(i.days)),
+        ...a.contractExpiring.filter((c) => !isRedTier(c.days)),
+      ]),
     ];
 
     return { urgentCount: a.urgentCount, newRequests: a.pendingRequests.length, groups: raw.filter(Boolean) as AlertGroup[] };
