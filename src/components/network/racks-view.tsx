@@ -51,16 +51,16 @@ export function RacksView({ racks, sites }: { racks: RackSummaryItem[]; sites: S
            และแสงเขียวจาง ๆ จากไฟสถานะอุปกรณ์ฝั่งขวา ตู้เรียงกันเหมือนยืนมองเข้าไปในแถว
            สีคงที่ไม่ผูกกับโหมดสว่าง/มืดโดยตั้งใจ — ห้องเซิร์ฟเวอร์มันมืดของมันแบบนั้น
            และคอนทราสต์ในนี้ถูกคุมให้อ่านได้เองอยู่แล้วทั้งสองโหมดของหน้าแม่ */
-        <div className="relative overflow-hidden rounded-2xl border border-[#1b1d23]" style={{ background: ROOM_BG }}>
+        <div className="relative overflow-hidden rounded-2xl border border-border" style={{ background: ROOM_BG }}>
           <div className="flex flex-wrap items-end justify-between gap-3 px-6 pt-6">
             <div className="min-w-0">
-              <h2 className="font-manrope text-base font-bold tracking-tight text-[#f4efe7]">ทางเดินห้องเซิร์ฟเวอร์</h2>
-              <p className="mt-0.5 text-2xs text-[#8b8f9c]">
+              <h2 className="font-manrope text-base font-bold tracking-tight text-foreground">ทางเดินห้องเซิร์ฟเวอร์</h2>
+              <p className="mt-0.5 text-2xs text-muted-foreground">
                 {filtered.length} ตู้ · {filtered.reduce((n, r) => n + r.deviceCount, 0)} อุปกรณ์ · กดที่ตู้เพื่อดูผัง U และพอร์ต
               </p>
             </div>
             {faultyTotal > 0 && (
-              <span className="shrink-0 rounded-full border border-[#ff8a3d]/40 bg-[#ff8a3d]/10 px-2.5 py-1 text-2xs font-medium tabular-nums text-[#ff8a3d]">
+              <span className="shrink-0 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-2xs font-medium tabular-nums text-primary">
                 {faultyTotal} พอร์ตต้องตรวจสอบ
               </span>
             )}

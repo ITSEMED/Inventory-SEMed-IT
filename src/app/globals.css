@@ -185,6 +185,71 @@
     );
     border-color: hsl(var(--border));
   }
+  /* ── ห้องเซิร์ฟเวอร์ (กลุ่มเมนู "โครงสร้างพื้นฐาน") ──
+     หน้า Rack / IPAM / Floorplan เป็นภาพของ "สถานที่จริง" ไม่ใช่หน้าตารางข้อมูล
+     จึงคุมโทนเป็นห้องมืด + ไฟทำงานสีส้มโซเดียม
+
+     ❗ วิธีทำสำคัญ: **เขียนทับ token ของธีมภายในขอบเขตนี้** ไม่ใช่ไล่ใส่สีดิบทีละกล่อง
+     ทำแบบนี้แล้ว Card / Input / Select / Badge / ตาราง ที่มีอยู่เดิมเปลี่ยนตามทันทีทั้งหมด
+     ไม่งั้นจะได้ผลลัพธ์ครึ่ง ๆ กลาง ๆ — กล่องที่แก้เป็นห้องเซิร์ฟเวอร์ แต่ของรอบ ๆ ยังเป็น Nebula
+     แล้วเห็นสองโลกซ้อนกันในหน้าเดียว (บั๊กจริงที่เคยเกิด)
+
+     ห้องนี้มืดคงที่ทั้งโหมดสว่างและมืดโดยตั้งใจ — ห้องเซิร์ฟเวอร์มันมืดของมันแบบนั้น
+     และคอนทราสต์ข้างในถูกคุมให้อ่านออกเองแล้ว ไม่ได้พึ่งโหมดของหน้าแม่ */
+  .room-scope {
+    --background: 228 12% 6%;
+    --foreground: 37 39% 93%;
+    --card: 223 13% 10%;
+    --card-foreground: 37 39% 93%;
+    --popover: 223 13% 12%;
+    --popover-foreground: 37 39% 93%;
+    --muted: 225 13% 12%;
+    --muted-foreground: 226 8% 58%;
+    --border: 225 9% 18%;
+    --input: 225 9% 18%;
+    --ring: 21 100% 62%;
+    --primary: 21 100% 62%;          /* ไฟทำงานสีส้มโซเดียม */
+    --primary-foreground: 240 17% 4%;
+    --primary-soft: 21 90% 68%;
+    --violet: 21 80% 58%;            /* ในห้องนี้ไม่มีม่วง — ดึงกลับมาเป็นโทนอำพัน */
+    --warm: 21 100% 62%;
+    --destructive: 0 84% 61%;
+    --destructive-foreground: 37 39% 93%;
+    --accent: 225 13% 14%;
+    --accent-foreground: 37 39% 93%;
+    /* การ์ดในห้องนี้ต้องทึบ — ไม่มีพื้นหลัง Nebula ให้มองทะลุอีกแล้ว */
+    --surface-alpha: 1;
+    --glow-strength: 0.35;
+
+    color: hsl(var(--foreground));
+    background-color: #07070a;
+    background-image:
+      radial-gradient(ellipse 60% 40% at 30% 0%, rgba(255, 138, 61, 0.10), transparent 60%),
+      radial-gradient(ellipse 50% 35% at 80% 10%, rgba(61, 220, 151, 0.06), transparent 60%),
+      linear-gradient(180deg, #0b0c10, transparent 75%);
+    background-repeat: no-repeat;
+  }
+  /* .surface ในห้องนี้ต้องไม่มี gradient ฟ้า-ม่วงของ Nebula ทับ ไม่งั้นการ์ดจะออกน้ำเงินอยู่ดี */
+  .room-scope .surface,
+  :root:not(.dark) .room-scope .surface {
+    background-image: linear-gradient(150deg, rgba(255, 138, 61, 0.07) 0%, rgba(255, 138, 61, 0.02) 45%, transparent 100%);
+    border-color: hsl(var(--border));
+  }
+  .room-scope .surface:hover,
+  :root:not(.dark) .room-scope .surface:hover {
+    border-color: hsl(21 100% 62% / 0.45);
+    box-shadow: 0 20px 48px -8px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 200, 150, 0.12), 0 0 22px rgba(255, 138, 61, 0.22);
+  }
+  /* ชั้นบรรยากาศ Nebula ของหน้าแม่ (ดาว/ออร่า/แถบทางช้างเผือก) ต้องไม่โผล่ทะลุขึ้นมาในห้อง */
+  .room-scope .neb-stars,
+  .room-scope .neb-stars-2,
+  .room-scope .neb-stars-bright,
+  .room-scope .neb-band,
+  .room-scope .neb-orb,
+  .room-scope .aurora-ring {
+    display: none;
+  }
+
   /* ── เมนู/ป็อปอัปลอย — ต้องทึบเสมอ ──
      .surface ออกแบบมาเป็นการ์ด "บนพื้นหลัง Nebula" จึงโปร่ง (--surface-alpha = 0.7 สว่าง / 0.26 มืด)
      ซึ่งใช้กับของที่ลอยทับเนื้อหาไม่ได้ ตัวหนังสือในเมนูจะไปซ้อนกับตาราง/ข้อความข้างหลังจนอ่านยาก

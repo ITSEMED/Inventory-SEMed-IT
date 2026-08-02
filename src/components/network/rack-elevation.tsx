@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { removeRackDevice, moveRackDevice } from "@/lib/actions/racks";
 import { DEVICE_FACE } from "./rack-cabinet";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export type RackDeviceItem = {
   id: number;
@@ -33,12 +34,15 @@ export function RackElevation({
   const occupied = new Set<number>();
   for (const d of devices) for (let u = d.startU; u < d.startU + d.heightU; u++) occupied.add(u);
 
-  function onRemove(e: React.MouseEvent, id: number) {
-    e.stopPropagation();
-    if (!confirm("เอาอุปกรณ์นี้ออกจากตู้ Rack?")) return;
+  // ยืนยันด้วย <ConfirmDialog> ไม่ใช่ window.confirm — กล่องเบราว์เซอร์ไม่เข้าธีมและปิดถาวรได้
+  const [toRemove, setToRemove] = useState<RackDeviceItem | null>(null);
+  function confirmRemove() {
+    const target = toRemove;
+    if (!target) return;
     start(async () => {
-      const r = await removeRackDevice(id);
-      if (r.success) { toast.success("เอาออกแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+      const r = await removeRackDevice(target.id);
+      if (r.success) { toast.success(`เอา ${target.assetLabel} ออกจากตู้แล้ว`); setToRemove(null); router.refresh(); }
+      else toast.error(r.error ?? "ผิดพลาด");
     });
   }
 
@@ -71,9 +75,9 @@ export function RackElevation({
           onClick={() => onSelect(device.assetId)}
           className={`group relative flex w-full cursor-grab items-stretch gap-2 rounded border px-2.5 py-1.5 text-left transition-shadow active:cursor-grabbing ${
             selected
-              ? "border-black/50 outline outline-2 outline-offset-1 outline-[#ff8a3d] shadow-[0_0_0_4px_rgba(255,138,61,0.15),0_2px_4px_rgba(0,0,0,0.55)]"
+              ? "border-black/50 outline outline-2 outline-offset-1 outline-primary shadow-[0_0_0_4px_rgba(255,138,61,0.15),0_2px_4px_rgba(0,0,0,0.55)]"
               : "border-black/50 shadow-[0_2px_4px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.18)]"
-          } ${dragOverU === u ? "ring-2 ring-[#ff8a3d]" : ""} ${pending ? "opacity-70" : ""}`}
+          } ${dragOverU === u ? "ring-2 ring-primary" : ""} ${pending ? "opacity-70" : ""}`}
           style={{ minHeight: `${device.heightU * 30}px`, background: DEVICE_FACE }}
         >
           {/* สกรูยึดอุปกรณ์เข้าราง — หัวน็อตโลหะจริง ไม่ใช่จุดสีแบน */}
@@ -89,7 +93,7 @@ export function RackElevation({
               {device.heightU > 1 && <span className="ml-1.5 rounded bg-black/15 px-1 py-0.5 text-2xs font-medium text-[#111318]">{device.heightU}U</span>}
             </span>
             <Trash2
-              onClick={(e) => onRemove(e, device.id)}
+              onClick={(e) => { e.stopPropagation(); setToRemove(device); }}
               aria-label={`เอา ${device.assetLabel} ออกจากตู้`}
               className={`mr-2 h-3.5 w-3.5 shrink-0 text-[#111318]/50 opacity-0 transition-opacity hover:text-[#7a1414] group-hover:opacity-100 ${pending ? "pointer-events-none opacity-50" : ""}`}
             />
@@ -106,11 +110,11 @@ export function RackElevation({
         onDragEnter={() => setDragOverU(u)}
         onDragLeave={() => setDragOverU((prev) => (prev === u ? null : prev))}
         onDrop={(e) => onDrop(e, u)}
-        className={`flex items-center gap-2 rounded border border-dashed border-[#33363e] px-2.5 py-1 transition-colors ${dragOverU === u ? "border-[#ff8a3d] bg-[#ff8a3d]/10" : ""}`}
+        className={`flex items-center gap-2 rounded border border-dashed border-border px-2.5 py-1 transition-colors ${dragOverU === u ? "border-primary bg-primary/10" : ""}`}
         style={{ minHeight: "30px" }}
       >
-        <span className="ml-2 w-11 shrink-0 font-mono text-2xs tabular-nums text-[#565a64]">U{u}</span>
-        <span className="text-2xs text-[#565a64]">ว่าง</span>
+        <span className="ml-2 w-11 shrink-0 font-mono text-2xs tabular-nums text-muted-foreground/70">U{u}</span>
+        <span className="text-2xs text-muted-foreground/70">ว่าง</span>
       </div>
     );
   }
@@ -118,6 +122,21 @@ export function RackElevation({
   return (
     <div className="rounded-lg border border-black bg-[linear-gradient(180deg,#1b1d23,#101216)] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_24px_-16px_rgba(0,0,0,0.7)]">
       <div className="space-y-1">{rows}</div>
+
+      <ConfirmDialog
+        open={toRemove !== null}
+        onOpenChange={(v) => { if (!v) setToRemove(null); }}
+        title="เอาอุปกรณ์ออกจากตู้?"
+        description={
+          <>
+            <p>{toRemove?.assetLabel}</p>
+            <p className="mt-2 text-xs">ถอดออกจากตำแหน่ง U เท่านั้น — ตัวอุปกรณ์ยังอยู่ในระบบ และผังพอร์ตไม่ถูกลบ</p>
+          </>
+        }
+        confirmLabel="เอาออกจากตู้"
+        pending={pending}
+        onConfirm={confirmRemove}
+      />
     </div>
   );
 }

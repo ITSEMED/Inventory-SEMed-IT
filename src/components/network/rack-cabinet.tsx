@@ -143,7 +143,7 @@ export function RackCabinet({ rack, onDelete }: { rack: RackCabinetItem; onDelet
 /** ห้องเซิร์ฟเวอร์ร้าง — พื้นหลังมืดเดียวกับตอนมีตู้ Rack เพื่อให้ไม่กระตุกตาตอนเพิ่มตู้แรก */
 export function RackAisleEmpty() {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#1b1d23] p-16" style={{ background: ROOM_BG }}>
+    <div className="relative overflow-hidden rounded-2xl border border-border p-16" style={{ background: ROOM_BG }}>
       <div className="relative z-10 flex flex-col items-center justify-center gap-3 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-orange-400/30 bg-orange-400/10 shadow-[0_0_18px_-2px_rgba(251,146,60,0.35)]">
           <Server className="h-6 w-6 text-orange-400" />
