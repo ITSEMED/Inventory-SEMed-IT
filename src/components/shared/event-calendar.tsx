@@ -2,9 +2,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ChevronLeft, ChevronRight, CalendarDays, List, AlertTriangle, CircleDot, Clock,
+  Wrench, HardHat, ClipboardCheck, CalendarRange, FileText, Circle,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+import { buildAgenda, eventTiming, type EventTiming } from "@/lib/utils/calendar-agenda";
 
 export type CalendarEvent = {
   key: string;
@@ -20,7 +24,30 @@ export type CalendarEvent = {
  * หน้าที่เป็น server component ส่ง object นี้ข้าม boundary มาให้ ซึ่ง serialize function ไม่ได้
  * (เคยทำให้ /repairs/calendar พังทุกครั้งที่เปิด โดย error ถูก error boundary กลืนจนไม่มีใครรู้)
  */
-export type CalendarKindMeta = { cls: string; dotCls: string; legendLabel: string };
+export type CalendarKindMeta = {
+  cls: string;
+  dotCls: string;
+  legendLabel: string;
+  /**
+   * ชื่อไอคอน (สตริง ไม่ใช่คอมโพเนนต์) — ชนิดงานต้องแยกออกได้โดยไม่พึ่งสี (DESIGN.md §6)
+   * ต้องเป็นสตริงเพราะ object นี้ข้าม server→client boundary ซึ่ง serialize ฟังก์ชันไม่ได้
+   */
+  icon?: KindIconName;
+};
+
+export type KindIconName = "repair" | "visit" | "pm" | "loan" | "contract";
+
+/** map ชื่อ → คอมโพเนนต์ ทำฝั่ง client เท่านั้น */
+const KIND_ICON: Record<KindIconName, typeof Wrench> = {
+  repair: Wrench, visit: HardHat, pm: ClipboardCheck, loan: CalendarRange, contract: FileText,
+};
+
+/** ป้ายสถานะเวลา — เป็นคำเสมอ ไม่ให้ตีความจากสีอย่างเดียว */
+const TIMING_META: Record<EventTiming, { label: string; icon: typeof Wrench; cls: string; dot: string }> = {
+  overdue: { label: "เลยกำหนด", icon: AlertTriangle, cls: "text-destructive", dot: "bg-destructive" },
+  today: { label: "วันนี้", icon: CircleDot, cls: "text-primary", dot: "bg-primary" },
+  upcoming: { label: "กำลังจะถึง", icon: Clock, cls: "text-muted-foreground", dot: "bg-muted-foreground/50" },
+};
 
 const THAI_MONTHS = [
   "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
@@ -42,6 +69,10 @@ export function EventCalendar({ events, kindMeta, maxPerDay = 3 }: { events: Cal
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [hiddenKinds, setHiddenKinds] = useState<Set<string>>(new Set());
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
+  /* จอแคบตั้งต้นเป็น "รายการ" — ตารางเดือนที่ min-w 760px บังคับให้เลื่อนแนวนอน ซึ่งใช้งานไม่ได้จริง
+     อ่านครั้งเดียวตอน mount (ไม่ผูก resize) พอสำหรับการเลือกค่าตั้งต้น และผู้ใช้สลับเองได้ตลอด */
+  const [view, setView] = useState<"month" | "list">(() =>
+    typeof window !== "undefined" && window.innerWidth < 900 ? "list" : "month");
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
 
@@ -71,6 +102,8 @@ export function EventCalendar({ events, kindMeta, maxPerDay = 3 }: { events: Cal
     }
     return map;
   }, [visibleEvents, year, month]);
+
+  const agenda = useMemo(() => buildAgenda(visibleEvents, today, year, month), [visibleEvents, today, year, month]);
 
   const firstWeekday = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -108,7 +141,7 @@ export function EventCalendar({ events, kindMeta, maxPerDay = 3 }: { events: Cal
         </button>
       </div>
 
-      <div className="mb-3 flex flex-wrap gap-1.5">
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
         {legendKinds.map(([kind, meta]) => {
           const hidden = hiddenKinds.has(kind);
           return (
@@ -126,8 +159,29 @@ export function EventCalendar({ events, kindMeta, maxPerDay = 3 }: { events: Cal
             </button>
           );
         })}
+
+        {/* ตารางเดือน = หาที่ทาง · รายการ = ลงมือทำ — คนละคำถาม จึงต้องสลับได้ ไม่ใช่เลือกให้อย่างเดียว */}
+        <div className="ml-auto flex items-center gap-1 rounded-full border border-border p-0.5" role="group" aria-label="มุมมองปฏิทิน">
+          {([["month", "เดือน", CalendarDays], ["list", "รายการ", List]] as const).map(([v, label, Icon]) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setView(v)}
+              aria-pressed={view === v}
+              className={cn(
+                "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                view === v ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {label}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {view === "list" ? (
+        <AgendaList agenda={agenda} kindMeta={kindMeta} year={year} month={month} />
+      ) : (
       <div className="overflow-x-auto">
         <div className="grid min-w-[760px] grid-cols-7 gap-2">
           {WEEKDAYS.map((w, i) => (
@@ -152,9 +206,14 @@ export function EventCalendar({ events, kindMeta, maxPerDay = 3 }: { events: Cal
                 <div className="space-y-1">
                   {shown.map((e, i) => {
                     const meta = kindMeta[e.kind];
+                    const Icon = meta?.icon ? KIND_ICON[meta.icon] : Circle;
+                    const t = eventTiming(e, today);
                     return (
-                      <Link key={`${e.key}-${i}`} href={e.href} className={cn("block min-h-[24px] truncate rounded px-1.5 py-1 text-xs font-medium leading-snug", meta?.cls)} title={e.label}>
-                        {e.label}
+                      <Link key={`${e.key}-${i}`} href={e.href} className={cn("flex min-h-[24px] items-center gap-1 rounded px-1.5 py-1 text-xs font-medium leading-snug", meta?.cls)} title={e.label}>
+                        {/* ไอคอนต่อชนิด — ในช่องแคบ ๆ สีอย่างเดียวแยกไม่ออกว่าอันไหน PM อันไหนซ่อม */}
+                        <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        {t === "overdue" && <AlertTriangle className="h-3 w-3 shrink-0 text-destructive" aria-hidden="true" />}
+                        <span className="min-w-0 truncate">{e.label}</span>
                       </Link>
                     );
                   })}
@@ -182,6 +241,65 @@ export function EventCalendar({ events, kindMeta, maxPerDay = 3 }: { events: Cal
           })}
         </div>
       </div>
+      )}
     </Card>
+  );
+}
+
+/**
+ * มุมมองรายการ — ตอบ "วันนี้/สัปดาห์นี้ต้องทำอะไร" ได้ทันที
+ * ตารางเดือนบังคับให้กวาดสายตา 42 ช่อง และตัดชื่อจนอ่านไม่ออก ที่นี่จึงแสดงชื่อเต็ม
+ */
+function AgendaList({
+  agenda, kindMeta, year, month,
+}: {
+  agenda: ReturnType<typeof buildAgenda>;
+  kindMeta: Record<string, CalendarKindMeta>;
+  year: number;
+  month: number;
+}) {
+  if (agenda.length === 0) {
+    return <p className="py-10 text-center text-sm text-muted-foreground">เดือนนี้ไม่มีรายการ</p>;
+  }
+  return (
+    <ol className="space-y-3">
+      {agenda.map((d) => {
+        const tm = TIMING_META[d.timing];
+        const TIcon = tm.icon;
+        return (
+          <li key={d.day} className="rounded-xl border border-border/60 p-3">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <span className={cn("flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums", d.timing === "today" ? "bg-primary text-primary-foreground" : "bg-foreground/[0.06] text-foreground")}>
+                {d.day}
+              </span>
+              <span className="text-xs text-muted-foreground">{formatDate(new Date(year, month, d.day))}</span>
+              {/* สถานะเป็นคำ + ไอคอน ไม่ใช่สีอย่างเดียว */}
+              <span className={cn("inline-flex items-center gap-1 text-2xs font-semibold", tm.cls)}>
+                <TIcon className="h-3 w-3" aria-hidden="true" /> {tm.label}
+              </span>
+              <span className="ml-auto text-2xs text-muted-foreground">{d.items.length} รายการ</span>
+            </div>
+            <div className="space-y-1">
+              {d.items.map((e, i) => {
+                const meta = kindMeta[e.kind];
+                const Icon = meta?.icon ? KIND_ICON[meta.icon] : Circle;
+                return (
+                  <Link
+                    key={`${e.key}-${i}`}
+                    href={e.href}
+                    className={cn("flex items-start gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-foreground/[0.04]", meta?.cls)}
+                  >
+                    <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {/* ชื่อเต็ม ไม่ตัดคำ — นี่คือเหตุผลหลักที่มุมมองนี้มีอยู่ */}
+                    <span className="min-w-0 flex-1">{e.label}</span>
+                    <span className="shrink-0 text-2xs text-muted-foreground">{meta?.legendLabel}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

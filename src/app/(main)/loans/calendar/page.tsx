@@ -4,8 +4,8 @@ import { PageShell } from "@/components/layout/page-shell";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
 
 const KIND_META: Record<string, CalendarKindMeta> = {
-  approved: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "อนุมัติแล้ว รอรับเครื่อง" },
-  picked_up: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", legendLabel: "กำลังยืม" },
+  approved: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "อนุมัติแล้ว รอรับเครื่อง", icon: "loan" },
+  picked_up: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", legendLabel: "กำลังยืม", icon: "loan" },
 };
 
 export const dynamic = "force-dynamic";

@@ -4,7 +4,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
 
 const KIND_META: Record<string, CalendarKindMeta> = {
-  visit: { cls: "border-l-4 border-l-violet-500 bg-violet-500/5 text-violet-600 dark:text-violet-400", dotCls: "bg-violet-500", legendLabel: "ช่างเข้าหน้างาน" },
+  visit: { cls: "border-l-4 border-l-violet-500 bg-violet-500/5 text-violet-600 dark:text-violet-400", dotCls: "bg-violet-500", legendLabel: "ช่างเข้าหน้างาน", icon: "visit" },
   expected: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", legendLabel: "คาดว่าจะได้คืนจากร้าน" },
 };
 

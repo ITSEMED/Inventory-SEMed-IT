@@ -7,11 +7,11 @@ import { buildTodayCalendarEvents } from "@/lib/today-calendar";
 export const dynamic = "force-dynamic";
 
 const KIND_META: Record<string, CalendarKindMeta> = {
-  visit: { cls: "border-l-4 border-l-violet-500 bg-violet-500/5 text-violet-600 dark:text-violet-400", dotCls: "bg-violet-500", legendLabel: "ช่างเข้าหน้างาน" },
-  pm: { cls: "border-l-4 border-l-sky-500 bg-sky-500/5 text-sky-600 dark:text-sky-400", dotCls: "bg-sky-500", legendLabel: "PM ครบกำหนด" },
-  repair: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", legendLabel: "คาดว่าจะได้เครื่องคืน" },
-  loan: { cls: "border-l-4 border-l-emerald-500 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400", dotCls: "bg-emerald-500", legendLabel: "กำหนดคืนอุปกรณ์ยืม" },
-  contract: { cls: "border-l-4 border-l-red-500 bg-red-500/5 text-red-600 dark:text-red-400", dotCls: "bg-red-500", legendLabel: "สัญญาหมดอายุ" },
+  visit: { cls: "border-l-4 border-l-violet-500 bg-violet-500/5 text-violet-600 dark:text-violet-400", dotCls: "bg-violet-500", legendLabel: "ช่างเข้าหน้างาน", icon: "visit" },
+  pm: { cls: "border-l-4 border-l-sky-500 bg-sky-500/5 text-sky-600 dark:text-sky-400", dotCls: "bg-sky-500", legendLabel: "PM ครบกำหนด", icon: "pm" },
+  repair: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", legendLabel: "คาดว่าจะได้เครื่องคืน", icon: "repair" },
+  loan: { cls: "border-l-4 border-l-emerald-500 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400", dotCls: "bg-emerald-500", legendLabel: "กำหนดคืนอุปกรณ์ยืม", icon: "loan" },
+  contract: { cls: "border-l-4 border-l-red-500 bg-red-500/5 text-red-600 dark:text-red-400", dotCls: "bg-red-500", legendLabel: "สัญญาหมดอายุ", icon: "contract" },
 };
 
 /**
