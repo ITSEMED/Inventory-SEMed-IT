@@ -194,7 +194,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         // ดึงแถวที่ถูกยกเลิกมาด้วยโดยตั้งใจ — ไทม์ไลน์ซ่อนไว้แต่มีปุ่ม "แสดงรายการที่ยกเลิก"
         // (ที่อื่นทั้งหมดต้องกรอง voidedAt: null ดู DESIGN.md)
         movements: {
-          include: { toEmployee: true, fromEmployee: true, toDepartment: true, attachments: true },
+          include: { toEmployee: true, fromEmployee: true, toDepartment: true, fromDepartment: true, attachments: true },
           orderBy: [{ movementDate: "desc" }, { id: "desc" }],
         },
         problemNotes: { orderBy: { createdAt: "desc" } },
