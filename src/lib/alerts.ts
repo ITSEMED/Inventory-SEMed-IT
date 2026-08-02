@@ -5,7 +5,8 @@ import { currentFiscalYearBE } from "@/lib/utils";
 import { pendingRequestAgeDays } from "@/lib/utils/pending-request-age";
 import { UNTRACEABLE_ASSET_WHERE, UNTRACEABLE_ASSET_REASON } from "@/lib/untraceable-asset";
 import { countRedTier, type AlertCategoryKey } from "@/lib/alerts/registry";
-import { buildAlertKey, conditionHash, isSuppressed } from "@/lib/alerts/ack-key";
+import { buildAlertKey, isSuppressed } from "@/lib/alerts/ack-key";
+import { conditionHash } from "@/lib/alerts/ack-hash";
 
 export type AlertItem = {
   assetId?: string; name: string; sub: string; href: string; days?: number | null;

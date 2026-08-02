@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildAlertKey, conditionHash, isSuppressed, validateAckInput, MAX_STATE_SNOOZE_DAYS,
+  buildAlertKey, isSuppressed, validateAckInput, MAX_STATE_SNOOZE_DAYS,
 } from "./ack-key";
+import { conditionHash } from "./ack-hash";
 
 const NOW = new Date("2026-08-02T03:00:00.000Z");
 const days = (n: number) => new Date(NOW.getTime() + n * 86400000);

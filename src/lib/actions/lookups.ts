@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "./_session";
+import { scoreHit, rankHits, type SearchHit } from "@/lib/search-score";
 
 /** Search employees by name/code for issue pickers. */
 export async function searchEmployees(query: string): Promise<
@@ -222,73 +223,164 @@ export async function resolveScan(text: string): Promise<{ assetId: string | nul
   return { assetId: asset?.assetId ?? null };
 }
 
-/** ค้นหาทั้งระบบ (topbar) */
+/** ป้ายไทยของชนิดชิ้นส่วน (ใช้ในผลค้นหา) */
 const COMPONENT_LABEL_TH: Record<string, string> = {
   cpu: "CPU", ram: "RAM", storage: "Storage", gpu: "การ์ดจอ", motherboard: "เมนบอร์ด",
   psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
 };
 
-export async function searchAll(query: string): Promise<
-  { assetId: string; label: string; category: string }[]
-> {
+/**
+ * ค้นหาทั้งระบบ (topbar) — 9 entity ในการเดินทางเดียว
+ *
+ * เดิมค้นได้แค่อุปกรณ์+ชิ้นส่วน ใบซ่อม/คำร้อง/ใบยืม/พนักงาน/KB/สัญญา ค้นไม่เจอเลย
+ * ทั้งที่ผู้ใช้พิมพ์เลขใบซ่อมใส่ช่องค้นหาเป็นเรื่องปกติ
+ *
+ * การจัดอันดับอยู่ที่ src/lib/search-score.ts (pure มีเทสต์) — ที่นี่แค่ดึงข้อมูลมาให้คะแนน
+ */
+export async function searchAll(query: string): Promise<SearchHit[]> {
   const q = query.trim();
   if (q.length < 1) return [];
   await requireAuth();
 
-  // ค้นสองทางพร้อมกัน: ตัวเครื่องเอง และชิ้นส่วนที่อยู่ข้างใน
-  // เดิมค้นได้แค่ตัวเครื่อง ทำให้ถามว่า "เครื่องไหนใส่ RTX 3060" หรือหา SN ของ SSD ไม่ได้เลย
-  const [assetRows, componentRows] = await Promise.all([
+  const like = { contains: q, mode: "insensitive" as const };
+  const TAKE = 8;
+
+  const [assets, components, tickets, requests, procurements, loans, employees, articles, contracts] = await Promise.all([
     prisma.asset.findMany({
       where: {
         OR: [
-          { assetId: { contains: q, mode: "insensitive" } },
-          { serialNo: { contains: q, mode: "insensitive" } },
-          { deviceName: { contains: q, mode: "insensitive" } },
-          { brand: { contains: q, mode: "insensitive" } },
-          { assignedEmployee: { fullName: { contains: q, mode: "insensitive" } } },
+          { assetId: like }, { serialNo: like }, { deviceName: like }, { brand: like },
+          { assignedEmployee: { fullName: like } },
         ],
       },
       include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } },
-      orderBy: { assetId: "asc" },
-      take: 15,
+      take: TAKE,
     }),
     prisma.assetComponent.findMany({
+      // ชิ้นที่ถอดออกแล้วไม่ควรโผล่ในผลค้นหาปกติ
+      where: { status: "active", OR: [{ brand: like }, { model: like }, { serialNo: like }, { spec: like }] },
+      include: { asset: { select: { assetId: true, deviceName: true, category: { select: { nameTh: true } } } } },
+      take: TAKE,
+    }),
+    prisma.repairTicket.findMany({
+      where: { deletedAt: null, OR: [{ ticketNo: like }, { symptom: like }, { vendorName: like }, { asset: { assetId: like } }] },
+      select: { id: true, ticketNo: true, symptom: true, createdAt: true, asset: { select: { assetId: true, deviceName: true } } },
+      take: TAKE,
+    }),
+    prisma.repairRequest.findMany({
+      where: { deletedAt: null, OR: [{ requestNo: like }, { reporterName: like }, { description: like }, { location: like }] },
+      select: { id: true, requestNo: true, reporterName: true, location: true, createdAt: true },
+      take: TAKE,
+    }),
+    prisma.procurementRequest.findMany({
+      where: { OR: [{ requestNo: like }, { reporterName: like }] },
+      select: { id: true, requestNo: true, reporterName: true, createdAt: true },
+      take: TAKE,
+    }),
+    prisma.assetLoan.findMany({
+      where: { OR: [{ loanNo: like }, { borrowerName: like }, { borrowerSurname: like }, { purpose: like }] },
+      select: { loanNo: true, borrowerName: true, borrowerSurname: true, createdAt: true, asset: { select: { assetId: true } } },
+      take: TAKE,
+    }),
+    prisma.employee.findMany({
       where: {
-        status: "active", // ชิ้นที่ถอดออกแล้วไม่ควรโผล่ในผลค้นหาปกติ
-        OR: [
-          { brand: { contains: q, mode: "insensitive" } },
-          { model: { contains: q, mode: "insensitive" } },
-          { serialNo: { contains: q, mode: "insensitive" } },
-          { spec: { contains: q, mode: "insensitive" } },
-        ],
+        deletedAt: null,
+        OR: [{ fullName: like }, { nickname: like }, { email: like }, { employeeCode: like }, { phone: like }],
       },
-      include: {
-        asset: { include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } } },
-      },
-      orderBy: { assetId: "asc" },
-      take: 15,
+      select: { id: true, fullName: true, nickname: true, jobTitle: true, employeeCode: true, email: true, department: { select: { name: true } } },
+      take: TAKE,
+    }),
+    prisma.kbArticle.findMany({
+      where: { deletedAt: null, OR: [{ articleCode: like }, { title: like }, { summary: like }] },
+      select: { id: true, articleCode: true, title: true, summary: true, updatedAt: true },
+      take: TAKE,
+    }),
+    prisma.contract.findMany({
+      where: { deletedAt: null, OR: [{ contractNo: like }, { title: like }, { vendorName: like }] },
+      select: { id: true, contractNo: true, title: true, createdAt: true },
+      take: TAKE,
     }),
   ]);
 
-  const out = assetRows.map((r) => ({
-    assetId: r.assetId,
-    label: [r.deviceName, r.brand, r.assignedEmployee?.fullName].filter(Boolean).join(" · ") || "-",
-    category: r.category.nameTh,
-  }));
+  const hits: SearchHit[] = [
+    ...assets.map((r) => ({
+      type: "asset" as const,
+      href: `/assets/item/${r.assetId}`,
+      title: r.assetId,
+      sub: [r.deviceName, r.brand, r.assignedEmployee?.fullName, r.category.nameTh].filter(Boolean).join(" · "),
+      score: scoreHit(q, [r.assetId, r.serialNo, r.deviceName, r.brand, r.assignedEmployee?.fullName]),
+      recency: r.createdAt.getTime(),
+    })),
+    ...components.map((c) => ({
+      type: "component" as const,
+      href: `/assets/item/${c.asset.assetId}`,
+      title: [COMPONENT_LABEL_TH[c.componentType] ?? c.componentType, c.brand, c.model].filter(Boolean).join(" "),
+      // ต้องบอกว่า "แมตช์เพราะอะไร" ไม่งั้นผู้ใช้จะงงว่าทำไมเครื่องนี้ขึ้นมา
+      sub: `ชิ้นส่วนใน ${c.asset.assetId}${c.asset.deviceName ? ` · ${c.asset.deviceName}` : ""}`,
+      score: scoreHit(q, [c.brand, c.model, c.serialNo, c.spec]),
+      recency: c.createdAt.getTime(),
+    })),
+    ...tickets.map((t) => ({
+      type: "repair" as const,
+      href: `/repairs/${t.ticketNo}`,
+      title: t.ticketNo,
+      sub: [t.asset?.assetId, t.asset?.deviceName, t.symptom].filter(Boolean).join(" · "),
+      score: scoreHit(q, [t.ticketNo, t.symptom, t.asset?.assetId]),
+      recency: t.createdAt.getTime(),
+    })),
+    ...requests.map((r) => ({
+      type: "request" as const,
+      href: `/repairs/requests/${r.id}`,
+      title: r.requestNo,
+      sub: [r.reporterName, r.location].filter(Boolean).join(" · "),
+      score: scoreHit(q, [r.requestNo, r.reporterName, r.location]),
+      recency: r.createdAt.getTime(),
+    })),
+    ...procurements.map((r) => ({
+      type: "procurement" as const,
+      href: `/procurement/${r.requestNo}`,
+      title: r.requestNo,
+      sub: r.reporterName,
+      score: scoreHit(q, [r.requestNo, r.reporterName]),
+      recency: r.createdAt.getTime(),
+    })),
+    ...loans.map((l) => ({
+      type: "loan" as const,
+      href: `/loans/${l.loanNo}`,
+      title: l.loanNo,
+      sub: [[l.borrowerName, l.borrowerSurname].filter(Boolean).join(" "), l.asset?.assetId].filter(Boolean).join(" · "),
+      score: scoreHit(q, [l.loanNo, l.borrowerName, l.borrowerSurname]),
+      recency: l.createdAt.getTime(),
+    })),
+    ...employees.map((e) => ({
+      type: "employee" as const,
+      // ยังไม่มีหน้ารายพนักงาน — พาไปแท็บพนักงานในหน้าตั้งค่า (ที่ที่จัดการได้จริง)
+      href: `/settings?tab=employees&q=${encodeURIComponent(e.fullName)}`,
+      title: e.fullName,
+      sub: [e.nickname, e.jobTitle, e.department?.name].filter(Boolean).join(" · "),
+      score: scoreHit(q, [e.fullName, e.nickname, e.email, e.employeeCode]),
+      recency: 0,
+    })),
+    ...articles.map((a) => ({
+      type: "kb" as const,
+      href: `/kb/article/${a.id}`,
+      title: a.title,
+      sub: [a.articleCode, a.summary].filter(Boolean).join(" · "),
+      score: scoreHit(q, [a.articleCode, a.title, a.summary]),
+      recency: a.updatedAt.getTime(),
+    })),
+    ...contracts.map((c) => ({
+      type: "contract" as const,
+      // /contracts/[vendorId] เป็นหน้าของผู้ขาย ไม่ใช่ของสัญญา — พาไปหน้ารวมพร้อมคำค้น
+      href: `/contracts?q=${encodeURIComponent(c.contractNo)}`,
+      title: c.contractNo,
+      sub: c.title,
+      score: scoreHit(q, [c.contractNo, c.title]),
+      recency: c.createdAt.getTime(),
+    })),
+  ].filter((h) => h.score > 0);
 
-  // ผลจากชิ้นส่วนต้องบอกด้วยว่า "แมตช์เพราะอะไร" ไม่งั้นผู้ใช้จะงงว่าทำไมเครื่องนี้ขึ้นมา
-  const seen = new Set(out.map((o) => o.assetId));
-  for (const c of componentRows) {
-    if (seen.has(c.asset.assetId)) continue; // เครื่องเดียวกันแมตช์ตรงอยู่แล้ว ไม่ต้องซ้ำ
-    seen.add(c.asset.assetId);
-    const part = [COMPONENT_LABEL_TH[c.componentType] ?? c.componentType, c.brand, c.model].filter(Boolean).join(" ");
-    out.push({
-      assetId: c.asset.assetId,
-      label: `${[c.asset.deviceName, c.asset.assignedEmployee?.fullName].filter(Boolean).join(" · ") || "-"} — พบใน ${part}`,
-      category: c.asset.category.nameTh,
-    });
-  }
-  return out.slice(0, 20);
+  return rankHits(hits).slice(0, 20);
 }
 
 /** ค้นหาอะไหล่ในคลัง (สำหรับเบิกอะไหล่เข้าใบซ่อม) */

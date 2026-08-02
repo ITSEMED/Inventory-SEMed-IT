@@ -70,6 +70,73 @@ function findViolations(): string[] {
   return out;
 }
 
+/**
+ * โมดูลทุกตัวที่ไฟล์ "use client" ไปถึงได้ ต้องไม่ import โมดูลของ Node
+ *
+ * บั๊กจริง: ack-key.ts ใช้ `node:crypto` แล้ว ack-dialog.tsx ("use client") import เข้าไป
+ * → `npm run build` ล้มด้วย UnhandledSchemeError ส่วน `tsc` ผ่านฉลุย (มองไม่เห็นเรื่อง bundler)
+ * ทางแก้: แยกส่วนที่ใช้ Node ออกเป็นไฟล์ต่างหาก (ดู alerts/ack-hash.ts)
+ */
+function findNodeImportsReachableFromClient(): string[] {
+  const files = walk("src");
+  const byPath = new Set(files);
+  /**
+   * หยุดเดินที่ขอบฝั่งเซิร์ฟเวอร์ — client component import server action ได้ตามปกติ
+   * โค้ดข้างในนั้นไม่ได้ถูก bundle ไปฝั่ง client จึงใช้โมดูลของ Node ได้
+   */
+  const isServerBoundary = (f: string) => {
+    const src = fs.readFileSync(f, "utf8");
+    return /^\s*["']use server["']/.test(src) || /import\s+["']server-only["']/.test(src);
+  };
+  const resolveAny = (fromFile: string, spec: string): string | null => {
+    let base: string;
+    if (spec.startsWith("@/")) base = "src/" + spec.slice(2);
+    else if (spec.startsWith(".")) base = path.posix.join(path.posix.dirname(fromFile), spec);
+    else return null;
+    for (const ext of [".tsx", ".ts", "/index.tsx", "/index.ts"]) {
+      if (byPath.has(base + ext)) return base + ext;
+    }
+    return null;
+  };
+  const importsOf = (f: string): string[] => {
+    const src = fs.readFileSync(f, "utf8");
+    const out: string[] = [];
+    const re = /from\s*["']([^"']+)["']/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(src))) out.push(m[1]);
+    return out;
+  };
+
+  const seen = new Set<string>();
+  const bad: string[] = [];
+  const visit = (f: string, from: string) => {
+    if (seen.has(f)) return;
+    seen.add(f);
+    for (const spec of importsOf(f)) {
+      // "server-only" เป็นยามอยู่แล้ว ถ้าโมดูลนั้นหลุดเข้า client จะพังชัดเจนของมันเอง
+      if (spec.startsWith("node:")) { bad.push(`${f} import ${spec} (ไปถึงจาก ${from})`); continue; }
+      const t = resolveAny(f, spec);
+      if (t && !/\.test\.tsx?$/.test(t) && !isServerBoundary(t)) visit(t, from);
+    }
+  };
+  for (const f of files) {
+    if (!isClient(f) || /\.test\.tsx?$/.test(f)) continue;
+    seen.clear();
+    seen.add(f);
+    for (const spec of importsOf(f)) {
+      if (spec.startsWith("node:")) { bad.push(`${f} import ${spec} โดยตรง`); continue; }
+      const t = resolveAny(f, spec);
+      if (t && !/\.test\.tsx?$/.test(t) && !isServerBoundary(t)) visit(t, f);
+    }
+  }
+  return [...new Set(bad)];
+}
+
+test("โมดูลที่ฝั่ง client ไปถึงได้ ต้องไม่ import โมดูลของ Node (bundler พัง แต่ tsc มองไม่เห็น)", () => {
+  const bad = findNodeImportsReachableFromClient();
+  assert.deepEqual(bad, [], "แยกส่วนที่ใช้ Node ออกเป็นไฟล์ต่างหาก:\n  " + bad.join("\n  "));
+});
+
 test("ไม่มี server component ที่ dot เข้าไปในค่าจากโมดูล use client", () => {
   const violations = findViolations();
   assert.deepEqual(

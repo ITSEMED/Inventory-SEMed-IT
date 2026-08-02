@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { ALERT_CATEGORY_BY_KEY, type AlertCategoryKey } from "./registry";
 import { alertBucket } from "@/lib/utils/alert-throttle";
 
@@ -9,6 +8,8 @@ import { alertBucket } from "@/lib/utils/alert-throttle";
  * ไม่ใช่แหล่งข้อมูลของ alert — ไฟล์นี้คือกติกาว่าอันไหนกลบอันไหน
  *
  * ⚠️ ห้ามใส่ Prisma/IO ลงมา ไฟล์นี้ต้องเขียนเทสได้โดยไม่ต้องมี DB (มันคือจุดที่พลาดง่ายที่สุดของเฟสนี้)
+ * ⚠️ และห้าม import โมดูลของ Node (`node:crypto` ฯลฯ) — กล่องพักการแจ้งเตือนซึ่งเป็น "use client"
+ *    ก็ import ไฟล์นี้ ถ้ามีจะ build ไม่ผ่าน (UnhandledSchemeError) → ตัวแฮชอยู่ที่ ./ack-hash.ts แยกต่างหาก
  */
 
 /** state alert พักได้สูงสุดกี่วัน — ปิดถาวรไม่ได้ เพราะเท่ากับซ่อนการละเมิด integrity ตลอดกาล */
@@ -29,14 +30,6 @@ export function buildAlertKey(category: AlertCategoryKey, entityId: number, days
   if (meta.kind !== "countdown") return base;
   const b = alertBucket(days);
   return `${base}:b${b ?? "none"}`;
-}
-
-/**
- * ลายนิ้วมือของเงื่อนไขที่ทำให้เตือน — ต่อประกันแล้ว/เลื่อน ETA แล้ว ค่านี้เปลี่ยน ack เดิมหมดผลทันที
- * ผู้เรียกเป็นคนกำหนดว่าอะไรคือ "เงื่อนไขของใบนี้" (ดู conditionParts ใน alerts.ts)
- */
-export function conditionHash(parts: string): string {
-  return createHash("sha256").update(parts).digest("hex");
 }
 
 export type AckRecord = { conditionHash: string; snoozeUntil: Date | null };
