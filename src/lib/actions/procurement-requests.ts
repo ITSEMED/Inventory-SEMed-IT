@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { procurementStamp } from "@/lib/procurement-flow";
 import { Prisma, type RequestPriority } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
@@ -166,10 +167,18 @@ export async function approveRequest(id: number, note?: string | null): Promise<
 export async function setProcStatus(id: number, status: "requested" | "verified" | "ordered"): Promise<ActionResult> {
   try {
     const op = await requireCap("procurement:write");
-    const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
+    const req = await prisma.procurementRequest.findUnique({
+      where: { id },
+      select: { status: true, verifiedAt: true, approvedAt: true, orderedAt: true },
+    });
     if (!req) return { success: false, error: "ไม่พบคำขอ" };
     if (["issued", "rejected", "cancelled"].includes(req.status)) return { success: false, error: "คำขอนี้ปิดแล้ว" };
-    await prisma.procurementRequest.update({ where: { id }, data: { status } });
+    // 🐛 ของเดิม update แค่ status → verified_at/ordered_at ว่างทั้งตาราง ไทม์ไลน์จึงไม่มีเวลาให้แสดง
+    // procurementStamp เขียนเวลาเฉพาะครั้งแรกที่เข้าสถานะนั้น (ย้อนกลับไม่รีเซ็ตของเดิม) — มีเทสต์คุม
+    await prisma.procurementRequest.update({
+      where: { id },
+      data: { status, ...procurementStamp(status, req, new Date(), op.email) },
+    });
     const th: Record<string, string> = { requested: "รอดำเนินการ", verified: "กำลังตรวจสอบอุปกรณ์ชำรุด", ordered: "รอสั่งของ/รอของเข้า" };
     await auditReq(id, "update", `อัปเดตสถานะ → ${th[status]}`, op.email);
     revalidate();

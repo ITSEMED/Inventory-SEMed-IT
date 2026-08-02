@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Inbox } from "lucide-react";
 import { PROC_COLUMNS, PROC_CLOSED, procColumnOf, type ProcColumnKey } from "@/lib/procurement";
@@ -27,10 +28,9 @@ interface Props {
   rows: ProcRow[];
   busyIds: ReadonlySet<number>;
   onDropCard: (id: number, col: ProcColumnKey) => void;
-  onOpen: (row: ProcRow) => void;
 }
 
-export function ProcurementBoard({ rows, busyIds, onDropCard, onOpen }: Props) {
+export function ProcurementBoard({ rows, busyIds, onDropCard }: Props) {
   const [overCol, setOverCol] = useState<ProcColumnKey | null>(null);
 
   const byColumn = PROC_COLUMNS.reduce((acc, c) => {
@@ -87,7 +87,7 @@ export function ProcurementBoard({ rows, busyIds, onDropCard, onOpen }: Props) {
                 </div>
               ) : (
                 list.map((r) => (
-                  <ProcCard key={r.id} row={r} busy={busyIds.has(r.id)} onOpen={() => onOpen(r)} />
+                  <ProcCard key={r.id} row={r} busy={busyIds.has(r.id)} />
                 ))
               )}
             </div>
@@ -98,7 +98,9 @@ export function ProcurementBoard({ rows, busyIds, onDropCard, onOpen }: Props) {
   );
 }
 
-function ProcCard({ row: r, busy, onOpen }: { row: ProcRow; busy: boolean; onOpen: () => void }) {
+/** คลิกการ์ด → หน้าเต็มของใบ (ของเดิมเปิดป็อปอัป) · ใช้ router.push ไม่ใช่ <a> เพราะการ์ดต้องลากได้ */
+function ProcCard({ row: r, busy }: { row: ProcRow; busy: boolean }) {
+  const router = useRouter();
   const [dragging, setDragging] = useState(false);
   // การ์ดที่ปิดงานแล้ว (จ่ายแล้ว/ตีกลับ/ยกเลิก) ลากไม่ได้ — ไม่มีคอลัมน์ให้ย้ายต่อ
   const canDrag = !PROC_CLOSED.includes(r.status);
@@ -116,13 +118,13 @@ function ProcCard({ row: r, busy, onOpen }: { row: ProcRow; busy: boolean; onOpe
           : undefined
       }
       onDragEnd={() => setDragging(false)}
-      onClick={onOpen}
+      onClick={() => router.push(`/procurement/${r.requestNo}`)}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onOpen();
+          router.push(`/procurement/${r.requestNo}`);
         }
       }}
       aria-label={`เปิดรายละเอียดคำขอ ${r.requestNo}`}

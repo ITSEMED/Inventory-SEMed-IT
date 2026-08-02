@@ -1,5 +1,7 @@
 "use client";
 
+
+import Link from "next/link";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
@@ -184,8 +186,9 @@ function Row({ r, selected, onToggle, onOpen }: { r: ProcRow; selected: boolean;
 
   return (
     <div className={cn(GRID, "relative rounded-xl border-b border-border/50 px-3 py-3 transition-colors", selected ? "bg-primary/[0.06]" : "hover:bg-muted/40")}>
-      {/* คลิกทั้งแถวเปิดใบ */}
-      <button type="button" onClick={onOpen} aria-label={`เปิดคำขอ ${r.requestNo}`}
+      {/* คลิกทั้งแถว → หน้าเต็มของใบ (ของเดิมเปิดป็อปอัป ทำให้หน้าเต็มแทบไม่มีใครไปถึง)
+          เป็นลิงก์จริง จึงเปิดแท็บใหม่/คัดลอกลิงก์ได้ ซึ่งปุ่มทำไม่ได้ */}
+      <Link href={`/procurement/${r.requestNo}`} aria-label={`เปิดคำขอ ${r.requestNo}`}
         className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/45" />
 
       <span className="relative z-10 flex items-center">
@@ -252,9 +255,10 @@ function Row({ r, selected, onToggle, onOpen }: { r: ProcRow; selected: boolean;
             จ่าย / จัดการ
           </button>
         )}
-        <button type="button" onClick={onOpen} aria-label="รายละเอียด" className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+        {/* ลูกศรท้ายแถว = ไปหน้าเต็ม · ปุ่ม "จ่าย / จัดการ" ยังเปิดป็อปอัปไว้ทำงานเร็ว ๆ จากลิสต์ */}
+        <Link href={`/procurement/${r.requestNo}`} aria-label={`ดูรายละเอียด ${r.requestNo}`} className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
           <ChevronRight className="h-4 w-4" />
-        </button>
+        </Link>
       </div>
     </div>
   );

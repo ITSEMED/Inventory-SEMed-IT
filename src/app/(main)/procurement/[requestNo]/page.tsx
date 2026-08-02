@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { PROC_STATUS_TH } from "@/lib/procurement";
 import { toProcRow } from "@/lib/queries/procurement-request-row";
 import { ProcurementTicketBody } from "@/components/procurement/procurement-ticket-body";
+import { ProcurementTracker } from "@/components/procurement/procurement-tracker";
+import { Breadcrumb } from "@/components/layout/breadcrumb";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +65,7 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
     <div className="flex flex-col">
       <TopBar title={`คำขอเบิก ${row.requestNo}`} subtitle={`ผู้ขอ: ${row.reporterName}${row.departmentName ? ` · ${row.departmentName}` : ""}`} />
       <div className="flex-1 space-y-4 p-6">
+        <Breadcrumb items={[{ label: "คำขอเบิกอุปกรณ์", href: "/procurement" }, { label: row.requestNo }]} />
         <BackLink href="/procurement" label="กลับหน้าคำขอเบิกอุปกรณ์" />
 
         <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5">
@@ -73,6 +76,24 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
             <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[row.priority])}>{PRIORITY_TH[row.priority]}</span>
           </div>
         </div>
+
+        {/* ตัวติดตามสถานะ — โครงเดียวกับใบยืม (FlowTracker) เส้นตายคือ "วันที่ต้องการของ"
+            เดิมของแบบนี้มีแต่บนหน้าติดตามสาธารณะ คนนอกจึงเห็นสถานะดีกว่าเจ้าหน้าที่ที่ทำงานกับใบ */}
+        <ProcurementTracker
+          req={{
+            status: request.status,
+            createdAt: request.createdAt,
+            neededByDate: request.neededByDate,
+            verifiedAt: request.verifiedAt,
+            verifiedByEmail: request.verifiedByEmail,
+            orderedAt: request.orderedAt,
+            poNumber: request.poNumber,
+            vendorName: request.vendorName,
+            closedAt: request.closedAt,
+            reporterName: request.reporterName,
+            items: request.items.map((i) => ({ status: i.status })),
+          }}
+        />
 
         <ProcurementTicketBody row={row} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} />
       </div>

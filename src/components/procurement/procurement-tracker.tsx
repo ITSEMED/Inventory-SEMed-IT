@@ -1,0 +1,171 @@
+import type { ReactNode } from "react";
+import { FileText, ClipboardCheck, Truck, PackageCheck, XCircle } from "lucide-react";
+import type { ProcurementStatus, ProcurementItemStatus } from "@prisma/client";
+import { cn, formatDate, formatDateTime } from "@/lib/utils";
+import { PROC_STATUS_TH } from "@/lib/procurement";
+import { buildProcSteps, procItemSummary } from "@/lib/procurement-flow";
+import { loanProgress } from "@/lib/loan-progress";
+import { FlowTracker, type FlowStep, type FlowTone } from "@/components/ui/flow-tracker";
+
+/**
+ * ตัวติดตามคำขอเบิกอุปกรณ์ — โครงเดียวกับใบยืม (ดีไซน์ 2d/2b) เปลี่ยนเป็นภาษาของงานเบิก
+ *
+ * เส้นตายคือ `neededByDate` (วันที่ต้องการของ) แทน `endDate` ของใบยืม
+ * และแถบล่างวัด **ความคืบหน้ารายรายการ** ไม่ใช่เวลา เพราะใบเดียวมีหลายรายการเป็นเรื่องปกติ
+ */
+
+const STEP_ICON: Record<string, ReactNode> = {
+  requested: <FileText className="h-5 w-5" aria-hidden="true" />,
+  verified: <ClipboardCheck className="h-5 w-5" aria-hidden="true" />,
+  ordered: <Truck className="h-5 w-5" aria-hidden="true" />,
+  issued: <PackageCheck className="h-5 w-5" aria-hidden="true" />,
+};
+
+const STATUS_CLS: Record<ProcurementStatus, string> = {
+  requested: "border-border bg-muted/60 text-muted-foreground",
+  verified: "border-sky-500/40 bg-sky-500/15 text-sky-600 dark:text-sky-400",
+  approved: "border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-400",
+  ordered: "border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  received: "border-cyan-500/40 bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",
+  issued: "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  rejected: "border-destructive/40 bg-destructive/15 text-destructive",
+  cancelled: "border-border bg-muted/60 text-muted-foreground",
+};
+
+export type ProcTrackerData = {
+  status: ProcurementStatus;
+  createdAt: Date | string;
+  neededByDate: Date | string | null;
+  verifiedAt: Date | string | null;
+  verifiedByEmail: string | null;
+  orderedAt: Date | string | null;
+  poNumber: string | null;
+  vendorName: string | null;
+  closedAt: Date | string | null;
+  reporterName: string;
+  items: { status: ProcurementItemStatus }[];
+};
+
+const asDate = (v: Date | string | null | undefined): Date | null => {
+  if (!v) return null;
+  const d = typeof v === "string" ? new Date(v) : v;
+  return isNaN(d.getTime()) ? null : d;
+};
+
+export function ProcurementTracker({ req, actions }: { req: ProcTrackerData; actions?: ReactNode }) {
+  const created = asDate(req.createdAt) ?? new Date();
+  const needed = asDate(req.neededByDate);
+  const closed = asDate(req.closedAt);
+  const summary = procItemSummary(req.items);
+  const dead = req.status === "rejected" || req.status === "cancelled";
+  const done = req.status === "issued";
+
+  /* ใช้ตัวคำนวณเดียวกับใบยืม — คำถามเหมือนกันเป๊ะ ("เส้นตาย + วันนี้ + จบหรือยัง")
+     แมป: ยังไม่จบ = picked_up (กำลังเดินเรื่อง) · จ่ายแล้ว = returned · ตีกลับ/ยกเลิก = cancelled */
+  const p = needed
+    ? loanProgress({
+        startDate: created,
+        endDate: needed,
+        status: dead ? "cancelled" : done ? "returned" : "picked_up",
+        returnedAt: closed,
+        now: new Date(),
+      })
+    : null;
+
+  const tone: FlowTone = dead ? "dead"
+    : done ? (p?.tone === "returned-late" ? "done-late" : "done")
+    : !p ? "pending"
+    : p.tone === "overdue" ? "overdue"
+    : p.tone === "due-soon" ? "due-soon"
+    : "ok";
+
+  const headline =
+    dead ? `คำขอนี้ถูก${req.status === "rejected" ? "ตีกลับ" : "ยกเลิก"}แล้ว — หยุดที่ขั้นที่ทำไปแล้ว`
+    : done ? (p?.lateDays ? `จ่ายอุปกรณ์ครบแล้ว แต่ช้ากว่าที่ต้องการ ${p.lateDays} วัน` : "จ่ายอุปกรณ์ครบแล้ว")
+    : !p ? "ยังไม่ได้ระบุวันที่ต้องการของ — ไม่มีเส้นตายให้ติดตาม"
+    : p.tone === "overdue" ? `เลยวันที่ต้องการของมาแล้ว ${p.daysOverdue} วัน`
+    : p.daysLeft === 0 ? "ต้องการของภายในวันนี้"
+    : `ยังทันกำหนด — ต้องการของภายใน ${p.daysLeft} วัน`;
+
+  // พูดได้เฉพาะสิ่งที่ระบบทำจริง — ไม่มีการแจ้งกลับผู้ขอ มีแต่กระดานงานของ IT
+  const hint = dead || done ? null
+    : summary.awaitingStock > 0 ? `มี ${summary.awaitingStock} รายการรอของเข้าคลัง`
+    : null;
+
+  const steps: FlowStep[] = buildProcSteps(req).map((s) => {
+    const at = s.key === "requested" ? created
+      : s.key === "verified" ? asDate(req.verifiedAt)
+      : s.key === "ordered" ? asDate(req.orderedAt)
+      : done ? closed : null;
+    const sub = s.key === "requested" ? req.reporterName
+      : s.key === "verified" ? req.verifiedByEmail
+      : s.key === "ordered" ? (req.vendorName ?? req.poNumber)
+      : s.key === "issued" && summary.total > 0 ? `${summary.issued}/${summary.total} รายการ`
+      : null;
+    const isLastTodo = s.key === "issued" && s.state !== "done";
+
+    return {
+      key: s.key,
+      label: s.label,
+      state: s.state,
+      icon: STEP_ICON[s.key],
+      sub,
+      time: at ? (
+        <span className="text-2xs tabular-nums text-muted-foreground">{formatDateTime(at)}</span>
+      ) : s.state === "done" ? (
+        // ใบเก่าที่คีย์ก่อนแก้บั๊กบันทึกเวลา — บอกตรง ๆ ห้าม backfill ด้วย createdAt (จะเป็นเวลาปลอม)
+        <span className="text-2xs text-muted-foreground/70">ไม่ได้บันทึกเวลา</span>
+      ) : isLastTodo && tone === "overdue" && needed ? (
+        <span className="text-2xs font-medium text-destructive">เลยกำหนด {formatDate(needed)}</span>
+      ) : (
+        <span className="text-2xs text-muted-foreground/70">รอดำเนินการ</span>
+      ),
+      badge: !isLastTodo || dead ? undefined
+        : tone === "overdue" && p ? (
+          <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-2xs font-semibold text-destructive">ช้า {p.daysOverdue} วัน</span>
+        ) : needed ? (
+          <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-2xs text-muted-foreground">ต้องการ {formatDate(needed)}</span>
+        ) : undefined,
+    };
+  });
+
+  return (
+    <FlowTracker
+      tone={tone}
+      headline={headline}
+      hint={hint}
+      statusSlot={
+        <>
+          <span className="text-xs text-muted-foreground">สถานะตอนนี้</span>
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold", STATUS_CLS[req.status])}>
+            {dead && <XCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+            {PROC_STATUS_TH[req.status]}
+          </span>
+        </>
+      }
+      metaSlot={
+        <>
+          <span className="text-xs text-muted-foreground">
+            ต้องการของภายใน{" "}
+            <span className={cn("font-semibold tabular-nums", tone === "overdue" ? "text-destructive" : "text-foreground")}>
+              {needed ? formatDate(needed) : "ไม่ได้ระบุ"}
+            </span>
+          </span>
+          {actions}
+        </>
+      }
+      steps={steps}
+      /* แถบล่างวัดรายการ ไม่ใช่เวลา — "จ่ายแล้ว 2 จาก 5 รายการ" คือสิ่งที่ป้ายสถานะใบบอกไม่ได้ */
+      bar={summary.total > 0 ? {
+        label: "ความคืบหน้ารายการ",
+        pct: summary.pct,
+        ariaLabel: `จ่ายแล้ว ${summary.issued} จาก ${summary.total} รายการ`,
+        text: [
+          `จ่ายแล้ว ${summary.issued} จาก ${summary.total} รายการ`,
+          summary.awaitingStock > 0 ? `รอของ ${summary.awaitingStock}` : null,
+          summary.cancelled > 0 ? `ตัดออก ${summary.cancelled}` : null,
+        ].filter(Boolean).join(" · "),
+      } : null}
+    />
+  );
+}

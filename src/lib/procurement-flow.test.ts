@@ -1,0 +1,88 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { procurementStamp, buildProcSteps, procItemSummary } from "./procurement-flow";
+
+const NOW = new Date("2026-08-02T10:00:00");
+const ME = "itsemed@semed.co.th";
+
+// ── บันทึกเวลาตอนเปลี่ยนสถานะ ───────────────────────────────────────────────
+// บั๊กจริง: ดรอปดาวน์เรียก setProcStatus ที่ update แค่ status → verified_at เป็น 0 ทั้งตาราง
+
+test("เข้าสถานะ 'ตรวจของชำรุด' ครั้งแรก ต้องบันทึกเวลาและคนทำ", () => {
+  const s = procurementStamp("verified", {}, NOW, ME);
+  assert.deepEqual(s, { verifiedAt: NOW, verifiedByEmail: ME });
+});
+
+test("เข้าสถานะ 'รอสั่งของ' ครั้งแรก ต้องบันทึกเวลา", () => {
+  assert.deepEqual(procurementStamp("ordered", {}, NOW, ME), { orderedAt: NOW });
+});
+
+test("กลับไปกลับมาต้องไม่รีเซ็ตเวลาที่เคยตรวจจริง", () => {
+  const already = new Date("2026-07-20T09:00:00");
+  assert.deepEqual(procurementStamp("verified", { verifiedAt: already }, NOW, ME), {});
+});
+
+test("ย้อนกลับไป 'รอดำเนินการ' ไม่ลบเวลาเดิมทิ้ง — มันเกิดขึ้นจริงไปแล้ว", () => {
+  assert.deepEqual(procurementStamp("requested", { verifiedAt: new Date() }, NOW, ME), {});
+});
+
+test("ไม่มีอีเมลผู้ทำก็ยังบันทึกเวลาได้ (cron/ระบบ)", () => {
+  assert.deepEqual(procurementStamp("verified", {}, NOW, null), { verifiedAt: NOW, verifiedByEmail: null });
+});
+
+// ── สถานะ 4 ขั้นบนตัวติดตาม ─────────────────────────────────────────────────
+
+const states = (status: Parameters<typeof buildProcSteps>[0]["status"]) =>
+  buildProcSteps({ status }).map((s) => s.state);
+
+test("ใบใหม่: ขั้นแรกผ่านแล้ว ขั้นถัดไปคือสิ่งที่กำลังรอ", () => {
+  assert.deepEqual(states("requested"), ["done", "active", "todo", "todo"]);
+});
+
+test("กำลังตรวจของชำรุด / รอสั่งของ", () => {
+  assert.deepEqual(states("verified"), ["done", "done", "active", "todo"]);
+  assert.deepEqual(states("ordered"), ["done", "done", "done", "active"]);
+});
+
+test("สถานะเก่า approved/received ต้องไม่ทำให้ขั้นหาย (ยุบเข้า 'รอสั่งของ')", () => {
+  assert.deepEqual(states("approved"), states("ordered"));
+  assert.deepEqual(states("received"), states("ordered"));
+});
+
+test("จ่ายแล้ว = ครบทุกขั้น ไม่มีขั้นไหนค้างเป็น 'กำลังรอ'", () => {
+  assert.deepEqual(states("issued"), ["done", "done", "done", "done"]);
+});
+
+test("ตีกลับ/ยกเลิก = หยุดที่ขั้นที่ทำไปแล้ว ไม่มีขั้นไหนกำลังรอ", () => {
+  assert.deepEqual(states("rejected"), ["done", "todo", "todo", "todo"]);
+  assert.deepEqual(states("cancelled"), ["done", "todo", "todo", "todo"]);
+});
+
+// ── สรุปความคืบหน้ารายรายการ ────────────────────────────────────────────────
+// ใบเดียวมีหลายรายการเป็นเรื่องปกติ (2 จาก 6 ใบในระบบจริง) ป้ายสถานะใบเดียวบอกไม่ได้
+
+test("สรุปนับเฉพาะรายการที่ยังอยู่ในใบ — ที่ตัดออกไม่ควรทำให้ดูเหมือนงานยังไม่เสร็จ", () => {
+  const s = procItemSummary([
+    { status: "issued" }, { status: "issued" },
+    { status: "pending" }, { status: "awaiting_stock" }, { status: "cancelled" },
+  ]);
+  assert.equal(s.total, 4);
+  assert.equal(s.issued, 2);
+  assert.equal(s.awaitingStock, 1);
+  assert.equal(s.cancelled, 1);
+  assert.equal(s.pct, 50);
+});
+
+test("ทุกรายการถูกตัดออกหมด = ไม่มีอะไรให้วัด ต้องไม่หารด้วยศูนย์", () => {
+  const s = procItemSummary([{ status: "cancelled" }]);
+  assert.equal(s.total, 0);
+  assert.equal(s.pct, 0);
+});
+
+test("ใบไม่มีรายการเลยต้องไม่พัง", () => {
+  assert.equal(procItemSummary([]).total, 0);
+});
+
+test("จ่ายครบทุกรายการ = 100%", () => {
+  assert.equal(procItemSummary([{ status: "issued" }, { status: "issued" }]).pct, 100);
+});

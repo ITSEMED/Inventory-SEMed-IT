@@ -81,7 +81,9 @@
 | การ์ดเนื้อหาธรรมดา | `<Card>` |
 | ฟอร์ม | `<Field>` ครอบเสมอ (จัดการ label/aria/description ให้) |
 | ตัวติดตามสถานะ (ขั้นตอน) | `<StepTracker>` — `src/components/ui/step-tracker.tsx` **ห้ามเขียน stepper เอง** |
-| ตัวติดตามใบยืม | `<LoanTracker>` — `src/components/loans/loan-tracker.tsx` (มีเส้นเชื่อมบอก "กำลังรอขั้นนี้" · เวลา/ผู้ทำต่อขั้น · แถบเวลาที่ใช้ไป/เกินกำหนด) ใช้เฉพาะหน้าใบยืม ที่อื่นใช้ `<StepTracker>` |
+| ตัวติดตามงานที่มีเส้นตาย | `<FlowTracker>` — `src/components/ui/flow-tracker.tsx` **ตัวกลาง** (แถบสรุป + วงกลม 4 ขั้น + เส้นเชื่อม + แถบความคืบหน้า) · ตัวห่อของแต่ละโดเมน: `<LoanTracker>` (ใบยืม) · `<ProcurementTracker>` (คำขอเบิก) **ห้าม copy ไฟล์ไปทำของหน้าใหม่ ให้เพิ่ม tone/prop ที่ FlowTracker แทน** |
+| ตัวติดตามขั้นตอนทั่วไป (ไม่มีเส้นตาย) | `<StepTracker>` |
+| เส้นทางหน้า (breadcrumb) | `<Breadcrumb items={[…]}/>` — ส่งรายการเอง **ห้ามไล่จาก `usePathname()`** เพราะ segment เป็นรหัสทึบ |
 | เพิ่ม/แก้หมวดแจ้งเตือน | `src/lib/alerts/registry.ts` **ที่เดียว** ห้ามไปไล่เพิ่มใน dashboard / `/today` / กระดิ่ง / digest ทีละที่ |
 
 ### แจ้งเตือน — สองชั้นเสมอ

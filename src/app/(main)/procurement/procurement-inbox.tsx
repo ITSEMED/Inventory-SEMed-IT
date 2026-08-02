@@ -222,7 +222,7 @@ export function ProcurementInbox({
       </div>
 
       {view === "board" ? (
-        <ProcurementBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} onOpen={(row) => open({ type: "ticket", row })} />
+        <ProcurementBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} />
       ) : (
         <RequisitionList rows={searchedRows} onOpen={(row) => open({ type: "ticket", row })} />
       )}
