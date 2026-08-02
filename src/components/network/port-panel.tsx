@@ -118,9 +118,19 @@ export function PortPanel({
   const gigabitCells = slotOrder.slice(0, gigabitCount);
   const sfpCells = slotOrder.slice(gigabitCount);
 
-  // เลย์เอาต์เดียวกับหน้าปัดสวิตช์จริง (Ruijie RG-NBS3100-24GT4SFP-P): 2 แถว x 12 ช่อง
-  // เรียงซ้ายไปขวา (แถวบน 1-12, แถวล่าง 13-24) จัดกลุ่มละ 6 ช่องเว้นช่องว่างตรงกลางแถว
-  const rows = chunk(gigabitCells, 12);
+  /**
+   * เลย์เอาต์ตามหน้าเครื่องจริง (Ruijie RG-NBS3100-24GT4SFP-P)
+   *
+   * พอร์ตเรียงเป็น "คู่คอลัมน์" ไม่ใช่สองแถวยาว — แต่ละคอลัมน์มีสองช่อง
+   * บน = เลขคี่ · ล่าง = เลขคู่ แล้วไล่คู่ไปทางขวา (1/2, 3/4, 5/6, …)
+   * จากนั้นรวมเป็นบล็อกละ 6 คอลัมน์ (12 พอร์ต) เว้นช่องว่างระหว่างบล็อก
+   *
+   * สำคัญ: ต้องตรงกับของจริง เพราะคนใช้หน้านี้ยืนอยู่หน้าตู้แล้วเทียบกับเครื่อง
+   * ถ้าเรียงไม่เหมือน ต้องแปลงตำแหน่งในหัวทุกครั้ง ซึ่งพลาดง่ายตอนไล่หาสาย
+   */
+  const portPairs: (typeof gigabitCells)[] = [];
+  for (let i = 0; i < gigabitCells.length; i += 2) portPairs.push(gigabitCells.slice(i, i + 2));
+  const portBlocks = chunk(portPairs, 6);
 
   function handleDrop(targetPortNumber: number, sourcePortNumber: number) {
     if (sourcePortNumber === targetPortNumber) return;
@@ -229,54 +239,67 @@ export function PortPanel({
           </div>
 
           <div className="flex w-max items-stretch gap-6">
-            {/* หัวเครื่องฝั่งซ้าย — ไฟ Power/Status + แผ่นป้ายรุ่น เหมือนสวิตช์จริง
-                (ตกแต่ง ไม่ผูกข้อมูลจริง ยกเว้นชื่ออุปกรณ์บนป้าย) */}
-            <div className="flex shrink-0 flex-col items-center justify-center gap-2 self-stretch border-r border-white/10 pr-5">
+            {/* หัวเครื่องฝั่งซ้าย — วางตามหน้าเครื่องจริง: ไฟ Status แล้วปุ่ม LED Mode / Reset
+                เป็นส่วนตกแต่งให้จำเครื่องได้ ไม่ผูกข้อมูลจริงและกดไม่ได้ (aria-hidden) */}
+            <div aria-hidden="true" className="flex shrink-0 flex-col items-center justify-center gap-2.5 self-stretch border-r border-white/10 pr-5">
               <div className="flex flex-col items-center gap-1">
                 <span className="motion-safe:animate-pulse h-2 w-2 rounded-full bg-[#3ddc97] shadow-[0_0_7px_2px_rgba(61,220,151,0.75)]" />
-                <span className="text-[7px] uppercase tracking-[0.12em] text-[#7d818c]">PWR</span>
+                <span className="text-[6.5px] uppercase tracking-[0.1em] text-[#7d818c]">Status</span>
               </div>
-              <div className="flex flex-col items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#3ddc97]/50 shadow-[0_0_5px_1px_rgba(61,220,151,0.4)]" />
-                <span className="text-[7px] uppercase tracking-[0.12em] text-[#7d818c]">SYS</span>
+              <div className="flex items-end gap-2">
+                {["LED Mode", "Reset"].map((t) => (
+                  <span key={t} className="flex flex-col items-center gap-1">
+                    {/* ปุ่มกดจริงบนเครื่อง — วงกลมจมลงไปในแผ่นหน้า */}
+                    <span className="h-2.5 w-2.5 rounded-full bg-[linear-gradient(180deg,#2b2e35,#16181d)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8),0_1px_0_rgba(255,255,255,0.08)]" />
+                    <span className="text-[6px] uppercase tracking-[0.08em] text-[#7d818c]">{t}</span>
+                  </span>
+                ))}
               </div>
-              {/* แผ่นป้ายรุ่นบนตัวเครื่อง — ปั๊มลึกลงไปในโลหะ */}
-              <span className="mt-1 max-w-[5.5rem] truncate rounded-sm bg-black/35 px-1.5 py-0.5 text-center text-[7px] font-semibold uppercase tracking-wide text-[#a8adb8] shadow-[inset_0_1px_2px_rgba(0,0,0,0.6)]">
-                {switchLabel.split("·").pop()?.trim() || switchLabel}
-              </span>
             </div>
 
-            {/* พอร์ต Gigabit — 2 แถว x 12 จัดกลุ่มละ 6
-                เครื่องจริงพิมพ์เลขกำกับกลุ่มไว้บนตัวเครื่อง (1-6, 7-12, …) ไว้ไล่หาพอร์ตเร็ว ๆ */}
-            <div className="flex flex-col justify-center gap-3">
-              {rows.map((row, ri) => (
-                <div key={ri} className="flex gap-4">
-                  {chunk(row, 6).map((group, gi) => (
-                    <div key={gi} className="flex flex-col gap-1">
-                      <div className="flex gap-1.5 rounded bg-black/30 p-1.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.6)]">
-                        {group.map((c) => <Jack key={c.portNumber} cell={c} />)}
-                      </div>
-                      {/* เลขกำกับกลุ่มพิมพ์บนตัวเครื่อง — ตามช่วงตำแหน่งจริงบนหน้าปัด */}
-                      <span className="text-center text-[7px] font-medium tabular-nums tracking-wider text-[#7d818c]">
-                        {group.length > 0 && `${resolvedSlot(group[0]) + 1}–${resolvedSlot(group[group.length - 1]) + 1}`}
-                      </span>
+            {/* พอร์ต Gigabit — คู่คอลัมน์ บล็อกละ 6 คอลัมน์ ตามหน้าเครื่องจริง */}
+            <div className="flex items-center gap-5">
+              {portBlocks.map((block, bi) => {
+                const first = block[0]?.[0];
+                const lastPair = block[block.length - 1];
+                const last = lastPair?.[lastPair.length - 1];
+                return (
+                  <div key={bi} className="flex flex-col gap-1">
+                    <div className="flex gap-1.5 rounded bg-black/30 p-1.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.6)]">
+                      {block.map((pair, pi) => (
+                        <div key={pi} className="flex flex-col gap-1.5">
+                          {pair.map((c) => <Jack key={c.portNumber} cell={c} />)}
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              ))}
+                    {/* เลขกำกับบล็อกพิมพ์บนตัวเครื่อง — ช่วงตำแหน่งจริงบนหน้าปัด */}
+                    <span className="text-center text-[7px] font-medium tabular-nums tracking-wider text-[#7d818c]">
+                      {first && last && `${resolvedSlot(first) + 1}–${resolvedSlot(last) + 1}`}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
 
             {sfpCells.length > 0 && (
               <>
                 <div className="w-px self-stretch bg-white/10" />
+                {/* SFP อยู่แถวเดียวเรียงขวาสุด ตามหน้าเครื่องจริง */}
                 <div className="flex flex-col items-center justify-center gap-2">
-                  <span className="text-[7px] uppercase tracking-[0.12em] text-[#7d818c]">SFP</span>
                   <div className="flex gap-1.5 rounded bg-black/30 p-1.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.6)]">
                     {sfpCells.map((c) => <SfpCage key={c.portNumber} cell={c} />)}
                   </div>
+                  <span className="text-[7px] uppercase tracking-[0.12em] text-[#7d818c]">SFP</span>
                 </div>
               </>
             )}
+
+            {/* แผ่นป้ายรุ่นมุมขวาของเครื่อง — ใช้ชื่ออุปกรณ์ในระบบ ไม่ใส่โลโก้ผู้ผลิต */}
+            <div aria-hidden="true" className="flex shrink-0 items-center border-l border-white/10 pl-5">
+              <span className="max-w-[7rem] truncate rounded-sm bg-black/35 px-2 py-1 text-center text-[7px] font-semibold uppercase tracking-[0.06em] text-[#a8adb8] shadow-[inset_0_1px_2px_rgba(0,0,0,0.65)]">
+                {switchLabel.split("·").pop()?.trim() || switchLabel}
+              </span>
+            </div>
           </div>
         </div>
 
