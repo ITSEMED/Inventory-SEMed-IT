@@ -15,7 +15,7 @@ import {
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
   Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server, DoorOpen,
-  MonitorCog, Radar, PanelLeftClose, PanelLeftOpen, QrCode,
+  MonitorCog, Radar, PanelLeftClose, PanelLeftOpen, QrCode, Timer,
 } from "lucide-react";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
@@ -82,6 +82,7 @@ const navGroups = [
       { href: "/defects",          label: "อุปกรณ์ชำรุด / เสีย",    icon: TrendingDown },
       { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
       { href: "/reports/vendors",     label: "คะแนนร้านซ่อม (Vendor Scorecard)", icon: Store },
+      { href: "/reports/mttr",        label: "เวลาซ่อมเฉลี่ย (MTTR)", icon: Timer },
     ],
   },
   {

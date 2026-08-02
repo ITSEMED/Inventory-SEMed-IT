@@ -1,0 +1,112 @@
+import { prisma } from "@/lib/prisma";
+import { TopBar } from "@/components/layout/topbar";
+import { Card } from "@/components/ui/card";
+import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { MttrTable } from "@/components/reports/mttr-table";
+import { resolveRange } from "@/lib/report-range";
+import { buildMttrReport, type MttrTicketInput } from "@/lib/utils/mttr";
+import { Timer, Gauge, TrendingUp, AlertTriangle } from "lucide-react";
+
+export const dynamic = "force-dynamic";
+
+const fmtDays = (v: number | null) => (v == null ? "—" : `${v.toFixed(1)}`);
+
+export default async function MttrReportPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string; from?: string; to?: string }>;
+}) {
+  const sp = await searchParams;
+  const range = resolveRange({ ...sp, period: sp.period ?? "year" });
+
+  // ตัดใบที่ถูกลบ (soft) และใบที่ยกเลิกออกตั้งแต่ query — ทั้งสองไม่ใช่ "งานซ่อมที่เกิดขึ้นจริง"
+  const tickets = await prisma.repairTicket.findMany({
+    where: {
+      deletedAt: null,
+      status: { not: "cancelled" },
+      createdAt: { gte: range.from, lte: range.to },
+    },
+    select: {
+      createdAt: true, returnedDate: true,
+      vendorId: true, vendor: { select: { name: true } }, vendorName: true,
+      asset: { select: { category: { select: { code: true, nameTh: true } } } },
+    },
+  });
+
+  const byVendor: MttrTicketInput[] = tickets.map((t) => ({
+    groupKey: t.vendorId != null ? `v${t.vendorId}` : (t.vendorName?.trim() || "—"),
+    groupLabel: t.vendor?.name ?? t.vendorName?.trim() ?? "ไม่ระบุร้าน",
+    createdAt: t.createdAt, returnedDate: t.returnedDate,
+  }));
+  const byCategory: MttrTicketInput[] = tickets.map((t) => ({
+    groupKey: t.asset?.category.code ?? "—",
+    groupLabel: t.asset?.category.nameTh ?? "ไม่ระบุหมวด",
+    createdAt: t.createdAt, returnedDate: t.returnedDate,
+  }));
+
+  const vendorReport = buildMttrReport(byVendor);
+  const categoryReport = buildMttrReport(byCategory);
+  const o = vendorReport.overall; // ภาพรวมเหมือนกันทั้งสองมุมมอง ต่างแค่การจัดกลุ่ม
+
+  return (
+    <div className="flex flex-col">
+      <TopBar
+        title="เวลาซ่อมเฉลี่ย (MTTR)"
+        subtitle="นับจากวันเปิดใบซ่อมถึงวันรับเครื่องคืน — เวลาที่ผู้ใช้รอจริง ไม่ใช่แค่เวลาที่ของอยู่ร้าน"
+      />
+      <div className="flex-1 space-y-6 p-6">
+        <ReportToolbar basePath="/reports/mttr" period={range.period} from={sp.from} to={sp.to} />
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatTile
+            label="กลาง (median)" value={fmtDays(o.median)} sub={`วัน · จาก ${o.count} ใบที่ปิดแล้ว`}
+            icon={Gauge} accent={STAT_TILE_ACCENTS.primary}
+          />
+          <StatTile
+            label="เฉลี่ย (mean)" value={fmtDays(o.mean)} sub="วัน · ถูกลากได้ด้วยใบที่ค้างนาน"
+            icon={Timer} accent={STAT_TILE_ACCENTS.violet}
+          />
+          <StatTile
+            label="ช้าสุด 10% (p90)" value={fmtDays(o.p90)} sub="วัน · หางยาวของงานซ่อม"
+            icon={TrendingUp} accent={STAT_TILE_ACCENTS.amber}
+          />
+          <StatTile
+            label="ยังไม่คืน" value={String(vendorReport.excluded.notReturned)}
+            sub={vendorReport.excluded.negative > 0 ? `ใบ · และ ${vendorReport.excluded.negative} ใบวันที่ผิด` : "ใบ · ไม่เข้าค่าเฉลี่ย"}
+            icon={AlertTriangle} accent={STAT_TILE_ACCENTS.red}
+          />
+        </div>
+
+        {/* median กับ mean ต่างกันมาก = มีใบไม่กี่ใบที่ค้างนานผิดปกติ ไม่ใช่ทั้งระบบช้า */}
+        {o.median != null && o.mean != null && o.mean > o.median * 2 && (
+          <Card className="p-4">
+            <p className="text-xs text-muted-foreground">
+              <span className="font-semibold text-amber-600 dark:text-amber-400">ค่าเฉลี่ยสูงกว่าค่ากลางเกินเท่าตัว</span> —
+              แปลว่ามีใบไม่กี่ใบที่ค้างนานผิดปกติกำลังลากตัวเลขรวม ไม่ใช่ว่างานซ่อมช้าทั้งระบบ
+              ให้ดูคอลัมน์ “ช้าสุด 10%” เพื่อหาว่าเป็นของร้านไหน
+            </p>
+          </Card>
+        )}
+
+        {vendorReport.excluded.total > 0 && (
+          <p className="text-xs text-muted-foreground">
+            ไม่นับ {vendorReport.excluded.total} ใบ
+            {vendorReport.excluded.notReturned > 0 && ` · ยังไม่รับคืน ${vendorReport.excluded.notReturned}`}
+            {vendorReport.excluded.negative > 0 && ` · วันรับคืนก่อนวันเปิดใบ ${vendorReport.excluded.negative}`}
+          </p>
+        )}
+
+        <Card className="space-y-3 p-5">
+          <h2 className="font-manrope text-sm font-semibold text-foreground">แยกตามร้าน/ศูนย์ซ่อม</h2>
+          <MttrTable rows={vendorReport.groups} tableId="mttr-vendor" groupLabel="ร้าน/ศูนย์ซ่อม" />
+        </Card>
+
+        <Card className="space-y-3 p-5">
+          <h2 className="font-manrope text-sm font-semibold text-foreground">แยกตามหมวดอุปกรณ์</h2>
+          <MttrTable rows={categoryReport.groups} tableId="mttr-category" groupLabel="หมวดอุปกรณ์" />
+        </Card>
+      </div>
+    </div>
+  );
+}
