@@ -10,6 +10,7 @@ import { getOperator } from "@/lib/actions/_session";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { Fact, FactGrid, LongTextCard, MetaFooter } from "@/components/repairs/repair-timeline";
 import { LoanTracker } from "@/components/loans/loan-tracker";
+import { ExtendLoanDialog } from "@/components/loans/extend-loan-dialog";
 import { LoanCustodyDialog, type LoanCustodyDialogData } from "@/components/loans/loan-custody-dialog";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 // ต้อง import จาก lib โดยตรง — ถ้าดึงผ่าน loans-view.tsx (โมดูล "use client")
@@ -115,6 +116,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
       asset: { select: { assetId: true, deviceName: true, brand: true, loanAccessories: true, serialNo: true, category: { select: { nameTh: true } } } },
       department: { select: { name: true } },
       attachments: { orderBy: { createdAt: "desc" } },
+      extensions: { orderBy: { createdAt: "asc" } },
     },
   });
   if (!loan) notFound();
@@ -142,10 +144,13 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
     attachments: attachmentsOf(loan.status === "approved" ? "handover" : "returned").map((a) => ({ ...a, phase: (loan.status === "approved" ? "handover" : "returned") as "handover" | "returned" })),
   };
 
-  /* ปุ่มที่ทำได้จริงในสถานะปัจจุบัน — ดีไซน์มีปุ่ม "ขอต่ออายุการยืม" กับ "ส่งแจ้งเตือนอีกครั้ง" ด้วย
-     แต่ระบบยังไม่มี action รองรับทั้งคู่ จึงไม่ใส่ปุ่มที่กดแล้วไม่เกิดอะไรขึ้น */
+  /* ปุ่มที่ทำได้จริงในสถานะปัจจุบัน — ยังไม่มีปุ่ม "ส่งแจ้งเตือนอีกครั้ง" ตามดีไซน์
+     เพราะระบบไม่มีช่องทางแจ้งกลับผู้ยืม ใส่ไปก็เป็นปุ่มที่กดแล้วไม่เกิดอะไรขึ้น */
   const loanActions = (
     <>
+      {(loan.status === "approved" || loan.status === "picked_up") && (
+        <ExtendLoanDialog loanId={loan.id} currentEnd={loan.endDate} />
+      )}
       {loan.status === "approved" && (
         <LoanCustodyDialog
           loan={custodyData} phase="handover" currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }}
@@ -198,6 +203,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
             startDate: loan.startDate,
             endDate: loan.endDate,
             returnedAtDate: loan.returnedAt,
+            extensions: loan.extensions,
           }}
           steps={[
             { at: loan.createdAt, by: borrowerFullName || null },

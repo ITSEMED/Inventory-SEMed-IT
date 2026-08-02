@@ -1285,10 +1285,29 @@ model AssetLoan {
   returnedBy  Employee?             @relation("LoanReturnedBy", fields: [returnedByEmployeeId], references: [id])
   returnedTo  Employee?             @relation("LoanReturnedTo", fields: [returnedToEmployeeId], references: [id])
   attachments AssetLoanAttachment[]
+  extensions  LoanExtension[]
 
   @@index([assetId, startDate, endDate])
   @@index([requestGroupToken])
   @@map("asset_loans")
+}
+
+/// ประวัติการต่ออายุการยืม — ทุกครั้งที่ขยายกำหนดคืนบันทึกไว้หนึ่งแถว
+/// AssetLoan.endDate ยังเป็น "กำหนดปัจจุบัน" (ที่ทุกหน้าอ่าน) ส่วนตารางนี้บอกว่ามันมาถึงจุดนี้ได้ยังไง
+/// ห้ามแก้ endDate ทับเงียบ ๆ โดยไม่ลงแถวที่นี่ — ใบยืมเป็นหลักฐานเหมือน movement
+model LoanExtension {
+  id              Int      @id @default(autoincrement())
+  loanId          Int      @map("loan_id")
+  previousEnd     DateTime @map("previous_end") @db.Date
+  newEnd          DateTime @map("new_end") @db.Date
+  reason          String   @db.VarChar(300)
+  extendedByEmail String?  @map("extended_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  loan AssetLoan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@index([loanId])
+  @@map("loan_extensions")
 }
 
 model AssetLoanAttachment {

@@ -77,6 +77,8 @@ export type LoanTrackerData = LoanTimelineInput & {
   startDate: Date | string;
   endDate: Date | string;
   returnedAtDate: Date | string | null;
+  /** ประวัติการต่ออายุ เรียงเก่า→ใหม่ — ใบที่ถูกเลื่อนกำหนดต้องบอกให้รู้ ไม่ใช่แสดงแค่วันปัจจุบัน */
+  extensions?: { previousEnd: Date | string; newEnd: Date | string; reason: string; extendedByEmail: string | null }[];
 };
 
 const asDate = (v: Date | string | null | undefined): Date | null => {
@@ -125,6 +127,7 @@ export function LoanTracker({ loan, steps: meta, actions }: {
   const t = TONE[p.tone];
   const BannerIcon = t.icon;
   const statusMeta = LOAN_STATUS_META[loan.status];
+  const extensions = loan.extensions ?? [];
   const steps = buildLoanSteps(loan);
   const activeIndex = steps.findIndex((s) => s.state === "active");
 
@@ -170,10 +173,28 @@ export function LoanTracker({ loan, steps: meta, actions }: {
               <span className={cn("font-semibold tabular-nums", p.tone === "overdue" ? "text-destructive" : "text-foreground")}>
                 {formatDate(end)}
               </span>
+              {/* ใบที่ถูกเลื่อนต้องเห็นวันเดิมด้วย ไม่งั้นดูไม่ออกว่ากำหนดนี้ถูกขยับมาแล้ว */}
+              {extensions.length > 0 && (
+                <span className="ml-1.5 text-muted-foreground/80">
+                  (ต่ออายุ {extensions.length} ครั้ง · เดิม <span className="tabular-nums">{formatDate(extensions[0].previousEnd)}</span>)
+                </span>
+              )}
             </span>
             {actions}
           </div>
         </div>
+
+        {extensions.length > 0 && (
+          <ul className="space-y-1 rounded-xl border border-border bg-foreground/[0.03] px-4 py-3">
+            {extensions.map((e, i) => (
+              <li key={i} className="text-2xs text-muted-foreground">
+                <span className="tabular-nums text-foreground">{formatDate(e.previousEnd)} → {formatDate(e.newEnd)}</span>
+                {` · ${e.reason}`}
+                {e.extendedByEmail ? ` · โดย ${e.extendedByEmail}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
 
         {/* ── 4 ขั้น ── */}
         <div className="-mx-1 overflow-x-auto px-1 pb-1">

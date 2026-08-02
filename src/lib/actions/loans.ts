@@ -8,6 +8,7 @@ import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
 import { assetHasLoanConflict } from "@/lib/queries/loan-conflicts";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { purgeMedia } from "@/lib/storage-cleanup";
+import { validateExtension } from "@/lib/loan-extension";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 export type LoanConditionGrade = "good" | "minor_flaw" | "damaged";
@@ -28,6 +29,8 @@ export type LoanCustodyInput = {
 
 function revalidateAll() {
   revalidatePath("/loans");
+  // "/loans/[loanNo]" คือ dynamic route pattern — revalidatePath("/loans") ไม่ครอบถึงหน้ารายใบ
+  revalidatePath("/loans/[loanNo]", "page");
   revalidateTag("dashboard-alerts");
   revalidatePath("/today");
 }
@@ -231,6 +234,49 @@ export async function setAssetLoanAccessories(assetId: number, items: string[]):
     const cleaned = items.map((s) => s.trim()).filter(Boolean);
     await prisma.asset.update({ where: { id: assetId }, data: { loanAccessories: cleaned } });
     revalidatePath("/assets/item/[assetId]", "page");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * ต่ออายุการยืม — ขยายกำหนดคืนโดยไม่ต้องปิดใบแล้วเปิดใหม่
+ *
+ * เคสจริง: ยืม 1–2 ส.ค. แล้วงานไม่เสร็จทันวันที่ 2 ของเดิมทำได้อย่างเดียวคือปล่อยให้เลยกำหนด
+ * ค้างเป็นรายการแดงไปเรื่อย ๆ ทั้งที่ทุกฝ่ายรู้และตกลงกันแล้ว
+ *
+ * `endDate` ยังเป็น "กำหนดปัจจุบัน" ที่ทุกหน้าอ่าน (รวมหน้าติดตามสาธารณะและ alert เกินกำหนด)
+ * ส่วน `loan_extensions` เก็บว่ามันมาถึงจุดนี้ได้ยังไง — ห้ามแก้ endDate ทับเงียบ ๆ โดยไม่ลงแถว
+ */
+export async function extendLoan(input: { id: number; newEndDate: string; reason: string }): Promise<ActionResult> {
+  try {
+    const op = await requireCap("asset:write");
+    const reason = input.reason.trim();
+    const newEnd = new Date(input.newEndDate);
+
+    await prisma.$transaction(async (tx) => {
+      const loan = await tx.assetLoan.findUniqueOrThrow({
+        where: { id: input.id },
+        select: { id: true, loanNo: true, assetId: true, status: true, startDate: true, endDate: true },
+      });
+
+      const check = validateExtension({ status: loan.status, currentEnd: loan.endDate, newEnd, reason });
+      if (!check.ok) throw new Error(check.error);
+
+      // เครื่องอาจถูกคนอื่นจองต่อในช่วงที่จะขยายไป — ต้องเช็คก่อนเสมอ
+      // ต้องอยู่ใน Serializable ไม่งั้นสองคำขอพร้อมกันเช็คผ่านทั้งคู่แล้วเขียนทับกัน
+      if (await assetHasLoanConflict(tx, loan.assetId, loan.startDate, newEnd, loan.id)) {
+        throw new Error("ช่วงที่ขอต่อชนกับการจองอื่นของเครื่องนี้ — เลือกวันที่สั้นลง หรือยกเลิกการจองที่ชนก่อน");
+      }
+
+      await tx.assetLoan.update({ where: { id: loan.id }, data: { endDate: newEnd } });
+      await tx.loanExtension.create({
+        data: { loanId: loan.id, previousEnd: loan.endDate, newEnd, reason, extendedByEmail: op.email },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    revalidateAll();
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
