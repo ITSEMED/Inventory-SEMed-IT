@@ -163,3 +163,68 @@ export function issuedQtyProgress(items: { status: ItemStatus; quantity: number;
 export function isPartiallyIssued(item: { status: ItemStatus; quantity: number; issuedQty: number }): boolean {
   return item.status !== "cancelled" && item.issuedQty > 0 && item.issuedQty < item.quantity;
 }
+
+// ─── ของค้างจ่าย ────────────────────────────────────────────────────────────
+// "ค้างจ่าย" = ของที่ยังไม่ถึงมือคนขอ นับเป็น "ชิ้น" ไม่ใช่ "รายการ"
+// แหล่งเดียวของทั้งระบบ — แถบสรุป แท็บกรอง และป้ายในแถวต้องนับชุดเดียวกัน
+// ไม่งั้นผู้ใช้เห็น "ค้าง 12" ข้างบนแล้วกดกรองได้ 9 ใบ ซึ่งอธิบายไม่ได้
+
+export type PendingReason = "ready" | "awaiting_stock";
+
+export type OutstandingItem = { status: ItemStatus; quantity: number; issuedQty: number };
+
+/** รายการนี้ยังมีของค้างอยู่ไหม (ตัดออกแล้ว/จ่ายครบแล้ว = ไม่ค้าง) */
+export function isOutstanding(item: OutstandingItem): boolean {
+  return item.status !== "cancelled" && item.issuedQty < item.quantity;
+}
+
+/** ค้างอยู่กี่ชิ้นในรายการนี้ */
+export function outstandingQty(item: OutstandingItem): number {
+  return isOutstanding(item) ? item.quantity - item.issuedQty : 0;
+}
+
+/**
+ * ค้างเพราะอะไร — คนละคนต้องลงมือ
+ * ready = ของพร้อม รอ IT กดจ่าย · awaiting_stock = รอร้านส่งของ ทำอะไรไม่ได้นอกจากตาม
+ */
+export function pendingReason(item: OutstandingItem): PendingReason | null {
+  if (!isOutstanding(item)) return null;
+  return item.status === "awaiting_stock" ? "awaiting_stock" : "ready";
+}
+
+export const PENDING_REASON_TH: Record<PendingReason, string> = {
+  ready: "รอ IT จ่าย",
+  awaiting_stock: "รอของเข้า",
+};
+
+/** สรุปของค้างในใบเดียว */
+export function outstandingSummary(items: OutstandingItem[]): { qty: number; lines: number; ready: number; awaitingStock: number } {
+  let qty = 0, lines = 0, ready = 0, awaitingStock = 0;
+  for (const i of items) {
+    const n = outstandingQty(i);
+    if (n === 0) continue;
+    qty += n;
+    lines += 1;
+    if (pendingReason(i) === "awaiting_stock") awaitingStock += n;
+    else ready += n;
+  }
+  return { qty, lines, ready, awaitingStock };
+}
+
+/** สรุปของค้างข้ามทั้งหน้า — ใบที่ปิดไปแล้ว (ตีกลับ/ยกเลิก) ไม่นับ ต่อให้มีรายการค้างค้างอยู่ */
+export function outstandingAcrossRequests(
+  requests: { status: ProcurementStatus; neededByDate?: string | null; items: OutstandingItem[] }[],
+  now: Date = new Date()
+): { qty: number; requests: number; overdueRequests: number } {
+  let qty = 0, count = 0, overdueRequests = 0;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  for (const r of requests) {
+    if (PROC_CLOSED.includes(r.status)) continue;
+    const s = outstandingSummary(r.items);
+    if (s.qty === 0) continue;
+    qty += s.qty;
+    count += 1;
+    if (r.neededByDate && new Date(r.neededByDate).getTime() < today) overdueRequests += 1;
+  }
+  return { qty, requests: count, overdueRequests };
+}

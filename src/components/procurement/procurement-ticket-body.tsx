@@ -13,7 +13,7 @@ import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
-import { PROC_CLOSED, PROC_INTERIM } from "@/lib/procurement";
+import { PROC_CLOSED, PROC_INTERIM, outstandingSummary } from "@/lib/procurement";
 import { sessionErrorToast } from "@/lib/session-error";
 import { formatTrackToken } from "@/lib/track-token";
 import { RequestItemsPanel, type PanelItem } from "@/app/(main)/procurement/request-items-panel";
@@ -61,6 +61,7 @@ export function ProcurementTicketBody({
   const closed = PROC_CLOSED.includes(row.status);
   const stockById = useMemo(() => new Map(stockPick.map((s) => [s.id, s])), [stockPick]);
   const panelItems: PanelItem[] = row.items.map((i) => ({ id: i.id, lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity, issuedQty: i.issuedQty, status: i.status, createdAssetLabel: i.createdAssetLabel }));
+  const outstanding = outstandingSummary(row.items);
 
 
   // NB: ต้อง try/catch — ถ้า server action reject (เช่น action-id ไม่ตรงหลัง deploy/รีสตาร์ท,
@@ -136,7 +137,16 @@ export function ProcurementTicketBody({
         )}
 
         <div>
-          <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">รายการ ({row.items.length})</p>
+          <p className="mb-1.5 flex flex-wrap items-center gap-2 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+            รายการ ({row.items.length})
+            {/* สรุปของค้างซ้ำที่หัวข้อ — คนที่เลื่อนมาจากข้างบนต้องรู้ทันทีว่ายังมีงานเหลือ ไม่ต้องอ่านทีละการ์ด */}
+            {!closed && outstanding.qty > 0 && (
+              <span className="rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-semibold normal-case tracking-normal text-amber-700 dark:text-amber-300">
+                ค้างจ่าย {outstanding.qty} ชิ้น
+                {outstanding.awaitingStock > 0 && ` · รอของ ${outstanding.awaitingStock}`}
+              </span>
+            )}
+          </p>
           <RequestItemsPanel items={panelItems} requestClosed={closed}
             onIssue={(it) => {
               const full = row.items.find((x) => x.id === it.id);

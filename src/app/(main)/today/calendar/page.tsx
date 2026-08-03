@@ -25,49 +25,99 @@ export default async function TodayCalendarPage() {
   const to = new Date(now.getFullYear(), now.getMonth() + 3, 0);
 
   const [visits, pmSchedules, tickets, loans, contracts] = await Promise.all([
+    // NB: select กว้างขึ้นกว่าเดิมเพราะ popup ต้องตอบ "งานนี้คืออะไร" ให้ครบโดยไม่ต้องเปิดหน้าเต็ม
+    // ยังเป็น select เจาะจง (ไม่ใช่ include ทั้งก้อน) และจำกัดช่วง ±2/+3 เดือนเหมือนเดิม
     prisma.maintenanceVisit.findMany({
       where: { deletedAt: null, status: { not: "cancelled" }, visitDate: { gte: from, lte: to } },
-      select: { id: true, visitNo: true, visitDate: true, technicianName: true, vendorName: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
+      select: {
+        id: true, visitNo: true, visitDate: true, kind: true, status: true,
+        technicianName: true, vendorName: true, workSummary: true, completedDate: true,
+        vendor: { select: { phone: true } },
+        asset: { select: { id: true, assetId: true, deviceName: true, brand: true } },
+        _count: { select: { attachments: true } },
+      },
     }),
     prisma.pmSchedule.findMany({
       where: { status: { not: "done" }, dueDate: { gte: from, lte: to } },
-      select: { id: true, pmNo: true, dueDate: true, deviceName: true },
+      select: {
+        id: true, pmNo: true, dueDate: true, deviceName: true, status: true, location: true, notes: true,
+        // PM ผูกกับ asset แบบ optional (บางรายการเป็นเครื่องนอกทะเบียน) — ดึงเลขครุภัณฑ์มาทำลิงก์
+        asset: { select: { assetId: true } },
+        assignedTo: { select: { fullName: true } },
+      },
     }),
     prisma.repairTicket.findMany({
       where: { status: { in: ["open", "in_progress"] }, deletedAt: null, expectedReturn: { gte: from, lte: to } },
-      select: { id: true, ticketNo: true, expectedReturn: true, vendorName: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
+      select: {
+        id: true, ticketNo: true, expectedReturn: true, type: true, status: true,
+        vendorName: true, technicianName: true, symptom: true, sentDate: true,
+        vendor: { select: { phone: true } },
+        asset: { select: { id: true, assetId: true, deviceName: true, brand: true } },
+        _count: { select: { attachments: true } },
+      },
     }),
     prisma.assetLoan.findMany({
       where: { status: { in: ["approved", "picked_up"] }, startDate: { lte: to }, endDate: { gte: from } },
-      select: { id: true, loanNo: true, startDate: true, endDate: true, borrowerName: true, borrowerSurname: true, department: { select: { name: true } } },
+      select: {
+        id: true, loanNo: true, startDate: true, endDate: true, status: true, purpose: true,
+        borrowerName: true, borrowerSurname: true, borrowerPhone: true,
+        department: { select: { name: true } },
+        asset: { select: { id: true, assetId: true, deviceName: true, brand: true } },
+      },
     }),
     prisma.contract.findMany({
       where: { deletedAt: null, endDate: { gte: from, lte: to } },
-      select: { id: true, contractNo: true, title: true, endDate: true, vendorId: true, vendor: { select: { name: true } } },
+      select: {
+        id: true, contractNo: true, title: true, endDate: true, vendorId: true, kind: true,
+        slaTerms: true, contactName: true, contactPhone: true, autoRenew: true,
+        vendor: { select: { name: true } },
+        _count: { select: { attachments: true } },
+      },
     }),
   ]);
 
   const events = buildTodayCalendarEvents({
     visits: visits.map((v) => ({
       id: v.id, visitNo: v.visitNo, visitDate: v.visitDate.toISOString(),
-      assetId: v.asset.assetId,
+      assetId: v.asset.assetId, assetKey: v.asset.assetId,
       assetLabel: v.asset.deviceName ?? v.asset.brand ?? v.asset.assetId,
-      technicianName: v.technicianName, vendorName: v.vendorName,
+      kind: v.kind, status: v.status,
+      technicianName: v.technicianName, vendorName: v.vendorName, vendorPhone: v.vendor?.phone ?? null,
+      workSummary: v.workSummary,
+      completedDate: v.completedDate ? v.completedDate.toISOString() : null,
+      attachmentCount: v._count.attachments,
     })),
-    pm: pmSchedules.map((p) => ({ id: p.id, pmNo: p.pmNo, dueDate: p.dueDate.toISOString(), deviceName: p.deviceName })),
+    pm: pmSchedules.map((p) => ({
+      id: p.id, pmNo: p.pmNo, dueDate: p.dueDate.toISOString(), deviceName: p.deviceName,
+      status: p.status, location: p.location, notes: p.notes,
+      assignedToName: p.assignedTo?.fullName ?? null,
+      assetKey: p.asset?.assetId,
+    })),
     repairs: tickets.map((t) => ({
       id: t.id, ticketNo: t.ticketNo, expectedReturn: t.expectedReturn!.toISOString(),
-      assetId: t.asset.assetId,
+      assetId: t.asset.assetId, assetKey: t.asset.assetId,
       assetLabel: t.asset.deviceName ?? t.asset.brand ?? t.asset.assetId,
-      vendorName: t.vendorName,
+      type: t.type, status: t.status,
+      vendorName: t.vendorName, vendorPhone: t.vendor?.phone ?? null, technicianName: t.technicianName,
+      symptom: t.symptom,
+      sentDate: t.sentDate ? t.sentDate.toISOString() : null,
+      attachmentCount: t._count.attachments,
     })),
     loans: loans.map((l) => ({
       id: l.id, loanNo: l.loanNo, startDate: l.startDate.toISOString(), endDate: l.endDate.toISOString(),
       borrowerLabel: [l.borrowerName, l.borrowerSurname].filter(Boolean).join(" "),
+      borrowerPhone: l.borrowerPhone, purpose: l.purpose, status: l.status,
       departmentName: l.department?.name ?? null,
+      assetId: l.asset.assetId, assetKey: l.asset.assetId,
+      assetLabel: l.asset.deviceName ?? l.asset.brand ?? null,
     })),
-    contracts: contracts.map((c) => ({ id: c.id, contractNo: c.contractNo, title: c.title, endDate: c.endDate.toISOString(), vendorId: c.vendorId, vendorName: c.vendor?.name ?? null })),
-  });
+    contracts: contracts.map((c) => ({
+      id: c.id, contractNo: c.contractNo, title: c.title, endDate: c.endDate.toISOString(),
+      vendorId: c.vendorId, vendorName: c.vendor?.name ?? null, kind: c.kind,
+      slaTerms: c.slaTerms, contactName: c.contactName, contactPhone: c.contactPhone,
+      autoRenew: c.autoRenew, attachmentCount: c._count.attachments,
+    })),
+  }, now);
 
   return (
     <PageShell title="ปฏิทินงานประจำวัน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญาหมดอายุ">

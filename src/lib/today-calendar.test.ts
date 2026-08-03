@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildTodayCalendarEvents, type TodayCalendarSources } from "./today-calendar";
+import { buildTodayCalendarEvents, daysSince, type TodayCalendarSources } from "./today-calendar";
 
 const EMPTY: TodayCalendarSources = { visits: [], pm: [], repairs: [], loans: [], contracts: [] };
 
@@ -76,6 +76,92 @@ test("buildTodayCalendarEvents: label ของ visit fallback ไม่ระ�
     visits: [{ id: 1, visitNo: "MV-1", visitDate: "2026-08-01", assetLabel: "PC", technicianName: null, vendorName: null }],
   });
   assert.equal(events[0].label, "PC · ไม่ระบุช่าง");
+});
+
+// ── ข้อมูลใน popup ────────────────────────────────────────────────────────────
+
+const NOW = new Date("2026-08-03T10:00:00.000Z");
+
+test("สถานะจริงของงานถูกแปลเป็นไทย + โทน — คนละเรื่องกับป้าย เลยกำหนด/วันนี้", () => {
+  const [e] = buildTodayCalendarEvents({
+    ...EMPTY,
+    repairs: [{ id: 1, ticketNo: "RP-1", expectedReturn: "2026-08-05", assetLabel: "PC", status: "in_progress" }],
+  }, NOW);
+  assert.equal(e.statusLabel, "กำลังซ่อม");
+  assert.equal(e.statusTone, "warn");
+});
+
+test("สถานะที่ระบบไม่รู้จักต้องไม่ทำให้พัง — ปล่อยว่างดีกว่าโชว์ค่าดิบ", () => {
+  const [e] = buildTodayCalendarEvents({
+    ...EMPTY,
+    repairs: [{ id: 1, ticketNo: "RP-1", expectedReturn: "2026-08-05", assetLabel: "PC", status: "อะไรไม่รู้" }],
+  }, NOW);
+  assert.equal(e.statusLabel, undefined);
+});
+
+test("ใบซ่อมบอกจำนวนวันที่ของออกจากตึกไปแล้ว", () => {
+  const [e] = buildTodayCalendarEvents({
+    ...EMPTY,
+    repairs: [{ id: 1, ticketNo: "RP-1", expectedReturn: "2026-08-10", assetLabel: "PC", sentDate: "2026-07-26" }],
+  }, NOW);
+  assert.equal(e.detail?.find((d) => d.label === "ส่งเมื่อ")?.value, "2026-07-26 (8 วันแล้ว)");
+});
+
+test("daysSince: วันในอนาคตไม่นับเป็นจำนวนวันติดลบ", () => {
+  assert.equal(daysSince("2026-08-10", NOW), null);
+  assert.equal(daysSince(null, NOW), null);
+  assert.equal(daysSince("ไม่ใช่วันที่", NOW), null);
+  assert.equal(daysSince("2026-08-03", NOW), 0);
+});
+
+test("เบอร์โทรถูกทำเครื่องหมายเป็น phone เพื่อให้กดโทรได้", () => {
+  const [e] = buildTodayCalendarEvents({
+    ...EMPTY,
+    visits: [{ id: 1, visitNo: "MV-1", visitDate: "2026-08-05", assetLabel: "PC", technicianName: null, vendorName: "ร้าน ก", vendorPhone: "02-123-4567" }],
+  }, NOW);
+  assert.equal(e.detail?.find((d) => d.label === "เบอร์ร้าน")?.kind, "phone");
+});
+
+test("ข้อความยาวถูกทำเครื่องหมายเป็น long เพื่อให้ตัด 2 บรรทัด", () => {
+  const [e] = buildTodayCalendarEvents({
+    ...EMPTY,
+    repairs: [{ id: 1, ticketNo: "RP-1", expectedReturn: "2026-08-05", assetLabel: "PC", symptom: "เปิดไม่ติด" }],
+  }, NOW);
+  assert.equal(e.detail?.find((d) => d.label === "อาการ")?.kind, "long");
+});
+
+test("ลิงก์ไปหน้าอุปกรณ์ผูกกับเลขครุภัณฑ์ · ไม่มีเครื่องผูกก็ไม่มีลิงก์ (PM นอกทะเบียน)", () => {
+  const [withAsset] = buildTodayCalendarEvents({
+    ...EMPTY, pm: [{ id: 1, pmNo: "PM-1", dueDate: "2026-08-05", deviceName: "Printer", assetKey: "11001005" }],
+  }, NOW);
+  assert.equal(withAsset.assetHref, "/assets/item/11001005");
+  const [without] = buildTodayCalendarEvents({
+    ...EMPTY, pm: [{ id: 2, pmNo: "PM-2", dueDate: "2026-08-05", deviceName: "Printer" }],
+  }, NOW);
+  assert.equal(without.assetHref, undefined);
+});
+
+test("สัญญา: สถานะที่มีความหมายคือ ต่ออัตโนมัติ หรือ ต้องต่อเอง", () => {
+  const mk = (autoRenew?: boolean) => buildTodayCalendarEvents({
+    ...EMPTY, contracts: [{ id: 1, contractNo: "CT-1", title: "MA", endDate: "2026-09-01", vendorId: null, autoRenew }],
+  }, NOW)[0];
+  assert.equal(mk(true).statusLabel, "ต่ออัตโนมัติ");
+  assert.equal(mk(false).statusLabel, "ต้องต่อเอง");
+  assert.equal(mk(undefined).statusLabel, undefined, "ไม่ส่งค่ามา = ไม่เดา");
+});
+
+test("ไม่มีข้อมูลราคาหลุดเข้า popup ไม่ว่าชนิดไหน", () => {
+  const events = buildTodayCalendarEvents({
+    visits: [{ id: 1, visitNo: "MV-1", visitDate: "2026-08-05", assetLabel: "PC", technicianName: "ช่าง", vendorName: null }],
+    pm: [{ id: 2, pmNo: "PM-1", dueDate: "2026-08-05", deviceName: "Printer" }],
+    repairs: [{ id: 3, ticketNo: "RP-1", expectedReturn: "2026-08-05", assetLabel: "UPS" }],
+    loans: [{ id: 4, loanNo: "LN-1", startDate: "2026-08-01", endDate: "2026-08-05", borrowerLabel: "ก" }],
+    contracts: [{ id: 5, contractNo: "CT-1", title: "MA", endDate: "2026-09-01", vendorId: null }],
+  }, NOW);
+  const labels = events.flatMap((e) => e.detail ?? []).map((d) => d.label);
+  for (const banned of ["ค่าซ่อม", "ค่าแรง", "ค่าอะไหล่", "มูลค่า", "ราคา"]) {
+    assert.ok(!labels.some((l) => l.includes(banned)), `ต้องไม่มีบรรทัด "${banned}" ใน popup`);
+  }
 });
 
 test("buildTodayCalendarEvents: ยืมข้ามหลายวันมี endDate ติดมาด้วย (event เดียว ไม่ใช่หลาย event)", () => {

@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ChevronLeft, ChevronRight, CalendarDays, List, AlertTriangle, CircleDot, Clock,
-  Wrench, HardHat, ClipboardCheck, CalendarRange, FileText, Circle,
+  Wrench, HardHat, ClipboardCheck, CalendarRange, FileText, Circle, Paperclip, HardDrive,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { cn, formatDate } from "@/lib/utils";
 import { useUrlState } from "@/lib/use-url-state";
 import { buildAgenda, eventTiming, type EventTiming } from "@/lib/utils/calendar-agenda";
+
+/**
+ * หนึ่งบรรทัดใน popup
+ * `kind` เปลี่ยนวิธีแสดง ไม่ใช่แค่สไตล์:
+ * - phone → ลิงก์ tel: กดโทรจากมือถือได้ทันที (งานหน้างานต้องโทรตามช่าง/ร้าน)
+ * - long  → ตัด 2 บรรทัด มีปุ่มกางเต็ม (อาการ/วัตถุประสงค์/หมายเหตุ ยาวไม่จำกัด)
+ */
+export type CalendarDetail = { label: string; value: string; kind?: "text" | "phone" | "long" };
+
+/** โทนป้ายสถานะ — เป็นสตริงเพราะต้องข้าม server→client boundary (ดูหมายเหตุที่ CalendarKindMeta) */
+export type CalendarStatusTone = "open" | "warn" | "done" | "dead";
 
 export type CalendarEvent = {
   key: string;
@@ -25,7 +36,15 @@ export type CalendarEvent = {
    * ช่องในตารางเดือนแคบเกินกว่าจะใส่อะไรได้มากกว่าชื่อที่ถูกตัดคำ ข้อมูลที่เหลือจึงอยู่ในนี้
    * ผู้เรียกที่ไม่ส่งมาก็ยังใช้ได้ปกติ (popup จะมีแค่ชื่อ ชนิดงาน และวันที่)
    */
-  detail?: { label: string; value: string }[];
+  detail?: CalendarDetail[];
+  /** สถานะจริงของงาน — คนละเรื่องกับ "เลยกำหนด/วันนี้" ที่คำนวณจากวันที่ */
+  statusLabel?: string;
+  statusTone?: CalendarStatusTone;
+  /** ลิงก์ไปหน้าอุปกรณ์ที่เกี่ยวข้อง — งานส่วนใหญ่ผูกกับเครื่องหนึ่งเครื่อง */
+  assetHref?: string;
+  assetLabel?: string;
+  /** จำนวนไฟล์แนบ — นับอย่างเดียว ไม่ sign URL (ต้องเปิดหน้าเต็มถึงจะดูไฟล์ได้) */
+  attachmentCount?: number;
 };
 
 /**
@@ -311,6 +330,37 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
  * รายละเอียดของรายการหนึ่งใบ — ตอบ "อันนี้คืออะไร" โดยไม่ต้องออกจากปฏิทิน
  * ช่องในตารางเดือนกว้างไม่พอจะใส่อะไรมากกว่าชื่อที่ถูกตัดคำ ผู้ใช้จึงต้องเปิดหน้าเต็มเพื่อดูของง่าย ๆ ทุกครั้ง
  */
+const STATUS_TONE_CLS: Record<CalendarStatusTone, string> = {
+  open: "border-primary/30 bg-primary/10 text-primary",
+  warn: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  done: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  dead: "border-border bg-muted text-muted-foreground",
+};
+
+/** ต่างกันกี่วันแบบวันต่อวัน — ข้อมูลในระบบเป็น DATE ล้วน เทียบด้วย ms ตรง ๆ จะเพี้ยนตามเวลาที่เปิดหน้า */
+function dayDiff(from: Date, to: Date): number {
+  const a = startOfDay(from).getTime();
+  const b = startOfDay(to).getTime();
+  return Math.round((b - a) / MS_PER_DAY);
+}
+
+/** บรรทัดข้อความยาว — ตัด 2 บรรทัด กดกางได้ (popup ต้องไม่ยืดจนหาปุ่มไม่เจอ) */
+function LongValue({ value }: { value: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <span className={cn("block whitespace-pre-wrap break-words", !open && "line-clamp-2")}>{value}</span>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="mt-0.5 text-2xs font-medium text-primary hover:underline"
+      >
+        {open ? "ย่อ" : "ดูทั้งหมด"}
+      </button>
+    </>
+  );
+}
+
 function EventDetailDialog({
   event, kindMeta, today, onClose,
 }: {
@@ -329,9 +379,17 @@ function EventDetailDialog({
   const end = event.endDate ? new Date(event.endDate) : null;
   const spansDays = end != null && startOfDay(end).getTime() !== startOfDay(start).getTime();
 
+  // "เลยกำหนด" อย่างเดียวไม่พอ — เลยมา 1 วันกับ 40 วันเป็นคนละเรื่อง เทียบจากวันสิ้นสุดของงาน
+  const deadline = end ?? start;
+  const diff = dayDiff(deadline, today);
+  const dayNote =
+    t === "overdue" ? `เลยมาแล้ว ${diff} วัน`
+    : t === "today" ? "ครบกำหนดวันนี้"
+    : `อีก ${-diff} วัน`;
+
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-start gap-2 text-base">
             <span className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border", meta?.cls)}>
@@ -347,26 +405,62 @@ function EventDetailDialog({
             <span className="rounded-full border border-border bg-foreground/[0.04] px-2 py-0.5 text-2xs font-medium text-muted-foreground">
               {meta?.legendLabel ?? event.kind}
             </span>
-            {/* สถานะเป็นคำ + ไอคอน ไม่ใช่สีอย่างเดียว */}
+            {/* สถานะจริงของงาน — คนละเรื่องกับป้ายเวลาข้างล่าง (งานเสร็จแล้วแต่เลยวันนัดก็มี) */}
+            {event.statusLabel && (
+              <span className={cn("rounded-full border px-2 py-0.5 text-2xs font-semibold", STATUS_TONE_CLS[event.statusTone ?? "open"])}>
+                {event.statusLabel}
+              </span>
+            )}
+            {/* สถานะเวลาเป็นคำ + ไอคอน ไม่ใช่สีอย่างเดียว */}
             <span className={cn("inline-flex items-center gap-1 text-2xs font-semibold", tm.cls)}>
-              <TIcon className="h-3 w-3" aria-hidden="true" /> {tm.label}
+              <TIcon className="h-3 w-3" aria-hidden="true" /> {tm.label} · {dayNote}
             </span>
           </div>
 
           <dl className="space-y-1.5 rounded-xl border border-border bg-foreground/[0.02] px-3 py-2.5">
             <div className="flex gap-2 text-xs">
-              <dt className="w-20 shrink-0 text-muted-foreground">{spansDays ? "ช่วงวัน" : "วันที่"}</dt>
+              <dt className="w-24 shrink-0 text-muted-foreground">{spansDays ? "ช่วงวัน" : "วันที่"}</dt>
               <dd className="min-w-0 flex-1 tabular-nums text-foreground">
                 {formatDate(start)}{spansDays && end ? ` – ${formatDate(end)}` : ""}
               </dd>
             </div>
             {(event.detail ?? []).map((d) => (
               <div key={d.label} className="flex gap-2 text-xs">
-                <dt className="w-20 shrink-0 text-muted-foreground">{d.label}</dt>
-                <dd className="min-w-0 flex-1 break-words text-foreground">{d.value}</dd>
+                <dt className="w-24 shrink-0 text-muted-foreground">{d.label}</dt>
+                <dd className="min-w-0 flex-1 break-words text-foreground">
+                  {d.kind === "phone" ? (
+                    // กดโทรได้จากมือถือ — คนที่เปิดปฏิทินตอนออกหน้างานต้องโทรตามช่าง/ร้าน
+                    <a href={`tel:${d.value.replace(/[^\d+]/g, "")}`} className="text-primary hover:underline">{d.value}</a>
+                  ) : d.kind === "long" ? (
+                    <LongValue value={d.value} />
+                  ) : (
+                    d.value
+                  )}
+                </dd>
               </div>
             ))}
+            {event.attachmentCount != null && event.attachmentCount > 0 && (
+              <div className="flex gap-2 text-xs">
+                <dt className="w-24 shrink-0 text-muted-foreground">ไฟล์แนบ</dt>
+                {/* บอกแค่จำนวน — sign URL ของทุกไฟล์ในทุก event จะทำให้หน้าปฏิทินอืด */}
+                <dd className="min-w-0 flex-1 text-muted-foreground">
+                  <Paperclip className="mr-1 inline h-3 w-3" aria-hidden="true" />
+                  {event.attachmentCount} ไฟล์ — เปิดหน้าเต็มเพื่อดู
+                </dd>
+              </div>
+            )}
           </dl>
+
+          {event.assetHref && (
+            <Link
+              href={event.assetHref}
+              className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+            >
+              <HardDrive className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">ดูประวัติเครื่อง {event.assetLabel ?? ""}</span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </Link>
+          )}
         </div>
 
         <DialogFooter>

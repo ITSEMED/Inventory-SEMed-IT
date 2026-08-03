@@ -1,10 +1,40 @@
-import type { CalendarEvent } from "@/components/shared/event-calendar";
+import type { CalendarDetail, CalendarEvent, CalendarStatusTone } from "@/components/shared/event-calendar";
 
-export type VisitSource = { id: number; visitNo: string; visitDate: string; assetLabel: string; technicianName: string | null; vendorName: string | null; assetId?: string };
-export type PmSource = { id: number; pmNo: string; dueDate: string; deviceName: string };
-export type RepairSource = { id: number; ticketNo: string; expectedReturn: string; assetLabel: string; assetId?: string; vendorName?: string | null };
-export type LoanSource = { id: number; loanNo: string; startDate: string; endDate: string; borrowerLabel: string; departmentName?: string | null };
-export type ContractSource = { id: number; contractNo: string; title: string; endDate: string; vendorId: number | null; vendorName?: string | null };
+/**
+ * แหล่งข้อมูลของ /today/calendar
+ *
+ * ฟิลด์ที่เป็น optional คือของที่เพิ่มมาทีหลังเพื่อเติม popup — ผู้เรียกเก่า/เทสต์ที่ไม่ส่งมาก็ยังทำงานได้
+ * และแถวไหนไม่มีค่าจะถูกตัดออกจาก popup ไปเลย (ไม่โชว์ "ช่าง: -")
+ */
+export type VisitSource = {
+  id: number; visitNo: string; visitDate: string; assetLabel: string;
+  technicianName: string | null; vendorName: string | null;
+  assetId?: string; assetKey?: string; kind?: string; status?: string;
+  vendorPhone?: string | null; workSummary?: string | null;
+  completedDate?: string | null; attachmentCount?: number;
+};
+export type PmSource = {
+  id: number; pmNo: string; dueDate: string; deviceName: string;
+  status?: string; location?: string | null; assignedToName?: string | null;
+  notes?: string | null; assetKey?: string;
+};
+export type RepairSource = {
+  id: number; ticketNo: string; expectedReturn: string; assetLabel: string;
+  assetId?: string; assetKey?: string; type?: string; status?: string;
+  vendorName?: string | null; vendorPhone?: string | null; technicianName?: string | null;
+  symptom?: string | null; sentDate?: string | null; attachmentCount?: number;
+};
+export type LoanSource = {
+  id: number; loanNo: string; startDate: string; endDate: string; borrowerLabel: string;
+  departmentName?: string | null; borrowerPhone?: string | null; purpose?: string | null;
+  status?: string; assetId?: string; assetLabel?: string | null; assetKey?: string;
+};
+export type ContractSource = {
+  id: number; contractNo: string; title: string; endDate: string; vendorId: number | null;
+  vendorName?: string | null; kind?: string; slaTerms?: string | null;
+  contactName?: string | null; contactPhone?: string | null;
+  autoRenew?: boolean; attachmentCount?: number;
+};
 
 export type TodayCalendarSources = {
   visits: VisitSource[];
@@ -14,46 +44,157 @@ export type TodayCalendarSources = {
   contracts: ContractSource[];
 };
 
+/** ทิ้งแถวที่ค่าว่าง — popup ที่มีบรรทัด "ช่าง: -" เต็มไปหมดแย่กว่าไม่มีบรรทัดนั้นเลย */
+const facts = (rows: (readonly [string, string | null | undefined, CalendarDetail["kind"]?])[]): CalendarDetail[] =>
+  rows
+    .filter((r): r is readonly [string, string, CalendarDetail["kind"]?] => !!r[1]?.trim())
+    .map(([label, value, kind]) => (kind ? { label, value, kind } : { label, value }));
+
+const assetHref = (key: string | undefined) => (key ? `/assets/item/${key}` : undefined);
+
+/** จำนวนวันที่ของออกจากตึกไปแล้ว — คำถามแรกที่ทุกคนถามเวลาตามของที่ส่งซ่อม */
+export function daysSince(iso: string | null | undefined, now: Date): number | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  const a = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const b = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((b - a) / 86400000);
+  return diff < 0 ? null : diff;
+}
+
+const VISIT_STATUS_TH: Record<string, { label: string; tone: CalendarStatusTone }> = {
+  open: { label: "กำลังดำเนินการ", tone: "open" },
+  completed: { label: "เสร็จสิ้น", tone: "done" },
+  cancelled: { label: "ยกเลิก", tone: "dead" },
+};
+const VISIT_KIND_TH: Record<string, string> = { corrective: "ซ่อมเสีย", preventive: "บำรุงรักษา" };
+
+const PM_STATUS_TH: Record<string, { label: string; tone: CalendarStatusTone }> = {
+  pending: { label: "รอตรวจ", tone: "open" },
+  in_progress: { label: "กำลังตรวจ", tone: "warn" },
+  done: { label: "ตรวจแล้ว", tone: "done" },
+};
+
+const REPAIR_STATUS_TH: Record<string, { label: string; tone: CalendarStatusTone }> = {
+  open: { label: "รอส่ง / เปิดใบงาน", tone: "open" },
+  in_progress: { label: "กำลังซ่อม", tone: "warn" },
+  returned: { label: "รับคืนแล้ว", tone: "done" },
+  cancelled: { label: "ยกเลิก", tone: "dead" },
+};
+const REPAIR_KIND_TH: Record<string, string> = { repair: "ส่งซ่อมภายนอก", claim: "เคลมประกัน", internal: "ซ่อมภายใน" };
+
+const LOAN_STATUS_TH: Record<string, { label: string; tone: CalendarStatusTone }> = {
+  requested: { label: "รออนุมัติ", tone: "open" },
+  approved: { label: "อนุมัติแล้ว รอรับของ", tone: "warn" },
+  picked_up: { label: "รับของไปแล้ว", tone: "open" },
+  returned: { label: "คืนแล้ว", tone: "done" },
+  cancelled: { label: "ยกเลิก", tone: "dead" },
+};
+
+const CONTRACT_KIND_TH: Record<string, string> = {
+  isp: "อินเทอร์เน็ต / ISP", ma: "บำรุงรักษา (MA)", lease: "เช่าเครื่อง",
+  support: "สนับสนุนซอฟต์แวร์", other: "อื่นๆ",
+};
+
 /**
  * map 5 แหล่งข้อมูลของ /today/calendar เป็น CalendarEvent[] เดียว — แยกเป็น pure function
  * เพื่อเขียนเทสได้โดยไม่ต้องมี DB (การ map 5 แหล่งพร้อมกันเป็นจุดที่พลาดง่ายที่สุดของหน้านี้)
+ *
+ * `now` รับเข้ามาแทนเรียก new Date() เอง — เพื่อให้เทสต์ผลลัพธ์ที่อิงวันได้แน่นอน
  */
-/** ทิ้งแถวที่ค่าว่าง — popup ที่มีบรรทัด "ช่าง: -" เต็มไปหมดแย่กว่าไม่มีบรรทัดนั้นเลย */
-const facts = (rows: [string, string | null | undefined][]) =>
-  rows.filter((r): r is [string, string] => !!r[1]?.trim()).map(([label, value]) => ({ label, value }));
-
-export function buildTodayCalendarEvents(sources: TodayCalendarSources): CalendarEvent[] {
+export function buildTodayCalendarEvents(sources: TodayCalendarSources, now: Date = new Date()): CalendarEvent[] {
   return [
-    ...sources.visits.map((v): CalendarEvent => ({
-      key: `visit${v.id}`, date: v.visitDate, kind: "visit",
-      label: `${v.assetLabel} · ${v.technicianName ?? v.vendorName ?? "ไม่ระบุช่าง"}`,
-      href: `/maintenance/${v.visitNo}`,
-      detail: facts([
-        ["เลขที่ใบงาน", v.visitNo],
-        ["อุปกรณ์", v.assetId ? `${v.assetId} · ${v.assetLabel}` : v.assetLabel],
-        ["ช่าง / ร้าน", v.technicianName ?? v.vendorName],
-      ]),
-    })),
-    ...sources.pm.map((p): CalendarEvent => ({
-      key: `pm${p.id}`, date: p.dueDate, kind: "pm", label: p.deviceName, href: `/pm`,
-      detail: facts([["เลขที่ PM", p.pmNo], ["เครื่อง", p.deviceName]]),
-    })),
-    ...sources.repairs.map((r): CalendarEvent => ({
-      key: `repair${r.id}`, date: r.expectedReturn, kind: "repair", label: `${r.ticketNo} · ${r.assetLabel}`, href: `/repairs/${r.ticketNo}`,
-      detail: facts([
-        ["เลขที่ใบซ่อม", r.ticketNo],
-        ["อุปกรณ์", r.assetId ? `${r.assetId} · ${r.assetLabel}` : r.assetLabel],
-        ["ร้าน", r.vendorName],
-      ]),
-    })),
-    ...sources.loans.map((l): CalendarEvent => ({
-      key: `loan${l.id}`, date: l.startDate, endDate: l.endDate, kind: "loan", label: `${l.loanNo} · ${l.borrowerLabel}`, href: `/loans/${l.loanNo}`,
-      detail: facts([["เลขที่ใบยืม", l.loanNo], ["ผู้ยืม", l.borrowerLabel], ["แผนก", l.departmentName]]),
-    })),
+    ...sources.visits.map((v): CalendarEvent => {
+      const st = v.status ? VISIT_STATUS_TH[v.status] : undefined;
+      return {
+        key: `visit${v.id}`, date: v.visitDate, kind: "visit",
+        label: `${v.assetLabel} · ${v.technicianName ?? v.vendorName ?? "ไม่ระบุช่าง"}`,
+        href: `/maintenance/${v.visitNo}`,
+        statusLabel: st?.label, statusTone: st?.tone,
+        assetHref: assetHref(v.assetKey), assetLabel: v.assetId,
+        attachmentCount: v.attachmentCount,
+        detail: facts([
+          ["เลขที่ใบงาน", v.visitNo],
+          ["ประเภทงาน", v.kind ? VISIT_KIND_TH[v.kind] ?? v.kind : null],
+          ["อุปกรณ์", v.assetId ? `${v.assetId} · ${v.assetLabel}` : v.assetLabel],
+          ["ช่าง / ร้าน", v.technicianName ?? v.vendorName],
+          ["เบอร์ร้าน", v.vendorPhone, "phone"],
+          ["วันจบงาน", v.completedDate ? v.completedDate.slice(0, 10) : null],
+          ["สรุปงาน", v.workSummary, "long"],
+        ]),
+      };
+    }),
+    ...sources.pm.map((p): CalendarEvent => {
+      const st = p.status ? PM_STATUS_TH[p.status] : undefined;
+      return {
+        key: `pm${p.id}`, date: p.dueDate, kind: "pm", label: p.deviceName, href: `/pm`,
+        statusLabel: st?.label, statusTone: st?.tone,
+        assetHref: assetHref(p.assetKey),
+        detail: facts([
+          ["เลขที่ PM", p.pmNo],
+          ["เครื่อง", p.deviceName],
+          ["สถานที่", p.location],
+          ["ผู้รับผิดชอบ", p.assignedToName],
+          ["หมายเหตุ", p.notes, "long"],
+        ]),
+      };
+    }),
+    ...sources.repairs.map((r): CalendarEvent => {
+      const st = r.status ? REPAIR_STATUS_TH[r.status] : undefined;
+      const away = daysSince(r.sentDate, now);
+      return {
+        key: `repair${r.id}`, date: r.expectedReturn, kind: "repair",
+        label: `${r.ticketNo} · ${r.assetLabel}`, href: `/repairs/${r.ticketNo}`,
+        statusLabel: st?.label, statusTone: st?.tone,
+        assetHref: assetHref(r.assetKey), assetLabel: r.assetId,
+        attachmentCount: r.attachmentCount,
+        detail: facts([
+          ["เลขที่ใบซ่อม", r.ticketNo],
+          ["ชนิดงาน", r.type ? REPAIR_KIND_TH[r.type] ?? r.type : null],
+          ["อุปกรณ์", r.assetId ? `${r.assetId} · ${r.assetLabel}` : r.assetLabel],
+          // "ส่งไป 12 วันแล้ว" คือสิ่งที่ใช้ตัดสินใจว่าจะโทรตามร้านหรือยัง
+          ["ส่งเมื่อ", away != null ? `${r.sentDate!.slice(0, 10)} (${away} วันแล้ว)` : null],
+          ["ร้าน", r.vendorName],
+          ["เบอร์ร้าน", r.vendorPhone, "phone"],
+          ["ช่าง", r.technicianName],
+          ["อาการ", r.symptom, "long"],
+        ]),
+      };
+    }),
+    ...sources.loans.map((l): CalendarEvent => {
+      const st = l.status ? LOAN_STATUS_TH[l.status] : undefined;
+      return {
+        key: `loan${l.id}`, date: l.startDate, endDate: l.endDate, kind: "loan",
+        label: `${l.loanNo} · ${l.borrowerLabel}`, href: `/loans/${l.loanNo}`,
+        statusLabel: st?.label, statusTone: st?.tone,
+        assetHref: assetHref(l.assetKey), assetLabel: l.assetId,
+        detail: facts([
+          ["เลขที่ใบยืม", l.loanNo],
+          ["ผู้ยืม", l.borrowerLabel],
+          ["เบอร์ผู้ยืม", l.borrowerPhone, "phone"],
+          ["แผนก", l.departmentName],
+          ["อุปกรณ์", l.assetId ? `${l.assetId}${l.assetLabel ? ` · ${l.assetLabel}` : ""}` : l.assetLabel],
+          ["วัตถุประสงค์", l.purpose, "long"],
+        ]),
+      };
+    }),
     ...sources.contracts.map((c): CalendarEvent => ({
       key: `contract${c.id}`, date: c.endDate, kind: "contract", label: `${c.contractNo} · ${c.title}`,
       href: c.vendorId ? `/contracts/${c.vendorId}` : `/contracts`,
-      detail: facts([["เลขที่สัญญา", c.contractNo], ["ชื่อสัญญา", c.title], ["คู่สัญญา", c.vendorName]]),
+      // สัญญาไม่มีสถานะใน DB — สถานะที่มีความหมายคือ "ต่อเองไหม" ซึ่งเปลี่ยนว่าต้องลงมือหรือแค่รับรู้
+      statusLabel: c.autoRenew == null ? undefined : c.autoRenew ? "ต่ออัตโนมัติ" : "ต้องต่อเอง",
+      statusTone: c.autoRenew == null ? undefined : c.autoRenew ? "done" : "warn",
+      attachmentCount: c.attachmentCount,
+      detail: facts([
+        ["เลขที่สัญญา", c.contractNo],
+        ["ชนิดสัญญา", c.kind ? CONTRACT_KIND_TH[c.kind] ?? c.kind : null],
+        ["ชื่อสัญญา", c.title],
+        ["คู่สัญญา", c.vendorName],
+        ["ผู้ติดต่อ", c.contactName],
+        ["เบอร์ติดต่อ", c.contactPhone, "phone"],
+        ["เงื่อนไข SLA", c.slaTerms, "long"],
+      ]),
     })),
   ];
 }

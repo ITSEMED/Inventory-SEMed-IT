@@ -1,8 +1,14 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
+import { ChevronDown, PackageOpen, PackageCheck, Ban, Truck, Hand } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { PROC_ITEM_TH, ITEM_STATUS_CLASS, isPartiallyIssued, type ItemStatus } from "@/lib/procurement";
+import {
+  PROC_ITEM_TH, ITEM_STATUS_CLASS, PENDING_REASON_TH,
+  isPartiallyIssued, outstandingQty, pendingReason, outstandingSummary,
+  type ItemStatus, type PendingReason,
+} from "@/lib/procurement";
 
 export type PanelItem = {
   id: number; lineNo: number; itemDescription: string; quantity: number;
@@ -11,60 +17,153 @@ export type PanelItem = {
   status: ItemStatus; createdAssetLabel: string | null;
 };
 
-export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock, onCancelItem }: {
-  items: PanelItem[];
+type Handlers = {
   requestClosed: boolean;
   onIssue: (it: PanelItem) => void;
   onAwaitStock: (it: PanelItem) => void;
   onCancelItem: (it: PanelItem) => void;
-}) {
+};
+
+/**
+ * รายการในคำขอ — จัดกลุ่มตาม "ต้องทำอะไรต่อ" ไม่ใช่เรียงตามเลขบรรทัด
+ *
+ * ใบที่มี 10 รายการแล้วจ่ายไปครึ่งหนึ่ง เดิมต้องไล่อ่านทีละการ์ดเพื่อหาว่าเหลือตัวไหน
+ * ตอนนี้ของค้างอยู่บนสุดและกางไว้เสมอ ส่วนที่จบแล้วยุบเก็บ — เลขบรรทัดยังอยู่บนการ์ดเพื่ออ้างอิงกับใบกระดาษ
+ */
+export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock, onCancelItem }: {
+  items: PanelItem[];
+} & Handlers) {
+  const h = { requestClosed, onIssue, onAwaitStock, onCancelItem };
+
+  const outstanding = items.filter((i) => outstandingQty(i) > 0);
+  const issued = items.filter((i) => i.status !== "cancelled" && outstandingQty(i) === 0);
+  const cancelled = items.filter((i) => i.status === "cancelled");
+
+  // ค้างเพราะ "ของมีแล้วรอ IT กด" กับ "รอร้านส่ง" เป็นคนละงานคนละคน จึงแยกหัวข้อย่อย
+  const ready = outstanding.filter((i) => pendingReason(i) === "ready");
+  const awaiting = outstanding.filter((i) => pendingReason(i) === "awaiting_stock");
+  const sum = outstandingSummary(items);
+
   return (
-    <div className="space-y-1.5">
-      {items.map((it) => {
-        const remaining = Math.max(0, it.quantity - it.issuedQty);
-        // เดิมปุ่มหายทันทีที่ status = issued — ตอนนี้ยึด "ยังเหลือให้จ่ายไหม" เป็นเกณฑ์แทน
-        // ไม่งั้นบรรทัดที่จ่ายไป 1 จาก 2 จะจ่ายส่วนที่เหลือไม่ได้เลย
-        const actionable = remaining > 0 && it.status !== "cancelled" && !requestClosed;
-        const partial = isPartiallyIssued(it);
-        return (
-          <div key={it.id} className="rounded-xl border border-border px-3 py-2">
-            {/* แถวข้อมูล: คอลัมน์ตรงกันทุกแถว (ลำดับ · รายการ · จำนวน+สถานะ) */}
-            <div className="grid grid-cols-[1.75rem_1fr_auto] items-start gap-x-3">
-              <span className="pt-0.5 text-2xs tabular-nums text-muted-foreground">#{it.lineNo}</span>
-              <div className="min-w-0">
-                <span className="break-words text-xs font-medium text-foreground">{it.itemDescription}</span>
-                {it.createdAssetLabel && (
-                  <a href={`/assets/item/${it.createdAssetLabel}`} className="ml-2 font-mono text-2xs text-primary hover:underline">{it.createdAssetLabel}</a>
-                )}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="text-2xs tabular-nums text-muted-foreground">× {it.quantity}</span>
-                <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", ITEM_STATUS_CLASS[it.status])}>{PROC_ITEM_TH[it.status]}</span>
-              </div>
-            </div>
-
-            {/* จ่ายไม่ครบต้องเห็นทันทีว่าค้างกี่ชิ้น — badge "รอของเข้า" อย่างเดียวไม่บอกจำนวน */}
-            {partial && (
-              <div className="mt-1.5 flex items-center gap-2 pl-[2.75rem]">
-                <div className="h-1.5 w-24 overflow-hidden rounded-full bg-foreground/10" role="img" aria-label={`จ่ายแล้ว ${it.issuedQty} จาก ${it.quantity} ชิ้น`}>
-                  <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(it.issuedQty / it.quantity) * 100}%` }} />
-                </div>
-                <span className="text-2xs tabular-nums text-muted-foreground">
-                  จ่ายแล้ว {it.issuedQty}/{it.quantity} · ค้างอีก <span className="font-semibold text-amber-600 dark:text-amber-400">{remaining}</span>
-                </span>
-              </div>
-            )}
-
-            {actionable && (
-              <div className="mt-2 flex items-center justify-end gap-1.5 border-t border-border/50 pt-2">
-                <Button size="sm" onClick={() => onIssue(it)}>{partial ? `จ่ายที่เหลือ (${remaining})` : "จ่าย"}</Button>
-                {!partial && <Button size="sm" variant="ghost" onClick={() => onAwaitStock(it)}>รอของเข้า</Button>}
-                <Button size="sm" variant="ghost" onClick={() => onCancelItem(it)}>ตัดออก</Button>
-              </div>
-            )}
+    <div className="space-y-3">
+      {outstanding.length > 0 && (
+        <section className="rounded-xl border border-amber-500/30 bg-amber-500/[0.05] p-2.5">
+          <h3 className="mb-2 flex flex-wrap items-center gap-2 px-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+            <PackageOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+            ค้างจ่าย {sum.qty} ชิ้น
+            <span className="font-normal text-muted-foreground">({outstanding.length} รายการ)</span>
+          </h3>
+          <div className="space-y-2.5">
+            <SubGroup reason="ready" items={ready} icon={<Hand className="h-3.5 w-3.5" aria-hidden="true" />} {...h} />
+            <SubGroup reason="awaiting_stock" items={awaiting} icon={<Truck className="h-3.5 w-3.5" aria-hidden="true" />} {...h} />
           </div>
-        );
-      })}
+        </section>
+      )}
+
+      <Collapsible
+        title="จ่ายแล้ว"
+        count={issued.length}
+        icon={<PackageCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
+      >
+        <div className="space-y-1.5">{issued.map((it) => <ItemCard key={it.id} it={it} {...h} />)}</div>
+      </Collapsible>
+
+      <Collapsible
+        title="ตัดออก"
+        count={cancelled.length}
+        icon={<Ban className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+      >
+        <div className="space-y-1.5">{cancelled.map((it) => <ItemCard key={it.id} it={it} {...h} />)}</div>
+      </Collapsible>
+
+      {items.length === 0 && <p className="px-1 text-xs text-muted-foreground">ใบนี้ยังไม่มีรายการ</p>}
+    </div>
+  );
+}
+
+/** หัวข้อย่อยในกลุ่มค้างจ่าย — ไม่แสดงถ้าไม่มีของในสาเหตุนั้น */
+function SubGroup({ reason, items, icon, ...h }: { reason: PendingReason; items: PanelItem[]; icon: ReactNode } & Handlers) {
+  if (items.length === 0) return null;
+  const qty = items.reduce((n, i) => n + outstandingQty(i), 0);
+  return (
+    <div>
+      <p className="mb-1.5 flex items-center gap-1.5 px-0.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {icon}
+        {PENDING_REASON_TH[reason]} · {qty} ชิ้น
+        {reason === "awaiting_stock" && <span className="font-normal normal-case tracking-normal opacity-80">— ตามร้าน ไม่ใช่งานที่กดเองได้</span>}
+      </p>
+      <div className="space-y-1.5">{items.map((it) => <ItemCard key={it.id} it={it} {...h} />)}</div>
+    </div>
+  );
+}
+
+/** กล่องยุบได้ — กลุ่มที่จบแล้วไม่ควรกินพื้นที่ แต่ต้องยังเข้าถึงได้ */
+function Collapsible({ title, count, icon, children }: { title: string; count: number; icon: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (count === 0) return null;
+  return (
+    <section className="rounded-xl border border-border">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.03]"
+      >
+        {icon}
+        {title}
+        <span className="rounded-full bg-muted px-1.5 text-2xs tabular-nums text-muted-foreground">{count}</span>
+        <ChevronDown className={cn("ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
+      </button>
+      {open && <div className="border-t border-border p-2.5">{children}</div>}
+    </section>
+  );
+}
+
+function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem }: { it: PanelItem } & Handlers) {
+  const remaining = outstandingQty(it);
+  // เดิมปุ่มหายทันทีที่ status = issued — ตอนนี้ยึด "ยังเหลือให้จ่ายไหม" เป็นเกณฑ์แทน
+  // ไม่งั้นบรรทัดที่จ่ายไป 1 จาก 2 จะจ่ายส่วนที่เหลือไม่ได้เลย
+  const actionable = remaining > 0 && it.status !== "cancelled" && !requestClosed;
+  const partial = isPartiallyIssued(it);
+
+  return (
+    <div className="rounded-xl border border-border bg-card px-3 py-2">
+      {/* แถวข้อมูล: คอลัมน์ตรงกันทุกแถว (ลำดับ · รายการ · จำนวน+สถานะ) */}
+      <div className="grid grid-cols-[1.75rem_1fr_auto] items-start gap-x-3">
+        <span className="pt-0.5 text-2xs tabular-nums text-muted-foreground">#{it.lineNo}</span>
+        <div className="min-w-0">
+          <span className={cn("break-words text-xs font-medium text-foreground", it.status === "cancelled" && "line-through opacity-70")}>
+            {it.itemDescription}
+          </span>
+          {it.createdAssetLabel && (
+            <a href={`/assets/item/${it.createdAssetLabel}`} className="ml-2 font-mono text-2xs text-primary hover:underline">{it.createdAssetLabel}</a>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="text-2xs tabular-nums text-muted-foreground">× {it.quantity}</span>
+          <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", ITEM_STATUS_CLASS[it.status])}>{PROC_ITEM_TH[it.status]}</span>
+        </div>
+      </div>
+
+      {/* จ่ายไม่ครบต้องเห็นทันทีว่าค้างกี่ชิ้น — badge "รอของเข้า" อย่างเดียวไม่บอกจำนวน */}
+      {partial && (
+        <div className="mt-1.5 flex items-center gap-2 pl-[2.75rem]">
+          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-foreground/10" role="img" aria-label={`จ่ายแล้ว ${it.issuedQty} จาก ${it.quantity} ชิ้น`}>
+            <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(it.issuedQty / it.quantity) * 100}%` }} />
+          </div>
+          <span className="text-2xs tabular-nums text-muted-foreground">
+            จ่ายแล้ว {it.issuedQty}/{it.quantity} · ค้างอีก <span className="font-semibold text-amber-600 dark:text-amber-400">{remaining}</span>
+          </span>
+        </div>
+      )}
+
+      {actionable && (
+        <div className="mt-2 flex items-center justify-end gap-1.5 border-t border-border/50 pt-2">
+          <Button size="sm" onClick={() => onIssue(it)}>{partial ? `จ่ายที่เหลือ (${remaining})` : "จ่าย"}</Button>
+          {it.status !== "awaiting_stock" && <Button size="sm" variant="ghost" onClick={() => onAwaitStock(it)}>รอของเข้า</Button>}
+          <Button size="sm" variant="ghost" onClick={() => onCancelItem(it)}>ตัดออก</Button>
+        </div>
+      )}
     </div>
   );
 }
