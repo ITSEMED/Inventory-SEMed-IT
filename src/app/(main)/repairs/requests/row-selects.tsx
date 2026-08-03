@@ -52,13 +52,13 @@ export function StatusPill({ row, disabled, onStatus }: { row: Row; disabled: bo
             </DropdownMenuItem>
           );
         })}
-        {/* "ส่งซ่อมอยู่" ไม่ใช่สถานะที่เก็บใน DB แต่คำนวณจาก status=converted + ใบซ่อมยังไม่ปิด (ดู columnOf)
-            ตั้งเองไม่ได้ — แต่ต้องเห็นในลิสต์ ไม่งั้นคนจะงงว่าทำไมการ์ดมีขั้นนี้แต่เมนูไม่มี */}
+        {/* "ส่งซ่อมอยู่" ตั้งเองไม่ได้ — ต้องเลือกอุปกรณ์เพื่อเปิดใบซ่อมก่อน
+            แต่ต้องเห็นในลิสต์ ไม่งั้นคนจะงงว่าทำไมบอร์ดมีขั้นนี้แต่เมนูไม่มี */}
         <div className="mt-1 flex items-start gap-2 border-t border-border px-2 pb-1 pt-2 text-2xs text-muted-foreground">
-          <Dot accent={ACCENT[COLUMN_BY_KEY.repairing.accent]} />
+          <Dot accent={ACCENT[COLUMN_BY_KEY.converted.accent]} />
           <span className="min-w-0">
-            <span className="text-foreground/70">{label("repairing")}</span>
-            <br />ตั้งเองไม่ได้ — เกิดขึ้นเมื่อเปิดใบซ่อม และจบเองเมื่อรับคืนของ
+            <span className="text-foreground/70">{label("converted")}</span>
+            <br />ตั้งเองไม่ได้ — เกิดขึ้นเมื่อเปิดใบซ่อม และปิดเองเมื่อรับคืนของ
           </span>
         </div>
       </DropdownMenuContent>

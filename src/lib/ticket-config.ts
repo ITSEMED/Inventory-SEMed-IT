@@ -8,7 +8,8 @@ import { PRIORITY_META, STATUS_META } from "@/app/(main)/repairs/requests/shared
  */
 
 export type PriorityKey = "low" | "medium" | "high";
-export type StatusKey = "new" | "reviewing" | "on_hold" | "converted" | "closed";
+/** on_hold เลิกใช้แล้ว ไม่อยู่ในนี้ — ป้ายเก่าที่ค้างใน AppSetting ปล่อยไว้ ไม่มีใครอ่าน */
+export type StatusKey = "new" | "reviewing" | "waiting_parts" | "converted" | "closed";
 
 export type TicketConfig = {
   /** SLA "แก้ไขเสร็จ" (เดิม) */
@@ -34,7 +35,7 @@ const DEFAULT_PRIORITY_LABELS: Record<PriorityKey, string> = {
 const DEFAULT_STATUS_LABELS: Record<StatusKey, string> = {
   new: STATUS_META.new.label,
   reviewing: STATUS_META.reviewing.label,
-  on_hold: STATUS_META.on_hold.label,
+  waiting_parts: STATUS_META.waiting_parts.label,
   converted: STATUS_META.converted.label,
   closed: STATUS_META.closed.label,
 };
@@ -52,7 +53,7 @@ export const TICKET_DEFAULTS: TicketConfig = {
 };
 
 const PRIORITY_KEYS: PriorityKey[] = ["low", "medium", "high"];
-const STATUS_KEYS: StatusKey[] = ["new", "reviewing", "on_hold", "converted", "closed"];
+const STATUS_KEYS: StatusKey[] = ["new", "reviewing", "waiting_parts", "converted", "closed"];
 
 /** รายชื่อ key ทั้งหมดใน AppSetting ที่หน้านี้ใช้ */
 export const TICKET_CONFIG_KEYS: string[] = [
@@ -98,7 +99,7 @@ export function parseTicketConfig(map: Record<string, string | null>): TicketCon
     statusLabels: {
       new: label(map.ticket_status_label_new, DEFAULT_STATUS_LABELS.new),
       reviewing: label(map.ticket_status_label_reviewing, DEFAULT_STATUS_LABELS.reviewing),
-      on_hold: label(map.ticket_status_label_on_hold, DEFAULT_STATUS_LABELS.on_hold),
+      waiting_parts: label(map.ticket_status_label_waiting_parts, DEFAULT_STATUS_LABELS.waiting_parts),
       converted: label(map.ticket_status_label_converted, DEFAULT_STATUS_LABELS.converted),
       closed: label(map.ticket_status_label_closed, DEFAULT_STATUS_LABELS.closed),
     },

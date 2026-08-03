@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RequestStatus, RepairStatus } from "@prisma/client";
-import { CheckCircle2, Circle, Clock, Wrench, PackageCheck, Star, Loader2 } from "lucide-react";
+import { CheckCircle2, Circle, Clock, Wrench, Truck, PackageCheck, Star, Loader2 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
@@ -44,12 +44,22 @@ interface Step {
   subtitle?: string;
 }
 
+/**
+ * ขั้นตอนที่ผู้แจ้งเห็นในหน้าติดตาม
+ *
+ * เดิมมี 4 ขั้นและกระโดดจาก "กำลังดำเนินการ" ไป "เสร็จสิ้น" เลย ผู้แจ้งจึงไม่มีทางรู้ว่า
+ * เครื่องถูกส่งออกไปร้านแล้ว — เป็นช่วงที่รอนานที่สุดพอดี จึงแยก "ส่งซ่อม/รออะไหล่" ออกมาให้เห็น
+ */
 function buildSteps(request: RequestWithRelations, assignedToName: string | null): Step[] {
   const ticket = request.convertedTicket;
+  const done = ticket?.status === "returned" || request.status === "closed";
 
-  const step2Reached = request.status === "reviewing" || request.status === "on_hold" || request.status === "converted" || request.status === "closed";
-  const step3Reached = !!ticket && (ticket.status === "open" || ticket.status === "in_progress" || ticket.status === "returned");
-  const step4Reached = ticket?.status === "returned" || request.status === "closed";
+  // รับเรื่องแล้ว = หลุดจาก "ใหม่" ไปแล้วทุกกรณี (on_hold คือค่าเก่าที่เลิกใช้ ยังเช็คไว้เผื่อแถวตกค้าง)
+  const received = request.status !== "new";
+  // ระหว่างทาง = มีใบซ่อมเปิดอยู่ หรือรออะไหล่ (ยังไม่ได้เปิดใบซ่อมแต่สั่งของแล้ว)
+  const inProgress = done || request.status === "waiting_parts" || (!!ticket && ticket.status !== "cancelled");
+  // ออกจากตึกไปแล้ว — ขั้นนี้มีจริงเฉพาะเคสที่เปิดใบซ่อม
+  const sentOut = done || (!!ticket && (ticket.status === "open" || ticket.status === "in_progress"));
 
   return [
     {
@@ -63,30 +73,39 @@ function buildSteps(request: RequestWithRelations, assignedToName: string | null
       key: "received",
       title: "รับเรื่องแล้ว",
       icon: Clock,
-      reached: step2Reached,
-      timestamp: step2Reached ? request.updatedAt : null,
-      subtitle: step2Reached ? (assignedToName ? `ผู้ดูแล: ${assignedToName}` : "รับเรื่องโดยฝ่าย IT") : "รอดำเนินการ",
+      reached: received,
+      timestamp: received ? request.updatedAt : null,
+      subtitle: received ? (assignedToName ? `ผู้ดูแล: ${assignedToName}` : "รับเรื่องโดยฝ่าย IT") : "รอดำเนินการ",
     },
     {
       key: "in_progress",
       title: "กำลังดำเนินการ",
       icon: Wrench,
-      reached: step3Reached,
-      timestamp: step3Reached ? ticket!.sentDate ?? ticket!.createdAt : null,
+      reached: inProgress,
+      timestamp: inProgress ? ticket?.createdAt ?? request.updatedAt : null,
+      subtitle: request.status === "waiting_parts" ? "รออะไหล่" : undefined,
+    },
+    {
+      key: "sent_out",
+      title: "ส่งซ่อมอยู่",
+      icon: Truck,
+      reached: sentOut,
+      timestamp: sentOut ? ticket?.sentDate ?? ticket?.createdAt ?? null : null,
+      subtitle: sentOut && !done ? "อยู่ระหว่างซ่อม" : undefined,
     },
     {
       key: "completed",
       title: "ดำเนินการเสร็จสิ้น",
       icon: PackageCheck,
-      reached: step4Reached,
-      timestamp: step4Reached ? ticket?.returnedDate ?? request.updatedAt : null,
+      reached: done,
+      timestamp: done ? ticket?.returnedDate ?? request.updatedAt : null,
     },
   ];
 }
 
-export function StatusTracker({ request, assignedToName, onHoldLabel }: { request: RequestWithRelations; assignedToName: string | null; onHoldLabel: string }) {
+export function StatusTracker({ request, assignedToName, waitingPartsLabel }: { request: RequestWithRelations; assignedToName: string | null; waitingPartsLabel: string }) {
   const steps = buildSteps(request, assignedToName);
-  const completed = steps[3].reached;
+  const completed = steps[steps.length - 1].reached;
   const reporter = [request.reporterName, request.reporterSurname].filter(Boolean).join(" ");
 
   const stepItems: StepItem[] = steps.map((step, idx) => {
@@ -120,8 +139,8 @@ export function StatusTracker({ request, assignedToName, onHoldLabel }: { reques
           <span>สถานที่: {request.location}</span>
           <span>แจ้งเมื่อ: {formatDate(request.createdAt)}</span>
         </div>
-        {request.status === "on_hold" && (
-          <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">⏸ สถานะ: {onHoldLabel} — เจ้าหน้าที่จะอัปเดตความคืบหน้าให้ทราบ</p>
+        {request.status === "waiting_parts" && (
+          <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">⏸ สถานะ: {waitingPartsLabel} — เจ้าหน้าที่จะอัปเดตความคืบหน้าให้ทราบ</p>
         )}
         <div className="flex flex-wrap gap-1.5">
           {request.problemTypes.map((pt) => (

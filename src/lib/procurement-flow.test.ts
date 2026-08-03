@@ -86,3 +86,44 @@ test("ใบไม่มีรายการเลยต้องไม่พ�
 test("จ่ายครบทุกรายการ = 100%", () => {
   assert.equal(procItemSummary([{ status: "issued" }, { status: "issued" }]).pct, 100);
 });
+
+// ── จ่ายบางส่วน ─────────────────────────────────────────────────────────────
+// "ขอ 2 มีของจ่าย 1 อีกชิ้นรอของ" — เคสที่เกิดจริงและเดิมทำไม่ได้เลย
+
+test("นับเป็นชิ้น: ขอ 2 จ่าย 1 = 50% ไม่ใช่ 0%", () => {
+  const s = procItemSummary([{ status: "awaiting_stock", quantity: 2, issuedQty: 1 }]);
+  assert.equal(s.qtyIssued, 1);
+  assert.equal(s.qtyTotal, 2);
+  assert.equal(s.pct, 50);
+});
+
+test("นับเป็นชิ้นละเอียดกว่านับเป็นรายการ — 2 บรรทัดละ 5 ชิ้น จ่ายไป 9 ต้องไม่ขึ้น 50%", () => {
+  const s = procItemSummary([
+    { status: "issued", quantity: 5, issuedQty: 5 },
+    { status: "awaiting_stock", quantity: 5, issuedQty: 4 },
+  ]);
+  assert.equal(s.issued, 1); // นับเป็นรายการยังได้ 1 จาก 2
+  assert.equal(s.qtyIssued, 9);
+  assert.equal(s.pct, 90);
+});
+
+test("แถวเก่าที่ไม่มี issuedQty: issued ถือว่าจ่ายเต็มจำนวน", () => {
+  const s = procItemSummary([{ status: "issued", quantity: 3 }]);
+  assert.equal(s.qtyIssued, 3);
+  assert.equal(s.pct, 100);
+});
+
+test("issuedQty ที่เกิน quantity (ข้อมูลเพี้ยน) ต้องไม่ทำให้เกิน 100%", () => {
+  const s = procItemSummary([{ status: "issued", quantity: 2, issuedQty: 5 }]);
+  assert.equal(s.qtyIssued, 2);
+  assert.equal(s.pct, 100);
+});
+
+test("รายการที่ตัดออกไม่ถูกนับทั้งตัวตั้งและตัวหารของจำนวนชิ้น", () => {
+  const s = procItemSummary([
+    { status: "issued", quantity: 2, issuedQty: 2 },
+    { status: "cancelled", quantity: 10, issuedQty: 0 },
+  ]);
+  assert.equal(s.qtyTotal, 2);
+  assert.equal(s.pct, 100);
+});

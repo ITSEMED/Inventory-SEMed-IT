@@ -8,6 +8,7 @@ import { getSignedUrls } from "@/lib/media";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
 import { VisitDetailHeader, type VisitDetailFull } from "@/components/maintenance/visit-detail-body";
+import { MaintenanceTracker } from "@/components/maintenance/maintenance-tracker";
 import { VisitPageBody } from "./visit-page-body";
 
 export const dynamic = "force-dynamic";
@@ -61,6 +62,17 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
     <PageShell title={`ใบงานเข้าหน้างาน ${visit.visitNo}`} subtitle={full.assetLabel}>
       <Breadcrumb items={[{ label: "ช่างเข้าซ่อมบำรุง", href: "/maintenance" }, { label: visit.visitNo }]} />
       <BackButton fallback="/maintenance" label="กลับรายการช่างเข้าหน้างาน" />
+      {/* stepper กลางตัวเดียวกับใบยืม/ใบซ่อม/คำร้อง — เดิมหน้านี้มีแค่ badge บอกสถานะ */}
+      <MaintenanceTracker
+        visit={{
+          status: full.status,
+          createdAt: full.createdAt,
+          visitDate: full.visitDate,
+          completedDate: full.completedDate,
+          firstSignedAt: full.signers[0]?.signedAt ?? full.signedAt,
+          signerCount: full.signers.length,
+        }}
+      />
       <div className="surface overflow-hidden rounded-2xl p-0">
         <VisitDetailHeader visit={full} />
         <div className="p-6 pt-4">

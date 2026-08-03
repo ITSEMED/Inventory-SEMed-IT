@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { openRepair } from "./repairs";
+import { syncRequestFromTicket } from "@/lib/request-sync";
 import { parseDateInput } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -178,6 +179,8 @@ export async function returnComponentFromRepair(input: {
       : input.outcome === "replaced" ? `เปลี่ยนตัวใหม่ (S/N ${input.replacement?.serialNo ?? "-"})`
       : "เคลมไม่ผ่าน/ซ่อมไม่ได้ ถอดออก";
     await logAudit({ entity: "repair", entityRef: ticket.ticketNo, action: "update", byEmail: email, summary: `รับคืนชิ้นส่วน — ${outcomeTh}` });
+    // ใบซ่อมชิ้นส่วนแทบไม่เคยมาจากคำร้อง แต่เรียกไว้ให้ครบทุกทางที่ปิดใบซ่อมได้ (ไม่มีคำร้องผูก = no-op)
+    await syncRequestFromTicket(ticket.id, "returned");
     revalidateComponent(old.assetId);
     return { ok: true, newComponentId };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

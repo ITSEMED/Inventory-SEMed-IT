@@ -140,8 +140,26 @@ export function validateItems(items: { itemDescription: string; quantity: number
   return null;
 }
 
-/** "จ่ายแล้ว 2/3" — ตัวหารไม่นับรายการที่ถูกตัดออก */
+/** "จ่ายแล้ว 2/3 รายการ" — ตัวหารไม่นับรายการที่ถูกตัดออก */
 export function issuedProgress(items: { status: ItemStatus }[]): { done: number; total: number } {
   const live = items.filter((i) => i.status !== "cancelled");
   return { done: live.filter((i) => i.status === "issued").length, total: live.length };
+}
+
+/**
+ * "จ่ายแล้ว 3/5 ชิ้น" — นับเป็นชิ้น ไม่ใช่เป็นรายการ
+ * ตั้งแต่รองรับจ่ายบางส่วน การนับเป็นรายการทำให้แถบความคืบหน้าโกหก:
+ * ขอ 2 บรรทัด บรรทัดละ 5 ชิ้น จ่ายไป 9 ชิ้น จะขึ้นว่า "จ่ายแล้ว 1/2" ทั้งที่เหลืออีกชิ้นเดียว
+ */
+export function issuedQtyProgress(items: { status: ItemStatus; quantity: number; issuedQty: number }[]): { done: number; total: number } {
+  const live = items.filter((i) => i.status !== "cancelled");
+  return {
+    done: live.reduce((n, i) => n + Math.min(i.issuedQty, i.quantity), 0),
+    total: live.reduce((n, i) => n + i.quantity, 0),
+  };
+}
+
+/** จ่ายไปแล้วบางส่วนแต่ยังไม่ครบ — ต้องแยกจาก "ยังไม่ได้เริ่มจ่ายเลย" ในการแสดงผล */
+export function isPartiallyIssued(item: { status: ItemStatus; quantity: number; issuedQty: number }): boolean {
+  return item.status !== "cancelled" && item.issuedQty > 0 && item.issuedQty < item.quantity;
 }

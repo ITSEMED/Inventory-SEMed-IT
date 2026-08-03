@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Inbox } from "lucide-react";
 import { RequestCard } from "./request-card";
-import { ACCENT, COLUMNS, columnOf, type ColumnKey, type Row, type Staff } from "./shared";
+import { ACCENT, COLUMNS, columnOf, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
 import { useTicketLabels } from "./ticket-labels";
 
 const CLOSED_INITIAL = 10;
@@ -15,7 +15,7 @@ interface Props {
   nameOf: (email: string | null) => string | null;
   busyIds: ReadonlySet<number>;
   onOpen: (r: Row) => void;
-  onStatus: (r: Row, status: "new" | "reviewing" | "on_hold" | "closed") => void;
+  onStatus: (r: Row, status: EditableStatus) => void;
   onAssign: (r: Row, email: string | null) => void;
   /** ลากการ์ดหย่อนลงคอลัมน์ (เดสก์ท็อป) → เปลี่ยนสถานะ */
   onDropCard: (id: number, colKey: ColumnKey) => void;

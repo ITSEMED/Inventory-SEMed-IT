@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BackLink } from "@/components/ui/back-link";
 import { StockRowActions } from "@/components/stock/stock-row-actions";
+import { EditStockItem } from "@/components/stock/edit-stock-item";
 import { formatDateTime, formatCurrency } from "@/lib/utils";
 
 const TXN_META: Record<string, { label: string; icon: typeof ArrowDownToLine; color: string; sign: string }> = {
@@ -96,6 +97,16 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
       className="space-y-5 p-6">
         <div className="flex items-center justify-between">
           <BackLink href="/stock" label="กลับคลัง" />
+          <div className="flex items-center gap-2">
+          <EditStockItem
+            label="แก้ไขอุปกรณ์"
+            item={{
+              id: item.id, name: item.name, brand: item.brand, model: item.model, sku: item.sku,
+              unit: item.unit, reorderLevel: item.reorderLevel, location: item.location,
+              unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
+              canConvertToAsset: item.canConvertToAsset,
+            }}
+          />
           <StockRowActions
             stockItemId={item.id}
             unit={item.unit}
@@ -105,6 +116,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
             employees={employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }))}
             sites={sites}
           />
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

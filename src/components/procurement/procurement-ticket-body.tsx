@@ -39,7 +39,7 @@ const fmtDate = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");
  * (dialog ใช้ DialogTitle, หน้าเต็มใช้ header band) เพราะหน้าตาต่างกัน
  */
 export function ProcurementTicketBody({
-  row, departments, sites, categories, stockPick, vendorNames = [], onClose,
+  row, departments, sites, categories, stockPick, vendorNames = [], onClose, hideRequestInfo,
 }: {
   row: ProcRow;
   departments: Dept[];
@@ -48,26 +48,20 @@ export function ProcurementTicketBody({
   stockPick: StockPick[];
   vendorNames?: string[];
   onClose?: () => void;
+  /** หน้าเต็มแสดง <RequestInfo> เองไว้ใต้เลข PR แล้ว — ตั้ง true เพื่อไม่ให้ซ้ำ */
+  hideRequestInfo?: boolean;
 }) {
   const { confirm, dialog } = useConfirm();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [rejectReason, setRejectReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
   const [issuing, setIssuing] = useState<IssueItem | null>(null);
 
   const closed = PROC_CLOSED.includes(row.status);
   const stockById = useMemo(() => new Map(stockPick.map((s) => [s.id, s])), [stockPick]);
-  const panelItems: PanelItem[] = row.items.map((i) => ({ id: i.id, lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity, status: i.status, createdAssetLabel: i.createdAssetLabel }));
+  const panelItems: PanelItem[] = row.items.map((i) => ({ id: i.id, lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity, issuedQty: i.issuedQty, status: i.status, createdAssetLabel: i.createdAssetLabel }));
 
-  async function copyProcTrackLink(token: string) {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}/track-request/${token}`);
-      setLinkCopied(true);
-      setTimeout(() => setLinkCopied(false), 1500);
-    } catch { /* ignore */ }
-  }
 
   // NB: ต้อง try/catch — ถ้า server action reject (เช่น action-id ไม่ตรงหลัง deploy/รีสตาร์ท,
   // เน็ตหลุด) จะเด้ง error boundary โชว์ "ref: <digest>" แทน toast ที่อ่านรู้เรื่อง
@@ -129,30 +123,8 @@ export function ProcurementTicketBody({
   return (
     <>
       <div className={cn("grid gap-4", onClose && "max-h-[68vh] overflow-y-auto pr-1")}>
-        <div>
-          <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">ข้อมูลคำขอ</p>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border bg-muted/20 p-3 text-xs md:grid-cols-3">
-            <Detail label="ผู้ขอ / แผนก" value={`${row.reporterName}${row.departmentName ? ` · ${row.departmentName}` : ""}`} />
-            <Detail label="ต้องการภายใน" value={fmtDate(row.neededByDate)} />
-            <Detail label="ยื่นเมื่อ" value={fmtDate(row.createdAt)} />
-            <Detail label="ที่มา" value={row.source === "public" ? "ฟอร์มออนไลน์ (พนักงาน)" : "IT คีย์เอง"} />
-            {row.trackToken ? (
-              <div className="space-y-0.5">
-                <span className="block text-2xs text-muted-foreground">รหัสติดตาม</span>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-foreground">{formatTrackToken(row.trackToken)}</span>
-                  <Button variant="outline" size="sm" className="h-7 gap-1" onClick={() => copyProcTrackLink(row.trackToken!)}>
-                    {linkCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
-                    {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <Detail label="รหัสติดตาม" value="—" mono />
-            )}
-            {row.reason && <Detail label="เหตุผล/รายละเอียด" value={row.reason} span />}
-          </div>
-        </div>
+        {/* ในหน้าเต็ม ข้อมูลคำขอถูกยกไปไว้ใต้เลข PR แล้ว (ดู hideRequestInfo) — ที่นี่เหลือไว้สำหรับ dialog */}
+        {!hideRequestInfo && <RequestInfo row={row} />}
 
         {!closed && (
           <Field label="อัปเดตสถานะ (ระหว่างดำเนินการ)">
@@ -168,7 +140,7 @@ export function ProcurementTicketBody({
           <RequestItemsPanel items={panelItems} requestClosed={closed}
             onIssue={(it) => {
               const full = row.items.find((x) => x.id === it.id);
-              if (full) setIssuing({ id: full.id, lineNo: full.lineNo, itemDescription: full.itemDescription, quantity: full.quantity, stockItemId: full.stockItemId, categoryId: full.categoryId, categoryCode: full.categoryCode });
+              if (full) setIssuing({ id: full.id, lineNo: full.lineNo, itemDescription: full.itemDescription, quantity: full.quantity, issuedQty: full.issuedQty, stockItemId: full.stockItemId, categoryId: full.categoryId, categoryCode: full.categoryCode });
             }}
             onAwaitStock={(it) => runItem(() => markItemAwaitingStock(it.id), "ตั้งเป็นรอของเข้าแล้ว")}
             onCancelItem={(it) => confirmRun(`ตัดรายการ #${it.lineNo} (${it.itemDescription}) ออกจากคำขอ?`, () => cancelRequestItem(it.id), "ตัดรายการออกแล้ว", true)} />
@@ -208,6 +180,49 @@ export function ProcurementTicketBody({
       )}
       {dialog}
     </>
+  );
+}
+
+/**
+ * กล่อง "ข้อมูลคำขอ" — ใครขอ ขออะไร ต้องการเมื่อไหร่
+ * export ออกมาเพราะหน้าเต็มต้องวางไว้ใต้เลข PR (ก่อน tracker) ตามที่ผู้ใช้ขอ:
+ * เปิดใบมาต้องรู้ทันทีว่าใครขออะไร แล้วค่อยดูว่าเรื่องเดินไปถึงไหน
+ */
+export function RequestInfo({ row }: { row: ProcRow }) {
+  // จัดการ state คัดลอกลิงก์เอง เพื่อให้หน้าเต็ม (server component) วางลงไปได้เลยโดยไม่ต้องมี wrapper
+  const [linkCopied, setLinkCopied] = useState(false);
+  const onCopy = async (token: string) => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/track-request/${token}`);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 1500);
+    } catch { /* ignore */ }
+  };
+  return (
+    <div>
+      <p className="mb-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">ข้อมูลคำขอ</p>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border bg-muted/20 p-3 text-xs md:grid-cols-3">
+        <Detail label="ผู้ขอ / แผนก" value={`${row.reporterName}${row.departmentName ? ` · ${row.departmentName}` : ""}`} />
+        <Detail label="ต้องการภายใน" value={fmtDate(row.neededByDate)} />
+        <Detail label="ยื่นเมื่อ" value={fmtDate(row.createdAt)} />
+        <Detail label="ที่มา" value={row.source === "public" ? "ฟอร์มออนไลน์ (พนักงาน)" : "IT คีย์เอง"} />
+        {row.trackToken ? (
+          <div className="space-y-0.5">
+            <span className="block text-2xs text-muted-foreground">รหัสติดตาม</span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs text-foreground">{formatTrackToken(row.trackToken)}</span>
+              <Button variant="outline" size="sm" className="h-7 gap-1" onClick={() => onCopy(row.trackToken!)}>
+                {linkCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
+                {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Detail label="รหัสติดตาม" value="—" mono />
+        )}
+        {row.reason && <Detail label="เหตุผล/รายละเอียด" value={row.reason} span />}
+      </div>
+    </div>
   );
 }
 

@@ -8,6 +8,7 @@ import { logAudit, diffFields } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { parseDateInput } from "@/lib/utils";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
+import { syncRequestFromTicket } from "@/lib/request-sync";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -151,6 +152,7 @@ export async function updateRepair(input: {
       { vendorName: "ผู้ให้บริการ", symptom: "อาการ", resolution: "ผลซ่อม", cost: "ค่าซ่อม", claimRef: "เลขเคลม", status: "สถานะ" },
     ) : "";
     await logAudit({ entity: "repair", entityId: input.id, entityRef: before?.ticketNo, action: "update", byEmail: email, summary: changes ? `แก้ไขใบซ่อม: ${changes}` : "แก้ไขใบซ่อม" });
+    if (input.data.status && input.data.status !== before?.status) await syncRequestFromTicket(input.id, input.data.status);
     revalidateRepairs();
     return { ok: true };
   } catch (e) {
@@ -216,6 +218,7 @@ export async function closeRepair(input: {
       }
     });
     await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "รับคืนจากซ่อม" });
+    await syncRequestFromTicket(input.id, "returned");
     revalidateRepairs();
     return { ok: true };
   } catch (e) {
@@ -257,6 +260,7 @@ export async function cancelRepair(input: { id: number; backToStatus?: "spare" |
       }
     });
     await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "ยกเลิกใบงานซ่อม (ไม่นับค่าใช้จ่าย)" });
+    await syncRequestFromTicket(input.id, "cancelled");
     revalidateRepairs();
     return { ok: true };
   } catch (e) {

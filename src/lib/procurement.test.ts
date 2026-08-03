@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rollupRequestStatus, suggestIssueMode, nextLineNo, validateItems, issuedProgress } from "./procurement";
+import { rollupRequestStatus, suggestIssueMode, nextLineNo, validateItems, issuedProgress, issuedQtyProgress, isPartiallyIssued } from "./procurement";
 
 const it = (status: "pending" | "awaiting_stock" | "issued" | "cancelled") => ({ status });
 
@@ -64,4 +64,31 @@ test("validateItems: ข้อมูลครบ → null", () => {
 
 test("issuedProgress: นับเฉพาะที่จ่ายแล้ว จากทั้งหมดที่ไม่ถูกตัดออก", () => {
   assert.deepEqual(issuedProgress([it("issued"), it("pending"), it("cancelled")]), { done: 1, total: 2 });
+});
+
+// ── จ่ายบางส่วน (ขอ 2 จ่าย 1 อีกชิ้นรอของ) ──────────────────────────────────
+
+const qi = (status: Parameters<typeof it>[0], quantity: number, issuedQty: number) => ({ status, quantity, issuedQty });
+
+test("issuedQtyProgress: นับเป็นชิ้น ไม่ใช่เป็นรายการ", () => {
+  assert.deepEqual(issuedQtyProgress([qi("awaiting_stock", 2, 1), qi("issued", 3, 3)]), { done: 4, total: 5 });
+});
+
+test("issuedQtyProgress: ตัดออกไม่ถูกนับทั้งตัวตั้งและตัวหาร", () => {
+  assert.deepEqual(issuedQtyProgress([qi("issued", 2, 2), qi("cancelled", 9, 0)]), { done: 2, total: 2 });
+});
+
+test("issuedQtyProgress: issuedQty เพี้ยนเกิน quantity ถูก clamp", () => {
+  assert.deepEqual(issuedQtyProgress([qi("issued", 2, 7)]), { done: 2, total: 2 });
+});
+
+test("isPartiallyIssued: จ่ายบางส่วนเท่านั้นที่นับ", () => {
+  assert.equal(isPartiallyIssued(qi("awaiting_stock", 2, 1)), true);
+  assert.equal(isPartiallyIssued(qi("pending", 2, 0)), false, "ยังไม่ได้เริ่มจ่าย ไม่ใช่จ่ายบางส่วน");
+  assert.equal(isPartiallyIssued(qi("issued", 2, 2)), false, "จ่ายครบแล้ว");
+  assert.equal(isPartiallyIssued(qi("cancelled", 2, 1)), false, "ตัดออกแล้วไม่ต้องทวง");
+});
+
+test("rollupRequestStatus: บรรทัดที่จ่ายไม่ครบเป็น awaiting_stock → ใบยังไม่ปิด", () => {
+  assert.equal(rollupRequestStatus([it("issued"), it("awaiting_stock")]), null);
 });

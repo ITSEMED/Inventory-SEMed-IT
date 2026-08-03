@@ -26,6 +26,8 @@ type Cat = { code: string; nameTh: string };
 
 export type IssueItem = {
   id: number; lineNo: number; itemDescription: string; quantity: number;
+  /** จ่ายไปแล้วกี่ชิ้น — ฟอร์มนี้จ่ายได้ไม่เกินส่วนที่เหลือ */
+  issuedQty: number;
   stockItemId: number | null; categoryId: number | null; categoryCode: string | null;
 };
 
@@ -56,6 +58,15 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
 
   const [conNote, setConNote] = useState("");
   const [conReceiveQty, setConReceiveQty] = useState("");
+
+  // ── จ่ายบางส่วน ──
+  // ขอ 2 มีของ 1 เป็นเรื่องปกติ ตั้งต้นให้เท่ากับส่วนที่เหลือ (เคสส่วนใหญ่จ่ายครบในครั้งเดียว)
+  const remaining = Math.max(0, item.quantity - item.issuedQty);
+  const [qty, setQty] = useState(String(remaining));
+  const qtyNum = Number(qty);
+  const qtyInvalid = !Number.isInteger(qtyNum) || qtyNum < 1 || qtyNum > remaining;
+  /** โหมดที่ออกเลขครุภัณฑ์สร้างเครื่องได้ทีละตัว — ช่องจำนวนจึงไม่มีความหมาย */
+  const oneAtATime = mode === "internal";
 
   // สาขาของนอกคลัง: เลือกก่อนว่าจะ "รับเข้าคลัง" หรือ "สร้างอุปกรณ์ตรง"
   const [offChoice, setOffChoice] = useState<"none" | "direct">("none");
@@ -92,11 +103,14 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
     if (mode === "internal" || mode === "customer") {
       const bad = validateIssueForm(form);
       if (bad) { toast.error(bad); return; }
+      if (mode === "customer" && qtyInvalid) { toast.error(`จ่ายได้ 1–${remaining} ชิ้น`); return; }
       const p = buildIssuePayload(form.extras);
       start(async () => {
         try {
           const r = await issueRequestItem(item.id, {
             mode,
+            // internal สร้างเครื่องทีละตัว ปล่อยให้ฝั่ง server บีบเองตามจำนวน pieces ที่กรอกมา
+            qty: mode === "customer" ? qtyNum : undefined,
             employeeId: form.emp?.id ?? null,
             departmentId: form.deptId ? Number(form.deptId) : null,
             siteId: form.siteId ? Number(form.siteId) : null,
@@ -114,9 +128,10 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
         } catch { sessionErrorToast(); }
       });
     } else {
+      if (qtyInvalid) { toast.error(`จ่ายได้ 1–${remaining} ชิ้น`); return; }
       start(async () => {
         try {
-          const r = await issueRequestItem(item.id, { mode: "consumable", note: conNote || null, receiveQty: conReceiveQty ? Number(conReceiveQty) : null });
+          const r = await issueRequestItem(item.id, { mode: "consumable", qty: qtyNum, note: conNote || null, receiveQty: conReceiveQty ? Number(conReceiveQty) : null });
           if (!r.success) { toast.error(r.error ?? "จ่ายไม่สำเร็จ"); return; }
           done();
         } catch { sessionErrorToast(); }
@@ -160,7 +175,15 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
       <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>จ่ายรายการ #{item.lineNo}</DialogTitle>
-          <DialogDescription>{item.itemDescription} × {item.quantity}</DialogDescription>
+          <DialogDescription>
+            {item.itemDescription} × {item.quantity}
+            {/* จ่ายไปแล้วบางส่วน = ต้องเห็นตั้งแต่บรรทัดแรก ไม่งั้นจะจ่ายซ้ำจำนวนเดิม */}
+            {item.issuedQty > 0 && (
+              <span className="ml-1.5 font-medium text-amber-600 dark:text-amber-400">
+                · จ่ายแล้ว {item.issuedQty} · เหลืออีก {remaining}
+              </span>
+            )}
+          </DialogDescription>
         </DialogHeader>
 
         {/* ── ของนอกคลัง: 2 ทางเลือก ── */}
@@ -246,6 +269,24 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
               </div>
             )}
 
+            {/* ช่องจำนวน — หัวใจของการจ่ายบางส่วน วางไว้เหนือฟอร์มเพราะต้องตัดสินใจก่อนกรอกอย่างอื่น */}
+            {remaining > 1 && !oneAtATime && (
+              <Field label={`จ่ายกี่ชิ้น (เหลือ ${remaining})`} hint={`ขอ ${item.quantity} ชิ้น${item.issuedQty > 0 ? ` · จ่ายไปแล้ว ${item.issuedQty}` : ""} — จ่ายไม่ครบได้ ส่วนที่เหลือจะขึ้นเป็น "รอของเข้า"`}>
+                <Input
+                  value={qty}
+                  onChange={(e) => setQty(e.target.value)}
+                  inputMode="numeric"
+                  aria-invalid={qtyInvalid}
+                  className={cn("max-w-28", qtyInvalid && "border-destructive")}
+                />
+              </Field>
+            )}
+            {oneAtATime && remaining > 1 && (
+              <p className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-2xs text-muted-foreground">
+                วิธีนี้ออกเลขครุภัณฑ์ให้เครื่องละใบ จึงจ่ายได้ครั้งละ 1 ชิ้น — กดจ่ายซ้ำอีก {remaining - 1} ครั้งจนครบ
+              </p>
+            )}
+
             {(mode === "internal" || mode === "customer") && (
               <IssueStockForm value={form} onChange={setForm} departments={departments} sites={sites}
                 vendorNames={vendorNames} onHand={stock?.onHand ?? 0} unit="ชิ้น" allowModeToggle={false} showQty={false} showReceiveQty />
@@ -253,7 +294,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
 
             {mode === "consumable" && (
               <div className="grid gap-3">
-                <p className="text-xs text-muted-foreground">คงเหลือ {stock?.onHand ?? 0} ชิ้น · จะตัดสต๊อก {item.quantity} ชิ้น</p>
+                <p className="text-xs text-muted-foreground">คงเหลือ {stock?.onHand ?? 0} ชิ้น · จะตัดสต๊อก {qtyInvalid ? "—" : qtyNum} ชิ้น</p>
                 {(stock?.onHand ?? 0) <= 0 && (
                   <Field label="รับเข้าก่อนจ่าย (ชิ้น)">
                     <Input value={conReceiveQty} onChange={(e) => setConReceiveQty(e.target.value)} inputMode="numeric" />

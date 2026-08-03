@@ -13,6 +13,7 @@ import { SignaturePad } from "@/components/repairs/signature-pad";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { Fact, FactGrid, MetaFooter } from "@/components/repairs/repair-timeline";
 import { formatDate, formatDateTime, formatCurrency } from "@/lib/utils";
+import { VISIT_STATUS, VISIT_KIND_LABEL } from "@/lib/maintenance-status";
 import { computeLineTotal, computePartsCost, computeVisitTotal } from "@/lib/utils/maintenance-cost";
 import {
   updateVisitDetails, completeMaintenanceVisit, cancelMaintenanceVisit, deleteMaintenanceVisit,
@@ -51,12 +52,9 @@ export type VisitDetailFull = {
   createdAt: string;
 };
 
-export const VISIT_STATUS: Record<string, { label: string; cls: string; dot: string }> = {
-  open:      { label: "กำลังดำเนินการ", cls: "border-amber-500/30 bg-amber-500/15 text-amber-500", dot: "bg-amber-500" },
-  completed: { label: "เสร็จสิ้น",       cls: "border-emerald-500/30 bg-emerald-500/15 text-emerald-500", dot: "bg-emerald-500" },
-  cancelled: { label: "ยกเลิก",          cls: "border-red-500/30 bg-red-500/15 text-red-500", dot: "bg-red-500" },
-};
-export const VISIT_KIND_LABEL: Record<string, string> = { corrective: "ซ่อมเสีย", preventive: "บำรุงรักษา" };
+// ป้ายสถานะ/ชนิดงานย้ายไป @/lib/maintenance-status แล้ว — server component ใช้ค่าที่ export
+// จากโมดูล "use client" ไม่ได้ (ดู client-boundary.test.ts) · re-export ไว้ให้ผู้เรียกเดิมไม่พัง
+export { VISIT_STATUS, VISIT_KIND_LABEL };
 
 /** แถบหัวใบงาน — ใช้ร่วมกันทั้ง dialog และหน้าเต็ม */
 export function VisitDetailHeader({ visit }: { visit: VisitDetailFull }) {

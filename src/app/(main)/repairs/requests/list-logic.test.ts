@@ -17,6 +17,7 @@ function row(p: Partial<Row> & { id: number }): Row {
     respondedAt: p.respondedAt ?? null, responseOverdue: p.responseOverdue ?? false,
     assignedToEmail: p.assignedToEmail ?? null,
     resolutionNote: null, extraData: null, attachments: [],
+    closedAt: p.closedAt ?? null,
     convertedTicketId: null, convertedTicket: p.convertedTicket ?? null,
   };
 }
@@ -37,16 +38,24 @@ test("matchTab: overdue/unassigned", () => {
   assert.equal(matchTab(row({ id: 4, assignedToEmail: "a@b.c" }), "unassigned"), false);
 });
 
-test("matchTab: converted + ใบซ่อมยังเปิด → repairing ไม่ใช่ closed", () => {
+test("matchTab: converted → คอลัมน์ ส่งซ่อมอยู่ ไม่ใช่ ปิดแล้ว", () => {
   const r = row({ id: 1, status: "converted", convertedTicket: { ticketNo: "RP-1", status: "in_progress" } });
-  assert.equal(matchTab(r, "repairing"), true);
+  assert.equal(matchTab(r, "converted"), true);
   assert.equal(matchTab(r, "closed"), false);
 });
 
-test("matchTab: converted + ใบซ่อมคืนแล้ว → closed", () => {
-  const r = row({ id: 1, status: "converted", convertedTicket: { ticketNo: "RP-1", status: "returned" } });
+test("matchTab: ใบซ่อมคืนแล้ว → คำร้องต้องถูกซิงก์เป็น closed แล้ว (ไม่ใช่หน้าที่ของ columnOf)", () => {
+  const r = row({ id: 1, status: "closed", convertedTicket: { ticketNo: "RP-1", status: "returned" } });
   assert.equal(matchTab(r, "closed"), true);
-  assert.equal(matchTab(r, "repairing"), false);
+  assert.equal(matchTab(r, "converted"), false);
+});
+
+test("matchTab: waiting_parts มีคอลัมน์ของตัวเอง", () => {
+  assert.equal(matchTab(row({ id: 1, status: "waiting_parts" }), "waiting_parts"), true);
+});
+
+test("columnOf: on_hold ที่เลิกใช้แล้วตกไปกอง กำลังตรวจสอบ", () => {
+  assert.equal(matchTab(row({ id: 1, status: "on_hold" }), "reviewing"), true);
 });
 
 test("tabCounts นับครบทุกแท็บ", () => {
@@ -60,7 +69,7 @@ test("tabCounts นับครบทุกแท็บ", () => {
   assert.equal(c.overdue, 1);
   assert.equal(c.unassigned, 2);
   assert.equal(c.new, 1);
-  assert.equal(c.repairing, 1);
+  assert.equal(c.converted, 1);
   assert.equal(c.closed, 0);
 });
 
@@ -111,21 +120,30 @@ test("avatarTone: คีย์เดิมได้สีเดิมเสม�
 
 import { WORKFLOW_STEPS, stepIndexOf } from "./shared";
 
-test("stepIndexOf: maps each editable status to its stepper index in order", () => {
+test("stepIndexOf: maps each status to its stepper index in order", () => {
   assert.equal(stepIndexOf("new"), 0);
   assert.equal(stepIndexOf("reviewing"), 1);
-  assert.equal(stepIndexOf("on_hold"), 2);
-  assert.equal(stepIndexOf("closed"), 3);
-});
-
-test("stepIndexOf: treats converted the same as closed (last step)", () => {
+  assert.equal(stepIndexOf("waiting_parts"), 2);
   assert.equal(stepIndexOf("converted"), 3);
+  assert.equal(stepIndexOf("closed"), 4);
 });
 
-test("stepIndexOf: has exactly 4 steps matching EDITABLE_STATUSES order", () => {
+test("stepIndexOf: converted (ส่งซ่อมอยู่) is NOT the last step — งานยังไม่จบ", () => {
+  assert.ok(stepIndexOf("converted") < stepIndexOf("closed"));
+});
+
+test("stepIndexOf: on_hold ที่เลิกใช้แล้ว ตกไปขั้นคัดกรอง ไม่ใช่ขั้น 0", () => {
+  assert.equal(stepIndexOf("on_hold"), 1);
+});
+
+test("stepIndexOf: unknown status falls back to first step", () => {
+  assert.equal(stepIndexOf("bogus"), 0);
+});
+
+test("WORKFLOW_STEPS: 5 ขั้นเรียงตามเส้นทางจริง", () => {
   assert.deepEqual(
     WORKFLOW_STEPS.map((s) => s.key),
-    ["new", "reviewing", "on_hold", "closed"]
+    ["new", "reviewing", "waiting_parts", "converted", "closed"]
   );
 });
 

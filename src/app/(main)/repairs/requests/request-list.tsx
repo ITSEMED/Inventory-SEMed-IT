@@ -34,7 +34,7 @@ const HEAD = ["เลขที่คำร้อง", "อาการ / รา�
 /**
  * การ์ดสถิติ — เลือกจาก LIST_TABS เดิม ไม่แตะ logic การกรอง
  * ต้องครบทุกขั้นของงาน ไม่งั้นจะมีสถานะที่ "มีอยู่จริงแต่ไม่มีการ์ด" แล้วคนหาไม่เจอ
- * (เดิมขาด on_hold — คำร้องที่พักไว้รออะไหล่จึงตกจากสายตา เข้าถึงได้แค่ทางแถบชิปด้านล่าง)
+ * (เดิมขาดขั้น "พักไว้" — คำร้องที่รออะไหล่จึงตกจากสายตา เข้าถึงได้แค่ทางแถบชิปด้านล่าง)
  * ตัวที่ยังไม่ขึ้นการ์ดคือ "ยังไม่มอบหมาย" ซึ่งเป็นมุมมองไขว้ ไม่ใช่ขั้นของงาน
  */
 const TAB_BY_KEY = Object.fromEntries(LIST_TABS.map((t) => [t.key, t])) as Record<ListTabKey, (typeof LIST_TABS)[number]>;
@@ -43,8 +43,8 @@ const CARD_TABS: { key: ListTabKey; accent: string }[] = [
   { key: "all", accent: "text-foreground" },
   { key: "new", accent: "text-sky-500" },
   { key: "reviewing", accent: "text-amber-500" },
-  { key: "on_hold", accent: "text-violet-500" },
-  { key: "repairing", accent: "text-cyan-500" },
+  { key: "waiting_parts", accent: "text-violet-500" },
+  { key: "converted", accent: "text-cyan-500" },
   { key: "closed", accent: "text-emerald-500" },
   { key: "overdue", accent: "text-red-500" },
 ];

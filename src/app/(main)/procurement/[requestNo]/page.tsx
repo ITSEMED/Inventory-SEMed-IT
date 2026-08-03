@@ -6,7 +6,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { cn, formatDateTime } from "@/lib/utils";
 import { PROC_STATUS_TH } from "@/lib/procurement";
 import { toProcRow } from "@/lib/queries/procurement-request-row";
-import { ProcurementTicketBody } from "@/components/procurement/procurement-ticket-body";
+import { ProcurementTicketBody, RequestInfo } from "@/components/procurement/procurement-ticket-body";
 import { ProcurementTracker } from "@/components/procurement/procurement-tracker";
 import { Breadcrumb } from "@/components/layout/breadcrumb";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
@@ -82,6 +82,10 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
           </div>
         </div>
 
+        {/* ข้อมูลคำขออยู่ใต้เลข PR ทันที — เปิดใบมาต้องรู้ก่อนว่า "ใครขออะไร ต้องการเมื่อไหร่"
+            แล้วค่อยดูว่าเรื่องเดินไปถึงไหน เดิมข้อมูลชุดนี้อยู่ล่างสุดใต้ tracker + บันทึกการดำเนินการ */}
+        <RequestInfo row={row} />
+
         {/* ตัวติดตามสถานะ — โครงเดียวกับใบยืม (FlowTracker) เส้นตายคือ "วันที่ต้องการของ"
             เดิมของแบบนี้มีแต่บนหน้าติดตามสาธารณะ คนนอกจึงเห็นสถานะดีกว่าเจ้าหน้าที่ที่ทำงานกับใบ */}
         <ProcurementTracker
@@ -96,9 +100,12 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
             vendorName: request.vendorName,
             closedAt: request.closedAt,
             reporterName: request.reporterName,
-            items: request.items.map((i) => ({ status: i.status })),
+            items: request.items.map((i) => ({ status: i.status, quantity: i.quantity, issuedQty: i.issuedQty })),
           }}
         />
+
+        {/* รายการ + ปุ่มจ่าย — งานหลักของหน้านี้ ต้องอยู่เหนือบันทึกการดำเนินการซึ่งเป็นข้อมูลอ้างอิง */}
+        <ProcurementTicketBody row={row} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} hideRequestInfo />
 
         {/* บันทึกการดำเนินการ — ฟิลด์พวกนี้มีข้อมูลอยู่แล้วแต่ไม่เคยแสดงที่ไหนเลย
             (โรคเดียวกับ fromEmployee ของไทม์ไลน์อุปกรณ์) · ป็อปอัปใส่ไม่ไหว จึงอยู่เฉพาะหน้าเต็ม */}
@@ -126,8 +133,6 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
             </dl>
           </div>
         )}
-
-        <ProcurementTicketBody row={row} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} />
 
     </PageShell>
 

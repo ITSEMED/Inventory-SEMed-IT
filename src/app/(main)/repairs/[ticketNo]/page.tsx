@@ -8,7 +8,8 @@ import { BackButton } from "@/components/assets/back-button";
 import { getSignedUrls } from "@/lib/media";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
-import { REPAIR_STATUS_META, RepairTimeline, FactGrid, Fact, LongTextCard, MetaFooter, type RepairTicketFull } from "@/components/repairs/repair-timeline";
+import { REPAIR_STATUS_META, FactGrid, Fact, LongTextCard, MetaFooter, type RepairTicketFull } from "@/components/repairs/repair-timeline";
+import { RepairTracker } from "@/components/repairs/repair-tracker";
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { RepairAttachmentsPanel } from "@/components/repairs/repair-attachments-panel";
 import { RepairComments } from "@/components/repairs/repair-comments";
@@ -159,7 +160,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                     <LongTextCard Icon={Stethoscope} title="อาการที่แจ้ง" body={ticket.symptom} emptyText="ไม่ได้ระบุอาการ" accent="border-l-amber-500/60" />
                     <LongTextCard Icon={Wrench} title="ผลการซ่อม / สิ่งที่ทำ" body={ticket.resolution} emptyText="ยังไม่ได้บันทึกผลการซ่อม" accent="border-l-emerald-500/60" />
                   </div>
-                  <RepairTimeline ticket={full} />
+                  <RepairTracker ticket={full} />
                   <MetaFooter Icon={Hash} name={full.createdByName} email={ticket.createdByEmail} date={ticket.createdAt.toISOString()} />
                 </div>
               ),

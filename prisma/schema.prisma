@@ -79,12 +79,16 @@ enum RequestPriority {
   high
 }
 
+/// สถานะคำร้องแจ้งปัญหา — ป้ายภาษาไทยอยู่ที่ STATUS_META (src/app/(main)/repairs/requests/shared.ts) ที่เดียว
 enum RequestStatus {
   new
   reviewing
-  on_hold // รอข้อมูลจากผู้แจ้ง
-  converted
+  waiting_parts // รออะไหล่ — สั่งของแล้วรอของถึง
+  converted // ส่งซ่อมอยู่ — เปิดใบซ่อมแล้ว ยังไม่ได้เครื่องคืน
   closed
+  on_hold // ⛔ เลิกใช้ (เดิม "รอข้อมูลผู้แจ้ง") — ห้ามอ้างในโค้ดใหม่
+  // ค้างไว้เพราะ Postgres ลบค่าออกจาก enum ไม่ได้ ต้องสร้าง type ใหม่แล้ว swap ทั้งคอลัมน์
+  // ซึ่งไม่คุ้มเสี่ยงบน DB prod ข้อมูลถูกย้ายไป reviewing หมดแล้วใน migration 20260803010000
 }
 
 enum PmDeviceType {
@@ -1768,6 +1772,9 @@ model ProcurementRequestItem {
   itemDescription String @map("item_description")
   stockItemId     Int?   @map("stock_item_id")
   quantity        Int    @default(1)
+  /// จ่ายไปแล้วกี่ชิ้น — รองรับ "ขอ 2 จ่ายได้ 1 อีก 1 รอของ" โดยไม่ต้องแตกบรรทัด
+  /// จ่ายครบ (issuedQty == quantity) → status = issued · ยังขาด → awaiting_stock
+  issuedQty       Int    @default(0) @map("issued_qty")
   categoryId      Int?   @map("category_id")
   requestKind     String @default("new") @map("request_kind") @db.VarChar(20)
   oldAssetId      Int?   @map("old_asset_id")

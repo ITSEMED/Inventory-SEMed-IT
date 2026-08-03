@@ -13,6 +13,7 @@ import { cn, formatDate } from "@/lib/utils";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { Download, CalendarRange, Building2, Wrench, FileSpreadsheet, FileText, Users, Loader2 } from "lucide-react";
+import { STATUS_META as SHARED_STATUS_META } from "@/app/(main)/repairs/requests/shared";
 
 export interface RepairRequestRow {
   id: number;
@@ -46,15 +47,10 @@ const PROBLEM_TYPE_LABELS: Record<string, string> = {
   other: "อื่นๆ",
 };
 
-// สี/variant ต่อสถานะ (ป้ายข้อความดึงจาก config แยกต่างหาก) — ครบทั้ง 5 สถานะจริงใน DB
-// on_hold ใช้ variant "lost" (โทนม่วง) ให้ตรงกับคอลัมน์ "รอข้อมูลผู้แจ้ง" บนบอร์ด
-const STATUS_META: Record<string, { fallback: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
-  new: { fallback: "ใหม่", variant: "spare" },
-  reviewing: { fallback: "กำลังตรวจสอบ", variant: "repair" },
-  on_hold: { fallback: "รอข้อมูลผู้แจ้ง", variant: "lost" },
-  converted: { fallback: "แปลงเป็นใบซ่อม", variant: "active" },
-  closed: { fallback: "ปิดแล้ว", variant: "retired" },
-};
+// สี/ป้าย fallback ต่อสถานะ — ดึงจากแหล่งเดียวของระบบ (requests/shared.ts)
+// ป้ายที่แสดงจริงมาจาก ticket config ที่แอดมินตั้งเอง ตรงนี้เป็นแค่ค่าสำรอง
+const STATUS_META: Record<string, { fallback: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> =
+  Object.fromEntries(Object.entries(SHARED_STATUS_META).map(([k, v]) => [k, { fallback: v.label, variant: v.variant }]));
 
 const PRIORITY_META: Record<string, { fallback: string; className: string }> = {
   low: { fallback: "ต่ำ", className: "border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400" },
@@ -63,7 +59,7 @@ const PRIORITY_META: Record<string, { fallback: string; className: string }> = {
 };
 
 // ลำดับสถานะสำหรับ dropdown/การ์ดสรุป
-const STATUS_ORDER = ["new", "reviewing", "on_hold", "converted", "closed"] as const;
+const STATUS_ORDER = ["new", "reviewing", "waiting_parts", "converted", "closed"] as const;
 
 const CYAN = "hsl(185 96% 45%)";
 const BLUE = "hsl(210 100% 56%)";
@@ -125,7 +121,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
   }, [requests, deptFilter, typeFilter, statusFilter, reporterFilter, dateFrom, dateTo]);
 
   const stats = useMemo(() => {
-    const s = { total: filtered.length, new: 0, reviewing: 0, on_hold: 0, converted: 0, closed: 0, high: 0 };
+    const s = { total: filtered.length, new: 0, reviewing: 0, waiting_parts: 0, converted: 0, closed: 0, high: 0 };
     const reporters = new Set<string>();
     for (const r of filtered) {
       s[r.status as keyof typeof s] = (s[r.status as keyof typeof s] ?? 0) + 1;
@@ -263,7 +259,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
           { label: "ทั้งหมด", value: String(stats.total) },
           { label: statusLabel("new"), value: String(stats.new) },
           { label: statusLabel("reviewing"), value: String(stats.reviewing) },
-          { label: statusLabel("on_hold"), value: String(stats.on_hold) },
+          { label: statusLabel("waiting_parts"), value: String(stats.waiting_parts) },
           { label: statusLabel("converted"), value: String(stats.converted) },
           { label: statusLabel("closed"), value: String(stats.closed) },
           { label: "ความเร่งด่วนสูง", value: String(stats.high) },
@@ -390,7 +386,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
           { label: "ทั้งหมด", value: String(stats.total), color: "text-primary" },
           { label: statusLabel("new"), value: String(stats.new), color: "text-sky-500" },
           { label: statusLabel("reviewing"), value: String(stats.reviewing), color: "text-amber-500" },
-          { label: statusLabel("on_hold"), value: String(stats.on_hold), color: "text-violet-500" },
+          { label: statusLabel("waiting_parts"), value: String(stats.waiting_parts), color: "text-violet-500" },
           { label: statusLabel("converted"), value: String(stats.converted), color: "text-emerald-500" },
           { label: statusLabel("closed"), value: String(stats.closed), color: "text-muted-foreground" },
           { label: "ความเร่งด่วนสูง", value: String(stats.high), color: "text-red-500" },

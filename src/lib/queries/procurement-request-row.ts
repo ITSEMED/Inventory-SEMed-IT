@@ -3,6 +3,8 @@ import type { ItemStatus } from "@/lib/procurement";
 
 export type ProcItemRow = {
   id: number; lineNo: number; itemDescription: string; quantity: number;
+  /** จ่ายไปแล้วกี่ชิ้น (รองรับจ่ายบางส่วน: ขอ 2 จ่าย 1 ที่เหลือรอของ) */
+  issuedQty: number;
   stockItemId: number | null; categoryId: number | null; categoryCode: string | null; categoryLabel: string | null;
   status: ItemStatus; issueMode: string | null;
   createdAssetLabel: string | null; oldAssetLabel: string | null;
@@ -44,7 +46,7 @@ type ProcurementRequestForRow = {
   resolutionNote: string | null; createdAt: Date; closedAt: Date | null;
   department: { name: string } | null;
   items: {
-    id: number; lineNo: number; itemDescription: string; quantity: number;
+    id: number; lineNo: number; itemDescription: string; quantity: number; issuedQty: number;
     stockItemId: number | null; categoryId: number | null; status: ItemStatus; issueMode: string | null;
     createdAssetId: number | null; oldAssetId: number | null;
     category: { code: string; nameTh: string } | null;
@@ -65,7 +67,7 @@ export function toProcRow(r: ProcurementRequestForRow, assetById: Map<number, { 
     resolutionNote: r.resolutionNote,
     createdAt: r.createdAt.toISOString(), closedAt: r.closedAt ? r.closedAt.toISOString() : null,
     items: r.items.map((i) => ({
-      id: i.id, lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity,
+      id: i.id, lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity, issuedQty: i.issuedQty,
       stockItemId: i.stockItemId, categoryId: i.categoryId,
       categoryCode: i.category?.code ?? null,
       categoryLabel: i.category ? `${i.category.code} · ${i.category.nameTh}` : null,

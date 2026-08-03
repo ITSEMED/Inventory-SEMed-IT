@@ -13,7 +13,8 @@ import { deleteRepairTicket } from "@/lib/actions/repairs";
 import { Trash2 } from "lucide-react";
 import { REPAIR_TYPE_LABEL, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
 import type { RepairType } from "@prisma/client";
-import { REPAIR_STATUS_META, RepairTimeline, FactGrid, Fact, LongTextCard, MetaFooter, type RepairTicketFull } from "@/components/repairs/repair-timeline";
+import { REPAIR_STATUS_META, FactGrid, Fact, LongTextCard, MetaFooter, type RepairTicketFull } from "@/components/repairs/repair-timeline";
+import { RepairTracker } from "@/components/repairs/repair-tracker";
 
 export type { RepairTicketFull };
 
@@ -107,7 +108,7 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
               <LongTextCard Icon={Wrench} title="ผลการซ่อม / สิ่งที่ทำ" body={ticket.resolution} emptyText="ยังไม่ได้บันทึกผลการซ่อม" accent="border-l-emerald-500/60" />
             </div>
 
-            <RepairTimeline ticket={ticket} />
+            <RepairTracker ticket={ticket} />
             <MetaFooter Icon={Hash} name={ticket.createdByName} email={ticket.createdByEmail} date={ticket.createdAt} />
 
             <div>

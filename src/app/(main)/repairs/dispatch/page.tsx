@@ -12,7 +12,7 @@ export default async function DispatchBoardPage() {
 
   const [requests, staff, departments] = await Promise.all([
     prisma.repairRequest.findMany({
-      where: { deletedAt: null, status: { in: ["new", "reviewing", "on_hold"] } },
+      where: { deletedAt: null, status: { in: ["new", "reviewing", "waiting_parts"] } },
       include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } } },
       orderBy: { createdAt: "desc" },
     }),

@@ -12,10 +12,10 @@ import { saveTicketConfig } from "@/lib/actions/app-settings";
 import { TICKET_DEFAULTS, type TicketConfig } from "@/lib/ticket-config";
 
 type PriorityKey = "low" | "medium" | "high";
-type StatusKey = "new" | "reviewing" | "on_hold" | "converted" | "closed";
+type StatusKey = "new" | "reviewing" | "waiting_parts" | "converted" | "closed";
 
 const PRIORITY_ORDER: PriorityKey[] = ["high", "medium", "low"];
-const STATUS_ORDER: StatusKey[] = ["new", "reviewing", "on_hold", "converted", "closed"];
+const STATUS_ORDER: StatusKey[] = ["new", "reviewing", "waiting_parts", "converted", "closed"];
 const PRIORITY_HINT: Record<PriorityKey, string> = { high: "ด่วนสูง", medium: "ปานกลาง (ค่ากลาง)", low: "ไม่เร่ง" };
 
 /** ชม. → "X วัน Y ชม." อ่านง่าย */

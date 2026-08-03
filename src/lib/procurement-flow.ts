@@ -74,6 +74,9 @@ export type ProcItemSummary = {
   awaitingStock: number;
   cancelled: number;
   pct: number;
+  /** ความคืบหน้าเป็น "ชิ้น" — ต่างจากเป็น "รายการ" เมื่อมีการจ่ายบางส่วน */
+  qtyIssued: number;
+  qtyTotal: number;
 };
 
 /**
@@ -82,18 +85,24 @@ export type ProcItemSummary = {
  *
  * รายการที่ถูกตัดออกไม่นับเป็นตัวหาร — ไม่งั้นใบที่ตัดทิ้งครึ่งหนึ่งจะดูเหมือนงานค้างตลอดไป
  */
-export function procItemSummary(items: { status: ProcurementItemStatus }[]): ProcItemSummary {
+export function procItemSummary(items: { status: ProcurementItemStatus; quantity?: number; issuedQty?: number }[]): ProcItemSummary {
   const cancelled = items.filter((i) => i.status === "cancelled").length;
   const live = items.filter((i) => i.status !== "cancelled");
   const issued = live.filter((i) => i.status === "issued").length;
   const awaitingStock = live.filter((i) => i.status === "awaiting_stock").length;
   const pending = live.filter((i) => i.status === "pending").length;
+  // นับเป็นชิ้นด้วย — ตั้งแต่จ่ายบางส่วนได้ "1 จาก 2 รายการ" ไม่ได้บอกว่าเหลือของอีกกี่ชิ้น
+  const qtyTotal = live.reduce((n, i) => n + (i.quantity ?? 1), 0);
+  const qtyIssued = live.reduce((n, i) => n + Math.min(i.issuedQty ?? (i.status === "issued" ? (i.quantity ?? 1) : 0), i.quantity ?? 1), 0);
   return {
     total: live.length,
     issued,
     pending,
     awaitingStock,
     cancelled,
-    pct: live.length === 0 ? 0 : (issued / live.length) * 100,
+    // แถบความคืบหน้ายึดชิ้นเป็นหลัก ละเอียดกว่าและตรงกับที่ผู้ใช้นับของจริง
+    pct: qtyTotal === 0 ? 0 : (qtyIssued / qtyTotal) * 100,
+    qtyIssued,
+    qtyTotal,
   };
 }

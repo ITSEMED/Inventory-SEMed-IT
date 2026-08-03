@@ -100,7 +100,7 @@ export function ProcurementTracker({ req, actions }: { req: ProcTrackerData; act
     const sub = s.key === "requested" ? req.reporterName
       : s.key === "verified" ? req.verifiedByEmail
       : s.key === "ordered" ? (req.vendorName ?? req.poNumber)
-      : s.key === "issued" && summary.total > 0 ? `${summary.issued}/${summary.total} รายการ`
+      : s.key === "issued" && summary.qtyTotal > 0 ? `${summary.qtyIssued}/${summary.qtyTotal} ชิ้น`
       : null;
     const isLastTodo = s.key === "issued" && s.state !== "done";
 
@@ -155,15 +155,16 @@ export function ProcurementTracker({ req, actions }: { req: ProcTrackerData; act
         </>
       }
       steps={steps}
-      /* แถบล่างวัดรายการ ไม่ใช่เวลา — "จ่ายแล้ว 2 จาก 5 รายการ" คือสิ่งที่ป้ายสถานะใบบอกไม่ได้ */
-      bar={summary.total > 0 ? {
-        label: "ความคืบหน้ารายการ",
+      /* แถบล่างวัดของที่จ่ายจริง ไม่ใช่เวลา — นับเป็น "ชิ้น" เพราะจ่ายบางส่วนได้แล้ว
+         (ขอ 2 บรรทัด บรรทัดละ 5 ชิ้น จ่ายไป 9 ชิ้น ถ้านับเป็นรายการจะขึ้น "1 จาก 2" ทั้งที่เหลือชิ้นเดียว) */
+      bar={summary.qtyTotal > 0 ? {
+        label: "ความคืบหน้าการจ่าย",
         pct: summary.pct,
-        ariaLabel: `จ่ายแล้ว ${summary.issued} จาก ${summary.total} รายการ`,
+        ariaLabel: `จ่ายแล้ว ${summary.qtyIssued} จาก ${summary.qtyTotal} ชิ้น`,
         text: [
-          `จ่ายแล้ว ${summary.issued} จาก ${summary.total} รายการ`,
-          summary.awaitingStock > 0 ? `รอของ ${summary.awaitingStock}` : null,
-          summary.cancelled > 0 ? `ตัดออก ${summary.cancelled}` : null,
+          `จ่ายแล้ว ${summary.qtyIssued} จาก ${summary.qtyTotal} ชิ้น`,
+          summary.qtyTotal > summary.qtyIssued ? `ค้าง ${summary.qtyTotal - summary.qtyIssued}` : null,
+          summary.cancelled > 0 ? `ตัดออก ${summary.cancelled} รายการ` : null,
         ].filter(Boolean).join(" · "),
       } : null}
     />

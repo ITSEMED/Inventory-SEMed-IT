@@ -35,34 +35,38 @@ export default async function TodayCalendarPage() {
     }),
     prisma.repairTicket.findMany({
       where: { status: { in: ["open", "in_progress"] }, deletedAt: null, expectedReturn: { gte: from, lte: to } },
-      select: { id: true, ticketNo: true, expectedReturn: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
+      select: { id: true, ticketNo: true, expectedReturn: true, vendorName: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
     prisma.assetLoan.findMany({
       where: { status: { in: ["approved", "picked_up"] }, startDate: { lte: to }, endDate: { gte: from } },
-      select: { id: true, loanNo: true, startDate: true, endDate: true, borrowerName: true, borrowerSurname: true },
+      select: { id: true, loanNo: true, startDate: true, endDate: true, borrowerName: true, borrowerSurname: true, department: { select: { name: true } } },
     }),
     prisma.contract.findMany({
       where: { deletedAt: null, endDate: { gte: from, lte: to } },
-      select: { id: true, contractNo: true, title: true, endDate: true, vendorId: true },
+      select: { id: true, contractNo: true, title: true, endDate: true, vendorId: true, vendor: { select: { name: true } } },
     }),
   ]);
 
   const events = buildTodayCalendarEvents({
     visits: visits.map((v) => ({
       id: v.id, visitNo: v.visitNo, visitDate: v.visitDate.toISOString(),
+      assetId: v.asset.assetId,
       assetLabel: v.asset.deviceName ?? v.asset.brand ?? v.asset.assetId,
       technicianName: v.technicianName, vendorName: v.vendorName,
     })),
     pm: pmSchedules.map((p) => ({ id: p.id, pmNo: p.pmNo, dueDate: p.dueDate.toISOString(), deviceName: p.deviceName })),
     repairs: tickets.map((t) => ({
       id: t.id, ticketNo: t.ticketNo, expectedReturn: t.expectedReturn!.toISOString(),
+      assetId: t.asset.assetId,
       assetLabel: t.asset.deviceName ?? t.asset.brand ?? t.asset.assetId,
+      vendorName: t.vendorName,
     })),
     loans: loans.map((l) => ({
       id: l.id, loanNo: l.loanNo, startDate: l.startDate.toISOString(), endDate: l.endDate.toISOString(),
       borrowerLabel: [l.borrowerName, l.borrowerSurname].filter(Boolean).join(" "),
+      departmentName: l.department?.name ?? null,
     })),
-    contracts: contracts.map((c) => ({ id: c.id, contractNo: c.contractNo, title: c.title, endDate: c.endDate.toISOString(), vendorId: c.vendorId })),
+    contracts: contracts.map((c) => ({ id: c.id, contractNo: c.contractNo, title: c.title, endDate: c.endDate.toISOString(), vendorId: c.vendorId, vendorName: c.vendor?.name ?? null })),
   });
 
   return (

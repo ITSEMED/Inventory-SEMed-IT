@@ -23,7 +23,8 @@ const getDashboardCounts = unstable_cache(async () => {
     prisma.asset.groupBy({ by: ["categoryId"], _count: { categoryId: true }, orderBy: { _count: { categoryId: "desc" } } }),
     prisma.assetCategory.findMany(),
     prisma.repairRequest.count({ where: { deletedAt: null } }),
-    prisma.repairRequest.count({ where: { deletedAt: null, status: { in: ["closed", "converted"] } } }),
+    // converted = "ส่งซ่อมอยู่" ยังไม่จบ — คำร้องจะเป็น closed เองเมื่อใบซ่อมคืนของ (ดู syncRequestFromTicket)
+    prisma.repairRequest.count({ where: { deletedAt: null, status: "closed" } }),
   ]);
   const statusMap = Object.fromEntries(statusCounts.map((s) => [s.status, s._count.status]));
   const categoryMap = Object.fromEntries(categories.map((c) => [c.id, c]));

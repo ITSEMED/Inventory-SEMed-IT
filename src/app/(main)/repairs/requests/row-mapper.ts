@@ -1,8 +1,9 @@
 import type { RepairRequest, RepairStatus } from "@prisma/client";
 import type { TicketConfig } from "@/lib/ticket-config";
-import type { Row } from "./shared";
+import { OPENISH_STATUSES, type Row } from "./shared";
 
-const OPEN = new Set(["new", "reviewing", "on_hold"]);
+// นาฬิกา SLA เดินเฉพาะตอนที่งานยังอยู่ในมือ IT — ดู isOpenish ใน shared.ts ว่าทำไม converted ไม่นับ
+const OPEN = new Set(OPENISH_STATUSES as readonly string[]);
 
 export type RequestWithRelations = RepairRequest & {
   department: { name: string } | null;
@@ -39,6 +40,7 @@ export function toRow(
     status: r.status,
     incidentDate: r.incidentDate ? r.incidentDate.toISOString() : null,
     createdAt: r.createdAt.toISOString(),
+    closedAt: r.closedAt ? r.closedAt.toISOString() : null,
     dueDate: new Date(resolveDueMs).toISOString(),
     overdue: open && now > resolveDueMs,
     responseDueDate: new Date(responseDueMs).toISOString(),

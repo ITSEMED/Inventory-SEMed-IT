@@ -7,6 +7,8 @@ import {
   Wrench, HardHat, ClipboardCheck, CalendarRange, FileText, Circle,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { cn, formatDate } from "@/lib/utils";
 import { useUrlState } from "@/lib/use-url-state";
 import { buildAgenda, eventTiming, type EventTiming } from "@/lib/utils/calendar-agenda";
@@ -18,6 +20,12 @@ export type CalendarEvent = {
   kind: string;
   label: string;
   href: string;
+  /**
+   * รายละเอียดเพิ่มที่จะโชว์ใน popup ตอนคลิก — optional
+   * ช่องในตารางเดือนแคบเกินกว่าจะใส่อะไรได้มากกว่าชื่อที่ถูกตัดคำ ข้อมูลที่เหลือจึงอยู่ในนี้
+   * ผู้เรียกที่ไม่ส่งมาก็ยังใช้ได้ปกติ (popup จะมีแค่ชื่อ ชนิดงาน และวันที่)
+   */
+  detail?: { label: string; value: string }[];
 };
 
 /**
@@ -83,6 +91,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
      เก็บเป็น "ชนิดที่ซ่อน" ไม่ใช่ "ชนิดที่แสดง" เพื่อให้ URL เปล่า = แสดงทุกอย่างเสมอ */
   const hiddenKinds = useMemo(() => new Set((params.get("hide") ?? "").split(",").filter(Boolean)), [params]);
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
+  const [openEvent, setOpenEvent] = useState<CalendarEvent | null>(null);
   /* จอแคบตั้งต้นเป็น "รายการ" — ตารางเดือนที่ min-w 760px บังคับให้เลื่อนแนวนอน ซึ่งใช้งานไม่ได้จริง
      อ่านครั้งเดียวตอน mount (ไม่ผูก resize) พอสำหรับการเลือกค่าตั้งต้น และผู้ใช้สลับเองได้ตลอด */
   const [view, setView] = useState<"month" | "list">(() =>
@@ -192,69 +201,182 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
       </div>
 
       {view === "list" ? (
-        <AgendaList agenda={agenda} kindMeta={kindMeta} year={year} month={month} />
+        <AgendaList agenda={agenda} kindMeta={kindMeta} year={year} month={month} onOpen={setOpenEvent} />
       ) : (
       <div className="overflow-x-auto">
-        <div className="grid min-w-[760px] grid-cols-7 gap-2">
-          {WEEKDAYS.map((w, i) => (
-            <div key={w} className={cn("pb-1 text-center text-xs font-medium", i === 0 ? "text-red-500/70" : i === 6 ? "text-primary/70" : "text-muted-foreground")}>{w}</div>
-          ))}
-          {cells.map((day, idx) => {
-            if (day === null) return <div key={idx} className="min-h-[112px] rounded-lg lg:min-h-[136px]" />;
-            const items = byDay.get(day) ?? [];
-            const isToday = day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
-            const isExpanded = expandedDay === day;
-            const shown = isExpanded ? items : items.slice(0, maxPerDay);
-            return (
-              <div key={idx} className={cn("min-h-[112px] rounded-lg border border-border/60 p-1.5 lg:min-h-[136px]", isToday && "border-primary/40")}>
-                <p className="mb-1 flex justify-end">
-                  <span className={cn(
-                    "flex h-5 w-5 items-center justify-center rounded-full text-xs",
-                    isToday ? "bg-primary font-semibold text-primary-foreground" : "text-foreground/75"
-                  )}>
-                    {day}
-                  </span>
-                </p>
-                <div className="space-y-1">
-                  {shown.map((e, i) => {
-                    const meta = kindMeta[e.kind];
-                    const Icon = meta?.icon ? KIND_ICON[meta.icon] : Circle;
-                    const t = eventTiming(e, today);
-                    return (
-                      <Link key={`${e.key}-${i}`} href={e.href} className={cn("flex min-h-[24px] items-center gap-1 rounded px-1.5 py-1 text-xs font-medium leading-snug", meta?.cls)} title={e.label}>
-                        {/* ไอคอนต่อชนิด — ในช่องแคบ ๆ สีอย่างเดียวแยกไม่ออกว่าอันไหน PM อันไหนซ่อม */}
-                        <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        {t === "overdue" && <AlertTriangle className="h-3 w-3 shrink-0 text-destructive" aria-hidden="true" />}
-                        <span className="min-w-0 truncate">{e.label}</span>
-                      </Link>
-                    );
-                  })}
-                  {!isExpanded && items.length > maxPerDay && (
-                    <button
-                      type="button"
-                      onClick={() => setExpandedDay(day)}
-                      className="flex min-h-[24px] w-full items-center rounded px-1.5 text-left text-2xs text-muted-foreground hover:text-foreground"
-                    >
-                      +{items.length - maxPerDay} เพิ่มเติม
-                    </button>
-                  )}
-                  {isExpanded && items.length > maxPerDay && (
-                    <button
-                      type="button"
-                      onClick={() => setExpandedDay(null)}
-                      className="flex min-h-[24px] w-full items-center rounded px-1.5 text-left text-2xs text-muted-foreground hover:text-foreground"
-                    >
-                      ย่อกลับ
-                    </button>
-                  )}
-                </div>
+        {/* เส้นแบ่งวันต้องเป็นตารางจริง ไม่ใช่การ์ดลอย ๆ ที่มี gap คั่น
+            ของเดิมใช้ gap-2 + border-border/60 จาง ๆ ทำให้กวาดสายตาหาขอบเขตของแต่ละวันไม่เจอ
+            เทคนิค: กรอบซ้าย-บนอยู่ที่ตัวตาราง ส่วนแต่ละช่องวาดขวา-ล่าง → ได้เส้นเดียวทุกจุด ไม่ซ้อนกัน */}
+        <div className="min-w-[760px] overflow-hidden rounded-xl border-l border-t border-border">
+          <div className="grid grid-cols-7">
+            {WEEKDAYS.map((w, i) => (
+              <div
+                key={w}
+                className={cn(
+                  "border-b border-r border-border bg-foreground/[0.04] py-1.5 text-center text-xs font-semibold",
+                  i === 0 ? "text-red-500/80" : i === 6 ? "text-primary/80" : "text-muted-foreground",
+                )}
+              >
+                {w}
               </div>
-            );
-          })}
+            ))}
+            {cells.map((day, idx) => {
+              const col = idx % 7;
+              const weekend = col === 0 || col === 6;
+              if (day === null) {
+                // ช่องนอกเดือน — ต้องยังมีเส้น ไม่งั้นตารางขาดมุม แต่พื้นหลังหม่นลงให้รู้ว่าไม่ใช่ของเดือนนี้
+                return <div key={idx} className="min-h-[112px] border-b border-r border-border bg-foreground/[0.025] lg:min-h-[136px]" />;
+              }
+              const items = byDay.get(day) ?? [];
+              const isToday = day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
+              const isExpanded = expandedDay === day;
+              const shown = isExpanded ? items : items.slice(0, maxPerDay);
+              return (
+                <div
+                  key={idx}
+                  className={cn(
+                    "min-h-[112px] border-b border-r border-border p-1.5 lg:min-h-[136px]",
+                    weekend && !isToday && "bg-foreground/[0.015]",
+                    // วันนี้เน้นด้วยพื้นหลัง + ขอบใน ไม่ใช่แค่เปลี่ยนสีเส้นซึ่งมองไม่เห็นในตารางที่มีเส้นทุกช่อง
+                    isToday && "bg-primary/[0.06] ring-1 ring-inset ring-primary/50",
+                  )}
+                >
+                  <p className="mb-1 flex justify-end">
+                    <span className={cn(
+                      "flex h-5 w-5 items-center justify-center rounded-full text-xs",
+                      isToday ? "bg-primary font-semibold text-primary-foreground" : "text-foreground/75"
+                    )}>
+                      {day}
+                    </span>
+                  </p>
+                  <div className="space-y-1">
+                    {shown.map((e, i) => {
+                      const meta = kindMeta[e.kind];
+                      const Icon = meta?.icon ? KIND_ICON[meta.icon] : Circle;
+                      const t = eventTiming(e, today);
+                      return (
+                        /* เป็นปุ่มเปิด popup ไม่ใช่ลิงก์ตรง — ช่องกว้างไม่พอจะอ่านชื่อเต็ม
+                           popup แสดงข้อมูลครบแล้วค่อยมีปุ่มไปหน้าเต็มข้างใน */
+                        <button
+                          key={`${e.key}-${i}`}
+                          type="button"
+                          onClick={() => setOpenEvent(e)}
+                          aria-label={`ดูรายละเอียด ${e.label}`}
+                          className={cn(
+                            "flex min-h-[24px] w-full items-center gap-1 rounded px-1.5 py-1 text-left text-xs font-medium leading-snug transition-opacity hover:opacity-80",
+                            meta?.cls,
+                          )}
+                          title={e.label}
+                        >
+                          {/* ไอคอนต่อชนิด — ในช่องแคบ ๆ สีอย่างเดียวแยกไม่ออกว่าอันไหน PM อันไหนซ่อม */}
+                          <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          {t === "overdue" && <AlertTriangle className="h-3 w-3 shrink-0 text-destructive" aria-hidden="true" />}
+                          <span className="min-w-0 truncate">{e.label}</span>
+                        </button>
+                      );
+                    })}
+                    {!isExpanded && items.length > maxPerDay && (
+                      <button
+                        type="button"
+                        onClick={() => setExpandedDay(day)}
+                        className="flex min-h-[24px] w-full items-center rounded px-1.5 text-left text-2xs text-muted-foreground hover:text-foreground"
+                      >
+                        +{items.length - maxPerDay} เพิ่มเติม
+                      </button>
+                    )}
+                    {isExpanded && items.length > maxPerDay && (
+                      <button
+                        type="button"
+                        onClick={() => setExpandedDay(null)}
+                        className="flex min-h-[24px] w-full items-center rounded px-1.5 text-left text-2xs text-muted-foreground hover:text-foreground"
+                      >
+                        ย่อกลับ
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
       )}
+
+      <EventDetailDialog event={openEvent} kindMeta={kindMeta} today={today} onClose={() => setOpenEvent(null)} />
     </Card>
+  );
+}
+
+/**
+ * รายละเอียดของรายการหนึ่งใบ — ตอบ "อันนี้คืออะไร" โดยไม่ต้องออกจากปฏิทิน
+ * ช่องในตารางเดือนกว้างไม่พอจะใส่อะไรมากกว่าชื่อที่ถูกตัดคำ ผู้ใช้จึงต้องเปิดหน้าเต็มเพื่อดูของง่าย ๆ ทุกครั้ง
+ */
+function EventDetailDialog({
+  event, kindMeta, today, onClose,
+}: {
+  event: CalendarEvent | null;
+  kindMeta: Record<string, CalendarKindMeta>;
+  today: Date;
+  onClose: () => void;
+}) {
+  if (!event) return null;
+  const meta = kindMeta[event.kind];
+  const Icon = meta?.icon ? KIND_ICON[meta.icon] : Circle;
+  const t = eventTiming(event, today);
+  const tm = TIMING_META[t];
+  const TIcon = tm.icon;
+  const start = new Date(event.date);
+  const end = event.endDate ? new Date(event.endDate) : null;
+  const spansDays = end != null && startOfDay(end).getTime() !== startOfDay(start).getTime();
+
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-start gap-2 text-base">
+            <span className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border", meta?.cls)}>
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+            {/* ชื่อเต็ม ไม่ตัดคำ — เหตุผลหลักที่ popup นี้มีอยู่ */}
+            <span className="min-w-0 flex-1 leading-snug">{event.label}</span>
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-border bg-foreground/[0.04] px-2 py-0.5 text-2xs font-medium text-muted-foreground">
+              {meta?.legendLabel ?? event.kind}
+            </span>
+            {/* สถานะเป็นคำ + ไอคอน ไม่ใช่สีอย่างเดียว */}
+            <span className={cn("inline-flex items-center gap-1 text-2xs font-semibold", tm.cls)}>
+              <TIcon className="h-3 w-3" aria-hidden="true" /> {tm.label}
+            </span>
+          </div>
+
+          <dl className="space-y-1.5 rounded-xl border border-border bg-foreground/[0.02] px-3 py-2.5">
+            <div className="flex gap-2 text-xs">
+              <dt className="w-20 shrink-0 text-muted-foreground">{spansDays ? "ช่วงวัน" : "วันที่"}</dt>
+              <dd className="min-w-0 flex-1 tabular-nums text-foreground">
+                {formatDate(start)}{spansDays && end ? ` – ${formatDate(end)}` : ""}
+              </dd>
+            </div>
+            {(event.detail ?? []).map((d) => (
+              <div key={d.label} className="flex gap-2 text-xs">
+                <dt className="w-20 shrink-0 text-muted-foreground">{d.label}</dt>
+                <dd className="min-w-0 flex-1 break-words text-foreground">{d.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>ปิด</Button>
+          <Button asChild variant="primary">
+            <Link href={event.href}>เปิดหน้าเต็ม</Link>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -263,12 +385,14 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
  * ตารางเดือนบังคับให้กวาดสายตา 42 ช่อง และตัดชื่อจนอ่านไม่ออก ที่นี่จึงแสดงชื่อเต็ม
  */
 function AgendaList({
-  agenda, kindMeta, year, month,
+  agenda, kindMeta, year, month, onOpen,
 }: {
   agenda: ReturnType<typeof buildAgenda>;
   kindMeta: Record<string, CalendarKindMeta>;
   year: number;
   month: number;
+  /** เปิด popup ตัวเดียวกับตารางเดือน — สองมุมมองต้องให้ข้อมูลชุดเดียวกัน */
+  onOpen: (e: CalendarEvent) => void;
 }) {
   if (agenda.length === 0) {
     return <p className="py-10 text-center text-sm text-muted-foreground">เดือนนี้ไม่มีรายการ</p>;
@@ -296,16 +420,18 @@ function AgendaList({
                 const meta = kindMeta[e.kind];
                 const Icon = meta?.icon ? KIND_ICON[meta.icon] : Circle;
                 return (
-                  <Link
+                  <button
                     key={`${e.key}-${i}`}
-                    href={e.href}
-                    className={cn("flex items-start gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-foreground/[0.04]", meta?.cls)}
+                    type="button"
+                    onClick={() => onOpen(e)}
+                    aria-label={`ดูรายละเอียด ${e.label}`}
+                    className={cn("flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-foreground/[0.04]", meta?.cls)}
                   >
                     <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     {/* ชื่อเต็ม ไม่ตัดคำ — นี่คือเหตุผลหลักที่มุมมองนี้มีอยู่ */}
                     <span className="min-w-0 flex-1">{e.label}</span>
                     <span className="shrink-0 text-2xs text-muted-foreground">{meta?.legendLabel}</span>
-                  </Link>
+                  </button>
                 );
               })}
             </div>

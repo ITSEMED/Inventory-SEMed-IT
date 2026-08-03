@@ -26,7 +26,7 @@ const baseRequest = {
   closedAt: null,
   department: { name: "สารสนเทศ" },
   items: [] as {
-    id: number; lineNo: number; itemDescription: string; quantity: number;
+    id: number; lineNo: number; itemDescription: string; quantity: number; issuedQty: number;
     stockItemId: number | null; categoryId: number | null; status: "pending" | "awaiting_stock" | "issued" | "cancelled"; issueMode: string | null;
     createdAssetId: number | null; oldAssetId: number | null;
     category: { code: string; nameTh: string } | null;
@@ -38,6 +38,7 @@ const baseItem: (typeof baseRequest)["items"][number] = {
   lineNo: 1,
   itemDescription: "จอมอนิเตอร์ 22 นิ้ว",
   quantity: 1,
+  issuedQty: 0,
   stockItemId: null,
   categoryId: 2,
   status: "pending",

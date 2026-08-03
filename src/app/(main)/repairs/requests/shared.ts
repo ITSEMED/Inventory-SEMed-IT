@@ -7,6 +7,8 @@ export type Row = {
   departmentId: number | null; departmentName: string | null;
   location: string; problemTypes: string[]; description: string; priority: string; status: string;
   incidentDate: string | null; createdAt: string;
+  /** เวลาปิดงานจริง — null ตราบที่ยังไม่ปิด (รวมตอน "ส่งซ่อมอยู่") ใช้แสดงเวลาในขั้นสุดท้ายของ stepper */
+  closedAt: string | null;
   /** SLA "แก้ไขเสร็จ" (เดิม) */
   dueDate: string; overdue: boolean;
   /** SLA "ตอบรับ" (ใหม่) — ตอบรับแล้ว = respondedAt ไม่ null */
@@ -16,12 +18,21 @@ export type Row = {
 };
 export type Staff = { email: string | null; fullName: string | null; team: string | null; level: string | null };
 
+/**
+ * ป้าย + สีของสถานะคำร้อง — **แหล่งเดียวของทั้งระบบ**
+ * ticket-config.ts และ actions/repair-requests.ts อ่านจากที่นี่ ห้ามพิมพ์ป้ายซ้ำที่อื่น
+ *
+ * `converted` = "ส่งซ่อมอยู่" ไม่ใช่ "จบแล้ว" — คำร้องจะตามใบซ่อมไปจนเครื่องกลับมา
+ * แล้วระบบถึงจะปิดให้เอง (ดู syncRequestFromTicket ใน lib/actions/repair-requests.ts)
+ */
 export const STATUS_META: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = {
   new: { label: "ใหม่", variant: "spare" },
   reviewing: { label: "กำลังตรวจสอบ", variant: "repair" },
-  on_hold: { label: "รอข้อมูลผู้แจ้ง", variant: "lost" },
-  converted: { label: "แปลงเป็นใบซ่อม", variant: "active" },
+  waiting_parts: { label: "รออะไหล่", variant: "lost" },
+  converted: { label: "ส่งซ่อมอยู่", variant: "active" },
   closed: { label: "ปิดแล้ว", variant: "retired" },
+  // เลิกใช้แล้ว แต่ยังต้องมีป้ายกันแถวเก่าที่หลุดรอดมาแสดงผลเป็นค่าดิบ
+  on_hold: { label: "รอข้อมูลผู้แจ้ง (เลิกใช้)", variant: "lost" },
 };
 
 export const PRIORITY_META: Record<string, { label: string; short: string; className: string }> = {
@@ -36,22 +47,19 @@ export const PRIORITY_RANK: Record<string, number> = { high: 3, medium: 2, low: 
 export const REPAIR_STATUS: Record<string, string> = REPAIR_STATUS_LABEL;
 
 /**
- * คอลัมน์บนบอร์ด
- * NB: "แปลงเป็นใบซ่อมแล้ว" ไม่เท่ากับ "เสร็จแล้ว" — ใบซ่อมอาจยังเปิด/กำลังซ่อมอยู่เป็นสัปดาห์
- * จึงแยก "ส่งซ่อมอยู่" ออกมา ไม่ให้งานที่ยังค้างไปกองรวมกับงานที่จบแล้วจนหลุดสายตา
+ * คอลัมน์บนบอร์ด — ตอนนี้ 1:1 กับสถานะจริงแล้ว
+ * เดิมมีคอลัมน์สังเคราะห์ "repairing" เพราะ converted ถูกปั๊ม closed_at ทันทีที่แปลง
+ * ทำให้ต้องไปแอบดูสถานะใบซ่อมเอาเอง ตอนนี้ converted แปลว่า "ส่งซ่อมอยู่" ตรงตัว
  */
 export const COLUMNS = [
-  { key: "new",       label: "ใหม่",            accent: "sky",     hint: "ยังไม่มีใครรับ" },
-  { key: "reviewing", label: "กำลังตรวจสอบ",    accent: "amber",   hint: "กำลังดำเนินการ" },
-  { key: "on_hold",   label: "รอข้อมูลผู้แจ้ง", accent: "violet",  hint: "รอตอบกลับ" },
-  { key: "repairing", label: "ส่งซ่อมอยู่",     accent: "cyan",    hint: "เปิดใบซ่อมแล้ว ยังไม่ได้คืน" },
-  { key: "closed",    label: "ปิดแล้ว",         accent: "emerald", hint: "จบงานแล้ว" },
+  { key: "new",           label: "ใหม่",         accent: "sky",     hint: "ยังไม่มีใครรับ" },
+  { key: "reviewing",     label: "กำลังตรวจสอบ", accent: "amber",   hint: "กำลังดำเนินการ" },
+  { key: "waiting_parts", label: "รออะไหล่",     accent: "violet",  hint: "สั่งของแล้ว รอของถึง" },
+  { key: "converted",     label: "ส่งซ่อมอยู่",  accent: "cyan",    hint: "เปิดใบซ่อมแล้ว ยังไม่ได้คืน" },
+  { key: "closed",        label: "ปิดแล้ว",      accent: "emerald", hint: "จบงานแล้ว" },
 ] as const;
 
 export type ColumnKey = (typeof COLUMNS)[number]["key"];
-
-/** ใบซ่อมที่ยังไม่จบ → คำร้องยังถือว่าค้างอยู่ */
-const REPAIR_ACTIVE = new Set(["open", "in_progress"]);
 
 export const ACCENT: Record<string, { bar: string; dot: string; text: string; ring: string; tint: string }> = {
   sky:     { bar: "bg-sky-500",     dot: "bg-sky-500",     text: "text-sky-600 dark:text-sky-400",         ring: "ring-sky-500/30",     tint: "border-sky-500/30 bg-sky-500/10" },
@@ -61,39 +69,45 @@ export const ACCENT: Record<string, { bar: string; dot: string; text: string; ri
   emerald: { bar: "bg-emerald-500", dot: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400", ring: "ring-emerald-500/30", tint: "border-emerald-500/30 bg-emerald-500/10" },
 };
 
-/**
- * คำร้อง → คอลัมน์
- * converted ต้องดูสถานะ "ใบซ่อม" ต่อ: ยังซ่อมอยู่ = ส่งซ่อมอยู่ / คืนแล้ว-ยกเลิก = ปิดแล้ว
- */
+/** คำร้อง → คอลัมน์ (on_hold ที่เลิกใช้แล้วให้ตกไปกอง "กำลังตรวจสอบ" ตามที่ย้ายข้อมูลไป) */
 export function columnOf(r: Pick<Row, "status" | "convertedTicket">): ColumnKey {
   switch (r.status) {
     case "new": return "new";
     case "reviewing": return "reviewing";
-    case "on_hold": return "on_hold";
-    case "converted": return REPAIR_ACTIVE.has(r.convertedTicket?.status ?? "") ? "repairing" : "closed";
+    case "waiting_parts": return "waiting_parts";
+    case "converted": return "converted";
+    case "on_hold": return "reviewing";
     default: return "closed";
   }
 }
 
-/** ยังต้องมีคนทำอะไรกับมันอยู่ (ใช้จัดลำดับ triage + คิด SLA) */
-export const isOpenish = (status: string) => status === "new" || status === "reviewing" || status === "on_hold";
+/**
+ * ยังต้องให้ "ฝ่าย IT" ลงมือทำอยู่ (ใช้จัดลำดับ triage + นับ SLA)
+ * ⚠️ `converted` ไม่นับ ทั้งที่คำร้องยังไม่ปิด — เพราะเครื่องอยู่ที่ร้านแล้ว
+ * นาฬิกา SLA ของ IT หยุดตรงนี้ ไม่งั้นงานที่ส่งซ่อมนาน ๆ จะติดธง "เกินกำหนด" ทั้งที่ IT ทำครบแล้ว
+ * (ความคืบหน้าหลังจากนี้ดูจากใบซ่อมแทน)
+ */
+export const OPENISH_STATUSES = ["new", "reviewing", "waiting_parts", "on_hold"] as const;
+export const isOpenish = (status: string) => (OPENISH_STATUSES as readonly string[]).includes(status);
 
-/** สถานะที่แก้จากหน้ารายการได้ — "converted" ต้องเลือกอุปกรณ์ จึงทำได้แค่ในหน้ารายละเอียด */
-export const EDITABLE_STATUSES = ["new", "reviewing", "on_hold", "closed"] as const;
+/** สถานะที่แก้จากหน้ารายการได้ — "converted" ตั้งเองไม่ได้ ต้องเลือกอุปกรณ์ผ่านการเปิดใบซ่อม */
+export const EDITABLE_STATUSES = ["new", "reviewing", "waiting_parts", "closed"] as const;
 export type EditableStatus = (typeof EDITABLE_STATUSES)[number];
 
-/** ขั้นตอนงาน (stepper) — เรียงตรงกับ EDITABLE_STATUSES ทุกตัว ใช้แสดงในหน้ารายละเอียดคำร้อง */
-export const WORKFLOW_STEPS: { key: EditableStatus; label: string }[] = [
+/** ขั้นตอนงาน (stepper) ในหน้ารายละเอียดคำร้อง — เส้นทางจริงตั้งแต่รับเรื่องจนปิด */
+export const WORKFLOW_STEPS: { key: string; label: string }[] = [
   { key: "new", label: "ใหม่" },
   { key: "reviewing", label: "คัดกรอง" },
-  { key: "on_hold", label: "พักไว้ / รอข้อมูล" },
-  { key: "closed", label: "ปิด / แปลงเป็นใบซ่อม" },
+  { key: "waiting_parts", label: "รออะไหล่" },
+  { key: "converted", label: "ส่งซ่อมอยู่" },
+  { key: "closed", label: "ปิดงาน" },
 ];
 
-/** สถานะปัจจุบัน → index ใน WORKFLOW_STEPS — "converted" นับเป็นขั้นสุดท้ายเหมือน "closed" */
+/** สถานะปัจจุบัน → index ใน WORKFLOW_STEPS */
 export function stepIndexOf(status: string): number {
-  if (status === "converted") return WORKFLOW_STEPS.length - 1;
-  const idx = EDITABLE_STATUSES.indexOf(status as EditableStatus);
+  // เลิกใช้แล้ว แถวเก่าถูกย้ายไป reviewing — แต่กันไว้เผื่อมีที่หลุดรอด
+  if (status === "on_hold") return 1;
+  const idx = WORKFLOW_STEPS.findIndex((s) => s.key === status);
   return idx === -1 ? 0 : idx;
 }
 

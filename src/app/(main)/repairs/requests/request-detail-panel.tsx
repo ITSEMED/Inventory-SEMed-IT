@@ -25,7 +25,8 @@ import { RepairComments, type RepairCommentItem } from "@/components/repairs/rep
 import { RepairPartsCard, type PendingPart } from "@/components/repairs/repair-parts-card";
 import { Settings2, Trash2, Wrench, Search, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, UserRound } from "lucide-react";
 import type { RequestPriority } from "@prisma/client";
-import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, WORKFLOW_STEPS, columnOf, fmtDue, isOpenish, stepIndexOf, type Row, type Staff } from "./shared";
+import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
+import { RequestTracker } from "@/components/repairs/request-tracker";
 import { useTicketLabels } from "./ticket-labels";
 import { SlaBar } from "./sla-bar";
 import { formatTrackToken } from "@/lib/track-token";
@@ -193,40 +194,11 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             )}
           </Card>
 
-          <Card className="space-y-3 p-5">
-            <CardTitle className="text-sm">ขั้นตอนงาน</CardTitle>
-            <div className="space-y-1.5">
-              {WORKFLOW_STEPS.map((step, i) => {
-                const current = stepIndexOf(request.status);
-                const state = i < current ? "done" : i === current ? "current" : "future";
-                const stateLabel = state === "done" ? "เสร็จแล้ว" : state === "current" ? "กำลังดำเนินการ" : "รอถึงคิว";
-                return (
-                  <div key={step.key} className={cn(
-                    "flex items-center gap-2.5 rounded-xl border px-3 py-2",
-                    state === "current" ? "border-primary/40 bg-primary/5" : state === "done" ? "border-emerald-500/30" : "border-border"
-                  )}>
-                    <span className={cn(
-                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 text-2xs font-bold",
-                      state === "done" ? "border-emerald-500 bg-emerald-500 text-white"
-                        : state === "current" ? "border-primary bg-primary/15 text-primary"
-                        : "border-border text-muted-foreground"
-                    )}>
-                      {state === "done" ? "✓" : i + 1}
-                    </span>
-                    <span className={cn("flex-1 text-xs font-medium", state === "future" ? "text-muted-foreground" : "text-foreground")}>{step.label}</span>
-                    <span className={cn(
-                      "rounded-full border px-2 py-0.5 text-2xs font-semibold",
-                      state === "done" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                        : state === "current" ? "border-primary/30 bg-primary/10 text-primary"
-                        : "border-border bg-muted/50 text-muted-foreground"
-                    )}>
-                      {stateLabel}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
+          {/* stepper กลางตัวเดียวกับใบยืม/คำขอเบิก/ใบซ่อม — เดิมหน้านี้เขียน stepper ของตัวเอง */}
+          <RequestTracker
+            request={request}
+            ticketNo={request.convertedTicket?.ticketNo ?? null}
+          />
 
           <Card className="space-y-2.5 p-5">
             <CardTitle className="text-sm">รายละเอียด / อาการ</CardTitle>
@@ -340,10 +312,10 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             <Field label="สถานะ">
               {request.status === "closed" ? (
                 <Button variant="outline" size="sm" className="w-full" loading={pending} onClick={() => apply(() => reopenRequest(request.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
-              ) : columnOf(request) === "repairing" ? (
-                <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">ส่งซ่อมอยู่ — เปลี่ยนสถานะได้จากหน้าใบซ่อม</p>
+              ) : request.status === "converted" ? (
+                <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">ส่งซ่อมอยู่ — จัดการจากใบซ่อม ระบบจะปิดคำร้องให้เองเมื่อได้เครื่องคืน</p>
               ) : (
-                <Select defaultValue={request.status} disabled={request.status === "converted"} onChange={(e) => apply(() => updateRequestStatus(request.id, e.target.value as "new" | "reviewing" | "on_hold" | "closed"), "อัปเดตสถานะแล้ว")}>
+                <Select defaultValue={request.status} onChange={(e) => apply(() => updateRequestStatus(request.id, e.target.value as EditableStatus), "อัปเดตสถานะแล้ว")}>
                   {EDITABLE_STATUSES.map((k) => <option key={k} value={k}>{statusLabel(k)}</option>)}
                 </Select>
               )}

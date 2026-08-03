@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { cn, formatDate } from "@/lib/utils";
 import { Clock, Paperclip, MapPin, UserCircle2, ChevronRight, Wrench } from "lucide-react";
-import { PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type Row, type Staff } from "./shared";
+import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { useTicketLabels } from "./ticket-labels";
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
   nameOf: (email: string | null) => string | null;
   busy: boolean;
   onOpen: () => void;
-  onStatus: (status: "new" | "reviewing" | "on_hold" | "closed") => void;
+  onStatus: (status: EditableStatus) => void;
   onAssign: (email: string | null) => void;
   /** โหมดรายการ: แสดงรายละเอียดมากขึ้น เพราะมีพื้นที่กว้าง */
   wide?: boolean;
@@ -116,14 +116,11 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
         <Select
           value={r.status === "converted" ? "converted" : r.status}
           disabled={busy || r.status === "converted"}
-          onChange={(e) => onStatus(e.target.value as "new" | "reviewing" | "on_hold" | "closed")}
+          onChange={(e) => onStatus(e.target.value as EditableStatus)}
           aria-label={`สถานะคำร้อง ${r.requestNo}`}
           className="h-8 min-w-0 flex-1 text-xs"
         >
-          <option value="new">{statusLabel("new")}</option>
-          <option value="reviewing">{statusLabel("reviewing")}</option>
-          <option value="on_hold">{statusLabel("on_hold")}</option>
-          <option value="closed">{statusLabel("closed")}</option>
+          {EDITABLE_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
           {r.status === "converted" && <option value="converted">{statusLabel("converted")}</option>}
         </Select>
         <Select

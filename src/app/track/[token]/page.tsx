@@ -90,7 +90,7 @@ export default async function TrackPage({
         <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
 
         {requestView ? (
-          <StatusTracker request={requestView} assignedToName={assignedToName} onHoldLabel={ticketCfg.statusLabels.on_hold} />
+          <StatusTracker request={requestView} assignedToName={assignedToName} waitingPartsLabel={ticketCfg.statusLabels.waiting_parts} />
         ) : (
           <div className="flex flex-col items-center gap-4 py-10 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-destructive/25 bg-destructive/10">

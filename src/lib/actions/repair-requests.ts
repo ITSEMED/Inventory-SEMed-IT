@@ -8,15 +8,15 @@ import type { RepairCommentItem } from "@/components/repairs/repair-comments";
 import { openRepair, deleteRepairTicket } from "./repairs";
 import { issueStock } from "./stock";
 import { pickBulkTargets } from "./repair-requests.pure";
-import type { RequestPriority } from "@prisma/client";
+import type { RequestPriority, RequestStatus } from "@prisma/client";
+import { STATUS_META } from "@/app/(main)/repairs/requests/shared";
 
 type ActionResult = { success: boolean; error?: string };
 
-type RequestStatusValue = "new" | "reviewing" | "on_hold" | "converted" | "closed";
+type RequestStatusValue = RequestStatus;
 
-const STATUS_TH: Record<RequestStatusValue, string> = {
-  new: "ใหม่", reviewing: "กำลังตรวจสอบ", on_hold: "รอข้อมูลผู้แจ้ง", converted: "แปลงเป็นใบซ่อม", closed: "ปิดแล้ว",
-};
+/** ป้ายไทยสำหรับ audit log — ดึงจาก STATUS_META ที่เดียว ห้ามพิมพ์ซ้ำ */
+const statusTh = (s: string | null | undefined) => (s ? STATUS_META[s]?.label ?? s : "-");
 const PRIORITY_TH: Record<string, string> = { low: "ต่ำ", medium: "ปานกลาง", high: "สูง" };
 
 /**
@@ -56,17 +56,18 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
     const op = await requireCap("repair:write");
     const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, respondedAt: true } });
     // บันทึกเวลาปิดงานเพื่อ KPI (เวลาแก้เฉลี่ย/ปิดต่อเดือน) · reopen → เคลียร์
+    // ⚠️ converted ไม่ปิดงานแล้ว — "ส่งซ่อมอยู่" คือกำลังทำ ไม่ใช่จบ คำร้องจะปิดตอนใบซ่อมคืนของ
     const closedAt =
-      status === "closed" || status === "converted" ? new Date()
-      : status === "reviewing" || status === "new" ? null
-      : undefined; // on_hold → คงค่าเดิม
+      status === "closed" ? new Date()
+      : status === "reviewing" || status === "new" || status === "converted" ? null
+      : undefined; // waiting_parts → คงค่าเดิม
     // ตอบรับครั้งแรก = สถานะเปลี่ยนออกจาก "new" — ใช้เทียบ SLA ตอบรับ (ตั้งครั้งเดียว ไม่ทับค่าเดิม)
     const respondedAt = status !== "new" && before?.respondedAt == null ? new Date() : undefined;
     await prisma.repairRequest.update({
       where: { id },
       data: { status, ...(closedAt !== undefined ? { closedAt } : {}), ...(respondedAt !== undefined ? { respondedAt } : {}) },
     });
-    await auditRequest(id, "update", `เปลี่ยนสถานะ ${STATUS_TH[before?.status as RequestStatusValue] ?? before?.status ?? "-"} → ${STATUS_TH[status]}`, op.email);
+    await auditRequest(id, "update", `เปลี่ยนสถานะ ${statusTh(before?.status)} → ${statusTh(status)}`, op.email);
     revalidatePath("/repairs/requests");
     return { success: true };
   } catch (e) {
@@ -111,7 +112,9 @@ export async function convertRequestToTicket(input: {
     if (!r.ok || r.id == null) return { success: false, error: r.error ?? "เปิดใบซ่อมไม่สำเร็จ" };
     await prisma.repairRequest.update({
       where: { id: input.requestId },
-      data: { convertedTicketId: r.id, status: "converted", closedAt: new Date(), respondedAt: req.respondedAt ?? new Date() },
+      // ไม่ตั้ง closedAt — คำร้องยังไม่จบ มันแค่ย้ายไปสถานะ "ส่งซ่อมอยู่" และจะปิดเองตอนใบซ่อมคืนของ
+      // (ดู syncRequestFromTicket) เดิมปั๊ม closedAt ตรงนี้ ทำให้ KPI นับว่าปิดตั้งแต่วันส่งซ่อม
+      data: { convertedTicketId: r.id, status: "converted", closedAt: null, respondedAt: req.respondedAt ?? new Date() },
     });
     await auditRequest(input.requestId, "update", `แปลงเป็นใบซ่อม ${r.ticketNo}`, op.email);
     revalidatePath("/repairs/requests");
@@ -237,7 +240,7 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
       // logAudit ต่อ 1 คำร้อง — updateMany จะข้ามตรงนี้ ทำให้ตอบผู้ตรวจไม่ได้ว่าใครปิดเรื่องไหน
       await logAudit({
         entity: "repair_request", entityId: r.id, entityRef: r.requestNo, action: "update",
-        summary: `เปลี่ยนสถานะ ${STATUS_TH[r.status as RequestStatusValue] ?? r.status} → ${STATUS_TH[status]} (แก้หลายรายการ)`,
+        summary: `เปลี่ยนสถานะ ${statusTh(r.status)} → ${statusTh(status)} (แก้หลายรายการ)`,
         byEmail: op.email,
       });
     }

@@ -271,6 +271,11 @@ export async function receiveItemToStock(itemId: number, input: {
 // ── เบิกจ่ายรายการ — 4 ทางตามปลายทางของของชิ้นนั้น ───────────────────────────────
 export type IssueItemInput = {
   mode: IssueMode;
+  /**
+   * จ่ายกี่ชิ้นในรอบนี้ — ไม่ส่งมา = จ่ายให้ครบที่เหลือ
+   * โหมดที่ออกเลขครุภัณฑ์ (direct_asset/internal) ถูกบีบเป็น 1 ชิ้นต่อครั้งเสมอ เพราะสร้างเครื่องได้ทีละตัว
+   */
+  qty?: number;
   // ร่วมทุกโหมดที่ตัดคลัง
   stockItemId?: number | null;
   receiveQty?: number | null;                 // ของหมด → รับเข้าก่อน N หน่วยแล้วค่อยจ่าย
@@ -316,9 +321,21 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
       include: { request: { select: { id: true, requestNo: true, poNumber: true, departmentId: true, status: true } } },
     });
     if (!item) return { success: false, error: "ไม่พบรายการ" };
-    if (item.status === "issued") return { success: false, error: "รายการนี้จ่ายไปแล้ว" };
     if (item.status === "cancelled") return { success: false, error: "รายการนี้ถูกตัดออกแล้ว" };
     const req = item.request;
+
+    // ── จำนวนที่จะจ่ายรอบนี้ ──
+    // ขอ 2 มีของ 1 = เรื่องปกติ จึงจ่ายทีละส่วนได้ ระบบจำว่าจ่ายไปแล้วกี่ชิ้นใน issuedQty
+    const remaining = item.quantity - item.issuedQty;
+    if (remaining <= 0) return { success: false, error: "รายการนี้จ่ายครบแล้ว" };
+    const asked = input.qty ?? remaining;
+    if (!Number.isInteger(asked) || asked < 1) return { success: false, error: "จำนวนที่จ่ายต้องเป็นจำนวนเต็มอย่างน้อย 1" };
+    if (asked > remaining) return { success: false, error: `จ่ายได้อีกไม่เกิน ${remaining} ชิ้น (ขอ ${item.quantity} · จ่ายไปแล้ว ${item.issuedQty})` };
+
+    // โหมดที่ "ออกเลขครุภัณฑ์" สร้างอุปกรณ์ได้ครั้งละ 1 ตัวเท่านั้น (คนละเครื่อง = คนละ serial/เลขครุภัณฑ์)
+    // จึงบังคับ 1 ชิ้นต่อครั้งแล้วให้กดซ้ำ ดีกว่าปั๊มเครื่องหลายตัวจากฟอร์มเดียวที่กรอก serial มาชุดเดียว
+    const perCallCap = input.mode === "direct_asset" ? 1 : input.mode === "internal" ? (input.pieces?.length || 1) : asked;
+    const qty = Math.min(asked, perCallCap);
 
     let createdAssetIdStr: string | undefined;
     let createdAssetNumericId: number | null = null;
@@ -331,7 +348,10 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
       // (จะทำให้เป็น transaction เดียวได้ต้องรื้อ signature ของทั้งคู่ให้รับ tx ภายนอก — ผลกระทบกว้างเกินไปสำหรับจุดนี้)
       // จึงกันเคส "สร้างเครื่องสำเร็จแต่ผูกผู้ใช้พัง" ด้วยการเช็ค item.createdAssetId ก่อนเสมอ:
       // ถ้ามีอยู่แล้ว (รีทรายหลังพังครั้งก่อน) ใช้เครื่องเดิมต่อ ไม่สร้างซ้ำ (กันชน unique assetId)
-      if (item.createdAssetId) {
+      // ⚠️ ใช้เช็คพอยต์ได้เฉพาะตอนที่ยังไม่เคยจ่ายชิ้นไหนสำเร็จเลย
+      // ถ้าจ่ายไปแล้วบางส่วน createdAssetId คือ "เครื่องของรอบก่อน" ที่จ่ายสำเร็จไปแล้ว
+      // เอามาใช้ซ้ำจะกลายเป็นจ่าย 2 ชิ้นแต่ได้เครื่องเดียว
+      if (item.createdAssetId && item.issuedQty === 0) {
         const existing = await prisma.asset.findUnique({ where: { id: item.createdAssetId }, select: { id: true, assetId: true } });
         if (existing) { createdAssetIdStr = existing.assetId; createdAssetNumericId = existing.id; }
       }
@@ -407,7 +427,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
       } else if (input.mode === "customer") {
         if (!input.recipientOrg?.trim()) return { success: false, error: "ต้องระบุชื่อบริษัท/ลูกค้าที่รับ" };
         const r = await issueStockToCustomer({
-          stockItemId, quantity: item.quantity,
+          stockItemId, quantity: qty,
           recipientOrg: input.recipientOrg.trim(),
           dataCategory: input.dataCategory ?? null,
           employeeId: input.employeeId ?? null,
@@ -419,7 +439,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
         if (!r.ok) return { success: false, error: r.error ?? "ส่งมอบไม่สำเร็จ" };
       } else {
         const r = await issueStock({
-          stockItemId, quantity: item.quantity,
+          stockItemId, quantity: qty,
           employeeId: input.employeeId ?? null,
           departmentId: input.departmentId ?? req.departmentId ?? null,
           documentNo: req.poNumber,
@@ -429,18 +449,25 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
       }
     }
 
+    const issuedQty = item.issuedQty + qty;
+    const complete = issuedQty >= item.quantity;
     await prisma.procurementRequestItem.update({
       where: { id: itemId },
       data: {
-        status: "issued",
+        issuedQty,
+        // จ่ายไม่ครบ = ยังค้างอยู่ ใช้ awaiting_stock (รอของเข้า) ซึ่งเป็นเหตุผลจริงเกือบทุกครั้ง
+        // rollupRequestStatus นับ awaiting_stock ว่ายังไม่จบอยู่แล้ว ใบจึงไม่ถูกปิดก่อนเวลา
+        status: complete ? "issued" : "awaiting_stock",
         issueMode: input.mode,
         createdStockItemId: usedStockItemId,
-        createdAssetId: createdAssetNumericId,
+        // อย่าล้างเครื่องที่เคยผูกไว้ทิ้งตอนจ่ายรอบถัดไปที่ไม่ได้สร้างเครื่อง
+        ...(createdAssetNumericId != null ? { createdAssetId: createdAssetNumericId } : {}),
         issuedAt: new Date(),
         issuedByEmail: op.email ?? null,
       },
     });
-    await auditReq(req.id, "update", `จ่ายรายการ #${item.lineNo} (${item.itemDescription} ×${item.quantity}) · ${input.mode}${createdAssetIdStr ? ` → ${createdAssetIdStr}` : ""}`, op.email);
+    const qtyNote = complete ? `×${qty}` : `×${qty} (สะสม ${issuedQty}/${item.quantity} — ยังขาด ${item.quantity - issuedQty})`;
+    await auditReq(req.id, "update", `จ่ายรายการ #${item.lineNo} (${item.itemDescription} ${qtyNote}) · ${input.mode}${createdAssetIdStr ? ` → ${createdAssetIdStr}` : ""}`, op.email);
     await applyRollup(req.id);
     revalidate();
     return { success: true, createdAssetId: createdAssetIdStr };
@@ -449,7 +476,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
   }
 }
 
-// ── ยกเลิก / ลบ (soft-delete → ถังขยะ) ────────────────────────────────────────
+// ── ยกเลิก / ลบ (soft-delete → ถังขยะ) ───────────────────────────────────────
 export async function cancelRequest(id: number, reason?: string | null): Promise<ActionResult> {
   try {
     const op = await requireCap("procurement:write");

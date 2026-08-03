@@ -15,7 +15,11 @@ export type EditableStock = {
   unit: string; reorderLevel: number; location: string | null; unitPrice: number | null; canConvertToAsset: boolean;
 };
 
-export function EditStockItem({ item }: { item: EditableStock }) {
+/**
+ * ปุ่มแก้ไขรายการสต๊อก — ใช้ทั้งในตาราง (ไอคอนล้วน) และหน้ารายละเอียด (มีข้อความ)
+ * ส่ง `label` มาเมื่ออยู่ในที่ที่มีเนื้อที่พอ ไม่งั้นผู้ใช้ต้องเดาว่าไอคอนดินสอคืออะไร
+ */
+export function EditStockItem({ item, label }: { item: EditableStock; label?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -49,9 +53,15 @@ export function EditStockItem({ item }: { item: EditableStock }) {
 
   return (
     <>
-      <Button variant="ghost" size="icon" className="h-8 w-8" title="แก้ไข" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
-        <Pencil className="h-3.5 w-3.5" />
-      </Button>
+      {label ? (
+        <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> {label}
+        </Button>
+      ) : (
+        <Button variant="ghost" size="icon" className="h-8 w-8" title="แก้ไข" aria-label={`แก้ไข ${item.name}`} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
+          <Pencil className="h-3.5 w-3.5" />
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent onClick={(e) => e.stopPropagation()}>
           <DialogHeader><DialogTitle>แก้ไขรายการสต๊อก</DialogTitle></DialogHeader>

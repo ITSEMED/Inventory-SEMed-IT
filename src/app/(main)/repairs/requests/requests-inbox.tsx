@@ -115,15 +115,16 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
       }
     });
   };
-  const onStatus = (r: Row, status: "new" | "reviewing" | "on_hold" | "closed") =>
+  const onStatus = (r: Row, status: EditableStatus) =>
     act({ id: r.id, status }, () => updateRequestStatus(r.id, status), "อัปเดตสถานะแล้ว");
   // ลากการ์ดหย่อนลงคอลัมน์ → เปลี่ยนสถานะ (reuse onStatus/optimistic)
   const onDropCard = (id: number, colKey: ColumnKey) => {
     const row = live.find((r) => r.id === id);
     if (!row || columnOf(row) === colKey) return; // ไม่พบ/คอลัมน์เดิม → ไม่ทำอะไร
-    if (row.status === "converted") { toast.error("คำร้องที่แปลงเป็นใบซ่อมแล้ว เปลี่ยนสถานะจากหน้ารายละเอียด"); return; }
-    if (colKey === "repairing") { router.push(`/repairs/requests/${id}`); toast.info("เปิดใบซ่อม: เลือกอุปกรณ์ในหน้ารายละเอียด"); return; } // pseudo-status ต้องเลือกอุปกรณ์
-    onStatus(row, colKey); // new / reviewing / on_hold / closed
+    if (row.status === "converted") { toast.error("คำร้องที่ส่งซ่อมอยู่ ต้องจัดการจากใบซ่อม — ระบบจะปิดคำร้องให้เองเมื่อได้เครื่องคืน"); return; }
+    // "ส่งซ่อมอยู่" ตั้งเองไม่ได้ ต้องเลือกอุปกรณ์เพื่อเปิดใบซ่อมก่อน
+    if (colKey === "converted") { router.push(`/repairs/requests/${id}`); toast.info("เปิดใบซ่อม: เลือกอุปกรณ์ในหน้ารายละเอียด"); return; }
+    onStatus(row, colKey);
   };
   const onAssign = (r: Row, email: string | null) =>
     act({ id: r.id, assignedToEmail: email }, () => assignRequest(r.id, email), email ? "มอบหมายแล้ว" : "ยกเลิกการมอบหมายแล้ว");

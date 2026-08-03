@@ -1,14 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { HardHat, CheckCircle2, ChevronRight } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { HardHat, CheckCircle2, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
+import { deleteMaintenanceVisit } from "@/lib/actions/maintenance-visits";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { CreateVisitDialog, type AssetOption, type VendorOption } from "./create-visit-dialog";
 import type { VisitDetailFull } from "./visit-detail-dialog";
@@ -26,6 +31,9 @@ const STATUS_BADGE: Record<string, { label: string; variant: "spare" | "active" 
 const KIND_LABEL: Record<string, string> = { corrective: "ซ่อมเสีย", preventive: "บำรุงรักษา" };
 
 export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[]; assets: AssetOption[]; vendors: VendorOption[] }) {
+  const router = useRouter();
+  const [pendingDelete, setPendingDelete] = useState<VisitRow | null>(null);
+  const [deleting, startDelete] = useTransition();
   const [status, setStatus] = useState("");
   const [kind, setKind] = useState("");
   const [from, setFrom] = useState("");
@@ -45,6 +53,21 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
   }, [visits, status, kind, from, to, search]);
 
   const activeCount = visits.filter((v) => v.status === "open").length;
+
+  function confirmDelete() {
+    const target = pendingDelete;
+    if (!target) return;
+    startDelete(async () => {
+      const res = await deleteMaintenanceVisit(target.id);
+      if (res.success) {
+        toast.success(`ลบใบงาน ${target.visitNo} แล้ว — กู้คืนได้จากถังขยะ`);
+        setPendingDelete(null);
+        router.refresh();
+      } else {
+        toast.error(res.error ?? "ลบไม่สำเร็จ");
+      }
+    });
+  }
 
   return (
     <div className="flex-1 space-y-6 p-4 sm:p-6">
@@ -115,14 +138,21 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map((v) => (
-                  <tr key={v.id} className="hover:bg-foreground/[0.02]">
+                  <tr
+                    key={v.id}
+                    className="cursor-pointer hover:bg-foreground/[0.02]"
+                    /* ทั้งแถวคลิกได้ — แต่ยังคงลิงก์ในเซลล์แรกไว้เป็นทางเข้าของคีย์บอร์ด
+                       (ไม่ใส่ role="button" ทับ <tr> เพราะจะพัง semantics ของตาราง) */
+                    onClick={() => router.push(`/maintenance/${v.visitNo}`)}
+                  >
                     <td className="px-4 py-2.5">
                       {/* เดิมเปิด dialog popup — หน้าเต็ม /maintenance/[visitNo] มีอยู่แล้วและใช้ body
                           เดียวกับ dialog เก่า (กันพฤติกรรมสองที่เพี้ยน) จึงลิงก์ตรงไปเลยแทน มี URL แชร์ได้ */}
                       <Link href={`/maintenance/${v.visitNo}`} className="font-mono text-xs text-primary hover:underline">{v.visitNo}</Link>
                     </td>
                     <td className="px-4 py-2.5">
-                      <Link href={`/assets/item/${v.assetId}`} className="text-xs text-foreground hover:text-primary hover:underline">{v.assetId}</Link>
+                      {/* ลิงก์นี้ไปคนละที่กับทั้งแถว จึงต้องกันไม่ให้ click ทะลุขึ้นไป */}
+                      <Link href={`/assets/item/${v.assetId}`} onClick={(e) => e.stopPropagation()} className="text-xs text-foreground hover:text-primary hover:underline">{v.assetId}</Link>
                       <p className="text-xs text-muted-foreground">{v.assetLabel}</p>
                     </td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatDate(v.visitDate)}</td>
@@ -139,9 +169,15 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                       )}
                     </td>
                     <td className="px-4 py-2.5 text-right">
-                      <Link href={`/maintenance/${v.visitNo}`} aria-label={`เปิดใบงาน ${v.visitNo}`} className="inline-flex text-muted-foreground transition-colors hover:text-primary">
-                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                      </Link>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        aria-label={`ลบใบงาน ${v.visitNo}`}
+                        onClick={(e) => { e.stopPropagation(); setPendingDelete(v); }}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -153,6 +189,22 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
           </div>
         </Card>
       </div>
+
+      <ConfirmDialog
+        open={pendingDelete != null}
+        onOpenChange={(v) => { if (!v) setPendingDelete(null); }}
+        title="ลบใบงานนี้?"
+        description={pendingDelete ? (
+          <>
+            ใบงาน <span className="font-mono font-semibold text-foreground">{pendingDelete.visitNo}</span> ของ{" "}
+            <span className="font-semibold text-foreground">{pendingDelete.assetId}</span> จะถูกย้ายไปถังขยะ
+            พร้อมค่าอะไหล่/ค่าแรงและลายเซ็นที่บันทึกไว้ — กู้คืนได้ที่ หน้าตั้งค่า → ถังขยะ
+          </>
+        ) : ""}
+        confirmLabel="ลบใบงาน"
+        pending={deleting}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

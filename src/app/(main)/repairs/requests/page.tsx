@@ -20,8 +20,10 @@ export default async function RepairRequestsPage() {
       where: {
         deletedAt: null,
         OR: [
-          { status: { in: ["new", "reviewing", "on_hold"] } },
-          { status: { in: ["converted", "closed"] }, createdAt: { gte: closedCutoff } },
+          // งานที่ยังไม่จบต้องเห็นเสมอ ไม่ว่าจะเก่าแค่ไหน — รวม "ส่งซ่อมอยู่" ด้วย
+          // (เครื่องค้างที่ร้านเกิน retentionDays เป็นเรื่องที่ต้องเห็น ไม่ใช่เรื่องที่ควรหายไป)
+          { status: { in: ["new", "reviewing", "waiting_parts", "converted", "on_hold"] } },
+          { status: "closed", createdAt: { gte: closedCutoff } },
         ],
       },
       include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } } },
