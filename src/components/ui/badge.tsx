@@ -3,7 +3,9 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold tracking-tight transition-colors",
+  // shrink-0 + whitespace-nowrap: ป้ายสถานะเป็น flex item อยู่หลายที่ พอที่ไม่พอมันถูกบีบ
+  // จนข้อความขึ้นสองบรรทัดในวงรีแคบ ๆ (เจอที่แถบปุ่มหน้ารายละเอียดอุปกรณ์บนมือถือ)
+  "inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-semibold tracking-tight transition-colors",
   {
     variants: {
       variant: {

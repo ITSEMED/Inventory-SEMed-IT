@@ -187,18 +187,21 @@ export function ProcurementInbox({
         <p className="text-sm text-muted-foreground">
           {rows.length === optimisticRows.length ? `${rows.length} คำขอ` : `${rows.length} / ${optimisticRows.length} คำขอ`}
         </p>
-        <div className="flex items-center gap-2">
-          <a href="/procurement-request" target="_blank" rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.04]">
-            <ExternalLink className="h-4 w-4" /> เปิดฟอร์มพนักงาน
-          </a>
-          <Button variant="primary" size="sm" className="gap-1.5" onClick={() => open({ type: "create" })}>
+        {/* เดิม flex เดียวไม่ wrap — บนจอ 375px ปุ่ม 3 กลุ่มยาวเกินความกว้างจอ ล้นออกขวาแบบมองไม่เห็น
+            (flex item ไม่ยอมหดต่ำกว่าความกว้างเนื้อหาข้างใน เหมือนปัญหา grid ที่ต้อง minmax(0,…))
+            มือถือ: สแตกเต็มบรรทัดตามลำดับความสำคัญ (สร้างคำขอ > เปิดฟอร์ม > สลับมุมมอง) */}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          <Button variant="primary" size="sm" className="w-full gap-1.5 sm:w-auto" onClick={() => open({ type: "create" })}>
             <Plus className="h-4 w-4" /> สร้างคำขอ (IT คีย์เอง)
           </Button>
-          <div className="flex items-center gap-0.5 rounded-xl border border-border p-0.5" role="group" aria-label="รูปแบบการแสดงผล">
+          <a href="/procurement-request" target="_blank" rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.04] sm:min-h-0 sm:w-auto">
+            <ExternalLink className="h-4 w-4" /> เปิดฟอร์มพนักงาน
+          </a>
+          <div className="flex w-full items-center gap-0.5 rounded-xl border border-border p-0.5 sm:w-auto" role="group" aria-label="รูปแบบการแสดงผล">
             {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
               <button key={v} onClick={() => switchView(v)} aria-pressed={view === v}
-                className={cn("flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                className={cn("flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0 sm:flex-none",
                   view === v ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
                 <Icon className="h-3.5 w-3.5" /> {label}
               </button>

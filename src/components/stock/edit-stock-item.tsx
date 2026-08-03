@@ -58,7 +58,7 @@ export function EditStockItem({ item, label }: { item: EditableStock; label?: st
           <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> {label}
         </Button>
       ) : (
-        <Button variant="ghost" size="icon" className="h-8 w-8" title="แก้ไข" aria-label={`แก้ไข ${item.name}`} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
+        <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-8 sm:w-8" title="แก้ไข" aria-label={`แก้ไข ${item.name}`} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
           <Pencil className="h-3.5 w-3.5" />
         </Button>
       )}

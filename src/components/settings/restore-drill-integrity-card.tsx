@@ -48,8 +48,10 @@ export function RestoreDrillIntegrityCard({ result }: { result: IntegrityCheckRe
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <div>
+      {/* จอแคบ: หัวข้อ+คำอธิบายยาวเบียดกับปุ่มจนบีบเป็นคอลัมน์แคบ ๆ ดูเหมือนของเสีย
+          มือถือจึงวางปุ่มไว้ใต้ข้อความเต็มความกว้าง จอกว้างค่อยกลับมาอยู่ข้างกันเหมือนเดิม */}
+      <CardHeader className="flex flex-col items-start gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <CardTitle className="flex items-center gap-2 text-base">
             <FileSearch className="h-4.5 w-4.5 text-primary" /> ตรวจสอบความสมบูรณ์ไฟล์สำรอง (Integrity Check)
           </CardTitle>
@@ -61,7 +63,7 @@ export function RestoreDrillIntegrityCard({ result }: { result: IntegrityCheckRe
         <button
           onClick={runNow}
           disabled={pending}
-          className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-all hover:bg-primary/15 disabled:opacity-50"
+          className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-all hover:bg-primary/15 disabled:opacity-50 sm:w-auto"
         >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSearch className="h-4 w-4" />}
           ตรวจสอบตอนนี้

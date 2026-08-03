@@ -13,25 +13,27 @@ export default async function RoomRosterPage({ params }: { params: Promise<{ roo
   const id = Number(roomId);
   if (!Number.isFinite(id)) notFound();
 
-  const room = await prisma.floorRoom.findUnique({
-    where: { id },
-    select: {
-      id: true, label: true,
-      floorPlan: { select: { name: true, site: { select: { code: true, name: true } } } },
-    },
-  });
+  // room กับ assets ขึ้นกับ id เดียวกัน ไม่ขึ้นต่อกันเอง — ยิงคู่ขนาน
+  const [room, assets] = await Promise.all([
+    prisma.floorRoom.findUnique({
+      where: { id },
+      select: {
+        id: true, label: true,
+        floorPlan: { select: { name: true, site: { select: { code: true, name: true } } } },
+      },
+    }),
+    prisma.asset.findMany({
+      where: { floorRoomId: id },
+      select: {
+        assetId: true, deviceName: true, brand: true, serialNo: true, location: true, status: true,
+        category: { select: { nameTh: true } },
+        department: { select: { name: true } },
+        assignedEmployee: { select: { fullName: true } },
+      },
+      orderBy: { assetId: "asc" },
+    }),
+  ]);
   if (!room) notFound();
-
-  const assets = await prisma.asset.findMany({
-    where: { floorRoomId: id },
-    select: {
-      assetId: true, deviceName: true, brand: true, serialNo: true, location: true, status: true,
-      category: { select: { nameTh: true } },
-      department: { select: { name: true } },
-      assignedEmployee: { select: { fullName: true } },
-    },
-    orderBy: { assetId: "asc" },
-  });
 
   const rows: RosterRow[] = assets.map((a) => ({
     assetId: a.assetId,

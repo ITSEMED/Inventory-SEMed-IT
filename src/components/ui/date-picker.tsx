@@ -221,7 +221,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
               weekday: "h-7 w-9 text-2xs font-medium tracking-wide text-muted-foreground/70",
               day: "p-0",
               day_button:
-                "flex h-9 w-9 items-center justify-center rounded-xl text-xs tabular-nums text-foreground transition-colors hover:bg-foreground/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                "flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-xs tabular-nums text-foreground transition-colors hover:bg-foreground/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
               today: "[&_button]:font-bold [&_button]:text-primary [&_button]:ring-1 [&_button]:ring-inset [&_button]:ring-primary/40",
               selected:
                 "[&_button]:bg-primary [&_button]:font-semibold [&_button]:text-primary-foreground [&_button]:shadow-[0_0_18px_-6px_hsl(var(--primary))] [&_button]:hover:bg-primary [&_button]:ring-0",
@@ -267,7 +267,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex h-9 w-full items-center gap-2 rounded-xl border border-border bg-card/60 px-3 py-2 text-left text-sm shadow-sm backdrop-blur-sm transition-all",
+          "flex h-11 sm:h-9 w-full items-center gap-2 rounded-xl border border-border bg-card/60 px-3 py-2 text-left text-sm shadow-sm backdrop-blur-sm transition-all",
           "focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)]",
           open && "border-primary/40 ring-2 ring-primary/15",
           "disabled:cursor-not-allowed disabled:opacity-50",
@@ -280,7 +280,9 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
           <span role="button" tabIndex={0} aria-label="ล้างวันที่"
             onClick={(e) => { e.stopPropagation(); onChange(""); }}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onChange(""); } }}
-            className="rounded p-0.5 text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></span>
+            /* กากบาทเล็กแต่ต้องกดโดน — ขยายเป้าด้วย padding ลบ ไม่ใช่ขยายไอคอน
+               (ขยายไอคอนจะทำให้ปุ่มเลือกวันสูงขึ้นตาม แล้วเลย์เอาต์ฟอร์มทั้งแอปขยับ) */
+            className="-m-2 flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:text-destructive sm:-m-1 sm:h-7 sm:w-7"><X className="h-3.5 w-3.5" /></span>
         )}
       </button>
 

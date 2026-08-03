@@ -166,6 +166,106 @@ function warrantyBadgeClass(warrantyEnd: string | null): string {
   return "text-foreground";
 }
 
+/**
+ * เดิมนิยามซ้อนอยู่ในตัว ComponentBom แล้วปิดคลุม pending/setSendTarget/setReturnTarget/openEdit/
+ * remove/reactivate/remove_delete จาก closure — React เห็นเป็นฟังก์ชันคนละตัวทุกครั้งที่ parent
+ * re-render (พิมพ์ในฟอร์ม/เปลี่ยน pending) จึง unmount+remount ทุกแถวของตารางใหม่หมดโดยไม่จำเป็น
+ * ย้ายออกมาเป็น component ระดับโมดูล รับ callback เป็น prop (curry ค่า row ไว้ตอนเรียกแทน)
+ */
+function Row({ row, isRemoved, pending, onSendClaim, onReceiveBack, onEdit, onRemove, onReactivate, onDeletePermanent }: {
+  row: ComponentRow;
+  isRemoved: boolean;
+  pending: boolean;
+  onSendClaim: () => void;
+  onReceiveBack: () => void;
+  onEdit: () => void;
+  onRemove: () => void;
+  onReactivate: () => void;
+  onDeletePermanent: () => void;
+}) {
+  const Icon = TYPE_ICON[row.componentType] ?? Package;
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-12 items-center gap-2 px-3 py-2.5 text-xs",
+        isRemoved && "opacity-50"
+      )}
+    >
+      <div className="col-span-2 flex items-center gap-2">
+        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
+          <Icon className="h-3 w-3 text-muted-foreground" />
+        </div>
+        <span className={cn(isRemoved && "line-through")}>{TYPE_LABEL[row.componentType] ?? row.componentType}</span>
+      </div>
+      <div className={cn("col-span-2", isRemoved && "line-through")}>
+        {[row.brand, row.model].filter(Boolean).join(" ") || "-"}
+        {/* "กำลังส่งซ่อม" อนุมานจากใบซ่อมที่ยังเปิด ไม่ได้เก็บเป็นสถานะซ้ำใน DB
+            ยกเลิกใบซ่อมเมื่อไหร่ ป้ายนี้หายเองทันที ไม่มีทาง desync */}
+        {row.openTicketNo && (
+          <span className="ml-2 inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-2xs font-medium text-sky-600 dark:text-sky-400">
+            <Wrench className="h-3 w-3" /> กำลังส่งซ่อม · {row.openTicketNo}
+          </span>
+        )}
+        {isRemoved && row.replacedBySerial && (
+          <span className="ml-2 text-2xs font-normal text-muted-foreground">→ แทนด้วย S/N {row.replacedBySerial}</span>
+        )}
+      </div>
+      <div className="col-span-1 font-mono text-xs text-muted-foreground">{row.serialNo ?? "-"}</div>
+      <div className="col-span-2 text-xs text-muted-foreground">{row.spec ?? "-"}</div>
+      <div className="col-span-1 text-xs text-muted-foreground">{formatDate(row.installedDate)}</div>
+      <div className={cn("col-span-1 text-xs", !isRemoved && warrantyBadgeClass(row.warrantyEnd))}>
+        {row.warrantyEnd ? formatDate(row.warrantyEnd) : "-"}
+        {/* วันที่อย่างเดียวบังคับให้คนอ่านคำนวณในหัวเอง — บอกจำนวนวันไปเลย
+            (ชิ้นที่ถอดออกแล้วไม่ต้องบอก ประกันไม่เกี่ยวแล้ว) */}
+        {!isRemoved && row.warrantyEnd && (() => {
+          const d = daysUntil(row.warrantyEnd);
+          if (d == null) return null;
+          return (
+            <span className="mt-0.5 block text-2xs font-normal opacity-80">
+              {d < 0 ? `หมดแล้ว ${Math.abs(d)} วัน` : d === 0 ? "หมดวันนี้" : `เหลือ ${d} วัน`}
+            </span>
+          );
+        })()}
+      </div>
+      <div className="col-span-1 text-xs text-muted-foreground">{row.warrantyAdvice ?? "-"}</div>
+      <div className="col-span-1 text-xs text-muted-foreground">{row.price != null ? formatCurrency(row.price) : "-"}</div>
+      <div className="col-span-1 flex items-center justify-end gap-1.5">
+        {!isRemoved ? (
+          <>
+            {/* ส่งซ่อม → กลายเป็นปุ่มรับคืนเมื่อมีใบค้าง (ปุ่มเดียวเปลี่ยนตามสถานะ ไม่เพิ่มไอคอนให้รก) */}
+            {row.openTicketNo ? (
+              <button title={`รับคืนจากใบ ${row.openTicketNo}`} onClick={onReceiveBack} className="text-sky-500 hover:text-emerald-500" disabled={pending}>
+                <PackageCheck className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <button title="ส่งซ่อม / เคลมชิ้นนี้" onClick={onSendClaim} className="text-muted-foreground hover:text-sky-500" disabled={pending}>
+                <Wrench className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button title="แก้ไข" onClick={onEdit} className="text-muted-foreground hover:text-primary" disabled={pending}>
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+            <button title="ถอดออก" onClick={onRemove} className="text-muted-foreground hover:text-amber-500" disabled={pending}>
+              <PackageMinus className="h-3.5 w-3.5" />
+            </button>
+          </>
+        ) : (
+          <button title="คืนสถานะ" onClick={onReactivate} className="text-muted-foreground hover:text-emerald-500" disabled={pending}>
+            <PackagePlus className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {/* บั๊กเดิม: ปุ่มนี้ไม่มี aria-label มาตั้งแต่แรก แต่ scanner (ui-conventions.test.ts) จับไม่เจอ
+            เพราะ onClick={() => remove_delete(row.id)} เดิมมี "=>" ไปลวง regex ให้ตัด attrs สั้นเกินจริง
+            พอย้าย callback ออกมาเป็น curried prop (ไม่มี "=>" ในนี้แล้ว) scanner จับได้ถูกต้อง — แก้ของจริง */}
+        <button title="ลบถาวร (ข้อมูลผิดพลาด)" aria-label={`ลบข้อมูลชิ้นส่วน ${TYPE_LABEL[row.componentType] ?? row.componentType} ถาวร${row.serialNo ? ` (S/N ${row.serialNo})` : ""}`}
+          onClick={onDeletePermanent} className="text-muted-foreground/60 hover:text-destructive" disabled={pending}>
+          <Trash2 className="h-3 w-3" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ComponentBom({
   assetId,
   components,
@@ -257,85 +357,6 @@ export function ComponentBom({
     });
   }
 
-  function Row({ row, isRemoved }: { row: ComponentRow; isRemoved: boolean }) {
-    const Icon = TYPE_ICON[row.componentType] ?? Package;
-    return (
-      <div
-        className={cn(
-          "grid grid-cols-12 items-center gap-2 px-3 py-2.5 text-xs",
-          isRemoved && "opacity-50"
-        )}
-      >
-        <div className="col-span-2 flex items-center gap-2">
-          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
-            <Icon className="h-3 w-3 text-muted-foreground" />
-          </div>
-          <span className={cn(isRemoved && "line-through")}>{TYPE_LABEL[row.componentType] ?? row.componentType}</span>
-        </div>
-        <div className={cn("col-span-2", isRemoved && "line-through")}>
-          {[row.brand, row.model].filter(Boolean).join(" ") || "-"}
-          {/* "กำลังส่งซ่อม" อนุมานจากใบซ่อมที่ยังเปิด ไม่ได้เก็บเป็นสถานะซ้ำใน DB
-              ยกเลิกใบซ่อมเมื่อไหร่ ป้ายนี้หายเองทันที ไม่มีทาง desync */}
-          {row.openTicketNo && (
-            <span className="ml-2 inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-2xs font-medium text-sky-600 dark:text-sky-400">
-              <Wrench className="h-3 w-3" /> กำลังส่งซ่อม · {row.openTicketNo}
-            </span>
-          )}
-          {isRemoved && row.replacedBySerial && (
-            <span className="ml-2 text-2xs font-normal text-muted-foreground">→ แทนด้วย S/N {row.replacedBySerial}</span>
-          )}
-        </div>
-        <div className="col-span-1 font-mono text-xs text-muted-foreground">{row.serialNo ?? "-"}</div>
-        <div className="col-span-2 text-xs text-muted-foreground">{row.spec ?? "-"}</div>
-        <div className="col-span-1 text-xs text-muted-foreground">{formatDate(row.installedDate)}</div>
-        <div className={cn("col-span-1 text-xs", !isRemoved && warrantyBadgeClass(row.warrantyEnd))}>
-          {row.warrantyEnd ? formatDate(row.warrantyEnd) : "-"}
-          {/* วันที่อย่างเดียวบังคับให้คนอ่านคำนวณในหัวเอง — บอกจำนวนวันไปเลย
-              (ชิ้นที่ถอดออกแล้วไม่ต้องบอก ประกันไม่เกี่ยวแล้ว) */}
-          {!isRemoved && row.warrantyEnd && (() => {
-            const d = daysUntil(row.warrantyEnd);
-            if (d == null) return null;
-            return (
-              <span className="mt-0.5 block text-2xs font-normal opacity-80">
-                {d < 0 ? `หมดแล้ว ${Math.abs(d)} วัน` : d === 0 ? "หมดวันนี้" : `เหลือ ${d} วัน`}
-              </span>
-            );
-          })()}
-        </div>
-        <div className="col-span-1 text-xs text-muted-foreground">{row.warrantyAdvice ?? "-"}</div>
-        <div className="col-span-1 text-xs text-muted-foreground">{row.price != null ? formatCurrency(row.price) : "-"}</div>
-        <div className="col-span-1 flex items-center justify-end gap-1.5">
-          {!isRemoved ? (
-            <>
-              {/* ส่งซ่อม → กลายเป็นปุ่มรับคืนเมื่อมีใบค้าง (ปุ่มเดียวเปลี่ยนตามสถานะ ไม่เพิ่มไอคอนให้รก) */}
-              {row.openTicketNo ? (
-                <button title={`รับคืนจากใบ ${row.openTicketNo}`} onClick={() => setReturnTarget(row)} className="text-sky-500 hover:text-emerald-500" disabled={pending}>
-                  <PackageCheck className="h-3.5 w-3.5" />
-                </button>
-              ) : (
-                <button title="ส่งซ่อม / เคลมชิ้นนี้" onClick={() => setSendTarget(row)} className="text-muted-foreground hover:text-sky-500" disabled={pending}>
-                  <Wrench className="h-3.5 w-3.5" />
-                </button>
-              )}
-              <button title="แก้ไข" onClick={() => openEdit(row)} className="text-muted-foreground hover:text-primary" disabled={pending}>
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-              <button title="ถอดออก" onClick={() => remove(row.id)} className="text-muted-foreground hover:text-amber-500" disabled={pending}>
-                <PackageMinus className="h-3.5 w-3.5" />
-              </button>
-            </>
-          ) : (
-            <button title="คืนสถานะ" onClick={() => reactivate(row.id)} className="text-muted-foreground hover:text-emerald-500" disabled={pending}>
-              <PackagePlus className="h-3.5 w-3.5" />
-            </button>
-          )}
-          <button title="ลบถาวร (ข้อมูลผิดพลาด)" onClick={() => remove_delete(row.id)} className="text-muted-foreground/60 hover:text-destructive" disabled={pending}>
-            <Trash2 className="h-3 w-3" />
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <>
@@ -367,7 +388,12 @@ export function ComponentBom({
             {active.length === 0 ? (
               <p className="px-3 py-3 text-xs text-muted-foreground">ไม่มีชิ้นส่วนที่ใช้งานอยู่</p>
             ) : (
-              active.map((r) => <Row key={r.id} row={r} isRemoved={false} />)
+              active.map((r) => (
+                <Row key={r.id} row={r} isRemoved={false} pending={pending}
+                  onSendClaim={() => setSendTarget(r)} onReceiveBack={() => setReturnTarget(r)}
+                  onEdit={() => openEdit(r)} onRemove={() => remove(r.id)}
+                  onReactivate={() => reactivate(r.id)} onDeletePermanent={() => remove_delete(r.id)} />
+              ))
             )}
           </div>
 
@@ -381,7 +407,12 @@ export function ComponentBom({
               </button>
               {showHistory && (
                 <div className="divide-y divide-border border-t border-border">
-                  {removed.map((r) => <Row key={r.id} row={r} isRemoved />)}
+                  {removed.map((r) => (
+                    <Row key={r.id} row={r} isRemoved pending={pending}
+                      onSendClaim={() => setSendTarget(r)} onReceiveBack={() => setReturnTarget(r)}
+                      onEdit={() => openEdit(r)} onRemove={() => remove(r.id)}
+                      onReactivate={() => reactivate(r.id)} onDeletePermanent={() => remove_delete(r.id)} />
+                  ))}
                 </div>
               )}
             </div>

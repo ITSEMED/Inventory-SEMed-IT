@@ -152,8 +152,15 @@ export function FlowTracker({
 
         {children}
 
-        <div className="-mx-1 overflow-x-auto px-1 pb-1">
-          <ol className="relative grid min-w-[30rem]" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+        {/* บนจอมือถือ min-w คงที่ของแถวขั้นตอนกว้างกว่าจอเสมอ (4 ขั้น = 480px บนจอ ~340px)
+            ต้องเลื่อนแนวนอนดูขั้นที่เหลือ แต่ไม่มีตัวบอกใบ้ว่าเลื่อนได้ — ผู้ใช้เห็นแค่ขั้นแรกครึ่งเดียว
+            แล้วคิดว่าจบแค่นั้น เติมเงาเรืองที่ขอบขวา (เฉพาะจอแคบ + มีมากกว่า 3 ขั้น) เป็นสัญญาณ "ยังมีต่อ" */}
+        <div className="relative -mx-1">
+          {n > 3 && (
+            <div className="pointer-events-none absolute inset-y-0 right-1 z-10 w-8 bg-gradient-to-l from-card to-transparent sm:hidden" aria-hidden="true" />
+          )}
+          <div className="overflow-x-auto px-1 pb-1">
+          <ol className="relative grid min-w-[22rem] sm:min-w-[30rem]" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
             {/* เส้นเชื่อมระหว่างจุดกึ่งกลางของแต่ละขั้น — ขั้นที่กำลังรอเป็นเส้นประไหล */}
             {Array.from({ length: n - 1 }, (_, i) => {
               const flowing = activeIndex === i + 1;
@@ -183,6 +190,7 @@ export function FlowTracker({
               </li>
             ))}
           </ol>
+          </div>
         </div>
 
         {bar && (

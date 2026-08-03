@@ -29,7 +29,7 @@ export default function TrackLoanLandingPage() {
       </div>
 
       <PublicFooter>
-        <a href="/loan-request" className="mt-1 text-primary underline-offset-2 hover:underline">ขอยืมอุปกรณ์ใหม่ →</a>
+        <a href="/loan-request" className="mt-1 inline-flex min-h-[44px] items-center text-primary underline-offset-2 hover:underline sm:min-h-0">ขอยืมอุปกรณ์ใหม่ →</a>
       </PublicFooter>
     </PublicShell>
   );

@@ -183,7 +183,7 @@ export function GlobalSearch() {
         type="button"
         onClick={() => setSheetOpen(true)}
         aria-label="ค้นหาทั้งระบบ"
-        className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:hidden"
+        className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:hidden"
       >
         <Search className="h-4 w-4" aria-hidden="true" />
       </button>

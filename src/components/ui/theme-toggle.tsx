@@ -13,14 +13,32 @@ export function ThemeToggle({ className }: { className?: string }) {
 
   const isDark = mounted && resolvedTheme === "dark";
 
+  const toggle = () => setTheme(isDark ? "light" : "dark");
+
   return (
+    <>
+      {/* มือถือ: สวิตช์โยกกว้าง 68px สูง 28px — กว้างเกินจนเบียดชื่อหน้า และเล็กกว่าเกณฑ์แตะ 44px
+          จอเล็กเลยใช้ปุ่มไอคอนสี่เหลี่ยม 44px แทน (ฟังก์ชันเดียวกัน) ส่วนจอใหญ่คงสวิตช์เดิม */}
+      <button
+        type="button"
+        aria-label="สลับธีมสว่าง/มืด"
+        aria-pressed={isDark}
+        onClick={toggle}
+        className={cn(
+          "inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:hidden",
+          className
+        )}
+      >
+        {mounted && (isDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />)}
+      </button>
+
     <button
       type="button"
       aria-label="สลับธีมสว่าง/มืด"
       aria-pressed={isDark}
-      onClick={() => setTheme(isDark ? "light" : "dark")}
+      onClick={toggle}
       className={cn(
-        "relative inline-flex h-7 w-[68px] items-center rounded-full border border-white/10 bg-[#0b0f1a] px-1 transition-colors",
+        "relative hidden h-7 w-[68px] items-center rounded-full border border-white/10 bg-[#0b0f1a] px-1 transition-colors sm:inline-flex",
         className
       )}
       style={{ boxShadow: "inset 0 1px 3px rgba(0,0,0,.6)" }}
@@ -55,5 +73,6 @@ export function ThemeToggle({ className }: { className?: string }) {
         {mounted && (isDark ? <Moon className="h-3 w-3" /> : <Sun className="h-3 w-3" />)}
       </span>
     </button>
+    </>
   );
 }

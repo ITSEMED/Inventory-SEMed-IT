@@ -5,6 +5,10 @@ import { RacksView, type RackSummaryItem } from "@/components/network/racks-view
 export const dynamic = "force-dynamic";
 
 export default async function NetworkRacksPage() {
+  // sites ไม่ได้ขึ้นกับ racks/ports เลย — เดิม await ไว้ท้ายสุดทำให้เสีย round-trip เปล่า ๆ
+  // เริ่มยิงคู่ขนานไปพร้อม racks แล้วค่อย await ตอนใช้จริงด้านล่าง
+  const sitesPromise = prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+
   const racks = await prisma.rack.findMany({
     include: {
       site: { select: { name: true } },
@@ -37,7 +41,7 @@ export default async function NetworkRacksPage() {
     };
   });
 
-  const sites = await prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+  const sites = await sitesPromise;
 
   return (
     <PageShell title="Visual Rack & Port Mapping" subtitle="ผังตู้ Rack และพอร์ตสวิตช์ — ตามหาสาย LAN หน้างานได้เร็วขึ้น">

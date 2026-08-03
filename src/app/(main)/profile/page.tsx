@@ -61,13 +61,14 @@ export default async function ProfilePage() {
               ))}
             </div>
 
-            {/* details */}
+            {/* details — จอแคบ: ป้าย w-32 ตายตัวกินที่จนค่า (เช่นอีเมล) ล้นขอบการ์ดแล้วโดนตัดหาย
+                ป้ายจึงแคบลงบนมือถือ และค่าที่ยาวให้ตัดขึ้นบรรทัดใหม่แทนการล้น */}
             <div className="divide-y divide-border">
               {rows.map((r) => (
-                <div key={r.label} className="flex items-center gap-3 px-6 py-3.5">
+                <div key={r.label} className="flex items-center gap-3 px-4 py-3.5 sm:px-6">
                   <r.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <span className="w-32 shrink-0 text-xs text-muted-foreground">{r.label}</span>
-                  <span className="min-w-0 flex-1 text-sm text-foreground">{r.value}</span>
+                  <span className="w-20 shrink-0 text-xs text-muted-foreground sm:w-32">{r.label}</span>
+                  <span className="min-w-0 flex-1 break-words text-sm text-foreground">{r.value}</span>
                 </div>
               ))}
             </div>

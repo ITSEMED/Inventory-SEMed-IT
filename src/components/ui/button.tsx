@@ -17,11 +17,18 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
         primary: "bg-gradient-to-br from-primary to-violet-600 text-primary-foreground font-semibold shadow-sm hover:brightness-110 glow-primary-sm",
       },
+      /**
+       * ขนาดเป็น mobile-first: จอเล็กได้เป้ากด ≥44px ตามเกณฑ์ แล้วหดลงที่ `sm:` (≥640px)
+       * ซึ่งเป็นจอที่ใช้เมาส์เล็งได้แม่นกว่า — แก้ที่นี่ที่เดียวได้ทั้งแอป
+       * (เดิม default 36px · sm 32px · icon 36px เตี้ยกว่าเกณฑ์ทุกตัว กดพลาดตลอดบนมือถือ)
+       *
+       * ที่ไหนส่ง className ความสูงมาเองจะทับค่านี้ (twMerge) — ที่นั่นต้องดูแลเป้ากดเอง
+       */
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-lg px-3 text-xs",
-        lg: "h-10 rounded-xl px-8",
-        icon: "h-9 w-9",
+        default: "h-11 px-4 py-2 sm:h-9",
+        sm: "h-10 rounded-lg px-3 text-xs sm:h-8",
+        lg: "h-12 rounded-xl px-8 sm:h-10",
+        icon: "h-11 w-11 sm:h-9 sm:w-9",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

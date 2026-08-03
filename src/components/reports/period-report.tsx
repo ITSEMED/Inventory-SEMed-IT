@@ -11,6 +11,41 @@ export type PeriodEvent = { y: number; m: number; kind: "buy" | "issue" | "recei
 
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
+/** เดิมนิยามซ้อนในตัว PeriodReport ที่มี useState(year)/useState(month) — เปลี่ยนตัวกรองทีไร
+ * React remount การ์ดทั้ง 8 ใบใหม่หมด (List เสีย scroll position ของ overflow-y-auto ไปด้วย)
+ * ย้ายออกมาเป็น component ระดับโมดูล */
+function Tile({ icon: Icon, label, main, sub, color }: { icon: typeof ShoppingCart; label: string; main: string; sub: string; color: string }) {
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-2.5">
+        <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${color}`}><Icon className="h-4 w-4" /></div>
+        <div>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
+          <p className="font-manrope text-lg font-bold tabular-nums text-foreground">{main}</p>
+          <p className="text-xs text-muted-foreground">{sub}</p>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function PeriodList({ title, items }: { title: string; items: PeriodEvent[] }) {
+  return (
+    <Card className="p-4">
+      <h3 className="mb-2 text-xs font-semibold text-foreground">{title} ({items.length})</h3>
+      <div className="max-h-56 space-y-1 overflow-y-auto">
+        {items.length === 0 && <p className="text-xs text-muted-foreground">— ไม่มี —</p>}
+        {items.map((e, i) => (
+          <div key={i} className="flex items-center justify-between border-b border-border/50 py-1 text-xs last:border-0">
+            <span className="truncate text-muted-foreground">{e.label}</span>
+            {e.value > 0 && <span className="ml-2 shrink-0 tabular-nums text-foreground">{formatCurrency(e.value)}</span>}
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 export function PeriodReport({ events, years }: { events: PeriodEvent[]; years: number[] }) {
   const [year, setYear] = useState(years[0] ?? new Date().getFullYear() + 543);
   const [month, setMonth] = useState<number | "all">("all");
@@ -29,34 +64,6 @@ export function PeriodReport({ events, years }: { events: PeriodEvent[]; years: 
     name,
     value: events.filter((e) => e.y === year && e.m === i + 1 && e.kind === "buy").reduce((s, e) => s + e.value, 0),
   }));
-
-  const Tile = ({ icon: Icon, label, main, sub, color }: { icon: typeof ShoppingCart; label: string; main: string; sub: string; color: string }) => (
-    <Card className="p-4">
-      <div className="flex items-center gap-2.5">
-        <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${color}`}><Icon className="h-4 w-4" /></div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-          <p className="font-manrope text-lg font-bold tabular-nums text-foreground">{main}</p>
-          <p className="text-xs text-muted-foreground">{sub}</p>
-        </div>
-      </div>
-    </Card>
-  );
-
-  const List = ({ title, items }: { title: string; items: PeriodEvent[] }) => (
-    <Card className="p-4">
-      <h3 className="mb-2 text-xs font-semibold text-foreground">{title} ({items.length})</h3>
-      <div className="max-h-56 space-y-1 overflow-y-auto">
-        {items.length === 0 && <p className="text-xs text-muted-foreground">— ไม่มี —</p>}
-        {items.map((e, i) => (
-          <div key={i} className="flex items-center justify-between border-b border-border/50 py-1 text-xs last:border-0">
-            <span className="truncate text-muted-foreground">{e.label}</span>
-            {e.value > 0 && <span className="ml-2 shrink-0 tabular-nums text-foreground">{formatCurrency(e.value)}</span>}
-          </div>
-        ))}
-      </div>
-    </Card>
-  );
 
   return (
     <div className="space-y-5">
@@ -90,10 +97,10 @@ export function PeriodReport({ events, years }: { events: PeriodEvent[]; years: 
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
-        <List title="ซื้อเข้า" items={buy} />
-        <List title="จ่ายออก / เบิก" items={issue} />
-        <List title="รับเข้าคลัง" items={receive} />
-        <List title="เสีย / ส่งซ่อม" items={broken} />
+        <PeriodList title="ซื้อเข้า" items={buy} />
+        <PeriodList title="จ่ายออก / เบิก" items={issue} />
+        <PeriodList title="รับเข้าคลัง" items={receive} />
+        <PeriodList title="เสีย / ส่งซ่อม" items={broken} />
       </div>
     </div>
   );

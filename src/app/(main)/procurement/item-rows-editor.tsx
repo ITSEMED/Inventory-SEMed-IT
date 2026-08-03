@@ -53,7 +53,7 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
         <div key={row.key} className="space-y-2 rounded-xl border border-border bg-muted/10 p-3">
           <div className="flex items-center justify-between">
             <span className="text-2xs font-medium text-muted-foreground">รายการที่ {i + 1}</span>
-            <Button type="button" variant="ghost" size="icon" aria-label={`ลบรายการที่ ${i + 1}`} className="h-7 w-7"
+            <Button type="button" variant="ghost" size="icon" aria-label={`ลบรายการที่ ${i + 1}`} className="h-11 w-11 sm:h-7 sm:w-7"
               disabled={value.length === 1} onClick={() => remove(i)}><Trash2 className="h-3.5 w-3.5" /></Button>
           </div>
 

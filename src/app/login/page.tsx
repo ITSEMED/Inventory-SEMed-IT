@@ -16,7 +16,7 @@ function BackToPortal() {
     <Link
       href="/"
       aria-label="กลับหน้าเลือกระบบ"
-      className="fixed left-4 top-4 z-[70] inline-flex items-center gap-1.5 rounded-xl border border-[rgba(120,160,255,0.28)] bg-[rgba(12,18,38,0.55)] px-3 py-2 text-xs font-medium text-[rgba(165,195,255,0.75)] backdrop-blur-md transition-all hover:border-[rgba(120,160,255,0.55)] hover:text-white hover:shadow-[0_0_20px_-6px_rgba(60,120,255,0.7)]"
+      className="fixed left-4 top-4 z-[70] inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[rgba(120,160,255,0.28)] bg-[rgba(12,18,38,0.55)] px-3 py-2 text-xs font-medium text-[rgba(165,195,255,0.75)] backdrop-blur-md transition-all hover:border-[rgba(120,160,255,0.55)] hover:text-white hover:shadow-[0_0_20px_-6px_rgba(60,120,255,0.7)] sm:min-h-0"
     >
       <ArrowLeft className="h-3.5 w-3.5" /> หน้าหลัก
     </Link>

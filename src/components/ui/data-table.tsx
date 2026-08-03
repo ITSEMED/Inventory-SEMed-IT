@@ -284,15 +284,17 @@ export function DataTable<T>({
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* จอแคบ: ช่องค้นหา + ตัวกรอง + Export + ปุ่มเพิ่ม เรียงแถวเดียวจนล้นขอบขวา
+            ปุ่มท้ายแถวถูกตัดหายโดยไม่มีแถบเลื่อนให้เห็น — ให้ตกบรรทัดได้ และช่องค้นหายืดเต็มแถวบนมือถือ */}
+        <div className="flex flex-wrap items-center gap-2">
           {searchText && (
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 placeholder={searchPlaceholder}
-                className="h-9 w-56 rounded-xl border border-border bg-card/50 pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground/70 backdrop-blur-sm transition-colors focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
+                className="h-9 w-full rounded-xl border border-border bg-card/50 pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground/70 backdrop-blur-sm transition-colors focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-56"
               />
             </div>
           )}
@@ -485,7 +487,10 @@ export function DataTable<T>({
       {filtered.length > 0 && viewMode === "table" && (
         <Card className="hairline-top overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            {/* w-full อย่างเดียวทำให้ตารางถูกบีบตามจอ พอคอลัมน์เยอะบนมือถือข้อความจะตัดเป็น
+                บรรทัดละคำจนอ่านไม่ออก — ตารางที่คอลัมน์เยอะจึงตรึงความกว้างขั้นต่ำแล้วเลื่อนแนวนอนแทน
+                (ตารางคอลัมน์น้อยยังพอดีจอ ไม่ต้องตรึง จะได้ไม่มีแถบเลื่อนเกินจำเป็น) */}
+            <table className={cn("w-full text-sm", visibleColumns.length >= 5 && "min-w-[760px]")}>
               <thead>
                 <tr className="border-b border-primary/15 bg-gradient-to-b from-primary/[0.07] to-transparent">
                   {selectable && (

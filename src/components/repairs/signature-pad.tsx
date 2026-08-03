@@ -207,7 +207,7 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
         type="button"
         onClick={undo}
         disabled={!hasDrawn}
-        className="flex min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex min-h-[44px] sm:min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
         เลิกทำ
@@ -216,7 +216,7 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
         type="button"
         onClick={clear}
         disabled={!hasDrawn}
-        className="flex min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex min-h-[44px] sm:min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
         ล้าง
@@ -225,7 +225,7 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
         type="button"
         onClick={save}
         disabled={!hasDrawn}
-        className="flex min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex min-h-[44px] sm:min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
         บันทึกลายเซ็น
@@ -245,7 +245,7 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
         <button
           type="button"
           onClick={() => setFullscreen(true)}
-          className="absolute right-2 top-2 flex min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl border border-slate-300 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="absolute right-2 top-2 flex min-h-[44px] sm:min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl border border-slate-300 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
           เซ็นเต็มจอ

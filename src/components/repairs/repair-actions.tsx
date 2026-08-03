@@ -54,7 +54,7 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
           <span className="text-xs text-muted-foreground">รับคืนที่หน้ารายละเอียดเครื่อง</span>
         )}
         <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-          disabled={pending} title="ยกเลิกใบงาน"
+          disabled={pending} title="ยกเลิกใบงาน" aria-label={assetId ? `ยกเลิกใบซ่อมของเครื่อง ${assetId}` : "ยกเลิกใบซ่อม"}
           onClick={() => setConfirmCancel(true)}>
           <XCircle className="h-3.5 w-3.5" />
         </Button>
@@ -93,7 +93,7 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
         <PackageCheck className="h-3.5 w-3.5" /> รับคืน
       </Button>
       <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-        disabled={pending} title="ยกเลิกใบงาน"
+        disabled={pending} title="ยกเลิกใบงาน" aria-label={assetId ? `ยกเลิกใบซ่อมของเครื่อง ${assetId}` : "ยกเลิกใบซ่อม"}
         onClick={() => setConfirmCancel(true)}>
         <XCircle className="h-3.5 w-3.5" />
       </Button>

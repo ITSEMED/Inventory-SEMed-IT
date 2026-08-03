@@ -203,7 +203,8 @@ export function SessionsTable({
       {/* Table */}
       <div className="overflow-hidden border border-border bg-card rounded-xl">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          {/* min-w กันคอลัมน์ถูกบีบจนคอลัมน์สถานะ/ปุ่มเพิกถอน (revoke) หายไปจากสายตาบนมือถือ */}
+          <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-3 font-medium">ผู้ใช้</th>

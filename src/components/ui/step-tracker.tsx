@@ -47,10 +47,16 @@ function defaultIcon(state: StepItem["state"]): ReactNode {
 }
 
 export function StepTracker({ steps }: { steps: StepItem[] }) {
+  // ป้ายชื่อขั้นกว้างได้ถึง 6.5rem แต่จอ 375px ที่มี 5 ขั้นเหลือช่องละ ~60px
+  // ป้ายจึงล้นไปทับกันจนอ่านไม่ออก (เจอที่หน้าติดตามสาธารณะ /track/[token])
+  // แก้แบบเดียวกับ FlowTracker: ตรึงความกว้างขั้นต่ำแล้วเลื่อนแนวนอนแทนการบีบ
+  // 5.5rem ต่อขั้น = พอให้ชื่อไทยตัดบรรทัดได้สวยโดยไม่ชนกัน
+  const minW = `${Math.max(steps.length * 5.5, 0)}rem`;
   return (
-    // items-start + เยื้องเส้นเชื่อมลงมาครึ่งความสูงวงกลม (h-9 = 2.25rem → 1.125rem)
-    // ของเดิมใช้ items-center ซึ่งจัดกึ่งกลางทั้งบล็อก (วงกลม+ป้าย) เส้นเลยลอยต่ำกว่าวงกลม ดูไม่ต่อเนื่องกัน
-    <ol className="flex items-start">
+    <div className="-mx-1 overflow-x-auto px-1">
+      {/* items-start + เยื้องเส้นเชื่อมลงมาครึ่งความสูงวงกลม (h-9 = 2.25rem → 1.125rem)
+          ของเดิมใช้ items-center ซึ่งจัดกึ่งกลางทั้งบล็อก (วงกลม+ป้าย) เส้นเลยลอยต่ำกว่าวงกลม ดูไม่ต่อเนื่องกัน */}
+    <ol className="flex items-start" style={{ minWidth: minW }}>
       {steps.map((s, i) => {
         const isLast = i === steps.length - 1;
         return (
@@ -59,7 +65,7 @@ export function StepTracker({ steps }: { steps: StepItem[] }) {
               <span className={cn("flex items-center justify-center rounded-full border transition-all", CIRCLE[s.state])} aria-hidden="true">
                 {s.icon ?? defaultIcon(s.state)}
               </span>
-              <span className={cn("max-w-[6.5rem] text-2xs leading-tight sm:max-w-[8rem] sm:text-xs", LABEL[s.state])}>
+              <span className={cn("max-w-[6.5rem] break-words text-2xs leading-tight sm:max-w-[8rem] sm:text-xs", LABEL[s.state])}>
                 {s.label}
                 <span className="sr-only"> — {SR_STATE[s.state]}</span>
               </span>
@@ -70,7 +76,7 @@ export function StepTracker({ steps }: { steps: StepItem[] }) {
                 </span>
               )}
               {s.hint && (
-                <span className="max-w-[6.5rem] text-2xs leading-tight tabular-nums text-muted-foreground sm:max-w-[8rem]">{s.hint}</span>
+                <span className="max-w-[6.5rem] break-words text-2xs leading-tight tabular-nums text-muted-foreground sm:max-w-[8rem]">{s.hint}</span>
               )}
             </div>
             {!isLast && (
@@ -83,5 +89,6 @@ export function StepTracker({ steps }: { steps: StepItem[] }) {
         );
       })}
     </ol>
+    </div>
   );
 }

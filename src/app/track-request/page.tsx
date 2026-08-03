@@ -29,7 +29,7 @@ export default function TrackRequestLandingPage() {
       </div>
 
       <PublicFooter>
-        <a href="/procurement-request" className="mt-1 text-primary underline-offset-2 hover:underline">ขอเบิกอุปกรณ์ใหม่ →</a>
+        <a href="/procurement-request" className="mt-1 inline-flex min-h-[44px] items-center text-primary underline-offset-2 hover:underline sm:min-h-0">ขอเบิกอุปกรณ์ใหม่ →</a>
       </PublicFooter>
     </PublicShell>
   );

@@ -37,7 +37,7 @@ export default async function TrackLandingPage() {
       </div>
 
       <PublicFooter note={t.footer}>
-        <a href="/report-issue" className="mt-1 text-primary underline-offset-2 hover:underline">แจ้งปัญหาใหม่ →</a>
+        <a href="/report-issue" className="mt-1 inline-flex min-h-[44px] items-center text-primary underline-offset-2 hover:underline sm:min-h-0">แจ้งปัญหาใหม่ →</a>
       </PublicFooter>
     </PublicShell>
   );

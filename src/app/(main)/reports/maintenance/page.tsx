@@ -54,20 +54,23 @@ function Stat({
 export default async function MaintenanceReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
-  const tickets = await prisma.repairTicket.findMany({
-    where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } },
-    include: { asset: { include: { category: true, networkDetails: { select: { ipAddress: true } } } }, vendor: true },
-    orderBy: { createdAt: "desc" },
-  });
-  const visits = await prisma.maintenanceVisit.findMany({
-    where: {
-      deletedAt: null,
-      status: { not: "cancelled" },
-      visitDate: { gte: range.from, lte: range.to },
-    },
-    include: { asset: { include: { category: true, networkDetails: { select: { ipAddress: true } } } } },
-    orderBy: { visitDate: "desc" },
-  });
+  // tickets กับ visits คนละตาราง ไม่ขึ้นต่อกัน — ยิงคู่ขนาน
+  const [tickets, visits] = await Promise.all([
+    prisma.repairTicket.findMany({
+      where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } },
+      include: { asset: { include: { category: true, networkDetails: { select: { ipAddress: true } } } }, vendor: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.maintenanceVisit.findMany({
+      where: {
+        deletedAt: null,
+        status: { not: "cancelled" },
+        visitDate: { gte: range.from, lte: range.to },
+      },
+      include: { asset: { include: { category: true, networkDetails: { select: { ipAddress: true } } } } },
+      orderBy: { visitDate: "desc" },
+    }),
+  ]);
   const toolbar = <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} />;
 
   // ── Empty state: no repair history to analyse ──

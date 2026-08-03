@@ -71,10 +71,12 @@ function AlertRow({ it, category, onAck }: { it: AlertItem; category: AlertCateg
     <div className="group/row flex items-center rounded-lg transition-colors hover:bg-foreground/[0.04]">
       <Link
         href={it.href}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-2 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:flex-row sm:items-center sm:gap-3"
       >
+        {/* คำอธิบายเป็น shrink-0 พอจอแคบมันกินที่หมดจนชื่อ/รหัสอุปกรณ์เหลือ 0px
+            จอเล็กจึงวางสองบรรทัด (รหัสอยู่บน) จอกว้างค่อยกลับมาเรียงบรรทัดเดียวเหมือนเดิม */}
         <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
-        <span className={`shrink-0 whitespace-nowrap text-right text-xs tabular-nums ${urgent ? "font-semibold text-rose-400" : "text-muted-foreground"}`}>
+        <span className={`shrink-0 whitespace-nowrap text-xs tabular-nums sm:text-right ${urgent ? "font-semibold text-rose-400" : "text-muted-foreground"}`}>
           {it.sub}
         </span>
       </Link>
@@ -140,7 +142,9 @@ function SeverityGroup({ severity, children, count }: { severity: Severity; chil
         <span className="text-xs tabular-nums text-muted-foreground">{count} รายการ</span>
         <span className="ml-1 h-px flex-1 bg-border/60" aria-hidden="true" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">{children}</div>
+      {/* track ต้องเป็น minmax(0,…) ไม่ใช่ 1fr เปล่า ไม่งั้นพื้นล่างเป็น min-content
+          การ์ดจะดันกว้างเกินจอจนข้อความในแถวถูกตัดหายที่ขอบขวา (truncate ไม่ทำงาน) */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">{children}</div>
     </section>
   );
 }

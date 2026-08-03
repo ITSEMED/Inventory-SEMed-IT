@@ -208,7 +208,8 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
 
             {offChoice === "direct" && (
               <div className="grid gap-3 rounded-xl border border-border bg-muted/10 p-3">
-                <div className="grid grid-cols-2 gap-3">
+                {/* 8 ช่องนี้บีบ 2 คอลัมน์บนจอ 375px แล้วเหลือช่องละ ~150px — พิมพ์ S/N ยาว ๆ ไม่เห็นทั้งค่า */}
+                <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="หมวดอุปกรณ์">
                     <Select value={catCode} onChange={(e) => setCatCode(e.target.value)}>
                       {categories.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.nameTh}</option>)}

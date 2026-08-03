@@ -21,32 +21,35 @@ const COMPONENT_TH: Record<string, string> = {
 };
 
 export default async function RepairsPage() {
-  const tickets = await prisma.repairTicket.findMany({
-    where: { deletedAt: null },
-    include: {
-      asset: {
-        select: {
-          id: true, assetId: true, deviceName: true, brand: true, serialNo: true,
-          category: { select: { code: true, nameTh: true } },
-          assignedEmployee: { select: { fullName: true } },
-          networkDetails: { select: { ipAddress: true } },
+  // tickets กับ visitCosts คนละตาราง ไม่ขึ้นต่อกัน — ยิงคู่ขนาน
+  const [tickets, visitCosts] = await Promise.all([
+    prisma.repairTicket.findMany({
+      where: { deletedAt: null },
+      include: {
+        asset: {
+          select: {
+            id: true, assetId: true, deviceName: true, brand: true, serialNo: true,
+            category: { select: { code: true, nameTh: true } },
+            assignedEmployee: { select: { fullName: true } },
+            networkDetails: { select: { ipAddress: true } },
+          },
         },
+        // ใบที่ผูกกับชิ้นส่วน — เอาไปโชว์ป้ายกำกับให้รู้ว่าซ่อมเฉพาะชิ้น ไม่ใช่ทั้งเครื่อง
+        assetComponent: { select: { componentType: true, brand: true, model: true, serialNo: true } },
       },
-      // ใบที่ผูกกับชิ้นส่วน — เอาไปโชว์ป้ายกำกับให้รู้ว่าซ่อมเฉพาะชิ้น ไม่ใช่ทั้งเครื่อง
-      assetComponent: { select: { componentType: true, brand: true, model: true, serialNo: true } },
-    },
-    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-  });
+      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+    }),
+    // "ค่าซ่อมสะสม" ต้องนับใบซ่อม + ช่างเข้าหน้างานด้วย (ให้ตรงกับนิยามเดียวกันที่ /reports ใช้ —
+    // เดิมหน้านี้นับแค่ใบซ่อม ทำให้ตัวเลขหัวข้อเดียวกันไม่ตรงกับหน้า /reports)
+    prisma.maintenanceVisit.aggregate({
+      where: { deletedAt: null, status: { not: "cancelled" } },
+      _sum: { totalCost: true },
+    }),
+  ]);
 
   const active = tickets.filter((t) => t.status === "open" || t.status === "in_progress");
   // งานยกเลิกไม่นับค่าใช้จ่าย และไม่โชว์ในประวัติ
   const notCancelled = tickets.filter((t) => t.status !== "cancelled");
-  // "ค่าซ่อมสะสม" ต้องนับใบซ่อม + ช่างเข้าหน้างานด้วย (ให้ตรงกับนิยามเดียวกันที่ /reports ใช้ —
-  // เดิมหน้านี้นับแค่ใบซ่อม ทำให้ตัวเลขหัวข้อเดียวกันไม่ตรงกับหน้า /reports)
-  const visitCosts = await prisma.maintenanceVisit.aggregate({
-    where: { deletedAt: null, status: { not: "cancelled" } },
-    _sum: { totalCost: true },
-  });
   const totalCost = notCancelled.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0)
     + (visitCosts._sum.totalCost != null ? Number(visitCosts._sum.totalCost) : 0);
   const [categories, employees, vendors, threshold, nameMap] = await Promise.all([

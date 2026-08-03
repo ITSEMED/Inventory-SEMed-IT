@@ -178,7 +178,8 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
               <RoundForm draft={draft} set={set} pending={pending} onSave={save} onCancel={closeForm} saveLabel="เพิ่มรอบ" />
             </div>
           ) : (
-            <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={openAdd}>
+            // ปุ่มหลักของหน้างาน — บนมือถือกินเต็มบรรทัดและสูง 44px กดขณะยืนถือของได้
+            <Button size="sm" variant="outline" className="min-h-[44px] w-full gap-1.5 text-xs sm:min-h-0 sm:w-auto" onClick={openAdd}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" /> เพิ่มรอบเข้างาน
             </Button>
           )}
@@ -249,10 +250,10 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
         </span>
         {!closed && (
           <span className="ml-auto flex shrink-0 items-center gap-0.5">
-            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`แก้ไขรอบที่ ${r.roundNo}`} onClick={onEdit}>
+            <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-7 sm:w-7" aria-label={`แก้ไขรอบที่ ${r.roundNo}`} onClick={onEdit}>
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            <Button variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:h-7 sm:w-7"
               aria-label={`ลบรอบที่ ${r.roundNo}`} onClick={onDelete}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
@@ -276,7 +277,7 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
               เซ็นเมื่อ {r.signedAt ? formatDateTime(r.signedAt) : "-"}
             </p>
             {!closed && (
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive"
+              <Button variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground hover:text-destructive sm:h-7 sm:w-7"
                 aria-label={`ลบลายเซ็นรอบที่ ${r.roundNo}`} disabled={pending} onClick={onClearSignature}>
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
@@ -297,7 +298,7 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
             <button type="button" onClick={() => setSigning(false)} className="text-xs text-muted-foreground hover:text-foreground">ยกเลิก</button>
           </div>
         ) : (
-          <Button size="sm" variant="ghost" className="gap-1.5 text-2xs" onClick={() => setSigning(true)}>
+          <Button size="sm" variant="ghost" className="min-h-[44px] w-full gap-1.5 text-2xs sm:min-h-0 sm:w-auto" onClick={() => setSigning(true)}>
             <PenLine className="h-3.5 w-3.5" aria-hidden="true" /> ให้ช่างเซ็นรับงานรอบนี้
           </Button>
         )}
@@ -318,17 +319,21 @@ function RoundForm({ draft: d, set, pending, onSave, onCancel, saveLabel }: {
 }) {
   return (
     <div className="grid gap-2.5">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Field label="วันที่ช่างเข้า *"><DatePicker value={d.visitDate} onChange={(v) => set("visitDate", v)} /></Field>
+      {/* วันที่กินเต็มบรรทัดเสมอ ส่วนช่องเวลา 3 ช่อง: ทดสอบจริงบนจอ 375px แล้วพบว่า 3 คอลัมน์แคบเกินไป —
+          ไอคอนนาฬิกาในตัว <input type="time"> ของ Chrome ต้องการความกว้างขั้นต่ำ ไม่งั้นถูกครอบตัดครึ่งไอคอน
+          (2 ช่องแรกในบรรดา 3 ช่องโดนตัดจริง เหลือแค่ช่องขวาสุดที่แสดงไอคอนเต็ม)
+          จึงสแตกเต็มบรรทัดบนมือถือ แล้วค่อยเรียง 3 คอลัมน์ตอนจอกว้างพอ (sm: ขึ้นไป) */}
+      <Field label="วันที่ช่างเข้า *"><DatePicker value={d.visitDate} onChange={(v) => set("visitDate", v)} /></Field>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {/* type="time" ให้คีย์บอร์ดมือถือขึ้นแป้นเวลา — ค่าที่ได้เป็น "HH:mm" ตรงกับที่เก็บใน DB พอดี */}
         <Field label="เวลานัด"><Input type="time" value={d.scheduledTime} onChange={(e) => set("scheduledTime", e.target.value)} /></Field>
-        <Field label="เวลาเข้าจริง"><Input type="time" value={d.startTime} onChange={(e) => set("startTime", e.target.value)} /></Field>
-        <Field label="เวลาออก"><Input type="time" value={d.endTime} onChange={(e) => set("endTime", e.target.value)} /></Field>
+        <Field label="เข้าจริง"><Input type="time" value={d.startTime} onChange={(e) => set("startTime", e.target.value)} /></Field>
+        <Field label="ออก"><Input type="time" value={d.endTime} onChange={(e) => set("endTime", e.target.value)} /></Field>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid gap-2.5 sm:grid-cols-2">
         <Field label="ชื่อช่างที่มารอบนี้">
-          <Input value={d.technicianName} onChange={(e) => set("technicianName", e.target.value)} placeholder="เว้นได้ถ้ายังไม่รู้" />
+          <Input value={d.technicianName} onChange={(e) => set("technicianName", e.target.value)} placeholder="เว้นได้ถ้ายังไม่รู้…" />
         </Field>
         <Field label="ผลของรอบนี้">
           <Select value={d.outcome} onChange={(e) => set("outcome", e.target.value as RoundOutcome)}>
@@ -357,9 +362,10 @@ function RoundForm({ draft: d, set, pending, onSave, onCancel, saveLabel }: {
         <Input value={d.note} onChange={(e) => set("note", e.target.value)} placeholder="เช่น ถอดเครื่องตรวจ พบพัดลมเสีย" />
       </Field>
 
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={pending}>ยกเลิก</Button>
-        <Button variant="primary" size="sm" loading={pending} onClick={onSave}>{saveLabel}</Button>
+      {/* มือถือ: ปุ่มหลักกินเต็มบรรทัดและอยู่ล่างสุด — นิ้วโป้งเอื้อมถึงง่ายที่สุด */}
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button variant="ghost" className="min-h-[44px] sm:min-h-0" size="sm" onClick={onCancel} disabled={pending}>ยกเลิก</Button>
+        <Button variant="primary" className="min-h-[44px] sm:min-h-0" size="sm" loading={pending} onClick={onSave}>{saveLabel}</Button>
       </div>
     </div>
   );

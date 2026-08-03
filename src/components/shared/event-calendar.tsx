@@ -171,11 +171,19 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
 
   return (
     <Card className="p-4">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <button onClick={() => setCursor(new Date(year, month - 1, 1))} className="flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground">
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> เดือนก่อน
-        </button>
-        <div className="flex items-center gap-2">
+      {/* จอแคบ: ชื่อเดือนยาวจนปุ่ม "เดือนถัดไป" ตกบรรทัดไปกองซ้าย ดูเหมือนวางผิดที่
+          มือถือจึงเรียงเป็น ชื่อเดือน / แถวปุ่มก่อน-ถัดไป (ชิดซ้าย-ขวา)
+          จอกว้างใช้ sm:contents ให้ปุ่มกลับไปขนาบชื่อเดือนเหมือนเดิม */}
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="order-2 flex items-center justify-between gap-2 sm:contents">
+          <button onClick={() => setCursor(new Date(year, month - 1, 1))} className="flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground sm:order-1 sm:min-h-[36px]">
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> เดือนก่อน
+          </button>
+          <button onClick={() => setCursor(new Date(year, month + 1, 1))} className="flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground sm:order-3 sm:min-h-[36px]">
+            เดือนถัดไป <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="order-1 flex items-center gap-2 sm:order-2">
           <p className="font-manrope text-sm font-semibold text-foreground">{THAI_MONTHS[month]} {year + 543} · {monthTotal} รายการ</p>
           {!isCurrentMonth && (
             <button
@@ -186,9 +194,6 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
             </button>
           )}
         </div>
-        <button onClick={() => setCursor(new Date(year, month + 1, 1))} className="flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground">
-          เดือนถัดไป <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-1.5">

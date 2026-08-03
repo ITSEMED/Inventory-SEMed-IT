@@ -47,8 +47,17 @@ const initials = (name: string) => { const t = name.trim(); return t ? [...t][0]
 const fmtDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("th-TH", { day: "2-digit", month: "short" }) : "—");
 const dueSoon = (iso: string | null) => !!iso && new Date(iso).getTime() < Date.now() + 3 * 86400000;
 
-// คอลัมน์สุดท้ายกว้างคงที่ (ไม่ใช่ auto) — แต่ละแถวเป็น grid แยกกัน ถ้าใช้ auto ความกว้างจะไม่เท่ากันทำให้เยื้อง
-const GRID = "grid grid-cols-[32px_2.4fr_1.7fr_2.3fr_1.4fr_132px] items-center gap-4";
+/**
+ * เลย์เอาต์แถว — มือถือซ้อนเป็นการ์ด · lg ขึ้นไปเป็นตาราง 6 คอลัมน์
+ *
+ * ต่ำกว่า lg บีบ 6 คอลัมน์ลงจอ 375px แล้วอ่านไม่ออก และหน้านี้ต้องใช้จ่ายของหน้างานได้จริง
+ * ทุก track เป็น minmax(0,…) ไม่ใช่ `fr` เปล่า — `1fr` = `minmax(auto,1fr)` ซึ่งหดได้แค่ถึง
+ * คำที่ยาวที่สุดแล้วหยุด ส่วนเกินไปวาดทับเซลล์ข้าง ๆ (ดู DESIGN.md §5)
+ * คอลัมน์สุดท้ายกว้างคงที่ — แต่ละแถวเป็น grid แยกกัน ถ้าใช้ auto ความกว้างจะไม่เท่ากันทำให้เยื้อง
+ */
+const GRID =
+  "grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-2 " +
+  "lg:grid-cols-[32px_minmax(0,2.4fr)_minmax(0,1.7fr)_minmax(0,2.3fr)_minmax(0,1.4fr)_132px] lg:items-center lg:gap-4";
 
 /** "pending" = ของค้างจ่าย — มุมมองไขว้ ไม่ใช่ขั้นของงาน จึงไม่อยู่ใน PROC_COLUMNS */
 type ListTab = "all" | "pending" | ProcColumnKey;
@@ -158,7 +167,8 @@ export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (ro
           const label = key === "all" ? "ทั้งหมด" : key === "pending" ? "ค้างจ่าย" : PROC_COLUMNS.find((c) => c.key === key)!.label;
           return (
             <button key={key} onClick={() => setTab(key)} aria-pressed={active}
-              className={cn("flex h-8 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+              /* 44px บนมือถือตามเกณฑ์เป้ากด · 32px บนเดสก์ท็อปที่ใช้เมาส์เล็งได้แม่นกว่า */
+              className={cn("flex h-11 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:h-8",
                 active ? "neb-pill-active" : "neb-pill")}>
               {!active && key === "pending" && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
               {!active && key !== "all" && key !== "pending" && <span className={cn("h-1.5 w-1.5 rounded-full", COL_TONE[key as ProcColumnKey].split(" ")[0])} />}
@@ -167,11 +177,11 @@ export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (ro
             </button>
           );
         })}
-        {/* กรองความเร่งด่วน */}
-        <div className="ml-auto flex items-center gap-0.5 rounded-xl border border-border p-0.5">
+        {/* กรองความเร่งด่วน — มือถือกินเต็มบรรทัด กดง่ายกว่ายัดต่อท้ายชิปอื่น */}
+        <div className="flex w-full items-center gap-0.5 rounded-xl border border-border p-0.5 lg:ml-auto lg:w-auto">
           {(["all", "high", "medium", "low"] as const).map((p) => (
             <button key={p} onClick={() => setPrio(p)} aria-pressed={prio === p}
-              className={cn("rounded-lg px-2 py-1 text-2xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+              className={cn("min-h-[40px] flex-1 rounded-lg px-2 text-2xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:min-h-0 lg:flex-none lg:py-1",
                 prio === p ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
               {p === "all" ? "ทุกความเร่ง" : PRIORITY_TH[p]}
             </button>
@@ -204,13 +214,20 @@ export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (ro
         <Card className="p-10 text-center text-sm text-muted-foreground">ไม่มีคำขอในหมวดนี้</Card>
       ) : (
         <div>
-          <div className={cn(GRID, "border-b border-border px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground")}>
+          {/* หัวตารางมีความหมายเฉพาะตอนที่แถวเรียงเป็นคอลัมน์จริง — บนมือถือแถวซ้อนเป็นการ์ด
+              หัวตารางจะกลายเป็นแถวคำลอย ๆ ที่ไม่ตรงกับอะไรเลย จึงซ่อน (checkbox เลือกทั้งหมดย้ายลงมาแทน) */}
+          <div className={cn(GRID, "hidden border-b border-border px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground lg:grid")}>
             <span className="flex items-center">
               <input ref={headRef} type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="เลือกทุกคำขอที่แสดง"
                 className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
             </span>
             <span>เลขที่ / สถานะ</span><span>ผู้ขอ / แผนก</span><span>อุปกรณ์</span><span>ยื่น / ต้องการ</span><span className="text-right">ดำเนินการ</span>
           </div>
+          <label className="flex min-h-[44px] items-center gap-2 border-b border-border px-3 text-xs text-muted-foreground lg:hidden">
+            <input type="checkbox" checked={allSelected} onChange={toggleAll}
+              className="h-5 w-5 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
+            เลือกทุกคำขอที่แสดง ({visible.length})
+          </label>
           <div>
             {visible.map((r) => <Row key={r.id} r={r} selected={selected.has(r.id)} onToggle={() => toggleRow(r.id)} onOpen={() => onOpen(r)} />)}
           </div>
@@ -229,19 +246,25 @@ function Row({ r, selected, onToggle, onOpen }: { r: ProcRow; selected: boolean;
   const issuedQty = totalQty - out.qty;
 
   return (
-    <div className={cn(GRID, "relative rounded-xl border-b border-border/50 px-3 py-3 transition-colors", selected ? "bg-primary/[0.06]" : "hover:bg-muted/40")}>
+    <div className={cn(
+      GRID,
+      "relative overflow-hidden rounded-xl border-b border-border/50 px-3 py-3 transition-colors",
+      selected ? "bg-primary/[0.06]" : "hover:bg-muted/40",
+    )}>
       {/* คลิกทั้งแถว → หน้าเต็มของใบ (ของเดิมเปิดป็อปอัป ทำให้หน้าเต็มแทบไม่มีใครไปถึง)
           เป็นลิงก์จริง จึงเปิดแท็บใหม่/คัดลอกลิงก์ได้ ซึ่งปุ่มทำไม่ได้ */}
       <Link href={`/procurement/${r.requestNo}`} aria-label={`เปิดคำขอ ${r.requestNo}`}
         className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/45" />
 
-      <span className="relative z-10 flex items-center">
+      {/* เป้ากดของ checkbox บนมือถือต้อง ≥44px — กล่อง 16px กดพลาดตลอด
+          ขยายเป้าด้วย padding ลบ ไม่ใช่ขยายตัว checkbox (จะเทอะทะบนเดสก์ท็อป) */}
+      <span className="relative z-10 -my-2 flex items-center py-2 lg:my-0 lg:py-0">
         <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`เลือก ${r.requestNo}`}
-          className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
+          className="h-5 w-5 cursor-pointer rounded border-muted-foreground/40 accent-primary lg:h-4 lg:w-4" />
       </span>
 
       {/* เลขที่ / สถานะ */}
-      <div className="pointer-events-none relative flex min-w-0 items-stretch gap-3">
+      <div className="pointer-events-none relative col-start-2 flex min-w-0 items-stretch gap-3 lg:col-start-auto">
         <span className={cn("w-[3px] shrink-0 rounded-full shadow-[0_0_8px_currentColor]", COL_TONE[col])} />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -275,7 +298,7 @@ function Row({ r, selected, onToggle, onOpen }: { r: ProcRow; selected: boolean;
       </div>
 
       {/* ผู้ขอ / แผนก */}
-      <div className="pointer-events-none relative flex min-w-0 items-center gap-2">
+      <div className="pointer-events-none relative col-start-2 flex min-w-0 items-center gap-2 lg:col-start-auto">
         <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold", avatarTone(r.reporterName))}>{initials(r.reporterName)}</span>
         <div className="min-w-0">
           <div className="truncate text-xs font-semibold text-foreground">{r.reporterName}</div>
@@ -284,7 +307,7 @@ function Row({ r, selected, onToggle, onOpen }: { r: ProcRow; selected: boolean;
       </div>
 
       {/* อุปกรณ์ — ชิปหลายชิ้น */}
-      <div className="pointer-events-none relative flex min-w-0 flex-wrap items-center gap-1">
+      <div className="pointer-events-none relative col-start-2 flex min-w-0 flex-wrap items-center gap-1 lg:col-start-auto">
         {/* เรียงของที่ยังค้างขึ้นก่อน — ใบที่มีหลายรายการ ชิ้นที่ต้องทำต้องไม่ถูกดันตกไปอยู่หลัง "+2" */}
         {[...r.items].sort((a, b) => outstandingQty(b) - outstandingQty(a)).slice(0, 4).map((it) => {
           const left = outstandingQty(it);
@@ -310,7 +333,7 @@ function Row({ r, selected, onToggle, onOpen }: { r: ProcRow; selected: boolean;
       </div>
 
       {/* ยื่น / ต้องการ */}
-      <div className="pointer-events-none relative text-2xs">
+      <div className="pointer-events-none relative col-start-2 text-2xs lg:col-start-auto">
         <div className="text-muted-foreground">ยื่น {fmtDay(r.createdAt)}</div>
         {r.neededByDate && (
           <div className={cn("mt-0.5 inline-flex items-center gap-1 font-medium", closed ? "text-muted-foreground/60" : dueSoon(r.neededByDate) ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
@@ -319,8 +342,8 @@ function Row({ r, selected, onToggle, onOpen }: { r: ProcRow; selected: boolean;
         )}
       </div>
 
-      {/* ดำเนินการ */}
-      <div className="relative z-10 flex items-center justify-end gap-1.5">
+      {/* ดำเนินการ — มือถือ: แถบเต็มความกว้างใต้เนื้อหา ปุ่มสูง 44px กดด้วยนิ้วได้จริง */}
+      <div className="relative z-10 col-start-2 flex items-center justify-end gap-1.5 border-t border-border/50 pt-2 lg:col-start-auto lg:border-0 lg:pt-0">
         {r.status === "issued" ? (
           <span className="rounded-md bg-emerald-500/10 px-2 py-1 text-2xs font-medium text-emerald-600 dark:text-emerald-400">จ่ายแล้ว</span>
         ) : r.status === "rejected" ? (
@@ -328,12 +351,14 @@ function Row({ r, selected, onToggle, onOpen }: { r: ProcRow; selected: boolean;
         ) : r.status === "cancelled" ? (
           <span className="rounded-md bg-muted px-2 py-1 text-2xs font-medium text-muted-foreground">ยกเลิกแล้ว</span>
         ) : (
-          <button type="button" onClick={onOpen} className="rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-2xs font-medium text-primary transition-colors hover:bg-primary/15">
+          <button type="button" onClick={onOpen}
+            className="min-h-[44px] flex-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15 lg:min-h-0 lg:flex-none lg:py-1 lg:text-2xs">
             จ่าย / จัดการ
           </button>
         )}
         {/* ลูกศรท้ายแถว = ไปหน้าเต็ม · ปุ่ม "จ่าย / จัดการ" ยังเปิดป็อปอัปไว้ทำงานเร็ว ๆ จากลิสต์ */}
-        <Link href={`/procurement/${r.requestNo}`} aria-label={`ดูรายละเอียด ${r.requestNo}`} className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+        <Link href={`/procurement/${r.requestNo}`} aria-label={`ดูรายละเอียด ${r.requestNo}`}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:h-7 lg:w-7">
           <ChevronRight className="h-4 w-4" />
         </Link>
       </div>

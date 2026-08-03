@@ -37,10 +37,11 @@ type NamedItem = { id: number; name: string; sub?: string; code?: string; assetC
 
 function Tabs({ tabs, active, onChange }: { tabs: { k: string; l: string }[]; active: string; onChange: (k: string) => void }) {
   return (
-    <div className="flex gap-1.5 border-b border-border">
+    // แท็บมีได้ถึง 7 อัน — จอแคบล้นขอบขวาจนอ่านไม่ครบ ให้เลื่อนแนวนอนได้และห้ามบีบปุ่ม
+    <div className="flex gap-1.5 overflow-x-auto border-b border-border">
       {tabs.map((t) => (
         <button key={t.k} onClick={() => onChange(t.k)}
-          className={`px-4 py-2 text-sm transition-all ${active === t.k ? "neb-tab-active" : "neb-tab"}`}>
+          className={`shrink-0 whitespace-nowrap px-4 py-2 text-sm transition-all ${active === t.k ? "neb-tab-active" : "neb-tab"}`}>
           {t.l}
         </button>
       ))}

@@ -11,6 +11,27 @@ import type { DepreciationStatus } from "@/lib/utils/depreciation";
 
 const PAGE_SIZE = 10;
 
+/**
+ * เดิมนิยามซ้อนอยู่ในตัว AssetDepreciationTable แล้วปิดคลุม sortField/toggleSort จาก closure
+ * — React เห็นเป็นฟังก์ชันคนละตัวทุกครั้งที่ parent re-render (พิมพ์ค้นหา/เปลี่ยนหน้า)
+ * จึง unmount+remount ปุ่มทั้ง 4 ใหม่ทุกครั้งโดยไม่จำเป็น ย้ายออกมาเป็น component ระดับโมดูล
+ * รับ active/onClick เป็น prop แทนการปิดคลุม
+ */
+function SortBtn({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "flex items-center gap-1 text-xs font-semibold uppercase tracking-wider transition-colors",
+        active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {label}
+      <ArrowUpDown className="h-3 w-3" />
+    </button>
+  );
+}
+
 export interface DepreciationRow {
   assetId: string;
   deviceName: string | null;
@@ -132,22 +153,6 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
     }
   }
 
-  function SortBtn({ field, label }: { field: SortField; label: string }) {
-    const active = sortField === field;
-    return (
-      <button
-        onClick={() => toggleSort(field)}
-        className={cn(
-          "flex items-center gap-1 text-xs font-semibold uppercase tracking-wider transition-colors",
-          active ? "text-primary" : "text-muted-foreground hover:text-foreground",
-        )}
-      >
-        {label}
-        <ArrowUpDown className="h-3 w-3" />
-      </button>
-    );
-  }
-
   return (
     <Card className="p-0 overflow-hidden">
       {/* Toolbar */}
@@ -179,7 +184,7 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
           <thead>
             <tr className="border-b border-border bg-muted/30">
               <th className="px-4 py-2.5 text-left">
-                <SortBtn field="assetId" label="Asset ID" />
+                <SortBtn label="Asset ID" active={sortField === "assetId"} onClick={() => toggleSort("assetId")} />
               </th>
               <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 อุปกรณ์
@@ -188,16 +193,16 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
                 ประเภท
               </th>
               <th className="px-4 py-2.5 text-right">
-                <SortBtn field="purchasePrice" label="ราคาซื้อ" />
+                <SortBtn label="ราคาซื้อ" active={sortField === "purchasePrice"} onClick={() => toggleSort("purchasePrice")} />
               </th>
               <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 วันที่ซื้อ
               </th>
               <th className="px-4 py-2.5 text-right">
-                <SortBtn field="nbv" label="NBV" />
+                <SortBtn label="NBV" active={sortField === "nbv"} onClick={() => toggleSort("nbv")} />
               </th>
               <th className="px-4 py-2.5 text-left">
-                <SortBtn field="lifeRatio" label="อายุ%" />
+                <SortBtn label="อายุ%" active={sortField === "lifeRatio"} onClick={() => toggleSort("lifeRatio")} />
               </th>
               <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 สถานะ

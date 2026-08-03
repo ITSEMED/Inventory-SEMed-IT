@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
  * บนพื้นหลัง nebula มืด ทำให้สังเกตยากว่ากดได้
  */
 export const BACK_PILL_CLASS =
-  "group inline-flex h-9 items-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.06] px-3.5 text-sm font-semibold text-foreground backdrop-blur-sm transition-all hover:border-primary/45 hover:bg-primary/[0.08] hover:shadow-[0_0_18px_-8px_hsl(var(--primary)/0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+  "group inline-flex h-11 sm:h-9 items-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.06] px-3.5 text-sm font-semibold text-foreground backdrop-blur-sm transition-all hover:border-primary/45 hover:bg-primary/[0.08] hover:shadow-[0_0_18px_-8px_hsl(var(--primary)/0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 
 /** เนื้อในของปุ่มย้อนกลับ (ลูกศร + label) — ใช้ร่วมกันระหว่าง BackLink (มี href แน่นอน) และ BackButton (router.back()) */
 export function BackPillInner({ label }: { label: string }) {

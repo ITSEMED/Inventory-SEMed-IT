@@ -7,6 +7,20 @@ import type { UserRole } from "@prisma/client";
 import { cn } from "@/lib/utils";
 import { initials, roleLabel, roleBadgeClass } from "@/lib/user-display";
 
+/** เดิมนิยามซ้อนในตัว ProfileMenu ทุก hover เปิด/ปิดเมนู (useState open) ทำให้ React
+ * unmount+remount avatar ใหม่ทั้งคู่โดยไม่จำเป็น — ย้ายออกมาเป็น component ระดับโมดูล */
+function Avatar({ size, photoUrl, display, ini }: { size: number; photoUrl?: string | null; display: string; ini: string }) {
+  return photoUrl ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={photoUrl} alt={display} className="shrink-0 rounded-xl border border-primary/25 object-cover" style={{ height: size, width: size }} />
+  ) : (
+    <div className="flex shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 font-bold text-primary"
+      style={{ height: size, width: size, fontSize: size * 0.34 }}>
+      {ini}
+    </div>
+  );
+}
+
 export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
   email?: string | null;
   name?: string | null;
@@ -21,18 +35,6 @@ export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
   const display = name?.trim() || email?.split("@")[0] || "ผู้ใช้งาน";
   const ini = initials(name, email);
   const sub = jobTitle?.trim() || roleLabel(role);
-
-  const Avatar = ({ size }: { size: number }) => (
-    photoUrl ? (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={photoUrl} alt={display} className="shrink-0 rounded-xl border border-primary/25 object-cover" style={{ height: size, width: size }} />
-    ) : (
-      <div className="flex shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 font-bold text-primary"
-        style={{ height: size, width: size, fontSize: size * 0.34 }}>
-        {ini}
-      </div>
-    )
-  );
 
   // เปิดเมื่อชี้เมาส์ · ปิดแบบหน่วงเล็กน้อยเมื่อเมาส์ออก
   const openNow = () => { if (closeTimer.current) clearTimeout(closeTimer.current); setOpen(true); };
@@ -55,7 +57,7 @@ export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
         <div className="surface-menu absolute bottom-full left-0 right-0 mb-2 overflow-hidden rounded-2xl shadow-[0_20px_60px_-16px_rgba(0,0,0,0.7),0_0_40px_-14px_hsl(var(--primary)/0.4)] animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-1 duration-150">
           {/* header */}
           <div className="flex items-center gap-2.5 border-b border-border p-3">
-            <Avatar size={40} />
+            <Avatar size={40} photoUrl={photoUrl} display={display} ini={ini} />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">{display}</p>
               {jobTitle?.trim() && <p className="truncate text-xs text-primary/80">{jobTitle}</p>}
@@ -97,7 +99,7 @@ export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
           open && "border-border bg-foreground/[0.04]"
         )}
       >
-        <Avatar size={32} />
+        <Avatar size={32} photoUrl={photoUrl} display={display} ini={ini} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-foreground">{display}</p>
           <p className="truncate text-xs text-muted-foreground">{sub}</p>

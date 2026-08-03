@@ -68,7 +68,7 @@ export default async function ReportIssuePage() {
 
       {/* Footer */}
       <PublicFooter note={t.form_footer}>
-        <a href="/service" className="mt-1 text-primary underline-offset-2 hover:underline">ติดตามสถานะด้วยรหัสติดตาม →</a>
+        <a href="/service" className="mt-1 inline-flex min-h-[44px] items-center text-primary underline-offset-2 hover:underline sm:min-h-0">ติดตามสถานะด้วยรหัสติดตาม →</a>
       </PublicFooter>
     </PublicShell>
   );

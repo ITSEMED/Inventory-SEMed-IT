@@ -203,7 +203,8 @@ export function LogsView({ logs, nowMs, monthsBack = 3, initialAction = "all" }:
           {/* ช่วงวันที่ */}
           <div className="flex flex-col gap-1.5">
             <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" /> ช่วงเวลา</span>
-            <div className="flex items-center gap-1.5">
+            {/* จอแคบ: ปุ่มช่วงเวลา 4 อัน + ช่องวันที่ 2 ช่อง เรียงแถวเดียวจนล้นขอบขวา (ช่องท้ายถูกตัด) */}
+            <div className="flex flex-wrap items-center gap-1.5">
               {presets.map((p) => (
                 <button
                   key={p.key}

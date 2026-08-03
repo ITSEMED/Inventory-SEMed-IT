@@ -33,6 +33,15 @@ const STATUS_CLASS: Record<ProcurementStatus, string> = {
 export default async function ProcurementDetailPage({ params }: { params: Promise<{ requestNo: string }> }) {
   const { requestNo } = await params;
 
+  // ชุด lookup 5 ตัวไม่ขึ้นกับ request เลย — ยิงตั้งแต่ตอนนี้ ไม่ต้องรอ request จบก่อน
+  const lookupsPromise = Promise.all([
+    prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.site.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
+    prisma.stockItem.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, onHand: true, unit: true, canConvertToAsset: true, category: { select: { nameTh: true } } } }),
+    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+    prisma.assetCategory.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, nameTh: true } }),
+  ]);
+
   const request = await prisma.procurementRequest.findUnique({
     where: { requestNo },
     include: {
@@ -42,13 +51,7 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
   });
   if (!request || request.deletedAt) notFound();
 
-  const [departments, sites, stockItems, vendors, categories] = await Promise.all([
-    prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.site.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
-    prisma.stockItem.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, onHand: true, unit: true, canConvertToAsset: true, category: { select: { nameTh: true } } } }),
-    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
-    prisma.assetCategory.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, nameTh: true } }),
-  ]);
+  const [departments, sites, stockItems, vendors, categories] = await lookupsPromise;
   const stockPick = stockItems.map((s) => ({ id: s.id, name: s.name, category: s.category?.nameTh ?? null, inStock: s.onHand > 0, onHand: s.onHand, canConvertToAsset: s.canConvertToAsset }));
 
   const assetIds = [

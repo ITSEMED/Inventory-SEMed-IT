@@ -112,7 +112,9 @@ export default function Campus3DMap({
       {/* HUD */}
       <div className="pointer-events-none absolute inset-0 z-20 flex flex-col p-4 md:p-5">
         {/* header */}
-        <header className="pointer-events-auto flex items-start justify-between">
+        {/* จอแคบ: โลโก้ + breadcrumb + ตัวเลือกคุณภาพ เรียงแถวเดียวจนตัวเลือกคุณภาพถูกตัดที่ขอบขวา
+            ให้ตกบรรทัดได้เมื่อที่ไม่พอ */}
+        <header className="pointer-events-auto flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center border border-[#5b9dff]/50 bg-gradient-to-br from-[#3161e0]/25 to-[#03040e]/60 shadow-[0_0_14px_rgba(91,157,255,0.25)]">
               <Building2 className="h-5 w-5 text-[#5b9dff]" />

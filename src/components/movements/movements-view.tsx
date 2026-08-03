@@ -114,7 +114,8 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          {/* min-w กันตารางถูกบีบบนมือถือจนชื่อรายการตัดเป็นบรรทัดละคำ (เลื่อนแนวนอนแทน) */}
+          <table className="w-full min-w-[820px] text-sm">
             <thead>
               <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-2.5 text-left">วันที่ / เวลา</th>

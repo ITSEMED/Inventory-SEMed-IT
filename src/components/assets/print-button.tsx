@@ -4,7 +4,9 @@ import { BackButton } from "@/components/assets/back-button";
 
 export function PrintButton({ children, hidePrint = false, backFallback = "/assets" }: { children?: React.ReactNode; hidePrint?: boolean; backFallback?: string }) {
   return (
-    <div className="print:hidden flex items-center gap-3 border-b bg-gray-100 px-4 py-3">
+    // pl-16: มือถือมีปุ่มแฮมเบอร์เกอร์ของเมนูลอย fixed อยู่มุมซ้ายบน ทับปุ่มตัวแรกของแถบนี้พอดี
+    // (แพตเทิร์นเดียวกับ pl-14 ใน TopBar) — จอ md ขึ้นไปเมนูกางอยู่แล้ว ไม่ต้องเว้น
+    <div className="print:hidden flex flex-wrap items-center gap-3 border-b bg-gray-100 py-3 pl-16 pr-4 md:pl-4">
       {!hidePrint && (
         <button
           onClick={() => window.print()}

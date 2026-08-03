@@ -243,8 +243,16 @@ export function AssetListTable({
         views={[
           ...(rowConfig ? [{
             key: "row", label: "แถว", icon: <Rows3 className="h-3.5 w-3.5" />,
+            // AssetRowView เป็น grid 6 คอลัมน์ ซ่อนตัวเองต่ำกว่า 1000px (hidden min-[1000px]:block)
+            // และ "แถว" คือ view เริ่มต้น → บนมือถือเคยไม่ขึ้นรายการอะไรเลย เห็นแต่ "205 รายการ"
+            // จอเล็กจึงตกมาใช้การ์ดแทน (คอมโพเนนต์เดียวกับ view "การ์ด" ซึ่ง responsive อยู่แล้ว)
             render: (rows: AssetRow[], ctx: ViewCtx<AssetRow>) => (
-              <AssetRowView rows={rows} ctx={ctx} config={rowConfig} departments={departments} revalidatePath={revalidatePath} />
+              <>
+                <AssetRowView rows={rows} ctx={ctx} config={rowConfig} departments={departments} revalidatePath={revalidatePath} />
+                <div className="min-[1000px]:hidden">
+                  <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} />
+                </div>
+              </>
             ),
           }] : []),
           {

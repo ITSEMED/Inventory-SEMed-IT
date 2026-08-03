@@ -26,11 +26,13 @@ export default async function LoansPage() {
     getOperator(),
   ]);
 
-  const operatorEmployee = operator.email
-    ? await prisma.employee.findUnique({ where: { email: operator.email }, select: { id: true } })
-    : null;
-
-  const signed = await getSignedUrls(loans.flatMap((l) => l.attachments.map((a) => a.filePath)));
+  // ไม่ขึ้นต่อกันเอง (คนละ input) — ยิงคู่ขนาน
+  const [operatorEmployee, signed] = await Promise.all([
+    operator.email
+      ? prisma.employee.findUnique({ where: { email: operator.email }, select: { id: true } })
+      : Promise.resolve(null),
+    getSignedUrls(loans.flatMap((l) => l.attachments.map((a) => a.filePath))),
+  ]);
 
   const rows: LoanRow[] = loans.map((l) => ({
     id: l.id, loanNo: l.loanNo, assetId: l.asset.assetId, assetLabel: l.asset.deviceName ?? l.asset.brand ?? "",

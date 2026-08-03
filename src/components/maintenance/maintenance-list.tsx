@@ -121,7 +121,9 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
         </div>
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            {/* w-full เฉย ๆ ทำให้ตาราง 7 คอลัมน์ถูกบีบจนเลขใบงานตัดเป็น 3 บรรทัดบนมือถือ
+                ใส่ min-w ให้คอลัมน์ได้ความกว้างพออ่าน แล้วเลื่อนแนวนอนแทน (แพตเทิร์นเดียวกับปฏิทิน) */}
+            <table className="w-full min-w-[880px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-4 py-2.5 text-left">เลขที่</th>
@@ -184,7 +186,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        className="h-11 w-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:h-8 sm:w-8"
                         aria-label={`ลบใบงาน ${v.visitNo}`}
                         onClick={(e) => { e.stopPropagation(); setPendingDelete(v); }}
                       >

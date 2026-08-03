@@ -65,10 +65,10 @@ export function StockRowActions({
       <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => setOpen("issue")}>
         <ArrowUpFromLine className="h-3.5 w-3.5" /> เบิก
       </Button>
-      <Button variant="outline" size="icon" aria-label="รับเข้า" className="h-8 w-8" title="รับเข้า" onClick={() => setOpen("receive")}>
+      <Button variant="outline" size="icon" aria-label="รับเข้า" className="h-11 w-11 sm:h-8 sm:w-8" title="รับเข้า" onClick={() => setOpen("receive")}>
         <ArrowDownToLine className="h-3.5 w-3.5" />
       </Button>
-      <Button variant="ghost" size="icon" aria-label="ปรับยอด" className="h-8 w-8" title="ปรับยอด" onClick={() => { setNewOnHand(String(onHand)); setOpen("adjust"); }}>
+      <Button variant="ghost" size="icon" aria-label="ปรับยอด" className="h-11 w-11 sm:h-8 sm:w-8" title="ปรับยอด" onClick={() => { setNewOnHand(String(onHand)); setOpen("adjust"); }}>
         <SlidersHorizontal className="h-3.5 w-3.5" />
       </Button>
 

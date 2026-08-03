@@ -240,21 +240,23 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
       floorNo: r.floorPlan.floorNo,
     }));
 
-  // จุดที่เสียบพอร์ตเครือข่าย — ค้นย้อนกลับจาก NetworkPort.connectedAssetId (เช่น "เสียบพอร์ต 5 ของ Switch ชั้น 2")
-  const portConnection = await prisma.networkPort.findFirst({
-    where: { connectedAssetId: asset.id },
-    include: { switchAsset: { select: { assetId: true, deviceName: true, brand: true } } },
-  });
-
-  // สัญญาที่เกี่ยวข้อง — ผูกตรงกับเครื่องนี้ (ContractAsset) หรือผูกกับสาขาเดียวกัน
-  const relatedContracts = await prisma.contract.findMany({
-    where: {
-      deletedAt: null,
-      OR: [{ assets: { some: { assetId: asset.id } } }, ...(asset.siteId ? [{ siteId: asset.siteId }] : [])],
-    },
-    include: { vendor: { select: { name: true } } },
-    orderBy: { endDate: "asc" },
-  });
+  // จุดที่เสียบพอร์ตเครือข่าย กับ สัญญาที่เกี่ยวข้อง ไม่ขึ้นต่อกัน — ยิงคู่ขนานแทนรอทีละตัว
+  const [portConnection, relatedContracts] = await Promise.all([
+    // ค้นย้อนกลับจาก NetworkPort.connectedAssetId (เช่น "เสียบพอร์ต 5 ของ Switch ชั้น 2")
+    prisma.networkPort.findFirst({
+      where: { connectedAssetId: asset.id },
+      include: { switchAsset: { select: { assetId: true, deviceName: true, brand: true } } },
+    }),
+    // ผูกตรงกับเครื่องนี้ (ContractAsset) หรือผูกกับสาขาเดียวกัน
+    prisma.contract.findMany({
+      where: {
+        deletedAt: null,
+        OR: [{ assets: { some: { assetId: asset.id } } }, ...(asset.siteId ? [{ siteId: asset.siteId }] : [])],
+      },
+      include: { vendor: { select: { name: true } } },
+      orderBy: { endDate: "asc" },
+    }),
+  ]);
 
   const isComputer = asset.category.code === "01";
   // ใบซ่อมที่เปิดอยู่ของเครื่องนี้ — สำหรับผูกการเปลี่ยนแบต/หมึก (ออปชัน)
@@ -401,10 +403,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     <PageShell title={`${asset.assetId} · ${asset.category.nameTh}`} subtitle={asset.deviceName ?? asset.brand ?? undefined}
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-5 p-6">
-        <div className="flex items-center justify-between">
+        {/* จอแคบ: breadcrumb + ปุ่มกลับ + แถวปุ่มจัดการ อัดอยู่บรรทัดเดียวจนป้ายสถานะถูกบีบ
+            เป็นวงรีแคบ ๆ ตัวหนังสือซ้อนกัน และปุ่มท้ายแถวล้นออกนอกจอ — ให้ตกบรรทัดได้ */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Breadcrumb items={[{ label: "ทะเบียนอุปกรณ์", href: "/assets" }, { label: asset.assetId }]} />
           <BackButton />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={asset.status} />
             <AssetEditDialog init={{
               id: asset.id, categoryCode: asset.category.code,

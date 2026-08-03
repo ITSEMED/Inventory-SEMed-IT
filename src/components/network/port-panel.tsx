@@ -47,6 +47,114 @@ function jackTooltip(portLabel: string, cell: PortInfo): string {
   return portLabel;
 }
 
+/**
+ * ช่อง RJ45 หนึ่งช่อง (ดีไซน์ 1b) — ทั้งคอลัมน์เป็นปุ่มเดียว เพื่อให้เป้ากดใหญ่พอ
+ * แถวล่างพลิกแนวตั้ง (ตัวล็อกชี้ขึ้น) เหมือนเครื่องจริง โดยพลิกเฉพาะรูปช่อง ไม่พลิกตัวเลข
+ *
+ * เดิมนิยามซ้อนอยู่ใน PortPanel แล้วปิดคลุม selectedPort/togglePort/handleDrop จาก closure —
+ * แผงมีได้ถึง 28 ช่อง ทุกครั้งที่ parent re-render (ลากสลับพอร์ต/เลือกพอร์ต) ทุกช่องจะ
+ * unmount+remount ใหม่หมด ระหว่างลากค้าง state dragOver ของช่องอื่นที่ไม่เกี่ยวก็หลุดไปด้วย
+ * ย้ายออกมาเป็น component ระดับโมดูล รับ active/onToggle/onDrop เป็น prop แทนการปิดคลุม
+ */
+function Jack({ cell, flipped = false, active, onToggle, onDrop }: {
+  cell: PortInfo; flipped?: boolean; active: boolean; onToggle: () => void; onDrop: (sourcePortNumber: number) => void;
+}) {
+  const [dragOver, setDragOver] = useState(false);
+  const led = LED_COLOR[cell.status];
+
+  const leds = (
+    <span aria-hidden="true" className="flex items-center gap-3.5">
+      <span
+        className="h-[5px] w-[5px] rounded-[1px]"
+        style={{ background: led, boxShadow: cell.status === "empty" ? "none" : `0 0 6px ${led}` }}
+      />
+      <span className="h-[5px] w-[5px] rounded-[1px] bg-[#2a2e33]" />
+    </span>
+  );
+  const number = (
+    <span className={`font-mono text-[8px] font-semibold leading-none tabular-nums ${cell.status === "empty" ? "text-[#5c626a]" : "text-[#c3c9d1]"}`}>
+      {cell.portNumber}
+      {/* เสีย/มีปัญหาต้องอ่านออกโดยไม่พึ่งสี — DESIGN.md §6 */}
+      {cell.status === "faulty" && <span className="ml-0.5 text-[#ff9f2e]">!</span>}
+    </span>
+  );
+  const jack = (
+    <span
+      aria-hidden="true"
+      className="relative block h-[32px] w-[38px] bg-[linear-gradient(180deg,#43474d,#2a2d31)]"
+      style={{ clipPath: JACK_CLIP, transform: flipped ? "scaleY(-1)" : undefined }}
+    >
+      <span
+        className="absolute left-[3px] top-[3px] block h-[26px] w-[32px] bg-[radial-gradient(120%_100%_at_50%_0%,#1a1c1f,#050506)]"
+        style={{ clipPath: JACK_CAVITY_CLIP }}
+      />
+      <span className="absolute left-[10px] top-[5px] block h-[7px] w-[18px] opacity-85" style={{ backgroundImage: GOLD_PINS }} />
+    </span>
+  );
+
+  return (
+    <button
+      type="button"
+      draggable
+      onClick={onToggle}
+      onDragStart={(e) => e.dataTransfer.setData("text/plain", String(cell.portNumber))}
+      onDragOver={(e) => e.preventDefault()}
+      onDragEnter={() => setDragOver(true)}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => { e.preventDefault(); setDragOver(false); onDrop(Number(e.dataTransfer.getData("text/plain"))); }}
+      title={jackTooltip(`พอร์ต ${cell.portNumber}`, cell)}
+      aria-label={`${jackTooltip(`พอร์ต ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
+      aria-pressed={active}
+      className={`flex flex-col items-center gap-[2px] rounded-[5px] border px-[3px] py-[3px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+        active ? "border-primary/70 bg-primary/10" : dragOver ? "border-primary bg-primary/10" : "border-transparent hover:border-sky-400/40 hover:bg-sky-400/[0.07]"
+      }`}
+    >
+      {flipped ? <>{number}{jack}{leds}</> : <>{leds}{jack}{number}</>}
+    </button>
+  );
+}
+
+/** ช่อง SFP — กรงโลหะมีโมดูลสีเข้มอยู่ข้างใน (ดีไซน์ 1b) — เหตุผลที่ย้ายออกมาเหมือน Jack ข้างบน */
+function SfpCage({ cell, active, onToggle, onDrop }: {
+  cell: PortInfo; active: boolean; onToggle: () => void; onDrop: (sourcePortNumber: number) => void;
+}) {
+  const [dragOver, setDragOver] = useState(false);
+  const led = LED_COLOR[cell.status];
+  return (
+    <button
+      type="button"
+      draggable
+      onClick={onToggle}
+      onDragStart={(e) => e.dataTransfer.setData("text/plain", String(cell.portNumber))}
+      onDragOver={(e) => e.preventDefault()}
+      onDragEnter={() => setDragOver(true)}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => { e.preventDefault(); setDragOver(false); onDrop(Number(e.dataTransfer.getData("text/plain"))); }}
+      title={jackTooltip(`SFP ${cell.portNumber}`, cell)}
+      aria-label={`${jackTooltip(`SFP ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
+      aria-pressed={active}
+      className={`flex flex-col items-center gap-[3px] rounded-[5px] border px-[3px] py-[3px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+        active ? "border-primary/70 bg-primary/10" : dragOver ? "border-primary bg-primary/10" : "border-transparent hover:border-sky-400/40 hover:bg-sky-400/[0.07]"
+      }`}
+    >
+      <span aria-hidden="true" className="flex h-[30px] w-[52px] items-center justify-center rounded-[2px] bg-[linear-gradient(180deg,#3a3d42,#232629)] shadow-[inset_0_0_0_2px_#4c5056]">
+        <span className="block h-[18px] w-[42px] rounded-[1px] border border-[#2c3036] bg-[linear-gradient(180deg,#0a0b0d,#141619)] shadow-[inset_0_2px_5px_rgba(0,0,0,0.9)]" />
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="h-[5px] w-[5px] rounded-[1px]"
+          style={{ background: led, boxShadow: cell.status === "empty" ? "none" : `0 0 6px ${led}` }}
+        />
+        <span className={`font-mono text-[8px] font-semibold leading-none tabular-nums ${cell.status === "empty" ? "text-[#5c626a]" : "text-[#c3c9d1]"}`}>
+          {cell.portNumber}
+          {cell.status === "faulty" && <span className="ml-0.5 text-[#ff9f2e]">!</span>}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 type AssetOption = { id: number; assetId: string; label: string };
 
 /**
@@ -147,112 +255,14 @@ export function PortPanel({
     });
   }
 
-  /**
-   * ช่อง RJ45 หนึ่งช่อง (ดีไซน์ 1b) — ทั้งคอลัมน์เป็นปุ่มเดียว เพื่อให้เป้ากดใหญ่พอ
-   * แถวล่างพลิกแนวตั้ง (ตัวล็อกชี้ขึ้น) เหมือนเครื่องจริง โดยพลิกเฉพาะรูปช่อง ไม่พลิกตัวเลข
-   */
-  function Jack({ cell, flipped = false }: { cell: (typeof cells)[number]; flipped?: boolean }) {
-    const [dragOver, setDragOver] = useState(false);
-    const active = selectedPort === cell.portNumber;
-    const led = LED_COLOR[cell.status];
-
-    const leds = (
-      <span aria-hidden="true" className="flex items-center gap-3.5">
-        <span
-          className="h-[5px] w-[5px] rounded-[1px]"
-          style={{ background: led, boxShadow: cell.status === "empty" ? "none" : `0 0 6px ${led}` }}
-        />
-        <span className="h-[5px] w-[5px] rounded-[1px] bg-[#2a2e33]" />
-      </span>
-    );
-    const number = (
-      <span className={`font-mono text-[8px] font-semibold leading-none tabular-nums ${cell.status === "empty" ? "text-[#5c626a]" : "text-[#c3c9d1]"}`}>
-        {cell.portNumber}
-        {/* เสีย/มีปัญหาต้องอ่านออกโดยไม่พึ่งสี — DESIGN.md §6 */}
-        {cell.status === "faulty" && <span className="ml-0.5 text-[#ff9f2e]">!</span>}
-      </span>
-    );
-    const jack = (
-      <span
-        aria-hidden="true"
-        className="relative block h-[32px] w-[38px] bg-[linear-gradient(180deg,#43474d,#2a2d31)]"
-        style={{ clipPath: JACK_CLIP, transform: flipped ? "scaleY(-1)" : undefined }}
-      >
-        <span
-          className="absolute left-[3px] top-[3px] block h-[26px] w-[32px] bg-[radial-gradient(120%_100%_at_50%_0%,#1a1c1f,#050506)]"
-          style={{ clipPath: JACK_CAVITY_CLIP }}
-        />
-        <span className="absolute left-[10px] top-[5px] block h-[7px] w-[18px] opacity-85" style={{ backgroundImage: GOLD_PINS }} />
-      </span>
-    );
-
-    return (
-      <button
-        type="button"
-        draggable
-        onClick={() => togglePort(cell.portNumber)}
-        onDragStart={(e) => e.dataTransfer.setData("text/plain", String(cell.portNumber))}
-        onDragOver={(e) => e.preventDefault()}
-        onDragEnter={() => setDragOver(true)}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => { e.preventDefault(); setDragOver(false); handleDrop(cell.portNumber, Number(e.dataTransfer.getData("text/plain"))); }}
-        title={jackTooltip(`พอร์ต ${cell.portNumber}`, cell)}
-        aria-label={`${jackTooltip(`พอร์ต ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
-        aria-pressed={active}
-        className={`flex flex-col items-center gap-[2px] rounded-[5px] border px-[3px] py-[3px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
-          active ? "border-primary/70 bg-primary/10" : dragOver ? "border-primary bg-primary/10" : "border-transparent hover:border-sky-400/40 hover:bg-sky-400/[0.07]"
-        }`}
-      >
-        {flipped ? <>{number}{jack}{leds}</> : <>{leds}{jack}{number}</>}
-      </button>
-    );
-  }
-
-  /** ช่อง SFP — กรงโลหะมีโมดูลสีเข้มอยู่ข้างใน (ดีไซน์ 1b) */
-  function SfpCage({ cell }: { cell: (typeof cells)[number] }) {
-    const [dragOver, setDragOver] = useState(false);
-    const active = selectedPort === cell.portNumber;
-    const led = LED_COLOR[cell.status];
-    return (
-      <button
-        type="button"
-        draggable
-        onClick={() => togglePort(cell.portNumber)}
-        onDragStart={(e) => e.dataTransfer.setData("text/plain", String(cell.portNumber))}
-        onDragOver={(e) => e.preventDefault()}
-        onDragEnter={() => setDragOver(true)}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => { e.preventDefault(); setDragOver(false); handleDrop(cell.portNumber, Number(e.dataTransfer.getData("text/plain"))); }}
-        title={jackTooltip(`SFP ${cell.portNumber}`, cell)}
-        aria-label={`${jackTooltip(`SFP ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
-        aria-pressed={active}
-        className={`flex flex-col items-center gap-[3px] rounded-[5px] border px-[3px] py-[3px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
-          active ? "border-primary/70 bg-primary/10" : dragOver ? "border-primary bg-primary/10" : "border-transparent hover:border-sky-400/40 hover:bg-sky-400/[0.07]"
-        }`}
-      >
-        <span aria-hidden="true" className="flex h-[30px] w-[52px] items-center justify-center rounded-[2px] bg-[linear-gradient(180deg,#3a3d42,#232629)] shadow-[inset_0_0_0_2px_#4c5056]">
-          <span className="block h-[18px] w-[42px] rounded-[1px] border border-[#2c3036] bg-[linear-gradient(180deg,#0a0b0d,#141619)] shadow-[inset_0_2px_5px_rgba(0,0,0,0.9)]" />
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="h-[5px] w-[5px] rounded-[1px]"
-            style={{ background: led, boxShadow: cell.status === "empty" ? "none" : `0 0 6px ${led}` }}
-          />
-          <span className={`font-mono text-[8px] font-semibold leading-none tabular-nums ${cell.status === "empty" ? "text-[#5c626a]" : "text-[#c3c9d1]"}`}>
-            {cell.portNumber}
-            {cell.status === "faulty" && <span className="ml-0.5 text-[#ff9f2e]">!</span>}
-          </span>
-        </span>
-      </button>
-    );
-  }
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+      {/* จอแคบ: ปุ่มเลือกจำนวนพอร์ต 4 ปุ่มเบียดหัวข้อจนชื่อสวิตช์ถูกบีบเหลือบรรทัดละคำ
+          ให้หัวข้ออยู่บรรทัดบน ปุ่มตกลงมาข้างล่างได้ */}
+      <CardHeader className="flex-col items-start gap-2 space-y-0 pb-3 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="text-sm">ผังพอร์ต — {switchLabel}</CardTitle>
-        <div className="flex gap-1 text-2xs">
+        <div className="flex flex-wrap gap-1 text-2xs">
           {PORT_PRESETS.map((p) => (
             <button key={p.total} type="button" onClick={() => setSelectedPreset(p)}
               className={`rounded-md border px-2 py-0.5 font-medium ${selectedPreset.total === p.total ? "border-orange-400/50 bg-orange-400/10 text-orange-600 dark:text-orange-400" : "border-border text-muted-foreground hover:text-foreground"}`}>
@@ -312,10 +322,16 @@ export function PortPanel({
                 {portGroups.map((group, gi) => (
                   <div key={gi} className="flex flex-col items-center gap-1">
                     <div className="flex gap-[5px]">
-                      {group.map((pair, pi) => pair[0] && <Jack key={`t${pi}`} cell={pair[0]} />)}
+                      {group.map((pair, pi) => pair[0] && (
+                        <Jack key={`t${pi}`} cell={pair[0]} active={selectedPort === pair[0].portNumber}
+                          onToggle={() => togglePort(pair[0]!.portNumber)} onDrop={(src) => handleDrop(pair[0]!.portNumber, src)} />
+                      ))}
                     </div>
                     <div className="flex gap-[5px]">
-                      {group.map((pair, pi) => pair[1] && <Jack key={`b${pi}`} cell={pair[1]} flipped />)}
+                      {group.map((pair, pi) => pair[1] && (
+                        <Jack key={`b${pi}`} cell={pair[1]} flipped active={selectedPort === pair[1].portNumber}
+                          onToggle={() => togglePort(pair[1]!.portNumber)} onDrop={(src) => handleDrop(pair[1]!.portNumber, src)} />
+                      ))}
                     </div>
                   </div>
                 ))}
@@ -327,7 +343,10 @@ export function PortPanel({
                     SFP · {sfpCells[0].portNumber}-{sfpCells[sfpCells.length - 1].portNumber}
                   </span>
                   <span className="flex gap-[7px]">
-                    {sfpCells.map((c) => <SfpCage key={c.portNumber} cell={c} />)}
+                    {sfpCells.map((c) => (
+                      <SfpCage key={c.portNumber} cell={c} active={selectedPort === c.portNumber}
+                        onToggle={() => togglePort(c.portNumber)} onDrop={(src) => handleDrop(c.portNumber, src)} />
+                    ))}
                   </span>
                 </div>
               )}

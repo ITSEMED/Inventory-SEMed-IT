@@ -68,8 +68,10 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
         <DatePicker value={cf} onChange={setCf} placeholder="จากวันที่" className="w-36 text-xs" />
         <span className="text-xs text-muted-foreground">–</span>
         <DatePicker value={ct} onChange={setCt} placeholder="ถึงวันที่" className="w-36 text-xs" />
+        {/* เดิมเป็นข้อความเปล่า ๆ ไม่มีกรอบ ปนอยู่กับปุ่มชิปที่มีกรอบทั้งแถว เลยดูเหมือนของเสีย
+            และกดยากด้วย (py-0.5) — ให้ใช้ทรงชิปเดียวกับปุ่มช่วงเวลาที่เหลือ */}
         <button onClick={() => cf && ct && go("custom", `&from=${cf}&to=${ct}`)}
-          className={`rounded px-2 py-0.5 text-xs font-medium ${period === "custom" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}>ใช้</button>
+          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${period === "custom" ? "neb-pill-active" : "neb-pill"}`}>ใช้</button>
       </div>
       <div className="ml-auto flex items-center gap-2">
         {excelRows && (

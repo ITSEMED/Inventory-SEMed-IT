@@ -144,6 +144,9 @@ const navGroups = [
       { href: "/budget/expenses", label: "บันทึกเบิกจ่าย", icon: Receipt },
       { href: "/budget/compare",  label: "เปรียบเทียบงบ",  icon: GitCompareArrows },
       { href: "/budget/projects", label: "โครงการ (Gantt)", icon: GanttChartSquare },
+      // ตกหล่นมาก่อน: หน้านี้มีในแถบย่อยของโมดูลงบ (budget-subnav) แต่ไม่มีในเมนูข้าง
+      // ทำให้ตอนอยู่ /budget/reports เมนูไปไฮไลต์ "แดชบอร์ดงบ" ผิดตัว (match แบบ prefix)
+      { href: "/budget/reports",  label: "รายงานงบ",       icon: FileBarChart },
       { href: "/contracts",       label: "สัญญาบริการ / SLA", icon: FileSignature },
     ],
   },

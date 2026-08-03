@@ -12,24 +12,26 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
   const sp = await searchParams;
   const range = resolveRange(sp);
 
-  const tickets = await prisma.repairTicket.findMany({
-    where: { deletedAt: null, OR: [{ sentDate: { gte: range.from, lte: range.to } }, { createdAt: { gte: range.from, lte: range.to } }] },
-    include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
-    orderBy: [{ sentDate: "desc" }, { createdAt: "desc" }],
-  });
-
-  const visits = await prisma.maintenanceVisit.findMany({
-    where: {
-      deletedAt: null,
-      status: { not: "cancelled" },
-      OR: [
-        { visitDate: { gte: range.from, lte: range.to } },
-        { createdAt: { gte: range.from, lte: range.to } },
-      ],
-    },
-    include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
-    orderBy: { visitDate: "desc" },
-  });
+  // tickets กับ visits คนละตาราง ไม่ขึ้นต่อกัน — ยิงคู่ขนาน
+  const [tickets, visits] = await Promise.all([
+    prisma.repairTicket.findMany({
+      where: { deletedAt: null, OR: [{ sentDate: { gte: range.from, lte: range.to } }, { createdAt: { gte: range.from, lte: range.to } }] },
+      include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
+      orderBy: [{ sentDate: "desc" }, { createdAt: "desc" }],
+    }),
+    prisma.maintenanceVisit.findMany({
+      where: {
+        deletedAt: null,
+        status: { not: "cancelled" },
+        OR: [
+          { visitDate: { gte: range.from, lte: range.to } },
+          { createdAt: { gte: range.from, lte: range.to } },
+        ],
+      },
+      include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
+      orderBy: { visitDate: "desc" },
+    }),
+  ]);
 
   type UnifiedRow = {
     no: string; asset: string; typeLabel: string; detail: string;

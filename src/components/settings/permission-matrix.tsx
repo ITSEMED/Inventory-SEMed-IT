@@ -56,7 +56,9 @@ export function PermissionMatrix({ initial }: { initial: Record<UserRole, string
           {CAPABILITIES.map((c) => (
             <tr key={c.key} className="transition-colors hover:bg-primary/[0.05]">
               <td className="px-4 py-2.5">
-                <p className="text-sm text-foreground">{c.label}</p>
+                {/* ป้ายสิทธิ์บางอันยาวและไม่มีช่องว่าง (ไทยติดกัน) ถ้าไม่ยอมตัดคำ
+                    ช่องจะดันกว้างจนตัวอักษรท้ายหลุดขอบการ์ด — ให้ตัดขึ้นบรรทัดใหม่ได้ */}
+                <p className="break-words text-sm text-foreground">{c.label}</p>
                 <p className="font-mono text-2xs text-muted-foreground">{c.key}</p>
               </td>
               {/* admin — always on, read-only */}
