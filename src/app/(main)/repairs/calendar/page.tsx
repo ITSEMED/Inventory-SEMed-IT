@@ -2,6 +2,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
+import { visitRoundEvents } from "@/lib/today-calendar";
 
 const KIND_META: Record<string, CalendarKindMeta> = {
   visit: { cls: "border-l-4 border-l-violet-500 bg-violet-500/5 text-violet-600 dark:text-violet-400", dotCls: "bg-violet-500", legendLabel: "ช่างเข้าหน้างาน", icon: "visit" },
@@ -22,8 +23,16 @@ export default async function RepairCalendarPage() {
 
   const [visits, tickets] = await Promise.all([
     prisma.maintenanceVisit.findMany({
-      where: { deletedAt: null, status: { not: "cancelled" }, visitDate: { gte: from, lte: to } },
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
+      // ⚠️ กรองด้วย "วันของรอบ" ไม่ใช่ visitDate หัวใบ — ใบที่นัดรอบแรกไว้เดือนก่อน
+      // แต่ช่างมารอบ 2 เดือนนี้ ต้องยังโผล่ในเดือนนี้
+      where: { deletedAt: null, status: { not: "cancelled" }, rounds: { some: { visitDate: { gte: from, lte: to } } } },
+      include: {
+        asset: { select: { assetId: true, deviceName: true, brand: true } },
+        rounds: {
+          select: { id: true, roundNo: true, visitDate: true, scheduledTime: true, startTime: true, endTime: true, technicianName: true, outcome: true, holdReason: true, holdNote: true },
+          orderBy: { roundNo: "asc" },
+        },
+      },
       orderBy: { visitDate: "asc" },
     }),
     prisma.repairTicket.findMany({
@@ -34,12 +43,17 @@ export default async function RepairCalendarPage() {
   ]);
 
   const events: CalendarEvent[] = [
-    ...visits.map((v): CalendarEvent => ({
-      key: `v${v.id}`,
-      date: v.visitDate.toISOString(),
-      kind: "visit",
-      label: `${v.asset.deviceName ?? v.asset.brand ?? v.asset.assetId}`,
-      href: `/assets/item/${v.asset.assetId}`,
+    // ใช้ตัวแปลงตัวเดียวกับ /today/calendar — สองปฏิทินต้องแสดงงานช่างเหมือนกันเป๊ะ
+    // (เดิมหน้านี้ลิงก์ไปหน้าอุปกรณ์ ไม่ใช่ใบงาน ซึ่งไม่ตรงกับอีกหน้า)
+    ...visits.flatMap((v) => visitRoundEvents({
+      id: v.id, visitNo: v.visitNo, visitDate: v.visitDate.toISOString(),
+      assetId: v.asset.assetId, assetKey: v.asset.assetId,
+      assetLabel: v.asset.deviceName ?? v.asset.brand ?? v.asset.assetId,
+      kind: v.kind, status: v.status,
+      technicianName: v.technicianName, vendorName: v.vendorName,
+      workSummary: v.workSummary,
+      completedDate: v.completedDate ? v.completedDate.toISOString() : null,
+      rounds: v.rounds.map((r) => ({ ...r, visitDate: r.visitDate.toISOString() })),
     })),
     ...tickets.map((t): CalendarEvent => ({
       key: `t${t.id}`,

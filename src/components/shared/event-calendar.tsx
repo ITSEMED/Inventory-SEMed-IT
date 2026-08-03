@@ -45,6 +45,11 @@ export type CalendarEvent = {
   assetLabel?: string;
   /** จำนวนไฟล์แนบ — นับอย่างเดียว ไม่ sign URL (ต้องเปิดหน้าเต็มถึงจะดูไฟล์ได้) */
   attachmentCount?: number;
+  /**
+   * เวลา "HH:mm" ของงานนั้นในวัน — ใช้เรียงลำดับภายในช่องวันเท่านั้น
+   * งานที่ไม่มีเวลาไปอยู่ท้ายวัน (งานที่นัดเวลาไว้ต้องเห็นก่อน)
+   */
+  sortTime?: string | null;
 };
 
 /**
@@ -139,6 +144,11 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
           map.set(d.getDate(), arr);
         }
       }
+    }
+    // เรียงตามเวลาในวัน — ช่างนัด 9 โมงต้องอยู่เหนือช่างที่นัดบ่าย 3
+    // งานที่ไม่มีเวลา (PM/สัญญา) ไปท้ายวัน เพราะไม่มีคิวที่ต้องไปให้ทัน
+    for (const items of map.values()) {
+      items.sort((a, b) => (a.sortTime ?? "99:99").localeCompare(b.sortTime ?? "99:99"));
     }
     return map;
   }, [visibleEvents, year, month]);

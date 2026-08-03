@@ -53,6 +53,7 @@ async function collect() {
     assetDisposals: await prisma.assetDisposal.findMany(),
     assetProblemNotes: await prisma.assetProblemNote.findMany(),
     maintenanceVisits: await prisma.maintenanceVisit.findMany(),
+    maintenanceVisitRounds: await prisma.maintenanceVisitRound.findMany(),
     maintenanceSigners: await prisma.maintenanceSigner.findMany(),
     maintenanceAttachments: await prisma.maintenanceAttachment.findMany(),
     maintenanceParts: await prisma.maintenancePart.findMany(),

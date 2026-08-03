@@ -1,3 +1,4 @@
+import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/actions/_session";
 import { TopBar } from "@/components/layout/topbar";
@@ -22,7 +23,7 @@ export default async function MaintenancePage() {
       include: {
         asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { code: true, nameTh: true } } } },
         parts: true,
-        signers: { orderBy: { signedAt: "asc" } },
+        rounds: { select: VISIT_ROUND_SELECT, orderBy: VISIT_ROUND_ORDER },
         attachments: { orderBy: { createdAt: "desc" } },
       },
       orderBy: { visitDate: "desc" },
@@ -35,7 +36,7 @@ export default async function MaintenancePage() {
   ]);
   const mediaPaths = [
     ...visits.map((v) => v.signaturePath).filter((p): p is string => !!p),
-    ...visits.flatMap((v) => v.signers.map((s) => s.signaturePath)),
+    ...visits.flatMap((v) => roundSignaturePaths(v.rounds)),
     ...visits.flatMap((v) => v.attachments.map((a) => a.filePath)),
   ];
   // getSignedUrls กับ getNameMap ไม่ขึ้นกับกันเอง (ต่างพึ่ง visits ที่มีอยู่แล้ว) — รันขนานแทนเรียงต่อกัน
@@ -63,7 +64,7 @@ export default async function MaintenancePage() {
     laborCost: v.laborCost != null ? Number(v.laborCost) : null,
     totalCost: v.totalCost != null ? Number(v.totalCost) : null,
     parts: v.parts.map((p) => ({ name: p.name, quantity: p.quantity, unitPrice: Number(p.unitPrice), remark: p.remark })),
-    signers: v.signers.map((s) => ({ id: s.id, technicianName: s.technicianName, signatureUrl: signed[s.signaturePath] ?? null, signedAt: s.signedAt.toISOString(), note: s.note })),
+    rounds: toVisitRounds(v.rounds, signed),
     attachments: v.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
     createdByEmail: v.createdByEmail,
     createdByName: resolveName(nameMap, v.createdByEmail),

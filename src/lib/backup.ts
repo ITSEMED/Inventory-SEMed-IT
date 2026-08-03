@@ -18,7 +18,7 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "assetNetworkDetails", "assetPhoneDetails", "assetTvDetails", "assetPrinterDetails", "assetComponents",
   "assetMovements", "movementAttachments", "repairTickets", "repairComments", "repairAttachments",
   "upsBatteryReplacements", "upsBatteries", "printerTonerReplacements", "assetDisposals", "assetProblemNotes",
-  "maintenanceVisits", "maintenanceSigners", "maintenanceAttachments", "maintenanceParts", "assetAttachments",
+  "maintenanceVisits", "maintenanceVisitRounds", "maintenanceSigners", "maintenanceAttachments", "maintenanceParts", "assetAttachments",
   "assetInspections", "pmBatches", "pmSchedules", "pmChecklistItems", "stockItems", "stockTransactions",
   "alertNotifications", "softwareLicenses", "licenseKeys", "licenseInstallations", "repairRequests",
   "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements",
@@ -76,6 +76,7 @@ async function collectAllTables() {
   const assetDisposals = await backupPrisma.assetDisposal.findMany();
   const assetProblemNotes = await backupPrisma.assetProblemNote.findMany();
   const maintenanceVisits = await backupPrisma.maintenanceVisit.findMany();
+  const maintenanceVisitRounds = await backupPrisma.maintenanceVisitRound.findMany();
   const maintenanceSigners = await backupPrisma.maintenanceSigner.findMany();
   const maintenanceAttachments = await backupPrisma.maintenanceAttachment.findMany();
   const maintenanceParts = await backupPrisma.maintenancePart.findMany();
@@ -106,7 +107,7 @@ async function collectAllTables() {
     assets, assetComputerSpecs, assetUpsDetails, assetMobileDetails, assetNetworkDetails, assetPhoneDetails,
     assetTvDetails, assetPrinterDetails, assetComponents, assetMovements, movementAttachments,
     repairTickets, repairComments, repairAttachments, upsBatteryReplacements, upsBatteries, printerTonerReplacements,
-    assetDisposals, assetProblemNotes, maintenanceVisits, maintenanceSigners, maintenanceAttachments, maintenanceParts,
+    assetDisposals, assetProblemNotes, maintenanceVisits, maintenanceVisitRounds, maintenanceSigners, maintenanceAttachments, maintenanceParts,
     assetAttachments, assetInspections, pmBatches, pmSchedules, pmChecklistItems,
     stockItems, stockTransactions, alertNotifications, softwareLicenses, licenseKeys, licenseInstallations,
     repairRequests, procurementRequests, procurementRequestItems, floorPlans, floorRooms, devicePlacements,

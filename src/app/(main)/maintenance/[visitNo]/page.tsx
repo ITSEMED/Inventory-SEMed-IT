@@ -9,6 +9,7 @@ import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
 import { VisitDetailHeader, type VisitDetailFull } from "@/components/maintenance/visit-detail-body";
 import { MaintenanceTracker } from "@/components/maintenance/maintenance-tracker";
+import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
 import { VisitPageBody } from "./visit-page-body";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
     include: {
       asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } },
       parts: true,
-      signers: { orderBy: { signedAt: "asc" } },
+      rounds: { select: VISIT_ROUND_SELECT, orderBy: VISIT_ROUND_ORDER },
       attachments: { orderBy: { createdAt: "desc" } },
     },
   });
@@ -35,7 +36,7 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
 
   const mediaPaths = [
     ...(visit.signaturePath ? [visit.signaturePath] : []),
-    ...visit.signers.map((s) => s.signaturePath),
+    ...roundSignaturePaths(visit.rounds),
     ...visit.attachments.map((a) => a.filePath),
   ];
   const [signed, nameMap] = await Promise.all([
@@ -53,7 +54,7 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
     signedAt: visit.signedAt ? visit.signedAt.toISOString() : null,
     workSummary: visit.workSummary, laborCost: visit.laborCost != null ? Number(visit.laborCost) : null,
     parts: visit.parts.map((p) => ({ name: p.name, quantity: p.quantity, unitPrice: Number(p.unitPrice), remark: p.remark })),
-    signers: visit.signers.map((s) => ({ id: s.id, technicianName: s.technicianName, signatureUrl: signed[s.signaturePath] ?? null, signedAt: s.signedAt.toISOString(), note: s.note })),
+    rounds: toVisitRounds(visit.rounds, signed),
     attachments: visit.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
     createdByEmail: visit.createdByEmail, createdByName: resolveName(nameMap, visit.createdByEmail), createdAt: visit.createdAt.toISOString(),
   };
@@ -67,10 +68,8 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
         visit={{
           status: full.status,
           createdAt: full.createdAt,
-          visitDate: full.visitDate,
           completedDate: full.completedDate,
-          firstSignedAt: full.signers[0]?.signedAt ?? full.signedAt,
-          signerCount: full.signers.length,
+          rounds: full.rounds,
         }}
       />
       <div className="surface overflow-hidden rounded-2xl p-0">

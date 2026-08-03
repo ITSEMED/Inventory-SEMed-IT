@@ -6,12 +6,27 @@ import type { CalendarDetail, CalendarEvent, CalendarStatusTone } from "@/compon
  * ฟิลด์ที่เป็น optional คือของที่เพิ่มมาทีหลังเพื่อเติม popup — ผู้เรียกเก่า/เทสต์ที่ไม่ส่งมาก็ยังทำงานได้
  * และแถวไหนไม่มีค่าจะถูกตัดออกจาก popup ไปเลย (ไม่โชว์ "ช่าง: -")
  */
+/**
+ * 1 ใบงาน = หลายรอบที่ช่างเข้า — ปฏิทินโชว์ทีละรอบ (แต่ทุกจุดลิงก์กลับใบเดียวกัน)
+ * ใบที่ช่างมา 3 วันจึงเห็น 3 จุดตามวันจริง แทนที่จะเห็นจุดเดียวที่วันแรก
+ */
+export type VisitRoundSource = {
+  id: number; roundNo: number; visitDate: string;
+  scheduledTime?: string | null; startTime?: string | null; endTime?: string | null;
+  technicianName?: string | null;
+  outcome?: "done" | "hold";
+  holdReason?: "parts" | "owner" | "scope" | "other" | null;
+  holdNote?: string | null;
+};
+
 export type VisitSource = {
   id: number; visitNo: string; visitDate: string; assetLabel: string;
   technicianName: string | null; vendorName: string | null;
   assetId?: string; assetKey?: string; kind?: string; status?: string;
   vendorPhone?: string | null; workSummary?: string | null;
   completedDate?: string | null; attachmentCount?: number;
+  /** เว้นไว้ = ใบนี้ยังไม่มีรอบ (ข้อมูลเก่าก่อน migration) → ปฏิทินตกกลับไปใช้ visitDate หัวใบ */
+  rounds?: VisitRoundSource[];
 };
 export type PmSource = {
   id: number; pmNo: string; dueDate: string; deviceName: string;
@@ -97,6 +112,66 @@ const CONTRACT_KIND_TH: Record<string, string> = {
   support: "สนับสนุนซอฟต์แวร์", other: "อื่นๆ",
 };
 
+const HOLD_TH: Record<string, string> = {
+  parts: "รออะไหล่",
+  owner: "รอนัดเจ้าของเครื่อง / เข้าพื้นที่ไม่ได้",
+  scope: "งานใหญ่ ทำไม่จบในรอบเดียว",
+  other: "อื่นๆ",
+};
+
+/**
+ * ใบงานช่าง on-site → หนึ่ง event ต่อหนึ่งรอบ
+ *
+ * ใบเดียวที่ช่างมา 3 วันต้องเห็น 3 จุดในปฏิทิน ไม่ใช่จุดเดียวที่วันแรก
+ * ทุกจุด href ชี้กลับใบเดียวกัน — แยกกันแค่ตอนแสดงผล ไม่ได้แยกใบงาน
+ *
+ * export ไว้เพราะ /repairs/calendar ใช้ตัวเดียวกัน — สองปฏิทินต้องแสดงเหมือนกัน
+ */
+export function visitRoundEvents(v: VisitSource): CalendarEvent[] {
+  const st = v.status ? VISIT_STATUS_TH[v.status] : undefined;
+  // ใบเก่าที่ยังไม่มีรอบ (ก่อน migration) → ปั้นรอบเดียวจากหัวใบ ไม่งั้นใบนั้นหายจากปฏิทิน
+  const rounds: VisitRoundSource[] = v.rounds?.length
+    ? [...v.rounds].sort((a, b) => a.roundNo - b.roundNo)
+    : [{ id: 0, roundNo: 1, visitDate: v.visitDate, technicianName: v.technicianName }];
+  const total = rounds.length;
+
+  return rounds.map((r) => {
+    const who = r.technicianName ?? v.technicianName ?? v.vendorName ?? "ไม่ระบุช่าง";
+    const time = r.scheduledTime ?? r.startTime;
+    const held = r.outcome === "hold";
+    const holdText = r.holdReason === "other" ? r.holdNote?.trim() || "อื่นๆ" : r.holdReason ? HOLD_TH[r.holdReason] : null;
+    return {
+      // key ต้องไม่ซ้ำข้ามรอบ ไม่งั้น React วาดซ้อนกันเวลาสองรอบตกวันเดียวกัน
+      key: `visit${v.id}r${r.roundNo}`,
+      date: r.visitDate,
+      kind: "visit",
+      // เวลานำหน้าชื่อ — ในช่องปฏิทินแคบ ๆ สิ่งที่คนต้องรู้ก่อนคือ "กี่โมง"
+      label: `${time ? `${time} ` : ""}${v.assetLabel} · ${who}${total > 1 ? ` (รอบ ${r.roundNo}/${total})` : ""}`,
+      href: `/maintenance/${v.visitNo}`,
+      statusLabel: st?.label,
+      statusTone: st?.tone,
+      assetHref: assetHref(v.assetKey),
+      assetLabel: v.assetId,
+      attachmentCount: v.attachmentCount,
+      sortTime: time ?? null,
+      detail: facts([
+        ["เลขที่ใบงาน", total > 1 ? `${v.visitNo} · รอบ ${r.roundNo} จาก ${total}` : v.visitNo],
+        ["ประเภทงาน", v.kind ? VISIT_KIND_TH[v.kind] ?? v.kind : null],
+        ["อุปกรณ์", v.assetId ? `${v.assetId} · ${v.assetLabel}` : v.assetLabel],
+        ["เวลานัด", r.scheduledTime],
+        ["เข้า – ออก", r.startTime ? `${r.startTime}${r.endTime ? ` – ${r.endTime}` : " (ยังไม่ออก)"}` : null],
+        ["ช่างรอบนี้", r.technicianName],
+        ["ร้าน", v.vendorName],
+        ["เบอร์ร้าน", v.vendorPhone, "phone"],
+        ["ผลของรอบนี้", r.outcome ? (held ? "ค้างต่อ — ต้องมาอีกรอบ" : "จบงานในรอบนี้") : null],
+        ["ค้างเพราะ", held ? holdText : null],
+        ["วันจบงาน", v.completedDate ? v.completedDate.slice(0, 10) : null],
+        ["สรุปงาน", v.workSummary, "long"],
+      ]),
+    };
+  });
+}
+
 /**
  * map 5 แหล่งข้อมูลของ /today/calendar เป็น CalendarEvent[] เดียว — แยกเป็น pure function
  * เพื่อเขียนเทสได้โดยไม่ต้องมี DB (การ map 5 แหล่งพร้อมกันเป็นจุดที่พลาดง่ายที่สุดของหน้านี้)
@@ -105,26 +180,7 @@ const CONTRACT_KIND_TH: Record<string, string> = {
  */
 export function buildTodayCalendarEvents(sources: TodayCalendarSources, now: Date = new Date()): CalendarEvent[] {
   return [
-    ...sources.visits.map((v): CalendarEvent => {
-      const st = v.status ? VISIT_STATUS_TH[v.status] : undefined;
-      return {
-        key: `visit${v.id}`, date: v.visitDate, kind: "visit",
-        label: `${v.assetLabel} · ${v.technicianName ?? v.vendorName ?? "ไม่ระบุช่าง"}`,
-        href: `/maintenance/${v.visitNo}`,
-        statusLabel: st?.label, statusTone: st?.tone,
-        assetHref: assetHref(v.assetKey), assetLabel: v.assetId,
-        attachmentCount: v.attachmentCount,
-        detail: facts([
-          ["เลขที่ใบงาน", v.visitNo],
-          ["ประเภทงาน", v.kind ? VISIT_KIND_TH[v.kind] ?? v.kind : null],
-          ["อุปกรณ์", v.assetId ? `${v.assetId} · ${v.assetLabel}` : v.assetLabel],
-          ["ช่าง / ร้าน", v.technicianName ?? v.vendorName],
-          ["เบอร์ร้าน", v.vendorPhone, "phone"],
-          ["วันจบงาน", v.completedDate ? v.completedDate.slice(0, 10) : null],
-          ["สรุปงาน", v.workSummary, "long"],
-        ]),
-      };
-    }),
+    ...sources.visits.flatMap((v) => visitRoundEvents(v)),
     ...sources.pm.map((p): CalendarEvent => {
       const st = p.status ? PM_STATUS_TH[p.status] : undefined;
       return {

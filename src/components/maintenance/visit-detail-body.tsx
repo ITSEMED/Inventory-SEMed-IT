@@ -9,20 +9,19 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
-import { SignaturePad } from "@/components/repairs/signature-pad";
-import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { Fact, FactGrid, MetaFooter } from "@/components/repairs/repair-timeline";
-import { formatDate, formatDateTime, formatCurrency } from "@/lib/utils";
+import { VisitRounds, type VisitRound } from "./visit-rounds";
+import { formatDate, formatCurrency } from "@/lib/utils";
 import { VISIT_STATUS, VISIT_KIND_LABEL } from "@/lib/maintenance-status";
 import { computeLineTotal, computePartsCost, computeVisitTotal } from "@/lib/utils/maintenance-cost";
+import { formatDuration, totalOnSiteMinutes } from "@/lib/utils/visit-round";
 import {
   updateVisitDetails, completeMaintenanceVisit, cancelMaintenanceVisit, deleteMaintenanceVisit,
-  addMaintenanceSigner, deleteMaintenanceSigner, setVisitCompletedDate,
+  setVisitCompletedDate,
 } from "@/lib/actions/maintenance-visits";
 import { uploadMaintenanceAttachment, removeMaintenanceAttachment } from "@/lib/actions/media";
 
 export type VisitPart = { name: string; quantity: number; unitPrice: number; remark?: string | null };
-export type VisitSigner = { id: number; technicianName: string; signatureUrl: string | null; signedAt: string; note: string | null };
 export type VisitAttachment = { id: number; fileName: string | null; contentType: string | null; url: string | null };
 
 export type VisitDetailFull = {
@@ -44,8 +43,8 @@ export type VisitDetailFull = {
   workSummary: string | null;
   laborCost: number | null;
   parts: VisitPart[];
-  /** ลายเซ็นช่างทุกคน/ทุกรอบที่เข้า — เรียงตามเวลาเซ็น = ไทม์ไลน์การเข้าหน้างาน */
-  signers: VisitSigner[];
+  /** รอบที่ช่างเข้าหน้างาน เรียงตาม roundNo — 1 ใบงานมีได้หลายรอบ (งาน 3 วัน = 3 รอบ) */
+  rounds: VisitRound[];
   attachments: VisitAttachment[];
   createdByEmail: string | null;
   createdByName: string | null;
@@ -94,9 +93,8 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
   const [laborCost, setLaborCost] = useState(visit.laborCost != null ? String(visit.laborCost) : "");
   const [parts, setParts] = useState<VisitPart[]>(visit.parts.length > 0 ? visit.parts : []);
   const [completedDate, setCompletedDate] = useState(visit.completedDate ? visit.completedDate.slice(0, 10) : "");
-  const [newTechnician, setNewTechnician] = useState("");
-  const [addingSignature, setAddingSignature] = useState(false);
   const attachInputRef = useRef<HTMLInputElement>(null);
+  const onSiteTotal = formatDuration(totalOnSiteMinutes(visit.rounds));
 
   const partsCost = computePartsCost(parts.map((p) => ({ quantity: Math.max(1, Number(p.quantity) || 1), unitPrice: Number(p.unitPrice) || 0 })));
   const laborNum = laborCost.trim() === "" ? 0 : Number(laborCost) || 0;
@@ -126,22 +124,6 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
     start(async () => {
       const r = await updateVisitDetails(visit.id, buildDetailsPayload());
       if (r.success) { toast.success("บันทึกรายละเอียดแล้ว"); router.refresh(); } else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
-    });
-  }
-
-  function saveNewSigner(signatureDataUrl: string) {
-    if (!newTechnician.trim()) { toast.error("กรุณากรอกชื่อช่างก่อนเซ็น"); return; }
-    start(async () => {
-      const r = await addMaintenanceSigner(visit.id, signatureDataUrl, newTechnician);
-      if (r.success) { toast.success("เพิ่มลายเซ็นแล้ว"); setNewTechnician(""); setAddingSignature(false); router.refresh(); }
-      else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
-    });
-  }
-  function removeSigner(id: number) {
-    if (!confirm("ลบลายเซ็นนี้?")) return;
-    start(async () => {
-      const r = await deleteMaintenanceSigner(id);
-      if (r.success) { toast.success("ลบลายเซ็นแล้ว"); router.refresh(); } else toast.error(r.error ?? "ลบไม่สำเร็จ");
     });
   }
 
@@ -198,9 +180,11 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
   return (
     <div className="space-y-4">
       <FactGrid>
-        <Fact Icon={Wrench} label="วันที่เข้า" value={formatDate(visit.visitDate)} />
+        <Fact Icon={Wrench} label={visit.rounds.length > 1 ? "รอบแรก" : "วันที่เข้า"}
+          value={`${formatDate(visit.visitDate)}${visit.rounds[0]?.scheduledTime ? ` · นัด ${visit.rounds[0].scheduledTime}` : ""}`} />
         <Fact Icon={Store} label="ร้าน/บริษัท" value={visit.vendorName} />
-        <Fact Icon={User2} label="จำนวนช่างที่เซ็น" value={visit.signers.length > 0 ? `${visit.signers.length} คน` : "-"} />
+        <Fact Icon={User2} label="รอบที่ช่างเข้า"
+          value={visit.rounds.length > 0 ? `${visit.rounds.length} รอบ${onSiteTotal ? ` · รวม ${onSiteTotal}` : ""}` : "-"} />
       </FactGrid>
 
       {/* วันจบงาน */}
@@ -211,53 +195,13 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
         </div>
       </Field>
 
-      {/* ลายเซ็นช่าง — หลายคน/หลายรอบ */}
-      <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-        <p className="mb-1 text-xs font-semibold text-foreground">ลายเซ็นช่าง ({visit.signers.length})</p>
-        <p className="mb-2 text-2xs text-muted-foreground">งานนี้เข้าได้หลายวัน/หลายคน — กด &ldquo;เพิ่มลายเซ็นช่าง&rdquo; ทุกครั้งที่มีช่างเข้าหน้างานรอบใหม่ รายชื่อจะเรียงตามเวลาเซ็นเป็นไทม์ไลน์ด้านล่าง</p>
-        {visit.signers.length > 0 && (
-          <div className="mb-3 space-y-2">
-            {visit.signers.map((s) => (
-              <div key={s.id} className="group flex items-center gap-3 rounded-lg border border-border px-2.5 py-2">
-                {s.signatureUrl ? (
-                  <ImageLightbox
-                    src={s.signatureUrl}
-                    alt={`ลายเซ็น ${s.technicianName}`}
-                    className="h-12 w-28 shrink-0 rounded-lg border border-border bg-white"
-                  />
-                ) : (
-                  <div className="flex h-12 w-28 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-2xs text-muted-foreground">ไม่พบรูป</div>
-                )}
-                <div className="min-w-0 flex-1 text-xs text-muted-foreground">
-                  <p className="truncate font-medium text-foreground">{s.technicianName}</p>
-                  <p>{formatDateTime(s.signedAt)}</p>
-                </div>
-                {!closed && (
-                  <button onClick={() => removeSigner(s.id)} disabled={pending} aria-label={`ลบลายเซ็น ${s.technicianName}`}
-                    className="shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100">
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        {!closed && (
-          addingSignature ? (
-            <div className="space-y-2">
-              <Field label="ชื่อช่าง / ผู้เข้างานคนนี้">
-                <Input value={newTechnician} onChange={(e) => setNewTechnician(e.target.value)} placeholder="ชื่อ-นามสกุล" />
-              </Field>
-              <SignaturePad onSave={saveNewSigner} />
-              <button type="button" onClick={() => { setAddingSignature(false); setNewTechnician(""); }} className="text-xs text-muted-foreground hover:text-foreground">ยกเลิก</button>
-            </div>
-          ) : (
-            <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setAddingSignature(true)}>
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> เพิ่มลายเซ็นช่าง
-            </Button>
-          )
-        )}
-      </div>
+      {/* รอบที่ช่างเข้าหน้างาน — แทนที่รายการลายเซ็นลอย ๆ แบบเดิมที่ไม่รู้ว่าเป็นของวันไหน */}
+      <VisitRounds
+        visitId={visit.id}
+        rounds={visit.rounds}
+        defaultDate={(visit.rounds[visit.rounds.length - 1]?.visitDate ?? visit.visitDate).slice(0, 10)}
+        closed={closed}
+      />
 
       {/* สรุปงาน */}
       <Field label="สรุปงาน / อาการ+ผลการซ่อม">

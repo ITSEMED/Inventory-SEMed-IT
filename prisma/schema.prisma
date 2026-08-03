@@ -158,6 +158,20 @@ enum MaintenanceStatus {
   cancelled
 }
 
+/// ผลของ "รอบ" ที่ช่างเข้ามาหนึ่งครั้ง — คนละเรื่องกับสถานะของทั้งใบงาน
+enum MaintenanceRoundOutcome {
+  done // จบงานในรอบนี้
+  hold // ยังไม่จบ ต้องนัดมาอีกรอบ
+}
+
+/// ทำไมรอบนี้ถึงไม่จบ — เลือกจากรายการเพื่อให้เอาไปทำรายงานได้ (ค้างเพราะอะไรบ่อยสุด)
+enum MaintenanceHoldReason {
+  parts // รออะไหล่
+  owner // รอนัดเจ้าของเครื่อง / เข้าพื้นที่ไม่ได้
+  scope // งานใหญ่ ทำไม่จบในรอบเดียว
+  other // อื่นๆ — บังคับให้พิมพ์อธิบายใน holdNote
+}
+
 enum MaintenanceKind {
   corrective // ซ่อมเสีย (นับเป็นครั้งซ่อม)
   preventive // บำรุงรักษาตามรอบ/สัญญา (ช่างนอก) — ไม่นับเป็นครั้งซ่อม
@@ -1541,6 +1555,7 @@ model MaintenanceVisit {
   asset       Asset                   @relation(fields: [assetId], references: [id], onDelete: Cascade)
   vendor      Vendor?                 @relation(fields: [vendorId], references: [id])
   parts       MaintenancePart[]
+  rounds      MaintenanceVisitRound[]
   signers     MaintenanceSigner[]
   attachments MaintenanceAttachment[]
 
@@ -1552,6 +1567,48 @@ model MaintenanceVisit {
 
 /// ลายเซ็นช่างต่อ "รอบที่เข้ามา" — 1 งาน (MaintenanceVisit) อาจมีช่างหลายคนมาคนละวันจนกว่าจะจบงาน
 /// วันที่เซ็น (signedAt) แต่ละแถวคือไทม์ไลน์การเข้าหน้างานฟรี ไม่ต้องมีตาราง "รอบการเข้า" แยกต่างหาก
+/// หนึ่งครั้งที่ช่างเข้าหน้างาน — 1 ใบงานมีได้หลายรอบ (งาน 3 วัน ช่างคนละคน = 3 รอบ)
+///
+/// เดิมระบบมีแค่ "วันที่เข้า" ช่องเดียวต่อใบงาน แล้วเก็บช่างไว้ในตารางลายเซ็น (MaintenanceSigner)
+/// ซึ่งรู้แค่ "ใครเซ็นตอนกี่โมง" ไม่รู้ว่ามาวันไหน เข้ากี่โมง ออกกี่โมง และทำไมวันนั้นถึงไม่จบ
+/// ตารางนี้เข้ามาแทน — MaintenanceSigner ถูกทิ้งไว้เฉย ๆ เพื่อให้ย้อนกลับได้ ห้ามเขียนเพิ่ม
+///
+/// เวลาเก็บเป็นข้อความ "HH:mm" ไม่ใช่ TIME/DateTime โดยตั้งใจ — ชนิดวันเวลาของ Postgres/Prisma
+/// จะลากโซนเวลาเข้ามาแล้วเวลาเพี้ยนข้ามวันเวลาแสดงผล (โปรเจกต์นี้เคยเจอปัญหาแบบเดียวกันมาแล้ว)
+model MaintenanceVisitRound {
+  id      Int @id @default(autoincrement())
+  visitId Int @map("visit_id")
+  /// ลำดับรอบในใบงาน เริ่มที่ 1 — เรียงตามวันจริง ไม่ใช่ลำดับที่คีย์เข้าระบบ
+  roundNo Int @map("round_no")
+
+  visitDate     DateTime @map("visit_date") @db.Date
+  scheduledTime String?  @map("scheduled_time") @db.VarChar(5) // เวลานัด "09:00"
+  startTime     String?  @map("start_time") @db.VarChar(5) // เวลาเข้าจริง
+  endTime       String?  @map("end_time") @db.VarChar(5) // เวลาออกจริง
+
+  technicianName String? @map("technician_name") @db.VarChar(100)
+
+  outcome    MaintenanceRoundOutcome @default(hold)
+  holdReason MaintenanceHoldReason?  @map("hold_reason")
+  holdNote   String?                 @map("hold_note") @db.VarChar(300)
+  note       String?                 @db.VarChar(300)
+
+  signaturePath String?   @map("signature_path")
+  signedAt      DateTime? @map("signed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  visit MaintenanceVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@unique([visitId, roundNo])
+  @@index([visitId])
+  @@index([visitDate])
+  @@map("maintenance_visit_rounds")
+}
+
+/// ⛔ เลิกใช้ — ถูกแทนที่ด้วย MaintenanceVisitRound (migration 20260803030000 ย้ายข้อมูลไปแล้ว)
+/// คงตารางไว้เพื่อให้ย้อนกลับได้ถ้า deploy แล้วพบปัญหา · ห้ามเขียนแถวใหม่ลงตารางนี้
 model MaintenanceSigner {
   id             Int      @id @default(autoincrement())
   visitId        Int      @map("visit_id")

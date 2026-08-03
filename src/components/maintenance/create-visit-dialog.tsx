@@ -12,7 +12,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { SignaturePad } from "@/components/repairs/signature-pad";
-import { createMaintenanceVisit, addMaintenanceSigner } from "@/lib/actions/maintenance-visits";
+import { createMaintenanceVisit, signVisitRound } from "@/lib/actions/maintenance-visits";
 
 export type AssetOption = { id: number; assetId: string; label: string; categoryCode: string; categoryNameTh: string };
 export type VendorOption = { id: number; name: string };
@@ -41,6 +41,7 @@ export function CreateVisitDialog({
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<AssetOption | null>(prefillAsset ?? null);
   const [visitDate, setVisitDate] = useState(todayISO());
+  const [visitTime, setVisitTime] = useState("");
   const [kind, setKind] = useState<"corrective" | "preventive">("corrective");
   const [vendorName, setVendorName] = useState("");
   const [technicianName, setTechnicianName] = useState("");
@@ -53,7 +54,7 @@ export function CreateVisitDialog({
     : [];
 
   function reset() {
-    setQuery(""); setPicked(prefillAsset ?? null); setVisitDate(todayISO()); setKind("corrective");
+    setQuery(""); setPicked(prefillAsset ?? null); setVisitDate(todayISO()); setVisitTime(""); setKind("corrective");
     setVendorName(""); setTechnicianName(""); setSignature(null);
   }
 
@@ -66,13 +67,16 @@ export function CreateVisitDialog({
       const r = await createMaintenanceVisit({
         assetId: picked.id,
         visitDate,
+        visitTime: visitTime || null,
+        technicianName: technicianName || null,
         kind,
         vendorId: matchedVendor?.id ?? null,
         vendorName: vendorName || null,
       });
       if (!r.success || !r.id) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
-      if (signature && technicianName.trim()) {
-        const sigResult = await addMaintenanceSigner(r.id, signature, technicianName);
+      if (signature && technicianName.trim() && r.roundId) {
+        // ลายเซ็นผูกกับ "รอบที่ 1" ที่เพิ่งถูกสร้างพร้อมใบงาน ไม่ได้ลอยอยู่ที่ใบงานเหมือนเดิม
+        const sigResult = await signVisitRound(r.roundId, signature, technicianName);
         if (!sigResult.success) toast.warning("บันทึกการเข้าซ่อมแล้ว แต่บันทึกลายเซ็นไม่สำเร็จ");
       }
       toast.success("บันทึกการเข้าซ่อมแล้ว");
@@ -124,8 +128,12 @@ export function CreateVisitDialog({
               </Field>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <Field label="วันที่เข้า"><DatePicker value={visitDate} onChange={setVisitDate} /></Field>
+              {/* เวลานัดของรอบแรก — เว้นได้ ร้านหลายเจ้าไม่บอกเวลาแน่นอน */}
+              <Field label="เวลานัด" hint="เว้นได้">
+                <Input type="time" value={visitTime} onChange={(e) => setVisitTime(e.target.value)} />
+              </Field>
               <Field label="ประเภทงาน">
                 <Select value={kind} onChange={(e) => setKind(e.target.value as "corrective" | "preventive")}>
                   <option value="corrective">ซ่อมเสีย</option>

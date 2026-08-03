@@ -1,3 +1,4 @@
+import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
 import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -168,7 +169,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "desc" }, include: { attachments: true } },
         maintenanceVisits: {
           where: { deletedAt: null }, orderBy: { visitDate: "desc" },
-          include: { parts: true, signers: { orderBy: { signedAt: "asc" } }, attachments: { orderBy: { createdAt: "desc" } } },
+          include: { parts: true, rounds: { select: VISIT_ROUND_SELECT, orderBy: VISIT_ROUND_ORDER }, attachments: { orderBy: { createdAt: "desc" } } },
         },
         upsBatteryReplacements: {
           orderBy: { replacedDate: "desc" },
@@ -276,7 +277,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ...asset.movements.flatMap((m) => m.attachments.map((a) => a.filePath)),
     ...asset.repairTickets.flatMap((t) => t.attachments.map((a) => a.filePath)),
     ...asset.maintenanceVisits.map((v) => v.signaturePath).filter((p): p is string => !!p),
-    ...asset.maintenanceVisits.flatMap((v) => v.signers.map((s) => s.signaturePath)),
+    ...asset.maintenanceVisits.flatMap((v) => roundSignaturePaths(v.rounds)),
     ...asset.maintenanceVisits.flatMap((v) => v.attachments.map((a) => a.filePath)),
   ];
   const [allSigned, repairAgg, nameMap] = await Promise.all([
@@ -342,7 +343,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     signedAt: v.signedAt ? v.signedAt.toISOString() : null,
     workSummary: v.workSummary, laborCost: v.laborCost != null ? Number(v.laborCost) : null,
     parts: v.parts.map((p) => ({ name: p.name, quantity: p.quantity, unitPrice: Number(p.unitPrice), remark: p.remark })),
-    signers: v.signers.map((s) => ({ id: s.id, technicianName: s.technicianName, signatureUrl: maintenanceSigned[s.signaturePath] ?? null, signedAt: s.signedAt.toISOString(), note: s.note })),
+    rounds: toVisitRounds(v.rounds, maintenanceSigned),
     attachments: v.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: maintenanceSigned[a.filePath] ?? null })),
     createdByEmail: v.createdByEmail, createdByName: resolveName(nameMap, v.createdByEmail), createdAt: v.createdAt.toISOString(),
   }));

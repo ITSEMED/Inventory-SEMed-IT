@@ -18,7 +18,8 @@ test("buildTodayCalendarEvents: map ทั้ง 5 แหล่งครบ พ�
   });
   assert.equal(events.length, 5);
   const core = ({ key, date, endDate, kind, label, href }: (typeof events)[number]) => ({ key, date, endDate, kind, label, href });
-  assert.deepEqual(core(events.find((e) => e.key === "visit1")!), { key: "visit1", date: "2026-07-31", endDate: undefined, kind: "visit", label: "Notebook Dell · ช่างสมศักดิ์", href: "/maintenance/MV-2569-0001" });
+  // ใบที่ไม่มีรอบ (ข้อมูลเก่าก่อน migration) → ปั้นรอบเดียวจากหัวใบ key จึงลงท้ายด้วย r1
+  assert.deepEqual(core(events.find((e) => e.key === "visit1r1")!), { key: "visit1r1", date: "2026-07-31", endDate: undefined, kind: "visit", label: "Notebook Dell · ช่างสมศักดิ์", href: "/maintenance/MV-2569-0001" });
   assert.deepEqual(core(events.find((e) => e.key === "pm2")!), { key: "pm2", date: "2026-08-01", endDate: undefined, kind: "pm", label: "Printer Canon", href: "/pm" });
   assert.deepEqual(core(events.find((e) => e.key === "repair3")!), { key: "repair3", date: "2026-08-02", endDate: undefined, kind: "repair", label: "RP-2569-0003 · UPS APC", href: "/repairs/RP-2569-0003" });
   // ใบยืมลิงก์ไปหน้าใบนั้นตรง ๆ ได้แล้ว (เดิมโยนไปหน้ารายการรวมให้ผู้ใช้ไปหาเอง)
@@ -29,12 +30,17 @@ test("buildTodayCalendarEvents: map ทั้ง 5 แหล่งครบ พ�
 test("detail: ทุกชนิดมีรายละเอียดสำหรับ popup", () => {
   const events = buildTodayCalendarEvents({
     ...EMPTY,
-    visits: [{ id: 1, visitNo: "MV-1", visitDate: "2026-08-01", assetId: "11001005", assetLabel: "PC", technicianName: "ช่างเอ", vendorName: null }],
+    visits: [{
+      id: 1, visitNo: "MV-1", visitDate: "2026-08-01", assetId: "11001005", assetLabel: "PC",
+      technicianName: null, vendorName: null,
+      rounds: [{ id: 9, roundNo: 1, visitDate: "2026-08-01", scheduledTime: "09:00", technicianName: "ช่างเอ" }],
+    }],
   });
   assert.deepEqual(events[0].detail, [
     { label: "เลขที่ใบงาน", value: "MV-1" },
     { label: "อุปกรณ์", value: "11001005 · PC" },
-    { label: "ช่าง / ร้าน", value: "ช่างเอ" },
+    { label: "เวลานัด", value: "09:00" },
+    { label: "ช่างรอบนี้", value: "ช่างเอ" },
   ]);
 });
 
@@ -44,6 +50,117 @@ test("detail: ทิ้งแถวที่ไม่มีค่า ไม่�
     visits: [{ id: 1, visitNo: "MV-1", visitDate: "2026-08-01", assetLabel: "PC", technicianName: null, vendorName: null }],
   });
   assert.deepEqual(events[0].detail?.map((d) => d.label), ["เลขที่ใบงาน", "อุปกรณ์"]);
+});
+
+// ── 1 ใบงาน = หลายรอบ ────────────────────────────────────────────────────────
+
+test("ใบที่ช่างมา 3 วัน → 3 event แยกวัน แต่ทุกจุดลิงก์กลับใบเดียวกัน", () => {
+  const events = buildTodayCalendarEvents({
+    ...EMPTY,
+    visits: [{
+      id: 4, visitNo: "MV-2569-0004", visitDate: "2026-08-01", assetLabel: "Notebook Dell",
+      technicianName: null, vendorName: null,
+      rounds: [
+        { id: 1, roundNo: 1, visitDate: "2026-08-01", scheduledTime: "09:00", technicianName: "สมศักดิ์", outcome: "hold", holdReason: "parts" },
+        { id: 2, roundNo: 2, visitDate: "2026-08-03", scheduledTime: "10:00", technicianName: "สมชาย", outcome: "done" },
+        { id: 3, roundNo: 3, visitDate: "2026-08-05", technicianName: "สมชาย", outcome: "done" },
+      ],
+    }],
+  });
+  assert.equal(events.length, 3);
+  assert.deepEqual(events.map((e) => e.href), Array(3).fill("/maintenance/MV-2569-0004"));
+  assert.deepEqual(events.map((e) => e.key), ["visit4r1", "visit4r2", "visit4r3"], "key ต้องไม่ซ้ำข้ามรอบ");
+  assert.deepEqual(events.map((e) => e.date), ["2026-08-01", "2026-08-03", "2026-08-05"]);
+});
+
+test("ชิปในปฏิทินขึ้นเวลานำหน้า + บอกว่ารอบที่เท่าไรจากทั้งหมด", () => {
+  const events = buildTodayCalendarEvents({
+    ...EMPTY,
+    visits: [{
+      id: 4, visitNo: "MV-4", visitDate: "2026-08-01", assetLabel: "Notebook", technicianName: null, vendorName: null,
+      rounds: [
+        { id: 1, roundNo: 1, visitDate: "2026-08-01", scheduledTime: "09:00", technicianName: "สมศักดิ์" },
+        { id: 2, roundNo: 2, visitDate: "2026-08-03", scheduledTime: "10:00", technicianName: "สมชาย" },
+      ],
+    }],
+  });
+  assert.equal(events[0].label, "09:00 Notebook · สมศักดิ์ (รอบ 1/2)");
+  assert.equal(events[1].label, "10:00 Notebook · สมชาย (รอบ 2/2)");
+});
+
+test("ใบรอบเดียวไม่ต้องขึ้น (รอบ 1/1) — รกเปล่า ๆ", () => {
+  const [e] = buildTodayCalendarEvents({
+    ...EMPTY,
+    visits: [{
+      id: 5, visitNo: "MV-5", visitDate: "2026-08-01", assetLabel: "PC", technicianName: null, vendorName: null,
+      rounds: [{ id: 1, roundNo: 1, visitDate: "2026-08-01", technicianName: "เอ" }],
+    }],
+  });
+  assert.equal(e.label, "PC · เอ");
+});
+
+test("sortTime มาจากเวลานัด (ไม่มีก็ใช้เวลาเข้าจริง) — ปฏิทินเรียงตามคิวจริง", () => {
+  const events = buildTodayCalendarEvents({
+    ...EMPTY,
+    visits: [{
+      id: 6, visitNo: "MV-6", visitDate: "2026-08-01", assetLabel: "PC", technicianName: null, vendorName: null,
+      rounds: [
+        { id: 1, roundNo: 1, visitDate: "2026-08-01", scheduledTime: "13:00" },
+        { id: 2, roundNo: 2, visitDate: "2026-08-02", startTime: "08:15" },
+        { id: 3, roundNo: 3, visitDate: "2026-08-03" },
+      ],
+    }],
+  });
+  assert.deepEqual(events.map((e) => e.sortTime), ["13:00", "08:15", null]);
+});
+
+test("รอบที่ค้างบอกเหตุผลใน popup — ไม่ต้องเปิดใบงานไปหา", () => {
+  const [e] = buildTodayCalendarEvents({
+    ...EMPTY,
+    visits: [{
+      id: 7, visitNo: "MV-7", visitDate: "2026-08-01", assetLabel: "PC", technicianName: null, vendorName: null,
+      rounds: [{ id: 1, roundNo: 1, visitDate: "2026-08-01", startTime: "09:00", endTime: "12:00", outcome: "hold", holdReason: "parts" }],
+    }],
+  });
+  assert.equal(e.detail?.find((d) => d.label === "เข้า – ออก")?.value, "09:00 – 12:00");
+  assert.equal(e.detail?.find((d) => d.label === "ผลของรอบนี้")?.value, "ค้างต่อ — ต้องมาอีกรอบ");
+  assert.equal(e.detail?.find((d) => d.label === "ค้างเพราะ")?.value, "รออะไหล่");
+});
+
+test("ค้างเพราะ 'อื่นๆ' ใช้ข้อความที่พิมพ์เอง", () => {
+  const [e] = buildTodayCalendarEvents({
+    ...EMPTY,
+    visits: [{
+      id: 8, visitNo: "MV-8", visitDate: "2026-08-01", assetLabel: "PC", technicianName: null, vendorName: null,
+      rounds: [{ id: 1, roundNo: 1, visitDate: "2026-08-01", outcome: "hold", holdReason: "other", holdNote: "ไฟดับทั้งตึก" }],
+    }],
+  });
+  assert.equal(e.detail?.find((d) => d.label === "ค้างเพราะ")?.value, "ไฟดับทั้งตึก");
+});
+
+test("เข้าแล้วยังไม่ออก ต้องบอกตรง ๆ ไม่ใช่ปล่อยว่าง", () => {
+  const [e] = buildTodayCalendarEvents({
+    ...EMPTY,
+    visits: [{
+      id: 9, visitNo: "MV-9", visitDate: "2026-08-01", assetLabel: "PC", technicianName: null, vendorName: null,
+      rounds: [{ id: 1, roundNo: 1, visitDate: "2026-08-01", startTime: "09:00" }],
+    }],
+  });
+  assert.equal(e.detail?.find((d) => d.label === "เข้า – ออก")?.value, "09:00 (ยังไม่ออก)");
+});
+
+test("รอบมาไม่เรียงก็ต้องออกมาเรียงตาม roundNo", () => {
+  const events = buildTodayCalendarEvents({
+    ...EMPTY,
+    visits: [{
+      id: 10, visitNo: "MV-10", visitDate: "2026-08-01", assetLabel: "PC", technicianName: null, vendorName: null,
+      rounds: [
+        { id: 2, roundNo: 2, visitDate: "2026-08-03" },
+        { id: 1, roundNo: 1, visitDate: "2026-08-01" },
+      ],
+    }],
+  });
+  assert.deepEqual(events.map((e) => e.date), ["2026-08-01", "2026-08-03"]);
 });
 
 test("detail: ช่องว่างล้วนถือว่าไม่มีค่า", () => {

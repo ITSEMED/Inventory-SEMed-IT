@@ -126,7 +126,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                 <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-4 py-2.5 text-left">เลขที่</th>
                   <th className="px-4 py-2.5 text-left">อุปกรณ์</th>
-                  <th className="px-4 py-2.5 text-left">วันที่</th>
+                  <th className="px-4 py-2.5 text-left">วันที่ / เวลานัด</th>
                   <th className="px-4 py-2.5 text-left">ประเภท</th>
                   <th className="px-4 py-2.5 text-left">ช่าง/ร้าน</th>
                   <th className="px-4 py-2.5 text-left">ผู้บันทึก</th>
@@ -155,18 +155,30 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                       <Link href={`/assets/item/${v.assetId}`} onClick={(e) => e.stopPropagation()} className="text-xs text-foreground hover:text-primary hover:underline">{v.assetId}</Link>
                       <p className="text-xs text-muted-foreground">{v.assetLabel}</p>
                     </td>
-                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatDate(v.visitDate)}</td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                      {formatDate(v.visitDate)}
+                      {v.rounds[0]?.scheduledTime && <span className="tabular-nums text-foreground"> · {v.rounds[0].scheduledTime}</span>}
+                      {/* งานที่ช่างมาหลายรอบต้องเห็นจากหน้ารายการ ไม่ใช่ต้องเปิดใบถึงจะรู้ */}
+                      {v.rounds.length > 1 && <p className="text-2xs text-muted-foreground/80">ช่างเข้า {v.rounds.length} รอบ</p>}
+                    </td>
                     <td className="px-4 py-2.5"><Badge variant="secondary">{KIND_LABEL[v.kind]}</Badge></td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{v.technicianName ?? v.vendorName ?? "-"}</td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground" title={v.createdByEmail ?? undefined}>{v.createdByName ?? "-"}</td>
                     <td className="px-4 py-2.5 text-right text-xs tabular-nums">{v.totalCost != null ? formatCurrency(v.totalCost) : "-"}</td>
                     <td className="px-4 py-2.5"><Badge variant={STATUS_BADGE[v.status].variant}>{STATUS_BADGE[v.status].label}</Badge></td>
                     <td className="px-4 py-2.5 text-center">
-                      {v.signedAt ? (
-                        <CheckCircle2 className="mx-auto h-4 w-4 text-emerald-500" aria-label="เซ็นแล้ว" />
-                      ) : (
-                        <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">ยังไม่เซ็น</span>
-                      )}
+                      {/* นับจากรอบ ไม่ใช่ฟิลด์ signedAt เดิมที่เลิกใช้แล้ว (ใบที่เซ็นผ่านรอบจะขึ้นว่ายังไม่เซ็นตลอดไป) */}
+                      {(() => {
+                        const signed = v.rounds.filter((r) => r.signedAt).length;
+                        if (signed === 0) return <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">ยังไม่เซ็น</span>;
+                        return (
+                          <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            <span className="tabular-nums">{signed}/{v.rounds.length}</span>
+                            <span className="sr-only">เซ็นแล้ว {signed} จาก {v.rounds.length} รอบ</span>
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="px-4 py-2.5 text-right">
                       <Button

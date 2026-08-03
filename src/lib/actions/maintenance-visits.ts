@@ -8,6 +8,7 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { computeLineTotal, computePartsCost, computeVisitTotal } from "@/lib/utils/maintenance-cost";
 import { nextVisitNo, parseVisitRunning } from "@/lib/utils/visit-no";
+import { normalizeTime, validateRound, type HoldReason, type RoundOutcome } from "@/lib/utils/visit-round";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 export type PartInput = { name: string; quantity: number; unitPrice: number; remark?: string | null };
@@ -28,10 +29,14 @@ function revalidateAll(assetId?: number) {
 export async function createMaintenanceVisit(input: {
   assetId: number;
   visitDate: string;
+  /** เวลานัดของรอบแรก "HH:mm" — เว้นได้ ร้านหลายเจ้าไม่บอกเวลาแน่นอน */
+  visitTime?: string | null;
+  technicianName?: string | null;
   kind: "corrective" | "preventive";
   vendorId?: number | null;
   vendorName?: string | null;
-}): Promise<ActionResult> {
+  /** roundId = รอบที่ 1 ที่ถูกสร้างพร้อมใบงาน — ผู้เรียกใช้ผูกลายเซ็นแรกเข้ากับรอบนั้น */
+}): Promise<ActionResult & { roundId?: number }> {
   try {
     const op = await requireCap("repair:write");
     const asset = await prisma.asset.findUnique({ where: { id: input.assetId }, select: { id: true } });
@@ -43,6 +48,7 @@ export async function createMaintenanceVisit(input: {
     // visitNo เป็น @unique ชนกันได้ถ้าสองคนกดพร้อมกัน — retry เหมือน nextTicketNo ใน repairs.ts
     const buddhistYear = date.getFullYear() + 543;
     let createdId: number | undefined;
+    let firstRoundId: number | undefined;
     for (let attempt = 0; ; attempt++) {
       try {
         const latest = await prisma.maintenanceVisit.findFirst({
@@ -62,10 +68,21 @@ export async function createMaintenanceVisit(input: {
             vendorId: input.vendorId ?? null,
             vendorName: input.vendorName?.trim() || null,
             createdByEmail: op.email ?? null,
+            // ใบงานต้องมีรอบที่ 1 ตั้งแต่แรกเสมอ — ปฏิทินและไทม์ไลน์อ่านจากรอบ ไม่ใช่จากหัวใบ
+            // ใบที่ไม่มีรอบเลยจะกลายเป็นใบที่ "มีอยู่แต่ไม่โผล่ที่ไหน"
+            rounds: {
+              create: {
+                roundNo: 1,
+                visitDate: date,
+                scheduledTime: normalizeTime(input.visitTime),
+                technicianName: input.technicianName?.trim() || null,
+              },
+            },
           },
-          select: { id: true },
+          select: { id: true, rounds: { select: { id: true }, take: 1 } },
         });
         createdId = created.id;
+        firstRoundId = created.rounds[0]?.id;
         break; // สำเร็จ
       } catch (e) {
         const dup = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
@@ -74,61 +91,199 @@ export async function createMaintenanceVisit(input: {
       }
     }
     revalidateAll(input.assetId);
-    return { success: true, id: createdId };
+    return { success: true, id: createdId, roundId: firstRoundId };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ── รอบเข้างาน ──────────────────────────────────────────────────────────────
+// 1 ใบงาน = หลายรอบ (งาน 3 วัน ช่างคนละคน = 3 รอบ) แต่ละรอบมีเวลานัด/เข้า/ออกของตัวเอง
+// และบอกได้ว่ารอบนั้นจบหรือค้างเพราะอะไร
+
+export type RoundFields = {
+  visitDate: string;
+  scheduledTime?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  technicianName?: string | null;
+  outcome: RoundOutcome;
+  holdReason?: HoldReason | null;
+  holdNote?: string | null;
+  note?: string | null;
+};
+
+/**
+ * วันนัดบนหัวใบงาน = วันของรอบแรกเสมอ
+ * ปฏิทิน ดัชนี และรายงานอ่าน MaintenanceVisit.visitDate อยู่ ถ้าไม่ sync ไว้
+ * ใบที่แก้วันรอบแรกจะยังค้างวันเดิมในปฏิทิน
+ */
+async function syncVisitDateFromRounds(tx: Prisma.TransactionClient, visitId: number) {
+  const first = await tx.maintenanceVisitRound.findFirst({
+    where: { visitId },
+    orderBy: [{ visitDate: "asc" }, { roundNo: "asc" }],
+    select: { visitDate: true },
+  });
+  if (first) await tx.maintenanceVisit.update({ where: { id: visitId }, data: { visitDate: first.visitDate } });
+}
+
+/** ออกเลขรอบใหม่ + เรียงเลขรอบทุกแถวให้ตรงกับวันจริง (แทรกรอบย้อนหลังได้) */
+async function renumberRounds(tx: Prisma.TransactionClient, visitId: number) {
+  const rounds = await tx.maintenanceVisitRound.findMany({
+    where: { visitId },
+    orderBy: [{ visitDate: "asc" }, { scheduledTime: "asc" }, { id: "asc" }],
+    select: { id: true, roundNo: true },
+  });
+  // roundNo มี unique(visitId, roundNo) — เลื่อนเลขตรง ๆ จะชนกันระหว่างทาง
+  // จึงย้ายไปช่วงลบก่อนแล้วค่อยเขียนเลขจริง (ช่วงลบไม่มีทางชนกับของเดิม)
+  for (const [i, r] of rounds.entries()) {
+    await tx.maintenanceVisitRound.update({ where: { id: r.id }, data: { roundNo: -(i + 1) } });
+  }
+  for (const [i, r] of rounds.entries()) {
+    await tx.maintenanceVisitRound.update({ where: { id: r.id }, data: { roundNo: i + 1 } });
+  }
+}
+
+function roundData(input: RoundFields) {
+  const hold = input.outcome === "hold";
+  return {
+    visitDate: new Date(input.visitDate),
+    scheduledTime: normalizeTime(input.scheduledTime),
+    startTime: normalizeTime(input.startTime),
+    endTime: normalizeTime(input.endTime),
+    technicianName: input.technicianName?.trim() || null,
+    outcome: input.outcome,
+    // จบงานแล้วต้องไม่มีเหตุผลที่ค้างติดค้างอยู่ ไม่งั้นรายงาน "ค้างเพราะอะไรบ่อยสุด" จะเพี้ยน
+    holdReason: hold ? input.holdReason ?? null : null,
+    holdNote: hold ? input.holdNote?.trim() || null : null,
+    note: input.note?.trim() || null,
+  };
+}
+
+export async function addVisitRound(visitId: number, input: RoundFields): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    const bad = validateRound(input);
+    if (bad) return { success: false, error: bad };
+    const visit = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true, deletedAt: true } });
+    if (!visit || visit.deletedAt) return { success: false, error: "ไม่พบใบงาน" };
+
+    const id = await prisma.$transaction(async (tx) => {
+      const last = await tx.maintenanceVisitRound.aggregate({ where: { visitId }, _max: { roundNo: true } });
+      const created = await tx.maintenanceVisitRound.create({
+        data: { visitId, roundNo: (last._max.roundNo ?? 0) + 1, ...roundData(input) },
+        select: { id: true },
+      });
+      await renumberRounds(tx, visitId);
+      await syncVisitDateFromRounds(tx, visitId);
+      return created.id;
+    });
+    revalidateAll(visit.assetId);
+    return { success: true, id };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+export async function updateVisitRound(roundId: number, input: RoundFields): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    const bad = validateRound(input);
+    if (bad) return { success: false, error: bad };
+    const round = await prisma.maintenanceVisitRound.findUnique({
+      where: { id: roundId },
+      select: { visitId: true, visit: { select: { assetId: true, deletedAt: true } } },
+    });
+    if (!round || round.visit.deletedAt) return { success: false, error: "ไม่พบรอบเข้างาน" };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.maintenanceVisitRound.update({ where: { id: roundId }, data: roundData(input) });
+      await renumberRounds(tx, round.visitId);
+      await syncVisitDateFromRounds(tx, round.visitId);
+    });
+    revalidateAll(round.visit.assetId);
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+export async function deleteVisitRound(roundId: number): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    const round = await prisma.maintenanceVisitRound.findUnique({
+      where: { id: roundId },
+      select: { visitId: true, signaturePath: true, visit: { select: { assetId: true } } },
+    });
+    if (!round) return { success: false, error: "ไม่พบรอบเข้างาน" };
+    const remaining = await prisma.maintenanceVisitRound.count({ where: { visitId: round.visitId } });
+    // ใบงานต้องมีอย่างน้อย 1 รอบเสมอ — ไม่งั้นหัวใบไม่มีวันนัดให้ sync และหลุดจากปฏิทิน
+    if (remaining <= 1) return { success: false, error: "ใบงานต้องมีอย่างน้อย 1 รอบ — แก้วันที่รอบนี้แทนการลบ" };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.maintenanceVisitRound.delete({ where: { id: roundId } });
+      await renumberRounds(tx, round.visitId);
+      await syncVisitDateFromRounds(tx, round.visitId);
+    });
+    if (round.signaturePath) await purgeMedia([round.signaturePath]);
+    revalidateAll(round.visit.assetId);
+    return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }
 }
 
 /**
- * เพิ่มลายเซ็นช่างต่อ "รอบที่เข้า" — ทางเขียนเดียวสำหรับลายเซ็นทั้งหมด (ตอนสร้างใบครั้งแรกก็เรียกอันนี้เหมือนกัน)
- * 1 งานมีช่างหลายคน/หลายรอบเข้าได้ signedAt ของแต่ละแถวคือไทม์ไลน์การเข้าหน้างานฟรี ไม่ต้องมีตาราง "รอบ" แยก
+ * เซ็นรับงานของรอบหนึ่ง — ลายเซ็นผูกกับรอบ ไม่ได้ลอยอยู่ที่ใบงานเหมือนเดิม
+ * (เดิมเก็บใน MaintenanceSigner ซึ่งรู้แค่ว่าใครเซ็นตอนกี่โมง ไม่รู้ว่าเป็นของวันไหน)
  */
-export async function addMaintenanceSigner(
-  visitId: number,
-  signatureDataUrl: string,
-  technicianName: string,
-  note?: string | null,
-): Promise<ActionResult> {
+export async function signVisitRound(roundId: number, signatureDataUrl: string, technicianName: string): Promise<ActionResult> {
   try {
     await requireCap("repair:write");
-    if (!signatureDataUrl.startsWith("data:image/png;base64,")) {
-      return { success: false, error: "รูปแบบลายเซ็นไม่ถูกต้อง" };
-    }
+    if (!signatureDataUrl.startsWith("data:image/png;base64,")) return { success: false, error: "รูปแบบลายเซ็นไม่ถูกต้อง" };
     if (!technicianName.trim()) return { success: false, error: "กรุณากรอกชื่อช่าง" };
-    const visit = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true, deletedAt: true } });
-    if (!visit || visit.deletedAt) return { success: false, error: "ไม่พบรายการ" };
+    const round = await prisma.maintenanceVisitRound.findUnique({
+      where: { id: roundId },
+      select: { id: true, visitId: true, signaturePath: true, visit: { select: { assetId: true, deletedAt: true } } },
+    });
+    if (!round || round.visit.deletedAt) return { success: false, error: "ไม่พบรอบเข้างาน" };
 
     const buffer = Buffer.from(signatureDataUrl.split(",")[1], "base64");
-    const path = `maintenance/${visitId}/signer-${Date.now()}.png`;
+    const path = `maintenance/${round.visitId}/round-${roundId}-${Date.now()}.png`;
     const admin = createAdminClient();
     const { error: upErr } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });
     if (upErr) return { success: false, error: upErr.message };
 
-    let signer: { id: number };
+    const previous = round.signaturePath;
     try {
-      signer = await prisma.maintenanceSigner.create({
-        data: { visitId, technicianName: technicianName.trim(), signaturePath: path, note: note?.trim() || null },
+      await prisma.maintenanceVisitRound.update({
+        where: { id: roundId },
+        data: { signaturePath: path, signedAt: new Date(), technicianName: technicianName.trim() },
       });
     } catch (e) {
       await purgeMedia([path]); // DB เขียนไม่สำเร็จ — ลบไฟล์ที่เพิ่งอัปโหลดทิ้ง กันไฟล์กำพร้า
       throw e;
     }
-    revalidateAll(visit.assetId);
-    return { success: true, id: signer.id };
+    // เซ็นทับของเดิม → ลบไฟล์เก่าหลังเขียน DB สำเร็จแล้วเท่านั้น
+    if (previous) await purgeMedia([previous]);
+    revalidateAll(round.visit.assetId);
+    return { success: true, id: roundId };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }
 }
 
-export async function deleteMaintenanceSigner(signerId: number): Promise<ActionResult> {
+export async function clearVisitRoundSignature(roundId: number): Promise<ActionResult> {
   try {
     await requireCap("repair:write");
-    const signer = await prisma.maintenanceSigner.findUnique({ where: { id: signerId }, include: { visit: { select: { assetId: true } } } });
-    if (!signer) return { success: false, error: "ไม่พบลายเซ็น" };
-    await prisma.maintenanceSigner.delete({ where: { id: signerId } });
-    await purgeMedia([signer.signaturePath]);
-    revalidateAll(signer.visit.assetId);
+    const round = await prisma.maintenanceVisitRound.findUnique({
+      where: { id: roundId },
+      select: { signaturePath: true, visit: { select: { assetId: true } } },
+    });
+    if (!round) return { success: false, error: "ไม่พบรอบเข้างาน" };
+    await prisma.maintenanceVisitRound.update({ where: { id: roundId }, data: { signaturePath: null, signedAt: null } });
+    if (round.signaturePath) await purgeMedia([round.signaturePath]);
+    revalidateAll(round.visit.assetId);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };

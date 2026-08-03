@@ -34,6 +34,11 @@ export default async function TodayCalendarPage() {
         technicianName: true, vendorName: true, workSummary: true, completedDate: true,
         vendor: { select: { phone: true } },
         asset: { select: { id: true, assetId: true, deviceName: true, brand: true } },
+        // 1 ใบงาน = หลายรอบ ปฏิทินโชว์ทีละรอบตามวันจริง
+        rounds: {
+          select: { id: true, roundNo: true, visitDate: true, scheduledTime: true, startTime: true, endTime: true, technicianName: true, outcome: true, holdReason: true, holdNote: true },
+          orderBy: { roundNo: "asc" },
+        },
         _count: { select: { attachments: true } },
       },
     }),
@@ -86,6 +91,7 @@ export default async function TodayCalendarPage() {
       workSummary: v.workSummary,
       completedDate: v.completedDate ? v.completedDate.toISOString() : null,
       attachmentCount: v._count.attachments,
+      rounds: v.rounds.map((r) => ({ ...r, visitDate: r.visitDate.toISOString() })),
     })),
     pm: pmSchedules.map((p) => ({
       id: p.id, pmNo: p.pmNo, dueDate: p.dueDate.toISOString(), deviceName: p.deviceName,
