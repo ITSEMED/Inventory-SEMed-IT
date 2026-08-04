@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
@@ -163,18 +164,49 @@ export async function setEmployeeActive(id: number, isActive: boolean): Promise<
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
-export async function deleteEmployee(id: number, force = false): Promise<ActionResult> {
+/**
+ * คืนอุปกรณ์ที่พนักงานถืออยู่เข้าคลังอัตโนมัติ (บันทึก movement "return" ต่อชิ้น) แล้วค่อย soft-delete
+ * พนักงาน — จุดเดียวที่ใช้ร่วมกันทั้งลบพนักงานเดี่ยวจากหน้าตั้งค่า และ bulk import
+ * (เดิมบล็อกการลบถ้ายังถือของอยู่ ผู้ใช้ขอให้เปลี่ยนเป็นคืนอัตโนมัติแทนการบล็อก)
+ */
+export async function unassignAndSoftDeleteEmployee(
+  tx: Prisma.TransactionClient | typeof prisma,
+  id: number,
+  performedByEmail: string | null
+): Promise<void> {
+  const held = await tx.asset.findMany({
+    where: { assignedTo: id },
+    select: { id: true, departmentId: true, location: true },
+  });
+  for (const a of held) {
+    await tx.assetMovement.create({
+      data: {
+        assetId: a.id,
+        movementType: "return",
+        fromEmployeeId: id,
+        fromDepartmentId: a.departmentId,
+        fromLocation: a.location,
+        toLocation: "คลัง IT",
+        movementDate: new Date(),
+        performedByEmail,
+        notes: "คืนอัตโนมัติเพราะพนักงานลาออก",
+      },
+    });
+  }
+  if (held.length > 0) {
+    await tx.asset.updateMany({
+      where: { assignedTo: id },
+      data: { assignedTo: null, assignedDate: null, status: "spare" },
+    });
+  }
+  // soft-delete: ซ่อน + ปิดใช้งาน (ให้ picker ที่กรอง isActive ตัดออกด้วย) — กู้คืนได้จากถังขยะ
+  await tx.employee.update({ where: { id }, data: { deletedAt: new Date(), isActive: false } });
+}
+
+export async function deleteEmployee(id: number): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
-    // ถ้ายังถืออุปกรณ์อยู่และไม่ได้ยืนยันบังคับ → บล็อก (กัน asset ชี้ไปที่เจ้าของที่ถูกซ่อน)
-    if (!force) {
-      const held = await prisma.asset.count({ where: { assignedTo: id } });
-      if (held > 0) {
-        return { ok: false, error: `พนักงานนี้ยังถืออุปกรณ์อยู่ ${held} ชิ้น กรุณาคืนก่อน หรือยืนยันเพื่อบังคับลบ` };
-      }
-    }
-    // soft-delete: ซ่อน + ปิดใช้งาน (ให้ picker ที่กรอง isActive ตัดออกด้วย) — กู้คืนได้จากถังขยะ
-    await prisma.employee.update({ where: { id }, data: { deletedAt: new Date(), isActive: false } });
+    const { email } = await requireCap("masterdata:write");
+    await prisma.$transaction((tx) => unassignAndSoftDeleteEmployee(tx, id, email));
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

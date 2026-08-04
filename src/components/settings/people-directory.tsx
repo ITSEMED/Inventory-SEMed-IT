@@ -174,10 +174,10 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
 
   const openMember = openId != null ? people.find((m) => m.id === openId) ?? null : null;
 
-  const doDelete = (m: Person, force = false) => {
+  const doDelete = (m: Person) => {
     setPending(null); setOpenId(null); setEditMode(false);
     startTx(async () => {
-      const r = kind === "employee" ? await deleteEmployee(m.id, force) : await deleteUser({ id: m.id });
+      const r = kind === "employee" ? await deleteEmployee(m.id) : await deleteUser({ id: m.id });
       if (r.ok) { toast.success(`ลบ ${m.name} แล้ว`); router.refresh(); }
       else toast.error(r.error ?? "ลบไม่สำเร็จ");
     });
@@ -303,11 +303,11 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
             </div>
             <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#eef3ff" }}>ยังถือครองอุปกรณ์อยู่</h3>
             <p style={{ margin: "10px 0 0", fontSize: 13, lineHeight: 1.6, color: "#9fb2d8" }}>
-              <b style={{ color: "#eef3ff" }}>{pending.name}</b> ยังถือครอง <b style={{ color: "#f87171" }}>{pending.deviceCount} อุปกรณ์</b> ควรคืนอุปกรณ์เข้าคลังก่อน — ระบบอาจไม่อนุญาตให้ลบจนกว่าจะคืนครบ
+              <b style={{ color: "#eef3ff" }}>{pending.name}</b> ยังถือครอง <b style={{ color: "#f87171" }}>{pending.deviceCount} อุปกรณ์</b> — ระบบจะคืนอุปกรณ์ทั้งหมดเข้าคลังอัตโนมัติก่อนลบ
             </p>
             <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
               <button onClick={() => setPending(null)} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#b8c6e6", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
-              <button onClick={() => doDelete(pending, true)} style={{ flex: 1, padding: 12, background: "#ef4444", border: "none", borderRadius: 12, color: "#fff", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ลองลบ</button>
+              <button onClick={() => doDelete(pending)} style={{ flex: 1, padding: 12, background: "#ef4444", border: "none", borderRadius: 12, color: "#fff", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>คืนอุปกรณ์แล้วลบ</button>
             </div>
           </div>
         </div>

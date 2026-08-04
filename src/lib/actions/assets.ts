@@ -12,19 +12,9 @@ import { validateAndCleanCustomData } from "./custom-fields";
 import { validateBaseRequired } from "./field-defs";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { isLatestLiveMovement, assetStateFromMovement, MOVEMENT_CORRECTION_WARNING } from "@/lib/movement-correction";
+import { STATUS_MOVE, clearsOwner, type StatusValue, type MoveType } from "@/lib/asset-status-rules";
 
 type ActionResult = { ok: boolean; error?: string };
-
-type StatusValue = "active" | "spare" | "repair" | "retired" | "lost";
-type MoveType = "assign" | "return" | "receive" | "lost" | "repair_out" | "repair_in" | "retire";
-/** สถานะ → ชนิด movement (ให้ทุกการเปลี่ยนสถานะลงประวัติเสมอ — Business Rule 3) */
-const STATUS_MOVE: Record<StatusValue, MoveType> = {
-  active: "assign", spare: "return", repair: "repair_out", retired: "retire", lost: "lost",
-};
-/** สถานะที่ "ไม่มีผู้ถือครอง" → ต้องล้าง assignedTo (Business Rule 2) */
-function clearsOwner(status: StatusValue): boolean {
-  return status === "spare" || status === "retired" || status === "lost";
-}
 
 /** Revalidate the list page + (optional) detail page. */
 function revalidate(paths: (string | undefined)[]) {
