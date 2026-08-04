@@ -60,14 +60,21 @@ export async function importAssets(rows: ImportAssetRow[]): Promise<{ ok: boolea
     const existing = new Set(existingAssets.map((a) => a.assetId));
 
     // auto-create vendors ที่ยังไม่มี (แผนกไม่ auto-create เพราะต้องมีรหัสไม่ซ้ำ → ถ้าไม่พบเว้นว่าง)
-    const newVendorNames = new Set<string>();
+    // เดิมเก็บชื่อใหม่เป็น Set<string> เทียบตัวพิมพ์ตรงเป๊ะ — ถ้าไฟล์เดียวกันมีทั้ง "Dell" และ "dell"
+    // ทั้งคู่ยังไม่พบใน vendorByName ตอนเก็บ (ยังไม่มีใครถูกสร้างจริง) เลยถูกเก็บแยกกันแล้วสร้าง vendor
+    // ซ้ำสองแถว เปลี่ยนเป็น Map คีย์ตัวพิมพ์เล็กกันซ้ำในไฟล์เดียวกัน + findFirst แบบ insensitive
+    // เป็นเกราะกันอีกชั้น เผื่อ DB มีตัวแปรตัวพิมพ์ที่ snapshot ตอนต้นฟังก์ชัน (บรรทัดบน) จับไม่ทัน
+    const newVendorNames = new Map<string, string>(); // lowercase -> ตัวพิมพ์ที่เจอครั้งแรก
     for (const r of rows) {
       const vn = r.vendorName?.trim();
-      if (vn && !vendorByName.has(vn.toLowerCase())) newVendorNames.add(vn);
+      if (vn && !vendorByName.has(vn.toLowerCase()) && !newVendorNames.has(vn.toLowerCase())) {
+        newVendorNames.set(vn.toLowerCase(), vn);
+      }
     }
-    for (const name of newVendorNames) {
-      const v = await prisma.vendor.create({ data: { name } });
-      vendorByName.set(name.trim().toLowerCase(), v.id);
+    for (const [lower, name] of newVendorNames) {
+      const v = await prisma.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } } })
+        ?? await prisma.vendor.create({ data: { name } });
+      vendorByName.set(lower, v.id);
     }
 
     const errors: string[] = [];

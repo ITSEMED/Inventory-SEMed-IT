@@ -848,11 +848,23 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
   ]);
   const clean = (arr: (string | null)[]) => arr.map((v) => (v ?? "").trim()).filter(Boolean);
   return {
-    types: clean(types.map((t) => t.itemType)),
-    brands: clean(brands.map((b) => b.brand)),
-    series: clean(series.map((s) => s.series)),
-    vendors: clean(vendors.map((v) => v.name)),
+    types: dedupeCaseInsensitive(clean(types.map((t) => t.itemType))),
+    brands: dedupeCaseInsensitive(clean(brands.map((b) => b.brand))),
+    series: dedupeCaseInsensitive(clean(series.map((s) => s.series))),
+    vendors: dedupeCaseInsensitive(clean(vendors.map((v) => v.name))),
   };
+}
+
+/** รวมตัวพิมพ์เล็ก-ใหญ่ที่ซ้ำกันในดรอปดาวน์ (เช่น "Dell"/"dell") — ไม่แตะข้อมูลที่บันทึกไว้แล้ว
+ * แต่ละอุปกรณ์ยังโชว์ตัวพิมพ์เดิมของตัวเองในหน้ารายละเอียด แก้แค่ตัวเลือกในดรอปดาวน์
+ * ข้อมูลเข้ามาเรียง asc อยู่แล้ว ตัวที่เจอก่อนคือตัวที่มาก่อนตามตัวอักษร ไม่ต้อง sort ซ้ำ */
+function dedupeCaseInsensitive(arr: string[]): string[] {
+  const seen = new Map<string, string>();
+  for (const v of arr) {
+    const k = v.toLowerCase();
+    if (!seen.has(k)) seen.set(k, v);
+  }
+  return [...seen.values()];
 }
 
 // ─── แก้รายการเคลื่อนย้ายที่คีย์ผิด (ยกเลิก + ลงใหม่) ─────────────────────────

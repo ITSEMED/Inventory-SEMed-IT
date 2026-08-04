@@ -5,17 +5,18 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox } from "lucide-react";
+import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox, ShoppingCart } from "lucide-react";
 import { restoreItem, purgeItem, type TrashKind } from "@/lib/actions/trash";
 
 export type TrashItem = { id: number; label: string; sub: string; deletedAt: string };
-export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[] };
+export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[] };
 
 const SECTIONS: { kind: TrashKind; title: string; icon: typeof Users; key: keyof TrashData }[] = [
   { kind: "employee", title: "พนักงาน", icon: Users, key: "employees" },
   { kind: "department", title: "แผนก", icon: Building2, key: "departments" },
   { kind: "software", title: "ซอฟต์แวร์", icon: AppWindow, key: "software" },
   { kind: "request", title: "คำร้องแจ้งปัญหา", icon: Inbox, key: "requests" },
+  { kind: "procurement", title: "คำขอเบิกอุปกรณ์", icon: ShoppingCart, key: "procurements" },
 ];
 
 function fmt(iso: string) {
@@ -36,7 +37,7 @@ export function TrashView({ data, isAdmin }: { data: TrashData; isAdmin: boolean
     });
   }
 
-  const total = data.employees.length + data.departments.length + data.software.length + data.requests.length;
+  const total = data.employees.length + data.departments.length + data.software.length + data.requests.length + data.procurements.length;
 
   return (
     <div className="space-y-5">

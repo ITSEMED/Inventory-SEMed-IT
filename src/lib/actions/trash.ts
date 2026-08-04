@@ -7,12 +7,12 @@ import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
 
 type ActionResult = { ok: boolean; error?: string };
-export type TrashKind = "employee" | "department" | "software" | "request";
+export type TrashKind = "employee" | "department" | "software" | "request" | "procurement";
 
 /** รายการที่ถูกลบ (soft-delete) แยกตามชนิด */
 export async function listTrash() {
   await requireStaff();
-  const [employees, departments, software, requests] = await Promise.all([
+  const [employees, departments, software, requests, procurements] = await Promise.all([
     prisma.employee.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, fullName: true, employeeCode: true, deletedAt: true, _count: { select: { assignedAssets: true } } },
@@ -33,6 +33,11 @@ export async function listTrash() {
       select: { id: true, requestNo: true, reporterName: true, description: true, deletedAt: true },
       orderBy: { deletedAt: "desc" },
     }),
+    prisma.procurementRequest.findMany({
+      where: { deletedAt: { not: null } },
+      select: { id: true, requestNo: true, reporterName: true, itemDescription: true, deletedAt: true, _count: { select: { items: true } } },
+      orderBy: { deletedAt: "desc" },
+    }),
   ]);
   return {
     employees: employees.map((e) => ({ id: e.id, label: e.fullName, sub: [e.employeeCode, e._count.assignedAssets > 0 ? `${e._count.assignedAssets} อุปกรณ์` : null].filter(Boolean).join(" · "), deletedAt: e.deletedAt!.toISOString() })),
@@ -44,6 +49,14 @@ export async function listTrash() {
       sub: [r.reporterName, r.description?.slice(0, 60)].filter(Boolean).join(" · "),
       deletedAt: r.deletedAt!.toISOString(),
     })),
+    // itemDescription เป็น @deprecated (Phase 8a ย้ายไป ProcurementRequestItem) — ใช้แค่ fallback
+    // ให้แถวเก่าก่อน Phase 8a ที่ไม่มี items ไม่โชว์ว่างเปล่า
+    procurements: procurements.map((r) => ({
+      id: r.id,
+      label: r.requestNo,
+      sub: [r.reporterName, r._count.items > 0 ? `${r._count.items} รายการ` : r.itemDescription?.slice(0, 60)].filter(Boolean).join(" · "),
+      deletedAt: r.deletedAt!.toISOString(),
+    })),
   };
 }
 
@@ -53,9 +66,13 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     if (kind === "employee") await prisma.employee.update({ where: { id }, data: { deletedAt: null, isActive: true } });
     else if (kind === "department") await prisma.department.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "request") await prisma.repairRequest.update({ where: { id }, data: { deletedAt: null } });
+    // กู้คืนคำขอเบิกไม่ย้อนผลข้างเคียงที่เกิดไปแล้ว — ถ้ามีรายการถูกจ่าย (issued) หรือสร้าง
+    // Asset/StockItem จากการจ่ายไปแล้วก่อนลบ กู้คืนจะไม่ลบของที่สร้างไปแล้วหรือเปลี่ยนสถานะ item
+    // กลับ แค่ทำให้คำขอกลับมาเห็นได้ (ProcurementRequestItem ไม่มี deletedAt ของตัวเอง ไม่ต้อง sync คืน)
+    else if (kind === "procurement") await prisma.procurementRequest.update({ where: { id }, data: { deletedAt: null } });
     else await prisma.softwareLicense.update({ where: { id }, data: { deletedAt: null } });
     await logAudit({ entity: kind, entityId: id, action: "update", byEmail: email, summary: "กู้คืนจากถังขยะ" });
-    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests");
+    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -78,6 +95,11 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
       // ไฟล์แนบถูกเก็บไว้ตอน soft-delete (เพื่อให้กู้คืนแล้วรูปยังอยู่) — ลบถาวรค่อยเก็บกวาด
       const req = await prisma.repairRequest.findUnique({ where: { id }, select: { attachments: true, requestNo: true } });
       await prisma.repairRequest.delete({ where: { id } });
+      await purgeMedia(req?.attachments ?? []);
+    }
+    else if (kind === "procurement") {
+      const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { attachments: true } });
+      await prisma.procurementRequest.delete({ where: { id } }); // cascade ลบ ProcurementRequestItem (onDelete: Cascade)
       await purgeMedia(req?.attachments ?? []);
     }
     else await prisma.softwareLicense.delete({ where: { id } });
