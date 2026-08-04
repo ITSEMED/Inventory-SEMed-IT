@@ -114,7 +114,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
             ))}
           </div>
 
-          <div className="mb-4 grid gap-4 md:grid-cols-2">
+          <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
             {/* รายเดือน */}
             <div>
               <h2 className="mb-2 text-sm font-semibold">จำนวนที่เสียแยกตามเดือน</h2>

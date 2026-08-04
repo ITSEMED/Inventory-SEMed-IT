@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { IDLE_TIMEOUT_MS } from "@/lib/session-config";
 
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
@@ -89,11 +90,10 @@ export async function middleware(request: NextRequest) {
   // ── Idle timeout 15 นาที (backstop ฝั่ง server) ──
   // client IdleLogout จะอัปเดต cookie last_activity ระหว่างมีการใช้งาน
   if (authed && !isPublicRoute && !request.nextUrl.pathname.startsWith("/login")) {
-    const IDLE_MS = 15 * 60 * 1000;
     const la = request.cookies.get("last_activity")?.value;
     const last = la ? parseInt(la, 10) : NaN;
     const now = Date.now();
-    if (!Number.isNaN(last) && now - last > IDLE_MS) {
+    if (!Number.isNaN(last) && now - last > IDLE_TIMEOUT_MS) {
       await supabase.auth.signOut();
       const res = NextResponse.redirect(new URL("/login?timeout=1", request.url));
       res.cookies.set("last_activity", "", { path: "/", maxAge: 0 });

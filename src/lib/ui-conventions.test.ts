@@ -42,6 +42,28 @@ test("กราฟห้ามฮาร์ดโค้ดสี hex — ต้�
   assert.deepEqual(bad, [], "ใช้ CHART_COLOR / CHART_SERIES / CHART_STATUS_COLOR แทน:\n  " + bad.join("\n  "));
 });
 
+test("grid ที่มี sm:/md:/lg:/xl:grid-cols-N ต้องมี grid-cols-N ฐานด้วย (DESIGN.md §5)", () => {
+  // ต่ำกว่า breakpoint แรก ถ้าไม่มี grid-cols-N ฐาน เบราว์เซอร์สร้าง implicit track แบบ
+  // auto-size ตามเนื้อหา (เหมือน min-content ทั้งแถว) ไม่ยอมหดตามจอเลย — หนักกว่า "1fr เปล่า"
+  // เสียอีก เจอจริง 56 จุดทั่วระบบพร้อมกัน (ธ.ค. 2569) จากการ copy pattern เดิมต่อ ๆ กันมา
+  const bad: string[] = [];
+  const CLASS_STR_RE = /"([^"]*\bgrid\b[^"]*)"/g;
+  const BP_COLS_RE = /(?:^|\s)(?:sm|md|lg|xl|2xl):grid-cols-\d+/;
+  const BARE_COLS_RE = /(?:^|\s)grid-cols-(?:\d+|\[)/;
+  for (const f of FILES) {
+    if (!f.endsWith(".tsx")) continue;
+    const src = code(f);
+    let m: RegExpExecArray | null;
+    while ((m = CLASS_STR_RE.exec(src))) {
+      const cls = m[1];
+      if (!BP_COLS_RE.test(cls)) continue;
+      if (BARE_COLS_RE.test(cls)) continue;
+      bad.push(`${f}: "${cls}"`);
+    }
+  }
+  assert.deepEqual(bad, [], "เติม grid-cols-1 (หรือ grid-cols-[...]) ต่อจาก grid เสมอ:\n  " + bad.join("\n  "));
+});
+
 test("ปุ่มที่มีแต่ไอคอนลบต้องมี aria-label เจาะจง (DESIGN.md §6)", () => {
   const bad: string[] = [];
   for (const f of FILES) {

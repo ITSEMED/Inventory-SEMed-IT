@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { IDLE_TIMEOUT_MS as IDLE_MS } from "@/lib/session-config";
 
-const IDLE_MS = 15 * 60 * 1000;     // 15 นาที
 const WARN_MS = 60 * 1000;          // เตือนล่วงหน้า 60 วินาทีก่อนเด้งออก
 const COOKIE_THROTTLE = 20 * 1000;  // เขียน cookie อย่างมากทุก 20 วิ
 
