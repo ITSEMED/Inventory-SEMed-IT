@@ -419,7 +419,7 @@ export function FloorPlanViewer({
           )}
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
           {/* ── artboard ── */}
           <div className="rounded-xl border border-cyan-400/20 bg-[#0b1220] p-3 shadow-[0_0_50px_-20px_rgba(34,211,238,.5)]">
             <div className="mb-2 flex items-center justify-between px-1">

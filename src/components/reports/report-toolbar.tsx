@@ -64,7 +64,10 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
           {PERIOD_LABEL[p]}
         </button>
       ))}
-      <div className="flex items-center gap-1.5">
+      {/* กลุ่มนี้ไม่มี flex-wrap เดิม แถวนอกครอบด้วย flex-wrap ก็จริง แต่มองกลุ่มนี้เป็นชิ้นเดียว
+          ไม่แตกได้ (2 DatePicker กว้าง 144px รวมกัน ~360px) เลยล้นขอบจอ 320px แน่นอน
+          เพิ่ม flex-wrap ให้ตกบรรทัดได้เองภายในกลุ่มด้วย */}
+      <div className="flex flex-wrap items-center gap-1.5">
         <DatePicker value={cf} onChange={setCf} placeholder="จากวันที่" className="w-36 text-xs" />
         <span className="text-xs text-muted-foreground">–</span>
         <DatePicker value={ct} onChange={setCt} placeholder="ถึงวันที่" className="w-36 text-xs" />

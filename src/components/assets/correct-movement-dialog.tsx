@@ -110,7 +110,7 @@ export function CorrectMovementDialog({
             <EmployeeCombobox value={emp} onChange={setEmp} />
           </Field>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="แผนก">
               <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
                 <option value="">— ไม่เปลี่ยน —</option>

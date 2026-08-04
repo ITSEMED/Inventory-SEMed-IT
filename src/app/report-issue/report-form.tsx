@@ -226,7 +226,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
             </>
           )}
           {(f.type === "checkbox" || f.type === "radio") && (
-            <div id={`f-${f.key}`} className={cn("grid gap-2", f.type === "radio" ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+            <div id={`f-${f.key}`} className={cn("grid gap-2", f.type === "radio" ? "sm:grid grid-cols-1-cols-3" : "sm:grid grid-cols-1-cols-2")}>
               {optionsFor(f).map((o) => {
                 const on = f.type === "checkbox" ? getArr(f.key).includes(o.value) : getStr(f.key) === o.value;
                 return (

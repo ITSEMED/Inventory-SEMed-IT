@@ -331,7 +331,7 @@ function RoundForm({ draft: d, set, pending, onSave, onCancel, saveLabel }: {
         <Field label="ออก"><Input type="time" value={d.endTime} onChange={(e) => set("endTime", e.target.value)} /></Field>
       </div>
 
-      <div className="grid gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <Field label="ชื่อช่างที่มารอบนี้">
           <Input value={d.technicianName} onChange={(e) => set("technicianName", e.target.value)} placeholder="เว้นได้ถ้ายังไม่รู้…" />
         </Field>

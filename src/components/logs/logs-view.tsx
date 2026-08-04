@@ -215,7 +215,8 @@ export function LogsView({ logs, nowMs, monthsBack = 3, initialAction = "all" }:
                   {p.label}
                 </button>
               ))}
-              <div className="flex items-center gap-1">
+              {/* กลุ่ม 2 DatePicker นี้เองก็ต้อง wrap ได้ ไม่ใช่แค่แถวนอก — ไม่งั้นถูกมองเป็นก้อนเดียวแตกไม่ได้ */}
+              <div className="flex flex-wrap items-center gap-1">
                 <DatePicker aria-label="ตั้งแต่วันที่" value={from} onChange={(v) => { setFrom(v); setPreset("custom"); }} className={cn(selCls, "px-2")} />
                 <span className="text-xs text-muted-foreground">–</span>
                 <DatePicker aria-label="ถึงวันที่" value={to} onChange={(v) => { setTo(v); setPreset("custom"); }} className={cn(selCls, "px-2")} />

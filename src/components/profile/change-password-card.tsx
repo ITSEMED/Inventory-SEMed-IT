@@ -38,7 +38,7 @@ export function ChangePasswordCard() {
           <p className="text-xs text-muted-foreground">ตั้งรหัสผ่านใหม่ของบัญชีตัวเอง (อย่างน้อย 8 ตัว)</p>
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor="new-password">รหัสผ่านใหม่</Label>
           <Input id="new-password" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="อย่างน้อย 8 ตัว" />

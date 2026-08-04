@@ -389,7 +389,7 @@ export function PortPanel({
               </div>
             </div>
 
-            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
               <PortFact label="สถานะ">
                 <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-2xs font-medium", STATUS_BADGE[selected.status])}>
                   <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT[selected.status])} />

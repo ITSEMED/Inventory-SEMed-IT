@@ -390,7 +390,9 @@ export function DataTable<T>({
           {dateRange && (
             <div className="flex flex-col gap-1">
               <span className="px-1 text-xs text-muted-foreground">{dateRange.label}</span>
-              <div className="flex items-center gap-1.5">
+              {/* DatePicker 2 ตัวไม่ตั้ง width (w-full ตามค่าเริ่มต้น) ในแถวไม่มี wrap —
+                  ล้นขอบจอ 320px ได้ (ใช้ร่วมกันทุกตารางในระบบที่มี dateRange filter) */}
+              <div className="flex flex-wrap items-center gap-1.5">
                 <DatePicker value={dateFrom} onChange={(v) => { setDateFrom(v); setPage(1); }} max={dateTo || undefined} />
                 <span className="text-xs text-muted-foreground">–</span>
                 <DatePicker value={dateTo} onChange={(v) => { setDateTo(v); setPage(1); }} min={dateFrom || undefined} />
@@ -471,12 +473,17 @@ export function DataTable<T>({
         return (
           <div className="space-y-4">
             {view.render(paginated, ctx)}
+            {/* ปุ่มเลขหน้าไม่มี wrap/scroll เดิม — ปุ่ม 9-11 ปุ่ม (« ‹ 1…N › ») กว้างรวม ~350px+
+                แคบกว่าจอ 320-375px ไม่ได้ ต้องล้นแน่ ๆ จึงให้แถวนี้ตกบรรทัดได้ และให้ตัว
+                Pagination เองมี overflow-x-auto กันไว้อีกชั้นถ้ายังไม่พอ (หน้าเยอะ) */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-4 py-3">
                 <p className="text-xs text-muted-foreground">
                   แสดง {Math.min((safePage - 1) * perPage + 1, filtered.length)}–{Math.min(safePage * perPage, filtered.length)} จาก {filtered.length} รายการ
                 </p>
-                <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
+                <div className="max-w-full overflow-x-auto">
+                  <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
+                </div>
               </div>
             )}
           </div>
@@ -582,13 +589,15 @@ export function DataTable<T>({
             </table>
           </div>
 
-          {/* Pagination */}
+          {/* Pagination — ปุ่มเลขหน้าไม่มี wrap/scroll เดิม ล้นขอบจอ 320-375px แน่นอน (ดูคอมเมนต์จุดเดียวกันด้านบน) */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-border px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
               <p className="text-xs text-muted-foreground">
                 แสดง {Math.min((safePage - 1) * perPage + 1, filtered.length)}–{Math.min(safePage * perPage, filtered.length)} จาก {filtered.length} รายการ
               </p>
-              <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
+              <div className="max-w-full overflow-x-auto">
+                <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
+              </div>
             </div>
           )}
         </Card>

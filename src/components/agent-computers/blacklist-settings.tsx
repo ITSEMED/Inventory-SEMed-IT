@@ -20,7 +20,7 @@ type EdrName = { id: number; keyword: string; isActive: boolean };
 
 export function BlacklistSettings({ blacklist, edrNames }: { blacklist: BlacklistEntry[]; edrNames: EdrName[] }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <BlacklistCard blacklist={blacklist} />
       <EdrCard edrNames={edrNames} />
     </div>

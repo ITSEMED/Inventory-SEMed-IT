@@ -122,7 +122,7 @@ export function NotifyChannelsCard({ status, log }: { status: Status; log: Notif
             {testing === "telegram" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Send className="h-3.5 w-3.5" aria-hidden="true" />} ทดสอบส่ง
           </Button>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Field label="Bot Token (จาก @BotFather)">
             <Input type="password" value={telegramToken} onChange={(e) => setTelegramToken(e.target.value)} placeholder={status.telegramFromSettings ? SET_PLACEHOLDER : "123456:ABC-DEF..."} />
           </Field>

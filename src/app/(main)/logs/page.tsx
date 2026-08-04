@@ -67,7 +67,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
       <TopBar title="บันทึกการใช้งาน (Log)" subtitle={`ย้อนหลัง ${monthsBack} เดือน · ${shownTotal.toLocaleString("th-TH")} รายการ`} />
       <div className="px-6 pt-4"><BackButton fallback="/settings" label="กลับหน้าตั้งค่า" /></div>
       <div className="flex-1 space-y-5 p-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {stats.map((s) => {
             const active = action === s.act;
             return (

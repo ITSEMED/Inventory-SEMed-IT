@@ -93,7 +93,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
           </div>
         </Card>
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card className="overflow-hidden p-0">
             <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">แผนงบรายการ ({planLines.length})</h2>
             <div className="max-h-[360px] overflow-y-auto">

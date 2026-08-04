@@ -212,7 +212,7 @@ export function ComplianceReport({
       </div>
 
       {/* Scorecard */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,320px)_1fr]">
         <Card className="rounded-xl border border-border bg-card">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">คะแนน Compliance โดยรวม</CardTitle>

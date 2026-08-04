@@ -142,7 +142,7 @@ function TextsCard({ texts }: { texts: Record<string, string> }) {
         </div>
         <Button size="sm" loading={saving} disabled={!dirty} onClick={save}>บันทึกข้อความ</Button>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {TEXT_META.map((m) => (
           <Field key={m.key} label={m.label}>
             {m.area

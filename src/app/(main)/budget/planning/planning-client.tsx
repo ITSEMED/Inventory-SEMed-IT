@@ -87,7 +87,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
   return (
     <div className="space-y-4">
       {/* header: status + totals */}
-      <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto]">
         <Card className="flex flex-wrap items-center gap-2 p-4">
           <span className="text-xs text-muted-foreground">สถานะเอกสาร:</span>
           {STATUS_STEPS.map((s, i) => (

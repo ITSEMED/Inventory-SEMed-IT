@@ -169,7 +169,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
           <Card className="space-y-3 p-5">
             <CardTitle className="text-sm">ข้อมูลผู้แจ้ง</CardTitle>
-            <div className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
               <Info icon={<Building2 className="h-3.5 w-3.5" />} label="ผู้แจ้ง" value={request.reporterName} />
               {request.reporterPhone && <Info icon={<Phone className="h-3.5 w-3.5" />} label="เบอร์ติดต่อ" value={request.reporterPhone} />}
               <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="แจ้งเมื่อ" value={formatDate(request.createdAt)} />

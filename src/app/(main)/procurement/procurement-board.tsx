@@ -40,7 +40,7 @@ export function ProcurementBoard({ rows, busyIds, onDropCard }: Props) {
   for (const r of rows) byColumn[procColumnOf(r.status)].push(r);
 
   return (
-    <div className="grid gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
       {PROC_COLUMNS.map((col) => {
         const accent = ACCENT[col.accent];
         const list = byColumn[col.key];

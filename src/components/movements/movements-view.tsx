@@ -101,7 +101,9 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
           <option value="all">ทุกประเภท</option>
           {types.map((t) => <option key={t} value={t}>{t}</option>)}
         </Select>
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        {/* เดิมไม่มี flex-wrap ในกลุ่มนี้ — แถวนอกห่อได้ แต่มองกลุ่ม 2 DatePicker (144px×2) เป็นก้อนเดียว
+            แตกไม่ได้ รวมกันกว้างเกิน 320px แน่นอน */}
+        <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
           <DatePicker value={from} onChange={setFrom} className="h-9 w-36 text-xs" />
           <span>–</span>
           <DatePicker value={to} onChange={setTo} className="h-9 w-36 text-xs" />

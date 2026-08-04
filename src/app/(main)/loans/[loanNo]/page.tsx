@@ -230,7 +230,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
           <AccessoryList items={loan.asset.loanAccessories.map((name) => ({ name }))} />
         </div>
 
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <CustodyBlock title="ส่งมอบ" Icon={PackageCheck} at={loan.handoverAt} byName={loan.handoverByName} toName={loan.handoverToName} condition={loan.handoverCondition} note={loan.handoverNote} accessories={loan.handoverAccessories} attachments={attachmentsOf("handover")} />
           <CustodyBlock title="รับคืน" Icon={Undo2} at={loan.returnedAt} byName={loan.returnedByName} toName={loan.returnedToName} condition={loan.returnedCondition} note={loan.returnedNote} accessories={loan.returnedAccessories} attachments={attachmentsOf("returned")} />
         </div>

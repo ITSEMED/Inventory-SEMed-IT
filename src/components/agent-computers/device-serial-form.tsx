@@ -49,7 +49,7 @@ export function DeviceSerialForm({
 
   return (
     <div className="col-span-full space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Field label="Serial เครื่อง">
           <Input value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="กรอกเอง เช่น จากสติกเกอร์ตัวเครื่อง" />
         </Field>

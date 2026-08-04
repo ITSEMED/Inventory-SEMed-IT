@@ -28,7 +28,7 @@ export default async function LifecycleReportPage() {
         <Card className="rounded-[22px] p-5 text-sm text-red-400">โหลดรายงานไม่สำเร็จ: {report.error}</Card>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Card className="rounded-[22px] p-5"><p className="text-xs text-muted-foreground">จำนวนเครื่อง</p><p className="font-manrope text-2xl font-bold tabular-nums">{report.totals.assetCount.toLocaleString()}</p></Card>
             <Card className="rounded-[22px] p-5"><p className="text-xs text-muted-foreground">มูลค่าคงเหลือรวม</p><p className="font-manrope text-2xl font-bold tabular-nums">{baht(report.totals.totalBookValue)}</p></Card>
             <Card className="rounded-[22px] p-5"><p className="text-xs text-muted-foreground">TCO รวม</p><p className="font-manrope text-2xl font-bold tabular-nums">{baht(report.totals.totalTco)}</p></Card>

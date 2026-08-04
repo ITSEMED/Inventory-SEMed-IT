@@ -40,7 +40,7 @@ export default async function BudgetComparePage({ searchParams }: { searchParams
     <PageShell title="เปรียบเทียบงบประมาณ" subtitle={`รายเดือน · รายปี · ตามหมวด — ปีงบ ${year}`}>
         <BudgetSubnav year={year} />
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Tile label="เดือนจ่ายสูงสุด" value={maxMonth >= 0 && sum.paidByMonth[maxMonth] > 0 ? MONTHS[maxMonth] : "—"} sub={maxMonth >= 0 ? formatCurrency(sum.paidByMonth[maxMonth]) : undefined} />
           <Tile label="เดือนจ่ายต่ำสุด" value={minMonth >= 0 ? MONTHS[minMonth] : "—"} sub={minMonth >= 0 ? formatCurrency(sum.paidByMonth[minMonth]) : undefined} />
           <Tile label="เฉลี่ยแผน/เดือน" value={formatCurrency(avgPlan)} />
@@ -78,7 +78,7 @@ export default async function BudgetComparePage({ searchParams }: { searchParams
         </div>
 
         <h2 className="pt-2 font-manrope text-sm font-semibold text-foreground">เปรียบเทียบรายปี</h2>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card className="p-5">
             <h3 className="mb-3 text-xs font-semibold text-muted-foreground">งบรวมย้อนหลัง {yearly.length} ปี</h3>
             <YearlyBars data={yearly} />

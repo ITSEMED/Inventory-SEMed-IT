@@ -57,8 +57,10 @@ export function RestoreDrillChip({ dueDate }: { dueDate: string | null }) {
             </span>
           </div>
         </div>
+        {/* DatePicker (w-full ตามค่าเริ่มต้น) + ปุ่ม 2 อันแถวเดียวไม่มี wrap — ล้นขอบจอ 320px ได้
+            (แพตเทิร์นเดียวกับที่เจอจริงใน report-toolbar/movements/logs) */}
         {editing ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <DatePicker value={date} onChange={setDate} />
             <Button size="sm" loading={pending} onClick={save}>บันทึก</Button>
             <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={pending}>ยกเลิก</Button>

@@ -118,7 +118,7 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
             <button onClick={exportChange} className="surface surface-interactive flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Download className="h-3.5 w-3.5" aria-hidden /> Export CSV</button>
           )}
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {["create", "update", "delete"].map((a) => {
             const n = report.change.byAction.find((x) => x.action === a)?.count ?? 0;
             return (

@@ -23,7 +23,7 @@ export function LifecycleConfigForm({ categories }: { categories: CategoryLife[]
 
   return (
     <Card className="rounded-[22px] p-5">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {categories.map((c) => (
           <label key={c.code} className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
             <span className="min-w-0 flex-1 truncate text-sm text-foreground">

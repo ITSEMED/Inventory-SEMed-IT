@@ -34,7 +34,7 @@ export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, o
   for (const r of rows) byColumn[columnOf(r)].push(r);
 
   return (
-    <div className="grid gap-3 lg:grid-cols-5">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-5">
       {COLUMNS.map((col) => {
         const accent = ACCENT[col.accent];
         const all = byColumn[col.key];

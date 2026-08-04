@@ -59,7 +59,7 @@ export default async function RoomsPage() {
           Array.from(bySite.entries()).map(([siteName, list]) => (
             <section key={siteName} className="space-y-3">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{siteName}</h2>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {list.map((r) => (
                   <Link key={r.id} href={`/rooms/${r.id}`}
                     className="surface surface-interactive flex items-center justify-between gap-3 p-4">

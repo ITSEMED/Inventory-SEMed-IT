@@ -250,7 +250,7 @@ const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof Sh
 
 function SystemTab() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {SYSTEM_LINKS.map((l) => (
         <Link key={l.href} href={l.href} className="surface surface-interactive group flex items-start gap-3 rounded-2xl p-4">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet-500/5 text-primary shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">

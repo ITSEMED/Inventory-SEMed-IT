@@ -189,7 +189,7 @@ export function TodayBoard({ data }: { data: TodayData }) {
               <h2 className={`section-title font-manrope text-xs font-semibold uppercase tracking-wider ${meta.text}`}>{meta.label}</h2>
               <span className="ml-1 h-px flex-1 bg-border/60" aria-hidden="true" />
             </div>
-            <div className={overdue ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
+            <div className={overdue ? "grid gap-4" : "grid grid-cols-1 gap-4 lg:grid-cols-2"}>
               {groups[u].map((m) => {
                 const el = <TodayCard key={m.key} m={m} items={data[m.key]} cardIndex={cardIndex} dense={!overdue} />;
                 cardIndex += 1;

@@ -128,7 +128,7 @@ export function LoansView({ loans, currentUser, stats }: { loans: LoanRow[]; cur
       {shown.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">ไม่มีรายการในสถานะนี้</Card>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {shown.map((l) => (
             <Card
               key={l.id}

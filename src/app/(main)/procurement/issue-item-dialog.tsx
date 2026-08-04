@@ -192,7 +192,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
             <p className="rounded-lg border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
               รายการนี้ยังไม่ได้อยู่ในคลัง (ผู้ขอพิมพ์ชื่อเอง) — เลือกวิธีดำเนินการ
             </p>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button type="button" onClick={receiveIntoStock} disabled={pending}
                 className="flex flex-col items-start gap-1 rounded-xl border border-border p-3 text-left transition-colors hover:border-primary/40 disabled:opacity-50">
                 <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><PackageCheck className="h-4 w-4" /> รับเข้าคลังก่อน</span>
@@ -209,7 +209,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
             {offChoice === "direct" && (
               <div className="grid gap-3 rounded-xl border border-border bg-muted/10 p-3">
                 {/* 8 ช่องนี้บีบ 2 คอลัมน์บนจอ 375px แล้วเหลือช่องละ ~150px — พิมพ์ S/N ยาว ๆ ไม่เห็นทั้งค่า */}
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field label="หมวดอุปกรณ์">
                     <Select value={catCode} onChange={(e) => setCatCode(e.target.value)}>
                       {categories.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.nameTh}</option>)}

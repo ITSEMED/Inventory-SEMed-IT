@@ -156,7 +156,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                     <Fact Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
                     <Fact Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
                   </FactGrid>
-                  <div className="grid gap-3 lg:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                     <LongTextCard Icon={Stethoscope} title="อาการที่แจ้ง" body={ticket.symptom} emptyText="ไม่ได้ระบุอาการ" accent="border-l-amber-500/60" />
                     <LongTextCard Icon={Wrench} title="ผลการซ่อม / สิ่งที่ทำ" body={ticket.resolution} emptyText="ยังไม่ได้บันทึกผลการซ่อม" accent="border-l-emerald-500/60" />
                   </div>

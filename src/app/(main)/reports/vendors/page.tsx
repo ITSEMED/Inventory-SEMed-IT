@@ -127,7 +127,7 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
         <div className="screen-only space-y-6">
           <section className="space-y-4">
             <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">สรุปภาพรวม</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Stat icon={Store} label="ร้าน/ศูนย์ซ่อม" value={displayRows.length.toLocaleString("th-TH")} sub={`${tickets.length} ใบงาน`} />
               <Stat icon={Wrench} label="ค่าซ่อมรวม" value={formatCurrency(totalCost)} />
               <Stat icon={Clock} label="เวลาซ่อมเฉลี่ย" value={avgTurnaroundAll != null ? `${avgTurnaroundAll.toFixed(1)} วัน` : "-"} />

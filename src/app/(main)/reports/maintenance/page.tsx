@@ -286,7 +286,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
           <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             สรุปภาพรวม
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Stat
               icon={Wrench}
               label="อุปกรณ์ที่เคยซ่อม"

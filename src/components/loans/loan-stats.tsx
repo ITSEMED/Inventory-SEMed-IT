@@ -18,7 +18,7 @@ export type LoanStats = {
  */
 export function LoanStatsCards({ stats, onSelectTab }: { stats: LoanStats; onSelectTab: (tab: LoanStatusTab) => void }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <button type="button" onClick={() => onSelectTab("requested")} className="text-left">
         <StatTile label="รออนุมัติ" value={`${stats.requested}`} sub="จากฟอร์มสาธารณะ" icon={Inbox} accent={STAT_TILE_ACCENTS.primary} />
       </button>

@@ -200,7 +200,9 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
             <span style={{ color: "#9fc0ff", fontWeight: 600 }}>{online}</span> คนเปิดใช้งาน
           </p>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        {/* เดิมไม่มี flexWrap ในกลุ่มนี้ — แถวนอก (บรรทัด 196) ห่อได้ แต่มองกลุ่มค้นหา+ปุ่มเพิ่ม
+            เป็นก้อนเดียวแตกไม่ได้ รวมกันกว้างเกิน 320px */}
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "0 14px", height: 42, background: "#0d1526", border: "1px solid rgba(60,120,255,.16)", borderRadius: 12, width: 280, maxWidth: "60vw" }}>
             <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#5f86c6" strokeWidth={1.9}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาชื่อ, รหัส, แผนก, อีเมล..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#e3ecff", fontFamily: "inherit", fontSize: 13, minWidth: 0 }} />

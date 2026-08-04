@@ -21,7 +21,7 @@ export function RackDetailView({
     /* แผงทึบสนิท ไม่ใช่ ROOM_BG ซ้อนอีกชั้น — ตัวหน้าถูกครอบด้วย .room-scope ที่วาดห้องให้แล้ว
        ถ้าเอา gradient ห้องมาซ้อนข้างในอีก จะเห็นเป็นชั้น ๆ โปร่ง ๆ ทับกันแทนที่จะเป็นแผงเดียว */
     <div className="rounded-2xl border border-border bg-[#0e1014] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,20rem)_1fr] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,20rem)_1fr] lg:items-start">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-muted-foreground">อุปกรณ์ในตู้ ({devices.length})</p>

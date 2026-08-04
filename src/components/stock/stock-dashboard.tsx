@@ -60,7 +60,7 @@ export function StockDashboard({ stats, lists }: { stats: StockStats; lists: Sto
   const pendingTotal = stats.pendingIssueCount + stats.awaitingStockCount;
   return (
     <div className="mb-6 space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatDetailDialog title="รายการทั้งหมดในคลัง" items={lists.all} footerHref="/stock" footerLabel="ไปหน้าคลัง">
           <StatCard icon={Boxes} label="รายการทั้งหมด" value={`${stats.totalItems}`} sub="ในคลัง" />
         </StatDetailDialog>
@@ -81,7 +81,7 @@ export function StockDashboard({ stats, lists }: { stats: StockStats; lists: Sto
         </StatDetailDialog>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div className="surface overflow-hidden">
         <div className="border-b border-border px-5 py-3">
           <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">การเบิกจ่ายล่าสุด</p>

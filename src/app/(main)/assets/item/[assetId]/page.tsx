@@ -460,7 +460,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           />
         )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-5">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-5">
           {/* Left column: main info + spec (เติมช่องว่างให้สมดุลกับคอลัมน์รูปทางขวา) */}
           <div className="space-y-5 lg:col-span-3">
           {/* Main info */}
@@ -520,7 +520,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             {isComputer && componentWarranties.length > 0 && (
               <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
                 <p className="mb-1.5 text-xs font-medium text-muted-foreground">ประกันรายชิ้นส่วน</p>
-                <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
                   {componentWarranties.map((c) => (
                     <div key={c.id} className="flex items-center justify-between gap-2 text-xs">
                       <span className="min-w-0 truncate text-foreground">
@@ -702,7 +702,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         </div>
 
         {/* ตรวจเช็คประจำปี + งานซ่อม */}
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Card className="space-y-3 p-5">
             <h2 className="font-manrope text-sm font-semibold">การตรวจเช็คประจำปี</h2>
             <p className="text-xs text-muted-foreground">คลิกปีเพื่อบันทึกว่าตรวจแล้ว/ยกเลิก</p>

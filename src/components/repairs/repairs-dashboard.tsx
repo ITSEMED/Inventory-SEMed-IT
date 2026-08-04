@@ -47,7 +47,7 @@ export function RepairsDashboard({ stats, lists }: { stats: RepairStats; lists: 
   const maxCat = Math.max(1, ...stats.byCategory.map((c) => c.count));
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <StatDetailDialog title="กำลังซ่อม / รอส่ง" items={lists.active} footerHref="/repairs" footerLabel="ไปหน้างานซ่อม">
           <Card icon={Wrench} label="กำลังซ่อม / รอส่ง" value={`${stats.active}`} tone="amber" />
         </StatDetailDialog>
@@ -65,7 +65,7 @@ export function RepairsDashboard({ stats, lists }: { stats: RepairStats; lists: 
         </StatDetailDialog>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* avg time */}
         <div className="surface flex items-center gap-4 p-5">
           <Clock className="h-8 w-8 text-primary" />

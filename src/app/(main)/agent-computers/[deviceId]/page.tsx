@@ -82,7 +82,7 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
 
           {/* ── ภาพรวม ── */}
           <TabsContent value="overview" className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <Card>
                 <CardContent className="space-y-2 p-4 text-sm">
                   <p className="text-xs text-muted-foreground">เครื่อง</p>
@@ -110,7 +110,7 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
               </Card>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <Card>
                 <CardContent className="space-y-2 p-4 text-sm">
                   <p className="text-xs text-muted-foreground">OS</p>
@@ -139,7 +139,7 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
 
           {/* ── ฮาร์ดแวร์ ── */}
           <TabsContent value="hardware" className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><CircuitBoard className="h-4 w-4" /> เครื่อง / Mainboard / BIOS</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm">
@@ -170,7 +170,7 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
               </Card>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Cpu className="h-4 w-4" /> CPU / GPU</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm">
@@ -326,7 +326,7 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
 
           {/* ── ความปลอดภัย ── */}
           <TabsContent value="security" className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><KeyRound className="h-4 w-4" /> License Windows</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm">
@@ -346,7 +346,7 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
               </Card>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Lock className="h-4 w-4" /> TPM / Secure Boot / BitLocker</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm">

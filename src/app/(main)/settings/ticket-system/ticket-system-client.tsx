@@ -82,7 +82,7 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
       <Section icon={<Timer className="h-4 w-4" />} title="SLA — เวลาที่ต้องดำเนินการ"
         desc="นับจากเวลาที่ผู้แจ้งส่งคำร้อง ถ้าเกินกำหนดจะขึ้นธง “เกินกำหนด” บนบอร์ดคำร้อง">
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">กำหนดตอบรับ (First Response) — นับถึงตอนเปลี่ยนสถานะออกจาก “ใหม่” ครั้งแรก</p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {PRIORITY_ORDER.map((k) => (
             <Field key={k} label={`${prioLabels[k]} · ${PRIORITY_HINT[k]}`} hint={`= ${humanHours(parseInt(slaResponse[k], 10))}`}>
               <div className="flex items-center gap-2">
@@ -93,7 +93,7 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
           ))}
         </div>
         <p className="mb-1.5 mt-4 text-xs font-medium text-muted-foreground">กำหนดแก้ไขเสร็จ (Resolve)</p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {PRIORITY_ORDER.map((k) => (
             <Field key={k} label={`${prioLabels[k]} · ${PRIORITY_HINT[k]}`} hint={`= ${humanHours(parseInt(sla[k], 10))}`}>
               <div className="flex items-center gap-2">
@@ -112,7 +112,7 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
       </Section>
 
       {/* ---------- ไฟล์แนบ + retention ---------- */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Section icon={<Paperclip className="h-4 w-4" />} title="ไฟล์แนบ" desc="จำนวนรูปสูงสุดที่ผู้แจ้งแนบได้ต่อ 1 คำร้อง">
           <Field label="จำนวนไฟล์สูงสุด" hint="1–10 ไฟล์" className="max-w-[10rem]">
             <Input type="number" min={1} max={10} inputMode="numeric" value={maxFiles} onChange={(e) => setMaxFiles(e.target.value)} />
@@ -153,7 +153,7 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
       {/* ---------- ป้ายชื่อ ---------- */}
       <Section icon={<Tags className="h-4 w-4" />} title="ป้ายชื่อ ความเร่งด่วน & สถานะ" desc="ข้อความที่แสดงบนบอร์ด/แบดจ์/ตัวเลือก (สีจะยังคงเดิมตามระบบดีไซน์)">
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">ความเร่งด่วน</p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {PRIORITY_ORDER.map((k) => (
             <Field key={k} label={PRIORITY_HINT[k]}>
               <Input value={prioLabels[k]} onChange={(e) => setPrioLabels((p) => ({ ...p, [k]: e.target.value }))} />
@@ -161,7 +161,7 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
           ))}
         </div>
         <p className="mb-1.5 mt-4 text-xs font-medium text-muted-foreground">สถานะคำร้อง</p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {STATUS_ORDER.map((k) => (
             <Field key={k} label={TICKET_DEFAULTS.statusLabels[k]}>
               <Input value={statusLabels[k]} onChange={(e) => setStatusLabels((p) => ({ ...p, [k]: e.target.value }))} />

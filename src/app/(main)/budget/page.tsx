@@ -48,7 +48,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
     <PageShell title="Dashboard งบประมาณ" subtitle={`ภาพรวมงบ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
         <BudgetSubnav year={year} />
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile label={`งบตามแผน (${STATUS_LABEL[sum.planStatus ?? "draft"]})`} value={formatCurrency(sum.totals.plan)} sub={`ปีงบ ${year}`} icon={Wallet} tone="bg-primary/10 text-primary" />
           <StatTile label="จองแล้ว (Commitment)" value={formatCurrency(sum.totals.committed)} sub={`${usedPct}% ของงบ`} icon={CircleCheck} tone="bg-sky-500/10 text-sky-500" />
           <StatTile label="จ่ายจริง" value={formatCurrency(sum.totals.paid)} sub={`${paidPct}% ของงบ`} icon={TrendingUp} tone="bg-emerald-500/10 text-emerald-500" />
@@ -90,7 +90,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
           </Card>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card className="overflow-hidden p-0">
             <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">สรุปการใช้งบตามหมวด</h2>
             <table className="w-full text-left text-xs">

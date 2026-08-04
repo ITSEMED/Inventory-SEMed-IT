@@ -147,7 +147,7 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
         <div className="screen-only space-y-6">
           <section className="space-y-4">
             <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">สรุปภาพรวม</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <Stat icon={Building2} label="แผนกที่มีต้นทุน" value={rows.length.toLocaleString("th-TH")} />
               <Stat icon={Wallet} label="มูลค่าเครื่องที่ถือครอง" value={formatCurrency(totalAssetValue)} sub="ปัจจุบัน — ไม่ผูกช่วงเวลาที่เลือก" />
               <Stat icon={Wrench} label="ค่าซ่อม + ช่างเข้าหน้างาน" value={formatCurrency(totalRepairCost)} sub={PERIOD_LABEL[range.period]} />
@@ -163,7 +163,7 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
             </Card>
           ) : (
             <>
-              <section className="grid gap-4 lg:grid-cols-2">
+              <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <Card className="p-5">
                   <h3 className="mb-3 font-manrope text-sm font-semibold text-foreground">สัดส่วนต้นทุนรวมต่อแผนก</h3>
                   <PieReport data={pieData} />

@@ -64,7 +64,7 @@ export function ProjectsClient({ year, departments, rows: initial }: { year: num
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="โครงการทั้งหมด" value={String(stats.total)} icon={GanttChartSquare} tone="bg-primary/10 text-primary" />
         <StatTile label="งบรวมโครงการ" value={formatCurrency(stats.budget)} icon={Wallet} tone="bg-sky-500/10 text-sky-500" />
         <StatTile label="คืบหน้าเฉลี่ย" value={`${stats.avg}%`} icon={TrendingUp} tone="bg-emerald-500/10 text-emerald-500" />

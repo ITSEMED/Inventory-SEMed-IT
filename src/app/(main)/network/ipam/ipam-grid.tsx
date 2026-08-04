@@ -357,8 +357,9 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
         ))}
       </div>
 
-      {/* Grid + Tooltip panel */}
-      <div className="flex gap-4">
+      {/* Grid + Tooltip panel — แผงข้อมูล w-64 shrink-0 (256px) ไม่ยอมหด บวก grid ที่หดได้เต็มที่
+          ก็ยังรวมกันแคบกว่า 320px ไม่พอ (ต้องการ 256+gap อย่างน้อย) มือถือจึงต้องวางซ้อนกันแทนเรียงข้าง */}
+      <div className="flex flex-wrap gap-4">
         {/* 16×16 IP Grid — จำลอง patch panel จริง สีเข้มคงที่ไม่ผูกกับ light/dark ของแอป เหมือน PortPanel */}
         <div className="relative min-w-0 flex-1 overflow-x-auto rounded-lg border border-black bg-gradient-to-b from-[#3a3d47] to-[#101216] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_-2px_6px_rgba(0,0,0,0.5),0_16px_30px_-18px_rgba(0,0,0,0.75)]">
           {/* หมุดยึดมุมแผง */}
@@ -515,10 +516,12 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                   href={`/assets/item/${entry.assetId}`}
                   className="flex items-center gap-4 px-5 py-3 text-sm transition-colors hover:bg-foreground/[0.02]"
                 >
-                  <span className="w-36 shrink-0 font-mono text-xs font-semibold text-primary">
+                  {/* w-36 + w-28 เดิม (144+112px) กิน 2 คอลัมน์คงที่บวก padding/gap ของแถวนี้
+                      รวมกันเกิน 320px อยู่แล้วก่อนถึงคอลัมน์ชื่ออุปกรณ์ด้วยซ้ำ — มือถือจึงย่อความกว้างลง */}
+                  <span className="w-20 shrink-0 font-mono text-xs font-semibold text-primary sm:w-36">
                     {entry.ip}
                   </span>
-                  <span className="w-28 shrink-0 text-xs text-muted-foreground">
+                  <span className="w-16 shrink-0 truncate text-xs text-muted-foreground sm:w-28">
                     {entry.assetId}
                   </span>
                   <span className="flex-1 truncate text-xs text-foreground">

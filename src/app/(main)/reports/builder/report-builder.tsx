@@ -313,7 +313,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[340px_1fr]">
         {/* ── Config panel ── */}
         <div className="space-y-4 print:hidden">
           {/* Summary group config (only in summary view) */}

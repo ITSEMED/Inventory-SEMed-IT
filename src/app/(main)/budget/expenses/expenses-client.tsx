@@ -65,7 +65,7 @@ export function ExpensesClient({ year, categories, vendors, rows: initial }: { y
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Tile label="จองแล้ว (รวม net)" value={formatCurrency(totals.reserved)} tone="text-primary" />
         <Tile label="จ่ายจริง (net)" value={formatCurrency(totals.paid)} tone="text-emerald-600 dark:text-emerald-400" />
         <Tile label="VAT รวม" value={formatCurrency(totals.vat)} />

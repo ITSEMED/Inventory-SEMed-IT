@@ -65,7 +65,7 @@ export default async function AgentComputersOverviewPage() {
 
         <div>
           <h2 className="mb-3 text-sm font-semibold text-muted-foreground">ต้องดำเนินการ</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <ActionCard href="/agent-computers/devices" icon={WifiOff} label="เครื่องเงียบผิดปกติ" hint={`ไม่มี heartbeat เกิน ${45} นาที`} count={stats.offline} />
             <ActionCard href="/agent-computers/devices" icon={ShieldX} label="ไม่มี EDR ติดตั้ง" hint="เครื่องที่ไม่พบ EDR" count={stats.edrMissing} />
             <ActionCard href="/agent-computers/devices" icon={ShieldAlert} label="พบซอฟต์แวร์ต้องสงสัย" hint="ตรงกับ blacklist keyword" count={stats.blacklistedSoftwareCount} />

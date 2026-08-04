@@ -9,7 +9,7 @@ import type { SamLicenseRow } from "./sam-table";
 const BAHT = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
 // lazy recharts → ตัดออกจาก initial JS ของหน้า /software
 const SoftwareCharts = dynamic(() => import("./software-charts").then((m) => m.SoftwareCharts), {
-  ssr: false, loading: () => <div className="grid gap-4 lg:grid-cols-3"><div className="h-64 animate-pulse rounded-xl bg-muted/30 lg:col-span-2" /><div className="h-64 animate-pulse rounded-xl bg-muted/30" /></div>,
+  ssr: false, loading: () => <div className="grid grid-cols-1 gap-4 lg:grid-cols-3"><div className="h-64 animate-pulse rounded-xl bg-muted/30 lg:col-span-2" /><div className="h-64 animate-pulse rounded-xl bg-muted/30" /></div>,
 });
 
 export function SoftwareDashboard({ licenses: allLicenses }: { licenses: SamLicenseRow[] }) {

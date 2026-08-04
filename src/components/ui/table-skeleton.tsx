@@ -40,7 +40,7 @@ export function TableSkeleton({ rows = 8, cols = 5, title = true }: { rows?: num
 /** โครงร่างการ์ด KPI แถวบนของหน้ารายงาน/แดชบอร์ด */
 export function StatRowSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
       {Array.from({ length: count }, (_, i) => (
         <span key={i} className="skeleton h-[6.5rem] rounded-2xl" />
       ))}

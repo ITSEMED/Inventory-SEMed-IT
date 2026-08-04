@@ -172,7 +172,7 @@ export function BulkPmModal({
 
         <div className="space-y-4">
           {/* Batch header: title / department / fiscal year */}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label className="mb-1 block text-xs">ชื่อรอบ PM *</Label>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น PM คอมพิวเตอร์ แผนกไอที ประจำปี 2569" />
@@ -227,7 +227,7 @@ export function BulkPmModal({
           </div>
 
           {/* Device type + checklist */}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label className="mb-1 block text-xs">ประเภทงาน PM (เลือก checklist)</Label>
               <Select value={deviceType} onChange={(e) => selectDeviceType(e.target.value as PmDeviceTypeValue)}>
@@ -267,7 +267,7 @@ export function BulkPmModal({
             </p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label className="mb-1 block text-xs">วันที่ทำ PM *</Label>
               <DatePicker value={dueDate} onChange={setDueDate} />

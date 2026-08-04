@@ -258,7 +258,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
             สรุปภาพรวม
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Stat icon={Wallet} label="มูลค่าทรัพย์สินรวม" value={formatCurrency(totalValue)} sub={`${assets.length} ชิ้น`} />
             <Stat icon={Wrench} label="ค่าซ่อม/เคลมสะสม" value={formatCurrency(repairCost)} sub={`${repairCount} ใบงาน`} />
             <Stat icon={Package} label="หมวดที่เบิกมากสุด" value={topIssuedCategory[0]?.name ?? "-"} sub={topIssuedCategory[0] ? `${topIssuedCategory[0].value} ครั้ง` : ""} />
@@ -274,7 +274,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <p className="text-xs text-muted-foreground">
             แยกเพราะความหมายต่างกัน: เบิกให้พนักงานไม่ใช่รายจ่าย (ของยังเป็นของบริษัท) ส่วนเบิกให้ลูกค้าคือของที่ออกจากบริษัทถาวร — คลิกการ์ดเพื่อดูรายการ
           </p>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <StatDetailDialog title="เงินที่จ่ายออกไปจริง" items={paidOutItems} empty="ยังไม่มีรายจ่าย">
               <Stat icon={ShoppingCart} label="เงินที่จ่ายออกไปจริง" value={formatCurrency(totalPaidOut)} sub="ซื้อทรัพย์สิน + ซื้อเข้าคลัง + ค่าซ่อม" />
             </StatDetailDialog>
@@ -330,7 +330,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
             ค่าใช้จ่ายและสถิติ
           </h2>
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card className="p-5">
               <h3 className="mb-3 font-manrope text-sm font-semibold">ค่าใช้จ่ายแยกตามหมวด</h3>
               <BarReport data={spendByCategory} colorful />

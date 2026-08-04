@@ -134,7 +134,7 @@ export function KbList({
                   {showCategoryQr && categoryUrl && <QrButton url={categoryUrl} title={`หมวด ${group.name}`} />}
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {group.articles.map((a) => {
                     const publicUrl = `${publicBaseUrl}/kb/${a.publicToken}`;
                     return (

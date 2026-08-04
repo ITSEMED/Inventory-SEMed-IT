@@ -115,7 +115,7 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
         {(request.verifiedAt || request.approvedAt || request.orderedAt || request.poNumber || request.closedAt || oldAssets.length > 0) && (
           <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
             <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">บันทึกการดำเนินการ</h2>
-            <dl className="grid gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
               <ProcFact label="ตรวจของชำรุด" when={request.verifiedAt} by={request.verifiedByEmail} note={request.verifyNote} />
               <ProcFact label="อนุมัติจัดซื้อ" when={request.approvedAt} by={request.approvedByEmail} note={request.approveNote} />
               <ProcFact label="สั่งของ" when={request.orderedAt} by={null} note={[request.poNumber && `PO ${request.poNumber}`, request.vendorName].filter(Boolean).join(" · ") || null} />

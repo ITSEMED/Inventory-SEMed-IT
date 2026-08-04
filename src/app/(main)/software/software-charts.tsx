@@ -10,7 +10,7 @@ type Datum = { name: string; value: number };
 
 export function SoftwareCharts({ publisherData, typeData }: { publisherData: Datum[]; typeData: Datum[] }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       {/* Spend by publisher */}
       <Card className="p-4 lg:col-span-2">
         <h3 className="mb-3 font-manrope text-sm font-semibold">ค่าใช้จ่ายตามผู้ผลิต</h3>

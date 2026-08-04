@@ -84,7 +84,7 @@ export function PeriodReport({ events, years }: { events: PeriodEvent[]; years: 
         </div>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Tile icon={ShoppingCart} label="ซื้อเข้า" main={formatCurrency(buyValue)} sub={`${buy.length} รายการ`} color="border border-sky-500/25 bg-sky-500/10 text-sky-500" />
         <Tile icon={ArrowUpFromLine} label="จ่ายออก / เบิก" main={String(issue.length)} sub="ครั้ง" color="border border-emerald-500/25 bg-emerald-500/10 text-emerald-500" />
         <Tile icon={ArrowDownToLine} label="รับเข้าคลัง" main={String(receive.length)} sub="ครั้ง" color="border border-violet-500/25 bg-violet-500/10 text-violet-500" />
@@ -96,7 +96,7 @@ export function PeriodReport({ events, years }: { events: PeriodEvent[]; years: 
         <BarReport data={monthly} height={220} />
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-4">
         <PeriodList title="ซื้อเข้า" items={buy} />
         <PeriodList title="จ่ายออก / เบิก" items={issue} />
         <PeriodList title="รับเข้าคลัง" items={receive} />

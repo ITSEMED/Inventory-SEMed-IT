@@ -307,12 +307,18 @@ export function AlertsBoard({ data, canAck = false }: { data: AlertsData; canAck
       {customizing && (
         <Card className="p-4">
           <p className="mb-3 text-xs font-semibold text-foreground">เลือกหมวดที่แสดง · ติ๊ก “กว้าง” เพื่อขยายเต็มแถว</p>
-          <div className="grid gap-2 sm:grid-cols-2">
+          {/* ต้นเหตุจริงของ overflow ทั้งหมดใน panel นี้: ไม่มี grid-cols ฐานต่ำกว่า sm เลย —
+              display:grid ที่ไม่ได้กำหนด grid-template-columns จะสร้าง track เดียวแบบ auto-size
+              ตามเนื้อหา (เหมือน max-content) ไม่ยอมหดตามจอ แถวข้างในเลยกว้างเกิน parent ได้
+              (min-w-0 ที่ใส่ในแถวไม่ช่วยอะไรเพราะปัญหาอยู่ที่ grid track ไม่ใช่ flex item) */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {ALL_MODULES.map((m) => (
               <div key={m.key} className="flex items-center gap-2.5 rounded-lg border border-border p-2.5 text-xs">
-                <label className="flex flex-1 cursor-pointer items-center gap-2.5 truncate">
-                  <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={!hidden.has(m.key)} onChange={() => toggle(m.key)} />
-                  <span className="truncate text-foreground">{m.title}</span>
+                {/* min-w-0: flex item ค่าเริ่มต้นคือ min-width:auto (หดไม่ได้ต่ำกว่าความยาวข้อความ)
+                    truncate เฉย ๆ ไม่พอ — ชื่อโมดูลยาวจึงดันปุ่ม "กว้าง" ข้าง ๆ ล้นขอบจอ 320px */}
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                  <input type="checkbox" className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]" checked={!hidden.has(m.key)} onChange={() => toggle(m.key)} />
+                  <span className="min-w-0 truncate text-foreground">{m.title}</span>
                 </label>
                 {m.key !== "pm" && (
                   <label className={`flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs ${wide.has(m.key) ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}>
