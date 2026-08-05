@@ -29,7 +29,8 @@ export default async function MainLayout({ children }: { children: React.ReactNo
 
       <Sidebar role={role} email={email} name={name} jobTitle={jobTitle} photoUrl={photoUrl} />
       <div className="print-content relative z-10 flex flex-1 flex-col overflow-hidden transition-[margin-left] duration-200 md:ml-[var(--sidebar-w)]">
-        <main className="flex-1 overflow-y-auto overflow-x-hidden">{children}</main>
+        {/* pb-16 กันเนื้อหาโดน bottom nav ของมือถือบัง (h-16 + safe-area-inset — ดู Sidebar) md+ ไม่มี bottom nav จึงไม่ต้องเว้น */}
+        <main className="flex-1 overflow-y-auto overflow-x-hidden pb-16 md:pb-0">{children}</main>
       </div>
       <IdleLogout />
       <WelcomeToast card={welcomeCard} />
