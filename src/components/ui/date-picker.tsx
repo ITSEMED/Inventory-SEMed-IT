@@ -131,6 +131,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
     <div
       ref={panelRef}
       role="dialog"
+      aria-modal="true"
       aria-label={title ?? placeholder}
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}

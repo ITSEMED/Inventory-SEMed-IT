@@ -124,6 +124,16 @@ export function DataTable<T>({
   const [showFilters, setShowFilters] = useState(false);
   const [colFilters, setColFilters] = useState<Record<string, string>>({});
 
+  // เมนูเรียง/คอลัมน์ เดิมปิดได้แค่คลิกนอกเมนู (fixed inset-0 click-catcher) — กด Escape ไม่มีผล
+  useEffect(() => {
+    if (!showSortMenu && !showColMenu) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") { setShowSortMenu(false); setShowColMenu(false); }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [showSortMenu, showColMenu]);
+
   // Load persisted column visibility, else fall back to columns' defaultHidden
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -350,6 +360,7 @@ export function DataTable<T>({
           {views && viewMode !== "table" && sortableColumns.length > 0 && (
             <div className="relative">
               <button onClick={() => setShowSortMenu((s) => !s)}
+                aria-haspopup="menu" aria-expanded={showSortMenu}
                 className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors">
                 <ArrowDownWideNarrow className="h-3.5 w-3.5" />
                 เรียง: {sortKey ? (columns.find((c) => c.key === sortKey)?.label ?? "—") : "รหัสอุปกรณ์"}
@@ -375,6 +386,7 @@ export function DataTable<T>({
           <div className="relative">
             <button
               onClick={() => setShowColMenu((s) => !s)}
+              aria-haspopup="menu" aria-expanded={showColMenu}
               className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors"
             >
               <Columns3 className="h-3.5 w-3.5" /> คอลัมน์
@@ -516,6 +528,7 @@ export function DataTable<T>({
                   {selectable && (
                     <th className="w-10 px-4 py-3">
                       <input type="checkbox"
+                        aria-label="เลือกทุกแถวในหน้านี้"
                         checked={paginated.length > 0 && paginated.every((r) => selected.has(getRowKey(r)))}
                         onChange={(e) => {
                           const next = new Set(selected);
@@ -583,7 +596,9 @@ export function DataTable<T>({
                   >
                     {selectable && (
                       <td className="w-10 px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" checked={selected.has(getRowKey(row))}
+                        <input type="checkbox"
+                          aria-label={`เลือกแถว ${getRowKey(row)}`}
+                          checked={selected.has(getRowKey(row))}
                           onChange={(e) => {
                             const next = new Set(selected);
                             e.target.checked ? next.add(getRowKey(row)) : next.delete(getRowKey(row));

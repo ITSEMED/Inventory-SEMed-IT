@@ -51,6 +51,7 @@ export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
   return (
     <div
       role="dialog"
+      aria-modal="true"
       aria-label="ยินดีต้อนรับ"
       onClick={close}
       style={{

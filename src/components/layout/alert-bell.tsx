@@ -123,6 +123,7 @@ export function AlertBell() {
       {open && (
         <div
           role="dialog"
+          aria-modal="true"
           aria-label="สรุปการแจ้งเตือน"
           className="surface-menu absolute right-0 top-full z-50 mt-2 w-[21rem] rounded-2xl border border-border/80 p-2 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.7),0_0_44px_-16px_hsl(var(--primary)/0.4)] animate-in fade-in-0 zoom-in-95 duration-150"
         >
