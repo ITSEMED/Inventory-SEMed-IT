@@ -1,5 +1,6 @@
 import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
 import { Breadcrumb } from "@/components/layout/breadcrumb";
+import { assetCategoryHref } from "@/lib/asset-category-routes";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Trash2 as Trash2Icon, Network as NetworkIcon } from "lucide-react";
@@ -405,10 +406,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-5 p-6">
         {/* จอแคบ: breadcrumb + ปุ่มกลับ + แถวปุ่มจัดการ อัดอยู่บรรทัดเดียวจนป้ายสถานะถูกบีบ
-            เป็นวงรีแคบ ๆ ตัวหนังสือซ้อนกัน และปุ่มท้ายแถวล้นออกนอกจอ — ให้ตกบรรทัดได้ */}
+            เป็นวงรีแคบ ๆ ตัวหนังสือซ้อนกัน และปุ่มท้ายแถวล้นออกนอกจอ — ให้ตกบรรทัดได้
+            เดิมปุ่มกลับเป็นลูกที่ 2 จาก 3 ใน justify-between เลยลอยไปกลางแถว — จับกลุ่มกับ breadcrumb
+            ไว้ด้วยกันฝั่งซ้าย ปุ่มจัดการฝั่งขวา (กลุ่มซ้ายมี flex-wrap ของตัวเอง กันไม่ตัดบรรทัดตามแม่) */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Breadcrumb items={[{ label: "ทะเบียนอุปกรณ์", href: "/assets" }, { label: asset.assetId }]} />
-          <BackButton />
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <BackButton />
+            <Breadcrumb items={[{ label: asset.category.nameTh, href: assetCategoryHref(asset.category.code) }, { label: asset.assetId }]} />
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={asset.status} />
             <AssetEditDialog init={{

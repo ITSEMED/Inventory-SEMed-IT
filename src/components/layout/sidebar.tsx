@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { ASSET_CATEGORY_ROUTES } from "@/lib/asset-category-routes";
 import type { UserRole } from "@prisma/client";
 import { ProfileMenu } from "@/components/layout/profile-menu";
 import {
@@ -96,30 +97,30 @@ const navGroups = [
   {
     label: "อุปกรณ์หลัก",
     items: [
-      { href: "/assets/computers",   label: "คอมพิวเตอร์",    icon: Cpu,      count: 219 },
-      { href: "/assets/monitors",    label: "จอมอนิเตอร์",    icon: Monitor,  count: 91  },
-      { href: "/assets/peripherals", label: "คีย์บอร์ด/เมาส์", icon: Keyboard, count: 69  },
-      { href: "/assets/accessories", label: "อุปกรณ์เสริม",   icon: Package,  count: 246 },
-      { href: "/assets/ups",         label: "เครื่องสำรองไฟ",   icon: Zap,        count: 62 },
-      { href: "/assets/printers",    label: "เครื่องพิมพ์",     icon: Printer,    count: 68 },
+      { href: ASSET_CATEGORY_ROUTES["01"], label: "คอมพิวเตอร์",    icon: Cpu,      count: 219 },
+      { href: ASSET_CATEGORY_ROUTES["02"], label: "จอมอนิเตอร์",    icon: Monitor,  count: 91  },
+      { href: ASSET_CATEGORY_ROUTES["03"], label: "คีย์บอร์ด/เมาส์", icon: Keyboard, count: 69  },
+      { href: ASSET_CATEGORY_ROUTES["04"], label: "อุปกรณ์เสริม",   icon: Package,  count: 246 },
+      { href: ASSET_CATEGORY_ROUTES["05"], label: "เครื่องสำรองไฟ",   icon: Zap,        count: 62 },
+      { href: ASSET_CATEGORY_ROUTES["14"], label: "เครื่องพิมพ์",     icon: Printer,    count: 68 },
     ],
   },
   {
     label: "อุปกรณ์สื่อสาร",
     items: [
-      { href: "/assets/phones",  label: "โทรศัพท์ตั้งโต๊ะ", icon: Phone,      count: 28 },
-      { href: "/assets/mobiles", label: "โทรศัพท์มือถือ",   icon: Smartphone, count: 38 },
-      { href: "/assets/tablets", label: "แท็บเล็ต",          icon: Tablet,     count: 33 },
+      { href: ASSET_CATEGORY_ROUTES["06"], label: "โทรศัพท์ตั้งโต๊ะ", icon: Phone,      count: 28 },
+      { href: ASSET_CATEGORY_ROUTES["09"], label: "โทรศัพท์มือถือ",   icon: Smartphone, count: 38 },
+      { href: ASSET_CATEGORY_ROUTES["07"], label: "แท็บเล็ต",          icon: Tablet,     count: 33 },
     ],
   },
   {
     label: "โครงสร้างพื้นฐาน",
     items: [
-      { href: "/assets/network",         label: "อุปกรณ์เครือข่าย", icon: Network,    count: 20 },
-      { href: "/assets/ap",              label: "Access Point",      icon: Wifi,       count: 35 },
-      { href: "/assets/tv",              label: "โทรทัศน์",          icon: Tv2,        count: 21 },
-      { href: "/assets/cctv",            label: "กล้องวงจรปิด",     icon: Camera,     count: 12 },
-      { href: "/assets/access-control",  label: "ระบบเข้าออก",      icon: ShieldCheck, count: 20 },
+      { href: ASSET_CATEGORY_ROUTES["13"], label: "อุปกรณ์เครือข่าย", icon: Network,    count: 20 },
+      { href: ASSET_CATEGORY_ROUTES["11"], label: "Access Point",      icon: Wifi,       count: 35 },
+      { href: ASSET_CATEGORY_ROUTES["08"], label: "โทรทัศน์",          icon: Tv2,        count: 21 },
+      { href: ASSET_CATEGORY_ROUTES["12"], label: "กล้องวงจรปิด",     icon: Camera,     count: 12 },
+      { href: ASSET_CATEGORY_ROUTES["10"], label: "ระบบเข้าออก",      icon: ShieldCheck, count: 20 },
       { href: "/network/ipam",           label: "IPAM — แผนผัง IP",  icon: Globe },
       { href: "/network/racks",          label: "Rack & Port Mapping", icon: Server },
       { href: "/network/floorplan",      label: "แผนผัง 3D อาคาร",   icon: Layers },

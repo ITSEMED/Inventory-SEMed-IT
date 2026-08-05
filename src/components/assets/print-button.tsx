@@ -2,7 +2,8 @@
 
 import { BackButton } from "@/components/assets/back-button";
 
-export function PrintButton({ children, hidePrint = false, backFallback = "/assets" }: { children?: React.ReactNode; hidePrint?: boolean; backFallback?: string }) {
+// backFallback เดิม = "/assets" ซึ่งไม่มีหน้าอยู่จริง (404) — ใช้ default เดียวกับ BackButton เอง
+export function PrintButton({ children, hidePrint = false, backFallback = "/dashboard" }: { children?: React.ReactNode; hidePrint?: boolean; backFallback?: string }) {
   return (
     // pl-16: มือถือมีปุ่มแฮมเบอร์เกอร์ของเมนูลอย fixed อยู่มุมซ้ายบน ทับปุ่มตัวแรกของแถบนี้พอดี
     // (แพตเทิร์นเดียวกับ pl-14 ใน TopBar) — จอ md ขึ้นไปเมนูกางอยู่แล้ว ไม่ต้องเว้น
