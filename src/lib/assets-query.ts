@@ -13,8 +13,10 @@ const NEEDS: Record<string, readonly string[]> = {
   mobileDetails:  ["07", "09"],
   networkDetails: ["10", "11", "13"],
   phoneDetails:   ["06"],
-  linkedChildren: ["01"], // จอที่ผูกกับคอม — โชว์เฉพาะหน้าคอมพิวเตอร์
-  parentAsset:    ["02"], // "ผูกกับคอม" — โชว์เฉพาะหน้าจอมอนิเตอร์
+  // จอที่ผูกกับคอม — คอลัมน์นี้เป็นฟีเจอร์เฉพาะตารางคอมพิวเตอร์ (โชว์ "จอที่ผูก" ในแถวคอม)
+  // ไม่ใช่การผูกอุปกรณ์ทั่วไป (นั่นคือ parentAsset ด้านล่าง ซึ่งผูกได้ทุกหมวดแล้ว) — อย่าขยายให้หมวดอื่น
+  // ใช้ด้วยเข้าใจผิดว่าเป็นเรื่องเดียวกัน
+  linkedChildren: ["01"],
 };
 const needs = (rel: keyof typeof NEEDS, code: string) => NEEDS[rel].includes(code);
 
@@ -41,7 +43,8 @@ export async function getCategoryAssets(code: string): Promise<{
         ...(needs("mobileDetails", code) && { mobileDetails: { select: { phoneNumber: true, imei: true, simPackage: true, simPackagePrice: true, simBillingCycle: true, numberLabel: true } } }),
         ...(needs("networkDetails", code) && { networkDetails: { select: { ipAddress: true, port: true, deviceNumber: true, label: true } } }),
         ...(needs("phoneDetails", code) && { phoneDetails: { select: { phoneNumber: true } } }),
-        ...(needs("parentAsset", code) && { parentAsset: { select: { assetId: true, deviceName: true } } }),
+        // อุปกรณ์หลักที่ผูกอยู่ — ผูกได้ทุกหมวดแล้ว (เดิมจำกัดแค่จอมอนิเตอร์) เลยดึงทุกหมวดเสมอ
+        parentAsset: { select: { assetId: true, deviceName: true, category: { select: { nameTh: true } } } },
         // จอ/อุปกรณ์ที่ผูกกับเครื่องนี้ (แสดงในหน้าคอมพิวเตอร์) — เฉพาะจอมอนิเตอร์ (หมวด 02)
         ...(needs("linkedChildren", code) && {
           linkedChildren: {
@@ -74,7 +77,6 @@ export async function getCategoryAssets(code: string): Promise<{
     mobileDetails: { phoneNumber: string | null; imei: string | null; simPackage: string | null; simPackagePrice: unknown; simBillingCycle: string | null; numberLabel: string | null } | null;
     networkDetails: { ipAddress: string | null; port: number | null; deviceNumber: number | null; label: string | null } | null;
     phoneDetails: { phoneNumber: string | null } | null;
-    parentAsset: { assetId: string; deviceName: string | null } | null;
     linkedChildren: { assetId: string; brand: string | null; series: string | null; screenSize: string | null }[];
   }>;
 
@@ -99,7 +101,7 @@ export async function getCategoryAssets(code: string): Promise<{
     siteName: a.site?.name ?? null,
     dateAdded: a.dateAdded,
     upsNextBattery: a.upsDetails?.nextBatteryChangeDate ?? null,
-    parentComputer: a.parentAsset ? { assetId: a.parentAsset.assetId, deviceName: a.parentAsset.deviceName } : null,
+    parentAsset: a.parentAsset ? { assetId: a.parentAsset.assetId, deviceName: a.parentAsset.deviceName, categoryName: a.parentAsset.category.nameTh } : null,
     linkedMonitors: (a.linkedChildren ?? []).map((m) => ({ assetId: m.assetId, brand: m.brand, series: m.series, screenSize: m.screenSize })),
     cpu: a.computerSpecs?.cpu ?? null,
     ram: a.computerSpecs?.ram ?? null,

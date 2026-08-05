@@ -36,7 +36,8 @@ export type AssetRow = {
   vendorName?: string | null;
   siteName?: string | null;
   upsNextBattery?: string | Date | null;
-  parentComputer?: { assetId: string; deviceName?: string | null } | null;
+  /** อุปกรณ์หลักที่ผูกอยู่ — ผูกได้ทุกหมวด ไม่จำกัดแค่คอมพิวเตอร์แล้ว */
+  parentAsset?: { assetId: string; deviceName?: string | null; categoryName?: string | null } | null;
   /** จอที่ผูกกับคอมเครื่องนี้ (สำหรับหน้าคอมพิวเตอร์) */
   linkedMonitors?: { assetId: string; brand: string | null; series: string | null; screenSize: string | null }[];
   cpu?: string | null;
@@ -143,9 +144,9 @@ export function AssetListTable({
         : r.edrInstalled ? <Shield className="h-3.5 w-3.5 text-emerald-500" /> : <ShieldOff className="h-3.5 w-3.5 text-red-500" /> },
     { key: "screenSize", label: "ขนาดหน้าจอ", filterText: (r) => r.screenSize ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.screenSize ?? "-"}</span> },
-    { key: "parent", label: "ผูกกับคอม", filterText: (r) => r.parentComputer ? [r.parentComputer.assetId, r.parentComputer.deviceName].filter(Boolean).join(" ") : "",
-      render: (r) => r.parentComputer
-        ? (<div><p className="font-mono text-xs text-primary">{r.parentComputer.assetId}</p>{r.parentComputer.deviceName && <p className="max-w-[150px] truncate text-xs text-muted-foreground">{r.parentComputer.deviceName}</p>}</div>)
+    { key: "parent", label: "ผูกกับ", filterText: (r) => r.parentAsset ? [r.parentAsset.assetId, r.parentAsset.deviceName].filter(Boolean).join(" ") : "",
+      render: (r) => r.parentAsset
+        ? (<div><p className="font-mono text-xs text-primary">{r.parentAsset.assetId}</p>{r.parentAsset.deviceName && <p className="max-w-[150px] truncate text-xs text-muted-foreground">{r.parentAsset.deviceName}</p>}</div>)
         : <span className="text-xs text-muted-foreground">-</span> },
     { key: "monitors", label: "จอที่ผูก", filterText: (r) => (r.linkedMonitors ?? []).map((m) => [m.assetId, m.brand, m.series, m.screenSize].filter(Boolean).join(" ")).join(" "),
       render: (r) => {

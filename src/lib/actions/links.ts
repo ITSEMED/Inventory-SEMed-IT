@@ -3,34 +3,36 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap, requireAuth } from "./_session";
+import { wouldCreateCycle } from "@/lib/assets/link-cycle";
 
 type ActionResult = { ok: boolean; error?: string };
 
 /**
- * Link a device (monitor / UPS / peripheral) to a parent computer.
- * One computer → many devices; a device has at most one parent (auto-moves if
- * already linked elsewhere).
+ * ผูกอุปกรณ์เข้ากับอุปกรณ์หลัก — ผูกได้ทุกหมวดกับทุกหมวด (เดิมจำกัดว่าตัวหลักต้องเป็นคอมพิวเตอร์
+ * เท่านั้น เปิดกว้างแล้วเพราะอุปกรณ์บางคู่ผูกกันเองโดยธรรมชาติไม่ใช่ผ่านคอม เช่น
+ * บาร์โค้ดสแกนเนอร์ ↔ แท็บเล็ต) หนึ่งอุปกรณ์หลัก → ผูกลูกได้หลายชิ้น, ลูกมีพ่อได้แค่คนเดียว
+ * (ย้ายพ่ออัตโนมัติถ้าผูกใหม่ทับของเดิม)
  */
-export async function linkDeviceToComputer(input: {
+export async function linkAssetToParent(input: {
   childAssetId: number;
-  computerAssetId: number;
+  parentAssetId: number;
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
     await requireCap("asset:write");
-    if (input.childAssetId === input.computerAssetId) {
+    if (input.childAssetId === input.parentAssetId) {
       return { ok: false, error: "ไม่สามารถผูกอุปกรณ์กับตัวเองได้" };
     }
-    const parent = await prisma.asset.findUniqueOrThrow({
-      where: { id: input.computerAssetId },
-      include: { category: true },
-    });
-    if (parent.category.code !== "01") {
-      return { ok: false, error: "อุปกรณ์หลักต้องเป็นเครื่องคอมพิวเตอร์" };
-    }
+    const cycle = await wouldCreateCycle(
+      input.childAssetId,
+      input.parentAssetId,
+      async (id) => (await prisma.asset.findUnique({ where: { id }, select: { parentAssetId: true } }))?.parentAssetId ?? null,
+    );
+    if (cycle === "cycle") return { ok: false, error: "ผูกแล้วจะวนกลับมาหาตัวเอง (A → B → A) — ปลดการผูกเดิมก่อน" };
+    if (cycle === "too-deep") return { ok: false, error: "ผูกซ้อนกันลึกเกินไป — ปลดการผูกบางชั้นก่อน" };
     await prisma.asset.update({
       where: { id: input.childAssetId },
-      data: { parentAssetId: input.computerAssetId },
+      data: { parentAssetId: input.parentAssetId },
     });
     for (const p of input.revalidatePaths ?? []) revalidatePath(p);
     return { ok: true };
@@ -56,16 +58,16 @@ export async function unlinkDevice(input: {
   }
 }
 
-/** Search spare/available devices (categories 02/03/04/05) to link. */
-export async function searchLinkableDevices(query: string): Promise<
-  { id: number; assetId: string; categoryCode: string; label: string }[]
+/** ค้นหาอุปกรณ์ที่ยังไม่ถูกผูก (ทุกหมวด — เดิมจำกัดแค่ 02/03/04/05) มาผูกเป็นลูกของอุปกรณ์หลัก */
+export async function searchLinkableDevices(query: string, opts?: { excludeAssetId?: number }): Promise<
+  { id: number; assetId: string; categoryCode: string; categoryName: string; label: string }[]
 > {
   await requireAuth();
   const rows = await prisma.asset.findMany({
     where: {
       parentAssetId: null,
-      category: { code: { in: ["02", "03", "04", "05"] } },
       status: { in: ["spare", "active"] },
+      ...(opts?.excludeAssetId != null ? { id: { not: opts.excludeAssetId } } : {}),
       OR: query
         ? [
             { assetId: { contains: query, mode: "insensitive" } },
@@ -83,6 +85,7 @@ export async function searchLinkableDevices(query: string): Promise<
     id: r.id,
     assetId: r.assetId,
     categoryCode: r.category.code,
+    categoryName: r.category.nameTh,
     label: [r.brand, r.series].filter(Boolean).join(" ") || r.deviceName || "-",
   }));
 }

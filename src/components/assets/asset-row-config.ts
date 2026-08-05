@@ -63,7 +63,7 @@ export const ROW_CONFIG: Partial<Record<RowVariant, RowConfig>> = {
 
   monitor: {
     typeBadge: (r) => r.screenSize ?? null,
-    chips: (r) => chips(chip(r.deviceName), chip(r.parentComputer ? `→ ${r.parentComputer.assetId}` : null)),
+    chips: (r) => chips(chip(r.deviceName), chip(r.parentAsset ? `→ ${r.parentAsset.assetId}` : null)),
     care: [CARE.warrantyExpired, CARE.unassigned, CARE.inRepair],
   },
 

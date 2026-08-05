@@ -590,11 +590,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               </div>
             )}
 
-            {/* Parent computer (for monitor/ups/etc.) */}
+            {/* อุปกรณ์หลักที่ผูกอยู่ (ผูกได้ทุกหมวด — เดิมจำกัดแค่คอมพิวเตอร์) */}
             {asset.parentAsset && (
               <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
                 <p className="mb-1 flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
-                  <Link2 className="h-3 w-3" /> ผูกกับคอมพิวเตอร์
+                  <Link2 className="h-3 w-3" /> ผูกกับอุปกรณ์หลัก · {asset.parentAsset.category.nameTh}
                 </p>
                 <Link href={`/assets/item/${asset.parentAsset.assetId}`} className="font-mono text-sm text-primary hover:underline">
                   {asset.parentAsset.assetId}
@@ -900,31 +900,30 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           </Card>
         )}
 
-        {/* Linked devices (computer only) */}
-        {isComputer && (
-          <Card className="space-y-4 p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="font-manrope text-sm font-semibold">อุปกรณ์ที่ผูกกับเครื่องนี้ ({asset.linkedChildren.length})</h2>
-              <LinkDeviceDialog computerAssetId={asset.id} revalidatePath={revalidatePath} />
+        {/* อุปกรณ์ที่ผูกกับรายการนี้ — ผูกได้ทุกหมวด ไม่จำกัดแค่คอมพิวเตอร์แล้ว
+            (เช่น บาร์โค้ดสแกนเนอร์ ↔ แท็บเล็ต ที่จับคู่กันเองโดยธรรมชาติ) */}
+        <Card className="space-y-4 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-manrope text-sm font-semibold">อุปกรณ์ที่ผูกกับรายการนี้ ({asset.linkedChildren.length})</h2>
+            <LinkDeviceDialog parentAssetId={asset.id} revalidatePath={revalidatePath} />
+          </div>
+          {asset.linkedChildren.length === 0 ? (
+            <p className="text-xs text-muted-foreground">ยังไม่มีอุปกรณ์ที่ผูก — กด “ผูกอุปกรณ์” เพื่อเพิ่ม</p>
+          ) : (
+            <div className="divide-y divide-border rounded-xl border border-border">
+              {asset.linkedChildren.map((c) => (
+                <div key={c.id} className="flex items-center justify-between px-3 py-2">
+                  <Link href={`/assets/item/${c.assetId}`} className="flex items-center gap-2">
+                    <span className="font-mono text-xs text-primary">{c.assetId}</span>
+                    <span className="text-xs text-muted-foreground">{c.category.nameTh}</span>
+                    <span className="text-xs text-foreground">{[c.brand, c.series].filter(Boolean).join(" ") || c.deviceName || ""}</span>
+                  </Link>
+                  <UnlinkButton childAssetId={c.id} revalidatePath={revalidatePath} />
+                </div>
+              ))}
             </div>
-            {asset.linkedChildren.length === 0 ? (
-              <p className="text-xs text-muted-foreground">ยังไม่มีอุปกรณ์ที่ผูก — กด “ผูกอุปกรณ์” เพื่อเพิ่มจอ/UPS/อุปกรณ์เสริม</p>
-            ) : (
-              <div className="divide-y divide-border rounded-xl border border-border">
-                {asset.linkedChildren.map((c) => (
-                  <div key={c.id} className="flex items-center justify-between px-3 py-2">
-                    <Link href={`/assets/item/${c.assetId}`} className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-primary">{c.assetId}</span>
-                      <span className="text-xs text-muted-foreground">{c.category.nameTh}</span>
-                      <span className="text-xs text-foreground">{[c.brand, c.series].filter(Boolean).join(" ") || c.deviceName || ""}</span>
-                    </Link>
-                    <UnlinkButton childAssetId={c.id} revalidatePath={revalidatePath} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-        )}
+          )}
+        </Card>
 
         {/* UPS Battery Replacement History */}
         {asset.upsDetails && (

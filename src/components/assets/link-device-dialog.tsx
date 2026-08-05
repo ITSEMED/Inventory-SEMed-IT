@@ -8,22 +8,20 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { linkDeviceToComputer, searchLinkableDevices } from "@/lib/actions/links";
+import { linkAssetToParent, searchLinkableDevices } from "@/lib/actions/links";
 
-const CAT_LABEL: Record<string, string> = {
-  "02": "จอมอนิเตอร์", "03": "คีย์บอร์ด/เมาส์", "04": "อุปกรณ์เสริม", "05": "UPS",
-};
-
+/** ผูกอุปกรณ์ใดๆ เข้ากับอุปกรณ์นี้ในฐานะ "อุปกรณ์หลัก" — เปิดกว้างทุกหมวด ไม่จำกัดแค่คอมพิวเตอร์แล้ว
+ * (เช่น บาร์โค้ดสแกนเนอร์ ↔ แท็บเล็ต ที่จับคู่กันเองโดยธรรมชาติ ไม่ผ่านคอม) */
 export function LinkDeviceDialog({
-  computerAssetId,
+  parentAssetId,
   revalidatePath,
 }: {
-  computerAssetId: number;
+  parentAssetId: number;
   revalidatePath: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<{ id: number; assetId: string; categoryCode: string; label: string }[]>([]);
+  const [results, setResults] = useState<{ id: number; assetId: string; categoryCode: string; categoryName: string; label: string }[]>([]);
   const [loading, setLoading] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -32,15 +30,15 @@ export function LinkDeviceDialog({
     let active = true;
     setLoading(true);
     const t = setTimeout(async () => {
-      const r = await searchLinkableDevices(query);
+      const r = await searchLinkableDevices(query, { excludeAssetId: parentAssetId });
       if (active) { setResults(r); setLoading(false); }
     }, 200);
     return () => { active = false; clearTimeout(t); };
-  }, [query, open]);
+  }, [query, open, parentAssetId]);
 
   function link(childAssetId: number) {
     startTransition(async () => {
-      const res = await linkDeviceToComputer({ childAssetId, computerAssetId, revalidatePaths: [revalidatePath] });
+      const res = await linkAssetToParent({ childAssetId, parentAssetId, revalidatePaths: [revalidatePath] });
       if (res.ok) { toast.success("ผูกอุปกรณ์เรียบร้อย"); setOpen(false); setQuery(""); }
       else toast.error(res.error ?? "เกิดข้อผิดพลาด");
     });
@@ -54,8 +52,8 @@ export function LinkDeviceDialog({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>ผูกอุปกรณ์เข้ากับเครื่องนี้</DialogTitle>
-            <DialogDescription>ค้นหาจอมอนิเตอร์ / UPS / อุปกรณ์เสริม ที่ยังไม่ถูกผูก</DialogDescription>
+            <DialogTitle>ผูกอุปกรณ์เข้ากับรายการนี้</DialogTitle>
+            <DialogDescription>ค้นหาอุปกรณ์ที่ยังไม่ถูกผูก</DialogDescription>
           </DialogHeader>
           <Input
             autoFocus
@@ -82,7 +80,7 @@ export function LinkDeviceDialog({
                 <div>
                   <p className="font-mono text-xs text-primary">{d.assetId}</p>
                   <p className="text-xs text-muted-foreground">
-                    {CAT_LABEL[d.categoryCode] ?? d.categoryCode} · {d.label}
+                    {d.categoryName} · {d.label}
                   </p>
                 </div>
                 <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
