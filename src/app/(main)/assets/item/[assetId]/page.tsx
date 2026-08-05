@@ -36,6 +36,7 @@ import { VisitDetailDialog, type VisitDetailFull } from "@/components/maintenanc
 import { getSignedUrls } from "@/lib/media";
 import { getAssetRepairAggregate } from "@/lib/queries/asset-repair-cost";
 import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn } from "@/lib/utils";
+import { formatAge } from "@/lib/age-format";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
 import { ProblemNotesCard } from "@/components/assets/problem-note-dialog";
 import { RelatedContractsCard } from "@/components/contracts/related-contracts-card";
@@ -308,7 +309,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   const dep = asset.purchasePrice != null && asset.dateAdded
     ? calcNBV(Number(asset.purchasePrice), asset.dateAdded, getUsefulLife(asset.category.code, asset.itemType))
     : null;
-  const ageYears = asset.dateAdded ? (Date.now() - new Date(asset.dateAdded).getTime()) / (365.25 * 86400000) : null;
+  const ageLabel = formatAge(asset.dateAdded); // "2 ปี 3 เดือน 15 วัน" — อ่านง่ายกว่าทศนิยม
   const warrantyDays = asset.warrantyEnd
     ? Math.round((new Date(new Date(asset.warrantyEnd).toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000)
     : null;
@@ -503,10 +504,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             )}
 
             {/* ภาพรวมด่วน — อายุ / ประกัน / ค่าเสื่อม / ต้นทุน */}
-            {(ageYears != null || warrantyDays != null || dep || tco > 0) && (
+            {(ageLabel != null || warrantyDays != null || dep || tco > 0) && (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {ageYears != null && (
-                  <Chip label="อายุใช้งาน" value={`${ageYears.toFixed(1)} ปี`} tone={dep?.status === "refresh" ? "bad" : dep?.status === "warn" ? "warn" : "neutral"} />
+                {ageLabel != null && (
+                  <Chip label="อายุใช้งาน" value={ageLabel} tone={dep?.status === "refresh" ? "bad" : dep?.status === "warn" ? "warn" : "neutral"} />
                 )}
                 {warrantyDays != null && (
                   <Chip label="เหลือประกัน" value={warrantyDays < 0 ? "หมดแล้ว" : `${warrantyDays} วัน`} tone={warrantyDays < 0 ? "bad" : warrantyDays < 90 ? "warn" : "good"} />

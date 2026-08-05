@@ -40,3 +40,35 @@ test("ค่าที่ไม่ใช่วันที่ส่งคืน�
 test("Date ที่ใช้ไม่ได้ → ค่าว่าง ไม่ throw", () => {
   assert.equal(excelCellToDateStr(new Date("ไม่ใช่วันที่")), "");
 });
+
+// ── กรอกแค่ปี → 1 ม.ค. ของปีนั้น (ตามที่ตกลงกับผู้ใช้) ──
+
+test("เซลล์ตัวเลขที่เป็นปี ค.ศ. → 1 ม.ค.", () => {
+  assert.equal(excelCellToDateStr(2025), "2025-01-01");
+  assert.equal(excelCellToDateStr(1998), "1998-01-01");
+});
+
+test("เซลล์ตัวเลขที่เป็นปี พ.ศ. → แปลงเป็น ค.ศ. ด้วย", () => {
+  assert.equal(excelCellToDateStr(2568), "2025-01-01");
+});
+
+test("ข้อความ 4 หลักที่เป็นปี → 1 ม.ค.", () => {
+  assert.equal(excelCellToDateStr("2025"), "2025-01-01");
+  assert.equal(excelCellToDateStr("2568"), "2025-01-01");
+});
+
+test("เคสจริง 17001020: พิมพ์ 2025 ลงเซลล์รูปแบบวันที่ (Excel แปลงเป็นปี 1905) → กู้กลับเป็น 2025-01-01", () => {
+  // serial 2025 → SheetJS คืนราว ๆ เที่ยงคืนท้องถิ่นของ 1905-07-17
+  const mangled = new Date(1905, 6, 17, 0, 0, 0);
+  assert.equal(excelCellToDateStr(mangled), "2025-01-01");
+});
+
+test("วันที่จริงในปีปกติไม่ถูกตีความเป็นปีโดยพลาด", () => {
+  assert.equal(excelCellToDateStr(new Date(2025, 0, 1, 0, 0, 0)), "2025-01-01");
+  assert.equal(excelCellToDateStr(new Date(2025, 5, 15, 0, 0, 0)), "2025-06-15");
+});
+
+test("ตัวเลขที่ไม่ใช่ทั้งปีและวันที่ใช้ได้ → ค่าว่าง", () => {
+  // Date เก่ากว่า 1990 ที่ย้อน serial แล้วไม่เข้าช่วงปี = ข้อมูลใช้ไม่ได้จริง
+  assert.equal(excelCellToDateStr(new Date(1950, 0, 1, 0, 0, 0)), "");
+});
