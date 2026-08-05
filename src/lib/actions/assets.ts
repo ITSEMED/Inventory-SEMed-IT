@@ -362,19 +362,63 @@ async function simpleStatusMove(
 }
 
 // ─── CREATE ───────────────────────────────────────────────────────────────────
+export type AssetCreateData = {
+  deviceName?: string | null; itemType?: string | null; brand?: string | null; series?: string | null;
+  serialNo?: string | null; location?: string | null; departmentId?: number | null;
+  dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
+  vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
+  screenSize?: string | null;
+  acquisitionSource?: "purchase" | "from_stock" | "donation" | "transfer" | null; // วิธีได้มา (default purchase)
+  deviceType?: string | null; // ชนิดคอมพิวเตอร์ (PC/Notebook/AIO/Mini PC/SERVER)
+  customData?: Record<string, string> | null;
+};
+
+/** สาขาจากเลข 2 ตัวหน้าของ assetId (12→123, 13→111, ที่เหลือ→115) — ผู้ใช้แก้ไม่ได้ ดู getAssetFieldOptions
+ * ใน assets.ts สำหรับความแตกต่างจากช่อง location (ข้อความอิสระ ผู้ใช้แก้ได้) */
+function siteCodeFromAssetId(assetId: string): string {
+  const prefix = assetId.substring(0, 2);
+  return prefix === "12" ? "123" : prefix === "13" ? "111" : "115";
+}
+
+/**
+ * เขียนแถวอุปกรณ์ 1 ชิ้นจริง (asset + detail row ต่อหมวด + movement รับเข้า) — ไส้ในที่ createAsset
+ * (เพิ่มทีละชิ้น) และ createAssetsBulk (เพิ่มพร้อมกันหลายชิ้น) เรียกร่วมกัน กันสอง code path
+ * ดริฟต์จากกัน (เคยเกิดบั๊กแบบนี้มาแล้วตอนแยกฟีเจอร์ import/bulk-import)
+ *
+ * `db` รับได้ทั้ง prisma ตรง ๆ (createAsset เดี่ยว ไม่ต้องการ transaction ครอบ) หรือ tx จาก
+ * $transaction (createAssetsBulk ต้องการ all-or-nothing) — ไม่เรียก logAudit ในนี้ เพราะ
+ * logAudit ใช้ prisma ตรง ๆ เสมอ ไม่ร่วม transaction ได้ (ผู้เรียกไป log เองหลัง insert เสร็จ)
+ */
+async function insertAssetTx(
+  db: Prisma.TransactionClient | typeof prisma,
+  args: { assetId: string; categoryCode: string; categoryId: number; siteId: number | null; vendorId: number | null; email: string | null; d: AssetCreateData; customData: Record<string, string> },
+): Promise<{ id: number; assetId: string }> {
+  const { assetId, categoryCode, categoryId, siteId, vendorId, email, d, customData } = args;
+  const created = await db.asset.create({
+    data: {
+      assetId, categoryId, siteId,
+      deviceName: d.deviceName || null, itemType: d.itemType || null, brand: d.brand || null,
+      series: d.series || null, serialNo: d.serialNo || null, location: d.location || null,
+      departmentId: d.departmentId ?? null,
+      dateAdded: parseDateInput(d.dateAdded),
+      warrantyEnd: parseDateInput(d.warrantyEnd),
+      purchasePrice: d.purchasePrice ?? null, vendorId,
+      status: d.status ?? "spare", remark: d.remark || null,
+      screenSize: d.screenSize || null,
+      acquisitionSource: d.acquisitionSource ?? "purchase", // default: ซื้อ
+      customData,
+    },
+  });
+  if (categoryCode === "01") await db.assetComputerSpec.create({ data: { assetId: created.id, deviceType: d.deviceType || null } });
+  if (categoryCode === "05") await db.assetUpsDetail.create({ data: { assetId: created.id } });
+  await db.assetMovement.create({ data: { assetId: created.id, movementType: "receive", movementDate: new Date(), performedByEmail: email, notes: "เพิ่มอุปกรณ์เข้าระบบ" } });
+  return { id: created.id, assetId };
+}
+
 export async function createAsset(input: {
   assetId: string;
   categoryCode: string;
-  data: {
-    deviceName?: string | null; itemType?: string | null; brand?: string | null; series?: string | null;
-    serialNo?: string | null; location?: string | null; departmentId?: number | null;
-    dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
-    vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
-    screenSize?: string | null;
-    acquisitionSource?: "purchase" | "from_stock" | "donation" | "transfer" | null; // วิธีได้มา (default purchase)
-    deviceType?: string | null; // ชนิดคอมพิวเตอร์ (PC/Notebook/AIO/Mini PC/SERVER)
-    customData?: Record<string, string> | null;
-  };
+  data: AssetCreateData;
   revalidatePaths?: string[];
 }): Promise<ActionResult & { assetId?: string; id?: number }> {
   try {
@@ -399,32 +443,98 @@ export async function createAsset(input: {
         ?? await prisma.vendor.create({ data: { name: vname } });
       vendorId = v.id;
     }
-    // site from asset id prefix (12→123, 13→111, else 115)
-    const prefix = assetId.substring(0, 2);
-    const siteCode = prefix === "12" ? "123" : prefix === "13" ? "111" : "115";
-    const site = await prisma.site.findUnique({ where: { code: siteCode } });
+    const site = await prisma.site.findUnique({ where: { code: siteCodeFromAssetId(assetId) } });
 
-    const created = await prisma.asset.create({
-      data: {
-        assetId, categoryId: category.id, siteId: site?.id ?? null,
-        deviceName: d.deviceName || null, itemType: d.itemType || null, brand: d.brand || null,
-        series: d.series || null, serialNo: d.serialNo || null, location: d.location || null,
-        departmentId: d.departmentId ?? null,
-        dateAdded: parseDateInput(d.dateAdded),
-        warrantyEnd: parseDateInput(d.warrantyEnd),
-        purchasePrice: d.purchasePrice ?? null, vendorId,
-        status: d.status ?? "spare", remark: d.remark || null,
-        screenSize: d.screenSize || null,
-        acquisitionSource: d.acquisitionSource ?? "purchase", // default: ซื้อ
-        customData: cf.data,
-      },
+    const created = await insertAssetTx(prisma, {
+      assetId, categoryCode: input.categoryCode, categoryId: category.id, siteId: site?.id ?? null,
+      vendorId, email, d, customData: cf.data,
     });
-    if (input.categoryCode === "01") await prisma.assetComputerSpec.create({ data: { assetId: created.id, deviceType: d.deviceType || null } });
-    if (input.categoryCode === "05") await prisma.assetUpsDetail.create({ data: { assetId: created.id } });
-    await prisma.assetMovement.create({ data: { assetId: created.id, movementType: "receive", movementDate: new Date(), performedByEmail: email, notes: "เพิ่มอุปกรณ์เข้าระบบ" } });
     await logAudit({ entity: "asset", entityId: created.id, entityRef: assetId, action: "create", byEmail: email, summary: "เพิ่มอุปกรณ์ใหม่" });
     revalidate(input.revalidatePaths ?? []);
     return { ok: true, assetId, id: created.id };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** จำนวนชิ้นสูงสุดต่อการ "เพิ่มพร้อมกันหลายชิ้น" ครั้งเดียว — กันธุรกรรมค้างนานเกินไปที่ตัวเชื่อมต่อ Supabase */
+const BULK_CREATE_LIMIT = 20;
+
+/**
+ * เพิ่มอุปกรณ์รุ่นเดียวกันหลายชิ้นพร้อมกัน (เช่น barcode scanner 4 ตัว) — ยี่ห้อ/รุ่น/ผู้ขาย/สถานที่ ฯลฯ
+ * ใช้ร่วมกันทั้งชุดจาก `data`, ต่างกันแค่ assetId/S-N/หมายเหตุต่อชิ้นใน `items`
+ * ทั้งหมดอยู่ใน transaction เดียว — สำเร็จหมดหรือไม่สำเร็จเลย ไม่ทิ้งครึ่ง ๆ กลาง ๆ
+ */
+export async function createAssetsBulk(input: {
+  categoryCode: string;
+  items: { assetId: string; serialNo?: string | null; remark?: string | null }[];
+  data: AssetCreateData;
+  revalidatePaths?: string[];
+}): Promise<ActionResult & { created?: { id: number; assetId: string }[] }> {
+  try {
+    await requireCap("asset:write");
+    if (!input.items?.length) return { ok: false, error: "ไม่มีรายการที่จะเพิ่ม" };
+    if (input.items.length > BULK_CREATE_LIMIT) return { ok: false, error: `เพิ่มพร้อมกันได้สูงสุด ${BULK_CREATE_LIMIT} ชิ้นต่อครั้ง` };
+
+    const ids = input.items.map((it) => it.assetId.trim());
+    if (ids.some((id) => !id)) return { ok: false, error: "ต้องระบุรหัสอุปกรณ์ให้ครบทุกแถว" };
+    const seen = new Set<string>();
+    const dupes = new Set<string>();
+    for (const id of ids) { if (seen.has(id)) dupes.add(id); seen.add(id); }
+    if (dupes.size > 0) return { ok: false, error: `รหัสซ้ำกันเองในรายการนี้: ${[...dupes].join(", ")}` };
+
+    const category = await prisma.assetCategory.findUnique({ where: { code: input.categoryCode } });
+    if (!category) return { ok: false, error: "ไม่พบหมวดอุปกรณ์" };
+
+    const existing = await prisma.asset.findMany({ where: { assetId: { in: ids } }, select: { assetId: true } });
+    if (existing.length > 0) return { ok: false, error: `รหัสถูกใช้ไปแล้ว: ${existing.map((e) => e.assetId).join(", ")}` };
+
+    const { email } = await getOperator();
+
+    // ตรวจ + เตรียมข้อมูลของทุกแถวก่อน ยังไม่เขียนอะไรทั้งสิ้น — SN/หมายเหตุ ต่างกันได้ต่อชิ้น
+    // ช่องอื่นใช้ค่าเดียวกันทั้งชุดจาก input.data แต่ต้องตรวจช่องบังคับแยกทุกแถว เพราะ SN อาจเป็น
+    // ช่องบังคับของบางหมวด (เช่นคอมพิวเตอร์) และแต่ละแถวมี SN ไม่เหมือนกัน
+    const prepared: { assetId: string; d: AssetCreateData; customData: Record<string, string> }[] = [];
+    for (const it of input.items) {
+      const assetId = it.assetId.trim();
+      const d: AssetCreateData = { ...input.data, serialNo: it.serialNo?.trim() || null, remark: it.remark?.trim() || null };
+      const cf = await validateAndCleanCustomData(input.categoryCode, d.customData);
+      if (!cf.ok) return { ok: false, error: `${assetId}: ${cf.error}` };
+      const rb = await validateBaseRequired(input.categoryCode, d as Record<string, unknown>);
+      if (!rb.ok) return { ok: false, error: `${assetId}: ${rb.error}` };
+      prepared.push({ assetId, d, customData: cf.data });
+    }
+
+    let vendorId: number | null = null;
+    if (input.data.vendorName) {
+      const vname = input.data.vendorName.trim();
+      const v = await prisma.vendor.findFirst({ where: { name: { equals: vname, mode: "insensitive" } } })
+        ?? await prisma.vendor.create({ data: { name: vname } });
+      vendorId = v.id;
+    }
+
+    const sites = await prisma.site.findMany({ where: { code: { in: [...new Set(ids.map(siteCodeFromAssetId))] } } });
+    const siteIdByCode = new Map(sites.map((s) => [s.code, s.id]));
+
+    const created = await prisma.$transaction(async (tx) => {
+      const out: { id: number; assetId: string }[] = [];
+      for (const p of prepared) {
+        const row = await insertAssetTx(tx, {
+          assetId: p.assetId, categoryCode: input.categoryCode, categoryId: category.id,
+          siteId: siteIdByCode.get(siteCodeFromAssetId(p.assetId)) ?? null, vendorId, email,
+          d: p.d, customData: p.customData,
+        });
+        out.push(row);
+      }
+      return out;
+    });
+
+    // logAudit ใช้ prisma ตรง ๆ ไม่ร่วม transaction ได้ — log หลัง commit เสร็จ ทีละชิ้นเหมือน createAsset เดี่ยว
+    for (const row of created) {
+      await logAudit({ entity: "asset", entityId: row.id, entityRef: row.assetId, action: "create", byEmail: email, summary: "เพิ่มอุปกรณ์ใหม่ (เพิ่มพร้อมกันหลายชิ้น)" });
+    }
+    revalidate(input.revalidatePaths ?? []);
+    return { ok: true, created };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

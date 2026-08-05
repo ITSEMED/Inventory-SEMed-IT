@@ -3,13 +3,15 @@
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Printer } from "lucide-react";
+import { Plus, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
-  createAsset, nextAssetId, getAssetFieldOptions,
+  createAsset, createAssetsBulk, nextAssetId, getAssetFieldOptions,
   updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail,
 } from "@/lib/actions/assets";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { listCustomFields } from "@/lib/actions/custom-fields";
 import { resolveBaseFieldConfig, type ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
@@ -42,6 +44,34 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   const [missing, setMissing] = useState<MissingField[]>([]);
   /** รหัสซ้ำหรือยัง — เช็กขณะพิมพ์ ไม่ต้องรอกดบันทึก */
   const [idTaken, setIdTaken] = useState(false);
+
+  // เพิ่มพร้อมกันหลายชิ้น (จำนวน > 1) — แถวแรกใช้ฟอร์มปกติ (assetId/serialNo/remark ของมัน)
+  // แถวที่ 2 เป็นต้นไปกรอกแค่ SN/หมายเหตุในตารางเล็ก ๆ ช่องอื่นใช้ค่าจากฟอร์มร่วมกันทั้งชุด
+  const [quantity, setQuantity] = useState(1);
+  type ExtraItem = { assetId: string; serialNo: string; remark: string };
+  const [extraItems, setExtraItems] = useState<ExtraItem[]>([]);
+  const MAX_QTY = 20;
+
+  // รันรหัสถัดไปให้แถวเสริมอัตโนมัติจากรหัสของแถวแรก (เลขท้ายบวกไปเรื่อย ๆ คงความกว้างเดิม)
+  // เป็นแค่ค่าเสนอ แก้เองได้ — รหัสซ้ำจริงเช็คที่เซิร์ฟเวอร์ตอนบันทึกอีกที (createAssetsBulk)
+  useEffect(() => {
+    const count = Math.max(0, quantity - 1);
+    if (count === 0) { setExtraItems([]); return; }
+    const base = f.assetId.trim();
+    const prefix = String(parseInt(categoryCode, 10));
+    const width = base.length - prefix.length;
+    const startNum = width > 0 ? parseInt(base.slice(prefix.length), 10) : NaN;
+    setExtraItems((prev) => Array.from({ length: count }, (_, i) => {
+      if (prev[i]) return prev[i];
+      const genId = Number.isFinite(startNum) ? `${prefix}${String(startNum + i + 1).padStart(width, "0")}` : "";
+      return { assetId: genId, serialNo: "", remark: "" };
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quantity]);
+
+  function setExtraItem<K extends keyof ExtraItem>(i: number, k: K, v: ExtraItem[K]) {
+    setExtraItems((items) => items.map((it, idx) => (idx === i ? { ...it, [k]: v } : it)));
+  }
 
   const { draft, applyDraft, clearDraft } = useFormDraft(
     open ? `asset-draft:${categoryCode}` : null,
@@ -187,11 +217,102 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
     });
   }
 
+  // เพิ่มพร้อมกันหลายชิ้น (จำนวน > 1) — ใช้ createAssetsBulk แทน createAsset เดี่ยว
+  // ยี่ห้อ/รุ่น/ผู้ขาย/สถานที่ ฯลฯ ใช้ค่าจากฟอร์มเดียวกันทั้งชุด ต่างกันแค่รหัส/SN/หมายเหตุต่อชิ้น
+  function submitBulk() {
+    const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
+    const miss = missingRequiredFields({
+      categoryCode,
+      values: f as unknown as Record<string, unknown>,
+      fieldConfig: fieldConfig as Record<string, { label: string; required?: boolean; visible?: boolean }> | undefined,
+    });
+    setMissing(miss);
+    if (miss.length > 0) return;
+
+    const items = [
+      { assetId: f.assetId.trim(), serialNo: f.serialNo || null, remark: f.remark || null },
+      ...extraItems.map((it) => ({ assetId: it.assetId.trim(), serialNo: it.serialNo || null, remark: it.remark || null })),
+    ];
+    if (items.some((it) => !it.assetId)) { toast.error("กรอกรหัสอุปกรณ์ให้ครบทุกแถว"); return; }
+    const seen = new Set<string>();
+    const dupes = new Set<string>();
+    for (const it of items) { if (seen.has(it.assetId)) dupes.add(it.assetId); seen.add(it.assetId); }
+    if (dupes.size > 0) { toast.error(`รหัสซ้ำกันในรายการนี้: ${[...dupes].join(", ")}`); return; }
+
+    start(async () => {
+      const res = await createAssetsBulk({
+        categoryCode,
+        items,
+        data: {
+          itemType: f.itemType || null, deviceName: f.deviceName || null, brand: f.brand || null,
+          series: f.series || null, location: f.location || null,
+          departmentId: f.departmentId ? Number(f.departmentId) : null,
+          dateAdded: f.dateAdded || null, warrantyEnd: f.warrantyEnd || null,
+          purchasePrice: num(f.purchasePrice), vendorName: f.vendorName || null,
+          status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
+          screenSize: f.screenSize || null, deviceType: isComputer ? (f.deviceType || f.itemType || null) : null,
+          acquisitionSource: (f.acquisitionSource || "purchase") as "purchase" | "from_stock" | "donation" | "transfer",
+          customData: f.customData,
+        },
+      });
+      if (!res.ok || !res.created) { toast.error(res.error ?? "เพิ่มไม่สำเร็จ"); return; }
+
+      // เติมรายละเอียดเฉพาะหมวด (สเปคคอม/มือถือ/เครือข่าย/เบอร์โต๊ะ) ให้ทุกชิ้น — ค่าที่กรอกในฟอร์มใช้ร่วมกันทั้งชุด
+      for (const row of res.created) {
+        if (isComputer) {
+          await updateComputerSpec({
+            assetId: row.id,
+            data: {
+              deviceType: f.deviceType || f.itemType || null, cpu: f.cpu || null, ram: f.ram || null, vga: f.vga || null,
+              monitorInfo: f.monitorInfo || null,
+              osLicenseType: (f.osLicenseType || null) as "OEM" | "FPP" | "HOME" | "HOME_OEM" | "PRO" | "VOLUME" | "LINUX" | "NONE" | null,
+              edrInstalled: f.edrInstalled, anyDeskId: f.anyDeskId || null,
+            },
+          });
+        }
+        if (isMobile) {
+          await updateMobileDetail({
+            assetId: row.id,
+            data: { phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null, simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null },
+          });
+        }
+        if (hasNetSection) {
+          await updateNetworkDetail({
+            assetId: row.id,
+            data: {
+              ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
+              port: num(f.port), deviceNumber: num(f.deviceNumber), loginUser: f.loginUser || null,
+              ...(isRouter ? {
+                publicIp: f.publicIp || null, dhcpRange: f.dhcpRange || null,
+                ispProvider: f.ispProvider || null, ispPackage: f.ispPackage || null, ispMonthlyPrice: num(f.ispMonthlyPrice),
+                ispContractMonths: num(f.ispContractMonths), ispContractEnd: f.ispContractEnd || null,
+                ispSpeedDown: f.ispSpeedDown || null, ispSpeedUp: f.ispSpeedUp || null,
+              } : {}),
+            },
+          });
+        }
+        if (categoryCode === "06") await updatePhoneDetail({ assetId: row.id, phoneNumber: f.deskPhone || null });
+      }
+
+      toast.success(`เพิ่มอุปกรณ์ ${res.created.length} ชิ้นแล้ว`);
+      router.refresh();
+      setMissing([]);
+      clearDraft();
+      setOpen(false);
+      setF({ ...BLANK_ASSET_FORM });
+      setQuantity(1);
+      setExtraItems([]);
+      setCreatedAssetIds(res.created.map((r) => r.assetId));
+    });
+  }
+
   // ยกเลิก/ปิด dialog กลางคัน — ถ้าเพิ่งกด "บันทึกแล้วเพิ่มอีก" มาก่อนหน้า (มีของสำเร็จแล้วในรอบนี้)
   // ยังถามพิมพ์ป้ายให้ ไม่ทิ้งไปเฉย ๆ (ของพวกนั้นถูกสร้างจริงใน DB แล้ว ไม่ใช่ร่าง)
   function cancelDialog() {
     setOpen(false);
     setF({ ...BLANK_ASSET_FORM });
+    setQuantity(1);
+    setExtraItems([]);
     if (batchCreated.length > 0) setCreatedAssetIds(batchCreated);
     setBatchCreated([]);
   }
@@ -241,10 +362,54 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
             </p>
           )}
           <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} customFields={customFields} fieldConfig={fieldConfig} />
+
+          {/* เพิ่มพร้อมกันหลายชิ้น — ไว้เผื่อกรณีของรุ่นเดียวกันหลายชิ้น (เช่น barcode scanner 4 ตัว)
+              ต่างกันแค่ SN/หมายเหตุ ช่องอื่นทั้งหมดข้างบนใช้ค่าเดียวกันทั้งชุด แถวแรกคือฟอร์มข้างบนนี่เอง */}
+          <div className="grid gap-1.5 border-t border-border pt-3">
+            <Label>จำนวนที่จะเพิ่มพร้อมกัน (แถวแรกคือฟอร์มข้างบน)</Label>
+            <Input
+              type="number" min={1} max={MAX_QTY} value={quantity}
+              onChange={(e) => setQuantity(Math.min(MAX_QTY, Math.max(1, Number(e.target.value) || 1)))}
+              className="max-w-[120px]"
+            />
+          </div>
+
+          {extraItems.length > 0 && (
+            <div className="space-y-2 rounded-xl border border-border p-3">
+              <p className="text-xs font-semibold text-muted-foreground">อีก {extraItems.length} ชิ้น (รหัสแก้ไขได้ ถ้าซ้ำจะแจ้งตอนบันทึก)</p>
+              <div className="space-y-2">
+                {extraItems.map((it, i) => (
+                  <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                    <Input placeholder="รหัสอุปกรณ์" value={it.assetId} onChange={(e) => setExtraItem(i, "assetId", e.target.value)} className="font-mono" />
+                    <Input placeholder="Serial No." value={it.serialNo} onChange={(e) => setExtraItem(i, "serialNo", e.target.value)} />
+                    <div className="flex gap-2">
+                      <Input placeholder="หมายเหตุ" value={it.remark} onChange={(e) => setExtraItem(i, "remark", e.target.value)} />
+                      <Button
+                        type="button" variant="ghost" size="icon" aria-label={`ลบแถว ${it.assetId || i + 2}`}
+                        onClick={() => { setExtraItems((items) => items.filter((_, idx) => idx !== i)); setQuantity((q) => Math.max(1, q - 1)); }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <DialogFooter>
             <Button variant="ghost" onClick={cancelDialog} disabled={pending}>ยกเลิก</Button>
-            <Button variant="outline" onClick={() => submit("again")} loading={pending} disabled={!f.assetId.trim() || idTaken}>บันทึกแล้วเพิ่มอีก</Button>
-            <Button variant="primary" onClick={() => submit("close")} loading={pending} disabled={!f.assetId.trim() || idTaken}>เพิ่ม</Button>
+            {quantity <= 1 && (
+              <Button variant="outline" onClick={() => submit("again")} loading={pending} disabled={!f.assetId.trim() || idTaken}>บันทึกแล้วเพิ่มอีก</Button>
+            )}
+            <Button
+              variant="primary"
+              onClick={() => (quantity > 1 ? submitBulk() : submit("close"))}
+              loading={pending}
+              disabled={!f.assetId.trim() || idTaken}
+            >
+              {quantity > 1 ? `เพิ่ม ${quantity} ชิ้น` : "เพิ่ม"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
