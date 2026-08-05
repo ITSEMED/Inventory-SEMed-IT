@@ -58,11 +58,20 @@ export function currentFiscalYearBE(now: Date = new Date()): number {
 }
 
 /**
+ * ปีที่เก่าที่สุดที่ยอมรับว่าเป็นวันที่จริง — เก่ากว่านี้ถือว่ากรอกผิด ไม่ใช่ข้อมูล
+ *
+ * เคสจริงที่เจอ: มีคนพิมพ์ "2024" (ตั้งใจหมายถึงปี) ลงช่องวันที่ใน Excel → Excel ตีความเป็น
+ * เลขลำดับวันของมันเอง (serial 2024) กลายเป็น 16 ก.ค. 1905 แล้วหน้าจอโชว์อายุใช้งาน 121 ปี
+ * อุปกรณ์ไอทีไม่มีทางเก่ากว่าปี 1990 อยู่แล้ว ใช้เป็นเส้นแบ่งได้ปลอดภัย
+ */
+export const MIN_PLAUSIBLE_YEAR = 1990;
+
+/**
  * แปลง input วันที่จากผู้ใช้ → Date (UTC midnight) ที่เป็น ค.ศ. เสมอ
  * - รับ 'yyyy-mm-dd' (native date input / DatePicker) หรือ Date
  * - ถ้าปีที่ได้ ≥ 2400 (ผู้ใช้/ไฟล์ import ใส่ พ.ศ. มา) → ลบ 543
  * - ประกอบด้วย Date.UTC เพื่อกัน timezone เลื่อนวัน (คอลัมน์เป็น @db.Date)
- * - คืน null ถ้า input ว่าง/parse ไม่ได้ (ไม่ throw)
+ * - คืน null ถ้า input ว่าง/parse ไม่ได้/ปีเก่าเกินจริง (ไม่ throw)
  */
 export function parseDateInput(v: string | Date | null | undefined): Date | null {
   if (v == null || v === "") return null;
@@ -88,6 +97,8 @@ export function parseDateInput(v: string | Date | null | undefined): Date | null
     }
   }
   if (y >= 2400) y -= 543;
+  // ปีเก่าเกินจริง = กรอกผิด (ดู MIN_PLAUSIBLE_YEAR) — คืน null แทนที่จะเก็บวันที่มั่วลงฐาน
+  if (y < MIN_PLAUSIBLE_YEAR) return null;
   const out = new Date(Date.UTC(y, m - 1, d));
   return isNaN(out.getTime()) ? null : out;
 }

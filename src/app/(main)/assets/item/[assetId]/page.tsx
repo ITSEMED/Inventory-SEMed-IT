@@ -247,12 +247,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
       where: { connectedAssetId: asset.id },
       include: { switchAsset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
-    // ผูกตรงกับเครื่องนี้ (ContractAsset) หรือผูกกับสาขาเดียวกัน
+    // เฉพาะสัญญาที่ผูกกับเครื่องนี้จริง (ContractAsset) เท่านั้น
+    // เดิมรวมสัญญาที่อยู่ "สาขาเดียวกัน" มาด้วย ทำให้สัญญาเช่าเครื่องถ่ายเอกสาร 1 ใบ
+    // ไปโผล่บนอุปกรณ์ทั้ง 812 เครื่องในอาคารนั้น ทั้งที่ครอบแค่ 2 เครื่อง — สัญญาส่วนใหญ่
+    // ครอบอุปกรณ์แค่บางชิ้น ถ้าใบไหนครอบทั้งสาขาจริงให้ผูกอุปกรณ์เข้าสัญญาตรง ๆ แทน
     prisma.contract.findMany({
-      where: {
-        deletedAt: null,
-        OR: [{ assets: { some: { assetId: asset.id } } }, ...(asset.siteId ? [{ siteId: asset.siteId }] : [])],
-      },
+      where: { deletedAt: null, assets: { some: { assetId: asset.id } } },
       include: { vendor: { select: { name: true } } },
       orderBy: { endDate: "asc" },
     }),

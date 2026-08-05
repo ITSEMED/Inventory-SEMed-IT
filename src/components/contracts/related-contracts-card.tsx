@@ -17,7 +17,7 @@ export type RelatedContractItem = {
   contactEmail: string | null;
 };
 
-/** การ์ดสัญญาที่เกี่ยวข้องกับเครื่องนี้ — ผูกตรง หรือผูกกับสาขาเดียวกัน (เช่นสัญญา ISP ต่อสาขา) */
+/** การ์ดสัญญาที่ผูกกับเครื่องนี้โดยตรง (ContractAsset) — ไม่รวมสัญญาที่แค่อยู่สาขาเดียวกัน */
 export function RelatedContractsCard({ contracts }: { contracts: RelatedContractItem[] }) {
   if (contracts.length === 0) return null;
   return (

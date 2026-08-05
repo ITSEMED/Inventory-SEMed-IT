@@ -34,7 +34,24 @@ test("รับ Date instance (พ.ศ.) ได้", () => {
   assert.equal(d?.getUTCFullYear(), 2028);
 });
 
-test("ขอบเขต 2400: 2200 คงเดิม, 2400 แปลง", () => {
+test("ขอบเขต 2400: ต่ำกว่านั้นคงเดิม, ตั้งแต่ 2400 ขึ้นไปแปลงเป็น ค.ศ.", () => {
   assert.equal(parseDateInput("2200-06-15")?.getUTCFullYear(), 2200);
-  assert.equal(parseDateInput("2400-06-15")?.getUTCFullYear(), 2400 - 543);
+  assert.equal(parseDateInput("2543-06-15")?.getUTCFullYear(), 2543 - 543); // 2000
+});
+
+// 2400 พอดีเป็นจุดที่การแปลง พ.ศ. ให้ผลไร้เหตุผล (2400-543 = 1857) — เดิมยอมรับค่านี้
+// ตอนนี้ตกด่านปีเก่าเกินจริงแทน ซึ่งตรงความจริงกว่า: ไม่ว่าตีความเป็น พ.ศ. หรือ ค.ศ.
+// ปี 2400/1857 ก็ไม่ใช่วันที่ของอุปกรณ์ไอทีทั้งคู่
+test("2400 (แปลงแล้วได้ 1857) ตกด่านปีเก่าเกินจริง → null", () => {
+  assert.equal(parseDateInput("2400-06-15"), null);
+});
+
+test("ปีเก่าเกินจริง → null (เคสจริง: พิมพ์ 2024 ลงช่องวันที่ Excel แปลงเป็น 1905-07-16)", () => {
+  assert.equal(parseDateInput("1905-07-16"), null);
+  assert.equal(parseDateInput(new Date(Date.UTC(1905, 6, 16))), null);
+});
+
+test("ขอบเขตปีเก่าสุด: 1989 ตก, 1990 ผ่าน", () => {
+  assert.equal(parseDateInput("1989-12-31"), null);
+  assert.equal(parseDateInput("1990-01-01")?.getUTCFullYear(), 1990);
 });
