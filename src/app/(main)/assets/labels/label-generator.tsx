@@ -126,9 +126,10 @@ export function LabelGenerator({ rows, categories }: Props) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  // Pre-select a single asset (e.g. right after creating it) via ?preselect=<assetId>
+  // Pre-select asset(s) (e.g. right after creating them) via ?preselect=<assetId>[,<assetId>...]
+  // รองรับหลายรหัสคั่นด้วยจุลภาค — ใช้ตอนเพิ่มหลายชิ้นต่อเนื่องด้วย "บันทึกแล้วเพิ่มอีก" แล้วอยากพิมพ์ป้ายรวมทีเดียว
   useEffect(() => {
-    if (preselectId) setSelected(new Set([preselectId]));
+    if (preselectId) setSelected(new Set(preselectId.split(",").map((s) => s.trim()).filter(Boolean)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

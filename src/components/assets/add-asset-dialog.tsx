@@ -17,6 +17,7 @@ import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions, ty
 import { assetIdTaken } from "@/lib/actions/assets";
 import { missingRequiredFields, type MissingField } from "@/lib/assets/required-check";
 import { useFormDraft } from "@/lib/use-form-draft";
+import { carryOverFields, readPrefill } from "@/lib/assets/asset-prefill";
 
 type Dept = { id: number; name: string };
 
@@ -26,9 +27,13 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   const hasNetSection = showIp || showLogin || showHik;
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [createdAssetId, setCreatedAssetId] = useState<string | null>(null);
+  // รหัสที่เพิ่มสำเร็จรอบล่าสุด (พิมพ์ป้ายได้) — null = ไม่มี, array เพราะกด "บันทึกแล้วเพิ่มอีก" ได้หลายชิ้นก่อนปิด dialog
+  const [createdAssetIds, setCreatedAssetIds] = useState<string[] | null>(null);
   const [pending, start] = useTransition();
   const [f, setF] = useState<AssetFormState>({ ...BLANK_ASSET_FORM });
+  // นับจำนวนที่เพิ่มสำเร็จระหว่างกด "บันทึกแล้วเพิ่มอีก" ต่อเนื่อง — โชว์ตัวเลือกพิมพ์ป้ายรวมทีเดียวตอนปิด dialog
+  // จริง แทนที่จะเด้ง modal ซ้อน modal ทุกครั้งที่บันทึก
+  const [batchCreated, setBatchCreated] = useState<string[]>([]);
   const set = <K extends keyof AssetFormState>(k: K, v: AssetFormState[K]) => setF((s) => ({ ...s, [k]: v }));
   const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [], locations: [] });
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
@@ -67,7 +72,15 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
     return () => { active = false; };
   }, [open, categoryCode]);
 
-  function submit() {
+  // ปุ่ม "คัดลอก" จากหน้ารายละเอียดอุปกรณ์ (asset-copy-button.tsx) เก็บฟอร์มไว้ก่อนพาไปหน้านี้
+  // เช็คตอน mount ครั้งเดียว — ใช้ sessionStorage ไม่ใช้ query string (กัน prerender ตอน build)
+  useEffect(() => {
+    const p = readPrefill(categoryCode);
+    if (p) { setF((s) => ({ ...s, ...p })); setOpen(true); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function submit(mode: "close" | "again" = "close") {
     const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
     // รวมช่องที่ขาด **ทั้งหมดในครั้งเดียว** — ของเดิมเตือนตัวแรกที่เจอแล้ว return
     // ผู้ใช้จึงต้องกดบันทึกวนหลายรอบกว่าจะรู้ว่าขาดอะไรบ้าง (ตรรกะอยู่ที่ required-check.ts มีเทสต์คุม)
@@ -147,18 +160,40 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
         results.push(await updatePhoneDetail({ assetId: id, phoneNumber: f.deskPhone || null }));
       }
       const failed = results.find((r) => r && !r.ok);
+      const createdId = res.assetId ?? f.assetId.trim();
       if (failed) {
-        toast.warning(`เพิ่มอุปกรณ์ ${res.assetId} แล้ว แต่บันทึกรายละเอียดบางส่วนไม่สำเร็จ: ${failed.error ?? ""}`);
+        toast.warning(`เพิ่มอุปกรณ์ ${createdId} แล้ว แต่บันทึกรายละเอียดบางส่วนไม่สำเร็จ: ${failed.error ?? ""}`);
       } else {
-        toast.success(`เพิ่มอุปกรณ์ ${res.assetId} แล้ว`);
+        toast.success(`เพิ่มอุปกรณ์ ${createdId} แล้ว`);
       }
-      setOpen(false);
-      setCreatedAssetId(res.assetId ?? f.assetId.trim());
       router.refresh();
-      setF({ ...BLANK_ASSET_FORM });
       setMissing([]);
       clearDraft(); // บันทึกสำเร็จแล้ว ร่างไม่มีประโยชน์อีก
+
+      if (mode === "again") {
+        // ไม่ปิด dialog — คงยี่ห้อ/รุ่น/ผู้ขาย/สถานที่/แผนกไว้ ล้างแค่ช่องเอกลักษณ์ (SN/หมายเหตุ/รหัสลับ)
+        // แล้วรันเลขรหัสถัดไปให้ทันที เก็บรหัสไว้ถามพิมพ์ป้ายรวมทีเดียวตอนปิด dialog จริง
+        // (ไม่เด้ง modal พิมพ์ป้ายซ้อน modal เพิ่มอุปกรณ์ทุกรอบ)
+        setBatchCreated((b) => [...b, createdId]);
+        setF(carryOverFields(f));
+        nextAssetId(categoryCode).then((id) => { if (id) setF((s) => ({ ...s, assetId: id })); });
+      } else {
+        setOpen(false);
+        setF({ ...BLANK_ASSET_FORM });
+        // เพิ่มชิ้นเดียวจบ หรือกด "บันทึกแล้วเพิ่มอีก" มาหลายรอบก่อนหน้า → ถามพิมพ์ป้ายรวมทีเดียวตอนปิดจริง
+        setCreatedAssetIds([...batchCreated, createdId]);
+        setBatchCreated([]);
+      }
     });
+  }
+
+  // ยกเลิก/ปิด dialog กลางคัน — ถ้าเพิ่งกด "บันทึกแล้วเพิ่มอีก" มาก่อนหน้า (มีของสำเร็จแล้วในรอบนี้)
+  // ยังถามพิมพ์ป้ายให้ ไม่ทิ้งไปเฉย ๆ (ของพวกนั้นถูกสร้างจริงใน DB แล้ว ไม่ใช่ร่าง)
+  function cancelDialog() {
+    setOpen(false);
+    setF({ ...BLANK_ASSET_FORM });
+    if (batchCreated.length > 0) setCreatedAssetIds(batchCreated);
+    setBatchCreated([]);
   }
 
   return (
@@ -166,7 +201,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Plus className="h-3.5 w-3.5" /> เพิ่มอุปกรณ์
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(o) => !o && cancelDialog()}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์ใหม่</DialogTitle></DialogHeader>
 
@@ -200,29 +235,38 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
             </div>
           )}
 
+          {batchCreated.length > 0 && (
+            <p className="rounded-xl border border-primary/30 bg-primary/[0.07] px-3 py-2 text-xs text-foreground">
+              เพิ่มไปแล้ว {batchCreated.length} ชิ้นในรอบนี้: <span className="font-mono">{batchCreated.join(", ")}</span>
+            </p>
+          )}
           <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} customFields={customFields} fieldConfig={fieldConfig} />
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!f.assetId.trim() || idTaken}>เพิ่ม</Button>
+            <Button variant="ghost" onClick={cancelDialog} disabled={pending}>ยกเลิก</Button>
+            <Button variant="outline" onClick={() => submit("again")} loading={pending} disabled={!f.assetId.trim() || idTaken}>บันทึกแล้วเพิ่มอีก</Button>
+            <Button variant="primary" onClick={() => submit("close")} loading={pending} disabled={!f.assetId.trim() || idTaken}>เพิ่ม</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!createdAssetId} onOpenChange={(o) => !o && setCreatedAssetId(null)}>
+      <Dialog open={!!createdAssetIds} onOpenChange={(o) => !o && setCreatedAssetIds(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์สำเร็จ</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
-            เพิ่มอุปกรณ์ <span className="font-mono font-semibold text-foreground">{createdAssetId}</span> เรียบร้อยแล้ว
-            ต้องการพิมพ์สติกเกอร์ป้ายอุปกรณ์นี้เลยไหม?
+            {createdAssetIds && createdAssetIds.length > 1 ? (
+              <>เพิ่มอุปกรณ์ {createdAssetIds.length} ชิ้นเรียบร้อยแล้ว: <span className="font-mono font-semibold text-foreground">{createdAssetIds.join(", ")}</span> ต้องการพิมพ์สติกเกอร์ป้ายทั้งหมดเลยไหม?</>
+            ) : (
+              <>เพิ่มอุปกรณ์ <span className="font-mono font-semibold text-foreground">{createdAssetIds?.[0]}</span> เรียบร้อยแล้ว ต้องการพิมพ์สติกเกอร์ป้ายอุปกรณ์นี้เลยไหม?</>
+            )}
           </p>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setCreatedAssetId(null)}>ข้าม</Button>
+            <Button variant="ghost" onClick={() => setCreatedAssetIds(null)}>ข้าม</Button>
             <Button
               variant="primary"
               className="gap-1.5"
               onClick={() => {
-                const id = createdAssetId;
-                setCreatedAssetId(null);
-                router.push(`/assets/labels?preselect=${encodeURIComponent(id ?? "")}`);
+                const ids = createdAssetIds ?? [];
+                setCreatedAssetIds(null);
+                router.push(`/assets/labels?preselect=${encodeURIComponent(ids.join(","))}`);
               }}
             >
               <Printer className="h-3.5 w-3.5" /> พิมพ์ป้าย

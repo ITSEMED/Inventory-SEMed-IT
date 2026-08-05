@@ -23,6 +23,7 @@ import { AssetInfoFields, type InfoFieldItem } from "@/components/assets/asset-i
 import { AssignedEmployeeCard } from "@/components/assets/assigned-employee-card";
 import { AssetDocuments } from "@/components/assets/asset-documents";
 import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
+import { CopyAssetButton } from "@/components/assets/copy-asset-button";
 import { InspectionPanel } from "@/components/assets/inspection-panel";
 import { UpsBatteryHistory } from "@/components/assets/ups-battery-history";
 import { PrinterTonerHistory } from "@/components/assets/printer-toner-history";
@@ -416,6 +417,15 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={asset.status} />
+            <CopyAssetButton categoryCode={asset.category.code} data={{
+              itemType: asset.itemType ?? "", brand: asset.brand ?? "", series: asset.series ?? "",
+              location: asset.location ?? "", departmentId: asset.departmentId ? String(asset.departmentId) : "",
+              vendorName: asset.vendor?.name ?? "", status: asset.status,
+              acquisitionSource: asset.acquisitionSource ?? "purchase", screenSize: asset.screenSize ?? "",
+              deviceType: spec?.deviceType ?? "", cpu: spec?.cpu ?? "", ram: spec?.ram ?? "", vga: spec?.vga ?? "",
+              monitorInfo: spec?.monitorInfo ?? "", osLicenseType: spec?.osLicenseType ?? "",
+              edrInstalled: spec?.edrInstalled ?? false,
+            }} />
             <AssetEditDialog init={{
               id: asset.id, categoryCode: asset.category.code,
               deviceName: asset.deviceName, brand: asset.brand, series: asset.series, serialNo: asset.serialNo,
