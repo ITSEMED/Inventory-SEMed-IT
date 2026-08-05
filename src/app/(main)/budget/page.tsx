@@ -93,7 +93,8 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card className="overflow-hidden p-0">
             <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">สรุปการใช้งบตามหมวด</h2>
-            <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left text-xs">
               <thead className="border-b border-border text-xs text-muted-foreground">
                 <tr><th className="px-4 py-2 font-medium">หมวด</th><th className="px-4 py-2 text-right font-medium">งบ</th><th className="px-4 py-2 text-right font-medium">จองแล้ว</th><th className="px-4 py-2 text-right font-medium">จ่ายจริง</th><th className="px-4 py-2 text-right font-medium">คงเหลือ</th><th className="px-4 py-2 text-right font-medium">% ใช้</th></tr>
               </thead>
@@ -113,6 +114,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
                 })}
               </tbody>
             </table>
+            </div>
           </Card>
           <Card className="p-5">
             <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">การแจ้งเตือน</h2>

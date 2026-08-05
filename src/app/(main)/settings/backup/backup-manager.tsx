@@ -190,7 +190,8 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
               ยังไม่มีไฟล์สำรอง — กด &quot;สำรองข้อมูลตอนนี้&quot; เพื่อสร้างไฟล์แรก
             </p>
           ) : (
-            <table className="w-full text-xs">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-xs">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-6 py-2.5">ชื่อไฟล์</th>
@@ -229,6 +230,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </CardContent>
       </Card>

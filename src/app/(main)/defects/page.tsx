@@ -146,8 +146,11 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
           </div>
 
           <h2 className="mb-2 text-sm font-semibold">รายการ ({events.length})</h2>
-          <div className="overflow-hidden rounded-xl border border-border">
-            <table className="w-full text-xs">
+          {/* overflow-hidden เดิมตัดคอลัมน์ที่ล้นจอมือถือหายเงียบ ไม่มีแถบเลื่อนให้เห็น —
+              เปลี่ยนเป็น overflow-x-auto (ปลอดภัยกับตอนพิมพ์ เพราะ globals.css บังคับ
+              .print-root [class*="overflow-"] เป็น visible ตอน print อยู่แล้ว) */}
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full min-w-[640px] text-xs">
               <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-3 py-2">วันที่</th><th className="px-3 py-2">Asset ID</th><th className="px-3 py-2">อุปกรณ์</th>
                 <th className="px-3 py-2">ประเภท</th><th className="px-3 py-2">สถานะ</th><th className="px-3 py-2">แผนก/ผู้ใช้เดิม</th><th className="px-3 py-2">สาเหตุ</th>

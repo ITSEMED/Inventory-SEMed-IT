@@ -141,8 +141,8 @@ export function NotifyChannelsCard({ status, log }: { status: Status; log: Notif
         {log.length === 0 ? (
           <p className="text-xs text-muted-foreground">ยังไม่มีการส่ง</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-border">
-            <table className="w-full text-xs">
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full min-w-[420px] text-xs">
               <thead>
                 <tr className="border-b border-border bg-foreground/[0.03] text-2xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-3 py-1.5 text-left">เวลา</th>

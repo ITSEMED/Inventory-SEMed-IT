@@ -174,7 +174,10 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
           {item.transactions.length === 0 ? (
             <p className="px-4 py-6 text-xs text-muted-foreground">ยังไม่มีรายการ</p>
           ) : (
-            <table className="w-full text-sm">
+            // overflow-hidden ของ Card ข้างนอกมีไว้ตัดมุมโค้งเท่านั้น ไม่ได้ตั้งใจกันสโครลแนวนอน —
+            // ตารางนี้ 9 คอลัมน์ ล้นจอมือถือแน่นอนถ้าไม่มี wrapper ของตัวเอง
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-4 py-2 text-left">วันที่</th>
@@ -233,6 +236,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </Card>
     </PageShell>

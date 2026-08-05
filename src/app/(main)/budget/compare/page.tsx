@@ -85,7 +85,8 @@ export default async function BudgetComparePage({ searchParams }: { searchParams
           </Card>
           <Card className="overflow-hidden p-0">
             <h3 className="border-b border-border px-5 py-4 text-xs font-semibold text-muted-foreground">แยกหมวด {year - 1} vs {year}</h3>
-            <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[440px] text-left text-xs">
               <thead className="border-b border-border text-xs text-muted-foreground">
                 <tr><th className="px-4 py-2 font-medium">หมวด</th><th className="px-4 py-2 text-right font-medium">แผน {year - 1}</th><th className="px-4 py-2 text-right font-medium">แผน {year}</th><th className="px-4 py-2 text-right font-medium">เปลี่ยน</th></tr>
               </thead>
@@ -104,6 +105,7 @@ export default async function BudgetComparePage({ searchParams }: { searchParams
                 })}
               </tbody>
             </table>
+            </div>
           </Card>
         </div>
     </PageShell>
