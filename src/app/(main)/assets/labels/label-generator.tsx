@@ -450,7 +450,8 @@ export function LabelGenerator({ rows, categories }: Props) {
         <span className="font-mono text-foreground">public/</span> (ถ้าไม่มีจะแสดงข้อความ SEMed แทน)
       </p>
 
-      <div className="grid gap-6 lg:grid-cols-[320px_1fr] print:hidden">
+      {/* minmax(0, ...) กัน bare fr ดันล้นแนวนอน (DESIGN.md §5) */}
+      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] print:hidden">
         {/* ── Left panel: Asset selection ── */}
         <Card>
           <CardHeader className="pb-3">

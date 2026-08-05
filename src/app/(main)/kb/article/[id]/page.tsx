@@ -49,7 +49,7 @@ export default async function KbDetailPage({ params }: { params: Promise<{ id: s
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <Card className="space-y-4 p-5">
             {article.summary && <p className="text-sm text-muted-foreground">{article.summary}</p>}
             <MarkdownView content={article.contentMd} />

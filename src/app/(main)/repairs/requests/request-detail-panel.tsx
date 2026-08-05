@@ -155,7 +155,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
       {/* หน้าเต็มได้ความกว้างทั้งหน้า จึงเปิด 2 คอลัมน์ที่ lg ได้
           breakpoint ผิดจนยุบเป็นคอลัมน์เดียวเงียบๆ (ดูเหมือนตั้งใจ 2 คอลัมน์แต่ไม่เคยเห็นจริง) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         {/* ── ซ้าย ── */}
         <div className="space-y-5">
           {/* ข้อมูลงาน/ผู้แจ้ง มาก่อน stepper โดยตั้งใจ — คนเปิดหน้านี้ต้องรู้ว่าใครแจ้ง ที่ไหน

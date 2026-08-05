@@ -120,7 +120,7 @@ export function MovementTimeline({
           return (
             <li
               key={m.id}
-              className={`grid grid-cols-[4.75rem_1fr] gap-x-3 py-3 sm:grid-cols-[6.25rem_1fr] sm:gap-x-4 ${voided ? "opacity-60" : ""}`}
+              className={`grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 py-3 sm:grid-cols-[6.25rem_minmax(0,1fr)] sm:gap-x-4 ${voided ? "opacity-60" : ""}`}
             >
               {/* คอลัมน์เวลา — ชิดขวา ตัวเลขตรงกันทุกแถวด้วย tabular-nums จึงกวาดตาไล่เวลาได้ในครั้งเดียว */}
               <div className="pt-0.5 text-right">

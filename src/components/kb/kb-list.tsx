@@ -79,7 +79,7 @@ export function KbList({
   }, [filtered, categories]);
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_260px]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">

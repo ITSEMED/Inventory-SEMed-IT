@@ -114,7 +114,8 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
     <div className="relative min-h-[calc(100vh-9rem)] overflow-hidden bg-[#070b16] text-slate-200">
       <FuturisticBackground density={22} />
 
-      <div className="relative z-10 grid gap-3 p-3 lg:grid-cols-[248px_1fr_248px]">
+      {/* minmax(0, ...) กัน bare fr ตรงกลางดันล้นแนวนอน (DESIGN.md §5) */}
+      <div className="relative z-10 grid gap-3 p-3 lg:grid-cols-[248px_minmax(0,1fr)_248px]">
         {/* ── LEFT: overview + classification ── */}
         <div className="animate-fade-in space-y-3" style={{ animationDelay: "40ms", animationFillMode: "backwards" }}>
           <HudPanel title="ภาพรวมระบบ" icon={<LayoutGrid className="h-3.5 w-3.5" />}>

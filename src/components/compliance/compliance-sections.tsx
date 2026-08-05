@@ -32,7 +32,8 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
       {/* 1 — Inspection coverage */}
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">การตรวจประจำปี (Inspection Coverage)</h2>
-        <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
+        {/* minmax(0, ...) กัน bare fr ดันล้นแนวนอน (DESIGN.md §5) */}
+        <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
           <Card className={`flex flex-col items-center justify-center rounded-[22px] border p-6 ${b.cls}`}>
             <ShieldCheck className="mb-1 h-5 w-5" aria-hidden />
             <span className="font-manrope text-4xl font-bold tabular-nums">{report.inspection.coveragePct}%</span>

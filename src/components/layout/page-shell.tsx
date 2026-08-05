@@ -19,7 +19,8 @@ export function PageShell({ title, subtitle, children, className }: {
   return (
     <div className="flex flex-col">
       <TopBar title={title} subtitle={subtitle} />
-      <div className={cn("flex-1 space-y-4 p-6", className)}>{children}</div>
+      {/* p-4 บนมือถือ (24px ที่ root 17px กินพื้นที่จอ 375px ไปเกือบ 13% ทั้งสองข้างรวมกัน) md: กลับไป p-6 เดิม */}
+      <div className={cn("flex-1 space-y-4 p-4 md:p-6", className)}>{children}</div>
     </div>
   );
 }

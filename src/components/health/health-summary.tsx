@@ -24,7 +24,7 @@ export function HealthSummary({
   ] as const;
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-[auto_1fr]">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
       <Card className={`flex flex-col items-center justify-center rounded-[22px] border p-6 ${BAND_STYLE[band]}`}>
         <ShieldCheck className="mb-1 h-5 w-5" aria-hidden />
         <span className="font-manrope text-4xl font-bold tabular-nums">{score}%</span>

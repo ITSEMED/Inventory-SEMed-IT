@@ -62,7 +62,7 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
             showOnHand={showOnHand} inputClassName={PICKER_INPUT} />
 
           {/* จำนวน / ประเภท / หมวด */}
-          <div className={cn("grid gap-2", showCategory ? "grid-cols-[5rem_1fr_1fr]" : "grid-cols-[5rem_1fr]")}>
+          <div className={cn("grid gap-2", showCategory ? "grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-[5rem_minmax(0,1fr)]")}>
             <label className="space-y-0.5">
               <span className="block text-2xs text-muted-foreground">จำนวน</span>
               <Input value={row.quantity} onChange={(e) => patch(i, { quantity: e.target.value })} inputMode="numeric" className="h-9" />

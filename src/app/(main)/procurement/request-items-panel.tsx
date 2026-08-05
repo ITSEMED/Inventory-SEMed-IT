@@ -129,7 +129,7 @@ function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem }: { 
   return (
     <div className="rounded-xl border border-border bg-card px-3 py-2">
       {/* แถวข้อมูล: คอลัมน์ตรงกันทุกแถว (ลำดับ · รายการ · จำนวน+สถานะ) */}
-      <div className="grid grid-cols-[1.75rem_1fr_auto] items-start gap-x-3">
+      <div className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-start gap-x-3">
         <span className="pt-0.5 text-2xs tabular-nums text-muted-foreground">#{it.lineNo}</span>
         <div className="min-w-0">
           <span className={cn("break-words text-xs font-medium text-foreground", it.status === "cancelled" && "line-through opacity-70")}>
