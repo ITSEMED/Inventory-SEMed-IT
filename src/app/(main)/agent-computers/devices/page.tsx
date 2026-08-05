@@ -18,6 +18,9 @@ export default async function AgentComputersDevicesPage() {
           จะขอสิทธิ์ Administrator (UAC) แล้วติดตั้งให้อัตโนมัติ. ก่อนรันต้องเพิ่ม Sangfor AV exclusion
           ให้ไฟล์ทั้งสองก่อน (WMI query + สร้าง Scheduled Task + ยิง HTTPS ออก อาจถูก EDR ดักจับพฤติกรรม)
         </p>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- นี่คือลิงก์ไปโหลดไฟล์ .zip
+            จาก route handler ไม่ใช่หน้าเว็บ ต้องเป็น <a> จริงให้เบราว์เซอร์เปิดกล่อง "บันทึกเป็น" ปกติ
+            ถ้าเปลี่ยนเป็น <Link> จะกลายเป็น client-side navigation ไปหน้าที่ไม่มีจริงแทน */}
         <a
           href="/agent-computers/download"
           className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/20 to-violet-500/10 px-3 py-2 text-xs font-medium text-primary transition-all hover:from-primary/30"

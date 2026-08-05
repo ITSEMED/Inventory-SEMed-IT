@@ -93,7 +93,7 @@ export function KbCategoryTab({ categories }: { categories: KbCategoryRow[] }) {
       {/* ยืนยันลบ */}
       <Dialog open={!!del} onOpenChange={(o) => !o && setDel(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>ลบ "{del?.name}"?</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>ลบ &quot;{del?.name}&quot;?</DialogTitle></DialogHeader>
           <p className="text-xs text-muted-foreground">
             {del && del.articleCount > 0
               ? `หมวดนี้ยังผูกอยู่กับ ${del.articleCount} บทความ — ลบไม่ได้ ย้ายบทความไปหมวดอื่นก่อน`

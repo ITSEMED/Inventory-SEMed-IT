@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { loanReportWhere } from "@/lib/utils/loan-report-range";
@@ -132,7 +133,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
             <span className="text-2xs text-muted-foreground">
               * นับตามวันที่ทำรายการยืมในช่วงที่เลือก · &quot;เกินกำหนดคืน&quot; คือสถานะ ณ ปัจจุบัน ·
               ดูวันส่งมอบ/รับคืนจริงและสภาพตอนคืนได้ที่{" "}
-              <a href="/loans/history" className="text-primary hover:underline">ประวัติการยืม-คืน</a>
+              <Link href="/loans/history" className="text-primary hover:underline">ประวัติการยืม-คืน</Link>
             </span>
           </div>
           <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
