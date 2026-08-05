@@ -2,17 +2,24 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireStaff, requireAdmin } from "./_session";
+import { requireStaff, requireAdmin, requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
 
 type ActionResult = { ok: boolean; error?: string };
-export type TrashKind = "employee" | "department" | "software" | "request" | "procurement";
+export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset";
+
+const CATEGORY_LABEL: Record<string, string> = {
+  "01": "คอมพิวเตอร์", "02": "จอมอนิเตอร์", "03": "คีย์บอร์ด/เมาส์", "04": "อุปกรณ์เสริม", "05": "UPS",
+  "06": "โทรศัพท์ตั้งโต๊ะ", "07": "แท็บเล็ต", "08": "โทรทัศน์", "09": "โทรศัพท์มือถือ",
+  "10": "ระบบเข้าออก", "11": "Access Point", "12": "กล้องวงจรปิด", "13": "อุปกรณ์เครือข่าย",
+  "14": "เครื่องพิมพ์", "15": "Software License",
+};
 
 /** รายการที่ถูกลบ (soft-delete) แยกตามชนิด */
 export async function listTrash() {
   await requireStaff();
-  const [employees, departments, software, requests, procurements] = await Promise.all([
+  const [employees, departments, software, requests, procurements, assets] = await Promise.all([
     prisma.employee.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, fullName: true, employeeCode: true, deletedAt: true, _count: { select: { assignedAssets: true } } },
@@ -38,6 +45,12 @@ export async function listTrash() {
       select: { id: true, requestNo: true, reporterName: true, itemDescription: true, deletedAt: true, _count: { select: { items: true } } },
       orderBy: { deletedAt: "desc" },
     }),
+    // อุปกรณ์ไม่ได้ soft-delete แบบตารางอื่น (ดูเหตุผลใน delete-guard.ts) — เก็บเป็น snapshot
+    // แยกตาราง `id` ที่ได้คือ id ของ snapshot ไม่ใช่ id ของอุปกรณ์เดิม (ต่างจากทุก kind อื่นในไฟล์นี้)
+    prisma.deletedAssetSnapshot.findMany({
+      orderBy: { deletedAt: "desc" },
+      take: 200,
+    }),
   ]);
   return {
     employees: employees.map((e) => ({ id: e.id, label: e.fullName, sub: [e.employeeCode, e._count.assignedAssets > 0 ? `${e._count.assignedAssets} อุปกรณ์` : null].filter(Boolean).join(" · "), deletedAt: e.deletedAt!.toISOString() })),
@@ -57,12 +70,107 @@ export async function listTrash() {
       sub: [r.reporterName, r._count.items > 0 ? `${r._count.items} รายการ` : r.itemDescription?.slice(0, 60)].filter(Boolean).join(" · "),
       deletedAt: r.deletedAt!.toISOString(),
     })),
+    assets: assets.map((s) => ({
+      id: s.id,
+      label: s.assetId,
+      sub: [CATEGORY_LABEL[s.categoryCode] ?? s.categoryCode, s.label].filter(Boolean).join(" · "),
+      deletedAt: s.deletedAt.toISOString(),
+    })),
   };
+}
+
+const DETAIL_TABLE = {
+  computerSpecs: "assetComputerSpec", upsDetails: "assetUpsDetail", mobileDetails: "assetMobileDetail",
+  networkDetails: "assetNetworkDetail", phoneDetails: "assetPhoneDetail", tvDetails: "assetTvDetail",
+  printerDetails: "assetPrinterDetail",
+} as const;
+
+/**
+ * กู้คืนอุปกรณ์จาก snapshot — สร้างแถวใหม่กลับตามข้อมูลเดิม (id ใหม่ รหัสอุปกรณ์เดิม) แล้วลง
+ * movement "receive" ใหม่ 1 แถว (แถวเดิมถูกลบไปพร้อมอุปกรณ์ตอนลบจริง — ดู deleteAsset)
+ * คืนรหัสอุปกรณ์ที่กู้คืนสำเร็จ, throw ถ้ากู้คืนไม่ได้ (ให้ผู้เรียก catch แล้วคืน error)
+ */
+async function restoreAssetSnapshot(snapshotId: number, email: string | null): Promise<string> {
+  await requireCap("asset:write");
+  const snap = await prisma.deletedAssetSnapshot.findUnique({ where: { id: snapshotId } });
+  if (!snap) throw new Error("ไม่พบรายการในถังขยะ (อาจถูกกู้คืนหรือลบถาวรไปแล้ว)");
+
+  const payload = snap.payload as unknown as {
+    asset: Record<string, unknown> & { assetId: string; departmentId: number | null; siteId: number | null; vendorId: number | null; customData: unknown };
+    detail: { kind: keyof typeof DETAIL_TABLE; row: Record<string, unknown> } | null;
+  };
+  const a = payload.asset;
+
+  const clash = await prisma.asset.findUnique({ where: { assetId: a.assetId }, select: { id: true } });
+  if (clash) throw new Error(`รหัสอุปกรณ์ "${a.assetId}" ถูกใช้ไปแล้ว — เปลี่ยนรหัสของแถวที่ใช้อยู่ก่อนแล้วค่อยกู้คืน`);
+
+  const category = await prisma.assetCategory.findUnique({ where: { code: snap.categoryCode }, select: { id: true } });
+  if (!category) throw new Error(`ไม่พบหมวด "${snap.categoryCode}" ในระบบแล้ว — กู้คืนไม่ได้`);
+
+  // แผนก/ผู้ขาย/สาขาอาจถูกลบไปตั้งแต่ตอนที่อุปกรณ์นี้ถูกลบ — เช็คว่ายังอยู่จริงก่อนอ้างอิงซ้ำ กันกู้คืนไม่ขึ้นเพราะ FK
+  const [dept, vendor, site] = await Promise.all([
+    a.departmentId ? prisma.department.findUnique({ where: { id: a.departmentId }, select: { id: true } }) : null,
+    a.vendorId ? prisma.vendor.findUnique({ where: { id: a.vendorId }, select: { id: true } }) : null,
+    a.siteId ? prisma.site.findUnique({ where: { id: a.siteId }, select: { id: true } }) : null,
+  ]);
+
+  const restored = await prisma.$transaction(async (tx) => {
+    const created = await tx.asset.create({
+      data: {
+        assetId: a.assetId, categoryId: category.id,
+        assetCode: (a.assetCode as string | null) ?? null,
+        itemType: (a.itemType as string | null) ?? null,
+        deviceName: (a.deviceName as string | null) ?? null,
+        brand: (a.brand as string | null) ?? null,
+        series: (a.series as string | null) ?? null,
+        serialNo: (a.serialNo as string | null) ?? null,
+        departmentId: dept?.id ?? null,
+        location: (a.location as string | null) ?? null,
+        siteId: site?.id ?? null,
+        dateAdded: a.dateAdded ? new Date(a.dateAdded as string) : null,
+        acquisitionSource: (a.acquisitionSource as "purchase" | "from_stock" | "donation" | "transfer" | null) ?? null,
+        purchasePrice: (a.purchasePrice as string | number | null) ?? null,
+        vendorId: vendor?.id ?? null,
+        warrantyEnd: a.warrantyEnd ? new Date(a.warrantyEnd as string) : null,
+        warrantyAdvice: (a.warrantyAdvice as string | null) ?? null,
+        status: (a.status as "active" | "spare" | "repair" | "retired" | "lost") ?? "spare",
+        isLoanable: (a.isLoanable as boolean) ?? false,
+        loanAccessories: (a.loanAccessories as string[]) ?? [],
+        remark: (a.remark as string | null) ?? null,
+        screenSize: (a.screenSize as string | null) ?? null,
+        imageUrl: (a.imageUrl as string | null) ?? null,
+        customData: (a.customData as Record<string, string> | null) ?? undefined,
+        // จงใจไม่กู้คืน: assignedTo/parentAssetId/floorRoomId/pmPublicToken — guard ยืนยันแล้วว่าว่างอยู่
+        // ก่อนลบ (หรือเป็นค่าที่ควร reset ใหม่อยู่แล้ว เช่น pmPublicToken สร้างแบบ lazy)
+      },
+    });
+    if (payload.detail) {
+      const table = DETAIL_TABLE[payload.detail.kind];
+      const { assetId: _oldPk, ...rest } = payload.detail.row;
+      await (tx[table] as unknown as { create: (args: { data: Record<string, unknown> }) => Promise<unknown> }).create({
+        data: { ...rest, assetId: created.id },
+      });
+    }
+    await tx.assetMovement.create({
+      data: { assetId: created.id, movementType: "receive", movementDate: new Date(), performedByEmail: email, notes: "กู้คืนอุปกรณ์จากถังขยะ" },
+    });
+    await tx.deletedAssetSnapshot.delete({ where: { id: snapshotId } });
+    return created;
+  });
+
+  return restored.assetId;
 }
 
 export async function restoreItem(kind: TrashKind, id: number): Promise<ActionResult> {
   try {
     const { email } = await requireStaff();
+    if (kind === "asset") {
+      const assetId = await restoreAssetSnapshot(id, email);
+      await logAudit({ entity: "asset", entityRef: assetId, action: "update", byEmail: email, summary: "กู้คืนอุปกรณ์จากถังขยะ" });
+      revalidatePath("/settings/trash");
+      revalidatePath("/assets");
+      return { ok: true };
+    }
     if (kind === "employee") await prisma.employee.update({ where: { id }, data: { deletedAt: null, isActive: true } });
     else if (kind === "department") await prisma.department.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "request") await prisma.repairRequest.update({ where: { id }, data: { deletedAt: null } });
@@ -81,6 +189,16 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
 export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResult> {
   try {
     const { email } = await requireAdmin();
+    if (kind === "asset") {
+      const snap = await prisma.deletedAssetSnapshot.findUnique({ where: { id }, select: { assetId: true, payload: true } });
+      if (!snap) return { ok: false, error: "ไม่พบรายการในถังขยะ" };
+      await prisma.deletedAssetSnapshot.delete({ where: { id } });
+      const imageUrl = (snap.payload as unknown as { asset?: { imageUrl?: string | null } })?.asset?.imageUrl;
+      if (imageUrl) await purgeMedia([imageUrl]);
+      await logAudit({ entity: "asset", entityRef: snap.assetId, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });
+      revalidatePath("/settings/trash");
+      return { ok: true };
+    }
     if (kind === "employee") {
       // เก็บ path รูปก่อนลบ แล้วลบไฟล์ถ้าไม่ถูกใช้ร่วมกับบัญชีผู้ใช้ (กันไฟล์กำพร้า)
       const emp = await prisma.employee.findUnique({ where: { id }, select: { photoPath: true } });

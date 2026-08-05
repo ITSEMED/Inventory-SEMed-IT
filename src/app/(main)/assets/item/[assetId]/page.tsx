@@ -24,6 +24,7 @@ import { AssignedEmployeeCard } from "@/components/assets/assigned-employee-card
 import { AssetDocuments } from "@/components/assets/asset-documents";
 import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
 import { CopyAssetButton } from "@/components/assets/copy-asset-button";
+import { DeleteAssetButton } from "@/components/assets/delete-asset-button";
 import { InspectionPanel } from "@/components/assets/inspection-panel";
 import { UpsBatteryHistory } from "@/components/assets/ups-battery-history";
 import { PrinterTonerHistory } from "@/components/assets/printer-toner-history";
@@ -147,6 +148,7 @@ function MaintenanceHistoryCard({
 export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await params;
   const canCorrect = await hasCap("asset:write");
+  const canDelete = await hasCap("asset:delete");
 
   const [asset, departments, vendors, componentBrandRows, employees, repairCats, itEmployees, allRooms] = await Promise.all([
     prisma.asset.findUnique({
@@ -465,6 +467,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               departments={departments}
               revalidatePaths={[revalidatePath]}
             />
+            {canDelete && (
+              <DeleteAssetButton assetId={asset.id} assetIdCode={asset.assetId} categoryHref={assetCategoryHref(asset.category.code)} />
+            )}
           </div>
         </div>
 

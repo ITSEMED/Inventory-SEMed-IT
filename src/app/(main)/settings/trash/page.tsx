@@ -19,9 +19,9 @@ export default async function TrashPage() {
     );
   }
   const data = await listTrash();
-  // เดิมนับแค่ employees/departments/software ขาด requests ไปแล้ว (ก่อนเพิ่ม procurements รอบนี้)
+  // เดิมนับแค่ employees/departments/software ขาด requests ไปแล้ว (ก่อนเพิ่ม procurements/assets รอบนี้)
   // ทำให้ตัวเลขในหัวข้อไม่ตรงกับที่ TrashView โชว์จริง แก้ให้นับครบทุกประเภท
-  const total = data.employees.length + data.departments.length + data.software.length + data.requests.length + data.procurements.length;
+  const total = data.employees.length + data.departments.length + data.software.length + data.requests.length + data.procurements.length + data.assets.length;
 
   return (
     <div className="flex flex-col">

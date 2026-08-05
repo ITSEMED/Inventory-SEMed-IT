@@ -13,6 +13,7 @@ import { validateBaseRequired } from "./field-defs";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { isLatestLiveMovement, assetStateFromMovement, MOVEMENT_CORRECTION_WARNING } from "@/lib/movement-correction";
 import { STATUS_MOVE, clearsOwner, type StatusValue, type MoveType } from "@/lib/asset-status-rules";
+import { blockDeleteReason, type AssetHistoryCounts } from "@/lib/assets/delete-guard";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -535,6 +536,86 @@ export async function createAssetsBulk(input: {
     }
     revalidate(input.revalidatePaths ?? []);
     return { ok: true, created };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * ลบอุปกรณ์ที่คีย์ผิด/ซ้ำ — hard delete จริง (ไม่ใช่ soft-delete) เพราะ Asset ถูกอ่านทั้งตรงและผ่าน
+ * relation ซ้อนทั่วระบบ (~150 จุด) เก็บ snapshot ไว้ก่อนลบเพื่อกู้คืนได้จากถังขยะ — ดู delete-guard.ts
+ * สำหรับเงื่อนไขว่าลบได้เมื่อไหร่ (ต้องไม่เคยมีประวัติใช้งานจริงเลย)
+ *
+ * คนละเรื่องกับ retireAsset (ปลดระวาง) ซึ่งเป็น end-of-life ที่ต้องเก็บหลักฐานไว้ตามระบบ ISO
+ */
+export async function deleteAsset(input: { assetId: number; revalidatePaths?: string[] }): Promise<ActionResult & { snapshotId?: number }> {
+  try {
+    const { email } = await requireCap("asset:delete");
+    const asset = await prisma.asset.findUnique({
+      where: { id: input.assetId },
+      include: {
+        category: { select: { code: true, nameTh: true } },
+        movements: { select: { movementType: true, voidedAt: true, _count: { select: { attachments: true } } } },
+        computerSpecs: true, upsDetails: true, mobileDetails: true, networkDetails: true,
+        phoneDetails: true, tvDetails: true, printerDetails: true,
+        _count: {
+          select: {
+            inspections: true, repairTickets: true, maintenanceVisits: true, loans: true, contracts: true,
+            disposals: true, procurementReplacements: true, budgetExpenses: true, licenseInstallations: true,
+            licenseKeys: true, attachments: true, components: true, problemNotes: true, pmSchedules: true,
+            upsBatteries: true, upsBatteryReplacements: true, printerTonerReplacements: true, placements: true,
+            rackPlacements: true, switchPorts: true, connectedPorts: true, linkedChildren: true,
+          },
+        },
+        stockOrigin: { select: { id: true } },
+      },
+    });
+    if (!asset) return { ok: false, error: "ไม่พบอุปกรณ์" };
+
+    const counts: AssetHistoryCounts = {
+      movements: asset.movements.map((m) => ({ movementType: m.movementType, voidedAt: m.voidedAt, hasAttachments: m._count.attachments > 0 })),
+      assignedTo: asset.assignedTo, parentAssetId: asset.parentAssetId, stockOrigin: asset.stockOrigin != null,
+      ...asset._count,
+    };
+    const blocked = blockDeleteReason(counts);
+    if (blocked) return { ok: false, error: blocked };
+
+    const detail =
+      asset.computerSpecs ? { kind: "computerSpecs", row: asset.computerSpecs } :
+      asset.upsDetails ? { kind: "upsDetails", row: asset.upsDetails } :
+      asset.mobileDetails ? { kind: "mobileDetails", row: asset.mobileDetails } :
+      asset.networkDetails ? { kind: "networkDetails", row: asset.networkDetails } :
+      asset.phoneDetails ? { kind: "phoneDetails", row: asset.phoneDetails } :
+      asset.tvDetails ? { kind: "tvDetails", row: asset.tvDetails } :
+      asset.printerDetails ? { kind: "printerDetails", row: asset.printerDetails } :
+      null;
+
+    const snapshot = await prisma.$transaction(async (tx) => {
+      const snap = await tx.deletedAssetSnapshot.create({
+        data: {
+          assetId: asset.assetId, categoryCode: asset.category.code,
+          label: [asset.brand, asset.series, asset.deviceName].filter(Boolean).join(" ") || null,
+          payload: JSON.parse(JSON.stringify({ asset, detail })),
+          deletedByEmail: email,
+        },
+      });
+      // เคลียร์แจ้งเตือนที่ยังผูกอยู่ก่อน (คำนวณใหม่ได้เสมอ ไม่ใช่หลักฐาน) กันเหลือแถวกำพร้า
+      await tx.alertNotification.deleteMany({ where: { assetId: asset.id } });
+      // ⚠️ ข้อยกเว้นเดียวของกฎ "ห้ามลบ AssetMovement จริง" (DESIGN.md — ระบบนี้เป็นหลักฐาน ISO)
+      // ถึงตรงนี้ได้แปลว่า blockDeleteReason ยืนยันแล้วว่ามีแถวเดียวคือ "receive" ที่ createAsset
+      // สร้างให้เองตอนคีย์ (ไม่ void ไม่มีไฟล์แนบ) หรือไม่มีเลย — คืออุปกรณ์นี้ "ไม่เคยมีอยู่จริง"
+      // ไม่ใช่ audit trail ของเหตุการณ์ใด ถ้าเคยเบิก/ซ่อม/ปลดระวางจะถูกบล็อกไปแล้วต้องใช้ retireAsset
+      // แทน (void ไม่ลบ) — snapshot ที่เก็บไว้ข้างบนมีสำเนาทุกอย่างไว้ กู้คืนได้ครบ
+      await tx.assetMovement.deleteMany({ where: { assetId: asset.id } });
+      await tx.asset.delete({ where: { id: asset.id } }); // detail table ที่เหลือ cascade ตาม schema
+      return snap;
+    });
+
+    await logAudit({ entity: "asset", entityId: asset.id, entityRef: asset.assetId, action: "delete", byEmail: email, summary: "ลบอุปกรณ์ที่คีย์ผิด/ซ้ำ (กู้คืนได้ที่ถังขยะ)" });
+    revalidate(input.revalidatePaths ?? []);
+    revalidatePath("/settings/trash");
+    revalidateTag("dashboard-alerts");
+    return { ok: true, snapshotId: snapshot.id };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

@@ -7,6 +7,7 @@ import type { UserRole } from "@prisma/client";
  */
 export type Capability =
   | "asset:write"
+  | "asset:delete"
   | "stock:write"
   | "repair:write"
   | "repair:approve"
@@ -31,6 +32,7 @@ export type Capability =
 
 export const CAPABILITIES: { key: Capability; label: string; adminDefault?: boolean }[] = [
   { key: "asset:write", label: "จัดการอุปกรณ์ (เพิ่ม/แก้/เบิก/คืน/สถานะ/รูป/เอกสาร)" },
+  { key: "asset:delete", label: "ลบอุปกรณ์ที่คีย์ผิด/ซ้ำ (กู้คืนได้ที่ถังขยะ)", adminDefault: true },
   { key: "stock:write", label: "จัดการคลังวัสดุสิ้นเปลือง" },
   { key: "repair:write", label: "จัดการใบซ่อม/เคลม/คำร้องแจ้งซ่อม" },
   { key: "repair:approve", label: "อนุมัติใบซ่อมที่ค่าใช้จ่ายเกินวงเงิน", adminDefault: true },

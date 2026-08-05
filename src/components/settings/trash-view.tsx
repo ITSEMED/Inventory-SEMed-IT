@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox, ShoppingCart } from "lucide-react";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox, ShoppingCart, Package } from "lucide-react";
 import { restoreItem, purgeItem, type TrashKind } from "@/lib/actions/trash";
 
 export type TrashItem = { id: number; label: string; sub: string; deletedAt: string };
-export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[] };
+export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[]; assets: TrashItem[] };
 
 const SECTIONS: { kind: TrashKind; title: string; icon: typeof Users; key: keyof TrashData }[] = [
   { kind: "employee", title: "พนักงาน", icon: Users, key: "employees" },
@@ -17,6 +18,7 @@ const SECTIONS: { kind: TrashKind; title: string; icon: typeof Users; key: keyof
   { kind: "software", title: "ซอฟต์แวร์", icon: AppWindow, key: "software" },
   { kind: "request", title: "คำร้องแจ้งปัญหา", icon: Inbox, key: "requests" },
   { kind: "procurement", title: "คำขอเบิกอุปกรณ์", icon: ShoppingCart, key: "procurements" },
+  { kind: "asset", title: "อุปกรณ์ (คีย์ผิด/ซ้ำ)", icon: Package, key: "assets" },
 ];
 
 function fmt(iso: string) {
@@ -27,6 +29,7 @@ export function TrashView({ data, isAdmin }: { data: TrashData; isAdmin: boolean
   const router = useRouter();
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
 
   function run(fn: () => Promise<{ ok: boolean; error?: string }>, key: string, okMsg: string) {
     setBusy(key);
@@ -37,7 +40,7 @@ export function TrashView({ data, isAdmin }: { data: TrashData; isAdmin: boolean
     });
   }
 
-  const total = data.employees.length + data.departments.length + data.software.length + data.requests.length + data.procurements.length;
+  const total = data.employees.length + data.departments.length + data.software.length + data.requests.length + data.procurements.length + data.assets.length;
 
   return (
     <div className="space-y-5">
@@ -67,7 +70,10 @@ export function TrashView({ data, isAdmin }: { data: TrashData; isAdmin: boolean
                     </Button>
                     {isAdmin && (
                       <Button variant="destructive" size="sm" className="gap-1 text-xs" disabled={pending || busy === `p${kind}${it.id}`}
-                        onClick={() => { if (confirm(`ลบ "${it.label}" ถาวร? กู้คืนไม่ได้อีก`)) run(() => purgeItem(kind, it.id), `p${kind}${it.id}`, "ลบถาวรแล้ว"); }}>
+                        onClick={async () => {
+                          const ok = await confirm({ title: "ลบถาวร?", description: `ลบ "${it.label}" ถาวร — กู้คืนไม่ได้อีก`, confirmLabel: "ลบถาวร", tone: "destructive" });
+                          if (ok) run(() => purgeItem(kind, it.id), `p${kind}${it.id}`, "ลบถาวรแล้ว");
+                        }}>
                         <Trash2 className="h-3 w-3" /> ลบถาวร
                       </Button>
                     )}
@@ -78,6 +84,7 @@ export function TrashView({ data, isAdmin }: { data: TrashData; isAdmin: boolean
           </Card>
         );
       })}
+      {dialog}
     </div>
   );
 }

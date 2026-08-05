@@ -2490,3 +2490,22 @@ model AlertAck {
   @@index([snoozeUntil])
   @@map("alert_acks")
 }
+
+/// ถังขยะของอุปกรณ์ที่ "คีย์ผิด/ซ้ำ" (ลบจริง ไม่ใช่ปลดระวาง) — เก็บ snapshot กู้คืนได้
+/// ไม่ใช้ soft-delete บน Asset เพราะถูกอ่านทั้งตรง (~87 จุด) และผ่าน relation ซ้อน (~68 จุด)
+/// ทั่วระบบ พลาดจุดใดจุดหนึ่งไม่กรอง deletedAt = ของที่ "ลบแล้ว" โผล่กลับมาในรายงาน/แจ้งเตือน
+/// เสี่ยงเกินไป — ดู src/lib/assets/delete-guard.ts สำหรับเงื่อนไขว่าลบได้เมื่อไหร่
+model DeletedAssetSnapshot {
+  id             Int      @id @default(autoincrement())
+  assetId        String   @map("asset_id") @db.VarChar(20)
+  categoryCode   String   @map("category_code") @db.VarChar(10)
+  label          String?  @db.VarChar(200)
+  /// { asset: {...}, detail: { kind, row } | null, customData } — ครบพอที่จะสร้างแถวเดิมกลับ
+  payload        Json
+  deletedByEmail String?  @map("deleted_by_email") @db.VarChar(120)
+  deletedAt      DateTime @default(now()) @map("deleted_at")
+
+  @@index([deletedAt])
+  @@index([assetId])
+  @@map("deleted_asset_snapshots")
+}
