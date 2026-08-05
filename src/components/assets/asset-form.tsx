@@ -25,7 +25,7 @@ export const ACQUISITION = [
 ];
 const SCREEN_CATS = ["02", "08"];
 
-export type FieldOptions = { types: string[]; brands: string[]; series: string[]; vendors: string[] };
+export type FieldOptions = { types: string[]; brands: string[]; series: string[]; vendors: string[]; locations: string[] };
 export type SecretFlags = {
   hasOsProductKey?: boolean; hasMsProductKey?: boolean; hasAnyDeskPass?: boolean;
   hasUbuntuPass?: boolean; hasOmId?: boolean; hasOmPass?: boolean;
@@ -134,7 +134,7 @@ export function AssetForm({
     { key: "brand", defaultLabel: "ยี่ห้อ", gate: true, node: (l) => combo(l, "brand", opts.brands) },
     { key: "series", defaultLabel: "รุ่น / Series", gate: true, node: (l) => combo(l, "series", opts.series) },
     { key: "serialNo", defaultLabel: "Serial No.", gate: true, node: (l) => field(l, "serialNo") },
-    { key: "location", defaultLabel: "สถานที่", gate: true, node: (l) => field(l, "location") },
+    { key: "location", defaultLabel: "สถานที่", gate: true, node: (l) => combo(l, "location", opts.locations) },
     { key: "dateAdded", defaultLabel: "วันที่เพิ่ม", gate: true, node: (l) => field(l, "dateAdded", "date") },
     { key: "warrantyEnd", defaultLabel: "ประกันหมด", gate: true, node: (l) => field(l, "warrantyEnd", "date") },
     { key: "purchasePrice", defaultLabel: "ราคา", gate: true, node: (l) => field(l, "purchasePrice", "number") },

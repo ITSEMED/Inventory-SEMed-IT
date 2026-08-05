@@ -30,7 +30,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   const [pending, start] = useTransition();
   const [f, setF] = useState<AssetFormState>({ ...BLANK_ASSET_FORM });
   const set = <K extends keyof AssetFormState>(k: K, v: AssetFormState[K]) => setF((s) => ({ ...s, [k]: v }));
-  const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [] });
+  const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [], locations: [] });
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
   const [fieldConfig, setFieldConfig] = useState<ResolvedFieldConfig>();
   /** ช่องที่ขาดทั้งหมด — เก็บไว้แสดงรวมกัน ไม่ใช่ toast ทีละอันแล้วหายไป */
