@@ -11,6 +11,7 @@ import { getBulkExportData, type ExportScope } from "@/lib/actions/export-bulk";
 import { downloadXlsx } from "@/lib/export/xlsx";
 import { previewBulkImport, applyBulkImport, type ParsedAssetRow, type ParsedEmployeeRow, type BulkImportPreview, type ApplyResult, type FieldDiff } from "@/lib/actions/bulk-import";
 import { CATEGORY_SHEET_NAMES, EMPLOYEE_SHEET_NAME, categoryCodeFromSheetName } from "@/lib/asset-category-sheets";
+import { excelCellToDateStr as cellToDateStr } from "@/lib/excel-date";
 
 const ASSET_HEADERS = {
   assetId: "รหัสอุปกรณ์", deviceName: "ชื่ออุปกรณ์", itemType: "ชนิด", brand: "ยี่ห้อ", series: "รุ่น",
@@ -25,11 +26,6 @@ const EMPLOYEE_HEADERS = {
   updatedAtSnapshot: "แก้ล่าสุดเมื่อ (ห้ามแก้)",
 } as const;
 
-function cellToDateStr(v: unknown): string {
-  if (v == null || v === "") return "";
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
-  return String(v).trim();
-}
 function cellToStr(v: unknown): string {
   return v == null ? "" : String(v).trim();
 }
