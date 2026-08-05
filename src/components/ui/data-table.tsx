@@ -79,6 +79,12 @@ interface DataTableProps<T> {
    * หน้าที่มีสองตารางต้องส่ง `tableId` ต่างกัน (ใช้เป็น namespace ของ param)
    */
   urlState?: boolean;
+  /**
+   * แจ้งชุดข้อมูล "หลังกรอง" ทั้งหมด (ไม่ตัดหน้า) กลับไปยังหน้าที่เรียกใช้ —
+   * สำหรับหน้าที่ต้องเอาไปสร้าง export/สรุปเอง (เช่น Report Builder)
+   * ออปชัน ไม่ใส่ = พฤติกรรมเดิมเป๊ะ, ไม่กระทบตารางอื่นที่ไม่ได้ใช้ prop นี้
+   */
+  onFilteredChange?: (rows: T[]) => void;
 }
 
 export function DataTable<T>({
@@ -101,6 +107,7 @@ export function DataTable<T>({
   views,
   dateRange,
   urlState,
+  onFilteredChange,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -229,6 +236,12 @@ export function DataTable<T>({
     }
     return rows;
   }, [data, search, statusFilter, statusOf, searchText, sortKey, sortDir, columns, colFilters, dateRange, dateFrom, dateTo]);
+
+  // แจ้งชุดกรองล่าสุด (ครบทุกแถว ไม่ตัดหน้า) ให้ผู้เรียกที่ขอไว้ — ไม่ใส่ prop นี้ไม่มีผลอะไรเลย
+  useEffect(() => {
+    onFilteredChange?.(filtered);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtered]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, totalPages);

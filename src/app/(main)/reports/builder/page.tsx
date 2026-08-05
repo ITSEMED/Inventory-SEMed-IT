@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
-import { ReportBuilder, type ReportRow } from "./report-builder";
+import { ReportBuilder } from "./report-builder";
+import type { ReportRow } from "./report-columns";
 import { ageYearsOf, warrantyDaysOf } from "@/lib/report-fields";
 
 export const dynamic = "force-dynamic";

@@ -12,7 +12,7 @@ import {
   Network, Zap, Keyboard, Package, Phone, Settings,
   Boxes, History, Wrench, HardHat, BarChart3, ClipboardCheck, BellRing, Menu, X, HeartPulse,
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
-  Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2, UploadCloud,
+  Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
   Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, Radar, PanelLeftClose, PanelLeftOpen, QrCode, Timer,
@@ -332,16 +332,6 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
           >
             <Settings className="h-3.5 w-3.5 shrink-0" />
             <span className={cn(rail && "md:hidden")}>ตั้งค่า</span>
-          </Link>
-        )}
-        {(role === "admin" || role === "staff") && (
-          <Link
-            href="/assets/import"
-            title={rail ? "นำเข้า Excel" : undefined}
-            className={cn("flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground", rail && "md:justify-center md:px-0")}
-          >
-            <UploadCloud className="h-3.5 w-3.5 shrink-0" />
-            <span className={cn(rail && "md:hidden")}>นำเข้า Excel</span>
           </Link>
         )}
         {rail ? (

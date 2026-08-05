@@ -34,7 +34,7 @@ WIDTHS = [320, 375, 412]
 # หน้าใน (main) ที่ต้องล็อกอิน — เพิ่ม/ตัดได้ตามที่ต้องการสแกน
 DEFAULT_ROUTES = [
     "/dashboard", "/today", "/today/calendar", "/alerts",
-    "/assets/computers", "/assets/monitors", "/assets/accessories", "/assets/import", "/assets/labels",
+    "/assets/computers", "/assets/monitors", "/assets/accessories", "/assets/labels",
     "/stock", "/stock/report",
     "/repairs", "/repairs/requests", "/repairs/calendar", "/repairs/dispatch",
     "/maintenance", "/pm",
