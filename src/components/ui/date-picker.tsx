@@ -275,7 +275,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         )}
       >
         <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        <span className={cn("flex-1 truncate", !selected && "text-muted-foreground/70")}>{selected ? displayTH(selected) : placeholder}</span>
+        <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground/70")}>{selected ? displayTH(selected) : placeholder}</span>
         {clearable && selected && !disabled && (
           <span role="button" tabIndex={0} aria-label="ล้างวันที่"
             onClick={(e) => { e.stopPropagation(); onChange(""); }}

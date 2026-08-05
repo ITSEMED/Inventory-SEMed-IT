@@ -86,3 +86,23 @@ test("ปุ่มที่มีแต่ไอคอนลบต้องม�
   }
   assert.deepEqual(bad, [], "ปุ่มไอคอนต้องบอกว่าจะลบอะไร เช่น `ลบรายการชำรุด ${assetId}`:\n  " + bad.join("\n  "));
 });
+
+test("Select/DatePicker trigger ต้องมี min-w-0 คู่กับ truncate (DESIGN.md §3 — เจอบั๊กจริง ส.ค. 2569: ช่องยาวดันล้นขอบจอมือถือ)", () => {
+  // flex item ที่ไม่มี min-w-0 จะไม่ยอมหดต่ำกว่าความกว้างเนื้อหา ทำให้ truncate ไม่มีผลจริง
+  // เช็คแบบรายบรรทัด (ทั้งสองจุดที่แก้ใส่ min-w-0/truncate ไว้ในสตริง className บรรทัดเดียวกัน)
+  const targets = ["src/components/ui/select.tsx", "src/components/ui/date-picker.tsx"];
+  const bad: string[] = [];
+  for (const f of targets) {
+    const lines = code(f).split("\n");
+    lines.forEach((line, i) => {
+      if (/\btruncate\b/.test(line) && !/min-w-0/.test(line)) bad.push(`${f}:${i + 1}: "${line.trim().slice(0, 100)}"`);
+    });
+  }
+  assert.deepEqual(bad, [], "ใส่ min-w-0 คู่กับ truncate เสมอ ไม่งั้นข้อความยาวจะดันกล่องล้นจอ:\n  " + bad.join("\n  "));
+});
+
+test("SignaturePad/ImageLightbox ต้องใช้ createPortal สำหรับ fullscreen overlay (บั๊กจริง ส.ค. 2569: Dialog มี transform ทำให้ position:fixed ถูกขังในกรอบ dialog แทนที่จะเต็มจอจริง)", () => {
+  const targets = ["src/components/repairs/signature-pad.tsx", "src/components/ui/image-lightbox.tsx"];
+  const bad = targets.filter((f) => !/from ["']react-dom["']/.test(code(f)) || !/createPortal/.test(code(f)));
+  assert.deepEqual(bad, [], "overlay เต็มจอที่ซ้อนอยู่ใน Dialog ต้อง portal ไป document.body:\n  " + bad.join("\n  "));
+});

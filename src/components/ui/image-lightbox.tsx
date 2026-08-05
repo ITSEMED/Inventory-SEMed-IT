@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 /** ปุ่มรูปย่อที่กดแล้วขยายเต็มจอ — ใช้กับรูปที่ thumbnail เล็กเกินไปจนดูรายละเอียดไม่ได้ (เช่น ลายเซ็น) */
@@ -27,7 +28,7 @@ export function ImageLightbox({ src, alt, className }: { src: string; alt: strin
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={alt} className="h-full w-full object-contain" />
       </button>
-      {open && (
+      {open && createPortal(
         <div
           role="dialog"
           aria-modal="true"
@@ -51,7 +52,8 @@ export function ImageLightbox({ src, alt, className }: { src: string; alt: strin
             className="max-h-full max-w-full rounded-xl border border-border bg-white object-contain shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           />
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Eraser, Check, Undo2, Maximize2, X, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -253,7 +254,7 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
       </div>
       {actions}
 
-      {fullscreen && (
+      {fullscreen && createPortal(
         <div
           role="dialog"
           aria-modal="true"
@@ -300,7 +301,8 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
           </div>
 
           <div className="shrink-0 border-t border-slate-200 px-3 py-2">{actions}</div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
