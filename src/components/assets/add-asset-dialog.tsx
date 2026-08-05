@@ -23,6 +23,50 @@ import { carryOverFields, readPrefill } from "@/lib/assets/asset-prefill";
 
 type Dept = { id: number; name: string };
 
+// เดี่ยว/หลายชิ้นต้องได้ payload ชุดเดียวกันเป๊ะ — เดิมสองเส้นทางนี้ค่อย ๆ เพี้ยนกัน
+// (bulk ไม่เคยส่ง osProductKey/msProductKey/anyDeskPass/ubuntuPass/omId/omPass เลย
+// คีย์ Windows กับรหัสผ่านของทุกเครื่องที่เพิ่มพร้อมกันจึงหายเงียบ) ดึงมาเป็นฟังก์ชันเดียวกันกันไม่ให้ drift อีก
+function buildComputerSpecData(f: AssetFormState) {
+  return {
+    deviceType: f.deviceType || f.itemType || null, cpu: f.cpu || null, ram: f.ram || null, vga: f.vga || null,
+    monitorInfo: f.monitorInfo || null,
+    osLicenseType: (f.osLicenseType || null) as "OEM" | "FPP" | "HOME" | "HOME_OEM" | "PRO" | "VOLUME" | "LINUX" | "NONE" | null,
+    edrInstalled: f.edrInstalled,
+    anyDeskId: f.anyDeskId || null,
+    ...(f.osProductKey ? { osProductKey: f.osProductKey } : {}),
+    ...(f.msProductKey ? { msProductKey: f.msProductKey } : {}),
+    ...(f.anyDeskPass ? { anyDeskPass: f.anyDeskPass } : {}),
+    ...(f.ubuntuPass ? { ubuntuPass: f.ubuntuPass } : {}),
+    ...(f.omId ? { omId: f.omId } : {}),
+    ...(f.omPass ? { omPass: f.omPass } : {}),
+  };
+}
+
+function buildMobileDetailData(f: AssetFormState) {
+  const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
+  return {
+    phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null,
+    simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null,
+  };
+}
+
+function buildNetworkDetailData(f: AssetFormState, isRouter: boolean) {
+  const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
+  return {
+    ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
+    port: num(f.port), deviceNumber: num(f.deviceNumber),
+    loginUser: f.loginUser || null,
+    ...(f.loginPass ? { loginPass: f.loginPass } : {}),
+    ...(f.hikconnectPass ? { hikconnectPass: f.hikconnectPass } : {}),
+    ...(isRouter ? {
+      publicIp: f.publicIp || null, dhcpRange: f.dhcpRange || null,
+      ispProvider: f.ispProvider || null, ispPackage: f.ispPackage || null, ispMonthlyPrice: num(f.ispMonthlyPrice),
+      ispContractMonths: num(f.ispContractMonths), ispContractEnd: f.ispContractEnd || null,
+      ispSpeedDown: f.ispSpeedDown || null, ispSpeedUp: f.ispSpeedUp || null,
+    } : {}),
+  };
+}
+
 export function AddAssetDialog({ categoryCode, departments }: { categoryCode: string; departments: Dept[] }) {
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(categoryCode);
   const isRouter = ["10", "11", "13"].includes(categoryCode);
@@ -142,49 +186,13 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       const id = res.id;
       const results: { ok: boolean; error?: string }[] = [];
       if (isComputer) {
-        results.push(await updateComputerSpec({
-          assetId: id,
-          data: {
-            deviceType: f.deviceType || f.itemType || null, cpu: f.cpu || null, ram: f.ram || null, vga: f.vga || null,
-            monitorInfo: f.monitorInfo || null,
-            osLicenseType: (f.osLicenseType || null) as "OEM" | "FPP" | "HOME" | "HOME_OEM" | "PRO" | "VOLUME" | "LINUX" | "NONE" | null,
-            edrInstalled: f.edrInstalled,
-            anyDeskId: f.anyDeskId || null,
-            ...(f.osProductKey ? { osProductKey: f.osProductKey } : {}),
-            ...(f.msProductKey ? { msProductKey: f.msProductKey } : {}),
-            ...(f.anyDeskPass ? { anyDeskPass: f.anyDeskPass } : {}),
-            ...(f.ubuntuPass ? { ubuntuPass: f.ubuntuPass } : {}),
-            ...(f.omId ? { omId: f.omId } : {}),
-            ...(f.omPass ? { omPass: f.omPass } : {}),
-          },
-        }));
+        results.push(await updateComputerSpec({ assetId: id, data: buildComputerSpecData(f) }));
       }
       if (isMobile) {
-        results.push(await updateMobileDetail({
-          assetId: id,
-          data: {
-            phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null,
-            simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null,
-          },
-        }));
+        results.push(await updateMobileDetail({ assetId: id, data: buildMobileDetailData(f) }));
       }
       if (hasNetSection) {
-        results.push(await updateNetworkDetail({
-          assetId: id,
-          data: {
-            ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
-            port: num(f.port), deviceNumber: num(f.deviceNumber),
-            loginUser: f.loginUser || null,
-            ...(f.loginPass ? { loginPass: f.loginPass } : {}),
-            ...(f.hikconnectPass ? { hikconnectPass: f.hikconnectPass } : {}),
-            ...(isRouter ? {
-              publicIp: f.publicIp || null, dhcpRange: f.dhcpRange || null,
-              ispProvider: f.ispProvider || null, ispPackage: f.ispPackage || null, ispMonthlyPrice: num(f.ispMonthlyPrice),
-              ispContractMonths: num(f.ispContractMonths), ispContractEnd: f.ispContractEnd || null,
-              ispSpeedDown: f.ispSpeedDown || null, ispSpeedUp: f.ispSpeedUp || null,
-            } : {}),
-          },
-        }));
+        results.push(await updateNetworkDetail({ assetId: id, data: buildNetworkDetailData(f, isRouter) }));
       }
       if (categoryCode === "06") {
         results.push(await updatePhoneDetail({ assetId: id, phoneNumber: f.deskPhone || null }));
@@ -240,6 +248,12 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
     if (dupes.size > 0) { toast.error(`รหัสซ้ำกันในรายการนี้: ${[...dupes].join(", ")}`); return; }
 
     start(async () => {
+      // เดี่ยวเช็ครหัสซ้ำระหว่างพิมพ์ (useEffect debounce) แต่แถวเสริมของ bulk ไม่เคยถูกเช็คมาก่อนกดบันทึก
+      // — เช็คที่นี่กันเผื่อผู้ใช้แก้รหัสแถวเสริมเป็นรหัสที่มีอยู่แล้วใน DB
+      const takenChecks = await Promise.all(items.map((it) => assetIdTaken(it.assetId)));
+      const takenIds = items.filter((_, i) => takenChecks[i]).map((it) => it.assetId);
+      if (takenIds.length > 0) { toast.error(`รหัสถูกใช้ไปแล้ว: ${takenIds.join(", ")}`); return; }
+
       const res = await createAssetsBulk({
         categoryCode,
         items,
@@ -258,43 +272,32 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       if (!res.ok || !res.created) { toast.error(res.error ?? "เพิ่มไม่สำเร็จ"); return; }
 
       // เติมรายละเอียดเฉพาะหมวด (สเปคคอม/มือถือ/เครือข่าย/เบอร์โต๊ะ) ให้ทุกชิ้น — ค่าที่กรอกในฟอร์มใช้ร่วมกันทั้งชุด
+      // เก็บผลลัพธ์ทุกตัว (เดิมทิ้งไป — คีย์ Windows/รหัส AnyDesk เขียนไม่ติดก็ยังขึ้น "เพิ่มสำเร็จ" เหมือนเดิม)
+      const detailResults: { assetId: string; ok: boolean; error?: string }[] = [];
       for (const row of res.created) {
         if (isComputer) {
-          await updateComputerSpec({
-            assetId: row.id,
-            data: {
-              deviceType: f.deviceType || f.itemType || null, cpu: f.cpu || null, ram: f.ram || null, vga: f.vga || null,
-              monitorInfo: f.monitorInfo || null,
-              osLicenseType: (f.osLicenseType || null) as "OEM" | "FPP" | "HOME" | "HOME_OEM" | "PRO" | "VOLUME" | "LINUX" | "NONE" | null,
-              edrInstalled: f.edrInstalled, anyDeskId: f.anyDeskId || null,
-            },
-          });
+          const r = await updateComputerSpec({ assetId: row.id, data: buildComputerSpecData(f) });
+          if (!r.ok) detailResults.push({ assetId: row.assetId, ok: false, error: r.error });
         }
         if (isMobile) {
-          await updateMobileDetail({
-            assetId: row.id,
-            data: { phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null, simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null },
-          });
+          const r = await updateMobileDetail({ assetId: row.id, data: buildMobileDetailData(f) });
+          if (!r.ok) detailResults.push({ assetId: row.assetId, ok: false, error: r.error });
         }
         if (hasNetSection) {
-          await updateNetworkDetail({
-            assetId: row.id,
-            data: {
-              ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
-              port: num(f.port), deviceNumber: num(f.deviceNumber), loginUser: f.loginUser || null,
-              ...(isRouter ? {
-                publicIp: f.publicIp || null, dhcpRange: f.dhcpRange || null,
-                ispProvider: f.ispProvider || null, ispPackage: f.ispPackage || null, ispMonthlyPrice: num(f.ispMonthlyPrice),
-                ispContractMonths: num(f.ispContractMonths), ispContractEnd: f.ispContractEnd || null,
-                ispSpeedDown: f.ispSpeedDown || null, ispSpeedUp: f.ispSpeedUp || null,
-              } : {}),
-            },
-          });
+          const r = await updateNetworkDetail({ assetId: row.id, data: buildNetworkDetailData(f, isRouter) });
+          if (!r.ok) detailResults.push({ assetId: row.assetId, ok: false, error: r.error });
         }
-        if (categoryCode === "06") await updatePhoneDetail({ assetId: row.id, phoneNumber: f.deskPhone || null });
+        if (categoryCode === "06") {
+          const r = await updatePhoneDetail({ assetId: row.id, phoneNumber: f.deskPhone || null });
+          if (!r.ok) detailResults.push({ assetId: row.assetId, ok: false, error: r.error });
+        }
       }
 
-      toast.success(`เพิ่มอุปกรณ์ ${res.created.length} ชิ้นแล้ว`);
+      if (detailResults.length > 0) {
+        toast.warning(`เพิ่มอุปกรณ์ ${res.created.length} ชิ้นแล้ว แต่บันทึกรายละเอียดบางส่วนไม่สำเร็จ: ${detailResults.map((d) => d.assetId).join(", ")}`);
+      } else {
+        toast.success(`เพิ่มอุปกรณ์ ${res.created.length} ชิ้นแล้ว`);
+      }
       router.refresh();
       setMissing([]);
       clearDraft();

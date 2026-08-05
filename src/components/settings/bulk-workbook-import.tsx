@@ -39,7 +39,15 @@ function colIndex(headers: string[], want: string): number {
   return headers.findIndex((h) => h.trim() === want);
 }
 
-type ParseResult = { assets: ParsedAssetRow[]; employees: ParsedEmployeeRow[]; unknownSheets: string[] };
+// คอลัมน์ที่หายไปทั้งชีต (ผู้ใช้ลบทิ้งก่อนอัปโหลดกลับ) ต้องแยกจาก "เซลล์ว่าง" ให้ชัด — ของเดิม colIndex()
+// คืน -1 ทั้งสองกรณีเหมือนกัน (cellToStr(null) = "") แล้วชั้น bulk-import.ts เขียนค่าว่างทับข้อมูลเดิมทุกแถว
+// ในไฟล์นั้น เท่ากับ "ลืมลบคอลัมน์" = "ล้างข้อมูลช่องนั้นทั้งชีต" โดยไม่ตั้งใจ — ที่นี่จึงต้องส่ง key ของคอลัมน์
+// ที่หายไปกลับไปด้วย ให้ bulk-import.ts รู้ว่าช่องไหน "ไม่ได้แตะ" ต่างจากช่องที่ "ตั้งใจเว้นว่าง"
+type MissingColumnInfo = { sheetName: string; labels: string[] };
+type ParseResult = {
+  assets: ParsedAssetRow[]; employees: ParsedEmployeeRow[]; unknownSheets: string[];
+  missingColumns: MissingColumnInfo[];
+};
 
 async function parseWorkbook(file: File): Promise<ParseResult> {
   const XLSX = await import("xlsx");
@@ -49,6 +57,7 @@ async function parseWorkbook(file: File): Promise<ParseResult> {
   const assets: ParsedAssetRow[] = [];
   const employees: ParsedEmployeeRow[] = [];
   const unknownSheets: string[] = [];
+  const missingColumns: MissingColumnInfo[] = [];
 
   for (const sheetName of wb.SheetNames) {
     const ws = wb.Sheets[sheetName];
@@ -60,14 +69,23 @@ async function parseWorkbook(file: File): Promise<ParseResult> {
       const col = Object.fromEntries(
         Object.entries(EMPLOYEE_HEADERS).map(([k, label]) => [k, colIndex(headers, label)])
       ) as Record<keyof typeof EMPLOYEE_HEADERS, number>;
+      // "รหัสอ้างอิงระบบ"/"ลบ" หายไปไม่นับ — คอลัมน์คุมระบบ ไม่ใช่ข้อมูลที่แก้ไขปกติ ไม่มีอะไรให้ "ไม่แตะ"
+      const missingKeys = (Object.keys(EMPLOYEE_HEADERS) as (keyof typeof EMPLOYEE_HEADERS)[])
+        .filter((k) => k !== "id" && k !== "deleteFlag" && k !== "updatedAtSnapshot" && col[k] < 0);
+      if (missingKeys.length > 0) {
+        missingColumns.push({ sheetName, labels: missingKeys.map((k) => EMPLOYEE_HEADERS[k]) });
+      }
       for (let i = 1; i < aoa.length; i++) {
         const r = aoa[i] as unknown[];
         const get = (k: keyof typeof EMPLOYEE_HEADERS) => (col[k] >= 0 ? r[col[k]] : null);
         const fullName = cellToStr(get("fullName"));
         if (!fullName && !cellToStr(get("id"))) continue; // แถวว่างสนิท
+        // ข้อความปนในคอลัมน์ "ห้ามแก้" (เช่น พิมพ์ผิดใส่ตัวอักษร) เดิม Number("abc") = NaN แล้วหลุดไปตีความ
+        // เป็น "แถวใหม่" (เพราะ NaN ไม่ตรงกับ id เดิมใน DB ตัวไหนเลย) — ปลอดภัยกว่าถ้าถือว่าไม่ระบุแทน
         const idRaw = cellToStr(get("id"));
+        const idNum = idRaw ? Number(idRaw) : NaN;
         employees.push({
-          id: idRaw ? Number(idRaw) : null,
+          id: Number.isFinite(idNum) ? idNum : null,
           employeeCode: cellToStr(get("employeeCode")),
           fullName,
           nickname: cellToStr(get("nickname")),
@@ -77,6 +95,7 @@ async function parseWorkbook(file: File): Promise<ParseResult> {
           department: cellToStr(get("department")),
           deleteFlag: cellToStr(get("deleteFlag")),
           updatedAtSnapshot: cellToStr(get("updatedAtSnapshot")),
+          columnsMissing: missingKeys,
         });
       }
       continue;
@@ -87,6 +106,12 @@ async function parseWorkbook(file: File): Promise<ParseResult> {
     const col = Object.fromEntries(
       Object.entries(ASSET_HEADERS).map(([k, label]) => [k, colIndex(headers, label)])
     ) as Record<keyof typeof ASSET_HEADERS, number>;
+    // "รหัสอุปกรณ์"/"แก้ล่าสุดเมื่อ" หายไปไม่นับ — เช่นเดียวกับข้างบน
+    const missingKeys = (Object.keys(ASSET_HEADERS) as (keyof typeof ASSET_HEADERS)[])
+      .filter((k) => k !== "assetId" && k !== "updatedAtSnapshot" && col[k] < 0);
+    if (missingKeys.length > 0) {
+      missingColumns.push({ sheetName, labels: missingKeys.map((k) => ASSET_HEADERS[k]) });
+    }
     for (let i = 1; i < aoa.length; i++) {
       const r = aoa[i] as unknown[];
       const get = (k: keyof typeof ASSET_HEADERS) => (col[k] >= 0 ? r[col[k]] : null);
@@ -108,11 +133,12 @@ async function parseWorkbook(file: File): Promise<ParseResult> {
         purchasePrice: cellToNum(get("purchasePrice")),
         status: cellToStr(get("status")),
         updatedAtSnapshot: cellToStr(get("updatedAtSnapshot")),
+        columnsMissing: missingKeys,
       });
     }
   }
 
-  return { assets, employees, unknownSheets };
+  return { assets, employees, unknownSheets, missingColumns };
 }
 
 function DiffTable({ diffs }: { diffs: FieldDiff[] }) {
@@ -256,6 +282,20 @@ export function BulkWorkbookImport() {
             <Card className="flex items-start gap-2 border-amber-500/25 bg-amber-500/[0.04] p-4 text-xs text-amber-600 dark:text-amber-400">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>พบชีตที่ไม่รู้จัก ({preview.unknownSheets.join(", ")}) — ข้ามไป ไม่นำเข้า</span>
+            </Card>
+          )}
+
+          {/* คอลัมน์ที่ถูกลบออกจากไฟล์ก่อนอัปโหลดกลับ — บอกให้ชัดว่าช่องเหล่านี้จะไม่ถูกแตะเลย
+              ไม่ใช่ถูกล้างเป็นค่าว่างเหมือนที่เคยเกิด (ลบคอลัมน์ทิ้งแล้วข้อมูลทุกแถวหายเงียบ) */}
+          {parsed && parsed.missingColumns.length > 0 && (
+            <Card className="flex items-start gap-2 border-primary/25 bg-primary/[0.04] p-4 text-xs text-foreground">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+              <div className="space-y-1">
+                <p className="font-semibold">ไฟล์นี้ไม่มีบางคอลัมน์ — จะไม่แตะข้อมูลช่องเหล่านั้นเลย</p>
+                <ul className="space-y-0.5 text-muted-foreground">
+                  {parsed.missingColumns.map((m, i) => <li key={i}>{m.sheetName}: {m.labels.join(", ")}</li>)}
+                </ul>
+              </div>
             </Card>
           )}
 

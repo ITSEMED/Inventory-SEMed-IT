@@ -49,7 +49,9 @@ export async function GET(request: NextRequest) {
     const alerts = await getAlerts();
     // แยก try/catch — เป็นงาน housekeeping ไม่ควรทำให้ digest รายวันไม่ส่ง
     let reaped = 0;
-    try { reaped = await reapAlertAcks(alerts); } catch {}
+    // เดิม catch เงียบสนิท — reaper พังต่อเนื่องได้โดยไม่มีสัญญาณอะไรเลย ทั้งที่ ALERT_QUERY_CAP
+    // (src/lib/alerts.ts) ตั้งใจพึ่งพาว่า reaper ทำงานอยู่เพื่อไม่ให้ ack เก่าค้างบัง alert ใหม่
+    try { reaped = await reapAlertAcks(alerts); } catch (e) { console.error("alert ack reap failed:", (e as Error).message); }
     const discordPayload = formatAlertsDigest(alerts);
     const telegramText = formatAlertsDigestText(alerts);
     if (!discordPayload && !telegramText) return NextResponse.json({ success: true, sent: false, reason: "no alerts", reaped });
