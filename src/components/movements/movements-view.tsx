@@ -114,9 +114,10 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
         <span className="ml-auto self-center text-xs text-muted-foreground">{filtered.length} รายการ</span>
       </div>
 
-      <Card className="overflow-hidden">
+      {/* ตารางเดิมคงไว้ทั้งหมด (≥md) — จอแคบสลับไปการ์ดแทนด้วย CSS ล้วน ไม่มี state ซ้อน
+          (6 คอลัมน์บีบลงจอมือถือแล้วอ่านยาก โดยเฉพาะ "รายละเอียด" ที่ตัดจนไม่เหลือความหมาย) */}
+      <Card className="hidden overflow-hidden md:block">
         <div className="overflow-x-auto">
-          {/* min-w กันตารางถูกบีบบนมือถือจนชื่อรายการตัดเป็นบรรทัดละคำ (เลื่อนแนวนอนแทน) */}
           <table className="w-full min-w-[820px] text-sm">
             <thead>
               <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
@@ -153,6 +154,37 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
           </table>
         </div>
       </Card>
+
+      {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง จัดใหม่ให้อ่านง่ายในแนวตั้งแทน */}
+      <div className="space-y-2 md:hidden">
+        {filtered.length === 0 ? (
+          <Card className="px-4 py-10 text-center text-xs text-muted-foreground">ไม่มีรายการ</Card>
+        ) : (
+          filtered.map((e) => {
+            const Icon = GROUP_ICON[e.group];
+            return (
+              <Card key={e.key} className="space-y-1.5 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-primary" /> {e.type}
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap text-2xs text-muted-foreground">{formatDateTime(e.ts)}</span>
+                </div>
+                {e.href !== "#" ? (
+                  <Link href={e.href} className="block text-sm font-medium text-foreground hover:text-primary hover:underline">{e.title}</Link>
+                ) : (
+                  <p className="text-sm font-medium text-foreground">{e.title}</p>
+                )}
+                {e.detail && <p className="text-xs text-muted-foreground">{e.detail}</p>}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  {e.documentNo ? <Badge variant="secondary">{e.documentNo}</Badge> : <span />}
+                  <span className="text-2xs text-muted-foreground">{e.who ?? "-"}</span>
+                </div>
+              </Card>
+            );
+          })
+        )}
+      </div>
     </div>
   );
 }

@@ -119,10 +119,11 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
             <HardHat className="h-4 w-4 text-amber-500" /> รายการเข้าซ่อมบำรุง ({filtered.length} / {visits.length}) · กำลังดำเนินการ {activeCount}
           </h2>
         </div>
-        <Card className="overflow-hidden">
+        <Card className="hidden overflow-hidden md:block">
           <div className="overflow-x-auto">
             {/* w-full เฉย ๆ ทำให้ตาราง 7 คอลัมน์ถูกบีบจนเลขใบงานตัดเป็น 3 บรรทัดบนมือถือ
-                ใส่ min-w ให้คอลัมน์ได้ความกว้างพออ่าน แล้วเลื่อนแนวนอนแทน (แพตเทิร์นเดียวกับปฏิทิน) */}
+                ใส่ min-w ให้คอลัมน์ได้ความกว้างพออ่าน แล้วเลื่อนแนวนอนแทน (แพตเทิร์นเดียวกับปฏิทิน)
+                — จอ <md สลับไปการ์ดข้างล่างแทน (Group B) */}
             <table className="w-full min-w-[880px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
@@ -202,6 +203,67 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
             </table>
           </div>
         </Card>
+
+        {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
+        <div className="space-y-2 md:hidden">
+          {filtered.length === 0 ? (
+            <Card className="px-4 py-8 text-center text-xs text-muted-foreground">ไม่มีรายการ</Card>
+          ) : (
+            filtered.map((v) => {
+              const signed = v.rounds.filter((r) => r.signedAt).length;
+              return (
+                <Card
+                  key={v.id}
+                  className="cursor-pointer space-y-2 p-3.5 active:bg-foreground/[0.02]"
+                  onClick={() => router.push(`/maintenance/${v.visitNo}`)}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link href={`/maintenance/${v.visitNo}`} onClick={(e) => e.stopPropagation()} className="font-mono text-xs text-primary hover:underline">{v.visitNo}</Link>
+                      <p className="mt-0.5 text-sm font-medium text-foreground">
+                        <Link href={`/assets/item/${v.assetId}`} onClick={(e) => e.stopPropagation()} className="hover:text-primary hover:underline">{v.assetId}</Link>
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">{v.assetLabel}</p>
+                    </div>
+                    <Badge variant={STATUS_BADGE[v.status].variant}>{STATUS_BADGE[v.status].label}</Badge>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    <Badge variant="secondary">{KIND_LABEL[v.kind]}</Badge>
+                    <span>{formatDate(v.visitDate)}</span>
+                    {v.rounds[0]?.scheduledTime && <span className="tabular-nums text-foreground">{v.rounds[0].scheduledTime}</span>}
+                    {v.rounds.length > 1 && <span className="text-2xs text-muted-foreground/80">ช่างเข้า {v.rounds.length} รอบ</span>}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+                    <span className="min-w-0 truncate">{v.technicianName ?? v.vendorName ?? "-"}</span>
+                    <span className="shrink-0 font-medium tabular-nums text-foreground">{v.totalCost != null ? formatCurrency(v.totalCost) : "-"}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    {signed === 0 ? (
+                      <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">ยังไม่เซ็น</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                        <span className="tabular-nums">เซ็นแล้ว {signed}/{v.rounds.length}</span>
+                      </span>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-9 w-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      aria-label={`ลบใบงาน ${v.visitNo}`}
+                      onClick={(e) => { e.stopPropagation(); setPendingDelete(v); }}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })
+          )}
+        </div>
       </div>
 
       <ConfirmDialog

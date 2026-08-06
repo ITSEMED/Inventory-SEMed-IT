@@ -200,8 +200,8 @@ export function SessionsTable({
         )}
       </div>
 
-      {/* Table */}
-      <div className="overflow-hidden border border-border bg-card rounded-xl">
+      {/* Table (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+      <div className="hidden overflow-hidden border border-border bg-card rounded-xl md:block">
         <div className="overflow-x-auto">
           {/* min-w กันคอลัมน์ถูกบีบจนคอลัมน์สถานะ/ปุ่มเพิกถอน (revoke) หายไปจากสายตาบนมือถือ */}
           <table className="w-full min-w-[760px] text-sm">
@@ -297,6 +297,53 @@ export function SessionsTable({
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
+      <div className="space-y-2 md:hidden">
+        {filtered.length === 0 ? (
+          <div className="rounded-xl border border-border bg-card px-4 py-10 text-center text-muted-foreground">ไม่พบผู้ใช้</div>
+        ) : (
+          filtered.map((u) => {
+            const isCurrent = u.id === currentUserId;
+            const isPending = pendingId === u.id;
+            return (
+              <div key={u.id} className="space-y-2 rounded-xl border border-border bg-card p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate font-medium text-foreground">{u.email}</span>
+                      {isCurrent && <Badge className="border-primary/30 bg-primary/10 text-primary">คุณ</Badge>}
+                    </div>
+                    <div className="mt-1"><ProviderCell provider={u.provider} /></div>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1.5">
+                    <OnlineDot online={u.isOnline} />
+                    <span className={cn("text-xs", u.isOnline ? "text-emerald-500" : "text-muted-foreground")}>
+                      {u.isOnline ? "ออนไลน์" : "ออฟไลน์"}
+                    </span>
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">เข้าสู่ระบบล่าสุด: {timeAgo(u.lastSignInAt)}</p>
+                <button
+                  type="button"
+                  disabled={isCurrent || isPending}
+                  onClick={() => handleRevoke(u)}
+                  title={isCurrent ? "ไม่สามารถ revoke ตัวเองได้" : "ยกเลิกทุกเซสชันของผู้ใช้นี้"}
+                  className={cn(
+                    "inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors",
+                    isCurrent
+                      ? "cursor-not-allowed border-border text-muted-foreground/50"
+                      : "border-red-500/25 bg-red-500/10 text-red-600 hover:bg-red-500/20 dark:text-red-400"
+                  )}
+                >
+                  {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
+                  Revoke
+                </button>
+              </div>
+            );
+          })
+        )}
       </div>
     </div>
   );
