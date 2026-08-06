@@ -37,6 +37,7 @@ export default function Campus3DMap({
   const contRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<CampusScene | null>(null);
   const [ok, setOk] = useState<boolean | null>(null);
+  const [skipReason, setSkipReason] = useState<"unsupported" | "narrow" | null>(null);
   const [snap, setSnap] = useState<SceneSnapshot | null>(null);
   const [hover, setHover] = useState<{ p: HoverPayload; x: number; y: number } | null>(null);
   const [qSetting, setQSetting] = useState<QualitySetting>("auto");
@@ -44,7 +45,10 @@ export default function Campus3DMap({
   const [labelScale, setLabelScaleState] = useState(1);
 
   useEffect(() => {
-    if (!hasWebGL()) { setOk(false); return; }
+    // จอแคบ (<md) — คุมกล้อง 3 มิติด้วยนิ้วยาก และ HUD/แผงควบคุมออกแบบมาสำหรับเมาส์+คีย์บอร์ด
+    // ข้ามการสร้างฉาก 3 มิติทั้งหมด ใช้มุมมองสำรอง (TopologyBoard) แทนไปเลย ประหยัด perf ด้วย
+    if (window.innerWidth < 768) { setOk(false); setSkipReason("narrow"); return; }
+    if (!hasWebGL()) { setOk(false); setSkipReason("unsupported"); return; }
     setOk(true);
     const cont = contRef.current!;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -82,7 +86,9 @@ export default function Campus3DMap({
   if (ok === false) {
     return <div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 bg-[#070a1a] p-8 text-center text-slate-400">
       <Layers className="h-10 w-10 text-slate-600" />
-      <p className="text-sm">เบราว์เซอร์ไม่รองรับ WebGL — แสดงมุมมองสำรอง</p>
+      <p className="text-sm">
+        {skipReason === "narrow" ? "จอมือถือ — แสดงมุมมองรายการแทนแผนผัง 3 มิติ" : "เบราว์เซอร์ไม่รองรับ WebGL — แสดงมุมมองสำรอง"}
+      </p>
       {fallback}
     </div>;
   }
