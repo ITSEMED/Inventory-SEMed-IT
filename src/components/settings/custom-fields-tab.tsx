@@ -164,8 +164,8 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
         <p className="text-2xs text-muted-foreground">
           ปรับชื่อ/การแสดงผล/บังคับกรอก/ลำดับของฟิลด์มาตรฐานสำหรับหมวดนี้
         </p>
-        <Card className="max-h-96 overflow-y-auto">
-          <table className="w-full text-sm">
+        <Card className="max-h-96 overflow-auto">
+          <table className="w-full min-w-[420px] text-sm">
             <tbody className="divide-y divide-border">
               {!categoryCode && (
                 <tr><td className="px-4 py-6 text-center text-xs text-muted-foreground">กรุณาเลือกหมวดอุปกรณ์</td></tr>
@@ -218,8 +218,8 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
       </div>
 
       <p className="text-xs font-medium text-foreground">ฟิลด์เพิ่มเติม</p>
-      <Card className="max-h-96 overflow-y-auto">
-        <table className="w-full text-sm">
+      <Card className="max-h-96 overflow-auto">
+        <table className="w-full min-w-[420px] text-sm">
           <tbody className="divide-y divide-border">
             {!loading && categoryCode && fields.length === 0 && (
               <tr><td className="px-4 py-6 text-center text-xs text-muted-foreground">ยังไม่มีฟิลด์เพิ่มเติมสำหรับหมวดนี้</td></tr>

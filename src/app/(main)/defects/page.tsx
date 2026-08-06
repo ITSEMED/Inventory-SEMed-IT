@@ -134,13 +134,15 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
             <div>
               <h2 className="mb-2 text-sm font-semibold">แยกตามประเภทอุปกรณ์</h2>
               {byCat.length === 0 ? <p className="text-xs text-muted-foreground">ไม่มีข้อมูล</p> : (
-                <table className="w-full text-xs">
+                <div className="overflow-x-auto">
+                <table className="w-full min-w-[280px] text-xs">
                   <tbody>
                     {byCat.map((c) => (
                       <tr key={c.name} className="border-b border-border/60"><td className="py-1.5">{c.name}</td><td className="py-1.5 text-right font-semibold tabular-nums">{c.n}</td></tr>
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
           </div>

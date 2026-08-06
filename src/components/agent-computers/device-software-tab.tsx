@@ -60,8 +60,8 @@ export function DeviceSoftwareTab({ software, patches }: { software: SoftwareRow
           </div>
         </CardHeader>
         <CardContent>
-          <div className="max-h-[28rem] overflow-y-auto">
-            <table className="w-full text-sm">
+          <div className="max-h-[28rem] overflow-auto">
+            <table className="w-full min-w-[480px] text-sm">
               <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
                 <tr className="text-left">
                   <th className="py-1.5 pr-2">ชื่อ</th>
@@ -108,8 +108,8 @@ export function DeviceSoftwareTab({ software, patches }: { software: SoftwareRow
           </div>
         </CardHeader>
         <CardContent>
-          <div className="max-h-72 overflow-y-auto">
-            <table className="w-full text-sm">
+          <div className="max-h-72 overflow-auto">
+            <table className="w-full min-w-[360px] text-sm">
               <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
                 <tr className="text-left"><th className="py-1.5 pr-2">KB</th><th className="py-1.5 pr-2">คำอธิบาย</th><th className="py-1.5">วันที่ติดตั้ง</th></tr>
               </thead>
