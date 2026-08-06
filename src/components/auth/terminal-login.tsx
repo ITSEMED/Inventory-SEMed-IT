@@ -242,7 +242,7 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
   })();
 
   return (
-    <div className="tl-root" role="dialog" aria-label="เข้าสู่ระบบ SEMed IT (เทอร์มินัล)"
+    <div className="tl-root" role="dialog" aria-modal="true" aria-label="เข้าสู่ระบบ SEMed IT (เทอร์มินัล)"
       style={{ position: "fixed", inset: 0, zIndex: 60, overflow: "hidden", fontFamily: SANS,
         background: rootTransparent ? "transparent" : "radial-gradient(ellipse 120% 80% at 72% 12%, #12163a 0%, transparent 52%), radial-gradient(ellipse 100% 70% at 20% 96%, #241541 0%, transparent 55%), radial-gradient(ellipse 90% 70% at 50% 40%, #0a1330 0%, #070c22 46%, #04050f 100%)" }}>
       <style dangerouslySetInnerHTML={{ __html: STYLE }} />

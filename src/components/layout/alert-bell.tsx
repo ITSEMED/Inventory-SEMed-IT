@@ -123,6 +123,7 @@ export function AlertBell() {
       {open && (
         <div
           role="dialog"
+          aria-modal="true"
           aria-label="สรุปการแจ้งเตือน"
           // w-[21rem] (≈357px) คงที่ล้นจอ 375px แน่ ๆ เมื่อรวม padding ของ topbar (px-4) เข้าไปด้วย —
           // min() หดความกว้างลงตามจอจริง ไม่เกินระยะขอบ 1rem ทั้งสองข้างเมื่อจอแคบกว่า 21rem+2rem

@@ -437,7 +437,7 @@ function AddBuildingDialog({ pending, onCancel, onCreate }: {
   const [floors, setFloors] = useState("4");
   const inCls = "mt-0.5 h-8 w-full rounded-md border border-slate-600/60 bg-slate-900/70 px-2.5 text-xs text-slate-100 focus:border-cyan-400/50 focus:outline-none";
   return (
-    <div role="dialog" aria-label="เพิ่มอาคารใหม่" onClick={onCancel} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <div role="dialog" aria-modal="true" aria-label="เพิ่มอาคารใหม่" onClick={onCancel} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
       <div onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-2xl border border-cyan-400/25 bg-[#0b1420] p-5 shadow-2xl">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-100"><Building2 className="h-4 w-4 text-cyan-300" /> เพิ่มอาคารใหม่</h3>
