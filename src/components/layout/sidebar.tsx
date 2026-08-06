@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -16,12 +16,21 @@ import {
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
   Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server, DoorOpen,
-  MonitorCog, Radar, PanelLeftClose, PanelLeftOpen, QrCode, Timer,
+  MonitorCog, Radar, PanelLeftClose, PanelLeftOpen, QrCode, Timer, ScanLine, ListTodo,
 } from "lucide-react";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
+const GROUPS_KEY = "sidebar-collapsed-groups";
 const RAIL_W = "4.5rem";
 const FULL_W = "16rem";
+
+/** ปุ่มลัดล่างจอ (<md) — ทางลัดที่ใช้บ่อยที่สุดโดยไม่ต้องเปิด drawer 83 รายการทุกครั้ง */
+const BOTTOM_NAV = [
+  { href: "/dashboard", label: "หน้าหลัก", icon: LayoutDashboard },
+  { href: "/scan",      label: "สแกน",     icon: ScanLine },
+  { href: "/today",     label: "วันนี้",    icon: ListTodo },
+  { href: "/repairs",   label: "ซ่อม",      icon: Wrench },
+];
 
 const navGroups = [
   {
@@ -181,6 +190,45 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [pathname]); // close drawer on navigate
 
+  const asideRef = useRef<HTMLElement>(null);
+  const hamburgerRef = useRef<HTMLButtonElement>(null);
+  // element ที่โฟกัสอยู่ก่อนเปิด drawer — ต้องคืนโฟกัสให้ตอนปิด ไม่งั้นคนใช้คีย์บอร์ด/screen reader
+  // หลุดโฟกัสไปอยู่ <body> เฉย ๆ หาต่อไม่ถูกว่าอยู่ตรงไหนของหน้า
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  // Drawer มือถือ: เดิมไม่มี Escape, ไม่มี focus trap, ไม่มี focus restore, ไม่ล็อก body scroll
+  // ทั้งที่เป็น overlay ที่ถูกใช้บ่อยที่สุดในแอป (83 รายการใน 12 กลุ่ม) — เปิด drawer แล้วเลื่อนนิ้ว
+  // หน้าข้างหลังเลื่อนตามไปด้วย, กด Tab ไล่ออกไปโดนปุ่มที่ถูกซ่อนอยู่หลัง backdrop ได้
+  useEffect(() => {
+    if (!open) return;
+    openerRef.current = (document.activeElement as HTMLElement) ?? hamburgerRef.current;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    // โฟกัสเข้า drawer ทันทีที่เปิด (ปุ่มปิดอยู่บนสุดของ dom แต่ให้เริ่มที่ตัว aside แล้วปล่อยให้
+    // ผู้ใช้ Tab ต่อเอง อ่านหัวเมนูก่อนเข้าใจบริบทดีกว่ากระโดดไปปุ่มปิดตรง ๆ)
+    asideRef.current?.focus();
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") { setOpen(false); return; }
+      if (e.key !== "Tab" || !asideRef.current) return;
+      const focusables = asideRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      openerRef.current?.focus();
+    };
+  }, [open]);
+
   // โหมดหุบเป็นแถบไอคอน (rail) — เฉพาะจอ md ขึ้นไป, จำค่าไว้ผ่าน localStorage
   const [rail, setRail] = useState(false);
   useEffect(() => {
@@ -195,26 +243,52 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
   const activeHref = findActiveHref(pathname);
 
   // เริ่มต้น: พับทุกกลุ่ม เหลือเปิดเฉพาะกลุ่มที่มีหน้าปัจจุบัน (ผู้ใช้กดกางเองได้)
+  // จำสถานะกางกลุ่มไว้ผ่าน localStorage เหมือน rail — เดิมรีเซ็ตทุกครั้งที่เปลี่ยนหน้า/รีเฟรช
+  // ต้องกางกลุ่มใหม่ตลอด ทั้งที่ rail (จอ md+) จำให้อยู่แล้ว
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
     const activeGroup = navGroups.find((g) => g.items.some((i) => i.href === activeHref))?.label;
     return Object.fromEntries(navGroups.map((g) => [g.label, g.label !== activeGroup]));
   });
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(GROUPS_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as Record<string, boolean>;
+      // ยังคง auto-open กลุ่มที่มีหน้าปัจจุบันเสมอ ต่อให้เคยพับไว้ก่อนหน้า — ไม่งั้นเปิดมาแล้วมองไม่เห็นว่าอยู่หน้าไหน
+      const activeGroup = navGroups.find((g) => g.items.some((i) => i.href === activeHref))?.label;
+      setCollapsed((prev) => ({ ...prev, ...saved, ...(activeGroup ? { [activeGroup]: false } : {}) }));
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    } catch {}
+  }, []);
   function toggleGroup(label: string) {
-    setCollapsed((prev) => ({ ...prev, [label]: !prev[label] }));
+    setCollapsed((prev) => {
+      const next = { ...prev, [label]: !prev[label] };
+      try { window.localStorage.setItem(GROUPS_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
   }
 
   return (
     <>
       {/* Mobile hamburger */}
       {/* พื้นที่กด 44px ตามขนาดขั้นต่ำสำหรับนิ้วบนมือถือ (เดิม 36px กดพลาดบ่อย) */}
-      <button onClick={() => setOpen(true)} className="fixed left-2 top-2.5 z-30 flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground md:hidden" aria-label="เปิดเมนู">
+      <button ref={hamburgerRef} onClick={() => setOpen(true)} className="fixed left-2 top-2.5 z-30 flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground md:hidden" aria-label="เปิดเมนู">
         <Menu className="h-4 w-4" />
       </button>
       {/* Backdrop */}
       {open && <div className="fixed inset-0 z-40 bg-background/70 md:hidden" onClick={() => setOpen(false)} />}
 
-    <aside className={cn(
-      "no-print fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card transition-transform duration-200 md:translate-x-0 md:bg-card/70 md:backdrop-blur-xl",
+    <aside
+      ref={asideRef}
+      // role/aria-modal เฉพาะตอนทำหน้าที่เป็น drawer มือถือ (open=true) — บนจอ md+ นี่คือแถบเมนู
+      // ถาวรที่อยู่ตลอด ไม่ใช่ modal จะประกาศ role="dialog" ทิ้งไว้ตลอดไม่ได้ (screen reader จะเข้าใจผิด
+      // ว่าทั้งแอปอยู่ใน dialog ตลอดเวลา)
+      role={open ? "dialog" : undefined}
+      aria-modal={open ? true : undefined}
+      aria-label={open ? "เมนูนำทาง" : undefined}
+      tabIndex={-1}
+      className={cn(
+      "no-print fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card transition-transform duration-200 focus:outline-none md:translate-x-0 md:bg-card/70 md:backdrop-blur-xl",
       rail && "md:w-[4.5rem]",
       open ? "translate-x-0" : "-translate-x-full"
     )} style={{ transitionProperty: "transform, width" }}>
@@ -362,6 +436,41 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
         <X className="h-4 w-4" />
       </button>
     </aside>
+
+    {/* Bottom nav — เฉพาะจอ <md เท่านั้น (desktop ใช้แถบข้างซึ่งเห็นตลอดอยู่แล้ว) เดิมทางลัดเดียว
+        บนมือถือคือกดแฮมเบอร์เกอร์ → หากลุ่ม → กางกลุ่ม → หาลิงก์ ทุกครั้ง ทั้งที่ 4 ทางนี้ (หน้าหลัก/
+        สแกน/วันนี้/ซ่อม) คือทางที่ใช้บ่อยที่สุดจริง — "เมนู" ปุ่มที่ 5 เปิด drawer เดิมสำหรับที่เหลือ */}
+    <nav
+      aria-label="เมนูลัด"
+      className="no-print fixed inset-x-0 bottom-0 z-30 flex h-16 items-stretch border-t border-border bg-card/95 backdrop-blur-xl md:hidden"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+    >
+      {BOTTOM_NAV.map((item) => {
+        const active = pathname === item.href || pathname.startsWith(item.href + "/");
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex flex-1 flex-col items-center justify-center gap-0.5 text-2xs font-medium transition-colors",
+              active ? "text-primary" : "text-muted-foreground"
+            )}
+          >
+            <item.icon className="h-5 w-5" aria-hidden="true" />
+            {item.label}
+          </Link>
+        );
+      })}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex flex-1 flex-col items-center justify-center gap-0.5 text-2xs font-medium text-muted-foreground transition-colors"
+      >
+        <Menu className="h-5 w-5" aria-hidden="true" />
+        เมนู
+      </button>
+    </nav>
     </>
   );
 }
