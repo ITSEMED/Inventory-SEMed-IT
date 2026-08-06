@@ -81,7 +81,9 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
           {report.sensitive.length === 0 ? (
             <p className="text-sm text-muted-foreground">ไม่มีการเปิดข้อมูลอ่อนไหวในปีงบนี้</p>
           ) : (
-            <div className="max-h-80 overflow-auto">
+            <>
+            {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+            <div className="hidden max-h-80 overflow-auto sm:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs text-muted-foreground">
@@ -103,6 +105,18 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
                 </tbody>
               </table>
             </div>
+
+            {/* การ์ด (<sm) */}
+            <div className="max-h-80 space-y-2 overflow-auto sm:hidden">
+              {report.sensitive.map((r, i) => (
+                <div key={`${r.ts}-${i}`} className="space-y-1 rounded-xl border border-border p-3 text-sm">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{r.byEmail ?? "—"}</span><span className="tabular-nums">{fmtTs(r.ts)}</span></div>
+                  <p className="text-foreground">{r.field}</p>
+                  <p className="text-xs text-muted-foreground">{r.entityRef ?? "—"}</p>
+                </div>
+              ))}
+            </div>
+            </>
           )}
           {report.sensitiveTruncated && (
             <p className="mt-2 text-2xs text-muted-foreground">แสดง 2000 รายการล่าสุด — อาจมีมากกว่านี้ กรองช่วงปีงบให้แคบลงเพื่อดูครบ</p>
