@@ -192,3 +192,17 @@ test("format วันที่/เวลา ต้องระบุ timeZone �
   }
   assert.deepEqual(bad, [], "ใส่ timeZone: TH_TIME_ZONE (จาก @/lib/utils) ในตัวเลือกของ toLocale*:\n  " + bad.join("\n  "));
 });
+
+test("ห้ามอ่าน window/localStorage ใน initial state ของ useState (โครง HTML server≠client = hydration mismatch)", () => {
+  // เจอจริงบน prod ส.ค. 2569: event-calendar ตั้งค่าเริ่มต้นจาก window.innerWidth
+  // → server ได้ "month" client จอแคบได้ "list" = React error #418 ทั้ง 3 หน้าปฏิทิน
+  // ต้องเริ่มด้วยค่าเดียวกับ server แล้วค่อยสลับใน useEffect หลัง mount
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (!f.endsWith(".tsx")) continue;
+    const src = code(f);
+    const re = /useState[^(]*\(\s*(?:\(\)\s*=>)?[^;]{0,200}?(window\.(innerWidth|innerHeight|matchMedia)|localStorage\.getItem)/g;
+    if (re.test(src)) bad.push(f);
+  }
+  assert.deepEqual(bad, [], "ย้ายไปอ่านใน useEffect หลัง mount แทน:\n  " + bad.join("\n  "));
+});

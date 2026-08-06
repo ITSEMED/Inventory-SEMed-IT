@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ChevronLeft, ChevronRight, CalendarDays, List, AlertTriangle, CircleDot, Clock,
@@ -117,9 +117,16 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
   const [openEvent, setOpenEvent] = useState<CalendarEvent | null>(null);
   /* จอแคบตั้งต้นเป็น "รายการ" — ตารางเดือนที่ min-w 760px บังคับให้เลื่อนแนวนอน ซึ่งใช้งานไม่ได้จริง
-     อ่านครั้งเดียวตอน mount (ไม่ผูก resize) พอสำหรับการเลือกค่าตั้งต้น และผู้ใช้สลับเองได้ตลอด */
-  const [view, setView] = useState<"month" | "list">(() =>
-    typeof window !== "undefined" && window.innerWidth < 900 ? "list" : "month");
+     อ่านครั้งเดียวตอน mount (ไม่ผูก resize) พอสำหรับการเลือกค่าตั้งต้น และผู้ใช้สลับเองได้ตลอด
+
+     ห้ามอ่าน window.innerWidth ใน initial state: ฝั่ง server ไม่มี window เลยได้ "month" เสมอ
+     แต่ฝั่ง client จอแคบได้ "list" → โครง HTML คนละแบบ = hydration mismatch (React error #418)
+     เจอจริงบน prod ที่ 768px ทั้ง /repairs/calendar, /loans/calendar, /today/calendar
+     ต้องเริ่มด้วยค่าเดียวกับ server ก่อน แล้วค่อยสลับหลัง mount */
+  const [view, setView] = useState<"month" | "list">("month");
+  useEffect(() => {
+    if (window.innerWidth < 900) setView("list");
+  }, []);
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
 
