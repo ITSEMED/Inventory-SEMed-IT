@@ -8,6 +8,9 @@ export type ProcItemRow = {
   stockItemId: number | null; categoryId: number | null; categoryCode: string | null; categoryLabel: string | null;
   status: ItemStatus; issueMode: string | null;
   createdAssetLabel: string | null; oldAssetLabel: string | null;
+  /** ของเก่าที่ผู้ขอระบุไว้ตอนยื่นคำร้อง — ต้องส่งต่อถึงฟอร์มจ่ายของ
+   *  ไม่งั้นระบบปลดระวางเครื่องเก่าอัตโนมัติไม่ทำงาน (ฟอร์มจ่ายส่ง oldDisposition: "none" มาทับ) */
+  requestKind: string; oldAssetId: number | null;
 };
 
 export type ProcRow = {
@@ -48,7 +51,7 @@ type ProcurementRequestForRow = {
   items: {
     id: number; lineNo: number; itemDescription: string; quantity: number; issuedQty: number;
     stockItemId: number | null; categoryId: number | null; status: ItemStatus; issueMode: string | null;
-    createdAssetId: number | null; oldAssetId: number | null;
+    createdAssetId: number | null; oldAssetId: number | null; requestKind: string;
     category: { code: string; nameTh: string } | null;
   }[];
 };
@@ -74,6 +77,7 @@ export function toProcRow(r: ProcurementRequestForRow, assetById: Map<number, { 
       status: i.status, issueMode: i.issueMode,
       createdAssetLabel: i.createdAssetId ? assetById.get(i.createdAssetId)?.assetId ?? null : null,
       oldAssetLabel: i.oldAssetId ? assetById.get(i.oldAssetId)?.assetId ?? null : null,
+      requestKind: i.requestKind, oldAssetId: i.oldAssetId,
     })),
   };
 }

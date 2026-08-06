@@ -28,7 +28,7 @@ const baseRequest = {
   items: [] as {
     id: number; lineNo: number; itemDescription: string; quantity: number; issuedQty: number;
     stockItemId: number | null; categoryId: number | null; status: "pending" | "awaiting_stock" | "issued" | "cancelled"; issueMode: string | null;
-    createdAssetId: number | null; oldAssetId: number | null;
+    createdAssetId: number | null; oldAssetId: number | null; requestKind: string;
     category: { code: string; nameTh: string } | null;
   }[],
 };
@@ -45,6 +45,7 @@ const baseItem: (typeof baseRequest)["items"][number] = {
   issueMode: null,
   createdAssetId: null,
   oldAssetId: null,
+  requestKind: "new",
   category: { code: "02", nameTh: "จอมอนิเตอร์" },
 };
 

@@ -160,3 +160,18 @@ test("ฟอร์ม on-site ต้องมีที่เดียว — ห
   );
   assert.deepEqual(bad, [], "ใช้ submitVisitForm() จาก components/maintenance/visit-fields.tsx แทน:\n  " + bad.join("\n  "));
 });
+
+test("ใบยืมที่ IT สร้างเองต้องออก trackToken เหมือนใบจากฟอร์มสาธารณะ (ไม่งั้นแชร์ลิงก์ติดตาม/ค้นที่ /service ไม่ได้)", () => {
+  // /track-loan/[token] และ track-lookup.ts หาใบยืมด้วย trackToken/requestGroupToken เท่านั้น
+  // ใบที่ไม่มี token จึงเข้าไม่ถึงเลย — เจอจริง ส.ค. 2569
+  const src = code("src/lib/actions/loans.ts");
+  const body = src.slice(src.indexOf("export async function createLoanDirect"));
+  assert.ok(/trackToken/.test(body.slice(0, 2500)), "createLoanDirect ต้องสร้าง trackToken ตอน create");
+});
+
+test("issueStock ต้องเขียน issueType ลงไปเสมอ ไม่ปล่อย null (รายงานที่กรองที่ระดับ DB ตีความ null ไม่เหมือนกัน)", () => {
+  const src = code("src/lib/actions/stock.ts");
+  const body = src.slice(src.indexOf("export async function issueStock("));
+  assert.ok(/issueType:\s*input\.issueType\s*\?\?\s*"internal"/.test(body.slice(0, 900)),
+    "issueStock ต้องตั้งค่าตั้งต้น issueType เป็น \"internal\"");
+});

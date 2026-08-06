@@ -9,6 +9,7 @@ import { assetHasLoanConflict } from "@/lib/queries/loan-conflicts";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { validateExtension } from "@/lib/loan-extension";
+import { generateTrackToken } from "@/lib/track-token-server";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 export type LoanConditionGrade = "good" | "minor_flaw" | "damaged";
@@ -67,23 +68,37 @@ export async function createLoanDirect(input: {
 
     let createdId: number;
     try {
-      createdId = await prisma.$transaction(async (tx) => {
-        const conflict = await assetHasLoanConflict(tx, input.assetId, startDate, endDate);
-        if (conflict) throw new Error("เครื่องนี้ถูกจองในช่วงเวลาที่เลือกแล้ว");
-        const loanNo = await issueLoanNo(tx, startDate);
-        const created = await tx.assetLoan.create({
-          data: {
-            loanNo, assetId: input.assetId, borrowerName,
-            borrowerSurname: input.borrowerSurname?.trim() || null,
-            borrowerPhone: input.borrowerPhone?.trim() || null,
-            departmentId: input.departmentId ?? null,
-            purpose: input.purpose.trim(), startDate, endDate,
-            status: "approved", note: input.note?.trim() || null, createdByEmail: op.email ?? null,
-          },
-          select: { id: true },
-        });
-        return created.id;
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      // ต้องออก trackToken ให้เหมือนใบที่มาจากฟอร์มสาธารณะ — ไม่งั้นใบที่ IT คีย์เองจะ
+      // แชร์ลิงก์ติดตาม (/track-loan/[token]) ไม่ได้ และค้นด้วยรหัสที่หน้า /service ไม่เจอ
+      // (ทั้งสองที่ lookup ด้วย trackToken/requestGroupToken เท่านั้น) — retry เผื่อ token ชนกัน
+      createdId = await (async () => {
+        for (let attempt = 0; ; attempt++) {
+          const trackToken = generateTrackToken();
+          try {
+            return await prisma.$transaction(async (tx) => {
+              const conflict = await assetHasLoanConflict(tx, input.assetId, startDate, endDate);
+              if (conflict) throw new Error("เครื่องนี้ถูกจองในช่วงเวลาที่เลือกแล้ว");
+              const loanNo = await issueLoanNo(tx, startDate);
+              const created = await tx.assetLoan.create({
+                data: {
+                  loanNo, trackToken, assetId: input.assetId, borrowerName,
+                  borrowerSurname: input.borrowerSurname?.trim() || null,
+                  borrowerPhone: input.borrowerPhone?.trim() || null,
+                  departmentId: input.departmentId ?? null,
+                  purpose: input.purpose.trim(), startDate, endDate,
+                  status: "approved", note: input.note?.trim() || null, createdByEmail: op.email ?? null,
+                },
+                select: { id: true },
+              });
+              return created.id;
+            }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+          } catch (e) {
+            // P2002 = trackToken ชน (unique) → สุ่มใหม่ ส่วน error อื่นโยนต่อให้ตัวข้างนอกจัดการ
+            if (attempt < 5 && (e as { code?: string }).code === "P2002") continue;
+            throw e;
+          }
+        }
+      })();
     } catch (e) {
       if ((e as { code?: string }).code === "P2034") {
         return { success: false, error: "มีคนกำลังจองเครื่องนี้พร้อมกัน กรุณาลองใหม่อีกครั้ง" };

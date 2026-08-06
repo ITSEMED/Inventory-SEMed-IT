@@ -31,7 +31,10 @@ function friendlyCreateAssetError(e: unknown): string {
 
 /** Revalidate the list page + (optional) detail page. */
 function revalidate(paths: (string | undefined)[]) {
-  for (const p of paths) if (p) revalidatePath(p);
+  // path ที่เป็น "แพตเทิร์น" (มี [param]) ต้องบอก type เป็น "page" ไม่งั้น Next ตีความเป็น path ตรงตัว
+  // แล้วไม่ล้างแคชของหน้าจริงสักหน้า — ผู้เรียกส่วนใหญ่ส่ง path จริง (/assets/item/11001001)
+  // แต่บางที่รู้แค่ id ตัวเลข ส่งได้แค่แพตเทิร์น
+  for (const p of paths) if (p) (p.includes("[") ? revalidatePath(p, "page") : revalidatePath(p));
 }
 
 // ─── เบิก (issue → assign) ────────────────────────────────────────────────────
@@ -112,6 +115,10 @@ export async function returnAsset(input: {
   try {
     await requireCap("asset:write");
     const { email } = await getOperator();
+    // ปลายทางต้องเป็นค่าเดียวกันทั้งใน movement และในตัว asset
+    // เดิม movement เขียน "คลัง IT" เป็นค่า default แต่ asset คงที่เดิมไว้ → ประวัติบอกว่าของกลับเข้าคลัง
+    // แต่ทะเบียนยังบอกว่าอยู่โต๊ะเดิม (เจอจริงจากปุ่ม "ยกเลิกถือครอง" ในหน้า settings ที่ไม่ส่ง toLocation)
+    const toLocation = input.toLocation?.trim() || "คลัง IT";
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
       await tx.assetMovement.create({
@@ -121,7 +128,7 @@ export async function returnAsset(input: {
           fromEmployeeId: asset.assignedTo,
           fromDepartmentId: asset.departmentId,
           fromLocation: asset.location,
-          toLocation: input.toLocation ?? "คลัง IT",
+          toLocation,
           movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
@@ -134,7 +141,7 @@ export async function returnAsset(input: {
           status: "spare",
           assignedTo: null,
           assignedDate: null,
-          location: input.toLocation ?? asset.location,
+          location: toLocation,
         },
       });
     });
@@ -150,6 +157,7 @@ export async function markAssetLost(input: {
   assetId: number;
   movementDate?: string | null;
   note?: string | null;
+  documentNo?: string | null;
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
@@ -166,6 +174,7 @@ export async function markAssetLost(input: {
           fromLocation: asset.location,
           movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
           performedByEmail: email,
+          documentNo: input.documentNo ?? null,
           notes: input.note ?? "แจ้งสูญหาย",
         },
       });
@@ -313,10 +322,17 @@ export async function retireAsset(input: {
     return { ok: false, error: (e as Error).message };
   }
 }
+/**
+ * @deprecated ใช้ `markAssetLost` แทน — เหลือไว้เพื่อไม่ให้ผู้เรียกเดิมพัง
+ *
+ * เดิมเป็น action คนละตัวที่ทำเรื่องเดียวกันกับ `markAssetLost` แต่รับฟิลด์ไม่เท่ากัน:
+ * ตัวนี้ไม่รับ `movementDate` (ตอกวันนี้เสมอ) และไม่มีข้อความ notes ตั้งต้น — ของที่หายไปเมื่อ
+ * เดือนก่อนจึงถูกบันทึกว่าหายวันนี้ ตอนนี้ delegate ไปทางเดียวกันแล้ว
+ */
 export async function markLost(input: {
-  assetId: number; note?: string | null; documentNo?: string | null; revalidatePaths?: string[];
+  assetId: number; note?: string | null; documentNo?: string | null; movementDate?: string | null; revalidatePaths?: string[];
 }): Promise<ActionResult> {
-  return simpleStatusMove(input, "lost", "lost");
+  return markAssetLost(input);
 }
 
 async function simpleStatusMove(
@@ -859,6 +875,9 @@ export async function bulkInspect(input: { assetIds: number[]; fiscalYear: numbe
     );
     await logAudit({ entity: "asset", action: "update", byEmail: email, summary: `บันทึกตรวจ PM ${input.assetIds.length} เครื่อง ปี ${input.fiscalYear}` });
     revalidate(input.revalidatePaths ?? []);
+    // เหมือน markInspection (inspections.ts) — ไม่งั้นการ์ด "ตรวจประจำปี" ในหน้ารายละเอียดเครื่อง
+    // ยังขึ้นว่า "ยังไม่ตรวจ" ทั้งที่เพิ่งบันทึกไปเป็นกลุ่ม
+    revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

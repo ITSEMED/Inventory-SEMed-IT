@@ -150,7 +150,12 @@ export function ProcurementTicketBody({
           <RequestItemsPanel items={panelItems} requestClosed={closed}
             onIssue={(it) => {
               const full = row.items.find((x) => x.id === it.id);
-              if (full) setIssuing({ id: full.id, lineNo: full.lineNo, itemDescription: full.itemDescription, quantity: full.quantity, issuedQty: full.issuedQty, stockItemId: full.stockItemId, categoryId: full.categoryId, categoryCode: full.categoryCode });
+              if (full) setIssuing({
+                id: full.id, lineNo: full.lineNo, itemDescription: full.itemDescription,
+                quantity: full.quantity, issuedQty: full.issuedQty,
+                stockItemId: full.stockItemId, categoryId: full.categoryId, categoryCode: full.categoryCode,
+                requestKind: full.requestKind, oldAssetId: full.oldAssetId, oldAssetLabel: full.oldAssetLabel,
+              });
             }}
             onAwaitStock={(it) => runItem(() => markItemAwaitingStock(it.id), "ตั้งเป็นรอของเข้าแล้ว")}
             onCancelItem={(it) => confirmRun(`ตัดรายการ #${it.lineNo} (${it.itemDescription}) ออกจากคำขอ?`, () => cancelRequestItem(it.id), "ตัดรายการออกแล้ว", true)} />

@@ -21,7 +21,14 @@ export function AssignOwnerRow({ item }: { item: NoOwnerAlertItem }) {
     const toEmployeeId = emp.id;
     startTransition(async () => {
       try {
-        const res = await issueAsset({ assetId: item.id, toEmployeeId, requireUnassigned: true });
+        const res = await issueAsset({
+          assetId: item.id,
+          toEmployeeId,
+          requireUnassigned: true,
+          // ทางอื่นที่เรียก issueAsset ส่ง path นี้ทุกที่ — ไม่ส่งแล้วหน้ารายละเอียดเครื่องยังโชว์ว่าไม่มีเจ้าของ
+          revalidatePaths: ["/assets/item/[assetId]"],
+          note: "มอบหมายเจ้าของจากหน้า วันนี้ (อุปกรณ์ที่ยังไม่มีผู้ถือครอง)",
+        });
         if (res.ok) { toast.success("มอบหมายเจ้าของแล้ว"); router.refresh(); }
         else toast.error(res.error ?? "มอบหมายไม่สำเร็จ");
       } catch {
