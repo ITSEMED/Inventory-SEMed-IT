@@ -161,8 +161,12 @@ export function AssetEditDialog({ init }: { init: Init }) {
         },
       });
       if (!r1.ok) { toast.error(r1.error ?? "บันทึกไม่สำเร็จ"); return; }
+
+      // เก็บผลลัพธ์ทุกตัว — เดิมทิ้ง await เปล่า ๆ แล้วขึ้น "บันทึกเรียบร้อย" เสมอ
+      // ต่อให้สเปคคอม/มือถือ/เครือข่ายเขียนไม่ติด ผู้ใช้จึงไม่มีทางรู้ว่าข้อมูลไม่ได้อัปเดตจริง
+      const detailResults: { ok: boolean; error?: string }[] = [];
       if (isComputer) {
-        await updateComputerSpec({
+        detailResults.push(await updateComputerSpec({
           assetId: init.id,
           data: {
             deviceType: f.deviceType, cpu: f.cpu, ram: f.ram, vga: f.vga, edrInstalled: f.edrInstalled,
@@ -177,13 +181,13 @@ export function AssetEditDialog({ init }: { init: Init }) {
             ...(f.omId ? { omId: f.omId } : {}),
             ...(f.omPass ? { omPass: f.omPass } : {}),
           },
-        });
+        }));
       }
       if (isMobile) {
-        await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null, simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null } });
+        detailResults.push(await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null, simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null } }));
       }
       if (hasNetSection) {
-        await updateNetworkDetail({
+        detailResults.push(await updateNetworkDetail({
           assetId: init.id,
           data: {
             ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
@@ -199,12 +203,17 @@ export function AssetEditDialog({ init }: { init: Init }) {
               ispSpeedDown: f.ispSpeedDown || null, ispSpeedUp: f.ispSpeedUp || null,
             } : {}),
           },
-        });
+        }));
       }
       if (init.categoryCode === "06") {
-        await updatePhoneDetail({ assetId: init.id, phoneNumber: f.deskPhone || null });
+        detailResults.push(await updatePhoneDetail({ assetId: init.id, phoneNumber: f.deskPhone || null }));
       }
-      toast.success("บันทึกข้อมูลเรียบร้อย");
+      const failed = detailResults.find((r) => !r.ok);
+      if (failed) {
+        toast.warning(`บันทึกข้อมูลหลักแล้ว แต่รายละเอียดบางส่วนไม่สำเร็จ: ${failed.error ?? ""}`);
+      } else {
+        toast.success("บันทึกข้อมูลเรียบร้อย");
+      }
       setOpen(false);
     });
   }

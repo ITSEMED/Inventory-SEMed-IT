@@ -17,6 +17,17 @@ import { blockDeleteReason, type AssetHistoryCounts } from "@/lib/assets/delete-
 
 type ActionResult = { ok: boolean; error?: string };
 
+// แปล Prisma error ที่คาดเจอได้ (ชนกันตอนสร้าง asset พร้อมกันหลายคน — เช็ก assetId ซ้ำไว้แล้วข้างบน
+// แต่ยังมีช่วงเสี้ยววินาทีระหว่างเช็กกับ insert จริงที่ชนกันได้ P2002/P2003 ดิบมีชื่อ table/constraint
+// ภาษาอังกฤษปนมาด้วย ไม่ควรโชว์ผู้ใช้ตรง ๆ) — ใช้เฉพาะจุดสร้าง asset ที่เสี่ยง race นี้
+function friendlyCreateAssetError(e: unknown): string {
+  if (e instanceof Prisma.PrismaClientKnownRequestError) {
+    if (e.code === "P2002") return "รหัสอุปกรณ์นี้ถูกใช้ไปแล้ว (มีคนบันทึกรหัสเดียวกันไปก่อนหน้านี้เสี้ยววินาที) — ลองรหัสอื่น";
+    if (e.code === "P2003") return "ข้อมูลที่อ้างอิง (แผนก/ผู้ขาย/หมวดอุปกรณ์) ไม่ถูกต้องหรือถูกลบไปแล้ว";
+  }
+  return (e as Error).message;
+}
+
 /** Revalidate the list page + (optional) detail page. */
 function revalidate(paths: (string | undefined)[]) {
   for (const p of paths) if (p) revalidatePath(p);
@@ -454,7 +465,7 @@ export async function createAsset(input: {
     revalidate(input.revalidatePaths ?? []);
     return { ok: true, assetId, id: created.id };
   } catch (e) {
-    return { ok: false, error: (e as Error).message };
+    return { ok: false, error: friendlyCreateAssetError(e) };
   }
 }
 
@@ -537,7 +548,7 @@ export async function createAssetsBulk(input: {
     revalidate(input.revalidatePaths ?? []);
     return { ok: true, created };
   } catch (e) {
-    return { ok: false, error: (e as Error).message };
+    return { ok: false, error: friendlyCreateAssetError(e) };
   }
 }
 
@@ -636,7 +647,10 @@ export async function assetIdTaken(assetId: string): Promise<boolean> {
     const row = await prisma.asset.findUnique({ where: { assetId: id }, select: { id: true } });
     return row != null;
   } catch {
-    return false;
+    // fail-closed: เช็กพังไม่รู้เหตุผล (DB ล่ม/หมด session) ต้องถือว่า "อาจจะซ้ำ" แล้วบล็อกไว้ก่อน —
+    // เดิม fail-open (return false = "ยังไม่ถูกใช้") ทำให้ปุ่มบันทึกกดได้ปกติทั้งที่เช็กไม่ผ่านจริง
+    // ข้อความที่ผู้ใช้เห็นจะไม่ตรงเป๊ะ (บอกว่า "ถูกใช้แล้ว" ทั้งที่จริงคือเช็กไม่ได้) แต่ปลอดภัยกว่าการปล่อยผ่าน
+    return true;
   }
 }
 

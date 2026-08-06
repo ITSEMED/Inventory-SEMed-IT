@@ -35,7 +35,10 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // "camera=()" (วงเล็บว่าง) แปลว่า "ปฏิเสธทุก origin รวมทั้งตัวเอง" ไม่ใช่ "ไม่ได้กำหนด" — ค่าเดิมนี้
+  // บล็อกกล้องของหน้า /scan (html5-qrcode ใช้ getUserMedia) และตำแหน่งของหน้า /sites/map บน production
+  // จริง ทั้งที่สองหน้านี้ตั้งใจให้ใช้งานได้ ต้องเปิดให้ตัวเอง (self) ใช้ได้ ไม่ใช่ origin อื่น
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self)" },
   // HSTS — บังคับ https (มีผลบน prod/https เท่านั้น เบราว์เซอร์เมิน header นี้บน http)
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
 ];

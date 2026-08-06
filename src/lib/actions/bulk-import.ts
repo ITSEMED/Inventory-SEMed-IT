@@ -30,6 +30,9 @@ export type ParsedAssetRow = {
   purchasePrice: number | null;
   status: string;
   updatedAtSnapshot: string; // ISO จากคอลัมน์ห้ามแก้ ตอน export, "" ถ้าเป็นแถวใหม่
+  // ชื่อคอลัมน์ (key ข้างบน) ที่ "ไม่มีในไฟล์นี้เลย" ต่างจากเซลล์ที่มีแต่เว้นว่างไว้ — ถ้าลบคอลัมน์ทิ้งก่อน
+  // อัปโหลดกลับ ต้องไม่แตะข้อมูลเดิมของช่องนั้น (เดิมทั้งสองกรณีกลายเป็น "" เหมือนกัน ล้างข้อมูลทั้งชีตโดยไม่ตั้งใจ)
+  columnsMissing: (keyof typeof ASSET_HEADER_KEYS)[];
 };
 
 export type ParsedEmployeeRow = {
@@ -43,7 +46,19 @@ export type ParsedEmployeeRow = {
   department: string;
   deleteFlag: string;  // ค่าดิบในคอลัมน์ "ลบ"
   updatedAtSnapshot: string;
+  columnsMissing: (keyof typeof EMPLOYEE_HEADER_KEYS)[];
 };
+
+// รายชื่อ key ของคอลัมน์ที่ฝั่ง client ใช้ตรวจ "คอลัมน์หายไปทั้งชีต" — คงไว้ตรงนี้เผื่อ TS ต้องอ้างชนิด
+// (ตัวป้ายจริงอยู่ที่ ASSET_HEADERS/EMPLOYEE_HEADERS ฝั่ง component เพราะเป็นข้อความภาษาไทยที่โชว์ผู้ใช้)
+const ASSET_HEADER_KEYS = {
+  assetId: 0, deviceName: 0, itemType: 0, brand: 0, series: 0, serialNo: 0, department: 0, location: 0,
+  assignedTo: 0, vendorName: 0, dateAdded: 0, warrantyEnd: 0, purchasePrice: 0, status: 0, updatedAtSnapshot: 0,
+} as const;
+const EMPLOYEE_HEADER_KEYS = {
+  id: 0, employeeCode: 0, fullName: 0, nickname: 0, email: 0, phone: 0, jobTitle: 0, department: 0,
+  deleteFlag: 0, updatedAtSnapshot: 0,
+} as const;
 
 // ─── ชนิดข้อมูลผลลัพธ์พรีวิว ─────────────────────────────────────────────────────
 
@@ -235,36 +250,48 @@ async function classify(db: Prisma.TransactionClient | typeof prisma, assets: Pa
   };
 }
 
+// ค่าที่ "จะเขียนจริง" ให้ฟิลด์หนึ่ง — ถ้าคอลัมน์นั้นหายไปทั้งชีต (ผู้ใช้ลบทิ้งก่อนอัปโหลด) ให้คงค่าเดิมไว้
+// ต่างจากเซลล์ที่มีในไฟล์แต่ตั้งใจเว้นว่าง (แปลว่า "เคลียร์ค่า" ตามดีไซน์เดิมของฟีเจอร์นี้)
+function effectiveAssetField<K extends keyof typeof ASSET_HEADER_KEYS, T>(row: ParsedAssetRow, key: K, newVal: T, existingVal: T): T {
+  return row.columnsMissing.includes(key) ? existingVal : newVal;
+}
+function effectiveEmployeeField<K extends keyof typeof EMPLOYEE_HEADER_KEYS, T>(row: ParsedEmployeeRow, key: K, newVal: T, existingVal: T): T {
+  return row.columnsMissing.includes(key) ? existingVal : newVal;
+}
+
 function assetDiffs(row: ParsedAssetRow, existing: Awaited<ReturnType<typeof classify>>["assetUpdates"][number]["existing"]): FieldDiff[] {
   const diffs: FieldDiff[] = [];
   const push = (label: string, before: string, after: string) => { if (normStr(before) !== normStr(after)) diffs.push({ label, before: fmt(before), after: fmt(after) }); };
-  push("ชื่ออุปกรณ์", existing.deviceName ?? "", row.deviceName);
-  push("ชนิด", existing.itemType ?? "", row.itemType);
-  push("ยี่ห้อ", existing.brand ?? "", row.brand);
-  push("รุ่น", existing.series ?? "", row.series);
-  push("Serial", existing.serialNo ?? "", row.serialNo);
-  push("แผนก", existing.department?.name ?? "", row.department);
-  push("สถานที่", existing.location ?? "", row.location);
-  push("ผู้ใช้งาน", existing.assignedEmployee?.fullName ?? "", row.assignedTo);
-  push("ผู้ขาย", existing.vendor?.name ?? "", row.vendorName);
-  if (!sameDate(row.dateAdded, existing.dateAdded)) diffs.push({ label: "วันที่ได้มา", before: fmt(existing.dateAdded?.toISOString().slice(0, 10)), after: fmt(row.dateAdded) });
-  if (!sameDate(row.warrantyEnd, existing.warrantyEnd)) diffs.push({ label: "วันหมดประกัน", before: fmt(existing.warrantyEnd?.toISOString().slice(0, 10)), after: fmt(row.warrantyEnd) });
+  const missing = new Set(row.columnsMissing);
+  push("ชื่ออุปกรณ์", existing.deviceName ?? "", missing.has("deviceName") ? existing.deviceName ?? "" : row.deviceName);
+  push("ชนิด", existing.itemType ?? "", missing.has("itemType") ? existing.itemType ?? "" : row.itemType);
+  push("ยี่ห้อ", existing.brand ?? "", missing.has("brand") ? existing.brand ?? "" : row.brand);
+  push("รุ่น", existing.series ?? "", missing.has("series") ? existing.series ?? "" : row.series);
+  push("Serial", existing.serialNo ?? "", missing.has("serialNo") ? existing.serialNo ?? "" : row.serialNo);
+  push("แผนก", existing.department?.name ?? "", missing.has("department") ? existing.department?.name ?? "" : row.department);
+  push("สถานที่", existing.location ?? "", missing.has("location") ? existing.location ?? "" : row.location);
+  push("ผู้ใช้งาน", existing.assignedEmployee?.fullName ?? "", missing.has("assignedTo") ? existing.assignedEmployee?.fullName ?? "" : row.assignedTo);
+  push("ผู้ขาย", existing.vendor?.name ?? "", missing.has("vendorName") ? existing.vendor?.name ?? "" : row.vendorName);
+  if (!missing.has("dateAdded") && !sameDate(row.dateAdded, existing.dateAdded)) diffs.push({ label: "วันที่ได้มา", before: fmt(existing.dateAdded?.toISOString().slice(0, 10)), after: fmt(row.dateAdded) });
+  if (!missing.has("warrantyEnd") && !sameDate(row.warrantyEnd, existing.warrantyEnd)) diffs.push({ label: "วันหมดประกัน", before: fmt(existing.warrantyEnd?.toISOString().slice(0, 10)), after: fmt(row.warrantyEnd) });
   const priceBefore = existing.purchasePrice != null ? Number(existing.purchasePrice) : null;
-  if ((priceBefore ?? null) !== (row.purchasePrice ?? null)) diffs.push({ label: "ราคา", before: fmt(priceBefore), after: fmt(row.purchasePrice) });
-  push("สถานะ", existing.status, row.status.trim() || existing.status);
+  const priceAfter = missing.has("purchasePrice") ? priceBefore : row.purchasePrice;
+  if ((priceBefore ?? null) !== (priceAfter ?? null)) diffs.push({ label: "ราคา", before: fmt(priceBefore), after: fmt(priceAfter) });
+  push("สถานะ", existing.status, missing.has("status") ? existing.status : (row.status.trim() || existing.status));
   return diffs;
 }
 
 function employeeDiffs(row: ParsedEmployeeRow, existing: Awaited<ReturnType<typeof classify>>["empUpdates"][number]["existing"]): FieldDiff[] {
   const diffs: FieldDiff[] = [];
   const push = (label: string, before: string, after: string) => { if (normStr(before) !== normStr(after)) diffs.push({ label, before: fmt(before), after: fmt(after) }); };
-  push("รหัสพนักงาน", existing.employeeCode ?? "", row.employeeCode);
-  push("ชื่อ-นามสกุล", existing.fullName, row.fullName);
-  push("ชื่อเล่น", existing.nickname ?? "", row.nickname);
-  push("อีเมล", existing.email ?? "", row.email);
-  push("เบอร์โทร", existing.phone ?? "", row.phone);
-  push("ตำแหน่ง", existing.jobTitle ?? "", row.jobTitle);
-  push("แผนก", existing.department?.name ?? "", row.department);
+  const missing = new Set(row.columnsMissing);
+  push("รหัสพนักงาน", existing.employeeCode ?? "", missing.has("employeeCode") ? existing.employeeCode ?? "" : row.employeeCode);
+  push("ชื่อ-นามสกุล", existing.fullName, missing.has("fullName") ? existing.fullName : row.fullName);
+  push("ชื่อเล่น", existing.nickname ?? "", missing.has("nickname") ? existing.nickname ?? "" : row.nickname);
+  push("อีเมล", existing.email ?? "", missing.has("email") ? existing.email ?? "" : row.email);
+  push("เบอร์โทร", existing.phone ?? "", missing.has("phone") ? existing.phone ?? "" : row.phone);
+  push("ตำแหน่ง", existing.jobTitle ?? "", missing.has("jobTitle") ? existing.jobTitle ?? "" : row.jobTitle);
+  push("แผนก", existing.department?.name ?? "", missing.has("department") ? existing.department?.name ?? "" : row.department);
   return diffs;
 }
 
@@ -332,16 +359,22 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
         });
       }
       for (const { row, existing } of c.empUpdates) {
+        // คอลัมน์ที่หายไปทั้งชีต (ถูกลบก่อนอัปโหลดกลับ) ต้องคงค่าเดิมไว้ ไม่ใช่ล้างเป็น null
+        const employeeCode = effectiveEmployeeField(row, "employeeCode", row.employeeCode.trim() || null, existing.employeeCode ?? null);
+        const nickname = effectiveEmployeeField(row, "nickname", row.nickname.trim() || null, existing.nickname ?? null);
+        const email = effectiveEmployeeField(row, "email", row.email.trim() || null, existing.email ?? null);
+        const phone = effectiveEmployeeField(row, "phone", row.phone.trim() || null, existing.phone ?? null);
+        const jobTitle = effectiveEmployeeField(row, "jobTitle", row.jobTitle.trim() || null, existing.jobTitle ?? null);
+        const departmentId = effectiveEmployeeField(
+          row, "department",
+          row.department.trim() ? c.deptByName.get(row.department.trim().toLowerCase())?.id ?? null : null,
+          existing.departmentId ?? null,
+        );
         await tx.employee.update({
           where: { id: existing.id },
           data: {
-            fullName: row.fullName.trim(),
-            employeeCode: row.employeeCode.trim() || null,
-            nickname: row.nickname.trim() || null,
-            email: row.email.trim() || null,
-            phone: row.phone.trim() || null,
-            jobTitle: row.jobTitle.trim() || null,
-            departmentId: row.department.trim() ? c.deptByName.get(row.department.trim().toLowerCase())?.id ?? null : null,
+            fullName: effectiveEmployeeField(row, "fullName", row.fullName.trim(), existing.fullName),
+            employeeCode, nickname, email, phone, jobTitle, departmentId,
           },
         });
       }
@@ -417,31 +450,44 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
       // 4) อุปกรณ์ update
       let assetsUpdated = 0;
       for (const { row, existing } of c.assetUpdates) {
-        const status: StatusValue = (row.status.trim() ? parseStatusStrict(row.status) : existing.status) ?? existing.status;
-        const assignedResolved = c.resolveAssignedTo(row.assignedTo);
+        // คอลัมน์ที่ถูกลบทิ้งก่อนอัปโหลดกลับต้องคงค่าเดิมไว้ทุกช่อง ไม่ใช่ล้างเป็น null —
+        // เดิมจุดนี้คือที่ทำให้ "ลืมลบคอลัมน์" กลายเป็น "ล้างข้อมูลช่องนั้นทั้งชีต" โดยไม่ตั้งใจ
+        const missing = new Set(row.columnsMissing);
+        const status: StatusValue = missing.has("status")
+          ? existing.status
+          : ((row.status.trim() ? parseStatusStrict(row.status) : existing.status) ?? existing.status);
+        const assignedResolved = missing.has("assignedTo") ? { ok: true as const, id: existing.assignedTo } : c.resolveAssignedTo(row.assignedTo);
         const resolvedAssignedTo = assignedResolved.ok
           ? (assignedResolved.id === "pending" ? freshEmpIdByName.get(emp(row.assignedTo)) ?? null : assignedResolved.id)
           : existing.assignedTo;
         const assignedTo = clearsOwner(status) ? null : resolvedAssignedTo;
-        const vendorId = row.vendorName.trim()
-          ? c.vendorByName.get(row.vendorName.trim().toLowerCase())?.id ?? (await tx.vendor.create({ data: { name: row.vendorName.trim() } })).id
-          : null;
+        const vendorId = effectiveAssetField(
+          row, "vendorName",
+          row.vendorName.trim()
+            ? c.vendorByName.get(row.vendorName.trim().toLowerCase())?.id ?? (await tx.vendor.create({ data: { name: row.vendorName.trim() } })).id
+            : null,
+          existing.vendorId ?? null,
+        );
 
         await tx.asset.update({
           where: { id: existing.id },
           data: {
-            deviceName: row.deviceName.trim() || null,
-            itemType: row.itemType.trim() || null,
-            brand: row.brand.trim() || null,
-            series: row.series.trim() || null,
-            serialNo: row.serialNo.trim() || null,
-            departmentId: row.department.trim() ? c.deptByName.get(row.department.trim().toLowerCase())?.id ?? null : null,
-            location: row.location.trim() || null,
+            deviceName: effectiveAssetField(row, "deviceName", row.deviceName.trim() || null, existing.deviceName ?? null),
+            itemType: effectiveAssetField(row, "itemType", row.itemType.trim() || null, existing.itemType ?? null),
+            brand: effectiveAssetField(row, "brand", row.brand.trim() || null, existing.brand ?? null),
+            series: effectiveAssetField(row, "series", row.series.trim() || null, existing.series ?? null),
+            serialNo: effectiveAssetField(row, "serialNo", row.serialNo.trim() || null, existing.serialNo ?? null),
+            departmentId: effectiveAssetField(
+              row, "department",
+              row.department.trim() ? c.deptByName.get(row.department.trim().toLowerCase())?.id ?? null : null,
+              existing.departmentId ?? null,
+            ),
+            location: effectiveAssetField(row, "location", row.location.trim() || null, existing.location ?? null),
             assignedTo,
             vendorId,
-            dateAdded: parseDateInput(row.dateAdded),
-            warrantyEnd: parseDateInput(row.warrantyEnd),
-            purchasePrice: row.purchasePrice ?? null,
+            dateAdded: effectiveAssetField(row, "dateAdded", parseDateInput(row.dateAdded), existing.dateAdded),
+            warrantyEnd: effectiveAssetField(row, "warrantyEnd", parseDateInput(row.warrantyEnd), existing.warrantyEnd),
+            purchasePrice: effectiveAssetField(row, "purchasePrice", row.purchasePrice ?? null, existing.purchasePrice != null ? Number(existing.purchasePrice) : null),
             status,
           },
         });
