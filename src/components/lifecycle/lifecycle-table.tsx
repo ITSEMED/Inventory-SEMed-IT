@@ -48,7 +48,8 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
           <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
         </button>
       </div>
-      <div className="overflow-x-auto">
+      {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+      <div className="hidden overflow-x-auto sm:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs text-muted-foreground">
@@ -79,6 +80,26 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง */}
+      <div className="space-y-2 sm:hidden">
+        {pageRows.map((r) => (
+          <div key={r.assetId} className="space-y-1.5 rounded-xl border border-border p-3">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-sm font-medium text-foreground">{r.label}</p>
+              <a href={r.href} className="inline-flex shrink-0 items-center gap-1 text-xs text-primary hover:underline">เปิด <ExternalLink className="h-3 w-3" aria-hidden /></a>
+            </div>
+            <p className="text-2xs text-muted-foreground">อายุ {r.ageYears == null ? "-" : `${age(r.ageYears)}/${r.usefulLifeYears} ปี`} · เปลี่ยนปีงบ {r.replacementFiscalYearBE ?? "-"}</p>
+            <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 border-t border-border/60 pt-1.5 text-2xs">
+              <div><p className="text-muted-foreground">มูลค่าคงเหลือ</p><p className="tabular-nums text-foreground">{num(r.bookValue)}</p></div>
+              <div><p className="text-muted-foreground">TCO</p><p className="tabular-nums text-foreground">{num(r.tco)}</p></div>
+              <div><p className="text-muted-foreground">ค่าซ่อม</p><p className="tabular-nums text-foreground">{num(r.repairCost)}</p></div>
+              <div><p className="text-muted-foreground">ค่าวัสดุ</p><p className="tabular-nums text-foreground">{num(r.consumableCost)}</p></div>
+            </div>
+          </div>
+        ))}
+        {pageRows.length === 0 && <p className="rounded-xl border border-border py-6 text-center text-xs text-muted-foreground">ไม่พบรายการ</p>}
       </div>
 
       {/* เลขหน้า */}
