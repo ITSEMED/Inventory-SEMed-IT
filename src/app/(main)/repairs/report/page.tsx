@@ -163,7 +163,10 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
 
         {/* รายการ */}
         <h2 className="mb-2 text-sm font-semibold">รายการงานซ่อม ({rows.length})</h2>
-        <table className="w-full text-xs">
+        {/* 9 คอลัมน์ ไม่มี wrapper เลยเดิม ล้นจอมือถือแน่นอน — .print-root [class*="overflow-"]
+            ใน globals.css คลาย overflow กลับเป็น visible ตอนพิมพ์ให้เองแล้ว ไม่กระทบการพิมพ์ */}
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[680px] text-xs">
           <thead><tr className="border-b border-border text-left text-muted-foreground">
             <th className="py-1.5">เลขที่</th><th className="py-1.5">อุปกรณ์</th><th className="py-1.5">ประเภท</th>
             <th className="py-1.5">รายละเอียด</th><th className="py-1.5">ร้าน/ช่าง</th><th className="py-1.5">เริ่ม</th>
@@ -186,6 +189,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
             {rows.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-muted-foreground">ไม่มีงานซ่อมในช่วงนี้</td></tr>}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

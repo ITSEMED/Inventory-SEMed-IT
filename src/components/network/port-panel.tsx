@@ -454,8 +454,9 @@ export function PortPanel({
 
         {/* ตารางทั้งหมด — โผล่เมื่อไม่ได้เลือกพอร์ตไหนอยู่ (กดพอร์ตเดิมซ้ำเพื่อกลับมาหน้านี้) */}
         {!selected && (
-        <div className="max-h-80 overflow-y-auto rounded-lg border border-border">
-          <table className="w-full text-sm">
+        /* overflow-auto (ไม่ใช่แค่ -y) — 7 คอลัมน์ล้นจอมือถือแน่นอน sticky ยังทำงานปกติ ไม่ว่าจะ scroll แนวไหน */
+        <div className="max-h-80 overflow-auto rounded-lg border border-border">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
               <tr className="text-left">
                 <th className="py-1.5 pl-3 pr-2">#</th>
