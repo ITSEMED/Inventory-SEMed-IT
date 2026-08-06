@@ -144,6 +144,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
         {byCat.length > 0 && (
           <div className="mb-4">
             <h2 className="mb-2 text-sm font-semibold">แยกตามประเภทอุปกรณ์</h2>
+            <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead><tr className="border-b border-border text-left text-muted-foreground">
                 <th className="py-1.5">ประเภท</th><th className="py-1.5 text-right">จำนวนงาน</th><th className="py-1.5 text-right">ค่าซ่อมรวม</th>
@@ -158,11 +159,14 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
 
         {/* รายการ */}
         <h2 className="mb-2 text-sm font-semibold">รายการงานซ่อม ({rows.length})</h2>
+        {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+        <div className="hidden overflow-x-auto sm:block print:block">
         <table className="w-full text-xs">
           <thead><tr className="border-b border-border text-left text-muted-foreground">
             <th className="py-1.5">เลขที่</th><th className="py-1.5">อุปกรณ์</th><th className="py-1.5">ประเภท</th>
@@ -186,6 +190,30 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
             {rows.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-muted-foreground">ไม่มีงานซ่อมในช่วงนี้</td></tr>}
           </tbody>
         </table>
+        </div>
+
+        {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง ไม่พิมพ์ (มีตารางให้พิมพ์แล้วด้านบน) */}
+        <div className="no-print space-y-2 sm:hidden">
+          {rows.length === 0 ? (
+            <p className="rounded-xl border border-border py-6 text-center text-xs text-muted-foreground">ไม่มีงานซ่อมในช่วงนี้</p>
+          ) : (
+            rows.map((r, i) => (
+              <div key={`${r.no}-${i}`} className="space-y-1.5 rounded-xl border border-border p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-mono text-xs text-primary">{r.no}</span>
+                  <span className="shrink-0 text-2xs text-muted-foreground">{r.statusLabel}</span>
+                </div>
+                <p className="text-sm text-foreground">{r.asset}</p>
+                <p className="text-2xs text-muted-foreground">{r.typeLabel} · {r.vendor}</p>
+                <p className="text-2xs text-muted-foreground">{r.detail}</p>
+                <p className="flex items-center justify-between border-t border-border/60 pt-1.5 text-2xs text-muted-foreground">
+                  <span>{r.startDate ? formatDate(r.startDate) : "-"} – {r.endDate ? formatDate(r.endDate) : "-"}</span>
+                  <span className="font-semibold tabular-nums text-foreground">{r.cost != null ? formatCurrency(r.cost) : "-"}</span>
+                </p>
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </div>
   );
