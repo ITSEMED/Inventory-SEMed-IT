@@ -141,7 +141,7 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="ชื่อ"><Input value={borrowerName} onChange={(e) => setBorrowerName(e.target.value)} required /></Field>
-        <Field label="นามสกุล" hint="ไม่บังคับ"><Input value={borrowerSurname} onChange={(e) => setBorrowerSurname(e.target.value)} /></Field>
+        <Field label="นามสกุล (ไม่บังคับ)"><Input value={borrowerSurname} onChange={(e) => setBorrowerSurname(e.target.value)} /></Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input value={borrowerPhone} onChange={(e) => setBorrowerPhone(e.target.value)} type="tel" /></Field>
