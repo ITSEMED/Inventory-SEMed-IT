@@ -173,7 +173,8 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
           </div>
 
           <h2 className="mb-2 text-sm font-semibold">รายการยืม ({loans.length})</h2>
-          <div className="overflow-x-auto rounded-xl border border-border">
+          {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); print ใช้ตารางเสมอ (@media print บังคับ display) */}
+          <div className="hidden overflow-x-auto rounded-xl border border-border sm:block print:block">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
@@ -209,6 +210,34 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
                 {loans.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-muted-foreground">ไม่มีการยืมในช่วงนี้</td></tr>}
               </tbody>
             </table>
+          </div>
+
+          {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง ไม่พิมพ์ (มีตารางให้พิมพ์แล้วด้านบน) */}
+          <div className="no-print space-y-2 sm:hidden">
+            {loans.length === 0 ? (
+              <p className="rounded-xl border border-border py-6 text-center text-xs text-muted-foreground">ไม่มีการยืมในช่วงนี้</p>
+            ) : (
+              loans.map((l) => (
+                <div key={l.id} className="space-y-1.5 rounded-xl border border-border p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-mono text-xs text-muted-foreground">{l.loanNo}</span>
+                    <div className="flex flex-wrap justify-end gap-1">
+                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${STATUS_BADGE[l.status] ?? "bg-muted text-muted-foreground"}`}>
+                        {STATUS_TH[l.status] ?? l.status}
+                      </span>
+                      {isOverdue(l) && <span className="inline-flex items-center rounded-full bg-red-500/15 px-2 py-0.5 text-2xs font-semibold text-red-600">เกินกำหนด</span>}
+                    </div>
+                  </div>
+                  <p className="text-xs">
+                    <span className="font-mono text-primary">{l.asset.assetId}</span>
+                    <span className="ml-1.5 text-muted-foreground">{l.asset.deviceName ?? l.asset.brand ?? ""}</span>
+                  </p>
+                  <p className="text-xs font-medium text-foreground">{borrowerName(l)}</p>
+                  <p className="text-2xs text-muted-foreground">{l.department?.name ?? "-"}</p>
+                  <p className="text-2xs text-muted-foreground">ยืม {formatDate(l.startDate)} · กำหนดคืน {formatDate(l.endDate)}</p>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>
