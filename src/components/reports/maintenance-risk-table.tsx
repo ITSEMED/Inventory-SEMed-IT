@@ -145,8 +145,8 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
         </span>
       </div>
 
-      {/* Table */}
-      <div className="overflow-x-auto">
+      {/* Table (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-primary/15 bg-gradient-to-b from-primary/[0.07] to-transparent">
@@ -237,6 +237,36 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
             })}
           </tbody>
         </table>
+      </div>
+
+      {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
+      <div className="space-y-2 p-3 md:hidden">
+        {filtered.length === 0 ? (
+          <p className="py-10 text-center text-xs text-muted-foreground">ไม่พบข้อมูล</p>
+        ) : (
+          filtered.map((row) => {
+            const style = LEVEL_STYLES[row.riskLevel];
+            return (
+              <div key={row.assetId} className={cn("space-y-1.5 rounded-xl border border-border p-3.5", rowAccent(row.riskLevel))}>
+                <div className="flex items-start justify-between gap-2">
+                  <Link href={`/assets/item/${row.assetId}`} className="text-sm font-medium text-foreground hover:text-primary hover:underline">
+                    {row.deviceName ?? row.assetId}
+                  </Link>
+                  <span className={cn("inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-2xs font-semibold", style.badge)}>
+                    {style.label}
+                  </span>
+                </div>
+                <p className="text-2xs text-muted-foreground">
+                  <span className="font-mono text-primary/80">{row.assetId}</span>
+                  {row.brand ? ` · ${row.brand}` : ""}{row.serialNo ? ` · SN ${row.serialNo}` : ""}{row.ip ? ` · IP ${row.ip}` : ""}
+                </p>
+                <p className="text-2xs text-muted-foreground">{row.category} · ซ่อม {row.repairCount} ครั้ง · อายุ {row.ageYears.toFixed(1)} ปี · ค่าซ่อมรวม {formatCurrency(row.totalRepairCost)}</p>
+                <RiskBar score={row.riskScore} level={row.riskLevel} />
+                {row.recommendation && <p className="border-t border-border/60 pt-1.5 text-xs text-foreground">{row.recommendation}</p>}
+              </div>
+            );
+          })
+        )}
       </div>
     </Card>
   );

@@ -208,7 +208,8 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
             <Card>
               <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><MemoryStick className="h-4 w-4" /> RAM ({gb(device.ramTotalMb)})</CardTitle></CardHeader>
               <CardContent>
-                <div className="overflow-x-auto">
+                {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+                <div className="hidden overflow-x-auto sm:block">
                   <table className="w-full text-sm">
                     <thead className="text-xs text-muted-foreground">
                       <tr className="text-left">
@@ -231,13 +232,29 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
                     </tbody>
                   </table>
                 </div>
+                {/* การ์ด (<sm) */}
+                <div className="space-y-2 sm:hidden">
+                  {device.ramModules.length === 0 ? (
+                    <p className="py-4 text-center text-sm text-muted-foreground">ไม่มีข้อมูล</p>
+                  ) : (
+                    device.ramModules.map((r) => (
+                      <div key={r.id} className="space-y-1 rounded-xl border border-border p-3 text-sm">
+                        <div className="flex items-center justify-between"><span className="font-medium">Slot {r.slot ?? "-"}</span><span className="tabular-nums">{gb(r.capacityMb)}</span></div>
+                        <p className="text-xs text-muted-foreground">{r.manufacturer ?? "-"} {r.speedMhz ? `· ${r.speedMhz} MHz` : ""}</p>
+                        <p className="text-xs text-muted-foreground">{r.partNumber ?? "-"}</p>
+                        <p className="font-mono text-xs text-muted-foreground">{r.serialNo ?? "-"}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><HardDrive className="h-4 w-4" /> Disk ({device.disks.length} ลูก, {totalDiskGb} GB)</CardTitle></CardHeader>
               <CardContent>
-                <div className="overflow-x-auto">
+                {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+                <div className="hidden overflow-x-auto sm:block">
                   <table className="w-full text-sm">
                     <thead className="text-xs text-muted-foreground">
                       <tr className="text-left">
@@ -265,6 +282,26 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
                       {device.disks.length === 0 && <tr><td colSpan={7} className="py-4 text-center text-muted-foreground">ไม่มีข้อมูล</td></tr>}
                     </tbody>
                   </table>
+                </div>
+                {/* การ์ด (<sm) */}
+                <div className="space-y-2 sm:hidden">
+                  {device.disks.length === 0 ? (
+                    <p className="py-4 text-center text-sm text-muted-foreground">ไม่มีข้อมูล</p>
+                  ) : (
+                    device.disks.map((d) => (
+                      <div key={d.id} className="space-y-1.5 rounded-xl border border-border p-3 text-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-medium">{d.model ?? "-"}</span>
+                          {d.healthStatus === "Healthy" && <Badge variant="active">ปกติ</Badge>}
+                          {d.healthStatus === "Warning" && <Badge variant="repair">เฝ้าระวัง</Badge>}
+                          {d.healthStatus === "Unhealthy" && <Badge variant="destructive">ผิดปกติ</Badge>}
+                        </div>
+                        <p className="text-xs text-muted-foreground">{d.mediaType ?? "-"} · <Badge variant="outline">{d.interfaceType ?? "-"}</Badge> · {d.sizeGb ? `${d.sizeGb} GB` : "-"}</p>
+                        <p className="text-xs text-muted-foreground">Firmware {d.firmware ?? "-"}</p>
+                        <p className="font-mono text-xs text-muted-foreground">{d.serialNo ?? "-"}</p>
+                      </div>
+                    ))
+                  )}
                 </div>
               </CardContent>
             </Card>

@@ -353,7 +353,9 @@ function TaskTable({
   onDelete: (t: PmScheduleRow) => void;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <>
+    {/* ตาราง (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+    <div className="hidden overflow-x-auto md:block">
       <table className="w-full text-left text-xs">
         <thead className="border-b border-border text-xs text-muted-foreground">
           <tr>
@@ -426,6 +428,62 @@ function TaskTable({
         </tbody>
       </table>
     </div>
+
+    {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
+    <div className="space-y-2 md:hidden">
+      {tasks.map((s) => {
+        const Icon = DEVICE_TYPE_META[s.deviceType].icon;
+        const doneCount = s.checklistItems.filter((c) => c.checked).length;
+        const totalCount = s.checklistItems.length;
+        const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+        const clickable = s.status !== "done";
+        return (
+          <div
+            key={s.id}
+            onClick={() => clickable && onRecord(s)}
+            className={cn("space-y-2 rounded-xl border border-border p-3.5", clickable && "cursor-pointer active:bg-foreground/[0.02]")}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary" title={DEVICE_TYPE_META[s.deviceType].label}>
+                  <Icon className="h-3.5 w-3.5" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-foreground">{s.deviceName}</span>
+                  <span className="block text-2xs text-muted-foreground">{s.location ?? "-"}</span>
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label={`ลบแผน PM ${s.pmNo}`}
+                title="ลบแผน PM"
+                onClick={(e) => { e.stopPropagation(); onDelete(s); }}
+                className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <p className="font-mono text-2xs text-primary">{s.pmNo}</p>
+            <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
+              <span>กำหนด {formatDate(s.dueDate)}</span>
+              {s.completedDate && <span>· เสร็จ {formatDate(s.completedDate)}</span>}
+              <Badge>{s.assignedToName ?? "-"}</Badge>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-2xs tabular-nums text-muted-foreground">{doneCount}/{totalCount}</span>
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+              </div>
+              <Badge variant="outline" className={STATUS_META[s.status].className}>
+                {s.status === "done" ? <CheckCircle2 className="mr-1 inline h-3 w-3" /> : <Clock className="mr-1 inline h-3 w-3" />}
+                {STATUS_META[s.status].label}
+              </Badge>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+    </>
   );
 }
 

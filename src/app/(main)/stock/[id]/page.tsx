@@ -174,9 +174,11 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
           {item.transactions.length === 0 ? (
             <p className="px-4 py-6 text-xs text-muted-foreground">ยังไม่มีรายการ</p>
           ) : (
-            // overflow-hidden ของ Card ข้างนอกมีไว้ตัดมุมโค้งเท่านั้น ไม่ได้ตั้งใจกันสโครลแนวนอน —
-            // ตารางนี้ 9 คอลัมน์ ล้นจอมือถือแน่นอนถ้าไม่มี wrapper ของตัวเอง
-            <div className="overflow-x-auto">
+            <>
+            {/* ตาราง (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); เดิมไม่มี overflow-x-auto เลย
+                (ตารางนี้ 9 คอลัมน์ ล้นจอมือถือแน่นอนถ้าไม่มี wrapper ของตัวเอง — overflow-hidden
+                ของ Card ข้างนอกมีไว้ตัดมุมโค้งเท่านั้น ไม่ได้ตั้งใจกันสโครลแนวนอน) */}
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
@@ -237,6 +239,50 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
               </tbody>
             </table>
             </div>
+
+            {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
+            <div className="space-y-2 p-3 md:hidden">
+              {item.transactions.map((t) => {
+                const meta = TXN_META[t.txnType] ?? TXN_META.adjust;
+                const Icon = meta.icon;
+                return (
+                  <div key={t.id} className="space-y-1.5 rounded-xl border border-border p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs">
+                        <Icon className={`h-3.5 w-3.5 ${meta.color}`} /> {meta.label}
+                      </span>
+                      <span className="shrink-0 text-2xs text-muted-foreground">{formatDateTime(t.createdAt)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className={`font-semibold tabular-nums ${meta.color}`}>{meta.sign}{t.quantity}</span>
+                      <span className="text-muted-foreground">คงเหลือ <span className="tabular-nums text-foreground">{t.balanceAfter}</span></span>
+                    </div>
+                    <p className="text-2xs text-muted-foreground">
+                      {t.employee?.fullName ?? "-"}{t.department ? ` · ${t.department.name}` : ""}
+                    </p>
+                    {t.txnType === "receive" && (t.vendor || t.unitPrice != null) && (
+                      <p className="text-2xs text-muted-foreground">{[t.vendor?.name, t.unitPrice != null ? formatCurrency(Number(t.unitPrice)) : null].filter(Boolean).join(" · ")}</p>
+                    )}
+                    {t.issueType === "customer" && (
+                      <p className="text-2xs text-amber-600 dark:text-amber-400">
+                        ให้ลูกค้า: {t.recipientOrg ?? "-"}{t.dataCategory ? ` (${t.dataCategory})` : ""}{t.approver ? ` · อนุมัติโดย ${t.approver.fullName}` : ""}
+                      </p>
+                    )}
+                    {t.issueType === "internal" && t.createdAsset && (
+                      <Link href={`/assets/item/${t.createdAsset.assetId}`} className="text-2xs text-primary hover:underline">→ Asset {t.createdAsset.assetId}</Link>
+                    )}
+                    {(t.documentNo || t.note) && (
+                      <p className="text-2xs text-muted-foreground">
+                        {t.documentNo && <Badge variant="secondary" className="mr-1">{t.documentNo}</Badge>}
+                        {t.note ?? ""}
+                      </p>
+                    )}
+                    <p className="text-2xs text-muted-foreground/70">{t.performedByEmail ?? "-"}</p>
+                  </div>
+                );
+              })}
+            </div>
+            </>
           )}
         </Card>
     </PageShell>

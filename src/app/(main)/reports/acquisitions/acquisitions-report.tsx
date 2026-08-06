@@ -149,9 +149,9 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
         </div>
       )}
 
-      {/* ตาราง */}
+      {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
       {totalCount > 0 && (
-        <Card className="overflow-hidden">
+        <Card className="hidden overflow-hidden sm:block">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
@@ -183,6 +183,28 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
             </table>
           </div>
         </Card>
+      )}
+
+      {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง */}
+      {totalCount > 0 && (
+        <div className="space-y-2 sm:hidden">
+          {filtered.map((r) => (
+            <Card key={r.assetId} className="space-y-1.5 p-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <a href={`/assets/item/${r.assetId}`} className="font-mono text-xs text-primary hover:underline">{r.assetId}</a>
+                <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium", SOURCE_TONE[r.source ?? "unknown"])}>
+                  {r.source ? SOURCE_TH[r.source] ?? r.source : "ไม่ระบุ"}
+                </span>
+              </div>
+              <p className="text-sm font-medium text-foreground">{r.name || "-"}</p>
+              <p className="text-2xs text-muted-foreground">{r.categoryLabel}</p>
+              <div className="flex items-center justify-between border-t border-border/60 pt-1.5 text-xs">
+                <span className="text-muted-foreground">{formatDate(r.dateAdded)}</span>
+                <span className="font-semibold tabular-nums text-foreground">{r.price != null ? formatCurrency(r.price) : "-"}</span>
+              </div>
+            </Card>
+          ))}
+        </div>
       )}
     </div>
   );

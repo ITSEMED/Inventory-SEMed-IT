@@ -203,7 +203,9 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
 
       {/* Table */}
       <Card className="border border-border bg-card">
-        <div className="overflow-x-auto">
+        {/* ตาราง (≥lg) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); 9 คอลัมน์รวมปุ่มจัดการหลายปุ่ม
+            ต้องการพื้นที่มากกว่าตารางอื่น ๆ */}
+        <div className="hidden overflow-x-auto lg:block">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border [&>th]:px-4 [&>th]:py-3 [&>th]:text-left [&>th]:text-xs [&>th]:font-semibold [&>th]:uppercase [&>th]:tracking-wider [&>th]:text-muted-foreground">
@@ -276,6 +278,54 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* การ์ด (<lg) — ข้อมูลชุดเดียวกับตาราง */}
+        <div className="space-y-2 p-3 lg:hidden">
+          {filtered.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">ไม่พบข้อมูล</p>
+          ) : (
+            filtered.map((row) => {
+              const cancelled = row.cancelledAt != null;
+              const perSeat = row.pricePerSeat ?? (row.purchasePrice != null && row.totalSeats ? row.purchasePrice / row.totalSeats : null);
+              return (
+                <div key={row.id} className={cn("space-y-2 rounded-xl border border-border p-3.5", cancelled && "opacity-55")}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                        {row.logoUrl
+                          // eslint-disable-next-line @next/next/no-img-element
+                          ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
+                          : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">{row.softwareName ?? "—"}</p>
+                        <p className="text-2xs text-muted-foreground">{row.publisher ?? "—"}{row.version ? ` · v${row.version}` : ""}</p>
+                      </div>
+                    </div>
+                    <StatusBadge days={row.daysToExpiry} cancelled={cancelled} />
+                  </div>
+                  {row.vendorName && (
+                    <p className="flex items-center gap-1 text-2xs text-muted-foreground"><Building2 className="h-3 w-3" />{row.vendorName}{row.vendorContact ? ` · ${row.vendorContact}` : ""}</p>
+                  )}
+                  <div className="flex flex-col gap-1">
+                    <SeatBar used={row.usedSeats} total={row.totalSeats} clickable={!!row.seatSource} onClick={() => setDrill(row)} />
+                    {row.totalSeats !== null && row.usedSeats > row.totalSeats && <span className="text-xs font-semibold text-destructive">เกินโควต้า</span>}
+                  </div>
+                  <div className="flex items-center justify-between border-t border-border/60 pt-1.5 text-2xs text-muted-foreground">
+                    <span>{row.purchasePrice != null ? money(row.purchasePrice) : "—"}{perSeat != null ? ` · ${money(perSeat)}/seat` : ""}</span>
+                    <span className="flex items-center gap-1">{formatDate(row.expiryDate)} <ExpiryCountdown days={row.daysToExpiry} /></span>
+                  </div>
+                  <div className="flex items-center justify-end gap-1">
+                    <LicenseKeysDialog licenseId={row.id} softwareName={row.softwareName} keys={row.keys} computers={computers} />
+                    <SoftwareFormDialog init={toFormInit(row)} departments={departments} licenseTypes={licenseTypes} trigger="edit" />
+                    <CancelSoftwareButton id={row.id} cancelled={cancelled} />
+                    <DeleteSoftwareButton id={row.id} name={row.softwareName} />
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </Card>
 

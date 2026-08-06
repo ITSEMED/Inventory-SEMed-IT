@@ -181,7 +181,8 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
                     &ldquo;มูลค่าเครื่อง&rdquo; เป็นสแนปช็อตปัจจุบัน ไม่ผูกกับช่วงเวลาที่เลือก — ถ้าต้องการดูเฉพาะต้นทุนที่เกิดขึ้นจริงในช่วงนี้ ให้ดูที่การ์ด &ldquo;รวมต้นทุนดำเนินงานช่วงนี้&rdquo; ด้านบนแทน
                   </p>
                 </div>
-                <Card className="overflow-x-auto p-0">
+                {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+                <Card className="hidden overflow-x-auto p-0 sm:block">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-border bg-foreground/[0.03] text-2xs uppercase tracking-wider text-muted-foreground">
@@ -207,6 +208,24 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
                     </tbody>
                   </table>
                 </Card>
+
+                {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง */}
+                <div className="no-print space-y-2 sm:hidden">
+                  {rows.map((r) => (
+                    <Card key={r.departmentId ?? "none"} className="space-y-1.5 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-medium text-foreground">{r.departmentName}</p>
+                        <span className="shrink-0 text-2xs text-muted-foreground">{grandTotal > 0 ? `${((r.totalCost / grandTotal) * 100).toFixed(1)}%` : "-"}</span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 border-t border-border/60 pt-1.5 text-2xs">
+                        <div><p className="text-muted-foreground">มูลค่าเครื่อง</p><p className="tabular-nums text-foreground">{formatCurrency(r.assetValue)}</p></div>
+                        <div><p className="text-muted-foreground">ค่าซ่อม</p><p className="tabular-nums text-foreground">{formatCurrency(r.repairCost)}</p></div>
+                        <div><p className="text-muted-foreground">วัสดุ</p><p className="tabular-nums text-foreground">{formatCurrency(r.consumableCost)}</p></div>
+                      </div>
+                      <p className="text-right text-xs font-semibold tabular-nums text-foreground">รวม {formatCurrency(r.totalCost)}</p>
+                    </Card>
+                  ))}
+                </div>
               </section>
             </>
           )}

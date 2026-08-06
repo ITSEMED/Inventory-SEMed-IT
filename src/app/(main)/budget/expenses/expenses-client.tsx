@@ -77,7 +77,8 @@ export function ExpensesClient({ year, categories, vendors, rows: initial }: { y
         <Button size="sm" onClick={() => setEdit("new")}><Plus className="h-4 w-4" /> บันทึกเบิกจ่าย</Button>
       </div>
 
-      <Card className="overflow-x-auto p-0">
+      {/* ตาราง (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+      <Card className="hidden overflow-x-auto p-0 md:block">
         <table className="w-full min-w-[980px] text-left text-xs">
           <thead className="border-b border-border text-xs text-muted-foreground">
             <tr>
@@ -123,6 +124,46 @@ export function ExpensesClient({ year, categories, vendors, rows: initial }: { y
           </tbody>
         </table>
       </Card>
+
+      {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
+      <div className="space-y-2 md:hidden">
+        {rows.length === 0 ? (
+          <Card className="px-4 py-10 text-center text-xs text-muted-foreground">ยังไม่มีรายการเบิกจ่าย</Card>
+        ) : (
+          rows.map((r) => (
+            <Card key={r.id} className="space-y-2 p-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="font-mono text-xs text-primary">{r.docNo}</span>
+                  <span className="ml-2 text-2xs text-muted-foreground">{formatDate(r.date)}</span>
+                </div>
+                <span className={cn("shrink-0 rounded-md border px-1.5 py-0.5 text-2xs font-medium", STATUS_META[r.status].cls)}>{STATUS_META[r.status].label}</span>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-foreground">{r.title}</p>
+                <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full" style={{ background: r.categoryColor }} />{r.categoryName}</span>
+                {r.vendorName && <span className="ml-2 text-2xs text-muted-foreground">· {r.vendorName}</span>}
+              </div>
+              <div className="grid grid-cols-3 gap-2 border-t border-border/60 pt-2 text-2xs">
+                <div><p className="text-muted-foreground">ฐาน</p><p className="tabular-nums text-foreground">{r.baseAmount.toLocaleString()}</p></div>
+                <div><p className="text-muted-foreground">VAT</p><p className="tabular-nums text-foreground">{r.vatAmount ? r.vatAmount.toLocaleString() : "–"}</p></div>
+                <div><p className="text-muted-foreground">หัก ณ ที่จ่าย</p><p className="tabular-nums text-foreground">{r.whtAmount ? r.whtAmount.toLocaleString() : "–"}</p></div>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs">
+                  <span className="text-muted-foreground">สุทธิ </span>
+                  <span className="font-semibold tabular-nums text-foreground">{formatCurrency(net(r))}</span>
+                  <span className="ml-2 text-2xs text-muted-foreground">{CHANNEL_LABEL[r.paymentChannel]}</span>
+                </div>
+                <div className="flex items-center gap-0.5">
+                  <button type="button" aria-label={`แก้ ${r.docNo}`} title="แก้ไข" onClick={() => setEdit(r)} className="rounded p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Pencil className="h-3.5 w-3.5" /></button>
+                  <button type="button" aria-label={`ลบ ${r.docNo}`} title="ลบ" onClick={() => setConfirmDel(r)} className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><Trash2 className="h-3.5 w-3.5" /></button>
+                </div>
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
 
       {edit && <ExpenseDialog year={year} categories={categories} vendors={vendors} row={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
 

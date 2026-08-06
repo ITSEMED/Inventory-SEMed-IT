@@ -298,7 +298,8 @@ export function ComplianceReport({
           <CardTitle className="text-sm">ตารางรายละเอียด Compliance</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          {/* ตาราง (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
@@ -337,6 +338,30 @@ export function ComplianceReport({
                 ))}
               </tbody>
             </table>
+          </div>
+
+          {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง ไม่พิมพ์ (มีตาราง print-only แยกต่างหาก) */}
+          <div className="no-print space-y-2 p-3 md:hidden">
+            {rows.map((r) => (
+              <div
+                key={r.id}
+                className={cn(
+                  "space-y-1.5 rounded-xl border border-border p-3.5",
+                  (r.complianceStatus === "over-deployed" || r.expired) && "bg-red-500/[0.04]"
+                )}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm font-medium text-foreground">{r.softwareName ?? "—"}</p>
+                  <ComplianceBadge row={r} />
+                </div>
+                <p className="text-2xs text-muted-foreground">{r.publisher ?? "—"} {r.version ? `· ${r.version}` : ""}</p>
+                <SeatBar used={r.usedSeats} total={r.totalSeats} />
+                <p className="flex items-center justify-between border-t border-border/60 pt-1.5 text-2xs text-muted-foreground">
+                  <span>{r.department?.name ?? "—"}</span>
+                  <span className={r.expired ? "text-red-500" : ""}>{formatDate(r.expiryDate)}</span>
+                </p>
+              </div>
+            ))}
           </div>
         </CardContent>
       </Card>

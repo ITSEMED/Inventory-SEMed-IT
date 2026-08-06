@@ -19,7 +19,10 @@ const STATUS_TH: Record<string, string> = {
 /** ตารางรายการอุปกรณ์ในห้อง — ออกแบบให้พิมพ์ไปเดินตรวจนับได้ (มีช่องติ๊ก) */
 export function RoomRosterTable({ rows }: { rows: RosterRow[] }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <>
+    {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); ช่องติ๊กไว้พิมพ์เดินตรวจ ใช้กับกระดาษ
+        ไม่มีประโยชน์บนจอมือถือที่ติ๊กด้วยปากกาไม่ได้ การ์ดจึงตัดคอลัมน์นี้ออก */}
+    <div className="hidden overflow-x-auto rounded-xl border border-border sm:block print:block">
       <table className="w-full text-xs">
         <thead>
           <tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
@@ -57,5 +60,28 @@ export function RoomRosterTable({ rows }: { rows: RosterRow[] }) {
         </tbody>
       </table>
     </div>
+
+    {/* การ์ด (<sm) — ตัดคอลัมน์ "ตรวจ" ออก ไม่มีประโยชน์บนจอ ไม่พิมพ์ (มีตารางให้พิมพ์แล้วด้านบน) */}
+    <div className="no-print space-y-2 sm:hidden">
+      {rows.length === 0 ? (
+        <p className="rounded-xl border border-border py-6 text-center text-xs text-muted-foreground">ไม่มีอุปกรณ์ในห้องนี้</p>
+      ) : (
+        rows.map((r) => (
+          <div key={r.assetId} className="space-y-1.5 rounded-xl border border-border p-3">
+            <div className="flex items-start justify-between gap-2">
+              <Link href={`/assets/item/${r.assetId}`} className="font-mono text-xs text-primary hover:underline">{r.assetId}</Link>
+              <span className="shrink-0 text-2xs text-muted-foreground">{STATUS_TH[r.status] ?? r.status}</span>
+            </div>
+            <p className="text-sm font-medium text-foreground">
+              {r.deviceName ?? r.brand ?? "-"}
+              {r.location && <span className="ml-1.5 text-2xs font-normal text-muted-foreground">({r.location})</span>}
+            </p>
+            <p className="text-2xs text-muted-foreground">{r.categoryName} · {r.serialNo ?? "-"}</p>
+            <p className="text-2xs text-muted-foreground">{r.departmentName ?? "-"}{r.ownerName ? ` · ${r.ownerName}` : ""}</p>
+          </div>
+        ))
+      )}
+    </div>
+    </>
   );
 }

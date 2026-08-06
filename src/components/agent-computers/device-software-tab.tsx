@@ -60,7 +60,9 @@ export function DeviceSoftwareTab({ software, patches }: { software: SoftwareRow
           </div>
         </CardHeader>
         <CardContent>
-          <div className="max-h-[28rem] overflow-auto">
+          {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); ชื่อซอฟต์แวร์บางตัวยาวมาก
+              (เช่น "Microsoft Visual C++ 2015-2022 Redistributable (x64)") ล้นได้แม้แค่ 4 คอลัมน์ */}
+          <div className="hidden max-h-[28rem] overflow-auto sm:block">
             <table className="w-full min-w-[480px] text-sm">
               <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
                 <tr className="text-left">
@@ -90,6 +92,25 @@ export function DeviceSoftwareTab({ software, patches }: { software: SoftwareRow
                 )}
               </tbody>
             </table>
+          </div>
+          {/* การ์ด (<sm) */}
+          <div className="max-h-[28rem] space-y-2 overflow-auto sm:hidden">
+            {software.length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">ยังไม่มีข้อมูลซอฟต์แวร์ — รอ full scan ครั้งแรก</p>
+            ) : filteredSoftware.length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">ไม่พบซอฟต์แวร์ที่ตรงกับ &quot;{softwareQuery}&quot;</p>
+            ) : (
+              filteredSoftware.map((s) => (
+                <div key={s.id} className={`space-y-1 rounded-xl border border-border p-3 text-sm ${s.isBlacklisted ? "bg-destructive/5" : ""}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 break-words font-medium">{s.name}</span>
+                    {s.isBlacklisted && <Badge variant="destructive" className="shrink-0">ต้องสงสัย</Badge>}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{s.publisher ?? "-"} {s.version ? `· v${s.version}` : ""}</p>
+                  <p className="text-xs text-muted-foreground">ติดตั้ง {s.installDate ?? "-"}</p>
+                </div>
+              ))
+            )}
           </div>
         </CardContent>
       </Card>

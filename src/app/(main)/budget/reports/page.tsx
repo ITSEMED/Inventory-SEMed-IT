@@ -61,7 +61,8 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
 
         <Card className="overflow-hidden p-0">
           <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">สรุปการใช้งบตามหมวด</h2>
-          <div className="overflow-x-auto">
+          {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-border text-xs text-muted-foreground">
                 <tr><th className="px-4 py-3 font-medium">หมวด</th><th className="px-4 py-3 text-right font-medium">งบอนุมัติ</th><th className="px-4 py-3 text-right font-medium">จองแล้ว</th><th className="px-4 py-3 text-right font-medium">จ่ายจริง</th><th className="px-4 py-3 text-right font-medium">คงเหลือ</th><th className="px-4 py-3 text-right font-medium">% ใช้</th></tr>
@@ -90,6 +91,39 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          {/* การ์ด (<sm) */}
+          <div className="space-y-2 p-3 sm:hidden">
+            {sum.categories.map((c) => {
+              const rem = c.plan - c.committed; const p = c.plan ? Math.round((c.committed / c.plan) * 100) : 0;
+              return (
+                <div key={c.id} className="space-y-1.5 rounded-xl border border-border p-3 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.nameTh}</span>
+                    <span className={`tabular-nums ${p > 100 ? "text-red-500" : "text-muted-foreground"}`}>{p}%</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-2xs">
+                    <div><p className="text-muted-foreground">งบอนุมัติ</p><p className="tabular-nums text-foreground">{formatCurrency(c.plan)}</p></div>
+                    <div><p className="text-muted-foreground">คงเหลือ</p><p className={`tabular-nums ${rem < 0 ? "text-red-500" : "text-foreground"}`}>{formatCurrency(rem)}</p></div>
+                    <div><p className="text-muted-foreground">จองแล้ว</p><p className="tabular-nums text-foreground">{formatCurrency(c.committed)}</p></div>
+                    <div><p className="text-muted-foreground">จ่ายจริง</p><p className="tabular-nums text-foreground">{formatCurrency(c.paid)}</p></div>
+                  </div>
+                </div>
+              );
+            })}
+            <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-3 text-xs">
+              <div className="flex items-center justify-between font-bold text-foreground">
+                <span>รวม</span>
+                <span className="tabular-nums text-primary">{formatCurrency(grand.plan - grand.committed)}</span>
+              </div>
+              <div className="mt-1.5 grid grid-cols-2 gap-2 text-2xs">
+                <div><p className="text-muted-foreground">งบอนุมัติ</p><p className="tabular-nums text-foreground">{formatCurrency(grand.plan)}</p></div>
+                <div><p className="text-muted-foreground">% ใช้</p><p className="tabular-nums text-foreground">{grand.plan ? Math.round((grand.committed / grand.plan) * 100) : 0}%</p></div>
+                <div><p className="text-muted-foreground">จองแล้ว</p><p className="tabular-nums text-foreground">{formatCurrency(grand.committed)}</p></div>
+                <div><p className="text-muted-foreground">จ่ายจริง</p><p className="tabular-nums text-foreground">{formatCurrency(grand.paid)}</p></div>
+              </div>
+            </div>
           </div>
         </Card>
 

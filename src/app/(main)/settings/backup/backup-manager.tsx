@@ -190,7 +190,10 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
               ยังไม่มีไฟล์สำรอง — กด &quot;สำรองข้อมูลตอนนี้&quot; เพื่อสร้างไฟล์แรก
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); เดิมไม่มี overflow-x-auto เลย
+                ปุ่ม "ดาวน์โหลด"/"ลบ" มีข้อความยาว บีบลงจอแคบล้นได้ */}
+            <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[560px] text-xs">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
@@ -231,6 +234,35 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
               </tbody>
             </table>
             </div>
+
+            {/* การ์ด (<sm) */}
+            <div className="space-y-2 p-3 sm:hidden">
+              {backups.map((b) => (
+                <div key={b.name} className="space-y-2 rounded-xl border border-border p-3">
+                  <p className="break-all font-mono text-xs text-foreground">{b.name}</p>
+                  <p className="text-2xs text-muted-foreground">{formatBytes(b.size)} · {formatDateTime(b.createdAt)}</p>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleDownload(b.name)}
+                      disabled={isPending && busyName === b.name}
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-muted/50 disabled:opacity-50"
+                    >
+                      {busyName === b.name && isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+                      ดาวน์โหลด
+                    </button>
+                    <button
+                      onClick={() => handleDelete(b.name)}
+                      disabled={isPending && busyName === b.name}
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      ลบ
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            </>
           )}
         </CardContent>
       </Card>
