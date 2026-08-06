@@ -28,7 +28,11 @@ description: Use when building, changing, or reviewing ANY user interface in thi
 9. **หน้าใหม่ใน `(main)` ต้องขึ้นด้วย `<PageShell>`** ห้ามประกอบ `<TopBar>` + กรอบเนื้อหาเอง
    (ยกเว้น 6 หน้าสำหรับพิมพ์) — `(main)/layout.tsx` ไม่มี header ให้ ลืมแล้วหน้านั้นจะไม่มีค้นหา/สแกน/สลับธีม
 
-10. **ห้ามใส่ `overflow-x-auto` ใน `.print-root`** — คอลัมน์ขวาหายตอนพิมพ์ A4
+10. ~~ห้ามใส่ `overflow-x-auto` ใน `.print-root`~~ — **แก้แล้ว (2026-08-06): ใส่ได้ ปลอดภัย**
+    `globals.css` มี `.print-root [class*="overflow-"] { overflow: visible !important }` คลาย
+    overflow ทุกจุดกลับเป็น visible ตอนสั่งพิมพ์ให้เองอยู่แล้ว (ยืนยันด้วยการอ่านโค้ดจริง ไม่ใช่
+    ทฤษฎี) ตารางในหน้า `.print-root` ที่จอแคบต้องมี `overflow-x-auto` เหมือนตารางทั่วไปเพื่อกัน
+    ล้นจอตอนดูบนหน้าจอ — ดูตัวอย่างที่ใช้อยู่แล้วใน `stock/report/by-department/page.tsx`
 
 11. **สีกราฟมาจาก `chart-palette.ts`** ห้ามเขียน hex ตรง ๆ (ค่าโหมดสว่างจะค้างอยู่ในโหมดมืด)
     · กราฟที่ตัวเลขมีผลต่อการตัดสินใจต้องมี `<ChartDataToggle>` ให้ดูเป็นตารางได้
@@ -56,10 +60,14 @@ description: Use when building, changing, or reviewing ANY user interface in thi
 
 ## ก่อนบอกว่าเสร็จ
 
-- `npx tsc --noEmit` ผ่าน
-- ดูของจริงที่ **1280 / 1440 / 1920px** — ไม่มี horizontal scroll ไม่มีเซลล์ทับกัน
+- `npx tsc --noEmit` ผ่าน · `npm run lint` ผ่าน · `npm test` ผ่าน
+- ดูของจริงที่ **375 / 768 / 1024 / 1440px ทุกหน้า ไม่มีข้อยกเว้น** (อัปเดต 2026-08-06 — เลิก
+  กติกา desktop-only แล้ว ดู DESIGN.md §4) — ไม่มี horizontal scroll ไม่มีเซลล์ทับกัน
 - ทดสอบด้วยข้อความยาวผิดปกติ และกรณีข้อมูลว่าง
 - **ห้ามรัน `npm run build` ขณะ `next dev` ทำงานอยู่** (`.next` พังจน 404 ทั้งแอป)
 
-หน้าที่ต้องล็อกอินตรวจเองไม่ได้ เว้นแต่มี `.auth/state.json` — วิธีตั้งอยู่ท้าย DESIGN.md
+หน้าที่ต้องล็อกอินตรวจเองไม่ได้ เว้นแต่มี `.auth/state.json` — วิธีตั้งอยู่ท้าย DESIGN.md §13
 ถ้าไม่มี ให้บอกผู้ใช้ตรง ๆ ว่าตรวจส่วนไหนเองไม่ได้ อย่าอ้างว่าตรวจแล้ว
+
+**สวีปอัตโนมัติทุกหน้าทุกขนาดจอ:** `AUDIT_BASE_URL=<url> npx tsx audit/run.ts` (ต้องมี
+`.auth/state.json` ก่อน) — ตรวจ overflow/ปุ่มเล็ก/console error/axe ให้อัตโนมัติ ดู `audit/README.md`
