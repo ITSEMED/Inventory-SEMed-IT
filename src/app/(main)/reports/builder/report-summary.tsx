@@ -75,6 +75,7 @@ export function ReportSummary({ rows, groupBy, agg, onGroupByChange, onAggChange
               </ChartDataToggle>
             </div>
 
+            <div className="overflow-x-auto">
             <table className="rpt-print w-full text-xs">
               <thead>
                 <tr className="border-b border-border text-left text-muted-foreground">
@@ -106,6 +107,7 @@ export function ReportSummary({ rows, groupBy, agg, onGroupByChange, onAggChange
                 </tr>
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </div>
