@@ -3,6 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap } from "./_session";
+import { logAudit } from "./audit";
 import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
 
@@ -270,6 +271,11 @@ export async function issueStockToInternal(input: {
         });
         created.push({ id: asset.id, assetId: asset.assetId });
         if (category.code === "05") await tx.assetUpsDetail.create({ data: { assetId: asset.id } });
+        // คอมพิวเตอร์ต้องมีแถว spec เสมอ เหมือนเครื่องที่สร้างจากหน้าอุปกรณ์
+        // ไม่ใช่แค่เรื่องความครบของข้อมูล: `retireAsset` ใช้ `computerSpecs != null` เป็นตัวตัดสินว่า
+        // ต้องบังคับกรอกแบบฟอร์มล้างข้อมูล (PDPA) ก่อนปลดระวางไหม — คอมที่เกิดจากคลังแล้วไม่มีแถวนี้
+        // จะหลุดด่านนั้นไปทั้งดุ้น
+        if (category.code === "01") await tx.assetComputerSpec.create({ data: { assetId: asset.id } });
 
         await tx.assetMovement.create({
           data: {
@@ -351,6 +357,9 @@ export async function issueStockToInternal(input: {
     revalidateStock(input.stockItemId);
     revalidatePath(`/assets/item/${firstAssetId}`);
     revalidatePath("/defects");
+    // ทางนี้สร้าง Asset จริงเหมือนหน้า "เพิ่มอุปกรณ์" จึงต้องลง audit เหมือนกัน
+    // ไม่งั้นอุปกรณ์ที่เกิดจากคลังจะไม่มีร่องรอยว่าใครเป็นคนสร้างและเมื่อไหร่
+    await logAudit({ entity: "asset", entityRef: firstAssetId, action: "create", byEmail: email, summary: "เพิ่มอุปกรณ์ใหม่ (แปลงจากคลังวัสดุสิ้นเปลือง)" });
     return { ok: true, createdAssetId: firstAssetId };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

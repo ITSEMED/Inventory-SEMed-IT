@@ -7,20 +7,11 @@ import { Plus, Check, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Combobox } from "@/components/ui/combobox";
-import { DatePicker } from "@/components/ui/date-picker";
-import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
-import { SignaturePad } from "@/components/repairs/signature-pad";
-import { createMaintenanceVisit, signVisitRound } from "@/lib/actions/maintenance-visits";
+import { VisitFields, emptyVisitForm, validateVisitForm, submitVisitForm, type VisitForm, type VendorOption } from "./visit-fields";
 
 export type AssetOption = { id: number; assetId: string; label: string; categoryCode: string; categoryNameTh: string };
-export type VendorOption = { id: number; name: string };
-
-function todayISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+export type { VendorOption };
 
 export function CreateVisitDialog({
   assets,
@@ -40,12 +31,7 @@ export function CreateVisitDialog({
   const [pending, start] = useTransition();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<AssetOption | null>(prefillAsset ?? null);
-  const [visitDate, setVisitDate] = useState(todayISO());
-  const [visitTime, setVisitTime] = useState("");
-  const [kind, setKind] = useState<"corrective" | "preventive">("corrective");
-  const [vendorName, setVendorName] = useState("");
-  const [technicianName, setTechnicianName] = useState("");
-  const [signature, setSignature] = useState<string | null>(null);
+  const [form, setForm] = useState<VisitForm>(emptyVisitForm);
 
   const vendorNames = vendors.map((v) => v.name);
   const q = query.trim().toLowerCase();
@@ -54,32 +40,18 @@ export function CreateVisitDialog({
     : [];
 
   function reset() {
-    setQuery(""); setPicked(prefillAsset ?? null); setVisitDate(todayISO()); setVisitTime(""); setKind("corrective");
-    setVendorName(""); setTechnicianName(""); setSignature(null);
+    setQuery(""); setPicked(prefillAsset ?? null); setForm(emptyVisitForm());
   }
 
   function submit() {
     if (!picked) { toast.error("กรุณาเลือกอุปกรณ์"); return; }
-    if (!visitDate) { toast.error("กรุณาเลือกวันที่เข้าซ่อม"); return; }
-    if (signature && !technicianName.trim()) { toast.error("กรุณากรอกชื่อช่างผู้เซ็น"); return; }
+    const err = validateVisitForm(form);
+    if (err) { toast.error(err); return; }
     start(async () => {
-      const matchedVendor = vendors.find((v) => v.name === vendorName);
-      const r = await createMaintenanceVisit({
-        assetId: picked.id,
-        visitDate,
-        visitTime: visitTime || null,
-        technicianName: technicianName || null,
-        kind,
-        vendorId: matchedVendor?.id ?? null,
-        vendorName: vendorName || null,
-      });
-      if (!r.success || !r.id) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
-      if (signature && technicianName.trim() && r.roundId) {
-        // ลายเซ็นผูกกับ "รอบที่ 1" ที่เพิ่งถูกสร้างพร้อมใบงาน ไม่ได้ลอยอยู่ที่ใบงานเหมือนเดิม
-        const sigResult = await signVisitRound(r.roundId, signature, technicianName);
-        if (!sigResult.success) toast.warning("บันทึกการเข้าซ่อมแล้ว แต่บันทึกลายเซ็นไม่สำเร็จ");
-      }
-      toast.success("บันทึกการเข้าซ่อมแล้ว");
+      const r = await submitVisitForm(picked.id, form, vendors);
+      if (!r.ok) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
+      if (r.warn) toast.warning(r.warn);
+      else toast.success("บันทึกการเข้าซ่อมแล้ว");
       setOpen(false); reset(); router.refresh();
     });
   }
@@ -128,44 +100,11 @@ export function CreateVisitDialog({
               </Field>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Field label="วันที่เข้า"><DatePicker value={visitDate} onChange={setVisitDate} /></Field>
-              {/* เวลานัดของรอบแรก — เว้นได้ ร้านหลายเจ้าไม่บอกเวลาแน่นอน */}
-              <Field label="เวลานัด" hint="เว้นได้">
-                <Input type="time" value={visitTime} onChange={(e) => setVisitTime(e.target.value)} />
-              </Field>
-              <Field label="ประเภทงาน">
-                <Select value={kind} onChange={(e) => setKind(e.target.value as "corrective" | "preventive")}>
-                  <option value="corrective">ซ่อมเสีย</option>
-                  <option value="preventive">บำรุงรักษา</option>
-                </Select>
-              </Field>
-            </div>
-            <Field label="ร้าน / บริษัท" hint="ไม่บังคับ">
-              <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate />
-            </Field>
-
-            <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-              <p className="mb-2 text-xs font-semibold text-foreground">ลายเซ็นช่าง (ไม่บังคับ — เก็บภายหลังก็ได้)</p>
-              <p className="mb-2 text-2xs text-muted-foreground">ถ้างานนี้ต้องเข้าหลายวัน/หลายช่าง เซ็นแค่คนแรกตอนนี้ก็พอ — เปิดใบงานภายหลังแล้วกด &ldquo;+ เพิ่มลายเซ็นช่าง&rdquo; ให้คนถัดไปเซ็นเพิ่มได้เรื่อยๆ</p>
-              <Field label="ชื่อช่าง / ผู้เข้างาน" className="mb-2">
-                <Input value={technicianName} onChange={(e) => setTechnicianName(e.target.value)} placeholder="ชื่อ-นามสกุล" />
-              </Field>
-              {signature ? (
-                <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-white object-contain" />
-                  <span className="flex-1 text-xs text-emerald-600 dark:text-emerald-400">เซ็นแล้ว — พร้อมบันทึก</span>
-                  <button type="button" onClick={() => setSignature(null)} className="text-xs text-muted-foreground hover:text-foreground">เซ็นใหม่</button>
-                </div>
-              ) : (
-                <SignaturePad onSave={setSignature} />
-              )}
-            </div>
+            <VisitFields value={form} onChange={setForm} vendorNames={vendorNames} />
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked || !visitDate}>บันทึกการเข้าซ่อม</Button>
+            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked || !form.visitDate}>บันทึกการเข้าซ่อม</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

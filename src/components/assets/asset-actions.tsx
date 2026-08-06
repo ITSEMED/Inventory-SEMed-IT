@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowRightLeft, Undo2, Wrench, PackageCheck, AlertTriangle, RotateCcw } from "lucide-react";
+import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -13,30 +13,36 @@ import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { EmployeeCombobox, type Emp } from "./employee-combobox";
+import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { issueAsset, returnAsset, returnFromRepair, markAssetLost } from "@/lib/actions/assets";
-import { openRepair } from "@/lib/actions/repairs";
-import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
-import type { RepairType } from "@prisma/client";
 
 type Dept = { id: number; name: string };
 
 export function AssetActions({
   assetId,
+  assetIdStr,
+  assetLabel,
   status,
   hasUser = false,
   departments,
   revalidatePaths,
+  receiverNames = [],
   compact = false,
 }: {
   assetId: number;
+  /** Asset.assetId (รหัสที่คนอ่าน) — ใช้แสดงในฟอร์มส่งซ่อม/เคลม */
+  assetIdStr?: string;
+  assetLabel?: string;
   status: string;
   /** อุปกรณ์ยังมีผู้ใช้งานอยู่ (assignedTo != null) — ใช้ล็อกปุ่ม "เบิกใหม่" จนกว่าจะคืน */
   hasUser?: boolean;
   departments: Dept[];
   revalidatePaths: string[];
+  /** รายชื่อสำหรับช่อง "ผู้รับคืน" ตอนรับกลับจากซ่อม (ไม่ส่ง = พิมพ์เองได้อยู่ดี) */
+  receiverNames?: string[];
   compact?: boolean;
 }) {
-  const [open, setOpen] = useState<null | "issue" | "return" | "repair" | "lost">(null);
+  const [open, setOpen] = useState<null | "issue" | "return" | "receive" | "lost">(null);
   const [pending, startTransition] = useTransition();
 
   // issue form state
@@ -46,14 +52,14 @@ export function AssetActions({
   const [documentNo, setDocumentNo] = useState("");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
-  // repair form state
-  const [repairType, setRepairType] = useState<RepairType>("repair");
-  const [vendorName, setVendorName] = useState("");
-  const [cost, setCost] = useState("");
+  // รับกลับจากซ่อม — ฟิลด์ชุดเดียวกับปุ่ม "รับคืน" ที่หน้า /repairs (ผลซ่อม/ค่าซ่อม/ผู้รับคืน/วันที่)
+  const [resolution, setResolution] = useState("");
+  const [finalCost, setFinalCost] = useState("");
+  const [receivedBy, setReceivedBy] = useState("");
 
   function reset() {
     setEmp(null); setDeptId(""); setLocation(""); setDocumentNo(""); setDate(""); setNote("");
-    setRepairType("repair"); setVendorName(""); setCost("");
+    setResolution(""); setFinalCost(""); setReceivedBy("");
   }
 
   function run(fn: () => Promise<{ ok: boolean; error?: string }>, successMsg: string) {
@@ -65,6 +71,7 @@ export function AssetActions({
   }
 
   const btnSize = compact ? "sm" : "sm";
+  const receiverListId = `receivers-asset-${assetId}`;
 
   // อิง "มีผู้ถือครองจริงไหม" ไม่ใช่ status ล้วน — กันเคสข้อมูล import ที่ spare แต่มี assignedTo
   // (Business Rule 2: spare/retired/lost ต้องไม่มีเจ้าของ) เพื่อไม่ให้ขึ้น "เบิก" ทั้งที่มีคนใช้อยู่
@@ -96,9 +103,15 @@ export function AssetActions({
             <Button variant="ghost" size={btnSize} className="gap-1 text-xs text-muted-foreground hover:text-destructive" onClick={() => setOpen("lost")}>
               <AlertTriangle className="h-3.5 w-3.5" /> สูญหาย
             </Button>
-            <Button variant="ghost" size="icon" aria-label="ส่งซ่อม/เคลม" className="h-8 w-8" onClick={() => setOpen("repair")} title="ส่งซ่อม/เคลม">
-              <Wrench className="h-3.5 w-3.5" />
-            </Button>
+            {/* ใช้ dialog ตัวเดียวกับหน้า /repairs — เดิมที่นี่มีฟอร์มย่อของตัวเอง ที่ไม่เก็บ
+                เลขอ้างอิงเคลม/ผลเคลม/S-N ที่ได้เปลี่ยนมา และไม่บังคับกรอกอาการ ทำให้ใบเคลม
+                ที่เปิดจากหน้ารายการตามเรื่องต่อไม่ได้ */}
+            <OpenRepairDialog
+              prefillAsset={{ id: assetId, assetId: assetIdStr ?? String(assetId), label: assetLabel ?? "" }}
+              triggerLabel="ส่งซ่อม/เคลม"
+              triggerVariant="ghost"
+              triggerClassName="gap-1 text-xs text-muted-foreground"
+            />
           </>
         )}
         {inStock && (
@@ -107,8 +120,7 @@ export function AssetActions({
           </Button>
         )}
         {status === "repair" && (
-          <Button variant="outline" size={btnSize} className="gap-1 text-xs"
-            onClick={() => run(() => returnFromRepair({ assetId, revalidatePaths }), "รับกลับจากซ่อมแล้ว")}>
+          <Button variant="outline" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("receive")}>
             <PackageCheck className="h-3.5 w-3.5" /> รับกลับ
           </Button>
         )}
@@ -217,40 +229,29 @@ export function AssetActions({
         </DialogContent>
       </Dialog>
 
-      {/* ส่งซ่อม / เคลม — เปิดใบงานซ่อม */}
-      <Dialog open={open === "repair"} onOpenChange={(o) => !o && setOpen(null)}>
+      {/* รับกลับจากซ่อม — ฟิลด์ต้องเท่ากับปุ่ม "รับคืน" ที่หน้า /repairs ไม่งั้นใบซ่อมที่ปิดจากทางนี้
+          จะไม่มีค่าซ่อมจริง/ผลการซ่อม/ผู้รับคืน แล้วรายงานค่าซ่อมนับขาดไปเงียบ ๆ */}
+      <Dialog open={open === "receive"} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>เปิดใบงานซ่อม / เคลม</DialogTitle>
-            <DialogDescription>อุปกรณ์จะเปลี่ยนเป็นสถานะ “ส่งซ่อม” และไปแสดงในหน้าซ่อม</DialogDescription>
+            <DialogTitle>รับกลับจากซ่อม</DialogTitle>
+            <DialogDescription>ปิดใบซ่อมที่ค้างอยู่และคืนอุปกรณ์เข้าคลัง</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="ประเภท">
-                <Select value={repairType} onChange={(e) => setRepairType(e.target.value as RepairType)}>
-                  <option value="internal">{REPAIR_TYPE_LABEL.internal}</option>
-                  <option value="repair">{REPAIR_TYPE_LABEL.repair}</option>
-                  <option value="claim">{REPAIR_TYPE_LABEL.claim}</option>
-                </Select>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="วันที่รับคืนจริง"><DatePicker value={date} onChange={setDate} /></Field>
+              <Field label="ผู้รับคืน">
+                <Input list={receiverListId} value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} placeholder="เลือกหรือพิมพ์ชื่อ" />
+                <datalist id={receiverListId}>
+                  {receiverNames.map((n) => <option key={n} value={n} />)}
+                </datalist>
               </Field>
-              {repairType !== "internal" && (
-                <Field label="ร้าน / ศูนย์ซ่อม">
-                  <Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} />
-                </Field>
-              )}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="ค่าซ่อม / ค่าอะไหล่ (ประมาณ)">
-                <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
-              </Field>
-              {repairType !== "internal" && (
-                <Field label="คาดว่าจะได้คืน">
-                  <DatePicker value={date} onChange={setDate} />
-                </Field>
-              )}
-            </div>
-            <Field label="อาการ / รายละเอียด">
-              <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+            <Field label="ค่าซ่อมจริง" hint="เว้นไว้ = ใช้ค่าประมาณเดิมในใบซ่อม">
+              <Input type="number" value={finalCost} onChange={(e) => setFinalCost(e.target.value)} />
+            </Field>
+            <Field label="ผลการซ่อม">
+              <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} />
             </Field>
           </div>
           <DialogFooter>
@@ -258,13 +259,16 @@ export function AssetActions({
             <Button
               variant="primary"
               loading={pending}
-              onClick={() => run(() => openRepair({
-                assetId, type: repairType, vendorName: vendorName || null,
-                symptom: note || null, cost: cost ? Number(cost) : null,
-                expectedReturn: date || null,
-              }), "เปิดใบงานซ่อมเรียบร้อย")}
+              onClick={() => run(() => returnFromRepair({
+                assetId,
+                resolution: resolution || null,
+                cost: finalCost ? Number(finalCost) : null,
+                receivedBy: receivedBy || null,
+                returnedDate: date || null,
+                revalidatePaths,
+              }), "รับกลับจากซ่อมแล้ว")}
             >
-              เปิดใบงาน
+              ยืนยันรับกลับ
             </Button>
           </DialogFooter>
         </DialogContent>

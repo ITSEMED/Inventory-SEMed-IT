@@ -210,7 +210,7 @@ export function AssetListTable({
       key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",
       render: (r) => (
         <div className="flex justify-end">
-          <AssetActions assetId={r.id} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={revalidatePaths} />
+          <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={revalidatePaths} />
         </div>
       ),
     });

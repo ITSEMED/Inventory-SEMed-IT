@@ -128,3 +128,35 @@ test("SignaturePad/ImageLightbox ต้องใช้ createPortal สำหร
   const bad = targets.filter((f) => !/from ["']react-dom["']/.test(code(f)) || !/createPortal/.test(code(f)));
   assert.deepEqual(bad, [], "overlay เต็มจอที่ซ้อนอยู่ใน Dialog ต้อง portal ไป document.body:\n  " + bad.join("\n  "));
 });
+
+test("overlay ที่ portal ไป document.body ต้องมี pointer-events-auto (บั๊กจริง ส.ค. 2569: Radix Dialog ตั้ง pointer-events:none ทั้ง body ทำให้เซ็นลายเซ็นเต็มจอไม่ได้)", () => {
+  // Radix Dialog โหมด modal ตั้ง `pointer-events: none` ที่ <body> แล้วเปิดคืนเฉพาะใน DialogContent
+  // overlay ที่ portal ไป body จึงอยู่นอกวงนั้น ต้องประกาศ pointer-events-auto เองเสมอ
+  const targets = ["src/components/repairs/signature-pad.tsx", "src/components/ui/date-picker.tsx"];
+  const bad = targets.filter((f) => !/pointer-events-auto/.test(code(f)));
+  assert.deepEqual(bad, [], "เติม pointer-events-auto ที่ตัว overlay:\n  " + bad.join("\n  "));
+});
+
+test("control ทุกตัวใน ui/ ที่รับ id ต้องเรียก useFieldControl (ไม่งั้น <Label htmlFor> ของ Field ชี้ไป id ที่ไม่มีจริง)", () => {
+  // เจอจริง ส.ค. 2569: DatePicker กับ Select ไม่ได้เรียก แล้วยังตั้ง aria-label สำรองจาก placeholder
+  // ทับชื่อจาก <Label> อีก → ช่องวันที่ทุกช่องในฟอร์มชื่อ "เลือกวันที่" เหมือนกันหมด แยกไม่ออก
+  const targets = [
+    "src/components/ui/input.tsx",
+    "src/components/ui/textarea.tsx",
+    "src/components/ui/select.tsx",
+    "src/components/ui/date-picker.tsx",
+  ];
+  const bad = targets.filter((f) => !/useFieldControl\s*\(/.test(code(f)));
+  assert.deepEqual(bad, [], "เรียก useFieldControl(id) แล้วส่ง id/aria-describedby ลงไปที่ control:\n  " + bad.join("\n  "));
+});
+
+test("ฟอร์ม on-site ต้องมีที่เดียว — ห้ามเรียก createMaintenanceVisit ตรงจาก component (ข้อมูลจะขาดคนละแบบ)", () => {
+  // เดิม open-repair-dialog เรียกเองด้วยฟิลด์แค่ 3 ช่อง ใบงานที่สร้างจากทางนั้นจึงไม่มีเวลานัด/
+  // ชื่อช่าง/ลายเซ็น และ vendorId เป็น null — ทุกที่ต้องผ่าน submitVisitForm() ใน visit-fields.tsx
+  const bad = FILES.filter((f) =>
+    f.startsWith("src/components/") &&
+    f !== "src/components/maintenance/visit-fields.tsx" &&
+    /\bcreateMaintenanceVisit\s*\(/.test(code(f))
+  );
+  assert.deepEqual(bad, [], "ใช้ submitVisitForm() จาก components/maintenance/visit-fields.tsx แทน:\n  " + bad.join("\n  "));
+});

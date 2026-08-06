@@ -204,6 +204,15 @@ export async function listCategories(): Promise<{ code: string; nameTh: string }
   return prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } });
 }
 
+/**
+ * ร้าน/บริษัททั้งหมด (สำหรับ dropdown) — ต้องมี `id` ด้วย ไม่ใช่แค่ชื่อ
+ * เพราะใบงานที่ผูก `vendorId` ไม่ได้จะหลุดจากรายงานค่าใช้จ่ายรายร้าน
+ */
+export async function listVendors(): Promise<{ id: number; name: string }[]> {
+  await requireAuth();
+  return prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+}
+
 /** แปลงค่าที่สแกนจากบาร์โค้ด → assetId (จับคู่ asset_id / serial / label) */
 export async function resolveScan(text: string): Promise<{ assetId: string | null }> {
   const q = text.trim();
