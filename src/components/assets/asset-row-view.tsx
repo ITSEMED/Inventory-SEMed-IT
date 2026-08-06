@@ -9,7 +9,7 @@ import type { AssetRow } from "./asset-list-table";
 import type { Chip, RowConfig } from "./asset-row-config";
 import type { ViewCtx } from "@/components/ui/data-table";
 
-export const ASSET_ROW_GRID = "grid grid-cols-[32px_1.5fr_2.2fr_1.8fr_1fr_1.9fr] items-center gap-4";
+export const ASSET_ROW_GRID = "grid grid-cols-[32px_minmax(0,1.5fr)_minmax(0,2.2fr)_minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1.9fr)] items-center gap-4";
 
 const CHIP_TONE: Record<Chip["tone"], string> = {
   neutral: "border-border bg-muted text-muted-foreground",

@@ -71,7 +71,8 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
           </div>
         </Link>
 
-        <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+        {/* minmax(0, ...) กัน bare fr ดันล้นแนวนอนถ้าเนื้อหาข้างในไม่ยอมหด — DESIGN.md §5 */}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <Card className="p-5">
             <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">งบสะสม: แผน vs จ่ายจริง (รายเดือน)</h2>
             <CumulativeLine data={monthData} />

@@ -47,7 +47,9 @@ export default async function BudgetComparePage({ searchParams }: { searchParams
           <Tile label="จ่ายจริงรวม" value={formatCurrency(sum.totals.paid)} sub={`${pct}% ของแผน`} />
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        {/* minmax(0, ...) — bare fr มี min-width เป็น auto (min-content) ทำให้คอลัมน์ยอมหดได้ไม่สุดถ้าเนื้อหา
+            ข้างในไม่ยอมหด (กราฟ/ตารางกว้าง) กลายเป็นดันทั้งหน้าล้นแนวนอน ดู DESIGN.md §5 */}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <Card className="p-5">
             <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">งบแผน vs จ่ายจริง รายเดือน</h2>
             <PlanActualBars data={monthData} />

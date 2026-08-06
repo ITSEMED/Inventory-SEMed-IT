@@ -112,7 +112,7 @@ export function VendorDetailView({ vendor, contracts, vendorAssets, allAssets, v
     <div className="space-y-4">
       <BackLink href="/contracts" label="กลับ" className="w-fit" />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Card className="p-5">
             <CardHeader className="flex-row items-center justify-between space-y-0 p-0 pb-3">

@@ -64,6 +64,28 @@ test("grid ที่มี sm:/md:/lg:/xl:grid-cols-N ต้องมี grid-co
   assert.deepEqual(bad, [], "เติม grid-cols-1 (หรือ grid-cols-[...]) ต่อจาก grid เสมอ:\n  " + bad.join("\n  "));
 });
 
+test("grid-cols/grid-rows แบบ arbitrary ([...]) ห้ามมี fr เปล่าไม่ห่อ minmax(0, ...) (DESIGN.md §5)", () => {
+  // bare Nfr มี min-width เป็น auto (min-content) ตาม spec — คอลัมน์นั้นไม่ยอมหดต่ำกว่าเนื้อหาข้างใน
+  // ถ้าเนื้อหา (กราฟ/ตาราง/ข้อความยาว) ไม่ยอมหดเอง กลายเป็นดันทั้งหน้าล้นแนวนอน เจอจริงพร้อมกันหลายจุด
+  // (ส.ค. 2569) เพราะแพตเทิร์นนี้ถูก copy ต่อ ๆ กันมาโดยไม่รู้ตัว — ห่อด้วย minmax(0, ...) เสมอ
+  // สแกนตรงจากซอร์ส (ไม่ผ่าน CLASS_STR_RE ด้านบนที่จับเฉพาะ double-quoted string) เพราะบางจุดเขียนเป็น
+  // template literal (`grid-cols-[...] ${cond}`) หรือผ่าน cn(cond ? "..." : "...")
+  const bad: string[] = [];
+  const GRID_BRACKET_RE = /grid-(?:cols|rows)-\[([^\]]*)\]/g;
+  const BARE_FR_TOKEN_RE = /^\d*\.?\d+fr$/;
+  for (const f of FILES) {
+    if (!f.endsWith(".tsx")) continue;
+    const src = code(f);
+    let m: RegExpExecArray | null;
+    while ((m = GRID_BRACKET_RE.exec(src))) {
+      for (const token of m[1].split("_")) {
+        if (BARE_FR_TOKEN_RE.test(token)) { bad.push(`${f}: grid-cols-[${m[1]}] → "${token}"`); break; }
+      }
+    }
+  }
+  assert.deepEqual(bad, [], "ห่อ fr ด้วย minmax(0, ...) เช่น minmax(0,1fr) แทน 1fr เปล่า:\n  " + bad.join("\n  "));
+});
+
 test("ปุ่มที่มีแต่ไอคอนลบต้องมี aria-label เจาะจง (DESIGN.md §6)", () => {
   const bad: string[] = [];
   for (const f of FILES) {

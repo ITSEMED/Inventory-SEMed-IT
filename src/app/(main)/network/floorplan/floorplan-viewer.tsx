@@ -241,7 +241,8 @@ export function FloorPlanViewer({
       <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden bg-[#070b16] text-slate-200">
         <FuturisticBackground density={22} />
 
-        <div className="relative z-10 grid gap-3 p-3 lg:grid-cols-[1fr_280px]">
+        {/* minmax(0, ...) กัน bare fr ดันล้นแนวนอน — child มี min-w-0 อยู่แล้วแต่ track เองก็ควรมีเช่นกัน (DESIGN.md §5) */}
+        <div className="relative z-10 grid gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_280px]">
           {/* ── STAGE ── */}
           <div className="flex min-w-0 flex-col">
             <div className="mb-2 flex flex-wrap items-center gap-3">
@@ -419,7 +420,7 @@ export function FloorPlanViewer({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           {/* ── artboard ── */}
           <div className="rounded-xl border border-cyan-400/20 bg-[#0b1220] p-3 shadow-[0_0_50px_-20px_rgba(34,211,238,.5)]">
             <div className="mb-2 flex items-center justify-between px-1">
