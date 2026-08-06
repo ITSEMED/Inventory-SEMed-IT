@@ -37,16 +37,20 @@ next-env.d.ts
 # prisma
 # NB: prisma/migrations/ ต้องอยู่ใน git — เคย ignore ไว้ ทำให้ migrate deploy บน Vercel
 # เป็น no-op มาตลอด และประวัติ schema มีอยู่แค่บนเครื่อง dev เครื่องเดียว
-# ⚠️ แต่ ณ ตอนนี้ baseline (0000_init) ที่ commit ไว้ "ยังไม่สมบูรณ์" — เทียบกับ
-# prisma/schema.prisma ปัจจุบันแล้ว migration ที่มีอยู่ 4 ตัว ยังไม่สร้างตาราง
-# app_settings, ticket_fields, budget_categories, budget_lines, budget_plans,
-# budget_projects, expenses และยังขาดคอลัมน์ใน repair_requests
-# (reporter_surname, extra_data, attachments, assigned_to_email, resolution_note,
-# closed_at) รวมถึงขาดค่า enum RequestStatus.on_hold
-# ผลคือถ้าเอา migration ชุดนี้ไปสร้าง DB ใหม่ (fresh deploy) แอปจะ 500
-# ทันทีที่หน้า public เรียก getAppSettings เพราะตาราง app_settings ไม่มีอยู่จริง
-# ห้ามเชื่อว่า migration history นี้ "กู้ระบบได้ครบ" — ต้อง generate baseline
-# ใหม่ให้ตรงกับ schema.prisma ปัจจุบันก่อน (งานที่ยังค้างอยู่ ยังไม่ได้ทำ)
+#
+# อัปเดต 2026-08-06: คำเตือนเดิมข้างล่าง (baseline 0000_init ขาดตาราง app_settings/ticket_fields/
+# budget_*/expenses) เขียนไว้ตอน migration history มีแค่ 4 ตัว — ตอนนี้มี 62 ตัวแล้ว ปัญหานั้นถูกแก้ไป
+# นานแล้วผ่าน migration ที่ทยอยเพิ่มมาเรื่อย ๆ ไม่ใช่ปัญหาที่ยังค้างอยู่
+# ยืนยันด้วย `prisma migrate diff --from-url $DIRECT_URL --to-schema-datamodel prisma/schema.prisma
+# --script` (read-only, เทียบ DB จริงกับ schema.prisma ตรง ๆ) → ได้ "empty migration" คือ
+# **ไม่มี drift เลยระหว่าง DB จริงกับ schema.prisma ณ ตอนนี้**
+#
+# สิ่งที่ยังไม่เคยพิสูจน์ (แยกจากเรื่องข้างบน คนละคำถาม): ยังไม่เคยทดสอบเอา prisma/migrations/
+# ทั้งโฟลเดอร์ไปเล่นซ้ำใส่ Postgres เปล่าตั้งแต่ต้นแล้วดูว่าได้ schema ตรงกับปัจจุบันไหม (สถานการณ์
+# "DB หายหมด ต้องสร้างใหม่จาก migration history ล้วน ๆ") — งานตรวจ integrity ที่มีอยู่
+# (backup-integrity.ts, รันทุกวันพุธ) เทียบแค่จำนวนแถว/FK ของข้อมูลใน backup ไม่ได้ทดสอบ
+# rebuild schema จาก migration ทั้งหมด ถ้าจะปิดความเสี่ยงนี้ให้สนิทต้องมี Postgres ว่างจริง
+# (เช่น container แยก) มาทดสอบ ยังไม่ได้ทำ
 prisma/_snapshots/
 
 # excel source file (too large for git)
