@@ -173,7 +173,7 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
       {!closed && (
         <div className="mt-2.5">
           {adding ? (
-            <div className="rounded-lg border border-primary/30 bg-primary/[0.04] p-2.5">
+            <div className="overflow-hidden rounded-lg border border-primary/30 bg-primary/[0.04] p-2.5">
               <p className="mb-2 text-xs font-semibold text-foreground">รอบที่ {rounds.length + 1}</p>
               <RoundForm draft={draft} set={set} pending={pending} onSave={save} onCancel={closeForm} saveLabel="เพิ่มรอบ" />
             </div>
@@ -222,7 +222,7 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
   const holdText = r.holdReason === "other" ? r.holdNote?.trim() || "อื่นๆ" : r.holdReason ? HOLD_REASON_TH[r.holdReason] : null;
 
   return (
-    <li className={cn("rounded-lg border px-2.5 py-2", held ? "border-amber-500/30 bg-amber-500/[0.04]" : "border-border bg-card")}>
+    <li className={cn("overflow-hidden rounded-lg border px-2.5 py-2", held ? "border-amber-500/30 bg-amber-500/[0.04]" : "border-border bg-card")}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 text-2xs font-semibold tabular-nums text-muted-foreground">
           รอบ {r.roundNo}
@@ -304,7 +304,7 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
         )}
       </div>
 
-      {editing && <div className="mt-2 rounded-lg border border-primary/30 bg-primary/[0.04] p-2.5">{form}</div>}
+      {editing && <div className="mt-2 overflow-hidden rounded-lg border border-primary/30 bg-primary/[0.04] p-2.5">{form}</div>}
     </li>
   );
 }
