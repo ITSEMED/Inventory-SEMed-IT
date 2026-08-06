@@ -11,7 +11,7 @@ import { Field } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Fact, FactGrid, MetaFooter } from "@/components/repairs/repair-timeline";
 import { VisitRounds, type VisitRound } from "./visit-rounds";
-import { formatDate, formatCurrency } from "@/lib/utils";
+import { cn, formatDate, formatCurrency } from "@/lib/utils";
 import { VISIT_STATUS, VISIT_KIND_LABEL } from "@/lib/maintenance-status";
 import { computeLineTotal, computePartsCost, computeVisitTotal } from "@/lib/utils/maintenance-cost";
 import { formatDuration, totalOnSiteMinutes } from "@/lib/utils/visit-round";
@@ -256,9 +256,10 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
           )}
         </div>
         {/* overflow-x-auto ไม่ใช่ overflow-hidden — ตารางอะไหล่ 5 คอลัมน์ (มี input) กว้างเกินจอมือถือ
-            ถ้า hidden จะถูกตัดหาย กดแก้ไม่ได้ ต้องให้เลื่อนแนวนอนแทน */}
+            ถ้า hidden จะถูกตัดหาย กดแก้ไม่ได้ ต้องให้เลื่อนแนวนอนแทน
+            แต่ min-w คงที่ไม่ควรบังคับตอนไม่มีแถวเลย — ข้อความ "ยังไม่มีรายการอะไหล่" แถวเดียวไม่ต้องการความกว้างนั้น */}
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full min-w-[30rem] text-xs">
+          <table className={cn("w-full text-xs", parts.length > 0 && "min-w-[30rem]")}>
             <thead>
               <tr className="border-b border-border bg-foreground/[0.03] text-2xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-2 py-1.5 text-left">รายการ</th>
