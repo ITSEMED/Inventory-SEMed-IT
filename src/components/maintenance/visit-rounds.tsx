@@ -138,7 +138,7 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
   }
 
   return (
-    <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
+    <div className="overflow-hidden rounded-xl bg-foreground/[0.02] p-3 ring-1 ring-inset ring-border">
       <p className="mb-1 text-xs font-semibold text-foreground">รอบที่ช่างเข้าหน้างาน ({rounds.length})</p>
       <p className="mb-2.5 text-2xs text-muted-foreground">
         งานเดียวเข้าได้หลายวัน/หลายคน — กด &ldquo;เพิ่มรอบเข้างาน&rdquo; ทุกครั้งที่ช่างมาอีกรอบ
@@ -173,7 +173,7 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
       {!closed && (
         <div className="mt-2.5">
           {adding ? (
-            <div className="overflow-hidden rounded-lg border border-primary/30 bg-primary/[0.04] p-2.5">
+            <div className="overflow-hidden rounded-lg bg-primary/[0.04] p-2.5 ring-1 ring-inset ring-primary/30">
               <p className="mb-2 text-xs font-semibold text-foreground">รอบที่ {rounds.length + 1}</p>
               <RoundForm draft={draft} set={set} pending={pending} onSave={save} onCancel={closeForm} saveLabel="เพิ่มรอบ" />
             </div>
@@ -222,7 +222,7 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
   const holdText = r.holdReason === "other" ? r.holdNote?.trim() || "อื่นๆ" : r.holdReason ? HOLD_REASON_TH[r.holdReason] : null;
 
   return (
-    <li className={cn("overflow-hidden rounded-lg border px-2.5 py-2", held ? "border-amber-500/30 bg-amber-500/[0.04]" : "border-border bg-card")}>
+    <li className={cn("overflow-hidden rounded-lg px-2.5 py-2 ring-1 ring-inset", held ? "bg-amber-500/[0.04] ring-amber-500/30" : "bg-card ring-border")}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 text-2xs font-semibold tabular-nums text-muted-foreground">
           รอบ {r.roundNo}
@@ -304,7 +304,7 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
         )}
       </div>
 
-      {editing && <div className="mt-2 overflow-hidden rounded-lg border border-primary/30 bg-primary/[0.04] p-2.5">{form}</div>}
+      {editing && <div className="mt-2 overflow-hidden rounded-lg bg-primary/[0.04] p-2.5 ring-1 ring-inset ring-primary/30">{form}</div>}
     </li>
   );
 }
@@ -345,7 +345,7 @@ function RoundForm({ draft: d, set, pending, onSave, onCancel, saveLabel }: {
 
       {/* ถามเหตุผลเฉพาะตอนที่ค้าง — ถามตลอดเวลาจะกลายเป็นช่องที่ทุกคนข้าม */}
       {d.outcome === "hold" && (
-        <div className="grid gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/[0.05] p-2.5">
+        <div className="grid gap-2.5 overflow-hidden rounded-lg bg-amber-500/[0.05] p-2.5 ring-1 ring-inset ring-amber-500/30">
           <Field label="ค้างเพราะอะไร *">
             <Select value={d.holdReason} onChange={(e) => set("holdReason", e.target.value as HoldReason)}>
               {HOLD_REASONS.map((k) => <option key={k} value={k}>{HOLD_REASON_TH[k]}</option>)}
