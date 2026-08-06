@@ -115,7 +115,8 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
               )}
 
               <h2 className="mb-2 text-sm font-semibold">รายการซ่อมทั้งหมด ({tickets.length})</h2>
-              <div className="overflow-x-auto rounded-xl border border-border">
+              {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); print ใช้ตารางเสมอ */}
+              <div className="hidden overflow-x-auto rounded-xl border border-border sm:block print:block">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
@@ -154,6 +155,31 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
                     </tfoot>
                   )}
                 </table>
+              </div>
+
+              {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง ไม่พิมพ์ (มีตารางให้พิมพ์แล้วด้านบน) */}
+              <div className="no-print space-y-2 sm:hidden">
+                {tickets.length === 0 ? (
+                  <p className="rounded-xl border border-border py-8 text-center text-xs text-muted-foreground">เครื่องนี้ยังไม่มีประวัติการซ่อม</p>
+                ) : (
+                  <>
+                    {tickets.map((t, i) => (
+                      <div key={t.id} className="space-y-1.5 rounded-xl border border-border p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-mono text-xs text-primary">#{i + 1} · {t.ticketNo}</span>
+                          <span className="shrink-0 text-2xs text-muted-foreground">{STATUS_TH[t.status] ?? t.status}</span>
+                        </div>
+                        <p className="text-2xs text-muted-foreground">{REPAIR_TYPE_LABEL_SHORT[t.type]} · {t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt)}</p>
+                        <p className="text-xs text-foreground">{t.symptom ?? "-"}</p>
+                        <p className="text-2xs text-muted-foreground">{[t.resolution, t.vendorName].filter(Boolean).join(" · ") || "-"}</p>
+                        <p className="border-t border-border/60 pt-1.5 text-right text-xs font-semibold tabular-nums text-foreground">{t.cost != null ? formatCurrency(Number(t.cost)) : "-"}</p>
+                      </div>
+                    ))}
+                    <div className="rounded-xl border border-primary/25 bg-primary/[0.04] p-3 text-right text-xs font-semibold">
+                      รวมค่าซ่อมทั้งหมด <span className="tabular-nums text-primary">{formatCurrency(totalCost)}</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
