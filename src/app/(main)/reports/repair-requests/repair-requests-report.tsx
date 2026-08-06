@@ -574,7 +574,8 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-semibold">รายการที่ตรงกับตัวกรอง ({filtered.length})</CardTitle>
         </CardHeader>
-        <CardContent className="overflow-x-auto p-0">
+        {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+        <CardContent className="hidden overflow-x-auto p-0 sm:block">
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
@@ -614,6 +615,31 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
           )}
           {filtered.length === 0 && (
             <p className="px-4 py-8 text-center text-xs text-muted-foreground">ไม่มีรายการที่ตรงกับตัวกรอง</p>
+          )}
+        </CardContent>
+
+        {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง */}
+        <CardContent className="space-y-2 p-3 sm:hidden">
+          {filtered.length === 0 ? (
+            <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีรายการที่ตรงกับตัวกรอง</p>
+          ) : (
+            <>
+              {filtered.slice(0, 100).map((r) => (
+                <div key={r.id} className="space-y-1.5 rounded-xl border border-border p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-mono text-xs text-primary">{r.requestNo}</span>
+                    <Badge variant={STATUS_META[r.status]?.variant ?? "spare"}>{statusLabel(r.status)}</Badge>
+                  </div>
+                  <p className="text-sm font-medium text-foreground">{r.reporterName}</p>
+                  <p className="text-2xs text-muted-foreground">{r.departmentName ?? "-"} · {formatDate(r.createdAt)}</p>
+                  <p className="text-2xs text-muted-foreground">{r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join(", ")}</p>
+                  <Badge className={PRIORITY_META[r.priority]?.className}>{priorityLabel(r.priority)}</Badge>
+                </div>
+              ))}
+              {filtered.length > 100 && (
+                <p className="py-2 text-center text-2xs text-muted-foreground">แสดง 100 จาก {filtered.length} รายการ — ใช้ Export CSV เพื่อดูทั้งหมด</p>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
