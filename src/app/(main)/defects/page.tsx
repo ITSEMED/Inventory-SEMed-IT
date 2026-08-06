@@ -146,7 +146,8 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
           </div>
 
           <h2 className="mb-2 text-sm font-semibold">รายการ ({events.length})</h2>
-          <div className="overflow-hidden rounded-xl border border-border">
+          {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); เดิมไม่มี overflow-x-auto เลย */}
+          <div className="hidden overflow-x-auto rounded-xl border border-border sm:block print:block">
             <table className="w-full text-xs">
               <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-3 py-2">วันที่</th><th className="px-3 py-2">Asset ID</th><th className="px-3 py-2">อุปกรณ์</th>
@@ -175,6 +176,31 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                 {events.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-muted-foreground">ไม่มีอุปกรณ์เสียในช่วงนี้</td></tr>}
               </tbody>
             </table>
+          </div>
+
+          {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง ไม่พิมพ์ (มีตารางให้พิมพ์แล้วด้านบน) */}
+          <div className="no-print space-y-2 sm:hidden">
+            {events.length === 0 ? (
+              <p className="rounded-xl border border-border py-6 text-center text-xs text-muted-foreground">ไม่มีอุปกรณ์เสียในช่วงนี้</p>
+            ) : (
+              events.map((e) => (
+                <div key={e.id} className="space-y-1.5 rounded-xl border border-border p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-mono text-xs text-primary">{e.asset.assetId}</span>
+                    <span className={`shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${e.movementType === "lost" ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600"}`}>
+                      {e.movementType === "lost" ? "สูญหาย" : "ชำรุด"}
+                    </span>
+                  </div>
+                  <p className="text-sm text-foreground">{e.asset.deviceName ?? e.asset.brand ?? "-"}</p>
+                  <p className="text-2xs text-muted-foreground">{e.asset.category.nameTh} · {formatDate(e.movementDate)}</p>
+                  <p className="text-2xs text-muted-foreground">{[e.fromDepartment?.name, e.fromEmployee?.fullName].filter(Boolean).join(" · ") || "-"}</p>
+                  {e.notes && <p className="text-2xs text-muted-foreground">{e.notes}</p>}
+                  <div className="border-t border-border/60 pt-1.5">
+                    <DefectRowActions id={e.id} assetTag={e.asset.assetId} notes={e.notes} movementDate={e.movementDate.toISOString()} movementType={e.movementType as "retire" | "lost"} />
+                  </div>
+                </div>
+              ))
+            )}
           </div>
           </div>
         </div>
