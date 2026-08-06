@@ -13,7 +13,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
-import { buildIssuePayload } from "@/components/procurement/issue-asset-extras";
+import { buildIssuePayload, emptyIssueExtras } from "@/components/procurement/issue-asset-extras";
 import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValue } from "@/components/stock/issue-stock-form";
 import { issueRequestItem, receiveItemToStock } from "@/lib/actions/procurement-requests";
 import { nextAssetId } from "@/lib/actions/assets";
@@ -29,6 +29,9 @@ export type IssueItem = {
   /** จ่ายไปแล้วกี่ชิ้น — ฟอร์มนี้จ่ายได้ไม่เกินส่วนที่เหลือ */
   issuedQty: number;
   stockItemId: number | null; categoryId: number | null; categoryCode: string | null;
+  /** สิ่งที่ผู้ขอระบุไว้ตอนยื่นคำร้อง — ต้องตั้งค่าตั้งต้นให้ฟอร์มจ่ายของ ไม่งั้นระบบ
+   *  ปลดระวางเครื่องเก่าอัตโนมัติไม่ทำงาน (ฟอร์มส่ง oldDisposition: "none" ทับ item.oldAssetId เสมอ) */
+  requestKind?: string; oldAssetId?: number | null; oldAssetLabel?: string | null;
 };
 
 // ของในคลัง จ่ายได้ 3 ทาง; ของนอกคลังใช้ 2 ทางเลือกแยก (รับเข้าคลัง / สร้างอุปกรณ์ตรง)
@@ -53,7 +56,25 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pending, start] = useTransition();
 
-  const [form, setForm] = useState<IssueFormValue>({ ...EMPTY_ISSUE_FORM, mode: mode === "customer" ? "customer" : "internal" });
+  // ตั้งค่าตั้งต้นจากสิ่งที่ผู้ขอกรอกไว้: ทดแทนของเสีย/ของหาย + เครื่องเก่าที่ระบุมา
+  // (ฟอร์มบอกผู้ขอไว้ว่า "เว้นว่างได้ — IT เลือกตอนจ่ายได้" แต่ถ้า IT ไม่เห็นค่าที่กรอกมา
+  //  ก็จะไม่ได้เลือก แล้วเครื่องเก่าไม่ถูกปลดระวางทั้งที่ผู้ขอระบุไว้แล้ว)
+  const seededExtras = useMemo(() => {
+    const kind = item.requestKind;
+    const extrasMode = kind === "replace_broken" ? "broken" : kind === "replace_lost" ? "lost" : "new";
+    const base = emptyIssueExtras(extrasMode);
+    if (extrasMode === "new" || item.oldAssetId == null) return base;
+    return {
+      ...base,
+      oldAsset: { id: item.oldAssetId, assetId: item.oldAssetLabel ?? "", label: item.oldAssetLabel ?? "", category: "", status: "", user: null },
+    };
+  }, [item.requestKind, item.oldAssetId, item.oldAssetLabel]);
+
+  const [form, setForm] = useState<IssueFormValue>({
+    ...EMPTY_ISSUE_FORM,
+    mode: mode === "customer" ? "customer" : "internal",
+    extras: seededExtras,
+  });
   const setMode2 = (m: IssueMode) => { setMode(m); setForm((f) => ({ ...f, mode: m === "customer" ? "customer" : "internal" })); setPickerOpen(false); };
 
   const [conNote, setConNote] = useState("");

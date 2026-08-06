@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
+import type { StockIssueType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -120,8 +121,12 @@ export async function issueStock(input: {
   documentNo?: string | null; txnDate?: string | null; note?: string | null;
   /** ผูกการเบิกนี้กับใบซ่อม — ไม่บังคับ (การเบิกทั่วไปไม่ต้องผูก) */
   repairTicketId?: number | null;
+  /** ค่าตั้งต้น "internal" — ต้องเขียนลงไปจริง ไม่ปล่อย null เพราะแถวที่ issueType เป็น null
+   *  จะถูกรายงานเหมารวมว่า "ใช้ในองค์กร" อยู่ดี (ทุก filter เขียนเป็น !== "customer")
+   *  แต่ query ที่กรองที่ระดับ DB ตีความ null ไม่เหมือนกัน — เขียนให้ชัดปลอดภัยกว่า */
+  issueType?: StockIssueType | null;
 }): Promise<ActionResult> {
-  return moveStock({ ...input, txnType: "issue", delta: -Math.abs(input.quantity) });
+  return moveStock({ ...input, issueType: input.issueType ?? "internal", txnType: "issue", delta: -Math.abs(input.quantity) });
 }
 
 // ─── เบิกของที่ "canConvertToAsset" (เช่น แฟลชไดร์ฟ) — 2 เส้นทางตามปลายทาง ─────────
@@ -403,6 +408,7 @@ async function moveStock(input: {
   documentNo?: string | null; txnDate?: string | null; note?: string | null; vendorId?: number | null;
   unitPrice?: number | null;
   repairTicketId?: number | null;
+  issueType?: StockIssueType | null;
 }): Promise<ActionResult> {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
@@ -419,6 +425,10 @@ async function moveStock(input: {
         // ราคาล่าสุดที่รับเข้า = ราคาปัจจุบันของสินค้า (ผูกกับครั้งที่ซื้อ ไม่ใช่ค่าคงที่ตายตัว)
         data: { onHand: newOnHand, ...(input.unitPrice != null ? { unitPrice: input.unitPrice } : {}) },
       });
+      // ทางที่รับเข้าแบบเร็ว (/today, รับของตามคำขอจัดซื้อ) ไม่ได้ถามราคา → แถวธุรกรรมเคยได้ unitPrice = null
+      // แล้วรายงานมูลค่าซื้อ (reports/page.tsx) ที่คิด quantity × unitPrice นับรอบนั้นเป็น 0 บาทเงียบ ๆ
+      // ใช้ราคาล่าสุดของสินค้าเป็นค่าตั้งต้นแทน (ไม่เขียนทับ StockItem.unitPrice เพราะไม่ใช่ราคาใหม่จริง)
+      const txnUnitPrice = input.unitPrice ?? (input.txnType === "receive" ? item.unitPrice : null);
       await tx.stockTransaction.create({
         data: {
           stockItemId: item.id,
@@ -433,8 +443,9 @@ async function moveStock(input: {
           txnDate: input.txnDate ? parseDateInput(input.txnDate) ?? new Date() : new Date(),
           note: input.note ?? null,
           vendorId: input.vendorId ?? null,
-          unitPrice: input.unitPrice ?? null,
+          unitPrice: txnUnitPrice,
           repairTicketId: input.repairTicketId ?? null,
+          ...(input.issueType != null ? { issueType: input.issueType } : {}),
         },
       });
     });
