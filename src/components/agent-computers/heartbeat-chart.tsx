@@ -1,4 +1,5 @@
 import type { HeartbeatHourPoint } from "@/lib/agent-computers-query";
+import { TH_TIME_ZONE } from "@/lib/utils";
 
 const WIDTH = 900;
 const HEIGHT = 156;
@@ -36,7 +37,7 @@ export function HeartbeatChart({ data }: { data: HeartbeatHourPoint[] }) {
   // ป้ายกำกับวัน — ทุก 24 ชม. (3 เส้นแบ่งสำหรับ 72 ชม.)
   // ตัดป้ายที่ซ้ำวันเดิมออก ไม่งั้นช่วงท้ายอาจขึ้นวันเดียวกันสองครั้ง (จุด 48 กับจุดสุดท้ายห่างกันแค่ 23 ชม.)
   const dayTickLabel = (p: { d: HeartbeatHourPoint }) =>
-    p.d.hour.toLocaleDateString("th-TH", { weekday: "short", day: "numeric", month: "short" });
+    p.d.hour.toLocaleDateString("th-TH", { weekday: "short", day: "numeric", month: "short", timeZone: TH_TIME_ZONE });
   const dayTicks = [0, 24, 48, points.length - 1]
     .map((idx) => points[Math.min(idx, points.length - 1)])
     .filter((p, i, arr) => i === 0 || dayTickLabel(p) !== dayTickLabel(arr[i - 1]));

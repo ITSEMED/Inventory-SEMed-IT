@@ -25,6 +25,7 @@ import { ProfileClip } from "./profile-clip";
 import { AddLeaveDialog } from "./add-leave-dialog";
 import { SkillDialog } from "./skill-dialog";
 import type { BoardEmployee, BoardSkill } from "./types";
+import { TH_TIME_ZONE } from "@/lib/utils";
 
 export function PerformanceBoard({
   initialEmployees,
@@ -69,7 +70,7 @@ export function PerformanceBoard({
   const [skillDialog, setSkillDialog] = useState<{ open: boolean; skill: BoardSkill | null }>({ open: false, skill: null });
 
   useEffect(() => {
-    const fmt = () => new Date().toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const fmt = () => new Date().toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: TH_TIME_ZONE });
     setClock(fmt());
     const t = setInterval(() => setClock(fmt()), 1000);
     return () => clearInterval(t);

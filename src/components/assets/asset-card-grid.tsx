@@ -6,7 +6,7 @@ import {
   Tablet, ShieldCheck, Network, Wifi, Tv, Printer, Package, MapPin,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, TH_TIME_ZONE } from "@/lib/utils";
 import { StatusBadge } from "@/components/assets/asset-table-shared";
 import type { AssetRow } from "@/components/assets/asset-list-table";
 
@@ -115,6 +115,6 @@ function AssetCard({ asset: r, variant, portrait, fields }: { asset: AssetRow; v
 }
 
 function fmtDate(d: string | Date): string {
-  try { return new Date(d).toLocaleDateString("th-TH", { year: "2-digit", month: "short", day: "numeric" }); }
+  try { return new Date(d).toLocaleDateString("th-TH", { year: "2-digit", month: "short", day: "numeric", timeZone: TH_TIME_ZONE }); }
   catch { return String(d); }
 }

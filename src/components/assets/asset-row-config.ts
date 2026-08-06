@@ -1,4 +1,5 @@
 import type { AssetRow } from "./asset-list-table";
+import { TH_TIME_ZONE } from "@/lib/utils";
 
 export type ChipTone = "neutral" | "good" | "bad";
 export type Chip = { label: string; tone: ChipTone };
@@ -130,6 +131,6 @@ export const ROW_CONFIG: Partial<Record<RowVariant, RowConfig>> = {
 };
 
 function fmtDate(d: string | Date): string {
-  try { return new Date(d).toLocaleDateString("th-TH", { year: "2-digit", month: "short", day: "numeric" }); }
+  try { return new Date(d).toLocaleDateString("th-TH", { year: "2-digit", month: "short", day: "numeric", timeZone: TH_TIME_ZONE }); }
   catch { return String(d); }
 }

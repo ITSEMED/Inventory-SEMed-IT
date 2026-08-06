@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
+import { TH_TIME_ZONE } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -150,7 +151,7 @@ export async function getEmployeeHistory(employeeId: number): Promise<{ action: 
     return moves.map((m) => ({
       action: LABEL[m.movementType] ?? m.movementType,
       item: [m.asset.assetId, m.asset.deviceName ?? m.asset.brand].filter(Boolean).join(" · "),
-      date: m.movementDate ? new Date(m.movementDate).toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric" }) : "",
+      date: m.movementDate ? new Date(m.movementDate).toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric", timeZone: TH_TIME_ZONE }) : "",
     }));
   } catch { return []; }
 }

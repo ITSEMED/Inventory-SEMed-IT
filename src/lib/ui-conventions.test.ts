@@ -175,3 +175,20 @@ test("issueStock ต้องเขียน issueType ลงไปเสมอ 
   assert.ok(/issueType:\s*input\.issueType\s*\?\?\s*"internal"/.test(body.slice(0, 900)),
     "issueStock ต้องตั้งค่าตั้งต้น issueType เป็น \"internal\"");
 });
+
+test("format วันที่/เวลา ต้องระบุ timeZone เสมอ (Vercel รัน UTC ผู้ใช้ UTC+7 → เวลาเพี้ยน 7 ชม. + hydration mismatch)", () => {
+  // เจอจริงจากสวีป prod ส.ค. 2569: React error #418 ใน 11 หน้า และเนื้อหาที่ render ฝั่ง server
+  // โชว์เวลาผิดไป 7 ชั่วโมง — dev ไม่เจอเพราะเครื่อง dev อยู่โซนไทยอยู่แล้ว
+  const bad: string[] = [];
+  for (const f of FILES) {
+    const lines = code(f).split("\n");
+    lines.forEach((line, i) => {
+      if (!/toLocale(String|DateString|TimeString)\s*\(/.test(line)) return;
+      if (/timeZone/.test(line)) return;
+      // สนใจเฉพาะที่ format วันที่/เวลา — toLocaleString ของตัวเลขล้วนไม่เกี่ยวกับโซนเวลา
+      if (!/(hour|minute|second|day|month|year|weekday)\s*:/.test(line)) return;
+      bad.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], "ใส่ timeZone: TH_TIME_ZONE (จาก @/lib/utils) ในตัวเลือกของ toLocale*:\n  " + bad.join("\n  "));
+});

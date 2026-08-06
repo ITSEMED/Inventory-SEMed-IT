@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { BackLink } from "@/components/ui/back-link";
-import { formatDate, formatDateTime, formatCurrency } from "@/lib/utils";
+import { formatDate, formatDateTime, formatCurrency, TH_TIME_ZONE } from "@/lib/utils";
 
 const TXN_TH: Record<string, string> = { receive: "รับเข้า", issue: "เบิกออก", return: "คืน", adjust: "ปรับยอด" };
 
@@ -24,7 +24,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
   });
 
   function fmtTime(d: Date) {
-    return new Date(d).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+    return new Date(d).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
   }
 
   const issues = txns.filter((t) => t.txnType === "issue");
