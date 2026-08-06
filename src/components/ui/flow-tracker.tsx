@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlertTriangle, CircleCheck, Clock, PauseCircle } from "lucide-react";
+import { AlertTriangle, ChevronRight, CircleCheck, Clock, PauseCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -153,11 +153,14 @@ export function FlowTracker({
         {children}
 
         {/* บนจอมือถือ min-w คงที่ของแถวขั้นตอนกว้างกว่าจอเสมอ (4 ขั้น = 480px บนจอ ~340px)
-            ต้องเลื่อนแนวนอนดูขั้นที่เหลือ แต่ไม่มีตัวบอกใบ้ว่าเลื่อนได้ — ผู้ใช้เห็นแค่ขั้นแรกครึ่งเดียว
-            แล้วคิดว่าจบแค่นั้น เติมเงาเรืองที่ขอบขวา (เฉพาะจอแคบ + มีมากกว่า 3 ขั้น) เป็นสัญญาณ "ยังมีต่อ" */}
+            ต้องเลื่อนแนวนอนดูขั้นที่เหลือ — เดิมมีแค่เงาเรืองที่ขอบขวาเป็นตัวบอกใบ้ ผู้ใช้จริงเจอปัญหาว่า
+            มองไม่เห็นสัญญาณนั้น (สื่อสารด้วยสีอย่างเดียว ขัด DESIGN.md §6) เห็นแค่ข้อความขั้นที่ 3 ถูกตัดกลางคำ
+            แล้วคิดว่าข้อมูลค้าง/หน้าพัง — เพิ่มไอคอน "เลื่อนดูต่อ" ที่ชัดเจนกว่าเงาสีเฉยๆ */}
         <div className="relative -mx-1">
           {n > 3 && (
-            <div className="pointer-events-none absolute inset-y-0 right-1 z-10 w-8 bg-gradient-to-l from-card to-transparent sm:hidden" aria-hidden="true" />
+            <div className="pointer-events-none absolute inset-y-0 right-1 z-10 flex w-10 items-center justify-end bg-gradient-to-l from-card via-card/90 to-transparent pr-0.5 sm:hidden" aria-hidden="true">
+              <ChevronRight className="h-4 w-4 animate-pulse text-muted-foreground" />
+            </div>
           )}
           <div className="overflow-x-auto px-1 pb-1">
           <ol className="relative grid min-w-[22rem] sm:min-w-[30rem]" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
