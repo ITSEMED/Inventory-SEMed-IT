@@ -116,7 +116,7 @@ function AssetRow({ r, ctx, config, departments, revalidatePath }: { r: AssetRow
         <span className={cn("whitespace-nowrap shrink-0 text-2xs tabular-nums", warExpired ? "font-semibold text-red-600 dark:text-red-400" : r.warrantyEnd ? "text-muted-foreground" : "text-muted-foreground/50")}>
           {r.warrantyEnd ? fmtDate(r.warrantyEnd) : "ไม่มีข้อมูล"}
         </span>
-        <AssetActions assetId={r.id} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]} compact />
+        <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]} compact />
       </div>
     </div>
   );

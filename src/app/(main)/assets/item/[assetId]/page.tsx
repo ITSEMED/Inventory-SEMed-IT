@@ -462,10 +462,13 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             }} />
             <AssetActions
               assetId={asset.id}
+              assetIdStr={asset.assetId}
+              assetLabel={asset.deviceName ?? asset.brand ?? asset.category.nameTh}
               status={asset.status}
               hasUser={!!asset.assignedEmployee}
               departments={departments}
               revalidatePaths={[revalidatePath]}
+              receiverNames={receiverNames}
             />
             {canDelete && (
               <DeleteAssetButton assetId={asset.id} assetIdCode={asset.assetId} categoryHref={assetCategoryHref(asset.category.code)} />
@@ -748,6 +751,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                   prefillAsset={{ id: asset.id, assetId: asset.assetId, label: asset.deviceName ?? asset.brand ?? asset.category.nameTh }}
                   defaultType="claim"
                   triggerLabel="เปิดเคลมประกัน"
+                  vendorNames={vendors.map((v) => v.name)}
+                  vendors={vendors}
                 />
                 {asset.repairTickets.length > 0 && <DeleteRepairHistoryButton assetId={asset.id} label={asset.assetId} />}
               </div>

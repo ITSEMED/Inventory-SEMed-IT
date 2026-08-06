@@ -10,32 +10,57 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { searchAssetsByCategory } from "@/lib/actions/lookups";
+import { searchAssetsByCategory, listCategories, listVendors } from "@/lib/actions/lookups";
 import { openRepair } from "@/lib/actions/repairs";
-import { createMaintenanceVisit } from "@/lib/actions/maintenance-visits";
+import { VisitFields, emptyVisitForm, validateVisitForm, submitVisitForm, type VisitForm, type VendorOption } from "@/components/maintenance/visit-fields";
 import { uploadRepairAttachment } from "@/lib/actions/media";
 
 type Cat = { code: string; nameTh: string };
 type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null; user?: string | null; repairCount?: number };
 type WorkType = "internal" | "repair" | "claim" | "visit";
 
-function todayISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-export function OpenRepairDialog({ categories, prefillAsset, defaultType, triggerLabel, vendorNames = [] }: {
-  categories: Cat[];
+export function OpenRepairDialog({
+  categories: categoriesProp,
+  prefillAsset,
+  defaultType,
+  triggerLabel,
+  triggerVariant = "primary",
+  triggerClassName,
+  vendorNames: vendorNamesProp,
+  vendors: vendorsProp,
+}: {
+  /** ไม่ส่ง = ดึงเองตอนเปิด dialog (ไม่ต้องร้อย prop ผ่านทุกหน้าหมวดอุปกรณ์) */
+  categories?: Cat[];
   prefillAsset?: { id: number; assetId: string; label: string };
   defaultType?: "repair" | "claim" | "internal";
   triggerLabel?: string;
+  triggerVariant?: "primary" | "ghost";
+  triggerClassName?: string;
   vendorNames?: string[];
+  /** ต้องมี id ด้วย ไม่ใช่แค่ชื่อ — โหมด on-site ใช้ resolve vendorId ให้ใบงานผูกกับ Vendor จริง */
+  vendors?: VendorOption[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  // หน้าที่มีข้อมูลอยู่แล้วส่งมาเป็น prop ได้ (ไม่ต้องยิงซ้ำ) ที่เหลือดึงเองตอนเปิด
+  const [lookups, setLookups] = useState<{ categories: Cat[]; vendors: VendorOption[] } | null>(null);
+  const categories = categoriesProp ?? lookups?.categories ?? [];
+  const vendors = vendorsProp ?? lookups?.vendors ?? [];
+  const vendorNames = vendorNamesProp ?? vendors.map((v) => v.name);
+  const needsLookups = !categoriesProp || !vendorsProp;
+
+  useEffect(() => {
+    if (!open || !needsLookups || lookups) return;
+    let active = true;
+    (async () => {
+      const [cats, vs] = await Promise.all([listCategories(), listVendors()]);
+      if (active) setLookups({ categories: cats, vendors: vs });
+    })();
+    return () => { active = false; };
+  }, [open, needsLookups, lookups]);
   const [pending, start] = useTransition();
   const [cat, setCat] = useState("");
   const [query, setQuery] = useState("");
@@ -50,7 +75,7 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
   const [claimRef, setClaimRef] = useState("");
   const [claimOutcome, setClaimOutcome] = useState("pending");
   const [replacementSerial, setReplacementSerial] = useState("");
-  const [visitDate, setVisitDate] = useState(todayISO());
+  const [visitForm, setVisitForm] = useState<VisitForm>(emptyVisitForm);
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const isVisit = type === "visit";
@@ -84,20 +109,26 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
     setCat(""); setQuery(""); setResults([]); setPicked(prefillAsset ?? null); setType(defaultType ?? "repair");
     setVendorName(""); setCost(""); setExpected(""); setSymptom("");
     setClaimRef(""); setClaimOutcome("pending"); setReplacementSerial("");
-    setVisitDate(todayISO());
+    setVisitForm(emptyVisitForm());
     setPhotos([]);
   }
 
   function submit() {
     if (!picked) return;
     if (!isVisit && !symptom.trim()) { toast.error("กรุณากรอกอาการ/รายละเอียด"); return; }
+    if (isVisit) {
+      const err = validateVisitForm(visitForm);
+      if (err) { toast.error(err); return; }
+    }
     start(async () => {
       // ช่างเข้าหน้างาน (on-site) → คนละตารางกับใบซ่อม (MaintenanceVisit ไม่ใช่ RepairTicket)
-      // รายละเอียดงาน/อะไหล่/ลายเซ็น กรอกต่อได้ที่หน้ารายละเอียดอุปกรณ์หลังสร้างแล้ว
+      // ใช้ฟอร์ม + ตัวส่งข้อมูลชุดเดียวกับหน้า /maintenance เพื่อให้ใบงานที่ได้เหมือนกันทุกฟิลด์
       if (isVisit) {
-        const r = await createMaintenanceVisit({ assetId: picked.id, visitDate, kind: "corrective", vendorName: vendorName || null });
-        if (r.success) { toast.success("บันทึกการเข้าซ่อมแล้ว"); setOpen(false); reset(); router.refresh(); }
-        else toast.error(r.error ?? "ผิดพลาด");
+        const r = await submitVisitForm(picked.id, visitForm, vendors);
+        if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
+        if (r.warn) toast.warning(r.warn);
+        else toast.success("บันทึกการเข้าซ่อมแล้ว");
+        setOpen(false); reset(); router.refresh();
         return;
       }
       const r = await openRepair({
@@ -123,35 +154,35 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
 
   return (
     <>
-      <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+      <Button variant={triggerVariant} size="sm" className={triggerClassName ?? "gap-1.5 text-xs"} onClick={() => setOpen(true)}>
         <Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "เปิดใบงานซ่อม"}
       </Button>
       <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>เปิดใบงานซ่อม / เคลม / บันทึกช่างเข้าซ่อม</DialogTitle></DialogHeader>
           <div className="grid gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label>ประเภทอุปกรณ์</Label>
-                <Select value={cat} onChange={(e) => { setCat(e.target.value); setPicked(null); }}>
-                  <option value="">— เลือกหมวด —</option>
-                  {categories.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.nameTh}</option>)}
-                </Select>
-              </div>
-              <div className="grid gap-1.5">
-                <Label>งาน</Label>
+            {/* มีเครื่องมาแล้ว (เปิดจากหน้าอุปกรณ์) ไม่ต้องถามหมวดเพื่อค้นหาอีก */}
+            <div className={prefillAsset ? "grid gap-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>
+              {!prefillAsset && (
+                <Field label="ประเภทอุปกรณ์">
+                  <Select value={cat} onChange={(e) => { setCat(e.target.value); setPicked(null); }}>
+                    <option value="">— เลือกหมวด —</option>
+                    {categories.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.nameTh}</option>)}
+                  </Select>
+                </Field>
+              )}
+              <Field label="งาน">
                 <Select value={type} onChange={(e) => setType(e.target.value as WorkType)}>
                   <option value="internal">ซ่อมภายใน (ทีม IT ทำเอง)</option>
                   <option value="repair">ส่งซ่อมภายนอก</option>
                   <option value="claim">เคลมประกัน</option>
                   <option value="visit">ช่างเข้าหน้างาน (on-site)</option>
                 </Select>
-              </div>
+              </Field>
             </div>
 
             {cat && !picked && (
-              <div className="grid gap-1.5">
-                <Label>เลือกเครื่อง</Label>
+              <Field label="เลือกเครื่อง">
                 <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหา Asset ID, ชื่อ, serial..." />
                 <div className="max-h-48 overflow-y-auto rounded-xl border border-border">
                   {loading && <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> กำลังค้นหา...</div>}
@@ -170,7 +201,7 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
                     </button>
                   ))}
                 </div>
-              </div>
+              </Field>
             )}
 
             {picked && (
@@ -192,31 +223,27 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
                   <button onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
                 </div>
                 {isVisit ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="grid gap-1.5"><Label>วันที่ช่างเข้า</Label><DatePicker value={visitDate} onChange={setVisitDate} /></div>
-                    <div className="grid gap-1.5"><Label>ร้าน/บริษัทช่าง (ถ้าจ้างนอก)</Label><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></div>
-                  </div>
+                  <VisitFields value={visitForm} onChange={setVisitForm} vendorNames={vendorNames} />
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {type !== "internal" && (
-                      <div className="grid gap-1.5"><Label>ร้าน / ศูนย์ซ่อม</Label><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></div>
+                      <Field label="ร้าน / ศูนย์ซ่อม"><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></Field>
                     )}
-                    <div className="grid gap-1.5"><Label>ค่าซ่อม / ค่าอะไหล่ (ประมาณ)</Label><Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} /></div>
+                    <Field label="ค่าซ่อม / ค่าอะไหล่ (ประมาณ)"><Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
                     {type !== "internal" && (
-                      <div className="grid gap-1.5"><Label>คาดว่าจะได้คืน</Label><DatePicker value={expected} onChange={setExpected} /></div>
+                      <Field label="คาดว่าจะได้คืน"><DatePicker value={expected} onChange={setExpected} /></Field>
                     )}
                   </div>
                 )}
                 {isVisit && (
                   <p className="text-xs text-muted-foreground">
-                    กรอกอาการ/อะไหล่/ค่าใช้จ่าย/ลายเซ็นช่างเพิ่มเติมได้ที่หน้ารายละเอียดอุปกรณ์ หลังบันทึกการเข้าซ่อมแล้ว
+                    เพิ่มรอบเข้างาน/อะไหล่/ค่าใช้จ่าย และให้ช่างคนถัดไปเซ็นเพิ่ม ทำต่อได้ที่ใบงานหลังบันทึกแล้ว
                   </p>
                 )}
                 {!isVisit && (
                   <>
-                    <div className="grid gap-1.5"><Label>อาการ / รายละเอียด <span className="text-destructive">*</span></Label><Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} /></div>
-                    <div className="grid gap-1.5">
-                      <Label>แนบรูป (ไม่บังคับ)</Label>
+                    <Field label={<>อาการ / รายละเอียด <span className="text-destructive">*</span></>}><Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} /></Field>
+                    <Field label="แนบรูป (ไม่บังคับ)">
                       <div className="flex flex-wrap gap-2">
                         {photos.map((_, i) => (
                           <div key={i} className="group relative h-16 w-16 overflow-hidden rounded-lg border border-border">
@@ -238,14 +265,14 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
                           <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) addPhotos(e.target.files); e.target.value = ""; }} />
                         </label>
                       </div>
-                    </div>
+                    </Field>
                   </>
                 )}
                 {type === "claim" && (
                   <div className="grid grid-cols-2 gap-3 rounded-xl border border-sky-500/25 bg-sky-500/[0.04] p-3">
                     <div className="col-span-2 text-xs font-semibold uppercase tracking-wider text-sky-500">ข้อมูลการเคลมประกัน</div>
-                    <div className="grid gap-1.5"><Label>เลขอ้างอิงเคลม (Claim Ref)</Label><Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} /></div>
-                    <div className="grid gap-1.5"><Label>ผลการเคลม</Label>
+                    <Field label="เลขอ้างอิงเคลม (Claim Ref)"><Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} /></Field>
+                    <Field label="ผลการเคลม">
                       <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value)}>
                         <option value="pending">รอผล</option>
                         <option value="approved">อนุมัติ</option>
@@ -253,8 +280,8 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
                         <option value="replaced">เปลี่ยนเครื่อง/ชิ้นส่วน</option>
                         <option value="repaired">ซ่อมภายใต้ประกัน</option>
                       </Select>
-                    </div>
-                    <div className="col-span-2 grid gap-1.5"><Label>S/N เครื่อง/ชิ้นส่วนที่ได้เปลี่ยนมา (ถ้ามี)</Label><Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)} /></div>
+                    </Field>
+                    <Field label="S/N เครื่อง/ชิ้นส่วนที่ได้เปลี่ยนมา (ถ้ามี)" className="col-span-2"><Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)} /></Field>
                   </div>
                 )}
               </>

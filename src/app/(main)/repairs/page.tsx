@@ -59,7 +59,8 @@ export default async function RepairsPage() {
       select: { fullName: true },
       orderBy: { fullName: "asc" },
     }),
-    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+    // ต้องมี id ด้วย: โหมด on-site ใน OpenRepairDialog ใช้ resolve vendorId ให้ใบงานผูกกับ Vendor จริง
+    prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     getRepairApprovalThreshold(),
     getNameMap(active.map((t) => t.createdByEmail)),
   ]);
@@ -157,7 +158,7 @@ export default async function RepairsPage() {
             <Link href="/repairs/calendar" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
               <CalendarDays className="h-3.5 w-3.5" /> ปฏิทินนัดซ่อม
             </Link>
-            <OpenRepairDialog categories={categories} vendorNames={vendorNames} />
+            <OpenRepairDialog categories={categories} vendorNames={vendorNames} vendors={vendors} />
           </div>
         </div>
       </div>
