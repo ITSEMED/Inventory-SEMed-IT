@@ -3,6 +3,7 @@
 import type { LeaveType } from "@prisma/client";
 import { LEAVE_LABELS } from "@/lib/performance/constants";
 import type { BoardLeaveEntry } from "./types";
+import { TH_TIME_ZONE } from "@/lib/utils";
 
 const TYPE_COLOR: Record<LeaveType, string> = {
   annual: "var(--pb-acc)",
@@ -12,7 +13,7 @@ const TYPE_COLOR: Record<LeaveType, string> = {
 };
 
 function formatDate(d: string): string {
-  return new Date(d + "T00:00:00").toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "2-digit" });
+  return new Date(d + "T00:00:00").toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
 }
 
 export function LeaveLog({

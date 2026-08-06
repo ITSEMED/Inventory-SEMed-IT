@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Sparkles, CalendarClock } from "lucide-react";
+import { TH_TIME_ZONE } from "@/lib/utils";
 
 /** แถบต้อนรับบน dashboard — ชื่อผู้ใช้ + วันที่/เวลาแบบเรียลไทม์ (กัน hydration mismatch ด้วยการ render เวลาเฉพาะฝั่ง client) */
 export function WelcomeBar({ name }: { name: string | null }) {
@@ -14,8 +15,8 @@ export function WelcomeBar({ name }: { name: string | null }) {
 
   const hour = now?.getHours() ?? 9;
   const greet = hour < 12 ? "อรุณสวัสดิ์" : hour < 17 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนเย็น";
-  const dateStr = now ? now.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "—";
-  const timeStr = now ? now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "--:--:--";
+  const dateStr = now ? now.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TH_TIME_ZONE }) : "—";
+  const timeStr = now ? now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: TH_TIME_ZONE }) : "--:--:--";
 
   return (
     <div className="surface relative flex flex-wrap items-center justify-between gap-4 overflow-hidden p-5">

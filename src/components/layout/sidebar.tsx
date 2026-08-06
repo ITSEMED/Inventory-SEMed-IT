@@ -339,7 +339,9 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                 onClick={() => toggleGroup(group.label)}
                 aria-expanded={!isCollapsed}
                 className={cn(
-                  "mb-1.5 flex w-full items-center justify-between rounded px-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  // มือถือใช้นิ้วกด ต้องสูง ≥44px ตามเกณฑ์ (DESIGN.md §6) — เดิมสูงแค่ 20px
+                  // บนจอที่ใช้เมาส์ค่อยหดกลับให้แน่นเหมือนเดิม
+                  "mb-1.5 flex min-h-[44px] w-full items-center justify-between rounded px-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
                   rail && "md:hidden"
                 )}
               >
@@ -355,7 +357,8 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                     aria-current={active ? "page" : undefined}
                     title={rail ? item.label : undefined}
                     className={cn(
-                      "group relative mb-0.5 flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                      // 43px ขาดเกณฑ์ 44px อยู่ 1px พอดี — บังคับขั้นต่ำไว้บนมือถือ แล้วปล่อยตามเดิมที่ md
+                      "group relative mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
                       rail && "md:justify-center md:px-0",
                       active
                         ? "bg-gradient-to-r from-primary/25 via-violet-500/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"

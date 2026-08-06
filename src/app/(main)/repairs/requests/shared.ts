@@ -1,5 +1,6 @@
 import type { RepairStatus } from "@prisma/client";
 import { REPAIR_STATUS_LABEL } from "@/lib/repair-status";
+import { TH_TIME_ZONE } from "@/lib/utils";
 
 export type Extra = Record<string, { label: string; value: unknown }>;
 export type Row = {
@@ -115,7 +116,7 @@ export function stepIndexOf(status: string): number {
 export const COLUMN_BY_KEY = Object.fromEntries(COLUMNS.map((c) => [c.key, c])) as Record<ColumnKey, (typeof COLUMNS)[number]>;
 
 export function fmtDue(iso: string) {
-  return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
 }
 
 /** triage: เกินกำหนด → ด่วนสูง → เก่าสุดขึ้นบน; งานที่จบแล้วเรียงใหม่สุดก่อน */

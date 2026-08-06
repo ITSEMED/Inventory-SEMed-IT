@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { setNextRestoreDrillDue } from "@/lib/actions/backup";
-import { cn } from "@/lib/utils";
+import { cn, TH_TIME_ZONE } from "@/lib/utils";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -53,7 +53,7 @@ export function RestoreDrillChip({ dueDate }: { dueDate: string | null }) {
             <p className="text-xs font-semibold text-foreground">ซ้อมกู้คืนข้อมูล (Restore Drill)</p>
             <span className={cn("mt-0.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium", STYLE[status])}>
               <CalendarClock className="h-3 w-3" aria-hidden="true" /> {LABEL[status]}
-              {dueDate && ` · ${new Date(dueDate).toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric" })}`}
+              {dueDate && ` · ${new Date(dueDate).toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric", timeZone: TH_TIME_ZONE })}`}
             </span>
           </div>
         </div>

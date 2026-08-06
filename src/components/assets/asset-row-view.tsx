@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { cn, TH_TIME_ZONE } from "@/lib/utils";
 import { Shield, ShieldOff } from "lucide-react";
 import { StatusBadge } from "./asset-table-shared";
 import { AssetActions } from "./asset-actions";
@@ -123,6 +123,6 @@ function AssetRow({ r, ctx, config, departments, revalidatePath }: { r: AssetRow
 }
 
 function fmtDate(d: string | Date): string {
-  try { return new Date(d).toLocaleDateString("th-TH", { year: "2-digit", month: "short", day: "numeric" }); }
+  try { return new Date(d).toLocaleDateString("th-TH", { year: "2-digit", month: "short", day: "numeric", timeZone: TH_TIME_ZONE }); }
   catch { return String(d); }
 }

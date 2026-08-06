@@ -5,6 +5,17 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * โซนเวลาไทย — **ต้องระบุทุกครั้งที่ format วันที่/เวลา ห้ามพึ่งโซนของเครื่องที่รันอยู่**
+ *
+ * Vercel รัน serverless เป็น UTC ส่วนเบราว์เซอร์ผู้ใช้เป็น UTC+7 ถ้าไม่ระบุโซน:
+ *   1. เนื้อหาที่ render ฝั่ง server จะโชว์เวลาผิดไป 7 ชั่วโมง (16:30 แทนที่จะเป็น 23:30)
+ *      และถ้าเป็นช่วงหลังเที่ยงคืนเวลาไทย "วันที่" ก็เลื่อนไปทั้งวัน
+ *   2. ข้อความที่ server กับ client ไม่ตรงกัน = hydration mismatch (React error #418)
+ *      เจอจริงจากสวีป prod 11 หน้า (ส.ค. 2569) — dev ไม่เจอเพราะเครื่อง dev อยู่โซนไทยอยู่แล้ว
+ */
+export const TH_TIME_ZONE = "Asia/Bangkok";
+
 export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return "-";
   const d = typeof date === "string" ? new Date(date) : date;
@@ -13,6 +24,7 @@ export function formatDate(date: Date | string | null | undefined): string {
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone: TH_TIME_ZONE,
   });
 }
 
@@ -23,6 +35,7 @@ export function formatDateTime(date: Date | string | null | undefined): string {
   return d.toLocaleString("th-TH", {
     year: "numeric", month: "short", day: "numeric",
     hour: "2-digit", minute: "2-digit",
+    timeZone: TH_TIME_ZONE,
   });
 }
 
@@ -31,7 +44,7 @@ export function formatTime(date: Date | string | null | undefined): string {
   if (!date) return "-";
   const d = typeof date === "string" ? new Date(date) : date;
   if (isNaN(d.getTime())) return "-";
-  return d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
 }
 
 export function formatCurrency(amount: number | null | undefined): string {

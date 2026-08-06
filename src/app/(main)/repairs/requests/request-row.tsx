@@ -2,7 +2,7 @@
 
 import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { cn, TH_TIME_ZONE } from "@/lib/utils";
 import { Paperclip, MapPin, Wrench, Trash2 } from "lucide-react";
 import { PRIORITY_META, REPAIR_STATUS, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { useTicketLabels } from "./ticket-labels";
@@ -40,7 +40,7 @@ interface Props {
 
 /** เวลาที่แจ้ง — บรรทัดรองใต้เลขคำร้อง (วัน/เดือน + เวลา แบบสั้น) */
 function fmtReported(iso: string) {
-  return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
 }
 
 function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggle, onOpen, onStatus, onAssign, onDelete }: Props) {

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
 import { Package, PackageOpen, Calendar, ChevronRight, ArrowDownWideNarrow, Download, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { cn, TH_TIME_ZONE } from "@/lib/utils";
 import {
   PROC_STATUS_TH, PROC_COLUMNS, procColumnOf, outstandingSummary, outstandingQty,
   outstandingAcrossRequests, PROC_CLOSED, type ProcColumnKey,
@@ -44,7 +44,7 @@ function avatarTone(key: string): string {
   return AVATAR_TONES[h % AVATAR_TONES.length];
 }
 const initials = (name: string) => { const t = name.trim(); return t ? [...t][0] : "?"; };
-const fmtDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("th-TH", { day: "2-digit", month: "short" }) : "—");
+const fmtDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("th-TH", { day: "2-digit", month: "short", timeZone: TH_TIME_ZONE }) : "—");
 const dueSoon = (iso: string | null) => !!iso && new Date(iso).getTime() < Date.now() + 3 * 86400000;
 
 /**

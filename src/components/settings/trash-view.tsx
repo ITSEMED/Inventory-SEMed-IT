@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox, ShoppingCart, Package } from "lucide-react";
 import { restoreItem, purgeItem, type TrashKind } from "@/lib/actions/trash";
+import { TH_TIME_ZONE } from "@/lib/utils";
 
 export type TrashItem = { id: number; label: string; sub: string; deletedAt: string };
 export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[]; assets: TrashItem[] };
@@ -22,7 +23,7 @@ const SECTIONS: { kind: TrashKind; title: string; icon: typeof Users; key: keyof
 ];
 
 function fmt(iso: string) {
-  return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
 }
 
 export function TrashView({ data, isAdmin }: { data: TrashData; isAdmin: boolean }) {
