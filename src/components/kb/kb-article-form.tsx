@@ -198,6 +198,7 @@ export function KbArticleForm({
           </div>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Textarea
+              aria-label="เนื้อหา (Markdown)"
               value={contentMd} onChange={(e) => setContentMd(e.target.value)} rows={22}
               className={`font-mono text-xs ${preview ? "hidden lg:block" : ""}`}
               onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") e.currentTarget.form?.requestSubmit(); }}

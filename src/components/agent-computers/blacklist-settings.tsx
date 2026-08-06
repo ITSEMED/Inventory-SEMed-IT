@@ -76,7 +76,7 @@ function BlacklistCard({ blacklist }: { blacklist: BlacklistEntry[] }) {
                   className="h-4 w-4 cursor-pointer accent-primary"
                   title="เปิดใช้งาน"
                 />
-                <button onClick={() => startTransition(async () => { await removeBlacklistEntry(b.id); })} className="text-muted-foreground hover:text-destructive">
+                <button type="button" aria-label={`ลบ ${b.keyword}`} onClick={() => startTransition(async () => { await removeBlacklistEntry(b.id); })} className="text-muted-foreground hover:text-destructive">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -130,7 +130,7 @@ function EdrCard({ edrNames }: { edrNames: EdrName[] }) {
                   className="h-4 w-4 cursor-pointer accent-primary"
                   title="เปิดใช้งาน"
                 />
-                <button onClick={() => startTransition(async () => { await removeEdrProductName(e.id); })} className="text-muted-foreground hover:text-destructive">
+                <button type="button" aria-label={`ลบ ${e.keyword}`} onClick={() => startTransition(async () => { await removeEdrProductName(e.id); })} className="text-muted-foreground hover:text-destructive">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
