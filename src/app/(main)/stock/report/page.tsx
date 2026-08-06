@@ -150,7 +150,8 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
         )}
 
         <h2 className="mb-2 text-sm font-semibold">รายการเคลื่อนไหว ({txns.length})</h2>
-        <div className="overflow-x-auto rounded-xl border border-border">
+        {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); print ใช้ตารางเสมอ */}
+        <div className="hidden overflow-x-auto rounded-xl border border-border sm:block print:block">
           <table className="w-full text-xs">
             <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
               <th className="px-3 py-2 whitespace-nowrap">วันที่ / เวลา</th>
@@ -182,6 +183,32 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
               {txns.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-muted-foreground">ไม่มีการเคลื่อนไหวในช่วงนี้</td></tr>}
             </tbody>
           </table>
+        </div>
+
+        {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง ไม่พิมพ์ (มีตารางให้พิมพ์แล้วด้านบน) */}
+        <div className="no-print space-y-2 sm:hidden">
+          {txns.length === 0 ? (
+            <p className="rounded-xl border border-border py-6 text-center text-xs text-muted-foreground">ไม่มีการเคลื่อนไหวในช่วงนี้</p>
+          ) : (
+            txns.map((t) => (
+              <div key={t.id} className="space-y-1.5 rounded-xl border border-border p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-2xs text-muted-foreground">{formatDate(t.txnDate)} {fmtTime(t.createdAt)}</span>
+                  <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${t.txnType === "issue" ? "bg-amber-500/15 text-amber-600" : t.txnType === "receive" ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"}`}>
+                    {TXN_TH[t.txnType] ?? t.txnType}{t.txnType === "issue" ? (t.issueType === "customer" ? " · ลูกค้า" : " · ในองค์กร") : ""}
+                  </span>
+                </div>
+                <p className="text-xs font-medium text-foreground">{t.stockItem?.name ?? "-"}</p>
+                <p className="text-2xs text-muted-foreground">{[t.stockItem?.brand, t.stockItem?.model].filter(Boolean).join(" ") || "-"}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1.5 text-xs">
+                  <span className="font-semibold tabular-nums text-foreground">{t.quantity} <span className="font-normal text-muted-foreground">{t.stockItem?.unit ?? ""}</span></span>
+                  <span className="tabular-nums text-muted-foreground">{t.stockItem?.unitPrice != null ? formatCurrency(Number(t.stockItem.unitPrice)) : "-"}</span>
+                </div>
+                <p className="text-2xs text-muted-foreground">{t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-")}</p>
+                {t.createdAsset?.assetId && <p className="font-mono text-2xs text-primary">{t.createdAsset.assetId}</p>}
+              </div>
+            ))
+          )}
         </div>
         </div>
       </div>
