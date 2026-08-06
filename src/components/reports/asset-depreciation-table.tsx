@@ -178,8 +178,8 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
         </span>
       </div>
 
-      {/* Table */}
-      <div className="overflow-x-auto">
+      {/* Table (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/30">
@@ -265,6 +265,32 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
+      <div className="space-y-2 p-3 md:hidden">
+        {filtered.length === 0 ? (
+          <p className="py-10 text-center text-xs text-muted-foreground">ไม่พบข้อมูล</p>
+        ) : (
+          pageRows.map((row) => (
+            <div key={row.assetId} className={cn("space-y-1.5 rounded-xl border border-border p-3.5", rowAccent(row.status))}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-manrope text-xs font-semibold text-foreground">{row.assetId}</p>
+                  <p className="text-sm text-foreground">{row.deviceName ?? "-"}</p>
+                  {row.brand && <p className="text-2xs text-muted-foreground">{row.brand}</p>}
+                </div>
+                {statusBadge(row.status)}
+              </div>
+              <p className="text-2xs text-muted-foreground">{row.categoryName} · ซื้อ {formatDate(row.dateAdded)}</p>
+              <div className="flex items-center justify-between border-t border-border/60 pt-1.5 text-xs">
+                <span className="text-muted-foreground">ราคาซื้อ <span className="tabular-nums text-foreground">{formatCurrency(row.purchasePrice)}</span></span>
+                <span className="text-muted-foreground">NBV <span className="tabular-nums text-primary">{formatCurrency(row.nbv)}</span></span>
+              </div>
+              <LifeBar ratio={row.lifeRatio} />
+            </div>
+          ))
+        )}
       </div>
 
       {/* เลขหน้า */}
