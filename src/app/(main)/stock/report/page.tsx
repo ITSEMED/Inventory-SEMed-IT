@@ -136,8 +136,8 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
         {byItem.length > 0 && (
           <div className="mb-5">
             <h2 className="mb-2 text-sm font-semibold">เบิกออกมากสุด (รวม {issuedQty} หน่วย)</h2>
-            <div className="overflow-hidden rounded-xl border border-border">
-              <table className="w-full text-xs">
+            <div className="overflow-x-auto rounded-xl border border-border">
+              <table className="w-full min-w-[280px] text-xs">
                 <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground"><th className="px-3 py-2">รายการ</th><th className="px-3 py-2 text-right">จำนวนเบิก</th></tr></thead>
                 <tbody>
                   {byItem.slice(0, 15).map((i, idx) => (

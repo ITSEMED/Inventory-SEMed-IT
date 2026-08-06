@@ -149,8 +149,8 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
             {rankTables.map((t) => (
               <div key={t.heading}>
                 <h2 className="mb-2 text-sm font-semibold">{t.heading}</h2>
-                <div className="overflow-hidden rounded-xl border border-border">
-                  <table className="w-full text-xs">
+                <div className="overflow-x-auto rounded-xl border border-border">
+                  <table className="w-full min-w-[280px] text-xs">
                     <thead>
                       <tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
                         <th className="px-3 py-2">{t.col}</th>

@@ -96,8 +96,8 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card className="overflow-hidden p-0">
             <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">แผนงบรายการ ({planLines.length})</h2>
-            <div className="max-h-[360px] overflow-y-auto">
-              <table className="w-full text-left text-xs">
+            <div className="max-h-[360px] overflow-auto">
+              <table className="w-full min-w-[360px] text-left text-xs">
                 <thead className="sticky top-0 border-b border-border bg-card text-xs text-muted-foreground"><tr><th className="px-4 py-2 font-medium">รายการ</th><th className="px-4 py-2 font-medium">หมวด</th><th className="px-4 py-2 text-right font-medium">รวมทั้งปี</th></tr></thead>
                 <tbody>
                   {planLines.length === 0 ? <tr><td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">ยังไม่มีแผนงบ</td></tr> :
@@ -108,8 +108,8 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
           </Card>
           <Card className="overflow-hidden p-0">
             <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">เบิกจ่าย ({expenseSheet.length})</h2>
-            <div className="max-h-[360px] overflow-y-auto">
-              <table className="w-full text-left text-xs">
+            <div className="max-h-[360px] overflow-auto">
+              <table className="w-full min-w-[440px] text-left text-xs">
                 <thead className="sticky top-0 border-b border-border bg-card text-xs text-muted-foreground"><tr><th className="px-4 py-2 font-medium">เลขที่</th><th className="px-4 py-2 font-medium">วันที่</th><th className="px-4 py-2 text-right font-medium">สุทธิ</th><th className="px-4 py-2 font-medium">สถานะ</th></tr></thead>
                 <tbody>
                   {expenseSheet.length === 0 ? <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">ยังไม่มีเบิกจ่าย</td></tr> :

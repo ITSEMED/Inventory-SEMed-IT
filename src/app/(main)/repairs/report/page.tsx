@@ -144,7 +144,8 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
         {byCat.length > 0 && (
           <div className="mb-4">
             <h2 className="mb-2 text-sm font-semibold">แยกตามประเภทอุปกรณ์</h2>
-            <table className="w-full text-xs">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[360px] text-xs">
               <thead><tr className="border-b border-border text-left text-muted-foreground">
                 <th className="py-1.5">ประเภท</th><th className="py-1.5 text-right">จำนวนงาน</th><th className="py-1.5 text-right">ค่าซ่อมรวม</th>
               </tr></thead>
@@ -158,6 +159,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
 
