@@ -191,15 +191,19 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
     // แผงเต็มจอนี้ portal ไป document.body = อยู่ "นอก" DialogContent ของ Radix
     // DismissableLayer ของ Radix ดัก pointerdown ที่ document แล้วถือว่าเป็นการคลิกนอก dialog
     // → จะปิด dialog ที่อยู่ข้างหลังทิ้งทันทีที่แตะจะเซ็น ต้องหยุด event ไม่ให้ขึ้นไปถึง document
-    // (ผูกเป็น native listener ไม่ใช่ onPointerDown ของ React เพราะ React delegate ไปที่ root
-    //  container ซึ่งเป็นคนละกิ่งกับ portal — stopPropagation ฝั่ง React ไม่กัน listener ที่ document)
-    const el = overlayRef.current;
-    const stop = (e: Event) => e.stopPropagation();
-    el?.addEventListener("pointerdown", stop);
+    //
+    // ต้องดักที่ document.body ไม่ใช่ที่ตัว overlay: React ผูก listener ของ portal ไว้ที่
+    // container ของ portal (= body) ถ้าไปหยุดตั้งแต่ชั้น overlay ซึ่งอยู่ "ต่ำกว่า" body
+    // ในสาย bubble ตัว React จะไม่ได้รับ event เลย → onPointerDown ของ canvas ไม่ทำงาน เซ็นไม่ติด
+    // (เจอจริงตอนเทสต์) ลำดับที่ต้องการคือ: canvas → body (React แจกจ่ายให้ canvas) → หยุดที่นี่
+    const stopAtBody = (e: Event) => {
+      if (overlayRef.current?.contains(e.target as Node)) e.stopPropagation();
+    };
+    document.body.addEventListener("pointerdown", stopAtBody);
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
-      el?.removeEventListener("pointerdown", stop);
+      document.body.removeEventListener("pointerdown", stopAtBody);
     };
   }, [fullscreen]);
 
