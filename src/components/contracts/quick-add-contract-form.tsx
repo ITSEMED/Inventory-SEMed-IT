@@ -64,7 +64,7 @@ export function QuickAddContractForm({ vendorId, vendorName }: { vendorId: numbe
         </Select>
       </Field>
       <Field label="มูลค่า (บาท)" hint="ไม่บังคับ"><Input type="number" min={0} value={value} onChange={(e) => setValue(e.target.value)} /></Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="เริ่ม"><DatePicker value={startDate} onChange={setStartDate} /></Field>
         <Field label="สิ้นสุด"><DatePicker value={endDate} onChange={setEndDate} /></Field>
       </div>

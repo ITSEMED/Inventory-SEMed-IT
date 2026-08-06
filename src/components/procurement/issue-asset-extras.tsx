@@ -79,7 +79,7 @@ export function IssueAssetExtras({
   return (
     <div className="space-y-3">
       {/* ร้านค้า + วันหมดประกัน (ระดับใบเบิก) */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="ร้านที่ซื้อ">
           <Combobox value={value.vendorName} onChange={(v) => set({ vendorName: v })} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
         </Field>

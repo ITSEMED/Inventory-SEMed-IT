@@ -20,7 +20,7 @@ export default async function LifecycleReportPage() {
   return (
     <PageShell title="ค่าเสื่อม & แผนเปลี่ยนเครื่อง" subtitle="มูลค่าคงเหลือ ต้นทุนรวมต่อเครื่อง และปีงบที่ควรตั้งงบเปลี่ยน"
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-7 p-6">
+      className="space-y-7 p-4 md:p-6">
       {pdfSpec && (
         <div className="flex justify-end"><PdfExportButton spec={pdfSpec} name="lifecycle-report" /></div>
       )}

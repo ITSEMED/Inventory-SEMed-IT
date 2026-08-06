@@ -282,8 +282,11 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
             onClick={(e) => { e.stopPropagation(); onChange(""); }}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onChange(""); } }}
             /* กากบาทเล็กแต่ต้องกดโดน — ขยายเป้าด้วย padding ลบ ไม่ใช่ขยายไอคอน
-               (ขยายไอคอนจะทำให้ปุ่มเลือกวันสูงขึ้นตาม แล้วเลย์เอาต์ฟอร์มทั้งแอปขยับ) */
-            className="-m-2 flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:text-destructive sm:-m-1 sm:h-7 sm:w-7"><X className="h-3.5 w-3.5" /></span>
+               (ขยายไอคอนจะทำให้ปุ่มเลือกวันสูงขึ้นตาม แล้วเลย์เอาต์ฟอร์มทั้งแอปขยับ)
+               ห้ามใส่ margin ลบ "ด้านขวา": ปุ่มนี้เป็นลูกตัวขวาสุด กล่อง 44px จะล้นออกนอกกรอบ
+               ไปทับ/ไปกินเป้ากดของช่องที่อยู่ถัดไปในแถวเดียวกัน (เจอจริงที่แถว
+               วันที่จะใช้/วันที่คืน ในฟอร์มขอยืม) — เอาแค่ -my/-ml ก็ได้ 44×44 ครบแล้ว */
+            className="-my-2 -ml-2 flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:text-destructive sm:-my-1 sm:-ml-1 sm:h-7 sm:w-7"><X className="h-3.5 w-3.5" /></span>
         )}
       </button>
 

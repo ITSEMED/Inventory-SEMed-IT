@@ -170,7 +170,7 @@ export function PrinterTonerHistory({
             <DialogTitle>บันทึกการเปลี่ยนหมึก</DialogTitle>
             <DialogDescription>บันทึกการเปลี่ยนหมึก/ตลับ เพื่อคิดต้นทุนหมึกต่อเครื่อง</DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1">
               <Label>วันที่เปลี่ยน *</Label>
               <DatePicker value={form.replacedDate} onChange={(v) => update("replacedDate", v)} />

@@ -44,7 +44,7 @@ export default async function RoomsPage() {
       title="อุปกรณ์ตามห้อง"
       subtitle={`${rooms.length} ห้อง · ระบุห้องแล้ว ${totalAssigned} เครื่อง · ยังไม่ระบุ ${unassignedCount} เครื่อง`}
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-5 p-6"
+      className="space-y-5 p-4 md:p-6"
     >
         <BulkAssignRoom departments={departments} sites={sites} rooms={roomOptions} />
 

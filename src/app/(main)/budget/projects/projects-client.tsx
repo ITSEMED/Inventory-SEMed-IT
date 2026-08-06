@@ -177,7 +177,7 @@ function ProjectDialog({ year, departments, row, onClose, onSaved }: { year: num
               </Select>
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="วันเริ่ม"><DatePicker value={startDate} onChange={setStartDate} /></Field>
             <Field label="วันสิ้นสุด"><DatePicker value={endDate} onChange={setEndDate} /></Field>
           </div>

@@ -94,7 +94,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   return (
     <PageShell title={item.name} subtitle={item.sku ?? item.category?.nameTh ?? undefined}
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-5 p-6">
+      className="space-y-5 p-4 md:p-6">
         <div className="flex items-center justify-between">
           <BackLink href="/stock" label="กลับคลัง" />
           <div className="flex items-center gap-2">

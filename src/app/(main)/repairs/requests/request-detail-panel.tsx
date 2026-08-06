@@ -243,7 +243,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                     {results.map((a, i) => <button key={a.id} role="option" aria-selected={i === activeIdx} onMouseEnter={() => setActiveIdx(i)} onClick={() => { setPicked(a); setResults([]); }} className={cn("block w-full border-b border-border px-2.5 py-1.5 text-left text-xs last:border-0", i === activeIdx ? "bg-primary/10" : "hover:bg-foreground/[0.04]")}><span className="font-mono text-primary">{a.assetId}</span> <span className="text-muted-foreground">{a.label}</span></button>)}
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <Select value={rtype} onChange={(e) => setRtype(e.target.value as "repair" | "claim")}><option value="repair">ซ่อม</option><option value="claim">เคลมประกัน</option></Select>
                   <DatePicker value={expected} onChange={setExpected} title="คาดว่าจะได้คืน" placeholder="คาดว่าจะได้คืน" />
                 </div>

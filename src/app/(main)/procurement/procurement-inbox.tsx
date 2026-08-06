@@ -254,7 +254,7 @@ export function ProcurementInbox({
                 categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory showOnHand maxRows={20} />
               {cErr.items && <p className="mt-1 text-xs text-destructive">{cErr.items}</p>}
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="ความเร่งด่วน">
                 <Select value={cPriority} onChange={(e) => setCPriority(e.target.value as RequestPriority)}>
                   <option value="low">ไม่เร่ง</option>

@@ -31,8 +31,10 @@ export function StatusChart({ statusMap }: Props) {
     .filter(([, v]) => v > 0)
     .map(([key, value]) => ({ name: labelMap[key] ?? key, value, color: colorMap[key] ?? "#71717a" }));
 
+  // span ต้องมี breakpoint: ต่ำกว่า lg grid เป็น 1 คอลัมน์ ถ้าพี่น้อง (CategoryChart) ประกาศ
+  // col-span-2 ไว้เปล่า ๆ จะเกิด implicit track ที่สอง แล้วการ์ดนี้จะได้แค่ track แรก = แคบกว่าเพื่อน
   return (
-    <div className="surface hairline-top relative col-span-1 overflow-hidden">
+    <div className="surface hairline-top relative overflow-hidden lg:col-span-1">
       <div className="border-b border-border px-5 py-4">
         <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">สถานะอุปกรณ์</h2>
         <p className="text-xs tracking-tight text-muted-foreground">แบ่งตาม status ปัจจุบัน</p>

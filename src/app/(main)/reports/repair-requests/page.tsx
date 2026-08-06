@@ -40,7 +40,7 @@ export default async function RepairRequestsReportPage() {
       title="รายงานคำร้องแจ้งปัญหา"
       subtitle="Filter แผนก / ประเภท / วันที่ + สรุปรายสัปดาห์ รายเดือน รายปี"
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-6 p-6"
+      className="space-y-6 p-4 md:p-6"
     >
       <RepairRequestsReport
         requests={rows}

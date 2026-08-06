@@ -107,7 +107,7 @@ export function CreateLoanDialog({ assets, departments }: { assets: AssetOption[
               </Field>
             </div>
             <Field label="ใช้สำหรับงานอะไร"><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} /></Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="วันที่จะใช้"><DatePicker value={startDate} onChange={setStartDate} /></Field>
               <Field label="วันที่คืน"><DatePicker value={endDate} onChange={setEndDate} /></Field>
             </div>

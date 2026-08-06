@@ -210,7 +210,7 @@ export function SoftwareFormDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2 grid gap-1.5">
               <Label>ชื่อซอฟต์แวร์ *</Label>
               <Input value={f.softwareName ?? ""} onChange={(e) => set("softwareName", e.target.value)} placeholder="เช่น Adobe Acrobat Pro" />

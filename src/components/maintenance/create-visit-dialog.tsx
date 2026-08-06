@@ -128,7 +128,7 @@ export function CreateVisitDialog({
               </Field>
             )}
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Field label="วันที่เข้า"><DatePicker value={visitDate} onChange={setVisitDate} /></Field>
               {/* เวลานัดของรอบแรก — เว้นได้ ร้านหลายเจ้าไม่บอกเวลาแน่นอน */}
               <Field label="เวลานัด" hint="เว้นได้">

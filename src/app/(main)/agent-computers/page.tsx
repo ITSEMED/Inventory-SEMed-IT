@@ -56,7 +56,7 @@ export default async function AgentComputersOverviewPage() {
   return (
     <PageShell title="Agent Computers" subtitle="ภาพรวมระบบตรวจสอบเครื่องคอมพิวเตอร์ทั้งองค์กร"
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-6 p-6">
+      className="space-y-6 p-4 md:p-6">
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
           <StatCard icon={Monitor} label="เครื่องทั้งหมด" value={stats.total} />
           <StatCard icon={Wifi} label="ออนไลน์" value={stats.online} tone="good" />

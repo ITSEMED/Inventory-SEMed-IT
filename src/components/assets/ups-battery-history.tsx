@@ -90,7 +90,7 @@ function BatteryUnitRow({
 
   if (editing) {
     return (
-      <li className="mt-1 grid grid-cols-2 gap-1.5 rounded-lg border border-primary/30 bg-primary/[0.03] p-2 sm:grid-cols-4">
+      <li className="mt-1 grid grid-cols-1 gap-1.5 rounded-lg border border-primary/30 bg-primary/[0.03] p-2 sm:grid-cols-4">
         <Input value={serialNo} onChange={(e) => setSerialNo(e.target.value)} placeholder="S/N" aria-label="S/N" className="h-7 px-2 text-xs" />
         <Input value={warrantyNo} onChange={(e) => setWarrantyNo(e.target.value)} placeholder="เลขประกัน" aria-label="เลขประกัน" className="h-7 px-2 text-xs" />
         <DatePicker value={warrantyEnd} onChange={setWarrantyEnd} />
@@ -280,7 +280,7 @@ export function UpsBatteryHistory({
           {history.map((h) => (
             <div key={h.id} className="px-4 py-3">
               {editingId === h.id ? (
-                <div className="grid grid-cols-2 gap-2 rounded-lg border border-primary/30 bg-primary/[0.03] p-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2 rounded-lg border border-primary/30 bg-primary/[0.03] p-3 sm:grid-cols-3">
                   <div className="space-y-1"><Label>วันที่เปลี่ยน</Label><DatePicker value={editForm.replacedDate} onChange={(v) => setEditForm((f) => ({ ...f, replacedDate: v }))} /></div>
                   <div className="space-y-1"><Label>ยี่ห้อแบต</Label><Input value={editForm.batteryBrand} onChange={(e) => setEditForm((f) => ({ ...f, batteryBrand: e.target.value }))} /></div>
                   <div className="space-y-1"><Label>ผู้จำหน่าย</Label>
@@ -356,7 +356,7 @@ export function UpsBatteryHistory({
             <DialogTitle>บันทึกการเปลี่ยนแบตเตอรี่ UPS</DialogTitle>
             <DialogDescription>กรอกข้อมูลการเปลี่ยนแบตครั้งนี้ ระบบจะอัปเดตวันครบกำหนดถัดไปให้อัตโนมัติ</DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1">
               <Label>วันที่เปลี่ยน *</Label>
               <DatePicker value={form.replacedDate} onChange={(v) => update("replacedDate", v)} />
