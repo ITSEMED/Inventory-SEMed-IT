@@ -24,7 +24,7 @@ export default async function LifecycleSettingsPage() {
   return (
     <PageShell title="อายุใช้งานอุปกรณ์" subtitle="กำหนดอายุใช้งานมาตรฐาน (ปี) ต่อหมวด สำหรับคำนวณค่าเสื่อมและแผนเปลี่ยนเครื่อง"
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-5 p-6">
+      className="space-y-5 p-4 md:p-6">
       <p className="text-sm text-muted-foreground">ช่องที่ไม่กรอก/ลบออก จะใช้ค่าเริ่มต้นของหมวดนั้น</p>
       <LifecycleConfigForm categories={rows} />
     </PageShell>

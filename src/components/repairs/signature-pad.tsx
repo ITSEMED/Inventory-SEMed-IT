@@ -164,6 +164,7 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [portrait, setPortrait] = useState(false);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const hasDrawn = strokes.length > 0;
 
   // แนะนำให้หมุนจอตอนเซ็นเต็มจอ — iOS Safari ไม่รองรับการสั่งล็อกแนวจอด้วยโค้ด
@@ -186,9 +187,23 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
     // กันหน้าเบื้องหลังเลื่อนขณะเซ็น
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
+    // แผงเต็มจอนี้ portal ไป document.body = อยู่ "นอก" DialogContent ของ Radix
+    // DismissableLayer ของ Radix ดัก pointerdown ที่ document แล้วถือว่าเป็นการคลิกนอก dialog
+    // → จะปิด dialog ที่อยู่ข้างหลังทิ้งทันทีที่แตะจะเซ็น ต้องหยุด event ไม่ให้ขึ้นไปถึง document
+    //
+    // ต้องดักที่ document.body ไม่ใช่ที่ตัว overlay: React ผูก listener ของ portal ไว้ที่
+    // container ของ portal (= body) ถ้าไปหยุดตั้งแต่ชั้น overlay ซึ่งอยู่ "ต่ำกว่า" body
+    // ในสาย bubble ตัว React จะไม่ได้รับ event เลย → onPointerDown ของ canvas ไม่ทำงาน เซ็นไม่ติด
+    // (เจอจริงตอนเทสต์) ลำดับที่ต้องการคือ: canvas → body (React แจกจ่ายให้ canvas) → หยุดที่นี่
+    const stopAtBody = (e: Event) => {
+      if (overlayRef.current?.contains(e.target as Node)) e.stopPropagation();
+    };
+    document.body.addEventListener("pointerdown", stopAtBody);
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      document.body.removeEventListener("pointerdown", stopAtBody);
     };
   }, [fullscreen]);
 
@@ -256,10 +271,14 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
 
       {fullscreen && createPortal(
         <div
+          ref={overlayRef}
           role="dialog"
           aria-modal="true"
           aria-label="เซ็นชื่อเต็มจอ"
-          className="fixed inset-0 z-[200] flex flex-col bg-white [overscroll-behavior:contain]"
+          // NB: แผงนี้ portal ไป document.body — Radix Dialog (modal) ตั้ง pointer-events:none ทั้ง body
+          // จึงต้องใส่ `pointer-events-auto` ไม่งั้นจะเซ็นไม่ได้เลยเมื่อ SignaturePad อยู่ใน dialog
+          // (บั๊กเดียวกับที่ DatePicker เคยเจอ — ดูคอมเมนต์ใน ui/date-picker.tsx)
+          className="pointer-events-auto fixed inset-0 z-[200] flex flex-col bg-white [overscroll-behavior:contain]"
           style={{
             // 100dvh ไม่ใช่ 100vh — แถบ URL ของ Safari บนมือถือทำให้ 100vh ล้นจอ
             height: "100dvh",

@@ -425,7 +425,7 @@ export function ComponentBom({
           <DialogHeader>
             <DialogTitle>{form.id != null ? "แก้ไขชิ้นส่วน" : "เพิ่มชิ้นส่วนคอมพิวเตอร์"}</DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label>ประเภทชิ้นส่วน</Label>
               <Select value={form.componentType} onChange={(e) => set("componentType", e.target.value)}>
@@ -563,7 +563,7 @@ function SendComponentDialog({ row, vendors, onClose, onDone }: { row: Component
             </span>
           </label>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label>ผู้จำหน่าย / ศูนย์บริการ</Label>
               <Combobox value={vendorName} onChange={setVendorName} options={vendors.map((v) => v.name)} placeholder="เลือกหรือพิมพ์…" />
@@ -630,7 +630,7 @@ function ReturnComponentDialog({ row, onClose, onDone }: { row: ComponentRow; on
           {outcome === "replaced" && (
             <div className="grid gap-3 rounded-xl border border-primary/25 bg-primary/[0.04] p-3">
               <p className="text-xs font-medium text-foreground">ข้อมูลชิ้นใหม่ที่ได้มา</p>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="grid gap-1.5">
                   <Label>Serial No. ใหม่</Label>
                   <Input value={rep.serialNo} onChange={(e) => setRep({ ...rep, serialNo: e.target.value })} placeholder="S/N ของตัวที่ได้มา" />
@@ -653,7 +653,7 @@ function ReturnComponentDialog({ row, onClose, onDone }: { row: ComponentRow; on
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label>วันที่รับคืน</Label>
               <DatePicker value={returnedDate} onChange={setReturnedDate} />

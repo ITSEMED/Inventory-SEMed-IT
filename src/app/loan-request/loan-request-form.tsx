@@ -153,7 +153,7 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
         </Field>
       </div>
       <Field label="ใช้สำหรับงานอะไร"><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} required /></Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="วันที่จะใช้"><DatePicker value={startDate} onChange={setStartDate} /></Field>
         <Field label="วันที่คืน"><DatePicker value={endDate} onChange={setEndDate} /></Field>
       </div>

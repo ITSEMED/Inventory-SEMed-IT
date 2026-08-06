@@ -57,7 +57,7 @@ export function CategoryChart({ data }: Props) {
   const go = (row?: Row) => { const r = row?.code ? CODE_ROUTE[row.code] : null; if (r) router.push(r); };
 
   return (
-    <div className="surface hairline-top relative col-span-2 overflow-hidden">
+    <div className="surface hairline-top relative overflow-hidden lg:col-span-2">
       <div className="border-b border-border px-5 py-4">
         <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">อุปกรณ์ตามประเภท</h2>
         <p className="text-xs tracking-tight text-muted-foreground">จำนวนอุปกรณ์แยกตาม category (top 10) · คลิกที่แท่งเพื่อดูรายการ</p>

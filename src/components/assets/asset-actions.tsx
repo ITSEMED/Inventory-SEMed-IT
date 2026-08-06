@@ -136,7 +136,7 @@ export function AssetActions({
                 {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </Select>
             </Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="สถานที่">
                 <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="เช่น 115/3" />
               </Field>
@@ -185,7 +185,7 @@ export function AssetActions({
             <Field label="คืนไปที่">
               <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="คลัง IT" />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="วันที่คืน">
                 <DatePicker value={date} onChange={setDate} />
               </Field>
@@ -239,7 +239,7 @@ export function AssetActions({
                 </Field>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="ค่าซ่อม / ค่าอะไหล่ (ประมาณ)">
                 <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
               </Field>

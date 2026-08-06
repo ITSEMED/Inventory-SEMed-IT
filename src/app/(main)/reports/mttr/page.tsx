@@ -54,7 +54,7 @@ export default async function MttrReportPage({
       title="เวลาซ่อมเฉลี่ย (MTTR)"
       subtitle="นับจากวันเปิดใบซ่อมถึงวันรับเครื่องคืน — เวลาที่ผู้ใช้รอจริง ไม่ใช่แค่เวลาที่ของอยู่ร้าน"
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-6 p-6"
+      className="space-y-6 p-4 md:p-6"
     >
         <ReportToolbar basePath="/reports/mttr" period={range.period} from={sp.from} to={sp.to} />
 

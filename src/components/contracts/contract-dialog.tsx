@@ -199,7 +199,7 @@ export function ContractDialog({
               <Field label="หมายเหตุผู้ติดต่อ" className="mt-3"><Input value={contactNote} onChange={(e) => setContactNote(e.target.value)} /></Field>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="วันเริ่มสัญญา"><DatePicker value={startDate} onChange={setStartDate} /></Field>
               <Field label="วันสิ้นสุดสัญญา"><DatePicker value={endDate} onChange={setEndDate} /></Field>
             </div>

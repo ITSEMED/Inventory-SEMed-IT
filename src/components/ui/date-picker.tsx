@@ -6,6 +6,7 @@ import { DayPicker } from "react-day-picker";
 import { Calendar as CalendarIcon, X, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePanelWheel } from "@/lib/use-panel-wheel";
+import { useFieldControl, useFieldHasLabel } from "./field";
 
 const TH_MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 const TH_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -55,7 +56,13 @@ export interface DatePickerProps {
   "aria-label"?: string;
 }
 
-export function DatePicker({ value, onChange, min, max, placeholder = "เลือกวันที่", disabled, clearable = true, className, id, title, ...rest }: DatePickerProps) {
+export function DatePicker({ value, onChange, min, max, placeholder = "เลือกวันที่", disabled, clearable = true, className, id: idProp, title, ...rest }: DatePickerProps) {
+  // รับ id/aria-describedby จาก <Field> ที่ครอบอยู่ เหมือน Input/Textarea — ถ้าไม่ทำ
+  // <Label htmlFor> ของ Field จะชี้ไปยัง id ที่ไม่มีอยู่จริง แล้วปุ่มนี้จะไม่มีชื่อจากป้ายกำกับ
+  // (ฟอร์มขอยืมมีปุ่มวันที่สองปุ่มที่ชื่อ "เลือกวันที่" เหมือนกันเป๊ะ — แยกไม่ออกด้วย screen reader)
+  const field = useFieldControl(idProp);
+  const hasFieldLabel = useFieldHasLabel();
+  const id = field.id;
   const [open, setOpen] = React.useState(false);
   const [month, setMonth] = React.useState<Date>(() => parseISO(value) ?? new Date());
   const [view, setView] = React.useState<"day" | "month" | "year">("day");
@@ -262,7 +269,8 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         type="button"
         id={id}
         title={title}
-        aria-label={rest["aria-label"] ?? title ?? placeholder}
+        aria-label={rest["aria-label"] ?? title ?? (hasFieldLabel ? undefined : placeholder)}
+        aria-describedby={field["aria-describedby"]}
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled}
@@ -282,8 +290,11 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
             onClick={(e) => { e.stopPropagation(); onChange(""); }}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onChange(""); } }}
             /* กากบาทเล็กแต่ต้องกดโดน — ขยายเป้าด้วย padding ลบ ไม่ใช่ขยายไอคอน
-               (ขยายไอคอนจะทำให้ปุ่มเลือกวันสูงขึ้นตาม แล้วเลย์เอาต์ฟอร์มทั้งแอปขยับ) */
-            className="-m-2 flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:text-destructive sm:-m-1 sm:h-7 sm:w-7"><X className="h-3.5 w-3.5" /></span>
+               (ขยายไอคอนจะทำให้ปุ่มเลือกวันสูงขึ้นตาม แล้วเลย์เอาต์ฟอร์มทั้งแอปขยับ)
+               ห้ามใส่ margin ลบ "ด้านขวา": ปุ่มนี้เป็นลูกตัวขวาสุด กล่อง 44px จะล้นออกนอกกรอบ
+               ไปทับ/ไปกินเป้ากดของช่องที่อยู่ถัดไปในแถวเดียวกัน (เจอจริงที่แถว
+               วันที่จะใช้/วันที่คืน ในฟอร์มขอยืม) — เอาแค่ -my/-ml ก็ได้ 44×44 ครบแล้ว */
+            className="-my-2 -ml-2 flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:text-destructive sm:-my-1 sm:-ml-1 sm:h-7 sm:w-7"><X className="h-3.5 w-3.5" /></span>
         )}
       </button>
 

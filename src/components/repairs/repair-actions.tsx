@@ -103,7 +103,7 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
         <DialogContent>
           <DialogHeader><DialogTitle>รับคืนจากซ่อม</DialogTitle></DialogHeader>
           <div className="grid gap-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label>วันที่รับคืนจริง</Label>
                 <DatePicker value={returnedDate} onChange={setReturnedDate} />

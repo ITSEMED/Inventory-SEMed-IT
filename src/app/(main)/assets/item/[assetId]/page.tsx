@@ -407,7 +407,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   return (
     <PageShell title={`${asset.assetId} · ${asset.category.nameTh}`} subtitle={asset.deviceName ?? asset.brand ?? undefined}
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-5 p-6">
+      className="space-y-5 p-4 md:p-6">
         {/* จอแคบ: breadcrumb + ปุ่มกลับ + แถวปุ่มจัดการ อัดอยู่บรรทัดเดียวจนป้ายสถานะถูกบีบ
             เป็นวงรีแคบ ๆ ตัวหนังสือซ้อนกัน และปุ่มท้ายแถวล้นออกนอกจอ — ให้ตกบรรทัดได้
             เดิมปุ่มกลับเป็นลูกที่ 2 จาก 3 ใน justify-between เลยลอยไปกลางแถว — จับกลุ่มกับ breadcrumb
@@ -734,9 +734,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             />
           </Card>
           <Card className="space-y-3 p-5">
-            <div className="flex items-center justify-between gap-2">
+            {/* ต้อง flex-wrap ทั้งแถวแม่และกลุ่มปุ่ม: ชิปนับซ่อม + ปุ่มเปิดเคลม + ปุ่มลบประวัติ
+                เป็น whitespace-nowrap ทุกตัว รวมกันแล้วกว้างเกินจอ 375px แล้วทะลุการ์ดออกไป
+                (แบบเดียวกับแถว breadcrumb ด้านบนที่แก้ไปแล้ว) */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-manrope text-sm font-semibold">งานซ่อม / เคลม</h2>
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {/* ตัวเลขเดียวกับคอลัมน์ "ซ่อม" ในตารางรายการ + dashboard เครื่องเสียเยอะ (getAssetRepairAggregates) —
                     นับทุกใบที่ไม่ยกเลิก (รวมที่กำลังซ่อมอยู่) + visit corrective ไม่กรองด้วยค่าใช้จ่าย */}
                 <RepairCountBadge n={repairAgg.repairCount} cost={repairAgg.repairCost} />
@@ -757,7 +760,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                   const active = t.status === "open" || t.status === "in_progress";
                   return (
                   <div key={t.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border px-3 py-2 text-xs">
-                    <div className="min-w-0">
+                    {/* flex-1 ต้องมาคู่ min-w-0 ไม่งั้น truncate ของบรรทัดอาการ/ร้านด้านล่างไม่ทำงาน */}
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <Link href={`/repairs/${t.ticketNo}`} className="font-mono text-primary hover:underline">{t.ticketNo}</Link>
                         <span className={`rounded px-1.5 py-0.5 text-2xs ${REPAIR_TYPE_BADGE_CLASS[t.type] ?? "bg-muted text-muted-foreground"}`}>{REPAIR_TYPE_LABEL_SHORT[t.type] ?? t.type}</span>

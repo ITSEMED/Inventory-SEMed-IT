@@ -192,12 +192,12 @@ export function OpenRepairDialog({ categories, prefillAsset, defaultType, trigge
                   <button onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
                 </div>
                 {isVisit ? (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="grid gap-1.5"><Label>วันที่ช่างเข้า</Label><DatePicker value={visitDate} onChange={setVisitDate} /></div>
                     <div className="grid gap-1.5"><Label>ร้าน/บริษัทช่าง (ถ้าจ้างนอก)</Label><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {type !== "internal" && (
                       <div className="grid gap-1.5"><Label>ร้าน / ศูนย์ซ่อม</Label><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></div>
                     )}

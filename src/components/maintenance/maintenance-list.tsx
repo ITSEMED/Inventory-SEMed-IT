@@ -90,7 +90,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
       </div>
 
       {/* Filters */}
-      <Card className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5">
+      <Card className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5">
         <Field label="ค้นหาอุปกรณ์">
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Asset ID, ชื่อเครื่อง, เลขที่..." />
         </Field>

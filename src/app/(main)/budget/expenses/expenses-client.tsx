@@ -235,7 +235,7 @@ function ExpenseDialog({ year, categories, vendors, row, onClose, onSaved }: { y
               <Input value={docNo} onChange={(e) => setDocNo(e.target.value)} placeholder="เช่น INV-6614" />
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="วันที่"><DatePicker value={date} onChange={setDate} /></Field>
             <Field label="หมวด">
               <Select value={categoryId} onChange={(e) => setCategoryId(Number(e.target.value))}>

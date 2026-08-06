@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  *   <Field label="สถานะ" error={err}><Select>…</Select></Field>
  */
 
-type FieldCtx = { controlId: string; describedBy?: string };
+type FieldCtx = { controlId: string; describedBy?: string; hasLabel: boolean };
 const FieldContext = React.createContext<FieldCtx | null>(null);
 
 /** อ่าน id/aria-describedby จาก <Field> ที่ครอบอยู่ (ถ้าไม่มี Field → คืน id ที่ส่งมาตรงๆ) */
@@ -21,6 +21,16 @@ export function useFieldControl(explicitId?: string): { id?: string; "aria-descr
   const ctx = React.use(FieldContext);
   if (!ctx) return explicitId ? { id: explicitId } : {};
   return { id: explicitId ?? ctx.controlId, "aria-describedby": ctx.describedBy };
+}
+
+/**
+ * true เมื่อ control อยู่ใน <Field> ที่มี label แล้ว
+ * ใช้กับ control ที่ปกติตั้ง aria-label สำรองไว้เอง (เช่น DatePicker ใช้ placeholder เป็นชื่อ) —
+ * aria-label จะ "ทับ" ชื่อจาก <Label> เสมอ ทำให้ทุกช่องวันที่ในฟอร์มชื่อ "เลือกวันที่" เหมือนกันหมด
+ * จึงต้องงดตั้ง aria-label สำรองเมื่อมี <Label> ให้ชื่ออยู่แล้ว
+ */
+export function useFieldHasLabel(): boolean {
+  return React.use(FieldContext)?.hasLabel ?? false;
 }
 
 export function Field({
@@ -39,7 +49,7 @@ export function Field({
   const id = React.useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <FieldContext value={{ controlId: id, describedBy }}>
+    <FieldContext value={{ controlId: id, describedBy, hasLabel: label != null }}>
       <div className={cn("grid gap-1.5", className)}>
         {label != null && <Label htmlFor={id}>{label}</Label>}
         {children}
