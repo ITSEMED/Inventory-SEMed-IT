@@ -638,7 +638,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                     {!m.email && <p style={{ margin: 0, fontSize: 11, color: "#e0b13a" }}>พนักงานคนนี้ยังไม่มีอีเมล — เพิ่มอีเมลก่อน (แก้ไขข้อมูล)</p>}
                     <div style={{ display: "flex", gap: 8 }}>
                       <input type="password" autoComplete="new-password" value={grantPw} onChange={(e) => setGrantPw(e.target.value)} placeholder="รหัสผ่านเริ่มต้น (≥8)" style={{ ...FIELD, flex: 1 }} />
-                      <select value={grantRole} onChange={(e) => setGrantRole(e.target.value as UserRole)} style={{ ...FIELD, width: 120 }}>
+                      <select aria-label="สิทธิ์การใช้งาน" value={grantRole} onChange={(e) => setGrantRole(e.target.value as UserRole)} style={{ ...FIELD, width: 120 }}>
                         {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                       </select>
                       <button onClick={doGrant} disabled={grantPw.length < 8 || !m.email} style={{ padding: "0 16px", background: ACCENT, border: "none", borderRadius: 11, color: "#04102a", fontWeight: 600, fontSize: 12.5, cursor: grantPw.length < 8 || !m.email ? "not-allowed" : "pointer", opacity: grantPw.length < 8 || !m.email ? 0.5 : 1 }}>ให้สิทธิ์</button>
@@ -686,7 +686,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                     <div><label style={LBL}>รหัสพนักงาน</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="เว้นว่าง = ออกอัตโนมัติ" style={{ ...FIELD, fontFamily: "var(--font-plex-mono),monospace" }} /></div>
                     <div><label style={LBL}>แผนก</label>
-                      <select value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} style={FIELD}>
+                      <select aria-label="แผนก" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} style={FIELD}>
                         <option value="">— เลือกแผนก —</option>
                         {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                       </select>
@@ -697,7 +697,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                     <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
                   </div>
                   <div><label style={LBL}>Microsoft 365 License</label>
-                    <select value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })} style={FIELD}>
+                    <select aria-label="Microsoft 365 License" value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })} style={FIELD}>
                       <option value="">— ยังไม่ระบุ —</option>
                       <option value="none">ไม่มี M365 (ยืนยันแล้ว)</option>
                       <option value="basic">Microsoft 365 Basic</option>
@@ -713,7 +713,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                   <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
                 </div>
                 <div><label style={LBL}>สิทธิ์</label>
-                  <select value={f.userRole} onChange={(e) => setF({ ...f, userRole: e.target.value as UserRole })} style={FIELD}>
+                  <select aria-label="สิทธิ์" value={f.userRole} onChange={(e) => setF({ ...f, userRole: e.target.value as UserRole })} style={FIELD}>
                     {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                   </select>
                 </div>
@@ -876,13 +876,13 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
               <div><label style={LBL}>อีเมล</label><input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={FIELD} /></div>
               <div><label style={LBL}>ตำแหน่งงาน</label><input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} style={FIELD} /></div>
               <div><label style={LBL}>แผนก</label>
-                <select value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} style={FIELD}>
+                <select aria-label="แผนก" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} style={FIELD}>
                   <option value="">— เลือกแผนก —</option>
                   {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
               </div>
               <div><label style={LBL}>Microsoft 365 License</label>
-                <select value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })} style={FIELD}>
+                <select aria-label="Microsoft 365 License" value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })} style={FIELD}>
                   <option value="">— ยังไม่ระบุ —</option>
                   <option value="none">ไม่มี M365 (ยืนยันแล้ว)</option>
                   <option value="basic">Microsoft 365 Basic</option>
@@ -905,7 +905,7 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 <div><label style={LBL}>รหัสผ่านเริ่มต้น * (≥8)</label><input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} style={FIELD} /></div>
                 <div><label style={LBL}>สิทธิ์</label>
-                  <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as UserRole })} style={FIELD}>
+                  <select aria-label="สิทธิ์" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as UserRole })} style={FIELD}>
                     {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                   </select>
                 </div>

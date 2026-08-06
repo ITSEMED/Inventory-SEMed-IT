@@ -551,6 +551,7 @@ export function LabelGenerator({ rows, categories }: Props) {
                 </label>
                 <input
                   type="range"
+                  aria-label="ความสูงบาร์โค้ด"
                   min={30}
                   max={60}
                   step={2}
@@ -567,6 +568,7 @@ export function LabelGenerator({ rows, categories }: Props) {
                 </label>
                 <input
                   type="range"
+                  aria-label="ความกว้างเส้น"
                   min={1}
                   max={3}
                   step={0.5}
@@ -583,6 +585,7 @@ export function LabelGenerator({ rows, categories }: Props) {
                 </label>
                 <input
                   type="range"
+                  aria-label="ขนาดตัวอักษร"
                   min={7}
                   max={16}
                   step={1}
@@ -599,6 +602,7 @@ export function LabelGenerator({ rows, categories }: Props) {
                 </label>
                 <input
                   type="range"
+                  aria-label="ขนาดโลโก้"
                   min={24}
                   max={60}
                   step={2}
@@ -615,6 +619,7 @@ export function LabelGenerator({ rows, categories }: Props) {
                 </label>
                 <input
                   type="range"
+                  aria-label="ระยะห่าง บาร์โค้ด - ข้อความ"
                   min={0}
                   max={20}
                   step={1}

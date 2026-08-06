@@ -64,7 +64,7 @@ export function CropDialog({ file, aspect = 1, onCancel, onDone }: {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14 }}>
           <ZoomIn width={16} height={16} color="#7bb691" />
-          <input type="range" min={1} max={3} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} style={{ flex: 1, accentColor: "#3c78ff" }} />
+          <input type="range" aria-label="ซูมรูปภาพ" min={1} max={3} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} style={{ flex: 1, accentColor: "#3c78ff" }} />
         </div>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 16 }}>
           <button onClick={cancel} disabled={busy} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 16px", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#cbdcd1", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>

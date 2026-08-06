@@ -71,7 +71,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
           {stats.map((s) => {
             const active = action === s.act;
             return (
-              <Link key={s.act} href={cardHref(active && s.act !== "all" ? "all" : s.act)} scroll={false} aria-pressed={active}
+              <Link key={s.act} href={cardHref(active && s.act !== "all" ? "all" : s.act)} scroll={false} aria-current={active ? "true" : undefined}
                 className={cn("surface-interactive flex items-center gap-3 rounded-2xl border p-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                   active ? "border-primary/50 bg-primary/[0.06]" : "border-border")}>
                 <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${s.cls}`}>

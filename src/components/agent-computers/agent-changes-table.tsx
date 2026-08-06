@@ -65,6 +65,7 @@ export function AgentChangesTable({ data }: { data: AgentChangeRow[] }) {
       urlState
       toolbar={
         <select
+          aria-label="กรองตามประเภทการเปลี่ยนแปลง"
           value={kindFilter}
           onChange={(e) => setKindFilter(e.target.value as AgentChangeKind | "all")}
           className="h-9 rounded-xl border border-border bg-card/60 px-3 text-sm text-foreground shadow-sm backdrop-blur-sm focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
