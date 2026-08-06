@@ -64,4 +64,6 @@ scripts/asset-details.json
 
 # Playwright saved login session (มี Supabase session token จริง — ห้าม commit)
 .auth/
+
+# UI audit sweep output (screenshots + report ต่อการรันแต่ละครั้ง ไม่ใช่โค้ด)
 audit/out/

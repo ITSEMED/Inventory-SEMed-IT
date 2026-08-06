@@ -395,18 +395,21 @@ async function getAssetDetail(input: { assetId: string }) {
   };
 }
 
-export async function executeAssetTool(name: string, input: any): Promise<unknown> {
+// input มาจาก tool-call arguments ของ LLM — รูปร่างจริงขึ้นกับ `name` ที่รู้แค่ตอน runtime เท่านั้น
+// แต่ละ case จึง cast ให้ตรงกับพารามิเตอร์ของฟังก์ชันปลายทางโดยตรง (Parameters<typeof fn>[0]) แทนการเดา
+// ชนิดด้วยมือซ้ำอีกที — ยังต้องเชื่อว่า LLM ส่งฟิลด์มาครบตามสคีมาที่ประกาศไว้เหมือนโค้ดเดิม
+export async function executeAssetTool(name: string, input: Record<string, unknown>): Promise<unknown> {
   switch (name) {
     case "search_assets":
-      return searchAssets(input ?? {});
+      return searchAssets((input ?? {}) as Parameters<typeof searchAssets>[0]);
     case "count_assets":
-      return countAssets(input ?? {});
+      return countAssets((input ?? {}) as Parameters<typeof countAssets>[0]);
     case "find_by_user":
-      return findByUser(input ?? {});
+      return findByUser((input ?? {}) as Parameters<typeof findByUser>[0]);
     case "warranty_expiring":
-      return warrantyExpiring(input ?? {});
+      return warrantyExpiring((input ?? {}) as Parameters<typeof warrantyExpiring>[0]);
     case "get_asset_detail":
-      return getAssetDetail(input ?? {});
+      return getAssetDetail((input ?? {}) as Parameters<typeof getAssetDetail>[0]);
     default:
       return { error: `ไม่รู้จักเครื่องมือ: ${name}` };
   }

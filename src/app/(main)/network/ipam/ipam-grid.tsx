@@ -147,6 +147,37 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
   );
   const subnets = currentSite?.subnets ?? [];
 
+  const currentSubnetData =
+    subnets.find((s) => s.subnet === selectedSubnet) ?? subnets[0];
+  const activeSubnet = currentSubnetData?.subnet ?? "";
+  const usedMap = new Map<number, IpEntry>(
+    (currentSubnetData?.ips ?? []).map((ip) => [ip.last, ip])
+  );
+
+  const totalIps = 254; // .1 to .254 usable
+  const usedCount = (currentSubnetData?.ips ?? []).filter(
+    (ip) => !RESERVED_OCTETS.has(ip.last) && !GATEWAY_OCTETS.has(ip.last)
+  ).length;
+  const freeCount = totalIps - usedCount;
+  const utilPct =
+    totalIps > 0 ? Math.round((usedCount / totalIps) * 100) : 0;
+
+  const selectedEntry = selectedOctet !== null ? usedMap.get(selectedOctet) : null;
+
+  // ── รายการ IP ด้านล่าง: แบ่งหน้า ──
+  // วงที่ใช้เต็มมีได้ถึง ~254 แถว ถ้าโชว์ทั้งหมดหน้าจะยาวจนเลื่อนไม่จบและ DOM หนักโดยไม่จำเป็น
+  // (ย้ายมาไว้ก่อน early return ข้างล่าง — เดิม useMemo นี้อยู่หลัง return ทำให้ถูกเรียกแบบมีเงื่อนไข
+  // ผิดกฎ Rules of Hooks: sites.length === 0 จะไม่เรียก useMemo นี้เลย ต่างจากตอน sites มีข้อมูล)
+  const sortedIps = useMemo(
+    () => [...(currentSubnetData?.ips ?? [])].sort((a, b) => a.last - b.last),
+    [currentSubnetData]
+  );
+  const listTotalPages = Math.max(1, Math.ceil(sortedIps.length / IP_LIST_PAGE_SIZE));
+  // เปลี่ยนอาคาร/subnet แล้วต้องกลับหน้า 1 ไม่งั้นค้างอยู่หน้าที่ไม่มีข้อมูลแล้ว
+  const clampedListPage = Math.min(listPage, listTotalPages);
+  const listStart = (clampedListPage - 1) * IP_LIST_PAGE_SIZE;
+  const pagedIps = sortedIps.slice(listStart, listStart + IP_LIST_PAGE_SIZE);
+
   if (sites.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card py-20 text-center">
@@ -180,35 +211,6 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
       </div>
     );
   }
-
-  const currentSubnetData =
-    subnets.find((s) => s.subnet === selectedSubnet) ?? subnets[0];
-  const activeSubnet = currentSubnetData?.subnet ?? "";
-  const usedMap = new Map<number, IpEntry>(
-    (currentSubnetData?.ips ?? []).map((ip) => [ip.last, ip])
-  );
-
-  const totalIps = 254; // .1 to .254 usable
-  const usedCount = (currentSubnetData?.ips ?? []).filter(
-    (ip) => !RESERVED_OCTETS.has(ip.last) && !GATEWAY_OCTETS.has(ip.last)
-  ).length;
-  const freeCount = totalIps - usedCount;
-  const utilPct =
-    totalIps > 0 ? Math.round((usedCount / totalIps) * 100) : 0;
-
-  const selectedEntry = selectedOctet !== null ? usedMap.get(selectedOctet) : null;
-
-  // ── รายการ IP ด้านล่าง: แบ่งหน้า ──
-  // วงที่ใช้เต็มมีได้ถึง ~254 แถว ถ้าโชว์ทั้งหมดหน้าจะยาวจนเลื่อนไม่จบและ DOM หนักโดยไม่จำเป็น
-  const sortedIps = useMemo(
-    () => [...(currentSubnetData?.ips ?? [])].sort((a, b) => a.last - b.last),
-    [currentSubnetData]
-  );
-  const listTotalPages = Math.max(1, Math.ceil(sortedIps.length / IP_LIST_PAGE_SIZE));
-  // เปลี่ยนอาคาร/subnet แล้วต้องกลับหน้า 1 ไม่งั้นค้างอยู่หน้าที่ไม่มีข้อมูลแล้ว
-  const clampedListPage = Math.min(listPage, listTotalPages);
-  const listStart = (clampedListPage - 1) * IP_LIST_PAGE_SIZE;
-  const pagedIps = sortedIps.slice(listStart, listStart + IP_LIST_PAGE_SIZE);
 
   const isCombined = selectedSite === ALL_KEY;
 

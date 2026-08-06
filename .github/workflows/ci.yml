@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # DATABASE_URL/DIRECT_URL ปลอม — `prisma generate` (รันผ่าน postinstall) แค่ validate ว่า env
+      # var มีค่าอยู่ ไม่ได้เปิดการเชื่อมต่อจริง ไม่ต้องพึ่ง Supabase credential ของจริงเลย (ตามนโยบายทีม:
+      # CI ไม่แตะ prod, ไม่มี secret ของ prod ใน GitHub — sweep ตรวจ UI จริงรันที่เครื่อง local เท่านั้น)
+      - name: Install dependencies
+        run: npm ci
+        env:
+          DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci"
+          DIRECT_URL: "postgresql://ci:ci@localhost:5432/ci"
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
