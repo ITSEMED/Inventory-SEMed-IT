@@ -210,7 +210,8 @@ export function AssetListTable({
       key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",
       render: (r) => (
         <div className="flex justify-end">
-          <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={revalidatePaths} />
+          {/* compact เหมือนมุมมองแถว — คอลัมน์ "จัดการ" ที่มีปุ่มครบชุดดันตารางให้กว้างเกินจอจนต้องเลื่อน */}
+          <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={revalidatePaths} compact />
         </div>
       ),
     });
@@ -249,9 +250,9 @@ export function AssetListTable({
             // จอเล็กจึงตกมาใช้การ์ดแทน (คอมโพเนนต์เดียวกับ view "การ์ด" ซึ่ง responsive อยู่แล้ว)
             render: (rows: AssetRow[], ctx: ViewCtx<AssetRow>) => (
               <>
-                <AssetRowView rows={rows} ctx={ctx} config={rowConfig} departments={departments} revalidatePath={revalidatePath} />
+                <AssetRowView rows={rows} ctx={ctx} config={rowConfig} departments={departments} revalidatePath={revalidatePath} columns={columns} />
                 <div className="min-[1000px]:hidden">
-                  <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} />
+                  <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} columns={columns} />
                 </div>
               </>
             ),
@@ -259,7 +260,7 @@ export function AssetListTable({
           {
             key: "grid", label: "การ์ด", icon: <LayoutGrid className="h-3.5 w-3.5" />,
             render: (rows: AssetRow[], ctx: ViewCtx<AssetRow>) => (
-              <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} />
+              <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} columns={columns} />
             ),
           },
         ]}

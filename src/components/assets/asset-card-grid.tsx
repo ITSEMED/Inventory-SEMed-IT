@@ -9,6 +9,16 @@ import type { LucideIcon } from "lucide-react";
 import { formatCurrency, TH_TIME_ZONE } from "@/lib/utils";
 import { StatusBadge } from "@/components/assets/asset-table-shared";
 import type { AssetRow } from "@/components/assets/asset-list-table";
+import type { Column } from "@/components/ui/data-table";
+
+/**
+ * คีย์ที่การ์ดมีที่ทางของตัวเองอยู่แล้ว (รูป/ชื่อ/บรรทัดสถานที่/แถว meta)
+ * คอลัมน์อื่นที่ผู้ใช้เปิดจะไปต่อท้ายเป็นแถว label–value อัตโนมัติ
+ */
+const CARD_NATIVE_KEYS = new Set([
+  "assetId", "deviceName", "actions", "brand", "serialNo", "ip", "phone", "deskPhone",
+  "imei", "warrantyEnd", "status", "department", "site", "location", "assignedEmployee", "price",
+]);
 
 type Variant =
   | "computer" | "monitor" | "peripheral" | "accessory" | "ups"
@@ -23,14 +33,22 @@ const ICON: Record<Variant, LucideIcon> = {
 // อุปกรณ์พกพา — ใช้กรอบแนวตั้งแบบมือถือ/แท็บเล็ต
 const PORTRAIT = new Set<Variant>(["mobile", "tablet"]);
 
-export function AssetCardGrid({ data, variant, fields }: { data: AssetRow[]; variant: Variant; fields?: Set<string> }) {
+export function AssetCardGrid({ data, variant, fields, columns = [] }: {
+  data: AssetRow[];
+  variant: Variant;
+  fields?: Set<string>;
+  /** ชุดคอลัมน์เดียวกับมุมมองตาราง — คอลัมน์ที่การ์ดไม่รู้จักเองจะขึ้นเป็นแถว label–value */
+  columns?: Column<AssetRow>[];
+}) {
   const portrait = PORTRAIT.has(variant);
+  // เดิมการ์ดรู้จักแค่ 13 คีย์ที่เขียนมือไว้ ติ๊กคอลัมน์อื่น (CPU/RAM/OS/ซ่อม/ผู้ขาย/…) แล้วเงียบ
+  const extraCols = fields ? columns.filter((c) => fields.has(c.key) && !CARD_NATIVE_KEYS.has(c.key)) : [];
   return (
     <div className={portrait
       ? "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
       : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
       {data.map((r) => (
-        <AssetCard key={r.id} asset={r} variant={variant} portrait={portrait} fields={fields} />
+        <AssetCard key={r.id} asset={r} variant={variant} portrait={portrait} fields={fields} extraCols={extraCols} />
       ))}
       {data.length === 0 && (
         <p className="col-span-full py-12 text-center text-sm text-muted-foreground">ไม่มีรายการ</p>
@@ -39,7 +57,7 @@ export function AssetCardGrid({ data, variant, fields }: { data: AssetRow[]; var
   );
 }
 
-function AssetCard({ asset: r, variant, portrait, fields }: { asset: AssetRow; variant: Variant; portrait: boolean; fields?: Set<string> }) {
+function AssetCard({ asset: r, variant, portrait, fields, extraCols }: { asset: AssetRow; variant: Variant; portrait: boolean; fields?: Set<string>; extraCols: Column<AssetRow>[] }) {
   const Icon = ICON[variant] ?? Package;
   const brandSeries = [r.brand, r.series].filter(Boolean).join(" ");
   // แสดง field ตาม "คอลัมน์" ที่ผู้ใช้เปิดไว้ (ถ้าไม่ได้ส่ง fields มา = แสดงชุดมาตรฐาน)
@@ -100,6 +118,13 @@ function AssetCard({ asset: r, variant, portrait, fields }: { asset: AssetRow; v
             <div key={m.label} className="flex items-center justify-between gap-2">
               <span className="shrink-0 text-muted-foreground/70">{m.label}</span>
               <span className="truncate font-mono text-foreground/90">{m.value}</span>
+            </div>
+          ))}
+          {/* คอลัมน์ที่การ์ดไม่มีที่ทางเฉพาะ — render ด้วย col.render ตัวเดียวกับตาราง */}
+          {extraCols.map((col) => (
+            <div key={col.key} className="flex items-center justify-between gap-2">
+              <span className="shrink-0 text-muted-foreground/70">{col.label}</span>
+              <span className="min-w-0 truncate text-right text-foreground/90">{col.render(r)}</span>
             </div>
           ))}
           {(show("assignedEmployee") || (show("price") && !portrait)) && (

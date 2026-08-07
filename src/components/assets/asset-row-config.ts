@@ -9,6 +9,15 @@ export type RowConfig = {
   typeBadge?: (r: AssetRow) => string | null;
   chips: (r: AssetRow) => Chip[];
   care: CareRule[];
+  /**
+   * คีย์คอลัมน์ที่ `typeBadge`/`chips` ของหมวดนี้แสดงไปแล้ว
+   *
+   * มุมมองแถวเอาคอลัมน์อื่นที่ผู้ใช้เปิดจากเมนู "คอลัมน์" มาต่อท้ายเป็นชิป — ถ้าไม่บอกว่าอะไรแสดง
+   * ไปแล้ว จะได้ชิปซ้ำสองอัน (เช่น เปิดคอลัมน์ "OS" แล้วขึ้น `OS Y OEM` ซ้ำกับที่ chips ใส่ไว้)
+   * คีย์ที่โครง 5 ช่องแสดงเองอยู่แล้ว (assetId/brand/assignedEmployee/department/status/warrantyEnd)
+   * ไม่ต้องใส่ที่นี่ — ROW_BASE_KEYS ใน asset-row-view.tsx คุมให้ทุกหมวดพร้อมกัน
+   */
+  covered: string[];
 };
 
 /** variant ของ asset-list-table — นิยามซ้ำเป็น string union ที่นี่เพื่อเลี่ยง import วน */
@@ -59,48 +68,56 @@ export const ROW_CONFIG: Partial<Record<RowVariant, RowConfig>> = {
       else if (r.edrInstalled === false) out.push({ label: "ไม่มี EDR", tone: "bad" });
       return out;
     },
+    covered: ["deviceType", "deviceName", "os", "edr"],
     care: [CARE.warrantyExpired, CARE.noEdr, CARE.unassigned, CARE.inRepair],
   },
 
   monitor: {
     typeBadge: (r) => r.screenSize ?? null,
     chips: (r) => chips(chip(r.deviceName), chip(r.parentAsset ? `→ ${r.parentAsset.assetId}` : null)),
+    covered: ["screenSize", "deviceName", "parent"],
     care: [CARE.warrantyExpired, CARE.unassigned, CARE.inRepair],
   },
 
   peripheral: {
     typeBadge: (r) => r.itemType ?? null,
     chips: (r) => chips(chip(r.deviceName), chip(r.serialNo)),
+    covered: ["itemType", "deviceName", "serialNo"],
     care: [CARE.warrantyExpired, CARE.unassigned, CARE.inRepair],
   },
 
   accessory: {
     typeBadge: (r) => r.itemType ?? null,
     chips: (r) => chips(chip(r.deviceName), chip(r.serialNo)),
+    covered: ["itemType", "deviceName", "serialNo"],
     care: [CARE.warrantyExpired, CARE.unassigned, CARE.inRepair],
   },
 
   ups: {
     typeBadge: (r) => r.itemType ?? null,
     chips: (r) => chips(chip(r.serialNo), chip(r.upsNextBattery ? `แบตครบ ${fmtDate(r.upsNextBattery)}` : null, dueWithin(r.upsNextBattery, 30) ? "bad" : "neutral")),
+    covered: ["itemType", "serialNo", "battery"],
     care: [CARE.warrantyExpired, CARE.batteryDue, CARE.inRepair],
   },
 
   mobile: {
     typeBadge: (r) => r.deviceType ?? null,
     chips: (r) => chips(chip(r.phoneNumber), chip(r.simPackage), chip(r.imei ? `IMEI ${r.imei}` : null)),
+    covered: ["deviceType", "phone", "sim", "imei"],
     care: [CARE.warrantyExpired, CARE.unassigned, CARE.inRepair],
   },
 
   phone: {
     typeBadge: (r) => r.itemType ?? null,
     chips: (r) => chips(chip(r.deskPhoneNumber ? `โต๊ะ ${r.deskPhoneNumber}` : null), chip(r.deviceName)),
+    covered: ["itemType", "deskPhone", "deviceName"],
     care: [CARE.warrantyExpired, CARE.unassigned, CARE.inRepair],
   },
 
   tablet: {
     typeBadge: (r) => r.numberLabel ?? null,
     chips: (r) => chips(chip(r.phoneNumber), chip(r.imei ? `IMEI ${r.imei}` : null)),
+    covered: ["numberLabel", "phone", "imei"],
     care: [CARE.warrantyExpired, CARE.unassigned, CARE.inRepair],
   },
 
@@ -108,24 +125,28 @@ export const ROW_CONFIG: Partial<Record<RowVariant, RowConfig>> = {
   accesscontrol: {
     typeBadge: (r) => r.itemType ?? null,
     chips: (r) => chips(chip(r.label), chip(r.ipAddress ? `IP ${r.ipAddress}` : null), chip(r.deviceNumber != null ? `#${r.deviceNumber}` : null)),
+    covered: ["itemType", "label", "ip"],
     care: [CARE.warrantyExpired, CARE.inRepair],
   },
 
   network: {
     typeBadge: (r) => r.itemType ?? null,
     chips: (r) => chips(chip(r.deviceName), chip(r.ipAddress ? `IP ${r.ipAddress}` : null)),
+    covered: ["itemType", "deviceName", "ip"],
     care: [CARE.warrantyExpired, CARE.inRepair],
   },
 
   ap: {
     typeBadge: (r) => r.itemType ?? null,
     chips: (r) => chips(chip(r.deviceName), chip(r.ipAddress ? `IP ${r.ipAddress}` : null)),
+    covered: ["itemType", "deviceName", "ip"],
     care: [CARE.warrantyExpired, CARE.inRepair],
   },
 
   generic: {
     typeBadge: (r) => r.itemType ?? null,
     chips: (r) => chips(chip(r.deviceName), chip(r.serialNo)),
+    covered: ["itemType", "deviceName", "serialNo"],
     care: [CARE.warrantyExpired, CARE.unassigned, CARE.inRepair],
   },
 };

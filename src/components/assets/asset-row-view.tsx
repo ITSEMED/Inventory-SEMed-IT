@@ -7,7 +7,13 @@ import { StatusBadge } from "./asset-table-shared";
 import { AssetActions } from "./asset-actions";
 import type { AssetRow } from "./asset-list-table";
 import type { Chip, RowConfig } from "./asset-row-config";
-import type { ViewCtx } from "@/components/ui/data-table";
+import type { Column, ViewCtx } from "@/components/ui/data-table";
+
+/**
+ * คีย์ที่โครง 5 ช่องของแถวแสดงเองอยู่แล้ว — ไม่เอามาทำชิปซ้ำ
+ * (`actions` คือปุ่มจัดการ ไม่ใช่ข้อมูล)
+ */
+const ROW_BASE_KEYS = new Set(["assetId", "brand", "assignedEmployee", "department", "status", "warrantyEnd", "actions"]);
 
 export const ASSET_ROW_GRID = "grid grid-cols-[32px_minmax(0,1.5fr)_minmax(0,2.2fr)_minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1.9fr)] items-center gap-4";
 
@@ -32,11 +38,18 @@ interface Props {
   config: RowConfig;
   departments: { id: number; name: string }[];
   revalidatePath: string;
+  /** ชุดคอลัมน์เดียวกับมุมมองตาราง — คอลัมน์ที่ผู้ใช้เปิดเพิ่มจะโผล่เป็นชิปใต้ชื่ออุปกรณ์ */
+  columns: Column<AssetRow>[];
 }
 
 const HEAD = ["ASSET ID", "อุปกรณ์", "ผู้ใช้งาน / แผนก", "สถานะ", "ประกัน · จัดการ"];
 
-export function AssetRowView({ rows, ctx, config, departments, revalidatePath }: Props) {
+export function AssetRowView({ rows, ctx, config, departments, revalidatePath, columns }: Props) {
+  // คอลัมน์ที่ผู้ใช้เปิดไว้แต่โครงแถวยังไม่ได้แสดง — เดิมเมนู "คอลัมน์" ไม่มีผลกับมุมมองนี้เลย
+  // (ติ๊กแล้วเงียบ ไม่มีอะไรขึ้น) เพราะแถว hardcode 5 ช่องไว้ตายตัว
+  const extraCols = columns.filter(
+    (c) => ctx.visibleKeys.has(c.key) && !ROW_BASE_KEYS.has(c.key) && !config.covered.includes(c.key)
+  );
   return (
     <div className="hidden min-[1000px]:block">
       <div className={cn(ASSET_ROW_GRID, "px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground")}>
@@ -49,14 +62,14 @@ export function AssetRowView({ rows, ctx, config, departments, revalidatePath }:
       </div>
       <div>
         {rows.map((r) => (
-          <AssetRow key={r.id} r={r} ctx={ctx} config={config} departments={departments} revalidatePath={revalidatePath} />
+          <AssetRow key={r.id} r={r} ctx={ctx} config={config} departments={departments} revalidatePath={revalidatePath} extraCols={extraCols} />
         ))}
       </div>
     </div>
   );
 }
 
-function AssetRow({ r, ctx, config, departments, revalidatePath }: { r: AssetRow; ctx: ViewCtx<AssetRow>; config: RowConfig; departments: { id: number; name: string }[]; revalidatePath: string }) {
+function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols }: { r: AssetRow; ctx: ViewCtx<AssetRow>; config: RowConfig; departments: { id: number; name: string }[]; revalidatePath: string; extraCols: Column<AssetRow>[] }) {
   const selected = ctx.selected.has(r.id);
   const badge = config.typeBadge?.(r) ?? null;
   const chips = config.chips(r);
@@ -93,6 +106,14 @@ function AssetRow({ r, ctx, config, departments, revalidatePath }: { r: AssetRow
               {c.label === "EDR" && <Shield className="h-2.5 w-2.5" />}
               {c.label === "ไม่มี EDR" && <ShieldOff className="h-2.5 w-2.5" />}
               {c.label}
+            </span>
+          ))}
+          {/* คอลัมน์ที่เปิดเพิ่มจากเมนู "คอลัมน์" — ใช้ col.render ตัวเดียวกับมุมมองตาราง
+              จึงไม่มีทางแสดงคนละค่ากัน และคอลัมน์ที่เพิ่มทีหลังขึ้นเองโดยไม่ต้องแก้ที่นี่ */}
+          {extraCols.map((col) => (
+            <span key={col.key} className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-muted/60 px-1.5 text-2xs text-muted-foreground">
+              <span className="shrink-0 opacity-70">{col.label}</span>
+              <span className="min-w-0 truncate text-foreground/90">{col.render(r)}</span>
             </span>
           ))}
         </div>

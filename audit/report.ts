@@ -7,6 +7,8 @@ export type PageResult = {
     viewport: string;
     navError: string | null;
     hOverflow: boolean;
+    /** px ที่เนื้อหากว้างเกินกล่อง overflow-x:hidden แล้วถูกตัดหายไป (ผู้ใช้เลื่อนไปดูไม่ได้) */
+    clippedPx: number;
     overflowingEls: string[];
     touchTargetViolations: string[];
     axeViolations: { id: string; impact: string; help: string; nodes: number }[];
@@ -20,7 +22,7 @@ function esc(s: string): string {
 }
 
 function hasIssue(v: PageResult["viewports"][number]): boolean {
-  return !!v.navError || v.hOverflow || v.overflowingEls.length > 0 || v.touchTargetViolations.length > 0 ||
+  return !!v.navError || v.hOverflow || v.clippedPx > 1 || v.overflowingEls.length > 0 || v.touchTargetViolations.length > 0 ||
     v.consoleErrors.length > 0 || v.axeViolations.some((a) => a.impact === "critical" || a.impact === "serious");
 }
 
@@ -32,6 +34,7 @@ export function renderReport(results: PageResult[], dynamicRoutes: DiscoveredRou
       const details: string[] = [];
       if (v.navError) details.push(`โหลดไม่สำเร็จ: ${esc(v.navError)}`);
       if (v.hOverflow) details.push("มี horizontal scroll");
+      if (v.clippedPx > 1) details.push(`<b>เนื้อหาโดนตัดหาย ${v.clippedPx}px</b> (กว้างเกินกล่องที่ overflow-x:hidden — เลื่อนไปดูไม่ได้)`);
       if (v.overflowingEls.length) details.push(`element ล้นจอ ${v.overflowingEls.length} จุด: ${v.overflowingEls.slice(0, 5).map(esc).join(" · ")}`);
       if (v.touchTargetViolations.length) details.push(`ปุ่มเล็กกว่า 44px ${v.touchTargetViolations.length} จุด: ${v.touchTargetViolations.slice(0, 5).map(esc).join(" · ")}`);
       const critAxe = v.axeViolations.filter((a) => a.impact === "critical" || a.impact === "serious");

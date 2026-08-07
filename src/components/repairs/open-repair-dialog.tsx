@@ -31,6 +31,9 @@ export function OpenRepairDialog({
   triggerClassName,
   vendorNames: vendorNamesProp,
   vendors: vendorsProp,
+  open: openProp,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   /** ไม่ส่ง = ดึงเองตอนเปิด dialog (ไม่ต้องร้อย prop ผ่านทุกหน้าหมวดอุปกรณ์) */
   categories?: Cat[];
@@ -42,9 +45,16 @@ export function OpenRepairDialog({
   vendorNames?: string[];
   /** ต้องมี id ด้วย ไม่ใช่แค่ชื่อ — โหมด on-site ใช้ resolve vendorId ให้ใบงานผูกกับ Vendor จริง */
   vendors?: VendorOption[];
+  /** โหมดควบคุมจากภายนอก — ใช้เมื่อเปิดจากเมนู "…" แทนปุ่มในตัว (คู่กับ hideTrigger) */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** ไม่ต้อง render ปุ่ม trigger ในตัว (ผู้เรียกมีปุ่ม/เมนูของตัวเองแล้ว) */
+  hideTrigger?: boolean;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); };
   // หน้าที่มีข้อมูลอยู่แล้วส่งมาเป็น prop ได้ (ไม่ต้องยิงซ้ำ) ที่เหลือดึงเองตอนเปิด
   const [lookups, setLookups] = useState<{ categories: Cat[]; vendors: VendorOption[] } | null>(null);
   const categories = categoriesProp ?? lookups?.categories ?? [];
@@ -154,9 +164,11 @@ export function OpenRepairDialog({
 
   return (
     <>
-      <Button variant={triggerVariant} size="sm" className={triggerClassName ?? "gap-1.5 text-xs"} onClick={() => setOpen(true)}>
-        <Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "เปิดใบงานซ่อม"}
-      </Button>
+      {!hideTrigger && (
+        <Button variant={triggerVariant} size="sm" className={triggerClassName ?? "gap-1.5 text-xs"} onClick={() => setOpen(true)}>
+          <Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "เปิดใบงานซ่อม"}
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>เปิดใบงานซ่อม / เคลม / บันทึกช่างเข้าซ่อม</DialogTitle></DialogHeader>

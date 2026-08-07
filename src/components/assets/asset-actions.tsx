@@ -2,8 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw } from "lucide-react";
+import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw, Plus, MoreHorizontal, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
@@ -40,9 +43,18 @@ export function AssetActions({
   revalidatePaths: string[];
   /** รายชื่อสำหรับช่อง "ผู้รับคืน" ตอนรับกลับจากซ่อม (ไม่ส่ง = พิมพ์เองได้อยู่ดี) */
   receiverNames?: string[];
+  /**
+   * โหมดกระชับ: แสดงปุ่มหลักตัวเดียว ที่เหลือยุบเข้าเมนู "…"
+   *
+   * ต้องมีจริง ๆ ไม่ใช่แค่ของแต่ง — ปุ่มครบชุด (คืน · โอนให้คนอื่น · สูญหาย · ส่งซ่อม/เคลม) กว้าง
+   * ~300px อยู่ใน track สุดท้ายของ grid ในมุมมองแถว ซึ่งกว้างไม่พอ ปุ่มจึงล้นออกนอกขอบขวาแล้วโดน
+   * `overflow-x-hidden` ที่ (main)/layout.tsx ตัดทิ้ง — วัดจริงบน prod: ล้น 84-235px ทุกหน้าอุปกรณ์
+   * ตั้งแต่จอ 1280 ถึง 1920 และไม่มีแถบเลื่อนให้เลื่อนไปกดด้วย (hidden ไม่ใช่ auto)
+   */
   compact?: boolean;
 }) {
   const [open, setOpen] = useState<null | "issue" | "return" | "receive" | "lost">(null);
+  const [repairOpen, setRepairOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
   // issue form state
@@ -70,7 +82,6 @@ export function AssetActions({
     });
   }
 
-  const btnSize = compact ? "sm" : "sm";
   const receiverListId = `receivers-asset-${assetId}`;
 
   // อิง "มีผู้ถือครองจริงไหม" ไม่ใช่ status ล้วน — กันเคสข้อมูล import ที่ spare แต่มี assignedTo
@@ -78,58 +89,110 @@ export function AssetActions({
   const inStock = status === "spare" && !hasUser; // ว่างจริงในคลัง → เบิกได้
   const inUse = status === "active" || (status === "spare" && hasUser); // มีคนถือครอง → คืน/โอน
 
+  // แหล่งเดียวของ "อุปกรณ์สถานะนี้ทำอะไรได้บ้าง" — โหมดเต็มกับโหมดกระชับ render จากลิสต์นี้ทั้งคู่
+  // เดิมเขียนปุ่มซ้ำสองที่ไม่ได้ พอเพิ่ม action ใหม่จะหลุดไปที่ใดที่หนึ่งเสมอ
+  type Act = {
+    key: string;
+    label: string;
+    icon: LucideIcon;
+    run: () => void;
+    variant: "primary" | "outline" | "ghost";
+    /** ปุ่มหลัก — โหมดกระชับแสดงตัวนี้เป็นปุ่มจริง ที่เหลือเข้าเมนู "…" */
+    lead?: boolean;
+    danger?: boolean;
+    /** ปุ่มรอง — ตัวอักษรจางลงเพื่อไม่แย่งสายตาปุ่มหลัก (โหมดเต็มเท่านั้น) */
+    muted?: boolean;
+    title?: string;
+  };
+  const acts: Act[] = [];
+  if (inStock) {
+    acts.push({ key: "issue", label: "เบิก", icon: ArrowRightLeft, run: () => setOpen("issue"), variant: "primary", lead: true });
+    acts.push({ key: "lost", label: "สูญหาย", icon: AlertTriangle, run: () => setOpen("lost"), variant: "ghost", danger: true });
+  }
+  if (inUse) {
+    acts.push({ key: "return", label: "คืน", icon: Undo2, run: () => setOpen("return"), variant: "outline", lead: true });
+    acts.push({
+      key: "transfer", label: "โอนให้คนอื่น", icon: ArrowRightLeft, run: () => setOpen("issue"), variant: "outline",
+      title: "ย้ายอุปกรณ์ไปให้ผู้ใช้คนใหม่ในคลิกเดียว (ไม่ต้องคืนก่อน)",
+    });
+    // ใช้ dialog ตัวเดียวกับหน้า /repairs — เดิมที่นี่มีฟอร์มย่อของตัวเอง ที่ไม่เก็บเลขอ้างอิงเคลม/
+    // ผลเคลม/S-N ที่ได้เปลี่ยนมา และไม่บังคับกรอกอาการ ทำให้ใบเคลมที่เปิดจากหน้ารายการตามเรื่องต่อไม่ได้
+    acts.push({ key: "repair", label: "ส่งซ่อม/เคลม", icon: Plus, run: () => setRepairOpen(true), variant: "ghost", muted: true });
+    acts.push({ key: "lost", label: "สูญหาย", icon: AlertTriangle, run: () => setOpen("lost"), variant: "ghost", danger: true });
+  }
+  if (status === "repair") {
+    acts.push({ key: "receive", label: "รับกลับ", icon: PackageCheck, run: () => setOpen("receive"), variant: "outline", lead: true });
+  }
+  if (status === "lost" || status === "retired") {
+    acts.push({ key: "reissue", label: "เบิกใหม่", icon: RotateCcw, run: () => setOpen("issue"), variant: "outline", lead: true, title: "นำกลับมาใช้ + จ่ายให้ผู้ใช้" });
+  }
+
+  const lead = compact ? acts.find((a) => a.lead) ?? acts[0] : null;
+  const rest = compact ? acts.filter((a) => a !== lead) : acts;
+  const assetName = assetIdStr ?? assetLabel ?? String(assetId);
+
   return (
     <>
       <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-        {inStock && (
-          <Button variant="primary" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("issue")}>
-            <ArrowRightLeft className="h-3.5 w-3.5" /> เบิก
+        {compact && lead && (
+          <Button variant={lead.variant} size="sm" className="gap-1 text-xs" onClick={lead.run} title={lead.title}>
+            <lead.icon className="h-3.5 w-3.5" aria-hidden="true" /> {lead.label}
           </Button>
         )}
-        {inUse && (
-          <>
-            <Button variant="outline" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("return")}>
-              <Undo2 className="h-3.5 w-3.5" /> คืน
-            </Button>
+        {compact
+          ? rest.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 shrink-0 p-0 text-muted-foreground"
+                  aria-label={`การจัดการอื่นของอุปกรณ์ ${assetName}`}
+                  title={`การจัดการอื่นของอุปกรณ์ ${assetName}`}
+                >
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {rest.map((a) => (
+                  <DropdownMenuItem
+                    key={a.key}
+                    onSelect={a.run}
+                    className={a.danger ? "text-muted-foreground focus:text-destructive" : undefined}
+                  >
+                    <a.icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {a.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+          : acts.map((a) => (
             <Button
-              variant="outline"
-              size={btnSize}
-              className="gap-1 text-xs"
-              onClick={() => setOpen("issue")}
-              title="ย้ายอุปกรณ์ไปให้ผู้ใช้คนใหม่ในคลิกเดียว (ไม่ต้องคืนก่อน)"
+              key={a.key}
+              variant={a.variant}
+              size="sm"
+              className={
+                a.danger ? "gap-1 text-xs text-muted-foreground hover:text-destructive"
+                  : a.muted ? "gap-1 text-xs text-muted-foreground"
+                    : "gap-1 text-xs"
+              }
+              onClick={a.run}
+              title={a.title}
             >
-              <ArrowRightLeft className="h-3.5 w-3.5" /> โอนให้คนอื่น
+              <a.icon className="h-3.5 w-3.5" aria-hidden="true" /> {a.label}
             </Button>
-            <Button variant="ghost" size={btnSize} className="gap-1 text-xs text-muted-foreground hover:text-destructive" onClick={() => setOpen("lost")}>
-              <AlertTriangle className="h-3.5 w-3.5" /> สูญหาย
-            </Button>
-            {/* ใช้ dialog ตัวเดียวกับหน้า /repairs — เดิมที่นี่มีฟอร์มย่อของตัวเอง ที่ไม่เก็บ
-                เลขอ้างอิงเคลม/ผลเคลม/S-N ที่ได้เปลี่ยนมา และไม่บังคับกรอกอาการ ทำให้ใบเคลม
-                ที่เปิดจากหน้ารายการตามเรื่องต่อไม่ได้ */}
-            <OpenRepairDialog
-              prefillAsset={{ id: assetId, assetId: assetIdStr ?? String(assetId), label: assetLabel ?? "" }}
-              triggerLabel="ส่งซ่อม/เคลม"
-              triggerVariant="ghost"
-              triggerClassName="gap-1 text-xs text-muted-foreground"
-            />
-          </>
-        )}
-        {inStock && (
-          <Button variant="ghost" size={btnSize} className="gap-1 text-xs text-muted-foreground hover:text-destructive" onClick={() => setOpen("lost")}>
-            <AlertTriangle className="h-3.5 w-3.5" /> สูญหาย
-          </Button>
-        )}
-        {status === "repair" && (
-          <Button variant="outline" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("receive")}>
-            <PackageCheck className="h-3.5 w-3.5" /> รับกลับ
-          </Button>
-        )}
-        {(status === "lost" || status === "retired") && (
-          <Button variant="outline" size={btnSize} className="gap-1 text-xs" onClick={() => setOpen("issue")} title="นำกลับมาใช้ + จ่ายให้ผู้ใช้">
-            <RotateCcw className="h-3.5 w-3.5" /> เบิกใหม่
-          </Button>
-        )}
+          ))}
       </div>
+
+      {/* render เฉพาะแถวที่มี action ส่งซ่อมจริง — หน้ารายการมีเป็นร้อยแถว ไม่ต้องแบก dialog ที่กดไม่ได้ */}
+      {acts.some((a) => a.key === "repair") && (
+        <OpenRepairDialog
+          prefillAsset={{ id: assetId, assetId: assetIdStr ?? String(assetId), label: assetLabel ?? "" }}
+          hideTrigger
+          open={repairOpen}
+          onOpenChange={setRepairOpen}
+        />
+      )}
 
       {/* เบิก */}
       <Dialog open={open === "issue"} onOpenChange={(o) => !o && setOpen(null)}>

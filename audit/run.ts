@@ -24,10 +24,16 @@ const AUTH_STATE = path.join(process.cwd(), ".auth", "state.json");
 const OUT_DIR = path.join(process.cwd(), "audit", "out");
 const SCREENSHOT_DIR = path.join(OUT_DIR, "screenshots");
 
+// 1280/1366/1536 = จอโน้ตบุ๊คจริงที่คนใช้งานระบบนี้อยู่ (1920×1080 ที่ Windows scaling 125% = viewport
+// 1536 CSS px, ที่ 150% = 1280) เดิมกระโดดจาก 1024 ไป 1440 ข้ามช่วงนี้ทั้งช่วง — บั๊กปุ่มท้ายแถวล้น
+// ขอบขวา 84-235px ทุกหน้าอุปกรณ์จึงไม่เคยถูกจับ ทั้งที่ผู้ใช้เห็นของขาดทุกวัน
 const VIEWPORTS = [
   { name: "375", width: 375, height: 800 },
   { name: "768", width: 768, height: 1024 },
   { name: "1024", width: 1024, height: 800 },
+  { name: "1280", width: 1280, height: 800 },
+  { name: "1366", width: 1366, height: 768 },
+  { name: "1536", width: 1536, height: 864 },
   { name: "1440", width: 1440, height: 900 },
 ];
 
@@ -55,22 +61,42 @@ async function checkPage(page: Page, url: string, viewport: (typeof VIEWPORTS)[n
   }
 
   let hOverflow = false;
+  /** px ที่กว้างเกินกล่องซึ่ง overflow-x:hidden แล้วถูกตัดหายไปเลย (เลื่อนไปดูไม่ได้) */
+  let clippedPx = 0;
   let overflowingEls: string[] = [];
   let touchTargetViolations: string[] = [];
 
   if (!navError) {
+    // ⚠️ document.scrollWidth เชื่อไม่ได้เป็นตัวชี้วัดเดียว: (main)/layout.tsx ใส่ `overflow-x-hidden`
+    // ไว้ที่ <main> เนื้อหาที่ล้นจึงถูก "ตัดทิ้งเงียบ ๆ" ไม่เคยดันให้ document เลื่อน — สคริปต์เลยรายงาน
+    // ผ่านตลอดหลายรอบ ทั้งที่ปุ่มท้ายแถวหน้าอุปกรณ์โดนตัดหายไป 84-235px ทุกจอ
+    // ตัวชี้วัดจริงคือ scrollWidth ของกล่องที่ overflow-x ไม่ใช่ visible (hidden = ตัดหาย, auto = ต้องเลื่อน)
     hOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+
+    clippedPx = await page.evaluate(() => {
+      let worst = 0;
+      for (const el of Array.from(document.querySelectorAll("main, main *"))) {
+        const ox = getComputedStyle(el).overflowX;
+        if (ox !== "hidden" && ox !== "clip") continue;
+        worst = Math.max(worst, el.scrollWidth - el.clientWidth);
+      }
+      return worst;
+    });
 
     overflowingEls = await page.evaluate(() => {
       const vw = window.innerWidth;
       const bad: string[] = [];
       for (const el of Array.from(document.querySelectorAll("body *"))) {
+        // ฉากหลัง nebula (neb-orb/neb-band) ล้นจอโดยตั้งใจ และรูปทรงใน <svg> ถูก clip ด้วย viewBox
+        // อยู่แล้ว — เดิมสองอย่างนี้ท่วมรายงานจนบั๊กจริงจมหาย (ดูบันทึกรอบ ส.ค. 2569)
+        const cls = el.getAttribute("class") ?? "";
+        if (cls.includes("neb-") || cls.includes("no-print") || el.closest("svg")) continue;
         const r = el.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
         if (r.right > vw + 1) {
           const tag = el.tagName.toLowerCase();
-          const cls = (el.getAttribute("class") ?? "").split(" ").slice(0, 2).join(".");
-          bad.push(`${tag}${cls ? "." + cls : ""} (right=${Math.round(r.right)} > vw=${vw})`);
+          const label = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30);
+          bad.push(`${tag}${cls ? "." + cls.split(" ").slice(0, 2).join(".") : ""} "${label}" (เกิน ${Math.round(r.right - vw)}px)`);
         }
         if (bad.length >= 15) break; // กันรายงานยาวเกินอ่านไหวถ้าทั้งหน้าพังยกแผง
       }
@@ -114,7 +140,7 @@ async function checkPage(page: Page, url: string, viewport: (typeof VIEWPORTS)[n
   page.off("pageerror", onPageError);
 
   return {
-    navError, hOverflow, overflowingEls, touchTargetViolations, axeViolations,
+    navError, hOverflow, clippedPx, overflowingEls, touchTargetViolations, axeViolations,
     consoleErrors: consoleErrors.slice(0, 10),
   };
 }
@@ -183,12 +209,19 @@ async function main() {
   fs.writeFileSync(reportPath, renderReport(results, dynamicRoutes, BASE_URL));
 
   const totalIssues = results.reduce((sum, r) => sum + r.viewports.filter((v) =>
-    v.navError || v.hOverflow || v.overflowingEls.length > 0 || v.touchTargetViolations.length > 0 ||
+    v.navError || v.hOverflow || v.clippedPx > 1 || v.overflowingEls.length > 0 || v.touchTargetViolations.length > 0 ||
     v.consoleErrors.length > 0 || v.axeViolations.some((a) => a.impact === "critical")
   ).length, 0);
+  // แยกออกมาเน้นเอง — "เนื้อหาโดนตัดหาย" คือบั๊กที่ผู้ใช้เห็นแน่นอน ไม่ใช่ noise แบบ contrast/ปุ่มเล็ก
+  const clipped = results.flatMap((r) => r.viewports.filter((v) => v.clippedPx > 1).map((v) => `${r.urlPath} @${v.viewport} (${v.clippedPx}px)`));
 
   console.log(`\nสแกน ${staticRoutes.length} หน้า (ข้าม ${dynamicRoutes.length} หน้า dynamic route — ต้องมี seed id ถึงจะเข้าได้จริง)`);
   console.log(`พบจุดที่มีปัญหา: ${totalIssues} จุด (จากทั้งหมด ${staticRoutes.length * VIEWPORTS.length} การตรวจ)`);
+  if (clipped.length) {
+    console.log(`\n❌ เนื้อหาโดนตัดหาย (ผู้ใช้เลื่อนไปดูไม่ได้) ${clipped.length} จุด:`);
+    for (const c of clipped.slice(0, 30)) console.log(`   ${c}`);
+    if (clipped.length > 30) console.log(`   … อีก ${clipped.length - 30} จุด (ดูใน report.html)`);
+  }
   console.log(`รายงาน: ${reportPath}`);
 }
 
