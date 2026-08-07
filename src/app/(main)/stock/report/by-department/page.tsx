@@ -81,7 +81,7 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
 
   // คงช่วงเวลาเดิมไว้เสมอเวลาเปลี่ยนตัวกรอง ไม่งั้นกดชื่อคนแล้วเด้งกลับไปเดือนปัจจุบัน
   const baseQs = [
-    `period=${range.period}`,
+    `period=${encodeURIComponent(range.period)}`,
     sp.from ? `from=${encodeURIComponent(sp.from)}` : "",
     sp.to ? `to=${encodeURIComponent(sp.to)}` : "",
   ].filter(Boolean).join("&");
@@ -181,7 +181,8 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
                 <span key={c.label} className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-0.5 text-xs">
                   <span className="text-muted-foreground">{c.label}</span>
                   <span className="font-medium text-foreground">{c.value}</span>
-                  <Link href={c.href} aria-label={`เลิกกรอง${c.label} ${c.value}`} className="no-print ml-0.5 rounded px-1 text-muted-foreground hover:text-destructive">✕</Link>
+                  {/* กล่องคลิกขั้นต่ำ 24×24px ตามเกณฑ์ hit target — ตัวอักษร ✕ เองไม่ขยายตาม */}
+                  <Link href={c.href} aria-label={`เลิกกรอง${c.label} ${c.value}`} className="no-print ml-0.5 inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded px-1 text-muted-foreground hover:text-destructive">✕</Link>
                 </span>
               ))}
               <Link href={clearHref} className="no-print ml-auto text-xs text-primary hover:underline">ล้างตัวกรองทั้งหมด</Link>
