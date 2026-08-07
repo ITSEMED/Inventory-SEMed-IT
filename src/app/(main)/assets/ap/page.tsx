@@ -8,6 +8,7 @@ export default async function ApPage() {
   return (
     <PageShell title="Access Point Wifi" subtitle={`ทั้งหมด ${stats.total} จุด`}>
       <AssetListTable
+        nowMs={Date.now()}
         data={rows}
         departments={departments}
         revalidatePath="/assets/ap"

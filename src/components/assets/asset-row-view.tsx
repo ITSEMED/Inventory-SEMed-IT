@@ -6,6 +6,7 @@ import { Shield, ShieldOff } from "lucide-react";
 import { StatusBadge } from "./asset-table-shared";
 import { AssetActions } from "./asset-actions";
 import type { AssetRow } from "./asset-list-table";
+import { isExpired } from "./asset-row-config";
 import type { Chip, RowConfig } from "./asset-row-config";
 import type { Column, ViewCtx } from "@/components/ui/data-table";
 
@@ -14,6 +15,18 @@ import type { Column, ViewCtx } from "@/components/ui/data-table";
  * (`actions` คือปุ่มจัดการ ไม่ใช่ข้อมูล)
  */
 const ROW_BASE_KEYS = new Set(["assetId", "brand", "assignedEmployee", "department", "status", "warrantyEnd", "actions"]);
+
+/**
+ * แถวนี้มีค่าให้แสดงในคอลัมน์นั้นจริงไหม
+ *
+ * `render` ของหลายคอลัมน์คืน "-" เมื่อไม่มีข้อมูล ซึ่งพอเอามาทำชิปจะได้ "จอที่ผูก -" โผล่ทุกแถว
+ * ใช้ `filterText` ตัดสินแทน (คอลัมน์ที่มีมันคืน "" เมื่อว่าง) — คอลัมน์ที่ไม่มี filterText
+ * ให้แสดงเสมอ เพราะ render ของมันสื่อความหมายเองอยู่แล้ว (เช่น "ซ่อม → ยังไม่เคยซ่อม")
+ */
+export function hasValue(col: Column<AssetRow>, r: AssetRow): boolean {
+  if (!col.filterText) return true;
+  return col.filterText(r).trim() !== "";
+}
 
 export const ASSET_ROW_GRID = "grid grid-cols-[32px_minmax(0,1.5fr)_minmax(0,2.2fr)_minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1.9fr)] items-center gap-4";
 
@@ -40,11 +53,13 @@ interface Props {
   revalidatePath: string;
   /** ชุดคอลัมน์เดียวกับมุมมองตาราง — คอลัมน์ที่ผู้ใช้เปิดเพิ่มจะโผล่เป็นชิปใต้ชื่ออุปกรณ์ */
   columns: Column<AssetRow>[];
+  /** เวลาจาก server — ห้ามเรียก Date.now() ในนี้ (SSR กับ hydrate จะได้คนละค่า → React #418) */
+  nowMs: number;
 }
 
 const HEAD = ["ASSET ID", "อุปกรณ์", "ผู้ใช้งาน / แผนก", "สถานะ", "ประกัน · จัดการ"];
 
-export function AssetRowView({ rows, ctx, config, departments, revalidatePath, columns }: Props) {
+export function AssetRowView({ rows, ctx, config, departments, revalidatePath, columns, nowMs }: Props) {
   // คอลัมน์ที่ผู้ใช้เปิดไว้แต่โครงแถวยังไม่ได้แสดง — เดิมเมนู "คอลัมน์" ไม่มีผลกับมุมมองนี้เลย
   // (ติ๊กแล้วเงียบ ไม่มีอะไรขึ้น) เพราะแถว hardcode 5 ช่องไว้ตายตัว
   const extraCols = columns.filter(
@@ -62,18 +77,18 @@ export function AssetRowView({ rows, ctx, config, departments, revalidatePath, c
       </div>
       <div>
         {rows.map((r) => (
-          <AssetRow key={r.id} r={r} ctx={ctx} config={config} departments={departments} revalidatePath={revalidatePath} extraCols={extraCols} />
+          <AssetRow key={r.id} r={r} ctx={ctx} config={config} departments={departments} revalidatePath={revalidatePath} extraCols={extraCols} nowMs={nowMs} />
         ))}
       </div>
     </div>
   );
 }
 
-function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols }: { r: AssetRow; ctx: ViewCtx<AssetRow>; config: RowConfig; departments: { id: number; name: string }[]; revalidatePath: string; extraCols: Column<AssetRow>[] }) {
+function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowMs }: { r: AssetRow; ctx: ViewCtx<AssetRow>; config: RowConfig; departments: { id: number; name: string }[]; revalidatePath: string; extraCols: Column<AssetRow>[]; nowMs: number }) {
   const selected = ctx.selected.has(r.id);
   const badge = config.typeBadge?.(r) ?? null;
-  const chips = config.chips(r);
-  const warExpired = r.warrantyEnd && new Date(r.warrantyEnd).getTime() < Date.now();
+  const chips = config.chips(r, nowMs);
+  const warExpired = isExpired(r.warrantyEnd, nowMs);
 
   return (
     <div className={cn(ASSET_ROW_GRID, "relative rounded-xl border-b border-border/50 px-3 py-3 transition-colors",
@@ -110,7 +125,7 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols }: { 
           ))}
           {/* คอลัมน์ที่เปิดเพิ่มจากเมนู "คอลัมน์" — ใช้ col.render ตัวเดียวกับมุมมองตาราง
               จึงไม่มีทางแสดงคนละค่ากัน และคอลัมน์ที่เพิ่มทีหลังขึ้นเองโดยไม่ต้องแก้ที่นี่ */}
-          {extraCols.map((col) => (
+          {extraCols.filter((col) => hasValue(col, r)).map((col) => (
             <span key={col.key} className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-muted/60 px-1.5 text-2xs text-muted-foreground">
               <span className="shrink-0 opacity-70">{col.label}</span>
               <span className="min-w-0 truncate text-foreground/90">{col.render(r)}</span>

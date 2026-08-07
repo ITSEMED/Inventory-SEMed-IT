@@ -8,6 +8,7 @@ export default async function TvPage() {
   return (
     <PageShell title="โทรทัศน์" subtitle={`ทั้งหมด ${stats.total} เครื่อง`}>
       <AssetListTable
+        nowMs={Date.now()}
         data={rows}
         departments={departments}
         revalidatePath="/assets/tv"

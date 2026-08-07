@@ -8,6 +8,7 @@ export default async function UpsPage() {
   return (
     <PageShell title="เครื่องสำรองไฟ (UPS)" subtitle={`ทั้งหมด ${stats.total} เครื่อง · แจ้งเตือนเปลี่ยนแบตเตอรี่`}>
       <AssetListTable
+        nowMs={Date.now()}
         data={rows}
         departments={departments}
         revalidatePath="/assets/ups"
