@@ -9,18 +9,31 @@ import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import type { ReportSpec } from "@/lib/export/report-document";
 
 /** แถบเลือกช่วงเวลา + ปุ่มดาวน์โหลด PDF (react-pdf) / พิมพ์ / Excel (ซ่อนตอนพิมพ์ด้วย .no-print) */
-export function ReportToolbar({ basePath, period, from, to, excelRows, excelName, pdfSpec, pdfName }: {
+export function ReportToolbar({ basePath, period, from, to, excelRows, excelName, pdfSpec, pdfName, keepParams }: {
   basePath: string; period: string; from?: string; to?: string;
   excelRows?: Record<string, unknown>[]; excelName?: string;
   /** ส่ง spec เพื่อให้มีปุ่ม "ดาวน์โหลด PDF" ดีไซน์มาตรฐาน (react-pdf) */
   pdfSpec?: ReportSpec; pdfName?: string;
+  /**
+   * query อื่นที่ต้องคงไว้ตอนกดเปลี่ยนช่วงเวลา (เช่นตัวกรองคน/แผนก)
+   *
+   * เดิม `go()` สร้าง URL ใหม่เป็น `?period=xxx` เฉย ๆ ทิ้ง query อื่นทั้งหมด — กดเปลี่ยนจาก
+   * "เดือนนี้" เป็น "ปีนี้" แล้วตัวกรองคนหลุดทันที
+   * รับเป็น prop ไม่อ่าน useSearchParams() เอง เพราะจะพา param ของ DataTableUrlSync
+   * จากตารางอื่นในหน้าเดียวกันติดไปด้วยโดยไม่ตั้งใจ
+   */
+  keepParams?: Record<string, string | undefined>;
 }) {
   const router = useRouter();
   const [cf, setCf] = useState(from ?? "");
   const [ct, setCt] = useState(to ?? "");
   const [exporting, setExporting] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
-  const go = (p: string, extra = "") => router.push(`${basePath}?period=${p}${extra}`);
+  const kept = Object.entries(keepParams ?? {})
+    .filter(([, v]) => v)
+    .map(([k, v]) => `&${k}=${encodeURIComponent(v as string)}`)
+    .join("");
+  const go = (p: string, extra = "") => router.push(`${basePath}?period=${p}${extra}${kept}`);
 
   async function exportExcel() {
     if (!excelRows?.length) return;
