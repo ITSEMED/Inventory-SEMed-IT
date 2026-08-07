@@ -18,13 +18,15 @@ export type IssueTxnLike = {
   department: { name: string } | null;
 };
 
+// ต้อง trim ให้ตรงกับที่ filterIssueTxns และหน้ารายงาน trim ค่าจาก searchParams
+// ไม่งั้นชื่อที่บันทึกมีช่องว่างเกิน (เช่น recipientName พิมพ์เว้นวรรคท้าย) จะกรองไม่เจอเลย
 export function personKey(t: IssueTxnLike): string {
-  return t.employee?.fullName ?? t.recipientName ?? UNKNOWN_PERSON;
+  return (t.employee?.fullName ?? t.recipientName ?? UNKNOWN_PERSON).trim();
 }
 
 /** แผนกของธุรกรรม: departmentId ที่บันทึกไว้ตอนเบิกชนะ ถ้าไม่มีค่อยใช้แผนกของผู้รับ */
 export function departmentKey(t: IssueTxnLike): string {
-  return t.department?.name ?? t.employee?.department?.name ?? UNKNOWN_DEPT;
+  return (t.department?.name ?? t.employee?.department?.name ?? UNKNOWN_DEPT).trim();
 }
 
 export function filterIssueTxns<T extends IssueTxnLike>(

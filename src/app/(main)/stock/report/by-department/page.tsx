@@ -15,6 +15,11 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
   const sp = await searchParams;
   const range = resolveRange(sp);
 
+  // Next.js คืน string[] ได้ถ้า URL ใส่ query ซ้ำ (เช่น ?person=a&person=b) ทั้งที่ type ประกาศว่าเป็น string
+  // เผื่อไว้ก่อน .trim() ไม่งั้นลิงก์ที่แก้มือหรือแชร์มาแบบซ้ำ param จะทำหน้าแตกทั้งหน้า (500)
+  const spPerson = Array.isArray(sp.person) ? sp.person[0] : sp.person;
+  const spDept = Array.isArray(sp.dept) ? sp.dept[0] : sp.dept;
+
   // เฉพาะการเบิกออก "ในองค์กร" — ของที่จ่ายให้ลูกค้าไม่ได้ตกเป็นภาระของแผนกไหน
   //
   // ⚠️ ต้องเขียนเป็น OR แบบนี้ ห้ามใช้ `issueType: { not: "customer" }` เฉย ๆ
@@ -37,7 +42,7 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
 
   // กรองตาม URL ก่อนรวมยอดทุกอย่าง — KPI, ตารางสรุปทั้ง 3, ตารางธุรกรรม และ pdfSpec
   // จึงมาจากชุดข้อมูลเดียวกันเสมอ ไม่มีทางแสดงตัวเลขไม่ตรงกัน
-  const activeFilter = { person: sp.person?.trim() || undefined, dept: sp.dept?.trim() || undefined };
+  const activeFilter = { person: spPerson?.trim() || undefined, dept: spDept?.trim() || undefined };
   const shown = filterIssueTxns(txns, activeFilter);
 
   const lineValue = (t: (typeof shown)[number]) => t.quantity * Number(t.stockItem?.unitPrice ?? 0);
@@ -238,7 +243,8 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
           ))}
 
           <div className="mb-2">
-            <h2 className="mb-2 text-sm font-semibold">ธุรกรรมทั้งหมด ({txnRows.length})</h2>
+            {/* กรองอยู่แล้วเขียนว่า "ทั้งหมด" ทำให้เข้าใจผิดว่าเห็นครบ ทั้งที่เป็นแค่ subset ของคน/แผนกนั้น */}
+            <h2 className="mb-2 text-sm font-semibold">{activeFilter.person || activeFilter.dept ? "ธุรกรรมที่กรองอยู่" : "ธุรกรรมทั้งหมด"} ({txnRows.length})</h2>
             <StockIssueTxnTable rows={txnRows} />
           </div>
           {/* บอกขอบเขตบนหน้าจอ ไม่ใช่แค่ในเอกสาร — ไม่งั้นคนอ่านเข้าใจว่านี่คือของทุกอย่างที่คนนั้นได้รับ */}

@@ -77,6 +77,11 @@ test("filterIssueTxns: ค่ากรองเป็นสตริงว่า
   assert.equal(filterIssueTxns(rows, { person: "" }).length, 2);
 });
 
+test("filterIssueTxns: recipientName มีช่องว่างท้ายชื่อ (พิมพ์มือตอนเบิก) ยังกรองด้วยชื่อที่ trim แล้วเจอ", () => {
+  const rows = [txn({ recipientName: "สมชาย " })];
+  assert.deepEqual(filterIssueTxns(rows, { person: "สมชาย" }).map(personKey), ["สมชาย"]);
+});
+
 test("filterIssueTxns: ไม่แตะ array เดิม", () => {
   const rows = [txn({ recipientName: "ก" }), txn({ recipientName: "ข" })];
   filterIssueTxns(rows, { person: "ก" });
