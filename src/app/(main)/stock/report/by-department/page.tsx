@@ -5,8 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { BackLink } from "@/components/ui/back-link";
-import { formatDateTime, formatCurrency } from "@/lib/utils";
+import { formatDateTime, formatCurrency, formatDate } from "@/lib/utils";
 import { filterIssueTxns, personKey, departmentKey } from "@/lib/stock-issue-filter";
+import { StockIssueTxnTable, type IssueTxnRow } from "@/components/stock/stock-issue-txn-table";
 
 type Agg = { name: string; times: number; qty: number; value: number };
 
@@ -61,6 +62,44 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
   const totalQty = shown.reduce((s, t) => s + t.quantity, 0);
   const totalValue = shown.reduce((s, t) => s + lineValue(t), 0);
 
+  const ISSUE_TYPE_LABEL: Record<string, string> = { internal: "ใช้ในองค์กร", customer: "ส่งมอบลูกค้า" };
+  const txnRows: IssueTxnRow[] = shown.map((t) => ({
+    id: t.id,
+    // format ที่ server แล้วส่งเป็น string — ถ้าปล่อยให้ client format จะได้ผลต่างกันเวลา timezone
+    // ของเครื่องผู้ใช้ไม่ใช่ไทย (Vercel รัน UTC) แล้วเกิด hydration mismatch
+    dateLabel: formatDate(t.txnDate),
+    dateSort: new Date(t.txnDate).getTime(),
+    person: personKey(t),
+    department: departmentKey(t),
+    itemName: t.stockItem?.name ?? "-",
+    quantity: t.quantity,
+    unit: t.stockItem?.unit ?? "",
+    value: lineValue(t),
+    assetId: t.createdAsset?.assetId ?? null,
+    issueTypeLabel: ISSUE_TYPE_LABEL[t.issueType ?? "internal"] ?? "ใช้ในองค์กร",
+  }));
+
+  // คงช่วงเวลาเดิมไว้เสมอเวลาเปลี่ยนตัวกรอง ไม่งั้นกดชื่อคนแล้วเด้งกลับไปเดือนปัจจุบัน
+  const baseQs = [
+    `period=${range.period}`,
+    sp.from ? `from=${encodeURIComponent(sp.from)}` : "",
+    sp.to ? `to=${encodeURIComponent(sp.to)}` : "",
+  ].filter(Boolean).join("&");
+  const linkWith = (patch: { person?: string; dept?: string }) => {
+    const next = { ...activeFilter, ...patch };
+    const qs = [
+      baseQs,
+      next.person ? `person=${encodeURIComponent(next.person)}` : "",
+      next.dept ? `dept=${encodeURIComponent(next.dept)}` : "",
+    ].filter(Boolean).join("&");
+    return `/stock/report/by-department?${qs}`;
+  };
+  const clearHref = `/stock/report/by-department?${baseQs}`;
+  const filterChips = [
+    activeFilter.dept ? { label: "แผนก", value: activeFilter.dept, href: linkWith({ dept: undefined }) } : null,
+    activeFilter.person ? { label: "ผู้เบิก", value: activeFilter.person, href: linkWith({ person: undefined }) } : null,
+  ].filter((c): c is { label: string; value: string; href: string } => c !== null);
+
   const summary: { label: string; value: string; accent: string }[] = [
     { label: "ครั้งที่เบิก", value: `${shown.length}`, accent: "#6366f1" },
     { label: "จำนวนรวม (หน่วย)", value: `${totalQty}`, accent: "#f59e0b" },
@@ -69,9 +108,9 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
     { label: "จำนวนผู้เบิก", value: `${byPerson.length}`, accent: "#ec4899" },
   ];
 
-  const tables: { heading: string; col: string; rows: Agg[] }[] = [
-    { heading: "เบิกรายแผนก", col: "แผนก", rows: byDepartment },
-    { heading: "เบิกรายคน", col: "ผู้เบิก", rows: byPerson },
+  const tables: { heading: string; col: string; rows: Agg[]; filterKey?: "person" | "dept" }[] = [
+    { heading: "เบิกรายแผนก", col: "แผนก", rows: byDepartment, filterKey: "dept" },
+    { heading: "เบิกรายคน", col: "ผู้เบิก", rows: byPerson, filterKey: "person" },
     { heading: "รายการที่ถูกเบิกมากสุด", col: "รายการ", rows: byItem },
   ];
 
@@ -79,7 +118,12 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
     title: "รายงานการเบิกของสิ้นเปลือง รายแผนก / รายคน",
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
     generatedAt: formatDateTime(new Date()),
-    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label} · เฉพาะการเบิกใช้ในองค์กร`,
+    filterSummary: [
+      `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+      activeFilter.dept ? `แผนก: ${activeFilter.dept}` : "",
+      activeFilter.person ? `ผู้เบิก: ${activeFilter.person}` : "",
+      "เฉพาะการเบิกใช้ในองค์กร",
+    ].filter(Boolean).join(" · "),
     kpis: summary.map((s) => ({ label: s.label, value: s.value })),
     barGroups: shown.length
       ? [
@@ -87,18 +131,27 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
           { heading: "เบิกรายคน (หน่วย)", items: byPerson.slice(0, 10).map((d) => ({ name: d.name, count: d.qty })) },
         ]
       : undefined,
-    table: {
-      heading: `สรุปรายแผนก (${byDepartment.length})`,
-      columns: ["แผนก", "ครั้ง", "จำนวน", "มูลค่า"],
-      colFlex: [2.4, 0.8, 0.8, 1.2],
-      rows: byDepartment.map((d) => [d.name, `${d.times}`, `${d.qty}`, formatCurrency(d.value)]),
-    },
+    // กรองอยู่ = ใบสรุปของคน/แผนกนั้น ใส่รายการให้ครบ · ไม่กรอง = คงเอกสารเดิมทุกประการ
+    // (ไม่กรองแล้วธุรกรรมเป็นร้อยบรรทัด ทำให้ PDF ยาวหลายหน้าโดยไม่มีใครอ่าน — มีปุ่ม Excel อยู่แล้ว)
+    table: activeFilter.person || activeFilter.dept
+      ? {
+          heading: `รายการที่เบิก (${txnRows.length})`,
+          columns: ["วันที่", "ผู้เบิก", "รายการ", "จำนวน", "มูลค่า"],
+          colFlex: [1, 1.6, 2.4, 0.8, 1.2],
+          rows: txnRows.map((r) => [r.dateLabel, r.person, r.itemName, `${r.quantity} ${r.unit}`.trim(), formatCurrency(r.value)]),
+        }
+      : {
+          heading: `สรุปรายแผนก (${byDepartment.length})`,
+          columns: ["แผนก", "ครั้ง", "จำนวน", "มูลค่า"],
+          colFlex: [2.4, 0.8, 0.8, 1.2],
+          rows: byDepartment.map((d) => [d.name, `${d.times}`, `${d.qty}`, formatCurrency(d.value)]),
+        },
   };
 
   return (
     <div className="flex flex-col p-6">
       <BackLink href="/stock" label="กลับหน้าคลัง" className="no-print mb-3" />
-      <ReportToolbar basePath="/stock/report/by-department" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="stock-by-department" />
+      <ReportToolbar basePath="/stock/report/by-department" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="stock-by-department" keepParams={{ person: activeFilter.person, dept: activeFilter.dept }} />
 
       <div className="print-root mt-4 overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">
         <div className="relative overflow-hidden border-b-4 border-primary/60 bg-gradient-to-r from-primary/10 via-card to-card px-6 py-5">
@@ -121,6 +174,19 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
         </div>
 
         <div className="p-6">
+          {filterChips.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-3 py-2">
+              <span className="text-xs font-medium text-foreground">กำลังกรอง</span>
+              {filterChips.map((c) => (
+                <span key={c.label} className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-0.5 text-xs">
+                  <span className="text-muted-foreground">{c.label}</span>
+                  <span className="font-medium text-foreground">{c.value}</span>
+                  <Link href={c.href} aria-label={`เลิกกรอง${c.label} ${c.value}`} className="no-print ml-0.5 rounded px-1 text-muted-foreground hover:text-destructive">✕</Link>
+                </span>
+              ))}
+              <Link href={clearHref} className="no-print ml-auto text-xs text-primary hover:underline">ล้างตัวกรองทั้งหมด</Link>
+            </div>
+          )}
           <div className="mb-1.5 flex items-baseline gap-2">
             <h2 className="text-sm font-semibold">สรุป</h2>
             <span className="text-2xs text-muted-foreground">
@@ -153,7 +219,11 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
                   <tbody>
                     {t.rows.map((r, idx) => (
                       <tr key={r.name} className={idx % 2 ? "bg-foreground/[0.015]" : ""}>
-                        <td className="px-3 py-2 font-medium">{r.name}</td>
+                        <td className="px-3 py-2 font-medium">
+                          {t.filterKey
+                            ? <Link href={linkWith({ [t.filterKey]: r.name } as { person?: string; dept?: string })} className="text-primary hover:underline">{r.name}</Link>
+                            : r.name}
+                        </td>
                         <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{r.times}</td>
                         <td className="px-3 py-2 text-right font-semibold tabular-nums">{r.qty}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.value)}</td>
@@ -165,6 +235,16 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
               </div>
             </div>
           ))}
+
+          <div className="mb-2">
+            <h2 className="mb-2 text-sm font-semibold">ธุรกรรมทั้งหมด ({txnRows.length})</h2>
+            <StockIssueTxnTable rows={txnRows} />
+          </div>
+          {/* บอกขอบเขตบนหน้าจอ ไม่ใช่แค่ในเอกสาร — ไม่งั้นคนอ่านเข้าใจว่านี่คือของทุกอย่างที่คนนั้นได้รับ */}
+          <p className="text-2xs text-muted-foreground">
+            * รายงานนี้นับเฉพาะการเบิก “ของสิ้นเปลืองจากคลัง” · อุปกรณ์ที่ขึ้นทะเบียนเป็นทรัพย์สินโดยตรง
+            (เช่น คอมพิวเตอร์ที่จ่ายให้พนักงาน) ไม่ผ่านคลังจึงไม่อยู่ในรายงานนี้ — ดูได้ที่ประวัติเบิก-จ่ายอุปกรณ์
+          </p>
         </div>
       </div>
     </div>
