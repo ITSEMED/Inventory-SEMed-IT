@@ -4,10 +4,18 @@ import { TH_TIME_ZONE } from "@/lib/utils";
 export type ChipTone = "neutral" | "good" | "bad";
 export type Chip = { label: string; tone: ChipTone };
 export type CareTone = "red" | "orange" | "slate" | "amber";
-export type CareRule = { key: string; label: string; tone: CareTone; match: (r: AssetRow) => boolean };
+/**
+ * `nowMs` ต้องรับเข้ามา ห้ามเรียก `Date.now()` ในนี้
+ *
+ * กฎพวกนี้ถูกประเมินระหว่าง render (ผ่าน useMemo ใน asset-list-table) ซึ่งรันทั้งฝั่ง server
+ * ตอน SSR และฝั่ง client ตอน hydrate — ถ้าอ่านนาฬิกาเองสองรอบจะได้คนละค่า พอผลลัพธ์ต่างกัน
+ * React จะทิ้ง HTML จาก server แล้วเตือน #418 (ดู DESIGN.md / semed-ui ข้อ 7)
+ */
+export type CareRule = { key: string; label: string; tone: CareTone; match: (r: AssetRow, nowMs: number) => boolean };
 export type RowConfig = {
   typeBadge?: (r: AssetRow) => string | null;
-  chips: (r: AssetRow) => Chip[];
+  /** `nowMs` รับเข้ามาด้วยเหตุผลเดียวกับ CareRule.match — ห้ามอ่านนาฬิกาเองระหว่าง render */
+  chips: (r: AssetRow, nowMs: number) => Chip[];
   care: CareRule[];
   /**
    * คีย์คอลัมน์ที่ `typeBadge`/`chips` ของหมวดนี้แสดงไปแล้ว
@@ -25,30 +33,30 @@ export type RowVariant =
   | "computer" | "monitor" | "peripheral" | "accessory" | "ups"
   | "mobile" | "phone" | "tablet" | "accesscontrol" | "network" | "ap" | "generic";
 
-const isExpired = (d: string | Date | null | undefined): boolean => {
+export const isExpired = (d: string | Date | null | undefined, nowMs: number): boolean => {
   if (!d) return false;
   const t = new Date(d).getTime();
-  return Number.isFinite(t) && t < Date.now();
+  return Number.isFinite(t) && t < nowMs;
 };
 /** ครบกำหนดภายใน N วัน (หรือเลยแล้ว) */
-const dueWithin = (d: string | Date | null | undefined, days: number): boolean => {
+const dueWithin = (d: string | Date | null | undefined, days: number, nowMs: number): boolean => {
   if (!d) return false;
   const t = new Date(d).getTime();
-  return Number.isFinite(t) && t < Date.now() + days * 86400000;
+  return Number.isFinite(t) && t < nowMs + days * 86400000;
 };
 
 /** คลังกฎ "ต้องดูแล" ที่ใช้ซ้ำได้ทุกหมวด */
 export const CARE: Record<"warrantyExpired" | "unassigned" | "inRepair" | "noEdr" | "batteryDue", CareRule> = {
-  warrantyExpired: { key: "warrantyExpired", label: "ประกันหมดอายุ", tone: "red",    match: (r) => isExpired(r.warrantyEnd) },
+  warrantyExpired: { key: "warrantyExpired", label: "ประกันหมดอายุ", tone: "red",    match: (r, now) => isExpired(r.warrantyEnd, now) },
   noEdr:           { key: "noEdr",           label: "ไม่มี EDR",     tone: "orange", match: (r) => r.edrInstalled === false },
   unassigned:      { key: "unassigned",      label: "ยังไม่ผูกผู้ใช้", tone: "slate",  match: (r) => !r.assignedEmployee },
   inRepair:        { key: "inRepair",        label: "กำลังซ่อม",     tone: "amber",  match: (r) => r.status === "repair" },
-  batteryDue:      { key: "batteryDue",      label: "แบตครบกำหนด",   tone: "orange", match: (r) => dueWithin(r.upsNextBattery, 30) },
+  batteryDue:      { key: "batteryDue",      label: "แบตครบกำหนด",   tone: "orange", match: (r, now) => dueWithin(r.upsNextBattery, 30, now) },
 };
 
-export function careCounts(rows: AssetRow[], rules: CareRule[]): Record<string, number> {
+export function careCounts(rows: AssetRow[], rules: CareRule[], nowMs: number): Record<string, number> {
   const c: Record<string, number> = Object.fromEntries(rules.map((x) => [x.key, 0]));
-  for (const r of rows) for (const rule of rules) if (rule.match(r)) c[rule.key]++;
+  for (const r of rows) for (const rule of rules) if (rule.match(r, nowMs)) c[rule.key]++;
   return c;
 }
 
@@ -95,7 +103,7 @@ export const ROW_CONFIG: Partial<Record<RowVariant, RowConfig>> = {
 
   ups: {
     typeBadge: (r) => r.itemType ?? null,
-    chips: (r) => chips(chip(r.serialNo), chip(r.upsNextBattery ? `แบตครบ ${fmtDate(r.upsNextBattery)}` : null, dueWithin(r.upsNextBattery, 30) ? "bad" : "neutral")),
+    chips: (r, now) => chips(chip(r.serialNo), chip(r.upsNextBattery ? `แบตครบ ${fmtDate(r.upsNextBattery)}` : null, dueWithin(r.upsNextBattery, 30, now) ? "bad" : "neutral")),
     covered: ["itemType", "serialNo", "battery"],
     care: [CARE.warrantyExpired, CARE.batteryDue, CARE.inRepair],
   },

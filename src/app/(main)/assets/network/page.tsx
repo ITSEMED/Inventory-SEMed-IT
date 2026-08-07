@@ -8,6 +8,7 @@ export default async function NetworkPage() {
   return (
     <PageShell title="อุปกรณ์เครือข่าย" subtitle={`ทั้งหมด ${stats.total} รายการ`}>
       <AssetListTable
+        nowMs={Date.now()}
         data={rows}
         departments={departments}
         revalidatePath="/assets/network"

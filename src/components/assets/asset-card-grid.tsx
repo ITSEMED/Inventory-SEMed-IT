@@ -10,6 +10,7 @@ import { formatCurrency, TH_TIME_ZONE } from "@/lib/utils";
 import { StatusBadge } from "@/components/assets/asset-table-shared";
 import type { AssetRow } from "@/components/assets/asset-list-table";
 import type { Column } from "@/components/ui/data-table";
+import { hasValue } from "@/components/assets/asset-row-view";
 
 /**
  * คีย์ที่การ์ดมีที่ทางของตัวเองอยู่แล้ว (รูป/ชื่อ/บรรทัดสถานที่/แถว meta)
@@ -121,7 +122,7 @@ function AssetCard({ asset: r, variant, portrait, fields, extraCols }: { asset: 
             </div>
           ))}
           {/* คอลัมน์ที่การ์ดไม่มีที่ทางเฉพาะ — render ด้วย col.render ตัวเดียวกับตาราง */}
-          {extraCols.map((col) => (
+          {extraCols.filter((col) => hasValue(col, r)).map((col) => (
             <div key={col.key} className="flex items-center justify-between gap-2">
               <span className="shrink-0 text-muted-foreground/70">{col.label}</span>
               <span className="min-w-0 truncate text-right text-foreground/90">{col.render(r)}</span>

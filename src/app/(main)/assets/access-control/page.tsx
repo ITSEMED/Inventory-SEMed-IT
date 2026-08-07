@@ -8,6 +8,7 @@ export default async function AccessControlPage() {
   return (
     <PageShell title="ระบบควบคุมการเข้าออก" subtitle={`ทั้งหมด ${stats.total} จุด`}>
       <AssetListTable
+        nowMs={Date.now()}
         data={rows}
         departments={departments}
         revalidatePath="/assets/access-control"

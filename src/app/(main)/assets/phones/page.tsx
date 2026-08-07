@@ -8,6 +8,7 @@ export default async function PhonesPage() {
   return (
     <PageShell title="โทรศัพท์ตั้งโต๊ะ" subtitle={`ทั้งหมด ${stats.total} เครื่อง`}>
       <AssetListTable
+        nowMs={Date.now()}
         data={rows}
         departments={departments}
         revalidatePath="/assets/phones"

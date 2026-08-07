@@ -8,6 +8,7 @@ export default async function PrintersPage() {
   return (
     <PageShell title="เครื่องพิมพ์" subtitle={`ทั้งหมด ${stats.total} เครื่อง`}>
       <AssetListTable
+        nowMs={Date.now()}
         data={rows}
         departments={departments}
         revalidatePath="/assets/printers"

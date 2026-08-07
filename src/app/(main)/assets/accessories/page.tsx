@@ -8,6 +8,7 @@ export default async function AccessoriesPage() {
   return (
     <PageShell title="อุปกรณ์เสริม" subtitle={`ทั้งหมด ${stats.total} รายการ · EXT.HDD, Hub, Adapter, แฟลชไดร์ฟ ฯลฯ`}>
       <AssetListTable
+        nowMs={Date.now()}
         data={rows}
         departments={departments}
         revalidatePath="/assets/accessories"

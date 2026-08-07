@@ -8,6 +8,7 @@ export default async function MonitorsPage() {
   return (
     <PageShell title="จอมอนิเตอร์" subtitle={`ทั้งหมด ${stats.total} เครื่อง · ผูกกับคอมพิวเตอร์ที่ใช้งาน`}>
       <AssetListTable
+        nowMs={Date.now()}
         data={rows}
         departments={departments}
         revalidatePath="/assets/monitors"

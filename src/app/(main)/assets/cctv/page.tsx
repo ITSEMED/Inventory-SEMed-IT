@@ -8,6 +8,7 @@ export default async function CctvPage() {
   return (
     <PageShell title="กล้องวงจรปิด (CCTV)" subtitle={`ทั้งหมด ${stats.total} ตัว`}>
       <AssetListTable
+        nowMs={Date.now()}
         data={rows}
         departments={departments}
         revalidatePath="/assets/cctv"

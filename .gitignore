@@ -71,3 +71,6 @@ scripts/asset-details.json
 
 # UI audit sweep output (screenshots + report ต่อการรันแต่ละครั้ง ไม่ใช่โค้ด)
 audit/out/
+
+# โฟลเดอร์ที่เกิดจากสคริปต์ส่ง path ว่าง (เช่น screenshot ที่ระบุปลายทางไม่ครบ) — ไม่ใช่ของโปรเจกต์
+undefined/

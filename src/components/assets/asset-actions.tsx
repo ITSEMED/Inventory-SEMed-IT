@@ -16,6 +16,7 @@ import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { EmployeeCombobox, type Emp } from "./employee-combobox";
+import { planAssetActions, type AssetActionKey } from "./asset-action-rules";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { issueAsset, returnAsset, returnFromRepair, markAssetLost } from "@/lib/actions/assets";
 
@@ -84,66 +85,56 @@ export function AssetActions({
 
   const receiverListId = `receivers-asset-${assetId}`;
 
-  // อิง "มีผู้ถือครองจริงไหม" ไม่ใช่ status ล้วน — กันเคสข้อมูล import ที่ spare แต่มี assignedTo
-  // (Business Rule 2: spare/retired/lost ต้องไม่มีเจ้าของ) เพื่อไม่ให้ขึ้น "เบิก" ทั้งที่มีคนใช้อยู่
-  const inStock = status === "spare" && !hasUser; // ว่างจริงในคลัง → เบิกได้
-  const inUse = status === "active" || (status === "spare" && hasUser); // มีคนถือครอง → คืน/โอน
-
-  // แหล่งเดียวของ "อุปกรณ์สถานะนี้ทำอะไรได้บ้าง" — โหมดเต็มกับโหมดกระชับ render จากลิสต์นี้ทั้งคู่
-  // เดิมเขียนปุ่มซ้ำสองที่ไม่ได้ พอเพิ่ม action ใหม่จะหลุดไปที่ใดที่หนึ่งเสมอ
-  type Act = {
-    key: string;
+  // หน้าตาของแต่ละ action — "สถานะไหนได้ action อะไร" อยู่ที่ planAssetActions (มีเทสต์คุม)
+  // ที่นี่รับผิดชอบแค่การแสดงผล ทั้งโหมดเต็มและโหมดกระชับอ่านจากชุดเดียวกัน
+  const META: Record<AssetActionKey, {
     label: string;
     icon: LucideIcon;
     run: () => void;
     variant: "primary" | "outline" | "ghost";
-    /** ปุ่มหลัก — โหมดกระชับแสดงตัวนี้เป็นปุ่มจริง ที่เหลือเข้าเมนู "…" */
-    lead?: boolean;
     danger?: boolean;
-    /** ปุ่มรอง — ตัวอักษรจางลงเพื่อไม่แย่งสายตาปุ่มหลัก (โหมดเต็มเท่านั้น) */
+    /** ปุ่มรอง — ตัวอักษรจางลงเพื่อไม่แย่งสายตาปุ่มหลัก */
     muted?: boolean;
     title?: string;
-  };
-  const acts: Act[] = [];
-  if (inStock) {
-    acts.push({ key: "issue", label: "เบิก", icon: ArrowRightLeft, run: () => setOpen("issue"), variant: "primary", lead: true });
-    acts.push({ key: "lost", label: "สูญหาย", icon: AlertTriangle, run: () => setOpen("lost"), variant: "ghost", danger: true });
-  }
-  if (inUse) {
-    acts.push({ key: "return", label: "คืน", icon: Undo2, run: () => setOpen("return"), variant: "outline", lead: true });
-    acts.push({
-      key: "transfer", label: "โอนให้คนอื่น", icon: ArrowRightLeft, run: () => setOpen("issue"), variant: "outline",
+  }> = {
+    issue: { label: "เบิก", icon: ArrowRightLeft, run: () => setOpen("issue"), variant: "primary" },
+    return: { label: "คืน", icon: Undo2, run: () => setOpen("return"), variant: "outline" },
+    transfer: {
+      label: "โอนให้คนอื่น", icon: ArrowRightLeft, run: () => setOpen("issue"), variant: "outline",
       title: "ย้ายอุปกรณ์ไปให้ผู้ใช้คนใหม่ในคลิกเดียว (ไม่ต้องคืนก่อน)",
-    });
+    },
     // ใช้ dialog ตัวเดียวกับหน้า /repairs — เดิมที่นี่มีฟอร์มย่อของตัวเอง ที่ไม่เก็บเลขอ้างอิงเคลม/
-    // ผลเคลม/S-N ที่ได้เปลี่ยนมา และไม่บังคับกรอกอาการ ทำให้ใบเคลมที่เปิดจากหน้ารายการตามเรื่องต่อไม่ได้
-    acts.push({ key: "repair", label: "ส่งซ่อม/เคลม", icon: Plus, run: () => setRepairOpen(true), variant: "ghost", muted: true });
-    acts.push({ key: "lost", label: "สูญหาย", icon: AlertTriangle, run: () => setOpen("lost"), variant: "ghost", danger: true });
-  }
-  if (status === "repair") {
-    acts.push({ key: "receive", label: "รับกลับ", icon: PackageCheck, run: () => setOpen("receive"), variant: "outline", lead: true });
-  }
-  if (status === "lost" || status === "retired") {
-    acts.push({ key: "reissue", label: "เบิกใหม่", icon: RotateCcw, run: () => setOpen("issue"), variant: "outline", lead: true, title: "นำกลับมาใช้ + จ่ายให้ผู้ใช้" });
-  }
+    // ผลเคลม/S-N ที่ได้เปลี่ยนมา และไม่บังคับกรอกอาการ ทำให้ใบเคลมที่เปิดจากที่นี่ตามเรื่องต่อไม่ได้
+    repair: { label: "ส่งซ่อม/เคลม", icon: Plus, run: () => setRepairOpen(true), variant: "ghost", muted: true },
+    lost: { label: "สูญหาย", icon: AlertTriangle, run: () => setOpen("lost"), variant: "ghost", danger: true },
+    receive: { label: "รับกลับ", icon: PackageCheck, run: () => setOpen("receive"), variant: "outline" },
+    reissue: { label: "เบิกใหม่", icon: RotateCcw, run: () => setOpen("issue"), variant: "outline", title: "นำกลับมาใช้ + จ่ายให้ผู้ใช้" },
+  };
 
-  const lead = compact ? acts.find((a) => a.lead) ?? acts[0] : null;
-  const rest = compact ? acts.filter((a) => a !== lead) : acts;
+  const plan = planAssetActions(status, hasUser);
+  const leadKey = compact ? plan.lead : null;
+  const restKeys = compact ? plan.rest : [...(plan.lead ? [plan.lead] : []), ...plan.rest];
   const assetName = assetIdStr ?? assetLabel ?? String(assetId);
+  const hasRepairAction = plan.lead === "repair" || plan.rest.includes("repair");
 
   return (
     <>
       <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-        {compact && lead && (
-          <Button variant={lead.variant} size="sm" className="gap-1 text-xs" onClick={lead.run} title={lead.title}>
-            <lead.icon className="h-3.5 w-3.5" aria-hidden="true" /> {lead.label}
-          </Button>
-        )}
+        {leadKey && (() => {
+          const a = META[leadKey];
+          return (
+            <Button type="button" variant={a.variant} size="sm" className="gap-1 text-xs" onClick={a.run} title={a.title}>
+              <a.icon className="h-3.5 w-3.5" aria-hidden="true" /> {a.label}
+            </Button>
+          );
+        })()}
         {compact
-          ? rest.length > 0 && (
+          ? restKeys.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
+                {/* type="button" ชัดเจน — <button> ที่ไม่ระบุ type คือ submit ถ้าวันหนึ่งปุ่มนี้ไปอยู่ในฟอร์ม */}
                 <Button
+                  type="button"
                   variant="ghost"
                   size="sm"
                   className="h-8 w-8 shrink-0 p-0 text-muted-foreground"
@@ -154,38 +145,45 @@ export function AssetActions({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {rest.map((a) => (
-                  <DropdownMenuItem
-                    key={a.key}
-                    onSelect={a.run}
-                    className={a.danger ? "text-muted-foreground focus:text-destructive" : undefined}
-                  >
-                    <a.icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {a.label}
-                  </DropdownMenuItem>
-                ))}
+                {restKeys.map((k) => {
+                  const a = META[k];
+                  return (
+                    <DropdownMenuItem
+                      key={k}
+                      onSelect={a.run}
+                      className={a.danger ? "text-muted-foreground focus:text-destructive" : undefined}
+                    >
+                      <a.icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {a.label}
+                    </DropdownMenuItem>
+                  );
+                })}
               </DropdownMenuContent>
             </DropdownMenu>
           )
-          : acts.map((a) => (
-            <Button
-              key={a.key}
-              variant={a.variant}
-              size="sm"
-              className={
-                a.danger ? "gap-1 text-xs text-muted-foreground hover:text-destructive"
-                  : a.muted ? "gap-1 text-xs text-muted-foreground"
-                    : "gap-1 text-xs"
-              }
-              onClick={a.run}
-              title={a.title}
-            >
-              <a.icon className="h-3.5 w-3.5" aria-hidden="true" /> {a.label}
-            </Button>
-          ))}
+          : restKeys.map((k) => {
+            const a = META[k];
+            return (
+              <Button
+                key={k}
+                type="button"
+                variant={a.variant}
+                size="sm"
+                className={
+                  a.danger ? "gap-1 text-xs text-muted-foreground hover:text-destructive"
+                    : a.muted ? "gap-1 text-xs text-muted-foreground"
+                      : "gap-1 text-xs"
+                }
+                onClick={a.run}
+                title={a.title}
+              >
+                <a.icon className="h-3.5 w-3.5" aria-hidden="true" /> {a.label}
+              </Button>
+            );
+          })}
       </div>
 
       {/* render เฉพาะแถวที่มี action ส่งซ่อมจริง — หน้ารายการมีเป็นร้อยแถว ไม่ต้องแบก dialog ที่กดไม่ได้ */}
-      {acts.some((a) => a.key === "repair") && (
+      {hasRepairAction && (
         <OpenRepairDialog
           prefillAsset={{ id: assetId, assetId: assetIdStr ?? String(assetId), label: assetLabel ?? "" }}
           hideTrigger

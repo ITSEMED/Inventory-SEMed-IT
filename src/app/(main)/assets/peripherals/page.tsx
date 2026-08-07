@@ -8,6 +8,7 @@ export default async function PeripheralsPage() {
   return (
     <PageShell title="คีย์บอร์ด / เมาส์" subtitle={`ทั้งหมด ${stats.total} รายการ · เบิก-จ่ายให้พนักงาน`}>
       <AssetListTable
+        nowMs={Date.now()}
         data={rows}
         departments={departments}
         revalidatePath="/assets/peripherals"

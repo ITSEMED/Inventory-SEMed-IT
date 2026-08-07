@@ -93,12 +93,20 @@ export function AssetListTable({
   revalidatePath,
   variant,
   categoryCode,
+  nowMs,
 }: {
   data: AssetRow[];
   departments: Dept[];
   revalidatePath: string;
   variant: Variant;
   categoryCode: string;
+  /**
+   * เวลาจาก server สำหรับคิด "ประกันหมด / แบตครบกำหนด"
+   *
+   * ห้ามเรียก Date.now() ในคอมโพเนนต์นี้ — มันถูก SSR ที่ server แล้ว hydrate ที่ client
+   * ถ้าอ่านนาฬิกาเองสองรอบจะได้คนละค่า เสี่ยง hydration mismatch (React #418)
+   */
+  nowMs: number;
 }) {
   const router = useRouter();
   const revalidatePaths = [revalidatePath];
@@ -109,11 +117,11 @@ export function AssetListTable({
   const rowConfig = ROW_CONFIG[variant as RowVariant];
 
   // นับ "ต้องดูแล" จากข้อมูลทั้งหมดของหมวด (ก่อนกรอง) — ตัวเลขจึงไม่ยุบเวลากดกรอง
-  const care = useMemo(() => (rowConfig ? careCounts(data, rowConfig.care) : {}), [data, rowConfig]);
+  const care = useMemo(() => (rowConfig ? careCounts(data, rowConfig.care, nowMs) : {}), [data, rowConfig, nowMs]);
 
   // กรองตาม care chip ก่อนส่งเข้า DataTable → statusFilters + ตารางเห็นชุดเดียวกัน
   const rule = rowConfig?.care.find((c) => c.key === careFilter) ?? null;
-  const shownData = useMemo(() => (rule ? data.filter((r) => rule.match(r)) : data), [data, rule]);
+  const shownData = useMemo(() => (rule ? data.filter((r) => rule.match(r, nowMs)) : data), [data, rule, nowMs]);
 
   // Full superset of columns — user toggles visibility via the คอลัมน์ menu
   // ⚠️ ต้องครอบ useMemo: DataTable ใช้ `columns` เป็น dependency ของ useMemo ทั้ง colOptions และ filtered
@@ -250,7 +258,7 @@ export function AssetListTable({
             // จอเล็กจึงตกมาใช้การ์ดแทน (คอมโพเนนต์เดียวกับ view "การ์ด" ซึ่ง responsive อยู่แล้ว)
             render: (rows: AssetRow[], ctx: ViewCtx<AssetRow>) => (
               <>
-                <AssetRowView rows={rows} ctx={ctx} config={rowConfig} departments={departments} revalidatePath={revalidatePath} columns={columns} />
+                <AssetRowView rows={rows} ctx={ctx} config={rowConfig} departments={departments} revalidatePath={revalidatePath} columns={columns} nowMs={nowMs} />
                 <div className="min-[1000px]:hidden">
                   <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} columns={columns} />
                 </div>
