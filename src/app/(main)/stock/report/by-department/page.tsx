@@ -1,33 +1,49 @@
 export const dynamic = "force-dynamic";
 
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { BackLink } from "@/components/ui/back-link";
 import { formatDateTime, formatCurrency } from "@/lib/utils";
+import { filterIssueTxns, personKey, departmentKey } from "@/lib/stock-issue-filter";
 
 type Agg = { name: string; times: number; qty: number; value: number };
 
-export default async function StockByDepartmentReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
+export default async function StockByDepartmentReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string; person?: string; dept?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange(sp);
 
   // เฉพาะการเบิกออก "ในองค์กร" — ของที่จ่ายให้ลูกค้าไม่ได้ตกเป็นภาระของแผนกไหน
+  //
+  // ⚠️ ต้องเขียนเป็น OR แบบนี้ ห้ามใช้ `issueType: { not: "customer" }` เฉย ๆ
+  // Prisma แปล `not` เป็น SQL ที่ตัดแถว NULL ทิ้ง — วัดบน prod 2026-08-07: ธุรกรรมเบิก 5 แถว
+  // เป็น null 2 แถว รายงานเห็นแค่ 3 (คอมเมนต์ที่ actions/stock.ts:125 เตือนไว้ล่วงหน้าแล้ว)
   const txns = await prisma.stockTransaction.findMany({
-    where: { txnType: "issue", issueType: { not: "customer" }, txnDate: { gte: range.from, lte: range.to } },
+    where: {
+      txnType: "issue",
+      OR: [{ issueType: null }, { issueType: { not: "customer" } }],
+      txnDate: { gte: range.from, lte: range.to },
+    },
     include: {
       stockItem: { select: { name: true, unit: true, unitPrice: true } },
       employee: { select: { fullName: true, department: { select: { name: true } } } },
       department: { select: { name: true } },
+      createdAsset: { select: { assetId: true } },
     },
     orderBy: { txnDate: "desc" },
   });
 
-  const lineValue = (t: (typeof txns)[number]) => t.quantity * Number(t.stockItem?.unitPrice ?? 0);
+  // กรองตาม URL ก่อนรวมยอดทุกอย่าง — KPI, ตารางสรุปทั้ง 3, ตารางธุรกรรม และ pdfSpec
+  // จึงมาจากชุดข้อมูลเดียวกันเสมอ ไม่มีทางแสดงตัวเลขไม่ตรงกัน
+  const activeFilter = { person: sp.person?.trim() || undefined, dept: sp.dept?.trim() || undefined };
+  const shown = filterIssueTxns(txns, activeFilter);
 
-  function aggregate(keyOf: (t: (typeof txns)[number]) => string): Agg[] {
+  const lineValue = (t: (typeof shown)[number]) => t.quantity * Number(t.stockItem?.unitPrice ?? 0);
+
+  function aggregate(keyOf: (t: (typeof shown)[number]) => string): Agg[] {
     const m = new Map<string, Agg>();
-    for (const t of txns) {
+    for (const t of shown) {
       const name = keyOf(t);
       const cur = m.get(name) ?? { name, times: 0, qty: 0, value: 0 };
       cur.times += 1;
@@ -38,16 +54,15 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
     return Array.from(m.values()).sort((a, b) => b.value - a.value || b.qty - a.qty);
   }
 
-  // แผนกของธุรกรรม: ใช้ departmentId ที่บันทึกไว้ก่อน ถ้าไม่มีค่อย fallback ไปแผนกของผู้รับ
-  const byDepartment = aggregate((t) => t.department?.name ?? t.employee?.department?.name ?? "ไม่ระบุแผนก");
-  const byPerson = aggregate((t) => t.employee?.fullName ?? t.recipientName ?? "ไม่ระบุผู้รับ");
+  const byDepartment = aggregate(departmentKey);
+  const byPerson = aggregate(personKey);
   const byItem = aggregate((t) => t.stockItem?.name ?? "-");
 
-  const totalQty = txns.reduce((s, t) => s + t.quantity, 0);
-  const totalValue = txns.reduce((s, t) => s + lineValue(t), 0);
+  const totalQty = shown.reduce((s, t) => s + t.quantity, 0);
+  const totalValue = shown.reduce((s, t) => s + lineValue(t), 0);
 
   const summary: { label: string; value: string; accent: string }[] = [
-    { label: "ครั้งที่เบิก", value: `${txns.length}`, accent: "#6366f1" },
+    { label: "ครั้งที่เบิก", value: `${shown.length}`, accent: "#6366f1" },
     { label: "จำนวนรวม (หน่วย)", value: `${totalQty}`, accent: "#f59e0b" },
     { label: "มูลค่ารวม", value: formatCurrency(totalValue), accent: "#10b981" },
     { label: "จำนวนแผนก", value: `${byDepartment.length}`, accent: "#06b6d4" },
@@ -66,7 +81,7 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label} · เฉพาะการเบิกใช้ในองค์กร`,
     kpis: summary.map((s) => ({ label: s.label, value: s.value })),
-    barGroups: txns.length
+    barGroups: shown.length
       ? [
           { heading: "เบิกรายแผนก (หน่วย)", items: byDepartment.slice(0, 10).map((d) => ({ name: d.name, count: d.qty })) },
           { heading: "เบิกรายคน (หน่วย)", items: byPerson.slice(0, 10).map((d) => ({ name: d.name, count: d.qty })) },
