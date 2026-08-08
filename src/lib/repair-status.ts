@@ -12,6 +12,32 @@ export const REPAIR_STATUS_LABEL: Record<RepairStatus, string> = {
   cancelled: "ยกเลิก",
 };
 
+/**
+ * สถานะที่ถือว่า "ใบยังเปิดอยู่" = งานซ่อมยังไม่จบ
+ *
+ * เดิม literal `["open","in_progress"]` กระจายอยู่ 8+ ที่ และแต่ละที่ใส่ `deletedAt: null` ไม่เท่ากัน
+ * (assets.ts ลืมใส่) ทำให้แต่ละหน้านับได้ไม่เท่ากัน — ใช้ตัวนี้ที่เดียว
+ */
+export const OPEN_REPAIR_STATUSES = ["open", "in_progress"] as const satisfies readonly RepairStatus[];
+
+/**
+ * where กลางของ "ใบซ่อมที่ยังเปิดอยู่" — รวม `deletedAt: null` มาให้แล้ว
+ *
+ * นี่คือแหล่งความจริงของคำว่า "กำลังซ่อม" ทั้งระบบ **ไม่ใช่** `Asset.status === "repair"`
+ * เพราะสองอย่างนั้นหลุดจากกันได้ (ซ่อมเฉพาะอะไหล่จงใจไม่แตะสถานะเครื่อง + เคยมีเคสที่เครื่อง
+ * ถูกตีกลับเป็น spare ทั้งที่ใบยังเปิด) — ดูกฎ data-quality `open-ticket-status-mismatch`
+ */
+// ห้ามใส่ `as const` — Prisma ต้องการ `in` เป็น array ที่แก้ได้ (readonly tuple จะ type error)
+export const OPEN_TICKET_WHERE: { deletedAt: null; status: { in: RepairStatus[] } } = {
+  deletedAt: null,
+  status: { in: [...OPEN_REPAIR_STATUSES] },
+};
+
+/** เวอร์ชันฝั่ง JS สำหรับกรอง array ที่ query มาแล้ว (คู่กับ OPEN_TICKET_WHERE ฝั่ง SQL) */
+export function isOpenRepairStatus(status: string): boolean {
+  return (OPEN_REPAIR_STATUSES as readonly string[]).includes(status);
+}
+
 /** ใช้กับ <Badge variant=...> ที่ reuse สีสถานะ asset (active/spare/repair/retired/lost) อยู่แล้ว */
 export const REPAIR_STATUS_BADGE_VARIANT: Record<RepairStatus, "active" | "spare" | "repair" | "retired" | "lost"> = {
   open: "spare",

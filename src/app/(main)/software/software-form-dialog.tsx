@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Pencil, ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { Plus, Pencil, ImagePlus, Loader2, Trash2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { createSoftware, updateSoftware, uploadSoftwareLogo, removeSoftwareLogo, type SoftwareInput } from "@/lib/actions/software";
+import { annualCost, costBase } from "@/lib/software/annual-cost";
 
 export type SoftwareFormInit = {
   id?: number;
@@ -83,14 +85,16 @@ export function SoftwareFormDialog({
   const [dragOver, setDragOver] = useState(false);
 
   // ค่าใช้จ่ายต่อปีโดยประมาณ — ช่วยให้เห็นผลของ "รายเดือน vs รายปี" ทันทีตอนกรอก
-  // ไม่บันทึกลง DB คำนวณสดจาก ราคา/seat × จำนวน seat × รอบบิล
-  const yearlyCost = (() => {
-    const per = Number(f.pricePerSeat) || 0;
-    const seats = Number(f.totalSeats) || 0;
-    const base = per && seats ? per * seats : Number(f.purchasePrice) || 0;
-    if (!base || !f.billingCycle) return null;
-    return f.billingCycle === "monthly" ? base * 12 : base;
-  })();
+  // สูตรอยู่ที่ lib/software/annual-cost.ts แหล่งเดียว (หน้ารายละเอียดลิขสิทธิ์ใช้ตัวเดียวกัน)
+  const costInput = {
+    pricePerSeat: Number(f.pricePerSeat) || null,
+    totalSeats: Number(f.totalSeats) || null,
+    purchasePrice: Number(f.purchasePrice) || null,
+    billingCycle: f.billingCycle,
+  };
+  const yearlyCost = annualCost(costInput);
+  // ซื้อขาดไม่มี "ค่าใช้จ่ายรายปี" แต่ยังอยากบอกยอดที่จ่ายครั้งเดียว
+  const oneTimeCost = f.billingCycle === "perpetual" ? costBase(costInput) || null : null;
 
   function submit() {
     if (!f.softwareName?.trim()) { toast.error("กรุณาระบุชื่อซอฟต์แวร์"); return; }
@@ -162,7 +166,18 @@ export function SoftwareFormDialog({
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
-          <DialogHeader><DialogTitle>{editing ? "แก้ไขซอฟต์แวร์" : "เพิ่มซอฟต์แวร์"}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle className="flex flex-wrap items-center gap-2">
+              {editing ? "แก้ไขซอฟต์แวร์" : "เพิ่มซอฟต์แวร์"}
+              {/* ป็อปอัปใส่ข้อมูลได้ไม่หมด (คลังคีย์ / รายชื่อ seat / ค่าใช้จ่ายต่อปี) — เปิดหน้าเต็มดูได้
+                  แพตเทิร์นเดียวกับ repair-detail-dialog ที่รีโปนี้ใช้อยู่ */}
+              {editing && init?.id != null && (
+                <Link href={`/software/${init.id}`} className="ml-auto inline-flex items-center gap-1 text-xs font-normal text-primary hover:underline">
+                  เปิดหน้าเต็ม <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                </Link>
+              )}
+            </DialogTitle>
+          </DialogHeader>
 
           {/* Logo — ลากวาง / วางจากคลิปบอร์ด / คลิกเลือก · กล่องเต็มความกว้างให้สมส่วนกับฟอร์ม */}
           <div
@@ -250,11 +265,11 @@ export function SoftwareFormDialog({
                 <option value="annual">รายปี</option>
                 <option value="monthly">เช่ารายเดือน</option>
               </Select>
-              {yearlyCost != null && (
+              {(yearlyCost != null || oneTimeCost != null) && (
                 <p className="text-2xs text-muted-foreground">
-                  {f.billingCycle === "perpetual"
-                    ? <>จ่ายครั้งเดียว <b className="text-foreground">{yearlyCost.toLocaleString("th-TH")} ฿</b> — ไม่นับเป็นค่าใช้จ่ายประจำปี</>
-                    : <>ค่าใช้จ่ายประมาณ <b className="text-foreground">{yearlyCost.toLocaleString("th-TH")} ฿/ปี</b>{f.billingCycle === "monthly" && " (คิดจากรายเดือน × 12)"}</>}
+                  {oneTimeCost != null
+                    ? <>จ่ายครั้งเดียว <b className="text-foreground">{oneTimeCost.toLocaleString("th-TH")} ฿</b> — ไม่นับเป็นค่าใช้จ่ายประจำปี</>
+                    : <>ค่าใช้จ่ายประมาณ <b className="text-foreground">{yearlyCost!.toLocaleString("th-TH")} ฿/ปี</b>{f.billingCycle === "monthly" && " (คิดจากรายเดือน × 12)"}</>}
                 </p>
               )}
             </div>

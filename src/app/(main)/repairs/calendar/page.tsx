@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
 import { visitRoundEvents } from "@/lib/today-calendar";
+import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 
 const KIND_META: Record<string, CalendarKindMeta> = {
   visit: { cls: "border-l-4 border-l-violet-500 bg-violet-500/5 text-violet-600 dark:text-violet-400", dotCls: "bg-violet-500", legendLabel: "ช่างเข้าหน้างาน", icon: "visit" },
@@ -36,7 +37,7 @@ export default async function RepairCalendarPage() {
       orderBy: { visitDate: "asc" },
     }),
     prisma.repairTicket.findMany({
-      where: { status: { in: ["open", "in_progress"] }, deletedAt: null, expectedReturn: { gte: from, lte: to } },
+      where: { ...OPEN_TICKET_WHERE, expectedReturn: { gte: from, lte: to } },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { expectedReturn: "asc" },
     }),

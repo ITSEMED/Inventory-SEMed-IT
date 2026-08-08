@@ -15,6 +15,7 @@ import { isLatestLiveMovement, assetStateFromMovement, MOVEMENT_CORRECTION_WARNI
 import { STATUS_MOVE, clearsOwner, type StatusValue, type MoveType } from "@/lib/asset-status-rules";
 import { blockDeleteReason, type AssetHistoryCounts } from "@/lib/assets/delete-guard";
 import { closeRepair } from "./repairs";
+import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -247,7 +248,8 @@ export async function returnFromRepair(input: {
   try {
     await requireCap("asset:write");
     const openTicket = await prisma.repairTicket.findFirst({
-      where: { assetId: input.assetId, status: { in: ["open", "in_progress"] }, assetComponentId: null },
+      // เดิมขาด `deletedAt: null` — ใบที่ถูก soft-delete ไปแล้วยังถูกหยิบมาปิดซ้ำได้
+      where: { assetId: input.assetId, assetComponentId: null, ...OPEN_TICKET_WHERE },
       orderBy: { id: "desc" },
       select: { id: true },
     });

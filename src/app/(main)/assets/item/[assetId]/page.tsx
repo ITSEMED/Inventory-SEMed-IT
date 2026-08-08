@@ -3,7 +3,7 @@ import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { assetCategoryHref } from "@/lib/asset-category-routes";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Trash2 as Trash2Icon, Network as NetworkIcon } from "lucide-react";
+import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Wrench, Trash2 as Trash2Icon, Network as NetworkIcon } from "lucide-react";
 import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
@@ -12,9 +12,12 @@ import { StatusBadge } from "@/components/assets/asset-table-shared";
 import { AssetActions } from "@/components/assets/asset-actions";
 import { RepairCountBadge } from "@/components/assets/repair-count-badge";
 import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
-import { REPAIR_STATUS_LABEL } from "@/lib/repair-status";
+import { REPAIR_STATUS_LABEL, isOpenRepairStatus, OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { LinkDeviceDialog } from "@/components/assets/link-device-dialog";
 import { UnlinkButton } from "@/components/assets/unlink-button";
+import { LinkedAssetCard } from "@/components/assets/linked-asset-card";
+import { overdueDaysOf } from "@/components/assets/open-repair-chip";
+import { LINKED_ASSET_SELECT, toLinkedAssetSummary } from "@/lib/assets/linked-asset-summary";
 import { RevealField } from "@/components/assets/reveal-field";
 import { MovementTimeline, type MovementItem } from "@/components/assets/movement-timeline";
 import { hasCap } from "@/lib/actions/_session";
@@ -149,6 +152,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   const { assetId } = await params;
   const canCorrect = await hasCap("asset:write");
   const canDelete = await hasCap("asset:delete");
+  // อ่านนาฬิกาครั้งเดียวแล้วส่งต่อ (หน้านี้เป็น server component เรนเดอร์รอบเดียว) —
+  // ตัวรับคือ LinkedAssetCard ที่ต้องคิด "ประกันหมด / แบตครบกำหนด" โดยไม่อ่านนาฬิกาเอง
+  const nowMs = Date.now();
 
   const [asset, departments, vendors, componentBrandRows, employees, repairCats, itEmployees, allRooms] = await Promise.all([
     prisma.asset.findUnique({
@@ -168,8 +174,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         printerDetails: true,
         tvDetails: true,
         phoneDetails: true,
-        parentAsset: { include: { category: true } },
-        linkedChildren: { include: { category: true }, orderBy: { assetId: "asc" } },
+        // ชุดฟิลด์เดียวกันทั้งสองทิศ — การ์ดฝั่งพ่อกับฝั่งลูกจึงบอกข้อมูลได้เท่ากัน
+        parentAsset: { select: LINKED_ASSET_SELECT },
+        linkedChildren: { select: LINKED_ASSET_SELECT, orderBy: { assetId: "asc" } },
         inspections: { orderBy: { fiscalYear: "desc" } },
         repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "desc" }, include: { attachments: true } },
         maintenanceVisits: {
@@ -191,7 +198,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             // ใบซ่อมที่ยังเปิดอยู่ = ชิ้นนี้กำลังส่งซ่อม — อนุมานจากตรงนี้ ไม่เก็บสถานะซ้ำใน DB
             // ยกเลิกใบซ่อมเมื่อไหร่ ป้ายก็หายเอง ไม่มีทาง desync
             claimTickets: {
-              where: { status: { in: ["open", "in_progress"] }, deletedAt: null },
+              where: OPEN_TICKET_WHERE,
               select: { id: true, ticketNo: true },
               take: 1,
             },
@@ -265,9 +272,16 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
   const isComputer = asset.category.code === "01";
   // ใบซ่อมที่เปิดอยู่ของเครื่องนี้ — สำหรับผูกการเปลี่ยนแบต/หมึก (ออปชัน)
-  const openTickets = asset.repairTickets
-    .filter((t) => t.status === "open" || t.status === "in_progress")
-    .map((t) => ({ id: t.id, ticketNo: t.ticketNo }));
+  const openTicketRows = asset.repairTickets.filter((t) => isOpenRepairStatus(t.status));
+  const openTickets = openTicketRows.map((t) => ({ id: t.id, ticketNo: t.ticketNo }));
+  /**
+   * ใบซ่อมทั้งเครื่องที่ยังเปิดอยู่ — ใช้ขึ้นแถบ "เครื่องนี้กำลังส่งซ่อม" ด้านบน
+   *
+   * ต้องอนุมานจากใบซ่อม **ไม่ใช่** `asset.status === "repair"` เพราะสองอย่างนั้นหลุดจากกันได้
+   * (ใบซ่อมเฉพาะอะไหล่จงใจไม่แตะสถานะเครื่อง + เคยมีเคสเครื่องถูกตีกลับเป็น spare ทั้งที่ใบยังเปิด)
+   * ใบเฉพาะชิ้นส่วนไม่นับ เพราะเครื่องยังอยู่กับผู้ใช้ — ป้ายชิ้นส่วนมีของตัวเองอยู่แล้ว
+   */
+  const openWholeMachineTicket = openTicketRows.find((t) => t.assetComponentId == null) ?? null;
 
   // ประกันรายชิ้นส่วน (คอม) — แยกจากประกันตัวเครื่อง เพราะแต่ละชิ้น (SSD/RAM/…) ประกันคนละเวลา
   const daysTo = (d: Date) => Math.round((new Date(new Date(d).toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
@@ -476,6 +490,31 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           </div>
         </div>
 
+        {/* แถบ "กำลังส่งซ่อม" — อนุมานจากใบซ่อมที่เปิดอยู่ ไม่ใช่ asset.status
+            มีเคสจริงที่เครื่องถูกตีกลับเป็น spare ทั้งที่ใบยังเปิด แล้วไม่มีที่ไหนบอกว่าเครื่องอยู่ที่ร้าน */}
+        {openWholeMachineTicket && (() => {
+          const overdue = overdueDaysOf(openWholeMachineTicket.expectedReturn, nowMs);
+          return (
+            <div className={cn(
+              "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-xs",
+              overdue > 0
+                ? "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
+                : "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+            )}>
+              <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="font-semibold">เครื่องนี้กำลังส่งซ่อม</span>
+              <span className="font-mono">{openWholeMachineTicket.ticketNo}</span>
+              {openWholeMachineTicket.sentDate && <span>· ส่ง {formatDate(openWholeMachineTicket.sentDate)}</span>}
+              {openWholeMachineTicket.expectedReturn && (
+                <span>· คาดคืน {formatDate(openWholeMachineTicket.expectedReturn)}{overdue > 0 && <b className="ml-1">(เกินกำหนด {overdue} วัน)</b>}</span>
+              )}
+              <Link href={`/repairs/${openWholeMachineTicket.ticketNo}`} className="ml-auto shrink-0 font-medium underline underline-offset-2">
+                ดูใบซ่อม
+              </Link>
+            </div>
+          );
+        })()}
+
         {/* เครื่องพิมพ์ต้องการช่างเข้าซ่อมบำรุงบ่อย — เด่นไว้บนสุด */}
         {isPrinter && (
           <MaintenanceHistoryCard
@@ -600,14 +639,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
             {/* อุปกรณ์หลักที่ผูกอยู่ (ผูกได้ทุกหมวด — เดิมจำกัดแค่คอมพิวเตอร์) */}
             {asset.parentAsset && (
-              <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-                <p className="mb-1 flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
-                  <Link2 className="h-3 w-3" /> ผูกกับอุปกรณ์หลัก · {asset.parentAsset.category.nameTh}
+              <div className="rounded-xl border border-border bg-foreground/[0.02] p-1 pt-3">
+                <p className="mb-1 flex items-center gap-1.5 px-2 text-xs uppercase tracking-wider text-muted-foreground">
+                  <Link2 className="h-3 w-3" /> ผูกกับอุปกรณ์หลัก
                 </p>
-                <Link href={`/assets/item/${asset.parentAsset.assetId}`} className="font-mono text-sm text-primary hover:underline">
-                  {asset.parentAsset.assetId}
-                </Link>
-                <span className="ml-2 text-xs text-muted-foreground">{asset.parentAsset.deviceName ?? asset.parentAsset.brand ?? ""}</span>
+                <LinkedAssetCard asset={toLinkedAssetSummary(asset.parentAsset)} nowMs={nowMs} />
               </div>
             )}
 
@@ -762,7 +798,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             ) : (
               <div className="space-y-2">
                 {asset.repairTickets.map((t) => {
-                  const active = t.status === "open" || t.status === "in_progress";
+                  const active = isOpenRepairStatus(t.status);
                   return (
                   <div key={t.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border px-3 py-2 text-xs">
                     {/* flex-1 ต้องมาคู่ min-w-0 ไม่งั้น truncate ของบรรทัดอาการ/ร้านด้านล่างไม่ทำงาน */}
@@ -926,14 +962,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           ) : (
             <div className="divide-y divide-border rounded-xl border border-border">
               {asset.linkedChildren.map((c) => (
-                <div key={c.id} className="flex items-center justify-between px-3 py-2">
-                  <Link href={`/assets/item/${c.assetId}`} className="flex items-center gap-2">
-                    <span className="font-mono text-xs text-primary">{c.assetId}</span>
-                    <span className="text-xs text-muted-foreground">{c.category.nameTh}</span>
-                    <span className="text-xs text-foreground">{[c.brand, c.series].filter(Boolean).join(" ") || c.deviceName || ""}</span>
-                  </Link>
-                  <UnlinkButton childAssetId={c.id} revalidatePath={revalidatePath} />
-                </div>
+                <LinkedAssetCard
+                  key={c.id}
+                  asset={toLinkedAssetSummary(c)}
+                  nowMs={nowMs}
+                  action={<UnlinkButton childAssetId={c.id} revalidatePath={revalidatePath} />}
+                />
               ))}
             </div>
           )}

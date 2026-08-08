@@ -8,7 +8,7 @@ import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { Wrench, FileBarChart, MonitorCheck, CalendarDays } from "lucide-react";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
-import { REPAIR_STATUS_LABEL } from "@/lib/repair-status";
+import { REPAIR_STATUS_LABEL, isOpenRepairStatus } from "@/lib/repair-status";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
 
@@ -47,7 +47,7 @@ export default async function RepairsPage() {
     }),
   ]);
 
-  const active = tickets.filter((t) => t.status === "open" || t.status === "in_progress");
+  const active = tickets.filter((t) => isOpenRepairStatus(t.status));
   // งานยกเลิกไม่นับค่าใช้จ่าย และไม่โชว์ในประวัติ
   const notCancelled = tickets.filter((t) => t.status !== "cancelled");
   const totalCost = notCancelled.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0)

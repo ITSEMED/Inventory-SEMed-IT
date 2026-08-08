@@ -14,6 +14,7 @@ import { ROW_CONFIG, careCounts, type RowVariant } from "./asset-row-config";
 import { CareChips } from "./care-chips";
 import { AssetRowView } from "./asset-row-view";
 import { RepairCountBadge } from "./repair-count-badge";
+import { OpenRepairChip } from "./open-repair-chip";
 
 export type AssetRow = {
   id: number;
@@ -63,6 +64,11 @@ export type AssetRow = {
   repairCount?: number;
   /** ค่าซ่อมสะสม (ticket.cost + visit.totalCost) — คู่กับ repairCount เสมอ ไม่ใช้แทนกัน (ดู [[repair-system-overhaul-plan]]) */
   repairCost?: number;
+  /**
+   * ใบซ่อมทั้งเครื่องที่ยังเปิดอยู่ — ทำชิป "กำลังซ่อม" ข้างป้ายสถานะ
+   * แยกจาก `status` โดยตั้งใจ: สถานะในทะเบียนกับงานซ่อมที่ค้างเป็นคนละเรื่อง และหลุดจากกันได้
+   */
+  openRepair?: { ticketNo: string; expectedReturn: string | Date | null } | null;
 };
 
 type Dept = { id: number; name: string };
@@ -208,8 +214,15 @@ export function AssetListTable({
       render: (r) => <span className="text-xs text-muted-foreground">{r.vendorName ?? "-"}</span> },
     { key: "repairs", label: "ซ่อม", sortable: true, sortValue: (r) => r.repairCount ?? 0,
       render: (r) => <RepairCountBadge n={r.repairCount ?? 0} cost={r.repairCost} /> },
+    // ชิป "กำลังซ่อม" อยู่ข้างป้าย ไม่แทนที่ — sortValue/filterText ยังยึด status จริงใน DB
+    // เพื่อให้ตัวเลขในแถบกรองสถานะด้านบนตรงกับที่กรองได้ในคอลัมน์นี้
     { key: "status", label: "สถานะ", sortable: true, sortValue: (r) => statusConfig[r.status]?.label ?? r.status, filterText: (r) => statusConfig[r.status]?.label ?? r.status,
-      render: (r) => <StatusBadge status={r.status} /> },
+      render: (r) => (
+        <div className="flex flex-wrap items-center gap-1">
+          <StatusBadge status={r.status} />
+          {r.openRepair && <OpenRepairChip ticketNo={r.openRepair.ticketNo} expectedReturn={r.openRepair.expectedReturn} nowMs={nowMs} />}
+        </div>
+      ) },
   ];
 
     const cols: Column<AssetRow>[] = raw.map((c) => ({ ...c, defaultHidden: c.fixed ? false : hiddenByDefault(c.key) }));
@@ -260,7 +273,7 @@ export function AssetListTable({
               <>
                 <AssetRowView rows={rows} ctx={ctx} config={rowConfig} departments={departments} revalidatePath={revalidatePath} columns={columns} nowMs={nowMs} />
                 <div className="min-[1000px]:hidden">
-                  <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} columns={columns} />
+                  <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} columns={columns} nowMs={nowMs} />
                 </div>
               </>
             ),
@@ -268,7 +281,7 @@ export function AssetListTable({
           {
             key: "grid", label: "การ์ด", icon: <LayoutGrid className="h-3.5 w-3.5" />,
             render: (rows: AssetRow[], ctx: ViewCtx<AssetRow>) => (
-              <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} columns={columns} />
+              <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} columns={columns} nowMs={nowMs} />
             ),
           },
         ]}

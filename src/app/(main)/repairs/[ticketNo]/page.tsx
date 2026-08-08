@@ -1,12 +1,13 @@
 import { Breadcrumb } from "@/components/layout/breadcrumb";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Store, Receipt, ShieldCheck, Stethoscope, Wrench, User2, Hash, UserRound, Network, ScrollText } from "lucide-react";
+import { Store, Receipt, ShieldCheck, Stethoscope, Wrench, User2, Hash, UserRound, Network, ScrollText, Cpu, Inbox, Phone } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackButton } from "@/components/assets/back-button";
 import { getSignedUrls } from "@/lib/media";
-import { formatCurrency, formatDateTime } from "@/lib/utils";
+import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
+import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 import { REPAIR_TYPE_LABEL, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
 import { REPAIR_STATUS_META, FactGrid, Fact, LongTextCard, MetaFooter, type RepairTicketFull } from "@/components/repairs/repair-timeline";
 import { RepairTracker } from "@/components/repairs/repair-tracker";
@@ -16,6 +17,8 @@ import { RepairComments } from "@/components/repairs/repair-comments";
 import { RepairPartsCard } from "@/components/repairs/repair-parts-card";
 import { RepairDetailTabs } from "@/components/repairs/repair-detail-tabs";
 import { RepairApproveButton } from "@/components/repairs/repair-approve-button";
+import { RepairEditDialog } from "@/components/repairs/repair-edit-dialog";
+import { PrintPageButton } from "@/components/ui/print-page-button";
 import { getOperator, hasCap } from "@/lib/actions/_session";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { getNameMap } from "@/lib/user-names.server";
@@ -29,6 +32,31 @@ const COMPONENT_TH: Record<string, string> = {
 };
 
 const AUDIT_ACTION_LABEL: Record<string, string> = { create: "เปิดใบงาน", update: "แก้ไข", delete: "ลบ", view: "เปิดดู" };
+
+/** ค่าที่ open-repair-dialog เขียนลง claimOutcome — เดิมเก็บแล้วไม่เคยแปลเป็นคำไทยที่ไหน */
+const CLAIM_OUTCOME_TH: Record<string, string> = {
+  pending: "รอผล", approved: "อนุมัติเคลม", rejected: "เคลมไม่ผ่าน",
+  replaced: "เปลี่ยนตัวใหม่", repaired: "ซ่อมแล้วคืนตัวเดิม",
+};
+
+/** ช่องหนึ่งของบันทึกการดำเนินการ — ไม่มีเวลาก็ไม่ต้องแสดง ไม่เดาจาก createdAt */
+function TicketFact({ label, when, by, note, dateOnly }: {
+  label: string; when: Date | null; by: string | null; note: string | null;
+  /** ฟิลด์ @db.Date (ส่ง/คาดคืน/รับคืน) เก็บเที่ยงคืน UTC — แสดงเวลาด้วยจะอ่านเพี้ยน */
+  dateOnly?: boolean;
+}) {
+  if (!when && !note && !by) return null;
+  return (
+    <div>
+      <dt className="text-2xs text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-foreground">
+        <span className="tabular-nums">{when ? (dateOnly ? formatDate(when) : formatDateTime(when)) : "ยังไม่บันทึก"}</span>
+        {by && <span className="text-muted-foreground"> · {by}</span>}
+        {note && <span className="block text-2xs text-muted-foreground">{note}</span>}
+      </dd>
+    </div>
+  );
+}
 
 export default async function RepairTicketPage({ params }: { params: Promise<{ ticketNo: string }> }) {
   const { ticketNo } = await params;
@@ -50,12 +78,22 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
       comments: { orderBy: { createdAt: "asc" } },
       stockTransactions: { include: { stockItem: { select: { name: true, unit: true } } }, orderBy: { createdAt: "desc" } },
       assetComponent: { select: { componentType: true, brand: true, model: true } },
+      // คำร้องต้นทาง — เดิมไม่ได้ query เลย จากใบซ่อมจึงกลับไปหาผู้แจ้ง/เบอร์/แผนกไม่ได้ (ทางเดียว)
+      sourceRequest: {
+        select: {
+          id: true, requestNo: true, trackToken: true, location: true, priority: true,
+          reporterName: true, reporterSurname: true, reporterPhone: true,
+          department: { select: { name: true } },
+        },
+      },
     },
   });
-  if (!ticket) notFound();
+  // ใบที่ถูก soft-delete ต้องเปิดไม่ได้ (เหมือน maintenance/procurement) — เดิมยังเปิดดูได้ด้วย URL
+  if (!ticket || ticket.deletedAt) notFound();
 
-  const [signed, auditLog, employees, operator, canApprove, threshold, nameMap] = await Promise.all([
-    getSignedUrls(ticket.attachments.map((a) => a.filePath)),
+  const [signed, auditLog, employees, operator, canApprove, canEdit, threshold, nameMap] = await Promise.all([
+    // ลายเซ็นผู้รับคืนอยู่ใน bucket เดียวกับไฟล์แนบ — เซ็นครั้งเดียวพร้อมกันไม่ต้องยิงเพิ่ม
+    getSignedUrls([...ticket.attachments.map((a) => a.filePath), ...(ticket.signaturePath ? [ticket.signaturePath] : [])]),
     prisma.auditLog.findMany({ where: { entity: "repair", entityRef: ticketNo }, orderBy: { createdAt: "desc" } }),
     prisma.employee.findMany({
       where: { isActive: true, department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] } },
@@ -64,6 +102,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
     }),
     getOperator(),
     hasCap("repair:approve"),
+    hasCap("repair:write"),
     getRepairApprovalThreshold(),
     getNameMap([ticket.createdByEmail]),
   ]);
@@ -84,6 +123,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
       : null,
   };
 
+  const signatureUrl = ticket.signaturePath ? signed[ticket.signaturePath] ?? null : null;
   const cost = ticket.cost != null ? Number(ticket.cost) : null;
   const isOverThreshold = needsRepairApproval(cost, threshold);
   const needsApproval = isOverThreshold && !ticket.approvedAt;
@@ -132,9 +172,24 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                 </div>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="no-print flex flex-wrap items-center gap-1.5">
               {needsApproval && canApprove && <RepairApproveButton id={ticket.id} approved={false} />}
               {ticket.approvedAt && canApprove && <RepairApproveButton id={ticket.id} approved={true} />}
+              <PrintPageButton label="พิมพ์ใบซ่อม" />
+              {canEdit && (
+                <RepairEditDialog init={{
+                  id: ticket.id,
+                  isClaim: ticket.type === "claim",
+                  vendorName: ticket.vendorName,
+                  symptom: ticket.symptom,
+                  resolution: ticket.resolution,
+                  cost,
+                  claimRef: ticket.claimRef,
+                  claimOutcome: ticket.claimOutcome,
+                  replacementSerial: ticket.replacementSerial,
+                  expectedReturn: ticket.expectedReturn ? ticket.expectedReturn.toISOString().slice(0, 10) : null,
+                }} />
+              )}
               <RepairActions
                 id={ticket.id} cost={cost} receiverNames={receiverNames}
                 isComponentTicket={ticket.assetComponentId != null}
@@ -155,7 +210,68 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                     <Fact Icon={Receipt} label="ค่าซ่อม" value={cost != null ? formatCurrency(cost) : "-"} emphasize />
                     <Fact Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
                     <Fact Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
+                    {/* ฟิลด์เคลม: กรอกตอนเปิดใบมาตลอดแต่ไม่เคยแสดงที่ไหน — ใบเคลมจึงไม่บอกผลเคลม
+                        โชว์เสมอสำหรับ type=claim (ถึงยังไม่มีค่า ก็ต้องรู้ว่ายังไม่ได้บันทึก) */}
+                    {(ticket.type === "claim" || ticket.claimOutcome) && (
+                      <Fact Icon={ShieldCheck} label="ผลเคลม" value={ticket.claimOutcome ? CLAIM_OUTCOME_TH[ticket.claimOutcome] ?? ticket.claimOutcome : null} />
+                    )}
+                    {ticket.replacementSerial && (
+                      <Fact Icon={Hash} label="S/N ตัวที่ได้มา" value={<span className="font-mono text-xs">{ticket.replacementSerial}</span>} />
+                    )}
+                    {full.componentLabel && <Fact Icon={Cpu} label="ชิ้นส่วนที่ซ่อม" value={full.componentLabel} />}
                   </FactGrid>
+
+                  {/* บันทึกการดำเนินการ — ฟิลด์พวกนี้มีข้อมูลอยู่แล้วแต่ไม่เคยแสดงที่ไหนเลย
+                      (โรคเดียวกับหน้าจัดซื้อที่รักษาไปแล้ว ดู procurement/[requestNo]/page.tsx) */}
+                  <div className="rounded-2xl border border-border bg-card p-4">
+                    <h3 className="mb-3 font-manrope text-sm font-semibold text-foreground">บันทึกการดำเนินการ</h3>
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                      <TicketFact label="ส่งซ่อม" when={ticket.sentDate} by={null} note={ticket.vendorName ?? ticket.vendor?.name ?? null} dateOnly />
+                      <TicketFact label="คาดว่าจะได้คืน" when={ticket.expectedReturn} by={null} note={null} dateOnly />
+                      <TicketFact label="รับคืนจริง" when={ticket.returnedDate} by={ticket.receivedBy} note={null} dateOnly />
+                      <TicketFact label="อนุมัติค่าซ่อม" when={ticket.approvedAt} by={ticket.approver?.fullName ?? null} note={null} />
+                      <TicketFact label="เปิดใบงาน" when={ticket.createdAt} by={full.createdByName ?? ticket.createdByEmail} note={null} />
+                      <TicketFact label="แก้ไขล่าสุด" when={ticket.updatedAt} by={null} note={null} />
+                      {signatureUrl && (
+                        <div className="sm:col-span-2 lg:col-span-3">
+                          <dt className="text-2xs text-muted-foreground">ลายเซ็นผู้รับคืน</dt>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <dd className="mt-1"><img src={signatureUrl} alt="ลายเซ็นผู้รับคืน" className="h-16 rounded-lg border border-border bg-white p-1" /></dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
+
+                  {/* มาจากคำร้องไหน — เดิมเป็นทางตัน จากใบซ่อมกลับไปหาผู้แจ้งไม่ได้ */}
+                  {ticket.sourceRequest && (
+                    <div className="rounded-2xl border border-border bg-card p-4">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="flex items-center gap-1.5 font-manrope text-sm font-semibold text-foreground">
+                          <Inbox className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> มาจากคำร้อง
+                        </h3>
+                        {/* ลิงก์ติดตามเป็นของคำร้อง (RepairTicket ไม่มี trackToken ของตัวเอง) —
+                            ใบที่เปิดเองโดยไม่มีคำร้องจึงไม่มีปุ่มนี้ ไม่ใช่ปุ่มค้างที่กดแล้วพัง */}
+                        {ticket.sourceRequest.trackToken && (
+                          <CopyTrackLinkButton token={ticket.sourceRequest.trackToken} basePath="/track" />
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        <Link href={`/repairs/requests/${ticket.sourceRequest.id}`} className="font-mono text-primary hover:underline">
+                          {ticket.sourceRequest.requestNo}
+                        </Link>
+                        <span className="text-foreground">
+                          {[ticket.sourceRequest.reporterName, ticket.sourceRequest.reporterSurname].filter(Boolean).join(" ")}
+                        </span>
+                        {ticket.sourceRequest.reporterPhone && (
+                          <a href={`tel:${ticket.sourceRequest.reporterPhone}`} className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground hover:underline">
+                            <Phone className="h-3 w-3" aria-hidden="true" /> {ticket.sourceRequest.reporterPhone}
+                          </a>
+                        )}
+                        {ticket.sourceRequest.department?.name && <span className="text-muted-foreground">· {ticket.sourceRequest.department.name}</span>}
+                        {ticket.sourceRequest.location && <span className="text-muted-foreground">· {ticket.sourceRequest.location}</span>}
+                      </div>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                     <LongTextCard Icon={Stethoscope} title="อาการที่แจ้ง" body={ticket.symptom} emptyText="ไม่ได้ระบุอาการ" accent="border-l-amber-500/60" />
                     <LongTextCard Icon={Wrench} title="ผลการซ่อม / สิ่งที่ทำ" body={ticket.resolution} emptyText="ยังไม่ได้บันทึกผลการซ่อม" accent="border-l-emerald-500/60" />

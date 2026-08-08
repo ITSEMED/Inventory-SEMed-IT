@@ -33,6 +33,36 @@ export type RowVariant =
   | "computer" | "monitor" | "peripheral" | "accessory" | "ups"
   | "mobile" | "phone" | "tablet" | "accesscontrol" | "network" | "ap" | "generic";
 
+/**
+ * รหัสหมวด (AssetCategory.code) → variant ของ ROW_CONFIG
+ *
+ * ต้องตรงกับ prop `variant` ที่ `src/app/(main)/assets/*​/page.tsx` แต่ละหน้าส่งให้ AssetListTable
+ * มีไว้ให้ที่ที่รู้แค่ code (เช่น การ์ดอุปกรณ์ที่ผูกกัน ซึ่งลูกเป็นหมวดอะไรก็ได้) หยิบชิปของหมวดนั้นมาใช้ซ้ำ
+ * แทนที่จะเขียนกฎ "หมวดนี้ควรโชว์อะไร" ขึ้นใหม่อีกชุด
+ */
+export const CODE_TO_ROW_VARIANT: Record<string, RowVariant> = {
+  "01": "computer", "02": "monitor", "03": "peripheral", "04": "accessory",
+  "05": "ups", "06": "phone", "07": "tablet", "08": "generic",
+  "09": "mobile", "10": "accesscontrol", "11": "ap", "12": "generic",
+  "13": "network", "14": "generic", "15": "generic",
+};
+
+/** สีชิปตามโทน — ใช้ร่วมกันระหว่างมุมมองแถวกับการ์ดอุปกรณ์ที่ผูกกัน */
+export const CHIP_TONE: Record<ChipTone, string> = {
+  neutral: "border-border bg-muted text-muted-foreground",
+  good: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  bad: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
+};
+
+/** สีแถบซ้าย = สีสถานะ (ผูกกับ statusConfig เดิม) เรืองแสงด้วย currentColor */
+export const STATUS_BAR: Record<string, string> = {
+  active: "bg-emerald-500 text-emerald-500",
+  spare: "bg-sky-500 text-sky-500",
+  repair: "bg-amber-500 text-amber-500",
+  retired: "bg-zinc-500 text-zinc-500",
+  lost: "bg-red-500 text-red-500",
+};
+
 export const isExpired = (d: string | Date | null | undefined, nowMs: number): boolean => {
   if (!d) return false;
   const t = new Date(d).getTime();

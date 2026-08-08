@@ -3,6 +3,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { EventCalendar, type CalendarKindMeta } from "@/components/shared/event-calendar";
 import { buildTodayCalendarEvents } from "@/lib/today-calendar";
+import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,7 @@ export default async function TodayCalendarPage() {
       },
     }),
     prisma.repairTicket.findMany({
-      where: { status: { in: ["open", "in_progress"] }, deletedAt: null, expectedReturn: { gte: from, lte: to } },
+      where: { ...OPEN_TICKET_WHERE, expectedReturn: { gte: from, lte: to } },
       select: {
         id: true, ticketNo: true, expectedReturn: true, type: true, status: true,
         vendorName: true, technicianName: true, symptom: true, sentDate: true,

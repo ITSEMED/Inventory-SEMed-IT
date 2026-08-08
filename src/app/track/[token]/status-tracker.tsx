@@ -7,6 +7,7 @@ import { CheckCircle2, Circle, Clock, Wrench, Truck, PackageCheck, Star, Loader2
 import { cn, formatDate } from "@/lib/utils";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
+import { isOpenRepairStatus } from "@/lib/repair-status";
 
 // เฉพาะฟิลด์ที่หน้านี้ใช้จริง — หน้าแม่ (page.tsx) เลือก select เท่านี้เพราะเป็นหน้าสาธารณะ
 // ห้ามขยาย type นี้ให้กว้างกว่านี้โดยไม่เช็คว่า page.tsx select เพิ่มด้วย ไม่งั้นข้อมูลภายในจะรั่วลง RSC payload
@@ -59,7 +60,7 @@ function buildSteps(request: RequestWithRelations, assignedToName: string | null
   // ระหว่างทาง = มีใบซ่อมเปิดอยู่ หรือรออะไหล่ (ยังไม่ได้เปิดใบซ่อมแต่สั่งของแล้ว)
   const inProgress = done || request.status === "waiting_parts" || (!!ticket && ticket.status !== "cancelled");
   // ออกจากตึกไปแล้ว — ขั้นนี้มีจริงเฉพาะเคสที่เปิดใบซ่อม
-  const sentOut = done || (!!ticket && (ticket.status === "open" || ticket.status === "in_progress"));
+  const sentOut = done || (!!ticket && isOpenRepairStatus(ticket.status));
 
   return [
     {

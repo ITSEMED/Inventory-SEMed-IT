@@ -13,18 +13,23 @@ import { WelcomeBar } from "@/components/dashboard/welcome-bar";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { Inbox, Wrench, ClipboardCheck, Boxes, HeartPulse, CalendarRange, CalendarClock, ShieldAlert } from "lucide-react";
+import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
 
 // ตัวเลขรวม (สถานะ/หมวด/ticket) — เปลี่ยนช้า cache 120 วิ (คืนเฉพาะตัวเลข ไม่มี Date เพื่อ cache ปลอดภัย)
 const getDashboardCounts = unstable_cache(async () => {
-  const [statusCounts, categoryCounts, categories, reportedTotal, reportedDone] = await Promise.all([
+  const [statusCounts, categoryCounts, categories, reportedTotal, reportedDone, openRepairs] = await Promise.all([
     prisma.asset.groupBy({ by: ["status"], _count: { status: true } }),
     prisma.asset.groupBy({ by: ["categoryId"], _count: { categoryId: true }, orderBy: { _count: { categoryId: "desc" } } }),
     prisma.assetCategory.findMany(),
     prisma.repairRequest.count({ where: { deletedAt: null } }),
     // converted = "ส่งซ่อมอยู่" ยังไม่จบ — คำร้องจะเป็น closed เองเมื่อใบซ่อมคืนของ (ดู syncRequestFromTicket)
     prisma.repairRequest.count({ where: { deletedAt: null, status: "closed" } }),
+    // การ์ด "กำลังซ่อม/เคลม" ต้องนับ **ใบซ่อมที่เปิดอยู่** ไม่ใช่ Asset.status === "repair"
+    // เดิมนับสถานะเครื่อง ซึ่งไม่ตรงกับหน้า /repairs ที่การ์ดลิงก์ไป — ผู้ใช้กดการ์ดที่ขึ้น 0
+    // แล้วเข้าไปเจอ 1 รายการ (ซ่อมเฉพาะอะไหล่จงใจไม่แตะสถานะเครื่อง + สถานะเครื่องหลุดจากใบได้)
+    prisma.repairTicket.count({ where: OPEN_TICKET_WHERE }),
   ]);
   const statusMap = Object.fromEntries(statusCounts.map((s) => [s.status, s._count.status]));
   const categoryMap = Object.fromEntries(categories.map((c) => [c.id, c]));
@@ -36,8 +41,10 @@ const getDashboardCounts = unstable_cache(async () => {
   }));
   const total = Object.values(statusMap).reduce((a, b) => a + b, 0);
   const reportedOpen = Math.max(0, reportedTotal - reportedDone);
-  return { statusMap, categoryData, total, reportedTotal, reportedDone, reportedOpen };
-}, ["dashboard-counts"], { revalidate: 120 });
+  return { statusMap, categoryData, total, reportedTotal, reportedDone, reportedOpen, openRepairs };
+  // tag ไว้เพื่อให้ revalidateRepairs() ล้างแคชนี้ได้ทันทีที่เปิด/ปิด/ยกเลิกใบซ่อม —
+  // ไม่งั้นเลข "กำลังซ่อม/เคลม" ค้างได้ถึง 120 วิ ทั้งที่ผู้ใช้เพิ่งกดปิดงานไป
+}, ["dashboard-counts"], { revalidate: 120, tags: ["dashboard-counts"] });
 
 async function getDashboardData() {
   // ตัวเลขรวม cache ได้; ส่วนที่มีวันที่ (ประกันใกล้หมด/เคลื่อนไหวล่าสุด) ดึงสดแต่เบา (take 5/6)
@@ -71,7 +78,7 @@ async function getDashboardData() {
 const ACTION_STYLE = "surface surface-interactive flex items-center justify-between rounded-[22px] p-4";
 
 export default async function DashboardPage() {
-  const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen }, alerts, op, dq] =
+  const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen, openRepairs }, alerts, op, dq] =
     await Promise.all([getDashboardData(), getCachedAlerts(), getOperator(), getCachedDataQuality()]);
   const dqBand = scoreBand(dq.score);
   const dqChip =
@@ -103,7 +110,7 @@ export default async function DashboardPage() {
       : []),
     { href: "/repairs/requests", icon: Inbox, label: "คำร้องแจ้งปัญหา (รอดำเนินการ)", count: reportedOpen, sub: undefined as string | undefined, chip: "border-amber-500/30 bg-amber-500/10 text-amber-400" },
     { href: "/repairs/requests", icon: ClipboardCheck, label: "ดำเนินการแล้ว", count: reportedDone, sub: `เหลือ ${reportedOpen.toLocaleString()} · ทั้งหมด ${reportedTotal.toLocaleString()}`, chip: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" },
-    { href: "/repairs", icon: Wrench, label: "กำลังซ่อม/เคลม", count: statusMap["repair"] ?? 0, sub: undefined as string | undefined, chip: "border-red-500/30 bg-red-500/10 text-red-400" },
+    { href: "/repairs", icon: Wrench, label: "กำลังซ่อม/เคลม", count: openRepairs, sub: undefined as string | undefined, chip: "border-red-500/30 bg-red-500/10 text-red-400" },
     { href: "/stock", icon: Boxes, label: "ของสิ้นเปลืองใกล้หมด", count: alerts.lowStock.length, sub: undefined as string | undefined, chip: "border-violet-500/30 bg-violet-500/10 text-violet-400" },
   ];
 

@@ -17,6 +17,7 @@ import { SignaturePad } from "@/components/repairs/signature-pad";
 import {
   markLoanPickedUp, markLoanReturned, type LoanCustodyInput, type LoanConditionGrade, type LoanAccessoryItem,
 } from "@/lib/actions/loans";
+import { CUSTODY_LABELS } from "@/lib/loans/custody-labels";
 import { searchItStaff } from "@/lib/actions/lookups";
 import { uploadLoanAttachment, removeLoanAttachment } from "@/lib/actions/media";
 
@@ -55,9 +56,11 @@ export function LoanCustodyDialog({
   const [uploading, setUploading] = useState(false);
 
   const isHandover = phase === "handover";
-  const title = isHandover ? "ส่งมอบเครื่อง" : "รับเครื่องคืน";
-  const byLabel = isHandover ? "ผู้ส่งมอบ" : "ผู้รับคืน";
-  const toLabel = isHandover ? "ผู้รับอุปกรณ์" : "ผู้คืนของ";
+  // คำทุกคำมาจาก CUSTODY_LABELS ที่เดียว — กล่องอ่านผลในหน้ารายละเอียดใบยืมใช้ชุดเดียวกัน
+  const L = CUSTODY_LABELS[phase];
+  const title = L.dialogTitle;
+  const byLabel = L.by;
+  const toLabel = L.to;
 
   const [byEmp, setByEmp] = useState<Emp | null>({ id: currentUser.id, fullName: currentUser.fullName, department: null });
   const [toEmp, setToEmp] = useState<Emp | null>({ id: null, fullName: loan.borrowerFullName, department: null });
@@ -154,7 +157,7 @@ export function LoanCustodyDialog({
             </div>
 
             <Field
-              label={isHandover ? "ของที่ส่งไปด้วย" : "ตรวจรับของที่ต้องคืน"}
+              label={L.accessoriesInput}
               hint={isHandover ? "แก้เพิ่ม/ลบได้เฉพาะใบนี้ ไม่กระทบค่าตั้งต้นที่ตัวเครื่อง" : "ติ๊กออกถ้าไม่ได้คืน แล้วระบุเหตุผล"}
             >
               {isHandover ? (

@@ -1,0 +1,142 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { DatePicker } from "@/components/ui/date-picker";
+import { updateRepair } from "@/lib/actions/repairs";
+
+/** ตรงกับค่าที่ open-repair-dialog เขียนลง claimOutcome และคำไทยในหน้ารายละเอียดใบซ่อม */
+const CLAIM_OUTCOMES: { value: string; label: string }[] = [
+  { value: "", label: "— ยังไม่ระบุ —" },
+  { value: "pending", label: "รอผล" },
+  { value: "approved", label: "อนุมัติเคลม" },
+  { value: "rejected", label: "เคลมไม่ผ่าน" },
+  { value: "replaced", label: "เปลี่ยนตัวใหม่" },
+  { value: "repaired", label: "ซ่อมแล้วคืนตัวเดิม" },
+];
+
+export type RepairEditInit = {
+  id: number;
+  isClaim: boolean;
+  vendorName: string | null;
+  symptom: string | null;
+  resolution: string | null;
+  cost: number | null;
+  claimRef: string | null;
+  claimOutcome: string | null;
+  replacementSerial: string | null;
+  /** ISO date (yyyy-mm-dd) หรือ null */
+  expectedReturn: string | null;
+};
+
+/**
+ * แก้ไขใบซ่อม — ต่อ `updateRepair` ที่เขียนไว้ครบตั้งแต่แรกแต่ไม่เคยมีผู้เรียก
+ * (grep แล้วมี 0 callers) หน้ารายละเอียดจึงไม่มีทางแก้อะไรได้เลยนอกจากปิดงาน/ยกเลิก
+ *
+ * **ไม่มีช่องเปลี่ยนสถานะโดยตั้งใจ** — การเปลี่ยนสถานะต้องผ่าน closeRepair/cancelRepair
+ * ที่คุมวงเงินอนุมัติ สร้าง movement และ sync คำร้องต้นทางให้ครบ ถ้าเปิดให้แก้ตรงนี้
+ * จะมีทางลัดปิดงานโดยข้ามการตรวจทั้งหมด
+ */
+export function RepairEditDialog({ init }: { init: RepairEditInit }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const [vendorName, setVendorName] = useState(init.vendorName ?? "");
+  const [symptom, setSymptom] = useState(init.symptom ?? "");
+  const [resolution, setResolution] = useState(init.resolution ?? "");
+  const [cost, setCost] = useState(init.cost != null ? String(init.cost) : "");
+  const [claimRef, setClaimRef] = useState(init.claimRef ?? "");
+  const [claimOutcome, setClaimOutcome] = useState(init.claimOutcome ?? "");
+  const [replacementSerial, setReplacementSerial] = useState(init.replacementSerial ?? "");
+  const [expectedReturn, setExpectedReturn] = useState(init.expectedReturn ?? "");
+
+  return (
+    <>
+      <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
+        <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> แก้ไข
+      </Button>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>แก้ไขใบซ่อม</DialogTitle></DialogHeader>
+          <div className="grid gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label>ร้าน / ศูนย์บริการ</Label>
+                <Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>ค่าซ่อม (บาท)</Label>
+                <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>คาดว่าจะได้คืน</Label>
+                <DatePicker value={expectedReturn} onChange={setExpectedReturn} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>เลขเคลม / RMA</Label>
+                <Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} />
+              </div>
+              {/* ฟิลด์เคลม: โชว์เสมอสำหรับใบเคลม หรือเมื่อเคยกรอกไว้แล้ว */}
+              {(init.isClaim || init.claimOutcome || init.replacementSerial) && (
+                <>
+                  <div className="grid gap-1.5">
+                    <Label>ผลเคลม</Label>
+                    <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value)}>
+                      {CLAIM_OUTCOMES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </Select>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label>S/N ตัวที่ได้มา</Label>
+                    <Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)} placeholder="กรณีเปลี่ยนตัวใหม่" />
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="grid gap-1.5">
+              <Label>อาการที่แจ้ง</Label>
+              <Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} rows={2} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>ผลการซ่อม / สิ่งที่ทำ</Label>
+              <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} rows={2} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="primary" loading={pending}
+              onClick={() => start(async () => {
+                const r = await updateRepair({
+                  id: init.id,
+                  data: {
+                    vendorName: vendorName.trim() || null,
+                    symptom: symptom.trim() || null,
+                    resolution: resolution.trim() || null,
+                    cost: cost ? Number(cost) : null,
+                    claimRef: claimRef.trim() || null,
+                    claimOutcome: claimOutcome || null,
+                    replacementSerial: replacementSerial.trim() || null,
+                    expectedReturn: expectedReturn || null,
+                  },
+                });
+                if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
+                toast.success("บันทึกแล้ว");
+                setOpen(false);
+                router.refresh();
+              })}>
+              บันทึก
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

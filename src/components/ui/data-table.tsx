@@ -37,6 +37,15 @@ export type ViewCtx<T> = {
   toggle: (key: string | number) => void;
   toggleAll: (rows: T[]) => void;
   allSelected: (rows: T[]) => boolean;
+  /**
+   * สถานะการเรียงชุดเดียวกับหัวคอลัมน์ของมุมมองตาราง — view ที่มีหัวคอลัมน์ของตัวเอง
+   * (เช่น มุมมองแถว) เอาไปทำปุ่มกดเรียงได้ สลับมุมมองแล้วการเรียงจึงไม่หาย
+   * และถูก sync ขึ้น URL ผ่าน DataTableUrlSync ให้เองอยู่แล้ว
+   */
+  sortKey: string | null;
+  sortDir: "asc" | "desc";
+  /** คีย์เดิม = สลับ asc/desc, คีย์ใหม่ = เรียง asc */
+  toggleSort: (key: string) => void;
 };
 
 export type DataTableView<T> = {
@@ -494,6 +503,9 @@ export function DataTable<T>({
             return n;
           }),
           allSelected: (rows) => rows.length > 0 && rows.every((r) => selected.has(getRowKey(r))),
+          sortKey,
+          sortDir,
+          toggleSort,
         };
         return (
           <div className="space-y-4">

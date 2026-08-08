@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/assets/asset-table-shared";
 import type { AssetRow } from "@/components/assets/asset-list-table";
 import type { Column } from "@/components/ui/data-table";
 import { hasValue } from "@/components/assets/asset-row-view";
+import { OpenRepairChip } from "@/components/assets/open-repair-chip";
 
 /**
  * คีย์ที่การ์ดมีที่ทางของตัวเองอยู่แล้ว (รูป/ชื่อ/บรรทัดสถานที่/แถว meta)
@@ -34,12 +35,14 @@ const ICON: Record<Variant, LucideIcon> = {
 // อุปกรณ์พกพา — ใช้กรอบแนวตั้งแบบมือถือ/แท็บเล็ต
 const PORTRAIT = new Set<Variant>(["mobile", "tablet"]);
 
-export function AssetCardGrid({ data, variant, fields, columns = [] }: {
+export function AssetCardGrid({ data, variant, fields, columns = [], nowMs }: {
   data: AssetRow[];
   variant: Variant;
   fields?: Set<string>;
   /** ชุดคอลัมน์เดียวกับมุมมองตาราง — คอลัมน์ที่การ์ดไม่รู้จักเองจะขึ้นเป็นแถว label–value */
   columns?: Column<AssetRow>[];
+  /** เวลาจาก server — ห้ามเรียก Date.now() ในนี้ (SSR กับ hydrate จะได้คนละค่า → React #418) */
+  nowMs: number;
 }) {
   const portrait = PORTRAIT.has(variant);
   // เดิมการ์ดรู้จักแค่ 13 คีย์ที่เขียนมือไว้ ติ๊กคอลัมน์อื่น (CPU/RAM/OS/ซ่อม/ผู้ขาย/…) แล้วเงียบ
@@ -49,7 +52,7 @@ export function AssetCardGrid({ data, variant, fields, columns = [] }: {
       ? "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
       : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
       {data.map((r) => (
-        <AssetCard key={r.id} asset={r} variant={variant} portrait={portrait} fields={fields} extraCols={extraCols} />
+        <AssetCard key={r.id} asset={r} variant={variant} portrait={portrait} fields={fields} extraCols={extraCols} nowMs={nowMs} />
       ))}
       {data.length === 0 && (
         <p className="col-span-full py-12 text-center text-sm text-muted-foreground">ไม่มีรายการ</p>
@@ -58,7 +61,7 @@ export function AssetCardGrid({ data, variant, fields, columns = [] }: {
   );
 }
 
-function AssetCard({ asset: r, variant, portrait, fields, extraCols }: { asset: AssetRow; variant: Variant; portrait: boolean; fields?: Set<string>; extraCols: Column<AssetRow>[] }) {
+function AssetCard({ asset: r, variant, portrait, fields, extraCols, nowMs }: { asset: AssetRow; variant: Variant; portrait: boolean; fields?: Set<string>; extraCols: Column<AssetRow>[]; nowMs: number }) {
   const Icon = ICON[variant] ?? Package;
   const brandSeries = [r.brand, r.series].filter(Boolean).join(" ");
   // แสดง field ตาม "คอลัมน์" ที่ผู้ใช้เปิดไว้ (ถ้าไม่ได้ส่ง fields มา = แสดงชุดมาตรฐาน)
@@ -95,7 +98,15 @@ function AssetCard({ asset: r, variant, portrait, fields, extraCols }: { asset: 
             <Icon className={portrait ? "h-10 w-10" : "h-9 w-9"} />
           </div>
         )}
-        {show("status") && <div className="absolute right-2 top-2"><StatusBadge status={r.status} /></div>}
+        {/* ชิป "กำลังซ่อม" อยู่ใต้ป้ายสถานะ ไม่แทนที่ — asLink=false เพราะการ์ดทั้งใบเป็น <Link> อยู่แล้ว */}
+        {show("status") && (
+          <div className="absolute right-2 top-2 flex flex-col items-end gap-1">
+            <StatusBadge status={r.status} />
+            {r.openRepair && (
+              <OpenRepairChip ticketNo={r.openRepair.ticketNo} expectedReturn={r.openRepair.expectedReturn} nowMs={nowMs} asLink={false} className="bg-card/90 backdrop-blur-sm" />
+            )}
+          </div>
+        )}
         {highlight && (
           <div className="absolute bottom-2 left-2 rounded-md bg-black/65 px-1.5 py-0.5 font-mono text-xs font-medium text-white backdrop-blur-sm">
             {highlight}

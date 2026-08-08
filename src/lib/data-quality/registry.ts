@@ -13,6 +13,7 @@ import noImage from "./rules/no-image";
 import unlinkedUps from "./rules/unlinked-ups";
 import noWarrantyInfo from "./rules/no-warranty-info";
 import requiredFieldsUnfilled from "./rules/required-fields-unfilled";
+import openTicketStatusMismatch from "./rules/open-ticket-status-mismatch";
 
 /** กฎทั้งหมด เรียงตามความรุนแรง (critical → warning → info) */
 export const RULES: Rule[] = [
@@ -21,6 +22,7 @@ export const RULES: Rule[] = [
   impossibleDates,
   duplicateSerial,
   activeNoOwner,
+  openTicketStatusMismatch,
   missingSerial,
   requiredFieldsUnfilled,
   missingPriceSource,

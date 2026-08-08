@@ -3,11 +3,12 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { getSignedUrls } from "@/lib/media";
+import { loadSeatConsumers } from "@/lib/software/seat-usage";
 import { SamTable } from "./sam-table";
 import type { SamLicenseRow } from "./sam-table";
 
 export default async function SoftwarePage() {
-  const [licenses, departments, computers, edrComputers, m365Emps] = await Promise.all([
+  const [licenses, departments, computers, consumersFor] = await Promise.all([
     prisma.softwareLicense.findMany({
       where: { deletedAt: null },
       include: {
@@ -24,44 +25,13 @@ export default async function SoftwarePage() {
       select: { id: true, assetId: true, deviceName: true },
       orderBy: { assetId: "asc" },
     }),
-    // เครื่องที่ติดตั้ง EDR (ไม่นับเครื่องที่ชำรุด/สูญหาย) → นับ seat license EDR
-    prisma.asset.findMany({
-      where: { computerSpecs: { edrInstalled: true }, status: { notIn: ["retired", "lost"] } },
-      select: { assetId: true, deviceName: true, assignedEmployee: { select: { fullName: true } } },
-      orderBy: { assetId: "asc" },
-    }),
-    // พนักงานที่ใช้ Microsoft 365 → นับ seat license M365 Basic/Standard
-    prisma.employee.findMany({
-      where: { m365Plan: { in: ["basic", "standard"] }, deletedAt: null },
-      select: { id: true, fullName: true, nickname: true, m365Plan: true, department: { select: { name: true } } },
-      orderBy: { fullName: "asc" },
-    }),
+    // สูตรนับ seat อยู่ที่ lib/software/seat-usage.ts แหล่งเดียว — หน้ารายละเอียดใช้ตัวเดียวกัน
+    loadSeatConsumers(),
   ]);
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const DAY = 1000 * 60 * 60 * 24;
-
-  // ── รายชื่อผู้ใช้ seat แยกตามแหล่งนับ (สำหรับ drill-down คลิกดูได้) ──
-  type Consumer = { kind: "employee" | "computer"; label: string; sub: string | null };
-  const edrConsumers: Consumer[] = edrComputers.map((c) => ({
-    kind: "computer",
-    label: `${c.assetId}${c.deviceName ? ` · ${c.deviceName}` : ""}`,
-    sub: c.assignedEmployee?.fullName ?? null,
-  }));
-  const empConsumer = (e: (typeof m365Emps)[number]): Consumer => ({
-    kind: "employee",
-    label: `${e.fullName}${e.nickname ? ` (${e.nickname})` : ""}`,
-    sub: e.department?.name ?? null,
-  });
-  const basicConsumers = m365Emps.filter((e) => e.m365Plan === "basic").map(empConsumer);
-  const standardConsumers = m365Emps.filter((e) => e.m365Plan === "standard").map(empConsumer);
-
-  const consumersFor = (source: string | null): Consumer[] =>
-    source === "edr" ? edrConsumers
-      : source === "m365_basic" ? basicConsumers
-        : source === "m365_standard" ? standardConsumers
-          : [];
 
   // sign logo URLs in batch
   const logoPaths = licenses.map((l) => l.logoUrl).filter((v): v is string => !!v);

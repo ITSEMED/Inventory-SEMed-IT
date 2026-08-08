@@ -7,6 +7,7 @@ import { logAudit } from "./audit";
 import { openRepair } from "./repairs";
 import { syncRequestFromTicket } from "@/lib/request-sync";
 import { parseDateInput } from "@/lib/utils";
+import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -38,7 +39,7 @@ export async function sendComponentToRepair(input: {
 
     // กันเปิดใบซ้ำบนชิ้นเดิม — ไม่งั้นจะมีสองใบค้างและอนุมานสถานะไม่ได้ว่าอันไหนจริง
     const opened = await prisma.repairTicket.findFirst({
-      where: { assetComponentId: c.id, status: { in: ["open", "in_progress"] }, deletedAt: null },
+      where: { assetComponentId: c.id, ...OPEN_TICKET_WHERE },
       select: { ticketNo: true },
     });
     if (opened) return { ok: false, error: `ชิ้นส่วนนี้มีใบซ่อม ${opened.ticketNo} ค้างอยู่แล้ว` };

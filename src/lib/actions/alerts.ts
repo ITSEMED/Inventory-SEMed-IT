@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { requireAuth } from "./_session";
 import { RED_TIER_DAYS, isRedTier } from "@/lib/utils/alert-throttle";
+import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 
 /**
  * ตัวเลขสำหรับกระดิ่ง — ตัวนี้ถูก poll ทุก 60 วิ จึงต้องเบาที่สุด
@@ -29,7 +30,7 @@ export async function getAlertPulse(): Promise<{ newRequests: number; redCount: 
     const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
     const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
     const redWindow = new Date(Date.now() + RED_TIER_DAYS * 86400000);
-    const openTicket = { status: { in: ["open", "in_progress"] }, deletedAt: null } satisfies Prisma.RepairTicketWhereInput;
+    const openTicket = OPEN_TICKET_WHERE satisfies Prisma.RepairTicketWhereInput;
 
     const [newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan, warrantySoon, upsSoon, simSoon] =
       await Promise.all([

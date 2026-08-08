@@ -8,6 +8,7 @@ import { RepairHistoryTable, type RepairHistoryRow } from "@/components/repairs/
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
+import { isOpenRepairStatus } from "@/lib/repair-status";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +75,7 @@ export default async function RepairHistoryPage() {
   // ── สรุปเบื้องหลังการ์ด 4 ใบ — คำนวณจากข้อมูลทั้งหมด ไม่ใช่ที่กรองแล้วในตาราง ──
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const isActive = (r: RepairHistoryRow) => r.status === "open" || r.status === "in_progress";
+  const isActive = (r: RepairHistoryRow) => isOpenRepairStatus(r.status);
   const active = rows.filter(isActive);
   const costed = rows.filter((r) => r.cost != null && r.cost > 0);
   const costTotal = costed.reduce((s, r) => s + (r.cost ?? 0), 0);

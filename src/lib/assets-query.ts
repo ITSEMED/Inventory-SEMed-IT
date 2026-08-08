@@ -123,6 +123,8 @@ export async function getCategoryAssets(code: string): Promise<{
     photoUrl: a.imageUrl ? signedPhotos[a.imageUrl] ?? null : null,
     repairCount: repairAggs.get(a.id)?.repairCount ?? 0,
     repairCost: repairAggs.get(a.id)?.repairCost ?? 0,
+    // "กำลังซ่อม" มาจากใบซ่อมที่เปิดอยู่ ไม่ใช่ a.status — ดู getAssetRepairAggregates
+    openRepair: repairAggs.get(a.id)?.openTicket ?? null,
   }));
 
   const stats = {

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
-import { REPAIR_STATUS_LABEL } from "@/lib/repair-status";
+import { REPAIR_STATUS_LABEL, isOpenRepairStatus } from "@/lib/repair-status";
 import type { RepairType } from "@prisma/client";
 
 export type RepairHistoryRow = {
@@ -81,7 +81,7 @@ export function RepairHistoryTable({ data }: { data: RepairHistoryRow[] }) {
   ];
 
   const router = useRouter();
-  const isActive = (r: RepairHistoryRow) => r.status === "open" || r.status === "in_progress";
+  const isActive = (r: RepairHistoryRow) => isOpenRepairStatus(r.status);
 
   return (
     <DataTable

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { cn, formatDate } from "@/lib/utils";
@@ -13,8 +14,7 @@ import { SoftwareDashboard } from "./software-dashboard";
 import { SoftwareFormDialog, type SoftwareFormInit } from "./software-form-dialog";
 import { LicenseKeysDialog, type KeyLite } from "./license-keys-dialog";
 import { deleteSoftware, setSoftwareCancelled } from "@/lib/actions/software";
-
-export type SeatConsumer = { kind: "employee" | "computer"; label: string; sub: string | null };
+import { SEAT_SOURCE_LABEL, type SeatConsumer } from "@/lib/software/seat-source";
 
 export interface SamLicenseRow {
   id: number;
@@ -46,12 +46,6 @@ export interface SamLicenseRow {
 }
 
 type Computer = { id: number; assetId: string; deviceName: string | null };
-
-const SEAT_SOURCE_LABEL: Record<string, string> = {
-  edr: "นับจากเครื่องที่ติดตั้ง EDR",
-  m365_basic: "นับจากพนักงานที่ใช้ M365 Basic",
-  m365_standard: "นับจากพนักงานที่ใช้ M365 Standard",
-};
 
 function toFormInit(r: SamLicenseRow): SoftwareFormInit {
   return {
@@ -102,7 +96,12 @@ function CancelSoftwareButton({ id, cancelled }: { id: number; cancelled: boolea
   );
 }
 
-type FilterMode = "all" | "expiring" | "over" | "cancelled";
+/** "expired" เพิ่มมาเพื่อให้การ์ด "หมดอายุแล้ว" กดกรองได้ตรงความหมาย (expiring รวมของที่ยังไม่หมดด้วย) */
+export type FilterMode = "all" | "expiring" | "expired" | "over" | "cancelled";
+
+const FILTER_LABEL: Record<FilterMode, string> = {
+  all: "ทั้งหมด", expiring: "ใกล้หมดอายุ", expired: "หมดอายุแล้ว", over: "เกินโควต้า", cancelled: "ยกเลิกแล้ว",
+};
 
 function SeatBar({ used, total, clickable, onClick }: { used: number; total: number | null; clickable?: boolean; onClick?: () => void }) {
   const inner = (
@@ -158,6 +157,7 @@ function daysSinceLabel(days: number | null): string | null {
 }
 
 export function SamTable({ licenses, departments, computers, licenseTypes }: { licenses: SamLicenseRow[]; departments: { id: number; name: string }[]; computers: Computer[]; licenseTypes: string[] }) {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
   const [drill, setDrill] = useState<SamLicenseRow | null>(null);
@@ -169,7 +169,9 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
       rows = rows.filter((l) => l.softwareName?.toLowerCase().includes(q) || l.publisher?.toLowerCase().includes(q) || l.licenseType?.toLowerCase().includes(q));
     }
     if (filter === "cancelled") rows = rows.filter((l) => l.cancelledAt != null);
-    else if (filter === "expiring") rows = rows.filter((l) => l.cancelledAt == null && l.daysToExpiry !== null && l.daysToExpiry <= 60);
+    // การ์ดด้านบนใช้เกณฑ์ 90 วัน ปุ่มในแถบเครื่องมือใช้ 60 — ยึด 90 ให้ตรงกับตัวเลขที่ผู้ใช้กดมา
+    else if (filter === "expiring") rows = rows.filter((l) => l.cancelledAt == null && l.daysToExpiry !== null && l.daysToExpiry >= 0 && l.daysToExpiry <= 90);
+    else if (filter === "expired") rows = rows.filter((l) => l.cancelledAt == null && l.daysToExpiry !== null && l.daysToExpiry < 0);
     else if (filter === "over") rows = rows.filter((l) => l.cancelledAt == null && l.totalSeats !== null && l.usedSeats > l.totalSeats);
     return rows;
   }, [licenses, search, filter]);
@@ -181,7 +183,7 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
         <SoftwareFormDialog departments={departments} licenseTypes={licenseTypes} />
       </div>
 
-      <SoftwareDashboard licenses={licenses} />
+      <SoftwareDashboard licenses={licenses} filter={filter} onFilter={setFilter} />
 
       {/* Controls */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -191,11 +193,11 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
             className="h-9 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
         </div>
         <div className="flex gap-1.5">
-          {(["all", "expiring", "over", "cancelled"] as FilterMode[]).map((mode) => (
-            <button key={mode} onClick={() => setFilter(mode)}
+          {(["all", "expiring", "expired", "over", "cancelled"] as FilterMode[]).map((mode) => (
+            <button key={mode} onClick={() => setFilter(mode)} aria-pressed={filter === mode}
               className={cn("rounded-xl border px-3 py-1.5 text-xs font-medium transition-all",
                 filter === mode ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
-              {mode === "all" ? "ทั้งหมด" : mode === "expiring" ? "ใกล้หมดอายุ" : mode === "over" ? "เกินโควต้า" : "ยกเลิกแล้ว"}
+              {FILTER_LABEL[mode]}
             </button>
           ))}
         </div>
@@ -221,7 +223,14 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                   const perSeat = row.pricePerSeat ?? (row.purchasePrice != null && row.totalSeats ? row.purchasePrice / row.totalSeats : null);
                   const sinceLbl = daysSinceLabel(row.daysSincePurchase);
                   return (
-                    <tr key={row.id} className={cn("border-b border-border/50 transition-colors hover:bg-foreground/[0.02]", cancelled && "opacity-55")}>
+                    <tr key={row.id}
+                      // คลิกแถวไปหน้ารายละเอียด — guard ชุดเดียวกับ DataTable.onRowClick
+                      // กันปุ่มคีย์/แก้ไข/ยกเลิก/ลบ กับปุ่ม seat ในแถวเด้งผิดที่
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest("button,a,input,select,textarea,label,[role=dialog]")) return;
+                        router.push(`/software/${row.id}`);
+                      }}
+                      className={cn("cursor-pointer border-b border-border/50 transition-colors hover:bg-foreground/[0.02]", cancelled && "opacity-55")}>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
@@ -231,7 +240,10 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                               : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
                           </div>
                           <div>
-                            <div className="font-medium text-foreground">{row.softwareName ?? "—"}</div>
+                            {/* ชื่อเป็นลิงก์จริง — คลิกทั้งแถวเป็นทางลัดของเมาส์ ส่วนคีย์บอร์ดต้องมีทางเข้าที่ Tab ถึงได้ */}
+                            <Link href={`/software/${row.id}`} className="font-medium text-foreground hover:text-primary hover:underline">
+                              {row.softwareName ?? "—"}
+                            </Link>
                             {row.version && <div className="text-xs text-muted-foreground">v{row.version}</div>}
                             {sinceLbl && <div className="text-2xs text-muted-foreground/70">{sinceLbl}</div>}
                           </div>
@@ -289,8 +301,12 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
               const cancelled = row.cancelledAt != null;
               const perSeat = row.pricePerSeat ?? (row.purchasePrice != null && row.totalSeats ? row.purchasePrice / row.totalSeats : null);
               return (
-                <div key={row.id} className={cn("space-y-2 rounded-xl border border-border p-3.5", cancelled && "opacity-55")}>
-                  <div className="flex items-start justify-between gap-2">
+                <div key={row.id} className={cn("relative space-y-2 rounded-xl border border-border p-3.5", cancelled && "opacity-55")}>
+                  {/* ปุ่มโปร่งใสทับทั้งการ์ด = คลิกที่ไหนก็เปิดหน้ารายละเอียด, Tab เข้าถึงได้
+                      (แพตเทิร์นเดียวกับ asset-row-view) — ปุ่มจริงในการ์ดต้องมี relative z-10 */}
+                  <Link href={`/software/${row.id}`} aria-label={`เปิดรายละเอียด ${row.softwareName ?? "ซอฟต์แวร์"}`}
+                    className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/45" />
+                  <div className="relative flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
                         {row.logoUrl
@@ -306,17 +322,17 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                     <StatusBadge days={row.daysToExpiry} cancelled={cancelled} />
                   </div>
                   {row.vendorName && (
-                    <p className="flex items-center gap-1 text-2xs text-muted-foreground"><Building2 className="h-3 w-3" />{row.vendorName}{row.vendorContact ? ` · ${row.vendorContact}` : ""}</p>
+                    <p className="relative flex items-center gap-1 text-2xs text-muted-foreground"><Building2 className="h-3 w-3" />{row.vendorName}{row.vendorContact ? ` · ${row.vendorContact}` : ""}</p>
                   )}
-                  <div className="flex flex-col gap-1">
+                  <div className="relative z-10 flex flex-col gap-1">
                     <SeatBar used={row.usedSeats} total={row.totalSeats} clickable={!!row.seatSource} onClick={() => setDrill(row)} />
                     {row.totalSeats !== null && row.usedSeats > row.totalSeats && <span className="text-xs font-semibold text-destructive">เกินโควต้า</span>}
                   </div>
-                  <div className="flex items-center justify-between border-t border-border/60 pt-1.5 text-2xs text-muted-foreground">
+                  <div className="relative flex items-center justify-between border-t border-border/60 pt-1.5 text-2xs text-muted-foreground">
                     <span>{row.purchasePrice != null ? money(row.purchasePrice) : "—"}{perSeat != null ? ` · ${money(perSeat)}/seat` : ""}</span>
                     <span className="flex items-center gap-1">{formatDate(row.expiryDate)} <ExpiryCountdown days={row.daysToExpiry} /></span>
                   </div>
-                  <div className="flex items-center justify-end gap-1">
+                  <div className="relative z-10 flex items-center justify-end gap-1">
                     <LicenseKeysDialog licenseId={row.id} softwareName={row.softwareName} keys={row.keys} computers={computers} />
                     <SoftwareFormDialog init={toFormInit(row)} departments={departments} licenseTypes={licenseTypes} trigger="edit" />
                     <CancelSoftwareButton id={row.id} cancelled={cancelled} />

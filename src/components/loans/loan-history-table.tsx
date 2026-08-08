@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { formatDate } from "@/lib/utils";
 import type { LoanConditionGrade } from "@/lib/actions/loans";
+import { CUSTODY_LABELS } from "@/lib/loans/custody-labels";
 
 export type LoanHistoryRow = {
   key: string;
@@ -73,11 +74,11 @@ export function LoanHistoryTable({ data }: { data: LoanHistoryRow[] }) {
         : <span className="text-xs text-muted-foreground">-</span>,
     },
     {
-      key: "handoverBy", label: "ผู้ส่งมอบ", sortable: true, sortValue: (r) => r.handoverByName ?? "", filterText: (r) => r.handoverByName ?? "",
+      key: "handoverBy", label: CUSTODY_LABELS.handover.by, sortable: true, sortValue: (r) => r.handoverByName ?? "", filterText: (r) => r.handoverByName ?? "",
       render: (r) => <span className="text-xs text-muted-foreground">{r.handoverByName ?? "-"}</span>,
     },
     {
-      key: "returnedBy", label: "ผู้รับคืน", sortable: true, sortValue: (r) => r.returnedByName ?? "", filterText: (r) => r.returnedByName ?? "",
+      key: "returnedBy", label: CUSTODY_LABELS.returned.by, sortable: true, sortValue: (r) => r.returnedByName ?? "", filterText: (r) => r.returnedByName ?? "",
       render: (r) => <span className="text-xs text-muted-foreground">{r.returnedByName ?? "-"}</span>,
     },
     {

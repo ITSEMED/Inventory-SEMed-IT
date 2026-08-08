@@ -7,6 +7,7 @@ import { UNTRACEABLE_ASSET_WHERE, UNTRACEABLE_ASSET_REASON } from "@/lib/untrace
 import { countRedTier, type AlertCategoryKey } from "@/lib/alerts/registry";
 import { buildAlertKey, isSuppressed } from "@/lib/alerts/ack-key";
 import { conditionHash } from "@/lib/alerts/ack-hash";
+import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 
 export type AlertItem = {
   assetId?: string; name: string; sub: string; href: string; days?: number | null;
@@ -163,13 +164,13 @@ export async function getAlerts(): Promise<Alerts> {
     // (เก็บเป็นเที่ยงคืน UTC) ถ้าเทียบกับ now แถวที่ครบกำหนด "วันนี้" จะเข้าเงื่อนไข lt:now ด้วย (เที่ยงคืน < เวลาปัจจุบันเสมอ)
     // กลายเป็นนับซ้ำกับ dueTodayRepair ด้านล่าง
     prisma.repairTicket.findMany({
-      where: { status: { in: ["open", "in_progress"] }, expectedReturn: { lt: todayStart }, deletedAt: null },
+      where: { ...OPEN_TICKET_WHERE, expectedReturn: { lt: todayStart } },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { expectedReturn: "asc" },
     }),
     // ส่งซ่อมครบกำหนดคืนวันนี้ (ยังไม่เกิน — เพื่อให้ทีมตามงานก่อนจะกลายเป็นเกินกำหนด)
     prisma.repairTicket.findMany({
-      where: { status: { in: ["open", "in_progress"] }, expectedReturn: { gte: todayStart, lte: todayEnd }, deletedAt: null },
+      where: { ...OPEN_TICKET_WHERE, expectedReturn: { gte: todayStart, lte: todayEnd } },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { expectedReturn: "asc" },
     }),
@@ -206,7 +207,7 @@ export async function getAlerts(): Promise<Alerts> {
         asset: { status: { in: ["active", "spare"] } },
         // ชิ้นที่ส่งซ่อม/เคลมอยู่ตอนนี้ ไม่ต้องเตือนเรื่องประกัน — ของอยู่ที่ร้านแล้ว
         // เตือนไปก็ทำอะไรไม่ได้ กลายเป็น noise บังรายการที่ยังต้องจัดการจริง
-        claimTickets: { none: { status: { in: ["open", "in_progress"] }, deletedAt: null } },
+        claimTickets: { none: OPEN_TICKET_WHERE },
       },
       include: { asset: { select: { assetId: true, deviceName: true } } },
       orderBy: { warrantyEnd: "asc" },

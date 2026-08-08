@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { cn, TH_TIME_ZONE } from "@/lib/utils";
-import { Shield, ShieldOff } from "lucide-react";
+import { Shield, ShieldOff, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { StatusBadge } from "./asset-table-shared";
+import { OpenRepairChip } from "./open-repair-chip";
 import { AssetActions } from "./asset-actions";
 import type { AssetRow } from "./asset-list-table";
-import { isExpired } from "./asset-row-config";
-import type { Chip, RowConfig } from "./asset-row-config";
+import { isExpired, CHIP_TONE, STATUS_BAR } from "./asset-row-config";
+import type { RowConfig } from "./asset-row-config";
 import type { Column, ViewCtx } from "@/components/ui/data-table";
 
 /**
@@ -30,21 +31,6 @@ export function hasValue(col: Column<AssetRow>, r: AssetRow): boolean {
 
 export const ASSET_ROW_GRID = "grid grid-cols-[32px_minmax(0,1.5fr)_minmax(0,2.2fr)_minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1.9fr)] items-center gap-4";
 
-const CHIP_TONE: Record<Chip["tone"], string> = {
-  neutral: "border-border bg-muted text-muted-foreground",
-  good: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  bad: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
-};
-
-/** สีแถบซ้าย = สีสถานะ (ผูกกับ statusConfig เดิม) เรืองแสงด้วย currentColor */
-const STATUS_BAR: Record<string, string> = {
-  active: "bg-emerald-500 text-emerald-500",
-  spare: "bg-sky-500 text-sky-500",
-  repair: "bg-amber-500 text-amber-500",
-  retired: "bg-zinc-500 text-zinc-500",
-  lost: "bg-red-500 text-red-500",
-};
-
 interface Props {
   rows: AssetRow[];
   ctx: ViewCtx<AssetRow>;
@@ -57,7 +43,21 @@ interface Props {
   nowMs: number;
 }
 
-const HEAD = ["ASSET ID", "อุปกรณ์", "ผู้ใช้งาน / แผนก", "สถานะ", "ประกัน · จัดการ"];
+/**
+ * หัวคอลัมน์ของมุมมองแถว — `sortKey` ชี้ไปที่ `Column.key` ชุดเดียวกับมุมมองตาราง
+ *
+ * เดิมเป็นข้อความเปล่ากดไม่ได้ ผู้ใช้ต้องเปิดเมนู "เรียง:" แล้วกดฟิลด์เดิมซ้ำสองครั้งเพื่อสลับทิศ
+ * (ครั้งแรกได้ asc เสมอ ซึ่งตรงกับลำดับที่ server ส่งมาอยู่แล้ว เลยดูเหมือนกดแล้วไม่มีอะไรเกิดขึ้น)
+ * ช่องที่ไม่มี sortKey หรือหา column ที่ sortable ไม่เจอ จะ render เป็นข้อความเฉย ๆ เหมือนเดิม
+ * — ไม่ทำปุ่มหลอกที่กดแล้วเงียบ
+ */
+const HEAD: { label: string; sortKey?: string }[] = [
+  { label: "ASSET ID", sortKey: "assetId" },
+  { label: "อุปกรณ์", sortKey: "brand" },
+  { label: "ผู้ใช้งาน / แผนก", sortKey: "assignedEmployee" },
+  { label: "สถานะ", sortKey: "status" },
+  { label: "ประกัน · จัดการ", sortKey: "warrantyEnd" },
+];
 
 export function AssetRowView({ rows, ctx, config, departments, revalidatePath, columns, nowMs }: Props) {
   // คอลัมน์ที่ผู้ใช้เปิดไว้แต่โครงแถวยังไม่ได้แสดง — เดิมเมนู "คอลัมน์" ไม่มีผลกับมุมมองนี้เลย
@@ -73,7 +73,9 @@ export function AssetRowView({ rows, ctx, config, departments, revalidatePath, c
             aria-label="เลือกทุกอุปกรณ์ในหน้านี้"
             className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
         </span>
-        {HEAD.map((h) => <span key={h}>{h}</span>)}
+        {HEAD.map((h) => (
+          <HeadCell key={h.label} label={h.label} sortKey={h.sortKey} ctx={ctx} columns={columns} />
+        ))}
       </div>
       <div>
         {rows.map((r) => (
@@ -81,6 +83,50 @@ export function AssetRowView({ rows, ctx, config, departments, revalidatePath, c
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * ช่องหัวคอลัมน์ — กดเรียงได้เมื่อ column นั้นประกาศ `sortable`
+ * ไอคอน/ทิศ/คำใน title ลอกจากหัวคอลัมน์ของมุมมองตาราง (data-table.tsx) เพื่อให้สองมุมมองเหมือนกันเป๊ะ
+ */
+function HeadCell({ label, sortKey, ctx, columns }: {
+  label: string; sortKey?: string; ctx: ViewCtx<AssetRow>; columns: Column<AssetRow>[];
+}) {
+  const col = sortKey ? columns.find((c) => c.key === sortKey) : undefined;
+  if (!col?.sortable || !sortKey) return <span>{label}</span>;
+
+  const active = ctx.sortKey === sortKey;
+  const asc = ctx.sortDir === "asc";
+  // แถวนี้ไม่ใช่ <table>/role=grid จึงใช้ aria-sort ไม่ได้ (มันมีผลเฉพาะบน columnheader)
+  // บอกทิศทางผ่าน accessible name ของปุ่มแทน — ลูกศรเป็น aria-hidden ทั้งคู่
+  const hint = active
+    ? asc ? `${label} — เรียงน้อย→มาก (คลิกเพื่อสลับ)` : `${label} — เรียงมาก→น้อย (คลิกเพื่อสลับ)`
+    : `เรียงตาม ${label}`;
+  return (
+    <span>
+      <button
+        type="button"
+        onClick={() => ctx.toggleSort(sortKey)}
+        title={hint}
+        aria-label={hint}
+        className={cn(
+          "group -mx-1.5 flex min-h-[24px] items-center gap-1 rounded px-1.5 uppercase tracking-wide",
+          "transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          active && "text-foreground",
+        )}
+      >
+        {label}
+        {active ? (
+          asc
+            ? <ChevronUp className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            : <ChevronDown className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+        ) : (
+          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-45 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+        )}
+      </button>
+    </span>
   );
 }
 
@@ -144,8 +190,13 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowM
         <div className="truncate text-2xs text-muted-foreground">{r.department?.name ?? ""}</div>
       </div>
 
-      {/* สถานะ */}
-      <div className="pointer-events-none relative"><StatusBadge status={r.status} /></div>
+      {/* สถานะ — ชิป "กำลังซ่อม" อยู่ข้างป้าย ไม่แทนที่ (คนละความหมาย ดู open-repair-chip.tsx) */}
+      <div className="relative flex flex-wrap items-center gap-1">
+        <span className="pointer-events-none"><StatusBadge status={r.status} /></span>
+        {r.openRepair && (
+          <OpenRepairChip ticketNo={r.openRepair.ticketNo} expectedReturn={r.openRepair.expectedReturn} nowMs={nowMs} className="relative z-10" />
+        )}
+      </div>
 
       {/* ประกัน · จัดการ */}
       <div className="relative z-10 flex items-center justify-between gap-2">

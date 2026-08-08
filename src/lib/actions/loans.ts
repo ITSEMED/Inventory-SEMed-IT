@@ -10,6 +10,7 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { validateExtension } from "@/lib/loan-extension";
 import { generateTrackToken } from "@/lib/track-token-server";
+import { CUSTODY_LABELS, type LoanCustodyPhase } from "@/lib/loans/custody-labels";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 export type LoanConditionGrade = "good" | "minor_flaw" | "damaged";
@@ -139,9 +140,11 @@ async function uploadCustodySignature(loanId: number, phase: "handover" | "retur
   return error ? null : path;
 }
 
-function validateCustodyInput(input: LoanCustodyInput): string | null {
-  if (!input.by.trim()) return "กรุณาเลือกผู้ส่งมอบ/ผู้รับคืน";
-  if (!input.to.trim()) return "กรุณาเลือกผู้รับอุปกรณ์/ผู้คืนของ";
+function validateCustodyInput(input: LoanCustodyInput, phase: LoanCustodyPhase): string | null {
+  // ใช้คำชุดเดียวกับที่ผู้ใช้เห็นบนฟอร์ม — เดิมเป็นคำควบ "ผู้ส่งมอบ/ผู้รับคืน" ที่ไม่ตรงกับช่องใด ๆ บนจอ
+  const L = CUSTODY_LABELS[phase];
+  if (!input.by.trim()) return `กรุณาเลือก${L.by}`;
+  if (!input.to.trim()) return `กรุณาเลือก${L.to}`;
   const at = new Date(input.at);
   if (Number.isNaN(at.getTime())) return "วันที่ไม่ถูกต้อง";
   return null;
@@ -151,7 +154,7 @@ function validateCustodyInput(input: LoanCustodyInput): string | null {
 export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Promise<ActionResult> {
   try {
     await requireCap("asset:write");
-    const err = validateCustodyInput(input);
+    const err = validateCustodyInput(input, "handover");
     if (err) return { success: false, error: err };
     const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true } });
     if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
@@ -190,7 +193,7 @@ export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Pro
 export async function markLoanReturned(id: number, input: LoanCustodyInput): Promise<ActionResult> {
   try {
     await requireCap("asset:write");
-    const err = validateCustodyInput(input);
+    const err = validateCustodyInput(input, "returned");
     if (err) return { success: false, error: err };
     // ของที่ไม่ครบตอนคืนต้องมีเหตุผลกำกับเสมอ — เช็คซ้ำฝั่ง server กันเคส client ข้ามการตรวจ
     const missingNoReason = input.accessories.find((a) => !a.included && !a.reason?.trim());

@@ -9,7 +9,14 @@ import { formatTrackToken } from "@/lib/track-token";
  * เดิมโชว์แค่ปุ่มจางๆ ไม่มีข้อความรหัสให้เห็น (ต้อง hover ถึงจะเห็นใน title) — แยกโชว์ตัวรหัสเป็น chip
  * ให้อ่านได้ตรงๆ แล้วปุ่มคัดลอกใช้สี primary เด่นขึ้นให้เห็นชัดว่ากดได้
  */
-export function CopyTrackLinkButton({ token }: { token: string }) {
+export function CopyTrackLinkButton({ token, basePath = "/track-loan" }: {
+  token: string;
+  /**
+   * เส้นทางหน้าติดตามสาธารณะ — ใบยืมใช้ `/track-loan` (ค่าเริ่มต้น) ส่วนคำร้องแจ้งซ่อมใช้ `/track`
+   * คนละ token คนละตาราง อย่าสลับกัน
+   */
+  basePath?: string;
+}) {
   return (
     <div className="inline-flex items-center gap-1.5">
       <span className="rounded-lg border border-border bg-foreground/[0.03] px-2 py-1.5 font-mono text-xs tracking-wide text-foreground">
@@ -19,7 +26,7 @@ export function CopyTrackLinkButton({ token }: { token: string }) {
         type="button"
         onClick={async () => {
           try {
-            await navigator.clipboard.writeText(`${window.location.origin}/track-loan/${token}`);
+            await navigator.clipboard.writeText(`${window.location.origin}${basePath}/${token}`);
             toast.success("คัดลอกลิงก์ติดตามแล้ว");
           } catch {
             toast.error("คัดลอกไม่สำเร็จ");

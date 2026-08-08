@@ -1,0 +1,289 @@
+export const dynamic = "force-dynamic";
+
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  Building2, CalendarClock, Phone, Users, Monitor, KeyRound, Wallet, StickyNote, Tag, ShoppingCart,
+} from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { PageShell } from "@/components/layout/page-shell";
+import { Breadcrumb } from "@/components/layout/breadcrumb";
+import { BackButton } from "@/components/assets/back-button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { getSignedUrls } from "@/lib/media";
+import { cn, formatDate } from "@/lib/utils";
+import { annualCost, costBase, BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
+import { loadSeatConsumers } from "@/lib/software/seat-usage";
+import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
+import { SoftwareFormDialog } from "../software-form-dialog";
+import { LicenseKeysDialog } from "../license-keys-dialog";
+
+const money = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
+
+/** ป้ายบอก field ที่ไม่มีค่า — ตัดทั้งแถวทิ้งดีกว่าโชว์ "-" เปล่า ๆ เต็มหน้า */
+function Fact({ label, value }: { label: string; value: React.ReactNode }) {
+  if (value == null || value === "") return null;
+  return (
+    <div>
+      <dt className="text-2xs uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-sm text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+export default async function SoftwareDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const licenseId = Number(id);
+  if (!Number.isInteger(licenseId)) notFound();
+
+  const [license, departments, computers, consumersFor] = await Promise.all([
+    prisma.softwareLicense.findUnique({
+      where: { id: licenseId },
+      include: {
+        department: true,
+        keys: { include: { asset: { select: { assetId: true, deviceName: true } } }, orderBy: { id: "asc" } },
+      },
+    }),
+    prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.asset.findMany({
+      where: { category: { code: "01" } },
+      select: { id: true, assetId: true, deviceName: true },
+      orderBy: { assetId: "asc" },
+    }),
+    loadSeatConsumers(),
+  ]);
+  // soft-delete ต้องเปิดไม่ได้ (เหมือนหน้าใบซ่อม/ใบยืม) — ไม่งั้นของในถังขยะยังเปิดดูได้ด้วย URL
+  if (!license || license.deletedAt) notFound();
+
+  const licenseTypes = Array.from(
+    new Set((await prisma.softwareLicense.findMany({ where: { deletedAt: null }, select: { licenseType: true } }))
+      .map((l) => l.licenseType).filter((v): v is string => !!v)),
+  ).sort();
+
+  const logo = license.logoUrl ? (await getSignedUrls([license.logoUrl]))[license.logoUrl] ?? null : null;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const DAY = 86400000;
+  const dayDiff = (d: Date | null) => {
+    if (!d) return null;
+    const x = new Date(d);
+    x.setHours(0, 0, 0, 0);
+    return Math.ceil((x.getTime() - today.getTime()) / DAY);
+  };
+  const daysToExpiry = dayDiff(license.expiryDate);
+  const daysSincePurchase = license.purchaseDate ? Math.max(0, -(dayDiff(license.purchaseDate) ?? 0)) : null;
+
+  const seatConsumers = consumersFor(license.seatSource);
+  const usedSeats = license.seatSource ? seatConsumers.length : 0;
+  const overQuota = license.totalSeats != null && usedSeats > license.totalSeats;
+  const cancelled = license.cancelledAt != null;
+
+  const costInput = {
+    pricePerSeat: license.pricePerSeat != null ? Number(license.pricePerSeat) : null,
+    totalSeats: license.totalSeats,
+    purchasePrice: license.purchasePrice != null ? Number(license.purchasePrice) : null,
+    billingCycle: license.billingCycle,
+  };
+  const yearly = annualCost(costInput);
+  const oneTime = license.billingCycle === "perpetual" ? costBase(costInput) || null : null;
+  const perSeat = costInput.pricePerSeat
+    ?? (costInput.purchasePrice != null && license.totalSeats ? costInput.purchasePrice / license.totalSeats : null);
+
+  const availableKeys = license.keys.filter((k) => k.status === "available").length;
+
+  return (
+    <PageShell title={license.softwareName ?? "ลิขสิทธิ์ซอฟต์แวร์"} subtitle={license.publisher ?? undefined}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <BackButton fallback="/software" label="กลับหน้าซอฟต์แวร์" />
+          <Breadcrumb items={[{ label: "Software", href: "/software" }, { label: license.softwareName ?? String(license.id) }]} />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <SoftwareFormDialog
+            init={{
+              id: license.id, softwareName: license.softwareName, publisher: license.publisher, version: license.version,
+              licenseType: license.licenseType, licenseKey: license.licenseKey, totalSeats: license.totalSeats,
+              vendorName: license.vendorName, vendorContact: license.vendorContact, departmentId: license.departmentId,
+              purchaseDate: license.purchaseDate ? license.purchaseDate.toISOString() : null,
+              expiryDate: license.expiryDate ? license.expiryDate.toISOString() : null,
+              purchasePrice: costInput.purchasePrice, pricePerSeat: costInput.pricePerSeat,
+              seatSource: license.seatSource, billingCycle: license.billingCycle,
+              notes: license.notes, logoUrl: logo,
+            }}
+            departments={departments}
+            licenseTypes={licenseTypes}
+            trigger="edit"
+          />
+        </div>
+      </div>
+
+      {/* หัวเรื่อง */}
+      <Card className={cn("flex flex-wrap items-center gap-4 p-5", cancelled && "opacity-70")}>
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
+          {logo
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={logo} alt="" className="h-full w-full object-contain" />
+            : <span className="text-base font-semibold text-muted-foreground">{(license.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-manrope text-lg font-semibold text-foreground">
+            {license.softwareName ?? "—"}
+            {license.version && <span className="ml-2 text-sm font-normal text-muted-foreground">v{license.version}</span>}
+          </h2>
+          <p className="text-xs text-muted-foreground">{license.publisher ?? "ไม่ระบุผู้ผลิต"}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {cancelled && <Badge className="border-border bg-muted text-xs text-muted-foreground">ยกเลิกแล้ว · {formatDate(license.cancelledAt)}</Badge>}
+          {!cancelled && daysToExpiry != null && daysToExpiry < 0 && (
+            <Badge className="border-destructive/30 bg-destructive/15 text-xs text-destructive">หมดอายุแล้ว {Math.abs(daysToExpiry)} วัน</Badge>
+          )}
+          {!cancelled && daysToExpiry != null && daysToExpiry >= 0 && daysToExpiry <= 90 && (
+            <Badge className="border-amber-500/30 bg-amber-500/15 text-xs text-amber-500">เหลือ {daysToExpiry} วัน</Badge>
+          )}
+          {overQuota && <Badge className="border-destructive/30 bg-destructive/15 text-xs text-destructive">เกินโควต้า</Badge>}
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          {/* ข้อมูลลิขสิทธิ์ */}
+          <Card className="space-y-3 p-5">
+            <h3 className="flex items-center gap-1.5 font-manrope text-sm font-semibold"><Tag className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ข้อมูลลิขสิทธิ์</h3>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+              <Fact label="ประเภทลิขสิทธิ์" value={license.licenseType} />
+              <Fact label="รอบจ่าย" value={license.billingCycle ? BILLING_CYCLE_TH[license.billingCycle] ?? license.billingCycle : null} />
+              <Fact label="แผนกที่ดูแล" value={license.department?.name} />
+              <Fact label="ผู้ขาย" value={license.vendorName && (
+                <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3 text-muted-foreground" aria-hidden="true" />{license.vendorName}</span>
+              )} />
+              <Fact label="ผู้ติดต่อ" value={license.vendorContact && (
+                <a href={`tel:${license.vendorContact}`} className="inline-flex items-center gap-1 hover:underline">
+                  <Phone className="h-3 w-3 text-muted-foreground" aria-hidden="true" />{license.vendorContact}
+                </a>
+              )} />
+              <Fact label="License Key" value={license.licenseKey && <span className="break-all font-mono text-xs">{license.licenseKey}</span>} />
+            </dl>
+          </Card>
+
+          {/* Seat */}
+          <Card className="space-y-3 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 font-manrope text-sm font-semibold">
+                {seatConsumers[0]?.kind === "computer" ? <Monitor className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                การใช้ seat
+              </h3>
+              <span className={cn("text-sm tabular-nums", overQuota ? "font-semibold text-destructive" : "text-foreground")}>
+                {usedSeats} / {license.totalSeats ?? "—"}
+              </span>
+            </div>
+            {license.totalSeats ? (
+              <div className="h-2 rounded-full bg-muted">
+                <div className={cn("h-2 rounded-full transition-all",
+                  usedSeats >= license.totalSeats ? "bg-destructive" : (usedSeats / license.totalSeats) * 100 >= 80 ? "bg-amber-500" : "bg-emerald-500")}
+                  style={{ width: `${Math.min((usedSeats / license.totalSeats) * 100, 100)}%` }} />
+              </div>
+            ) : null}
+            <p className="text-2xs text-muted-foreground">
+              {license.seatSource
+                ? SEAT_SOURCE_LABEL[license.seatSource] ?? license.seatSource
+                : "ยังไม่ได้ตั้งค่าแหล่งนับ seat — แก้ไขลิขสิทธิ์เพื่อเลือกว่าจะนับจากอะไร"}
+            </p>
+            {seatConsumers.length > 0 && (
+              <div className="max-h-80 space-y-1 overflow-y-auto">
+                {seatConsumers.map((c, i) => (
+                  <div key={i} className="flex items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-1.5 text-xs">
+                    <span className="min-w-0 truncate text-foreground">{c.label}</span>
+                    {c.sub && <span className="shrink-0 text-2xs text-muted-foreground">{c.sub}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {/* คลังคีย์ — จัดการผ่าน dialog ตัวเดียวกับหน้ารายการ ไม่เขียน logic ซ้ำสองชุด */}
+          <Card className="space-y-3 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 font-manrope text-sm font-semibold">
+                <KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> คลังคีย์ ({license.keys.length})
+                {license.keys.length > 0 && <span className="text-2xs font-normal text-muted-foreground">· ว่าง {availableKeys}</span>}
+              </h3>
+              <LicenseKeysDialog licenseId={license.id} softwareName={license.softwareName} keys={license.keys.map((k) => ({
+                id: k.id, masked: k.keyMasked ?? "•••••", status: k.status as "available" | "assigned",
+                assetId: k.asset?.assetId ?? null, deviceName: k.asset?.deviceName ?? null,
+              }))} computers={computers} />
+            </div>
+            {license.keys.length === 0 ? (
+              <p className="text-xs text-muted-foreground">ยังไม่มีคีย์ในคลัง — กดปุ่มด้านบนเพื่อเพิ่ม</p>
+            ) : (
+              <div className="divide-y divide-border rounded-xl border border-border">
+                {license.keys.map((k) => (
+                  <div key={k.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+                    <span className="font-mono text-foreground">•••••-{k.keyMasked ?? "•••••"}</span>
+                    {k.asset ? (
+                      <Link href={`/assets/item/${k.asset.assetId}`} className="text-primary hover:underline">
+                        {k.asset.assetId}{k.asset.deviceName ? ` · ${k.asset.deviceName}` : ""}
+                      </Link>
+                    ) : (
+                      <span className="text-muted-foreground">ยังอยู่ในคลัง</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {license.notes && (
+            <Card className="space-y-2 p-5">
+              <h3 className="flex items-center gap-1.5 font-manrope text-sm font-semibold"><StickyNote className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> หมายเหตุ</h3>
+              <p className="whitespace-pre-wrap text-sm text-foreground">{license.notes}</p>
+            </Card>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          {/* ค่าใช้จ่าย */}
+          <Card className="space-y-3 p-5">
+            <h3 className="flex items-center gap-1.5 font-manrope text-sm font-semibold"><Wallet className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ค่าใช้จ่าย</h3>
+            <dl className="space-y-3">
+              <Fact label="ยอดรวม" value={costInput.purchasePrice != null ? money(costInput.purchasePrice) : null} />
+              <Fact label="ราคาต่อ seat" value={perSeat != null ? money(perSeat) : null} />
+              {/* ตัวเลขนี้เคยคำนวณอยู่ในฟอร์มกรอกเท่านั้น กรอกเสร็จก็หายไป ไม่มีที่ไหนแสดงอีก */}
+              <Fact label="ค่าใช้จ่ายต่อปี (ประมาณ)" value={yearly != null ? (
+                <span className="font-semibold text-primary">{money(yearly)}{license.billingCycle === "monthly" && <span className="ml-1 text-2xs font-normal text-muted-foreground">(รายเดือน × 12)</span>}</span>
+              ) : null} />
+              <Fact label="จ่ายครั้งเดียว" value={oneTime != null ? (
+                <span>{money(oneTime)} <span className="text-2xs text-muted-foreground">— ซื้อขาด ไม่นับเป็นค่าใช้จ่ายประจำปี</span></span>
+              ) : null} />
+            </dl>
+          </Card>
+
+          {/* วันที่ */}
+          <Card className="space-y-3 p-5">
+            <h3 className="flex items-center gap-1.5 font-manrope text-sm font-semibold"><CalendarClock className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> วันที่</h3>
+            <dl className="space-y-3">
+              <Fact label="วันที่ซื้อ" value={license.purchaseDate && (
+                <span className="inline-flex items-center gap-1.5">
+                  <ShoppingCart className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+                  {formatDate(license.purchaseDate)}
+                  {daysSincePurchase != null && <span className="text-2xs text-muted-foreground">· ใช้งานมา {daysSincePurchase} วัน</span>}
+                </span>
+              )} />
+              <Fact label="วันหมดอายุ" value={license.expiryDate && (
+                <span className={cn("inline-flex items-center gap-1.5",
+                  daysToExpiry != null && daysToExpiry < 0 ? "font-semibold text-destructive"
+                    : daysToExpiry != null && daysToExpiry <= 90 ? "font-semibold text-amber-600 dark:text-amber-400" : "")}>
+                  {formatDate(license.expiryDate)}
+                  {daysToExpiry != null && (
+                    <span className="text-2xs">{daysToExpiry < 0 ? `· เลยมา ${Math.abs(daysToExpiry)} วัน` : `· เหลือ ${daysToExpiry} วัน`}</span>
+                  )}
+                </span>
+              )} />
+            </dl>
+          </Card>
+        </div>
+      </div>
+    </PageShell>
+  );
+}

@@ -18,6 +18,7 @@ import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 // ค่าจะกลายเป็น client reference แล้ว dot ใช้ฝั่ง server ไม่ได้ (หน้าพังทั้งหน้า)
 import { LOAN_STATUS_META } from "@/lib/loan-status";
 import type { LoanConditionGrade } from "@/lib/actions/loans";
+import { CUSTODY_LABELS, type LoanCustodyPhase } from "@/lib/loans/custody-labels";
 
 export const dynamic = "force-dynamic";
 
@@ -51,15 +52,17 @@ function AccessoryList({ items }: { items: unknown }) {
   );
 }
 
-function CustodyBlock({ title, Icon, at, byName, toName, condition, note, accessories, attachments }: {
-  title: string; Icon: typeof PackageCheck; at: Date | null; byName: string | null; toName: string | null;
+function CustodyBlock({ phase, Icon, at, byName, toName, condition, note, accessories, attachments }: {
+  phase: LoanCustodyPhase; Icon: typeof PackageCheck; at: Date | null; byName: string | null; toName: string | null;
   condition: LoanConditionGrade | null; note: string | null; accessories: unknown;
   attachments: { id: number; url: string | null; contentType: string | null; fileName: string | null }[];
 }) {
+  // คำทุกคำมาจากแหล่งเดียวกับ dialog ที่ใช้กรอก — กรอกคำไหน อ่านคำนั้น
+  const L = CUSTODY_LABELS[phase];
   if (!at) {
     return (
       <Card className="p-4">
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {title}</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {L.section}</h3>
         <p className="mt-2 text-xs text-muted-foreground">ยังไม่ถึงขั้นตอนนี้</p>
       </Card>
     );
@@ -69,7 +72,7 @@ function CustodyBlock({ title, Icon, at, byName, toName, condition, note, access
     <Card className="space-y-3 p-4">
       <div className="flex items-center justify-between">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-          <Icon className="h-4 w-4 text-primary" aria-hidden="true" /> {title}
+          <Icon className="h-4 w-4 text-primary" aria-hidden="true" /> {L.section}
           {missingCount > 0 && (
             <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-2xs font-semibold text-amber-600 dark:text-amber-400">
               ของไม่ครบ {missingCount} รายการ
@@ -79,12 +82,12 @@ function CustodyBlock({ title, Icon, at, byName, toName, condition, note, access
         <span className="text-xs tabular-nums text-muted-foreground">{formatDate(at)}</span>
       </div>
       <FactGrid>
-        <Fact Icon={User2} label="ผู้ดำเนินการ (IT)" value={byName} />
-        <Fact Icon={User2} label="ผู้รับ/ผู้คืน" value={toName} />
+        <Fact Icon={User2} label={L.by} value={byName} />
+        <Fact Icon={User2} label={L.to} value={toName} />
         <Fact Icon={PackageCheck} label="สภาพเครื่อง" value={condition ? CONDITION_LABEL[condition] : "-"} />
       </FactGrid>
       <div>
-        <p className="mb-1.5 text-xs font-medium text-muted-foreground">ของที่ส่งไปด้วย ณ ตอนนั้น</p>
+        <p className="mb-1.5 text-xs font-medium text-muted-foreground">{L.accessoriesView}</p>
         <AccessoryList items={accessories} />
       </div>
       {note && <LongTextCard Icon={CalendarClock} title="หมายเหตุ" body={note} emptyText="-" accent="border-l-amber-500/60" />}
@@ -231,8 +234,8 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
         </div>
 
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <CustodyBlock title="ส่งมอบ" Icon={PackageCheck} at={loan.handoverAt} byName={loan.handoverByName} toName={loan.handoverToName} condition={loan.handoverCondition} note={loan.handoverNote} accessories={loan.handoverAccessories} attachments={attachmentsOf("handover")} />
-          <CustodyBlock title="รับคืน" Icon={Undo2} at={loan.returnedAt} byName={loan.returnedByName} toName={loan.returnedToName} condition={loan.returnedCondition} note={loan.returnedNote} accessories={loan.returnedAccessories} attachments={attachmentsOf("returned")} />
+          <CustodyBlock phase="handover" Icon={PackageCheck} at={loan.handoverAt} byName={loan.handoverByName} toName={loan.handoverToName} condition={loan.handoverCondition} note={loan.handoverNote} accessories={loan.handoverAccessories} attachments={attachmentsOf("handover")} />
+          <CustodyBlock phase="returned" Icon={Undo2} at={loan.returnedAt} byName={loan.returnedByName} toName={loan.returnedToName} condition={loan.returnedCondition} note={loan.returnedNote} accessories={loan.returnedAccessories} attachments={attachmentsOf("returned")} />
         </div>
 
         <MetaFooter Icon={Copy} name={borrowerFullName} email={loan.createdByEmail} date={loan.createdAt.toISOString()} />

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap } from "./_session";
@@ -9,6 +9,7 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { parseDateInput } from "@/lib/utils";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { syncRequestFromTicket } from "@/lib/request-sync";
+import { purgeMedia } from "@/lib/storage-cleanup";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -16,6 +17,11 @@ function revalidateRepairs() {
   revalidatePath("/repairs");
   revalidatePath("/assets/item/[assetId]", "page");
   revalidatePath("/movements");
+  // การ์ด "กำลังซ่อม/เคลม" บน dashboard นับใบซ่อมที่เปิดอยู่ และถูก unstable_cache ครอบไว้ 120 วิ
+  // ถ้าไม่ล้างที่นี่ ผู้ใช้ปิดงานซ่อมแล้วกลับไปหน้าแรก จะยังเห็นเลขเดิมค้างอยู่สองนาที
+  revalidateTag("dashboard-counts");
+  // รายการอุปกรณ์โชว์ชิป "กำลังซ่อม" ที่อนุมานจากใบซ่อม — ต้องอัปเดตตามด้วย
+  revalidatePath("/assets", "layout");
 }
 
 /**
@@ -160,6 +166,19 @@ export async function updateRepair(input: {
   }
 }
 
+/**
+ * อัปโหลดลายเซ็นผู้รับคืน (ถ้ามี) แล้วคืน path — รูปแบบเดียวกับ uploadCustodySignature ของใบยืม
+ * คืน null เงียบ ๆ เมื่อไม่ได้เซ็นหรือฟอร์แมตผิด (การเซ็นเป็นออปชัน ไม่ควรทำให้ปิดงานไม่ได้)
+ */
+async function uploadRepairSignature(ticketId: number, dataUrl: string | null | undefined): Promise<string | null> {
+  if (!dataUrl?.startsWith("data:image/png;base64,")) return null;
+  const buffer = Buffer.from(dataUrl.split(",")[1], "base64");
+  const path = `repairs/${ticketId}/received-signature-${Date.now()}.png`;
+  const admin = createAdminClient();
+  const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });
+  return error ? null : path;
+}
+
 /** รับคืนจากซ่อม → ticket returned + asset กลับ spare + log repair_in */
 export async function closeRepair(input: {
   id: number;
@@ -168,6 +187,8 @@ export async function closeRepair(input: {
   backToStatus?: "spare" | "active";
   returnedDate?: string | null;   // ISO — วันรับคืนจริง (default วันนี้)
   receivedBy?: string | null;     // ชื่อผู้รับคืน
+  /** ลายเซ็นผู้รับคืน (data URL PNG) — ออปชัน ลงคอลัมน์ signaturePath ที่มีมานานแต่ไม่เคยถูกใช้ */
+  signatureDataUrl?: string | null;
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("repair:write");
@@ -185,6 +206,10 @@ export async function closeRepair(input: {
       return { ok: false, error: `ค่าซ่อม ${finalCost!.toLocaleString("th-TH")}฿ เกินวงเงินอนุมัติ (${threshold.toLocaleString("th-TH")}฿) — ต้องให้ผู้มีสิทธิ์อนุมัติก่อนจึงจะปิดงานได้` };
     }
     const returned = input.returnedDate ? parseDateInput(input.returnedDate) ?? new Date() : new Date();
+    // อัปโหลดก่อนเข้าทรานแซกชัน (storage อยู่นอก DB rollback ไม่ได้อยู่แล้ว) —
+    // ถ้า DB ล้มทีหลัง ไฟล์จะถูกลบทิ้งใน catch ด้านล่าง
+    const signaturePath = await uploadRepairSignature(input.id, input.signatureDataUrl);
+    try {
     await prisma.$transaction(async (tx) => {
       const ticket = await tx.repairTicket.update({
         where: { id: input.id },
@@ -194,6 +219,7 @@ export async function closeRepair(input: {
           receivedBy: input.receivedBy?.trim() || undefined,
           resolution: input.resolution ?? undefined,
           cost: input.cost ?? undefined,
+          signaturePath: signaturePath ?? undefined,
         },
       });
       // ใบซ่อมเฉพาะชิ้นส่วนที่เครื่องไม่ได้ไปด้วย → เครื่องไม่เคยเปลี่ยนสถานะตอนส่ง
@@ -217,6 +243,11 @@ export async function closeRepair(input: {
         await tx.asset.update({ where: { id: ticket.assetId }, data: { status: back, ...(back === "spare" ? { assignedTo: null, assignedDate: null } : {}) } });
       }
     });
+    } catch (e) {
+      // DB ล้มหลังอัปโหลดลายเซ็นไปแล้ว → เก็บกวาดไฟล์ที่ค้าง (แบบเดียวกับ markLoanPickedUp)
+      if (signaturePath) await purgeMedia([signaturePath]).catch((purgeErr: unknown) => console.error("purgeMedia cleanup failed", purgeErr));
+      throw e;
+    }
     await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "รับคืนจากซ่อม" });
     await syncRequestFromTicket(input.id, "returned");
     revalidateRepairs();

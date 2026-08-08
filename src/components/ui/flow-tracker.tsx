@@ -162,7 +162,13 @@ export function FlowTracker({
               <ChevronRight className="h-4 w-4 animate-pulse text-muted-foreground" />
             </div>
           )}
-          <div className="overflow-x-auto px-1 pb-1">
+          {/* pt-3 ไม่ใช่ระยะห่างเพื่อความสวย — `overflow-x-auto` ทำให้แกน y กลายเป็น auto ตามไปด้วย
+              (ตาม CSS spec: พออีกแกนไม่ใช่ visible แกนที่เหลือถูกบังคับเป็น auto) กล่องนี้จึงตัดแนวตั้ง
+              วงแสงของขั้นปัจจุบัน (.loan-step-pulse) แผ่ออกนอกวง 10px — ถ้าไม่เว้นบนไว้ ขอบบนจะโดน
+              เฉือนเป็นเส้นตรง ดูไม่เป็นวงกลม (ตัวเลข 10px อยู่ที่ @keyframes loan-pulse ใน globals.css
+              แก้ที่นั่นต้องมาแก้ที่นี่ด้วย) — ขอบล่าง/ซ้าย/ขวาไม่ต้องเว้น เพราะมีป้ายข้อความกับ
+              ช่องว่างในคอลัมน์กริดรองรับอยู่แล้ว */}
+          <div className="overflow-x-auto px-1 pb-1 pt-3">
           <ol className="relative grid min-w-[22rem] sm:min-w-[30rem]" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
             {/* เส้นเชื่อมระหว่างจุดกึ่งกลางของแต่ละขั้น — ขั้นที่กำลังรอเป็นเส้นประไหล */}
             {Array.from({ length: n - 1 }, (_, i) => {

@@ -1,17 +1,30 @@
 import { prisma } from "@/lib/prisma";
 import { mergeRepairAggregate, type RepairAggregate } from "@/lib/utils/maintenance-cost";
+import { isOpenRepairStatus } from "@/lib/repair-status";
+
+/**
+ * ใบซ่อมทั้งเครื่องที่ยังเปิดอยู่ — ใช้ขึ้นชิป "กำลังซ่อม" ในรายการอุปกรณ์
+ *
+ * คำว่า "กำลังซ่อม" ต้องอนุมานจากใบซ่อม ไม่ใช่ `Asset.status === "repair"` เพราะสองอย่างนั้น
+ * หลุดจากกันได้ (ดู OPEN_TICKET_WHERE ใน lib/repair-status.ts)
+ * ใบเฉพาะชิ้นส่วน (`assetComponentId != null`) ไม่นับ เพราะเครื่องยังอยู่กับผู้ใช้
+ */
+export type OpenRepairInfo = { ticketNo: string; expectedReturn: Date | null };
+
+export type AssetRepairInfo = RepairAggregate & { openTicket: OpenRepairInfo | null };
 
 /** Merge repair-ticket costs + maintenance-visit costs per asset. */
 export async function getAssetRepairAggregates(
   assetIds: number[],
-): Promise<Map<number, RepairAggregate>> {
-  const result = new Map<number, RepairAggregate>();
+): Promise<Map<number, AssetRepairInfo>> {
+  const result = new Map<number, AssetRepairInfo>();
   if (assetIds.length === 0) return result;
 
   const [tickets, visits, batteries, toners] = await Promise.all([
     prisma.repairTicket.findMany({
       where: { assetId: { in: assetIds }, status: { not: "cancelled" }, deletedAt: null },
-      select: { assetId: true, cost: true },
+      // ดึงฟิลด์เพิ่มในคิวรีเดิม (ไม่เพิ่ม round-trip) เพื่อหาใบที่ยังเปิดอยู่ไปทำชิป "กำลังซ่อม"
+      select: { assetId: true, cost: true, status: true, ticketNo: true, expectedReturn: true, assetComponentId: true },
     }),
     prisma.maintenanceVisit.findMany({
       where: { assetId: { in: assetIds }, deletedAt: null, status: { not: "cancelled" } },
@@ -31,10 +44,15 @@ export async function getAssetRepairAggregates(
   ]);
 
   const ticketsByAsset = new Map<number, (number | null)[]>();
+  const openByAsset = new Map<number, OpenRepairInfo>();
   for (const t of tickets) {
     const arr = ticketsByAsset.get(t.assetId) ?? [];
     arr.push(t.cost != null ? Number(t.cost) : null);
     ticketsByAsset.set(t.assetId, arr);
+    // เครื่องหนึ่งอาจมีใบเปิดหลายใบ (เช่นชิ้นส่วนหลายชิ้น) — เอาเฉพาะใบทั้งเครื่องใบแรกที่เจอ
+    if (isOpenRepairStatus(t.status) && t.assetComponentId == null && !openByAsset.has(t.assetId)) {
+      openByAsset.set(t.assetId, { ticketNo: t.ticketNo, expectedReturn: t.expectedReturn });
+    }
   }
   const visitsByAsset = new Map<number, { kind: "corrective" | "preventive"; totalCost: number | null }[]>();
   for (const v of visits) {
@@ -50,12 +68,15 @@ export async function getAssetRepairAggregates(
   }
 
   for (const id of assetIds) {
-    result.set(id, mergeRepairAggregate(ticketsByAsset.get(id) ?? [], visitsByAsset.get(id) ?? [], consumablesByAsset.get(id) ?? []));
+    result.set(id, {
+      ...mergeRepairAggregate(ticketsByAsset.get(id) ?? [], visitsByAsset.get(id) ?? [], consumablesByAsset.get(id) ?? []),
+      openTicket: openByAsset.get(id) ?? null,
+    });
   }
   return result;
 }
 
-export async function getAssetRepairAggregate(assetId: number): Promise<RepairAggregate> {
+export async function getAssetRepairAggregate(assetId: number): Promise<AssetRepairInfo> {
   const map = await getAssetRepairAggregates([assetId]);
-  return map.get(assetId) ?? { totalCost: 0, repairCost: 0, consumableCost: 0, correctiveCount: 0, repairCount: 0 };
+  return map.get(assetId) ?? { totalCost: 0, repairCost: 0, consumableCost: 0, correctiveCount: 0, repairCount: 0, openTicket: null };
 }

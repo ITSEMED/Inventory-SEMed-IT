@@ -17,6 +17,7 @@ import { addBatteryReplacement } from "@/lib/actions/ups-battery";
 import { addTonerReplacement } from "@/lib/actions/printer-toner";
 import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
 import { TonerRows, type TonerRow } from "@/components/assets/toner-rows";
+import { SignaturePad } from "@/components/repairs/signature-pad";
 
 function todayISO() {
   const d = new Date();
@@ -35,6 +36,7 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
   const [receiptName, setReceiptName] = useState("");
   const [batteries, setBatteries] = useState<BatteryRow[]>([]);
   const [toners, setToners] = useState<TonerRow[]>([]);
+  const [signature, setSignature] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const listId = `receivers-${id}`;
   const isUps = categoryCode === "05";
@@ -136,6 +138,13 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
                 <span className="truncate text-xs text-muted-foreground">{receiptName || "ยังไม่ได้เลือกไฟล์"}</span>
               </div>
             </div>
+            {/* ลายเซ็นผู้รับคืน — คอลัมน์ signaturePath มีมานานแต่ไม่เคยมีที่กรอก
+                (SignaturePad ถูกทำให้ repair-agnostic ไว้ตั้งแต่แรกตามแผน maintenance-visit) */}
+            <div className="grid gap-1.5">
+              <Label>ลายเซ็นผู้รับคืน (ถ้ามี)</Label>
+              <SignaturePad onSave={setSignature} />
+              {signature && <p className="text-2xs text-emerald-600 dark:text-emerald-400">บันทึกลายเซ็นแล้ว</p>}
+            </div>
             {/* แบตเตอรี่ที่เปลี่ยน — เฉพาะ UPS (cat 05), optional */}
             {isUps && (
               <div className="grid gap-1.5">
@@ -155,7 +164,7 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
             <Button variant="primary" loading={pending}
               onClick={() => start(async () => {
-                const r = await closeRepair({ id, resolution: resolution || null, cost: finalCost ? Number(finalCost) : null, returnedDate: returnedDate || null, receivedBy: receivedBy || null });
+                const r = await closeRepair({ id, resolution: resolution || null, cost: finalCost ? Number(finalCost) : null, returnedDate: returnedDate || null, receivedBy: receivedBy || null, signatureDataUrl: signature });
                 if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
                 // อัปโหลดใบเสร็จ (ถ้าเลือกไฟล์)
                 const file = fileRef.current?.files?.[0];
@@ -204,6 +213,7 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
                 setOpen(false);
                 setBatteries([]);
                 setToners([]);
+                setSignature(null);
                 router.refresh();
               })}>
               ยืนยันรับคืน
