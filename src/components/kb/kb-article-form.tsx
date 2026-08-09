@@ -12,7 +12,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
-import { CropDialog } from "@/components/ui/crop-dialog";
+import dynamic from "next/dynamic";
+// react-easy-crop หนักและใช้เฉพาะตอนผู้ใช้เลือกรูปจริง — โหลดตอนเปิดกล่องครอปเท่านั้น
+const CropDialog = dynamic(() => import("@/components/ui/crop-dialog").then((m) => m.CropDialog), { ssr: false });
 import { createKbArticle, updateKbArticle, deleteKbArticle } from "@/lib/actions/kb";
 import { createKbCategory } from "@/lib/actions/kb-category";
 import { uploadKbAttachment, removeKbAttachment } from "@/lib/actions/media";

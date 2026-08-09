@@ -107,5 +107,8 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // ทุก request ที่ผ่าน matcher นี้จะโดน getClaims() + เขียน cookie last_activity
+  // ไฟล์สแตติกจึงต้องกันออกให้ครบ — ของเดิมกันแค่รูป ทำให้ฟอนต์ (public/fonts/Sarabun-*.ttf
+  // ที่ react-pdf โหลด) วิ่งผ่าน auth check ทุกครั้งโดยไม่จำเป็น
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|ttf|woff|woff2|otf|mp4|pdf|txt|xml|webmanifest)$).*)"],
 };

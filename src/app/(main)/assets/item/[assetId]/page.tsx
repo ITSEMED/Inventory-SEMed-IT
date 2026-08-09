@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Wrench, Trash2 as Trash2Icon, Network as NetworkIcon } from "lucide-react";
 import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
+import { getDepartments, getVendors, getComponentBrands, getActiveEmployees, getAssetCategories, getItEmployees, getRoomsForSite } from "@/lib/lookups";
+import { needsRelation, type CategoryRelation } from "@/lib/assets/category-relations";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/assets/asset-table-shared";
@@ -156,6 +158,16 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   // ตัวรับคือ LinkedAssetCard ที่ต้องคิด "ประกันหมด / แบตครบกำหนด" โดยไม่อ่านนาฬิกาเอง
   const nowMs = Date.now();
 
+  // query นำ 1 ตัว (แคบมาก) เพื่อรู้ "หมวด" ก่อน — ปลดล็อกให้ดึงตารางรายละเอียดเฉพาะที่หมวดนี้ใช้จริง
+  // แลก 1 round-trip กับการตัดออก 6-9 ตัว (ดู src/lib/assets/category-relations.ts)
+  const head = await prisma.asset.findUnique({
+    where: { assetId },
+    select: { siteId: true, category: { select: { code: true } } },
+  });
+  if (!head) notFound();
+  const catCode = head.category.code;
+  const rel = (r: CategoryRelation) => (needsRelation(r, catCode) ? true : undefined);
+
   const [asset, departments, vendors, componentBrandRows, employees, repairCats, itEmployees, allRooms] = await Promise.all([
     prisma.asset.findUnique({
       where: { assetId },
@@ -167,13 +179,13 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         assignedEmployee: { include: { department: true, _count: { select: { assignedAssets: true } } } },
         attachments: { orderBy: { createdAt: "desc" } },
         vendor: true,
-        computerSpecs: true,
-        upsDetails: true,
-        mobileDetails: true,
-        networkDetails: true,
-        printerDetails: true,
-        tvDetails: true,
-        phoneDetails: true,
+        computerSpecs: rel("computerSpecs"),
+        upsDetails: rel("upsDetails"),
+        mobileDetails: rel("mobileDetails"),
+        networkDetails: rel("networkDetails"),
+        printerDetails: rel("printerDetails"),
+        tvDetails: rel("tvDetails"),
+        phoneDetails: rel("phoneDetails"),
         // ชุดฟิลด์เดียวกันทั้งสองทิศ — การ์ดฝั่งพ่อกับฝั่งลูกจึงบอกข้อมูลได้เท่ากัน
         parentAsset: { select: LINKED_ASSET_SELECT },
         linkedChildren: { select: LINKED_ASSET_SELECT, orderBy: { assetId: "asc" } },
@@ -215,28 +227,17 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         disposals: { orderBy: { createdAt: "desc" } },
       },
     }),
-    prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    // ยี่ห้อชิ้นส่วนที่เคยกรอกไว้จริง — เอาไปรวมกับรายการตั้งต้นใน dropdown
-    // ทำให้ยี่ห้อที่ผู้ใช้เพิ่มเองครั้งก่อนกลายเป็นตัวเลือกสำเร็จรูปในครั้งถัดไป
-    prisma.assetComponent.findMany({
-      where: { brand: { not: null } },
-      select: { componentType: true, brand: true },
-      distinct: ["componentType", "brand"],
-    }),
-    prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true }, orderBy: { fullName: "asc" } }),
-    prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
-    // เจ้าหน้าที่ IT (แผนกสารสนเทศ 10xx / เทคโนโลยีสารสนเทศ 50xx) — สำหรับผู้ดำเนินการเปลี่ยนแบต UPS
-    prisma.employee.findMany({
-      where: { isActive: true, department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] } },
-      select: { id: true, fullName: true }, orderBy: { fullName: "asc" },
-    }),
-    // ห้องทั้งหมดที่ผูกอุปกรณ์ได้ (kind = "room") — กรองตามอาคารของเครื่องนี้ทีหลัง
-    prisma.floorRoom.findMany({
-      where: { kind: "room" },
-      select: { id: true, label: true, floorPlan: { select: { siteId: true, floorNo: true, name: true } } },
-      orderBy: [{ floorPlan: { floorNo: "asc" } }, { sortOrder: "asc" }],
-    }),
+    // ── ข้อมูล dropdown ทั้งหมดมาจาก cache กลาง (src/lib/lookups.ts) ──
+    // เดิมยิง query ใหม่ทุกครั้งที่เปิดดูเครื่องหนึ่งเครื่อง ทั้งที่เปลี่ยนเดือนละไม่กี่ครั้ง
+    // = 6 query ต่อการเปิดหน้า กลายเป็น 0 เมื่อ cache อุ่น
+    getDepartments(),
+    getVendors(),
+    getComponentBrands(),
+    getActiveEmployees(),
+    getAssetCategories(),
+    getItEmployees(),
+    // กรองตามอาคารของเครื่องนี้ตั้งแต่ใน SQL (เดิมดึงห้องทั้งองค์กรมาแล้วกรองด้วย JS)
+    getRoomsForSite(head.siteId),
   ]);
 
   if (!asset) notFound();

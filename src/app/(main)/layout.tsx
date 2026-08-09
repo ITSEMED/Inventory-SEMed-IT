@@ -1,13 +1,17 @@
 import { Sidebar } from "@/components/layout/sidebar";
 import { Toaster } from "sonner";
-import { getOperator, getOperatorCard } from "@/lib/actions/_session";
-import { getSignedUrl } from "@/lib/media";
+import { getOperator } from "@/lib/actions/_session";
+import { getCachedSignedUrl } from "@/lib/media";
 import { IdleLogout } from "@/components/layout/idle-logout";
 import { WelcomeToast } from "@/components/layout/welcome-toast";
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
+  // layout นี้รันใหม่ทุกครั้งที่เปลี่ยนหน้า (ทุก route ใต้ (main)) ทุก await ตรงนี้จึงคูณด้วย
+  // จำนวนครั้งที่ผู้ใช้กดเปลี่ยนหน้า — เดิมมี 2 Prisma query + 2 Supabase Storage call
+  // ตอนนี้เหลือ 1 query (getOperator, cache ต่อ request อยู่แล้ว) + Storage ที่ cache ข้าม request
+  // (การ์ดต้อนรับย้ายไปให้ client ดึงเองตอนจะโชว์จริง — ดู WelcomeToast)
   const { role, email, name, jobTitle, photoPath } = await getOperator();
-  const [photoUrl, welcomeCard] = await Promise.all([getSignedUrl(photoPath), getOperatorCard()]);
+  const photoUrl = await getCachedSignedUrl(photoPath);
   return (
     // h-screen (100vh) รวมพื้นที่หลัง URL bar ของมือถือที่ยุบ/ขยายได้ด้วย ทำให้เนื้อหาโดนบังหรือ
     // เกินจอสลับไปมาเวลาเลื่อน — h-dvh (100dvh) นับตามพื้นที่มองเห็นจริง คงไว้ทั้งคู่: เบราว์เซอร์เก่าที่
@@ -36,7 +40,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         <main className="flex-1 overflow-y-auto overflow-x-hidden pb-16 md:pb-0">{children}</main>
       </div>
       <IdleLogout />
-      <WelcomeToast card={welcomeCard} />
+      <WelcomeToast />
       <Toaster
         theme="system"
         position="top-right"

@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { ImagePlus, Trash2, Loader2, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { uploadAssetPhoto, removeAssetPhoto } from "@/lib/actions/media";
-import { CropDialog } from "@/components/ui/crop-dialog";
+import dynamic from "next/dynamic";
+// react-easy-crop หนักและใช้เฉพาะตอนผู้ใช้เลือกรูปจริง — โหลดตอนเปิดกล่องครอปเท่านั้น
+const CropDialog = dynamic(() => import("@/components/ui/crop-dialog").then((m) => m.CropDialog), { ssr: false });
 
 export function AssetPhoto({
   assetId,

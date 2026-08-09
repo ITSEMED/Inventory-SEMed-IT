@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -41,6 +41,9 @@ export async function setRolePermissions(role: UserRole, caps: string[]): Promis
       }),
     ]);
     await logAudit({ entity: "role", action: "update", byEmail: email, summary: `ตั้งสิทธิ์ ${role}: ${valid.length} รายการ` });
+    // requireCap() cache สิทธิ์ต่อ role ไว้ข้าม request (ดู grantedCapsFor ใน _session.ts)
+    // นี่คือจุดเขียนจุดเดียวของตารางนี้ → ล้าง cache ตรงนี้ที่เดียวก็ครบ ถอนสิทธิ์แล้วมีผลทันที
+    revalidateTag("role-permissions");
     revalidatePath("/settings/permissions");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

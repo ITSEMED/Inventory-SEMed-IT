@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
@@ -99,15 +100,35 @@ export async function requireAdmin(): Promise<Operator> {
  * RBAC ราย capability — ปฏิเสธถ้า role ไม่มีสิทธิ์ตาม RolePermission
  * (ถ้า role ยังไม่ตั้งค่าเลย → ใช้ DEFAULT_ROLE_CAPS = พฤติกรรมเดิม) · admin ได้ทุกอย่างเสมอ
  */
+/**
+ * สิทธิ์ของ role หนึ่ง ๆ — cache ข้าม request เพราะตาราง RolePermission เปลี่ยนน้อยมาก
+ * แต่ถูกอ่านแทบทุก action/ทุกหน้า (บางหน้าอ่านหลายรอบ)
+ *
+ * invalidation แม่นยำเพราะมีจุดเขียนจุดเดียวจริง ๆ คือ setRolePermissions()
+ * ใน actions/permissions.ts ซึ่ง revalidateTag("role-permissions") ให้แล้ว
+ * → ถอนสิทธิ์แล้วมีผลทันทีในการกดครั้งถัดไป ไม่ต้องรอ TTL
+ *
+ * หมายเหตุ: rows.length === 0 แปลว่า "ยังไม่เคยตั้งค่า" → ใช้ค่าเริ่มต้นของ role
+ * ส่วน "ตั้งค่าแล้วแต่ไม่ให้สิทธิ์อะไรเลย" จะมีแถว sentinel "_" อยู่ (ดู permissions.ts)
+ * จึงไม่หลุดไปใช้ค่าเริ่มต้น — เคยสงสัยว่าเป็นบั๊ก ตรวจแล้วว่าถูกต้องอยู่
+ */
+const grantedCapsFor = cache(async (role: UserRole): Promise<Set<string>> =>
+  unstable_cache(
+    async () => {
+      const rows = await prisma.rolePermission.findMany({ where: { role }, select: { capability: true } });
+      return rows.length > 0 ? rows.map((r) => r.capability) : [...DEFAULT_ROLE_CAPS[role]];
+    },
+    ["role-caps", role],
+    { tags: ["role-permissions"] },
+  )().then((caps) => new Set(caps)),
+);
+
 export async function requireCap(cap: Capability): Promise<Operator> {
   const op = await getOperator();
   const role = op.role;
   if (!role) throw new ForbiddenError();
   if (role === "admin") return op;
-  const rows = await prisma.rolePermission.findMany({ where: { role }, select: { capability: true } });
-  const granted = rows.length > 0
-    ? new Set(rows.map((r) => r.capability))
-    : new Set<string>(DEFAULT_ROLE_CAPS[role]);
+  const granted = await grantedCapsFor(role);
   if (!granted.has(cap)) throw new ForbiddenError();
   return op;
 }

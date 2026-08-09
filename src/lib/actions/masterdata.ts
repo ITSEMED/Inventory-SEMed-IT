@@ -1,15 +1,25 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
+import { LOOKUP_TAGS } from "@/lib/lookups";
 import { TH_TIME_ZONE } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
+
+/**
+ * ล้าง cache ของข้อมูล dropdown ที่ใช้ซ้ำทั้งระบบ (ดู src/lib/lookups.ts)
+ * เรียกคู่กับ revalidatePath("/settings") ทุกจุดที่เขียน แผนก/ผู้ขาย/พนักงาน —
+ * ไม่งั้นผู้ใช้เพิ่มของใหม่แล้วยังไม่โผล่ใน dropdown จนกว่า TTL 60 วิจะหมด
+ */
+function revalidateLookups() {
+  for (const tag of Object.values(LOOKUP_TAGS)) revalidateTag(tag);
+}
 
 // ── Employees ──
 export async function listEmployees() {
@@ -25,7 +35,7 @@ export async function renameEmployee(input: { id: number; fullName: string }): P
   try {
     await requireCap("masterdata:write");
     await prisma.employee.update({ where: { id: input.id }, data: { fullName: input.fullName.trim() } });
-    revalidatePath("/settings");
+    revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -65,7 +75,7 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
       if (shared === 0) await purgeMedia([fromEmp.photoPath]);
     }
     await logAudit({ entity: "employee", entityId: input.toId, action: "update", byEmail: op.email, summary: "รวมพนักงานซ้ำ" });
-    revalidatePath("/settings");
+    revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -89,7 +99,7 @@ export async function createEmployee(input: {
         m365Plan: input.m365Plan || null,
       },
     });
-    revalidatePath("/settings");
+    revalidatePath("/settings"); revalidateLookups();
     revalidatePath("/software"); // m365Plan กระทบการนับ seat ฝั่ง software
     return { ok: true, id: row.id };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -129,7 +139,7 @@ export async function updateEmployee(input: {
         },
       }).catch(() => {});
     }
-    revalidatePath("/settings");
+    revalidatePath("/settings"); revalidateLookups();
     revalidatePath("/software"); // m365Plan กระทบการนับ seat ฝั่ง software
     return { ok: true };
   } catch (e) {
@@ -161,7 +171,7 @@ export async function setEmployeeActive(id: number, isActive: boolean): Promise<
   try {
     await requireCap("masterdata:write");
     await prisma.employee.update({ where: { id }, data: { isActive } });
-    revalidatePath("/settings");
+    revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -170,7 +180,7 @@ export async function deleteEmployee(id: number): Promise<ActionResult> {
   try {
     const { email } = await requireCap("masterdata:write");
     await prisma.$transaction((tx) => unassignAndSoftDeleteEmployee(tx, id, email));
-    revalidatePath("/settings");
+    revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -209,7 +219,7 @@ export async function importEmployees(
       const res = await prisma.employee.createMany({ data: toCreate, skipDuplicates: true });
       created = res.count;
     }
-    revalidatePath("/settings");
+    revalidatePath("/settings"); revalidateLookups();
     return { ok: true, created, skipped };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -228,7 +238,7 @@ export async function renameDepartment(input: { id: number; name: string; code?:
   try {
     await requireCap("masterdata:write");
     await prisma.department.update({ where: { id: input.id }, data: { name: input.name.trim(), ...(input.code ? { code: input.code.trim() } : {}) } });
-    revalidatePath("/settings");
+    revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") return { ok: false, error: "รหัสแผนกนี้ถูกใช้แล้ว" };
@@ -243,7 +253,7 @@ export async function createDepartment(input: { name: string; code: string; site
     const code = input.code.trim();
     if (!name || !code) return { ok: false, error: "ต้องระบุชื่อและรหัสแผนก" };
     await prisma.department.create({ data: { name, code, siteId: input.siteId ?? null } });
-    revalidatePath("/settings");
+    revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") return { ok: false, error: "รหัสแผนกนี้ถูกใช้แล้ว" };
@@ -263,7 +273,7 @@ export async function deleteDepartment(id: number): Promise<ActionResult> {
       return { ok: false, error: "ลบไม่ได้เพราะมีอุปกรณ์/พนักงานผูกอยู่ — ใช้ “รวมแผนก” แทน" };
     // soft-delete: ซ่อน (กู้คืนได้จากถังขยะ)
     await prisma.department.update({ where: { id }, data: { deletedAt: new Date() } });
-    revalidatePath("/settings");
+    revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -283,7 +293,7 @@ export async function mergeDepartments(input: { fromId: number; toId: number }):
       prisma.department.delete({ where: { id: input.fromId } }),
     ]);
     await logAudit({ entity: "department", entityId: input.toId, action: "update", byEmail: op.email, summary: "รวมแผนกซ้ำ" });
-    revalidatePath("/settings");
+    revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -323,7 +333,7 @@ export async function renameVendor(input: {
 
 /** ผู้จำหน่ายโผล่ในหลายหน้า — ต้อง revalidate ให้ครบ ไม่งั้น dropdown ค้างค่าเก่า */
 function revalidateVendors() {
-  revalidatePath("/settings");
+  revalidatePath("/settings"); revalidateLookups();
   revalidatePath("/assets", "layout"); // หน้ารายละเอียดอุปกรณ์ (BOM/UPS) ใช้รายชื่อนี้
   revalidatePath("/repairs");
   revalidatePath("/contracts", "layout"); // หน้ารายชื่อ/รายละเอียดผู้ให้บริการ

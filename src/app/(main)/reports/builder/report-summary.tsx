@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Select } from "@/components/ui/select";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
-import { BarReport } from "@/components/reports/report-charts";
+import { BarReport } from "@/components/reports/lazy-charts";
 import { ChartDataToggle } from "@/components/ui/chart-data-toggle";
 import { COLUMN_DEFS, GROUP_FIELDS, computeSummary, type Agg, type ColumnKey, type ReportRow } from "./report-columns";
 

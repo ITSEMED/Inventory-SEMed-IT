@@ -17,7 +17,9 @@ import {
 import { createUser, updateUser, deleteUser, setUserActive, resetUserPassword, grantUserFromEmployee } from "@/lib/actions/users";
 import { uploadEmployeePhoto, uploadUserPhoto } from "@/lib/actions/media";
 import { returnAsset } from "@/lib/actions/assets";
-import { CropDialog } from "@/components/ui/crop-dialog";
+import dynamic from "next/dynamic";
+// react-easy-crop หนักและใช้เฉพาะตอนผู้ใช้เลือกรูปจริง — โหลดตอนเปิดกล่องครอปเท่านั้น
+const CropDialog = dynamic(() => import("@/components/ui/crop-dialog").then((m) => m.CropDialog), { ssr: false });
 
 const ACCENT = "#3c78ff";
 

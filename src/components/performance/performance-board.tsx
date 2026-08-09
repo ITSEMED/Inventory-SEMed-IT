@@ -17,7 +17,7 @@ import { Select } from "@/components/ui/select";
 import { usePersisted } from "./use-persisted";
 import { ModeToggle, type Mode } from "./mode-toggle";
 import { FullscreenButton } from "./fullscreen-button";
-import { SkillRadar } from "./skill-radar";
+import { SkillRadar } from "./lazy-charts";
 import { CircularGauge } from "./circular-gauge";
 import { SkillEditor } from "./skill-editor";
 import { LeaveLog } from "./leave-log";

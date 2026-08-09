@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getWelcomeCard } from "@/lib/actions/welcome";
 
 const ACCENT = "#3c78ff";
 
@@ -21,21 +22,33 @@ function initials(name: string): string {
   return ((p[0]?.[0] ?? "") + (p[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
-/** Popup ยินดีต้อนรับหลังล็อกอิน — แสดงการ์ดโปรไฟล์ครั้งเดียวต่อการล็อกอิน แล้วปิดเอง */
-export function WelcomeToast({ card }: { card: WelcomeCard | null }) {
+/**
+ * Popup ยินดีต้อนรับหลังล็อกอิน — แสดงการ์ดโปรไฟล์ครั้งเดียวต่อการล็อกอิน แล้วปิดเอง
+ *
+ * ข้อมูลการ์ดถูกดึง **หลัง** ผ่านเช็ค sessionStorage แล้วเท่านั้น (ไม่ใช่รับมาทาง prop จาก layout)
+ * เพราะ layout รันใหม่ทุกครั้งที่เปลี่ยนหน้า การดึงไว้ก่อนจึงเสีย 1 query + 1 Storage call
+ * ต่อการกดทุกครั้ง ทั้งที่ได้ใช้จริงครั้งเดียวตอนเพิ่งล็อกอิน
+ */
+export function WelcomeToast() {
+  const [card, setCard] = useState<WelcomeCard | null>(null);
   const [show, setShow] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
-    if (!card) return;
     if (sessionStorage.getItem("show_welcome") !== "1") return;
     sessionStorage.removeItem("show_welcome"); // แสดงครั้งเดียวต่อการล็อกอิน
-    setShow(true);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const tLeave = setTimeout(() => setLeaving(true), 4300);
-    const tEnd = setTimeout(() => setShow(false), reduce ? 4300 : 4800);
-    return () => { clearTimeout(tLeave); clearTimeout(tEnd); };
-  }, [card]);
+    let alive = true;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    getWelcomeCard().then((c) => {
+      if (!alive || !c) return;
+      setCard(c);
+      setShow(true);
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      timers.push(setTimeout(() => setLeaving(true), 4300));
+      timers.push(setTimeout(() => setShow(false), reduce ? 4300 : 4800));
+    });
+    return () => { alive = false; timers.forEach(clearTimeout); };
+  }, []);
 
   if (!show || !card) return null;
 
