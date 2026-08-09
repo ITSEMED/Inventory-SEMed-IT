@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { runManualBackup, downloadBackup, removeBackup } from "@/lib/actions/backup";
 import type { BackupFile, CategoryBreakdownRow } from "@/lib/backup";
 import { DatabaseBackup, Download, Trash2, Loader2, CheckCircle2, AlertTriangle, ShieldCheck, FileArchive, LayoutGrid } from "lucide-react";
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
+  const { confirm, dialog } = useConfirm();
   const [backups, setBackups] = useState(initialBackups);
   const [isPending, startTransition] = useTransition();
   const [busyName, setBusyName] = useState<string | null>(null);
@@ -93,8 +95,14 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
     });
   }
 
-  function handleDelete(name: string) {
-    if (!confirm(`ลบไฟล์สำรอง "${name}" ถาวร?`)) return;
+  async function handleDelete(name: string) {
+    const ok = await confirm({
+      title: `ลบไฟล์สำรอง "${name}"?`,
+      description: "ไฟล์จะถูกลบถาวรจาก Supabase Storage กู้คืนไม่ได้ — ถ้าเป็นไฟล์สำรองล่าสุด ระบบจะไม่มีจุดกู้คืนของวันนี้",
+      confirmLabel: "ลบถาวร",
+      tone: "destructive",
+    });
+    if (!ok) return;
     setBusyName(name);
     startTransition(async () => {
       const res = await removeBackup(name);
@@ -116,7 +124,8 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
               <ShieldCheck className="h-4.5 w-4.5 text-primary" /> สถานะการสำรองข้อมูล
             </CardTitle>
             <CardDescription>
-              ระบบสำรองข้อมูลอัตโนมัติทุกวันเวลา 18:00 น. (ผ่าน Vercel Cron) และเก็บย้อนหลังล่าสุด 30 ไฟล์
+              ระบบสำรองข้อมูลอัตโนมัติทุกวันเวลา 18:00 น. (ผ่าน Vercel Cron) เก็บย้อนหลัง 7 วัน
+              (ไฟล์ที่กดสำรองเองเก็บ 2 วัน และไม่ไปเบียดของอัตโนมัติ)
               — ข้อมูลถูกเก็บแยกใน Supabase Storage bucket &quot;db-backups&quot; แยกจากฐานข้อมูลหลัก
             </CardDescription>
           </div>
@@ -271,6 +280,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
         หมายเหตุ: ไฟล์สำรองเป็น JSON ที่มีข้อมูลทุกตารางในระบบ ใช้สำหรับกู้คืนข้อมูลกรณีฉุกเฉินเท่านั้น
         ควรดาวน์โหลดเก็บไว้นอกระบบ (เช่น Google Drive ของบริษัท) เป็นระยะเพื่อความปลอดภัยสูงสุด
       </p>
+      {dialog}
     </div>
   );
 }

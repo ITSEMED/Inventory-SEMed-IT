@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useRef, useEffect, useTransition, useCallback } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -148,7 +149,7 @@ export function FloorPlanViewer({
     startTransition(async () => {
       const res = await addPlacement(floorId, picked.id, x, y);
       if (res.success) router.refresh();
-      else { patchPlacements(floorId, (ps) => ps.filter((p) => p.id !== tempId)); alert(res.error ?? "วางไม่สำเร็จ"); }
+      else { patchPlacements(floorId, (ps) => ps.filter((p) => p.id !== tempId)); toast.error(res.error ?? "วางไม่สำเร็จ"); }
     });
   };
 
@@ -159,7 +160,7 @@ export function FloorPlanViewer({
     setSelected(null);
     startTransition(async () => {
       const res = await removePlacement(id);
-      if (!res.success) alert(res.error ?? "ลบไม่สำเร็จ");
+      if (!res.success) toast.error(res.error ?? "ลบไม่สำเร็จ");
       router.refresh();
     });
   };
@@ -170,7 +171,7 @@ export function FloorPlanViewer({
     patchPlacements(floorId, (ps) => ps.map((p) => (p.id === id ? { ...p, x, y } : p)));
     startTransition(async () => {
       const res = await movePlacement(id, x, y);
-      if (!res.success) alert(res.error ?? "ย้ายไม่สำเร็จ");
+      if (!res.success) toast.error(res.error ?? "ย้ายไม่สำเร็จ");
       router.refresh();
     });
   };
@@ -183,7 +184,7 @@ export function FloorPlanViewer({
     setEditingRoom(null);
     startTransition(async () => {
       const res = await renameRoom(floorId, index, label);
-      if (!res.success) alert(res.error ?? "แก้ชื่อไม่สำเร็จ");
+      if (!res.success) toast.error(res.error ?? "แก้ชื่อไม่สำเร็จ");
       router.refresh();
     });
   };

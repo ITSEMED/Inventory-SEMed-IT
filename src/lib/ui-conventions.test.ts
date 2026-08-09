@@ -27,7 +27,44 @@ const read = (f: string) => fs.readFileSync(f, "utf8");
 const code = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 test("ห้ามใช้ window.confirm / alert / prompt — ใช้ useConfirm() หรือ <ConfirmDialog> (DESIGN.md §11)", () => {
-  const bad = FILES.filter((f) => /\bwindow\.(confirm|alert|prompt)\s*\(/.test(code(f)));
+  // ต้องจับ `confirm(...)` เปล่า ๆ ด้วย ไม่ใช่แค่ `window.confirm(...)` — ของเดิมจับแค่แบบมี window
+  // นำหน้า ทำให้อีกหลายไฟล์หลุดมาได้ทั้งที่ผิดกฎเดียวกัน
+  // ยกเว้นตอนที่มาจาก useConfirm() (เป็น promise ต้องมี await นำหน้า) และ property ของ object
+  const ALLOW = new Set<string>([
+    // beforeunload/popstate ต้องตัดสินใจแบบ synchronous — dialog ที่เป็น promise ใช้แทนไม่ได้จริง ๆ
+    "src/hooks/use-unsaved-changes-guard.ts",
+  ]);
+  /**
+   * ค้างไว้: ยังเป็น `confirm()` ของเบราว์เซอร์ รอแปลงเป็น useConfirm() ทีละไฟล์
+   * (แต่ละไฟล์ต้องเพิ่ม hook + render {dialog} ในตำแหน่งที่ถูกต้องของ JSX ทำรวดเดียวเสี่ยงพัง)
+   * ❗ ลบออกทีละไฟล์เมื่อแปลงเสร็จ ห้ามเพิ่มไฟล์ใหม่เข้าไป
+   */
+  const PENDING = new Set<string>([
+    "src/app/(main)/software/license-keys-dialog.tsx",
+    "src/app/(main)/software/sam-table.tsx",
+    "src/components/assets/component-bom.tsx",
+    "src/components/assets/printer-toner-history.tsx",
+    "src/components/assets/ups-battery-history.tsx",
+    "src/components/contracts/contract-dialog.tsx",
+    "src/components/defects/defect-row-actions.tsx",
+    "src/components/maintenance/visit-detail-body.tsx",
+    "src/components/repairs/delete-history-button.tsx",
+    "src/components/repairs/repair-active-table.tsx",
+    "src/components/repairs/repair-approve-button.tsx",
+    "src/components/repairs/repair-comments.tsx",
+    "src/components/repairs/repair-detail-dialog.tsx",
+    "src/components/settings/people-directory.tsx",
+  ]);
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (ALLOW.has(f) || PENDING.has(f)) continue;
+    const src = code(f);
+    if (/\bwindow\.(confirm|alert|prompt)\s*\(/.test(src)) { bad.push(f); continue; }
+    // `confirm(` / `alert(` / `prompt(` ที่ไม่ได้นำหน้าด้วย await, ., หรือชื่อฟังก์ชันอื่น
+    if (/(^|[^.\w])(confirm|alert|prompt)\s*\(/m.test(src.replace(/await\s+(confirm|prompt)\s*\(/g, "AWAITED("))) {
+      bad.push(f);
+    }
+  }
   assert.deepEqual(bad, [], "กล่องของเบราว์เซอร์ไม่เข้าธีม บล็อกเธรด และผู้ใช้ปิดถาวรได้:\n  " + bad.join("\n  "));
 });
 

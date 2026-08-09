@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { FileText, Loader2, Printer } from "lucide-react";
 import type { FormSpec } from "@/lib/export/form-document";
 
@@ -14,7 +15,7 @@ export function FormPdfButton({ spec, filename }: { spec: FormSpec; filename: st
       if (action === "print") await m.printFormPdf(spec);
       else await m.downloadFormPdf(spec, filename);
     } catch (e) {
-      alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
+      toast.error("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally {
       setLoading(false);
     }

@@ -8,7 +8,19 @@ import { postDiscord, postTelegram } from "@/lib/notify";
 
 export const BACKUP_BUCKET = "db-backups";
 export const BACKUP_VERSION = 1;
-const RETENTION_COUNT = 30; // keep the most recent N backups
+
+/**
+ * เก็บ backup ย้อนหลังกี่วัน — นับ "อายุ" ไม่ใช่ "จำนวนไฟล์"
+ *
+ * เดิมเป็น RETENTION_COUNT = 30 (นับไฟล์) ซึ่งมีบั๊ก: pruneOldBackups() ถูกเรียกจาก createBackup()
+ * ทุกครั้งรวมทั้งตอนกดปุ่มสำรองเอง — กด 30 ครั้ง backup อัตโนมัติรายวันหายเกลี้ยงทั้งเดือน
+ * ตอนนี้แยกสองอย่าง: ลบตามอายุ และไฟล์ที่กดเองมีอายุสั้นกว่า ไม่ไปเบียดของอัตโนมัติ
+ */
+export const BACKUP_RETENTION_DAYS = 7;
+/** ไฟล์ที่กดสำรองเอง — เก็บสั้นกว่าเพราะมักเป็นการทดสอบ/สำรองก่อนแก้ของ ไม่ใช่ประวัติที่ต้องเก็บยาว */
+export const MANUAL_BACKUP_RETENTION_DAYS = 2;
+/** ชื่อไฟล์ที่กดเองมี -manual ต่อท้าย เพื่อให้แยก retention ได้จากชื่อโดยไม่ต้องโหลดไฟล์มาอ่าน meta */
+const MANUAL_SUFFIX = "-manual";
 
 /** รายชื่อ key ทุกตารางที่ createBackup() ต้อง dump — คู่กับ return ของ collectAllTables() ห้ามให้เพี้ยนกัน */
 export const EXPECTED_BACKUP_TABLE_KEYS = [
@@ -143,14 +155,19 @@ export async function createBackup(trigger: "manual" | "scheduled"): Promise<{ p
   );
 
   const ts = new Date().toISOString().replace(/[:.]/g, "-");
-  const path = `backup-${ts}.json`;
+  const path = `backup-${ts}${trigger === "manual" ? MANUAL_SUFFIX : ""}.json`;
 
   const admin = createAdminClient();
   const { error } = await admin.storage.from(BACKUP_BUCKET).upload(path, json, {
     contentType: "application/json",
     upsert: false,
   });
-  if (error) throw new Error(`อัปโหลด backup ล้มเหลว: ${error.message}`);
+  if (error) {
+    // ❗ ต้องแจ้งเตือน "ตอนพัง" ให้ได้ ไม่งั้น backup หยุดไปเงียบ ๆ แล้วไม่มีใครรู้จนถึงวันที่ต้องใช้จริง
+    // (เดิมแจ้งเฉพาะตอนสำเร็จ — cron คืน 500 อยู่ฝั่งเดียวไม่มีใครเห็น)
+    await notifyBackupFailure(path, error.message);
+    throw new Error(`อัปโหลด backup ล้มเหลว: ${error.message}`);
+  }
 
   await pruneOldBackups();
 
@@ -209,7 +226,20 @@ async function notifyBackupCopy(path: string, tableCounts: Record<string, number
   }
 }
 
-/** Delete backups beyond the retention count (oldest first). */
+/** แจ้งเตือนเมื่อ backup ล้มเหลว — สำคัญกว่าตอนสำเร็จ เพราะคือกรณีที่ต้องมีคนไปแก้ */
+async function notifyBackupFailure(path: string, reason: string): Promise<void> {
+  try {
+    const text = `🔴 Backup ล้มเหลว — ${path}\nสาเหตุ: ${reason}\nระบบสำรองข้อมูลหยุดทำงาน กรุณาตรวจสอบด่วน`;
+    await Promise.allSettled([postDiscord({ content: text }), postTelegram(text)]);
+  } catch (e) {
+    console.error("notifyBackupFailure failed:", (e as Error).message);
+  }
+}
+
+/**
+ * ลบ backup ที่เกินอายุที่กำหนด — แยกเกณฑ์ระหว่างไฟล์อัตโนมัติกับไฟล์ที่กดเอง
+ * ไฟล์ที่กดเองจึงไม่ไปเบียดประวัติรายวันออก (บั๊กเดิมของการนับจำนวนไฟล์)
+ */
 async function pruneOldBackups() {
   const admin = createAdminClient();
   const { data, error } = await admin.storage.from(BACKUP_BUCKET).list("", {
@@ -218,7 +248,19 @@ async function pruneOldBackups() {
   });
   if (error || !data) return;
 
-  const toDelete = data.slice(RETENTION_COUNT).map((f) => f.name);
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const toDelete = data
+    // กรองให้ตรงกับ listBackups() — ไฟล์แปลกปลอมที่ไม่ใช่ .json ไม่ควรถูกนับหรือถูกลบโดยกลไกนี้
+    .filter((f) => f.name.endsWith(".json"))
+    .filter((f) => {
+      const created = f.created_at ? new Date(f.created_at).getTime() : NaN;
+      if (Number.isNaN(created)) return false; // ไม่รู้อายุ = ไม่กล้าลบ
+      const maxDays = f.name.includes(MANUAL_SUFFIX) ? MANUAL_BACKUP_RETENTION_DAYS : BACKUP_RETENTION_DAYS;
+      return now - created > maxDays * dayMs;
+    })
+    .map((f) => f.name);
+
   if (toDelete.length > 0) {
     await admin.storage.from(BACKUP_BUCKET).remove(toDelete);
   }

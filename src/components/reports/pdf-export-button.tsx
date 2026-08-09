@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { FileText } from "lucide-react";
 import type { ReportSpec } from "@/lib/export/report-document";
 
@@ -13,7 +14,7 @@ export function PdfExportButton({ spec, name, label }: { spec: ReportSpec; name:
       await downloadReportPdf(spec, name.endsWith(".pdf") ? name : `${name}.pdf`);
     } catch (e) {
       console.error("report pdf failed", e);
-      alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
+      toast.error("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally {
       setLoading(false);
     }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Download, FileText, PackagePlus } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -113,7 +114,7 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
       await downloadReportPdf(spec, `acquisitions-${label}.pdf`);
     } catch (e) {
       console.error("acquisitions pdf failed", e);
-      alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
+      toast.error("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally {
       setPdfLoading(false);
     }

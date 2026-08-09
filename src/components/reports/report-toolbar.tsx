@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Printer, FileSpreadsheet, FileText } from "lucide-react";
 import { PERIOD_LABEL } from "@/lib/report-range";
@@ -51,7 +52,7 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
       await downloadReportPdf(pdfSpec, `${pdfName ?? excelName ?? "report"}.pdf`);
     } catch (e) {
       console.error("report pdf failed", e);
-      alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
+      toast.error("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally { setPdfLoading(false); }
   }
 
@@ -64,7 +65,7 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
       await printReportPdf(pdfSpec);
     } catch (e) {
       console.error("report pdf failed", e);
-      alert("พิมพ์ PDF ไม่สำเร็จ: " + (e as Error).message);
+      toast.error("พิมพ์ PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally { setPdfLoading(false); }
   }
 

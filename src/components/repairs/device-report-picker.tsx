@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, Printer, RefreshCw, Monitor, FileText } from "lucide-react";
 import { searchAssetsWithRepairs } from "@/lib/actions/lookups";
@@ -24,7 +25,7 @@ export function DeviceReportPicker({ current, pdfSpec, pdfName }: { current?: { 
       await downloadReportPdf(pdfSpec, `${pdfName ?? "device-report"}.pdf`);
     } catch (e) {
       console.error("report pdf failed", e);
-      alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
+      toast.error("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally { setPdfLoading(false); }
   }
 
@@ -36,7 +37,7 @@ export function DeviceReportPicker({ current, pdfSpec, pdfName }: { current?: { 
       await printReportPdf(pdfSpec);
     } catch (e) {
       console.error("report pdf failed", e);
-      alert("พิมพ์ PDF ไม่สำเร็จ: " + (e as Error).message);
+      toast.error("พิมพ์ PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally { setPdfLoading(false); }
   }
 

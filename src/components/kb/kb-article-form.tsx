@@ -17,6 +17,7 @@ import { createKbArticle, updateKbArticle, deleteKbArticle } from "@/lib/actions
 import { createKbCategory } from "@/lib/actions/kb-category";
 import { uploadKbAttachment, removeKbAttachment } from "@/lib/actions/media";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { useFormDraft } from "@/lib/use-form-draft";
 import { cn } from "@/lib/utils";
 import { MarkdownView } from "./markdown-view";
@@ -61,6 +62,7 @@ export function KbArticleForm({
   allTags?: string[];
 }) {
   const router = useRouter();
+  const { confirm, dialog } = useConfirm();
   const isEdit = !!article;
   const [pending, start] = useTransition();
   const [preview, setPreview] = useState(false);
@@ -164,9 +166,15 @@ export function KbArticleForm({
     });
   }
 
-  function onDelete() {
+  async function onDelete() {
     if (!article) return;
-    if (!confirm(`ลบเอกสาร "${article.title}"?`)) return;
+    const ok = await confirm({
+      title: `ลบเอกสาร "${article.title}"?`,
+      description: "เอกสารจะถูกลบออกจากคลังความรู้ และลิงก์/QR ที่แจกไปแล้วจะเปิดไม่ได้อีก",
+      confirmLabel: "ลบเอกสาร",
+      tone: "destructive",
+    });
+    if (!ok) return;
     start(async () => {
       const r = await deleteKbArticle(article.id);
       if (r.success) { toast.success("ลบเอกสารแล้ว"); router.push("/kb"); } else toast.error(r.error ?? "ลบไม่สำเร็จ");
@@ -403,6 +411,7 @@ export function KbArticleForm({
       </Card>
 
       {cropFile && <CropDialog file={cropFile} aspect={4 / 3} onCancel={onCropCancel} onDone={onCropDone} />}
+      {dialog}
     </div>
   );
 }

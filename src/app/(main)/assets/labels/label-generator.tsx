@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
 import JsBarcode from "jsbarcode";
 import {
@@ -334,7 +335,7 @@ export function LabelGenerator({ rows, categories }: Props) {
       else await m.downloadLabelPdf(items, opts, `labels-brother-${fileStamp()}`);
     } catch (e) {
       console.error("label pdf failed", e);
-      alert("พิมพ์/สร้างป้าย PDF ไม่สำเร็จ: " + (e as Error).message);
+      toast.error("พิมพ์/สร้างป้าย PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally {
       setPdfLoading(false);
     }

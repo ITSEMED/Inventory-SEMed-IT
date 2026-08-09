@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
   Cell, PieChart, Pie, Legend,
@@ -288,7 +289,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
       }, `repair-requests-${fileStamp()}.pdf`);
     } catch (e) {
       console.error("export PDF failed", e);
-      alert("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
+      toast.error("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally {
       setPdfLoading(false);
     }
