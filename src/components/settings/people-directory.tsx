@@ -1,9 +1,13 @@
 "use client";
 
 /**
- * PeopleDirectory — การ์ดรูปเต็ม + drawer โปรไฟล์ (ดีไซน์ SEMed IT dark+green)
+ * PeopleDirectory — การ์ดรูปเต็ม + drawer โปรไฟล์
  * ใช้ได้ทั้งแท็บ "พนักงาน" (kind=employee) และ "ผู้ใช้งาน" (kind=user)
  * เชื่อมกับ server actions จริง + อัปโหลดรูป + เพิ่ม/แก้ไข/ลบ/เปิด-ปิด
+ *
+ * เขียนใหม่ทั้งไฟล์ (ส.ค. 2569) — เดิมเป็น inline style สี hex ล้วน ~200 จุด ไม่ใช้ token ของธีมเลย
+ * = ใช้ได้แค่โหมดมืดเท่านั้น (ในโหมดสว่างตัวหนังสือขาวบนพื้นขาว/ปุ่มมองไม่เห็น)
+ * ตอนนี้ใช้ token กลาง (bg-card/text-foreground/border-border ฯลฯ) ตาม DESIGN.md ทั้งหมด
  */
 
 import React, { useMemo, useRef, useState, useEffect, useTransition } from "react";
@@ -11,6 +15,12 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { UserRole } from "@prisma/client";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Field } from "@/components/ui/field";
+import { useConfirm } from "@/components/ui/use-confirm";
 import {
   createEmployee, updateEmployee, deleteEmployee, setEmployeeActive, getEmployeeHistory, mergeEmployees,
 } from "@/lib/actions/masterdata";
@@ -20,8 +30,6 @@ import { returnAsset } from "@/lib/actions/assets";
 import dynamic from "next/dynamic";
 // react-easy-crop หนักและใช้เฉพาะตอนผู้ใช้เลือกรูปจริง — โหลดตอนเปิดกล่องครอปเท่านั้น
 const CropDialog = dynamic(() => import("@/components/ui/crop-dialog").then((m) => m.CropDialog), { ssr: false });
-
-const ACCENT = "#3c78ff";
 
 export type DirAsset = { id: number; tag: string; type: string; model: string; serial: string };
 export type Person = {
@@ -57,17 +65,21 @@ type Dept = { id: number; name: string };
 const ROLE_LABEL: Record<string, string> = { admin: "ผู้ดูแล", staff: "เจ้าหน้าที่", viewer: "ดูอย่างเดียว" };
 
 /* --------------------------- Icons -------------------------------- */
+/** สอง tone: shield กรอกสี primary + checkmark สี primary-foreground (ประกันคอนทราสต์กับพื้นเติมเสมอ) */
 const Verified = ({ size = 17 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={{ flex: "none" }}>
-    <path d="M12 2l2.4 1.8 3 .1 1 2.8 2.4 1.7-.9 2.9.9 2.9-2.4 1.7-1 2.8-3 .1L12 22l-2.4-1.8-3-.1-1-2.8L3.2 15.6l.9-2.9-.9-2.9 2.4-1.7 1-2.8 3-.1L12 2z" fill={ACCENT} />
-    <path d="M8.5 12.2l2.3 2.3 4.7-4.7" stroke="#04102a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={{ flex: "none" }} aria-hidden>
+    <path d="M12 2l2.4 1.8 3 .1 1 2.8 2.4 1.7-.9 2.9.9 2.9-2.4 1.7-1 2.8-3 .1L12 22l-2.4-1.8-3-.1-1-2.8L3.2 15.6l.9-2.9-.9-2.9 2.4-1.7 1-2.8 3-.1L12 2z" fill="hsl(var(--primary))" />
+    <path d="M8.5 12.2l2.3 2.3 4.7-4.7" stroke="hsl(var(--primary-foreground))" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
-const Ic = ({ d, s = "#7c94c8", w = 14, sw = 1.8 }: { d: string; s?: string; w?: number; sw?: number }) => (
-  <svg width={w} height={w} viewBox="0 0 24 24" fill="none" stroke={s} strokeWidth={sw} style={{ flex: "none" }}>
-    <path d={d} />
-  </svg>
-);
+/** ไอคอนเส้นบาง — สี currentColor เสมอ กำหนดสีผ่าน className ของ element ที่ครอบ/ตัว svg เอง */
+function Ic({ d, className, w = 14, sw = 1.8 }: { d: string; className?: string; w?: number; sw?: number }) {
+  return (
+    <svg width={w} height={w} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} className={cn("shrink-0", className)} aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
@@ -89,15 +101,18 @@ function Photo({ photo, name, fit }: { photo?: string | null; name: string; fit:
     );
   }
   return (
-    <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "radial-gradient(120% 90% at 50% 32%,#16203a,#0a1020)" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 92, height: 92, borderRadius: 24, background: "linear-gradient(145deg,#1e2e5a,#121e36)", border: "1px solid rgba(60,120,255,.25)", color: "#9fc0ff", fontSize: 30, fontWeight: 700 }}>{initials(name)}</div>
+    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-muted/60 to-card">
+      <div className="flex h-[92px] w-[92px] items-center justify-center rounded-3xl border border-primary/25 bg-gradient-to-br from-primary/25 to-primary/10 text-[30px] font-bold text-primary">
+        {initials(name)}
+      </div>
     </div>
   );
 }
 
 const statusStyle = (on: boolean) =>
-  on ? { label: "ใช้งาน", dot: ACCENT, text: "#9fc0ff", border: "rgba(60,120,255,.35)", anim: true }
-     : { label: "ปิดใช้งาน", dot: "#5a6b85", text: "#9fb2d8", border: "rgba(255,255,255,.1)", anim: false };
+  on
+    ? { label: "ใช้งาน", dot: "bg-primary", text: "text-primary", border: "border-primary/35", anim: true }
+    : { label: "ปิดใช้งาน", dot: "bg-muted-foreground/60", text: "text-muted-foreground", border: "border-border", anim: false };
 
 /**
  * Microsoft 365 license — 4 สถานะ
@@ -107,15 +122,15 @@ const statusStyle = (on: boolean) =>
  *   "none" = ตรวจแล้ว ยืนยันว่าไม่มี license
  * ถ้าปนกันแล้วเขียนว่า "ไม่มี" ทั้งคู่ หน้าจอจะโกหกตอนกวาดตาหาคนที่ยังไม่มี
  *
- * ใช้โทนม่วงเพราะการ์ดถูกครองด้วยน้ำเงิน ACCENT ทั้งใบ (สถานะ/บทบาท/รหัส/อุปกรณ์)
- * ถ้าใช้น้ำเงินอีกจะกลืนหายตอนกวาดตา — ม่วงมีอยู่ในพาเลตไฟล์นี้แล้ว (merge dialog)
+ * ใช้โทนม่วง (violet-*) เพราะการ์ดถูกครองด้วย primary ทั้งใบ (สถานะ/บทบาท/รหัส/อุปกรณ์)
+ * ถ้าใช้ primary อีกจะกลืนหายตอนกวาดตา
  * Standard ทึบกว่า Basic โดยตั้งใจ เพราะแพงกว่าราว 2.5 เท่า มองทั้งกริดแล้วเห็นความเข้มข้นของค่าใช้จ่าย
  */
 const M365_STYLE = {
-  standard: { label: "M365 Standard", short: "Standard", dot: "#8b5cf6", text: "#ddd0ff", border: "rgba(139,92,246,.55)", bg: "rgba(139,92,246,.22)" },
-  basic:    { label: "M365 Basic",    short: "Basic",    dot: "#c4b5fd", text: "#c4b5fd", border: "rgba(139,92,246,.32)", bg: "rgba(8,12,26,.5)" },
-  none:     { label: "ไม่มี M365",     short: "ไม่มี",     dot: "#7f93bf", text: "#9fb2d8", border: "rgba(255,255,255,.16)", bg: "rgba(8,12,26,.5)" },
-  unset:    { label: "ยังไม่ระบุ",      short: "ยังไม่ระบุ", dot: "#5a6b85", text: "#6b7ea6", border: "rgba(255,255,255,.08)", bg: "rgba(8,12,26,.42)" },
+  standard: { label: "M365 Standard", short: "Standard", dot: "bg-violet-500", text: "text-violet-700 dark:text-violet-300", border: "border-violet-500/55", bg: "bg-violet-500/15" },
+  basic:    { label: "M365 Basic",    short: "Basic",    dot: "bg-violet-400", text: "text-violet-600 dark:text-violet-300", border: "border-violet-500/30", bg: "bg-card/60" },
+  none:     { label: "ไม่มี M365",     short: "ไม่มี",     dot: "bg-muted-foreground/50", text: "text-muted-foreground", border: "border-border", bg: "bg-card/60" },
+  unset:    { label: "ยังไม่ระบุ",      short: "ยังไม่ระบุ", dot: "bg-muted-foreground/30", text: "text-muted-foreground/70", border: "border-border/60", bg: "bg-card/40" },
 } as const;
 
 type M365Key = keyof typeof M365_STYLE;
@@ -126,9 +141,9 @@ export const m365Style = (plan?: string | null) => M365_STYLE[m365Key(plan)];
 const hasM365 = (plan?: string | null) => plan === "basic" || plan === "standard";
 
 /** ไอคอนตาราง 4 ช่องแบบ Microsoft — สื่อความหมายโดยไม่ต้องใช้สีแบรนด์ที่ตบกับธีม */
-export function M365Ic({ color, size = 13 }: { color: string; size?: number }) {
+export function M365Ic({ className, size = 13 }: { className?: string; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className} aria-hidden>
       <rect x="3" y="3" width="7.5" height="7.5" rx="1" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1" />
       <rect x="3" y="13.5" width="7.5" height="7.5" rx="1" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1" />
     </svg>
@@ -191,97 +206,142 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
   });
 
   return (
-    <div style={{ fontFamily: "inherit", color: "#e3ecff" }}>
+    <div>
       <style>{KEYFRAMES}</style>
 
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 20, flexWrap: "wrap", marginBottom: 18 }}>
-        <div>
-          <p style={{ margin: 0, fontSize: 13.5, color: "#7f93bf" }}>
-            {kind === "employee" ? "พนักงาน" : "ผู้ใช้งาน"}ทั้งหมด <span style={{ color: "#bcd2ff", fontWeight: 600 }}>{total}</span> คน ·{" "}
-            <span style={{ color: "#9fc0ff", fontWeight: 600 }}>{online}</span> คนเปิดใช้งาน
-          </p>
-        </div>
-        {/* เดิมไม่มี flexWrap ในกลุ่มนี้ — แถวนอก (บรรทัด 196) ห่อได้ แต่มองกลุ่มค้นหา+ปุ่มเพิ่ม
-            เป็นก้อนเดียวแตกไม่ได้ รวมกันกว้างเกิน 320px */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "0 14px", height: 42, background: "#0d1526", border: "1px solid rgba(60,120,255,.16)", borderRadius: 12, width: 280, maxWidth: "60vw" }}>
-            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#5f86c6" strokeWidth={1.9}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาชื่อ, รหัส, แผนก, อีเมล..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#e3ecff", fontFamily: "inherit", fontSize: 13, minWidth: 0 }} />
+      <div className="mb-[18px] flex flex-wrap items-end justify-between gap-5">
+        <p className="m-0 text-[13.5px] text-muted-foreground">
+          {kind === "employee" ? "พนักงาน" : "ผู้ใช้งาน"}ทั้งหมด <span className="font-semibold text-foreground">{total}</span> คน ·{" "}
+          <span className="font-semibold text-primary">{online}</span> คนเปิดใช้งาน
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex h-[42px] w-[280px] max-w-[60vw] items-center gap-[9px] rounded-xl border border-primary/15 bg-card/70 px-3.5">
+            <Ic d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0m10 4 4.3 4.3" className="text-muted-foreground/70" w={16} sw={1.9} />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="ค้นหาชื่อ, รหัส, แผนก, อีเมล..."
+              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
+            />
           </div>
-          <button onClick={() => setAddOpen(true)} style={{ display: "flex", alignItems: "center", gap: 8, height: 42, padding: "0 18px", background: ACCENT, border: "none", borderRadius: 12, color: "#04102a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(60,120,255,.6)", whiteSpace: "nowrap" }}>
-            <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="#04102a" strokeWidth={2.2}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg>
+          <Button onClick={() => setAddOpen(true)} className="h-[42px] whitespace-nowrap px-[18px] text-[13.5px]">
+            <Ic d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6M22 11h-6" w={17} sw={2.2} />
             {kind === "employee" ? "เพิ่มพนักงาน" : "เพิ่มผู้ใช้"}
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Filters */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
           {["ทั้งหมด", ...deptNames].map((name) => {
             const active = dept === name;
-            return <button key={name} onClick={() => setDept(name)} style={{ padding: "8px 15px", borderRadius: 10, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${active ? ACCENT : "rgba(255,255,255,.08)"}`, background: active ? ACCENT : "#0c1424", color: active ? "#04102a" : "#9fb2d8" }}>{name}</button>;
+            return (
+              <button
+                key={name}
+                onClick={() => setDept(name)}
+                className={cn(
+                  "rounded-[10px] border px-[15px] py-2 text-[12.5px] font-semibold transition-colors",
+                  active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card/60 text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {name}
+              </button>
+            );
           })}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div className="flex items-center gap-2">
           {kind === "employee" && suspCount > 0 && (
-            <button onClick={() => setSuspOnly((v) => !v)} title="แสดงเฉพาะแถวที่อาจเป็นอุปกรณ์ใส่ผิด (รหัสคล้าย asset id / ไม่มีอีเมล+แผนก)"
-              style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 13px", borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${suspOnly ? "rgba(217,160,60,.7)" : "rgba(217,160,60,.35)"}`, background: suspOnly ? "rgba(180,120,20,.3)" : "#0c1424", color: "#f0d9a8" }}>
-              ⚠ น่าสงสัย <span style={{ padding: "1px 6px", borderRadius: 999, background: "rgba(217,160,60,.25)", fontSize: 10.5 }}>{suspCount}</span>
+            <button
+              onClick={() => setSuspOnly((v) => !v)}
+              title="แสดงเฉพาะแถวที่อาจเป็นอุปกรณ์ใส่ผิด (รหัสคล้าย asset id / ไม่มีอีเมล+แผนก)"
+              className={cn(
+                "flex items-center gap-1.5 rounded-[10px] border px-[13px] py-2 text-xs font-semibold text-amber-700 dark:text-amber-300",
+                suspOnly ? "border-amber-500/70 bg-amber-500/20" : "border-amber-500/35 bg-card/60"
+              )}
+            >
+              ⚠ น่าสงสัย <span className="rounded-full bg-amber-500/25 px-1.5 py-px text-[10.5px]">{suspCount}</span>
             </button>
           )}
           {/* M365 — ชิปกรองพร้อมตัวนับ ตอบโจทย์ "กวาดตาหาว่าใครมี/ไม่มี" โดยไม่เพิ่ม UI แยก */}
           {kind === "employee" && (
             <>
-              <button onClick={() => setM365Filter((v) => (v === "has" ? null : "has"))} aria-pressed={m365Filter === "has"}
+              <button
+                onClick={() => setM365Filter((v) => (v === "has" ? null : "has"))}
+                aria-pressed={m365Filter === "has"}
                 title={`ถือ Microsoft 365 อยู่ ${m365Counts.has} คน (Basic ${m365Counts.basic} · Standard ${m365Counts.standard})`}
-                style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 13px", borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${m365Filter === "has" ? "rgba(139,92,246,.75)" : "rgba(139,92,246,.32)"}`, background: m365Filter === "has" ? "rgba(139,92,246,.3)" : "#0c1424", color: "#c4b5fd" }}>
-                <M365Ic color="#c4b5fd" size={12} /> มี M365
-                <span style={{ padding: "1px 6px", borderRadius: 999, background: "rgba(139,92,246,.25)", fontSize: 10.5 }}>{m365Counts.has}</span>
-                {m365Counts.has > 0 && <span style={{ fontSize: 10.5, fontWeight: 500, color: "#8f80c0" }}>B {m365Counts.basic} · S {m365Counts.standard}</span>}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-[10px] border px-[13px] py-2 text-xs font-semibold text-violet-700 dark:text-violet-300",
+                  m365Filter === "has" ? "border-violet-500/75 bg-violet-500/25" : "border-violet-500/30 bg-card/60"
+                )}
+              >
+                <M365Ic size={12} /> มี M365
+                <span className="rounded-full bg-violet-500/25 px-1.5 py-px text-[10.5px]">{m365Counts.has}</span>
+                {m365Counts.has > 0 && <span className="text-[10.5px] font-medium text-violet-600/80 dark:text-violet-400/80">B {m365Counts.basic} · S {m365Counts.standard}</span>}
               </button>
-              <button onClick={() => setM365Filter((v) => (v === "unset" ? null : "unset"))} aria-pressed={m365Filter === "unset"}
+              <button
+                onClick={() => setM365Filter((v) => (v === "unset" ? null : "unset"))}
+                aria-pressed={m365Filter === "unset"}
                 title="ยังไม่ได้ระบุว่ามี license หรือไม่ — คนละอย่างกับ “ยืนยันแล้วว่าไม่มี”"
-                style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 13px", borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${m365Filter === "unset" ? "rgba(255,255,255,.28)" : "rgba(255,255,255,.1)"}`, background: m365Filter === "unset" ? "rgba(255,255,255,.08)" : "#0c1424", color: "#9fb2d8" }}>
+                className={cn(
+                  "flex items-center gap-1.5 rounded-[10px] border px-[13px] py-2 text-xs font-semibold text-muted-foreground",
+                  m365Filter === "unset" ? "border-border-strong bg-foreground/[0.08]" : "border-border bg-card/60"
+                )}
+              >
                 ยังไม่ระบุ
-                <span style={{ padding: "1px 6px", borderRadius: 999, background: "rgba(255,255,255,.08)", fontSize: 10.5 }}>{m365Counts.unset}</span>
+                <span className="rounded-full bg-foreground/[0.08] px-1.5 py-px text-[10.5px]">{m365Counts.unset}</span>
               </button>
             </>
           )}
-          <div style={{ display: "flex", alignItems: "center", gap: 5, padding: 4, background: "#0c1424", border: "1px solid rgba(255,255,255,.06)", borderRadius: 11 }}>
+          <div className="flex items-center gap-[5px] rounded-[11px] border border-border bg-card/60 p-1">
             {([["all", "ทั้งหมด"], ["on", "ใช้งาน"], ["off", "ปิด"]] as const).map(([k, label]) => {
               const active = status === k;
-              return <button key={k} onClick={() => setStatus(k)} style={{ padding: "7px 13px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", fontFamily: "inherit", background: active ? ACCENT : "transparent", color: active ? "#04102a" : "#9fb2d8" }}>{label}</button>;
+              return (
+                <button
+                  key={k}
+                  onClick={() => setStatus(k)}
+                  className={cn(
+                    "rounded-lg px-[13px] py-[7px] text-xs font-semibold transition-colors",
+                    active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {label}
+                </button>
+              );
             })}
           </div>
         </div>
       </div>
-      <p style={{ margin: "0 0 20px", fontSize: 12, color: "#5f6f92" }}>แสดง <span style={{ color: "#9fb2d8", fontWeight: 600 }}>{team.length}</span> จาก <span style={{ color: "#9fb2d8", fontWeight: 600 }}>{total}</span> คน</p>
+      <p className="mb-5 text-xs text-muted-foreground/70">
+        แสดง <span className="font-semibold text-muted-foreground">{team.length}</span> จาก <span className="font-semibold text-muted-foreground">{total}</span> คน
+      </p>
 
       {/* Grid / Empty */}
       {team.length > 0 ? (
-        <div style={{ display: "grid", gap: 22, gridTemplateColumns: "repeat(auto-fill,minmax(290px,1fr))" }}>
+        <div className="grid gap-[22px]" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(290px,1fr))" }}>
           {team.map((m) => (
             <PersonCard key={m.id} m={m} kind={kind} onOpen={() => { setOpenId(m.id); setEditMode(false); }} onEdit={() => { setOpenId(m.id); setEditMode(true); }} onRemove={() => requestRemove(m)} onToggle={() => toggleActive(m)} />
           ))}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "70px 20px", background: "#0a1020", border: "1px dashed rgba(60,120,255,.2)", borderRadius: 22 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 64, height: 64, borderRadius: 18, background: "rgba(60,120,255,.08)", border: "1px solid rgba(60,120,255,.2)", marginBottom: 18 }}>
-            <svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke="#5f86c6" strokeWidth={1.7}><circle cx="9" cy="8" r="3.5" /><path d="M2 20c0-3.3 3-6 7-6s7 2.7 7 6" /><path d="M17 8h5M19.5 5.5v5" /></svg>
+        <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-primary/25 bg-card/40 px-5 py-[70px] text-center">
+          <div className="mb-[18px] flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/[0.08]">
+            <Ic d="M9 8m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2 20c0-3.3 3-6 7-6s7 2.7 7 6M17 8h5M19.5 5.5v5" className="text-muted-foreground/70" w={28} sw={1.7} />
           </div>
-          <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: "#dfe8ff" }}>{total > 0 && filtering ? "ไม่พบรายชื่อที่ตรงกับเงื่อนไข" : "ยังไม่มีรายชื่อในระบบ"}</h3>
-          <p style={{ margin: "8px 0 20px", fontSize: 13, color: "#7f93bf", maxWidth: 340 }}>{total > 0 && filtering ? "ลองล้างตัวกรองหรือแก้คำค้นหา" : "เริ่มด้วยการเพิ่มรายชื่อคนแรก"}</p>
-          <button onClick={() => (filtering ? (setQuery(""), setDept("ทั้งหมด"), setStatus("all"), setSuspOnly(false), setM365Filter(null)) : setAddOpen(true))} style={{ height: 42, padding: "0 20px", background: ACCENT, border: "none", borderRadius: 12, color: "#04102a", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, cursor: "pointer", boxShadow: "0 10px 24px -10px rgba(60,120,255,.6)" }}>{total > 0 && filtering ? "ล้างตัวกรอง" : "+ เพิ่มรายชื่อ"}</button>
+          <h3 className="m-0 text-lg font-semibold text-foreground">{total > 0 && filtering ? "ไม่พบรายชื่อที่ตรงกับเงื่อนไข" : "ยังไม่มีรายชื่อในระบบ"}</h3>
+          <p className="mx-auto mb-5 mt-2 max-w-[340px] text-[13px] text-muted-foreground">{total > 0 && filtering ? "ลองล้างตัวกรองหรือแก้คำค้นหา" : "เริ่มด้วยการเพิ่มรายชื่อคนแรก"}</p>
+          <Button onClick={() => (filtering ? (setQuery(""), setDept("ทั้งหมด"), setStatus("all"), setSuspOnly(false), setM365Filter(null)) : setAddOpen(true))} className="h-[42px] px-5 text-[13.5px]">
+            {total > 0 && filtering ? "ล้างตัวกรอง" : "+ เพิ่มรายชื่อ"}
+          </Button>
         </div>
       )}
 
       {/* Drawer */}
       {openMember && (
         <>
-          <div onClick={() => { setOpenId(null); setEditMode(false); }} style={{ position: "fixed", inset: 0, background: "rgba(4,8,20,.66)", backdropFilter: "blur(3px)", zIndex: 60, animation: "fadeIn .2s ease" }} />
-          <div className="drawer-scroll" style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 452, maxWidth: "92vw", background: "#0a1020", borderLeft: "1px solid rgba(60,120,255,.18)", boxShadow: "-30px 0 80px -30px rgba(0,0,0,.9)", zIndex: 61, overflowY: "auto", overscrollBehavior: "contain", animation: "drawerIn .3s cubic-bezier(.2,.8,.25,1)" }}>
+          <div onClick={() => { setOpenId(null); setEditMode(false); }} className="fixed inset-0 z-[60] bg-background/70 backdrop-blur-[3px]" style={{ animation: "fadeIn .2s ease" }} />
+          <div className="drawer-scroll fixed inset-y-0 right-0 z-[61] w-[452px] max-w-[92vw] overflow-y-auto overscroll-contain border-l border-primary/15 bg-card shadow-2xl" style={{ animation: "drawerIn .3s cubic-bezier(.2,.8,.25,1)" }}>
             <ProfileDrawer key={openMember.id} m={openMember} kind={kind} departments={departments} editMode={editMode}
               onClose={() => { setOpenId(null); setEditMode(false); }} onEnterEdit={() => setEditMode(true)} onCancelEdit={() => setEditMode(false)}
               onRemove={() => requestRemove(openMember)} onSaved={() => { setEditMode(false); router.refresh(); }} onToggle={() => toggleActive(openMember)}
@@ -298,18 +358,18 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
 
       {/* Delete-with-devices warning (employee) */}
       {pending && (
-        <div onClick={() => setPending(null)} style={{ position: "fixed", inset: 0, background: "rgba(4,8,20,.7)", backdropFilter: "blur(3px)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ width: 400, maxWidth: "100%", background: "#101a2e", border: "1px solid rgba(239,68,68,.28)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 52, height: 52, borderRadius: 14, background: "rgba(239,68,68,.1)", border: "1px solid rgba(239,68,68,.3)", marginBottom: 16 }}>
-              <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth={1.8}><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+        <div onClick={() => setPending(null)} className="fixed inset-0 z-[70] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
+          <div onClick={(e) => e.stopPropagation()} className="w-[400px] max-w-full rounded-[20px] border border-destructive/30 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+            <div className="mb-4 flex h-[52px] w-[52px] items-center justify-center rounded-2xl border border-destructive/30 bg-destructive/10">
+              <Ic d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" className="text-destructive" w={26} sw={1.8} />
             </div>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#eef3ff" }}>ยังถือครองอุปกรณ์อยู่</h3>
-            <p style={{ margin: "10px 0 0", fontSize: 13, lineHeight: 1.6, color: "#9fb2d8" }}>
-              <b style={{ color: "#eef3ff" }}>{pending.name}</b> ยังถือครอง <b style={{ color: "#f87171" }}>{pending.deviceCount} อุปกรณ์</b> — ระบบจะคืนอุปกรณ์ทั้งหมดเข้าคลังอัตโนมัติก่อนลบ
+            <h3 className="m-0 text-lg font-bold text-foreground">ยังถือครองอุปกรณ์อยู่</h3>
+            <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
+              <b className="text-foreground">{pending.name}</b> ยังถือครอง <b className="text-destructive">{pending.deviceCount} อุปกรณ์</b> — ระบบจะคืนอุปกรณ์ทั้งหมดเข้าคลังอัตโนมัติก่อนลบ
             </p>
-            <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
-              <button onClick={() => setPending(null)} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#b8c6e6", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
-              <button onClick={() => doDelete(pending)} style={{ flex: 1, padding: 12, background: "#ef4444", border: "none", borderRadius: 12, color: "#fff", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>คืนอุปกรณ์แล้วลบ</button>
+            <div className="mt-[22px] flex gap-2.5">
+              <Button variant="outline" onClick={() => setPending(null)} className="flex-1">ยกเลิก</Button>
+              <Button variant="destructive" onClick={() => doDelete(pending)} className="flex-1">คืนอุปกรณ์แล้วลบ</Button>
             </div>
           </div>
         </div>
@@ -331,73 +391,80 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
   const hasDv = m.deviceCount > 0;
   const susp = kind === "employee" && isSuspicious(m);
   return (
-    <div className="empcard" onClick={onOpen} role="button" tabIndex={0} aria-label={`ดูโปรไฟล์ ${m.name}`}
+    <div
+      className="empcard relative h-[472px] overflow-hidden rounded-[22px] border border-border bg-card shadow-2xl"
+      onClick={onOpen} role="button" tabIndex={0} aria-label={`ดูโปรไฟล์ ${m.name}`}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-      title="คลิกเพื่อดูโปรไฟล์เต็ม" style={{ position: "relative", height: 472, background: "#0d1526", border: "1px solid rgba(255,255,255,.06)", borderRadius: 22, overflow: "hidden", boxShadow: "0 20px 46px -28px rgba(0,0,0,.8)", cursor: "pointer", ["--accent" as string]: ACCENT }}>
+      title="คลิกเพื่อดูโปรไฟล์เต็ม"
+    >
       <Photo photo={m.photoUrl} name={m.name} fit="cover" />
-      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,transparent 26%,rgba(10,16,34,.4) 50%,rgba(10,16,34,.9) 74%,#0d1526 96%)" }} />
-      <button type="button" aria-label={m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"} title={m.isActive ? "คลิกเพื่อปิดใช้งาน" : "คลิกเพื่อเปิดใช้งาน"} onClick={(e) => { e.stopPropagation(); onToggle(); }} style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 8px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${s.border}`, borderRadius: 999, cursor: "pointer", fontFamily: "inherit" }}>
-        <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.dot, animation: s.anim ? "pulseDot 2s infinite" : undefined }} />
-        <span style={{ fontSize: 10, fontWeight: 600, color: s.text }}>{s.label}</span>
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-card/60 to-card" style={{ backgroundImage: "linear-gradient(to bottom,transparent 26%,hsl(var(--card)/.4) 50%,hsl(var(--card)/.9) 74%,hsl(var(--card)) 96%)" }} />
+      <button
+        type="button" aria-label={m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"} title={m.isActive ? "คลิกเพื่อปิดใช้งาน" : "คลิกเพื่อเปิดใช้งาน"}
+        onClick={(e) => { e.stopPropagation(); onToggle(); }}
+        className={cn("absolute left-3 top-3 flex items-center gap-1.5 rounded-full border bg-background/70 py-[5px] pl-2 pr-2.5 backdrop-blur-md", s.border)}
+      >
+        <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} style={s.anim ? { animation: "pulseDot 2s infinite" } : undefined} />
+        <span className={cn("text-[10px] font-semibold", s.text)}>{s.label}</span>
       </button>
-      <div style={{ position: "absolute", top: 12, right: 12, display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: "rgba(8,12,26,.62)", backdropFilter: "blur(8px)", border: `1px solid ${m.isAdmin ? "rgba(60,120,255,.35)" : "rgba(255,255,255,.1)"}`, borderRadius: 999, fontSize: 10, fontWeight: 600, color: m.isAdmin ? "#9fc0ff" : "#b8c6e6", pointerEvents: "none" }}>
-        <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+      <div className={cn("pointer-events-none absolute right-3 top-3 flex items-center gap-[5px] rounded-full border bg-background/70 px-2.5 py-[5px] text-[10px] font-semibold backdrop-blur-md", m.isAdmin ? "border-primary/35 text-primary" : "border-border text-muted-foreground")}>
+        <Ic d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" w={11} sw={2} />
         {m.permLabel}
       </div>
       {susp && (
-        <div title="อาจเป็นอุปกรณ์ที่ใส่ผิดช่องพนักงาน — ตรวจสอบและย้าย/ลบ" style={{ position: "absolute", top: 44, right: 12, display: "flex", alignItems: "center", gap: 4, padding: "4px 9px", background: "rgba(180,120,20,.35)", backdropFilter: "blur(8px)", border: "1px solid rgba(217,160,60,.5)", borderRadius: 999, fontSize: 9.5, fontWeight: 700, color: "#f0d9a8", pointerEvents: "none" }}>
+        <div title="อาจเป็นอุปกรณ์ที่ใส่ผิดช่องพนักงาน — ตรวจสอบและย้าย/ลบ" className="pointer-events-none absolute right-3 top-11 flex items-center gap-1 rounded-full border border-amber-500/50 bg-amber-500/25 px-2.5 py-1 text-[9.5px] font-bold text-amber-800 backdrop-blur-md dark:text-amber-200">
           ⚠ น่าสงสัย
         </div>
       )}
 
-      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "0 18px 18px", pointerEvents: "none" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-          <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: "#eef3ff", textShadow: "0 1px 12px rgba(0,0,0,.5)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.name}</h3>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 px-[18px] pb-[18px]">
+        <div className="flex items-center gap-[7px]">
+          <h3 className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[19px] font-bold text-foreground" style={{ textShadow: "0 1px 12px hsl(var(--background)/.5)" }}>{m.name}</h3>
           {m.isAdmin && <Verified />}
         </div>
-        <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#9fb2d8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.subtitle || "—"}</p>
+        <p className="mt-1 overflow-hidden text-ellipsis whitespace-nowrap text-[12.5px] text-muted-foreground">{m.subtitle || "—"}</p>
         {m.code && (
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 8, padding: "3px 9px", background: "rgba(8,12,26,.5)", backdropFilter: "blur(6px)", border: "1px solid rgba(60,120,255,.2)", borderRadius: 999 }}>
-            <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.8}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9h4M7 13h7M7 17h5" /></svg>
-            <span style={{ fontSize: 11, fontWeight: 600, color: "#9fc0ff", fontFamily: "var(--font-plex-mono),ui-monospace,monospace", letterSpacing: ".02em" }}>{m.code}</span>
+          <div className="mt-2 inline-flex items-center gap-[5px] rounded-full border border-primary/20 bg-background/50 px-[9px] py-[3px] backdrop-blur-sm">
+            <Ic d="M3 4h18v16H3zM7 9h4M7 13h7M7 17h5" className="text-primary" w={11} sw={1.8} />
+            <span className="font-mono text-[11px] font-semibold tracking-wide text-primary">{m.code}</span>
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(8,12,26,.5)", backdropFilter: "blur(6px)", border: `1px solid ${hasDv ? "rgba(60,120,255,.22)" : "rgba(255,255,255,.08)"}`, borderRadius: 999 }}>
-            <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={hasDv ? "#9fc0ff" : "#6b7ea6"} strokeWidth={1.8}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
-            <span style={{ fontSize: 11, fontWeight: 600, color: hasDv ? "#9fc0ff" : "#6b7ea6" }}>{hasDv ? `ถือครอง ${m.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full border bg-background/50 px-2.5 py-1 backdrop-blur-sm", hasDv ? "border-primary/22 text-primary" : "border-border text-muted-foreground")}>
+            <Ic d="M2 4h20v13H2zM2 20h20" w={13} sw={1.8} />
+            <span className="text-[11px] font-semibold">{hasDv ? `ถือครอง ${m.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
           </span>
           {/* M365 — render ทุกสถานะเพื่อให้ตำแหน่งชิปคงที่ทุกใบ กวาดตาเป็นคอลัมน์ได้
               เฉพาะ employee เพราะ userToPerson ไม่ได้ส่ง m365Plan มา (จะขึ้น "ยังไม่ระบุ" ผิดทุกใบ) */}
           {kind === "employee" && (() => {
             const g = m365Style(m.m365Plan);
             return (
-              <span title={`Microsoft 365: ${g.label}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: g.bg, backdropFilter: "blur(6px)", border: `1px solid ${g.border}`, borderRadius: 999 }}>
-                <M365Ic color={g.dot} />
-                <span style={{ fontSize: 11, fontWeight: 600, color: g.text }}>{g.short}</span>
+              <span title={`Microsoft 365: ${g.label}`} className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 backdrop-blur-sm", g.border, g.bg)}>
+                <M365Ic className={g.text} />
+                <span className={cn("text-[11px] font-semibold", g.text)}>{g.short}</span>
               </span>
             );
           })()}
           {m.disbursed != null && m.disbursed > 0 && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", background: "rgba(8,12,26,.5)", backdropFilter: "blur(6px)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 999 }}>
-              <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#7c94c8" strokeWidth={1.8}><path d="M12 19V5M5 12l7-7 7 7" /></svg>
-              <span style={{ fontSize: 11, fontWeight: 600, color: "#9fb2d8" }}>เบิก {m.disbursed}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 px-2.5 py-1 backdrop-blur-sm">
+              <Ic d="M12 19V5M5 12l7-7 7 7" className="text-muted-foreground/70" w={13} sw={1.8} />
+              <span className="text-[11px] font-semibold text-muted-foreground">เบิก {m.disbursed}</span>
             </span>
           )}
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 12 }}>
-          {m.email && <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Ic d="M3 5h18v14H3zM3 7l9 6 9-6" /><span style={{ fontSize: 12, color: "#b8c6e6", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.email}</span></div>}
-          {m.phone && <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Ic d="M4 5c0 9 6 15 15 15l1.5-3.5-4-2-2 2c-2-1-4-3-5-5l2-2-2-4L4 5z" /><span style={{ fontSize: 12, color: "#b8c6e6" }}>{m.phone}</span></div>}
+        <div className="mt-3 flex flex-col gap-1.5">
+          {m.email && <div className="flex items-center gap-[9px]"><Ic d="M3 5h18v14H3zM3 7l9 6 9-6" className="text-muted-foreground/70" /><span className="overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">{m.email}</span></div>}
+          {m.phone && <div className="flex items-center gap-[9px]"><Ic d="M4 5c0 9 6 15 15 15l1.5-3.5-4-2-2 2c-2-1-4-3-5-5l2-2-2-4L4 5z" className="text-muted-foreground/70" /><span className="text-xs text-muted-foreground">{m.phone}</span></div>}
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 16, pointerEvents: "auto" }}>
-          <button aria-label="แก้ไข" title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, background: "rgba(8,12,26,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(60,120,255,.3)", borderRadius: 12, cursor: "pointer", padding: 0 }}>
-            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.9}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
+        <div className="pointer-events-auto mt-4 flex justify-end gap-[9px]">
+          <button aria-label="แก้ไข" title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }} className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-background/60 text-primary backdrop-blur-sm">
+            <Ic d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" w={16} sw={1.9} />
           </button>
-          <button aria-label="ลบ" title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, background: "rgba(40,10,10,.55)", backdropFilter: "blur(6px)", border: "1px solid rgba(239,68,68,.4)", borderRadius: 12, cursor: "pointer", padding: 0 }}>
-            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth={1.9}><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M10 11v6M14 11v6" /></svg>
+          <button aria-label="ลบ" title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }} className="flex h-10 w-10 items-center justify-center rounded-xl border border-destructive/40 bg-destructive/10 text-destructive backdrop-blur-sm">
+            <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={16} sw={1.9} />
           </button>
         </div>
       </div>
@@ -406,9 +473,8 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
 }
 
 /* ------------------------- Drawer --------------------------- */
-const FIELD: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "11px 13px", background: "#0d1526", border: "1px solid rgba(60,120,255,.18)", borderRadius: 11, color: "#e3ecff", fontFamily: "inherit", fontSize: 13, outline: "none" };
-const LBL: React.CSSProperties = { display: "block", fontSize: 11, color: "#6b7ea6", marginBottom: 6 };
-const CARD: React.CSSProperties = { padding: "12px 14px", background: "#0d1526", border: "1px solid rgba(255,255,255,.06)", borderRadius: 13 };
+const LBL = "mb-1.5 block text-xs text-muted-foreground";
+const INFO_CARD = "rounded-[13px] border border-border bg-card/60 px-3.5 py-3";
 
 function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, onCancelEdit, onRemove, onSaved, onToggle, onMerge }: {
   m: Person; kind: "employee" | "user"; departments: Dept[]; editMode: boolean;
@@ -426,6 +492,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
   const [grantOpen, setGrantOpen] = useState(false);
   const [grantPw, setGrantPw] = useState("");
   const [grantRole, setGrantRole] = useState<UserRole>("staff");
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const doGrant = () => {
     if (grantPw.length < 8) return;
     startTx(async () => {
@@ -481,107 +548,116 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
     });
   };
 
+  const unassignAsset = (a: DirAsset) => {
+    startTx(async () => {
+      const ok = await confirm({
+        title: `ยกเลิกการถือครอง "${a.model}" (${a.tag})?`,
+        description: "อุปกรณ์จะกลายเป็นสถานะ \"สำรอง\" และไม่มีเจ้าของ",
+        confirmLabel: "ยกเลิกถือครอง",
+        tone: "destructive",
+      });
+      if (!ok) return;
+      const res = await returnAsset({ assetId: a.id, revalidatePaths: ["/settings"] });
+      if (res.ok) {
+        toast.success(`ยกเลิกถือครอง ${a.tag} แล้ว (เป็นสำรอง)`);
+        router.refresh();
+      } else {
+        toast.error(res.error ?? "ยกเลิกไม่สำเร็จ");
+      }
+    });
+  };
+
   return (
     <>
+      {confirmDialog}
       {/* Photo */}
-      <div style={{ position: "relative", width: "100%", height: 344, background: "radial-gradient(120% 90% at 50% 32%,#16203a,#0a1020)" }}>
+      <div className="relative h-[344px] w-full bg-gradient-to-b from-muted/60 to-card">
         <Photo photo={m.photoUrl} name={m.name} fit="contain" />
-        <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom,rgba(11,19,14,.4) 0%,transparent 20%,transparent 84%,#0a1020 100%)" }} />
-        <button onClick={onClose} title="ปิด" style={{ position: "absolute", top: 14, right: 14, display: "flex", alignItems: "center", justifyContent: "center", width: 34, height: 34, background: "rgba(8,12,26,.7)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,.12)", borderRadius: 10, cursor: "pointer" }}>
-          <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#cdd8f0" strokeWidth={2}><path d="M18 6 6 18M6 6l12 12" /></svg>
+        <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: "linear-gradient(to bottom,hsl(var(--card)/.4) 0%,transparent 20%,transparent 84%,hsl(var(--card)) 100%)" }} />
+        <button onClick={onClose} title="ปิด" className="absolute right-3.5 top-3.5 flex h-[34px] w-[34px] items-center justify-center rounded-[10px] border border-border bg-background/70 backdrop-blur-md">
+          <Ic d="M18 6 6 18M6 6l12 12" className="text-foreground/80" w={16} sw={2} />
         </button>
         {/* upload photo */}
-        <input ref={photoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
+        <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
         {cropFile && <CropDialog file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadPhoto(f); }} />}
-        <button onClick={() => photoRef.current?.click()} disabled={uploading} title="อัปโหลดรูป" style={{ position: "absolute", bottom: 14, right: 14, display: "flex", alignItems: "center", gap: 7, padding: "8px 12px", background: "rgba(8,12,26,.7)", backdropFilter: "blur(8px)", border: "1px solid rgba(60,120,255,.3)", borderRadius: 10, color: "#9fc0ff", fontFamily: "inherit", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
-          <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.9}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
+        <button onClick={() => photoRef.current?.click()} disabled={uploading} title="อัปโหลดรูป" className="absolute bottom-3.5 right-3.5 flex items-center gap-[7px] rounded-[10px] border border-primary/30 bg-background/70 px-3 py-2 text-xs font-semibold text-primary backdrop-blur-md disabled:opacity-60">
+          <Ic d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" w={15} sw={1.9} />
           {uploading ? "กำลังอัปโหลด..." : "อัปโหลดรูป"}
         </button>
-        <div style={{ position: "absolute", top: 14, left: 14, display: "flex", alignItems: "center", gap: 6, padding: "5px 11px 5px 8px", background: "rgba(8,12,26,.66)", backdropFilter: "blur(8px)", border: `1px solid ${s.border}`, borderRadius: 999 }}>
-          <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.dot }} />
-          <span style={{ fontSize: 10.5, fontWeight: 600, color: s.text }}>{s.label}</span>
+        <div className={cn("absolute left-3.5 top-3.5 flex items-center gap-1.5 rounded-full border bg-background/70 py-[5px] pl-2 pr-[11px] backdrop-blur-md", s.border)}>
+          <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} />
+          <span className={cn("text-[10.5px] font-semibold", s.text)}>{s.label}</span>
         </div>
       </div>
 
       {/* Name header */}
-      <div style={{ padding: "18px 22px 2px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 23, fontWeight: 700, color: "#eef3ff" }}>{m.name}</h2>
+      <div className="px-[22px] pb-0.5 pt-[18px]">
+        <div className="flex items-center gap-2">
+          <h2 className="m-0 text-[23px] font-bold text-foreground">{m.name}</h2>
           {m.isAdmin && <Verified size={19} />}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 7, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 13, color: "#a9bce0" }}>{m.subtitle || "—"}</span>
-          <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10.5, fontWeight: 600, background: m.isAdmin ? "rgba(60,120,255,.12)" : "rgba(255,255,255,.05)", border: `1px solid ${m.isAdmin ? "rgba(60,120,255,.3)" : "rgba(255,255,255,.1)"}`, color: m.isAdmin ? "#9fc0ff" : "#9fb2d8" }}>{m.permLabel}</span>
-          <button onClick={onToggle} style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10.5, fontWeight: 600, background: "transparent", border: "1px solid rgba(255,255,255,.12)", color: "#9fb2d8", cursor: "pointer", fontFamily: "inherit" }}>{m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}</button>
+        <div className="mt-[7px] flex flex-wrap items-center gap-[9px]">
+          <span className="text-[13px] text-muted-foreground">{m.subtitle || "—"}</span>
+          <span className={cn("rounded-full border px-[9px] py-0.5 text-[10.5px] font-semibold", m.isAdmin ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-foreground/[0.04] text-muted-foreground")}>{m.permLabel}</span>
+          <button onClick={onToggle} className="rounded-full border border-border px-[9px] py-0.5 text-[10.5px] font-semibold text-muted-foreground hover:text-foreground">{m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}</button>
         </div>
       </div>
 
-      <div style={{ padding: "20px 22px 28px" }}>
+      <div className="px-[22px] pb-7 pt-5">
         {!editMode ? (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 22 }}>
-              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</p><p style={{ margin: "5px 0 0", font: "600 13px var(--font-plex-mono),monospace", color: "#cdd8f0" }}>{m.code}</p></div>
-              <div style={CARD}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>เบอร์โทร</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#cdd8f0" }}>{m.phone || "-"}</p></div>
-              <div style={{ ...CARD, gridColumn: "1 / -1" }}><p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>อีเมล</p><p style={{ margin: "5px 0 0", fontSize: 13, color: "#cdd8f0" }}>{m.email || "-"}</p></div>
+            <div className="mb-[22px] grid grid-cols-2 gap-3">
+              <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground/70">{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</p><p className="mt-[5px] font-mono text-[13px] font-semibold text-foreground">{m.code}</p></div>
+              <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground/70">เบอร์โทร</p><p className="mt-[5px] text-[13px] text-foreground">{m.phone || "-"}</p></div>
+              <div className={cn(INFO_CARD, "col-span-2")}><p className="m-0 text-[10.5px] text-muted-foreground/70">อีเมล</p><p className="mt-[5px] text-[13px] text-foreground">{m.email || "-"}</p></div>
               {kind === "employee" && (() => {
                 const g = m365Style(m.m365Plan);
                 return (
-                  <div style={{ ...CARD, gridColumn: "1 / -1" }}>
-                    <p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>Microsoft 365</p>
-                    <p style={{ margin: "5px 0 0", display: "flex", alignItems: "center", gap: 7, fontSize: 13, color: g.text }}>
-                      <span style={{ width: 7, height: 7, borderRadius: "50%", background: g.dot, flex: "none" }} />
+                  <div className={cn(INFO_CARD, "col-span-2")}>
+                    <p className="m-0 text-[10.5px] text-muted-foreground/70">Microsoft 365</p>
+                    <p className={cn("mt-[5px] flex items-center gap-[7px] text-[13px]", g.text)}>
+                      <span className={cn("h-[7px] w-[7px] shrink-0 rounded-full", g.dot)} />
                       {g.label}
-                      {m.m365Plan == null && <span style={{ fontSize: 11, color: "#5f6f92" }}>— กด “แก้ไขข้อมูล” เพื่อระบุ</span>}
+                      {m.m365Plan == null && <span className="text-[11px] text-muted-foreground/70">— กด “แก้ไขข้อมูล” เพื่อระบุ</span>}
                     </p>
                   </div>
                 );
               })()}
               {kind === "user" && (m.team || m.level) && (
-                <div style={{ ...CARD, gridColumn: "1 / -1" }}>
-                  <p style={{ margin: 0, fontSize: 10.5, color: "#5f6f92" }}>ทีมงาน / ระดับ</p>
-                  <p style={{ margin: "5px 0 0", fontSize: 13, color: "#cdd8f0" }}>{[m.team, m.level].filter(Boolean).join(" · ")}</p>
+                <div className={cn(INFO_CARD, "col-span-2")}>
+                  <p className="m-0 text-[10.5px] text-muted-foreground/70">ทีมงาน / ระดับ</p>
+                  <p className="mt-[5px] text-[13px] text-foreground">{[m.team, m.level].filter(Boolean).join(" · ")}</p>
                 </div>
               )}
             </div>
 
             {/* Devices */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "#dfe8ff" }}>อุปกรณ์ที่ถือครอง</h4>
-              <span style={{ padding: "3px 10px", borderRadius: 999, fontSize: 11, fontWeight: 600, background: "rgba(60,120,255,.1)", border: "1px solid rgba(60,120,255,.25)", color: "#9fc0ff" }}>{m.deviceCount} รายการ</span>
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="m-0 text-sm font-semibold text-foreground">อุปกรณ์ที่ถือครอง</h4>
+              <span className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-[3px] text-[11px] font-semibold text-primary">{m.deviceCount} รายการ</span>
             </div>
             {kind === "user" && m.assets.length === 0 ? (
-              <div style={{ padding: 16, textAlign: "center", background: "#0d1526", border: "1px dashed rgba(255,255,255,.08)", borderRadius: 13, marginBottom: 24, fontSize: 12.5, color: "#6b7ea6" }}>
+              <div className="mb-6 rounded-[13px] border border-dashed border-border bg-card/60 p-4 text-center text-[12.5px] text-muted-foreground/70">
                 {m.deviceCount > 0 ? "ดูรายการอุปกรณ์ได้ที่แท็บ “พนักงาน”" : "ไม่มีอุปกรณ์ที่ถือครอง"}
               </div>
             ) : m.assets.length > 0 ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 9, marginBottom: 24 }}>
+              <div className="mb-6 flex flex-col gap-[9px]">
                 {m.assets.map((a) => (
-                  <div key={a.tag} style={{ display: "flex", alignItems: "center", gap: 12, ...CARD }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 38, height: 38, flex: "none", borderRadius: 10, background: "rgba(60,120,255,.08)", border: "1px solid rgba(60,120,255,.18)" }}>
-                      <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.7}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M2 20h20" /></svg>
+                  <div key={a.tag} className={cn("flex items-center gap-3", INFO_CARD)}>
+                    <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border border-primary/18 bg-primary/[0.08]">
+                      <Ic d="M2 4h20v13H2zM2 20h20" className="text-primary" w={18} sw={1.7} />
                     </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#dfe8ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.model}</p>
-                      <p style={{ margin: "3px 0 0", fontSize: 11, color: "#6b7ea6" }}>{a.type} · SN {a.serial}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold text-foreground">{a.model}</p>
+                      <p className="mt-[3px] text-[11px] text-muted-foreground/70">{a.type} · SN {a.serial}</p>
                     </div>
-                    <span style={{ font: "600 10.5px var(--font-plex-mono),monospace", color: "#9fc0ff", flex: "none" }}>{a.tag}</span>
+                    <span className="shrink-0 font-mono text-[10.5px] font-semibold text-primary">{a.tag}</span>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (!confirm(`ยกเลิกการถือครอง "${a.model}" (${a.tag})?\nอุปกรณ์จะกลายเป็นสถานะ "สำรอง" และไม่มีเจ้าของ`)) return;
-                        startTx(async () => {
-                          const res = await returnAsset({ assetId: a.id, revalidatePaths: ["/settings"] });
-                          if (res.ok) {
-                            toast.success(`ยกเลิกถือครอง ${a.tag} แล้ว (เป็นสำรอง)`);
-                            router.refresh();
-                          } else {
-                            toast.error(res.error ?? "ยกเลิกไม่สำเร็จ");
-                          }
-                        });
-                      }}
+                      onClick={() => unassignAsset(a)}
                       disabled={isPending}
                       title="คืนอุปกรณ์เข้าคลัง (สำรอง)"
-                      style={{ flex: "none", padding: "5px 9px", background: "rgba(239,68,68,.08)", border: "1px solid rgba(239,68,68,.28)", borderRadius: 9, color: "#f0a8a8", fontFamily: "inherit", fontSize: 10.5, fontWeight: 600, cursor: isPending ? "default" : "pointer", opacity: isPending ? .5 : 1 }}
+                      className="shrink-0 rounded-[9px] border border-destructive/28 bg-destructive/[0.08] px-[9px] py-[5px] text-[10.5px] font-semibold text-destructive disabled:cursor-default disabled:opacity-50"
                     >
                       ยกเลิกถือครอง
                     </button>
@@ -589,22 +665,22 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                 ))}
               </div>
             ) : (
-              <div style={{ padding: 16, textAlign: "center", background: "#0d1526", border: "1px dashed rgba(255,255,255,.08)", borderRadius: 13, marginBottom: 24, fontSize: 12.5, color: "#6b7ea6" }}>ไม่มีอุปกรณ์ที่ถือครอง</div>
+              <div className="mb-6 rounded-[13px] border border-dashed border-border bg-card/60 p-4 text-center text-[12.5px] text-muted-foreground/70">ไม่มีอุปกรณ์ที่ถือครอง</div>
             )}
 
             {/* History (employee) */}
             {kind === "employee" && (
               <>
-                <h4 style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600, color: "#dfe8ff" }}>ประวัติเบิก-จ่าย</h4>
-                <div style={{ display: "flex", flexDirection: "column", marginBottom: 26 }}>
-                  {history == null ? <p style={{ fontSize: 12, color: "#5f6f92" }}>กำลังโหลด...</p>
-                    : history.length === 0 ? <p style={{ fontSize: 12, color: "#5f6f92" }}>ยังไม่มีประวัติ</p>
+                <h4 className="m-0 mb-3 text-sm font-semibold text-foreground">ประวัติเบิก-จ่าย</h4>
+                <div className="mb-[26px] flex flex-col">
+                  {history == null ? <p className="text-xs text-muted-foreground/70">กำลังโหลด...</p>
+                    : history.length === 0 ? <p className="text-xs text-muted-foreground/70">ยังไม่มีประวัติ</p>
                     : history.map((h, i) => (
-                    <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "11px 0", borderBottom: "1px solid rgba(255,255,255,.05)" }}>
-                      <span style={{ marginTop: 2, padding: "2px 8px", borderRadius: 6, fontSize: 10.5, fontWeight: 600, background: "rgba(60,120,255,.14)", color: "#9fc0ff", flex: "none" }}>{h.action}</span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <p style={{ margin: 0, fontSize: 12.5, color: "#b8c6e6" }}>{h.item}</p>
-                        {h.date && <p style={{ margin: "3px 0 0", fontSize: 11, color: "#5f6f92" }}>{h.date}</p>}
+                    <div key={i} className="flex items-start gap-3 border-b border-border py-[11px] last:border-b-0">
+                      <span className="mt-0.5 shrink-0 rounded-md bg-primary/[0.14] px-2 py-0.5 text-[10.5px] font-semibold text-primary">{h.action}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="m-0 text-[12.5px] text-muted-foreground">{h.item}</p>
+                        {h.date && <p className="mt-[3px] text-[11px] text-muted-foreground/70">{h.date}</p>}
                       </div>
                     </div>
                   ))}
@@ -614,15 +690,15 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
 
             {/* User controls */}
             {kind === "user" && (
-              <div style={{ marginBottom: 24 }}>
-                <button onClick={() => setPwOpen((v) => !v)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 11, background: "rgba(60,120,255,.08)", border: "1px solid rgba(60,120,255,.25)", borderRadius: 12, color: "#9fc0ff", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-                  <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.9}><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+              <div className="mb-6">
+                <button onClick={() => setPwOpen((v) => !v)} className="flex w-full items-center justify-center gap-[7px] rounded-xl border border-primary/25 bg-primary/[0.08] p-[11px] text-[13px] font-semibold text-primary">
+                  <Ic d="M3 11h18v11H3zM7 11V7a5 5 0 0 1 10 0v4" w={15} sw={1.9} />
                   รีเซ็ตรหัสผ่าน
                 </button>
                 {pwOpen && (
-                  <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                    <input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="รหัสผ่านใหม่ (≥8)" style={{ ...FIELD, flex: 1 }} />
-                    <button onClick={resetPw} disabled={pw.length < 8} style={{ padding: "0 16px", background: ACCENT, border: "none", borderRadius: 11, color: "#04102a", fontWeight: 600, fontSize: 12.5, cursor: pw.length < 8 ? "not-allowed" : "pointer", opacity: pw.length < 8 ? 0.5 : 1 }}>ตั้ง</button>
+                  <div className="mt-2.5 flex gap-2">
+                    <Input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="รหัสผ่านใหม่ (≥8)" className="flex-1" />
+                    <Button onClick={resetPw} disabled={pw.length < 8}>ตั้ง</Button>
                   </div>
                 )}
               </div>
@@ -630,20 +706,20 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
 
             {/* Employee → grant user access */}
             {kind === "employee" && (
-              <div style={{ marginBottom: 12 }}>
-                <button onClick={() => setGrantOpen((v) => !v)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 11, background: "rgba(60,120,255,.08)", border: "1px solid rgba(60,120,255,.25)", borderRadius: 12, color: "#9fc0ff", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-                  <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.9}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg>
+              <div className="mb-3">
+                <button onClick={() => setGrantOpen((v) => !v)} className="flex w-full items-center justify-center gap-[7px] rounded-xl border border-primary/25 bg-primary/[0.08] p-[11px] text-[13px] font-semibold text-primary">
+                  <Ic d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6M22 11h-6" w={15} sw={1.9} />
                   ให้สิทธิ์ผู้ใช้งาน (สร้างบัญชีล็อกอิน)
                 </button>
                 {grantOpen && (
-                  <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-                    {!m.email && <p style={{ margin: 0, fontSize: 11, color: "#e0b13a" }}>พนักงานคนนี้ยังไม่มีอีเมล — เพิ่มอีเมลก่อน (แก้ไขข้อมูล)</p>}
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <input type="password" autoComplete="new-password" value={grantPw} onChange={(e) => setGrantPw(e.target.value)} placeholder="รหัสผ่านเริ่มต้น (≥8)" style={{ ...FIELD, flex: 1 }} />
-                      <select aria-label="สิทธิ์การใช้งาน" value={grantRole} onChange={(e) => setGrantRole(e.target.value as UserRole)} style={{ ...FIELD, width: 120 }}>
+                  <div className="mt-2.5 flex flex-col gap-2">
+                    {!m.email && <p className="m-0 text-[11px] text-amber-700 dark:text-amber-300">พนักงานคนนี้ยังไม่มีอีเมล — เพิ่มอีเมลก่อน (แก้ไขข้อมูล)</p>}
+                    <div className="flex gap-2">
+                      <Input type="password" autoComplete="new-password" value={grantPw} onChange={(e) => setGrantPw(e.target.value)} placeholder="รหัสผ่านเริ่มต้น (≥8)" className="flex-1" />
+                      <Select aria-label="สิทธิ์การใช้งาน" value={grantRole} onChange={(e) => setGrantRole(e.target.value as UserRole)} className="w-[120px]">
                         {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                      </select>
-                      <button onClick={doGrant} disabled={grantPw.length < 8 || !m.email} style={{ padding: "0 16px", background: ACCENT, border: "none", borderRadius: 11, color: "#04102a", fontWeight: 600, fontSize: 12.5, cursor: grantPw.length < 8 || !m.email ? "not-allowed" : "pointer", opacity: grantPw.length < 8 || !m.email ? 0.5 : 1 }}>ให้สิทธิ์</button>
+                      </Select>
+                      <Button onClick={doGrant} disabled={grantPw.length < 8 || !m.email}>ให้สิทธิ์</Button>
                     </div>
                   </div>
                 )}
@@ -651,89 +727,88 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
             )}
 
             {onMerge && (
-              <button onClick={onMerge} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 11, marginBottom: 12, background: "rgba(120,90,200,.1)", border: "1px solid rgba(150,120,230,.3)", borderRadius: 12, color: "#c4b5fd", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" strokeWidth={1.9}><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3M12 8v8M8 12h8" /></svg>
+              <button onClick={onMerge} className="mb-3 flex w-full items-center justify-center gap-[7px] rounded-xl border border-violet-500/30 bg-violet-500/10 p-[11px] text-[13px] font-semibold text-violet-700 dark:text-violet-300">
+                <Ic d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3M12 8v8M8 12h8" w={15} sw={1.9} />
                 รวมโปรไฟล์ซ้ำ (ย้ายอุปกรณ์ไปคนเดียว)
               </button>
             )}
-            <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={onEnterEdit} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 12, background: "rgba(60,120,255,.1)", border: "1px solid rgba(60,120,255,.3)", borderRadius: 12, color: "#9fc0ff", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.9}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
+            <div className="flex gap-2.5">
+              <Button variant="outline" onClick={onEnterEdit} className="flex-1 border-primary/30 bg-primary/10 text-primary">
+                <Ic d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" w={15} sw={1.9} />
                 แก้ไขข้อมูล
-              </button>
-              <button onClick={onRemove} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "12px 16px", background: "rgba(40,10,10,.5)", border: "1px solid rgba(239,68,68,.4)", borderRadius: 12, color: "#f87171", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth={1.9}><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M10 11v6M14 11v6" /></svg>
+              </Button>
+              <Button variant="outline" onClick={onRemove} className="border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15">
+                <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={15} sw={1.9} />
                 ลบ
-              </button>
+              </Button>
             </div>
           </>
         ) : (
           <>
-            <h4 style={{ margin: "0 0 18px", fontSize: 15, fontWeight: 700, color: "#eef3ff" }}>แก้ไขข้อมูล</h4>
-            <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
+            <h4 className="m-0 mb-[18px] text-[15px] font-bold text-foreground">แก้ไขข้อมูล</h4>
+            <div className="flex flex-col gap-[15px]">
               {kind === "employee" ? (
-                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 12 }}>
-                  <div><label style={LBL}>ชื่อ-สกุล</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} style={FIELD} /></div>
-                  <div><label style={LBL}>ชื่อเล่น</label><input value={f.nickname} onChange={(e) => setF({ ...f, nickname: e.target.value })} placeholder="เช่น นัท" style={FIELD} /></div>
+                <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
+                  <Field label="ชื่อ-สกุล"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+                  <Field label="ชื่อเล่น"><Input value={f.nickname} onChange={(e) => setF({ ...f, nickname: e.target.value })} placeholder="เช่น นัท" /></Field>
                 </div>
               ) : (
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                  <div><label style={LBL}>ชื่อจริง</label><input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} style={FIELD} /></div>
-                  <div><label style={LBL}>นามสกุล</label><input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} style={FIELD} /></div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="ชื่อจริง"><Input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></Field>
+                  <Field label="นามสกุล"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
                 </div>
               )}
-              <div><label style={LBL}>ตำแหน่งงาน</label><input value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} style={FIELD} /></div>
+              <Field label="ตำแหน่งงาน"><Input value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} /></Field>
               {kind === "employee" ? (
                 <>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                    <div><label style={LBL}>รหัสพนักงาน</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="เว้นว่าง = ออกอัตโนมัติ" style={{ ...FIELD, fontFamily: "var(--font-plex-mono),monospace" }} /></div>
-                    <div><label style={LBL}>แผนก</label>
-                      <select aria-label="แผนก" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} style={FIELD}>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="รหัสพนักงาน"><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="เว้นว่าง = ออกอัตโนมัติ" className="font-mono" /></Field>
+                    <Field label="แผนก">
+                      <Select aria-label="แผนก" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })}>
                         <option value="">— เลือกแผนก —</option>
                         {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                      </select>
-                    </div>
+                      </Select>
+                    </Field>
                   </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                    <div><label style={LBL}>อีเมล</label><input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={FIELD} /></div>
-                    <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="อีเมล"><Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+                    <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
                   </div>
-                  <div><label style={LBL}>Microsoft 365 License</label>
-                    <select aria-label="Microsoft 365 License" value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })} style={FIELD}>
+                  <Field label="Microsoft 365 License" hint="“ยังไม่ระบุ” = ยังไม่ได้ตรวจ · “ไม่มี (ยืนยันแล้ว)” = ตรวจแล้วว่าไม่มี — Basic/Standard จะไปนับ seat ในหน้า Software License อัตโนมัติ">
+                    <Select aria-label="Microsoft 365 License" value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })}>
                       <option value="">— ยังไม่ระบุ —</option>
                       <option value="none">ไม่มี M365 (ยืนยันแล้ว)</option>
                       <option value="basic">Microsoft 365 Basic</option>
                       <option value="standard">Microsoft 365 Standard</option>
-                    </select>
-                    <p style={{ margin: "4px 0 0", fontSize: 11, color: "#5f6f92" }}>“ยังไม่ระบุ” = ยังไม่ได้ตรวจ · “ไม่มี (ยืนยันแล้ว)” = ตรวจแล้วว่าไม่มี — Basic/Standard จะไปนับ seat ในหน้า Software License อัตโนมัติ</p>
-                  </div>
+                    </Select>
+                  </Field>
                 </>
               ) : (
                 <>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                  <div><label style={LBL}>รหัสพนักงาน</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} style={FIELD} placeholder="EMP-00000" /></div>
-                  <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="รหัสพนักงาน"><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="EMP-00000" /></Field>
+                  <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
                 </div>
-                <div><label style={LBL}>สิทธิ์</label>
-                  <select aria-label="สิทธิ์" value={f.userRole} onChange={(e) => setF({ ...f, userRole: e.target.value as UserRole })} style={FIELD}>
+                <Field label="สิทธิ์">
+                  <Select aria-label="สิทธิ์" value={f.userRole} onChange={(e) => setF({ ...f, userRole: e.target.value as UserRole })}>
                     {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                  </select>
+                  </Select>
+                </Field>
+                <p className="m-0 text-[11px] text-muted-foreground/70">รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="ทีมงาน"><Input value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })} placeholder="เช่น ทีม Service Desk" /></Field>
+                  <Field label="ระดับ"><Input value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })} placeholder="เช่น L1" /></Field>
                 </div>
-                <p style={{ margin: 0, fontSize: 11, color: "#5f6f92" }}>รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                  <div><label style={LBL}>ทีมงาน</label><input value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })} placeholder="เช่น ทีม Service Desk" style={FIELD} /></div>
-                  <div><label style={LBL}>ระดับ</label><input value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })} placeholder="เช่น L1" style={FIELD} /></div>
-                </div>
-                <p style={{ margin: 0, fontSize: 11, color: "#5f6f92" }}>ใช้แสดงในหน้ามอบหมายงาน/กระดานมอบหมายงาน — พิมพ์เองได้อิสระ</p>
+                <p className="m-0 text-[11px] text-muted-foreground/70">ใช้แสดงในหน้ามอบหมายงาน/กระดานมอบหมายงาน — พิมพ์เองได้อิสระ</p>
                 </>
               )}
             </div>
-            <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
-              <button onClick={save} disabled={saving} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: 12, background: ACCENT, border: "none", borderRadius: 12, color: "#04102a", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: "0 8px 20px -8px rgba(60,120,255,.6)" }}>
-                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#04102a" strokeWidth={2.2}><path d="M20 6 9 17l-5-5" /></svg>
+            <div className="mt-6 flex gap-2.5">
+              <Button onClick={save} loading={saving} className="flex-1">
+                <Ic d="M20 6 9 17l-5-5" w={15} sw={2.2} />
                 {saving ? "กำลังบันทึก..." : "บันทึก"}
-              </button>
-              <button onClick={onCancelEdit} style={{ padding: "12px 18px", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#b8c6e6", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
+              </Button>
+              <Button variant="outline" onClick={onCancelEdit}>ยกเลิก</Button>
             </div>
           </>
         )}
@@ -764,38 +839,38 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
   };
 
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(4,8,20,.7)", backdropFilter: "blur(3px)", zIndex: 80, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: 460, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", overscrollBehavior: "contain", background: "#101a2e", border: "1px solid rgba(150,120,230,.28)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
-        <h3 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 700, color: "#eef3ff" }}>รวมโปรไฟล์ซ้ำ</h3>
-        <p style={{ margin: "0 0 16px", fontSize: 12.5, lineHeight: 1.6, color: "#9fb2d8" }}>
-          รวม <b style={{ color: "#c4b5fd" }}>{from.name}</b>{from.code ? <span style={{ font: "600 11px var(--font-plex-mono),monospace", color: "#8f80c0" }}> ({from.code})</span> : null} — ถือครอง <b style={{ color: "#eef3ff" }}>{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b style={{ color: "#f87171" }}>ลบโปรไฟล์นี้ถาวร</b>
+    <div onClick={onClose} className="fixed inset-0 z-[80] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
+      <div onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-[460px] max-w-full overflow-y-auto overscroll-contain rounded-[20px] border border-violet-500/30 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+        <h3 className="m-0 mb-1.5 text-lg font-bold text-foreground">รวมโปรไฟล์ซ้ำ</h3>
+        <p className="m-0 mb-4 text-[12.5px] leading-relaxed text-muted-foreground">
+          รวม <b className="text-violet-700 dark:text-violet-300">{from.name}</b>{from.code ? <span className="font-mono text-[11px] font-semibold text-violet-600/80 dark:text-violet-400/80"> ({from.code})</span> : null} — ถือครอง <b className="text-foreground">{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b className="text-destructive">ลบโปรไฟล์นี้ถาวร</b>
         </p>
 
-        <label style={LBL}>เลือกโปรไฟล์ปลายทาง (คนที่จะเก็บไว้)</label>
-        <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "0 12px", height: 40, background: "#0d1526", border: "1px solid rgba(150,120,230,.2)", borderRadius: 11, marginBottom: 10 }}>
-          <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8f86c0" strokeWidth={1.9}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ / รหัส / อีเมล..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#e3ecff", fontFamily: "inherit", fontSize: 13, minWidth: 0 }} />
+        <label className={LBL}>เลือกโปรไฟล์ปลายทาง (คนที่จะเก็บไว้)</label>
+        <div className="mb-2.5 flex h-10 items-center gap-[9px] rounded-[11px] border border-violet-500/25 bg-card/60 px-3">
+          <Ic d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0m10 4 4.3 4.3" className="text-violet-600/70 dark:text-violet-400/70" w={15} sw={1.9} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ / รหัส / อีเมล..." className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60" />
         </div>
-        <div style={{ maxHeight: 240, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: 6, marginBottom: 20 }}>
-          {targets.length === 0 && <p style={{ fontSize: 12, color: "#5f6f92", textAlign: "center", padding: 14 }}>ไม่พบโปรไฟล์อื่น</p>}
+        <div className="mb-5 flex max-h-60 flex-col gap-1.5 overflow-y-auto overscroll-contain">
+          {targets.length === 0 && <p className="p-3.5 text-center text-xs text-muted-foreground/70">ไม่พบโปรไฟล์อื่น</p>}
           {targets.map((p) => {
             const sel = p.id === toId;
             return (
-              <button key={p.id} onClick={() => setToId(p.id)} style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 12px", textAlign: "left", background: sel ? "rgba(120,90,200,.14)" : "#0d1526", border: `1px solid ${sel ? "rgba(150,120,230,.5)" : "rgba(255,255,255,.06)"}`, borderRadius: 12, cursor: "pointer", fontFamily: "inherit" }}>
-                <div style={{ position: "relative", width: 38, height: 38, flex: "none", borderRadius: 10, overflow: "hidden", background: "#16203a" }}><Photo photo={p.photoUrl} name={p.name} fit="cover" /></div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#dfe8ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</p>
-                  <p style={{ margin: "2px 0 0", fontSize: 11, color: "#6b7ea6" }}>{[p.code, p.dept || p.email].filter(Boolean).join(" · ") || "—"} · ถือครอง {p.deviceCount}</p>
+              <button key={p.id} onClick={() => setToId(p.id)} className={cn("flex items-center gap-[11px] rounded-xl border px-3 py-2.5 text-left", sel ? "border-violet-500/50 bg-violet-500/[0.14]" : "border-border bg-card/60")}>
+                <div className="relative h-[38px] w-[38px] shrink-0 overflow-hidden rounded-[10px] bg-muted"><Photo photo={p.photoUrl} name={p.name} fit="cover" /></div>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold text-foreground">{p.name}</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground/70">{[p.code, p.dept || p.email].filter(Boolean).join(" · ") || "—"} · ถือครอง {p.deviceCount}</p>
                 </div>
-                {sel && <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" strokeWidth={2.2}><path d="M20 6 9 17l-5-5" /></svg>}
+                {sel && <Ic d="M20 6 9 17l-5-5" className="text-violet-600 dark:text-violet-300" w={18} sw={2.2} />}
               </button>
             );
           })}
         </div>
 
-        <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={onClose} disabled={saving} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#b8c6e6", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
-          <button onClick={submit} disabled={saving || toId == null} style={{ flex: 1, padding: 12, background: toId == null ? "rgba(150,120,230,.3)" : "#8b5cf6", border: "none", borderRadius: 12, color: "#fff", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: toId == null ? "not-allowed" : "pointer", opacity: toId == null ? 0.6 : 1 }}>{saving ? "กำลังรวม..." : "ยืนยันรวมโปรไฟล์"}</button>
+        <div className="flex gap-2.5">
+          <Button variant="outline" onClick={onClose} disabled={saving} className="flex-1">ยกเลิก</Button>
+          <Button onClick={submit} disabled={saving || toId == null} loading={saving} className="flex-1 bg-gradient-to-br from-violet-600 to-violet-700 text-white hover:brightness-110">ยืนยันรวมโปรไฟล์</Button>
         </div>
       </div>
     </div>
@@ -841,84 +916,83 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(4,8,20,.7)", backdropFilter: "blur(3px)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn .18s ease" }}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
       {/* ไม่ปิดเมื่อคลิกนอกกรอบ — กันข้อมูลที่กรอกหาย (ปิดได้ด้วยปุ่มยกเลิก/ESC) */}
-      <div style={{ width: 440, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto", overscrollBehavior: "contain", background: "#101a2e", border: "1px solid rgba(60,120,255,.22)", borderRadius: 20, boxShadow: "0 30px 80px -20px rgba(0,0,0,.9)", padding: 26, animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
-        <h3 style={{ margin: "0 0 18px", fontSize: 18, fontWeight: 700, color: "#eef3ff" }}>{kind === "employee" ? "เพิ่มพนักงานใหม่" : "เพิ่มผู้ใช้ใหม่"}</h3>
+      <div className="max-h-[90vh] w-[440px] max-w-full overflow-y-auto overscroll-contain rounded-[20px] border border-primary/20 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+        <h3 className="m-0 mb-[18px] text-lg font-bold text-foreground">{kind === "employee" ? "เพิ่มพนักงานใหม่" : "เพิ่มผู้ใช้ใหม่"}</h3>
 
         {/* photo picker */}
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: 18 }}>
-          <input ref={photoRef} type="file" accept="image/*" style={{ display: "none" }}
+        <div className="mb-[18px] flex justify-center">
+          <input ref={photoRef} type="file" accept="image/*" className="hidden"
             onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
           {cropFile && <CropDialog file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); setPhotoFile(f); setPhotoPreview(URL.createObjectURL(f)); }} />}
-          <button type="button" onClick={() => photoRef.current?.click()} style={{ position: "relative", width: 96, height: 96, borderRadius: 24, border: `1px dashed ${ACCENT}`, background: "rgba(60,120,255,.06)", cursor: "pointer", overflow: "hidden", padding: 0 }}>
+          <button type="button" onClick={() => photoRef.current?.click()} className="relative h-24 w-24 overflow-hidden rounded-2xl border border-dashed border-primary bg-primary/[0.06] p-0">
             {photoPreview ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoPreview} alt="preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              <img src={photoPreview} alt="preview" className="h-full w-full object-cover" />
             ) : (
-              <span style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 5, width: "100%", height: "100%", color: "#9fc0ff" }}>
-                <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#9fc0ff" strokeWidth={1.8}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
-                <span style={{ fontSize: 10 }}>แนบรูป</span>
+              <span className="flex h-full w-full flex-col items-center justify-center gap-[5px] text-primary">
+                <Ic d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" w={22} sw={1.8} />
+                <span className="text-[10px]">แนบรูป</span>
               </span>
             )}
           </button>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 13 }}>
+        <div className="flex flex-col gap-[13px]">
           {kind === "employee" ? (
             <>
-              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 12 }}>
-                <div><label style={LBL}>ชื่อ-สกุล *</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} style={FIELD} placeholder="เช่น รัชชานนท์ เสือสิงห์" /></div>
-                <div><label style={LBL}>ชื่อเล่น</label><input value={f.nickname} onChange={(e) => setF({ ...f, nickname: e.target.value })} style={FIELD} placeholder="นัท" /></div>
+              <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
+                <Field label="ชื่อ-สกุล *"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="เช่น รัชชานนท์ เสือสิงห์" /></Field>
+                <Field label="ชื่อเล่น"><Input value={f.nickname} onChange={(e) => setF({ ...f, nickname: e.target.value })} placeholder="นัท" /></Field>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                <div><label style={LBL}>รหัสพนักงาน</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} style={FIELD} /></div>
-                <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="รหัสพนักงาน"><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
+                <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
               </div>
-              <div><label style={LBL}>อีเมล</label><input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={FIELD} /></div>
-              <div><label style={LBL}>ตำแหน่งงาน</label><input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} style={FIELD} /></div>
-              <div><label style={LBL}>แผนก</label>
-                <select aria-label="แผนก" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} style={FIELD}>
+              <Field label="อีเมล"><Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+              <Field label="ตำแหน่งงาน"><Input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} /></Field>
+              <Field label="แผนก">
+                <Select aria-label="แผนก" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })}>
                   <option value="">— เลือกแผนก —</option>
                   {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
-              </div>
-              <div><label style={LBL}>Microsoft 365 License</label>
-                <select aria-label="Microsoft 365 License" value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })} style={FIELD}>
+                </Select>
+              </Field>
+              <Field label="Microsoft 365 License" hint="ปล่อยเป็น “ยังไม่ระบุ” ได้ถ้ายังไม่รู้ — กลับมาตั้งทีหลังได้">
+                <Select aria-label="Microsoft 365 License" value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })}>
                   <option value="">— ยังไม่ระบุ —</option>
                   <option value="none">ไม่มี M365 (ยืนยันแล้ว)</option>
                   <option value="basic">Microsoft 365 Basic</option>
                   <option value="standard">Microsoft 365 Standard</option>
-                </select>
-                <p style={{ margin: "4px 0 0", fontSize: 11, color: "#5f6f92" }}>ปล่อยเป็น “ยังไม่ระบุ” ได้ถ้ายังไม่รู้ — กลับมาตั้งทีหลังได้</p>
-              </div>
+                </Select>
+              </Field>
             </>
           ) : (
             <>
-              <div><label style={LBL}>อีเมล *</label><input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={FIELD} placeholder="name@semed.co.th" /></div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                <div><label style={LBL}>ชื่อจริง</label><input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} style={FIELD} /></div>
-                <div><label style={LBL}>นามสกุล</label><input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} style={FIELD} /></div>
+              <Field label="อีเมล *"><Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="name@semed.co.th" /></Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="ชื่อจริง"><Input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></Field>
+                <Field label="นามสกุล"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                <div><label style={LBL}>ตำแหน่งงาน</label><input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} style={FIELD} /></div>
-                <div><label style={LBL}>เบอร์โทร</label><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} style={FIELD} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="ตำแหน่งงาน"><Input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} /></Field>
+                <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                <div><label style={LBL}>รหัสผ่านเริ่มต้น * (≥8)</label><input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} style={FIELD} /></div>
-                <div><label style={LBL}>สิทธิ์</label>
-                  <select aria-label="สิทธิ์" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as UserRole })} style={FIELD}>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="รหัสผ่านเริ่มต้น * (≥8)"><Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+                <Field label="สิทธิ์">
+                  <Select aria-label="สิทธิ์" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as UserRole })}>
                     {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                  </select>
-                </div>
+                  </Select>
+                </Field>
               </div>
             </>
           )}
-          {kind === "employee" && <p style={{ margin: 0, fontSize: 11, color: "#5f6f92" }}>แผนก: ปล่อยว่างได้ ไปเพิ่ม/แก้ไขภายหลังในหน้า ตั้งค่า → แผนก</p>}
+          {kind === "employee" && <p className="m-0 text-[11px] text-muted-foreground/70">แผนก: ปล่อยว่างได้ ไปเพิ่ม/แก้ไขภายหลังในหน้า ตั้งค่า → แผนก</p>}
         </div>
-        <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: 12, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#b8c6e6", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>ยกเลิก</button>
-          <button onClick={submit} disabled={!valid || saving} style={{ flex: 1, padding: 12, background: ACCENT, border: "none", borderRadius: 12, color: "#04102a", fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: !valid || saving ? "not-allowed" : "pointer", opacity: !valid || saving ? 0.5 : 1 }}>{saving ? "กำลังบันทึก..." : "เพิ่ม"}</button>
+        <div className="mt-[22px] flex gap-2.5">
+          <Button variant="outline" onClick={onClose} className="flex-1">ยกเลิก</Button>
+          <Button onClick={submit} disabled={!valid || saving} loading={saving} className="flex-1">เพิ่ม</Button>
         </div>
       </div>
     </div>
@@ -926,12 +1000,12 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
 }
 
 const KEYFRAMES = `
-@keyframes pulseDot{0%{box-shadow:0 0 0 0 rgba(60,120,255,.5)}70%{box-shadow:0 0 0 5px rgba(60,120,255,0)}100%{box-shadow:0 0 0 0 rgba(60,120,255,0)}}
+@keyframes pulseDot{0%{box-shadow:0 0 0 0 hsl(var(--primary)/0.5)}70%{box-shadow:0 0 0 5px hsl(var(--primary)/0)}100%{box-shadow:0 0 0 0 hsl(var(--primary)/0)}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes drawerIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
 @keyframes popIn{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
 .empcard{transition:transform .22s cubic-bezier(.2,.7,.3,1),box-shadow .22s,border-color .22s}
-.empcard:hover{transform:translateY(-4px) scale(1.01);box-shadow:0 20px 48px -20px rgba(0,0,0,.8),0 0 0 1px var(--accent,#3c78ff) inset,0 0 18px -8px rgba(120,110,235,.32),0 0 40px -16px rgba(150,90,210,.16);border-color:rgba(150,150,255,.45)}
-.empcard:focus-visible{outline:2px solid #6ea0ff;outline-offset:2px}
-.drawer-scroll::-webkit-scrollbar{width:8px}.drawer-scroll::-webkit-scrollbar-thumb{background:rgba(60,120,255,.25);border-radius:4px}
+.empcard:hover{transform:translateY(-4px) scale(1.01);box-shadow:0 20px 48px -20px rgba(0,0,0,.5),0 0 0 1px hsl(var(--primary)/0.6) inset,0 0 18px -8px hsl(var(--violet)/0.4),0 0 40px -16px hsl(var(--violet)/0.2);border-color:hsl(var(--primary)/0.45)}
+.empcard:focus-visible{outline:2px solid hsl(var(--primary));outline-offset:2px}
+.drawer-scroll::-webkit-scrollbar{width:8px}.drawer-scroll::-webkit-scrollbar-thumb{background:hsl(var(--primary)/0.25);border-radius:4px}
 `;

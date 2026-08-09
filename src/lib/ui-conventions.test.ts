@@ -53,7 +53,6 @@ test("ห้ามใช้ window.confirm / alert / prompt — ใช้ useCon
     "src/components/repairs/repair-approve-button.tsx",
     "src/components/repairs/repair-comments.tsx",
     "src/components/repairs/repair-detail-dialog.tsx",
-    "src/components/settings/people-directory.tsx",
   ]);
   const bad: string[] = [];
   for (const f of FILES) {
