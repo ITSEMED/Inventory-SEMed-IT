@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
+import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
 import { TH_TIME_ZONE } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -163,45 +164,6 @@ export async function setEmployeeActive(id: number, isActive: boolean): Promise<
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
-}
-
-/**
- * คืนอุปกรณ์ที่พนักงานถืออยู่เข้าคลังอัตโนมัติ (บันทึก movement "return" ต่อชิ้น) แล้วค่อย soft-delete
- * พนักงาน — จุดเดียวที่ใช้ร่วมกันทั้งลบพนักงานเดี่ยวจากหน้าตั้งค่า และ bulk import
- * (เดิมบล็อกการลบถ้ายังถือของอยู่ ผู้ใช้ขอให้เปลี่ยนเป็นคืนอัตโนมัติแทนการบล็อก)
- */
-export async function unassignAndSoftDeleteEmployee(
-  tx: Prisma.TransactionClient | typeof prisma,
-  id: number,
-  performedByEmail: string | null
-): Promise<void> {
-  const held = await tx.asset.findMany({
-    where: { assignedTo: id },
-    select: { id: true, departmentId: true, location: true },
-  });
-  for (const a of held) {
-    await tx.assetMovement.create({
-      data: {
-        assetId: a.id,
-        movementType: "return",
-        fromEmployeeId: id,
-        fromDepartmentId: a.departmentId,
-        fromLocation: a.location,
-        toLocation: "คลัง IT",
-        movementDate: new Date(),
-        performedByEmail,
-        notes: "คืนอัตโนมัติเพราะพนักงานลาออก",
-      },
-    });
-  }
-  if (held.length > 0) {
-    await tx.asset.updateMany({
-      where: { assignedTo: id },
-      data: { assignedTo: null, assignedDate: null, status: "spare" },
-    });
-  }
-  // soft-delete: ซ่อน + ปิดใช้งาน (ให้ picker ที่กรอง isActive ตัดออกด้วย) — กู้คืนได้จากถังขยะ
-  await tx.employee.update({ where: { id }, data: { deletedAt: new Date(), isActive: false } });
 }
 
 export async function deleteEmployee(id: number): Promise<ActionResult> {

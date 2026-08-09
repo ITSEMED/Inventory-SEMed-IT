@@ -39,11 +39,14 @@ export async function sendTestTelegram(): Promise<{ ok: boolean; error?: string;
   }
 }
 
-/** สถานะการตั้งค่าปัจจุบัน (ไม่คืนค่าจริงของ secret — บอกแค่ว่ามีการตั้งค่าไว้หรือยังและมาจากไหน) */
+/** สถานะการตั้งค่าปัจจุบัน (ไม่คืนค่าจริงของ secret — บอกแค่ว่ามีการตั้งค่าไว้หรือยังและมาจากไหน)
+ *  ต้องเป็น admin: ถึงจะไม่คืน token แต่ยังคืน telegramChatId ดิบ ๆ และบอกว่าตั้งค่าช่องทางไหนไว้บ้าง
+ *  ซึ่งเป็นข้อมูลโครงสร้างระบบ — เดิมไม่มี guard ทั้งที่ทุกฟังก์ชันข้าง ๆ ในไฟล์นี้ใช้ requireAdmin() หมด */
 export async function getNotifyStatus(): Promise<{
   discordConfigured: boolean; discordFromSettings: boolean;
   telegramConfigured: boolean; telegramFromSettings: boolean; telegramChatId: string | null;
 }> {
+  await requireAdmin();
   const cfg = await getNotifyConfig();
   return {
     discordConfigured: !!cfg.discordWebhookUrl,

@@ -12,14 +12,6 @@ function revalidateKb() {
   revalidatePath("/settings");
 }
 
-export async function listKbCategories(): Promise<{ id: number; name: string; code: string | null; articleCount: number }[]> {
-  const rows = await prisma.kbCategory.findMany({
-    include: { _count: { select: { articles: { where: { deletedAt: null } } } } },
-    orderBy: { name: "asc" },
-  });
-  return rows.map((r) => ({ id: r.id, name: r.name, code: r.code, articleCount: r._count.articles }));
-}
-
 export async function createKbCategory(input: { name: string; code?: string | null }): Promise<ActionResult> {
   try {
     await requireAdmin();

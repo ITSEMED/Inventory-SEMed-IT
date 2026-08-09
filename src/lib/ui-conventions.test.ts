@@ -370,6 +370,58 @@ test("ลูกบิดสวิตช์ (role=switch) ต้องกำห�
   assert.deepEqual(bad, [], "ใช้ left-<ระยะ> แทน translate-x- (ดูตัวอย่างที่ถูกใน settings/ticket-system):\n  " + bad.join("\n  "));
 });
 
+test("ทุก export ในไฟล์ \"use server\" ต้องมี guard (requireAuth/requireCap/requireAdmin/requireStaff) — export = RPC endpoint ที่เบราว์เซอร์เรียกได้", () => {
+  // ไฟล์ "use server" ทุก export คือ endpoint สาธารณะ ไม่ใช่ฟังก์ชันภายใน
+  // helper ที่ไม่มี guard ของตัวเอง (ให้ผู้เรียกตรวจสิทธิ์) ต้องย้ายออกไปไฟล์ที่ไม่ใช่ "use server"
+  // เช่น src/lib/employees/unassign.ts ที่ใช้ import "server-only" แทน
+  const ALLOW = new Set<string>([
+    // ตั้งใจให้เรียกได้โดยไม่ล็อกอิน — มีคอมเมนต์อธิบายเหตุผลไว้ในไฟล์นั้น ๆ แล้ว
+    "src/lib/actions/kb.ts:voteKbArticleFeedback",      // โหวตจากหน้า QR สาธารณะ
+    "src/lib/actions/kb.ts:recordKbArticleView",        // นับวิวจากหน้า QR สาธารณะ
+    "src/lib/actions/app-settings.ts:getAppSettings",   // /track, /report-issue, cron ที่ไม่มี session
+    "src/lib/actions/track-lookup.ts:resolveTrackToken",// หน้าติดตามสาธารณะ (ต้องมี token)
+    "src/lib/actions/login-guard.ts:signIn",            // ตัวล็อกอินเอง (มี throttle ในตัว)
+    "src/lib/actions/users.ts:changeOwnPassword",       // เปลี่ยนรหัสตัวเอง (ผูกกับ session ผู้เรียก)
+  ]);
+  const GUARDS = /\b(requireAuth|requireCap|requireAdmin|requireStaff|getOperator)\s*\(/;
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (!f.startsWith("src/lib/actions/")) continue;
+    const raw = read(f);
+    if (!/^\s*["']use server["']/m.test(raw)) continue;
+    const src = code(f);
+
+    // เก็บเนื้อฟังก์ชันทุกตัวในไฟล์ (ทั้ง export และ private) ไว้ก่อน
+    // — action หลายตัวเป็น wrapper บาง ๆ ที่ไป requireCap ใน helper ส่วนตัวอีกที
+    //   (เช่น issueStock → moveStock, sendToRepair → simpleStatusMove) ต้องนับว่ามี guard ด้วย
+    const bodies = new Map<string, string>();
+    const defRe = /(?:export\s+)?async\s+function\s+(\w+)/g;
+    const marks: { name: string; at: number }[] = [];
+    for (let m = defRe.exec(src); m; m = defRe.exec(src)) marks.push({ name: m[1], at: m.index });
+    marks.forEach((mk, i) => bodies.set(mk.name, src.slice(mk.at, marks[i + 1]?.at ?? src.length)));
+
+    const guarded = (name: string, seen = new Set<string>()): boolean => {
+      if (seen.has(name)) return false;
+      seen.add(name);
+      const body = bodies.get(name);
+      if (!body) return false;
+      if (GUARDS.test(body)) return true;
+      // ตามต่อไปยังฟังก์ชันในไฟล์เดียวกันที่ถูกเรียกจากตัวนี้ (ลึกได้เรื่อย ๆ แต่กันวนซ้ำด้วย seen)
+      for (const callee of bodies.keys()) {
+        if (callee !== name && new RegExp(`\\b${callee}\\s*\\(`).test(body) && guarded(callee, seen)) return true;
+      }
+      return false;
+    };
+
+    for (const mk of marks) {
+      if (!new RegExp(`export\\s+async\\s+function\\s+${mk.name}\\b`).test(src)) continue;
+      if (ALLOW.has(`${f}:${mk.name}`)) continue;
+      if (!guarded(mk.name)) bad.push(`${f}:${mk.name}`);
+    }
+  }
+  assert.deepEqual(bad, [], "เพิ่ม guard หรือย้ายออกจากไฟล์ \"use server\":\n  " + bad.join("\n  "));
+});
+
 test("ห้าม export ตัวนับ login failure — client โกหกได้ว่า 'ล็อกอินพลาด' แล้วล็อกคนอื่นออกจากระบบ", () => {
   // ช่องโหว่จริง: recordLoginFailure เคย export จากไฟล์ "use server" = เป็น RPC endpoint
   // ใครรู้อีเมลพนักงานยิง 8 ครั้งก็ล็อกคนนั้นออก 15 นาทีได้ (checkLoginGuard นับตาม byEmail)

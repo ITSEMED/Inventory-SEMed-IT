@@ -8,7 +8,7 @@ import { logAudit, diffFields } from "./audit";
 import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
-import { validateAndCleanCustomData } from "./custom-fields";
+import { validateAndCleanCustomData } from "@/lib/assets/custom-data";
 import { validateBaseRequired } from "./field-defs";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { isLatestLiveMovement, assetStateFromMovement, MOVEMENT_CORRECTION_WARNING } from "@/lib/movement-correction";

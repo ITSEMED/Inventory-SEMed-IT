@@ -5,7 +5,7 @@ import { Prisma, type AssetStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
-import { unassignAndSoftDeleteEmployee } from "./masterdata";
+import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
 import { STATUS_MOVE, clearsOwner, type StatusValue } from "@/lib/asset-status-rules";
 import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
