@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isLatestLiveMovement, assetStateFromMovement, MOVEMENT_CORRECTION_WARNING } from "./movement-correction";
+import { isLatestLiveMovement, assetStateFromMovement, latestLiveAfterRemoval, MOVEMENT_CORRECTION_WARNING } from "./movement-correction";
 
 const d = (s: string) => new Date(s);
 const row = (id: number, date: string, voided = false) =>
@@ -72,4 +72,42 @@ test("assetStateFromMovement: จ่ายออกโดยพิมพ์ช�
 
 test("ข้อความเตือนตอนแก้รายการเก่าต้องบอกว่าสถานะปัจจุบันไม่ถูกแตะ", () => {
   assert.match(MOVEMENT_CORRECTION_WARNING, /สถานะปัจจุบัน/);
+});
+
+// ── ลบรายการจริง (ข้อมูลทดสอบของแอดมิน) — ต้องย้อนสถานะตามรายการที่เหลือ ──────
+
+const mrow = (id: number, date: string, type: "assign" | "return" | "receive" | "repair_out", voided = false) =>
+  ({ id, movementDate: d(date), voidedAt: voided ? d("2026-08-01") : null, movementType: type } as const);
+
+test("latestLiveAfterRemoval: ลบรายการล่าสุด → ได้รายการก่อนหน้าเป็นตัวกำหนดสถานะ", () => {
+  const all = [mrow(1, "2026-07-01", "receive"), mrow(2, "2026-07-10", "assign")];
+  const next = latestLiveAfterRemoval(2, all);
+  assert.equal(next?.id, 1);
+});
+
+test("latestLiveAfterRemoval: ลบรายการเก่า → ตัวล่าสุดยังเป็นตัวเดิม (สถานะไม่ต้องขยับ)", () => {
+  const all = [mrow(1, "2026-07-01", "receive"), mrow(2, "2026-07-10", "assign")];
+  assert.equal(latestLiveAfterRemoval(1, all)?.id, 2);
+});
+
+test("latestLiveAfterRemoval: ลบแถวสุดท้ายที่เหลือ → null (ไม่มีอะไรกำหนดสถานะแล้ว)", () => {
+  assert.equal(latestLiveAfterRemoval(1, [mrow(1, "2026-07-01", "receive")]), null);
+});
+
+test("latestLiveAfterRemoval: ข้ามแถวที่ถูก void ไปแล้ว — void ไม่ใช่ตัวกำหนดสถานะ", () => {
+  const all = [mrow(1, "2026-07-01", "receive"), mrow(2, "2026-07-20", "assign", true), mrow(3, "2026-07-10", "return")];
+  assert.equal(latestLiveAfterRemoval(99, all)?.id, 3);
+});
+
+test("latestLiveAfterRemoval: วันเดียวกัน → ใช้ id ที่มากกว่าเป็นตัวล่าสุด (ลำดับที่คีย์เข้ามา)", () => {
+  const all = [mrow(5, "2026-07-01", "receive"), mrow(9, "2026-07-01", "assign")];
+  assert.equal(latestLiveAfterRemoval(99, all)?.id, 9);
+});
+
+test("ลบแล้วสถานะต้องมาจากรายการที่เหลือจริง ไม่ใช่ค้างค่าเดิม (เคสที่ฟีเจอร์นี้เกิดมาแก้)", () => {
+  // แอดมินทดสอบระบบ: receive → assign แล้วอยากลบ assign ทิ้ง เครื่องต้องกลับเป็น spare
+  const all = [mrow(1, "2026-07-01", "receive"), mrow(2, "2026-07-10", "assign")];
+  const next = latestLiveAfterRemoval(2, all)!;
+  assert.equal(assetStateFromMovement(next).status, "spare");
+  assert.equal(assetStateFromMovement(next).assignedTo, null);
 });

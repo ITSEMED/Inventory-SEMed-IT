@@ -376,8 +376,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   const usageSegments: UserSegment[] = [];
   {
     let cur: UserSegment | null = null;
-    for (let i = asset.movements.length - 1; i >= 0; i--) {
-      const m = asset.movements[i];
+    // กรองแถวที่ถูกยกเลิกออกก่อน — ของเดิมวน asset.movements ดิบ ๆ ทำให้รายการที่ void แล้ว
+    // ยังนับเป็นช่วงการถือครอง คนที่ถูกยกเลิกไปแล้วจึงโผล่ใน "ผู้เคยใช้งาน" (ทุก query อื่นกรอง voidedAt อยู่แล้ว)
+    const liveMovements = asset.movements.filter((m) => m.voidedAt == null);
+    for (let i = liveMovements.length - 1; i >= 0; i--) {
+      const m = liveMovements[i];
       if (m.movementType === "assign") {
         if (cur) { cur.end = m.movementDate; usageSegments.push(cur); }
         cur = {
@@ -732,7 +735,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
           <Card className="space-y-4 p-5">
             <h2 className="font-manrope text-sm font-semibold">ประวัติเบิก-จ่าย / เคลื่อนไหว</h2>
-            <MovementTimeline movements={movementItems} canCorrect={canCorrect} departments={departments.map((d) => ({ id: d.id, name: d.name }))} />
+            <MovementTimeline movements={movementItems} canCorrect={canCorrect} canDelete={canDelete} assetId={asset.assetId} departments={departments.map((d) => ({ id: d.id, name: d.name }))} />
           </Card>
           </div>
 

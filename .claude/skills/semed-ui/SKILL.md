@@ -46,6 +46,8 @@ description: Use when building, changing, or reviewing ANY user interface in thi
 
 15. **ห้ามลบแถว `assetMovement` จริง** ใช้ void เสมอ และทุก query ต้องมี `voidedAt: null`
     (ระบบนี้เป็นหลักฐาน ISO)
+    ข้อยกเว้นเดียว: `deleteMovementHard()` สำหรับล้างข้อมูล**ทดสอบระบบ** — `asset:delete`
+    (admin) เท่านั้น บังคับกรอกเหตุผล + audit log ก่อนลบ · คีย์ผิดของงานจริงใช้ `correctMovement`
 
 > กฎ 9–15 มาจากบั๊กจริงที่เพิ่งแก้ไปทั้งหมด — ข้อ 11, 12, 15 มีเทสต์ใน
 > `src/lib/ui-conventions.test.ts` และ `src/lib/client-boundary.test.ts` คอยจับให้แล้ว

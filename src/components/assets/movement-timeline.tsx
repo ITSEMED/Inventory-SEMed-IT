@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { formatDate, formatTime } from "@/lib/utils";
-import { HelpCircle, ChevronDown, ChevronUp, Ban, PencilLine, ArrowRight, Paperclip } from "lucide-react";
+import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
+import { deleteMovementHard } from "@/lib/actions/assets";
+import { HelpCircle, ChevronDown, ChevronUp, Ban, PencilLine, ArrowRight, Paperclip, Trash2 } from "lucide-react";
 import { MovementAttachments, type Attachment } from "./movement-attachments";
 import { CorrectMovementDialog } from "./correct-movement-dialog";
 import { MOVEMENT_TYPE_LABEL, MOVEMENT_TYPE_ICON, MOVEMENT_TYPE_PILL } from "@/lib/movement-type";
@@ -65,16 +69,46 @@ function SideChip({ side }: { side: JourneySide }) {
 }
 
 export function MovementTimeline({
-  movements, canCorrect = false, departments = [],
+  movements, canCorrect = false, canDelete = false, departments = [], assetId,
 }: {
   movements: MovementItem[];
   /** มีสิทธิ์ asset:write — ปุ่มแก้ไขโผล่เฉพาะคนที่ทำได้จริง */
   canCorrect?: boolean;
+  /** มีสิทธิ์ asset:delete (แอดมิน) — ปุ่มลบถาวรสำหรับล้างข้อมูลที่คีย์ตอนทดสอบระบบ */
+  canDelete?: boolean;
   departments?: { id: number; name: string }[];
+  /** ใช้ revalidate หน้ารายละเอียดเครื่องหลังลบ */
+  assetId?: string;
 }) {
+  const router = useRouter();
+  const { confirm, dialog } = useConfirm();
+  const { prompt, dialog: promptDialog } = usePrompt();
+  const [, startDelete] = useTransition();
   const [showAll, setShowAll] = useState(false);
   const [showVoided, setShowVoided] = useState(false);
   const [correcting, setCorrecting] = useState<MovementItem | null>(null);
+
+  /** ลบถาวร — ต่างจาก "แก้ไข" ที่เก็บแถวเดิมไว้เป็นหลักฐาน ใช้เฉพาะล้างข้อมูลทดสอบ */
+  async function onDelete(m: MovementItem, label: string) {
+    const ok = await confirm({
+      title: `ลบรายการ "${label}" ถาวร?`,
+      description: "รายการจะหายจากประวัติอย่างถาวร กู้คืนไม่ได้ และไม่เหลือร่องรอยในไทม์ไลน์ (ต่างจาก “แก้ไข” ที่เก็บรายการเดิมไว้) — ถ้าเป็นการคีย์ผิดของงานจริง ให้ใช้ “แก้ไข” แทน · ถ้ารายการนี้เป็นตัวล่าสุด สถานะเครื่องจะถูกคำนวณใหม่จากรายการที่เหลือ",
+      confirmLabel: "ลบถาวร",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    const reason = await prompt({ title: "เหตุผลที่ลบ", label: "บันทึกลง audit log", defaultValue: "ข้อมูลทดสอบระบบ" });
+    if (reason == null || !reason.trim()) return;
+    startDelete(async () => {
+      const r = await deleteMovementHard({
+        movementId: m.id,
+        reason,
+        revalidatePaths: assetId ? [`/assets/item/${assetId}`] : undefined,
+      });
+      if (r.ok) { toast.success("ลบรายการแล้ว"); router.refresh(); }
+      else toast.error(r.error ?? "ลบไม่สำเร็จ");
+    });
+  }
 
   const voidedCount = movements.filter((m) => m.voidedAt).length;
   const live = movements.filter((m) => !m.voidedAt);
@@ -168,6 +202,18 @@ export function MovementTimeline({
                       <PencilLine className="h-3 w-3" aria-hidden="true" /> แก้ไข
                     </button>
                   )}
+                  {/* ลบถาวร — แอดมินเท่านั้น สำหรับล้างข้อมูลที่คีย์ตอนทดสอบระบบ
+                      ไม่มี ml-auto เพราะปุ่ม "แก้ไข" ดันมาแล้ว (ถ้าไม่มีสิทธิ์แก้ ตัวนี้ดันเอง) */}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => onDelete(m, label)}
+                      aria-label={`ลบรายการ ${label} วันที่ ${formatDate(m.movementDate)} ถาวร`}
+                      className={`${canCorrect && !voided ? "" : "ml-auto "}inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40`}
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden="true" /> ลบ
+                    </button>
+                  )}
                 </div>
 
                 {/* เส้นทาง: ต้นทาง → ปลายทาง — ข้อมูลที่ตารางเก็บไว้ครบแต่หน้าจอเดิมไม่เคยแสดง */}
@@ -238,6 +284,8 @@ export function MovementTimeline({
       {canCorrect && (
         <CorrectMovementDialog movement={correcting} departments={departments} onOpenChange={(v) => { if (!v) setCorrecting(null); }} />
       )}
+      {dialog}
+      {promptDialog}
     </>
   );
 }

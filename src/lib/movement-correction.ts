@@ -37,6 +37,27 @@ export type MovementFacts = {
   toLocation?: string | null;
 };
 
+/** แถวประวัติเต็ม ๆ เท่าที่ต้องใช้คำนวณสถานะย้อนหลัง */
+export type MovementRow = MovementOrderRow & MovementFacts;
+
+/**
+ * หา "รายการที่ยังอยู่และใหม่ที่สุด" หลังจากตัดรายการที่จะลบออกไปแล้ว
+ *
+ * ใช้ตอน**ลบจริง** (ข้อมูลทดสอบของแอดมิน) ซึ่งต่างจาก void: void เก็บแถวไว้เป็นหลักฐาน
+ * แต่ลบจริงทำให้แถวหายไปเลย ถ้าแถวที่ลบเป็นตัวที่กำหนดสถานะปัจจุบันอยู่ ต้องย้อนสถานะ
+ * ของอุปกรณ์กลับไปตามรายการก่อนหน้า ไม่งั้นเครื่องจะค้างสถานะที่ไม่มีที่มาอีกต่อไป
+ *
+ * คืน null เมื่อไม่เหลือรายการใดเลย (ผู้เรียกต้องตัดสินใจเองว่าจะให้สถานะอะไร)
+ */
+export function latestLiveAfterRemoval(removedId: number, all: MovementRow[]): MovementRow | null {
+  const live = all.filter((m) => m.id !== removedId && m.voidedAt == null);
+  if (live.length === 0) return null;
+  return live.reduce((a, b) => {
+    const t = b.movementDate.getTime() - a.movementDate.getTime();
+    return t > 0 || (t === 0 && b.id > a.id) ? b : a;
+  });
+}
+
 export type AssetStatePatch = {
   status: AssetStatus;
   assignedTo: number | null;

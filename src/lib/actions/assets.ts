@@ -11,7 +11,7 @@ import { parseDateInput } from "@/lib/utils";
 import { validateAndCleanCustomData } from "@/lib/assets/custom-data";
 import { validateBaseRequired } from "./field-defs";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
-import { isLatestLiveMovement, assetStateFromMovement, MOVEMENT_CORRECTION_WARNING } from "@/lib/movement-correction";
+import { isLatestLiveMovement, assetStateFromMovement, latestLiveAfterRemoval, MOVEMENT_CORRECTION_WARNING } from "@/lib/movement-correction";
 import { STATUS_MOVE, clearsOwner, type StatusValue, type MoveType } from "@/lib/asset-status-rules";
 import { blockDeleteReason, type AssetHistoryCounts } from "@/lib/assets/delete-guard";
 import { closeRepair } from "./repairs";
@@ -1187,6 +1187,91 @@ export async function correctMovement(input: {
     revalidatePath("/assets/item/[assetId]", "page");
     revalidateTag("dashboard-alerts");
     return { ok: true, warning };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * ลบรายการเคลื่อนย้าย **ถาวร** — สำหรับข้อมูลที่แอดมินคีย์ตอนทดสอบระบบเท่านั้น
+ *
+ * ⚠️ นี่คือข้อยกเว้นของกฎ "ห้ามลบแถว movement จริง" (DESIGN.md §15) ที่ผู้ใช้อนุมัติเป็นกรณีพิเศษ
+ * ทางปกติของการคีย์ผิดยังคงเป็น `correctMovement` (void + ลงรายการใหม่) ซึ่งเก็บหลักฐานไว้ครบ
+ * ตัวนี้มีไว้ล้างข้อมูลทดสอบที่ไม่ควรอยู่ในประวัติตั้งแต่แรก จึงจำกัดที่ `asset:delete`
+ * (adminDefault: true → เท่ากับ admin เท่านั้นโดยค่าเริ่มต้น)
+ *
+ * สองเรื่องที่ต้องทำให้ถูก ไม่งั้นข้อมูลเพี้ยนแบบตามไม่เจอ:
+ * 1. เขียน audit log **ก่อน** ลบ พร้อม snapshot ของทั้งแถว — ลบแล้วไม่เหลืออะไรให้สืบ
+ * 2. ถ้าแถวที่ลบเป็นตัวที่กำหนดสถานะปัจจุบัน ต้องคำนวณสถานะใหม่จากรายการที่เหลือ
+ *    ไม่งั้นเครื่องค้างสถานะที่ไม่มีที่มา (เช่น ลบ assign ทิ้งแต่เครื่องยังขึ้นว่ามีผู้ถือครอง)
+ */
+export async function deleteMovementHard(input: {
+  movementId: number;
+  reason: string;
+  revalidatePaths?: string[];
+}): Promise<ActionResult> {
+  try {
+    await requireCap("asset:delete");
+    const reason = input.reason.trim();
+    if (!reason) return { ok: false, error: "ต้องระบุเหตุผลที่ลบ" };
+    const { email } = await getOperator();
+
+    let assetRef = "";
+    let snapshot = "";
+
+    await prisma.$transaction(async (tx) => {
+      const target = await tx.assetMovement.findUniqueOrThrow({ where: { id: input.movementId } });
+      const asset = await tx.asset.findUniqueOrThrow({ where: { id: target.assetId }, select: { assetId: true } });
+      assetRef = asset.assetId;
+      snapshot = JSON.stringify(target);
+
+      const siblings = await tx.assetMovement.findMany({
+        where: { assetId: target.assetId },
+        select: { id: true, movementDate: true, voidedAt: true, movementType: true, toEmployeeId: true, toDepartmentId: true, toLocation: true },
+      });
+
+      // แถวที่ "แก้" แถวนี้อยู่ (correctsMovementId) ต้องเคลียร์ FK ก่อน ไม่งั้นลบไม่ผ่าน
+      await tx.assetMovement.updateMany({
+        where: { correctsMovementId: target.id },
+        data: { correctsMovementId: null },
+      });
+      await tx.movementAttachment.deleteMany({ where: { movementId: target.id } });
+      await tx.assetMovement.delete({ where: { id: target.id } });
+
+      // สถานะปัจจุบันมาจากแถวนี้หรือเปล่า — ถ้าใช่ ต้องย้อนตามรายการที่เหลือ
+      if (isLatestLiveMovement(target.id, siblings)) {
+        const next = latestLiveAfterRemoval(target.id, siblings);
+        if (next) {
+          const patch = assetStateFromMovement(next);
+          await tx.asset.update({
+            where: { id: target.assetId },
+            data: {
+              status: patch.status,
+              assignedTo: patch.assignedTo,
+              departmentId: patch.departmentId ?? undefined,
+              location: patch.location ?? undefined,
+              assignedDate: patch.assignedTo != null ? next.movementDate : null,
+            },
+          });
+        } else {
+          // ไม่เหลือประวัติเลย — กลับเป็น "สำรอง ไม่มีเจ้าของ" ซึ่งเป็นสถานะตั้งต้นของเครื่องที่เพิ่งรับเข้า
+          await tx.asset.update({
+            where: { id: target.assetId },
+            data: { status: "spare", assignedTo: null, assignedDate: null },
+          });
+        }
+      }
+    });
+
+    await logAudit({
+      entity: "asset_movement", entityId: input.movementId, entityRef: assetRef, action: "delete",
+      summary: `ลบรายการเคลื่อนย้าย #${input.movementId} ถาวร · ${reason} · snapshot: ${snapshot}`,
+      byEmail: email,
+    });
+    revalidate([...(input.revalidatePaths ?? []), "/movements", "/defects", "/reports/compliance"]);
+    revalidatePath("/assets/item/[assetId]", "page");
+    revalidateTag("dashboard-alerts");
+    return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
