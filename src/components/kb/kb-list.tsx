@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { BookOpen, Search, Eye, TrendingUp, FolderOpen, Plus, Pencil, Wrench, Wifi, ShieldCheck, Printer, KeyRound, FileText, type LucideIcon } from "lucide-react";
+import { BookOpen, Search, Eye, TrendingUp, FolderOpen, Plus, Pencil, Wrench, Wifi, ShieldCheck, Printer, KeyRound, FileText, Sparkles, type LucideIcon } from "lucide-react";
 import { type KbArticleDetail } from "./kb-article-form";
 import { QrButton } from "./qr-button";
 
@@ -101,9 +101,14 @@ export function KbList({
               </Select>
             </div>
           </div>
-          <Button asChild variant="primary" size="sm" className="gap-1.5 text-xs">
-            <Link href="/kb/new"><Plus className="h-3.5 w-3.5" /> เพิ่มเอกสาร</Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs">
+              <Link href="/kb/grill-with-docs"><Sparkles className="h-3.5 w-3.5" /> สร้างจากคู่มือ (AI)</Link>
+            </Button>
+            <Button asChild variant="primary" size="sm" className="gap-1.5 text-xs">
+              <Link href="/kb/new"><Plus className="h-3.5 w-3.5" /> เพิ่มเอกสาร</Link>
+            </Button>
+          </div>
         </div>
 
         {articles.length === 0 ? (
