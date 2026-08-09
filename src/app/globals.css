@@ -372,7 +372,7 @@
     --rk-jackoff-hi: 220 8% 84%;   --rk-jackoff-lo: 220 8% 74%;   --rk-jackoff-ink: 220 8% 44%;
     --rk-jackoff-ink-a: 1;
 
-    --rk-led-off: 220 8% 62%;  --rk-led-ok: 142 62% 30%;
+    --rk-led-off: 220 8% 62%;  --rk-led-ok: 142 68% 34%;
     --rk-led-warn: 28 92% 36%; --rk-led-err: 0 72% 40%;
     --rk-led-idle: 220 8% 46%; --rk-glow-a: 0.28;
 

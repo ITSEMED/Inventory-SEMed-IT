@@ -15,7 +15,7 @@ export default async function KbEditPage({ params }: { params: Promise<{ id: str
   const articleId = Number(id);
   if (!Number.isFinite(articleId)) notFound();
 
-  const [article, categories] = await Promise.all([
+  const [article, categories, tags] = await Promise.all([
     prisma.kbArticle.findUnique({
       where: { id: articleId },
       include: {
@@ -25,6 +25,7 @@ export default async function KbEditPage({ params }: { params: Promise<{ id: str
       },
     }),
     prisma.kbCategory.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.kbTag.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
   ]);
   if (!article || article.deletedAt) notFound();
 
@@ -36,6 +37,7 @@ export default async function KbEditPage({ params }: { params: Promise<{ id: str
       <KbArticleForm
       publicBaseUrl={siteUrl()}
       categories={categories.map((c) => ({ id: c.id, nameTh: c.name }))}
+      allTags={tags.map((t) => t.name)}
       article={{
         id: article.id, publicToken: article.publicToken, title: article.title, summary: article.summary,
         contentMd: article.contentMd, published: article.published, kbCategoryId: article.kbCategoryId,

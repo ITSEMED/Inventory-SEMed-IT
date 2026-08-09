@@ -139,6 +139,7 @@ const navGroups = [
     label: "รายงาน",
     items: [
       { href: "/reports",             label: "รายงานผู้บริหาร",   icon: BarChart3 },
+      { href: "/reports/pm",          label: "ผลตรวจ PM ประจำปี", icon: ClipboardCheck },
       { href: "/reports/acquisitions", label: "ครุภัณฑ์รับเข้า",   icon: PackagePlus },
       { href: "/reports/showback",    label: "IT Showback (ต้นทุนรายแผนก)", icon: Building2 },
       { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },

@@ -140,8 +140,10 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowM
     // border-border/50 เดิมจาง (~1.05:1 บน light mode — มองไม่เห็นจริง) และ rounded-xl ทุกแถว
     // ทำให้เส้นล่างโค้งขึ้นปลายสองข้าง ไม่วิ่งเต็มความกว้าง — ให้เต็มค่าเหมือน divide-border ของมุมมองตาราง
     // และโค้งมุมเฉพาะแถวแรก/สุดท้ายแทน
+    // hover เดิมใช้ bg-muted/40 สีเดียว จางกว่ามุมมองตารางมาก (แยกไม่ออกว่าชี้อยู่แถวไหน) —
+    // เปลี่ยนให้ใช้ชุดเดียวกับ <tr> hover ของ data-table.tsx (bg-primary tint + เส้นเรืองซ้าย)
     <div className={cn(ASSET_ROW_GRID, "relative border-b border-border px-3 py-3 transition-colors first:rounded-t-xl last:rounded-b-xl last:border-b-0",
-      selected ? "bg-primary/[0.06]" : "hover:bg-muted/40")}>
+      selected ? "bg-primary/[0.06]" : "hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]")}>
       {/* ปุ่มโปร่งใสทับทั้งแถว = คลิกที่ไหนก็เปิดหน้ารายละเอียด, Tab เข้าถึงได้ */}
       <Link href={`/assets/item/${r.assetId}`} aria-label={`เปิดรายละเอียด ${r.assetId}`}
         className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/45" />

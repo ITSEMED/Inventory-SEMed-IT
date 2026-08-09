@@ -9,13 +9,17 @@ function siteUrl(): string {
 }
 
 export default async function KbNewPage() {
-  const categories = await prisma.kbCategory.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+  const [categories, tags] = await Promise.all([
+    prisma.kbCategory.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.kbTag.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+  ]);
 
   return (
     <PageShell title="เขียนบทความใหม่" subtitle="คลังความรู้ (KEDB)">
       <KbArticleForm
         publicBaseUrl={siteUrl()}
         categories={categories.map((c) => ({ id: c.id, nameTh: c.name }))}
+        allTags={tags.map((t) => t.name)}
       />
     </PageShell>
   );

@@ -40,6 +40,8 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
   const [year, setYear] = useState<number | "all">(years[0] ?? "all");
   const [month, setMonth] = useState<number | "all">("all");
   const [pdfLoading, setPdfLoading] = useState(false);
+  // เช่นเดียวกับ columns ข้างล่าง — ต้องเป็น reference นิ่ง ไม่งั้นชน useMemo ภายใน DataTable วนไม่จบ
+  const dateRange = useMemo(() => ({ key: "dateAdded", label: "วันที่รับเข้า", valueOf: (r: Row) => r.dateAdded }), []);
 
   const filtered = useMemo(() => rows.filter((r) =>
     (year === "all" || be(r.dateAdded) === year) && (month === "all" || monthOf(r.dateAdded) === month)
@@ -101,7 +103,11 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
     }
   }
 
-  const columns: Column<Row>[] = [
+  // ห่อ useMemo เพราะ DataTable เอา columns/dateRange เข้า dependency array ของ useMemo ภายใน
+  // (คำนวณ filtered แล้วยิง onFilteredChange ใน useEffect) — ถ้าเป็น literal ใหม่ทุก render
+  // useMemo นั้นไม่มีวันนิ่ง วนเรียก onFilteredChange -> setExportRows -> re-render ไม่รู้จบ
+  // (React throws "Maximum update depth exceeded" — บั๊กจริงที่เจอใน prod)
+  const columns: Column<Row>[] = useMemo(() => [
     {
       key: "assetId", label: "Asset ID", fixed: true, sortable: true, sortValue: (r) => r.assetId, filterText: (r) => r.assetId,
       render: (r) => <a href={`/assets/item/${r.assetId}`} className="font-mono text-xs text-primary hover:underline">{r.assetId}</a>,
@@ -140,7 +146,7 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
       key: "departmentName", label: "แผนก", defaultHidden: true, sortable: true, sortValue: (r) => r.departmentName ?? "", filterText: (r) => r.departmentName ?? "",
       render: (r) => <span className="text-xs text-muted-foreground">{r.departmentName ?? "-"}</span>,
     },
-  ];
+  ], []);
 
   return (
     <div className="space-y-4">
@@ -216,7 +222,7 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
         perPage={25}
         urlState
         onFilteredChange={setExportRows}
-        dateRange={{ key: "dateAdded", label: "วันที่รับเข้า", valueOf: (r) => r.dateAdded }}
+        dateRange={dateRange}
         emptyText="ไม่มีครุภัณฑ์รับเข้าในช่วงที่เลือก"
       />
     </div>

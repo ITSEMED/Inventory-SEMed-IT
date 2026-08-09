@@ -36,6 +36,19 @@ export const LED = {
   err: "hsl(var(--rk-led-err))",
   idle: "hsl(var(--rk-led-idle))",
   glowAlpha: "var(--rk-glow-a)",
+  /**
+   * เวอร์ชันมีระยะเรืองแสง (glow) ผ่าน --rk-glow-a — ก่อนหน้านี้ทุกจุดที่วาด LED เขียน
+   * `0 0 6px ${led}` ตรง ๆ (สีทึบเต็ม ไม่ผ่าน alpha เลย) ทำให้ไฟ "ติด" ในโหมดสว่างดูเป็นจุด
+   * สีทึบแบน ๆ ไม่เรืองเหมือนโหมดมืด (ที่ดูเรืองเพราะพื้นมืดคอนทราสต์สูงกับสีสด)
+   * ใช้ 2 ชั้น: วงในทึบชัด (rim) + วงนอกเรืองแบบ alpha (halo) ให้ "ติดอยู่" ชัดทั้งสองธีม
+   */
+  glow: {
+    off: "none",
+    ok: "0 0 2px hsl(var(--rk-led-ok)), 0 0 7px hsl(var(--rk-led-ok) / var(--rk-glow-a))",
+    warn: "0 0 2px hsl(var(--rk-led-warn)), 0 0 7px hsl(var(--rk-led-warn) / var(--rk-glow-a))",
+    err: "0 0 2px hsl(var(--rk-led-err)), 0 0 7px hsl(var(--rk-led-err) / var(--rk-glow-a))",
+    idle: "none",
+  },
 } as const;
 
 export const IPAM_JACK = {

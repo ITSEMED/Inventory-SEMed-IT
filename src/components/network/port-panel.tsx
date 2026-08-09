@@ -67,7 +67,7 @@ function Jack({ cell, flipped = false, active, onToggle, onDrop }: {
     <span aria-hidden="true" className="flex items-center gap-3.5">
       <span
         className="h-[5px] w-[5px] rounded-[1px]"
-        style={{ background: led, boxShadow: cell.status === "empty" ? "none" : `0 0 6px ${led}` }}
+        style={{ background: led, boxShadow: LED_GLOW[cell.status] }}
       />
       <span className="h-[5px] w-[5px] rounded-[1px]" style={{ background: LED.off }} />
     </span>
@@ -145,7 +145,7 @@ function SfpCage({ cell, active, onToggle, onDrop }: {
         <span
           aria-hidden="true"
           className="h-[5px] w-[5px] rounded-[1px]"
-          style={{ background: led, boxShadow: cell.status === "empty" ? "none" : `0 0 6px ${led}` }}
+          style={{ background: led, boxShadow: LED_GLOW[cell.status] }}
         />
         <span className="font-mono text-[8px] font-semibold leading-none tabular-nums" style={{ color: cell.status === "empty" ? "hsl(var(--rk-chassis-ink-dim))" : "hsl(var(--rk-chassis-ink))" }}>
           {cell.portNumber}
@@ -166,6 +166,13 @@ const LED_COLOR: Record<NetworkPortStatus, string> = {
   empty: LED.off,
   in_use: LED.ok,
   faulty: LED.warn,
+};
+// glow แยกจากสีตัวไฟ — ผ่าน --rk-glow-a จริง ไม่ใช่สีทึบเต็มแบบเดิม (เดิมไฟ "ติด" ในโหมดสว่าง
+// ดูเป็นจุดสีทึบแบน ๆ ไม่เรือง เพราะ boxShadow ใช้สีเดียวกับตัวไฟตรง ๆ ไม่มี alpha เลย)
+const LED_GLOW: Record<NetworkPortStatus, string> = {
+  empty: LED.glow.off,
+  in_use: LED.glow.ok,
+  faulty: LED.glow.warn,
 };
 
 /** รูปทรงช่อง RJ45 จริง — ตัวล็อกอยู่ด้านล่างกลาง (ดีไซน์ 1b) */
@@ -280,7 +287,7 @@ export function PortPanel({
             <span key={k} className="flex items-center gap-1">
               <span
                 className="h-[6px] w-[6px] rounded-[1px]"
-                style={{ background: LED_COLOR[k], boxShadow: k === "empty" ? "none" : `0 0 5px ${LED_COLOR[k]}` }}
+                style={{ background: LED_COLOR[k], boxShadow: LED_GLOW[k] }}
               />
               {STATUS_LABEL[k]}
               {k === "faulty" && <span style={{ color: "hsl(var(--rk-led-warn))" }}>(มี ! กำกับ)</span>}

@@ -303,3 +303,21 @@ test("--rk-cat-* ใน globals.css ต้องตรงกับ CAT_SWATCH �
   }
   assert.deepEqual(bad, [], "ค่า --rk-cat-* ใน globals.css กับ CAT_SWATCH ใน room-palette.ts หลุดกัน:\n  " + bad.join("\n  "));
 });
+
+test("<DataTable> ที่ใช้ onFilteredChange ห้ามส่ง dateRange/columns เป็น literal ตรง ๆ — ต้องห่อ useMemo (บั๊กจริงที่ /reports/acquisitions: literal ใหม่ทุก render ทำให้ useMemo ภายใน DataTable ไม่นิ่ง วนเรียก onFilteredChange จน React throw \"Maximum update depth exceeded\")", () => {
+  // dateRange/columns เป็น literal เฉย ๆ ไม่พังเสมอไป — พังเฉพาะตอนมี onFilteredChange ด้วย เพราะ
+  // มันคือฝั่งที่ setState กลับเข้า parent จน re-render วนลูป (ดู data-table.tsx: filtered useMemo
+  // deps มี dateRange/columns → effect ยิง onFilteredChange ทุกครั้งที่ filtered เปลี่ยน reference)
+  // ตารางอื่นที่มี dateRange literal แต่ไม่มี onFilteredChange (เช่น loan/repair-history-table)
+  // แค่คำนวณซ้ำเปล่า ๆ ทุก render ไม่ใช่บั๊กพัง จึงไม่ต้องแก้ในกฎนี้
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (!f.endsWith(".tsx")) continue;
+    const src = code(f);
+    if (!/<DataTable\b/.test(src)) continue;
+    if (!/\bonFilteredChange=/.test(src)) continue;
+    if (/\bdateRange=\{\{/.test(src)) bad.push(`${f}: dateRange={{...}} เป็น object literal คู่กับ onFilteredChange`);
+    if (/\bcolumns=\{\[/.test(src)) bad.push(`${f}: columns={[...]} เป็น array literal คู่กับ onFilteredChange`);
+  }
+  assert.deepEqual(bad, [], "ห่อด้วย useMemo(() => (...), [...]) แล้วส่งตัวแปรเข้าไปแทน literal ตรง ๆ:\n  " + bad.join("\n  "));
+});
