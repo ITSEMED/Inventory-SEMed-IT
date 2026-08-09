@@ -54,8 +54,8 @@ const config: Config = {
       fontFamily: {
         // IBM Plex Sans Thai นำหน้า — ครอบทั้งไทยและละติน ทำให้ตัวอักษรเข้าชุดกัน
         // (เดิม Geist กินละติน / Plex กินไทย → x-height กับน้ำหนักไม่ตรงกัน)
-        sans:    ["var(--font-plex-thai)", "var(--font-geist-sans)", "system-ui", "sans-serif"],
-        mono:    ["var(--font-plex-mono)", "var(--font-geist-mono)", "var(--font-plex-thai)", "monospace"],
+        sans:    ["var(--font-plex-thai)", "system-ui", "sans-serif"],
+        mono:    ["var(--font-plex-mono)", "var(--font-plex-thai)", "monospace"],
         manrope: ["var(--font-manrope)", "var(--font-plex-thai)", "sans-serif"],
       },
       // type scale เดียวของทั้งระบบ — line-height สูงกว่า default เพราะไทยมีสระบน/ล่าง

@@ -404,12 +404,26 @@ export class CampusScene {
   private roundRectPath(x: CanvasRenderingContext2D, rx: number, ry: number, w: number, h: number, r: number) {
     x.beginPath(); x.moveTo(rx + r, ry); x.arcTo(rx + w, ry, rx + w, ry + h, r); x.arcTo(rx + w, ry + h, rx, ry + h, r); x.arcTo(rx, ry + h, rx, ry, r); x.arcTo(rx, ry, rx + w, ry, r); x.closePath();
   }
+  /**
+   * ฟอนต์สำหรับ canvas — อ่านค่าจริงจาก CSS variable ที่ next/font ประกาศไว้
+   * canvas ใช้ var() ตรง ๆ ไม่ได้ ต้อง resolve เป็นชื่อฟอนต์จริงก่อน
+   * เดิมฮาร์ดโค้ด `'Chakra Petch'` ซึ่งขึ้นกับว่าเครื่องผู้ใช้บังเอิญมีฟอนต์นั้นติดตั้งไหม
+   * (ถ้าไม่มีก็ตกไป sans-serif ของ OS = คนละฟอนต์กับทั้งเว็บ)
+   */
+  private cssFont(varName: string, fallback: string): string {
+    if (typeof document === "undefined") return fallback;
+    const v = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+    return v ? `${v}, ${fallback}` : fallback;
+  }
+
   /** ป้ายข้อความลอย (canvas texture → sprite) — ตั้งตรงเสมอ, พื้นโปร่ง */
   private makeTextSprite(text: string, opts: { color?: string; sub?: string; scale?: number; box?: boolean; persist?: boolean } = {}) {
     const color = opts.color ?? "#dbe6ff"; const box = opts.box !== false; const dpr = 2; const fs = 34, subFs = 23, pad = box ? 13 : 6;
     const canvas = document.createElement("canvas"); const ctx = canvas.getContext("2d")!;
-    ctx.font = `700 ${fs}px 'Chakra Petch', sans-serif`; const w1 = ctx.measureText(text).width;
-    ctx.font = `500 ${subFs}px monospace`; const w2 = opts.sub ? ctx.measureText(opts.sub).width : 0;
+    const dispFont = this.cssFont("--font-chakra", "sans-serif");
+    const monoFont = this.cssFont("--font-plex-mono", "monospace");
+    ctx.font = `700 ${fs}px ${dispFont}`; const w1 = ctx.measureText(text).width;
+    ctx.font = `500 ${subFs}px ${monoFont}`; const w2 = opts.sub ? ctx.measureText(opts.sub).width : 0;
     const cw = Math.ceil(Math.max(w1, w2) + pad * 2 + (box ? 0 : 8)), ch = Math.ceil((opts.sub ? fs + subFs + 8 : fs) + pad * 2);
     canvas.width = cw * dpr; canvas.height = ch * dpr; ctx.scale(dpr, dpr);
     if (box) {
@@ -422,8 +436,8 @@ export class CampusScene {
       if (!box) { ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(4,8,22,0.7)"; ctx.strokeText(t, cw / 2, y); } // halo บางลง อ่านคมขึ้น
       ctx.fillStyle = fill; ctx.fillText(t, cw / 2, y);
     };
-    drawLine(text, pad, color, `700 ${fs}px 'Chakra Petch', sans-serif`);
-    if (opts.sub) drawLine(opts.sub, pad + fs + 6, "#9fc4ff", `500 ${subFs}px monospace`);
+    drawLine(text, pad, color, `700 ${fs}px ${dispFont}`);
+    if (opts.sub) drawLine(opts.sub, pad + fs + 6, "#9fc4ff", `500 ${subFs}px ${monoFont}`);
     const tex = new THREE.CanvasTexture(canvas); tex.anisotropy = 4; (opts.persist ? this._persistTex : this.floorLabelTex).push(tex);
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false })); spr.renderOrder = 20;
     const worldH = 1.35 * (opts.scale ?? 1); const bw = worldH * (cw / ch);

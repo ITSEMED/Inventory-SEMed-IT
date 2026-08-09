@@ -140,7 +140,9 @@ function PlayModeToggle({ mode, setMode }: { mode: PlayMode; setMode: (m: PlayMo
           onClick={() => setMode(o.key)}
           style={{
             padding: "6px 14px", borderRadius: 999, fontSize: 11.5, letterSpacing: ".04em", whiteSpace: "nowrap",
-            color: mode === o.key ? "#0a0a0f" : "var(--cs-muted)",
+            // ตัวที่เลือกอยู่มีพื้นเป็นสี accent — ตัวหนังสือต้องเป็นสีพื้นเวที (ไม่ใช่ดำตายตัว
+            // ไม่งั้นในโหมดสว่างจะได้ดำบนแดงเข้ม อ่านไม่ออก)
+            color: mode === o.key ? "var(--cs-void)" : "var(--cs-muted)",
             background: mode === o.key ? "var(--cs-volt)" : "transparent",
             fontWeight: mode === o.key ? 700 : 400,
           }}

@@ -2,13 +2,17 @@
    select), separate from the Field Dossier score board. Approved via mockup before implementation. */
 
 .cs-root {
-  --cs-void: #07070c;
-  --cs-panel: #131620;
-  --cs-line: #2a2e3d;
-  --cs-ink: #f4f3ef;
-  --cs-muted: #8b8fa6;
-  --cs-hot: #ff2f5e;
-  --cs-volt: #c8ff3f;
+  /* ---------- LIGHT (ค่าเริ่มต้น) ---------- */
+  /* โทนเวทีสว่าง — accent ต้องเข้มลงมากเพราะเดิมเป็นสีนีออนที่ออกแบบมาสำหรับพื้นดำ
+     ⚠️ ตัวแปรชุดนี้ถูกใช้เป็น "ค่าสีเต็ม" ตรง ๆ (เช่น background: var(--cs-void))
+     จึงต้องเก็บเป็น hsl(...) ครบรูป ไม่ใช่ triplet เปล่าแบบ token ของ globals.css */
+  --cs-void: hsl(240 20% 94%);
+  --cs-panel: hsl(240 24% 99%);
+  --cs-line: hsl(240 12% 72%);
+  --cs-ink: hsl(240 30% 12%);
+  --cs-muted: hsl(240 10% 38%);
+  --cs-hot: hsl(344 78% 42%);
+  --cs-volt: hsl(76 72% 26%);
   --cs-fs: 1;
   /* alias ให้ component ที่ใช้ร่วมกับบอร์ดคะแนน (เช่น ModeToggle ที่อ้าง var(--pb-*)) render ถูกสีในหน้านี้ด้วย โดยไม่ต้อง fork component แยก */
   --pb-line: var(--cs-line);
@@ -23,9 +27,21 @@
   flex-direction: column;
   background: var(--cs-void);
   color: var(--cs-ink);
-  font-family: ui-sans-serif, "Segoe UI", system-ui, sans-serif;
+  /* เดิมเป็น ui-sans-serif/"Segoe UI" ซึ่งเป็นคนละฟอนต์กับทั้งเว็บ (ตัวไทยจะตกไป Segoe UI) */
+  font-family: var(--font-plex-thai), system-ui, sans-serif;
   overflow: hidden;
   padding: 0 0 28px;
+}
+
+/* ---------- DARK: ชุดค่าเดิมของหน้าเลือกตัวละคร ---------- */
+.dark .cs-root {
+  --cs-void: #07070c;
+  --cs-panel: #131620;
+  --cs-line: #2a2e3d;
+  --cs-ink: #f4f3ef;
+  --cs-muted: #8b8fa6;
+  --cs-hot: #ff2f5e;
+  --cs-volt: #c8ff3f;
 }
 .cs-root[data-cs-mode="tv"] { --cs-fs: 1.4; }
 
@@ -92,7 +108,7 @@
   position: relative;
   display: inline-block;
   background: var(--cs-hot);
-  color: #0a0a0f;
+  color: var(--cs-void);
   padding: calc(11px * var(--cs-fs)) 32px calc(11px * var(--cs-fs)) 20px;
   font-weight: 800;
   font-style: italic;
@@ -105,7 +121,7 @@
 .cs-ribbon span { display: inline-block; transform: skewX(9deg); }
 .cs-ribbon-sub {
   margin-top: 9px;
-  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
   font-size: 10.5px;
   letter-spacing: 0.3em;
   text-transform: uppercase;
@@ -152,7 +168,7 @@
   transform: translateY(-10px) scale(1.035);
   outline: none;
   border-color: hsl(var(--hue) 90% 60% / 0.8);
-  box-shadow: 0 28px 56px -16px rgba(0, 0, 0, 0.7), 0 0 44px -8px hsl(var(--hue) 90% 55% / 0.55);
+  box-shadow: 0 28px 56px -16px hsl(240 30% 12% / 0.35), 0 0 44px -8px hsl(var(--hue) 90% 55% / 0.55);
   z-index: 5;
 }
 .cs-fighter:hover::before { opacity: 0.32; }
@@ -163,7 +179,7 @@
   z-index: 10;
 }
 
-.cs-portrait { position: relative; aspect-ratio: 9 / 16; overflow: hidden; flex: none; background: #000; }
+.cs-portrait { position: relative; aspect-ratio: 9 / 16; overflow: hidden; flex: none; background: var(--cs-line); }
 .cs-portrait video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cs-portrait-fallback {
   position: absolute;
@@ -183,7 +199,7 @@
   top: 10px;
   right: 10px;
   z-index: 2;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
   font-size: 9.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -221,7 +237,7 @@
 }
 .cs-plate .cs-role {
   margin-top: 4px;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
   font-size: calc(10.5px * var(--cs-fs));
   letter-spacing: 0.12em;
   text-transform: uppercase;

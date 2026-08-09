@@ -1,18 +1,21 @@
 /* IT Performance Board — "Field Dossier": a technical personnel-ledger aesthetic.
    Ink-blue paper, blueprint grid + grain, ticket perforations, ink-stamp grade badge.
-   Pinned to fixed-dark values (not the site's light/dark toggle) — this page is a kiosk/board. */
+
+   เดิมหน้านี้ตรึงค่ามืดไว้ตายตัว (คิดว่าเป็นบอร์ดติดผนัง/kiosk) แต่ผู้ใช้ขอให้ตามธีมของเว็บ
+   ตอนนี้จึงแยกเป็นสองชุด: ค่าเริ่มต้น = โหมดสว่าง (กระดาษจริง หมึกน้ำเงิน) และ .dark = ชุดเดิมเป๊ะ
+   โครงสร้าง/เอฟเฟกต์ทั้งหมดอ้าง token เดียวกัน จึงไม่ต้องแก้ component สักตัว */
 
 .pb-root {
-  --pb-bg-h: 220 30% 6%;
-  --pb-card-h: 222 26% 10%;
-  --pb-fg-h: 42 28% 94%;
-  /* เพิ่มความสว่าง/ทึบของสีรอง — เดิมจางเกินไปจนอ่านตัวเลข/ป้ายกำกับยาก โดยเฉพาะ Plex Sans Thai ที่ตัวบางอยู่แล้วบนพื้นมืด */
-  --pb-muted-h: 220 16% 72%;
-  --pb-destructive-h: 356 72% 56%;
+  /* ---------- LIGHT (ค่าเริ่มต้น): กระดาษไข หมึกน้ำเงินเข้ม ---------- */
+  --pb-bg-h: 42 30% 94%;
+  --pb-card-h: 40 34% 98%;
+  --pb-fg-h: 222 45% 14%;
+  --pb-muted-h: 222 18% 34%;
+  --pb-destructive-h: 356 68% 42%;
 
-  /* "Brass" — default accent pairing (warm brass + verdigris) */
-  --pb-acc-h: 38 92% 58%;
-  --pb-acc2-h: 174 55% 48%;
+  /* brass/verdigris ต้องเข้มลงมากในโหมดสว่าง ไม่งั้นตัวหนังสือบนพื้นกระดาษอ่านไม่ออก */
+  --pb-acc-h: 34 82% 34%;
+  --pb-acc2-h: 178 62% 26%;
 
   --pb-bg: hsl(var(--pb-bg-h));
   --pb-bg2: hsl(var(--pb-card-h));
@@ -27,7 +30,9 @@
   --pb-ghost: hsl(var(--pb-muted-h) / 0.78);
   --pb-radius: 3px;
   --pb-blur: none;
-  --pb-glow: 0 0 0 1px hsl(var(--pb-acc-h) / 0.14), 0 18px 40px hsl(220 60% 2% / 0.5);
+  /* เงาอ้าง --pb-shadow-h เพื่อให้โหมดสว่างได้เงาเทาอ่อน ไม่ใช่เงาดำสนิทแบบโหมดมืด */
+  --pb-shadow-h: 222 30% 55%;
+  --pb-glow: 0 0 0 1px hsl(var(--pb-acc-h) / 0.14), 0 18px 40px hsl(var(--pb-shadow-h) / 0.25);
   --pb-fdisp: var(--font-chakra), sans-serif;
   --pb-fbody: var(--font-plex-thai), system-ui, sans-serif;
   --pb-grid: hsl(var(--pb-acc-h) / 0.055);
@@ -40,10 +45,29 @@
   /* เดิม 300 (เบาสุด) บางเกินไปสำหรับ Plex Sans Thai บนพื้นมืด — ตัวหนังสือ/วรรณยุกต์เล็กจางจนอ่านยาก */
   font-weight: 400;
   min-height: 100%;
-  /* บอร์ดนี้มืดเสมอไม่ว่าธีมเว็บจะเป็นอะไร — บังคับ native chrome (date picker, spinner) ให้เข้าธีมมืดด้วย */
-  color-scheme: dark;
+  /* native chrome (date picker, spinner) ต้องเข้าธีมเดียวกับบอร์ด */
+  color-scheme: light;
   /* กันตัวเลขสั่น/เปลี่ยนความกว้างระหว่าง count-up animation (คะแนน, วงแหวนโควตาวันลา ฯลฯ) */
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- DARK: ชุดค่าเดิมของบอร์ด (Field Dossier กระดาษหมึกน้ำเงินบนพื้นมืด) ---------- */
+.dark .pb-root {
+  --pb-bg-h: 220 30% 6%;
+  --pb-card-h: 222 26% 10%;
+  --pb-fg-h: 42 28% 94%;
+  /* เพิ่มความสว่าง/ทึบของสีรอง — เดิมจางเกินไปจนอ่านตัวเลข/ป้ายกำกับยาก โดยเฉพาะ Plex Sans Thai ที่ตัวบางอยู่แล้วบนพื้นมืด */
+  --pb-muted-h: 220 16% 72%;
+  --pb-destructive-h: 356 72% 56%;
+
+  /* "Brass" — default accent pairing (warm brass + verdigris) */
+  --pb-acc-h: 38 92% 58%;
+  --pb-acc2-h: 174 55% 48%;
+
+  --pb-shadow-h: 220 60% 2%;
+  --pb-glow: 0 0 0 1px hsl(var(--pb-acc-h) / 0.14), 0 18px 40px hsl(var(--pb-shadow-h) / 0.5);
+
+  color-scheme: dark;
 }
 
 /* blueprint grid + paper grain — decorative, sits behind all content */

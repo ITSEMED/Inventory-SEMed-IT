@@ -8,8 +8,8 @@
   --a-neon-soft: hsl(var(--primary-soft));
   --a-stroke: hsl(var(--primary) / 0.22);
   --a-disp: var(--font-manrope), "Manrope", sans-serif;
-  --a-sans: var(--font-geist-sans), system-ui, sans-serif;
-  --a-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --a-sans: var(--font-plex-thai), system-ui, sans-serif;
+  --a-mono: var(--font-plex-mono), ui-monospace, monospace;
 
   position: relative;
   min-height: 100svh;
