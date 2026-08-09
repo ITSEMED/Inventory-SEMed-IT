@@ -304,20 +304,81 @@ test("--rk-cat-* ใน globals.css ต้องตรงกับ CAT_SWATCH �
   assert.deepEqual(bad, [], "ค่า --rk-cat-* ใน globals.css กับ CAT_SWATCH ใน room-palette.ts หลุดกัน:\n  " + bad.join("\n  "));
 });
 
-test("<DataTable> ที่ใช้ onFilteredChange ห้ามส่ง dateRange/columns เป็น literal ตรง ๆ — ต้องห่อ useMemo (บั๊กจริงที่ /reports/acquisitions: literal ใหม่ทุก render ทำให้ useMemo ภายใน DataTable ไม่นิ่ง วนเรียก onFilteredChange จน React throw \"Maximum update depth exceeded\")", () => {
-  // dateRange/columns เป็น literal เฉย ๆ ไม่พังเสมอไป — พังเฉพาะตอนมี onFilteredChange ด้วย เพราะ
-  // มันคือฝั่งที่ setState กลับเข้า parent จน re-render วนลูป (ดู data-table.tsx: filtered useMemo
-  // deps มี dateRange/columns → effect ยิง onFilteredChange ทุกครั้งที่ filtered เปลี่ยน reference)
-  // ตารางอื่นที่มี dateRange literal แต่ไม่มี onFilteredChange (เช่น loan/repair-history-table)
-  // แค่คำนวณซ้ำเปล่า ๆ ทุก render ไม่ใช่บั๊กพัง จึงไม่ต้องแก้ในกฎนี้
+/**
+ * prop ของ <DataTable> ที่อยู่ใน dependency array ของ `filtered` useMemo (data-table.tsx)
+ * ถ้าตัวไหนถูกส่งเป็น literal ใหม่ทุก render **และ** หน้านั้นส่ง onFilteredChange ด้วย
+ * → filtered ไม่มีวันนิ่ง → effect ยิง onFilteredChange ทุก render → setState → re-render → วนไม่จบ
+ * → React throw "Maximum update depth exceeded" (บั๊กจริงที่ /reports/acquisitions เจอสองรอบ:
+ *    รอบแรกจาก columns/dateRange รอบสองจาก searchText/statusOf ที่แก้ตกไป)
+ */
+const FILTERED_DEP_PROPS = ["data", "statusOf", "searchText", "columns", "dateRange"] as const;
+
+test("รายชื่อ prop ใน FILTERED_DEP_PROPS ต้องตรงกับ dependency array ของ filtered useMemo ใน data-table.tsx", () => {
+  // กันเทสต์ข้างล่างล้าสมัยเงียบ ๆ — ถ้ามีคนเพิ่ม/ลบ deps ของ filtered แล้วไม่มาอัปเดตที่นี่
+  // เทสต์ข้างล่างจะยังเขียวทั้งที่กฎเปลี่ยนไปแล้ว
+  // ต้องยึดกับ `const filtered = useMemo(` ให้ชัด — ในไฟล์มี useMemo ตัวอื่น (colOptions) ที่ deps
+  // ขึ้นต้นด้วย data เหมือนกัน ถ้าจับหลวมจะไปโดนตัวนั้นแทนแล้วเทสต์เขียวผิด ๆ
+  const src = code("src/components/ui/data-table.tsx");
+  const m = /const filtered = useMemo\([\s\S]*?\}, \[([\s\S]*?)\]\);/.exec(src);
+  assert.ok(m, "หา dependency array ของ filtered useMemo ใน data-table.tsx ไม่เจอ — เทสต์นี้ต้องอัปเดตตาม");
+  const deps = m![1].split(",").map((s) => s.trim()).filter(Boolean);
+  const missing = FILTERED_DEP_PROPS.filter((p) => !deps.includes(p));
+  assert.deepEqual(missing, [], `deps ของ filtered เปลี่ยนไปแล้ว (ตอนนี้: ${deps.join(", ")}) — อัปเดต FILTERED_DEP_PROPS ในไฟล์เทสต์นี้ให้ตรงกัน`);
+});
+
+test("<DataTable> ที่ใช้ onFilteredChange ห้ามส่ง prop ที่อยู่ใน deps ของ filtered เป็น literal ตรง ๆ — ต้องห่อ useMemo/useCallback", () => {
+  // ตารางที่ไม่มี onFilteredChange ส่ง literal ได้ (แค่คำนวณซ้ำเปล่า ๆ ไม่ถึงกับพัง)
+  // เพราะไม่มีฝั่งที่ setState กลับเข้า parent จึงไม่เกิดลูป
   const bad: string[] = [];
   for (const f of FILES) {
     if (!f.endsWith(".tsx")) continue;
     const src = code(f);
     if (!/<DataTable\b/.test(src)) continue;
     if (!/\bonFilteredChange=/.test(src)) continue;
-    if (/\bdateRange=\{\{/.test(src)) bad.push(`${f}: dateRange={{...}} เป็น object literal คู่กับ onFilteredChange`);
-    if (/\bcolumns=\{\[/.test(src)) bad.push(`${f}: columns={[...]} เป็น array literal คู่กับ onFilteredChange`);
+    for (const prop of FILTERED_DEP_PROPS) {
+      if (prop === "data") continue; // data มาจาก props/state ของหน้าอยู่แล้ว ไม่เคยเป็น literal
+      // literal = object {{, array {[, หรือ arrow function {(
+      const re = new RegExp(`\\b${prop}=\\{(\\{|\\[|\\()`);
+      if (re.test(src)) bad.push(`${f}: ${prop}={…} เป็น literal คู่กับ onFilteredChange`);
+    }
   }
-  assert.deepEqual(bad, [], "ห่อด้วย useMemo(() => (...), [...]) แล้วส่งตัวแปรเข้าไปแทน literal ตรง ๆ:\n  " + bad.join("\n  "));
+  assert.deepEqual(bad, [], "ห่อด้วย useMemo/useCallback แล้วส่งตัวแปรเข้าไปแทน literal ตรง ๆ:\n  " + bad.join("\n  "));
+});
+
+test("ลูกบิดสวิตช์ (role=switch) ต้องกำหนดตำแหน่งด้วย left-* ไม่ใช่ translate-x-* (บั๊กจริง: ลูกบิดล้นออกนอกราง ~19px)", () => {
+  // <button> มี text-align:center จาก UA stylesheet และ Tailwind preflight ไม่ได้ override
+  // ลูกบิดที่ absolute แต่ไม่มี left จึงเริ่มจาก static position กลางราง ไม่ใช่ขอบซ้าย
+  // แล้ว translate-x ต่อจากตรงนั้น → หลุดออกนอกราง (เจอจริงที่ loanable-toggle.tsx)
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (!f.endsWith(".tsx")) continue;
+    const src = code(f);
+    if (!/role="switch"/.test(src)) continue;
+    // ดึงค่า className ออกมาทีละอัน (ทั้ง template literal และ string ธรรมดา) แล้วค่อยตรวจ
+    // — จะสแกนรวดเดียวทั้งไฟล์ไม่ได้ เพราะ ${cond ? "a" : "b"} มี " อยู่ข้างใน ทำให้ตัดคำผิดจุด
+    const classNames = [
+      ...[...src.matchAll(/className=\{`([^`]*)`\}/g)].map((m) => m[1]),
+      ...[...src.matchAll(/className="([^"]*)"/g)].map((m) => m[1]),
+    ];
+    for (const cls of classNames) {
+      if (!/\babsolute\b/.test(cls)) continue;
+      if (!/translate-x-/.test(cls)) continue;
+      if (/\bleft-/.test(cls)) continue; // มี left- กำกับแล้ว = ตำแหน่งเริ่มต้นชัดเจน ไม่ใช่บั๊กนี้
+      bad.push(`${f}: ลูกบิดใช้ translate-x- ขณะที่ absolute แต่ไม่มี left-`);
+    }
+  }
+  assert.deepEqual(bad, [], "ใช้ left-<ระยะ> แทน translate-x- (ดูตัวอย่างที่ถูกใน settings/ticket-system):\n  " + bad.join("\n  "));
+});
+
+test("ห้าม export ตัวนับ login failure — client โกหกได้ว่า 'ล็อกอินพลาด' แล้วล็อกคนอื่นออกจากระบบ", () => {
+  // ช่องโหว่จริง: recordLoginFailure เคย export จากไฟล์ "use server" = เป็น RPC endpoint
+  // ใครรู้อีเมลพนักงานยิง 8 ครั้งก็ล็อกคนนั้นออก 15 นาทีได้ (checkLoginGuard นับตาม byEmail)
+  // การตรวจรหัสผ่านต้องอยู่ฝั่ง server ทั้งหมด (signIn) เท่านั้น
+  const src = code("src/lib/actions/login-guard.ts");
+  const bad: string[] = [];
+  for (const fn of ["recordLoginFailure", "checkLoginGuard"]) {
+    if (new RegExp(`export\\s+(async\\s+)?function\\s+${fn}\\b`).test(src)) bad.push(fn);
+  }
+  assert.deepEqual(bad, [], "ฟังก์ชันเหล่านี้ต้องเป็น private ในไฟล์ ให้ signIn() เรียกเองเท่านั้น:\n  " + bad.join("\n  "));
+  assert.ok(/export\s+async\s+function\s+signIn\b/.test(src), "login-guard.ts ต้อง export signIn() ที่ตรวจรหัสผ่านฝั่ง server");
 });

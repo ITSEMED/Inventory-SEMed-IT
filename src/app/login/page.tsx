@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { checkLoginGuard, recordLoginFailure } from "@/lib/actions/login-guard";
+import { signIn } from "@/lib/actions/login-guard";
 import { Loader2, AlertCircle, ShieldCheck, Zap, Clock, ArrowLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import TerminalLogin from "@/components/auth/terminal-login";
@@ -79,20 +79,12 @@ export default function LoginPage() {
     el.style.setProperty("--dy", "0");
   };
 
-  /** เข้าสู่ระบบ — ใช้ร่วมกันทั้งเทอร์มินัลและฟอร์ม (คืนผลให้ผู้เรียกแสดง) */
+  /** เข้าสู่ระบบ — ใช้ร่วมกันทั้งเทอร์มินัลและฟอร์ม (คืนผลให้ผู้เรียกแสดง)
+   *  ตรวจเพดานความพยายาม + ตรวจรหัสผ่าน + นับ failure ทำฝั่ง server ทั้งหมดใน signIn()
+   *  (ดูเหตุผลด้านความปลอดภัยที่หัวไฟล์ src/lib/actions/login-guard.ts) */
   const doSignIn = async (em: string, pw: string): Promise<{ ok: boolean; error?: string }> => {
-    // กันเดารหัสซ้ำๆ — ตรวจเพดานความพยายามที่ล้มเหลวก่อน (server-side, DB-backed)
-    const guard = await checkLoginGuard(em);
-    if (guard.locked) {
-      const mins = Math.ceil((guard.retryAfterSec ?? 900) / 60);
-      return { ok: false, error: `พยายามเข้าสู่ระบบไม่สำเร็จหลายครั้งเกินไป กรุณาลองใหม่ในอีก ${mins} นาที` };
-    }
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email: em, password: pw });
-    if (error) {
-      await recordLoginFailure(em);
-      return { ok: false, error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" };
-    }
+    const res = await signIn(em, pw);
+    if (!res.ok) return res;
     try { sessionStorage.setItem("show_welcome", "1"); } catch { /* ignore */ }
     router.push("/dashboard");
     router.refresh();

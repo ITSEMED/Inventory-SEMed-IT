@@ -46,7 +46,11 @@ export function LoanableToggle({ assetId, isLoanable, loanAccessories }: { asset
           type="button" role="switch" aria-checked={isLoanable} disabled={pending} onClick={toggle}
           className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${isLoanable ? "bg-primary" : "bg-muted"} disabled:opacity-50`}
         >
-          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${isLoanable ? "translate-x-5" : "translate-x-0.5"}`} />
+          {/* ต้องระบุ left- เสมอ ห้ามใช้ translate-x- ลอย ๆ: ปุ่มมี text-align:center จาก UA stylesheet
+              (Tailwind preflight ไม่ override) ลูกบิดที่ position:absolute แต่ไม่มี left จึงอ้างอิงจาก
+              static position กลางราง แล้ว translate ต่อจากตรงนั้น → ล้นออกนอกรางไป ~19px ตอนเปิด
+              รางกว้าง 2.75rem − ลูกบิด 1.25rem − ขอบซ้าย 0.125rem = 1.375rem คือระยะที่สมมาตรพอดี */}
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] ${isLoanable ? "left-[1.375rem]" : "left-0.5"}`} />
         </button>
       </div>
       {isLoanable && (

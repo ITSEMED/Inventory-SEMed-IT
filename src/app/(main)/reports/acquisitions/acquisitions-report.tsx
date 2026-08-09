@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, FileText, PackagePlus } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -40,8 +40,17 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
   const [year, setYear] = useState<number | "all">(years[0] ?? "all");
   const [month, setMonth] = useState<number | "all">("all");
   const [pdfLoading, setPdfLoading] = useState(false);
-  // เช่นเดียวกับ columns ข้างล่าง — ต้องเป็น reference นิ่ง ไม่งั้นชน useMemo ภายใน DataTable วนไม่จบ
+  // ── prop ทุกตัวที่อยู่ใน deps ของ `filtered` useMemo ใน data-table.tsx ต้องมี reference นิ่ง ──
+  // ไม่งั้น filtered เปลี่ยน reference ทุก render → effect ยิง onFilteredChange → setExportRows
+  // → parent re-render → สร้าง literal ใหม่ → วนไม่จบ → React throw "Maximum update depth exceeded"
+  // (บั๊กจริงที่หน้านี้เจอสองรอบ รอบแรก columns/dateRange รอบสอง searchText/statusOf ที่แก้ตกไป)
+  // มี guard test คุมอยู่ใน ui-conventions.test.ts แล้ว
   const dateRange = useMemo(() => ({ key: "dateAdded", label: "วันที่รับเข้า", valueOf: (r: Row) => r.dateAdded }), []);
+  const searchText = useCallback(
+    (r: Row) => [r.assetId, r.name, r.categoryLabel, r.vendorName, r.departmentName].filter(Boolean).join(" "),
+    [],
+  );
+  const statusOf = useCallback((r: Row) => r.source ?? "unknown", []);
 
   const filtered = useMemo(() => rows.filter((r) =>
     (year === "all" || be(r.dateAdded) === year) && (month === "all" || monthOf(r.dateAdded) === month)
@@ -61,6 +70,13 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
   }, [filtered]);
   const totalCount = filtered.length;
   const totalValue = filtered.reduce((s, r) => s + (r.price ?? 0), 0);
+
+  const statusFilters = useMemo(
+    () => SOURCE_ORDER.filter((k) => filtered.some((r) => (r.source ?? "unknown") === k)).map((k) => ({
+      key: k, label: k === "unknown" ? "ไม่ระบุ" : SOURCE_TH[k], count: filtered.filter((r) => (r.source ?? "unknown") === k).length,
+    })),
+    [filtered],
+  );
 
   // ชุดที่ตารางกรอง/ค้นหาแล้ว (หลังทับซ้อนกับตัวกรองปี/เดือนของหน้า) — Export ต้องใช้ชุดนี้
   // ไม่ใช่ filtered เฉย ๆ ไม่งั้นผู้ใช้ค้นหาในตารางแล้วกด Export จะได้ของไม่ตรงที่เห็น
@@ -211,12 +227,10 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
         data={filtered}
         columns={columns}
         getRowKey={(r) => r.assetId}
-        searchText={(r) => [r.assetId, r.name, r.categoryLabel, r.vendorName, r.departmentName].filter(Boolean).join(" ")}
+        searchText={searchText}
         searchPlaceholder="ค้นหา Asset ID / ชื่อ / ผู้ขาย…"
-        statusOf={(r) => r.source ?? "unknown"}
-        statusFilters={SOURCE_ORDER.filter((k) => filtered.some((r) => (r.source ?? "unknown") === k)).map((k) => ({
-          key: k, label: k === "unknown" ? "ไม่ระบุ" : SOURCE_TH[k], count: filtered.filter((r) => (r.source ?? "unknown") === k).length,
-        }))}
+        statusOf={statusOf}
+        statusFilters={statusFilters}
         onRowClick={(r) => router.push(`/assets/item/${r.assetId}`)}
         tableId="reports-acquisitions"
         perPage={25}
