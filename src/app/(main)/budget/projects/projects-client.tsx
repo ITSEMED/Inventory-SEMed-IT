@@ -95,7 +95,7 @@ export function ProjectsClient({ year, departments, rows: initial }: { year: num
             const start = Math.min(s, e), span = Math.abs(e - s) + 1;
             const meta = STATUS[r.status];
             return (
-              <div key={r.id} className="flex items-center border-b border-border/40 last:border-0 hover:bg-foreground/[0.02]">
+              <div key={r.id} className="flex items-center border-b border-border/40 last:border-0 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
                 <div className="flex w-[280px] shrink-0 items-center justify-between gap-2 px-4 py-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-xs font-medium text-foreground">{r.name}</p>

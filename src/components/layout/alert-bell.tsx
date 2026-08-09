@@ -174,7 +174,7 @@ export function AlertBell() {
           )}
 
           <Link href="/alerts" onClick={() => setOpen(false)}
-            className="mt-1.5 flex items-center justify-center gap-1 rounded-xl border border-border/70 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+            className="mt-1.5 flex items-center justify-center gap-1 rounded-xl border border-border-strong py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
             ดูการแจ้งเตือนทั้งหมด <ChevronRight className="h-3.5 w-3.5" />
           </Link>
         </div>

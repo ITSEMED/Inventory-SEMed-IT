@@ -99,7 +99,7 @@ export function ExpensesClient({ year, categories, vendors, rows: initial }: { y
             {rows.length === 0 ? (
               <tr><td colSpan={11} className="px-4 py-10 text-center text-muted-foreground">ยังไม่มีรายการเบิกจ่าย</td></tr>
             ) : rows.map((r) => (
-              <tr key={r.id} className="border-b border-border/60 last:border-0 hover:bg-foreground/[0.02]">
+              <tr key={r.id} className="border-b border-border/60 last:border-0 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
                 <td className="px-4 py-2.5 font-mono text-primary">{r.docNo}</td>
                 <td className="px-4 py-2.5 text-muted-foreground">{formatDate(r.date)}</td>
                 <td className="px-4 py-2.5">

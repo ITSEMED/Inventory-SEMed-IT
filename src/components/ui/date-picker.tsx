@@ -247,14 +247,14 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
           const isOutOfRange = (minDate && target < minDate) || (maxDate && target > maxDate);
           return (
             <button key={q.n} type="button" disabled={isOutOfRange} onClick={() => !isOutOfRange && pick(target)}
-              className="flex-1 rounded-lg border border-border/70 px-2 py-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-25">
+              className="flex-1 rounded-lg border border-border-strong px-2 py-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-25">
               {q.l}
             </button>
           );
         })}
         {clearable && selected && (
           <button type="button" onClick={() => { onChange(""); setOpen(false); triggerRef.current?.focus(); }}
-            className="rounded-lg border border-border/70 px-2 py-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40">
+            className="rounded-lg border border-border-strong px-2 py-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40">
             ล้าง
           </button>
         )}

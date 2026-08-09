@@ -350,7 +350,7 @@ export function KbArticleForm({
               onDrop={onDrop}
               className={cn(
                 "rounded-xl border-2 border-dashed p-3 transition-colors",
-                dragOver ? "border-primary bg-primary/[0.06]" : "border-border/60"
+                dragOver ? "border-primary bg-primary/[0.06]" : "border-border-strong"
               )}
             >
               <div className="mb-2 flex items-center gap-1.5 text-2xs text-muted-foreground">

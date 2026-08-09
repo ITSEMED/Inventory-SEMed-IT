@@ -133,7 +133,7 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
               {filtered.map((e) => {
                 const Icon = GROUP_ICON[e.group];
                 return (
-                  <tr key={e.key} className="hover:bg-foreground/[0.02]">
+                  <tr key={e.key} className="transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
                     <td className="whitespace-nowrap px-4 py-2.5 text-xs text-muted-foreground">{formatDateTime(e.ts)}</td>
                     <td className="px-4 py-2.5">
                       <span className="inline-flex items-center gap-1.5 text-xs text-foreground">
@@ -163,7 +163,7 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
           filtered.map((e) => {
             const Icon = GROUP_ICON[e.group];
             return (
-              <Card key={e.key} className="space-y-1.5 p-3.5">
+              <Card key={e.key} className="space-y-1.5 p-3.5 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
                     <Icon className="h-3.5 w-3.5 shrink-0 text-primary" /> {e.type}

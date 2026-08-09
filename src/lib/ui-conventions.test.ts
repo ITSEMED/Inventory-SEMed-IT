@@ -382,6 +382,42 @@ test("<DataTable> ที่ใช้ onFilteredChange ห้ามส่ง prop
   assert.deepEqual(bad, [], "ห่อด้วย useMemo/useCallback แล้วส่งตัวแปรเข้าไปแทน literal ตรง ๆ:\n  " + bad.join("\n  "));
 });
 
+test("--border-strong ต้องผ่าน 3:1 บนการ์ดทั้งสองโหมด (WCAG 1.4.11 — ขอบคือสิ่งเดียวที่บอกว่านี่คือปุ่ม)", () => {
+  // ผู้ใช้แจ้งว่า "กรอบจางมาก มองไม่ออกว่าเป็นปุ่ม" — วัดจริงแล้ว --border เดิมได้ 1.41:1 (light)
+  // และ 1.24:1 (dark) ซึ่งตกเกณฑ์ทั้งคู่ · เทสต์นี้กันไม่ให้ใครปรับค่ากลับไปจางจนตกเกณฑ์อีก
+  const css = read("src/app/globals.css");
+  const hslToRgb = (h: number, s: number, l: number) => {
+    s /= 100; l /= 100;
+    const k = (n: number) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return [f(0), f(8), f(4)].map((v) => Math.round(255 * v));
+  };
+  const lum = (rgb: number[]) => {
+    const c = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a: number[], b: number[]) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const pick = (re: RegExp) => {
+    const m = re.exec(css);
+    assert.ok(m, `หา token ไม่เจอ: ${re}`);
+    return m![1].trim().split(/\s+/).map((v) => parseFloat(v)) as [number, number, number];
+  };
+  const bad: string[] = [];
+  const lightStrong = pick(/:root\s*\{[\s\S]*?--border-strong:\s*([^;]+);/);
+  const darkStrong = pick(/\.dark\s*\{[\s\S]*?--border-strong:\s*([^;]+);/);
+  const lightCard = pick(/:root\s*\{[\s\S]*?--card:\s*([^;]+);/);
+  const darkCard = pick(/\.dark\s*\{[\s\S]*?--card:\s*([^;]+);/);
+  const rl = ratio(hslToRgb(...lightStrong), hslToRgb(...lightCard));
+  const rd = ratio(hslToRgb(...darkStrong), hslToRgb(...darkCard));
+  if (rl < 3) bad.push(`light: ${rl.toFixed(2)}:1`);
+  if (rd < 3) bad.push(`dark: ${rd.toFixed(2)}:1`);
+  assert.deepEqual(bad, [], "--border-strong เทียบกับ --card ต้อง >= 3:1 แต่ได้:\n  " + bad.join("\n  "));
+});
+
 test("ลูกบิดสวิตช์ (role=switch) ต้องกำหนดตำแหน่งด้วย left-* ไม่ใช่ translate-x-* (บั๊กจริง: ลูกบิดล้นออกนอกราง ~19px)", () => {
   // <button> มี text-align:center จาก UA stylesheet และ Tailwind preflight ไม่ได้ override
   // ลูกบิดที่ absolute แต่ไม่มี left จึงเริ่มจาก static position กลางราง ไม่ใช่ขอบซ้าย

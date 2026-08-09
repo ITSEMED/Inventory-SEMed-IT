@@ -64,10 +64,10 @@ export function ProcurementBoard({ rows, busyIds, onDropCard }: Props) {
             }}
             className={cn(
               "flex min-w-0 flex-col rounded-2xl border bg-card/30 backdrop-blur-sm transition-colors",
-              overCol === col.key ? "border-primary/60 ring-2 ring-primary/30 bg-primary/[0.04]" : "border-border/70"
+              overCol === col.key ? "border-primary/60 ring-2 ring-primary/30 bg-primary/[0.04]" : "border-border-strong"
             )}
           >
-            <header className="sticky top-0 z-10 rounded-t-2xl border-b border-border/70 bg-card/80 px-3 py-2.5 backdrop-blur-md">
+            <header className="sticky top-0 z-10 rounded-t-2xl border-b border-border-strong bg-card/80 px-3 py-2.5 backdrop-blur-md">
               <span className={cn("absolute inset-x-0 top-0 h-0.5 rounded-t-2xl", accent.bar)} />
               <div className="flex items-center gap-2">
                 <span className={cn("h-2 w-2 shrink-0 rounded-full", accent.dot)} />

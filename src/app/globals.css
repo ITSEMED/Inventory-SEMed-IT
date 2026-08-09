@@ -38,7 +38,12 @@
     --destructive: 0 72% 48%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 224 32% 87%;
+    /* เดิม 87% = คอนทราสต์ 1.41:1 บนการ์ดขาว — มองไม่เห็นจริง ๆ (ผู้ใช้แจ้งว่าปุ่มดูไม่ออกว่าเป็นปุ่ม)
+       72% ให้ 2.24:1 เห็นเส้นชัดโดยไม่หนักเกินสำหรับเส้นแบ่งตาราง */
+    --border: 224 28% 72%;
+    /* ขอบของ "ของที่กดได้/กล่องบรรจุ" — ต้องผ่าน WCAG 1.4.11 (3:1) เพราะขอบคือสิ่งเดียวที่บอกว่านี่คือปุ่ม
+       62% = 3.17:1 บนการ์ดขาว · ใช้กับ .neb-pill/.neb-toolbar-btn/ปุ่มที่มีแต่กรอบ ไม่ใช้กับเส้นแบ่ง */
+    --border-strong: 224 30% 62%;
     --input: 224 32% 85%;
     --ring: 222 90% 55%;
     --radius: 1rem;
@@ -84,7 +89,10 @@
     --destructive: 0 72% 58%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 226 34% 18%;
+    /* เดิม 18% = 1.24:1 บนการ์ดมืด — จางพอ ๆ กับฝั่ง light · 32% ให้ ~1.9:1 เห็นเส้นชัดขึ้นมาก */
+    --border: 226 30% 32%;
+    /* ขอบของที่กดได้ — 46% = 3.08:1 บนการ์ดมืด ผ่าน WCAG 1.4.11 */
+    --border-strong: 226 32% 46%;
     --input: 226 34% 20%;
     --ring: 222 100% 62%;
 
@@ -601,7 +609,7 @@
 
   /* ── Nebula reusable bits: pills · tabs · toolbar buttons · section titles · skeleton ── */
   .neb-pill {
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-strong));
     background: hsl(var(--card) / 0.5);
     color: hsl(var(--muted-foreground));
     transition: border-color 0.25s ease, box-shadow 0.25s ease,
@@ -640,7 +648,7 @@
   }
 
   .neb-toolbar-btn {
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-strong));
     background: hsl(var(--card) / 0.5);
     color: hsl(var(--muted-foreground));
     transition: border-color 0.25s ease, color 0.25s ease,

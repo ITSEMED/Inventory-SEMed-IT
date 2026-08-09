@@ -49,12 +49,12 @@ export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, o
             onDrop={(e) => { e.preventDefault(); const id = Number(e.dataTransfer.getData("text/plain")); setOverCol(null); if (id) onDropCard(id, col.key); }}
             className={cn(
               "flex min-w-0 flex-col rounded-2xl border bg-card/30 backdrop-blur-sm transition-colors",
-              overCol === col.key ? "border-primary/60 ring-2 ring-primary/30 bg-primary/[0.04]" : "border-border/70",
+              overCol === col.key ? "border-primary/60 ring-2 ring-primary/30 bg-primary/[0.04]" : "border-border-strong",
               // มือถือ: แสดงทีละคอลัมน์ตามแท็บที่เลือก
               mobileColumn === col.key ? "flex" : "hidden lg:flex"
             )}
           >
-            <header className="sticky top-0 z-10 rounded-t-2xl border-b border-border/70 bg-card/80 px-3 py-2.5 backdrop-blur-md">
+            <header className="sticky top-0 z-10 rounded-t-2xl border-b border-border-strong bg-card/80 px-3 py-2.5 backdrop-blur-md">
               <span className={cn("absolute inset-x-0 top-0 h-0.5 rounded-t-2xl", accent.bar)} />
               <div className="flex items-center gap-2">
                 <span className={cn("h-2 w-2 shrink-0 rounded-full", accent.dot)} />
@@ -87,7 +87,7 @@ export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, o
               {col.key === "closed" && all.length > shown.length && (
                 <button
                   onClick={() => setClosedLimit((n) => n + 20)}
-                  className="w-full rounded-xl border border-border/70 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="w-full rounded-xl border border-border-strong py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   ดูเพิ่ม ({all.length - shown.length} รายการ)
                 </button>

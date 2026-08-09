@@ -104,7 +104,7 @@ export function DepreciationSummary({
             {byCategory.map((cat) => (
               <div
                 key={cat.name}
-                className="flex items-center justify-between rounded-lg border border-border/60 bg-card/40 px-3 py-2 text-sm"
+                className="flex items-center justify-between rounded-lg border border-border-strong bg-card/40 px-3 py-2 text-sm"
               >
                 <span className="text-foreground">{cat.name}</span>
                 <div className="flex items-center gap-4 text-right">

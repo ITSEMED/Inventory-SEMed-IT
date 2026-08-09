@@ -158,7 +158,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
                     <td />
                   </tr>
                   {items.map((r) => (
-                    <tr key={r.id} className="border-t border-border/40 hover:bg-foreground/[0.02]">
+                    <tr key={r.id} className="border-t border-border/40 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
                       <td className="sticky left-0 z-10 bg-card px-3 py-1.5 text-left">
                         <input
                           value={r.name}

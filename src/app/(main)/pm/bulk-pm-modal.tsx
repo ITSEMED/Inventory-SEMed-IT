@@ -214,7 +214,7 @@ export function BulkPmModal({
                 <p className="px-3 py-6 text-center text-xs text-muted-foreground">ไม่พบอุปกรณ์</p>
               ) : (
                 filteredAssets.map((a) => (
-                  <label key={a.id} className="flex cursor-pointer items-center gap-2.5 border-b border-border/50 px-3 py-2 text-xs last:border-0 hover:bg-foreground/[0.02]">
+                  <label key={a.id} className="flex cursor-pointer items-center gap-2.5 border-b border-border/50 px-3 py-2 text-xs last:border-0 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
                     <input type="checkbox" checked={selected.has(a.id)} onChange={() => toggleAsset(a.id)} className="h-4 w-4 rounded border-border accent-primary" />
                     <span className="w-24 shrink-0 font-mono text-xs text-primary">{a.assetId}</span>
                     <span className="flex-1 truncate text-foreground">{a.deviceName}</span>

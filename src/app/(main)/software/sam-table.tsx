@@ -230,7 +230,7 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                         if ((e.target as HTMLElement).closest("button,a,input,select,textarea,label,[role=dialog]")) return;
                         router.push(`/software/${row.id}`);
                       }}
-                      className={cn("cursor-pointer border-b border-border/50 transition-colors hover:bg-foreground/[0.02]", cancelled && "opacity-55")}>
+                      className={cn("cursor-pointer border-b border-border/50 transition-colors transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]", cancelled && "opacity-55")}>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">

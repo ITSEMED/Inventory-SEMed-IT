@@ -519,7 +519,7 @@ function AgendaList({
         const tm = TIMING_META[d.timing];
         const TIcon = tm.icon;
         return (
-          <li key={d.day} className="rounded-xl border border-border/60 p-3">
+          <li key={d.day} className="rounded-xl border border-border-strong p-3">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <span className={cn("flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums", d.timing === "today" ? "bg-primary text-primary-foreground" : "bg-foreground/[0.06] text-foreground")}>
                 {d.day}

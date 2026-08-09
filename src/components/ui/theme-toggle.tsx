@@ -38,21 +38,23 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-pressed={isDark}
       onClick={toggle}
       className={cn(
-        "relative hidden h-7 w-[68px] items-center rounded-full border border-white/10 bg-[#0b0f1a] px-1 transition-colors sm:inline-flex",
+        // เดิมฮาร์ดโค้ด bg-[#0b0f1a] + border-white/10 → รางสวิตช์ดำค้างแม้อยู่ในโหมดสว่าง
+        // ใช้ token ให้รางเป็น "ร่องกดลง" ของธีมนั้น ๆ แทน (มืด = ร่องดำ, สว่าง = ร่องเทาอ่อน)
+        "relative hidden h-7 w-[68px] items-center rounded-full border border-border-strong bg-muted px-1 transition-colors sm:inline-flex",
         className
       )}
-      style={{ boxShadow: "inset 0 1px 3px rgba(0,0,0,.6)" }}
+      style={{ boxShadow: "inset 0 1px 3px hsl(var(--foreground) / 0.22)" }}
     >
       {/* ป้าย OFF (ซ้าย) / ON (ขวา) */}
       <span
         className="pointer-events-none absolute left-2 text-2xs font-bold tracking-wider transition-[color,opacity]"
-        style={{ color: isDark ? "rgba(148,163,184,.4)" : "hsl(var(--destructive))", textShadow: isDark ? "none" : "0 0 8px hsl(var(--destructive))" }}
+        style={{ color: isDark ? "hsl(var(--muted-foreground) / 0.75)" : "hsl(var(--destructive))", textShadow: isDark ? "none" : "0 0 8px hsl(var(--destructive))" }}
       >
         OFF
       </span>
       <span
         className="pointer-events-none absolute right-2.5 text-2xs font-bold tracking-wider transition-[color,opacity]"
-        style={{ color: isDark ? "hsl(var(--primary))" : "rgba(148,163,184,.4)", textShadow: isDark ? "0 0 8px hsl(var(--primary))" : "none" }}
+        style={{ color: isDark ? "hsl(var(--primary))" : "hsl(var(--muted-foreground) / 0.75)", textShadow: isDark ? "0 0 8px hsl(var(--primary))" : "none" }}
       >
         ON
       </span>

@@ -195,10 +195,10 @@ export function ProcurementInbox({
             <Plus className="h-4 w-4" /> สร้างคำขอ (IT คีย์เอง)
           </Button>
           <a href="/procurement-request" target="_blank" rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.04] sm:min-h-0 sm:w-auto">
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-border-strong px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.04] sm:min-h-0 sm:w-auto">
             <ExternalLink className="h-4 w-4" /> เปิดฟอร์มพนักงาน
           </a>
-          <div className="flex w-full items-center gap-0.5 rounded-xl border border-border p-0.5 sm:w-auto" role="group" aria-label="รูปแบบการแสดงผล">
+          <div className="flex w-full items-center gap-0.5 rounded-xl border border-border-strong p-0.5 sm:w-auto" role="group" aria-label="รูปแบบการแสดงผล">
             {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
               <button key={v} onClick={() => switchView(v)} aria-pressed={view === v}
                 className={cn("flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0 sm:flex-none",
