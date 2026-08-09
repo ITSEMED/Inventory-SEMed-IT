@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Fact, FactGrid, MetaFooter } from "@/components/repairs/repair-timeline";
 import { VisitRounds, type VisitRound } from "./visit-rounds";
@@ -95,6 +96,7 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
   const [completedDate, setCompletedDate] = useState(visit.completedDate ? visit.completedDate.slice(0, 10) : "");
   const attachInputRef = useRef<HTMLInputElement>(null);
   const onSiteTotal = formatDuration(totalOnSiteMinutes(visit.rounds));
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const partsCost = computePartsCost(parts.map((p) => ({ quantity: Math.max(1, Number(p.quantity) || 1), unitPrice: Number(p.unitPrice) || 0 })));
   const laborNum = laborCost.trim() === "" ? 0 : Number(laborCost) || 0;
@@ -162,15 +164,15 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
       if (r.success) { toast.success("ปิดงานเรียบร้อย"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
     });
   }
-  function onCancel() {
-    if (!confirm(`ยกเลิกการเข้าซ่อม ${visit.visitNo}?`)) return;
+  async function onCancel() {
+    if (!(await confirm({ title: `ยกเลิกการเข้าซ่อม ${visit.visitNo}?`, description: "รายการนี้จะกลายเป็นสถานะยกเลิก", tone: "destructive" }))) return;
     start(async () => {
       const r = await cancelMaintenanceVisit(visit.id);
       if (r.success) { toast.success("ยกเลิกรายการแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
     });
   }
-  function onDelete() {
-    if (!confirm(`ลบประวัติการเข้าซ่อม ${visit.visitNo} ถาวร?\nประวัตินี้จะหายจากระบบและกู้คืนไม่ได้`)) return;
+  async function onDelete() {
+    if (!(await confirm({ title: `ลบประวัติการเข้าซ่อม ${visit.visitNo} ถาวร?`, description: "ประวัตินี้จะหายจากระบบและกู้คืนไม่ได้", confirmLabel: "ลบถาวร", tone: "destructive" }))) return;
     start(async () => {
       const r = await deleteMaintenanceVisit(visit.id);
       if (r.success) { toast.success("ลบประวัติแล้ว"); onDeleted?.(); router.refresh(); } else toast.error(r.error ?? "ลบไม่สำเร็จ");
@@ -179,6 +181,7 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <FactGrid>
         <Fact Icon={Wrench} label={visit.rounds.length > 1 ? "รอบแรก" : "วันที่เข้า"}
           value={`${formatDate(visit.visitDate)}${visit.rounds[0]?.scheduledTime ? ` · นัด ${visit.rounds[0].scheduledTime}` : ""}`} />

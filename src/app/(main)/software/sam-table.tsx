@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { Search, Trash2, Phone, Building2, Ban, RotateCcw, Users, Monitor } from "lucide-react";
 import { SoftwareDashboard } from "./software-dashboard";
 import { SoftwareFormDialog, type SoftwareFormInit } from "./software-form-dialog";
@@ -63,19 +64,23 @@ const money = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDi
 function DeleteSoftwareButton({ id, name }: { id: number; name: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { confirm, dialog } = useConfirm();
   return (
-    <Button
-      variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending} title="ลบ (ถังขยะ)"
-      onClick={() => {
-        if (!confirm(`ลบซอฟต์แวร์ "${name ?? ""}" ? (กู้คืนได้จากถังขยะ)`)) return;
-        start(async () => {
-          const r = await deleteSoftware(id);
-          if (r.ok) { toast.success("ลบแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
-        });
-      }}
-    >
-      <Trash2 className="h-3.5 w-3.5" />
-    </Button>
+    <>
+      {dialog}
+      <Button
+        variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending} title="ลบ (ถังขยะ)"
+        onClick={async () => {
+          if (!(await confirm({ title: `ลบซอฟต์แวร์ "${name ?? ""}"?`, description: "กู้คืนได้จากถังขยะ", tone: "destructive" }))) return;
+          start(async () => {
+            const r = await deleteSoftware(id);
+            if (r.ok) { toast.success("ลบแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+          });
+        }}
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+      </Button>
+    </>
   );
 }
 

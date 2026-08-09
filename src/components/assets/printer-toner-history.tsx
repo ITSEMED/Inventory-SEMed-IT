@@ -11,6 +11,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { addTonerReplacement, deleteTonerReplacement } from "@/lib/actions/printer-toner";
 
@@ -59,6 +60,7 @@ export function PrinterTonerHistory({
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [pending, startTransition] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const totalCost = history.reduce((s, h) => s + (h.price ?? 0), 0);
   const totalCartridges = history.reduce((s, h) => s + (h.quantity ?? 0), 0);
@@ -95,8 +97,8 @@ export function PrinterTonerHistory({
     });
   }
 
-  function remove(id: number) {
-    if (!confirm("ยืนยันลบประวัติการเปลี่ยนหมึกนี้?")) return;
+  async function remove(id: number) {
+    if (!(await confirm({ title: "ยืนยันลบประวัติการเปลี่ยนหมึกนี้?", description: "กู้คืนไม่ได้", tone: "destructive" }))) return;
     startTransition(async () => {
       const res = await deleteTonerReplacement(id, assetId);
       if (res.success) { toast.success("ลบประวัติแล้ว"); router.refresh(); }
@@ -106,6 +108,7 @@ export function PrinterTonerHistory({
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
           <Droplet className="h-4 w-4 text-primary" /> ประวัติการเปลี่ยนหมึก

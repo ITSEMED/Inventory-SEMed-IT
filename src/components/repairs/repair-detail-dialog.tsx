@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { FileText, Paperclip, X, Loader2, ScrollText, Store, Stethoscope, Receipt, ShieldCheck, User2, Hash, UserRound, Network, ExternalLink, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { formatCurrency } from "@/lib/utils";
 import { uploadRepairAttachment, removeRepairAttachment } from "@/lib/actions/media";
 import { deleteRepairTicket } from "@/lib/actions/repairs";
@@ -22,6 +23,7 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const inputRef = useRef<HTMLInputElement>(null);
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -36,8 +38,8 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
       if (inputRef.current) inputRef.current.value = "";
     });
   }
-  function onDeleteTicket() {
-    if (!confirm(`ลบใบงานซ่อม ${ticket.ticketNo} ถาวร?\nประวัติซ่อมนี้จะหายจากระบบและกู้คืนไม่ได้`)) return;
+  async function onDeleteTicket() {
+    if (!(await confirm({ title: `ลบใบงานซ่อม ${ticket.ticketNo} ถาวร?`, description: "ประวัติซ่อมนี้จะหายจากระบบและกู้คืนไม่ได้", confirmLabel: "ลบถาวร", tone: "destructive" }))) return;
     start(async () => {
       const r = await deleteRepairTicket({ id: ticket.id });
       if (r.ok) { toast.success("ลบประวัติซ่อมแล้ว"); setOpen(false); router.refresh(); }
@@ -53,6 +55,7 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
 
   return (
     <>
+      {confirmDialog}
       <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
         <ScrollText className="h-3.5 w-3.5" /> รายละเอียด
       </Button>

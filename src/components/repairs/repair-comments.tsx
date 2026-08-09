@@ -7,6 +7,7 @@ import { Send, Trash2, MessageSquare } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { formatDateTime, cn } from "@/lib/utils";
 import { addRepairComment, deleteRepairComment } from "@/lib/actions/repairs";
 
@@ -18,6 +19,7 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
   const [body, setBody] = useState("");
   const [internal, setInternal] = useState(false);
   const [pending, start] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   function submit() {
     const text = body.trim();
@@ -35,8 +37,8 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
   }
 
-  function remove(id: number) {
-    if (!confirm("ลบความคิดเห็นนี้?")) return;
+  async function remove(id: number) {
+    if (!(await confirm({ title: "ลบความคิดเห็นนี้?", description: "กู้คืนไม่ได้", tone: "destructive" }))) return;
     start(async () => {
       const r = await deleteRepairComment({ id });
       if (r.ok) { if (onChanged) onChanged(); else router.refresh(); }
@@ -46,6 +48,7 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
 
   return (
     <div className="space-y-3">
+      {confirmDialog}
       <div className="space-y-1.5">
         <Textarea
           value={body}

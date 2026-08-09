@@ -39,21 +39,9 @@ test("ห้ามใช้ window.confirm / alert / prompt — ใช้ useCon
    * (แต่ละไฟล์ต้องเพิ่ม hook + render {dialog} ในตำแหน่งที่ถูกต้องของ JSX ทำรวดเดียวเสี่ยงพัง)
    * ❗ ลบออกทีละไฟล์เมื่อแปลงเสร็จ ห้ามเพิ่มไฟล์ใหม่เข้าไป
    */
-  const PENDING = new Set<string>([
-    "src/app/(main)/software/license-keys-dialog.tsx",
-    "src/app/(main)/software/sam-table.tsx",
-    "src/components/assets/component-bom.tsx",
-    "src/components/assets/printer-toner-history.tsx",
-    "src/components/assets/ups-battery-history.tsx",
-    "src/components/contracts/contract-dialog.tsx",
-    "src/components/defects/defect-row-actions.tsx",
-    "src/components/maintenance/visit-detail-body.tsx",
-    "src/components/repairs/delete-history-button.tsx",
-    "src/components/repairs/repair-active-table.tsx",
-    "src/components/repairs/repair-approve-button.tsx",
-    "src/components/repairs/repair-comments.tsx",
-    "src/components/repairs/repair-detail-dialog.tsx",
-  ]);
+  // ทุกไฟล์แปลงเป็น useConfirm() หมดแล้ว (ส.ค. 2569) — เหลือ set นี้ไว้เผื่อมีไฟล์ใหม่หลุดเข้ามา
+  // อีก ต้องแปลงทันทีที่เขียน ห้ามใส่ชื่อไฟล์ใหม่เข้ามาพัก
+  const PENDING = new Set<string>([]);
   const bad: string[] = [];
   for (const f of FILES) {
     if (ALLOW.has(f) || PENDING.has(f)) continue;

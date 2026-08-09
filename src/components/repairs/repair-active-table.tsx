@@ -12,6 +12,7 @@ import { formatDate, formatCurrency } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
 import { REPAIR_STATUS_LABEL, REPAIR_STATUS_BADGE_VARIANT } from "@/lib/repair-status";
 import { RepairActions } from "@/components/repairs/repair-actions";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { cancelRepair } from "@/lib/actions/repairs";
 import type { RepairType } from "@prisma/client";
 
@@ -42,6 +43,7 @@ export function RepairActiveTable({ rows, receiverNames }: { rows: RepairActiveR
   const router = useRouter();
   const [filter, setFilter] = useState<QuickFilter>("all");
   const [pending, start] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const now = useMemo(() => new Date(), []);
 
   const overdueCount = rows.filter((r) => r.expectedReturn && r.expectedReturn < now).length;
@@ -59,8 +61,8 @@ export function RepairActiveTable({ rows, receiverNames }: { rows: RepairActiveR
     }
   }, [rows, filter, now]);
 
-  function bulkCancel(selected: RepairActiveRow[], clear: () => void) {
-    if (!confirm(`ยกเลิกใบงาน ${selected.length} รายการ? (ไม่นับค่าใช้จ่าย และคืนสถานะเครื่อง)`)) return;
+  async function bulkCancel(selected: RepairActiveRow[], clear: () => void) {
+    if (!(await confirm({ title: `ยกเลิกใบงาน ${selected.length} รายการ?`, description: "ไม่นับค่าใช้จ่าย และคืนสถานะเครื่อง", tone: "destructive" }))) return;
     start(async () => {
       let failed = 0;
       for (const r of selected) {
@@ -143,6 +145,7 @@ export function RepairActiveTable({ rows, receiverNames }: { rows: RepairActiveR
 
   return (
     <div className="space-y-3">
+      {confirmDialog}
       <div className="flex flex-wrap gap-1.5">
         {chips.map((c) => (
           <button

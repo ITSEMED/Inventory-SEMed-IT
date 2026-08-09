@@ -12,6 +12,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { createContract, updateContract, deleteContract } from "@/lib/actions/contracts";
 import { uploadContractAttachment, removeContractAttachment } from "@/lib/actions/media";
 import { CONTRACT_KIND_LABEL, type ContractKind } from "@/lib/contract-kind";
@@ -60,6 +61,7 @@ export function ContractDialog({
   const isEdit = !!contract;
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const attachInputRef = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState(contract?.title ?? "");
@@ -132,9 +134,9 @@ export function ContractDialog({
     });
   }
 
-  function onDelete() {
+  async function onDelete() {
     if (!contract) return;
-    if (!confirm(`ลบสัญญา ${contract.contractNo}?`)) return;
+    if (!(await confirm({ title: `ลบสัญญา ${contract.contractNo}?`, description: "กู้คืนไม่ได้", tone: "destructive" }))) return;
     start(async () => {
       const r = await deleteContract(contract.id);
       if (r.success) { toast.success("ลบสัญญาแล้ว"); setOpen(false); router.refresh(); } else toast.error(r.error ?? "ลบไม่สำเร็จ");
@@ -161,6 +163,7 @@ export function ContractDialog({
 
   return (
     <>
+      {confirmDialog}
       <Button variant={triggerVariant} size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         {isEdit ? triggerLabel ?? "แก้ไข" : <><Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "เพิ่มสัญญา"}</>}
       </Button>

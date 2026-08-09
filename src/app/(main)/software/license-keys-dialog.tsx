@@ -7,6 +7,7 @@ import { KeyRound, Plus, Eye, EyeOff, Trash2, Link2, Unlink, Search, X } from "l
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/components/ui/use-confirm";
 import {
   addLicenseKeys, assignLicenseKey, unassignLicenseKey, deleteLicenseKey, revealLicenseKey,
 } from "@/lib/actions/license-keys";
@@ -35,6 +36,7 @@ export function LicenseKeysDialog({
   const [revealed, setRevealed] = useState<Record<number, string>>({});
   const [assigning, setAssigning] = useState<number | null>(null); // keyId being assigned
   const [pcQuery, setPcQuery] = useState("");
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const available = keys.filter((k) => k.status === "available");
   const assigned = keys.filter((k) => k.status === "assigned");
@@ -67,10 +69,14 @@ export function LicenseKeysDialog({
     });
   };
   const doUnassign = (id: number) => start(async () => { const r = await unassignLicenseKey(id); if (r.ok) { toast.success("ถอดคีย์กลับคลังแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); });
-  const doDelete = (id: number) => { if (!confirm("ลบคีย์นี้ออกจากคลัง?")) return; start(async () => { const r = await deleteLicenseKey(id); if (r.ok) { toast.success("ลบแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); }); };
+  const doDelete = async (id: number) => {
+    if (!(await confirm({ title: "ลบคีย์นี้ออกจากคลัง?", description: "คีย์จะหายจากคลังถาวร", tone: "destructive" }))) return;
+    start(async () => { const r = await deleteLicenseKey(id); if (r.ok) { toast.success("ลบแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); });
+  };
 
   return (
     <>
+      {confirmDialog}
       <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
         <KeyRound className="h-3.5 w-3.5" /> คีย์
         {keys.length > 0 && <span className="ml-0.5 rounded bg-primary/15 px-1 text-2xs text-primary">{available.length}/{keys.length}</span>}

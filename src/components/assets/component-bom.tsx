@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
 import {
   addComponent, updateComponent, markComponentRemoved, reactivateComponent, deleteComponent,
@@ -286,6 +287,7 @@ export function ComponentBom({
   const [showHistory, setShowHistory] = useState(false);
   const [sendTarget, setSendTarget] = useState<ComponentRow | null>(null);
   const [returnTarget, setReturnTarget] = useState<ComponentRow | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const active = useMemo(() => components.filter((c) => c.status === "active"), [components]);
   const removed = useMemo(() => components.filter((c) => c.status !== "active"), [components]);
@@ -331,8 +333,8 @@ export function ComponentBom({
     });
   }
 
-  function remove(id: number) {
-    if (!confirm("ยืนยันว่าถอดชิ้นส่วนนี้ออกจากเครื่องแล้ว? ระบบจะเก็บประวัติไว้")) return;
+  async function remove(id: number) {
+    if (!(await confirm({ title: "ยืนยันว่าถอดชิ้นส่วนนี้ออกจากเครื่องแล้ว?", description: "ระบบจะเก็บประวัติไว้" }))) return;
     startTransition(async () => {
       const res = await markComponentRemoved(id);
       if (res.success) { toast.success("บันทึกการถอดชิ้นส่วนแล้ว"); router.refresh(); }
@@ -348,8 +350,8 @@ export function ComponentBom({
     });
   }
 
-  function remove_delete(id: number) {
-    if (!confirm("ลบข้อมูลชิ้นส่วนนี้ถาวร? ใช้เฉพาะกรณีบันทึกผิดพลาดเท่านั้น (ไม่สามารถกู้คืนได้)")) return;
+  async function remove_delete(id: number) {
+    if (!(await confirm({ title: "ลบข้อมูลชิ้นส่วนนี้ถาวร?", description: "ใช้เฉพาะกรณีบันทึกผิดพลาดเท่านั้น (ไม่สามารถกู้คืนได้)", confirmLabel: "ลบถาวร", tone: "destructive" }))) return;
     startTransition(async () => {
       const res = await deleteComponent(id);
       if (res.success) { toast.success("ลบข้อมูลแล้ว"); router.refresh(); }
@@ -360,6 +362,7 @@ export function ComponentBom({
 
   return (
     <>
+      {confirmDialog}
       <div className="flex items-center justify-between">
         <h2 className="font-manrope text-sm font-semibold">ชิ้นส่วนคอมพิวเตอร์ (BOM) ({active.length})</h2>
         <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={openAdd}>

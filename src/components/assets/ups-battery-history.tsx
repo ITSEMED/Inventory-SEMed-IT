@@ -13,6 +13,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
 import { addBatteryReplacement, deleteBatteryReplacement, updateBatteryReplacement, updateBattery, deleteBattery } from "@/lib/actions/ups-battery";
 import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
@@ -67,6 +68,7 @@ function BatteryUnitRow({
   const [warrantyNo, setWarrantyNo] = useState(battery.warrantyNo ?? "");
   const [warrantyEnd, setWarrantyEnd] = useState(battery.warrantyEnd ?? "");
   const [price, setPrice] = useState(battery.price != null ? String(battery.price) : "");
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   function save() {
     start(async () => {
@@ -79,8 +81,8 @@ function BatteryUnitRow({
       else toast.error(r.error ?? "แก้ไขไม่สำเร็จ");
     });
   }
-  function remove() {
-    if (!confirm(`ลบแบตก้อน ${index + 1} นี้?`)) return;
+  async function remove() {
+    if (!(await confirm({ title: `ลบแบตก้อน ${index + 1} นี้?`, description: "กู้คืนไม่ได้", tone: "destructive" }))) return;
     start(async () => {
       const r = await deleteBattery(battery.id, assetId);
       if (r.success) { toast.success("ลบแบตเตอรี่แล้ว"); onChanged(); }
@@ -90,33 +92,39 @@ function BatteryUnitRow({
 
   if (editing) {
     return (
-      <li className="mt-1 grid grid-cols-1 gap-1.5 rounded-lg border border-primary/30 bg-primary/[0.03] p-2 sm:grid-cols-4">
-        <Input value={serialNo} onChange={(e) => setSerialNo(e.target.value)} placeholder="S/N" aria-label="S/N" className="h-7 px-2 text-xs" />
-        <Input value={warrantyNo} onChange={(e) => setWarrantyNo(e.target.value)} placeholder="เลขประกัน" aria-label="เลขประกัน" className="h-7 px-2 text-xs" />
-        <DatePicker value={warrantyEnd} onChange={setWarrantyEnd} />
-        <div className="flex items-center gap-1">
-          <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="ราคา" aria-label="ราคา" className="h-7 px-2 text-xs" />
-          <button onClick={save} disabled={pending} aria-label="บันทึก" className="shrink-0 rounded p-1 text-emerald-600 hover:bg-emerald-500/10 disabled:opacity-50"><Check className="h-3.5 w-3.5" /></button>
-          <button onClick={() => setEditing(false)} disabled={pending} aria-label="ยกเลิกแก้ไข" className="shrink-0 rounded p-1 text-muted-foreground hover:bg-foreground/10"><X className="h-3.5 w-3.5" /></button>
-        </div>
-      </li>
+      <>
+        {confirmDialog}
+        <li className="mt-1 grid grid-cols-1 gap-1.5 rounded-lg border border-primary/30 bg-primary/[0.03] p-2 sm:grid-cols-4">
+          <Input value={serialNo} onChange={(e) => setSerialNo(e.target.value)} placeholder="S/N" aria-label="S/N" className="h-7 px-2 text-xs" />
+          <Input value={warrantyNo} onChange={(e) => setWarrantyNo(e.target.value)} placeholder="เลขประกัน" aria-label="เลขประกัน" className="h-7 px-2 text-xs" />
+          <DatePicker value={warrantyEnd} onChange={setWarrantyEnd} />
+          <div className="flex items-center gap-1">
+            <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="ราคา" aria-label="ราคา" className="h-7 px-2 text-xs" />
+            <button onClick={save} disabled={pending} aria-label="บันทึก" className="shrink-0 rounded p-1 text-emerald-600 hover:bg-emerald-500/10 disabled:opacity-50"><Check className="h-3.5 w-3.5" /></button>
+            <button onClick={() => setEditing(false)} disabled={pending} aria-label="ยกเลิกแก้ไข" className="shrink-0 rounded p-1 text-muted-foreground hover:bg-foreground/10"><X className="h-3.5 w-3.5" /></button>
+          </div>
+        </li>
+      </>
     );
   }
 
   return (
-    <li className="group flex items-center justify-between gap-2 text-xs text-muted-foreground">
-      <span>
-        <span className="text-muted-foreground/60">ก้อน {index + 1}:</span>
-        {battery.serialNo && <span className="ml-1 font-mono text-primary">S/N {battery.serialNo}</span>}
-        {battery.warrantyNo && <span className="ml-2">เลขประกัน {battery.warrantyNo}</span>}
-        {battery.warrantyEnd && <span className="ml-2">ประกันถึง {formatDate(battery.warrantyEnd)}</span>}
-        {battery.price != null && <span className="ml-2 tabular-nums">{formatCurrency(battery.price)}</span>}
-      </span>
-      <span className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-        <button onClick={() => setEditing(true)} aria-label={`แก้ไขแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-foreground/10 hover:text-foreground"><Pencil className="h-3 w-3" /></button>
-        <button onClick={remove} disabled={pending} aria-label={`ลบแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>
-      </span>
-    </li>
+    <>
+      {confirmDialog}
+      <li className="group flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>
+          <span className="text-muted-foreground/60">ก้อน {index + 1}:</span>
+          {battery.serialNo && <span className="ml-1 font-mono text-primary">S/N {battery.serialNo}</span>}
+          {battery.warrantyNo && <span className="ml-2">เลขประกัน {battery.warrantyNo}</span>}
+          {battery.warrantyEnd && <span className="ml-2">ประกันถึง {formatDate(battery.warrantyEnd)}</span>}
+          {battery.price != null && <span className="ml-2 tabular-nums">{formatCurrency(battery.price)}</span>}
+        </span>
+        <span className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+          <button onClick={() => setEditing(true)} aria-label={`แก้ไขแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-foreground/10 hover:text-foreground"><Pencil className="h-3 w-3" /></button>
+          <button onClick={remove} disabled={pending} aria-label={`ลบแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>
+        </span>
+      </li>
+    </>
   );
 }
 
@@ -141,6 +149,7 @@ export function UpsBatteryHistory({
   const [form, setForm] = useState(emptyForm);
   const [batteries, setBatteries] = useState<BatteryRow[]>([]);
   const [pending, startTransition] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState(emptyForm);
 
@@ -220,8 +229,8 @@ export function UpsBatteryHistory({
     });
   }
 
-  function remove(id: number) {
-    if (!confirm("ยืนยันลบประวัติการเปลี่ยนแบตนี้?")) return;
+  async function remove(id: number) {
+    if (!(await confirm({ title: "ยืนยันลบประวัติการเปลี่ยนแบตนี้?", description: "กู้คืนไม่ได้", tone: "destructive" }))) return;
     startTransition(async () => {
       const res = await deleteBatteryReplacement(id, assetId);
       if (res.success) {
@@ -235,6 +244,7 @@ export function UpsBatteryHistory({
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
           <BatteryCharging className="h-4 w-4 text-primary" /> ประวัติการเปลี่ยนแบตเตอรี่ UPS
