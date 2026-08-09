@@ -11,6 +11,7 @@ import {
   Cell,
   LabelList,
 } from "recharts";
+import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 
 interface ForecastDataPoint {
   year: number;
@@ -88,14 +89,8 @@ export function BudgetForecastChart({ data }: BudgetForecastChartProps) {
           width={72}
         />
         <Tooltip
-          formatter={(v: number) => [formatFull(v), "งบประมาณ"]}
-          contentStyle={{
-            background: "hsl(var(--card))",
-            border: "1px solid hsl(var(--border))",
-            borderRadius: 12,
-            fontSize: 12,
-          }}
-          cursor={{ fill: "hsl(var(--primary) / 0.06)" }}
+          content={<ChartTooltip formatter={(e) => [formatFull(Number(e.value)), "งบประมาณ"]} />}
+          cursor={CHART_CURSOR}
         />
         <Bar dataKey="cost" radius={[6, 6, 0, 0]}>
           <LabelList

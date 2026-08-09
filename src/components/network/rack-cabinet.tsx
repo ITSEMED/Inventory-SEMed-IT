@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Server, Trash2, Network } from "lucide-react";
+import { ROOM, LED } from "@/lib/room-palette";
 
 export type RackCabinetItem = {
   id: number; name: string; siteId: number; siteName: string; totalU: number; location: string | null;
@@ -18,38 +19,34 @@ const PX_PER_U = 6;
  * พื้นหลังห้องเซิร์ฟเวอร์ — ใช้ร่วมกันระหว่างทางเดินที่มีตู้ กับสถานะว่าง และหน้ารายละเอียดตู้
  * เพื่อให้เดินเข้าออกระหว่างหน้าแล้วรู้สึกว่าเป็นห้องเดียวกัน ไม่ใช่คนละที่
  *
- * ไฟทำงานสีส้มโซเดียมสาดจากมุมซ้ายบน + แสงเขียวจาง ๆ จากไฟสถานะอุปกรณ์ฝั่งขวา
- * แล้วไล่ลงพื้นห้องสีเกือบดำ
+ * ไฟทำงานสีอำพัน/ส้มสาดจากมุมซ้ายบน + แสงเขียวจาง ๆ จากไฟสถานะอุปกรณ์ฝั่งขวา
+ * แล้วไล่ลงพื้นห้อง — สีมาจาก --rk-* ทั้งหมด (ตามธีมสว่าง/มืดของแอป) ดู src/lib/room-palette.ts
  */
-export const ROOM_BG =
-  "radial-gradient(ellipse 60% 40% at 30% 0%, rgba(255,138,61,0.10), transparent 60%)," +
-  "radial-gradient(ellipse 50% 35% at 80% 10%, rgba(61,220,151,0.06), transparent 60%)," +
-  "linear-gradient(180deg, #0b0c10, #07070a 75%)";
+export const ROOM_BG = ROOM.backdrop;
 
 /** ตัวตู้: หน้าบนสว่างแล้วไล่มืดลงล่าง เหมือนแสงจากเพดานตกกระทบขอบบนของแผ่นเหล็ก */
-const CABINET_FACE =
-  "linear-gradient(180deg, #565b66 0%, #2b2e35 12%, #16181d 60%, #0a0b0e 100%)";
+const CABINET_FACE = ROOM.cabinetFace;
 
 /**
  * แผ่นหน้าอุปกรณ์ที่ติดตั้งในตู้ — โลหะพ่นสีอ่อนกว่าตัวตู้ จึงอ่านออกว่าเป็นของคนละชิ้น
  * ใช้ร่วมกับผัง U ในหน้ารายละเอียดตู้ (rack-elevation) ให้อุปกรณ์ตัวเดียวกันหน้าตาเหมือนกันทั้งสองหน้า
- * ⚠️ พื้นอ่อน = ข้อความบนแผ่นนี้ต้องเป็นสีเข้ม (#111318) ไม่ใช่ text-foreground ของธีม
+ * ⚠️ พื้นอ่อน = ข้อความบนแผ่นนี้ต้องเป็นสีเข้ม (--rk-dev-ink) ไม่ใช่ text-foreground ของธีม
  */
-export const DEVICE_FACE = "linear-gradient(180deg, #8b909c, #4b4f58)";
+export const DEVICE_FACE = ROOM.deviceFace;
 
 function glowColor(summary: RackCabinetItem["portSummary"]) {
   const total = summary.in_use + summary.empty + summary.faulty;
   if (total === 0)
-    return { ring: "shadow-[0_0_18px_2px_rgba(113,113,122,0.35)]", dot: "bg-zinc-500", ledGlow: "shadow-[0_0_6px_2px_rgba(113,113,122,0.6)]", pool: "rgba(113,113,122,0.35)" };
+    return { ring: "shadow-[0_0_18px_2px_hsl(var(--rk-led-idle)/0.35)]", dot: "", dotStyle: { backgroundColor: LED.idle }, ledGlow: "shadow-[0_0_6px_2px_hsl(var(--rk-led-idle)/0.6)]", pool: "hsl(var(--rk-led-idle) / 0.35)" };
   const faultyRatio = summary.faulty / total;
   if (faultyRatio > 0.15)
-    return { ring: "shadow-[0_0_18px_2px_rgba(239,74,74,0.45)]", dot: "bg-[#ef4a4a]", ledGlow: "shadow-[0_0_6px_2px_rgba(239,74,74,0.7)]", pool: "rgba(239,74,74,0.4)" };
+    return { ring: "shadow-[0_0_18px_2px_hsl(var(--rk-led-err)/0.45)]", dot: "", dotStyle: { backgroundColor: LED.err }, ledGlow: "shadow-[0_0_6px_2px_hsl(var(--rk-led-err)/0.7)]", pool: "hsl(var(--rk-led-err) / 0.4)" };
   if (summary.faulty > 0)
-    return { ring: "shadow-[0_0_18px_2px_rgba(242,181,68,0.4)]", dot: "bg-[#f2b544]", ledGlow: "shadow-[0_0_6px_2px_rgba(242,181,68,0.7)]", pool: "rgba(242,181,68,0.35)" };
-  return { ring: "shadow-[0_0_18px_2px_rgba(61,220,151,0.4)]", dot: "bg-[#3ddc97]", ledGlow: "shadow-[0_0_6px_2px_rgba(61,220,151,0.7)]", pool: "rgba(61,220,151,0.3)" };
+    return { ring: "shadow-[0_0_18px_2px_hsl(var(--rk-led-warn)/0.4)]", dot: "", dotStyle: { backgroundColor: LED.warn }, ledGlow: "shadow-[0_0_6px_2px_hsl(var(--rk-led-warn)/0.7)]", pool: "hsl(var(--rk-led-warn) / 0.35)" };
+  return { ring: "shadow-[0_0_18px_2px_hsl(var(--rk-led-ok)/0.4)]", dot: "", dotStyle: { backgroundColor: LED.ok }, ledGlow: "shadow-[0_0_6px_2px_hsl(var(--rk-led-ok)/0.7)]", pool: "hsl(var(--rk-led-ok) / 0.3)" };
 }
 
-/** ตู้ Rack วาดเป็นภาพมุมหน้าตรง เหมือนยืนอยู่ในห้องเซิร์ฟเวอร์ — สีเข้มคงที่ไม่ผูกกับ light/dark theme */
+/** ตู้ Rack วาดเป็นภาพมุมหน้าตรง เหมือนยืนอยู่ในห้องเซิร์ฟเวอร์ — สีวัสดุมาจาก --rk-* ตามธีมสว่าง/มืด */
 export function RackCabinet({ rack, onDelete }: { rack: RackCabinetItem; onDelete: (e: React.MouseEvent) => void }) {
   const height = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, rack.totalU * PX_PER_U));
   const glow = glowColor(rack.portSummary);
@@ -58,22 +55,22 @@ export function RackCabinet({ rack, onDelete }: { rack: RackCabinetItem; onDelet
 
   return (
     <Link href={`/network/racks/${rack.id}`} className="group relative shrink-0" style={{ width: CABINET_WIDTH }}>
-      {/* สายแพตช์เคเบิลห้อยจากรางเคเบิลด้านบน — สีส้มโซเดียมเหมือนไฟทำงานในห้องเซิร์ฟเวอร์ */}
-      <div className="absolute -top-5 left-1/2 h-5 w-px -translate-x-1/2 bg-gradient-to-b from-orange-400/80 to-orange-400/10" />
+      {/* สายแพตช์เคเบิลห้อยจากรางเคเบิลด้านบน — สีเดียวกับไฟทำงานในห้องเซิร์ฟเวอร์ (--primary) */}
+      <div className="absolute -top-5 left-1/2 h-5 w-px -translate-x-1/2" style={{ background: "linear-gradient(180deg, hsl(var(--primary) / 0.8), hsl(var(--primary) / 0.1))" }} />
 
       <button
         type="button"
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(e); }}
         aria-label={`ลบตู้ ${rack.name}`}
-        className="absolute -top-2 right-1 z-10 rounded p-1 text-zinc-500 opacity-0 transition-opacity hover:text-red-400 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/50 group-hover:opacity-100"
+        className="absolute -top-2 right-1 z-10 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 group-hover:opacity-100"
       >
         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
 
       {/* ตัวตู้ */}
       <div
-        className={`relative overflow-hidden rounded-md border border-black shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_14px_22px_-12px_rgba(0,0,0,0.7)] transition-transform group-hover:-translate-y-1 ${glow.ring}`}
-        style={{ height, background: CABINET_FACE }}
+        className={`relative overflow-hidden rounded-md border shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_14px_22px_-12px_rgba(0,0,0,0.7)] transition-transform group-hover:-translate-y-1 ${glow.ring}`}
+        style={{ height, background: CABINET_FACE, borderColor: "hsl(var(--rk-edge))" }}
       >
         {/* พื้นผิวขัดเงาแบบโลหะ — เส้นละเอียดแนวนอนให้ความรู้สึกแผ่นเหล็ก */}
         <div
@@ -109,13 +106,13 @@ export function RackCabinet({ rack, onDelete }: { rack: RackCabinetItem; onDelet
 
         {/* ไฟสถานะบนตู้ — เรืองออกมาจากตัวมันเอง ไม่ใช่จุดสีแบน ๆ */}
         <div className="absolute right-2 top-2 flex items-center gap-1">
-          <span className={`h-1.5 w-1.5 rounded-full ${glow.dot} ${glow.ledGlow}`} />
+          <span className={`h-1.5 w-1.5 rounded-full ${glow.ledGlow}`} style={glow.dotStyle} />
         </div>
 
         {/* ป้ายชื่อฐานตู้ */}
-        <div className="absolute inset-x-1.5 bottom-1.5 rounded-sm border border-black/40 bg-zinc-900/90 px-1.5 py-1 shadow-inner">
-          <p className="truncate text-[10px] font-semibold text-zinc-200">{rack.name}</p>
-          <p className="truncate text-[9px] text-zinc-500">{rack.totalU}U · {rack.deviceCount} ชิ้น</p>
+        <div className="absolute inset-x-1.5 bottom-1.5 rounded-sm border px-1.5 py-1 shadow-inner" style={{ borderColor: "hsl(var(--rk-edge) / 0.4)", background: "hsl(var(--rk-recess-2) / 0.9)" }}>
+          <p className="truncate text-[10px] font-semibold" style={{ color: "hsl(var(--rk-chassis-ink))" }}>{rack.name}</p>
+          <p className="truncate text-[9px]" style={{ color: "hsl(var(--rk-chassis-ink-dim))" }}>{rack.totalU}U · {rack.deviceCount} ชิ้น</p>
         </div>
       </div>
 
@@ -145,19 +142,20 @@ export function RackAisleEmpty() {
   return (
     <div className="relative overflow-hidden rounded-2xl border border-border p-16" style={{ background: ROOM_BG }}>
       <div className="relative z-10 flex flex-col items-center justify-center gap-3 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-orange-400/30 bg-orange-400/10 shadow-[0_0_18px_-2px_rgba(251,146,60,0.35)]">
-          <Server className="h-6 w-6 text-orange-400" />
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border shadow-[0_0_18px_-2px_hsl(var(--primary)/0.35)]" style={{ borderColor: "hsl(var(--primary) / 0.3)", backgroundColor: "hsl(var(--primary) / 0.1)" }}>
+          <Server className="h-6 w-6" style={{ color: "hsl(var(--primary))" }} />
         </div>
-        <p className="font-manrope text-sm font-semibold text-zinc-100">ยังไม่มีตู้ Rack</p>
-        <p className="max-w-md text-xs text-zinc-500">เพิ่มตู้ Rack แล้ววางอุปกรณ์ (สวิตช์/เซิร์ฟเวอร์) ลงไปตามตำแหน่ง U จริง</p>
+        <p className="font-manrope text-sm font-semibold text-foreground">ยังไม่มีตู้ Rack</p>
+        <p className="max-w-md text-xs text-muted-foreground">เพิ่มตู้ Rack แล้ววางอุปกรณ์ (สวิตช์/เซิร์ฟเวอร์) ลงไปตามตำแหน่ง U จริง</p>
       </div>
       {/* พื้นห้อง — เส้นเดียวกับตอนมีตู้ */}
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 border-t border-zinc-700/60"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 border-t"
         style={{
+          borderColor: "hsl(var(--rk-floor-line) / calc(var(--rk-floor-line-a) * 2))",
           background:
-            "repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 40px)," +
-            "linear-gradient(to bottom, rgba(24,24,27,0.4), rgba(9,9,11,0.9))",
+            "repeating-linear-gradient(90deg, hsl(var(--rk-floor-line) / var(--rk-floor-line-a)) 0px, hsl(var(--rk-floor-line) / var(--rk-floor-line-a)) 1px, transparent 1px, transparent 40px)," +
+            "linear-gradient(to bottom, hsl(var(--rk-recess-2) / 0.4), hsl(var(--rk-backdrop) / 0.9))",
         }}
       />
     </div>

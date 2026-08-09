@@ -70,7 +70,7 @@ function CtrlBtn({ children, onClick, title, active }: { children: React.ReactNo
       type="button" onClick={onClick} title={title} aria-label={title}
       aria-pressed={active}
       onPointerDown={(e) => e.stopPropagation()}
-      className={`flex h-8 w-8 items-center justify-center rounded-md border border-slate-700 shadow-lg backdrop-blur transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${active ? "bg-cyan-400/25 text-cyan-100" : "bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-cyan-200"}`}
+      className={`flex h-8 w-8 items-center justify-center rounded-md border shadow-lg backdrop-blur transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--rk-hud-accent))] ${active ? "border-[hsl(var(--rk-hud-accent)/0.4)] bg-[hsl(var(--rk-hud-accent)/0.25)] text-[hsl(var(--rk-hud-accent))]" : "border-border bg-card/80 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"}`}
     >
       {children}
     </button>
@@ -169,7 +169,7 @@ export function FloorSchematic3D({
       style={{ cursor: dragRef.current ? "grabbing" : "grab", touchAction: "none" }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}
     >
-      <style>{`.iso-marker:focus-visible{outline:2px solid #67e8f9;outline-offset:1px;border-radius:3px}`}</style>
+      <style>{`.iso-marker:focus-visible{outline:2px solid hsl(var(--rk-hud-accent));outline-offset:1px;border-radius:3px}`}</style>
       {/* controls */}
       <div className="absolute right-3 top-3 z-20 flex flex-col gap-1">
         <CtrlBtn onClick={() => rotate(-30)} title="หมุนซ้าย"><RotateCcw className="h-4 w-4" /></CtrlBtn>
@@ -186,7 +186,7 @@ export function FloorSchematic3D({
           {showLabels ? <TagsIcon className="h-4 w-4" /> : <Tag className="h-4 w-4" />}
         </CtrlBtn>
       </div>
-      <span className="pointer-events-none absolute left-3 top-3 z-20 rounded bg-black/50 px-1.5 py-0.5 text-2xs font-medium text-slate-400">
+      <span className="pointer-events-none absolute left-3 top-3 z-20 rounded bg-background/50 px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
         {Math.round(zoom * 100)}% · ลากเพื่อหมุน
       </span>
 
@@ -198,9 +198,9 @@ export function FloorSchematic3D({
               <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
             </filter>
             <radialGradient id={`lamp-${uid}`}>
-              <stop offset="0%" stopColor="#fff" stopOpacity="0.95" />
-              <stop offset="45%" stopColor="#fde68a" stopOpacity="0.8" />
-              <stop offset="100%" stopColor="#fde68a" stopOpacity="0" />
+              <stop offset="0%" stopColor="hsl(var(--rk-hud-ink))" stopOpacity="0.95" />
+              <stop offset="45%" stopColor="hsl(45 93% 76%)" stopOpacity="0.8" />
+              <stop offset="100%" stopColor="hsl(45 93% 76%)" stopOpacity="0" />
             </radialGradient>
           </defs>
 
@@ -212,11 +212,11 @@ export function FloorSchematic3D({
               <g>
                 {b.map((_, i) => {
                   const q = [b[i], b[(i + 1) % b.length], t[(i + 1) % b.length], t[i]];
-                  return <polygon key={i} points={poly(q)} fill="#38e1ff" fillOpacity={0.05} stroke="none" />;
+                  return <polygon key={i} points={poly(q)} fill="hsl(var(--rk-hud-accent))" fillOpacity={0.05} stroke="none" />;
                 })}
-                <polygon points={poly(b)} fill="#0a1626" fillOpacity={0.6} stroke="#38e1ff" strokeWidth={2.4} strokeLinejoin="round" filter={`url(#g3-${uid})`} />
-                {b.map((_, i) => <line key={i} x1={b[i].x} y1={b[i].y} x2={t[i].x} y2={t[i].y} stroke="#38e1ff" strokeWidth={1.6} strokeOpacity={0.55} />)}
-                <polygon points={poly(t)} fill="none" stroke="#38e1ff" strokeWidth={2.2} strokeOpacity={0.8} strokeLinejoin="round" filter={`url(#g3-${uid})`} />
+                <polygon points={poly(b)} fill="hsl(var(--rk-hud-bg))" fillOpacity={0.6} stroke="hsl(var(--rk-hud-accent))" strokeWidth={2.4} strokeLinejoin="round" filter={`url(#g3-${uid})`} />
+                {b.map((_, i) => <line key={i} x1={b[i].x} y1={b[i].y} x2={t[i].x} y2={t[i].y} stroke="hsl(var(--rk-hud-accent))" strokeWidth={1.6} strokeOpacity={0.55} />)}
+                <polygon points={poly(t)} fill="none" stroke="hsl(var(--rk-hud-accent))" strokeWidth={2.2} strokeOpacity={0.8} strokeLinejoin="round" filter={`url(#g3-${uid})`} />
               </g>
             );
           })()}
@@ -224,12 +224,12 @@ export function FloorSchematic3D({
           {/* พื้นที่เปิด */}
           {openAreas.map((r, i) => {
             const b = [project(r.x, r.y, 0, yaw), project(r.x + r.w, r.y, 0, yaw), project(r.x + r.w, r.y + r.h, 0, yaw), project(r.x, r.y + r.h, 0, yaw)];
-            return <polygon key={`o${i}`} points={poly(b)} fill="#3a5a72" fillOpacity={0.08} stroke="#3a5a72" strokeWidth={1} strokeDasharray="5 5" />;
+            return <polygon key={`o${i}`} points={poly(b)} fill="hsl(var(--rk-hud-line))" fillOpacity={0.08} stroke="hsl(var(--rk-hud-line))" strokeWidth={1} strokeDasharray="5 5" />;
           })}
 
           {/* ห้อง (ไกล→ใกล้) */}
           {solid.map((r, i) => {
-            const color = r.accent ? ROOM_ACCENT[r.accent] : "#4a708c";
+            const color = r.accent ? ROOM_ACCENT[r.accent] : "hsl(var(--rk-hud-line))";
             return <Box3D key={`r${i}`} x={r.x} y={r.y} w={r.w} h={r.h} z={WALL} color={color} yaw={yaw} sw={r.accent ? 1.8 : 1.3} glow={r.accent ? `url(#g3-${uid})` : undefined} />;
           })}
 
@@ -257,15 +257,15 @@ export function FloorSchematic3D({
                 <line x1={floor.x} y1={floor.y} x2={top.x} y2={top.y} stroke={s.color} strokeWidth={1} strokeOpacity={0.35} strokeDasharray="2 3" />
                 <circle cx={floor.x} cy={floor.y} r={3} fill={s.color} fillOpacity={0.25} />
                 <circle cx={top.x} cy={top.y} r={13} fill={`url(#lamp-${uid})`} opacity={0.5} />
-                <circle cx={top.x} cy={top.y} r={isSel ? 7 : 5.5} fill={s.color} stroke="#fff" strokeWidth={isSel ? 2 : 1.2} filter={`url(#g3-${uid})`} />
-                {isSel && <circle cx={top.x} cy={top.y} r={11} fill="none" stroke="#fff" strokeWidth={1} strokeOpacity={0.8} />}
+                <circle cx={top.x} cy={top.y} r={isSel ? 7 : 5.5} fill={s.color} stroke="hsl(var(--rk-hud-ink))" strokeWidth={isSel ? 2 : 1.2} filter={`url(#g3-${uid})`} />
+                {isSel && <circle cx={top.x} cy={top.y} r={11} fill="none" stroke="hsl(var(--rk-hud-ink))" strokeWidth={1} strokeOpacity={0.8} />}
                 {(showLabels || isSel) && (
                   <text
                     x={top.x} y={top.y + 15} textAnchor="middle"
                     style={{ paintOrder: "stroke", pointerEvents: "none" }}
-                    stroke="#060a12" strokeWidth={3} strokeLinejoin="round"
+                    stroke="hsl(var(--rk-hud-bg))" strokeWidth={3} strokeLinejoin="round"
                   >
-                    <tspan x={top.x} fill="#e5f6ff" fontSize={11} fontWeight={600}>{name}</tspan>
+                    <tspan x={top.x} fill="hsl(var(--rk-hud-ink))" fontSize={11} fontWeight={600}>{name}</tspan>
                     {sub && <tspan x={top.x} dy={12} fill={s.color} fontSize={9.5}>{sub}</tspan>}
                   </text>
                 )}

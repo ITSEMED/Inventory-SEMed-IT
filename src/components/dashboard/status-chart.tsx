@@ -4,6 +4,7 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recha
 import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
 import { CHART_STATUS_COLOR } from "@/lib/chart-palette";
 import { ChartDataToggle } from "@/components/ui/chart-data-toggle";
+import { ChartTooltip } from "@/components/ui/chart-tooltip";
 
 // สีสถานะดึงจากแหล่งกลาง (asset-status.ts) ผ่านพาเลตกราฟ — DESIGN.md §1 ระบุไฟล์นั้นเป็นแหล่งเดียว
 // ของเดิมประกาศชุดสีของตัวเองที่นี่ ทำให้วงกลมบนหน้าแรกกับกราฟ/แผนที่หน้าอื่นสีไม่ตรงกัน
@@ -13,18 +14,6 @@ const labelMap: Record<string, string> = ASSET_STATUS_LABEL;
 interface Props {
   statusMap: Record<string, number>;
 }
-
-const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: { name: string; value: number; payload: { color: string } }[] }) => {
-  if (active && payload?.length) {
-    return (
-      <div className="surface rounded-xl px-3 py-2">
-        <p className="text-xs font-medium tracking-tight text-muted-foreground">{payload[0].name}</p>
-        <p className="font-manrope text-xl font-bold tabular-nums" style={{ color: payload[0].payload.color }}>{payload[0].value}</p>
-      </div>
-    );
-  }
-  return null;
-};
 
 export function StatusChart({ statusMap }: Props) {
   const data = Object.entries(statusMap)
@@ -61,7 +50,7 @@ export function StatusChart({ statusMap }: Props) {
                 <Pie data={data} cx="50%" cy="50%" innerRadius={52} outerRadius={78} paddingAngle={4} cornerRadius={8} dataKey="value" strokeWidth={0}>
                   {data.map((entry, i) => <Cell key={i} fill={`url(#stGrad${i})`} />)}
                 </Pie>
-                <Tooltip content={<CustomTooltip />} />
+                <Tooltip content={<ChartTooltip hideLabel formatter={(e) => [e.value, e.name]} />} />
                 <Legend iconType="circle" iconSize={7} formatter={(v) => <span className="text-xs tracking-tight text-muted-foreground">{v}</span>} />
               </PieChart>
             </ResponsiveContainer>

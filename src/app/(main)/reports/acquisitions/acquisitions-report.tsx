@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Download, FileText, PackagePlus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
+import { DataTable, type Column } from "@/components/ui/data-table";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { buildAcquisitionsSpec } from "@/lib/export/report-specs";
 
@@ -33,6 +35,7 @@ const monthOf = (iso: string) => new Date(iso).getMonth() + 1;
 const TH_MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
 export function AcquisitionsReport({ rows }: { rows: Row[] }) {
+  const router = useRouter();
   const years = useMemo(() => Array.from(new Set(rows.map((r) => be(r.dateAdded)))).sort((a, b) => b - a), [rows]);
   const [year, setYear] = useState<number | "all">(years[0] ?? "all");
   const [month, setMonth] = useState<number | "all">("all");
@@ -42,7 +45,8 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
     (year === "all" || be(r.dateAdded) === year) && (month === "all" || monthOf(r.dateAdded) === month)
   ), [rows, year, month]);
 
-  // สรุปต่อวิธีได้มา
+  // สรุปต่อวิธีได้มา — คิดจาก filtered (ปี/เดือน) เท่านั้น ไม่ใช่ผลกรองของตาราง
+  // ไม่งั้นพิมพ์ค้นหาในตารางแล้วตัวเลขสรุป/แถบรวมจะกระโดดตาม
   const summary = useMemo(() => {
     const m = new Map<string, { count: number; value: number }>();
     for (const r of filtered) {
@@ -56,9 +60,13 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
   const totalCount = filtered.length;
   const totalValue = filtered.reduce((s, r) => s + (r.price ?? 0), 0);
 
+  // ชุดที่ตารางกรอง/ค้นหาแล้ว (หลังทับซ้อนกับตัวกรองปี/เดือนของหน้า) — Export ต้องใช้ชุดนี้
+  // ไม่ใช่ filtered เฉย ๆ ไม่งั้นผู้ใช้ค้นหาในตารางแล้วกด Export จะได้ของไม่ตรงที่เห็น
+  const [exportRows, setExportRows] = useState<Row[]>(filtered);
+
   async function exportXlsx() {
     const { downloadXlsxSingle } = await import("@/lib/export/xlsx");
-    const objRows = filtered.map((r) => ({
+    const objRows = exportRows.map((r) => ({
       "Asset ID": r.assetId, "ชื่อ/รุ่น": r.name, "หมวด": r.categoryLabel,
       "วิธีได้มา": r.source ? SOURCE_TH[r.source] ?? r.source : "ไม่ระบุ",
       "วันที่รับเข้า": formatDate(r.dateAdded), "ราคา": r.price ?? "",
@@ -73,12 +81,14 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
     try {
       const label = year === "all" ? "ทั้งหมด" : `${month === "all" ? "" : TH_MONTHS[month] + " "}${year}`;
       const spec = buildAcquisitionsSpec({
-        rows: filtered.map((r) => ({
+        rows: exportRows.map((r) => ({
           assetId: r.assetId, name: r.name, categoryLabel: r.categoryLabel,
           sourceLabel: r.source ? SOURCE_TH[r.source] ?? r.source : "ไม่ระบุ",
           dateDisplay: formatDate(r.dateAdded), price: r.price,
         })),
-        totalCount, totalValue, filterLabel: `ครุภัณฑ์รับเข้า · ${label}`,
+        totalCount: exportRows.length,
+        totalValue: exportRows.reduce((s, r) => s + (r.price ?? 0), 0),
+        filterLabel: `ครุภัณฑ์รับเข้า · ${label}`,
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
       });
       const { downloadReportPdf } = await import("@/lib/export/report-document");
@@ -90,6 +100,47 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
       setPdfLoading(false);
     }
   }
+
+  const columns: Column<Row>[] = [
+    {
+      key: "assetId", label: "Asset ID", fixed: true, sortable: true, sortValue: (r) => r.assetId, filterText: (r) => r.assetId,
+      render: (r) => <a href={`/assets/item/${r.assetId}`} className="font-mono text-xs text-primary hover:underline">{r.assetId}</a>,
+    },
+    {
+      key: "name", label: "ชื่อ / รุ่น", sortable: true, sortValue: (r) => r.name, filterText: (r) => r.name,
+      render: (r) => <span className="text-foreground">{r.name || "-"}</span>,
+    },
+    {
+      key: "categoryLabel", label: "หมวด", sortable: true, sortValue: (r) => r.categoryLabel, filterText: (r) => r.categoryLabel,
+      render: (r) => <span className="text-2xs text-muted-foreground">{r.categoryLabel}</span>,
+    },
+    {
+      key: "source", label: "วิธีได้มา", sortable: true, sortValue: (r) => r.source ?? "unknown",
+      filterText: (r) => r.source ? SOURCE_TH[r.source] ?? r.source : "ไม่ระบุ",
+      render: (r) => (
+        <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", SOURCE_TONE[r.source ?? "unknown"])}>
+          {r.source ? SOURCE_TH[r.source] ?? r.source : "ไม่ระบุ"}
+        </span>
+      ),
+    },
+    {
+      key: "dateAdded", label: "วันที่รับเข้า", sortable: true, sortValue: (r) => new Date(r.dateAdded).getTime(),
+      render: (r) => <span className="text-xs text-muted-foreground">{formatDate(r.dateAdded)}</span>,
+    },
+    {
+      key: "price", label: "ราคา", sortable: true, sortValue: (r) => r.price ?? 0, className: "text-right",
+      exportValue: (r) => r.price ?? "",
+      render: (r) => <span className="tabular-nums text-foreground">{r.price != null ? formatCurrency(r.price) : "-"}</span>,
+    },
+    {
+      key: "vendorName", label: "ผู้ขาย", defaultHidden: true, sortable: true, sortValue: (r) => r.vendorName ?? "", filterText: (r) => r.vendorName ?? "",
+      render: (r) => <span className="text-xs text-muted-foreground">{r.vendorName ?? "-"}</span>,
+    },
+    {
+      key: "departmentName", label: "แผนก", defaultHidden: true, sortable: true, sortValue: (r) => r.departmentName ?? "", filterText: (r) => r.departmentName ?? "",
+      render: (r) => <span className="text-xs text-muted-foreground">{r.departmentName ?? "-"}</span>,
+    },
+  ];
 
   return (
     <div className="space-y-4">
@@ -104,11 +155,11 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
           {TH_MONTHS.slice(1).map((mo, i) => <option key={i + 1} value={i + 1}>{mo}</option>)}
         </Select>
         <div className="ml-auto flex items-center gap-2">
-          <button onClick={exportXlsx} disabled={filtered.length === 0}
+          <button onClick={exportXlsx} disabled={exportRows.length === 0}
             className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors disabled:opacity-50">
             <Download className="h-3.5 w-3.5" /> Export Excel
           </button>
-          <button onClick={exportPdf} disabled={pdfLoading || filtered.length === 0}
+          <button onClick={exportPdf} disabled={pdfLoading || exportRows.length === 0}
             className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
             <FileText className="h-3.5 w-3.5" aria-hidden /> {pdfLoading ? "กำลังสร้าง…" : "PDF"}
           </button>
@@ -149,63 +200,25 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
         </div>
       )}
 
-      {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
-      {totalCount > 0 && (
-        <Card className="hidden overflow-hidden sm:block">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/30 text-left text-xs text-muted-foreground">
-                  <th className="px-3 py-2.5 font-medium">Asset ID</th>
-                  <th className="px-3 py-2.5 font-medium">ชื่อ / รุ่น</th>
-                  <th className="px-3 py-2.5 font-medium">หมวด</th>
-                  <th className="px-3 py-2.5 font-medium">วิธีได้มา</th>
-                  <th className="px-3 py-2.5 font-medium">วันที่รับเข้า</th>
-                  <th className="px-3 py-2.5 text-right font-medium">ราคา</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((r) => (
-                  <tr key={r.assetId} className="border-b border-border last:border-0 hover:bg-foreground/[0.03]">
-                    <td className="px-3 py-2"><a href={`/assets/item/${r.assetId}`} className="font-mono text-xs text-primary hover:underline">{r.assetId}</a></td>
-                    <td className="px-3 py-2 text-foreground">{r.name || "-"}</td>
-                    <td className="px-3 py-2 text-2xs text-muted-foreground">{r.categoryLabel}</td>
-                    <td className="px-3 py-2">
-                      <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", SOURCE_TONE[r.source ?? "unknown"])}>
-                        {r.source ? SOURCE_TH[r.source] ?? r.source : "ไม่ระบุ"}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-xs text-muted-foreground">{formatDate(r.dateAdded)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-foreground">{r.price != null ? formatCurrency(r.price) : "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง */}
-      {totalCount > 0 && (
-        <div className="space-y-2 sm:hidden">
-          {filtered.map((r) => (
-            <Card key={r.assetId} className="space-y-1.5 p-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <a href={`/assets/item/${r.assetId}`} className="font-mono text-xs text-primary hover:underline">{r.assetId}</a>
-                <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium", SOURCE_TONE[r.source ?? "unknown"])}>
-                  {r.source ? SOURCE_TH[r.source] ?? r.source : "ไม่ระบุ"}
-                </span>
-              </div>
-              <p className="text-sm font-medium text-foreground">{r.name || "-"}</p>
-              <p className="text-2xs text-muted-foreground">{r.categoryLabel}</p>
-              <div className="flex items-center justify-between border-t border-border/60 pt-1.5 text-xs">
-                <span className="text-muted-foreground">{formatDate(r.dateAdded)}</span>
-                <span className="font-semibold tabular-nums text-foreground">{r.price != null ? formatCurrency(r.price) : "-"}</span>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
+      {/* ตาราง — มีค้นหา/กรองคอลัมน์/ช่วงวันที่/แบ่งหน้าในตัว (DataTable) */}
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowKey={(r) => r.assetId}
+        searchText={(r) => [r.assetId, r.name, r.categoryLabel, r.vendorName, r.departmentName].filter(Boolean).join(" ")}
+        searchPlaceholder="ค้นหา Asset ID / ชื่อ / ผู้ขาย…"
+        statusOf={(r) => r.source ?? "unknown"}
+        statusFilters={SOURCE_ORDER.filter((k) => filtered.some((r) => (r.source ?? "unknown") === k)).map((k) => ({
+          key: k, label: k === "unknown" ? "ไม่ระบุ" : SOURCE_TH[k], count: filtered.filter((r) => (r.source ?? "unknown") === k).length,
+        }))}
+        onRowClick={(r) => router.push(`/assets/item/${r.assetId}`)}
+        tableId="reports-acquisitions"
+        perPage={25}
+        urlState
+        onFilteredChange={setExportRows}
+        dateRange={{ key: "dateAdded", label: "วันที่รับเข้า", valueOf: (r) => r.dateAdded }}
+        emptyText="ไม่มีครุภัณฑ์รับเข้าในช่วงที่เลือก"
+      />
     </div>
   );
 }

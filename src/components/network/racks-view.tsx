@@ -47,10 +47,9 @@ export function RacksView({ racks, sites }: { racks: RackSummaryItem[]; sites: S
       {filtered.length === 0 ? (
         <RackAisleEmpty />
       ) : (
-        /* "ทางเดินห้องเซิร์ฟเวอร์" — ห้องมืดที่มีไฟทำงานสีส้มโซเดียมสาดจากมุมซ้ายบน
-           และแสงเขียวจาง ๆ จากไฟสถานะอุปกรณ์ฝั่งขวา ตู้เรียงกันเหมือนยืนมองเข้าไปในแถว
-           สีคงที่ไม่ผูกกับโหมดสว่าง/มืดโดยตั้งใจ — ห้องเซิร์ฟเวอร์มันมืดของมันแบบนั้น
-           และคอนทราสต์ในนี้ถูกคุมให้อ่านได้เองอยู่แล้วทั้งสองโหมดของหน้าแม่ */
+        /* "ทางเดินห้องเซิร์ฟเวอร์" — มีไฟทำงานโทนอำพัน/ส้มสาดจากมุมซ้ายบน และแสงเขียวจาง ๆ
+           จากไฟสถานะอุปกรณ์ฝั่งขวา ตู้เรียงกันเหมือนยืนมองเข้าไปในแถว
+           สีทั้งหมดมาจาก --rk-* ตามธีมสว่าง/มืดของแอป (ดู src/lib/room-palette.ts) */
         <div className="relative overflow-hidden rounded-2xl border border-border" style={{ background: ROOM_BG }}>
           <div className="flex flex-wrap items-end justify-between gap-3 px-6 pt-6">
             <div className="min-w-0">
@@ -69,7 +68,7 @@ export function RacksView({ racks, sites }: { racks: RackSummaryItem[]; sites: S
           <div className="overflow-x-auto px-6 pb-8 pt-5">
             <div className="flex w-max flex-col">
               {/* รางเคเบิลด้านบน — สายแพตช์จากแต่ละตู้ลากขึ้นมาต่อที่นี่ */}
-              <div className="mb-5 h-1.5 rounded-full bg-gradient-to-b from-[#3a3d47] to-[#1a1c22] shadow-[0_2px_6px_rgba(0,0,0,0.5)]" />
+              <div className="mb-5 h-1.5 rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.5)]" style={{ backgroundImage: "linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-3)))" }} />
               <div className="flex items-end gap-8">
                 {filtered.map((r) => (
                   <RackCabinet key={r.id} rack={r} onDelete={() => setToDelete(r)} />

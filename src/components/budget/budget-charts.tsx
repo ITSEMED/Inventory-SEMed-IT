@@ -1,6 +1,8 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import { CHART_COLOR, CHART_SERIES } from "@/lib/chart-palette";
+import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
@@ -8,18 +10,8 @@ const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","�
 const fmtK = (n: number) => (Math.abs(n) >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}ล้าน` : Math.abs(n) >= 1000 ? `${Math.round(n / 1000)}K` : String(n));
 const fmtBaht = (n: number) => `฿${Math.round(n).toLocaleString()}`;
 
-function TT({ active, payload, label }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: string }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="surface rounded-xl px-3 py-2 text-xs">
-      {label && <p className="mb-1 font-semibold text-foreground">{label}</p>}
-      {payload.map((p) => (
-        <p key={p.name} className="flex items-center gap-1.5 tabular-nums" style={{ color: p.color }}>
-          <span className="h-2 w-2 rounded-full" style={{ background: p.color }} /> {p.name}: {fmtBaht(p.value)}
-        </p>
-      ))}
-    </div>
-  );
+function TT(props: ComponentProps<typeof ChartTooltip>) {
+  return <ChartTooltip {...props} formatter={(e) => [fmtBaht(Number(e.value)), e.name]} />;
 }
 
 export function PlanActualBars({ data }: { data: { plan: number; actual: number }[] }) {
@@ -29,7 +21,7 @@ export function PlanActualBars({ data }: { data: { plan: number; actual: number 
       <BarChart data={rows} barGap={2} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
         <XAxis dataKey="month" tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
         <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
-        <Tooltip content={<TT />} cursor={{ fill: "hsl(var(--muted-foreground) / 0.08)" }} />
+        <Tooltip content={<TT />} cursor={CHART_CURSOR} />
         <Legend iconType="circle" iconSize={8} formatter={(v) => <span className="text-xs text-muted-foreground">{v}</span>} />
         <Bar dataKey="plan" name="แผน" fill={CHART_SERIES.plan} radius={[4, 4, 0, 0]} />
         <Bar dataKey="actual" name="จ่ายจริง" fill={CHART_SERIES.actual} radius={[4, 4, 0, 0]} />
@@ -76,7 +68,7 @@ export function YearlyBars({ data }: { data: { year: number; plan: number }[] })
       <BarChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
         <XAxis dataKey="year" tick={{ fontSize: 11, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
         <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
-        <Tooltip content={<TT />} cursor={{ fill: "hsl(var(--muted-foreground) / 0.08)" }} />
+        <Tooltip content={<TT />} cursor={CHART_CURSOR} />
         <Bar dataKey="plan" name="งบรวม" fill={CHART_SERIES.total} radius={[5, 5, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>

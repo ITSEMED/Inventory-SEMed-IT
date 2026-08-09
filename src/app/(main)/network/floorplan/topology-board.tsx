@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { Building2, Wifi, Network, Camera, ShieldCheck, Phone, ShieldAlert, Cloud, LayoutGrid, Activity, PieChart as PieIcon } from "lucide-react";
 import { FuturisticBackground } from "@/components/ui/futuristic-bg";
 import { HudPanel, StatTile } from "@/components/network/hud-panel";
+import { CAT_SWATCH, cssVar } from "@/lib/room-palette";
 import type { BuildingDTO } from "./page";
 
 // lazy recharts → ตัดออกจาก initial JS ของหน้าแผนผังเครือข่าย
@@ -13,15 +14,18 @@ const ClassificationDonut = dynamic(() => import("@/components/network/classific
 });
 
 const CHIP = [
-  { key: "ap", label: "Access Point", short: "AP", color: "#22d3ee", Icon: Wifi },
-  { key: "sw", label: "Switch", short: "SW", color: "#34d399", Icon: Network },
-  { key: "cctv", label: "CCTV", short: "CAM", color: "#60a5fa", Icon: Camera },
-  { key: "acc", label: "Access Control", short: "ACC", color: "#fbbf24", Icon: ShieldCheck },
-  { key: "phone", label: "IP Phone", short: "TEL", color: "#a78bfa", Icon: Phone },
+  { key: "ap", label: "Access Point", short: "AP", color: cssVar(CAT_SWATCH.ap), Icon: Wifi },
+  { key: "sw", label: "Switch", short: "SW", color: cssVar(CAT_SWATCH.switch), Icon: Network },
+  { key: "cctv", label: "CCTV", short: "CAM", color: cssVar(CAT_SWATCH.cctv), Icon: Camera },
+  { key: "acc", label: "Access Control", short: "ACC", color: cssVar(CAT_SWATCH.rack), Icon: ShieldCheck },
+  { key: "phone", label: "IP Phone", short: "TEL", color: cssVar(CAT_SWATCH.ipphone), Icon: Phone },
 ] as const;
 
 // สีเรืองแสงประจำอาคาร (ไล่ตามลำดับ)
-const BUILDING_ACCENT = ["#22d3ee", "#34d399", "#a78bfa", "#f472b6", "#fbbf24"];
+const BUILDING_ACCENT = [
+  cssVar(CAT_SWATCH.ap), cssVar(CAT_SWATCH.switch), cssVar(CAT_SWATCH.ipphone),
+  cssVar(CAT_SWATCH.cctv), cssVar(CAT_SWATCH.rack),
+];
 
 // ตำแหน่งอาคารบนเวที (เปอร์เซ็นต์)
 function nodePos(i: number, n: number) {
@@ -111,7 +115,7 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
   }, []);
 
   return (
-    <div className="relative min-h-[calc(100vh-9rem)] overflow-hidden bg-[#070b16] text-slate-200">
+    <div className="relative min-h-[calc(100vh-9rem)] overflow-hidden bg-[hsl(var(--rk-hud-bg))] text-foreground">
       <FuturisticBackground density={22} />
 
       {/* minmax(0, ...) กัน bare fr ตรงกลางดันล้นแนวนอน (DESIGN.md §5) */}
@@ -120,10 +124,10 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
         <div className="animate-fade-in space-y-3" style={{ animationDelay: "40ms", animationFillMode: "backwards" }}>
           <HudPanel title="ภาพรวมระบบ" icon={<LayoutGrid className="h-3.5 w-3.5" />}>
             <div className="grid grid-cols-2 gap-2">
-              <StatTile label="อาคาร" value={n} accent="#22d3ee" />
-              <StatTile label="อุปกรณ์" value={totalDevices} accent="#34d399" />
-              <StatTile label="ออนไลน์" value={totalActive} accent="#4ade80" sub={totalDevices ? `${Math.round((totalActive / totalDevices) * 100)}%` : "-"} />
-              <StatTile label="มีแปลน" value={`${withPlans}/${n}`} accent="#a78bfa" />
+              <StatTile label="อาคาร" value={n} accent={cssVar(CAT_SWATCH.ap)} />
+              <StatTile label="อุปกรณ์" value={totalDevices} accent={cssVar(CAT_SWATCH.switch)} />
+              <StatTile label="ออนไลน์" value={totalActive} accent="hsl(var(--rk-led-ok))" sub={totalDevices ? `${Math.round((totalActive / totalDevices) * 100)}%` : "-"} />
+              <StatTile label="มีแปลน" value={`${withPlans}/${n}`} accent={cssVar(CAT_SWATCH.ipphone)} />
             </div>
           </HudPanel>
           <HudPanel title="สัดส่วนตามชนิด" icon={<PieIcon className="h-3.5 w-3.5" />}>
@@ -134,31 +138,31 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
         {/* ── CENTER: 3D stage ── */}
         <div className="animate-fade-in relative min-h-[52vh]" style={{ animationDelay: "120ms", animationFillMode: "backwards" }}>
           <div className="mb-2 flex items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-400/10 px-3 py-1 text-xs font-medium text-blue-200">
+            <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
               <Network className="h-3.5 w-3.5" /> Network Topology 3D · {n} อาคาร · {totalDevices} อุปกรณ์
             </span>
-            <span className="hidden text-xs text-slate-500 sm:inline">วง 192.168.1.0/24 · คลิกอาคารเพื่อดูแปลน 3 มิติ</span>
+            <span className="hidden text-xs text-muted-foreground sm:inline">วง 192.168.1.0/24 · คลิกอาคารเพื่อดูแปลน 3 มิติ</span>
           </div>
 
           <div className="relative h-[calc(100%-2rem)] min-h-[46vh]">
             {/* กรอบ HUD มุมตัด */}
-            <span className="pointer-events-none absolute left-0 top-0 h-5 w-5 border-l-2 border-t-2 border-cyan-400/40" />
-            <span className="pointer-events-none absolute right-0 top-0 h-5 w-5 border-r-2 border-t-2 border-cyan-400/40" />
-            <span className="pointer-events-none absolute bottom-0 left-0 h-5 w-5 border-b-2 border-l-2 border-cyan-400/40" />
-            <span className="pointer-events-none absolute bottom-0 right-0 h-5 w-5 border-b-2 border-r-2 border-cyan-400/40" />
+            <span className="pointer-events-none absolute left-0 top-0 h-5 w-5 border-l-2 border-t-2 border-[hsl(var(--rk-hud-accent)/0.4)]" />
+            <span className="pointer-events-none absolute right-0 top-0 h-5 w-5 border-r-2 border-t-2 border-[hsl(var(--rk-hud-accent)/0.4)]" />
+            <span className="pointer-events-none absolute bottom-0 left-0 h-5 w-5 border-b-2 border-l-2 border-[hsl(var(--rk-hud-accent)/0.4)]" />
+            <span className="pointer-events-none absolute bottom-0 right-0 h-5 w-5 border-b-2 border-r-2 border-[hsl(var(--rk-hud-accent)/0.4)]" />
             {/* scanline กวาดลง */}
-            {!reduced && <span className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-transparent via-cyan-400/[0.06] to-transparent hud-scan" />}
+            {!reduced && <span className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-transparent via-[hsl(var(--rk-hud-accent)/0.06)] to-transparent hud-scan" />}
 
             {/* พื้นตาราง perspective */}
             <div
               className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 opacity-30"
               style={{
                 backgroundImage:
-                  "linear-gradient(rgba(34,211,238,.25) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,.25) 1px, transparent 1px)",
+                  "linear-gradient(hsl(var(--rk-hud-line) / .25) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--rk-hud-line) / .25) 1px, transparent 1px)",
                 backgroundSize: "40px 40px",
                 transform: "perspective(500px) rotateX(60deg)",
                 transformOrigin: "center bottom",
-                maskImage: "linear-gradient(to top, #000, transparent)",
+                maskImage: "linear-gradient(to top, hsl(var(--rk-hud-bg)), transparent)",
               }}
             />
 
@@ -166,8 +170,8 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
             <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
               <defs>
                 <linearGradient id="linkg" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#34d399" stopOpacity="0.9" />
-                  <stop offset="100%" stopColor="#22d3ee" stopOpacity="0.55" />
+                  <stop offset="0%" stopColor={cssVar(CAT_SWATCH.switch)} stopOpacity="0.9" />
+                  <stop offset="100%" stopColor={cssVar(CAT_SWATCH.ap)} stopOpacity="0.55" />
                 </linearGradient>
               </defs>
               {buildings.map((b, i) => {
@@ -182,7 +186,7 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
               {!reduced && buildings.map((b, i) => {
                 const p = nodePos(i, n);
                 return (
-                  <circle key={`pk-${b.siteId}`} r={0.8} fill="#67e8f9">
+                  <circle key={`pk-${b.siteId}`} r={0.8} fill="hsl(var(--rk-hud-accent))">
                     <animate attributeName="cx" values={`${CORE.x};${p.x}`} dur="2.4s" begin={`${i * 0.7}s`} repeatCount="indefinite" />
                     <animate attributeName="cy" values={`${CORE.y + 6};${p.y}`} dur="2.4s" begin={`${i * 0.7}s`} repeatCount="indefinite" />
                     <animate attributeName="opacity" values="0;1;1;0" dur="2.4s" begin={`${i * 0.7}s`} repeatCount="indefinite" />
@@ -194,12 +198,12 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
             {/* core node */}
             <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${CORE.x}%`, top: `${CORE.y}%` }}>
               <div className="flex flex-col items-center gap-1">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-blue-400/50 bg-[#0b1220] shadow-[0_0_30px_-4px_rgba(91,157,255,.7)]">
-                  <Cloud className="h-6 w-6 text-blue-300" />
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/50 bg-[hsl(var(--rk-hud-bg))] shadow-[0_0_30px_-4px_hsl(var(--primary)/0.7)]">
+                  <Cloud className="h-6 w-6 text-primary" />
                 </div>
-                <div className="rounded-md border border-blue-400/30 bg-[#0b1220]/90 px-2 py-0.5 text-center backdrop-blur">
-                  <p className="text-xs font-bold text-blue-200">Internet · Core</p>
-                  <p className="flex items-center justify-center gap-1 text-2xs text-slate-400"><ShieldAlert className="h-2.5 w-2.5" /> FortiGate · 192.168.1.0/24</p>
+                <div className="rounded-md border border-primary/30 bg-[hsl(var(--rk-hud-bg)/0.9)] px-2 py-0.5 text-center backdrop-blur">
+                  <p className="text-xs font-bold text-primary">Internet · Core</p>
+                  <p className="flex items-center justify-center gap-1 text-2xs text-muted-foreground"><ShieldAlert className="h-2.5 w-2.5" /> FortiGate · 192.168.1.0/24</p>
                 </div>
               </div>
             </div>
@@ -213,18 +217,18 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
                   key={b.siteId}
                   onClick={() => onOpen(b.siteId)}
                   aria-label={`เปิดแปลน 3 มิติ อาคาร ${b.name} — ${b.counts.total} อุปกรณ์`}
-                  className="group absolute flex -translate-x-1/2 -translate-y-1/2 animate-fade-in flex-col items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
+                  className="group absolute flex -translate-x-1/2 -translate-y-1/2 animate-fade-in flex-col items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--rk-hud-accent)/0.7)]"
                   style={{ left: `${p.x}%`, top: `${p.y}%`, animationDelay: `${260 + i * 120}ms`, animationFillMode: "backwards" }}
                 >
                   <div className="transition-transform duration-300 group-hover:-translate-y-2">
                     <Building3D b={b} accent={accent} />
                   </div>
-                  <div className="-mt-1 flex items-center gap-2 rounded-lg border bg-[#0b1424]/95 px-2.5 py-1 backdrop-blur transition-all"
-                    style={{ borderColor: `${accent}55` }}>
+                  <div className="-mt-1 flex items-center gap-2 rounded-lg border bg-[hsl(var(--rk-hud-bg)/0.95)] px-2.5 py-1 backdrop-blur transition-all"
+                    style={{ borderColor: accent }}>
                     <Building2 className="h-3.5 w-3.5" style={{ color: accent }} />
-                    <span className="text-xs font-bold text-slate-100">{b.name}</span>
+                    <span className="text-xs font-bold" style={{ color: "hsl(var(--rk-hud-ink))" }}>{b.name}</span>
                     <span className="font-manrope text-sm font-bold tabular-nums" style={{ color: accent }}>{b.counts.total}</span>
-                    <span className="text-2xs text-slate-500">{b.floors.length > 0 ? `${b.floors.length} ชั้น` : "ไม่มีแปลน"}</span>
+                    <span className="text-2xs" style={{ color: "hsl(var(--rk-hud-ink-dim))" }}>{b.floors.length > 0 ? `${b.floors.length} ชั้น` : "ไม่มีแปลน"}</span>
                   </div>
                 </button>
               );
@@ -234,7 +238,7 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
 
         {/* ── RIGHT: per-building list ── */}
         <div className="animate-fade-in space-y-3" style={{ animationDelay: "200ms", animationFillMode: "backwards" }}>
-          <HudPanel title="รายอาคาร" icon={<Activity className="h-3.5 w-3.5" />} right={<span className="text-2xs text-slate-500">{n}</span>}>
+          <HudPanel title="รายอาคาร" icon={<Activity className="h-3.5 w-3.5" />} right={<span className="text-2xs" style={{ color: "hsl(var(--rk-hud-ink-dim))" }}>{n}</span>}>
             <ul className="space-y-2">
               {buildings.map((b, i) => {
                 const accent = BUILDING_ACCENT[i % BUILDING_ACCENT.length];
@@ -243,11 +247,11 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
                     <button
                       onClick={() => onOpen(b.siteId)}
                       aria-label={`เปิดอาคาร ${b.name}`}
-                      className="w-full rounded-lg border border-white/[0.06] bg-white/[0.02] p-2.5 text-left transition-colors hover:border-cyan-400/40 hover:bg-cyan-400/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60"
+                      className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] p-2.5 text-left transition-colors hover:border-[hsl(var(--rk-hud-accent)/0.4)] hover:bg-[hsl(var(--rk-hud-accent)/0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--rk-hud-accent)/0.6)]"
                     >
                       <div className="flex items-center gap-2">
                         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: accent, boxShadow: `0 0 8px ${accent}` }} />
-                        <span className="truncate text-xs font-bold text-slate-100">{b.name}</span>
+                        <span className="truncate text-xs font-bold" style={{ color: "hsl(var(--rk-hud-ink))" }}>{b.name}</span>
                         <span className="ml-auto font-manrope text-sm font-bold tabular-nums" style={{ color: accent }}>{b.counts.total}</span>
                       </div>
                       <div className="mt-1.5 flex flex-wrap gap-1">
@@ -255,12 +259,12 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
                           const v = b.counts[c.key];
                           if (!v) return null;
                           return (
-                            <span key={c.key} className="inline-flex items-center gap-0.5 rounded bg-slate-900/70 px-1.5 py-0.5 text-2xs" style={{ color: c.color }}>
+                            <span key={c.key} className="inline-flex items-center gap-0.5 rounded bg-foreground/[0.06] px-1.5 py-0.5 text-2xs" style={{ color: c.color }}>
                               <c.Icon className="h-2.5 w-2.5" /> {v}
                             </span>
                           );
                         })}
-                        {b.counts.total === 0 && <span className="text-2xs text-slate-600">— ไม่มีอุปกรณ์ —</span>}
+                        {b.counts.total === 0 && <span className="text-2xs" style={{ color: "hsl(var(--rk-hud-ink-dim))" }}>— ไม่มีอุปกรณ์ —</span>}
                       </div>
                     </button>
                   </li>

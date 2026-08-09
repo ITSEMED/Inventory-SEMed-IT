@@ -137,7 +137,10 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowM
   const warExpired = isExpired(r.warrantyEnd, nowMs);
 
   return (
-    <div className={cn(ASSET_ROW_GRID, "relative rounded-xl border-b border-border/50 px-3 py-3 transition-colors",
+    // border-border/50 เดิมจาง (~1.05:1 บน light mode — มองไม่เห็นจริง) และ rounded-xl ทุกแถว
+    // ทำให้เส้นล่างโค้งขึ้นปลายสองข้าง ไม่วิ่งเต็มความกว้าง — ให้เต็มค่าเหมือน divide-border ของมุมมองตาราง
+    // และโค้งมุมเฉพาะแถวแรก/สุดท้ายแทน
+    <div className={cn(ASSET_ROW_GRID, "relative border-b border-border px-3 py-3 transition-colors first:rounded-t-xl last:rounded-b-xl last:border-b-0",
       selected ? "bg-primary/[0.06]" : "hover:bg-muted/40")}>
       {/* ปุ่มโปร่งใสทับทั้งแถว = คลิกที่ไหนก็เปิดหน้ารายละเอียด, Tab เข้าถึงได้ */}
       <Link href={`/assets/item/${r.assetId}`} aria-label={`เปิดรายละเอียด ${r.assetId}`}

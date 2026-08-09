@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { CAT_SWATCH } from "./room-palette";
 
 /**
  * กฎ UI ที่ตรวจด้วยสายตาไม่ไหวแล้ว — สแกนไฟล์แทน
@@ -28,6 +29,25 @@ const code = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\
 test("ห้ามใช้ window.confirm / alert / prompt — ใช้ useConfirm() หรือ <ConfirmDialog> (DESIGN.md §11)", () => {
   const bad = FILES.filter((f) => /\bwindow\.(confirm|alert|prompt)\s*\(/.test(code(f)));
   assert.deepEqual(bad, [], "กล่องของเบราว์เซอร์ไม่เข้าธีม บล็อกเธรด และผู้ใช้ปิดถาวรได้:\n  " + bad.join("\n  "));
+});
+
+test("กราฟห้ามใช้ contentStyle ของ Recharts — ต้องใช้ <ChartTooltip> (DefaultTooltipContent ฮาร์ดโค้ด color: entry.color || '#000' ทำให้แท่งที่ลงสีผ่าน <Cell> ตัวเลขในกล่อง tooltip ดำสนิท)", () => {
+  const bad = FILES.filter((f) => /\.tsx$/.test(f) && /from ["']recharts["']/.test(code(f)) && /<Tooltip[^]*?contentStyle/.test(code(f)));
+  assert.deepEqual(bad, [], "ใช้ content={<ChartTooltip .../>} จาก @/components/ui/chart-tooltip แทน contentStyle:\n  " + bad.join("\n  "));
+});
+
+test("กราฟแท่ง/เส้นที่มี <Tooltip> ต้องส่ง cursor (ไม่ส่ง = Recharts วาดสี่เหลี่ยมเทาทึบทับกราฟตอนชี้เมาส์)", () => {
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (!/\.tsx$/.test(f)) continue;
+    const src = code(f);
+    if (!/from ["']recharts["']/.test(src)) continue;
+    if (!/<(BarChart|LineChart|AreaChart)\b/.test(src)) continue;
+    if (!/<Tooltip\b/.test(src)) continue;
+    if (/<Tooltip[^]*?cursor\s*=/.test(src)) continue;
+    bad.push(f);
+  }
+  assert.deepEqual(bad, [], "ใส่ cursor={CHART_CURSOR} (หรือ CHART_CURSOR_LINE) จาก @/components/ui/chart-tooltip:\n  " + bad.join("\n  "));
 });
 
 test("กราฟห้ามฮาร์ดโค้ดสี hex — ต้องมาจาก src/lib/chart-palette.ts (บั๊กสีโหมดสว่างค้างในโหมดมืด)", () => {
@@ -205,4 +225,81 @@ test("ห้ามอ่าน window/localStorage ใน initial state ขอ�
     if (re.test(src)) bad.push(f);
   }
   assert.deepEqual(bad, [], "ย้ายไปอ่านใน useEffect หลัง mount แทน:\n  " + bad.join("\n  "));
+});
+
+/**
+ * ห้องเซิร์ฟเวอร์ (Rack/IPAM/Floorplan) ย้ายจาก "มืดคงที่ทั้งสองโหมด" ไปตามธีมของแอปจริง ๆ
+ * ผ่านชั้น token --rk-* แล้ว (ดู src/lib/room-palette.ts + globals.css) — ไฟล์ใน PENDING
+ * คือของที่ยังไม่ย้าย ลบออกทีละไฟล์เมื่อย้ายเสร็จ ห้ามเพิ่มไฟล์ใหม่เข้าไป
+ *
+ * ข้อยกเว้นถาวร (ROOM_ALLOW) — แผนที่แคมปัส 3 มิติ (campus-3d/*) ตั้งใจ**มืดคงที่** ไม่ตามธีม
+ * ต่างจากทุกหน้าอื่นใน /network/*: มันคือ HUD คุมฉาก WebGL ที่วาดจักรวาล/แสงไฟจริงด้วย material
+ * สีตายตัวของ three.js ซึ่ง parse `hsl(var(--x))` ไม่ได้ ต้องฉีด palette สดเข้า material +
+ * สร้าง canvas texture ใหม่ทุกครั้งที่สลับธีม (ความเสี่ยงสูง ตรวจด้วยตาไม่ได้ในสภาพแวดล้อมนี้)
+ * และ HUD ที่ลอยทับต้องมืดตามฉากเสมอ ไม่งั้นจะได้แผงสว่างลอยอยู่บนอวกาศมืด — ดูคอมเมนต์เต็มที่
+ * campus-3d-map.tsx บรรทัดบนสุดของ component
+ */
+const ROOM_GLOBS = /^src\/(app\/\(main\)\/network|components\/network)\//;
+const ROOM_ALLOW = new Set([
+  "src/components/network/campus-3d/campus-scene.ts",
+  "src/components/network/campus-3d/campus-3d-map.tsx",
+  "src/components/network/campus-3d/scene-data.ts",
+]);
+const ROOM_PENDING = new Set<string>([]);
+
+test("ห้องเซิร์ฟเวอร์ (network/**) ห้ามฮาร์ดโค้ดสี hex — ต้องมาจาก src/lib/room-palette.ts (--rk-*)", () => {
+  const bad = FILES.filter((f) =>
+    ROOM_GLOBS.test(f) && !ROOM_ALLOW.has(f) && !ROOM_PENDING.has(f) && /#[0-9a-fA-F]{3,8}\b/.test(code(f))
+  );
+  assert.deepEqual(bad, [], "ใช้ token --rk-* ผ่าน src/lib/room-palette.ts แทน (สีดิบจะค้างเป็นค่าของโหมดเดียว):\n  " + bad.join("\n  "));
+});
+
+test("ห้องเซิร์ฟเวอร์ (network/**) ห้ามใช้ Tailwind สีตายตัว (slate/zinc/gray/neutral/stone/cyan) — ล็อกความสว่างไว้ ตามธีมไม่ได้", () => {
+  const PALETTE_RE = /\b(?:text|bg|border|from|via|to|ring|shadow|fill|stroke|decoration|outline|divide|accent)-(?:slate|zinc|gray|neutral|stone|cyan)-\d{2,3}\b/;
+  const bad = FILES.filter((f) =>
+    ROOM_GLOBS.test(f) && !ROOM_ALLOW.has(f) && !ROOM_PENDING.has(f) && PALETTE_RE.test(code(f))
+  );
+  assert.deepEqual(bad, [], "ใช้ token --rk-* (เช่น --rk-chassis-ink, --rk-hud-accent) แทน:\n  " + bad.join("\n  "));
+});
+
+test("--rk-cat-* ใน globals.css ต้องตรงกับ CAT_SWATCH ใน room-palette.ts (กัน 3D กับหน้าเว็บสีหลุดกัน)", () => {
+  const css = read("src/app/globals.css");
+  function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+    s /= 100; l /= 100;
+    const k = (n: number) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return [Math.round(255 * f(0)), Math.round(255 * f(8)), Math.round(255 * f(4))];
+  }
+  // .room-scope ถูกเขียนทับ token เป็นสองบล็อกแยก (chrome ทั่วไป + วัสดุ --rk-*) ต่อธีม
+  // ต้องหาบล็อกที่มี --rk-cat-* อยู่จริง ไม่ใช่บล็อกแรกที่เจอ (ซึ่งเป็นบล็อก chrome ที่ไม่มี --rk-cat)
+  function extractBlock(scopeSelectorRe: RegExp): Record<string, [number, number, number]> {
+    const blocks = css.match(new RegExp(scopeSelectorRe.source + "[^{]*\\{[^}]*\\}", "g")) ?? [];
+    const block = blocks.find((b) => /--rk-cat-/.test(b));
+    assert.ok(block, "หาบล็อก .room-scope ที่มี --rk-cat-* ไม่เจอใน globals.css — โครงสร้างไฟล์เปลี่ยนไปหรือเปล่า?");
+    const out: Record<string, [number, number, number]> = {};
+    const re = /--(rk-cat-[a-z]+):\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/g;
+    let mm: RegExpExecArray | null;
+    while ((mm = re.exec(block!))) out[mm[1]] = hslToRgb(Number(mm[2]), Number(mm[3]), Number(mm[4]));
+    return out;
+  }
+  const darkCss = extractBlock(/\.dark \.room-scope/);
+  const lightCss = extractBlock(/:root:not\(\.dark\) \.room-scope/);
+
+  const hexToRgb = (h: number): [number, number, number] => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+  const bad: string[] = [];
+  for (const [key, swatch] of Object.entries(CAT_SWATCH)) {
+    const token = swatch.token.replace(/^--/, "");
+    for (const [label, cssMap, wantHex] of [
+      ["dark", darkCss, swatch.dark],
+      ["light", lightCss, swatch.light],
+    ] as const) {
+      const rgbCss = cssMap[token];
+      if (!rgbCss) { bad.push(`${key} (${label}): ไม่มี --${token} ใน globals.css`); continue; }
+      const rgbHex = hexToRgb(wantHex);
+      const diff = rgbCss.map((v, i) => Math.abs(v - rgbHex[i]));
+      if (diff.some((d) => d > 2)) bad.push(`${key} (${label}): CSS ${rgbCss} ≠ CAT_SWATCH ${rgbHex}`);
+    }
+  }
+  assert.deepEqual(bad, [], "ค่า --rk-cat-* ใน globals.css กับ CAT_SWATCH ใน room-palette.ts หลุดกัน:\n  " + bad.join("\n  "));
 });

@@ -187,16 +187,23 @@
   }
   /* ── ห้องเซิร์ฟเวอร์ (กลุ่มเมนู "โครงสร้างพื้นฐาน") ──
      หน้า Rack / IPAM / Floorplan เป็นภาพของ "สถานที่จริง" ไม่ใช่หน้าตารางข้อมูล
-     จึงคุมโทนเป็นห้องมืด + ไฟทำงานสีส้มโซเดียม
+     จึงคุมโทนเป็นห้องเซิร์ฟเวอร์แยกจาก Nebula ของหน้าอื่น + ไฟทำงานโทนอำพัน/ส้ม
 
      ❗ วิธีทำสำคัญ: **เขียนทับ token ของธีมภายในขอบเขตนี้** ไม่ใช่ไล่ใส่สีดิบทีละกล่อง
      ทำแบบนี้แล้ว Card / Input / Select / Badge / ตาราง ที่มีอยู่เดิมเปลี่ยนตามทันทีทั้งหมด
      ไม่งั้นจะได้ผลลัพธ์ครึ่ง ๆ กลาง ๆ — กล่องที่แก้เป็นห้องเซิร์ฟเวอร์ แต่ของรอบ ๆ ยังเป็น Nebula
      แล้วเห็นสองโลกซ้อนกันในหน้าเดียว (บั๊กจริงที่เคยเกิด)
 
-     ห้องนี้มืดคงที่ทั้งโหมดสว่างและมืดโดยตั้งใจ — ห้องเซิร์ฟเวอร์มันมืดของมันแบบนั้น
-     และคอนทราสต์ข้างในถูกคุมให้อ่านออกเองแล้ว ไม่ได้พึ่งโหมดของหน้าแม่ */
+     เดิมห้องนี้มืดคงที่ทั้งสองโหมด (ตั้งใจไว้ว่า "ห้องเซิร์ฟเวอร์มันมืดของมันแบบนั้น")
+     ภายหลังกลับด้านการตัดสินใจนั้น — ห้องนี้ตามธีมของแอปแล้ว: โหมดสว่าง = ห้องเซิร์ฟเวอร์ตอนเปิดไฟ
+     (โลหะสีเทาอ่อน ตัวหนังสือเข้มบนหน้ากาก) ไม่ใช่ภาพเนกาทีฟของโหมดมืด ดูรายละเอียดวัสดุ/สกรู/
+     พอร์ต/LED ที่บล็อก --rk-* ด้านล่าง */
   .room-scope {
+    color: hsl(var(--foreground));
+    position: relative;
+    isolation: isolate;
+  }
+  .dark .room-scope {
     --background: 228 12% 6%;
     --foreground: 37 39% 93%;
     --card: 223 13% 10%;
@@ -220,10 +227,32 @@
     /* การ์ดในห้องนี้ต้องทึบ — ไม่มีพื้นหลัง Nebula ให้มองทะลุอีกแล้ว */
     --surface-alpha: 1;
     --glow-strength: 0.35;
-
-    color: hsl(var(--foreground));
-    position: relative;
-    isolation: isolate;
+  }
+  :root:not(.dark) .room-scope {
+    --background: 220 16% 91%;
+    --foreground: 225 20% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 225 20% 14%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 225 20% 14%;
+    --muted: 220 16% 94%;
+    --muted-foreground: 222 10% 38%;
+    --border: 220 14% 82%;
+    --input: 220 14% 76%;
+    --ring: 21 88% 42%;
+    /* ส้มโซเดียมเดิม (21 100% 62%) บนพื้นขาว ≈ 2.2:1 — ตกทุกเกณฑ์คอนทราสต์ ต้องเข้มลง
+       ห้ามถอยไปใช้น้ำเงินของแอป — ห้องจะกลืนกับหน้าอื่นในโหมดสว่างแต่ยังแยกในโหมดมืด = แย่กว่าเดิม */
+    --primary: 21 88% 38%;           /* อำพัน/สนิมเข้ม — ขาวบนสีนี้ ≈ 5.4:1 ผ่าน AA */
+    --primary-foreground: 0 0% 100%;
+    --primary-soft: 24 78% 46%;
+    --violet: 24 66% 42%;
+    --warm: 21 88% 38%;
+    --destructive: 0 72% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --accent: 26 62% 93%;
+    --accent-foreground: 21 88% 28%;
+    --surface-alpha: 1;
+    --glow-strength: 0.12;
   }
   /* ฉากหลังห้องแบบ fixed เต็มจอ — ไม่พึ่งความสูงของ element
      (ถ้าใช้พื้นหลังบน element ตรง ๆ แล้วเนื้อหาสั้นกว่าจอ จะเห็นดาวของธีมหลักโผล่ที่ขอบ)
@@ -234,23 +263,129 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background-color: #07070a;
+    background-color: hsl(var(--rk-backdrop));
     background-image:
-      radial-gradient(ellipse 60% 40% at 30% 0%, rgba(255, 138, 61, 0.10), transparent 60%),
-      radial-gradient(ellipse 50% 35% at 80% 10%, rgba(61, 220, 151, 0.06), transparent 60%),
-      linear-gradient(180deg, #0b0c10, transparent 75%);
+      radial-gradient(ellipse 60% 40% at 30% 0%, hsl(var(--rk-haze-warm) / var(--rk-haze-warm-a)), transparent 60%),
+      radial-gradient(ellipse 50% 35% at 80% 10%, hsl(var(--rk-haze-cool) / var(--rk-haze-cool-a)), transparent 60%),
+      linear-gradient(180deg, hsl(var(--rk-backdrop-top)), transparent 75%);
     background-repeat: no-repeat;
   }
   /* .surface ในห้องนี้ต้องไม่มี gradient ฟ้า-ม่วงของ Nebula ทับ ไม่งั้นการ์ดจะออกน้ำเงินอยู่ดี */
-  .room-scope .surface,
-  :root:not(.dark) .room-scope .surface {
-    background-image: linear-gradient(150deg, rgba(255, 138, 61, 0.07) 0%, rgba(255, 138, 61, 0.02) 45%, transparent 100%);
+  .room-scope .surface {
+    background-image: linear-gradient(150deg, hsl(var(--rk-haze-warm) / 0.07) 0%, hsl(var(--rk-haze-warm) / 0.02) 45%, transparent 100%);
     border-color: hsl(var(--border));
   }
-  .room-scope .surface:hover,
-  :root:not(.dark) .room-scope .surface:hover {
-    border-color: hsl(21 100% 62% / 0.45);
-    box-shadow: 0 20px 48px -8px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 200, 150, 0.12), 0 0 22px rgba(255, 138, 61, 0.22);
+  .room-scope .surface:hover {
+    border-color: hsl(var(--primary) / 0.45);
+    box-shadow: var(--shadow-pop), 0 0 22px hsl(var(--primary) / 0.22);
+  }
+
+  /* ═══ วัสดุห้องเซิร์ฟเวอร์ (--rk-*) — ค่าคู่ light/dark ของหนังตู้แร็ค/พอร์ต/HUD ═══
+     ทิศไล่สีต้องคงเดิมเสมอทั้งสองโหมด (บนสว่างกว่าล่าง = ไฟอยู่บนเพดาน) — ห้ามกลับทิศ
+     รูพอร์ต/ช่องเสียบ (--rk-jack-hole-*) มืดทั้งสองโหมดโดยตั้งใจ — รูมันมืดของมันแบบนั้น
+
+     เกณฑ์คอนทราสต์ที่ยึดตอนเลือกค่า:
+       - ตัวหนังสือทุกที่ (รวมป้ายจิ๋วบนหน้ากากอุปกรณ์) ≥ 4.5:1 — เลขพอร์ต/IP เป็นข้อมูลที่ต้องใช้
+       - ขอบ UI ที่ไม่ใช่ตัวหนังสือ (ขอบตู้ / LED ดับ / ขอบพอร์ต / มุม HUD) ≥ 3:1
+       - พื้นห้อง vs การ์ด ห่างกัน ≥ 6pt lightness ไม่งั้นการ์ดละลายไปกับพื้น
+       - สีสถานะ (ok/warn/err) ต่างกัน ≥ 15pt lightness แยกออกได้แม้ถอดสี */
+  .dark .room-scope {
+    --rk-backdrop: 240 17% 4%;           /* #07070a */
+    --rk-backdrop-top: 225 14% 6%;       /* #0b0c10 */
+    --rk-haze-warm: 21 100% 62%;
+    --rk-haze-warm-a: 0.10;
+    --rk-haze-cool: 157 71% 55%;
+    --rk-haze-cool-a: 0.06;
+    --rk-floor-line: 0 0% 100%;
+    --rk-floor-line-a: 0.03;
+
+    --rk-cab-1: 222 8% 37%;   --rk-cab-2: 222 9% 19%;
+    --rk-cab-3: 220 11% 10%;  --rk-cab-4: 225 17% 5%;
+    --rk-edge: 0 0% 0%;
+
+    --rk-dev-hi: 222 8% 58%;  --rk-dev-lo: 222 8% 32%;
+    --rk-dev-ink: 225 17% 8%; --rk-dev-ink-dim-a: 0.65;
+
+    --rk-screw-hi: 214 14% 88%; --rk-screw-lo: 220 6% 44%;
+
+    --rk-chassis-1: 220 7% 17%;  --rk-chassis-2: 220 8% 10%;
+    --rk-chassis-3: 218 12% 7%;  --rk-chassis-4: 216 8% 14%;
+    --rk-bezel-hi: 220 6% 20%;   --rk-bezel-lo: 220 8% 11%;
+    --rk-chassis-ink: 210 6% 91%; --rk-chassis-ink-dim: 218 7% 55%;
+    --rk-recess-1: 210 12% 6%;   --rk-recess-2: 216 11% 10%;
+
+    --rk-jack-hi: 220 6% 28%;  --rk-jack-lo: 220 7% 18%;
+    --rk-jack-hole-1: 220 6% 11%; --rk-jack-hole-2: 240 9% 2%;
+    --rk-pin: 41 46% 55%;
+
+    --rk-jackused-hi: 22 56% 41%;  --rk-jackused-lo: 24 41% 18%;  --rk-jackused-ink: 31 63% 84%;
+    --rk-jackfree-hi: 222 8% 58%;  --rk-jackfree-lo: 222 8% 27%;  --rk-jackfree-ink: 225 6% 11%;
+    --rk-jackoff-hi: 222 8% 32%;   --rk-jackoff-lo: 222 9% 19%;   --rk-jackoff-ink: 0 0% 100%;
+    --rk-jackoff-ink-a: 0.35;
+
+    --rk-led-off: 220 8% 18%;  --rk-led-ok: 137 63% 51%;
+    --rk-led-warn: 33 100% 59%; --rk-led-err: 0 84% 61%;
+    --rk-led-idle: 240 4% 46%; --rk-glow-a: 0.70;
+
+    --rk-hud-bg: 212 60% 9%;  --rk-hud-bg-a: 0.80;
+    --rk-hud-line: 188 90% 60%; --rk-hud-line-a: 0.25;
+    --rk-hud-accent: 187 92% 69%;
+    --rk-hud-ink: 186 80% 92%; --rk-hud-ink-dim: 215 20% 65%;
+
+    --rk-cat-ap: 189 94% 55%;      --rk-cat-switch: 160 64% 52%;
+    --rk-cat-cctv: 213 94% 68%;    --rk-cat-rack: 43 96% 56%;
+    --rk-cat-ipphone: 258 90% 66%; --rk-cat-router: 271 91% 65%;
+    --rk-cat-firewall: 25 95% 53%; --rk-cat-fallback: 215 20% 65%;
+    --rk-cat-control: 330 81% 73%;
+  }
+  :root:not(.dark) .room-scope {
+    --rk-backdrop: 220 18% 93%;
+    --rk-backdrop-top: 220 24% 97%;
+    --rk-haze-warm: 26 80% 52%;
+    --rk-haze-warm-a: 0.10;
+    --rk-haze-cool: 160 45% 45%;
+    --rk-haze-cool-a: 0.07;
+    --rk-floor-line: 225 20% 20%;
+    --rk-floor-line-a: 0.06;
+
+    --rk-cab-1: 220 12% 88%; --rk-cab-2: 220 10% 78%;
+    --rk-cab-3: 220 9% 66%;  --rk-cab-4: 220 10% 54%;
+    --rk-edge: 220 14% 46%;
+
+    --rk-dev-hi: 220 14% 94%; --rk-dev-lo: 220 10% 76%;
+    --rk-dev-ink: 225 20% 13%; --rk-dev-ink-dim-a: 0.70;
+
+    --rk-screw-hi: 0 0% 100%; --rk-screw-lo: 220 9% 56%;
+
+    --rk-chassis-1: 220 12% 89%; --rk-chassis-2: 220 10% 80%;
+    --rk-chassis-3: 220 9% 74%;  --rk-chassis-4: 220 12% 86%;
+    --rk-bezel-hi: 220 11% 85%;  --rk-bezel-lo: 220 9% 71%;
+    --rk-chassis-ink: 220 16% 18%; --rk-chassis-ink-dim: 220 10% 38%;
+    --rk-recess-1: 220 12% 70%;   --rk-recess-2: 220 10% 76%;
+
+    --rk-jack-hi: 220 9% 82%; --rk-jack-lo: 220 8% 68%;
+    --rk-jack-hole-1: 220 10% 24%; --rk-jack-hole-2: 220 14% 12%;
+    --rk-pin: 41 52% 40%;
+
+    --rk-jackused-hi: 22 62% 46%;  --rk-jackused-lo: 24 48% 32%;  --rk-jackused-ink: 30 80% 95%;
+    --rk-jackfree-hi: 220 14% 96%; --rk-jackfree-lo: 220 10% 78%; --rk-jackfree-ink: 225 20% 14%;
+    --rk-jackoff-hi: 220 8% 84%;   --rk-jackoff-lo: 220 8% 74%;   --rk-jackoff-ink: 220 8% 44%;
+    --rk-jackoff-ink-a: 1;
+
+    --rk-led-off: 220 8% 62%;  --rk-led-ok: 142 62% 30%;
+    --rk-led-warn: 28 92% 36%; --rk-led-err: 0 72% 40%;
+    --rk-led-idle: 220 8% 46%; --rk-glow-a: 0.28;
+
+    --rk-hud-bg: 205 40% 97%;  --rk-hud-bg-a: 0.92;
+    --rk-hud-line: 192 76% 30%; --rk-hud-line-a: 0.35;
+    --rk-hud-accent: 192 84% 26%;
+    --rk-hud-ink: 205 30% 16%; --rk-hud-ink-dim: 215 16% 40%;
+
+    --rk-cat-ap: 191 90% 28%;      --rk-cat-switch: 161 84% 26%;
+    --rk-cat-cctv: 221 78% 40%;    --rk-cat-rack: 35 92% 32%;
+    --rk-cat-ipphone: 262 60% 42%; --rk-cat-router: 271 66% 44%;
+    --rk-cat-firewall: 22 88% 36%; --rk-cat-fallback: 215 16% 38%;
+    --rk-cat-control: 332 70% 38%;
   }
   /* ⚠️ จุดที่พลาดไปสองรอบ: ดาวไม่ได้มาจากพื้นหลังของหน้า แต่ **ทุกการ์ด .surface มีชั้นดาว
      เป็นของตัวเอง** ที่ ::before/::after (ดูนิยาม .surface ด้านบน) การแก้ background-image

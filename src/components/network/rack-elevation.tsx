@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { removeRackDevice, moveRackDevice } from "@/lib/actions/racks";
 import { DEVICE_FACE } from "./rack-cabinet";
+import { ROOM } from "@/lib/room-palette";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export type RackDeviceItem = {
@@ -75,27 +76,27 @@ export function RackElevation({
           onClick={() => onSelect(device.assetId)}
           className={`group relative flex w-full cursor-grab items-stretch gap-2 rounded border px-2.5 py-1.5 text-left transition-shadow active:cursor-grabbing ${
             selected
-              ? "border-black/50 outline outline-2 outline-offset-1 outline-primary shadow-[0_0_0_4px_rgba(255,138,61,0.15),0_2px_4px_rgba(0,0,0,0.55)]"
-              : "border-black/50 shadow-[0_2px_4px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.18)]"
+              ? "outline outline-2 outline-offset-1 outline-primary shadow-[0_0_0_4px_hsl(var(--primary)/0.15),0_2px_4px_rgba(0,0,0,0.55)]"
+              : "shadow-[0_2px_4px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.18)]"
           } ${dragOverU === u ? "ring-2 ring-primary" : ""} ${pending ? "opacity-70" : ""}`}
-          style={{ minHeight: `${device.heightU * 30}px`, background: DEVICE_FACE }}
+          style={{ minHeight: `${device.heightU * 30}px`, background: DEVICE_FACE, borderColor: "hsl(var(--rk-edge) / 0.5)" }}
         >
           {/* สกรูยึดอุปกรณ์เข้าราง — หัวน็อตโลหะจริง ไม่ใช่จุดสีแบน */}
-          <span className="absolute left-1 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
-          <span className="absolute right-1 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
+          <span className="absolute left-1 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" style={{ backgroundImage: ROOM.screw }} />
+          <span className="absolute right-1 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" style={{ backgroundImage: ROOM.screw }} />
           {/* ข้อความบนแผ่นหน้าอุปกรณ์เป็นสีเข้ม เพราะพื้นเป็นโลหะสีอ่อน */}
-          <span className="ml-2 w-11 shrink-0 self-center font-mono text-2xs tabular-nums text-[#0e0f11]/65">
+          <span className="ml-2 w-11 shrink-0 self-center font-mono text-2xs tabular-nums" style={{ color: "hsl(var(--rk-dev-ink) / var(--rk-dev-ink-dim-a))" }}>
             {device.heightU > 1 ? `U${u}-${u + device.heightU - 1}` : `U${u}`}
           </span>
           <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-            <span className="min-w-0 truncate text-xs font-semibold text-[#111318]">
+            <span className="min-w-0 truncate text-xs font-semibold" style={{ color: "hsl(var(--rk-dev-ink))" }}>
               {device.assetLabel}
-              {device.heightU > 1 && <span className="ml-1.5 rounded bg-black/15 px-1 py-0.5 text-2xs font-medium text-[#111318]">{device.heightU}U</span>}
+              {device.heightU > 1 && <span className="ml-1.5 rounded bg-black/15 px-1 py-0.5 text-2xs font-medium" style={{ color: "hsl(var(--rk-dev-ink))" }}>{device.heightU}U</span>}
             </span>
             <Trash2
               onClick={(e) => { e.stopPropagation(); setToRemove(device); }}
               aria-label={`เอา ${device.assetLabel} ออกจากตู้`}
-              className={`mr-2 h-3.5 w-3.5 shrink-0 text-[#111318]/50 opacity-0 transition-opacity hover:text-[#7a1414] group-hover:opacity-100 ${pending ? "pointer-events-none opacity-50" : ""}`}
+              className={`mr-2 h-3.5 w-3.5 shrink-0 text-[hsl(var(--rk-dev-ink)/0.5)] opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 ${pending ? "pointer-events-none opacity-50" : ""}`}
             />
           </div>
         </button>
@@ -120,7 +121,7 @@ export function RackElevation({
   }
 
   return (
-    <div className="rounded-lg border border-black bg-[linear-gradient(180deg,#1b1d23,#101216)] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_24px_-16px_rgba(0,0,0,0.7)]">
+    <div className="rounded-lg border p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_24px_-16px_rgba(0,0,0,0.7)]" style={{ borderColor: "hsl(var(--rk-edge))", backgroundImage: "linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-3)))" }}>
       <div className="space-y-1">{rows}</div>
 
       <ConfirmDialog

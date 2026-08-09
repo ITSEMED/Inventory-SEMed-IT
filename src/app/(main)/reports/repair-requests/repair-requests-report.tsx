@@ -14,6 +14,7 @@ import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { Download, CalendarRange, Building2, Wrench, FileSpreadsheet, FileText, Users, Loader2 } from "lucide-react";
 import { STATUS_META as SHARED_STATUS_META } from "@/app/(main)/repairs/requests/shared";
+import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 
 export interface RepairRequestRow {
   id: number;
@@ -448,10 +449,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
                 <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
                 <XAxis dataKey="period" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" width={32} />
-                <Tooltip
-                  contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
-                  cursor={{ fill: "hsl(var(--primary) / 0.06)" }}
-                />
+                <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Bar dataKey="count" name="เปิด" radius={[6, 6, 0, 0]} fill="url(#rrTrend)" />
                 <Bar dataKey="closed" name="ปิด" radius={[6, 6, 0, 0]} fill="url(#rrClosed)" />
@@ -484,10 +482,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
                   <CartesianGrid horizontal={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
                   <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
                   <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
-                  <Tooltip
-                    contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
-                    cursor={{ fill: "hsl(var(--primary) / 0.06)" }}
-                  />
+                  <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
                   <Bar dataKey="count" name="จำนวนคำร้อง" radius={[0, 6, 6, 0]} fill="url(#rrDept)" />
                 </BarChart>
               </ResponsiveContainer>
@@ -521,7 +516,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
                       <Cell key={i} fill={`url(#rrCat${i % CATEGORY_COLORS.length})`} />
                     ))}
                   </Pie>
-                  <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }} />
+                  <Tooltip content={<ChartTooltip hideLabel />} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                 </PieChart>
               </ResponsiveContainer>
@@ -557,10 +552,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
                 <CartesianGrid horizontal={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
                 <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
                 <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
-                <Tooltip
-                  contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
-                  cursor={{ fill: "hsl(var(--primary) / 0.06)" }}
-                />
+                <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
                 <Bar dataKey="count" name="จำนวนครั้งที่แจ้ง" radius={[0, 6, 6, 0]} fill="url(#rrReporter)" className="cursor-pointer" onClick={(d: { name?: string }) => d?.name && setReporterFilter(d.name)} />
               </BarChart>
             </ResponsiveContainer>

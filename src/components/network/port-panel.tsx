@@ -12,6 +12,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { upsertNetworkPort, swapNetworkPortSlots } from "@/lib/actions/racks";
+import { ROOM, LED } from "@/lib/room-palette";
 import type { NetworkPortStatus, NetworkPortMode } from "@prisma/client";
 
 export type PortInfo = {
@@ -68,25 +69,25 @@ function Jack({ cell, flipped = false, active, onToggle, onDrop }: {
         className="h-[5px] w-[5px] rounded-[1px]"
         style={{ background: led, boxShadow: cell.status === "empty" ? "none" : `0 0 6px ${led}` }}
       />
-      <span className="h-[5px] w-[5px] rounded-[1px] bg-[#2a2e33]" />
+      <span className="h-[5px] w-[5px] rounded-[1px]" style={{ background: LED.off }} />
     </span>
   );
   const number = (
-    <span className={`font-mono text-[8px] font-semibold leading-none tabular-nums ${cell.status === "empty" ? "text-[#5c626a]" : "text-[#c3c9d1]"}`}>
+    <span className="font-mono text-[8px] font-semibold leading-none tabular-nums" style={{ color: cell.status === "empty" ? "hsl(var(--rk-chassis-ink-dim))" : "hsl(var(--rk-chassis-ink))" }}>
       {cell.portNumber}
       {/* เสีย/มีปัญหาต้องอ่านออกโดยไม่พึ่งสี — DESIGN.md §6 */}
-      {cell.status === "faulty" && <span className="ml-0.5 text-[#ff9f2e]">!</span>}
+      {cell.status === "faulty" && <span className="ml-0.5" style={{ color: "hsl(var(--rk-led-warn))" }}>!</span>}
     </span>
   );
   const jack = (
     <span
       aria-hidden="true"
-      className="relative block h-[32px] w-[38px] bg-[linear-gradient(180deg,#43474d,#2a2d31)]"
-      style={{ clipPath: JACK_CLIP, transform: flipped ? "scaleY(-1)" : undefined }}
+      className="relative block h-[32px] w-[38px]"
+      style={{ backgroundImage: ROOM.jackBody, clipPath: JACK_CLIP, transform: flipped ? "scaleY(-1)" : undefined }}
     >
       <span
-        className="absolute left-[3px] top-[3px] block h-[26px] w-[32px] bg-[radial-gradient(120%_100%_at_50%_0%,#1a1c1f,#050506)]"
-        style={{ clipPath: JACK_CAVITY_CLIP }}
+        className="absolute left-[3px] top-[3px] block h-[26px] w-[32px]"
+        style={{ backgroundImage: ROOM.jackHole, clipPath: JACK_CAVITY_CLIP }}
       />
       <span className="absolute left-[10px] top-[5px] block h-[7px] w-[18px] opacity-85" style={{ backgroundImage: GOLD_PINS }} />
     </span>
@@ -137,8 +138,8 @@ function SfpCage({ cell, active, onToggle, onDrop }: {
         active ? "border-primary/70 bg-primary/10" : dragOver ? "border-primary bg-primary/10" : "border-transparent hover:border-sky-400/40 hover:bg-sky-400/[0.07]"
       }`}
     >
-      <span aria-hidden="true" className="flex h-[30px] w-[52px] items-center justify-center rounded-[2px] bg-[linear-gradient(180deg,#3a3d42,#232629)] shadow-[inset_0_0_0_2px_#4c5056]">
-        <span className="block h-[18px] w-[42px] rounded-[1px] border border-[#2c3036] bg-[linear-gradient(180deg,#0a0b0d,#141619)] shadow-[inset_0_2px_5px_rgba(0,0,0,0.9)]" />
+      <span aria-hidden="true" className="flex h-[30px] w-[52px] items-center justify-center rounded-[2px] shadow-[inset_0_0_0_2px_hsl(var(--rk-bezel-hi))]" style={{ backgroundImage: ROOM.bezel }}>
+        <span className="block h-[18px] w-[42px] rounded-[1px] border shadow-[inset_0_2px_5px_rgba(0,0,0,0.9)]" style={{ borderColor: "hsl(var(--rk-chassis-3))", backgroundImage: "linear-gradient(180deg, hsl(var(--rk-recess-1)), hsl(var(--rk-recess-2)))" }} />
       </span>
       <span className="flex items-center gap-1.5">
         <span
@@ -146,9 +147,9 @@ function SfpCage({ cell, active, onToggle, onDrop }: {
           className="h-[5px] w-[5px] rounded-[1px]"
           style={{ background: led, boxShadow: cell.status === "empty" ? "none" : `0 0 6px ${led}` }}
         />
-        <span className={`font-mono text-[8px] font-semibold leading-none tabular-nums ${cell.status === "empty" ? "text-[#5c626a]" : "text-[#c3c9d1]"}`}>
+        <span className="font-mono text-[8px] font-semibold leading-none tabular-nums" style={{ color: cell.status === "empty" ? "hsl(var(--rk-chassis-ink-dim))" : "hsl(var(--rk-chassis-ink))" }}>
           {cell.portNumber}
-          {cell.status === "faulty" && <span className="ml-0.5 text-[#ff9f2e]">!</span>}
+          {cell.status === "faulty" && <span className="ml-0.5" style={{ color: "hsl(var(--rk-led-warn))" }}>!</span>}
         </span>
       </span>
     </button>
@@ -158,38 +159,39 @@ function SfpCage({ cell, active, onToggle, onDrop }: {
 type AssetOption = { id: number; assetId: string; label: string };
 
 /**
- * สีไฟ LED บนหน้าปัดสวิตช์ (ดีไซน์ 1b) — ค่าคงที่ ไม่ผูกกับโหมดสว่าง/มืดของแอป เพราะจำลองวัตถุจริง
+ * สีไฟ LED บนหน้าปัดสวิตช์ (ดีไซน์ 1b) — มาจาก --rk-led-* ตามธีมสว่าง/มืดของแอป
  * ไฟ "ไม่ติด" ต้องเป็นสีตัวเครื่อง ไม่ใช่สีเทากลาง ๆ ไม่งั้นจะดูเหมือนไฟที่ติดจาง ๆ
  */
 const LED_COLOR: Record<NetworkPortStatus, string> = {
-  empty: "#2a2e33",
-  in_use: "#31d158",
-  faulty: "#ff9f2e",
+  empty: LED.off,
+  in_use: LED.ok,
+  faulty: LED.warn,
 };
 
 /** รูปทรงช่อง RJ45 จริง — ตัวล็อกอยู่ด้านล่างกลาง (ดีไซน์ 1b) */
 const JACK_CLIP = "polygon(0 0, 38px 0, 38px 23px, 24px 23px, 24px 32px, 14px 32px, 14px 23px, 0 23px)";
 const JACK_CAVITY_CLIP = "polygon(0 0, 32px 0, 32px 18px, 21px 18px, 21px 26px, 11px 26px, 11px 18px, 0 18px)";
-const GOLD_PINS = "repeating-linear-gradient(90deg,#c9a24f 0 1.4px,rgba(0,0,0,0) 1.4px,rgba(0,0,0,0) 2.6px)";
+const GOLD_PINS = ROOM.goldPins;
 
 const STATUS_DOT: Record<NetworkPortStatus, string> = {
-  empty: "bg-zinc-500",
-  in_use: "bg-emerald-400 shadow-[0_0_4px_1px_rgba(52,211,153,0.7)]",
-  faulty: "bg-red-500 shadow-[0_0_4px_1px_rgba(239,68,68,0.7)]",
+  empty: "bg-[hsl(var(--rk-led-idle))]",
+  in_use: "bg-[hsl(var(--rk-led-ok))] shadow-[0_0_4px_1px_hsl(var(--rk-led-ok)/0.7)]",
+  faulty: "bg-[hsl(var(--rk-led-err))] shadow-[0_0_4px_1px_hsl(var(--rk-led-err)/0.7)]",
 };
 const STATUS_LABEL: Record<NetworkPortStatus, string> = { empty: "ว่าง", in_use: "ใช้งานอยู่", faulty: "เสีย/มีปัญหา" };
 
 const STATUS_BADGE: Record<NetworkPortStatus, string> = {
   empty: "border-border bg-muted/40 text-muted-foreground",
   in_use: "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-  faulty: "border-red-500/40 bg-red-500/15 text-red-500",
+  faulty: "border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-500",
 };
 
 const PORT_MODE_LABEL: Record<NetworkPortMode, string> = { access: "Access", trunk: "Trunk", uplink: "Uplink", other: "อื่นๆ" };
 const PORT_MODE_BADGE: Record<NetworkPortMode, string> = {
   access: "border-sky-500/40 bg-sky-500/15 text-sky-600 dark:text-sky-400",
   trunk: "border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-400",
-  uplink: "border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  // amber-600 บนพื้นขาว ≈ 3.1:1 ตกเกณฑ์ AA (ต้อง 4.5:1) — ใช้ amber-700 ในโหมดสว่างแทน
+  uplink: "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400",
   other: "border-border bg-muted/40 text-muted-foreground",
 };
 
@@ -265,7 +267,7 @@ export function PortPanel({
         <div className="flex flex-wrap gap-1 text-2xs">
           {PORT_PRESETS.map((p) => (
             <button key={p.total} type="button" onClick={() => setSelectedPreset(p)}
-              className={`rounded-md border px-2 py-0.5 font-medium ${selectedPreset.total === p.total ? "border-orange-400/50 bg-orange-400/10 text-orange-600 dark:text-orange-400" : "border-border text-muted-foreground hover:text-foreground"}`}>
+              className={`rounded-md border px-2 py-0.5 font-medium ${selectedPreset.total === p.total ? "border-primary/50 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}>
               {p.label}
             </button>
           ))}
@@ -281,44 +283,44 @@ export function PortPanel({
                 style={{ background: LED_COLOR[k], boxShadow: k === "empty" ? "none" : `0 0 5px ${LED_COLOR[k]}` }}
               />
               {STATUS_LABEL[k]}
-              {k === "faulty" && <span className="text-[#ff9f2e]">(มี ! กำกับ)</span>}
+              {k === "faulty" && <span style={{ color: "hsl(var(--rk-led-warn))" }}>(มี ! กำกับ)</span>}
             </span>
           ))}
           <span className="text-muted-foreground/70">· ลากพอร์ตสลับตำแหน่งได้ ถ้าไม่ตรงกับเครื่องจริง</span>
         </div>
 
         {/* หน้าปัดสวิตช์ 1U ตามดีไซน์ 1b — ตัวเครื่องสีดำด้าน หูยึดแร็คสองข้าง
-            สีทั้งหมดคงที่ ไม่ผูกกับโหมดสว่าง/มืดของแอป เพราะจำลองวัตถุจริง (หน้านี้อยู่ใน .room-scope อยู่แล้ว)
+            สีวัสดุมาจาก --rk-* จำลองวัตถุจริงแต่ตามธีมสว่าง/มืดของแอป (หน้านี้อยู่ใน .room-scope อยู่แล้ว)
             ไฟ LED "ไม่กระพริบ" โดยตั้งใจ — ระบบเก็บแค่ผังการเชื่อมต่อ ไม่ได้อ่านทราฟฟิกจริง
             ไฟวิ่งจะเป็นการอ้างสิ่งที่ไม่มีข้อมูลรองรับ */}
         <div className="overflow-x-auto py-2">
-          <div className="flex w-max items-stretch overflow-hidden rounded-[5px] bg-[linear-gradient(180deg,#2a2d31,#17191c_45%,#101215_60%,#212427)] shadow-[0_22px_34px_-18px_rgba(0,0,0,0.75)]">
+          <div className="flex w-max items-stretch overflow-hidden rounded-[5px] shadow-[0_22px_34px_-18px_rgba(0,0,0,0.75)]" style={{ backgroundImage: "linear-gradient(180deg, hsl(var(--rk-chassis-4)), hsl(var(--rk-chassis-3)) 45%, hsl(var(--rk-chassis-2)) 60%, hsl(var(--rk-chassis-1)))" }}>
             {/* หูยึดแร็ค 19 นิ้ว ฝั่งซ้าย */}
-            <div aria-hidden="true" className="flex w-[50px] shrink-0 flex-col items-center justify-between border-r border-black/60 bg-[linear-gradient(180deg,#2e3135,#191b1e)] py-3">
-              <span className="h-[14px] w-[14px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#55595f,#191b1e)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9),0_1px_0_rgba(255,255,255,0.08)]" />
-              <span className="h-[14px] w-[14px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#55595f,#191b1e)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9),0_1px_0_rgba(255,255,255,0.08)]" />
+            <div aria-hidden="true" className="flex w-[50px] shrink-0 flex-col items-center justify-between border-r py-3" style={{ borderColor: "hsl(var(--rk-edge) / 0.6)", backgroundImage: ROOM.bezel }}>
+              <span className="h-[14px] w-[14px] rounded-full shadow-[inset_0_1px_2px_rgba(0,0,0,0.9),0_1px_0_rgba(255,255,255,0.08)]" style={{ backgroundImage: ROOM.screw }} />
+              <span className="h-[14px] w-[14px] rounded-full shadow-[inset_0_1px_2px_rgba(0,0,0,0.9),0_1px_0_rgba(255,255,255,0.08)]" style={{ backgroundImage: ROOM.screw }} />
             </div>
 
-            <div className="flex flex-1 items-center gap-5 bg-[linear-gradient(180deg,#25282c,#141619_55%,#1c1f22)] px-[18px] py-[14px]">
+            <div className="flex flex-1 items-center gap-5 px-[18px] py-[14px]" style={{ backgroundImage: "linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-2)) 55%, hsl(var(--rk-chassis-3)))" }}>
               {/* แผ่นป้ายหัวเครื่อง — ชื่อองค์กรกับชื่ออุปกรณ์ในระบบเรา ไม่ใส่โลโก้/รุ่นของผู้ผลิต
                   ไฟ PWR/SYS/ALM เป็นส่วนตกแต่งให้จำเครื่องได้ ไม่ได้ผูกกับข้อมูลจริง จึง aria-hidden */}
-              <div aria-hidden="true" className="flex shrink-0 flex-col gap-[7px] border-r border-white/10 pr-4">
-                <span className="text-[13px] font-semibold tracking-[0.16em] text-[#e6e8ea]">SEMED</span>
-                <span className="max-w-[9rem] truncate font-mono text-[9px] font-medium tracking-[0.1em] text-[#7d838b]">
+              <div aria-hidden="true" className="flex shrink-0 flex-col gap-[7px] border-r pr-4" style={{ borderColor: "hsl(var(--rk-edge) / 0.2)" }}>
+                <span className="text-[13px] font-semibold tracking-[0.16em]" style={{ color: "hsl(var(--rk-chassis-ink))" }}>SEMED</span>
+                <span className="max-w-[9rem] truncate font-mono text-[9px] font-medium tracking-[0.1em]" style={{ color: "hsl(var(--rk-chassis-ink-dim))" }}>
                   {switchLabel.split("·").pop()?.trim() || switchLabel}
                 </span>
                 <span className="mt-0.5 flex gap-2.5">
-                  {[["PWR", "#31d158"], ["SYS", "#31d158"], ["ALM", "#3a3f45"]].map(([t, c]) => (
+                  {([["PWR", LED.ok], ["SYS", LED.ok], ["ALM", LED.off]] as const).map(([t, c]) => (
                     <span key={t} className="flex flex-col items-center gap-[3px]">
-                      <span className="h-[7px] w-[7px] rounded-full" style={{ background: c, boxShadow: c === "#3a3f45" ? "none" : `0 0 8px ${c}` }} />
-                      <span className="font-mono text-[6.5px] font-semibold tracking-[0.08em] text-[#8b9199]">{t}</span>
+                      <span className="h-[7px] w-[7px] rounded-full" style={{ background: c, boxShadow: c === LED.off ? "none" : `0 0 8px ${c}` }} />
+                      <span className="font-mono text-[6.5px] font-semibold tracking-[0.08em]" style={{ color: "hsl(var(--rk-chassis-ink-dim))" }}>{t}</span>
                     </span>
                   ))}
                 </span>
               </div>
 
               {/* พอร์ต Gigabit — คู่คอลัมน์ (บน=เลขคี่ ล่าง=เลขคู่) จัดกลุ่มละ 4 พอร์ต ในเบ้าจมลงไปในแผ่นหน้า */}
-              <div className="flex gap-3.5 rounded-[4px] bg-[linear-gradient(180deg,#0d0f11,#191c1f)] px-3 py-[9px] shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)]">
+              <div className="flex gap-3.5 rounded-[4px] px-3 py-[9px] shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)]" style={{ backgroundImage: "linear-gradient(180deg, hsl(var(--rk-recess-1)), hsl(var(--rk-recess-2)))" }}>
                 {portGroups.map((group, gi) => (
                   <div key={gi} className="flex flex-col items-center gap-1">
                     <div className="flex gap-[5px]">
@@ -338,8 +340,8 @@ export function PortPanel({
               </div>
 
               {sfpCells.length > 0 && (
-                <div className="flex flex-col items-center gap-[5px] rounded-[4px] bg-[linear-gradient(180deg,#0d0f11,#191c1f)] px-3 py-2 shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)]">
-                  <span className="font-mono text-[7px] font-semibold tracking-[0.14em] text-[#8b9199]">
+                <div className="flex flex-col items-center gap-[5px] rounded-[4px] px-3 py-2 shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)]" style={{ backgroundImage: "linear-gradient(180deg, hsl(var(--rk-recess-1)), hsl(var(--rk-recess-2)))" }}>
+                  <span className="font-mono text-[7px] font-semibold tracking-[0.14em]" style={{ color: "hsl(var(--rk-chassis-ink-dim))" }}>
                     SFP · {sfpCells[0].portNumber}-{sfpCells[sfpCells.length - 1].portNumber}
                   </span>
                   <span className="flex gap-[7px]">
@@ -355,13 +357,13 @@ export function PortPanel({
               <span
                 aria-hidden="true"
                 className="h-[44px] min-w-[3rem] flex-1 rounded-[3px] opacity-90 shadow-[inset_0_1px_3px_rgba(0,0,0,0.8)]"
-                style={{ backgroundImage: "repeating-linear-gradient(90deg,#0a0b0c 0 2px,#33373c 2px 6px)" }}
+                style={{ backgroundImage: "repeating-linear-gradient(90deg, hsl(var(--rk-recess-1)) 0 2px, hsl(var(--rk-chassis-3)) 2px 6px)" }}
               />
             </div>
 
-            <div aria-hidden="true" className="flex w-[50px] shrink-0 flex-col items-center justify-between border-l border-black/60 bg-[linear-gradient(180deg,#2e3135,#191b1e)] py-3">
-              <span className="h-[14px] w-[14px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#55595f,#191b1e)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9),0_1px_0_rgba(255,255,255,0.08)]" />
-              <span className="h-[14px] w-[14px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#55595f,#191b1e)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9),0_1px_0_rgba(255,255,255,0.08)]" />
+            <div aria-hidden="true" className="flex w-[50px] shrink-0 flex-col items-center justify-between border-l py-3" style={{ borderColor: "hsl(var(--rk-edge) / 0.6)", backgroundImage: ROOM.bezel }}>
+              <span className="h-[14px] w-[14px] rounded-full shadow-[inset_0_1px_2px_rgba(0,0,0,0.9),0_1px_0_rgba(255,255,255,0.08)]" style={{ backgroundImage: ROOM.screw }} />
+              <span className="h-[14px] w-[14px] rounded-full shadow-[inset_0_1px_2px_rgba(0,0,0,0.9),0_1px_0_rgba(255,255,255,0.08)]" style={{ backgroundImage: ROOM.screw }} />
             </div>
           </div>
         </div>

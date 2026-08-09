@@ -1,7 +1,16 @@
 import type { BuildingDTO } from "@/app/(main)/network/floorplan/page";
 import { nameOf, subOf } from "@/app/(main)/network/floorplan/floor-shared";
-import { BUILDING, OUTLINE, ROOM_ACCENT, roomsForFloor } from "@/app/(main)/network/floorplan/floor-config";
+import { BUILDING, OUTLINE, ROOM_ACCENT_SWATCH, roomsForFloor } from "@/app/(main)/network/floorplan/floor-config";
+import { hexFor } from "@/lib/room-palette";
 import { footFor } from "./building-presets";
+
+/**
+ * ⚠️ ฉาก 3 มิติ (campus-scene.ts) มืดคงที่โดยตั้งใจ (ดูคอมเมนต์ที่ campus-3d-map.tsx) — จึงดึงสี
+ * accent เป็น hex ตรง ๆ จากค่าฝั่งมืดเสมอ (hexFor(swatch, true)) ไม่ใช่ ROOM_ACCENT (ตัวที่ห้องแบบ
+ * 2D/HUD ใช้ ซึ่งเป็นสตริง hsl(var(--rk-cat-x)) — three.js parse ไม่ได้ ต้องไม่เอามาปนกัน)
+ */
+const roomAccentHex = (a?: string) =>
+  a && a in ROOM_ACCENT_SWATCH ? `#${hexFor(ROOM_ACCENT_SWATCH[a as keyof typeof ROOM_ACCENT_SWATCH], true).toString(16).padStart(6, "0")}` : undefined;
 
 // ── device types (สี/ป้าย) — อิงจากไฟล์ต้นฉบับ ──
 export type DeviceType = "ap" | "switch" | "router" | "firewall" | "server" | "cctv" | "rack" | "nvr" | "ipphone";
@@ -74,13 +83,13 @@ export function toSceneBuildings(buildings: BuildingDTO[]): SceneBuilding[] {
       if (f.rooms.length > 0) {
         return f.rooms.map((r) => ({
           x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h,
-          label: r.label, kind: r.kind, accent: r.accent ? ROOM_ACCENT[r.accent] : undefined,
+          label: r.label, kind: r.kind, accent: roomAccentHex(r.accent),
         }));
       }
       if (b.code === "115") {
         return roomsForFloor(f.floorNo).map((r) => ({
           x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h,
-          label: r.label, kind: r.kind, accent: r.accent ? ROOM_ACCENT[r.accent] : undefined,
+          label: r.label, kind: r.kind, accent: roomAccentHex(r.accent),
         }));
       }
       return [];

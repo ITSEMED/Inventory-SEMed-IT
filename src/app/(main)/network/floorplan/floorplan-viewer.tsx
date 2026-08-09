@@ -238,7 +238,7 @@ export function FloorPlanViewer({
     const buildingSummary = summarize(floors.flatMap((f) => f.placements));
     const buildingTotal = floors.reduce((s, f) => s + f.placements.length, 0);
     return (
-      <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden bg-[#070b16] text-slate-200">
+      <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden bg-[hsl(var(--rk-hud-bg))] text-foreground">
         <FuturisticBackground density={22} />
 
         {/* minmax(0, ...) กัน bare fr ดันล้นแนวนอน — child มี min-w-0 อยู่แล้วแต่ track เองก็ควรมีเช่นกัน (DESIGN.md §5) */}
@@ -246,14 +246,14 @@ export function FloorPlanViewer({
           {/* ── STAGE ── */}
           <div className="flex min-w-0 flex-col">
             <div className="mb-2 flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-medium text-cyan-200">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[hsl(var(--rk-hud-accent)/0.3)] bg-[hsl(var(--rk-hud-accent)/0.1)] px-3 py-1 text-xs font-medium text-[hsl(var(--rk-hud-accent))]">
                 <Layers className="h-3.5 w-3.5" /> โมเดล 3 มิติ · {floors.length} ชั้น · {buildingTotal} จุด
               </span>
-              <div className="flex rounded-lg border border-slate-700/60 bg-slate-800/50 p-0.5 text-xs">
-                <button onClick={() => setExploded(false)} className={`rounded-md px-2.5 py-1 font-medium transition-colors ${!exploded ? "bg-cyan-400/20 text-cyan-100" : "text-slate-400 hover:text-slate-200"}`}>ซ้อนชั้น</button>
-                <button onClick={() => setExploded(true)} className={`rounded-md px-2.5 py-1 font-medium transition-colors ${exploded ? "bg-cyan-400/20 text-cyan-100" : "text-slate-400 hover:text-slate-200"}`}>กางออก</button>
+              <div className="flex rounded-lg border border-border bg-card/50 p-0.5 text-xs">
+                <button onClick={() => setExploded(false)} className={`rounded-md px-2.5 py-1 font-medium transition-colors ${!exploded ? "bg-[hsl(var(--rk-hud-accent)/0.2)] text-[hsl(var(--rk-hud-ink))]" : "text-muted-foreground hover:text-foreground"}`}>ซ้อนชั้น</button>
+                <button onClick={() => setExploded(true)} className={`rounded-md px-2.5 py-1 font-medium transition-colors ${exploded ? "bg-[hsl(var(--rk-hud-accent)/0.2)] text-[hsl(var(--rk-hud-ink))]" : "text-muted-foreground hover:text-foreground"}`}>กางออก</button>
               </div>
-              <span className="hidden text-xs text-slate-400 sm:inline">คลิกชั้นเพื่อซูม · เลื่อนล้อซูม · ลากเพื่อเลื่อน</span>
+              <span className="hidden text-xs text-muted-foreground sm:inline">คลิกชั้นเพื่อซูม · เลื่อนล้อซูม · ลากเพื่อเลื่อน</span>
             </div>
 
             <div
@@ -262,7 +262,7 @@ export function FloorPlanViewer({
               onPointerMove={onSMove}
               onPointerUp={onSUp}
               onPointerLeave={onSUp}
-              className="relative h-[calc(100vh-13rem)] overflow-hidden rounded-xl border border-cyan-400/15"
+              className="relative h-[calc(100vh-13rem)] overflow-hidden rounded-xl border border-[hsl(var(--rk-hud-accent)/0.15)]"
               style={{ cursor: sPanRef.current ? "grabbing" : "grab", touchAction: "none" }}
             >
               {/* ปุ่มซูม */}
@@ -283,11 +283,11 @@ export function FloorPlanViewer({
                             key={f.id}
                             onClick={() => { if (!sMovedRef.current) goFocus(f.id); }}
                             aria-label={`เปิดแปลนชั้น ${f.name} — ${f.placements.length} อุปกรณ์`}
-                            className="group absolute left-1/2 top-1/2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                            className="group absolute left-1/2 top-1/2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--rk-hud-accent))]"
                             style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, transform: `translateZ(${i * (exploded ? 230 : 122)}px)`, transformStyle: "preserve-3d", transition: "transform .4s cubic-bezier(.4,0,.2,1)" }}
                           >
                             <span className="pointer-events-none absolute inset-0 rounded-lg opacity-60 blur-lg transition-opacity group-hover:opacity-100" style={{ background: "radial-gradient(ellipse at center, rgba(34,211,238,.3), transparent 70%)" }} />
-                            <span className="absolute inset-0 overflow-hidden rounded-lg border border-cyan-300/30 bg-[#0a1424]/85 shadow-[0_10px_40px_-8px_rgba(34,211,238,.45)] backdrop-blur-[1px] transition-all duration-300 group-hover:border-cyan-200/70">
+                            <span className="absolute inset-0 overflow-hidden rounded-lg border border-[hsl(var(--rk-hud-accent)/0.3)] bg-[hsl(var(--rk-hud-bg)/0.85)] shadow-[0_10px_40px_-8px_hsl(var(--rk-hud-accent)/0.45)] backdrop-blur-[1px] transition-all duration-300 group-hover:border-[hsl(var(--rk-hud-accent)/0.7)]">
                               <FloorSchematic floorNo={f.floorNo} rooms={f.rooms} variant="stack" />
                               {f.placements.map((p) => {
                                 const s = styleOf(p.asset.categoryCode);
@@ -295,9 +295,9 @@ export function FloorPlanViewer({
                                 return <span key={p.id} className="absolute h-2 w-2 rounded-full ring-1 ring-white/40" title={`${nameOf(p)}${sub ? ` · ${sub}` : ""} · ${STATUS_TH[p.asset.status] ?? p.asset.status}`} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, marginLeft: -4, marginTop: -4, background: s.color, boxShadow: `0 0 8px ${s.color}` }} />;
                               })}
                             </span>
-                            <span className="absolute -right-2 top-1/2 flex items-center gap-2 whitespace-nowrap rounded-md border border-cyan-300/30 bg-[#0b1220]/90 px-2.5 py-1 shadow-lg backdrop-blur" style={{ transform: "translateX(100%) translateY(-50%) rotateZ(45deg) rotateX(-56deg)" }}>
-                              <span className="text-sm font-bold text-cyan-200">{f.name.split(" · ")[0]}</span>
-                              <span className="rounded bg-cyan-400/15 px-1.5 py-0.5 text-xs font-semibold text-cyan-100">{f.placements.length} จุด</span>
+                            <span className="absolute -right-2 top-1/2 flex items-center gap-2 whitespace-nowrap rounded-md border border-[hsl(var(--rk-hud-accent)/0.3)] bg-[hsl(var(--rk-hud-bg)/0.9)] px-2.5 py-1 shadow-lg backdrop-blur" style={{ transform: "translateX(100%) translateY(-50%) rotateZ(45deg) rotateX(-56deg)" }}>
+                              <span className="text-sm font-bold text-[hsl(var(--rk-hud-accent))]">{f.name.split(" · ")[0]}</span>
+                              <span className="rounded bg-[hsl(var(--rk-hud-accent)/0.15)] px-1.5 py-0.5 text-xs font-semibold text-[hsl(var(--rk-hud-ink))]">{f.placements.length} จุด</span>
                             </span>
                           </button>
                         );
@@ -308,9 +308,9 @@ export function FloorPlanViewer({
               </div>
 
               {/* legend (มุมล่าง) */}
-              <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex flex-wrap gap-2 rounded-lg border border-white/10 bg-[#0b1220]/80 px-2.5 py-1.5 backdrop-blur">
+              <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex flex-wrap gap-2 rounded-lg border border-white/10 bg-[hsl(var(--rk-hud-bg)/0.8)] px-2.5 py-1.5 backdrop-blur">
                 {Object.entries(CAT).map(([code, s]) => (
-                  <span key={code} className="inline-flex items-center gap-1 text-2xs text-slate-300">
+                  <span key={code} className="inline-flex items-center gap-1 text-2xs text-muted-foreground">
                     <span className="h-2 w-2 rounded-full" style={{ background: s.color, boxShadow: `0 0 6px ${s.color}` }} />
                     {s.label}
                   </span>
@@ -321,9 +321,9 @@ export function FloorPlanViewer({
 
           {/* ── SIDE HUD ── */}
           <aside className="space-y-3">
-            <HudPanel title="อุปกรณ์ในอาคาร" right={<span className="font-manrope text-sm font-bold text-cyan-200">{buildingTotal}</span>}>
+            <HudPanel title="อุปกรณ์ในอาคาร" right={<span className="font-manrope text-sm font-bold text-[hsl(var(--rk-hud-accent))]">{buildingTotal}</span>}>
               {buildingSummary.length === 0 ? (
-                <p className="py-3 text-center text-xs text-slate-500">ยังไม่มีการวางอุปกรณ์</p>
+                <p className="py-3 text-center text-xs text-muted-foreground/70">ยังไม่มีการวางอุปกรณ์</p>
               ) : (
                 <div className="space-y-1.5">
                   {buildingSummary.map(({ code, count }) => {
@@ -332,9 +332,9 @@ export function FloorPlanViewer({
                     return (
                       <div key={code} className="flex items-center gap-2 text-xs">
                         <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
-                        <span className="w-20 shrink-0 truncate text-slate-300">{s.label}</span>
+                        <span className="w-20 shrink-0 truncate text-muted-foreground">{s.label}</span>
                         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]"><span className="block h-full rounded-full" style={{ width: `${pct}%`, background: s.color }} /></span>
-                        <span className="w-6 shrink-0 text-right font-semibold tabular-nums text-slate-100">{count}</span>
+                        <span className="w-6 shrink-0 text-right font-semibold tabular-nums text-foreground">{count}</span>
                       </div>
                     );
                   })}
@@ -342,7 +342,7 @@ export function FloorPlanViewer({
               )}
             </HudPanel>
 
-            <HudPanel title="รายการอุปกรณ์" icon={<List className="h-3.5 w-3.5" />} right={<span className="text-2xs text-slate-500">{buildingTotal}</span>}>
+            <HudPanel title="รายการอุปกรณ์" icon={<List className="h-3.5 w-3.5" />} right={<span className="text-2xs text-muted-foreground/70">{buildingTotal}</span>}>
               <div className="max-h-[calc(100vh-24rem)] space-y-1 overflow-y-auto pr-1">
                 {floors.flatMap((f) => f.placements.map((p) => ({ p, f }))).map(({ p, f }) => {
                   const s = styleOf(p.asset.categoryCode);
@@ -350,16 +350,16 @@ export function FloorPlanViewer({
                   return (
                     <button key={p.id} onClick={() => { goFocus(f.id); setSelected(p.id); }}
                       aria-label={`ดู ${nameOf(p)} บนแปลนชั้น ${f.name}`}
-                      className="flex w-full items-center gap-2 rounded-md border border-white/[0.06] bg-white/[0.02] px-2 py-1.5 text-left transition-colors hover:border-cyan-400/40 hover:bg-cyan-400/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60">
+                      className="flex w-full items-center gap-2 rounded-md border border-white/[0.06] bg-white/[0.02] px-2 py-1.5 text-left transition-colors hover:border-[hsl(var(--rk-hud-accent)/0.4)] hover:bg-[hsl(var(--rk-hud-accent)/0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--rk-hud-accent)/0.6)]">
                       <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium text-slate-100">{nameOf(p)}</span>
-                        <span className="block truncate text-2xs text-slate-400">{f.name.split(" · ")[0]} · {p.asset.assetId}{sub ? ` · ${sub}` : ""}</span>
+                        <span className="block truncate text-xs font-medium text-foreground">{nameOf(p)}</span>
+                        <span className="block truncate text-2xs text-muted-foreground">{f.name.split(" · ")[0]} · {p.asset.assetId}{sub ? ` · ${sub}` : ""}</span>
                       </span>
                     </button>
                   );
                 })}
-                {buildingTotal === 0 && <p className="py-6 text-center text-xs text-slate-500">ยังไม่มีอุปกรณ์บนแปลน</p>}
+                {buildingTotal === 0 && <p className="py-6 text-center text-xs text-muted-foreground/70">ยังไม่มีอุปกรณ์บนแปลน</p>}
               </div>
             </HudPanel>
           </aside>
@@ -378,30 +378,30 @@ export function FloorPlanViewer({
   const rooms = focusFloor?.rooms ?? [];
 
   return (
-    <div className="relative min-h-[calc(100vh-4rem)] bg-[#070b16]">
+    <div className="relative min-h-[calc(100vh-4rem)] bg-[hsl(var(--rk-hud-bg))]">
       <div className="relative z-10 p-4 md:p-6">
         {/* แถบควบคุมบน */}
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <button onClick={() => { setMode("stack"); setEdit(false); setRoomEdit(false); setPickAsset(null); }}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-600/60 bg-slate-800/60 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700/60">
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.06]">
             <ArrowLeft className="h-3.5 w-3.5" /> มุมมอง 3 มิติ
           </button>
-          <div className="mx-1 h-5 w-px bg-slate-700" />
+          <div className="mx-1 h-5 w-px bg-border" />
           {floors.map((f) => (
             <button key={f.id} onClick={() => { setFocusId(f.id); setSelected(null); }}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${f.id === focusId ? "bg-cyan-400/20 text-cyan-100 ring-1 ring-cyan-400/50" : "text-slate-300 hover:bg-slate-800/60"}`}>
-              {f.name.split(" · ")[0]}<span className="ml-1.5 text-2xs text-slate-400">{f.placements.length}</span>
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${f.id === focusId ? "bg-[hsl(var(--rk-hud-accent)/0.2)] text-[hsl(var(--rk-hud-ink))] ring-1 ring-[hsl(var(--rk-hud-accent)/0.5)]" : "text-muted-foreground hover:bg-card"}`}>
+              {f.name.split(" · ")[0]}<span className="ml-1.5 text-2xs text-muted-foreground">{f.placements.length}</span>
             </button>
           ))}
 
           {/* สลับ 2D / 3D */}
-          <div className="mx-1 flex rounded-md border border-slate-600/60 bg-slate-800/60 p-0.5">
+          <div className="mx-1 flex rounded-md border border-border bg-card p-0.5">
             <button onClick={() => setRender3d(false)} aria-pressed={!render3d} title="แปลน 2 มิติ (แก้ไข/วางหมุดได้)"
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors ${!render3d ? "bg-cyan-400/20 text-cyan-100" : "text-slate-400 hover:text-slate-200"}`}>
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors ${!render3d ? "bg-[hsl(var(--rk-hud-accent)/0.2)] text-[hsl(var(--rk-hud-ink))]" : "text-muted-foreground hover:text-foreground"}`}>
               <Square className="h-3 w-3" /> 2D
             </button>
             <button onClick={() => { setRender3d(true); setEdit(false); setRoomEdit(false); setPickAsset(null); }} aria-pressed={render3d} title="มุมมอง 3 มิติ (ดูอย่างเดียว)"
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors ${render3d ? "bg-cyan-400/20 text-cyan-100" : "text-slate-400 hover:text-slate-200"}`}>
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors ${render3d ? "bg-[hsl(var(--rk-hud-accent)/0.2)] text-[hsl(var(--rk-hud-ink))]" : "text-muted-foreground hover:text-foreground"}`}>
               <Box className="h-3 w-3" /> 3D
             </button>
           </div>
@@ -409,11 +409,11 @@ export function FloorPlanViewer({
           {canEdit && !render3d && (
             <div className="ml-auto flex items-center gap-2">
               <button onClick={() => { setRoomEdit((v) => !v); setEditingRoom(null); setEdit(false); setPickAsset(null); }}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${roomEdit ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50" : "border border-slate-600/60 bg-slate-800/60 text-slate-200 hover:bg-slate-700/60"}`}>
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${roomEdit ? "bg-amber-500/20 text-amber-700 dark:text-amber-200 ring-1 ring-amber-400/50" : "border border-border bg-card text-foreground hover:bg-foreground/[0.06]"}`}>
                 <TypeIcon className="h-3.5 w-3.5" /> แก้ชื่อห้อง
               </button>
               <button onClick={() => { setEdit((v) => !v); setRoomEdit(false); setPickAsset(null); setSelected(null); }}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${edit ? "bg-blue-500/20 text-blue-200 ring-1 ring-blue-400/50" : "border border-slate-600/60 bg-slate-800/60 text-slate-200 hover:bg-slate-700/60"}`}>
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${edit ? "bg-blue-500/20 text-blue-700 dark:text-blue-200 ring-1 ring-blue-400/50" : "border border-border bg-card text-foreground hover:bg-foreground/[0.06]"}`}>
                 {edit ? <><Check className="h-3.5 w-3.5" /> กำลังแก้ไข</> : <><Pencil className="h-3.5 w-3.5" /> วางอุปกรณ์</>}
               </button>
             </div>
@@ -422,10 +422,10 @@ export function FloorPlanViewer({
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           {/* ── artboard ── */}
-          <div className="rounded-xl border border-cyan-400/20 bg-[#0b1220] p-3 shadow-[0_0_50px_-20px_rgba(34,211,238,.5)]">
+          <div className="rounded-xl border border-[hsl(var(--rk-hud-accent)/0.2)] bg-[hsl(var(--rk-hud-bg))] p-3 shadow-[0_0_50px_-20px_hsl(var(--rk-hud-accent)/0.5)]">
             <div className="mb-2 flex items-center justify-between px-1">
-              <span className="text-sm font-semibold text-cyan-100">{focusFloor?.name}</span>
-              <span className="text-xs text-slate-400">
+              <span className="text-sm font-semibold text-[hsl(var(--rk-hud-ink))]">{focusFloor?.name}</span>
+              <span className="text-xs text-muted-foreground">
                 {render3d ? "มุมมอง 3 มิติ · คลิกหมุดเพื่อดูรายละเอียด" : roomEdit ? "คลิกที่ห้องเพื่อแก้ชื่อ" : edit ? (pickAsset ? "คลิกบนแปลนเพื่อวาง" : "เลือกอุปกรณ์ · ลากหมุดเพื่อย้าย") : "เลื่อนล้อซูม · ลากเพื่อเลื่อน"}
               </span>
             </div>
@@ -433,7 +433,7 @@ export function FloorPlanViewer({
             <div
               ref={viewportRef}
               onPointerDown={onVpDown} onPointerMove={onVpMove} onPointerUp={onVpUp} onPointerLeave={onVpUp}
-              className="relative h-[64vh] overflow-hidden rounded-lg border border-slate-800 bg-[#060a12]"
+              className="relative h-[64vh] overflow-hidden rounded-lg border border-border bg-[hsl(var(--rk-hud-bg))]"
               style={{ cursor: panRef.current ? "grabbing" : "default", touchAction: "none" }}
             >
               {render3d ? (
@@ -447,7 +447,7 @@ export function FloorPlanViewer({
                 <ZoomBtn onClick={() => zoomBy(0.8)}><ZoomOut className="h-4 w-4" /></ZoomBtn>
                 <ZoomBtn onClick={fit} title="พอดีจอ"><Maximize2 className="h-4 w-4" /></ZoomBtn>
               </div>
-              <span className="pointer-events-none absolute left-3 top-3 z-20 rounded bg-black/50 px-1.5 py-0.5 text-2xs font-medium text-slate-400">{Math.round(zoom * 100)}%</span>
+              <span className="pointer-events-none absolute left-3 top-3 z-20 rounded bg-black/50 px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">{Math.round(zoom * 100)}%</span>
 
               <div
                 ref={boardRef}
@@ -456,7 +456,7 @@ export function FloorPlanViewer({
                 style={{ width: BOARD_W, height: BOARD_H, transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, cursor: edit && pickAsset ? "crosshair" : panRef.current ? "grabbing" : "grab" }}
               >
                 {focusFloor && <FloorSchematic floorNo={focusFloor.floorNo} rooms={rooms} variant="flat" />}
-                <span className="pointer-events-none absolute inset-x-0 top-0 h-px animate-[scan_5s_linear_infinite] bg-cyan-400/40 shadow-[0_0_12px_2px_rgba(34,211,238,.5)]" />
+                <span className="pointer-events-none absolute inset-x-0 top-0 h-px animate-[scan_5s_linear_infinite] bg-[hsl(var(--rk-hud-accent)/0.4)] shadow-[0_0_12px_2px_rgba(34,211,238,.5)]" />
 
                 {/* room hotspots (แก้ชื่อห้อง) */}
                 {roomEdit && rooms.map((r, i) => r.kind === "label" ? null : (
@@ -530,7 +530,7 @@ export function FloorPlanViewer({
                       onChange={(e) => setEditingRoom({ index: editingRoom.index, value: e.target.value })}
                       onKeyDown={(e) => { if (e.key === "Enter") doRename(editingRoom.index, editingRoom.value); if (e.key === "Escape") setEditingRoom(null); }}
                       onBlur={() => doRename(editingRoom.index, editingRoom.value)}
-                      className="w-40 rounded-md border border-amber-400/70 bg-slate-900 px-2 py-1 text-center text-xs text-amber-100 shadow-xl outline-none"
+                      className="w-40 rounded-md border border-amber-400/70 bg-muted px-2 py-1 text-center text-xs text-amber-900 shadow-xl outline-none dark:text-amber-100"
                       style={{ transform: `scale(${1 / zoom})` }}
                     />
                   </div>
@@ -544,18 +544,18 @@ export function FloorPlanViewer({
           {/* ── side panel ── */}
           <div className="space-y-3">
             {roomEdit ? (
-              <div className="rounded-xl border border-amber-400/25 bg-[#0b1220] p-4">
-                <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-200"><TypeIcon className="h-4 w-4" /> แก้ชื่อห้อง</p>
-                <p className="mt-1 text-xs text-slate-400">คลิกที่ห้องบนแปลน (กรอบเส้นประเหลือง) แล้วพิมพ์ชื่อใหม่ · Enter บันทึก · Esc ยกเลิก</p>
-                <p className="mt-2 text-xs text-slate-500">{rooms.length} ห้องในชั้นนี้</p>
+              <div className="rounded-xl border border-amber-400/25 bg-[hsl(var(--rk-hud-bg))] p-4">
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-200"><TypeIcon className="h-4 w-4" /> แก้ชื่อห้อง</p>
+                <p className="mt-1 text-xs text-muted-foreground">คลิกที่ห้องบนแปลน (กรอบเส้นประเหลือง) แล้วพิมพ์ชื่อใหม่ · Enter บันทึก · Esc ยกเลิก</p>
+                <p className="mt-2 text-xs text-muted-foreground/70">{rooms.length} ห้องในชั้นนี้</p>
               </div>
             ) : edit ? (
-              <div className="rounded-xl border border-blue-400/25 bg-[#0b1220] p-4">
-                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-blue-200"><Plus className="h-4 w-4" /> เลือกอุปกรณ์ไปวาง</p>
+              <div className="rounded-xl border border-blue-400/25 bg-[hsl(var(--rk-hud-bg))] p-4">
+                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-blue-700 dark:text-blue-200"><Plus className="h-4 w-4" /> เลือกอุปกรณ์ไปวาง</p>
                 <div className="relative mb-2">
-                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70" />
                   <input value={pickQuery} onChange={(e) => setPickQuery(e.target.value)} placeholder="ค้นหา เลข/ชื่อ/IP..."
-                    className="w-full rounded-md border border-slate-700 bg-slate-900/70 py-1.5 pl-8 pr-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none" />
+                    className="w-full rounded-md border border-border bg-muted/50 py-1.5 pl-8 pr-2 text-xs text-foreground placeholder:text-muted-foreground/70 focus:border-[hsl(var(--rk-hud-accent)/0.6)] focus:outline-none" />
                 </div>
                 <div className="max-h-[52vh] space-y-1 overflow-y-auto pr-1">
                   {filteredPick.map((a) => {
@@ -563,16 +563,16 @@ export function FloorPlanViewer({
                     const isPicked = pickAsset?.id === a.id;
                     return (
                       <button key={a.id} onClick={() => setPickAsset(isPicked ? null : a)}
-                        className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${isPicked ? "border-blue-400/60 bg-blue-400/10" : "border-slate-700/60 bg-slate-900/40 hover:bg-slate-800/60"}`}>
+                        className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${isPicked ? "border-blue-400/60 bg-blue-400/10" : "border-border bg-muted/40 hover:bg-card"}`}>
                         <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-medium text-slate-100">{a.deviceName || (a.categoryCode === "06" ? a.phone : a.netLabel) || a.assetId}</span>
-                          <span className="block truncate text-2xs text-slate-400">{a.assetId} · {a.brand ?? s.label}{subOf(a) ? ` · ${subOf(a)}` : ""}</span>
+                          <span className="block truncate text-xs font-medium text-foreground">{a.deviceName || (a.categoryCode === "06" ? a.phone : a.netLabel) || a.assetId}</span>
+                          <span className="block truncate text-2xs text-muted-foreground">{a.assetId} · {a.brand ?? s.label}{subOf(a) ? ` · ${subOf(a)}` : ""}</span>
                         </span>
                       </button>
                     );
                   })}
-                  {filteredPick.length === 0 && <p className="py-6 text-center text-xs text-slate-500">ไม่พบอุปกรณ์ที่ยังไม่ได้วาง</p>}
+                  {filteredPick.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground/70">ไม่พบอุปกรณ์ที่ยังไม่ได้วาง</p>}
                 </div>
               </div>
             ) : selectedP ? (
@@ -580,29 +580,29 @@ export function FloorPlanViewer({
             ) : (
               <>
                 {/* สรุปตามหมวด */}
-                <div className="rounded-xl border border-slate-700/50 bg-[#0b1220] p-4">
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-200"><MapPin className="h-4 w-4 text-cyan-300" /> {focusFloor?.name}</p>
+                <div className="rounded-xl border border-border bg-[hsl(var(--rk-hud-bg))] p-4">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><MapPin className="h-4 w-4 text-[hsl(var(--rk-hud-accent))]" /> {focusFloor?.name}</p>
                   <div className="mt-3 space-y-1.5">
                     {summarize(focusFloor?.placements ?? []).map(({ code, count }) => {
                       const s = styleOf(code);
                       return (
                         <div key={code} className="flex items-center gap-2 text-xs">
                           <span className="flex h-5 w-5 items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
-                          <span className="flex-1 text-slate-300">{s.label}</span>
-                          <span className="font-semibold text-slate-100">{count}</span>
+                          <span className="flex-1 text-muted-foreground">{s.label}</span>
+                          <span className="font-semibold text-foreground">{count}</span>
                         </div>
                       );
                     })}
                     {(focusFloor?.placements.length ?? 0) === 0 && (
-                      <p className="py-3 text-center text-xs text-slate-500">ชั้นนี้ยังไม่มีการวางอุปกรณ์{canEdit ? " — กด “วางอุปกรณ์”" : ""}</p>
+                      <p className="py-3 text-center text-xs text-muted-foreground/70">ชั้นนี้ยังไม่มีการวางอุปกรณ์{canEdit ? " — กด “วางอุปกรณ์”" : ""}</p>
                     )}
                   </div>
                 </div>
 
                 {/* รายการอุปกรณ์แยกชิ้น (scroll) */}
                 {(focusFloor?.placements.length ?? 0) > 0 && (
-                  <div className="rounded-xl border border-slate-700/50 bg-[#0b1220] p-3">
-                    <p className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold text-slate-300"><List className="h-3.5 w-3.5 text-cyan-300" /> อุปกรณ์บนชั้นนี้ ({focusFloor?.placements.length})</p>
+                  <div className="rounded-xl border border-border bg-[hsl(var(--rk-hud-bg))] p-3">
+                    <p className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold text-muted-foreground"><List className="h-3.5 w-3.5 text-[hsl(var(--rk-hud-accent))]" /> อุปกรณ์บนชั้นนี้ ({focusFloor?.placements.length})</p>
                     <div className="max-h-[40vh] space-y-1 overflow-y-auto pr-1">
                       {focusFloor?.placements.map((p) => {
                         const s = styleOf(p.asset.categoryCode);
@@ -610,11 +610,11 @@ export function FloorPlanViewer({
                         const sub = subOf(p.asset);
                         return (
                           <button key={p.id} onClick={() => setSelected(p.id)}
-                            className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${selected === p.id ? "border-cyan-400/50 bg-cyan-400/10" : "border-slate-700/50 bg-slate-900/40 hover:bg-slate-800/60"}`}>
+                            className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${selected === p.id ? "border-[hsl(var(--rk-hud-accent)/0.5)] bg-[hsl(var(--rk-hud-accent)/0.1)]" : "border-border bg-muted/40 hover:bg-card"}`}>
                             <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-xs font-medium text-slate-100">{name}</span>
-                              <span className="block truncate text-2xs text-slate-400">{p.asset.assetId}{sub ? ` · ${sub}` : ""}</span>
+                              <span className="block truncate text-xs font-medium text-foreground">{name}</span>
+                              <span className="block truncate text-2xs text-muted-foreground">{p.asset.assetId}{sub ? ` · ${sub}` : ""}</span>
                             </span>
                           </button>
                         );
@@ -638,7 +638,7 @@ export function FloorPlanViewer({
 function ZoomBtn({ children, onClick, title }: { children: React.ReactNode; onClick: () => void; title?: string }) {
   return (
     <button onClick={onClick} title={title} onPointerDown={(e) => e.stopPropagation()}
-      className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-700 bg-slate-900/80 text-slate-200 shadow-lg backdrop-blur hover:bg-slate-800 hover:text-cyan-200">
+      className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-muted/80 text-foreground shadow-lg backdrop-blur hover:bg-foreground/[0.06] hover:text-[hsl(var(--rk-hud-accent))]">
       {children}
     </button>
   );
@@ -667,33 +667,33 @@ function DetailPanel({ p, onClose, canEdit, onDelete }: { p: PlacementDTO; onClo
     ["สถานะ", STATUS_TH[a.status] ?? a.status],
   ];
   return (
-    <div className="rounded-xl border-2 bg-[#0b1220] p-4" style={{ borderColor: s.color + "80" }}>
+    <div className="rounded-xl border-2 bg-[hsl(var(--rk-hud-bg))] p-4" style={{ borderColor: `color-mix(in srgb, ${s.color} 50%, transparent)` }}>
       <div className="flex items-start gap-2">
         <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg text-white" style={{ background: s.color, boxShadow: `0 0 14px ${s.color}` }}>
           <s.Icon className="h-5 w-5" strokeWidth={2.4} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-slate-100">{nameOf(p)}</p>
-          <p className="font-mono text-xs text-cyan-300">{a.assetId}</p>
+          <p className="truncate text-sm font-bold text-foreground">{nameOf(p)}</p>
+          <p className="font-mono text-xs text-[hsl(var(--rk-hud-accent))]">{a.assetId}</p>
         </div>
-        <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"><X className="h-4 w-4" /></button>
+        <button onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"><X className="h-4 w-4" /></button>
       </div>
       <dl className="mt-3 space-y-1.5">
         {rows.map(([k, v]) => (
           <div key={k} className="flex items-baseline justify-between gap-2 text-xs">
-            <dt className="flex-none text-slate-400">{k}</dt>
-            <dd className="min-w-0 truncate text-right font-medium text-slate-200">{v ?? "—"}</dd>
+            <dt className="flex-none text-muted-foreground">{k}</dt>
+            <dd className="min-w-0 truncate text-right font-medium text-foreground">{v ?? "—"}</dd>
           </div>
         ))}
       </dl>
       <div className="mt-4 flex items-center gap-2">
         <Link href={`/assets/labels?preselect=${encodeURIComponent(a.assetId)}`}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-cyan-400/40 bg-cyan-400/10 px-2 py-1.5 text-xs font-medium text-cyan-100 hover:bg-cyan-400/20">
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[hsl(var(--rk-hud-accent)/0.4)] bg-[hsl(var(--rk-hud-accent)/0.1)] px-2 py-1.5 text-xs font-medium text-[hsl(var(--rk-hud-ink))] hover:bg-[hsl(var(--rk-hud-accent)/0.2)]">
           <Tag className="h-3.5 w-3.5" /> พิมพ์ป้าย
         </Link>
         {canEdit && (
           <button onClick={() => onDelete(p.id)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-red-400/40 bg-red-500/10 px-2.5 py-1.5 text-xs font-medium text-red-200 hover:bg-red-500/20">
+            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-red-400/40 bg-red-500/10 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-200 hover:bg-red-500/20">
             <Trash2 className="h-3.5 w-3.5" /> ลบหมุด
           </button>
         )}

@@ -29,11 +29,11 @@ export function FloorSchematic({
     >
       <defs>
         <pattern id={`grid-${uid}`} width={SCALE} height={SCALE} patternUnits="userSpaceOnUse">
-          <path d={`M ${SCALE} 0 L 0 0 0 ${SCALE}`} fill="none" stroke="#22d3ee" strokeWidth="0.5" strokeOpacity="0.08" />
+          <path d={`M ${SCALE} 0 L 0 0 0 ${SCALE}`} fill="none" stroke="hsl(var(--rk-hud-line))" strokeWidth="0.5" strokeOpacity="0.08" />
         </pattern>
         <linearGradient id={`floor-${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#0e2233" stopOpacity={dim ? 0.55 : 0.75} />
-          <stop offset="100%" stopColor="#0a1626" stopOpacity={dim ? 0.55 : 0.9} />
+          <stop offset="0%" stopColor="hsl(var(--rk-hud-bg))" stopOpacity={dim ? 0.55 : 0.75} />
+          <stop offset="100%" stopColor="hsl(var(--rk-hud-bg))" stopOpacity={dim ? 0.55 : 0.9} />
         </linearGradient>
         <filter id={`glow-${uid}`} x="-10%" y="-10%" width="120%" height="120%">
           <feGaussianBlur stdDeviation="3" result="b" />
@@ -62,7 +62,7 @@ export function FloorSchematic({
       <polygon
         points={outlinePts}
         fill="none"
-        stroke="#38e1ff"
+        stroke="hsl(var(--rk-hud-accent))"
         strokeWidth={dim ? 2 : 2.5}
         strokeLinejoin="round"
         filter={dim ? undefined : `url(#glow-${uid})`}
@@ -81,27 +81,30 @@ function RoomShape({ r, dim }: { r: Room; dim: boolean }) {
 
   if (r.kind === "label") {
     return (
-      <text x={cx} y={cy} fill="#5f7d95" fontSize="11" textAnchor="middle" dominantBaseline="middle" fontStyle="italic">
+      <text x={cx} y={cy} fill="hsl(var(--rk-hud-ink-dim))" fontSize="11" textAnchor="middle" dominantBaseline="middle" fontStyle="italic">
         {r.label}
       </text>
     );
   }
 
   const hasCount = (r.assetCount ?? 0) > 0;
-  const stroke = accent ?? (r.kind === "open" || r.kind === "void" ? "#3a5a72" : "#4a708c");
-  const fill = accent ? hexA(accent, 0.1) : r.kind === "void" ? "rgba(30,45,60,.25)" : "rgba(56,113,148,.06)";
+  const stroke = accent ?? (r.kind === "open" || r.kind === "void" ? "hsl(var(--rk-hud-line))" : "hsl(var(--rk-hud-line))");
+  // ห้องแบบ accent ใช้สีเดียวกับ stroke แต่จาง — แยก fillOpacity ออกจากค่าสีเอง (ไม่ผสม alpha เข้าไปในสตริง
+  // สี) เพราะ accent อาจเป็น hsl(var(--rk-cat-x)) ซึ่งดึง alpha ผ่าน parseInt ไม่ได้เหมือน hex ตรง ๆ
+  const fill = accent ?? "hsl(var(--rk-hud-line))";
+  const fillOpacity = accent ? 0.1 : r.kind === "void" ? 0.1 : 0.05;
   const dash = r.kind === "open" || r.kind === "void" ? "5 5" : undefined;
 
   return (
     <g opacity={dim ? 0.85 : 1}>
       <rect
         x={x} y={y} width={w} height={h} rx="3"
-        fill={fill} stroke={stroke} strokeWidth={accent ? 2 : 1.3}
+        fill={fill} fillOpacity={fillOpacity} stroke={stroke} strokeWidth={accent ? 2 : 1.3}
         strokeDasharray={dash}
       />
       {r.kind === "stair" && <StairHatch x={x} y={y} w={w} h={h} />}
       {r.kind === "lift" && (
-        <g stroke="#4a708c" strokeWidth="1">
+        <g stroke="hsl(var(--rk-hud-line))" strokeWidth="1">
           <line x1={x + 3} y1={y + 3} x2={x + w - 3} y2={y + h - 3} />
           <line x1={x + w - 3} y1={y + 3} x2={x + 3} y2={y + h - 3} />
         </g>
@@ -109,7 +112,7 @@ function RoomShape({ r, dim }: { r: Room; dim: boolean }) {
       {!dim && (
         <text
           x={cx} y={hasCount ? cy - 6 : cy}
-          fill={accent ?? "#8fb2c9"}
+          fill={accent ?? "hsl(var(--rk-hud-ink-dim))"}
           fontSize={r.label.length > 14 ? "9.5" : "11"}
           fontWeight={accent ? 700 : 500}
           textAnchor="middle" dominantBaseline="middle"
@@ -122,7 +125,7 @@ function RoomShape({ r, dim }: { r: Room; dim: boolean }) {
       {!dim && hasCount && (
         <text
           x={cx} y={cy + 7}
-          fill="#c9dcea" fontSize="10" fontWeight={700}
+          fill="hsl(var(--rk-hud-ink))" fontSize="10" fontWeight={700}
           textAnchor="middle" dominantBaseline="middle"
           style={{ pointerEvents: "none" }}
         >
@@ -136,7 +139,7 @@ function RoomShape({ r, dim }: { r: Room; dim: boolean }) {
 function StairHatch({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
   const n = Math.max(3, Math.floor(h / 12));
   return (
-    <g stroke="#4a708c" strokeWidth="0.8" opacity="0.6">
+    <g stroke="hsl(var(--rk-hud-line))" strokeWidth="0.8" opacity="0.6">
       {Array.from({ length: n }, (_, i) => {
         const yy = y + ((i + 1) * h) / (n + 1);
         return <line key={i} x1={x + 3} y1={yy} x2={x + w - 3} y2={yy} />;
@@ -151,7 +154,7 @@ function CornerTicks() {
     [o, o, 1, 1], [W - o, o, -1, 1], [o, H - o, 1, -1], [W - o, H - o, -1, -1],
   ];
   return (
-    <g stroke="#38e1ff" strokeWidth="2" opacity="0.7">
+    <g stroke="hsl(var(--rk-hud-accent))" strokeWidth="2" opacity="0.7">
       {corners.map(([px, py, sx, sy], i) => (
         <g key={i}>
           <line x1={px} y1={py} x2={px + t * sx} y2={py} />
@@ -160,9 +163,4 @@ function CornerTicks() {
       ))}
     </g>
   );
-}
-
-function hexA(hex: string, a: number) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }

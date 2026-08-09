@@ -87,14 +87,18 @@ function AssetCard({ asset: r, variant, portrait, fields, extraCols, nowMs }: { 
   return (
     <Link
       href={`/assets/item/${r.assetId}`}
-      className="group block overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-primary/30 hover:shadow-lg"
+      // เดิมไม่มีเงาตอนพักเลย (มีแค่ hover:shadow-lg) การ์ดจึงแบนราบไม่ยกตัวจากพื้น —
+      // เพิ่ม shadow-sm + ring บาง ๆ ให้เห็นขอบการ์ดตลอดเวลา ไม่ใช่แค่ตอนชี้เมาส์
+      className="motion-safe:hover:-translate-y-0.5 group block overflow-hidden rounded-xl border border-border bg-card shadow-sm ring-1 ring-foreground/[0.04] transition-all hover:border-primary/40 hover:shadow-lg hover:ring-primary/20"
     >
-      <div className={`relative w-full bg-gradient-to-br from-muted to-muted/40 ${portrait ? "aspect-[3/4]" : "aspect-video"}`}>
+      {/* พื้นที่รูปเดิม from-muted to-muted/40 ต่างจากพื้นการ์ด (bg-card) แค่ 3-5% ความสว่างทั้งสองโหมด
+          ช่องรูปกับเนื้อการ์ดจึงแยกไม่ออก — เติม border-b ให้มีเส้นแบ่งจริงเสมอ ไม่พึ่งคอนทราสต์สีอย่างเดียว */}
+      <div className={`relative w-full border-b border-border bg-gradient-to-br from-muted via-muted/70 to-background ${portrait ? "aspect-[3/4]" : "aspect-video"}`}>
         {r.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={r.photoUrl} alt={r.deviceName ?? r.assetId} className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-muted-foreground/30">
+          <div className="flex h-full w-full items-center justify-center text-muted-foreground/45">
             <Icon className={portrait ? "h-10 w-10" : "h-9 w-9"} />
           </div>
         )}

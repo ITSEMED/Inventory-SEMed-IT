@@ -3,6 +3,7 @@
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, PieChart, Pie, Legend,
 } from "recharts";
+import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 
 // พาเลตต์ Nebula (น้ำเงิน→ม่วง→cyan→ส้ม→ชมพู)
 const PRIMARY = "hsl(222 100% 62%)";
@@ -37,8 +38,8 @@ export function BarReport({
         <XAxis type="number" tickFormatter={fmt} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
         <YAxis type="category" dataKey={nameKey} width={120} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
         <Tooltip
-          formatter={(v: number) => fmt(v)}
-          contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
+          content={<ChartTooltip formatter={(e) => fmt(Number(e.value))} />}
+          cursor={CHART_CURSOR}
         />
         <Bar dataKey={dataKey} radius={[0, 6, 6, 0]}>
           {data.map((_, i) => <Cell key={i} fill={colorful ? `url(#repGrad${i % PALETTE.length})` : "url(#repGradSolid)"} />)}
@@ -56,10 +57,7 @@ export function PieReport({ data, height = 280 }: { data: { name: string; value:
         <Pie data={data} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={2}>
           {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
         </Pie>
-        <Tooltip
-          formatter={(v: number) => fmt(v)}
-          contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
-        />
+        <Tooltip content={<ChartTooltip hideLabel formatter={(e) => [fmt(Number(e.value)), e.name]} />} />
         <Legend wrapperStyle={{ fontSize: 11 }} />
       </PieChart>
     </ResponsiveContainer>

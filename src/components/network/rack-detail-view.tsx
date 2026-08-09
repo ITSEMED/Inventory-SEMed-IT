@@ -20,7 +20,7 @@ export function RackDetailView({
   return (
     /* แผงทึบสนิท ไม่ใช่ ROOM_BG ซ้อนอีกชั้น — ตัวหน้าถูกครอบด้วย .room-scope ที่วาดห้องให้แล้ว
        ถ้าเอา gradient ห้องมาซ้อนข้างในอีก จะเห็นเป็นชั้น ๆ โปร่ง ๆ ทับกันแทนที่จะเป็นแผงเดียว */
-    <div className="rounded-2xl border border-border bg-[#0e1014] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+    <div className="rounded-2xl border border-border p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]" style={{ backgroundColor: "hsl(var(--rk-recess-1))" }}>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -42,8 +42,8 @@ export function RackDetailView({
               assets={assets}
             />
           ) : (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-black bg-[linear-gradient(180deg,#16181d,#0a0b0e)] p-16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 shadow-[0_0_18px_-2px_rgba(255,138,61,0.35)]">
+            <div className="flex flex-col items-center justify-center gap-3 rounded-lg border p-16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]" style={{ borderColor: "hsl(var(--rk-edge))", backgroundImage: "linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-2)))" }}>
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 shadow-[0_0_18px_-2px_hsl(var(--primary)/0.35)]">
                 <Server className="h-6 w-6 text-primary" />
               </div>
               <p className="font-manrope text-sm font-semibold text-foreground">ยังไม่มีอุปกรณ์ในตู้นี้</p>

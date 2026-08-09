@@ -2,6 +2,7 @@
 
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie } from "recharts";
 import { Card } from "@/components/ui/card";
+import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 
 const BAHT = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
 const COLORS = ["#3c78ff", "#7c6bff", "#22d3ee", "#a06bff", "#ff7a2d", "#60a5fa", "#f472b6", "#818cf8"];
@@ -30,9 +31,8 @@ export function SoftwareCharts({ publisherData, typeData }: { publisherData: Dat
               <XAxis type="number" tick={{ fontSize: 11, fill: "currentColor" }} tickFormatter={BAHT} className="text-muted-foreground" />
               <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "currentColor" }} className="text-muted-foreground" />
               <Tooltip
-                cursor={{ fill: "rgba(60,120,255,0.08)" }}
-                contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
-                formatter={(v: number) => [BAHT(v), "ค่าใช้จ่าย"]}
+                cursor={CHART_CURSOR}
+                content={<ChartTooltip formatter={(e) => [BAHT(Number(e.value)), "ค่าใช้จ่าย"]} />}
               />
               <Bar dataKey="value" radius={[0, 6, 6, 0]}>
                 {publisherData.map((_, i) => <Cell key={i} fill={`url(#swGradH${i % COLORS.length})`} />)}
@@ -61,10 +61,7 @@ export function SoftwareCharts({ publisherData, typeData }: { publisherData: Dat
               <Pie data={typeData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={80} paddingAngle={3} cornerRadius={6}>
                 {typeData.map((_, i) => <Cell key={i} fill={`url(#swGradV${i % COLORS.length})`} />)}
               </Pie>
-              <Tooltip
-                contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
-                formatter={(v: number, n: string) => [`${v} รายการ`, n]}
-              />
+              <Tooltip content={<ChartTooltip hideLabel formatter={(e) => [`${e.value} รายการ`, e.name]} />} />
             </PieChart>
           </ResponsiveContainer>
         )}

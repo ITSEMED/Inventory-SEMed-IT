@@ -12,6 +12,7 @@ import {
   LabelList,
   ReferenceLine,
 } from "recharts";
+import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 
 interface ForecastDataPoint {
   year: number;
@@ -89,14 +90,8 @@ export function MaintenanceForecastChart({
           width={72}
         />
         <Tooltip
-          formatter={(v: number) => [formatFull(v), "ค่าซ่อมพยากรณ์"]}
-          contentStyle={{
-            background: "hsl(var(--card))",
-            border: "1px solid hsl(var(--border))",
-            borderRadius: 12,
-            fontSize: 12,
-          }}
-          cursor={{ fill: "hsl(38 92% 50% / 0.08)" }}
+          content={<ChartTooltip formatter={(e) => [formatFull(Number(e.value)), "ค่าซ่อมพยากรณ์"]} />}
+          cursor={CHART_CURSOR}
         />
         {historicalAvg > 0 && (
           <ReferenceLine

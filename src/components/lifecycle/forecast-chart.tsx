@@ -1,6 +1,7 @@
 "use client";
 
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 
 const baht = (n: number) => new Intl.NumberFormat("th-TH", { maximumFractionDigits: 0 }).format(n);
 
@@ -14,9 +15,13 @@ export function ForecastChart({ data }: { data: { fiscalYearBE: number; count: n
           <XAxis dataKey="fiscalYearBE" tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
           <YAxis tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
           <Tooltip
-            formatter={(v: number, name) => name === "estimatedCost" ? [`${baht(v)} บาท`, "งบประมาณ"] : [v, "จำนวนเครื่อง"]}
-            labelFormatter={(y) => `ปีงบ ${y}`}
-            contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12 }}
+            content={
+              <ChartTooltip
+                labelFormatter={(y) => `ปีงบ ${y}`}
+                formatter={(e) => e.name === "estimatedCost" ? [`${baht(Number(e.value))} บาท`, "งบประมาณ"] : [e.value, "จำนวนเครื่อง"]}
+              />
+            }
+            cursor={CHART_CURSOR}
           />
           <Bar dataKey="count" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
         </BarChart>

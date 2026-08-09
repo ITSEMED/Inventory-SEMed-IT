@@ -12,7 +12,7 @@ import type { PlaceAsset } from "./page";
 // WebGL 3D campus — โหลดฝั่ง client เท่านั้น (three.js)
 const Campus3DMap = dynamic(() => import("@/components/network/campus-3d/campus-3d-map"), {
   ssr: false,
-  loading: () => <div className="flex min-h-[60vh] items-center justify-center bg-[#04140d] text-sm text-slate-500">กำลังโหลดฉาก 3 มิติ…</div>,
+  loading: () => <div className="flex min-h-[60vh] items-center justify-center bg-[hsl(var(--rk-hud-bg))] text-sm text-muted-foreground">กำลังโหลดฉาก 3 มิติ…</div>,
 });
 
 export function FloorPlanWorkspace({
@@ -41,25 +41,25 @@ export function FloorPlanWorkspace({
   return (
     <div className="flex flex-col">
       {/* แถบเลือกอาคาร */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-[#070b16] px-4 py-2.5">
-        <span className="mr-1 text-xs font-medium uppercase tracking-wider text-slate-500">อาคาร</span>
+      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-[hsl(var(--rk-hud-bg))] px-4 py-2.5">
+        <span className="mr-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">อาคาร</span>
         {buildings.map((b) => (
           <button
             key={b.siteId}
             onClick={() => setView(b.siteId)}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-              view === b.siteId ? "border-cyan-400/50 bg-cyan-400/15 text-cyan-100" : "border-slate-700/60 bg-slate-800/50 text-slate-300 hover:bg-slate-700/50"
+              view === b.siteId ? "border-[hsl(var(--rk-hud-accent)/0.5)] bg-[hsl(var(--rk-hud-accent)/0.15)] text-[hsl(var(--rk-hud-accent))]" : "border-border bg-card text-muted-foreground hover:bg-foreground/[0.04]"
             }`}
           >
             <Building2 className="h-3.5 w-3.5" /> {b.name}
-            <span className="rounded bg-slate-900/70 px-1.5 py-0.5 text-2xs text-slate-400">{b.counts.total}</span>
-            {b.floors.length === 0 && <span className="text-2xs text-amber-400/80">ยังไม่มีแปลน</span>}
+            <span className="rounded bg-foreground/[0.06] px-1.5 py-0.5 text-2xs text-muted-foreground">{b.counts.total}</span>
+            {b.floors.length === 0 && <span className="text-2xs text-amber-600 dark:text-amber-400/80">ยังไม่มีแปลน</span>}
           </button>
         ))}
         {canEdit && (
           <button
             onClick={() => setEditing(true)}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-100 transition-colors hover:bg-amber-400/25"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/25 dark:text-amber-100"
           >
             <Pencil className="h-3.5 w-3.5" /> แก้ไขผัง / วาดเอง
           </button>
@@ -67,7 +67,7 @@ export function FloorPlanWorkspace({
         <button
           onClick={() => setView("topology")}
           className={`${canEdit ? "" : "ml-auto"} inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-            view === "topology" ? "border-blue-400/50 bg-blue-400/15 text-blue-100" : "border-slate-700/60 bg-slate-800/50 text-slate-300 hover:bg-slate-700/50"
+            view === "topology" ? "border-primary/50 bg-primary/15 text-primary" : "border-border bg-card text-muted-foreground hover:bg-foreground/[0.04]"
           }`}
         >
           <Network className="h-3.5 w-3.5" /> แผนผังรวม (Topology)
@@ -83,14 +83,14 @@ export function FloorPlanWorkspace({
       ) : active && active.floors.length > 0 ? (
         <FloorPlanViewer key={active.siteId} floors={active.floors} pickable={pickable} canEdit={canEdit} buildingCode={active.code} />
       ) : (
-        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 bg-[#070b16] text-center">
-          <Layers className="h-12 w-12 text-slate-700" />
-          <p className="text-sm text-slate-400">อาคาร <b className="text-slate-200">{active?.name}</b> ยังไม่มีแปลนในระบบ</p>
-          <p className="max-w-md text-xs text-slate-500">
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 bg-[hsl(var(--rk-hud-bg))] text-center">
+          <Layers className="h-12 w-12 text-muted-foreground/40" />
+          <p className="text-sm text-muted-foreground">อาคาร <b className="text-foreground">{active?.name}</b> ยังไม่มีแปลนในระบบ</p>
+          <p className="max-w-md text-xs text-muted-foreground/70">
             วาดผังอาคารนี้เองได้เลย — เพิ่มชั้น แล้วลากเมาส์วาดห้อง/ผนัง บันทึกลงระบบอัตโนมัติ
           </p>
           {canEdit && (
-            <button onClick={() => setEditing(true)} className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-400/25">
+            <button onClick={() => setEditing(true)} className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-500/25 dark:text-amber-100">
               <Pencil className="h-3.5 w-3.5" /> เริ่มวาดผัง
             </button>
           )}

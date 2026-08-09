@@ -15,6 +15,19 @@ const QUALITY_OPTS: { v: QualitySetting; label: string }[] = [
   { v: "low", label: "ประหยัด" },
 ];
 
+/**
+ * ⚠️ หน้านี้ (แผนที่แคมปัส 3 มิติ) ตั้งใจ**มืดคงที่ ไม่ผูกกับ light/dark ของแอป** ต่างจากหน้าอื่น
+ * ทั้งหมดใน /network/* ที่ตามธีมแล้ว (ดู .room-scope + --rk-* ใน globals.css)
+ *
+ * เหตุผล: HUD ชุดนี้เป็น "ห้องคุมของฉาก WebGL" (campus-scene.ts) ที่วาดจักรวาล/ดาว/แสงไฟจริง
+ * ด้วย material สีตายตัวของ three.js — พาเลตนั้นเปลี่ยนตามธีมได้จริง (ต้องฉีด palette เข้า
+ * material สด ๆ + สร้าง canvas texture ใหม่ทุกครั้งที่สลับธีม) แต่มีความเสี่ยงสูงและตรวจสอบ
+ * ด้วยตาไม่ได้ในสภาพแวดล้อมที่พัฒนางานนี้ — จึงเก็บเป็นงานที่ต้องทำแยกต่างหากในอนาคต
+ *
+ * ตราบใดที่ฉาก 3 มิติยังมืดคงที่ HUD ที่ลอยทับต้องมืดคงที่ตามไปด้วย ไม่งั้นจะได้แผงควบคุมสว่าง
+ * ลอยอยู่บนฉากอวกาศมืด ๆ ซึ่งดูแตกมากกว่าของเดิมที่มืดทั้งคู่ — เหมือนเหตุผลที่รูพอร์ต/ช่องเสียบ
+ * ใน port-panel.tsx มืดทั้งสองโหมด (จำลองวัตถุจริงที่ไม่เปลี่ยนสีตามแสงห้อง)
+ */
 function hasWebGL() {
   try { const c = document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl"))); }
   catch { return false; }

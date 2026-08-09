@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Network, Building2, Pencil, Plus, Check, X, Layers } from "lucide-react";
 import { renameSite, createSite } from "@/lib/actions/sites";
+import { ROOM } from "@/lib/room-palette";
 
 interface IpEntry {
   last: number;
@@ -110,7 +111,7 @@ function SiteManager({ siteRecords, activeSiteName }: { siteRecords: SiteRecord[
 const GATEWAY_OCTETS = new Set([1, 254]);
 const RESERVED_OCTETS = new Set([0, 255]);
 
-/** สีเข้มคงที่ไม่ผูกกับ light/dark ของแอป — กริดนี้จำลอง patch panel จริง เหมือน PortPanel */
+/** สีมาจาก --rk-* ตามธีมสว่าง/มืดของแอป — กริดนี้จำลอง patch panel จริง เหมือน PortPanel */
 /**
  * แต่ละ IP วาดเป็น "แจ็คบนแผงเทอร์มิเนตสาย" ไม่ใช่ช่องตาราง — วัสดุเดียวกับผังพอร์ตสวิตช์
  * (ดู JACK_BODY ใน port-panel.tsx) เพื่อให้ทั้งกลุ่มโครงสร้างพื้นฐานเป็นภาษาภาพเดียวกัน
@@ -120,15 +121,15 @@ const RESERVED_OCTETS = new Set([0, 255]);
  */
 function getBlockStyle(octet: number, isUsed: boolean): string {
   if (RESERVED_OCTETS.has(octet)) {
-    return "bg-black/40 text-white/25 cursor-default shadow-[inset_0_1px_2px_rgba(0,0,0,0.6)]";
+    return "bg-[hsl(var(--rk-jackoff-lo)/0.5)] text-[hsl(var(--rk-jackoff-ink)/var(--rk-jackoff-ink-a))] cursor-default shadow-[inset_0_1px_2px_rgba(0,0,0,0.6)]";
   }
   if (GATEWAY_OCTETS.has(octet)) {
-    return "bg-gradient-to-b from-[#a35a2e] to-[#3f2a1a] text-[#f4d9b8] cursor-default shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.15)]";
+    return "bg-gradient-to-b from-[hsl(var(--rk-jackused-hi))] to-[hsl(var(--rk-jackused-lo))] text-[hsl(var(--rk-jackused-ink))] cursor-default shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.15)]";
   }
   if (isUsed) {
-    return "bg-gradient-to-b from-[#8b909c] to-[#3f434c] text-[#1c1d20] shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.2)] cursor-pointer transition-transform hover:-translate-y-0.5";
+    return "bg-gradient-to-b from-[hsl(var(--rk-dev-hi))] to-[hsl(var(--rk-dev-lo))] text-[hsl(var(--rk-dev-ink))] shadow-[0_1px_2px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.2)] cursor-pointer transition-transform hover:-translate-y-0.5";
   }
-  return "bg-gradient-to-b from-[#4a4e58] to-[#2b2e35] text-white/35 cursor-default opacity-60";
+  return "bg-gradient-to-b from-[hsl(var(--rk-jackfree-hi))] to-[hsl(var(--rk-jackfree-lo))] text-[hsl(var(--rk-jackfree-ink)/0.55)] cursor-default opacity-60";
 }
 
 export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
@@ -240,7 +241,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                 selectedSite === s.siteKey
                   ? "border-orange-400/50 bg-orange-400/15 text-orange-600 shadow-sm dark:text-orange-400"
                   : s.siteKey === ALL_KEY
-                  ? "border-cyan-500/40 bg-cyan-500/5 text-cyan-500 hover:bg-cyan-500/10"
+                  ? "border-[hsl(var(--rk-hud-accent)/0.4)] bg-[hsl(var(--rk-hud-accent)/0.08)] text-[hsl(var(--rk-hud-accent))] hover:bg-[hsl(var(--rk-hud-accent)/0.15)]"
                   : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
               )}
             >
@@ -362,13 +363,13 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
       {/* Grid + Tooltip panel — แผงข้อมูล w-64 shrink-0 (256px) ไม่ยอมหด บวก grid ที่หดได้เต็มที่
           ก็ยังรวมกันแคบกว่า 320px ไม่พอ (ต้องการ 256+gap อย่างน้อย) มือถือจึงต้องวางซ้อนกันแทนเรียงข้าง */}
       <div className="flex flex-wrap gap-4">
-        {/* 16×16 IP Grid — จำลอง patch panel จริง สีเข้มคงที่ไม่ผูกกับ light/dark ของแอป เหมือน PortPanel */}
-        <div className="relative min-w-0 flex-1 overflow-x-auto rounded-lg border border-black bg-gradient-to-b from-[#3a3d47] to-[#101216] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_-2px_6px_rgba(0,0,0,0.5),0_16px_30px_-18px_rgba(0,0,0,0.75)]">
+        {/* 16×16 IP Grid — จำลอง patch panel จริง สีมาจาก --rk-* ตามธีมสว่าง/มืดของแอป เหมือน PortPanel */}
+        <div className="relative min-w-0 flex-1 overflow-x-auto rounded-lg border p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_-2px_6px_rgba(0,0,0,0.5),0_16px_30px_-18px_rgba(0,0,0,0.75)]" style={{ borderColor: "hsl(var(--rk-edge))", backgroundImage: "linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-3)))" }}>
           {/* หมุดยึดมุมแผง */}
-          <span className="absolute left-2 top-2 h-[5px] w-[5px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
-          <span className="absolute right-2 top-2 h-[5px] w-[5px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
-          <span className="absolute bottom-2 left-2 h-[5px] w-[5px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
-          <span className="absolute bottom-2 right-2 h-[5px] w-[5px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#dcdfe4,#6a6e77_70%)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" />
+          <span className="absolute left-2 top-2 h-[5px] w-[5px] rounded-full shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" style={{ backgroundImage: ROOM.screw }} />
+          <span className="absolute right-2 top-2 h-[5px] w-[5px] rounded-full shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" style={{ backgroundImage: ROOM.screw }} />
+          <span className="absolute bottom-2 left-2 h-[5px] w-[5px] rounded-full shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" style={{ backgroundImage: ROOM.screw }} />
+          <span className="absolute bottom-2 right-2 h-[5px] w-[5px] rounded-full shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.4)]" style={{ backgroundImage: ROOM.screw }} />
 
           <div
             className="grid min-w-[38rem] gap-[5px]"
@@ -390,7 +391,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                     // สัดส่วนแจ็ค RJ45 (กว้างกว่าสูง) ไม่ใช่ช่องสี่เหลี่ยมจัตุรัสของตาราง
                     "relative flex h-7 items-center justify-center rounded-[3px] font-mono text-[10px] font-bold leading-none select-none",
                     getBlockStyle(i, isUsed),
-                    isSelected && "ring-2 ring-primary ring-offset-1 ring-offset-black"
+                    isSelected && "ring-2 ring-primary ring-offset-1 ring-offset-[hsl(var(--rk-chassis-2))]"
                   )}
                   onClick={() => setSelectedOctet(isUsed ? (selectedOctet === i ? null : i) : selectedOctet)}
                   title={
@@ -411,8 +412,8 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                       className={cn(
                         "absolute -right-0.5 -top-0.5 h-[5px] w-[5px] rounded-full",
                         GATEWAY_OCTETS.has(i)
-                          ? "bg-[#ff8a3d] shadow-[0_0_4px_1px_rgba(255,138,61,0.75)]"
-                          : "bg-[#3ddc97] shadow-[0_0_4px_1px_rgba(61,220,151,0.75)]"
+                          ? "bg-[hsl(var(--rk-led-warn))] shadow-[0_0_4px_1px_hsl(var(--rk-led-warn)/0.75)]"
+                          : "bg-[hsl(var(--rk-led-ok))] shadow-[0_0_4px_1px_hsl(var(--rk-led-ok)/0.75)]"
                       )}
                     />
                   )}
@@ -529,7 +530,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                   <span className="flex-1 truncate text-xs text-foreground">
                     {entry.deviceName ?? "—"}
                     {isCombined && (
-                      <span className="ml-2 inline-flex items-center gap-0.5 rounded bg-cyan-500/10 px-1.5 py-0.5 align-middle text-2xs font-medium text-cyan-500">
+                      <span className="ml-2 inline-flex items-center gap-0.5 rounded bg-[hsl(var(--rk-hud-accent)/0.1)] px-1.5 py-0.5 align-middle text-2xs font-medium text-[hsl(var(--rk-hud-accent))]">
                         <Building2 className="h-2.5 w-2.5" />{entry.siteName}
                       </span>
                     )}

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { ChartDataToggle } from "@/components/ui/chart-data-toggle";
+import { ChartTooltip } from "@/components/ui/chart-tooltip";
 import { useTheme } from "next-themes";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 
@@ -22,20 +23,6 @@ interface Props {
 }
 
 type Row = { name: string; nameEn: string; code?: string; value: number };
-
-const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: { value: number; payload: Row }[] }) => {
-  if (active && payload?.length) {
-    const r = payload[0].payload;
-    return (
-      <div className="surface rounded-xl px-3 py-2">
-        <p className="text-xs font-semibold tracking-tight text-foreground">{r.name}</p>
-        {r.nameEn && r.nameEn !== "-" && <p className="text-2xs tracking-tight text-muted-foreground">{r.nameEn}</p>}
-        <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums text-primary">{payload[0].value} <span className="text-xs font-normal text-muted-foreground">ชิ้น</span></p>
-      </div>
-    );
-  }
-  return null;
-};
 
 // ตัดชื่อยาวเป็นบรรทัดสั้นๆ แบบเต็มคำมากขึ้น (ไม่จมหาย)
 function AngledTick({ x, y, payload, fill }: { x?: number; y?: number; payload?: { value: string }; fill?: string }) {
@@ -87,7 +74,27 @@ export function CategoryChart({ data }: Props) {
                 tick={(props) => <AngledTick {...props} fill={tick} />}
               />
               <YAxis tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} allowDecimals={false} />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: "hsl(var(--muted-foreground) / 0.08)", radius: 6 }} />
+              <Tooltip
+                content={
+                  <ChartTooltip
+                    hideLabel
+                    renderLabel={(first) => {
+                      const r = first.payload as unknown as Row | undefined;
+                      return r ? (
+                        <>
+                          <p className="text-xs font-semibold tracking-tight text-foreground">{r.name}</p>
+                          {r.nameEn && r.nameEn !== "-" && <p className="text-2xs tracking-tight text-muted-foreground">{r.nameEn}</p>}
+                        </>
+                      ) : null;
+                    }}
+                    formatter={(e) => [
+                      <span key="v" className="text-xl">{e.value} <span className="text-xs font-normal text-muted-foreground">ชิ้น</span></span>,
+                      null,
+                    ]}
+                  />
+                }
+                cursor={{ fill: "hsl(var(--muted-foreground) / 0.08)", radius: 6 }}
+              />
               <Bar dataKey="value" radius={[8, 8, 2, 2]} className="cursor-pointer" onClick={(d) => go(d as unknown as Row)}>
                 {display.map((_, i) => <Cell key={i} fill={`url(#catGrad${i % COLORS.length})`} />)}
               </Bar>

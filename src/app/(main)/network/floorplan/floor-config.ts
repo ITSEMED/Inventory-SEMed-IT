@@ -4,6 +4,8 @@
  * footprint เหมือนกันทุกชั้น: โซนซ้าย = ห้องน้ำ/บันได/เก็บของ, โซนขวา = ห้องหลัก
  */
 
+import { CAT_SWATCH, cssVar } from "@/lib/room-palette";
+
 export const BUILDING = { w: 26, h: 15 };
 export const SCALE = 40; // px ต่อเมตร → viewBox 1040 × 600
 
@@ -26,13 +28,25 @@ export type Room = {
   assetCount?: number;
 };
 
+// สีเน้นห้อง — ดึงจาก src/lib/room-palette.ts (ตามธีมสว่าง/มืดของแอปผ่าน --rk-cat-*)
+// server/net ใช้โทนเดียวกับ switch (เขียว) · it ใช้โทนเดียวกับ ap (ฟ้า) · meeting ใช้โทนเดียวกับ ipphone (ม่วง)
 export const ROOM_ACCENT: Record<RoomAccent, string> = {
-  server: "#34d399",
-  it: "#22d3ee",
-  cctv: "#60a5fa",
-  control: "#f472b6",
-  meeting: "#a78bfa",
-  net: "#34d399",
+  server: cssVar(CAT_SWATCH.switch),
+  it: cssVar(CAT_SWATCH.ap),
+  cctv: cssVar(CAT_SWATCH.cctv),
+  control: cssVar(CAT_SWATCH.control),
+  meeting: cssVar(CAT_SWATCH.ipphone),
+  net: cssVar(CAT_SWATCH.switch),
+};
+
+/** ตัว Swatch ดิบของแต่ละ accent — ใช้ฝั่ง three.js (scene-data.ts) ที่ parse hsl(var()) ไม่ได้ */
+export const ROOM_ACCENT_SWATCH: Record<RoomAccent, typeof CAT_SWATCH[keyof typeof CAT_SWATCH]> = {
+  server: CAT_SWATCH.switch,
+  it: CAT_SWATCH.ap,
+  cctv: CAT_SWATCH.cctv,
+  control: CAT_SWATCH.control,
+  meeting: CAT_SWATCH.ipphone,
+  net: CAT_SWATCH.switch,
 };
 
 // โซนซ้าย (แกนบริการ) — เหมือนกันทุกชั้น
