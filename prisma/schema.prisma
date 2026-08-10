@@ -98,6 +98,10 @@ enum PmDeviceType {
   cctv
   server
   custom
+  ups
+  tv
+  access_control
+  access_point
 }
 
 enum PmStatus {
@@ -1977,6 +1981,9 @@ model PmBatch {
   batchNo       String       @unique @map("batch_no") @db.VarChar(30)
   title         String       @db.VarChar(200)
   deviceType    PmDeviceType @map("device_type")
+  /// หมวดอุปกรณ์จริง (AssetCategory.code) — เพิ่มทีหลัง deviceType เพื่อ map ไปยัง 15 หมวดจริง
+  /// null ได้สำหรับงานเก่าก่อน migration หรือ deviceType = custom
+  categoryCode  String?      @map("category_code") @db.VarChar(5)
   departmentId  Int?         @map("department_id")
   assignedToId  Int?         @map("assigned_to")
   scheduledDate DateTime     @map("scheduled_date") @db.Date
@@ -1998,6 +2005,8 @@ model PmSchedule {
   pmNo          String       @unique @map("pm_no") @db.VarChar(30)
   batchId       Int?         @map("batch_id")
   deviceType    PmDeviceType @map("device_type")
+  /// หมวดอุปกรณ์จริง (AssetCategory.code) — ดูหมายเหตุเดียวกันที่ PmBatch.categoryCode
+  categoryCode  String?      @map("category_code") @db.VarChar(5)
   assetId       Int?         @map("asset_id")
   deviceName    String       @map("device_name") @db.VarChar(150)
   location      String?      @db.VarChar(200)

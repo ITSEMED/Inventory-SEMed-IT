@@ -15,21 +15,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { cn, currentFiscalYearBE } from "@/lib/utils";
 import { createPmBatch } from "@/lib/actions/pm";
-import type { EmployeeOption, PmAssetOption, PmDeviceTypeValue, DepartmentOption } from "./pm-dashboard";
+import type { EmployeeOption, PmAssetOption, PmDeviceTypeValue, DepartmentOption, PmCategoryOption } from "./pm-dashboard";
+import { PM_TYPE_MAP } from "@/lib/pm-types";
 import type { PmDeviceType } from "@prisma/client";
-
-const CHECKLIST_TEMPLATES: Record<PmDeviceTypeValue, string[]> = {
-  computer: ["แสกนไวรัส", "ทำความสะอาดเครื่อง", "ตรวจสอบพื้นที่ Disk", "อัพเดท Windows", "อัพเดท Software", "ตรวจสอบ Hardware", "สำรองข้อมูล"],
-  printer: ["ทำความสะอาดหัวพิมพ์", "ตรวจสอบระดับหมึก/โทนเนอร์", "ทำความสะอาดลูกกลิ้ง", "ตรวจสอบการทำงานเครือข่าย"],
-  network: ["ตรวจสอบสัญญาณ/Signal", "รีสตาร์ทอุปกรณ์", "ตรวจสอบ Firmware", "ตรวจสอบสาย LAN"],
-  cctv: ["ตรวจสอบการบันทึก", "ตรวจสอบพื้นที่จัดเก็บ", "ทำความสะอาดเลนส์กล้อง", "ตรวจสอบมุมกล้อง"],
-  server: ["ตรวจสอบ Log", "ตรวจสอบพื้นที่จัดเก็บ", "สำรองข้อมูล", "ตรวจสอบอุณหภูมิ/พัดลม", "อัพเดท Security Patch"],
-  custom: [],
-};
-
-const DEVICE_TYPE_LABEL: Record<PmDeviceTypeValue, string> = {
-  computer: "คอมพิวเตอร์", printer: "เครื่องพิมพ์", network: "อุปกรณ์เครือข่าย", cctv: "กล้อง CCTV", server: "เซิร์ฟเวอร์", custom: "กำหนดเอง",
-};
 
 export function BulkPmModal({
   open,
@@ -37,19 +25,21 @@ export function BulkPmModal({
   employees,
   assetOptions,
   departments,
+  pmCategories,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   employees: EmployeeOption[];
   assetOptions: PmAssetOption[];
   departments: DepartmentOption[];
+  pmCategories: PmCategoryOption[];
 }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [fiscalYear, setFiscalYear] = useState(String(currentFiscalYearBE()));
   const [deviceType, setDeviceType] = useState<PmDeviceTypeValue>("computer");
-  const [checkedItems, setCheckedItems] = useState<Set<string>>(new Set(CHECKLIST_TEMPLATES.computer));
+  const [checkedItems, setCheckedItems] = useState<Set<string>>(new Set(PM_TYPE_MAP.computer.checklist));
   const [customItems, setCustomItems] = useState<string[]>([]);
   const [customInput, setCustomInput] = useState("");
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -57,23 +47,19 @@ export function BulkPmModal({
   const [dueDate, setDueDate] = useState("");
   const [notes, setNotes] = useState("");
   const [search, setSearch] = useState("");
-  const [catFilter, setCatFilter] = useState<string>("all");
   const [submitting, setSubmitting] = useState(false);
 
-  const templateItems = CHECKLIST_TEMPLATES[deviceType];
+  const templateItems = PM_TYPE_MAP[deviceType].checklist;
   const allItems = useMemo(() => [...templateItems, ...customItems], [templateItems, customItems]);
   const selectedCount = allItems.filter((i) => checkedItems.has(i)).length;
 
-  const categories = useMemo(() => {
-    const m = new Map<string, string>();
-    assetOptions.forEach((a) => m.set(a.categoryCode, a.categoryName));
-    return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [assetOptions]);
-
+  // เลือกประเภทงาน PM แล้ว = กรองรายการเครื่องให้เหลือเฉพาะหมวดนั้นไปเลย ("กำหนดเอง" เห็นทุกเครื่อง)
+  // เดิมมี dropdown "ทุกประเภท" แยกต่างหากที่ต้องเลือกซ้ำ ตอนนี้ผูกกับประเภทงาน PM โดยตรง
+  const catFilter = PM_TYPE_MAP[deviceType].categoryCode;
   const filteredAssets = useMemo(() => {
     const q = search.trim().toLowerCase();
     return assetOptions.filter((a) => {
-      if (catFilter !== "all" && a.categoryCode !== catFilter) return false;
+      if (catFilter && a.categoryCode !== catFilter) return false;
       if (q && ![a.assetId, a.deviceName, a.location].filter(Boolean).join(" ").toLowerCase().includes(q)) return false;
       return true;
     });
@@ -82,15 +68,15 @@ export function BulkPmModal({
   function reset() {
     setTitle(""); setDepartmentId(""); setFiscalYear(String(currentFiscalYearBE()));
     setDeviceType("computer");
-    setCheckedItems(new Set(CHECKLIST_TEMPLATES.computer));
+    setCheckedItems(new Set(PM_TYPE_MAP.computer.checklist));
     setCustomItems([]); setCustomInput("");
     setSelected(new Set()); setAssignedToId(""); setDueDate(""); setNotes("");
-    setSearch(""); setCatFilter("all");
+    setSearch("");
   }
 
   function selectDeviceType(type: PmDeviceTypeValue) {
     setDeviceType(type);
-    setCheckedItems(new Set(CHECKLIST_TEMPLATES[type]));
+    setCheckedItems(new Set(PM_TYPE_MAP[type].checklist));
     setCustomItems([]);
   }
 
@@ -145,6 +131,7 @@ export function BulkPmModal({
       scheduledDate: dueDate,
       assets: chosen.map((a) => ({ assetId: a.id, deviceName: `${a.assetId} · ${a.deviceName}`, location: a.location })),
       deviceType: deviceType as PmDeviceType,
+      categoryCode: catFilter,
       assignedToId: Number(assignedToId),
       notes: notes || null,
       checklistLabels,
@@ -191,6 +178,26 @@ export function BulkPmModal({
             </div>
           </div>
 
+          {/* Device type + checklist — เลือกก่อน เพราะกำหนดว่ารายการเครื่องด้านล่างจะกรองเหลือหมวดไหน */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <Label className="mb-1 block text-xs">ประเภทงาน PM (เลือก checklist)</Label>
+              <Select value={deviceType} onChange={(e) => selectDeviceType(e.target.value as PmDeviceTypeValue)}>
+                {pmCategories.map((c) => (
+                  <option key={c.key} value={c.key}>{c.categoryCode ? `${c.categoryCode} · ${c.label}` : c.label}</option>
+                ))}
+              </Select>
+              <p className="mt-1 text-2xs text-muted-foreground">ใช้ checklist เดียวกันกับทุกเครื่องที่เลือก และกรองรายการเครื่องด้านล่างให้เหลือเฉพาะหมวดนี้</p>
+            </div>
+            <div>
+              <Label className="mb-1 block text-xs">ผู้รับผิดชอบ *</Label>
+              <Select value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}>
+                <option value="">-- เลือกผู้รับผิดชอบ --</option>
+                {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.fullName}</option>)}
+              </Select>
+            </div>
+          </div>
+
           {/* Asset picker */}
           <div>
             <div className="mb-2 flex items-center justify-between">
@@ -199,19 +206,17 @@ export function BulkPmModal({
                 {allFilteredSelected ? "ยกเลิกทั้งหมด" : "เลือกทั้งหมดที่กรอง"}
               </button>
             </div>
-            <div className="mb-2 flex flex-wrap gap-2">
-              <div className="relative flex-1 min-w-[180px]">
+            <div className="mb-2">
+              <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา asset / ชื่อ / สถานที่..." className="h-9 pl-9 text-xs" />
               </div>
-              <Select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="h-9 w-44 text-xs">
-                <option value="all">ทุกประเภท</option>
-                {categories.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-              </Select>
             </div>
             <div className="max-h-56 overflow-y-auto rounded-xl border border-border">
               {filteredAssets.length === 0 ? (
-                <p className="px-3 py-6 text-center text-xs text-muted-foreground">ไม่พบอุปกรณ์</p>
+                <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+                  {catFilter ? "ไม่พบอุปกรณ์ในหมวดนี้ — ลองเปลี่ยนประเภทงาน PM ด้านบน" : "ไม่พบอุปกรณ์"}
+                </p>
               ) : (
                 filteredAssets.map((a) => (
                   <label key={a.id} className="flex cursor-pointer items-center gap-2.5 border-b border-border/50 px-3 py-2 text-xs last:border-0 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
@@ -223,26 +228,6 @@ export function BulkPmModal({
                   </label>
                 ))
               )}
-            </div>
-          </div>
-
-          {/* Device type + checklist */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <Label className="mb-1 block text-xs">ประเภทงาน PM (เลือก checklist)</Label>
-              <Select value={deviceType} onChange={(e) => selectDeviceType(e.target.value as PmDeviceTypeValue)}>
-                {(Object.keys(DEVICE_TYPE_LABEL) as PmDeviceTypeValue[]).map((t) => (
-                  <option key={t} value={t}>{DEVICE_TYPE_LABEL[t]}</option>
-                ))}
-              </Select>
-              <p className="mt-1 text-2xs text-muted-foreground">ใช้ checklist เดียวกันกับทุกเครื่องที่เลือก</p>
-            </div>
-            <div>
-              <Label className="mb-1 block text-xs">ผู้รับผิดชอบ *</Label>
-              <Select value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}>
-                <option value="">-- เลือกผู้รับผิดชอบ --</option>
-                {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.fullName}</option>)}
-              </Select>
             </div>
           </div>
 

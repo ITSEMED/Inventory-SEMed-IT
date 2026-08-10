@@ -1,0 +1,71 @@
+import { Monitor, Printer, Network, Camera, Server, FileEdit, BatteryCharging, Tv, DoorOpen, Wifi, type LucideIcon } from "lucide-react";
+import type { PmDeviceType } from "@prisma/client";
+
+/**
+ * แหล่งเดียวของ "ประเภทงาน PM" — เดิม hardcode ซ้ำกัน 4 จุด (pm-dashboard.tsx,
+ * bulk-pm-modal.tsx ×2, add-pm-modal.tsx ×2) เป็น enum 6 ค่าตายตัวที่ไม่ผูกกับหมวดอุปกรณ์จริง
+ * (AssetCategory) เลย ทำให้ตั้ง PM ให้ UPS/TV/Access Control/Access Point ไม่ได้ ต้องยัดลง
+ * "กำหนดเอง" แล้วพิมพ์ checklist เอง
+ *
+ * รายการนี้ครอบคลุมเฉพาะหมวดที่ "ทำ PM จริง" ไม่ต้องครบ 15 หมวด — เพิ่มหมวดใหม่ทีหลังได้โดย
+ * แก้ไฟล์นี้ที่เดียว (+ เพิ่มค่า enum ใน schema.prisma + migration ถ้ายังไม่มีใน PmDeviceType)
+ *
+ * ป้ายชื่อ (label) ไม่ hardcode ที่นี่ — ดึงจาก AssetCategory.nameTh ผ่าน listCategories()
+ * แสดงเป็น "01 · เครื่องคอมพิวเตอร์" ตามแพตเทิร์นเดียวกับ open-repair-dialog.tsx
+ */
+
+export type PmTypeDef = {
+  key: PmDeviceType;
+  /** null เฉพาะ "กำหนดเอง" — ไม่ผูกกับหมวดอุปกรณ์ไหน */
+  categoryCode: string | null;
+  icon: LucideIcon;
+  checklist: string[];
+};
+
+export const PM_TYPES: PmTypeDef[] = [
+  {
+    key: "computer", categoryCode: "01", icon: Monitor,
+    checklist: ["แสกนไวรัส", "ทำความสะอาดเครื่อง", "ตรวจสอบพื้นที่ Disk", "อัพเดท Windows", "อัพเดท Software", "ตรวจสอบ Hardware", "สำรองข้อมูล"],
+  },
+  {
+    key: "server", categoryCode: "01", icon: Server,
+    checklist: ["ตรวจสอบ Log", "ตรวจสอบพื้นที่จัดเก็บ", "สำรองข้อมูล", "ตรวจสอบอุณหภูมิ/พัดลม", "อัพเดท Security Patch"],
+  },
+  {
+    key: "ups", categoryCode: "05", icon: BatteryCharging,
+    checklist: ["ตรวจสอบสถานะแบตเตอรี่", "ทดสอบตัดไฟจำลอง (self-test)", "ตรวจสอบพัดลมระบายความร้อน", "ทำความสะอาดตัวเครื่อง/ช่องระบายอากาศ", "บันทึกรอบเปลี่ยนแบตเตอรี่ครั้งถัดไป"],
+  },
+  {
+    key: "tv", categoryCode: "08", icon: Tv,
+    checklist: ["ทำความสะอาดหน้าจอ", "ตรวจสอบสายสัญญาณ/สาย HDMI", "ตรวจสอบขาตั้ง/จุดยึดผนัง", "ทดสอบรีโมท/ปุ่มควบคุม"],
+  },
+  {
+    key: "access_control", categoryCode: "10", icon: DoorOpen,
+    checklist: ["ทดสอบสแกนลายนิ้วมือ/บัตร", "ตรวจสอบกลอนไฟฟ้า/มอเตอร์ประตู", "ตรวจสอบสำรองไฟ (battery backup)", "ดึงรายงาน log การเข้าออก"],
+  },
+  {
+    key: "access_point", categoryCode: "11", icon: Wifi,
+    checklist: ["ตรวจสอบสัญญาณ/Signal", "รีสตาร์ทอุปกรณ์", "ตรวจสอบ Firmware", "ตรวจสอบสาย LAN/PoE"],
+  },
+  {
+    key: "cctv", categoryCode: "12", icon: Camera,
+    checklist: ["ตรวจสอบการบันทึก", "ตรวจสอบพื้นที่จัดเก็บ", "ทำความสะอาดเลนส์กล้อง", "ตรวจสอบมุมกล้อง"],
+  },
+  {
+    key: "network", categoryCode: "13", icon: Network,
+    checklist: ["ตรวจสอบสัญญาณ/Signal", "รีสตาร์ทอุปกรณ์", "ตรวจสอบ Firmware", "ตรวจสอบสาย LAN"],
+  },
+  {
+    key: "printer", categoryCode: "14", icon: Printer,
+    checklist: ["ทำความสะอาดหัวพิมพ์", "ตรวจสอบระดับหมึก/โทนเนอร์", "ทำความสะอาดลูกกลิ้ง", "ตรวจสอบการทำงานเครือข่าย"],
+  },
+  { key: "custom", categoryCode: null, icon: FileEdit, checklist: [] },
+];
+
+export const PM_TYPE_MAP: Record<PmDeviceType, PmTypeDef> = Object.fromEntries(PM_TYPES.map((t) => [t.key, t])) as Record<PmDeviceType, PmTypeDef>;
+
+/** หมวดอุปกรณ์ (code) → ประเภทงาน PM ที่แนะนำ — ใช้ตอนเลือกอุปกรณ์แล้วอยากเดา deviceType ให้อัตโนมัติ
+ *  หมวด 01 มีทั้ง computer/server ปนกัน — ผู้เรียกต้องแยกเองด้วย itemType (ดู pm/page.tsx เดิม) */
+export const CATEGORY_TO_PM_TYPE: Record<string, PmDeviceType> = Object.fromEntries(
+  PM_TYPES.filter((t) => t.categoryCode).map((t) => [t.categoryCode as string, t.key])
+);

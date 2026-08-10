@@ -9,17 +9,14 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
-  Monitor,
-  Printer,
-  Network,
-  Camera,
-  Server,
   FileEdit,
   Trash2,
   Building2,
   User,
   Layers,
 } from "lucide-react";
+import { PM_TYPES, type PmTypeDef } from "@/lib/pm-types";
+import type { PmDeviceType } from "@prisma/client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
@@ -42,7 +39,8 @@ const PM_KIND_META: Record<string, CalendarKindMeta> = {
   done: { cls: "border-l-4 border-l-cyan-500 bg-cyan-500/5 text-cyan-600 dark:text-cyan-400", dotCls: "bg-cyan-500", legendLabel: "ตรวจแล้ว", icon: "pm" },
 };
 
-export type PmDeviceTypeValue = "computer" | "printer" | "network" | "cctv" | "server" | "custom";
+export type PmDeviceTypeValue = PmDeviceType;
+export type PmCategoryOption = { key: PmDeviceTypeValue; categoryCode: string | null; label: string };
 export type PmStatusValue = "pending" | "in_progress" | "done";
 
 export type PmChecklistItemRow = {
@@ -94,14 +92,16 @@ export type PmAssetOption = {
   deviceType: PmDeviceTypeValue;
 };
 
-const DEVICE_TYPE_META: Record<PmDeviceTypeValue, { label: string; icon: typeof Monitor }> = {
-  computer: { label: "คอมพิวเตอร์", icon: Monitor },
-  printer: { label: "เครื่องพิมพ์", icon: Printer },
-  network: { label: "อุปกรณ์เครือข่าย", icon: Network },
-  cctv: { label: "กล้อง CCTV", icon: Camera },
-  server: { label: "เซิร์ฟเวอร์", icon: Server },
-  custom: { label: "กำหนดเอง", icon: FileEdit },
-};
+type DeviceTypeMeta = Record<PmDeviceTypeValue, { label: string; icon: PmTypeDef["icon"] }>;
+
+/** label มาจาก DB (pmCategories prop จาก AssetCategory จริง) — ไอคอนมาจาก pm-types.ts
+ *  ค่า default กัน key ที่ยังไม่มีใน pmCategories (ไม่ควรเกิดขึ้นแต่กันไว้ไม่ให้หน้าเว็บพัง) */
+function buildDeviceTypeMeta(pmCategories: PmCategoryOption[]): DeviceTypeMeta {
+  const labelOf = new Map(pmCategories.map((c) => [c.key, c.label]));
+  return Object.fromEntries(
+    PM_TYPES.map((t) => [t.key, { label: labelOf.get(t.key) ?? t.key, icon: t.icon }])
+  ) as DeviceTypeMeta;
+}
 
 const STATUS_META: Record<PmStatusValue, { label: string; className: string }> = {
   done: { label: "เสร็จ", className: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
@@ -131,6 +131,7 @@ export function PmDashboard({
   employees,
   assetOptions = [],
   departments = [],
+  pmCategories,
   stats,
 }: {
   schedules: PmScheduleRow[];
@@ -138,8 +139,10 @@ export function PmDashboard({
   employees: EmployeeOption[];
   assetOptions?: PmAssetOption[];
   departments?: DepartmentOption[];
+  pmCategories: PmCategoryOption[];
   stats: { total: number; completed: number; pending: number; completionRate: number };
 }) {
+  const DEVICE_TYPE_META = useMemo(() => buildDeviceTypeMeta(pmCategories), [pmCategories]);
   const router = useRouter();
   const [deleting, startDelete] = useTransition();
   const [tab, setTab] = useState<"list" | "calendar">("list");
@@ -278,6 +281,7 @@ export function PmDashboard({
                     onRecord={setRecordTarget}
                     onDeleteTask={(t) => setPendingDelete({ kind: "task", id: t.id, label: t.pmNo })}
                     onDeleteBatch={() => setPendingDelete({ kind: "batch", id: b.id, label: b.title, count: b.taskTotal })}
+                    deviceTypeMeta={DEVICE_TYPE_META}
                   />
                 ))}
 
@@ -296,6 +300,7 @@ export function PmDashboard({
                       tasks={standalone}
                       onRecord={setRecordTarget}
                       onDelete={(t) => setPendingDelete({ kind: "task", id: t.id, label: t.pmNo })}
+                      deviceTypeMeta={DEVICE_TYPE_META}
                     />
                   </Card>
                 );
@@ -318,8 +323,8 @@ export function PmDashboard({
         />
       )}
 
-      <AddPmModal open={addOpen} onOpenChange={setAddOpen} employees={employees} />
-      <BulkPmModal open={bulkOpen} onOpenChange={setBulkOpen} employees={employees} assetOptions={assetOptions} departments={departments} />
+      <AddPmModal open={addOpen} onOpenChange={setAddOpen} employees={employees} pmCategories={pmCategories} />
+      <BulkPmModal open={bulkOpen} onOpenChange={setBulkOpen} employees={employees} assetOptions={assetOptions} departments={departments} pmCategories={pmCategories} />
 
       {/* ยืนยันการลบ */}
       <Dialog open={!!pendingDelete} onOpenChange={(v) => !v && setPendingDelete(null)}>
@@ -347,10 +352,12 @@ function TaskTable({
   tasks,
   onRecord,
   onDelete,
+  deviceTypeMeta,
 }: {
   tasks: PmScheduleRow[];
   onRecord: (t: PmScheduleRow) => void;
   onDelete: (t: PmScheduleRow) => void;
+  deviceTypeMeta: DeviceTypeMeta;
 }) {
   return (
     <>
@@ -371,7 +378,7 @@ function TaskTable({
         </thead>
         <tbody>
           {tasks.map((s) => {
-            const Icon = DEVICE_TYPE_META[s.deviceType].icon;
+            const Icon = deviceTypeMeta[s.deviceType].icon;
             const doneCount = s.checklistItems.filter((c) => c.checked).length;
             const totalCount = s.checklistItems.length;
             const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
@@ -385,7 +392,7 @@ function TaskTable({
                 <td className="px-4 py-3 font-mono text-primary">{s.pmNo}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary" title={DEVICE_TYPE_META[s.deviceType].label}>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary" title={deviceTypeMeta[s.deviceType].label}>
                       <Icon className="h-3.5 w-3.5" aria-hidden />
                     </span>
                     <span className="min-w-0">
@@ -432,7 +439,7 @@ function TaskTable({
     {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
     <div className="space-y-2 md:hidden">
       {tasks.map((s) => {
-        const Icon = DEVICE_TYPE_META[s.deviceType].icon;
+        const Icon = deviceTypeMeta[s.deviceType].icon;
         const doneCount = s.checklistItems.filter((c) => c.checked).length;
         const totalCount = s.checklistItems.length;
         const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
@@ -445,7 +452,7 @@ function TaskTable({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary" title={DEVICE_TYPE_META[s.deviceType].label}>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary" title={deviceTypeMeta[s.deviceType].label}>
                   <Icon className="h-3.5 w-3.5" aria-hidden />
                 </span>
                 <span className="min-w-0">
@@ -494,19 +501,21 @@ function BatchCard({
   onRecord,
   onDeleteTask,
   onDeleteBatch,
+  deviceTypeMeta,
 }: {
   batch: PmBatchRow;
   tasks: PmScheduleRow[];
   onRecord: (t: PmScheduleRow) => void;
   onDeleteTask: (t: PmScheduleRow) => void;
   onDeleteBatch: () => void;
+  deviceTypeMeta: DeviceTypeMeta;
 }) {
-  const Icon = DEVICE_TYPE_META[batch.deviceType].icon;
+  const Icon = deviceTypeMeta[batch.deviceType].icon;
   const pct = batch.taskTotal ? Math.round((batch.taskDone / batch.taskTotal) * 100) : 0;
   return (
     <Card className="overflow-hidden p-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary" title={DEVICE_TYPE_META[batch.deviceType].label}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary" title={deviceTypeMeta[batch.deviceType].label}>
           <Icon className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
@@ -536,9 +545,9 @@ function BatchCard({
           </button>
         </div>
       </div>
-      <TaskTable tasks={tasks} onRecord={onRecord} onDelete={onDeleteTask} />
+      <TaskTable tasks={tasks} onRecord={onRecord} onDelete={onDeleteTask} deviceTypeMeta={deviceTypeMeta} />
     </Card>
   );
 }
 
-export { DEVICE_TYPE_META, STATUS_META };
+export { STATUS_META };

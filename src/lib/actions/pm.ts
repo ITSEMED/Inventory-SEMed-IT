@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { currentFiscalYearBE, parseDateInput } from "@/lib/utils";
 import { Prisma, type PmDeviceType } from "@prisma/client";
+import { PM_TYPE_MAP } from "@/lib/pm-types";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -66,6 +67,7 @@ async function writeInspectionFromPm(
 /** สร้างแผน PM ใหม่ พร้อม checklist items */
 export async function createPmSchedule(input: {
   deviceType: PmDeviceType;
+  categoryCode?: string | null;
   deviceName: string;
   location?: string | null;
   assignedToId: number;
@@ -76,6 +78,9 @@ export async function createPmSchedule(input: {
 }): Promise<ActionResult> {
   try {
     await requireCap("pm:write");
+    // ตอนนี้ไม่มี validation ค่า deviceType เลย พึ่ง Postgres enum อย่างเดียว — server action เรียกตรง
+    // ได้จากนอก UI ก็ได้ (bypass TS) กันด้วย PM_TYPE_MAP ที่เป็นแหล่งความจริงเดียวกับ dropdown
+    if (!PM_TYPE_MAP[input.deviceType]) return { success: false, error: "ประเภทงาน PM ไม่ถูกต้อง" };
     if (!input.deviceName?.trim()) return { success: false, error: "กรุณาระบุชื่ออุปกรณ์/พื้นที่" };
     if (!input.assignedToId) return { success: false, error: "กรุณาเลือกผู้รับผิดชอบ" };
     if (!input.dueDate) return { success: false, error: "กรุณาระบุวันที่กำหนด PM" };
@@ -89,6 +94,7 @@ export async function createPmSchedule(input: {
           data: {
             pmNo,
             deviceType: input.deviceType,
+            categoryCode: input.categoryCode ?? PM_TYPE_MAP[input.deviceType].categoryCode,
             deviceName: input.deviceName.trim(),
             location: input.location?.trim() || null,
             assignedToId: input.assignedToId,
@@ -110,52 +116,6 @@ export async function createPmSchedule(input: {
 
     revalidatePath("/pm");
     return { success: true };
-  } catch (e) {
-    return { success: false, error: (e as Error).message };
-  }
-}
-
-/** สร้างแผน PM หลายเครื่องพร้อมกัน (เลือกหลายอุปกรณ์ทีเดียว) */
-export async function bulkCreatePmSchedules(input: {
-  assets: { assetId: number; deviceName: string; location?: string | null }[];
-  deviceType: PmDeviceType;
-  assignedToId: number;
-  dueDate: string; // ISO date
-  notes?: string | null;
-  checklistLabels: string[];
-}): Promise<ActionResult & { created?: number }> {
-  try {
-    await requireCap("pm:write");
-    if (!input.assets?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 เครื่อง" };
-    if (!input.assignedToId) return { success: false, error: "กรุณาเลือกผู้รับผิดชอบ" };
-    if (!input.dueDate) return { success: false, error: "กรุณาระบุวันที่กำหนด PM" };
-    if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
-
-    const due = parseDateInput(input.dueDate)!;
-    let seq = await maxPmSeq();
-
-    // สร้างทีละเครื่องในทรานแซกชันเดียว เพื่อให้ pmNo ไม่ชนกัน
-    await prisma.$transaction(
-      input.assets.map((a) => {
-        seq += 1;
-        return prisma.pmSchedule.create({
-          data: {
-            pmNo: pmNoOf(seq),
-            deviceType: input.deviceType,
-            deviceName: a.deviceName.trim() || `Asset #${a.assetId}`,
-            location: a.location?.trim() || null,
-            assignedToId: input.assignedToId,
-            dueDate: due,
-            notes: input.notes?.trim() || null,
-            assetId: a.assetId,
-            checklistItems: { create: input.checklistLabels.map((label, i) => ({ label, sortOrder: i })) },
-          },
-        });
-      })
-    );
-
-    revalidatePath("/pm");
-    return { success: true, created: input.assets.length };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }
@@ -225,6 +185,7 @@ export async function completePmSchedule(scheduleId: number, notes?: string, res
 export async function createPmBatch(input: {
   title: string;
   deviceType: PmDeviceType;
+  categoryCode?: string | null;
   departmentId?: number | null;
   assignedToId: number;
   scheduledDate: string; // ISO date
@@ -235,6 +196,7 @@ export async function createPmBatch(input: {
 }): Promise<ActionResult & { created?: number }> {
   try {
     await requireCap("pm:write");
+    if (!PM_TYPE_MAP[input.deviceType]) return { success: false, error: "ประเภทงาน PM ไม่ถูกต้อง" };
     if (!input.title?.trim()) return { success: false, error: "กรุณาระบุชื่อรอบ PM" };
     if (!input.assets?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 เครื่อง" };
     if (!input.assignedToId) return { success: false, error: "กรุณาเลือกผู้รับผิดชอบ" };
@@ -243,12 +205,14 @@ export async function createPmBatch(input: {
 
     const due = parseDateInput(input.scheduledDate)!;
     const noteVal = input.notes?.trim() || null;
+    const categoryCode = input.categoryCode ?? PM_TYPE_MAP[input.deviceType].categoryCode;
     // คำนวณเลขลำดับนอก transaction เพื่อให้ tx สั้น (กัน interactive-tx timeout เมื่อเลือกหลายเครื่อง)
     const batchNo = batchNoOf((await maxBatchSeq()) + 1);
     const pmSeqBase = await maxPmSeq();
     const taskData = input.assets.map((a, i) => ({
       pmNo: pmNoOf(pmSeqBase + i + 1),
       deviceType: input.deviceType,
+      categoryCode,
       deviceName: a.deviceName.trim() || `Asset #${a.assetId}`,
       location: a.location?.trim() || null,
       assignedToId: input.assignedToId,
@@ -264,6 +228,7 @@ export async function createPmBatch(input: {
           batchNo,
           title: input.title.trim(),
           deviceType: input.deviceType,
+          categoryCode,
           departmentId: input.departmentId ?? null,
           assignedToId: input.assignedToId,
           scheduledDate: due,

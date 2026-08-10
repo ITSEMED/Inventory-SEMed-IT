@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { PmDashboard, type PmScheduleRow, type EmployeeOption, type PmAssetOption, type DepartmentOption, type PmBatchRow } from "./pm-dashboard";
+import { PM_TYPES, CATEGORY_TO_PM_TYPE } from "@/lib/pm-types";
 
 export const dynamic = "force-dynamic";
 
 export default async function PmPage() {
-  const [schedules, employees, assets, departments, batches] = await Promise.all([
+  const [schedules, employees, assets, departments, batches, categories] = await Promise.all([
     prisma.pmSchedule.findMany({
       include: { assignedTo: true, checklistItems: { orderBy: { sortOrder: "asc" } }, asset: true },
       orderBy: { dueDate: "desc" },
@@ -20,6 +21,12 @@ export default async function PmPage() {
     prisma.pmBatch.findMany({
       include: { department: { select: { name: true } }, assignedTo: { select: { fullName: true } }, tasks: { select: { status: true } } },
       orderBy: { scheduledDate: "desc" },
+    }),
+    // เฉพาะหมวดที่ทำ PM จริง (ดู PM_TYPES) — ชื่อจริงจาก DB ไม่ hardcode ในโค้ด
+    prisma.assetCategory.findMany({
+      where: { code: { in: PM_TYPES.map((t) => t.categoryCode).filter((c): c is string => c !== null) } },
+      select: { code: true, nameTh: true },
+      orderBy: { code: "asc" },
     }),
   ]);
 
@@ -55,11 +62,6 @@ export default async function PmPage() {
   const employeeOptions: EmployeeOption[] = employees.map((e) => ({ id: e.id, fullName: e.fullName }));
   const departmentOptions: DepartmentOption[] = departments.map((d) => ({ id: d.id, name: d.name }));
 
-  // map category code → suggested PM device type
-  const CAT_TO_TYPE: Record<string, PmAssetOption["deviceType"]> = {
-    "01": "computer", "14": "printer", "12": "cctv",
-    "11": "network", "13": "network", "10": "network",
-  };
   const assetOptions: PmAssetOption[] = assets.map((a) => ({
     id: a.id,
     assetId: a.assetId,
@@ -67,7 +69,16 @@ export default async function PmPage() {
     location: a.location ?? a.department?.name ?? null,
     categoryCode: a.category.code,
     categoryName: a.category.nameTh,
-    deviceType: a.category.code === "01" && a.itemType?.toLowerCase() === "server" ? "server" : (CAT_TO_TYPE[a.category.code] ?? "custom"),
+    // หมวด 01 มีทั้งคอมพิวเตอร์และเซิร์ฟเวอร์ปน — แยกด้วย itemType เหมือนเดิม หมวดอื่น map ตรงตัว
+    deviceType: a.category.code === "01" && a.itemType?.toLowerCase() === "server" ? "server" : (CATEGORY_TO_PM_TYPE[a.category.code] ?? "custom"),
+  }));
+
+  // "server" ใช้หมวด 01 ร่วมกับ "computer" แต่แยกด้วย itemType — AssetCategory ไม่มีชื่อแยกให้
+  // จึงต้องระบุป้ายเองเฉพาะกรณีนี้เคสเดียว ที่เหลือดึงจาก DB ล้วน
+  const pmCategories = PM_TYPES.map((t) => ({
+    key: t.key,
+    categoryCode: t.categoryCode,
+    label: t.key === "server" ? "เซิร์ฟเวอร์" : t.categoryCode ? (categories.find((c) => c.code === t.categoryCode)?.nameTh ?? t.categoryCode) : "กำหนดเอง",
   }));
 
   const total = rows.length;
@@ -82,6 +93,7 @@ export default async function PmPage() {
         batches={batchRows}
         employees={employeeOptions}
         assetOptions={assetOptions}
+        pmCategories={pmCategories}
         departments={departmentOptions}
         stats={{ total, completed, pending, completionRate }}
       />

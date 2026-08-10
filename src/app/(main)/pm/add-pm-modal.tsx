@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Monitor, Printer, Network, Camera, Server, FileEdit, Plus, Search, X } from "lucide-react";
+import { Loader2, Plus, Search, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -21,40 +21,25 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { createPmSchedule } from "@/lib/actions/pm";
 import { searchAssetsAny } from "@/lib/actions/lookups";
-import type { EmployeeOption, PmDeviceTypeValue } from "./pm-dashboard";
+import type { EmployeeOption, PmDeviceTypeValue, PmCategoryOption } from "./pm-dashboard";
+import { PM_TYPE_MAP } from "@/lib/pm-types";
 
 type AssetOption = { id: number; assetId: string; label: string };
-
-const DEVICE_TYPES: { value: PmDeviceTypeValue; label: string; icon: typeof Monitor }[] = [
-  { value: "computer", label: "คอมพิวเตอร์", icon: Monitor },
-  { value: "printer", label: "เครื่องพิมพ์", icon: Printer },
-  { value: "network", label: "อุปกรณ์เครือข่าย", icon: Network },
-  { value: "cctv", label: "กล้อง CCTV", icon: Camera },
-  { value: "server", label: "เซิร์ฟเวอร์", icon: Server },
-  { value: "custom", label: "กำหนดเอง", icon: FileEdit },
-];
-
-const CHECKLIST_TEMPLATES: Record<PmDeviceTypeValue, string[]> = {
-  computer: ["แสกนไวรัส", "ทำความสะอาดเครื่อง", "ตรวจสอบพื้นที่ Disk", "อัพเดท Windows", "อัพเดท Software", "ตรวจสอบ Hardware", "สำรองข้อมูล"],
-  printer: ["ทำความสะอาดหัวพิมพ์", "ตรวจสอบระดับหมึก/โทนเนอร์", "ทำความสะอาดลูกกลิ้ง", "ตรวจสอบการทำงานเครือข่าย"],
-  network: ["ตรวจสอบสัญญาณ/Signal", "รีสตาร์ทอุปกรณ์", "ตรวจสอบ Firmware", "ตรวจสอบสาย LAN"],
-  cctv: ["ตรวจสอบการบันทึก", "ตรวจสอบพื้นที่จัดเก็บ", "ทำความสะอาดเลนส์กล้อง", "ตรวจสอบมุมกล้อง"],
-  server: ["ตรวจสอบ Log", "ตรวจสอบพื้นที่จัดเก็บ", "สำรองข้อมูล", "ตรวจสอบอุณหภูมิ/พัดลม", "อัพเดท Security Patch"],
-  custom: [],
-};
 
 export function AddPmModal({
   open,
   onOpenChange,
   employees,
+  pmCategories,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   employees: EmployeeOption[];
+  pmCategories: PmCategoryOption[];
 }) {
   const router = useRouter();
   const [deviceType, setDeviceType] = useState<PmDeviceTypeValue>("computer");
-  const [checkedItems, setCheckedItems] = useState<Set<string>>(new Set(CHECKLIST_TEMPLATES.computer));
+  const [checkedItems, setCheckedItems] = useState<Set<string>>(new Set(PM_TYPE_MAP.computer.checklist));
   const [customItems, setCustomItems] = useState<string[]>([]);
   const [customInput, setCustomInput] = useState("");
   const [deviceName, setDeviceName] = useState("");
@@ -117,13 +102,13 @@ export function AddPmModal({
     }
   }
 
-  const templateItems = CHECKLIST_TEMPLATES[deviceType];
+  const templateItems = PM_TYPE_MAP[deviceType].checklist;
   const allItems = useMemo(() => [...templateItems, ...customItems], [templateItems, customItems]);
   const selectedCount = allItems.filter((i) => checkedItems.has(i)).length;
 
   function resetForm() {
     setDeviceType("computer");
-    setCheckedItems(new Set(CHECKLIST_TEMPLATES.computer));
+    setCheckedItems(new Set(PM_TYPE_MAP.computer.checklist));
     setCustomItems([]);
     setCustomInput("");
     setDeviceName("");
@@ -139,7 +124,7 @@ export function AddPmModal({
 
   function handleSelectDeviceType(type: PmDeviceTypeValue) {
     setDeviceType(type);
-    setCheckedItems(new Set(CHECKLIST_TEMPLATES[type]));
+    setCheckedItems(new Set(PM_TYPE_MAP[type].checklist));
     setCustomItems([]);
   }
 
@@ -171,6 +156,7 @@ export function AddPmModal({
     try {
       const r = await createPmSchedule({
         deviceType,
+        categoryCode: PM_TYPE_MAP[deviceType].categoryCode,
         deviceName,
         location: location || null,
         assignedToId: Number(assignedToId),
@@ -213,23 +199,12 @@ export function AddPmModal({
 
         <div className="space-y-4">
           <div>
-            <Label className="mb-2 block text-xs">ประเภทอุปกรณ์</Label>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {DEVICE_TYPES.map(({ value, label, icon: Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => handleSelectDeviceType(value)}
-                  className={cn(
-                    "flex flex-col items-center gap-1.5 rounded-xl border p-3 text-center transition-all",
-                    deviceType === value ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground"
-                  )}
-                >
-                  <Icon className="h-5 w-5" />
-                  <span className="text-2xs leading-tight">{label}</span>
-                </button>
+            <Label className="mb-1 block text-xs">ประเภทอุปกรณ์ (เลือก checklist)</Label>
+            <Select value={deviceType} onChange={(e) => handleSelectDeviceType(e.target.value as PmDeviceTypeValue)}>
+              {pmCategories.map((c) => (
+                <option key={c.key} value={c.key}>{c.categoryCode ? `${c.categoryCode} · ${c.label}` : c.label}</option>
               ))}
-            </div>
+            </Select>
           </div>
 
           <div>
