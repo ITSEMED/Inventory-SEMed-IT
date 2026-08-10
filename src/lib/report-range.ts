@@ -1,45 +1,77 @@
-/** แปลง searchParams → ช่วงวันของรายงาน (วันนี้/สัปดาห์/เดือน/ปี/กำหนดเอง) */
+/** แปลง searchParams → ช่วงวันของรายงาน (วันนี้/สัปดาห์/เดือน/ปี/กำหนดเอง)
+ *  ⚠️ ทุกจุดต้องคำนวณตามปฏิทิน "เวลาไทย" ไม่ใช่เวลา runtime — Vercel รันเป็น UTC เสมอ
+ *  ถ้าใช้ getFullYear/getMonth/getDate ตรง ๆ ช่วง 00:00-07:00 น. เวลาไทยจะยังนับเป็นวันก่อนหน้า
+ *  (เซิร์ฟเวอร์ยังอยู่ UTC ของเมื่อวาน) ทำให้ today/week/month/fiscal และป้ายช่วงข้อมูลเพี้ยนไป 1 วัน
+ *  และปีงบประมาณ (พลิกวันที่ 1 ต.ค.) พลิกช้าไป 7 ชม. — ดู TH_TIME_ZONE ใน src/lib/utils.ts */
 export type ReportRange = { from: Date; to: Date; label: string; period: string };
 
+const TH_OFFSET_MS = 7 * 60 * 60 * 1000;
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-function fmt(d: Date): string {
-  return `${d.getDate()} ${TH_MONTHS[d.getMonth()]} ${d.getFullYear() + 543}`;
+
+/** ส่วนประกอบวันที่ตามปฏิทินไทย (ไม่ใช่ตาม local getters ของ runtime) */
+function thaiParts(d: Date): { y: number; m: number; day: number; dow: number } {
+  const thai = new Date(d.getTime() + TH_OFFSET_MS);
+  return { y: thai.getUTCFullYear(), m: thai.getUTCMonth(), day: thai.getUTCDate(), dow: thai.getUTCDay() };
 }
 
-export function resolveRange(sp: { period?: string; from?: string; to?: string }): ReportRange {
-  const now = new Date();
+/** (ปี, เดือน 0-based, วัน) ตามปฏิทินไทย → instant UTC ที่ตรงกับ 00:00:00.000 น. เวลาไทยของวันนั้น */
+function startOfDayTh(y: number, m: number, day: number): Date {
+  return new Date(Date.UTC(y, m, day, 0, 0, 0, 0) - TH_OFFSET_MS);
+}
+/** เช่นเดียวกันแต่เป็น 23:59:59.999 น. เวลาไทย */
+function endOfDayTh(y: number, m: number, day: number): Date {
+  return new Date(Date.UTC(y, m, day, 23, 59, 59, 999) - TH_OFFSET_MS);
+}
+
+/** parse "YYYY-MM-DD" จาก <input type=date> ตรง ๆ — เลี่ยง `new Date(str)` ที่จะเจือปนเขตเวลาของ runtime */
+function parseISODateParts(s: string): { y: number; m: number; day: number } {
+  const [y, m, day] = s.split("-").map(Number);
+  return { y, m: m - 1, day };
+}
+
+function fmt(d: Date): string {
+  const { y, m, day } = thaiParts(d);
+  return `${day} ${TH_MONTHS[m]} ${y + 543}`;
+}
+
+export function resolveRange(sp: { period?: string; from?: string; to?: string }, now: Date = new Date()): ReportRange {
   const period = sp.period ?? "month";
-  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
-  const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+  const { y: nowY, m: nowM, day: nowDay, dow } = thaiParts(now);
+  const todayEnd = endOfDayTh(nowY, nowM, nowDay);
 
   let from: Date, to: Date;
   switch (period) {
     case "today":
-      from = startOfDay(now); to = endOfDay(now); break;
+      from = startOfDayTh(nowY, nowM, nowDay); to = todayEnd; break;
     case "week": {
-      const day = (now.getDay() + 6) % 7; // จันทร์ = 0
-      from = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - day));
-      to = endOfDay(now); break;
+      const mondayOffset = (dow + 6) % 7; // จันทร์ = 0
+      from = startOfDayTh(nowY, nowM, nowDay - mondayOffset);
+      to = todayEnd; break;
     }
     case "year":
-      from = new Date(now.getFullYear(), 0, 1); to = endOfDay(now); break;
+      from = startOfDayTh(nowY, 0, 1); to = todayEnd; break;
     case "quarter": {
-      const qStart = Math.floor(now.getMonth() / 3) * 3;
-      from = new Date(now.getFullYear(), qStart, 1); to = endOfDay(now); break;
+      const qStart = Math.floor(nowM / 3) * 3;
+      from = startOfDayTh(nowY, qStart, 1); to = todayEnd; break;
     }
     case "fiscal": {
       // ปีงบประมาณไทย: 1 ต.ค. – 30 ก.ย. (เริ่มเดือน index 9)
-      const fyStartYear = now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1;
-      from = new Date(fyStartYear, 9, 1); to = endOfDay(now); break;
+      const fyStartYear = nowM >= 9 ? nowY : nowY - 1;
+      from = startOfDayTh(fyStartYear, 9, 1); to = todayEnd; break;
     }
-    case "custom":
-      from = sp.from ? startOfDay(new Date(sp.from)) : new Date(now.getFullYear(), now.getMonth(), 1);
-      to = sp.to ? endOfDay(new Date(sp.to)) : endOfDay(now); break;
+    case "custom": {
+      const f = sp.from ? parseISODateParts(sp.from) : { y: nowY, m: nowM, day: 1 };
+      const t = sp.to ? parseISODateParts(sp.to) : { y: nowY, m: nowM, day: nowDay };
+      from = startOfDayTh(f.y, f.m, f.day); to = endOfDayTh(t.y, t.m, t.day); break;
+    }
     case "month":
     default:
-      from = new Date(now.getFullYear(), now.getMonth(), 1); to = endOfDay(now); break;
+      from = startOfDayTh(nowY, nowM, 1); to = todayEnd; break;
   }
-  const label = from.toDateString() === to.toDateString() ? fmt(from) : `${fmt(from)} – ${fmt(to)}`;
+
+  const fromP = thaiParts(from), toP = thaiParts(to);
+  const sameDay = fromP.y === toP.y && fromP.m === toP.m && fromP.day === toP.day;
+  const label = sameDay ? fmt(from) : `${fmt(from)} – ${fmt(to)}`;
   return { from, to, label, period };
 }
 
