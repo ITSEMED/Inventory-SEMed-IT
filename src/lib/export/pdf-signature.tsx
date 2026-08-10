@@ -35,10 +35,10 @@ export type SignatureBlockData = {
   signatureImageUrl?: string;
 };
 
-// ชื่อ/ตำแหน่งในช่องเซ็นให้ใหญ่กว่าตัวหนังสือทั่วไปในเอกสาร (~16pt) เพราะเป็นจุดที่คนต้องอ่านตอนเซ็นจริง
-const NAME_SIZE = 12.5;
-const ROLE_SIZE = 11.5;
-const META_SIZE = 10;
+// ชื่อ/ตำแหน่งในช่องเซ็นให้ใหญ่กว่าตัวหนังสือทั่วไปในเอกสาร เพราะเป็นจุดที่คนต้องอ่านตอนเซ็นจริง
+const NAME_SIZE = 11;
+const ROLE_SIZE = 10;
+const META_SIZE = 8.5;
 
 function buildStyles(ink: string, muted: string, line: string) {
   return StyleSheet.create({
@@ -49,7 +49,10 @@ function buildStyles(ink: string, muted: string, line: string) {
     // เนื้อหาการเซ็น (เส้น/ชื่อ หรือกล่องอนุมัติ) ลอยกึ่งกลางแนวตั้งของพื้นที่ใต้ป้ายชื่อ — ให้ทุกคอลัมน์
     // มี "พื้นที่เซ็น" เท่ากันจริง ไม่ว่าเนื้อหาจะสั้นหรือยาว แทนที่จะชิดขอบบนทันที
     body: { flex: 1, alignItems: "center", justifyContent: "center", gap: 4 },
-    sigImage: { width: 92, height: 34, objectFit: "contain" },
+    sigImage: { width: 92, height: 34, objectFit: "contain", marginBottom: 4 },
+    // พื้นที่ว่างจองไว้สำหรับเซ็นสดด้วยปากกาบนกระดาษที่พิมพ์ออกมา (เฉพาะตอนยังไม่มีรูปลายเซ็นจริง) —
+    // เดิมไม่มีพื้นที่นี้ ที่ว่างเหนือเส้นเป็นแค่เศษที่เหลือจาก justifyContent:center ซึ่งแคบเกินจะเซ็นจริง
+    signSpace: { height: 34 },
     lineRule: { borderTopWidth: 1, borderTopColor: ink, width: "80%" },
     name: { textAlign: "center", fontSize: NAME_SIZE, color: ink },
     sub: { textAlign: "center", fontSize: META_SIZE, color: muted },
@@ -93,6 +96,7 @@ export function SignatureBlock({ sig, ink, muted, line }: { sig: SignatureBlockD
           </View>
         ) : (
           <>
+            {sig.signatureImageUrl ? null : <View style={st.signSpace} />}
             <View style={st.lineRule} />
             <Text style={st.name}>( {sig.nameValue || "..............................."} )</Text>
             {(sig.lines ?? []).map((ln, li) => (

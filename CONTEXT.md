@@ -18,6 +18,19 @@ _Avoid_: Transaction (that word belongs to consumable stock).
 A pin locating a real Asset at a point on a Floor of the network floor plan.
 _Avoid_: Pin, Marker, Node.
 
+### Documents
+
+**ใบส่งมอบอุปกรณ์ (FM-IT-19)**:
+The printable/signable form that hands an *existing tracked Asset* already in inventory to an
+employee. Has Asset ID, Serial No., warranty date. Generated from `assets/print/delivery/[assetId]`.
+_Avoid_: "ใบเบิก" for this document — that term is already claimed (see below).
+
+**ใบเบิก (Procurement Request)**:
+The printable request form for a purchase/requisition of new items **not yet** in inventory
+(`PR-...` numbering). Generated from `procurement/[requestNo]/print`. Colloquially called "ใบเบิก"
+by staff, which collides with FM-IT-19 in casual speech — when the term comes up, confirm which one
+is meant.
+
 ### Repairs
 
 **Repair Ticket**:

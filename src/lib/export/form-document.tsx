@@ -43,7 +43,7 @@ const DOTS = "................................................";
 function buildStyles(inkSaver?: boolean) {
   const { ink: INK, muted: MUTED, line: LINE, headBg: HEAD_BG, labelBg: LABEL_BG } = resolveFormPalette(inkSaver);
   return StyleSheet.create({
-    page: { paddingTop: 40, paddingBottom: 36, paddingHorizontal: 40, fontFamily: "Sarabun", fontSize: 10, color: INK },
+    page: { paddingTop: 40, paddingBottom: 36, paddingHorizontal: 40, fontFamily: "Sarabun", fontSize: 9, color: INK },
     header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottomWidth: 2, borderBottomColor: INK, paddingBottom: 8, marginBottom: 14 },
     headerLeft: { flexDirection: "row", alignItems: "center" },
     // อัตราส่วนจริงของไฟล์โลโก้ (public/semed-logo.png) คือ 2.5:1 — เดิม 32×32 บีบความสูงจริงเหลือ ~13pt
@@ -54,15 +54,15 @@ function buildStyles(inkSaver?: boolean) {
   formCode: { fontSize: 9, fontWeight: "bold", color: MUTED, textAlign: "right", marginTop: 1 },
   date: { fontSize: 9, textAlign: "right", marginTop: 3 },
 
-  sectionHead: { backgroundColor: HEAD_BG, borderWidth: 1, borderColor: LINE, paddingVertical: 3, paddingHorizontal: 6, fontSize: 11, fontWeight: "bold" },
+  sectionHead: { backgroundColor: HEAD_BG, borderWidth: 1, borderColor: LINE, paddingVertical: 3, paddingHorizontal: 6, fontSize: 10, fontWeight: "bold" },
   // เดิมจับคู่ field ทีละ 2 ต่อแถว โดยวาง width:"22%"/"28%" บน <Text> ที่พ่อแม่ (View ต่อคู่) ไม่มีความ
   // กว้างชัดเจน — Yoga (flexbox engine ของ react-pdf) resolve % แบบนี้ไม่เสถียร ทำให้คอลัมน์ขวาแคบกว่า
   // คอลัมน์ซ้าย และค่ายาวโดนตัดด้วย noWrap โดยปริยาย ตอนนี้เปลี่ยนเป็น 1 แถวต่อ 1 field: label เป็น
   // flex-basis คงที่บน parent ที่กว้างเต็มแถวจริง (ไม่ซ้อน) value เป็น flex:1 ตัดบรรทัดได้ตามจริง
   grid: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, marginBottom: 12 },
   frow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
-  flabel: { flexBasis: "34%", flexGrow: 0, flexShrink: 0, backgroundColor: LABEL_BG, borderRightWidth: 1, borderRightColor: LINE, paddingVertical: 5, paddingHorizontal: 7, fontWeight: "bold", fontSize: 11, color: MUTED },
-  fvalue: { flex: 1, paddingVertical: 5, paddingHorizontal: 7, fontSize: 11 },
+  flabel: { flexBasis: "34%", flexGrow: 0, flexShrink: 0, backgroundColor: LABEL_BG, borderRightWidth: 1, borderRightColor: LINE, paddingVertical: 4, paddingHorizontal: 7, fontWeight: "bold", fontSize: 9.5, color: MUTED },
+  fvalue: { flex: 1, paddingVertical: 4, paddingHorizontal: 7, fontSize: 9.5 },
   blank: { color: MUTED },
 
   box: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, marginBottom: 12 },
@@ -157,6 +157,10 @@ function FormDoc({ spec }: { spec: FormSpec }) {
             </View>
           );
         })}
+
+        {/* ดันบล็อกลายเซ็นให้ชิดก้นหน้าเสมอ — กันไม่ให้เอกสารสั้นเหลือช่องว่างโดดเดี่ยวใต้ลายเซ็น
+            (ยุบเป็น 0 เองถ้าเนื้อหายาวจนเต็มหน้าอยู่แล้ว ไม่ต้องเช็คเงื่อนไขเพิ่ม) */}
+        <View style={{ flex: 1 }} />
 
         {/* ช่องเซ็น — จำนวนคอลัมน์ต่อแถวปรับตามจำนวนช่องจริง (ดู columnsPerRow ใน pdf-signature.tsx) */}
         <SignatureRows signatures={spec.signatures} {...resolveFormPalette(spec.inkSaver)} />
