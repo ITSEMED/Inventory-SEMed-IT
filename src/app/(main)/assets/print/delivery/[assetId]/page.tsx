@@ -47,6 +47,7 @@ export default async function DeliveryPrintPage({
     title: "ใบส่งมอบอุปกรณ์ IT",
     formCode: "FM-IT-19",
     date: today(),
+    logo: true,
     sections: [
       {
         type: "fields",

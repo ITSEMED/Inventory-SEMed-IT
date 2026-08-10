@@ -129,13 +129,15 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
       activeFilter.person ? `ผู้เบิก: ${activeFilter.person}` : "",
       "เฉพาะการเบิกใช้ในองค์กร",
     ].filter(Boolean).join(" · "),
+    logo: true,
     kpis: summary.map((s) => ({ label: s.label, value: s.value })),
-    barGroups: shown.length
+    charts: shown.length
       ? [
-          { heading: "เบิกรายแผนก (หน่วย)", items: byDepartment.slice(0, 10).map((d) => ({ name: d.name, count: d.qty })) },
-          { heading: "เบิกรายคน (หน่วย)", items: byPerson.slice(0, 10).map((d) => ({ name: d.name, count: d.qty })) },
+          { type: "donut" as const, heading: "สัดส่วนมูลค่าเบิกรายแผนก", items: byDepartment.slice(0, 8).map((d) => ({ name: d.name, count: Math.round(d.value) })) },
+          { type: "ranked" as const, heading: "เบิกรายคน (หน่วย)", items: byPerson.slice(0, 10).map((d) => ({ name: d.name, count: d.qty })) },
         ]
       : undefined,
+    appendix: true,
     // กรองอยู่ = ใบสรุปของคน/แผนกนั้น ใส่รายการให้ครบ · ไม่กรอง = คงเอกสารเดิมทุกประการ
     // (ไม่กรองแล้วธุรกรรมเป็นร้อยบรรทัด ทำให้ PDF ยาวหลายหน้าโดยไม่มีใครอ่าน — มีปุ่ม Excel อยู่แล้ว)
     table: activeFilter.person || activeFilter.dept

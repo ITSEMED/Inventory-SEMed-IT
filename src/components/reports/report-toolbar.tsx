@@ -8,6 +8,8 @@ import { PERIOD_LABEL } from "@/lib/report-range";
 import { DatePicker } from "@/components/ui/date-picker";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import type { ReportSpec } from "@/lib/export/report-document";
+import { useInkSaver } from "@/lib/export/use-ink-saver";
+import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
 
 /** แถบเลือกช่วงเวลา + ปุ่มดาวน์โหลด PDF (react-pdf) / พิมพ์ / Excel (ซ่อนตอนพิมพ์ด้วย .no-print) */
 export function ReportToolbar({ basePath, period, from, to, excelRows, excelName, pdfSpec, pdfName, keepParams }: {
@@ -30,6 +32,7 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
   const [ct, setCt] = useState(to ?? "");
   const [exporting, setExporting] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [inkSaver, setInkSaver] = useInkSaver();
   const kept = Object.entries(keepParams ?? {})
     .filter(([, v]) => v)
     .map(([k, v]) => `&${k}=${encodeURIComponent(v as string)}`)
@@ -49,7 +52,7 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
     setPdfLoading(true);
     try {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
-      await downloadReportPdf(pdfSpec, `${pdfName ?? excelName ?? "report"}.pdf`);
+      await downloadReportPdf({ ...pdfSpec, inkSaver }, `${pdfName ?? excelName ?? "report"}.pdf`);
     } catch (e) {
       console.error("report pdf failed", e);
       toast.error("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
@@ -62,7 +65,7 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
     setPdfLoading(true);
     try {
       const { printReportPdf } = await import("@/lib/export/report-document");
-      await printReportPdf(pdfSpec);
+      await printReportPdf({ ...pdfSpec, inkSaver });
     } catch (e) {
       console.error("report pdf failed", e);
       toast.error("พิมพ์ PDF ไม่สำเร็จ: " + (e as Error).message);
@@ -91,6 +94,7 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
           className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${period === "custom" ? "neb-pill-active" : "neb-pill"}`}>ใช้</button>
       </div>
       <div className="ml-auto flex items-center gap-2">
+        {pdfSpec && <InkSaverToggle value={inkSaver} onChange={setInkSaver} />}
         {excelRows && (
           <button onClick={exportExcel} disabled={exporting || !excelRows.length}
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">

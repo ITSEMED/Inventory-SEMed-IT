@@ -5,6 +5,7 @@ import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { BackLink } from "@/components/ui/back-link";
 import { formatDate, formatDateTime, formatCurrency, TH_TIME_ZONE } from "@/lib/utils";
+import { topOutlierInsight } from "@/lib/export/report-insights";
 
 const TXN_TH: Record<string, string> = { receive: "รับเข้า", issue: "เบิกออก", return: "คืน", adjust: "ปรับยอด" };
 
@@ -62,8 +63,11 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    logo: true,
     kpis: [...summary, ...valueCards].map((s) => ({ label: s.label, value: s.value })),
-    barGroups: byItem.length ? [{ heading: "เบิกออกมากสุด (หน่วย)", items: byItem.slice(0, 10).map((i) => ({ name: i.name, count: i.qty })) }] : undefined,
+    callouts: topOutlierInsight(byItem.map((i) => ({ name: i.name, value: i.qty })), { subject: "รายการที่เบิกถี่ผิดปกติ" }),
+    charts: byItem.length ? [{ type: "ranked" as const, heading: "เบิกออกมากสุด (หน่วย)", items: byItem.slice(0, 10).map((i) => ({ name: i.name, count: i.qty })) }] : undefined,
+    appendix: true,
     table: {
       heading: `รายการเคลื่อนไหว (${txns.length})`,
       columns: ["วันที่", "รายการ", "ยี่ห้อ/รุ่น", "ประเภท", "จำนวน", "ราคา/หน่วย", "ผู้รับ/ปลายทาง", "Asset ID"],

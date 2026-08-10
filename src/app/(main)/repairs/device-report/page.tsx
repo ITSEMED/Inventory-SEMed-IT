@@ -8,6 +8,7 @@ import { DeviceReportPicker } from "@/components/repairs/device-report-picker";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
 import { REPAIR_STATUS_LABEL as STATUS_TH } from "@/lib/repair-status";
+import { thresholdCountInsight } from "@/lib/export/report-insights";
 
 export default async function DeviceRepairReportPage({ searchParams }: { searchParams: Promise<{ assetId?: string }> }) {
   const sp = await searchParams;
@@ -33,6 +34,9 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
     : null;
   const claims = tickets.filter((t) => t.type === "claim").length;
 
+  // แหล่งเดียวของ "ซ่อมซ้ำ N ครั้ง ควรพิจารณาเปลี่ยน" — เว็บกับ PDF พูดข้อความเดียวกัน
+  const repeatInsight = thresholdCountInsight(returnedCount, 3, { subject: `เครื่องนี้ซ่อม` })[0];
+
   const summary = [
     { Icon: Wrench, label: "ซ่อมจบแล้ว", value: `${returnedCount} ครั้ง`, accent: "#22c55e" },
     { Icon: RotateCcw, label: "งานทั้งหมด", value: `${tickets.length} (เคลม ${claims})`, accent: "#3b82f6" },
@@ -46,7 +50,13 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
         org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
         generatedAt: formatDateTime(new Date()),
         filterSummary: `อุปกรณ์: ${asset.deviceName ?? asset.brand ?? asset.category.nameTh} · ${asset.category.nameTh}${asset.assignedEmployee?.fullName ? ` · ผู้ใช้ ${asset.assignedEmployee.fullName}` : ""}${asset.department?.name ? ` · ${asset.department.name}` : ""}`,
+        logo: true,
         kpis: summary.map((s) => ({ label: s.label, value: s.value })),
+        callouts: repeatInsight ? [repeatInsight] : [],
+        charts: tickets.length
+          ? [{ type: "column" as const, heading: "ค่าซ่อมแต่ละครั้ง", items: tickets.map((t, i) => ({ name: `#${i + 1}`, count: t.cost != null ? Number(t.cost) : 0 })) }]
+          : undefined,
+        appendix: true,
         table: {
           heading: `รายการซ่อมทั้งหมด (${tickets.length})`,
           columns: ["ครั้งที่", "เลขที่", "วันส่งซ่อม", "ประเภท", "อาการ", "ผลการซ่อม / ร้าน", "ค่าซ่อม", "สถานะ"],
@@ -108,9 +118,10 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
                 ))}
               </div>
 
-              {returnedCount >= 3 && (
+              {/* ข้อความมาจาก report-insights.ts (แหล่งเดียวกับที่ PDF ใช้) — เว็บกับ PDF จึงพูดตรงกันเป๊ะ */}
+              {repeatInsight && (
                 <p className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-500">
-                  ⚠ เครื่องนี้ซ่อมมาแล้ว {returnedCount} ครั้ง — ควรพิจารณาเปลี่ยนทดแทน
+                  ⚠ {repeatInsight.text}
                 </p>
               )}
 

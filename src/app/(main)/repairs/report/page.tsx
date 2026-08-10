@@ -7,6 +7,9 @@ import { BackLink } from "@/components/ui/back-link";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
 import { REPAIR_STATUS_LABEL as STATUS_TH } from "@/lib/repair-status";
+import { topOutlierInsight } from "@/lib/export/report-insights";
+
+const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
 export default async function RepairsReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
@@ -76,6 +79,17 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
   }
   const byCat = Array.from(catMap.entries()).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n);
 
+  const monthMap = new Map<string, number>();
+  for (const r of rows) {
+    if (!r.startDate) continue;
+    const d = new Date(r.startDate);
+    const k = `${d.getFullYear()}-${d.getMonth()}`;
+    monthMap.set(k, (monthMap.get(k) ?? 0) + 1);
+  }
+  const byMonth = Array.from(monthMap.entries())
+    .map(([k, n]) => { const [y, m] = k.split("-").map(Number); return { label: `${TH_MONTHS[m]} ${y + 543}`, n, sort: y * 12 + m }; })
+    .sort((a, b) => a.sort - b.sort);
+
   const summary = [
     { label: "งานทั้งหมด", value: `${rows.length}` },
     { label: "ซ่อม", value: `${rows.length - claims}` },
@@ -89,8 +103,17 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    logo: true,
     kpis: summary.map((s) => ({ label: s.label, value: s.value })),
-    barGroups: byCat.length ? [{ heading: "จำนวนงานแยกตามประเภท", items: byCat.slice(0, 10).map((c) => ({ name: c.name, count: c.n })) }] : undefined,
+    callouts: topOutlierInsight(
+      byCat.map((c) => ({ name: c.name, value: c.cost })),
+      { subject: "หมวดที่มีค่าซ่อมสูงสุด", unit: "บาท" }
+    ),
+    charts: [
+      ...(byMonth.length ? [{ type: "column" as const, heading: "จำนวนงานซ่อมรายเดือน", items: byMonth.map((m) => ({ name: m.label, count: m.n })) }] : []),
+      ...(byCat.length ? [{ type: "ranked" as const, heading: "จำนวนงานแยกตามประเภทอุปกรณ์", items: byCat.slice(0, 10).map((c) => ({ name: c.name, count: c.n })) }] : []),
+    ],
+    appendix: true,
     table: {
       heading: `รายการงานซ่อม (${rows.length})`,
       columns: ["เลขที่", "อุปกรณ์", "ประเภท", "รายละเอียด", "ร้าน/ช่าง", "เริ่ม", "เสร็จ", "ค่าใช้จ่าย", "สถานะ"],

@@ -7,6 +7,7 @@ import { loanReportWhere } from "@/lib/utils/loan-report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { BackLink } from "@/components/ui/back-link";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { pendingShareInsight } from "@/lib/export/report-insights";
 
 const STATUS_TH: Record<string, string> = {
   requested: "รออนุมัติ", approved: "รอมารับ", picked_up: "กำลังยืม", returned: "คืนแล้ว", cancelled: "ยกเลิก",
@@ -69,15 +70,18 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    logo: true,
     kpis: summary.map((s) => ({ label: s.label, value: s.value })),
+    callouts: pendingShareInsight(overdue, pickedUp, { subject: "การยืมที่ถืออยู่และเกินกำหนดคืน" }),
     // undefined เมื่อไม่มีข้อมูล — กัน PDF ขึ้นหัวข้อกราฟเปล่า (ยึดแบบเดียวกับ stock/report)
-    barGroups: loans.length
+    charts: loans.length
       ? [
-          { heading: "ผู้ยืมบ่อยที่สุด", items: byBorrower.slice(0, 10).map((i) => ({ name: i.name, count: i.count })) },
-          { heading: "แผนกที่ยืมบ่อยที่สุด", items: byDepartment.slice(0, 10).map((i) => ({ name: i.name, count: i.count })) },
-          { heading: "อุปกรณ์ที่ถูกยืมบ่อยที่สุด", items: byAsset.slice(0, 10).map((i) => ({ name: i.name, count: i.count })) },
+          { type: "ranked" as const, heading: "ผู้ยืมบ่อยที่สุด", items: byBorrower.slice(0, 10) },
+          { type: "ranked" as const, heading: "แผนกที่ยืมบ่อยที่สุด", items: byDepartment.slice(0, 10) },
+          { type: "ranked" as const, heading: "อุปกรณ์ที่ถูกยืมบ่อยที่สุด", items: byAsset.slice(0, 10) },
         ]
       : undefined,
+    appendix: true,
     table: {
       heading: `รายการยืม (${loans.length})`,
       columns: ["เลขที่", "อุปกรณ์", "ผู้ยืม", "แผนก", "ยืม", "กำหนดคืน", "สถานะ"],

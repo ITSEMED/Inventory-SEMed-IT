@@ -7,6 +7,7 @@ import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { ReportDefectDialog } from "@/components/defects/report-defect-dialog";
 import { DefectRowActions } from "@/components/defects/defect-row-actions";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { topOutlierInsight } from "@/lib/export/report-insights";
 
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
@@ -54,11 +55,14 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    logo: true,
     kpis: summary.map((s) => ({ label: s.label, value: s.value })),
-    barGroups: [
-      ...(byCat.length ? [{ heading: "แยกตามประเภท", items: byCat.slice(0, 10).map((c) => ({ name: c.name, count: c.n })) }] : []),
-      ...(byMonth.length ? [{ heading: "แยกตามเดือน", items: byMonth.map((m) => ({ name: m.label, count: m.n })) }] : []),
+    callouts: topOutlierInsight(byCat.map((c) => ({ name: c.name, value: c.n })), { subject: "ประเภทที่ชำรุด/สูญหายบ่อยที่สุด" }),
+    charts: [
+      ...(byMonth.length ? [{ type: "column" as const, heading: "จำนวนที่เสียแยกตามเดือน", items: byMonth.map((m) => ({ name: m.label, count: m.n })) }] : []),
+      ...(byCat.length ? [{ type: "donut" as const, heading: "แยกตามประเภทอุปกรณ์", items: byCat.map((c) => ({ name: c.name, count: c.n })) }] : []),
     ],
+    appendix: true,
     table: {
       heading: `รายการ (${events.length})`,
       columns: ["วันที่", "Asset ID", "อุปกรณ์", "ประเภท", "สถานะ", "แผนก/ผู้ใช้เดิม", "สาเหตุ"],

@@ -47,6 +47,7 @@ export default async function RmaPrintPage({
     title: "ใบส่งซ่อม / เคลมอุปกรณ์ IT",
     formCode: "FM-IT-20",
     date: today(),
+    logo: true,
     sections: [
       {
         type: "fields",

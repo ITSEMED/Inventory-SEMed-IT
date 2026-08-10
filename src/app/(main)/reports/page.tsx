@@ -11,6 +11,7 @@ import { Wallet, Package, Wrench, TrendingUp, ArrowRightLeft, Users2, ShoppingCa
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
+import { pendingShareInsight } from "@/lib/export/report-insights";
 
 export const dynamic = "force-dynamic";
 
@@ -232,13 +233,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
     generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    logo: true,
     kpis: [
       { label: "มูลค่าทรัพย์สินรวม", value: formatCurrency(totalValue) },
       { label: "มูลค่าคงเหลือ (NBV)", value: formatCurrency(totalNBV) },
       { label: "ค่าซ่อม/เคลมสะสม", value: `${formatCurrency(repairCost)} (${repairCount})` },
       { label: "จำนวนทรัพย์สิน", value: `${assets.length} ชิ้น` },
     ],
-    barGroups: byCategory.length ? [{ heading: "จำนวนทรัพย์สินตามหมวด", items: byCategory.slice(0, 10).map((c) => ({ name: c.name, count: c.count })) }] : undefined,
+    callouts: pendingShareInsight(warnCount + refreshCount, depAssets.length, { subject: "อุปกรณ์ที่ใกล้/เกินอายุใช้งาน ควรวางแผนเปลี่ยน" }),
+    charts: [
+      { type: "gauge" as const, heading: "มูลค่าคงเหลือ (NBV) เทียบมูลค่าซื้อ", value: totalValue > 0 ? Math.round((totalNBV / totalValue) * 100) : 0 },
+      ...(byCategory.length ? [{ type: "donut" as const, heading: "จำนวนทรัพย์สินตามหมวด", items: byCategory.slice(0, 10).map((c) => ({ name: c.name, count: c.count })) }] : []),
+    ],
+    appendix: true,
     table: {
       heading: `รายการทรัพย์สิน (${excelRows.length})`,
       columns: pdfCols,

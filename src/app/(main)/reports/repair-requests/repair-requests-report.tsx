@@ -13,6 +13,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { cn, formatDate } from "@/lib/utils";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
+import { useInkSaver } from "@/lib/export/use-ink-saver";
+import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
 import { Download, CalendarRange, Building2, Wrench, FileSpreadsheet, FileText, Users, Loader2 } from "lucide-react";
 import { STATUS_META as SHARED_STATUS_META } from "@/app/(main)/repairs/requests/shared";
 import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
@@ -81,6 +83,8 @@ function isoWeekKey(d: Date) {
   return `${date.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
 }
 
+const PDF_TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
 function monthKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
@@ -104,6 +108,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
   const [dateTo, setDateTo] = useState<string>("");
   const [groupBy, setGroupBy] = useState<GroupBy>("month");
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [inkSaver, setInkSaver] = useInkSaver();
 
   // ป้ายข้อความ: ใช้ค่าจากตัวตั้งค่าก่อน แล้ว fallback เป็นค่าเดิม
   const statusLabel = (k: string) => statusLabels[k] ?? STATUS_META[k]?.fallback ?? k;
@@ -186,6 +191,19 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
       .map(([period, v]) => ({ period, count: v.opened, closed: v.closed }));
   }, [filtered, groupBy]);
 
+  // จำนวนคำร้องเปิดใหม่รายเดือน (สำหรับกราฟใน PDF)
+  const byMonthPdf = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of filtered) {
+      const d = new Date(r.createdAt);
+      const k = `${d.getFullYear()}-${d.getMonth()}`;
+      map.set(k, (map.get(k) ?? 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([k, n]) => { const [y, m] = k.split("-").map(Number); return { label: `${PDF_TH_MONTHS[m]} ${y + 543}`, n, sort: y * 12 + m }; })
+      .sort((a, b) => a.sort - b.sort);
+  }, [filtered]);
+
   const byDepartment = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of filtered) {
@@ -255,8 +273,11 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
       await downloadReportPdf({
         title: "รายงานคำร้องแจ้งปัญหา IT",
         org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · แผนกเทคโนโลยีสารสนเทศ",
+        inkSaver,
+        logo: true,
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
         filterSummary: filterSummary(),
+        appendix: true,
         kpis: [
           { label: "ทั้งหมด", value: String(stats.total) },
           { label: statusLabel("new"), value: String(stats.new) },
@@ -268,9 +289,10 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
           { label: "ผู้แจ้ง (คน)", value: String(stats.reporters) },
           { label: "เวลาแก้เฉลี่ย", value: resolution.avg == null ? "—" : `${resolution.avg.toFixed(1)} วัน` },
         ],
-        barGroups: [
-          { heading: "ผู้แจ้งบ่อยที่สุด", items: byReporter.slice(0, 10) },
-          { heading: "แผนกที่แจ้งมากสุด", items: byDepartment.slice(0, 10) },
+        charts: [
+          ...(byMonthPdf.length ? [{ type: "column" as const, heading: "คำร้องเปิดใหม่รายเดือน", items: byMonthPdf.map((m) => ({ name: m.label, count: m.n })) }] : []),
+          { type: "ranked" as const, heading: "ผู้แจ้งบ่อยที่สุด", items: byReporter.slice(0, 10) },
+          { type: "ranked" as const, heading: "แผนกที่แจ้งมากสุด", items: byDepartment.slice(0, 10) },
         ],
         table: {
           heading: `รายการคำร้อง (${filtered.length} รายการ)`,
@@ -368,6 +390,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
             <button onClick={exportCsv} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70">
               <Download className="h-3.5 w-3.5" /> CSV
             </button>

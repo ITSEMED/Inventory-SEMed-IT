@@ -24,8 +24,9 @@ test("lifecycle spec: KPIs + forecast bars + row table", () => {
     totals: { assetCount: 1, totalBookValue: 12000, totalTco: 20500 }, ok: true,
   });
   assert.equal(spec.kpis?.length, 3);
-  assert.equal(spec.barGroups?.[0].items[0].name, "2572");
-  assert.equal(spec.barGroups?.[0].items[0].count, 3);
+  const columnChart = spec.charts?.find((c) => c.type === "column");
+  assert.equal(columnChart?.type === "column" ? columnChart.items[0].name : undefined, "2572");
+  assert.equal(columnChart?.type === "column" ? columnChart.items[0].count : undefined, 3);
   assert.equal(spec.table?.rows.length, 1);
   assert.equal(spec.table?.rows[0][0], "A1 · PC");
 });
@@ -44,7 +45,8 @@ test("compliance spec: KPIs + topUsers bars + 2 tables", () => {
   assert.equal(spec.tables?.length, 2);
   assert.deepEqual(spec.tables?.[1].columns, ["เวลา", "ผู้ใช้", "อุปกรณ์", "ข้อมูล"]);
   assert.equal(spec.tables?.[0].rows.length, 1);
-  assert.equal(spec.barGroups?.[0].items[0].count, 9);
+  const rankedChart = spec.charts?.find((c) => c.type === "ranked");
+  assert.equal(rankedChart?.type === "ranked" ? rankedChart.items[0].count : undefined, 9);
 });
 
 test("compliance spec: missing action counts default to 0", () => {

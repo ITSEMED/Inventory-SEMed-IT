@@ -4,6 +4,7 @@ import { Printer, FileSpreadsheet, FileText, Loader2, Sparkles, Rows3, LayoutGri
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { BUILTINS, type Preset, type ViewMode } from "./report-columns";
+import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
 
 interface Props {
   view: ViewMode;
@@ -17,6 +18,8 @@ interface Props {
   breadcrumb?: { label: string; onClick?: () => void }[];
   canExport: boolean;
   pdfLoading: boolean;
+  inkSaver: boolean;
+  onInkSaverChange: (v: boolean) => void;
   onExportCSV: () => void;
   onExportExcel: () => void;
   onPrint: () => void;
@@ -26,7 +29,7 @@ interface Props {
 /** แถบบนของ Report Builder — เดิมอยู่ในแผงคงที่ 340px, ย้ายมาไว้บนเพื่อให้ตารางได้จอเต็ม */
 export function ReportFilterBar({
   view, onViewChange, filteredCount, totalCount, activePresetName, onApplyPreset,
-  advancedFilterCount, onOpenDrawer, breadcrumb, canExport, pdfLoading,
+  advancedFilterCount, onOpenDrawer, breadcrumb, canExport, pdfLoading, inkSaver, onInkSaverChange,
   onExportCSV, onExportExcel, onPrint, onExportPdf,
 }: Props) {
   return (
@@ -63,6 +66,7 @@ export function ReportFilterBar({
             <SlidersHorizontal className="h-3.5 w-3.5" /> ตัวกรองขั้นสูง
             {advancedFilterCount > 0 && <span className="rounded-md bg-primary/20 px-1.5 py-0.5 text-2xs tabular-nums">{advancedFilterCount}</span>}
           </button>
+          <InkSaverToggle value={inkSaver} onChange={onInkSaverChange} />
           <Button variant="outline" size="sm" onClick={onExportCSV} disabled={!canExport}><FileText className="h-3.5 w-3.5" /> CSV</Button>
           <Button variant="outline" size="sm" onClick={onExportExcel} disabled={!canExport}><FileSpreadsheet className="h-3.5 w-3.5" /> Excel</Button>
           <Button variant="outline" size="sm" onClick={onPrint} disabled={!canExport || pdfLoading}><Printer className="h-3.5 w-3.5" /> พิมพ์</Button>

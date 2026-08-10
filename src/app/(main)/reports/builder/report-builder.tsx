@@ -15,6 +15,7 @@ import {
   type ColumnKey, type FilterRow, type Operator, type Preset, type ReportRow,
 } from "./report-columns";
 import { DEFAULT_BUILDER_STATE, type BuilderUrlState } from "./report-url-state";
+import { useInkSaver } from "@/lib/export/use-ink-saver";
 
 interface Props { rows: ReportRow[]; categories: string[]; departments: string[]; sites: string[]; }
 
@@ -136,6 +137,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
   const canExport = view === "summary" ? advancedFiltered.length > 0 : activeColumns.length > 0;
 
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [inkSaver, setInkSaver] = useInkSaver();
   const stamp = () => new Date().toISOString().slice(0, 10);
 
   function exportCSV() {
@@ -157,7 +159,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
         view, rows: exportRows, activeColumns, groupBy, agg, filterSummary: activeFilterSummary, page,
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
       });
-      await downloadReportPdf(spec, `report-${stamp()}.pdf`);
+      await downloadReportPdf({ ...spec, inkSaver }, `report-${stamp()}.pdf`);
     } finally { setPdfLoading(false); }
   }
   async function printPdf() {
@@ -168,7 +170,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
         view, rows: exportRows, activeColumns, groupBy, agg, filterSummary: activeFilterSummary, page,
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
       });
-      await printReportPdf(spec);
+      await printReportPdf({ ...spec, inkSaver });
     } finally { setPdfLoading(false); }
   }
 
@@ -196,7 +198,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
         advancedFilterCount={filters.filter((f) => f.value !== "").length}
         onOpenDrawer={() => setDrawerOpen(true)}
         breadcrumb={breadcrumb}
-        canExport={canExport} pdfLoading={pdfLoading}
+        canExport={canExport} pdfLoading={pdfLoading} inkSaver={inkSaver} onInkSaverChange={setInkSaver}
         onExportCSV={exportCSV} onExportExcel={exportExcel} onPrint={printPdf} onExportPdf={exportPdf}
       />
 

@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Search, Loader2, Printer, RefreshCw, Monitor, FileText } from "lucide-react";
 import { searchAssetsWithRepairs } from "@/lib/actions/lookups";
 import type { ReportSpec } from "@/lib/export/report-document";
+import { useInkSaver } from "@/lib/export/use-ink-saver";
+import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
 
 type Found = { id: number; assetId: string; label: string; category: string; status: string; user: string | null };
 
@@ -16,13 +18,14 @@ export function DeviceReportPicker({ current, pdfSpec, pdfName }: { current?: { 
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(!current);
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [inkSaver, setInkSaver] = useInkSaver();
 
   async function exportPdf() {
     if (!pdfSpec) return;
     setPdfLoading(true);
     try {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
-      await downloadReportPdf(pdfSpec, `${pdfName ?? "device-report"}.pdf`);
+      await downloadReportPdf({ ...pdfSpec, inkSaver }, `${pdfName ?? "device-report"}.pdf`);
     } catch (e) {
       console.error("report pdf failed", e);
       toast.error("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
@@ -34,7 +37,7 @@ export function DeviceReportPicker({ current, pdfSpec, pdfName }: { current?: { 
     setPdfLoading(true);
     try {
       const { printReportPdf } = await import("@/lib/export/report-document");
-      await printReportPdf(pdfSpec);
+      await printReportPdf({ ...pdfSpec, inkSaver });
     } catch (e) {
       console.error("report pdf failed", e);
       toast.error("พิมพ์ PDF ไม่สำเร็จ: " + (e as Error).message);
@@ -64,6 +67,7 @@ export function DeviceReportPicker({ current, pdfSpec, pdfName }: { current?: { 
             <span className="text-muted-foreground">{current.label} · {current.category}</span>
           </span>
           <div className="ml-auto flex items-center gap-2">
+            {pdfSpec && <InkSaverToggle value={inkSaver} onChange={setInkSaver} />}
             <button onClick={() => { setOpen(true); setQuery(""); }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
               <RefreshCw className="h-3.5 w-3.5" /> เปลี่ยนเครื่อง

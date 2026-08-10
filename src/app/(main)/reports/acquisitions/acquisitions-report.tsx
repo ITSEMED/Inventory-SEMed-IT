@@ -9,6 +9,8 @@ import { Select } from "@/components/ui/select";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { buildAcquisitionsSpec } from "@/lib/export/report-specs";
+import { useInkSaver } from "@/lib/export/use-ink-saver";
+import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
 
 type Row = {
   assetId: string; name: string; categoryLabel: string;
@@ -41,6 +43,7 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
   const [year, setYear] = useState<number | "all">(years[0] ?? "all");
   const [month, setMonth] = useState<number | "all">("all");
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [inkSaver, setInkSaver] = useInkSaver();
   // ── prop ทุกตัวที่อยู่ใน deps ของ `filtered` useMemo ใน data-table.tsx ต้องมี reference นิ่ง ──
   // ไม่งั้น filtered เปลี่ยน reference ทุก render → effect ยิง onFilteredChange → setExportRows
   // → parent re-render → สร้าง literal ใหม่ → วนไม่จบ → React throw "Maximum update depth exceeded"
@@ -103,7 +106,7 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
         rows: exportRows.map((r) => ({
           assetId: r.assetId, name: r.name, categoryLabel: r.categoryLabel,
           sourceLabel: r.source ? SOURCE_TH[r.source] ?? r.source : "ไม่ระบุ",
-          dateDisplay: formatDate(r.dateAdded), price: r.price,
+          dateDisplay: formatDate(r.dateAdded), dateIso: r.dateAdded, price: r.price,
         })),
         totalCount: exportRows.length,
         totalValue: exportRows.reduce((s, r) => s + (r.price ?? 0), 0),
@@ -111,7 +114,7 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
       });
       const { downloadReportPdf } = await import("@/lib/export/report-document");
-      await downloadReportPdf(spec, `acquisitions-${label}.pdf`);
+      await downloadReportPdf({ ...spec, inkSaver }, `acquisitions-${label}.pdf`);
     } catch (e) {
       console.error("acquisitions pdf failed", e);
       toast.error("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
@@ -178,6 +181,7 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
           {TH_MONTHS.slice(1).map((mo, i) => <option key={i + 1} value={i + 1}>{mo}</option>)}
         </Select>
         <div className="ml-auto flex items-center gap-2">
+          <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
           <button onClick={exportXlsx} disabled={exportRows.length === 0}
             className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors disabled:opacity-50">
             <Download className="h-3.5 w-3.5" /> Export Excel

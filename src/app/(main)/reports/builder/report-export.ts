@@ -41,23 +41,30 @@ export function buildBuilderReportSpec(opts: {
   generatedAt: string;
 }): ReportSpec {
   const { header, body } = buildExportTable(opts);
+  // มุมมอง "สรุป" มีกราฟจัดกลุ่มให้ในตัวอยู่แล้ว — ใช้เป็นหน้าสรุปแล้วดันตารางไปภาคผนวก
+  // มุมมอง "รายการ" เป็นตารางดิบไม่มีกลุ่มให้สรุป จึงคงพฤติกรรมเดิม (หน้าเดียว ไม่มีภาคผนวก)
+  const isSummary = opts.view === "summary";
   const spec: ReportSpec = {
     title: "รายงานกำหนดเอง",
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Report Builder",
     generatedAt: opts.generatedAt,
     filterSummary: opts.filterSummary || undefined,
+    logo: true,
     table: {
-      heading: opts.view === "summary" ? `สรุปตาม${COLUMN_DEFS[opts.groupBy]} (${body.length})` : `รายการ (${body.length})`,
+      heading: isSummary ? `สรุปตาม${COLUMN_DEFS[opts.groupBy]} (${body.length})` : `รายการ (${body.length})`,
       columns: header,
       rows: body,
     },
     page: { size: opts.page.size, orientation: opts.page.orient, fontPt: opts.page.fontPt },
+    appendix: isSummary,
   };
-  if (opts.view === "summary") {
+  if (isSummary) {
     const summary = computeSummary(opts.rows, opts.groupBy, opts.agg);
-    spec.barGroups = [{
+    spec.charts = [{
+      type: "ranked",
       heading: `กราฟสรุปตาม${COLUMN_DEFS[opts.groupBy]}`,
       items: summary.slice(0, 15).map((g) => ({ name: g.label, count: opts.agg === "sumPrice" ? Math.round(g.sum) : g.count })),
+      topN: 15,
     }];
   }
   return spec;

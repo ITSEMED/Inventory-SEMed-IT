@@ -115,6 +115,19 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
     .sort((a, b) => b.value - a.value)
     .slice(0, 10);
 
+  // ผ่าน/ไม่ผ่านแยกตามแผนก (top 10 ตามจำนวนตรวจรวม) — สำหรับ StackedBar ใน PDF
+  const deptResultMap = new Map<string, { pass: number; fail: number }>();
+  for (const r of rows) {
+    const key = r.departmentName ?? "ไม่ระบุแผนก";
+    const cur = deptResultMap.get(key) ?? { pass: 0, fail: 0 };
+    if (r.result === "ผ่าน") cur.pass++; else if (r.result === "ไม่ผ่าน") cur.fail++;
+    deptResultMap.set(key, cur);
+  }
+  const deptStackedData = deptBarData.map((d) => {
+    const r = deptResultMap.get(d.name) ?? { pass: 0, fail: 0 };
+    return { name: d.name, segments: [{ label: "ผ่าน", count: r.pass }, { label: "ไม่ผ่าน", count: r.fail }] };
+  });
+
   const excelRows = rows.map((r) => ({
     "Asset ID": r.assetId, "อุปกรณ์": r.deviceName ?? "", "แผนก": r.departmentName ?? "ไม่ระบุแผนก",
     "วันที่ตรวจ": r.inspectionDate ? formatDate(r.inspectionDate.toISOString()) : "-",
@@ -127,13 +140,18 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    logo: true,
     kpis: [
       { label: "ตรวจแล้ว (อุปกรณ์)", value: `${inspectedAssetCount}` },
       { label: "ผ่าน", value: `${passCount}` },
       { label: "ไม่ผ่าน", value: `${failCount}` },
       { label: "ยังไม่ตรวจ", value: `${notInspectedCount}` },
     ],
-    barGroups: deptBarData.length ? [{ heading: "จำนวนตรวจแยกตามแผนก (Top 10)", items: deptBarData.map((d) => ({ name: d.name, count: d.value })) }] : undefined,
+    charts: [
+      { type: "gauge" as const, heading: "ตรวจครบแล้ว", value: activeAssetCount > 0 ? Math.round((inspectedAssetCount / activeAssetCount) * 100) : 0 },
+      ...(deptStackedData.length ? [{ type: "stacked" as const, heading: "ผ่าน/ไม่ผ่านแยกตามแผนก (Top 10)", rows: deptStackedData, seriesLabels: ["ผ่าน", "ไม่ผ่าน"] }] : []),
+    ],
+    appendix: true,
     table: {
       heading: `รายการผลตรวจ (${excelRows.length})`,
       columns: pdfCols,

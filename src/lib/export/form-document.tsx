@@ -1,21 +1,16 @@
 "use client";
 
-import { Document, Page, Text, View, StyleSheet, Font, pdf } from "@react-pdf/renderer";
+import { Document, Page, Text, View, Image, StyleSheet, pdf } from "@react-pdf/renderer";
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
+import { registerPdfFonts } from "./pdf-fonts";
+import { resolveFormPalette, LOGO_SRC } from "./pdf-theme";
 
 /**
  * เทมเพลตเอกสาร "ฟอร์ม" รายตัว (react-pdf) — ใบส่งมอบ / ใบส่งซ่อม-เคลม ฯลฯ
  * ต่างจาก report-document (ตาราง/สรุป) ตรงนี้เป็นเอกสารทางการ: หัวฟอร์ม + ตารางรายละเอียด + ช่องกรอก + ช่องเซ็น
  */
 
-Font.register({
-  family: "Sarabun",
-  fonts: [
-    { src: "/fonts/Sarabun-Regular.ttf", fontWeight: "normal" },
-    { src: "/fonts/Sarabun-SemiBold.ttf", fontWeight: "bold" },
-  ],
-});
-Font.registerHyphenationCallback((word) => [word]);
+registerPdfFonts();
 
 export type FormField = { label: string; value?: string; blank?: boolean };
 export type FormSection =
@@ -33,19 +28,23 @@ export type FormSpec = {
   sections: FormSection[];
   signatures: FormSignature[];
   footer?: string;
+  /** ใส่โลโก้ SEMed ที่หัวฟอร์ม */
+  logo?: boolean;
+  /** โหมดประหยัดหมึก — เผื่ออนาคต (ฟอร์มเป็นขาว-ดำอยู่แล้วโดยดีไซน์) */
+  inkSaver?: boolean;
 };
 
-const INK = "#111827";
-const MUTED = "#4b5563";
-const LINE = "#9ca3af";
-const HEAD_BG = "#f3f4f6";
-const LABEL_BG = "#f9fafb";
 const DOTS = "................................................";
 
-const s = StyleSheet.create({
-  page: { paddingTop: 40, paddingBottom: 36, paddingHorizontal: 40, fontFamily: "Sarabun", fontSize: 10, color: INK },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottomWidth: 2, borderBottomColor: INK, paddingBottom: 8, marginBottom: 14 },
-  org: { fontSize: 15, fontWeight: "bold" },
+// ค่าเดิมเป๊ะ (fallback เมื่อไม่ส่ง inkSaver) — ย้ายมาจาก pdf-theme.ts (FORM_COLOR)
+function buildStyles(inkSaver?: boolean) {
+  const { ink: INK, muted: MUTED, line: LINE, headBg: HEAD_BG, labelBg: LABEL_BG } = resolveFormPalette(inkSaver);
+  return StyleSheet.create({
+    page: { paddingTop: 40, paddingBottom: 36, paddingHorizontal: 40, fontFamily: "Sarabun", fontSize: 10, color: INK },
+    header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottomWidth: 2, borderBottomColor: INK, paddingBottom: 8, marginBottom: 14 },
+    headerLeft: { flexDirection: "row", alignItems: "center" },
+    logo: { width: 32, height: 32, marginRight: 8, objectFit: "contain" },
+    org: { fontSize: 15, fontWeight: "bold" },
   subOrg: { fontSize: 9, color: MUTED, marginTop: 1 },
   title: { fontSize: 13, fontWeight: "bold", textAlign: "right" },
   formCode: { fontSize: 9, fontWeight: "bold", color: MUTED, textAlign: "right", marginTop: 1 },
@@ -72,25 +71,30 @@ const s = StyleSheet.create({
   signLine: { borderTopWidth: 1, borderTopColor: INK, paddingTop: 3, textAlign: "center", fontSize: 8.5, color: MUTED },
   signSub: { textAlign: "center", fontSize: 8, color: MUTED, marginTop: 2 },
 
-  footer: { position: "absolute", bottom: 16, left: 40, right: 40, borderTopWidth: 1, borderTopColor: "#d1d5db", paddingTop: 5, textAlign: "center", fontSize: 7.5, color: MUTED },
-});
+    footer: { position: "absolute", bottom: 16, left: 40, right: 40, borderTopWidth: 1, borderTopColor: "#d1d5db", paddingTop: 5, textAlign: "center", fontSize: 7.5, color: MUTED },
+  });
+}
+
+// สไตล์เดิม (ไม่ใส่ inkSaver) — ทางลัดเดิม ไม่คำนวณซ้ำทุกครั้งที่ยังไม่มีใครใช้ inkSaver
+const s = buildStyles();
+type Styles = ReturnType<typeof buildStyles>;
 
 /** ตาราง label/value 2 คอลัมน์ (จับคู่ field ทีละ 2) */
-function FieldsGrid({ fields }: { fields: FormField[] }) {
+function FieldsGrid({ fields, styles }: { fields: FormField[]; styles: Styles }) {
   const rows: FormField[][] = [];
   for (let i = 0; i < fields.length; i += 2) rows.push(fields.slice(i, i + 2));
   return (
-    <View style={s.grid}>
+    <View style={styles.grid}>
       {rows.map((pair, ri) => (
-        <View key={ri} style={s.row}>
+        <View key={ri} style={styles.row}>
           {[0, 1].map((ci) => {
             const f = pair[ci];
-            if (!f) return <View key={ci} style={[s.labelCell, { width: "22%" }]} />;
+            if (!f) return <View key={ci} style={[styles.labelCell, { width: "22%" }]} />;
             return (
-              <View key={ci} style={s.row}>
-                <Text style={s.labelCell}>{f.label}</Text>
-                <Text style={[s.valueCell, ci === 1 ? s.valueCellLast : {}]}>
-                  {f.blank ? <Text style={s.blank}>{DOTS}</Text> : (f.value || "-")}
+              <View key={ci} style={styles.row}>
+                <Text style={styles.labelCell}>{f.label}</Text>
+                <Text style={[styles.valueCell, ci === 1 ? styles.valueCellLast : {}]}>
+                  {f.blank ? <Text style={styles.blank}>{DOTS}</Text> : (f.value || "-")}
                 </Text>
               </View>
             );
@@ -102,19 +106,31 @@ function FieldsGrid({ fields }: { fields: FormField[] }) {
 }
 
 function FormDoc({ spec }: { spec: FormSpec }) {
+  const st = spec.inkSaver ? buildStyles(true) : s;
   return (
     <Document title={spec.title} author={spec.org}>
-      <Page size="A4" style={s.page}>
+      <Page size="A4" style={st.page}>
         {/* หัวฟอร์ม */}
-        <View style={s.header}>
+        <View style={st.header}>
+          {spec.logo ? (
+            <View style={st.headerLeft}>
+              {/* eslint-disable-next-line jsx-a11y/alt-text */}
+              <Image src={LOGO_SRC} style={st.logo} />
+              <View>
+                <Text style={st.org}>{spec.org}</Text>
+                {spec.subOrg ? <Text style={st.subOrg}>{spec.subOrg}</Text> : null}
+              </View>
+            </View>
+          ) : (
+            <View>
+              <Text style={st.org}>{spec.org}</Text>
+              {spec.subOrg ? <Text style={st.subOrg}>{spec.subOrg}</Text> : null}
+            </View>
+          )}
           <View>
-            <Text style={s.org}>{spec.org}</Text>
-            {spec.subOrg ? <Text style={s.subOrg}>{spec.subOrg}</Text> : null}
-          </View>
-          <View>
-            <Text style={s.title}>{spec.title}</Text>
-            {spec.formCode ? <Text style={s.formCode}>{spec.formCode}</Text> : null}
-            {spec.date ? <Text style={s.date}>วันที่: {spec.date}</Text> : null}
+            <Text style={st.title}>{spec.title}</Text>
+            {spec.formCode ? <Text style={st.formCode}>{spec.formCode}</Text> : null}
+            {spec.date ? <Text style={st.date}>วันที่: {spec.date}</Text> : null}
           </View>
         </View>
 
@@ -122,27 +138,27 @@ function FormDoc({ spec }: { spec: FormSpec }) {
           if (sec.type === "fields") {
             return (
               <View key={i}>
-                {sec.heading ? <Text style={s.sectionHead}>{sec.heading}</Text> : null}
-                <FieldsGrid fields={sec.fields} />
+                {sec.heading ? <Text style={st.sectionHead}>{sec.heading}</Text> : null}
+                <FieldsGrid fields={sec.fields} styles={st} />
               </View>
             );
           }
           if (sec.type === "box") {
             return (
               <View key={i}>
-                <Text style={[s.sectionHead, { borderBottomWidth: 0 }]}>{sec.label}</Text>
-                <View style={[s.box, { minHeight: sec.height ?? 60 }]} />
+                <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{sec.label}</Text>
+                <View style={[st.box, { minHeight: sec.height ?? 60 }]} />
               </View>
             );
           }
           // terms
           return (
             <View key={i}>
-              <Text style={s.sectionHead}>{sec.heading}</Text>
-              <View style={s.termsWrap}>
+              <Text style={st.sectionHead}>{sec.heading}</Text>
+              <View style={st.termsWrap}>
                 {sec.items.map((it, ti) => (
-                  <View key={ti} style={s.termItem}>
-                    <Text style={s.termNo}>{ti + 1}.</Text>
+                  <View key={ti} style={st.termItem}>
+                    <Text style={st.termNo}>{ti + 1}.</Text>
                     <Text style={{ flex: 1 }}>{it}</Text>
                   </View>
                 ))}
@@ -152,21 +168,21 @@ function FormDoc({ spec }: { spec: FormSpec }) {
         })}
 
         {/* ช่องเซ็น */}
-        <View style={s.signRow}>
+        <View style={st.signRow}>
           {spec.signatures.map((sig, i) => (
-            <View key={i} style={s.signCol}>
-              <Text style={s.signRole}>{sig.role}</Text>
-              <Text style={s.signLine}>ลงชื่อ ...............................</Text>
-              <Text style={s.signSub}>( {sig.nameValue || "..............................................."} )</Text>
+            <View key={i} style={st.signCol}>
+              <Text style={st.signRole}>{sig.role}</Text>
+              <Text style={st.signLine}>ลงชื่อ ...............................</Text>
+              <Text style={st.signSub}>( {sig.nameValue || "..............................................."} )</Text>
               {(sig.lines ?? []).map((ln, li) => (
-                <Text key={li} style={s.signSub}>{ln.label} {ln.value || "..............................."}</Text>
+                <Text key={li} style={st.signSub}>{ln.label} {ln.value || "..............................."}</Text>
               ))}
-              <Text style={s.signSub}>วันที่ ........./........./.............</Text>
+              <Text style={st.signSub}>วันที่ ........./........./.............</Text>
             </View>
           ))}
         </View>
 
-        <Text style={s.footer} fixed>{spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`}</Text>
+        <Text style={st.footer} fixed>{spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`}</Text>
       </Page>
     </Document>
   );

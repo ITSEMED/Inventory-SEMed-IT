@@ -4,16 +4,20 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { FileText, Loader2, Printer } from "lucide-react";
 import type { FormSpec } from "@/lib/export/form-document";
+import { useInkSaver } from "@/lib/export/use-ink-saver";
+import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
 
 /** ปุ่มพิมพ์ + ดาวน์โหลดเอกสารฟอร์มเป็น PDF (react-pdf) — เอกสารหน้าตาเดียวกันทั้งพิมพ์และดาวน์โหลด */
 export function FormPdfButton({ spec, filename }: { spec: FormSpec; filename: string }) {
   const [loading, setLoading] = useState(false);
+  const [inkSaver, setInkSaver] = useInkSaver();
   async function run(action: "print" | "download") {
     setLoading(true);
     try {
       const m = await import("@/lib/export/form-document");
-      if (action === "print") await m.printFormPdf(spec);
-      else await m.downloadFormPdf(spec, filename);
+      const s = { ...spec, inkSaver };
+      if (action === "print") await m.printFormPdf(s);
+      else await m.downloadFormPdf(s, filename);
     } catch (e) {
       toast.error("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
     } finally {
@@ -22,6 +26,7 @@ export function FormPdfButton({ spec, filename }: { spec: FormSpec; filename: st
   }
   return (
     <>
+      <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
       <button
         onClick={() => run("print")}
         disabled={loading}

@@ -7,6 +7,7 @@ import { buildVendorScorecard, type VendorTicketInput } from "@/lib/utils/vendor
 import { Store, Wrench, Repeat, Clock } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { topOutlierInsight } from "@/lib/export/report-insights";
 
 export const dynamic = "force-dynamic";
 
@@ -112,6 +113,15 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
       { label: "ค่าซ่อมรวม", value: formatCurrency(totalCost) },
       { label: "เวลาซ่อมเฉลี่ย", value: avgTurnaroundAll != null ? `${avgTurnaroundAll.toFixed(1)} วัน` : "-" },
     ],
+    logo: true,
+    callouts: topOutlierInsight(
+      turnaroundRows.map((r) => ({ name: r.vendorLabel, value: r.avgTurnaroundDays as number })),
+      { subject: "ร้าน/ศูนย์ซ่อมที่ช้าที่สุด", unit: "วัน" }
+    ),
+    charts: [
+      { type: "ranked" as const, heading: "ค่าซ่อมรวมแยกตามร้าน", items: displayRows.map((r) => ({ name: r.vendorLabel, count: Math.round(r.totalCost) })) },
+    ],
+    appendix: true,
     table: {
       heading: `ตารางเปรียบเทียบร้านซ่อม (${excelRows.length})`,
       columns: pdfCols,

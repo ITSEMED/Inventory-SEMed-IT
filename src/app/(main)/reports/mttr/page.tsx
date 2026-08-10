@@ -4,8 +4,10 @@ import { Card } from "@/components/ui/card";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { MttrTable } from "@/components/reports/mttr-table";
-import { resolveRange } from "@/lib/report-range";
+import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { buildMttrReport, type MttrTicketInput } from "@/lib/utils/mttr";
+import { meanMedianSkewInsight } from "@/lib/export/report-insights";
+import { buildMttrSpec } from "@/lib/export/report-specs";
 import { Timer, Gauge, TrendingUp, AlertTriangle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +51,15 @@ export default async function MttrReportPage({
   const categoryReport = buildMttrReport(byCategory);
   const o = vendorReport.overall; // ภาพรวมเหมือนกันทั้งสองมุมมอง ต่างแค่การจัดกลุ่ม
 
+  // แหล่งเดียวของ "เฉลี่ยสูงกว่ากลางเกินเท่าตัว" — ให้ทั้งหน้าเว็บนี้และ PDF พูดข้อความเดียวกัน
+  const skewInsight = meanMedianSkewInsight(o.mean, o.median, { subject: "เวลาซ่อมเฉลี่ย" })[0];
+
+  const pdfSpec = buildMttrSpec({
+    vendorReport, categoryReport,
+    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+    filterLabel: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+  });
+
   return (
     <PageShell
       title="เวลาซ่อมเฉลี่ย (MTTR)"
@@ -56,7 +67,7 @@ export default async function MttrReportPage({
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-6 p-4 md:p-6"
     >
-        <ReportToolbar basePath="/reports/mttr" period={range.period} from={sp.from} to={sp.to} />
+        <ReportToolbar basePath="/reports/mttr" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="mttr-report" />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile
@@ -78,14 +89,10 @@ export default async function MttrReportPage({
           />
         </div>
 
-        {/* median กับ mean ต่างกันมาก = มีใบไม่กี่ใบที่ค้างนานผิดปกติ ไม่ใช่ทั้งระบบช้า */}
-        {o.median != null && o.mean != null && o.mean > o.median * 2 && (
+        {/* ข้อความมาจาก report-insights.ts (แหล่งเดียวกับที่ PDF ใช้) — เว็บกับ PDF จึงพูดตรงกันเป๊ะ */}
+        {skewInsight && (
           <Card className="p-4">
-            <p className="text-xs text-muted-foreground">
-              <span className="font-semibold text-amber-600 dark:text-amber-400">ค่าเฉลี่ยสูงกว่าค่ากลางเกินเท่าตัว</span> —
-              แปลว่ามีใบไม่กี่ใบที่ค้างนานผิดปกติกำลังลากตัวเลขรวม ไม่ใช่ว่างานซ่อมช้าทั้งระบบ
-              ให้ดูคอลัมน์ “ช้าสุด 10%” เพื่อหาว่าเป็นของร้านไหน
-            </p>
+            <p className="text-xs text-muted-foreground">{skewInsight.text}</p>
           </Card>
         )}
 

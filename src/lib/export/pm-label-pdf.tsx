@@ -1,8 +1,9 @@
 "use client";
 
-import { Document, Page, Text, View, Image, StyleSheet, Font, pdf } from "@react-pdf/renderer";
+import { Document, Page, Text, View, Image, StyleSheet, pdf } from "@react-pdf/renderer";
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
 import { MM_PT, pmLabelLayout, type PmLabelLayoutOpts } from "./pm-label-layout";
+import { registerPdfFonts } from "./pdf-fonts";
 
 /**
  * PDF สติ๊กเกอร์ QR ประวัติ PM สำหรับ TSC TTP-244 Pro — ม้วนจริง 80×30mm แบ่ง 2 ดวง/แถว
@@ -10,14 +11,7 @@ import { MM_PT, pmLabelLayout, type PmLabelLayoutOpts } from "./pm-label-layout"
  * ไม่มีวันที่/ปีบนสติ๊กเกอร์ (ตั้งใจ — ดู design doc ข้อ 3 #1,#3) พิมพ์ครั้งเดียวตลอดชีพเครื่อง
  */
 
-Font.register({
-  family: "Sarabun",
-  fonts: [
-    { src: "/fonts/Sarabun-Regular.ttf", fontWeight: "normal" },
-    { src: "/fonts/Sarabun-SemiBold.ttf", fontWeight: "bold" },
-  ],
-});
-Font.registerHyphenationCallback((w) => [w]);
+registerPdfFonts();
 
 export type PmLabelItem = { assetId: string; deviceName?: string | null; qrDataUrl: string };
 export type PmLabelPdfOpts = PmLabelLayoutOpts & { rowGapMm?: number };

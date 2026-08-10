@@ -8,6 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ShieldCheck, AlertTriangle, Printer, Download, FileText } from "lucide-react";
 import { downloadCsv } from "@/lib/export/csv";
+import { useInkSaver } from "@/lib/export/use-ink-saver";
+import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
+import { scoreThresholdInsight, pendingShareInsight } from "@/lib/export/report-insights";
 
 export interface ComplianceRow {
   id: number;
@@ -113,6 +116,7 @@ export function ComplianceReport({
 }) {
   const printDate = formatDate(new Date());
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [inkSaver, setInkSaver] = useInkSaver();
 
   const riskRows = rows.filter((r) => r.complianceStatus === "over-deployed" || r.expired);
 
@@ -134,11 +138,18 @@ export function ComplianceReport({
       title: "รายงาน Software Compliance",
       org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · Software Audit / ISO 9001",
       generatedAt: printDate,
+      logo: true,
       kpis: [
         { label: "License ทั้งหมด", value: String(rows.length) },
         { label: "ใช้เกินสิทธิ์", value: String(rows.filter((r) => r.complianceStatus === "over-deployed").length) },
         { label: "หมดอายุ", value: String(rows.filter((r) => r.expired).length) },
       ],
+      callouts: [
+        ...scoreThresholdInsight(summary.overallCompliancePct, { subject: "Compliance โดยรวม" }),
+        ...pendingShareInsight(riskRows.length, rows.length, { subject: "License ที่ใช้เกินสิทธิ์หรือหมดอายุ" }),
+      ],
+      charts: [{ type: "gauge" as const, heading: "Compliance โดยรวม", value: summary.overallCompliancePct }],
+      appendix: true,
       table: {
         heading: `รายการ License (${rows.length})`,
         columns: ["Software", "ผู้ผลิต", "ประเภท", "Seats", "แผนก", "หมดอายุ", "สถานะ"],
@@ -156,7 +167,7 @@ export function ComplianceReport({
     setPdfLoading(true);
     try {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
-      await downloadReportPdf(complianceSpec(), `compliance-${stamp()}.pdf`);
+      await downloadReportPdf({ ...complianceSpec(), inkSaver }, `compliance-${stamp()}.pdf`);
     } finally { setPdfLoading(false); }
   }
 
@@ -164,7 +175,7 @@ export function ComplianceReport({
     setPdfLoading(true);
     try {
       const { printReportPdf } = await import("@/lib/export/report-document");
-      await printReportPdf(complianceSpec());
+      await printReportPdf({ ...complianceSpec(), inkSaver });
     } finally { setPdfLoading(false); }
   }
 
@@ -199,6 +210,7 @@ export function ComplianceReport({
           ออกรายงาน ณ วันที่ {printDate}
         </p>
         <div className="flex items-center gap-2">
+          <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
           <Button variant="outline" size="sm" onClick={handlePrintPdf} disabled={pdfLoading}>
             <Printer /> พิมพ์
           </Button>

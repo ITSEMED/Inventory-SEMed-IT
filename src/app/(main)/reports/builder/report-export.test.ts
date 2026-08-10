@@ -37,18 +37,19 @@ test("buildExportTable (summary view): header = [group label, จำนวน, �
   assert.deepEqual(t.body[0], ["บัญชี", "2", "฿3,000"]);
 });
 
-test("buildBuilderReportSpec (rows view): no barGroups attached", () => {
+test("buildBuilderReportSpec (rows view): no charts attached, ตารางอยู่หน้าเดียว ไม่ใช่ภาคผนวก", () => {
   const spec = buildBuilderReportSpec({
     view: "rows", rows: [row()], activeColumns: [{ key: "assetId", label: "รหัสทรัพย์สิน" }],
     groupBy: "category", agg: "count", filterSummary: "", page: { size: "A4", orient: "landscape", fontPt: 9 },
     generatedAt: "1 ม.ค. 2569",
   });
-  assert.equal(spec.barGroups, undefined);
+  assert.equal(spec.charts, undefined);
+  assert.equal(spec.appendix, false);
   assert.equal(spec.table?.heading, "รายการ (1)");
   assert.deepEqual(spec.page, { size: "A4", orientation: "landscape", fontPt: 9 });
 });
 
-test("buildBuilderReportSpec (summary view): attaches a barGroups block from the same grouping", () => {
+test("buildBuilderReportSpec (summary view): attaches a ranked chart from the same grouping + ดันตารางไปภาคผนวก", () => {
   const spec = buildBuilderReportSpec({
     view: "summary",
     rows: [row({ department: "บัญชี" }), row({ department: "จัดซื้อ" })],
@@ -56,7 +57,8 @@ test("buildBuilderReportSpec (summary view): attaches a barGroups block from the
     page: { size: "A5", orient: "portrait", fontPt: 11 },
     generatedAt: "1 ม.ค. 2569",
   });
-  assert.equal(spec.barGroups?.[0].items.length, 2);
+  assert.equal(spec.charts?.[0].type === "ranked" ? spec.charts[0].items.length : undefined, 2);
+  assert.equal(spec.appendix, true);
   assert.equal(spec.filterSummary, "สถานะ เท่ากับ active");
   assert.deepEqual(spec.page, { size: "A5", orientation: "portrait", fontPt: 11 });
 });

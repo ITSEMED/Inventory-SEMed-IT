@@ -14,6 +14,7 @@ import {
   historicalAnnualAvg,
   getMaintenanceRecommendation,
 } from "@/lib/utils/maintenance";
+import { pendingShareInsight } from "@/lib/export/report-insights";
 import { ShieldAlert, Wrench, AlertTriangle, TrendingUp } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
@@ -234,6 +235,10 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
 
   const criticalCount = riskRows.filter((r) => r.riskLevel === "critical").length;
   const highCount = riskRows.filter((r) => r.riskScore >= 60).length;
+  const RISK_LEVEL_TH: Record<string, string> = { critical: "วิกฤต", high: "สูง", medium: "ปานกลาง", low: "ต่ำ" };
+  const riskTone: "ok" | "warn" | "critical" = criticalCount > 0 ? "critical" : highCount > 0 ? "warn" : "ok";
+  const byRiskLevel = (["critical", "high", "medium", "low"] as const)
+    .map((lv) => ({ name: RISK_LEVEL_TH[lv], count: riskRows.filter((r) => r.riskLevel === lv).length }));
 
   // ── Maintenance cost forecast ──
   const forecastInput = [
@@ -258,13 +263,19 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    logo: true,
     kpis: [
       { label: "อุปกรณ์ที่เคยซ่อม", value: `${riskRows.length}` },
       { label: "ค่าซ่อมสะสม", value: formatCurrency(totalRepairCost) },
-      { label: "เสี่ยงสูง (≥60)", value: `${highCount} · วิกฤต ${criticalCount}` },
+      { label: "เสี่ยงสูง (≥60)", value: `${highCount} · วิกฤต ${criticalCount}`, tone: riskTone },
       { label: "ค่าซ่อมเฉลี่ย/ปี", value: formatCurrency(histAvg) },
     ],
-    barGroups: riskSorted.length ? [{ heading: "อุปกรณ์เสี่ยงสูงสุด (คะแนน)", items: riskSorted.slice(0, 10).map((r) => ({ name: r.assetId, count: r.riskScore })) }] : undefined,
+    callouts: pendingShareInsight(criticalCount, riskRows.length, { subject: "อุปกรณ์ที่มีความเสี่ยงวิกฤต" }),
+    charts: [
+      ...(riskSorted.length ? [{ type: "ranked" as const, heading: "อุปกรณ์เสี่ยงสูงสุด (คะแนน)", items: riskSorted.slice(0, 10).map((r) => ({ name: r.assetId, count: r.riskScore })) }] : []),
+      { type: "donut" as const, heading: "สัดส่วนระดับความเสี่ยง", items: byRiskLevel },
+    ],
+    appendix: true,
     table: {
       heading: `รายการความเสี่ยง (${excelRows.length})`,
       columns: pdfCols,

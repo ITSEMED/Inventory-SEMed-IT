@@ -1,8 +1,10 @@
 import type { ReportSpec } from "./report-document";
 import type { LifecycleReport } from "@/lib/lifecycle/report";
 import type { ComplianceReport } from "@/lib/compliance/report";
+import type { MttrReport } from "@/lib/utils/mttr";
+import { ORG } from "./pdf-theme";
+import { scoreThresholdInsight, pendingShareInsight, topOutlierInsight, meanMedianSkewInsight } from "./report-insights";
 
-const ORG = "SEMed";
 const num = (n: number) => n.toLocaleString("th-TH", { maximumFractionDigits: 0 });
 const fmtTs = (iso: string) => new Intl.DateTimeFormat("th-TH", { dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
 
@@ -16,15 +18,29 @@ export type HealthSpecInput = {
 };
 
 export function buildHealthSpec(input: HealthSpecInput): ReportSpec {
+  const scoreTone = input.score >= 80 ? "ok" : input.score >= 60 ? "warn" : "critical";
   return {
     title: "รายงานสุขภาพข้อมูล (Data Quality)",
     org: ORG,
     generatedAt: input.generatedAt,
+    logo: true,
     kpis: [
-      { label: "Health Score", value: `${input.score}%` },
-      { label: "รุนแรง (Critical)", value: num(input.counts.critical) },
-      { label: "เตือน (Warning)", value: num(input.counts.warning) },
+      { label: "Health Score", value: `${input.score}%`, tone: scoreTone },
+      { label: "รุนแรง (Critical)", value: num(input.counts.critical), tone: input.counts.critical > 0 ? "critical" : "ok" },
+      { label: "เตือน (Warning)", value: num(input.counts.warning), tone: input.counts.warning > 0 ? "warn" : "ok" },
       { label: "ควรเก็บให้ครบ (Info)", value: num(input.counts.info) },
+    ],
+    callouts: scoreThresholdInsight(input.score, { subject: "Health Score" }),
+    charts: [
+      { type: "gauge", heading: "Health Score", value: input.score },
+      {
+        type: "donut", heading: "สัดส่วนรายการที่ต้องแก้",
+        items: [
+          { name: "รุนแรง", count: input.counts.critical },
+          { name: "เตือน", count: input.counts.warning },
+          { name: "ควรเก็บให้ครบ", count: input.counts.info },
+        ],
+      },
     ],
     table: {
       heading: "รายการที่ต้องแก้",
@@ -32,23 +48,38 @@ export function buildHealthSpec(input: HealthSpecInput): ReportSpec {
       colFlex: [1, 2.5, 2.5, 3.5],
       rows: input.groups.flatMap((g) => g.issues.map((i) => [SEV_TH[g.severity] ?? g.severity, g.title, i.label, i.detail])),
     },
+    appendix: true,
   };
 }
 
 export function buildLifecycleSpec(report: LifecycleReport, opts?: { generatedAt?: string }): ReportSpec {
+  // ปีงบที่ต้องเปลี่ยนเครื่องมากที่สุด — ผู้บริหารต้องรู้ว่าปีไหนต้องเตรียมงบเป็นพิเศษ
+  const peak = report.forecastByYear.reduce<LifecycleReport["forecastByYear"][number] | null>(
+    (max, f) => (f.count > (max?.count ?? -1) ? f : max), null
+  );
+  const byCategory = new Map<string, number>();
+  for (const r of report.rows) byCategory.set(r.categoryNameTh, (byCategory.get(r.categoryNameTh) ?? 0) + 1);
+  const categoryItems = [...byCategory.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count);
+
   return {
     title: "รายงานค่าเสื่อม & แผนเปลี่ยนเครื่อง",
     org: ORG,
     generatedAt: opts?.generatedAt,
+    logo: true,
     kpis: [
       { label: "จำนวนเครื่อง", value: num(report.totals.assetCount) },
       { label: "มูลค่าคงเหลือรวม", value: num(report.totals.totalBookValue) },
       { label: "TCO รวม", value: num(report.totals.totalTco) },
     ],
-    barGroups: [{
-      heading: "แผนเปลี่ยนเครื่องต่อปีงบ",
-      items: report.forecastByYear.map((f) => ({ name: String(f.fiscalYearBE), count: f.count })),
-    }],
+    callouts: peak && peak.count > 0
+      ? [{ tone: "warn", text: `ปีงบ ${peak.fiscalYearBE} มีแผนเปลี่ยนเครื่องมากที่สุด ${num(peak.count)} เครื่อง (ประมาณ ${num(peak.estimatedCost)} บาท) — ควรเตรียมงบประมาณล่วงหน้า` }]
+      : [],
+    charts: [
+      { type: "column", heading: "แผนเปลี่ยนเครื่องต่อปีงบ", items: report.forecastByYear.map((f) => ({ name: String(f.fiscalYearBE), count: f.count })) },
+      { type: "donut", heading: "จำนวนเครื่องตามหมวด", items: categoryItems },
+    ],
     table: {
       heading: "รายเครื่อง",
       columns: ["อุปกรณ์", "อายุ/ใช้งาน", "มูลค่าคงเหลือ", "ค่าซ่อม", "ค่าวัสดุ", "TCO", "เปลี่ยนปีงบ"],
@@ -60,26 +91,33 @@ export function buildLifecycleSpec(report: LifecycleReport, opts?: { generatedAt
         r.replacementFiscalYearBE?.toString() ?? "-",
       ]),
     },
+    appendix: true,
   };
 }
 
 export function buildComplianceSpec(report: ComplianceReport, opts?: { generatedAt?: string }): ReportSpec {
   const cnt = (a: string) => report.change.byAction.find((x) => x.action === a)?.count ?? 0;
+  const coverageTone = report.inspection.coveragePct >= 80 ? "ok" : report.inspection.coveragePct >= 60 ? "warn" : "critical";
   return {
     title: "รายงานตรวจสอบ & ISO Compliance",
     org: ORG,
     generatedAt: opts?.generatedAt,
     filterSummary: `ปีงบ ${report.fyBE}`,
+    logo: true,
     kpis: [
-      { label: "การตรวจประจำปี", value: `${report.inspection.coveragePct}%` },
+      { label: "การตรวจประจำปี", value: `${report.inspection.coveragePct}%`, tone: coverageTone },
       { label: "เพิ่ม", value: num(cnt("create")) },
       { label: "แก้ไข", value: num(cnt("update")) },
       { label: "ลบ", value: num(cnt("delete")) },
     ],
-    barGroups: [{
-      heading: "ผู้ใช้ที่เปลี่ยนแปลงมากสุด",
-      items: report.change.topUsers.map((u) => ({ name: u.byEmail ?? "(ไม่ระบุ)", count: u.count })),
-    }],
+    callouts: [
+      ...scoreThresholdInsight(report.inspection.coveragePct, { subject: "การตรวจประจำปี" }),
+      ...pendingShareInsight(report.inspection.notInspectedTotal, report.inspection.total, { subject: "อุปกรณ์ที่ยังไม่ตรวจประจำปี" }),
+    ],
+    charts: [
+      { type: "gauge", heading: "ตรวจประจำปีแล้ว", value: report.inspection.coveragePct },
+      { type: "ranked", heading: "ผู้ใช้ที่เปลี่ยนแปลงมากสุด", items: report.change.topUsers.map((u) => ({ name: u.byEmail ?? "(ไม่ระบุ)", count: u.count })) },
+    ],
     tables: [
       {
         heading: `ยังไม่ตรวจ (${report.inspection.notInspectedTotal})`,
@@ -92,29 +130,110 @@ export function buildComplianceSpec(report: ComplianceReport, opts?: { generated
         rows: report.sensitive.map((r) => [fmtTs(r.ts), r.byEmail ?? "-", r.entityRef ?? "-", r.field]),
       },
     ],
+    appendix: true,
   };
 }
 
+const TH_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
 export type AcquisitionsSpecInput = {
-  rows: { assetId: string; name: string; categoryLabel: string; sourceLabel: string; dateDisplay: string; price: number | null }[];
+  rows: { assetId: string; name: string; categoryLabel: string; sourceLabel: string; dateDisplay: string; dateIso?: string; price: number | null }[];
   totalCount: number; totalValue: number; filterLabel: string; generatedAt?: string;
 };
 
 export function buildAcquisitionsSpec(input: AcquisitionsSpecInput): ReportSpec {
+  const monthMap = new Map<string, number>();
+  for (const r of input.rows) {
+    if (!r.dateIso) continue;
+    const d = new Date(r.dateIso);
+    monthMap.set(`${d.getFullYear()}-${d.getMonth()}`, (monthMap.get(`${d.getFullYear()}-${d.getMonth()}`) ?? 0) + 1);
+  }
+  const byMonth = [...monthMap.entries()]
+    .map(([k, n]) => { const [y, m] = k.split("-").map(Number); return { label: `${TH_MONTHS_SHORT[m]} ${y + 543}`, n, sort: y * 12 + m }; })
+    .sort((a, b) => a.sort - b.sort);
+
+  const catMap = new Map<string, number>();
+  for (const r of input.rows) catMap.set(r.categoryLabel, (catMap.get(r.categoryLabel) ?? 0) + 1);
+  const byCategory = [...catMap.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+
   return {
     title: "รายงานครุภัณฑ์รับเข้า",
     org: ORG,
     generatedAt: input.generatedAt,
     filterSummary: input.filterLabel,
+    logo: true,
     kpis: [
       { label: "จำนวนรับเข้า", value: `${num(input.totalCount)} ตัว` },
       { label: "มูลค่ารวม", value: num(input.totalValue) },
     ],
+    charts: [
+      ...(byMonth.length ? [{ type: "column" as const, heading: "รับเข้ารายเดือน", items: byMonth.map((m) => ({ name: m.label, count: m.n })) }] : []),
+      ...(byCategory.length ? [{ type: "donut" as const, heading: "รับเข้าตามหมวด", items: byCategory }] : []),
+    ],
+    appendix: true,
     table: {
       heading: "รายการ",
       columns: ["Asset ID", "ชื่อ/รุ่น", "หมวด", "วิธีได้มา", "วันที่รับเข้า", "ราคา"],
       colFlex: [1.2, 2.5, 1.5, 1.5, 1.3, 1.1],
       rows: input.rows.map((r) => [r.assetId, r.name || "-", r.categoryLabel, r.sourceLabel, r.dateDisplay, r.price != null ? num(r.price) : "-"]),
     },
+  };
+}
+
+const fmtDays = (v: number | null) => (v == null ? "—" : v.toFixed(1));
+
+export type MttrSpecInput = {
+  vendorReport: MttrReport;
+  categoryReport: MttrReport;
+  generatedAt?: string;
+  filterLabel?: string;
+};
+
+/**
+ * MTTR (เวลาซ่อมเฉลี่ย) ยังไม่เคยมีปุ่ม PDF มาก่อน — สร้างใหม่ทั้งชุด
+ * ย้ายกฎ "เฉลี่ยสูงกว่ากลางเกินเท่าตัว" มาจาก mttr/page.tsx เดิม (เขียนอยู่ใน JSX เฉพาะหน้าเว็บ
+ * เว็บกับ PDF จึงเคยเห็นข้อสังเกตคนละชุด) ให้ report-insights.ts เป็นแหล่งเดียว ทั้งเว็บและ PDF เรียกร่วมกัน
+ */
+export function buildMttrSpec(input: MttrSpecInput): ReportSpec {
+  const o = input.vendorReport.overall;
+  const vendorItems = input.vendorReport.groups.map((g) => ({ name: g.label, count: g.mean != null ? Math.round(g.mean * 10) / 10 : 0 }));
+  return {
+    title: "รายงานเวลาซ่อมเฉลี่ย (MTTR)",
+    org: ORG,
+    generatedAt: input.generatedAt,
+    filterSummary: input.filterLabel,
+    logo: true,
+    kpis: [
+      { label: "กลาง (median)", value: `${fmtDays(o.median)} วัน` },
+      { label: "เฉลี่ย (mean)", value: `${fmtDays(o.mean)} วัน` },
+      { label: "ช้าสุด 10% (p90)", value: `${fmtDays(o.p90)} วัน` },
+      { label: "ยังไม่คืน", value: String(input.vendorReport.excluded.notReturned), tone: input.vendorReport.excluded.notReturned > 0 ? "warn" : "ok" },
+    ],
+    callouts: [
+      ...meanMedianSkewInsight(o.mean, o.median, { subject: "เวลาซ่อมเฉลี่ย" }),
+      ...topOutlierInsight(
+        input.vendorReport.groups.filter((g) => g.mean != null).map((g) => ({ name: g.label, value: g.mean as number })),
+        { subject: "ร้าน/ศูนย์ซ่อมที่ช้าที่สุด", unit: "วัน" }
+      ),
+    ],
+    charts: [
+      { type: "ranked", heading: "เวลาซ่อมเฉลี่ยแยกตามร้าน (วัน)", items: vendorItems },
+      { type: "ranked", heading: "เวลาซ่อมเฉลี่ยแยกตามหมวดอุปกรณ์ (วัน)", items: input.categoryReport.groups.map((g) => ({ name: g.label, count: g.mean != null ? Math.round(g.mean * 10) / 10 : 0 })) },
+    ],
+    tables: [
+      {
+        heading: "แยกตามร้าน/ศูนย์ซ่อม",
+        columns: ["ร้าน/ศูนย์ซ่อม", "จำนวนใบ", "กลาง", "เฉลี่ย", "p90"],
+        colFlex: [2.5, 1, 1, 1, 1],
+        rows: input.vendorReport.groups.map((g) => [g.label, String(g.count), fmtDays(g.median), fmtDays(g.mean), fmtDays(g.p90)]),
+      },
+      {
+        heading: "แยกตามหมวดอุปกรณ์",
+        columns: ["หมวดอุปกรณ์", "จำนวนใบ", "กลาง", "เฉลี่ย", "p90"],
+        colFlex: [2.5, 1, 1, 1, 1],
+        rows: input.categoryReport.groups.map((g) => [g.label, String(g.count), fmtDays(g.median), fmtDays(g.mean), fmtDays(g.p90)]),
+      },
+    ],
+    appendix: true,
   };
 }

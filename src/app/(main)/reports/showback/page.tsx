@@ -7,6 +7,7 @@ import { Wallet, Wrench, Boxes, Building2 } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { PieReport, BarReport } from "@/components/reports/lazy-charts";
+import { topOutlierInsight } from "@/lib/export/report-insights";
 
 export const dynamic = "force-dynamic";
 
@@ -128,6 +129,17 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
       { label: "วัสดุสิ้นเปลือง (ช่วงที่เลือก)", value: formatCurrency(totalConsumableCost) },
       { label: "รวมต้นทุนดำเนินงานช่วงนี้ (ไม่รวมมูลค่าเครื่อง)", value: formatCurrency(totalPeriodCost) },
     ],
+    logo: true,
+    callouts: topOutlierInsight(rows.map((r) => ({ name: r.departmentName, value: r.totalCost })), { subject: "แผนกที่มีต้นทุน IT สูงสุด", unit: "บาท" }),
+    charts: [
+      ...(barData.length ? [{ type: "ranked" as const, heading: "ต้นทุน IT รายแผนก (Top 15)", items: barData.map((d) => ({ name: d.name, count: d.value })) }] : []),
+      { type: "donut" as const, heading: "สัดส่วนประเภทต้นทุนรวม", items: [
+        { name: "มูลค่าเครื่องที่ถือครอง", count: Math.round(totalAssetValue) },
+        { name: "ค่าซ่อม+ช่างเข้าหน้างาน", count: Math.round(totalRepairCost) },
+        { name: "วัสดุสิ้นเปลือง", count: Math.round(totalConsumableCost) },
+      ] },
+    ],
+    appendix: true,
     table: {
       heading: `ต้นทุน IT รายแผนก (${excelRows.length})`,
       columns: pdfCols,

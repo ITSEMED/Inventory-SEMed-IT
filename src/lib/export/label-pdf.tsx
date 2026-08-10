@@ -1,8 +1,9 @@
 "use client";
 
-import { Document, Page, Text, View, Image, StyleSheet, Font, pdf } from "@react-pdf/renderer";
+import { Document, Page, Text, View, Image, StyleSheet, pdf } from "@react-pdf/renderer";
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
 import { MM, BARCODE_GAP_MM, labelLayout } from "./label-layout";
+import { registerPdfFonts } from "./pdf-fonts";
 
 /**
  * PDF ป้ายสติกเกอร์ Brother — ขนาดเทปเป๊ะ (ค่าเริ่มต้น 40×18mm ขอบ 2mm แนวนอน)
@@ -10,14 +11,7 @@ import { MM, BARCODE_GAP_MM, labelLayout } from "./label-layout";
  * เลย์เอาต์: โลโก้ (ซ้าย) + ข้อความหลายบรรทัด (ขวา) + บาร์โค้ด Code39 (ล่างเต็มความกว้าง)
  */
 
-Font.register({
-  family: "Sarabun",
-  fonts: [
-    { src: "/fonts/Sarabun-Regular.ttf", fontWeight: "normal" },
-    { src: "/fonts/Sarabun-SemiBold.ttf", fontWeight: "bold" },
-  ],
-});
-Font.registerHyphenationCallback((w) => [w]);
+registerPdfFonts();
 
 export type LabelLine = { label: string; value: string };
 export type LabelItem = { lines: LabelLine[]; barcodeDataUrl?: string };
