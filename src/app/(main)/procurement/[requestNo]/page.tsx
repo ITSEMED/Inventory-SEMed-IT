@@ -78,10 +78,15 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
 
         <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5">
           <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
-          <div className="relative flex flex-wrap items-center gap-2">
-            <span className="font-mono text-lg tracking-tight text-primary">{row.requestNo}</span>
-            <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", STATUS_CLASS[row.status])}>{PROC_STATUS_TH[row.status]}</span>
-            <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[row.priority])}>{PRIORITY_TH[row.priority]}</span>
+          <div className="relative flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-lg tracking-tight text-primary">{row.requestNo}</span>
+              <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", STATUS_CLASS[row.status])}>{PROC_STATUS_TH[row.status]}</span>
+              <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[row.priority])}>{PRIORITY_TH[row.priority]}</span>
+            </div>
+            <Link href={`/procurement/${row.requestNo}/print`} className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]">
+              🖨️ พิมพ์ใบเบิก
+            </Link>
           </div>
         </div>
 

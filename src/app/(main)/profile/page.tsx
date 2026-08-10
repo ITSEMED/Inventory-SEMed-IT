@@ -5,6 +5,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { ChangePasswordCard } from "@/components/profile/change-password-card";
+import { SignatureCard } from "@/components/profile/signature-card";
 import { prisma } from "@/lib/prisma";
 import { getOperator } from "@/lib/actions/_session";
 import { getSignedUrl } from "@/lib/media";
@@ -16,10 +17,11 @@ export default async function ProfilePage() {
   const photoUrl = await getSignedUrl(photoPath);
   const display = name?.trim() || email?.split("@")[0] || "ผู้ใช้งาน";
 
-  // ข้อมูลเพิ่ม (สถานะ/วันที่เข้าร่วม) — getOperator ไม่มี createdAt
+  // ข้อมูลเพิ่ม (สถานะ/วันที่เข้าร่วม/ลายเซ็น) — getOperator ไม่มีค่าพวกนี้ (query แยกทุกหน้าไม่คุ้ม)
   const meta = email
-    ? await prisma.appUser.findUnique({ where: { email }, select: { isActive: true, createdAt: true } })
+    ? await prisma.appUser.findUnique({ where: { email }, select: { isActive: true, createdAt: true, signaturePath: true, showSignatureImage: true } })
     : null;
+  const signatureUrl = await getSignedUrl(meta?.signaturePath ?? null);
 
   const stats: { icon: typeof ShieldCheck; label: string; value: string; valueClass?: string }[] = [
     { icon: ShieldCheck, label: "สิทธิ์", value: role ? roleLabel(role) : "-", valueClass: role === "admin" ? "text-primary" : undefined },
@@ -86,6 +88,8 @@ export default async function ProfilePage() {
               </form>
             </div>
           </Card>
+
+          <SignatureCard signatureUrl={signatureUrl} showSignatureImage={meta?.showSignatureImage ?? false} />
 
           <ChangePasswordCard />
 

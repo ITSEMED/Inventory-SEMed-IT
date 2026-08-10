@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
-import { requireCap } from "./_session";
+import { requireCap, requireAuth } from "./_session";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -521,6 +521,62 @@ export async function removeAssetAttachment(id: number): Promise<ActionResult> {
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.assetAttachment.delete({ where: { id } });
     revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+// ─── ลายเซ็นประจำตัว (โปรไฟล์) ─────────────────────────────────────────────────
+// ต่างจาก uploadUserPhoto: แก้ "ของตัวเอง" เท่านั้น (requireAuth ธรรมดา ไม่ใช่ asset:write ซึ่งเป็น
+// สิทธิ์แก้ "คนอื่น" ในหน้า /settings) และเป็นภาพที่ถูกดึงไปแปะเอกสารอนุมัติซ้ำได้หลายใบ — ไม่ผ่าน
+// sharp/resize เหมือนรูปโปรไฟล์ เพราะ SignaturePad ส่ง PNG ขนาดคงที่มาให้แล้ว (ดู pdf-signature.tsx)
+export async function saveMySignature(dataUrl: string): Promise<ActionResult> {
+  try {
+    const op = await requireAuth();
+    if (!op.email) return { ok: false, error: "ไม่พบผู้ใช้งาน" };
+    if (!dataUrl?.startsWith("data:image/png;base64,")) return { ok: false, error: "รูปแบบลายเซ็นไม่ถูกต้อง" };
+    const user = await prisma.appUser.findUnique({ where: { email: op.email }, select: { id: true, signaturePath: true } });
+    if (!user) return { ok: false, error: "ไม่พบบัญชีผู้ใช้งาน" };
+
+    const buffer = Buffer.from(dataUrl.split(",")[1], "base64");
+    const path = `users/${user.id}/signature-${Date.now()}.png`;
+    const admin = createAdminClient();
+    const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });
+    if (error) return { ok: false, error: error.message };
+    if (user.signaturePath) await removeObjects([user.signaturePath]).catch(() => {});
+
+    await prisma.appUser.update({ where: { id: user.id }, data: { signaturePath: path } });
+    revalidatePath("/profile");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function deleteMySignature(): Promise<ActionResult> {
+  try {
+    const op = await requireAuth();
+    if (!op.email) return { ok: false, error: "ไม่พบผู้ใช้งาน" };
+    const user = await prisma.appUser.findUnique({ where: { email: op.email }, select: { id: true, signaturePath: true } });
+    if (!user) return { ok: false, error: "ไม่พบบัญชีผู้ใช้งาน" };
+    if (user.signaturePath) await removeObjects([user.signaturePath]).catch(() => {});
+    await prisma.appUser.update({ where: { id: user.id }, data: { signaturePath: null, showSignatureImage: false } });
+    revalidatePath("/profile");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** เปิด/ปิดการโชว์ภาพลายเซ็นบนเอกสารที่อนุมัติ — ปิดโดย default แม้ตั้งลายเซ็นไว้แล้ว
+ *  (บล็อก "อนุมัติอิเล็กทรอนิกส์" ชื่อ/ตำแหน่ง/เวลา/QR ยังโชว์เสมอไม่ว่าค่านี้จะเป็นอะไร) */
+export async function setShowSignatureImage(show: boolean): Promise<ActionResult> {
+  try {
+    const op = await requireAuth();
+    if (!op.email) return { ok: false, error: "ไม่พบผู้ใช้งาน" };
+    await prisma.appUser.update({ where: { email: op.email }, data: { showSignatureImage: show } });
+    revalidatePath("/profile");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

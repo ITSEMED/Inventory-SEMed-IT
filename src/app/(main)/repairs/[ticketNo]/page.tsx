@@ -176,6 +176,9 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
               {needsApproval && canApprove && <RepairApproveButton id={ticket.id} approved={false} />}
               {ticket.approvedAt && canApprove && <RepairApproveButton id={ticket.id} approved={true} />}
               <PrintPageButton label="พิมพ์ใบซ่อม" />
+              <Link href={`/repairs/${ticket.ticketNo}/print`} className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]">
+                🖨️ ใบซ่อมแบบฟอร์ม (เซ็นได้)
+              </Link>
               {canEdit && (
                 <RepairEditDialog init={{
                   id: ticket.id,

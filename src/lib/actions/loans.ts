@@ -122,8 +122,24 @@ async function setStatus(id: number, status: "approved" | "cancelled"): Promise<
 }
 
 export async function approveLoan(id: number): Promise<ActionResult> {
-  try { await requireCap("asset:write"); return await setStatus(id, "approved"); }
-  catch (e) { return { success: false, error: (e as Error).message }; }
+  try {
+    const op = await requireCap("asset:write");
+    const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
+    // เดิมเขียนแค่ status ไม่เคยบันทึกว่าใครอนุมัติ — ทำให้พิมพ์ใบยืมไม่มีชื่อผู้อนุมัติให้แสดง
+    const approverEmployee = op.email ? await prisma.employee.findUnique({ where: { email: op.email }, select: { id: true } }) : null;
+    await prisma.assetLoan.update({
+      where: { id },
+      data: {
+        status: "approved",
+        approvedByEmployeeId: approverEmployee?.id ?? null,
+        approvedByName: op.name ?? null,
+        approvedAt: new Date(),
+      },
+    });
+    revalidateAll();
+    return { success: true };
+  } catch (e) { return { success: false, error: (e as Error).message }; }
 }
 export async function cancelLoan(id: number): Promise<ActionResult> {
   try { await requireCap("asset:write"); return await setStatus(id, "cancelled"); }

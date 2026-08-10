@@ -190,7 +190,12 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
               </p>
             </div>
             {/* ปุ่มดำเนินการย้ายไปอยู่ในตัวติดตามสถานะที่เดียว — อยู่ติดกับ "ตอนนี้ถึงไหน" ตรงกว่า */}
-            {loan.trackToken && <CopyTrackLinkButton token={loan.trackToken} />}
+            <div className="flex items-center gap-2">
+              <Link href={`/loans/${loan.loanNo}/print`} className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]">
+                🖨️ พิมพ์ใบยืม
+              </Link>
+              {loan.trackToken && <CopyTrackLinkButton token={loan.trackToken} />}
+            </div>
           </div>
         </div>
 

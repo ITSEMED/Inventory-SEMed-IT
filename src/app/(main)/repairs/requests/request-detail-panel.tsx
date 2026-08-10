@@ -129,7 +129,12 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
   return (
     <div className="space-y-4">
-      <BackLink href="/repairs/requests" label="กลับ" className="w-fit" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <BackLink href="/repairs/requests" label="กลับ" className="w-fit" />
+        <Link href={`/repairs/requests/${request.id}/print`} className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]">
+          🖨️ พิมพ์ใบรับแจ้ง
+        </Link>
+      </div>
 
       {/* คนเปิดพาเนลอยากรู้ก่อนว่า "เรื่องอะไร" ไม่ใช่ "เลขอะไร" — อาการจึงเป็นพาดหัว
           ส่วนเลขคำร้องลดเป็นบรรทัดกำกับด้านบน (เดิมกลับกัน อาการไปอยู่ล่างสุดเป็นตัวจาง)

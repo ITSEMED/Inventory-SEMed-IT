@@ -1,13 +1,15 @@
 import { Text, View, Image, StyleSheet } from "@react-pdf/renderer";
 
 /**
- * บล็อกลายเซ็นที่ใช้ร่วมกันใน form-document.tsx — 3 สถานะ:
+ * บล็อกลายเซ็นที่ใช้ร่วมกันใน form-document.tsx — 4 สถานะ:
  *
  * 1. ยังไม่มีใครเซ็น (mode ไม่ระบุ/"blank") — เส้นประเปล่าแบบเดิม ".........."
  * 2. "eapproval" — กรอบอนุมัติอิเล็กทรอนิกส์: ชื่อ + ตำแหน่ง + วันเวลา + เลขที่เอกสาร (+ QR ถ้ามี)
  *    ใช้กับผู้อนุมัติที่กดปุ่มอนุมัติในระบบ ตรวจสอบย้อนหลังได้จาก QR → หน้า track โดยไม่ต้องพึ่งภาพ
  *    ลายเซ็นที่ก็อปปี้ไปแปะที่อื่นได้ (PDF สร้างฝั่งเบราว์เซอร์ผู้ใช้ ใครเปิดเอกสารก็ดึงรูปได้)
- * 3. signatureImageUrl มีค่า — แปะภาพลายเซ็นจริงเหนือกรอบ eapproval เสมอ (ไม่ใช่แทนกัน) เปิดใช้ได้
+ * 3. "receipt" — เหมือน eapproval แต่คำว่า "อนุมัติ" ผิด ใช้กับใบรับแจ้ง (ticket) ที่ยืนยันแค่ว่า
+ *    "มีคนแจ้งเข้าระบบจริง" ไม่ใช่การอนุมัติอะไร — ไม่มีสถานะให้อนุมัติในระบบ Ticket เลย
+ * 4. signatureImageUrl มีค่า — แปะภาพลายเซ็นจริงเหนือกรอบ eapproval เสมอ (ไม่ใช่แทนกัน) เปิดใช้ได้
  *    ผ่าน setting เท่านั้น (ค่าเริ่มต้นปิด) ดู AppSetting: approval_signature_show_image
  *
  * ลายเซ็นสดต่อรายการ (ผู้ยืม/ผู้รับมอบ/ผู้รับคืน จาก SignaturePad) ไม่ผ่านคอมโพเนนต์นี้ — ใช้
@@ -19,7 +21,7 @@ const DOTS = "................................................";
 
 export type SignatureBlockData = {
   role: string;
-  mode?: "blank" | "eapproval";
+  mode?: "blank" | "eapproval" | "receipt";
   nameValue?: string;
   jobTitle?: string | null;
   lines?: { label: string; value?: string }[];
@@ -59,11 +61,11 @@ export function SignatureBlock({ sig, ink, muted, line }: { sig: SignatureBlockD
         <Image src={sig.signatureImageUrl} style={st.sigImage} />
       ) : null}
 
-      {mode === "eapproval" ? (
+      {mode === "eapproval" || mode === "receipt" ? (
         <View style={st.approvalBox}>
           <View style={st.approvalHead}>
             <Text style={st.approvalCheck}>✓</Text>
-            <Text style={st.approvalLabel}>อนุมัติอิเล็กทรอนิกส์</Text>
+            <Text style={st.approvalLabel}>{mode === "receipt" ? "รับแจ้งเข้าระบบแล้ว" : "อนุมัติอิเล็กทรอนิกส์"}</Text>
           </View>
           <Text style={[st.approvalRow, { color: ink, fontWeight: "bold" }]}>{sig.nameValue ?? "-"}</Text>
           {sig.jobTitle ? <Text style={st.approvalRow}>{sig.jobTitle}</Text> : null}

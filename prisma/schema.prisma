@@ -281,6 +281,7 @@ model Employee {
   appUser                   AppUser?
   skillLevels               EmployeeSkillLevel[]
   leaveEntries              LeaveEntry[]
+  loansApproved             AssetLoan[]               @relation("LoanApprovedBy")
   loanHandoversGiven        AssetLoan[]               @relation("LoanHandoverBy")
   loanHandoversReceived     AssetLoan[]               @relation("LoanHandoverTo")
   loanReturnsGiven          AssetLoan[]               @relation("LoanReturnedBy")
@@ -1277,6 +1278,11 @@ model AssetLoan {
   createdAt         DateTime   @default(now()) @map("created_at")
   updatedAt         DateTime   @updatedAt @map("updated_at")
 
+  // ── อนุมัติ ── (เดิม approveLoan() เขียนแค่ status ไม่เคยบันทึกว่าใครอนุมัติ)
+  approvedByEmployeeId Int?      @map("approved_by_employee_id")
+  approvedByName       String?   @map("approved_by_name") @db.VarChar(100)
+  approvedAt           DateTime? @map("approved_at")
+
   // ── ส่งมอบ ──
   handoverAt            DateTime?           @map("handover_at") @db.Date
   handoverByEmployeeId  Int?                @map("handover_by_employee_id")
@@ -1302,6 +1308,7 @@ model AssetLoan {
 
   asset       Asset                 @relation(fields: [assetId], references: [id], onDelete: Cascade)
   department  Department?           @relation(fields: [departmentId], references: [id])
+  approvedBy  Employee?             @relation("LoanApprovedBy", fields: [approvedByEmployeeId], references: [id])
   handoverBy  Employee?             @relation("LoanHandoverBy", fields: [handoverByEmployeeId], references: [id])
   handoverTo  Employee?             @relation("LoanHandoverTo", fields: [handoverToEmployeeId], references: [id])
   returnedBy  Employee?             @relation("LoanReturnedBy", fields: [returnedByEmployeeId], references: [id])
@@ -1910,6 +1917,13 @@ model AppUser {
   jobTitle   String?  @map("job_title") @db.VarChar(120)
   phone      String?  @db.VarChar(30)
   photoPath  String?  @map("photo_path") // storage path รูปบุคคล (แบบเดียวกับ Asset.imageUrl)
+  /// path ลายเซ็นประจำตัวใน Storage (asset-media) — ใช้แปะบล็อกอนุมัติอิเล็กทรอนิกส์บนเอกสาร PDF
+  /// เมื่อเปิด setting approval_signature_show_image (ปิดโดย default) ต่างจาก signature_path ใน
+  /// AssetLoan/RepairTicket ที่เป็นลายเซ็นสดต่อรายการ ไม่ใช่ภาพประจำตัวที่ถูกใช้ซ้ำ
+  signaturePath String? @map("signature_path")
+  /// ต่อผู้ใช้ ไม่ใช่ global — ปิดโดย default เสมอแม้ตั้งลายเซ็นไว้แล้ว บล็อกอนุมัติอิเล็กทรอนิกส์
+  /// (ชื่อ+ตำแหน่ง+เวลา+QR) ยังโชว์เสมอไม่ว่าค่านี้จะเป็นอะไร — ดู pdf-signature.tsx
+  showSignatureImage Boolean @default(false) @map("show_signature_image")
   role       UserRole @default(staff)
   isActive   Boolean  @default(true) @map("is_active")
   employeeId Int?     @unique @map("employee_id") // ผูกกับพนักงาน (ถือ/โอนอุปกรณ์ได้)
