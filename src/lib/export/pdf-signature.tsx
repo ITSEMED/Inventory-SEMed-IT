@@ -1,4 +1,5 @@
 import { Text, View, Image, StyleSheet } from "@react-pdf/renderer";
+import type { FormAccentPalette } from "./pdf-theme";
 
 /**
  * บล็อกลายเซ็นที่ใช้ร่วมกันใน form-document.tsx — 4 สถานะ:
@@ -40,7 +41,11 @@ const NAME_SIZE = 11;
 const ROLE_SIZE = 10;
 const META_SIZE = 8.5;
 
-function buildStyles(ink: string, muted: string, line: string) {
+function buildStyles(ink: string, muted: string, line: string, accent?: FormAccentPalette) {
+  // accent ไม่ใส่ (ค่าเริ่มต้นของฟอร์มส่วนใหญ่) = กรอบอนุมัติ/เส้นเซ็นเหมือนเดิมทุกจุด ไม่เปลี่ยนอะไร
+  const approvalBorder = accent?.accent ?? line;
+  const approvalBg = accent?.accentSoft;
+  const approvalText = accent?.accentDark ?? ink;
   return StyleSheet.create({
     // แต่ละคอลัมน์เป็น View อิสระ สูงเท่ากันเสมอ (minHeight) — เส้น/กรอบของคอลัมน์หนึ่งอยู่ในกรอบเขต
     // ของ View ตัวเองเท่านั้น ทาบข้ามไปคอลัมน์ข้างเคียงไม่ได้อีกต่อไป
@@ -53,21 +58,23 @@ function buildStyles(ink: string, muted: string, line: string) {
     // พื้นที่ว่างจองไว้สำหรับเซ็นสดด้วยปากกาบนกระดาษที่พิมพ์ออกมา (เฉพาะตอนยังไม่มีรูปลายเซ็นจริง) —
     // เดิมไม่มีพื้นที่นี้ ที่ว่างเหนือเส้นเป็นแค่เศษที่เหลือจาก justifyContent:center ซึ่งแคบเกินจะเซ็นจริง
     signSpace: { height: 34 },
-    lineRule: { borderTopWidth: 1, borderTopColor: ink, width: "80%" },
+    // มี accent = เส้นประ (ตามดีไซน์ใหม่), ไม่มี = เส้นตรงทึบเดิม — ยังเป็น View ล้วนเหมือนเดิม (ดูคอมเมนต์
+    // บนไฟล์เรื่องบั๊กเส้นล้นคอลัมน์เดิม) แค่เปลี่ยน borderStyle จึงไม่เสี่ยงบั๊กเดิมกลับมา
+    lineRule: { borderTopWidth: 1, borderTopColor: ink, borderStyle: accent ? "dotted" : "solid", width: "80%" },
     name: { textAlign: "center", fontSize: NAME_SIZE, color: ink },
     sub: { textAlign: "center", fontSize: META_SIZE, color: muted },
-    approvalBox: { borderWidth: 1, borderColor: line, borderRadius: 4, padding: 8, width: "100%", alignItems: "center" },
+    approvalBox: { borderWidth: accent ? 1.5 : 1, borderColor: approvalBorder, backgroundColor: approvalBg, borderRadius: accent ? 9 : 4, padding: 8, width: "100%", alignItems: "center" },
     approvalHead: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginBottom: 4 },
     approvalCheck: { fontSize: META_SIZE, color: "#15803d", fontWeight: "bold" },
-    approvalLabel: { fontSize: META_SIZE, fontWeight: "bold" },
-    approvalName: { fontSize: NAME_SIZE, fontWeight: "bold", color: ink, textAlign: "center", marginTop: 2 },
-    approvalRow: { fontSize: META_SIZE, color: muted, textAlign: "center", marginTop: 1 },
+    approvalLabel: { fontSize: META_SIZE, fontWeight: "bold", color: accent ? approvalText : undefined },
+    approvalName: { fontSize: NAME_SIZE, fontWeight: "bold", color: accent ? approvalText : ink, textAlign: "center", marginTop: 2 },
+    approvalRow: { fontSize: META_SIZE, color: accent ? approvalText : muted, textAlign: "center", marginTop: 1 },
     qr: { width: 36, height: 36, marginTop: 5 },
   });
 }
 
-export function SignatureBlock({ sig, ink, muted, line }: { sig: SignatureBlockData; ink: string; muted: string; line: string }) {
-  const st = buildStyles(ink, muted, line);
+export function SignatureBlock({ sig, ink, muted, line, accent }: { sig: SignatureBlockData; ink: string; muted: string; line: string; accent?: FormAccentPalette }) {
+  const st = buildStyles(ink, muted, line, accent);
   const mode = sig.mode ?? "blank";
 
   return (
@@ -128,7 +135,7 @@ function columnsPerRow(count: number): number {
  * เท่ากันเดิม) แต่ละคอลัมน์ใช้ flex:1 ธรรมดาในแถวที่มีจำนวนแน่นอน — ไม่มี % ที่ต้อง resolve ข้าม parent
  * ที่ไม่มีขนาดชัดเจนอีกเลย แถวสุดท้ายที่ไม่เต็มจะเติม spacer flex:1 กันกล่องสุดท้ายยืดกว้างผิดสัดส่วน
  */
-export function SignatureRows({ signatures, ink, muted, line }: { signatures: SignatureBlockData[]; ink: string; muted: string; line: string }) {
+export function SignatureRows({ signatures, ink, muted, line, accent }: { signatures: SignatureBlockData[]; ink: string; muted: string; line: string; accent?: FormAccentPalette }) {
   if (signatures.length === 0) return null;
   const perRow = columnsPerRow(signatures.length);
   const rows = chunk(signatures, perRow);
@@ -137,7 +144,7 @@ export function SignatureRows({ signatures, ink, muted, line }: { signatures: Si
       {rows.map((row, ri) => (
         <View key={ri} style={{ flexDirection: "row", gap: 16, marginTop: 14 }} wrap={false}>
           {row.map((sig, ci) => (
-            <SignatureBlock key={ci} sig={sig} ink={ink} muted={muted} line={line} />
+            <SignatureBlock key={ci} sig={sig} ink={ink} muted={muted} line={line} accent={accent} />
           ))}
           {Array.from({ length: perRow - row.length }).map((_, pi) => (
             <View key={`pad-${pi}`} style={{ flex: 1 }} />

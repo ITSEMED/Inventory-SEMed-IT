@@ -3,7 +3,7 @@
 import { Document, Page, Text, View, Image, StyleSheet, pdf } from "@react-pdf/renderer";
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
 import { registerPdfFonts } from "./pdf-fonts";
-import { resolveFormPalette, LOGO_SRC } from "./pdf-theme";
+import { resolveFormPalette, resolveFormAccent, LOGO_SRC, type FormAccentPalette } from "./pdf-theme";
 import { SignatureRows, type SignatureBlockData } from "./pdf-signature";
 
 /**
@@ -14,10 +14,15 @@ import { SignatureRows, type SignatureBlockData } from "./pdf-signature";
 registerPdfFonts();
 
 export type FormField = { label: string; value?: string; blank?: boolean };
+export type FormTableColumn = { key: string; label: string; width?: number; align?: "left" | "center" | "right" };
+export type FormTableBadge = { label: string; bg: string; fg: string; border?: string };
+export type FormTableCell = string | { badge: FormTableBadge };
+export type FormTableRow = Record<string, FormTableCell>;
 export type FormSection =
   | { type: "fields"; heading?: string; fields: FormField[] }
   | { type: "box"; label: string; height?: number }
-  | { type: "terms"; heading: string; items: string[] };
+  | { type: "terms"; heading: string; items: string[] }
+  | { type: "table"; heading?: string; columns: FormTableColumn[]; rows: FormTableRow[] };
 /** ฟิลด์เดิม (role/nameValue/lines) ยังใช้ได้ตามเดิม — ใบ FM-IT-19/20 ไม่ต้องแก้อะไรเลย
  *  ฟิลด์ใหม่ทั้งหมด optional และรวมอยู่ใน SignatureBlockData (pdf-signature.tsx) */
 export type FormSignature = SignatureBlockData;
@@ -35,49 +40,66 @@ export type FormSpec = {
   logo?: boolean;
   /** โหมดประหยัดหมึก — เผื่ออนาคต (ฟอร์มเป็นขาว-ดำอยู่แล้วโดยดีไซน์) */
   inkSaver?: boolean;
+  /** สีประจำเอกสาร (hex) — ไม่ใส่ = ฟอร์มขาว-ดำสไตล์เดิมทุกจุด (ค่าเริ่มต้นของฟอร์มส่วนใหญ่)
+   *  ใส่แล้วหัวฟอร์ม/หัวข้อ/กรอบอนุมัติจะย้อมสีนี้ — ใช้แยกฟอร์มแต่ละประเภทด้วยสีประจำตัว */
+  accent?: string;
 };
 
 const DOTS = "................................................";
 
-// ค่าเดิมเป๊ะ (fallback เมื่อไม่ส่ง inkSaver) — ย้ายมาจาก pdf-theme.ts (FORM_COLOR)
-function buildStyles(inkSaver?: boolean) {
+// ค่าเดิมเป๊ะ (fallback เมื่อไม่ส่ง inkSaver/accent) — ย้ายมาจาก pdf-theme.ts (FORM_COLOR)
+function buildStyles(inkSaver?: boolean, accent?: FormAccentPalette | null) {
   const { ink: INK, muted: MUTED, line: LINE, headBg: HEAD_BG, labelBg: LABEL_BG } = resolveFormPalette(inkSaver);
+  // accent ไม่ใส่ (ค่าเริ่มต้นของฟอร์มส่วนใหญ่) = ทุกจุดข้างล่างตกกลับไปใช้ค่าขาว-ดำเดิมเป๊ะ ไม่เปลี่ยนอะไร
+  const headBorder = accent?.accent ?? INK;
+  const secBg = accent?.accentSoft ?? HEAD_BG;
+  const secBorder = accent?.accentLine ?? LINE;
+  const secText = accent?.accentDark ?? INK;
+  const radius = accent ? 8 : 0;
   return StyleSheet.create({
     page: { paddingTop: 40, paddingBottom: 36, paddingHorizontal: 40, fontFamily: "Sarabun", fontSize: 9, color: INK },
-    header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottomWidth: 2, borderBottomColor: INK, paddingBottom: 8, marginBottom: 14 },
+    header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottomWidth: 2, borderBottomColor: headBorder, paddingBottom: 8, marginBottom: 14 },
     headerLeft: { flexDirection: "row", alignItems: "center" },
     // อัตราส่วนจริงของไฟล์โลโก้ (public/semed-logo.png) คือ 2.5:1 — เดิม 32×32 บีบความสูงจริงเหลือ ~13pt
     logo: { width: 80, height: 32, marginRight: 8, objectFit: "contain" },
     org: { fontSize: 15, fontWeight: "bold" },
   subOrg: { fontSize: 9, color: MUTED, marginTop: 1 },
-  title: { fontSize: 13, fontWeight: "bold", textAlign: "right" },
+  title: { fontSize: 13, fontWeight: "bold", textAlign: "right", color: accent ? secText : INK },
   formCode: { fontSize: 9, fontWeight: "bold", color: MUTED, textAlign: "right", marginTop: 1 },
+  // ชิปเลขที่เอกสาร — ใช้เฉพาะตอนมี accent (มุมโค้ง + กรอบ/พื้นสีอ่อนของธีม) แทนตัวหนังสือเปล่า
+  formCodeChip: { alignSelf: "flex-end", marginTop: 4, borderWidth: 1, borderColor: secBorder, borderRadius: 5, backgroundColor: secBg, paddingVertical: 2, paddingHorizontal: 8, fontSize: 9, fontWeight: "bold", color: secText },
   date: { fontSize: 9, textAlign: "right", marginTop: 3 },
 
-  sectionHead: { backgroundColor: HEAD_BG, borderWidth: 1, borderColor: LINE, paddingVertical: 3, paddingHorizontal: 6, fontSize: 10, fontWeight: "bold" },
+  sectionHead: { backgroundColor: secBg, borderWidth: 1, borderColor: secBorder, borderLeftWidth: accent ? 3 : 1, borderLeftColor: accent ? accent.accent : secBorder, borderTopLeftRadius: radius, borderTopRightRadius: radius, paddingVertical: 3, paddingHorizontal: 6, fontSize: 10, fontWeight: "bold", color: secText },
   // เดิมจับคู่ field ทีละ 2 ต่อแถว โดยวาง width:"22%"/"28%" บน <Text> ที่พ่อแม่ (View ต่อคู่) ไม่มีความ
   // กว้างชัดเจน — Yoga (flexbox engine ของ react-pdf) resolve % แบบนี้ไม่เสถียร ทำให้คอลัมน์ขวาแคบกว่า
   // คอลัมน์ซ้าย และค่ายาวโดนตัดด้วย noWrap โดยปริยาย ตอนนี้เปลี่ยนเป็น 1 แถวต่อ 1 field: label เป็น
   // flex-basis คงที่บน parent ที่กว้างเต็มแถวจริง (ไม่ซ้อน) value เป็น flex:1 ตัดบรรทัดได้ตามจริง
-  grid: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, marginBottom: 12 },
+  grid: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, marginBottom: 12 },
   frow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
   flabel: { flexBasis: "34%", flexGrow: 0, flexShrink: 0, backgroundColor: LABEL_BG, borderRightWidth: 1, borderRightColor: LINE, paddingVertical: 4, paddingHorizontal: 7, fontWeight: "bold", fontSize: 9.5, color: MUTED },
   fvalue: { flex: 1, paddingVertical: 4, paddingHorizontal: 7, fontSize: 9.5 },
   blank: { color: MUTED },
 
-  box: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, marginBottom: 12 },
+  box: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, marginBottom: 12 },
   boxLabel: { backgroundColor: LABEL_BG, borderBottomWidth: 1, borderBottomColor: LINE, paddingVertical: 3, paddingHorizontal: 5, fontWeight: "bold", fontSize: 9 },
 
-  termsWrap: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, backgroundColor: LABEL_BG, paddingVertical: 6, paddingHorizontal: 8, marginBottom: 14 },
+  termsWrap: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, backgroundColor: LABEL_BG, paddingVertical: 6, paddingHorizontal: 8, marginBottom: 14 },
   termItem: { flexDirection: "row", marginBottom: 2, fontSize: 8.5, color: MUTED },
   termNo: { width: 14 },
+
+  // ตารางรายการ (table section) — หัวตารางใช้สีธีมเมื่อมี accent, แถวข้อมูลยังขาว-ดำเสมอเพื่อให้อ่านง่าย
+  table: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, marginBottom: 12 },
+  trow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
+  theadRow: { flexDirection: "row", backgroundColor: LABEL_BG },
+  th: { paddingVertical: 5, paddingHorizontal: 6, fontSize: 8.5, fontWeight: "bold", color: MUTED },
+  td: { paddingVertical: 6, paddingHorizontal: 6, fontSize: 9.5 },
+  badge: { alignSelf: "flex-start", borderRadius: 999, borderWidth: 1, paddingVertical: 1.5, paddingHorizontal: 7, fontSize: 8 },
 
     footer: { position: "absolute", bottom: 16, left: 40, right: 40, borderTopWidth: 1, borderTopColor: "#d1d5db", paddingTop: 5, textAlign: "center", fontSize: 7.5, color: MUTED },
   });
 }
 
-// สไตล์เดิม (ไม่ใส่ inkSaver) — ทางลัดเดิม ไม่คำนวณซ้ำทุกครั้งที่ยังไม่มีใครใช้ inkSaver
-const s = buildStyles();
 type Styles = ReturnType<typeof buildStyles>;
 
 /** ตาราง label/value — 1 แถวต่อ 1 field, label กว้างคงที่ (34%) value ตัดบรรทัดได้ตามจริง */
@@ -96,8 +118,44 @@ function FieldsGrid({ fields, styles }: { fields: FormField[]; styles: Styles })
   );
 }
 
+/** เซลล์ badge (สถานะสี) หรือข้อความล้วน — สีมาจากผู้เรียก (per-row) ไม่ผูกกับ status ชุดใดชุดหนึ่ง
+ *  เพื่อให้ table section ใช้ซ้ำได้กับฟอร์มอื่นที่มี badge คนละความหมายในอนาคต */
+function TableCellView({ cell, styles, align }: { cell: FormTableCell; styles: Styles; align?: "left" | "center" | "right" }) {
+  if (typeof cell === "object" && "badge" in cell) {
+    const { label, bg, fg, border } = cell.badge;
+    return (
+      <View style={{ alignItems: align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start" }}>
+        <Text style={[styles.badge, { backgroundColor: bg, color: fg, borderColor: border ?? bg }]}>{label}</Text>
+      </View>
+    );
+  }
+  return <Text style={{ fontSize: 9.5, textAlign: align ?? "left" }}>{cell || "-"}</Text>;
+}
+
+function TableSection({ columns, rows, styles }: { columns: FormTableColumn[]; rows: FormTableRow[]; styles: Styles }) {
+  return (
+    <View style={styles.table}>
+      <View style={styles.theadRow}>
+        {columns.map((c) => (
+          <Text key={c.key} style={[styles.th, { flex: c.width ? undefined : 1, width: c.width, textAlign: c.align ?? "left" }]}>{c.label}</Text>
+        ))}
+      </View>
+      {rows.map((row, ri) => (
+        <View key={ri} style={styles.trow}>
+          {columns.map((c) => (
+            <View key={c.key} style={[styles.td, { flex: c.width ? undefined : 1, width: c.width }]}>
+              <TableCellView cell={row[c.key] ?? "-"} styles={styles} align={c.align} />
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function FormDoc({ spec }: { spec: FormSpec }) {
-  const st = spec.inkSaver ? buildStyles(true) : s;
+  const accent = resolveFormAccent(spec.accent);
+  const st = buildStyles(spec.inkSaver, accent);
   return (
     <Document title={spec.title} author={spec.org}>
       <Page size="A4" style={st.page}>
@@ -118,9 +176,11 @@ function FormDoc({ spec }: { spec: FormSpec }) {
               {spec.subOrg ? <Text style={st.subOrg}>{spec.subOrg}</Text> : null}
             </View>
           )}
-          <View>
+          <View style={{ alignItems: "flex-end" }}>
             <Text style={st.title}>{spec.title}</Text>
-            {spec.formCode ? <Text style={st.formCode}>{spec.formCode}</Text> : null}
+            {spec.formCode ? (
+              accent ? <Text style={st.formCodeChip}>{spec.formCode}</Text> : <Text style={st.formCode}>{spec.formCode}</Text>
+            ) : null}
             {spec.date ? <Text style={st.date}>วันที่: {spec.date}</Text> : null}
           </View>
         </View>
@@ -131,6 +191,14 @@ function FormDoc({ spec }: { spec: FormSpec }) {
               <View key={i}>
                 {sec.heading ? <Text style={st.sectionHead}>{sec.heading}</Text> : null}
                 <FieldsGrid fields={sec.fields} styles={st} />
+              </View>
+            );
+          }
+          if (sec.type === "table") {
+            return (
+              <View key={i}>
+                {sec.heading ? <Text style={st.sectionHead}>{sec.heading}</Text> : null}
+                <TableSection columns={sec.columns} rows={sec.rows} styles={st} />
               </View>
             );
           }
@@ -163,7 +231,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
         <View style={{ flex: 1 }} />
 
         {/* ช่องเซ็น — จำนวนคอลัมน์ต่อแถวปรับตามจำนวนช่องจริง (ดู columnsPerRow ใน pdf-signature.tsx) */}
-        <SignatureRows signatures={spec.signatures} {...resolveFormPalette(spec.inkSaver)} />
+        <SignatureRows signatures={spec.signatures} {...resolveFormPalette(spec.inkSaver)} accent={accent ?? undefined} />
 
         <Text style={st.footer} fixed>{spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`}</Text>
       </Page>

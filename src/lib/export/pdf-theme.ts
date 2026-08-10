@@ -57,6 +57,39 @@ export function resolveFormPalette(inkSaver?: boolean) {
   return inkSaver ? FORM_INK_SAVER : FORM_COLOR;
 }
 
+export type FormAccentPalette = { accent: string; accentDark: string; accentSoft: string; accentLine: string };
+
+function hexToRgb(hex: string): [number, number, number] {
+  let h = hex.replace("#", "");
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function rgbToHex(rgb: number[]): string {
+  return "#" + rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+}
+
+function mixHex(a: string, b: string, t: number): string {
+  const A = hexToRgb(a), B = hexToRgb(b);
+  return rgbToHex(A.map((v, i) => v + (B[i] - v) * t));
+}
+
+/**
+ * ธีมสี "accent" ต่อเอกสาร — ฟอร์มส่วนใหญ่ยังขาว-ดำตามเดิม (ไม่ส่ง accent มา = null = ไม่เปลี่ยนอะไร)
+ * ใบที่อยากให้มีสีประจำเอกสาร (เช่นใบเบิก = เขียว) ส่ง accent hex เดียว แล้ว derive เฉด dark/soft/line
+ * ให้เอง (สูตรเดียวกับที่ต้นแบบดีไซน์ใช้ — mix กับดำ 42% ให้ dark, กับขาว 90%/66% ให้ soft/line)
+ */
+export function resolveFormAccent(accentHex?: string): FormAccentPalette | null {
+  if (!accentHex) return null;
+  return {
+    accent: accentHex,
+    accentDark: mixHex(accentHex, "#000000", 0.42),
+    accentSoft: mixHex(accentHex, "#ffffff", 0.90),
+    accentLine: mixHex(accentHex, "#ffffff", 0.66),
+  };
+}
+
 /**
  * ชุดสีจัดหมวด (categorical) สำหรับกราฟหลายส่วน (Donut/StackedBar/RankedBars)
  * ไล่จาก accent หลักไปโทนใกล้เคียง อ่านแยกกันได้ทั้งจอสีและพิมพ์ขาวดำ (ต่างความสว่างชัดเจน)
