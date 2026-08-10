@@ -3,7 +3,7 @@ import { Text, View, Image, StyleSheet } from "@react-pdf/renderer";
 /**
  * บล็อกลายเซ็นที่ใช้ร่วมกันใน form-document.tsx — 4 สถานะ:
  *
- * 1. ยังไม่มีใครเซ็น (mode ไม่ระบุ/"blank") — เส้นประเปล่าแบบเดิม ".........."
+ * 1. ยังไม่มีใครเซ็น (mode ไม่ระบุ/"blank") — เส้นตรงเปล่า (วาดด้วย View ไม่ใช่ Text ดูหมายเหตุด้านล่าง)
  * 2. "eapproval" — กรอบอนุมัติอิเล็กทรอนิกส์: ชื่อ + ตำแหน่ง + วันเวลา + เลขที่เอกสาร (+ QR ถ้ามี)
  *    ใช้กับผู้อนุมัติที่กดปุ่มอนุมัติในระบบ ตรวจสอบย้อนหลังได้จาก QR → หน้า track โดยไม่ต้องพึ่งภาพ
  *    ลายเซ็นที่ก็อปปี้ไปแปะที่อื่นได้ (PDF สร้างฝั่งเบราว์เซอร์ผู้ใช้ ใครเปิดเอกสารก็ดึงรูปได้)
@@ -15,9 +15,12 @@ import { Text, View, Image, StyleSheet } from "@react-pdf/renderer";
  * ลายเซ็นสดต่อรายการ (ผู้ยืม/ผู้รับมอบ/ผู้รับคืน จาก SignaturePad) ไม่ผ่านคอมโพเนนต์นี้ — ใช้
  * signatureImageUrl ตรง ๆ ผ่าน mode "blank" + prop นี้เพราะเซ็นครั้งเดียวใช้ครั้งเดียว ไม่ใช่ภาพ
  * ประจำตัวที่ถูกใช้ซ้ำ จึงไม่มีความเสี่ยงแบบเดียวกับลายเซ็นผู้อนุมัติ
+ *
+ * ⚠️ เดิมเส้น "ลงชื่อ" ของโหมด blank เป็น <Text> ยาว 48 ตัวอักษรที่มี borderTopWidth ในตัวเอง — ถ้า
+ * ข้อความไม่ตัดบรรทัดตามที่คาด เส้นจะวาดยาวเกินความกว้างคอลัมน์จริงแล้วทาบเข้าคอลัมน์ข้างเคียง (เจอจริง
+ * ในหน้าใบยืม/ใบรับแจ้ง) ตอนนี้เปลี่ยนเป็นเส้นที่วาดด้วย <View style={{borderTopWidth}}> ล้วน — ไม่มี
+ * ข้อความอยู่ในเส้นเดียวกันอีก จึงไม่มีทางล้นขอบคอลัมน์ตัวเองได้
  */
-
-const DOTS = "................................................";
 
 export type SignatureBlockData = {
   role: string;
@@ -32,19 +35,31 @@ export type SignatureBlockData = {
   signatureImageUrl?: string;
 };
 
+// ชื่อ/ตำแหน่งในช่องเซ็นให้ใหญ่กว่าตัวหนังสือทั่วไปในเอกสาร (~16pt) เพราะเป็นจุดที่คนต้องอ่านตอนเซ็นจริง
+const NAME_SIZE = 12.5;
+const ROLE_SIZE = 11.5;
+const META_SIZE = 10;
+
 function buildStyles(ink: string, muted: string, line: string) {
   return StyleSheet.create({
-    col: { flex: 1 },
-    role: { fontSize: 9.5, fontWeight: "bold", marginBottom: 6 },
-    sigImage: { width: 90, height: 32, objectFit: "contain", alignSelf: "center", marginBottom: 2 },
-    dottedLine: { borderTopWidth: 1, borderTopColor: ink, paddingTop: 3, textAlign: "center", fontSize: 8.5, color: muted, marginTop: 16 },
-    sub: { textAlign: "center", fontSize: 8, color: muted, marginTop: 2 },
-    approvalBox: { borderWidth: 1, borderColor: line, borderRadius: 3, padding: 6, marginTop: 2 },
-    approvalHead: { flexDirection: "row", alignItems: "center", marginBottom: 3 },
-    approvalCheck: { fontSize: 8, color: "#15803d", fontWeight: "bold", marginRight: 4 },
-    approvalLabel: { fontSize: 7.5, fontWeight: "bold" },
-    approvalRow: { fontSize: 7.5, color: muted, marginTop: 1 },
-    qr: { width: 34, height: 34 },
+    // แต่ละคอลัมน์เป็น View อิสระ สูงเท่ากันเสมอ (minHeight) — เส้น/กรอบของคอลัมน์หนึ่งอยู่ในกรอบเขต
+    // ของ View ตัวเองเท่านั้น ทาบข้ามไปคอลัมน์ข้างเคียงไม่ได้อีกต่อไป
+    col: { flex: 1, minHeight: 108, borderTopWidth: 1, borderTopColor: line, paddingTop: 7, flexDirection: "column" },
+    role: { fontSize: ROLE_SIZE, fontWeight: "bold", textAlign: "center" },
+    // เนื้อหาการเซ็น (เส้น/ชื่อ หรือกล่องอนุมัติ) ลอยกึ่งกลางแนวตั้งของพื้นที่ใต้ป้ายชื่อ — ให้ทุกคอลัมน์
+    // มี "พื้นที่เซ็น" เท่ากันจริง ไม่ว่าเนื้อหาจะสั้นหรือยาว แทนที่จะชิดขอบบนทันที
+    body: { flex: 1, alignItems: "center", justifyContent: "center", gap: 4 },
+    sigImage: { width: 92, height: 34, objectFit: "contain" },
+    lineRule: { borderTopWidth: 1, borderTopColor: ink, width: "80%" },
+    name: { textAlign: "center", fontSize: NAME_SIZE, color: ink },
+    sub: { textAlign: "center", fontSize: META_SIZE, color: muted },
+    approvalBox: { borderWidth: 1, borderColor: line, borderRadius: 4, padding: 8, width: "100%", alignItems: "center" },
+    approvalHead: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginBottom: 4 },
+    approvalCheck: { fontSize: META_SIZE, color: "#15803d", fontWeight: "bold" },
+    approvalLabel: { fontSize: META_SIZE, fontWeight: "bold" },
+    approvalName: { fontSize: NAME_SIZE, fontWeight: "bold", color: ink, textAlign: "center", marginTop: 2 },
+    approvalRow: { fontSize: META_SIZE, color: muted, textAlign: "center", marginTop: 1 },
+    qr: { width: 36, height: 36, marginTop: 5 },
   });
 }
 
@@ -55,39 +70,76 @@ export function SignatureBlock({ sig, ink, muted, line }: { sig: SignatureBlockD
   return (
     <View style={st.col}>
       <Text style={st.role}>{sig.role}</Text>
+      <View style={st.body}>
+        {sig.signatureImageUrl ? (
+          // eslint-disable-next-line jsx-a11y/alt-text
+          <Image src={sig.signatureImageUrl} style={st.sigImage} />
+        ) : null}
 
-      {sig.signatureImageUrl ? (
-        // eslint-disable-next-line jsx-a11y/alt-text
-        <Image src={sig.signatureImageUrl} style={st.sigImage} />
-      ) : null}
-
-      {mode === "eapproval" || mode === "receipt" ? (
-        <View style={st.approvalBox}>
-          <View style={st.approvalHead}>
-            <Text style={st.approvalCheck}>✓</Text>
-            <Text style={st.approvalLabel}>{mode === "receipt" ? "รับแจ้งเข้าระบบแล้ว" : "อนุมัติอิเล็กทรอนิกส์"}</Text>
-          </View>
-          <Text style={[st.approvalRow, { color: ink, fontWeight: "bold" }]}>{sig.nameValue ?? "-"}</Text>
-          {sig.jobTitle ? <Text style={st.approvalRow}>{sig.jobTitle}</Text> : null}
-          {sig.signedAt ? <Text style={st.approvalRow}>{sig.signedAt}</Text> : null}
-          {sig.docNo ? <Text style={st.approvalRow}>{sig.docNo}</Text> : null}
-          {sig.qrDataUrl ? (
-            <View style={{ alignItems: "center", marginTop: 4 }}>
-              {/* eslint-disable-next-line jsx-a11y/alt-text */}
-              <Image src={sig.qrDataUrl} style={st.qr} />
+        {mode === "eapproval" || mode === "receipt" ? (
+          <View style={st.approvalBox}>
+            <View style={st.approvalHead}>
+              <Text style={st.approvalCheck}>✓</Text>
+              <Text style={st.approvalLabel}>{mode === "receipt" ? "รับแจ้งเข้าระบบแล้ว" : "อนุมัติอิเล็กทรอนิกส์"}</Text>
             </View>
-          ) : null}
-        </View>
-      ) : (
-        <>
-          <Text style={st.dottedLine}>ลงชื่อ {DOTS}</Text>
-          <Text style={st.sub}>( {sig.nameValue || DOTS} )</Text>
-          {(sig.lines ?? []).map((ln, li) => (
-            <Text key={li} style={st.sub}>{ln.label} {ln.value || "..............................."}</Text>
-          ))}
-          <Text style={st.sub}>วันที่ ........./........./.............</Text>
-        </>
-      )}
+            <Text style={st.approvalName}>{sig.nameValue ?? "-"}</Text>
+            {sig.jobTitle ? <Text style={st.approvalRow}>{sig.jobTitle}</Text> : null}
+            {sig.signedAt ? <Text style={st.approvalRow}>{sig.signedAt}</Text> : null}
+            {sig.docNo ? <Text style={st.approvalRow}>{sig.docNo}</Text> : null}
+            {sig.qrDataUrl ? (
+              // eslint-disable-next-line jsx-a11y/alt-text
+              <Image src={sig.qrDataUrl} style={st.qr} />
+            ) : null}
+          </View>
+        ) : (
+          <>
+            <View style={st.lineRule} />
+            <Text style={st.name}>( {sig.nameValue || "..............................."} )</Text>
+            {(sig.lines ?? []).map((ln, li) => (
+              <Text key={li} style={st.sub}>{ln.label} {ln.value || "..............................."}</Text>
+            ))}
+            <Text style={st.sub}>วันที่ ........./........./.............</Text>
+          </>
+        )}
+      </View>
     </View>
+  );
+}
+
+function chunk<T>(arr: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+
+/** จำนวนคอลัมน์ต่อแถว — เหมือน kpiColumns() ใน report-document.tsx: หารลงตัวพอดี ไม่ปล่อยให้แถว
+ *  สุดท้ายเหลือ 1 ช่องโดดเดี่ยว (4/5/6 ช่อง → 3 คอลัมน์ต่อแถว, 2 แถวพอดีสำหรับ 6 ช่องของใบยืม) */
+function columnsPerRow(count: number): number {
+  if (count <= 3) return Math.max(count, 1);
+  return 3;
+}
+
+/**
+ * แถวช่องเซ็นทั้งหมดของเอกสาร — chunk เป็นแถว ๆ ใน JS แทนการพึ่ง flexWrap+% (ต้นเหตุ bug คอลัมน์ไม่
+ * เท่ากันเดิม) แต่ละคอลัมน์ใช้ flex:1 ธรรมดาในแถวที่มีจำนวนแน่นอน — ไม่มี % ที่ต้อง resolve ข้าม parent
+ * ที่ไม่มีขนาดชัดเจนอีกเลย แถวสุดท้ายที่ไม่เต็มจะเติม spacer flex:1 กันกล่องสุดท้ายยืดกว้างผิดสัดส่วน
+ */
+export function SignatureRows({ signatures, ink, muted, line }: { signatures: SignatureBlockData[]; ink: string; muted: string; line: string }) {
+  if (signatures.length === 0) return null;
+  const perRow = columnsPerRow(signatures.length);
+  const rows = chunk(signatures, perRow);
+  return (
+    <>
+      {rows.map((row, ri) => (
+        <View key={ri} style={{ flexDirection: "row", gap: 16, marginTop: 14 }} wrap={false}>
+          {row.map((sig, ci) => (
+            <SignatureBlock key={ci} sig={sig} ink={ink} muted={muted} line={line} />
+          ))}
+          {Array.from({ length: perRow - row.length }).map((_, pi) => (
+            <View key={`pad-${pi}`} style={{ flex: 1 }} />
+          ))}
+        </View>
+      ))}
+    </>
   );
 }

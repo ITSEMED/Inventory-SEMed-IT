@@ -4,7 +4,7 @@ import { Document, Page, Text, View, Image, StyleSheet, pdf } from "@react-pdf/r
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
 import { registerPdfFonts } from "./pdf-fonts";
 import { resolveFormPalette, LOGO_SRC } from "./pdf-theme";
-import { SignatureBlock, type SignatureBlockData } from "./pdf-signature";
+import { SignatureRows, type SignatureBlockData } from "./pdf-signature";
 
 /**
  * เทมเพลตเอกสาร "ฟอร์ม" รายตัว (react-pdf) — ใบส่งมอบ / ใบส่งซ่อม-เคลม ฯลฯ
@@ -54,12 +54,15 @@ function buildStyles(inkSaver?: boolean) {
   formCode: { fontSize: 9, fontWeight: "bold", color: MUTED, textAlign: "right", marginTop: 1 },
   date: { fontSize: 9, textAlign: "right", marginTop: 3 },
 
-  sectionHead: { backgroundColor: HEAD_BG, borderWidth: 1, borderColor: LINE, paddingVertical: 3, paddingHorizontal: 6, fontSize: 10, fontWeight: "bold" },
+  sectionHead: { backgroundColor: HEAD_BG, borderWidth: 1, borderColor: LINE, paddingVertical: 3, paddingHorizontal: 6, fontSize: 11, fontWeight: "bold" },
+  // เดิมจับคู่ field ทีละ 2 ต่อแถว โดยวาง width:"22%"/"28%" บน <Text> ที่พ่อแม่ (View ต่อคู่) ไม่มีความ
+  // กว้างชัดเจน — Yoga (flexbox engine ของ react-pdf) resolve % แบบนี้ไม่เสถียร ทำให้คอลัมน์ขวาแคบกว่า
+  // คอลัมน์ซ้าย และค่ายาวโดนตัดด้วย noWrap โดยปริยาย ตอนนี้เปลี่ยนเป็น 1 แถวต่อ 1 field: label เป็น
+  // flex-basis คงที่บน parent ที่กว้างเต็มแถวจริง (ไม่ซ้อน) value เป็น flex:1 ตัดบรรทัดได้ตามจริง
   grid: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, marginBottom: 12 },
-  row: { flexDirection: "row" },
-  labelCell: { width: "22%", backgroundColor: LABEL_BG, borderRightWidth: 1, borderRightColor: LINE, borderTopWidth: 1, borderTopColor: LINE, paddingVertical: 4, paddingHorizontal: 5, fontWeight: "bold", fontSize: 9 },
-  valueCell: { width: "28%", borderRightWidth: 1, borderRightColor: LINE, borderTopWidth: 1, borderTopColor: LINE, paddingVertical: 4, paddingHorizontal: 5, fontSize: 9 },
-  valueCellLast: { borderRightWidth: 0 },
+  frow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
+  flabel: { flexBasis: "34%", flexGrow: 0, flexShrink: 0, backgroundColor: LABEL_BG, borderRightWidth: 1, borderRightColor: LINE, paddingVertical: 5, paddingHorizontal: 7, fontWeight: "bold", fontSize: 11, color: MUTED },
+  fvalue: { flex: 1, paddingVertical: 5, paddingHorizontal: 7, fontSize: 11 },
   blank: { color: MUTED },
 
   box: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, marginBottom: 12 },
@@ -69,12 +72,6 @@ function buildStyles(inkSaver?: boolean) {
   termItem: { flexDirection: "row", marginBottom: 2, fontSize: 8.5, color: MUTED },
   termNo: { width: 14 },
 
-  signRow: { flexDirection: "row", marginTop: 10, gap: 18 },
-  signCol: { flex: 1 },
-  signRole: { fontSize: 9.5, fontWeight: "bold", marginBottom: 22 },
-  signLine: { borderTopWidth: 1, borderTopColor: INK, paddingTop: 3, textAlign: "center", fontSize: 8.5, color: MUTED },
-  signSub: { textAlign: "center", fontSize: 8, color: MUTED, marginTop: 2 },
-
     footer: { position: "absolute", bottom: 16, left: 40, right: 40, borderTopWidth: 1, borderTopColor: "#d1d5db", paddingTop: 5, textAlign: "center", fontSize: 7.5, color: MUTED },
   });
 }
@@ -83,26 +80,16 @@ function buildStyles(inkSaver?: boolean) {
 const s = buildStyles();
 type Styles = ReturnType<typeof buildStyles>;
 
-/** ตาราง label/value 2 คอลัมน์ (จับคู่ field ทีละ 2) */
+/** ตาราง label/value — 1 แถวต่อ 1 field, label กว้างคงที่ (34%) value ตัดบรรทัดได้ตามจริง */
 function FieldsGrid({ fields, styles }: { fields: FormField[]; styles: Styles }) {
-  const rows: FormField[][] = [];
-  for (let i = 0; i < fields.length; i += 2) rows.push(fields.slice(i, i + 2));
   return (
     <View style={styles.grid}>
-      {rows.map((pair, ri) => (
-        <View key={ri} style={styles.row}>
-          {[0, 1].map((ci) => {
-            const f = pair[ci];
-            if (!f) return <View key={ci} style={[styles.labelCell, { width: "22%" }]} />;
-            return (
-              <View key={ci} style={styles.row}>
-                <Text style={styles.labelCell}>{f.label}</Text>
-                <Text style={[styles.valueCell, ci === 1 ? styles.valueCellLast : {}]}>
-                  {f.blank ? <Text style={styles.blank}>{DOTS}</Text> : (f.value || "-")}
-                </Text>
-              </View>
-            );
-          })}
+      {fields.map((f, i) => (
+        <View key={i} style={styles.frow}>
+          <Text style={styles.flabel}>{f.label}</Text>
+          <Text style={styles.fvalue}>
+            {f.blank ? <Text style={styles.blank}>{DOTS}</Text> : (f.value || "-")}
+          </Text>
         </View>
       ))}
     </View>
@@ -171,13 +158,8 @@ function FormDoc({ spec }: { spec: FormSpec }) {
           );
         })}
 
-        {/* ช่องเซ็น */}
-        <View style={st.signRow}>
-          {spec.signatures.map((sig, i) => {
-            const { ink: INK, muted: MUTED, line: LINE } = resolveFormPalette(spec.inkSaver);
-            return <SignatureBlock key={i} sig={sig} ink={INK} muted={MUTED} line={LINE} />;
-          })}
-        </View>
+        {/* ช่องเซ็น — จำนวนคอลัมน์ต่อแถวปรับตามจำนวนช่องจริง (ดู columnsPerRow ใน pdf-signature.tsx) */}
+        <SignatureRows signatures={spec.signatures} {...resolveFormPalette(spec.inkSaver)} />
 
         <Text style={st.footer} fixed>{spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`}</Text>
       </Page>

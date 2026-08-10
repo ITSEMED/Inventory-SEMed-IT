@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { PrintButton } from "@/components/assets/print-button";
-import { FormPdfButton } from "@/components/assets/form-pdf-button";
+import { DocumentPreview } from "@/components/assets/document-preview";
 import { buildDocNo } from "@/lib/export/pdf-letterhead";
 import { buildApprovalSignature } from "@/lib/document-signature";
 import { getSignedUrl } from "@/lib/media";
@@ -21,6 +20,8 @@ export default async function LoanPrintPage({ params }: { params: Promise<{ loan
       asset: { select: { assetId: true, deviceName: true, brand: true, serialNo: true, category: { select: { nameTh: true } } } },
       department: { select: { name: true } },
       approvedBy: { select: { jobTitle: true, email: true } },
+      handoverBy: { select: { jobTitle: true, email: true } },
+      returnedBy: { select: { jobTitle: true, email: true } },
     },
   });
   if (!loan) notFound();
@@ -30,26 +31,37 @@ export default async function LoanPrintPage({ params }: { params: Promise<{ loan
   const borrowerFullName = [loan.borrowerName, loan.borrowerSurname].filter(Boolean).join(" ");
   const assetLabel = loan.asset.deviceName ?? loan.asset.brand ?? loan.asset.category.nameTh;
 
-  const [borrowerSigUrl, approverSig] = await Promise.all([
+  // 6 บทบาทแยกกันหมดตามข้อมูลจริง (ดู custody-labels.ts: by = ฝั่ง IT ที่ทำรายการ, to = พนักงานเบิก/คืน)
+  // — เดิมเคยยุบเหลือ 3 ช่องแล้วผูกชื่อฝั่ง "by" (ไม่เคยเซ็นสด) เข้ากับรูปลายเซ็นของฝั่ง "to" ผิดคน
+  const [
+    borrowerSigUrl, handoverToSigUrl, returnedToSigUrl,
+    approverSig, handoverBySig, returnedBySig,
+  ] = await Promise.all([
     getSignedUrl(loan.signaturePath),
+    getSignedUrl(loan.handoverSignaturePath),
+    getSignedUrl(loan.returnedSignaturePath),
     buildApprovalSignature({
-      role: "ผู้อนุมัติ",
-      name: loan.approvedByName,
-      jobTitle: loan.approvedBy?.jobTitle,
-      email: loan.approvedBy?.email,
-      approvedAt: loan.approvedAt,
-      docNo,
-      trackUrl,
+      role: "ผู้อนุมัติ", name: loan.approvedByName, jobTitle: loan.approvedBy?.jobTitle,
+      email: loan.approvedBy?.email, approvedAt: loan.approvedAt, docNo, trackUrl,
+    }),
+    buildApprovalSignature({
+      role: "ผู้ส่งมอบอุปกรณ์", name: loan.handoverByName, jobTitle: loan.handoverBy?.jobTitle,
+      email: loan.handoverBy?.email, approvedAt: loan.handoverAt, docNo, trackUrl,
+    }),
+    buildApprovalSignature({
+      role: "ผู้รับคืนอุปกรณ์", name: loan.returnedByName, jobTitle: loan.returnedBy?.jobTitle,
+      email: loan.returnedBy?.email, approvedAt: loan.returnedAt, docNo, trackUrl,
     }),
   ]);
 
-  // "ผู้ส่งมอบ/ผู้รับคืน" — ลายเซ็นสดต่อรายการ (คนละอย่างกับลายเซ็นประจำตัวผู้อนุมัติด้านบน)
-  // ใช้ขั้นล่าสุดที่เกิดขึ้นจริง: คืนแล้ว > ส่งมอบแล้ว > ยังไม่ถึงขั้นนั้น (บล็อกว่าง)
-  const custodySig: SignatureBlockData = loan.returnedAt
-    ? { role: "ผู้รับคืน", mode: "blank", nameValue: loan.returnedByName ?? undefined, signatureImageUrl: (await getSignedUrl(loan.returnedSignaturePath)) ?? undefined }
-    : loan.handoverAt
-      ? { role: "ผู้ส่งมอบ", mode: "blank", nameValue: loan.handoverByName ?? undefined, signatureImageUrl: (await getSignedUrl(loan.handoverSignaturePath)) ?? undefined }
-      : { role: "ผู้ส่งมอบ/ผู้รับคืน", mode: "blank" };
+  const signatures: SignatureBlockData[] = [
+    { role: "ผู้ขอยืม", nameValue: borrowerFullName, signatureImageUrl: borrowerSigUrl ?? undefined },
+    approverSig,
+    handoverBySig,
+    { role: "ผู้รับอุปกรณ์", mode: "blank", nameValue: loan.handoverToName ?? undefined, signatureImageUrl: handoverToSigUrl ?? undefined },
+    { role: "ผู้ส่งคืนอุปกรณ์", mode: "blank", nameValue: loan.returnedToName ?? undefined, signatureImageUrl: returnedToSigUrl ?? undefined },
+    returnedBySig,
+  ];
 
   const pdfSpec: FormSpec = {
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
@@ -75,25 +87,17 @@ export default async function LoanPrintPage({ params }: { params: Promise<{ loan
         ],
       },
     ],
-    signatures: [
-      { role: "ผู้ยืม", nameValue: borrowerFullName, signatureImageUrl: borrowerSigUrl ?? undefined },
-      approverSig,
-      custodySig,
-    ],
+    signatures,
     footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed IT Inventory · ออกเมื่อ ${formatDateTime(new Date())}`,
   };
 
   return (
-    <div className="min-h-screen bg-white text-black">
-      <PrintButton hidePrint>
-        <FormPdfButton spec={pdfSpec} filename={`loan-${loan.loanNo}`} />
-      </PrintButton>
-      <div className="border-b bg-gray-50 px-4 py-2 text-xs text-gray-500 print:hidden">
-        ใบยืม-คืนอุปกรณ์ IT · {loan.loanNo}
-      </div>
-      <div className="mx-auto max-w-[210mm] p-8 text-sm text-gray-500 print:p-0">
-        กดปุ่ม &ldquo;พิมพ์&rdquo; หรือ &ldquo;ดาวน์โหลด PDF&rdquo; ด้านบนเพื่อดูเอกสาร
-      </div>
-    </div>
+    <DocumentPreview
+      spec={pdfSpec}
+      filename={`loan-${loan.loanNo}`}
+      title="ใบยืม-คืนอุปกรณ์ IT"
+      subtitle={loan.loanNo}
+      backFallback={`/loans/${loan.loanNo}`}
+    />
   );
 }

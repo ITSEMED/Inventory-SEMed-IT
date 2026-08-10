@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { PrintButton } from "@/components/assets/print-button";
-import { FormPdfButton } from "@/components/assets/form-pdf-button";
+import { DocumentPreview } from "@/components/assets/document-preview";
 import { buildDocNo } from "@/lib/export/pdf-letterhead";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { PRIORITY_META, STATUS_META } from "../../shared";
@@ -77,16 +76,12 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
   };
 
   return (
-    <div className="min-h-screen bg-white text-black">
-      <PrintButton hidePrint>
-        <FormPdfButton spec={pdfSpec} filename={`request-${request.requestNo}`} />
-      </PrintButton>
-      <div className="border-b bg-gray-50 px-4 py-2 text-xs text-gray-500 print:hidden">
-        ใบรับแจ้งปัญหา IT · {request.requestNo}
-      </div>
-      <div className="mx-auto max-w-[210mm] p-8 text-sm text-gray-500 print:p-0">
-        กดปุ่ม &ldquo;พิมพ์&rdquo; หรือ &ldquo;ดาวน์โหลด PDF&rdquo; ด้านบนเพื่อดูเอกสาร
-      </div>
-    </div>
+    <DocumentPreview
+      spec={pdfSpec}
+      filename={`request-${request.requestNo}`}
+      title="ใบรับแจ้งปัญหา IT"
+      subtitle={request.requestNo}
+      backFallback={`/repairs/requests/${request.id}`}
+    />
   );
 }
