@@ -47,6 +47,7 @@ export function buildBuilderReportSpec(opts: {
   const spec: ReportSpec = {
     title: "รายงานกำหนดเอง",
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Report Builder",
+    docSlug: "custom",
     generatedAt: opts.generatedAt,
     filterSummary: opts.filterSummary || undefined,
     logo: true,

@@ -8,6 +8,7 @@ import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { buildMttrReport, type MttrTicketInput } from "@/lib/utils/mttr";
 import { meanMedianSkewInsight } from "@/lib/export/report-insights";
 import { buildMttrSpec } from "@/lib/export/report-specs";
+import { getOperator } from "@/lib/actions/_session";
 import { Timer, Gauge, TrendingUp, AlertTriangle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export default async function MttrReportPage({
 }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
+  const operator = await getOperator();
 
   // ตัดใบที่ถูกลบ (soft) และใบที่ยกเลิกออกตั้งแต่ query — ทั้งสองไม่ใช่ "งานซ่อมที่เกิดขึ้นจริง"
   const tickets = await prisma.repairTicket.findMany({
@@ -58,6 +60,7 @@ export default async function MttrReportPage({
     vendorReport, categoryReport,
     generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
     filterLabel: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   });
 
   return (

@@ -7,6 +7,8 @@ import { ClipboardCheck, CheckCircle2, XCircle, ClipboardX } from "lucide-react"
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { PmInspectionsTable, type InspectionRow } from "@/components/reports/pm-inspections-table";
+import { ORG } from "@/lib/export/pdf-theme";
+import { getOperator } from "@/lib/actions/_session";
 
 function Stat({
   icon: Icon, label, value, sub, tone = "primary",
@@ -37,7 +39,8 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
   const range = resolveRange({ ...sp, period: sp.period ?? "fiscal" });
   const toolbar = <ReportToolbar basePath="/reports/pm" period={range.period} from={sp.from} to={sp.to} />;
 
-  const [inspections, activeAssetCount] = await Promise.all([
+  const [operator, inspections, activeAssetCount] = await Promise.all([
+    getOperator(),
     prisma.assetInspection.findMany({
       where: { inspectionDate: { gte: range.from, lte: range.to } },
       include: {
@@ -122,9 +125,13 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
   }));
 
   const pdfCols = excelRows.length ? Object.keys(excelRows[0]) : [];
+  // Asset ID / อุปกรณ์ / แผนก / วันที่ตรวจ / ผู้ตรวจ / ผลตรวจ / หมายเหตุ
+  const pdfColFlex = [1, 1.8, 1.4, 1, 1.2, 0.8, 1.8];
   const pdfSpec = {
     title: "รายงานผลตรวจ PM ประจำปี",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    org: ORG,
+    docSlug: "pm",
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     logo: true,
@@ -142,6 +149,7 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
     table: {
       heading: `รายการผลตรวจ (${excelRows.length})`,
       columns: pdfCols,
+      colFlex: pdfColFlex,
       rows: excelRows.map((r) => pdfCols.map((c) => String((r as Record<string, unknown>)[c] ?? ""))),
     },
   };

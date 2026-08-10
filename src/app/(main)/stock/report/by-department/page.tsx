@@ -8,6 +8,8 @@ import { BackLink } from "@/components/ui/back-link";
 import { formatDateTime, formatCurrency, formatDate } from "@/lib/utils";
 import { filterIssueTxns, personKey, departmentKey } from "@/lib/stock-issue-filter";
 import { StockIssueTxnTable, type IssueTxnRow } from "@/components/stock/stock-issue-txn-table";
+import { ORG } from "@/lib/export/pdf-theme";
+import { getOperator } from "@/lib/actions/_session";
 
 type Agg = { name: string; times: number; qty: number; value: number };
 
@@ -25,6 +27,7 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
   // ⚠️ ต้องเขียนเป็น OR แบบนี้ ห้ามใช้ `issueType: { not: "customer" }` เฉย ๆ
   // Prisma แปล `not` เป็น SQL ที่ตัดแถว NULL ทิ้ง — วัดบน prod 2026-08-07: ธุรกรรมเบิก 5 แถว
   // เป็น null 2 แถว รายงานเห็นแค่ 3 (คอมเมนต์ที่ actions/stock.ts:125 เตือนไว้ล่วงหน้าแล้ว)
+  const operator = await getOperator();
   const txns = await prisma.stockTransaction.findMany({
     where: {
       txnType: "issue",
@@ -121,7 +124,9 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
 
   const pdfSpec = {
     title: "รายงานการเบิกของสิ้นเปลือง รายแผนก / รายคน",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    org: ORG,
+    docSlug: "stock-dept",
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
     filterSummary: [
       `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,

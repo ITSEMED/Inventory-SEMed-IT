@@ -6,6 +6,8 @@ import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { BackLink } from "@/components/ui/back-link";
 import { formatDate, formatDateTime, formatCurrency, TH_TIME_ZONE } from "@/lib/utils";
 import { topOutlierInsight } from "@/lib/export/report-insights";
+import { ORG } from "@/lib/export/pdf-theme";
+import { getOperator } from "@/lib/actions/_session";
 
 const TXN_TH: Record<string, string> = { receive: "รับเข้า", issue: "เบิกออก", return: "คืน", adjust: "ปรับยอด" };
 
@@ -13,6 +15,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const range = resolveRange(sp);
 
+  const operator = await getOperator();
   const txns = await prisma.stockTransaction.findMany({
     where: { txnDate: { gte: range.from, lte: range.to } },
     include: {
@@ -60,7 +63,9 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
 
   const pdfSpec = {
     title: "รายงานคลังอุปกรณ์สิ้นเปลือง",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    org: ORG,
+    docSlug: "stock",
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     logo: true,
@@ -68,6 +73,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
     callouts: topOutlierInsight(byItem.map((i) => ({ name: i.name, value: i.qty })), { subject: "รายการที่เบิกถี่ผิดปกติ" }),
     charts: byItem.length ? [{ type: "ranked" as const, heading: "เบิกออกมากสุด (หน่วย)", items: byItem.slice(0, 10).map((i) => ({ name: i.name, count: i.qty })) }] : undefined,
     appendix: true,
+    appendixOrientation: "landscape" as const,
     table: {
       heading: `รายการเคลื่อนไหว (${txns.length})`,
       columns: ["วันที่", "รายการ", "ยี่ห้อ/รุ่น", "ประเภท", "จำนวน", "ราคา/หน่วย", "ผู้รับ/ปลายทาง", "Asset ID"],

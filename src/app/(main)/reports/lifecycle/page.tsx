@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
-import { requireStaff } from "@/lib/actions/_session";
+import { requireStaff, getOperator } from "@/lib/actions/_session";
 import { getLifecycleReport } from "@/lib/lifecycle/report";
 import { ForecastChart } from "@/components/lifecycle/forecast-chart-lazy";
 import { LifecycleTable } from "@/components/lifecycle/lifecycle-table";
@@ -14,8 +14,11 @@ const baht = (n: number) => new Intl.NumberFormat("th-TH", { maximumFractionDigi
 
 export default async function LifecycleReportPage() {
   await requireStaff();
-  const report = await getLifecycleReport();
-  const pdfSpec = report.ok ? buildLifecycleSpec(report, { generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()) }) : null;
+  const [report, operator] = await Promise.all([getLifecycleReport(), getOperator()]);
+  const pdfSpec = report.ok ? buildLifecycleSpec(report, {
+    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
+  }) : null;
 
   return (
     <PageShell title="ค่าเสื่อม & แผนเปลี่ยนเครื่อง" subtitle="มูลค่าคงเหลือ ต้นทุนรวมต่อเครื่อง และปีงบที่ควรตั้งงบเปลี่ยน"

@@ -137,6 +137,7 @@ export function ComplianceReport({
     return {
       title: "รายงาน Software Compliance",
       org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · Software Audit / ISO 9001",
+      docSlug: "software-compliance",
       generatedAt: printDate,
       logo: true,
       kpis: [

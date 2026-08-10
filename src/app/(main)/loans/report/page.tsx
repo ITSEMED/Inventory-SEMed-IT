@@ -8,6 +8,8 @@ import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { BackLink } from "@/components/ui/back-link";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { pendingShareInsight } from "@/lib/export/report-insights";
+import { ORG } from "@/lib/export/pdf-theme";
+import { getOperator } from "@/lib/actions/_session";
 
 const STATUS_TH: Record<string, string> = {
   requested: "รออนุมัติ", approved: "รอมารับ", picked_up: "กำลังยืม", returned: "คืนแล้ว", cancelled: "ยกเลิก",
@@ -25,6 +27,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const range = resolveRange(sp);
 
+  const operator = await getOperator();
   const loans = await prisma.assetLoan.findMany({
     where: loanReportWhere(range.from, range.to),
     include: {
@@ -67,7 +70,9 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
 
   const pdfSpec = {
     title: "รายงานการยืม-คืนอุปกรณ์",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    org: ORG,
+    docSlug: "loans",
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     logo: true,

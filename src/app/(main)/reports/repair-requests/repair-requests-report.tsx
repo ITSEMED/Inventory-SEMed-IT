@@ -273,6 +273,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
       await downloadReportPdf({
         title: "รายงานคำร้องแจ้งปัญหา IT",
         org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · แผนกเทคโนโลยีสารสนเทศ",
+        docSlug: "repair-requests",
         inkSaver,
         logo: true,
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),

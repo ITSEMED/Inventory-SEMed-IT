@@ -8,6 +8,8 @@ import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
 import { REPAIR_STATUS_LABEL as STATUS_TH } from "@/lib/repair-status";
 import { topOutlierInsight } from "@/lib/export/report-insights";
+import { ORG } from "@/lib/export/pdf-theme";
+import { getOperator } from "@/lib/actions/_session";
 
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
@@ -16,7 +18,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
   const range = resolveRange(sp);
 
   // tickets กับ visits คนละตาราง ไม่ขึ้นต่อกัน — ยิงคู่ขนาน
-  const [tickets, visits] = await Promise.all([
+  const [tickets, visits, operator] = await Promise.all([
     prisma.repairTicket.findMany({
       where: { deletedAt: null, OR: [{ sentDate: { gte: range.from, lte: range.to } }, { createdAt: { gte: range.from, lte: range.to } }] },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
@@ -34,6 +36,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
       include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
       orderBy: { visitDate: "desc" },
     }),
+    getOperator(),
   ]);
 
   type UnifiedRow = {
@@ -100,7 +103,9 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
 
   const pdfSpec = {
     title: "รายงานงานซ่อม / บำรุงรักษา",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    org: ORG,
+    docSlug: "repairs",
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     logo: true,
@@ -114,6 +119,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
       ...(byCat.length ? [{ type: "ranked" as const, heading: "จำนวนงานแยกตามประเภทอุปกรณ์", items: byCat.slice(0, 10).map((c) => ({ name: c.name, count: c.n })) }] : []),
     ],
     appendix: true,
+    appendixOrientation: "landscape" as const,
     table: {
       heading: `รายการงานซ่อม (${rows.length})`,
       columns: ["เลขที่", "อุปกรณ์", "ประเภท", "รายละเอียด", "ร้าน/ช่าง", "เริ่ม", "เสร็จ", "ค่าใช้จ่าย", "สถานะ"],

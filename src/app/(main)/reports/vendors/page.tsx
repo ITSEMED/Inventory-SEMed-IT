@@ -8,6 +8,8 @@ import { Store, Wrench, Repeat, Clock } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { topOutlierInsight } from "@/lib/export/report-insights";
+import { ORG } from "@/lib/export/pdf-theme";
+import { getOperator } from "@/lib/actions/_session";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +71,8 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
     );
   }
 
+  const operator = await getOperator();
+
   const vendorTickets: VendorTicketInput[] = tickets.map((t) => ({
     vendorKey: t.vendorId != null ? `v${t.vendorId}` : (t.vendorName?.trim() || "ไม่ระบุร้าน"),
     vendorLabel: t.vendor?.name ?? t.vendorName?.trim() ?? "ไม่ระบุร้าน",
@@ -102,9 +106,13 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
   }));
 
   const pdfCols = excelRows.length ? Object.keys(excelRows[0]) : [];
+  // ร้าน/ศูนย์ซ่อม / จำนวนใบซ่อม / ค่าซ่อมรวม / เวลาซ่อมเฉลี่ย / % ซ่อมซ้ำ
+  const pdfColFlex = [2.2, 1, 1.2, 1.4, 1.4];
   const pdfSpec = {
     title: "รายงานคะแนนร้านซ่อม (Vendor Scorecard)",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    org: ORG,
+    docSlug: "vendors",
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     kpis: [
@@ -125,6 +133,7 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
     table: {
       heading: `ตารางเปรียบเทียบร้านซ่อม (${excelRows.length})`,
       columns: pdfCols,
+      colFlex: pdfColFlex,
       rows: excelRows.map((r) => pdfCols.map((c) => String((r as Record<string, unknown>)[c] ?? ""))),
     },
   };

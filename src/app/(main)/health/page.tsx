@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { PageShell } from "@/components/layout/page-shell";
-import { requireStaff } from "@/lib/actions/_session";
+import { requireStaff, getOperator } from "@/lib/actions/_session";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
 import { HealthSummary } from "@/components/health/health-summary";
@@ -48,7 +48,7 @@ async function getRetiredWithOwner(): Promise<RuleGroupData> {
 
 export default async function HealthPage() {
   await requireStaff();
-  const [report, retired] = await Promise.all([getCachedDataQuality(), getRetiredWithOwner()]);
+  const [report, retired, operator] = await Promise.all([getCachedDataQuality(), getRetiredWithOwner(), getOperator()]);
   const band = scoreBand(report.score);
 
   const groups: RuleGroupData[] = report.results
@@ -74,6 +74,7 @@ export default async function HealthPage() {
     counts: report.counts,
     groups: groups.filter((g) => g.ok).map((g) => ({ severity: g.severity, title: g.title, issues: g.issues })),
     generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   });
 
   return (

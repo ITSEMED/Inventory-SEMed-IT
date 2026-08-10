@@ -9,11 +9,14 @@ import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
 import { REPAIR_STATUS_LABEL as STATUS_TH } from "@/lib/repair-status";
 import { thresholdCountInsight } from "@/lib/export/report-insights";
+import { ORG } from "@/lib/export/pdf-theme";
+import { getOperator } from "@/lib/actions/_session";
 
 export default async function DeviceRepairReportPage({ searchParams }: { searchParams: Promise<{ assetId?: string }> }) {
   const sp = await searchParams;
   const assetId = sp.assetId ? Number(sp.assetId) : null;
 
+  const operator = await getOperator();
   const asset = assetId
     ? await prisma.asset.findUnique({
         where: { id: assetId },
@@ -47,7 +50,9 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
   const pdfSpec = asset
     ? {
         title: `ประวัติการซ่อม — ${asset.assetId}`,
-        org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+        org: ORG,
+        docSlug: "repair-device",
+        preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
         generatedAt: formatDateTime(new Date()),
         filterSummary: `อุปกรณ์: ${asset.deviceName ?? asset.brand ?? asset.category.nameTh} · ${asset.category.nameTh}${asset.assignedEmployee?.fullName ? ` · ผู้ใช้ ${asset.assignedEmployee.fullName}` : ""}${asset.department?.name ? ` · ${asset.department.name}` : ""}`,
         logo: true,
@@ -57,6 +62,7 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
           ? [{ type: "column" as const, heading: "ค่าซ่อมแต่ละครั้ง", items: tickets.map((t, i) => ({ name: `#${i + 1}`, count: t.cost != null ? Number(t.cost) : 0 })) }]
           : undefined,
         appendix: true,
+        appendixOrientation: "landscape" as const,
         table: {
           heading: `รายการซ่อมทั้งหมด (${tickets.length})`,
           columns: ["ครั้งที่", "เลขที่", "วันส่งซ่อม", "ประเภท", "อาการ", "ผลการซ่อม / ร้าน", "ค่าซ่อม", "สถานะ"],

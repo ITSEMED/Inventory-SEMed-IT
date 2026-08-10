@@ -18,6 +18,8 @@ import { pendingShareInsight } from "@/lib/export/report-insights";
 import { ShieldAlert, Wrench, AlertTriangle, TrendingUp } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { ORG } from "@/lib/export/pdf-theme";
+import { getOperator } from "@/lib/actions/_session";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +58,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
   // tickets กับ visits คนละตาราง ไม่ขึ้นต่อกัน — ยิงคู่ขนาน
-  const [tickets, visits] = await Promise.all([
+  const [tickets, visits, operator] = await Promise.all([
     prisma.repairTicket.findMany({
       where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } },
       include: { asset: { include: { category: true, networkDetails: { select: { ipAddress: true } } } }, vendor: true },
@@ -71,6 +73,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
       include: { asset: { include: { category: true, networkDetails: { select: { ipAddress: true } } } } },
       orderBy: { visitDate: "desc" },
     }),
+    getOperator(),
   ]);
   const toolbar = <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} />;
 
@@ -258,9 +261,13 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
   const riskSorted = [...riskRows].sort((a, b) => b.riskScore - a.riskScore);
 
   const pdfCols = excelRows.length ? Object.keys(excelRows[0]) : [];
+  // Asset ID / อุปกรณ์ / หมวด / จำนวนซ่อม / ค่าซ่อมรวม / อายุ(ปี) / คะแนนเสี่ยง / ระดับ / คำแนะนำ
+  const pdfColFlex = [1, 1.7, 1.1, 0.9, 1.1, 0.8, 1, 0.9, 2.2];
   const pdfSpec = {
     title: "รายงาน Predictive Maintenance · วิเคราะห์ความเสี่ยง",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    org: ORG,
+    docSlug: "maintenance",
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     logo: true,
@@ -276,9 +283,11 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
       { type: "donut" as const, heading: "สัดส่วนระดับความเสี่ยง", items: byRiskLevel },
     ],
     appendix: true,
+    appendixOrientation: "landscape" as const,
     table: {
       heading: `รายการความเสี่ยง (${excelRows.length})`,
       columns: pdfCols,
+      colFlex: pdfColFlex,
       rows: excelRows.map((r) => pdfCols.map((c) => String((r as Record<string, unknown>)[c] ?? ""))),
     },
   };

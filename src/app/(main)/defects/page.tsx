@@ -8,6 +8,8 @@ import { ReportDefectDialog } from "@/components/defects/report-defect-dialog";
 import { DefectRowActions } from "@/components/defects/defect-row-actions";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { topOutlierInsight } from "@/lib/export/report-insights";
+import { ORG } from "@/lib/export/pdf-theme";
+import { getOperator } from "@/lib/actions/_session";
 
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
@@ -15,6 +17,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" }); // ค่าเริ่มต้น = ทั้งปี
 
+  const operator = await getOperator();
   const events = await prisma.assetMovement.findMany({
     where: { movementType: { in: ["retire", "lost"] }, movementDate: { gte: range.from, lte: range.to }, voidedAt: null },
     include: {
@@ -52,7 +55,9 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
 
   const pdfSpec = {
     title: "รายงานอุปกรณ์ชำรุด / สูญหาย",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    org: ORG,
+    docSlug: "defects",
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     logo: true,

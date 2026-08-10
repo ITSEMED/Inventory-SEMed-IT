@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
-import { requireAdmin } from "@/lib/actions/_session";
+import { requireAdmin, getOperator } from "@/lib/actions/_session";
 import { currentFiscalYearBE } from "@/lib/utils";
 import { getComplianceReport } from "@/lib/compliance/report";
 import { FySelector } from "@/components/compliance/fy-selector";
@@ -18,8 +18,11 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
   const fyBE = Number.isFinite(parsed) && parsed >= currentBE - 5 && parsed <= currentBE ? parsed : currentBE;
   const years = Array.from({ length: 6 }, (_, i) => currentBE - i);
 
-  const report = await getComplianceReport(fyBE);
-  const pdfSpec = report.ok ? buildComplianceSpec(report, { generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()) }) : null;
+  const [report, operator] = await Promise.all([getComplianceReport(fyBE), getOperator()]);
+  const pdfSpec = report.ok ? buildComplianceSpec(report, {
+    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
+  }) : null;
 
   return (
     <PageShell title="ตรวจสอบ & ISO Compliance" subtitle="การตรวจประจำปี · การเข้าถึงข้อมูลอ่อนไหว · ความรับผิดชอบการเปลี่ยนแปลง"

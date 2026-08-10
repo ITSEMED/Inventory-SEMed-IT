@@ -10,11 +10,15 @@ const fmtTs = (iso: string) => new Intl.DateTimeFormat("th-TH", { dateStyle: "sh
 
 const SEV_TH: Record<string, string> = { critical: "รุนแรง", warning: "เตือน", info: "ข้อมูล" };
 
+/** ผู้ออกรายงาน — พิมพ์ท้ายเอกสารว่า "ผู้ออกรายงาน: ชื่อ · ตำแหน่ง" เหมือนกันทุก builder ในไฟล์นี้ */
+export type PreparedBy = { name: string; jobTitle?: string | null };
+
 export type HealthSpecInput = {
   score: number;
   counts: { critical: number; warning: number; info: number };
   groups: { severity: "critical" | "warning" | "info"; title: string; issues: { label: string; detail: string }[] }[];
   generatedAt?: string;
+  preparedBy?: PreparedBy;
 };
 
 export function buildHealthSpec(input: HealthSpecInput): ReportSpec {
@@ -23,6 +27,8 @@ export function buildHealthSpec(input: HealthSpecInput): ReportSpec {
     title: "รายงานสุขภาพข้อมูล (Data Quality)",
     org: ORG,
     generatedAt: input.generatedAt,
+    docSlug: "health",
+    preparedBy: input.preparedBy,
     logo: true,
     kpis: [
       { label: "Health Score", value: `${input.score}%`, tone: scoreTone },
@@ -52,7 +58,7 @@ export function buildHealthSpec(input: HealthSpecInput): ReportSpec {
   };
 }
 
-export function buildLifecycleSpec(report: LifecycleReport, opts?: { generatedAt?: string }): ReportSpec {
+export function buildLifecycleSpec(report: LifecycleReport, opts?: { generatedAt?: string; preparedBy?: PreparedBy }): ReportSpec {
   // ปีงบที่ต้องเปลี่ยนเครื่องมากที่สุด — ผู้บริหารต้องรู้ว่าปีไหนต้องเตรียมงบเป็นพิเศษ
   const peak = report.forecastByYear.reduce<LifecycleReport["forecastByYear"][number] | null>(
     (max, f) => (f.count > (max?.count ?? -1) ? f : max), null
@@ -67,6 +73,8 @@ export function buildLifecycleSpec(report: LifecycleReport, opts?: { generatedAt
     title: "รายงานค่าเสื่อม & แผนเปลี่ยนเครื่อง",
     org: ORG,
     generatedAt: opts?.generatedAt,
+    docSlug: "lifecycle",
+    preparedBy: opts?.preparedBy,
     logo: true,
     kpis: [
       { label: "จำนวนเครื่อง", value: num(report.totals.assetCount) },
@@ -95,13 +103,15 @@ export function buildLifecycleSpec(report: LifecycleReport, opts?: { generatedAt
   };
 }
 
-export function buildComplianceSpec(report: ComplianceReport, opts?: { generatedAt?: string }): ReportSpec {
+export function buildComplianceSpec(report: ComplianceReport, opts?: { generatedAt?: string; preparedBy?: PreparedBy }): ReportSpec {
   const cnt = (a: string) => report.change.byAction.find((x) => x.action === a)?.count ?? 0;
   const coverageTone = report.inspection.coveragePct >= 80 ? "ok" : report.inspection.coveragePct >= 60 ? "warn" : "critical";
   return {
     title: "รายงานตรวจสอบ & ISO Compliance",
     org: ORG,
     generatedAt: opts?.generatedAt,
+    docSlug: "compliance",
+    preparedBy: opts?.preparedBy,
     filterSummary: `ปีงบ ${report.fyBE}`,
     logo: true,
     kpis: [
@@ -138,7 +148,7 @@ const TH_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "
 
 export type AcquisitionsSpecInput = {
   rows: { assetId: string; name: string; categoryLabel: string; sourceLabel: string; dateDisplay: string; dateIso?: string; price: number | null }[];
-  totalCount: number; totalValue: number; filterLabel: string; generatedAt?: string;
+  totalCount: number; totalValue: number; filterLabel: string; generatedAt?: string; preparedBy?: PreparedBy;
 };
 
 export function buildAcquisitionsSpec(input: AcquisitionsSpecInput): ReportSpec {
@@ -160,6 +170,8 @@ export function buildAcquisitionsSpec(input: AcquisitionsSpecInput): ReportSpec 
     title: "รายงานครุภัณฑ์รับเข้า",
     org: ORG,
     generatedAt: input.generatedAt,
+    docSlug: "acquisitions",
+    preparedBy: input.preparedBy,
     filterSummary: input.filterLabel,
     logo: true,
     kpis: [
@@ -187,6 +199,7 @@ export type MttrSpecInput = {
   categoryReport: MttrReport;
   generatedAt?: string;
   filterLabel?: string;
+  preparedBy?: PreparedBy;
 };
 
 /**
@@ -201,6 +214,8 @@ export function buildMttrSpec(input: MttrSpecInput): ReportSpec {
     title: "รายงานเวลาซ่อมเฉลี่ย (MTTR)",
     org: ORG,
     generatedAt: input.generatedAt,
+    docSlug: "mttr",
+    preparedBy: input.preparedBy,
     filterSummary: input.filterLabel,
     logo: true,
     kpis: [

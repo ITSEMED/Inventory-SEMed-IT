@@ -8,6 +8,8 @@ import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { PieReport, BarReport } from "@/components/reports/lazy-charts";
 import { topOutlierInsight } from "@/lib/export/report-insights";
+import { ORG } from "@/lib/export/pdf-theme";
+import { getOperator } from "@/lib/actions/_session";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +41,7 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
   // กันปัญหาเดิม: เครื่อง status=repair ถูกตัดออกจากมูลค่าแต่ค่าซ่อมยังถูกนับ ทำให้ % ต่อแผนกเพี้ยน
   const ownedStatus = ["active", "spare", "repair"] as const;
 
-  const [assets, tickets, visits, batteries, toners, issues] = await Promise.all([
+  const [assets, tickets, visits, batteries, toners, issues, operator] = await Promise.all([
     // มูลค่าเครื่องที่ถือครองอยู่ตอนนี้ (สแนปช็อตปัจจุบัน — ไม่ผูกช่วงเวลา)
     prisma.asset.findMany({
       where: { status: { in: [...ownedStatus] } },
@@ -71,6 +73,7 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
       where: { txnType: "issue", txnDate: { gte: range.from, lte: range.to }, createdAssetId: null },
       select: { quantity: true, departmentId: true, department: { select: { name: true } }, stockItem: { select: { unitPrice: true } } },
     }),
+    getOperator(),
   ]);
 
   const assetInputs: ShowbackAssetInput[] = assets.map((a) => ({
@@ -117,9 +120,13 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
   }));
 
   const pdfCols = excelRows.length ? Object.keys(excelRows[0]) : [];
+  // แผนก / มูลค่าเครื่องที่ถือครอง / ค่าซ่อม / วัสดุสิ้นเปลือง / รวมต้นทุน IT / % ของต้นทุนรวม
+  const pdfColFlex = [1.6, 1.3, 1.2, 1.3, 1.1, 1.1];
   const pdfSpec = {
     title: "รายงาน IT Showback — ต้นทุน IT รายแผนก",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    org: ORG,
+    docSlug: "showback",
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     kpis: [
@@ -143,6 +150,7 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
     table: {
       heading: `ต้นทุน IT รายแผนก (${excelRows.length})`,
       columns: pdfCols,
+      colFlex: pdfColFlex,
       rows: excelRows.map((r) => pdfCols.map((c) => {
         const v = (r as Record<string, unknown>)[c];
         return typeof v === "number" ? (c.includes("%") ? `${v}%` : formatCurrency(v)) : String(v ?? "");

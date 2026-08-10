@@ -12,6 +12,8 @@ import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { pendingShareInsight } from "@/lib/export/report-insights";
+import { ORG } from "@/lib/export/pdf-theme";
+import { getOperator } from "@/lib/actions/_session";
 
 export const dynamic = "force-dynamic";
 
@@ -35,13 +37,14 @@ function Stat({ icon: Icon, label, value, sub }: { icon: typeof Wallet; label: s
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
-  const [assets, categories, issueByCat, stockIssues, repairAgg, repairCount] = await Promise.all([
+  const [assets, categories, issueByCat, stockIssues, repairAgg, repairCount, operator] = await Promise.all([
     prisma.asset.findMany({ select: { purchasePrice: true, categoryId: true, dateAdded: true, status: true } }),
     prisma.assetCategory.findMany({ select: { id: true, nameTh: true, code: true } }),
     prisma.assetMovement.groupBy({ by: ["assetId"], where: { movementType: "assign", voidedAt: null }, _count: true }),
     prisma.stockTransaction.groupBy({ by: ["stockItemId"], where: { txnType: "issue" }, _sum: { quantity: true } }),
     prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } }, _sum: { cost: true } }),
     prisma.repairTicket.count({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } } }),
+    getOperator(),
   ]);
 
   const catName = new Map(categories.map((c) => [c.id, c.nameTh]));
@@ -228,9 +231,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   }));
 
   const pdfCols = excelRows.length ? Object.keys(excelRows[0]) : [];
+  // Asset ID / อุปกรณ์ / หมวด / ราคาซื้อ / วันที่ได้มา / มูลค่าคงเหลือ(NBV) / อายุใช้ไป(%) / สถานะ
+  const pdfColFlex = [1, 2.2, 1.3, 1, 1.1, 1.3, 1, 0.9];
   const pdfSpec = {
     title: "รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT",
+    org: ORG,
+    docSlug: "depreciation",
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     logo: true,
@@ -249,6 +256,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     table: {
       heading: `รายการทรัพย์สิน (${excelRows.length})`,
       columns: pdfCols,
+      colFlex: pdfColFlex,
       rows: excelRows.map((r) => pdfCols.map((c) => String((r as Record<string, unknown>)[c] ?? ""))),
     },
   };
