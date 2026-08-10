@@ -4,6 +4,7 @@ import { Document, Page, Text, View, Image, StyleSheet, pdf } from "@react-pdf/r
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
 import { registerPdfFonts } from "./pdf-fonts";
 import { resolveFormPalette, LOGO_SRC } from "./pdf-theme";
+import { SignatureBlock, type SignatureBlockData } from "./pdf-signature";
 
 /**
  * เทมเพลตเอกสาร "ฟอร์ม" รายตัว (react-pdf) — ใบส่งมอบ / ใบส่งซ่อม-เคลม ฯลฯ
@@ -17,7 +18,9 @@ export type FormSection =
   | { type: "fields"; heading?: string; fields: FormField[] }
   | { type: "box"; label: string; height?: number }
   | { type: "terms"; heading: string; items: string[] };
-export type FormSignature = { role: string; nameValue?: string; lines?: { label: string; value?: string }[] };
+/** ฟิลด์เดิม (role/nameValue/lines) ยังใช้ได้ตามเดิม — ใบ FM-IT-19/20 ไม่ต้องแก้อะไรเลย
+ *  ฟิลด์ใหม่ทั้งหมด optional และรวมอยู่ใน SignatureBlockData (pdf-signature.tsx) */
+export type FormSignature = SignatureBlockData;
 
 export type FormSpec = {
   org: string;
@@ -43,7 +46,8 @@ function buildStyles(inkSaver?: boolean) {
     page: { paddingTop: 40, paddingBottom: 36, paddingHorizontal: 40, fontFamily: "Sarabun", fontSize: 10, color: INK },
     header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottomWidth: 2, borderBottomColor: INK, paddingBottom: 8, marginBottom: 14 },
     headerLeft: { flexDirection: "row", alignItems: "center" },
-    logo: { width: 32, height: 32, marginRight: 8, objectFit: "contain" },
+    // อัตราส่วนจริงของไฟล์โลโก้ (public/semed-logo.png) คือ 2.5:1 — เดิม 32×32 บีบความสูงจริงเหลือ ~13pt
+    logo: { width: 80, height: 32, marginRight: 8, objectFit: "contain" },
     org: { fontSize: 15, fontWeight: "bold" },
   subOrg: { fontSize: 9, color: MUTED, marginTop: 1 },
   title: { fontSize: 13, fontWeight: "bold", textAlign: "right" },
@@ -169,17 +173,10 @@ function FormDoc({ spec }: { spec: FormSpec }) {
 
         {/* ช่องเซ็น */}
         <View style={st.signRow}>
-          {spec.signatures.map((sig, i) => (
-            <View key={i} style={st.signCol}>
-              <Text style={st.signRole}>{sig.role}</Text>
-              <Text style={st.signLine}>ลงชื่อ ...............................</Text>
-              <Text style={st.signSub}>( {sig.nameValue || "..............................................."} )</Text>
-              {(sig.lines ?? []).map((ln, li) => (
-                <Text key={li} style={st.signSub}>{ln.label} {ln.value || "..............................."}</Text>
-              ))}
-              <Text style={st.signSub}>วันที่ ........./........./.............</Text>
-            </View>
-          ))}
+          {spec.signatures.map((sig, i) => {
+            const { ink: INK, muted: MUTED, line: LINE } = resolveFormPalette(spec.inkSaver);
+            return <SignatureBlock key={i} sig={sig} ink={INK} muted={MUTED} line={LINE} />;
+          })}
         </View>
 
         <Text style={st.footer} fixed>{spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`}</Text>

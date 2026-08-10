@@ -1,9 +1,10 @@
 "use client";
 
-import { Document, Page, Text, View, Image, StyleSheet, pdf } from "@react-pdf/renderer";
+import { Document, Page, Text, View, StyleSheet, pdf } from "@react-pdf/renderer";
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
 import { registerPdfFonts } from "./pdf-fonts";
-import { REPORT_COLOR, resolveReportPalette, resolveTonePalette, ORG, LOGO_SRC, type ReportPalette, type Tone } from "./pdf-theme";
+import { REPORT_COLOR, resolveReportPalette, resolveTonePalette, ORG, type ReportPalette, type Tone } from "./pdf-theme";
+import { Letterhead, buildDocNo } from "./pdf-letterhead";
 import { DonutChart, ColumnChart, RankedBars, Gauge, StackedBar, Callouts, type Callout, type StackedRow } from "./pdf-charts";
 import type { NamedValue } from "./pdf-chart-math";
 
@@ -57,6 +58,10 @@ export type ReportSpec = {
   appendix?: boolean;
   /** แนวกระดาษของหน้าภาคผนวก (แยกจากหน้าสรุปได้ เช่น ตารางคอลัมน์เยอะอยากพลิกเป็น landscape) */
   appendixOrientation?: "portrait" | "landscape";
+  /** slug สั้น ๆ ของรายงาน (เช่น "pm", "repairs") ใช้สร้างเลขที่เอกสารรันอัตโนมัติที่หัวกระดาษ */
+  docSlug?: string;
+  /** ผู้ออกรายงาน — พิมพ์ท้ายเอกสารว่า "ผู้ออกรายงาน: ชื่อ · ตำแหน่ง" สำหรับรายงานที่ผู้บริหารดู */
+  preparedBy?: { name: string; jobTitle?: string | null };
 };
 
 const BASE_FONT_PT = 9;
@@ -72,19 +77,12 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
   return StyleSheet.create({
     page: { paddingTop: 30, paddingBottom: 40, paddingHorizontal: 30, fontFamily: "Sarabun", fontSize: f(9), color: INK },
     band: { position: "absolute", top: 0, left: 0, right: 0, height: 6, backgroundColor: CY },
-    headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 4 },
-    headerLeft: { flexDirection: "row", alignItems: "center" },
-    logo: { width: f(28), height: f(28), marginRight: 8, objectFit: "contain" },
-    title: { fontSize: f(18), fontWeight: "bold", color: INK },
-    org: { fontSize: f(9), color: MUTED, marginTop: 2 },
-    genAt: { fontSize: f(8), color: MUTED, textAlign: "right" },
     rule: { height: 2, backgroundColor: CY, marginTop: 6, marginBottom: 8, borderRadius: 1 },
     filterBox: { backgroundColor: ZEBRA, borderRadius: 4, borderWidth: 1, borderColor: LINE, padding: 7, marginBottom: 12 },
     filterText: { fontSize: f(8), color: MUTED, lineHeight: 1.4 },
     sectionTitle: { fontSize: f(11), fontWeight: "bold", color: INK, marginBottom: 6 },
     kpiGrid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -3, marginBottom: 14 },
-    kpiCard: { width: "33.33%", paddingHorizontal: 3, marginBottom: 6 },
-    kpiInner: { borderWidth: 1, borderColor: LINE, borderRadius: 5, padding: 8, backgroundColor: "#ffffff" },
+    kpiInner: { borderWidth: 1, borderColor: LINE, borderRadius: 5, padding: 8, backgroundColor: "#ffffff", height: "100%" },
     kpiLabel: { fontSize: f(8), color: MUTED },
     kpiValue: { fontSize: f(16), fontWeight: "bold", color: CY, marginTop: 2 },
     kpiDelta: { fontSize: f(7.5), marginTop: 1 },
@@ -98,7 +96,9 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
     emptyText: { fontSize: f(8), color: MUTED },
     chartGrid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -6 },
     chartCell: { width: "50%", paddingHorizontal: 6, marginBottom: 10 },
-    table: { borderWidth: 1, borderColor: LINE, borderRadius: 4, overflow: "hidden" },
+    // เดิม overflow:"hidden" ตัดข้อความที่ล้นทิ้งเงียบ ๆ (สาเหตุ "ข้อมูลขาด" อีกจุดหนึ่ง นอกจาก
+    // hyphenation) — ตอนนี้ hyphenation ตัดคำไทยได้แล้ว เซลล์ยาวจะดันแถวสูงขึ้นแทนโดนตัดทิ้ง
+    table: { borderWidth: 1, borderColor: LINE, borderRadius: 4 },
     tHead: { flexDirection: "row", backgroundColor: CY },
     th: { color: "#ffffff", fontSize: f(8), fontWeight: "bold", paddingVertical: 4, paddingHorizontal: 4 },
     tRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
@@ -111,6 +111,17 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
 // สไตล์เดิม (fontPt/palette เริ่มต้น) — ใช้เมื่อ spec ไม่ส่ง fontPt และไม่ส่ง inkSaver (ทางลัดเดิม ไม่คำนวณซ้ำ)
 const s = buildStyles();
 type Styles = ReturnType<typeof buildStyles>;
+
+/** จำนวนคอลัมน์ของ KPI grid — เลือกให้หารลงตัวพอดี (2/3/4) แทนตายตัว 3 คอลัมน์แบบเดิม
+ *  ซึ่งทำให้แถวสุดท้ายไม่เต็มแถวเวลามี 2 หรือ 4 KPI */
+function kpiColumns(n: number): number {
+  if (n <= 1) return 1;
+  if (n === 2) return 2;
+  if (n % 4 === 0) return 4;
+  if (n % 3 === 0) return 3;
+  if (n === 5) return 3; // 3 + 2 อ่านง่ายกว่า 4 + 1 ที่เหลือใบเดียวโดดเดี่ยว
+  return 4;
+}
 
 function Bars({ items, styles }: { items: { name: string; count: number }[]; styles: Styles }) {
   const max = Math.max(1, ...items.map((i) => i.count));
@@ -128,10 +139,12 @@ function Bars({ items, styles }: { items: { name: string; count: number }[]; sty
   );
 }
 
-function TableBlockView({ block, flexFallback, styles, palette }: { block: TableBlock; flexFallback?: number[]; styles: Styles; palette: ReportPalette }) {
+function TableBlockView({ block, flexFallback, styles, palette }: {
+  block: TableBlock; flexFallback?: number[]; styles: Styles; palette: ReportPalette;
+}) {
   const flex = block.colFlex ?? flexFallback ?? block.columns.map(() => 1);
   return (
-    <>
+    <View minPresenceAhead={40}>
       <Text style={styles.sectionTitle}>{block.heading ?? "รายการ"}</Text>
       <View style={styles.table}>
         <View style={styles.tHead} fixed>
@@ -147,65 +160,64 @@ function TableBlockView({ block, flexFallback, styles, palette }: { block: Table
           </View>
         ))}
       </View>
-    </>
+    </View>
   );
 }
 
-function ChartBlockView({ block, palette, inkSaver }: { block: ChartBlock; palette: ReportPalette; inkSaver?: boolean }) {
+function ChartBlockView({ block, palette, inkSaver, scale }: { block: ChartBlock; palette: ReportPalette; inkSaver?: boolean; scale: number }) {
   switch (block.type) {
     case "donut":
-      return <DonutChart heading={block.heading} items={block.items} palette={palette} topN={block.topN} inkSaver={inkSaver} />;
+      return <DonutChart heading={block.heading} items={block.items} palette={palette} topN={block.topN} inkSaver={inkSaver} scale={scale} />;
     case "column":
-      return <ColumnChart heading={block.heading} items={block.items} palette={palette} />;
+      return <ColumnChart heading={block.heading} items={block.items} palette={palette} scale={scale} />;
     case "ranked":
-      return <RankedBars heading={block.heading} items={block.items} palette={palette} topN={block.topN} />;
+      return <RankedBars heading={block.heading} items={block.items} palette={palette} topN={block.topN} scale={scale} />;
     case "gauge":
-      return <Gauge heading={block.heading} value={block.value} max={block.max} unit={block.unit} palette={palette} />;
+      return <Gauge heading={block.heading} value={block.value} max={block.max} unit={block.unit} palette={palette} inkSaver={inkSaver} scale={scale} />;
     case "stacked":
-      return <StackedBar heading={block.heading} rows={block.rows} seriesLabels={block.seriesLabels} />;
+      return <StackedBar heading={block.heading} rows={block.rows} seriesLabels={block.seriesLabels} inkSaver={inkSaver} scale={scale} />;
   }
 }
 
 export function ReportDocument({ spec }: { spec: ReportSpec }) {
   const palette = resolveReportPalette(spec.inkSaver);
+  const fontPt = spec.page?.fontPt ?? BASE_FONT_PT;
+  const scale = fontPt / BASE_FONT_PT;
   // ไม่ใส่ spec.page.fontPt และไม่ใส่ spec.inkSaver = ใช้ `s` เดิมตัวเดียวกันทุกครั้ง (ทางลัดเดิม)
-  const st = spec.page?.fontPt || spec.inkSaver ? buildStyles(spec.page?.fontPt ?? BASE_FONT_PT, palette) : s;
+  const st = spec.page?.fontPt || spec.inkSaver ? buildStyles(fontPt, palette) : s;
+  const f = (px: number) => Math.round(px * scale * 10) / 10;
   const pageSize = spec.page?.size ?? "A4";
   const orientation = spec.page?.orientation ?? "portrait";
   const hasTables = !!(spec.table || (spec.tables && spec.tables.length));
   const useAppendix = !!spec.appendix && hasTables;
   const tones = resolveTonePalette(spec.inkSaver);
+  const docNo = spec.docSlug ? buildDocNo(spec.docSlug) : undefined;
+  const preparedByText = spec.preparedBy
+    ? ` · ผู้ออกรายงาน: ${spec.preparedBy.name}${spec.preparedBy.jobTitle ? ` (${spec.preparedBy.jobTitle})` : ""}`
+    : "";
+
+  const letterhead = (
+    <Letterhead
+      title={spec.title} org={spec.org ?? ORG} docNo={docNo} generatedAt={spec.generatedAt}
+      showLogo={spec.logo} f={f} ink={palette.ink} muted={palette.muted}
+    />
+  );
 
   const footer = (
     <View style={st.footer} fixed>
-      <Text style={st.footerText}>{spec.title} · {spec.org ?? ORG}</Text>
+      <Text style={st.footerText}>{spec.title} · {spec.org ?? ORG}{preparedByText}</Text>
       <Text style={st.footerText} render={({ pageNumber, totalPages }) => `หน้า ${pageNumber} / ${totalPages}`} />
     </View>
   );
+
+  const kpiCols = spec.kpis ? kpiColumns(spec.kpis.length) : 3;
 
   return (
     <Document title={spec.title} author={spec.org ?? ORG}>
       <Page size={pageSize} orientation={orientation} style={st.page}>
         <View style={st.band} fixed />
 
-        <View style={st.headerRow}>
-          {spec.logo ? (
-            <View style={st.headerLeft}>
-              {/* eslint-disable-next-line jsx-a11y/alt-text */}
-              <Image src={LOGO_SRC} style={st.logo} />
-              <View>
-                <Text style={st.title}>{spec.title}</Text>
-                {spec.org ? <Text style={st.org}>{spec.org}</Text> : null}
-              </View>
-            </View>
-          ) : (
-            <View>
-              <Text style={st.title}>{spec.title}</Text>
-              {spec.org ? <Text style={st.org}>{spec.org}</Text> : null}
-            </View>
-          )}
-          {spec.generatedAt ? <Text style={st.genAt}>ออกรายงานเมื่อ{"\n"}{spec.generatedAt}</Text> : null}
-        </View>
+        {letterhead}
         <View style={st.rule} />
         {spec.filterSummary ? (
           <View style={st.filterBox}><Text style={st.filterText}>{spec.filterSummary}</Text></View>
@@ -216,7 +228,7 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
             <Text style={st.sectionTitle}>สรุปภาพรวม</Text>
             <View style={st.kpiGrid}>
               {spec.kpis.map((k, i) => (
-                <View key={i} style={st.kpiCard}>
+                <View key={i} style={{ width: `${100 / kpiCols}%`, paddingHorizontal: 3, marginBottom: 6 }}>
                   <View style={st.kpiInner}>
                     <Text style={st.kpiLabel}>{k.label}</Text>
                     <Text style={st.kpiValue}>{k.value}</Text>
@@ -228,13 +240,13 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
           </>
         ) : null}
 
-        {spec.callouts && spec.callouts.length > 0 ? <Callouts items={spec.callouts} palette={palette} inkSaver={spec.inkSaver} /> : null}
+        {spec.callouts && spec.callouts.length > 0 ? <Callouts items={spec.callouts} palette={palette} inkSaver={spec.inkSaver} scale={scale} /> : null}
 
         {spec.charts && spec.charts.length > 0 ? (
           <View style={st.chartGrid}>
             {spec.charts.map((c, i) => (
               <View key={i} style={st.chartCell}>
-                <ChartBlockView block={c} palette={palette} inkSaver={spec.inkSaver} />
+                <ChartBlockView block={c} palette={palette} inkSaver={spec.inkSaver} scale={scale} />
               </View>
             ))}
           </View>
@@ -264,6 +276,8 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
       {useAppendix ? (
         <Page size={pageSize} orientation={spec.appendixOrientation ?? orientation} style={st.page}>
           <View style={st.band} fixed />
+          {letterhead}
+          <View style={st.rule} />
           <Text style={st.sectionTitle}>ภาคผนวก — รายการทั้งหมด</Text>
           {spec.table ? <TableBlockView block={spec.table} styles={st} palette={palette} /> : null}
           {spec.tables?.map((t, i) => (

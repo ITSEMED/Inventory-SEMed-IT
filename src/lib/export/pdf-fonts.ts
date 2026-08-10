@@ -17,6 +17,16 @@ export function registerPdfFonts() {
       { src: "/fonts/Sarabun-SemiBold.ttf", fontWeight: "bold" },
     ],
   });
-  // react-pdf ตัดคำกลางคำถ้าไม่ปิด hyphenation — คืนคำเดิมทั้งก้อนแทนการแยกพยางค์แบบอังกฤษ
-  Font.registerHyphenationCallback((word) => [word]);
+  // react-pdf ตัดบรรทัดโดยแยกที่ "คำ" ที่ hyphenation callback คืนมาเท่านั้น — ของเดิมคืนทั้งก้อน
+  // ประโยคเป็น 1 คำเสมอ (`(word) => [word]`) ซึ่งพังกับภาษาไทยที่ไม่มีช่องว่างคั่นคำ: ข้อความยาว
+  // กลายเป็น "คำเดียว" ตัดบรรทัดไม่ได้ ล้นออกนอกกล่อง แล้วโดน overflow:hidden ของตารางตัดทิ้งเงียบ ๆ
+  // (อาการ "ข้อมูลขาด" ที่ผู้ใช้แจ้ง) — ใช้ Intl.Segmenter ตัดคำไทยจริง พร้อม fallback ตัดทีละอักษร
+  // ถ้าเบราว์เซอร์ไม่รองรับ (react-pdf รันฝั่ง client เท่านั้น จึงมี Intl.Segmenter ได้เสมอในเบราว์เซอร์ปัจจุบัน)
+  const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter("th", { granularity: "word" })
+    : null;
+  Font.registerHyphenationCallback((word) => {
+    if (!segmenter) return word.split(""); // fallback: ตัดได้ทีละอักษร ดีกว่าตัดไม่ได้เลย
+    return Array.from(segmenter.segment(word), (s) => s.segment);
+  });
 }
