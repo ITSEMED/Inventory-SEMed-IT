@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { Prisma, type RepairOutcome } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap } from "./_session";
@@ -19,7 +19,7 @@ function revalidateRepairs() {
   revalidatePath("/movements");
   // การ์ด "กำลังซ่อม/เคลม" บน dashboard นับใบซ่อมที่เปิดอยู่ และถูก unstable_cache ครอบไว้ 120 วิ
   // ถ้าไม่ล้างที่นี่ ผู้ใช้ปิดงานซ่อมแล้วกลับไปหน้าแรก จะยังเห็นเลขเดิมค้างอยู่สองนาที
-  revalidateTag("dashboard-counts");
+  updateTag("dashboard-counts");
   // รายการอุปกรณ์โชว์ชิป "กำลังซ่อม" ที่อนุมานจากใบซ่อม — ต้องอัปเดตตามด้วย
   revalidatePath("/assets", "layout");
 }

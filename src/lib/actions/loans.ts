@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
@@ -33,7 +33,7 @@ function revalidateAll() {
   revalidatePath("/loans");
   // "/loans/[loanNo]" คือ dynamic route pattern — revalidatePath("/loans") ไม่ครอบถึงหน้ารายใบ
   revalidatePath("/loans/[loanNo]", "page");
-  revalidateTag("dashboard-alerts");
+  updateTag("dashboard-alerts");
   revalidatePath("/today");
 }
 

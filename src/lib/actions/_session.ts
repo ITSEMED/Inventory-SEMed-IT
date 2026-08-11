@@ -105,7 +105,7 @@ export async function requireAdmin(): Promise<Operator> {
  * แต่ถูกอ่านแทบทุก action/ทุกหน้า (บางหน้าอ่านหลายรอบ)
  *
  * invalidation แม่นยำเพราะมีจุดเขียนจุดเดียวจริง ๆ คือ setRolePermissions()
- * ใน actions/permissions.ts ซึ่ง revalidateTag("role-permissions") ให้แล้ว
+ * ใน actions/permissions.ts ซึ่ง updateTag("role-permissions") ให้แล้ว
  * → ถอนสิทธิ์แล้วมีผลทันทีในการกดครั้งถัดไป ไม่ต้องรอ TTL
  *
  * หมายเหตุ: rows.length === 0 แปลว่า "ยังไม่เคยตั้งค่า" → ใช้ค่าเริ่มต้นของ role

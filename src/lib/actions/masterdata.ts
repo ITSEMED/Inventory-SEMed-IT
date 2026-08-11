@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap, requireStaff } from "./_session";
@@ -18,7 +18,7 @@ type ActionResult = { ok: boolean; error?: string };
  * ไม่งั้นผู้ใช้เพิ่มของใหม่แล้วยังไม่โผล่ใน dropdown จนกว่า TTL 60 วิจะหมด
  */
 function revalidateLookups() {
-  for (const tag of Object.values(LOOKUP_TAGS)) revalidateTag(tag);
+  for (const tag of Object.values(LOOKUP_TAGS)) updateTag(tag);
 }
 
 // ── Employees ──

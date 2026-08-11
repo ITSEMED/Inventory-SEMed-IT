@@ -65,14 +65,25 @@ export async function searchItStaff(query: string): Promise<
   }));
 }
 
-/** ค้นหาอุปกรณ์ทุกหมวดที่ยังใช้งานอยู่ (สำหรับแจ้งชำรุด/รับคืนของเก่า) */
-export async function searchAssetsAny(query: string): Promise<
+/**
+ * ค้นหาอุปกรณ์ทุกหมวด (สำหรับแจ้งชำรุด/รับคืนของเก่า/เลือกเครื่องเข้าใบซ่อม-PM)
+ *
+ * ดีฟอลต์เห็นเฉพาะ active/spare/repair (ของที่ "ยังใช้การอยู่" — เหมาะกับ caller ส่วนใหญ่ที่เรียกฟังก์ชันนี้
+ * เพื่อเลือกเครื่องมาทำงานต่อ เช่น เปิดใบซ่อมใหม่/นัด PM/เอาไปเป็นของเก่าตอนเบิกทดแทน)
+ * `includeInactive: true` เปิดให้เห็น retired/lost ด้วย — ใช้เฉพาะตอนต้องการ "หาเครื่องที่ถูกยกเลิกไปแล้ว"
+ * เช่น หน้าแจ้งอุปกรณ์ชำรุด ที่ต้องย้อนกลับมากรอกฟอร์มปลดระวางให้เครื่องที่เพิ่งถูกเปลี่ยนสถานะไปตรงๆ (ไม่ผ่านฟอร์มนี้)
+ */
+export async function searchAssetsAny(
+  query: string,
+  opts?: { includeInactive?: boolean; categoryId?: number },
+): Promise<
   { id: number; assetId: string; label: string; category: string; status: string; user: string | null; needsDisposal: boolean }[]
 > {
   await requireAuth();
   const rows = await prisma.asset.findMany({
     where: {
-      status: { in: ["active", "spare", "repair"] },
+      status: { in: opts?.includeInactive ? ["active", "spare", "repair", "retired", "lost"] : ["active", "spare", "repair"] },
+      ...(opts?.categoryId ? { categoryId: opts.categoryId } : {}),
       OR: query
         ? [
             { assetId: { contains: query, mode: "insensitive" } },

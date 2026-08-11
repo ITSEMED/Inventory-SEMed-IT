@@ -255,7 +255,7 @@ NNNN = ลำดับภายใน category
 
 | Layer | Tool | หมายเหตุ |
 |-------|------|----------|
-| **Framework** | Next.js 14 (App Router) | Frontend + Backend อยู่ในโปรเจกต์เดียว |
+| **Framework** | Next.js 16 (App Router) + React 19.2 | Frontend + Backend อยู่ในโปรเจกต์เดียว, ใช้ Turbopack เป็นดีฟอลต์ |
 | **Language** | TypeScript | |
 | **UI Components** | shadcn/ui | Component สำเร็จรูป ตาราง/ฟอร์ม/ปุ่ม |
 | **CSS** | Tailwind CSS | ติดมากับ shadcn/ui |
@@ -263,6 +263,7 @@ NNNN = ลำดับภายใน category
 | **ORM** | Prisma | schema-first, migrations, type-safe |
 | **Auth** | Supabase Auth | Login ในตัว ไม่ต้องติดตั้งเพิ่ม |
 | **File Storage** | Supabase Storage | เก็บรูปอุปกรณ์, ไฟล์ใบเสร็จ/ประกัน |
+| **AI Assistant** | Google Gemini (เรียก REST ตรง ไม่ใช้ SDK) | ผู้ช่วยถาม-ตอบในระบบ คู่กับ `GEMINI_API_KEY` ด้านล่าง |
 | **Deploy** | Vercel | Push to GitHub → Deploy อัตโนมัติ |
 
 ### Environment Variables ที่ต้องใช้
@@ -297,3 +298,13 @@ NEXT_PUBLIC_INSPECTION_URL= # (ออปชัน) URL เว็บ "ตรว�
 | `DATABASE_SCHEMA.sql` | SQL Schema ทั้งหมด |
 | `DATABASE_SCHEMA.md` | ER Diagram และ documentation |
 | `FM-IT-18 ทะเบียนอุปกรณ์สารสนเทศ 2568-2569.xlsx` | ข้อมูลต้นฉบับ |
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

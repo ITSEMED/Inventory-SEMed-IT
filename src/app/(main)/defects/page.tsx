@@ -10,6 +10,7 @@ import { formatDate, formatDateTime } from "@/lib/utils";
 import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
+import { getAssetCategories } from "@/lib/lookups";
 
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
@@ -18,6 +19,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
   const range = resolveRange({ ...sp, period: sp.period ?? "year" }); // ค่าเริ่มต้น = ทั้งปี
 
   const operator = await getOperator();
+  const categories = await getAssetCategories();
   const events = await prisma.assetMovement.findMany({
     where: { movementType: { in: ["retire", "lost"] }, movementDate: { gte: range.from, lte: range.to }, voidedAt: null },
     include: {
@@ -88,7 +90,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
     <PageShell title="อุปกรณ์ชำรุด / สูญหาย" subtitle="บันทึก & รายงานอุปกรณ์ที่เสีย — ออกสรุปรายเดือน/ปีได้">
         <div className="no-print flex flex-wrap items-center justify-between gap-2">
           <ReportToolbar basePath="/defects" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="defects-report" />
-          <ReportDefectDialog />
+          <ReportDefectDialog categories={categories} />
         </div>
 
         <div className="print-root overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">

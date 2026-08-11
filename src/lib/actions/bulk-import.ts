@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { Prisma, type AssetStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
@@ -526,7 +526,7 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
 
     revalidatePath("/assets");
     revalidatePath("/settings");
-    revalidateTag("dashboard-alerts");
+    updateTag("dashboard-alerts");
     return { ok: true, ...result };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }

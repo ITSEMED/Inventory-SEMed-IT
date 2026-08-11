@@ -17,13 +17,15 @@ import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
 import type { WipeMethod } from "@prisma/client";
 
 type Found = { id: number; assetId: string; label: string; category: string; status: string; user: string | null; needsDisposal: boolean };
+type Category = { id: number; code: string; nameTh: string };
 
 const WIPE_METHOD_OPTIONS: WipeMethod[] = ["clear", "purge", "destroy"];
 
-export function ReportDefectDialog() {
+export function ReportDefectDialog({ categories }: { categories: Category[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const [categoryId, setCategoryId] = useState<number | "">("");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Found[]>([]);
   const [loading, setLoading] = useState(false);
@@ -38,19 +40,23 @@ export function ReportDefectDialog() {
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const showDisposalForm = kind === "retire" && !!picked?.needsDisposal;
 
+  // ต้องเลือกหมวดก่อนถึงจะค้นหาได้ — ผู้ใช้ไอทีมักจำเลข asset ไม่ได้ แต่รู้แน่ๆ ว่าเป็นอุปกรณ์หมวดไหน
+  // (คีย์บอร์ด/จอ/คอม ฯลฯ) แยกหมวดก่อนแล้วค่อยไล่ดูในหมวดนั้นง่ายกว่าพิมพ์ค้นหาทั้งระบบเยอะ
   useEffect(() => {
-    if (!open) return;
+    if (!open || !categoryId) { setResults([]); return; }
     let active = true;
     setLoading(true);
     const t = setTimeout(async () => {
-      const r = await searchAssetsAny(query);
+      // includeInactive: true — จุดที่ต่างจาก picker อื่นที่ใช้ searchAssetsAny ร่วมกัน (เปิดใบซ่อม/นัด PM/เบิกทดแทน)
+      // เพราะที่นี่ต้อง "หาเครื่องที่ถูกยกเลิก (retired/lost) ไปแล้ว" ให้เจอ เพื่อย้อนกลับมากรอกฟอร์มปลดระวางที่ถูกต้อง
+      const r = await searchAssetsAny(query, { includeInactive: true, categoryId });
       if (active) { setResults(r); setLoading(false); }
     }, 200);
     return () => { active = false; clearTimeout(t); };
-  }, [query, open]);
+  }, [query, open, categoryId]);
 
   function reset() {
-    setQuery(""); setResults([]); setPicked(null); setKind("retire"); setReason("");
+    setCategoryId(""); setQuery(""); setResults([]); setPicked(null); setKind("retire"); setReason("");
     setWipeMethod(""); setDestination(""); setVerifiedBy(""); setDisposalNotes(""); setEvidenceFile(null);
   }
 
@@ -91,19 +97,30 @@ export function ReportDefectDialog() {
           <DialogHeader><DialogTitle>แจ้งอุปกรณ์ชำรุด / สูญหาย</DialogTitle></DialogHeader>
           <div className="grid gap-3">
             {!picked ? (
-              <div className="grid gap-1.5">
-                <Label>ค้นหาอุปกรณ์</Label>
-                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Asset ID, ชื่อ, serial, ผู้ใช้..." autoFocus />
-                <div className="max-h-56 overflow-y-auto rounded-xl border border-border">
-                  {loading && <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> กำลังค้นหา...</div>}
-                  {!loading && results.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">ไม่พบอุปกรณ์</div>}
-                  {results.map((r) => (
-                    <button key={r.id} onClick={() => setPicked(r)} className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
-                      <span><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-muted-foreground">{r.label}</span></span>
-                      <span className="text-2xs text-muted-foreground/80">{r.category}{r.user ? ` · ${r.user}` : ""}</span>
-                    </button>
-                  ))}
+              <div className="grid gap-3">
+                <div className="grid gap-1.5">
+                  <Label>หมวดอุปกรณ์</Label>
+                  <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : "")}>
+                    <option value="">— เลือกหมวดอุปกรณ์ —</option>
+                    {categories.map((c) => <option key={c.id} value={c.id}>{c.nameTh}</option>)}
+                  </Select>
                 </div>
+                {categoryId && (
+                  <div className="grid gap-1.5">
+                    <Label>ค้นหาในหมวดนี้ (ไม่พิมพ์ = แสดงทั้งหมด)</Label>
+                    <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Asset ID, ชื่อ, serial, ผู้ใช้..." />
+                    <div className="max-h-56 overflow-y-auto rounded-xl border border-border">
+                      {loading && <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> กำลังค้นหา...</div>}
+                      {!loading && results.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">ไม่พบอุปกรณ์ในหมวดนี้</div>}
+                      {results.map((r) => (
+                        <button key={r.id} onClick={() => setPicked(r)} className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
+                          <span><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-muted-foreground">{r.label}</span></span>
+                          <span className="text-2xs text-muted-foreground/80">{r.category}{r.user ? ` · ${r.user}` : ""}{r.status !== "active" && r.status !== "spare" && r.status !== "repair" ? ` · ${r.status === "retired" ? "ยกเลิกอยู่แล้ว" : "สูญหายอยู่แล้ว"}` : ""}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <>

@@ -4,7 +4,7 @@ import { IDLE_TIMEOUT_MS } from "@/lib/session-config";
 
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   // กัน client ปลอม header — ลบทิ้งก่อน แล้วค่อยเซ็ตจาก user ที่ตรวจแล้ว
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete("x-user-email");

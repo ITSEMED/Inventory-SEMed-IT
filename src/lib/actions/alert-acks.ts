@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -14,7 +14,7 @@ export type AckResult = { success: boolean; error?: string };
  * ถ้าไม่ล้าง tag ตรงนี้ กดปิดเตือนแล้วรายการจะยังค้างบนจอไปอีก 2 นาที
  */
 function revalidateAlerts() {
-  revalidateTag("dashboard-alerts");
+  updateTag("dashboard-alerts");
   revalidatePath("/alerts");
   revalidatePath("/today");
   revalidatePath("/dashboard");

@@ -41,7 +41,7 @@ export const getVendors = unstable_cache(
 );
 
 export const getAssetCategories = unstable_cache(
-  () => prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
+  () => prisma.assetCategory.findMany({ select: { id: true, code: true, nameTh: true }, orderBy: { code: "asc" } }),
   ["lk:categories"],
   { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.categories] },
 );

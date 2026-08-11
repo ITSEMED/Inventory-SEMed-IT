@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { Prisma, type OsLicenseType, type WipeMethod } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap, requireAuth } from "./_session";
@@ -97,7 +97,7 @@ export async function issueAsset(input: {
       });
     });
     revalidate(input.revalidatePaths ?? []);
-    revalidateTag("dashboard-alerts");
+    updateTag("dashboard-alerts");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -627,7 +627,7 @@ export async function deleteAsset(input: { assetId: number; revalidatePaths?: st
     await logAudit({ entity: "asset", entityId: asset.id, entityRef: asset.assetId, action: "delete", byEmail: email, summary: "ลบอุปกรณ์ที่คีย์ผิด/ซ้ำ (กู้คืนได้ที่ถังขยะ)" });
     revalidate(input.revalidatePaths ?? []);
     revalidatePath("/settings/trash");
-    revalidateTag("dashboard-alerts");
+    updateTag("dashboard-alerts");
     return { ok: true, snapshotId: snapshot.id };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -1185,7 +1185,7 @@ export async function correctMovement(input: {
     await logAudit({ entity: "asset_movement", entityId: input.movementId, entityRef: assetRef, action: "update", summary, byEmail: email });
     revalidate([...(input.revalidatePaths ?? []), "/movements", "/defects", "/reports/compliance"]);
     revalidatePath("/assets/item/[assetId]", "page");
-    revalidateTag("dashboard-alerts");
+    updateTag("dashboard-alerts");
     return { ok: true, warning };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -1270,7 +1270,7 @@ export async function deleteMovementHard(input: {
     });
     revalidate([...(input.revalidatePaths ?? []), "/movements", "/defects", "/reports/compliance"]);
     revalidatePath("/assets/item/[assetId]", "page");
-    revalidateTag("dashboard-alerts");
+    updateTag("dashboard-alerts");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
