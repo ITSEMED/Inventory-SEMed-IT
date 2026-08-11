@@ -97,6 +97,9 @@ export async function convertRequestToTicket(input: {
   expectedReturn?: string | null;
   vendorName?: string | null;
   cost?: number | null;
+  /** ลายเซ็นผู้ส่งซ่อม (data URL PNG) — ออปชัน จับตอนแปลงเพราะตอนนั้น IT ถือเครื่องจริงอยู่ตรงหน้าแล้ว
+   *  (ตอนแจ้งออนไลน์ไม่มีเครื่อง/ไม่มี IT อยู่ด้วย เซ็นตอนนั้นไม่ได้) ชื่อ/แผนกผู้ส่งดึงจากคำร้องเองอัตโนมัติ ไม่ต้องกรอกซ้ำ */
+  signatureDataUrl?: string | null;
 }): Promise<ActionResult & { ticketNo?: string }> {
   try {
     const op = await requireCap("repair:write");
@@ -108,6 +111,10 @@ export async function convertRequestToTicket(input: {
       assetId: input.assetId, type: input.type ?? "repair",
       symptom, expectedReturn: input.expectedReturn ?? null,
       vendorName: input.vendorName ?? null, cost: input.cost ?? null,
+      // ผู้แจ้งออนไลน์ไม่ผูกกับ Employee จริง (ไม่ login) — ใช้ชื่อ+แผนกจาก request ตรงๆ ไม่มี handedOverByEmployeeId
+      handedOverByName: [req.reporterName, req.reporterSurname].filter(Boolean).join(" ") || null,
+      handedOverDepartmentId: req.departmentId,
+      signatureDataUrl: input.signatureDataUrl ?? null,
     });
     if (!r.ok || r.id == null) return { success: false, error: r.error ?? "เปิดใบซ่อมไม่สำเร็จ" };
     await prisma.repairRequest.update({
@@ -135,11 +142,13 @@ export async function convertRequestAndIssueParts(input: {
   expectedReturn?: string | null;
   vendorName?: string | null;
   cost?: number | null;
+  signatureDataUrl?: string | null;
   parts: { stockItemId: number; quantity: number; note?: string | null }[];
 }): Promise<ActionResult & { ticketNo?: string }> {
   const converted = await convertRequestToTicket({
     requestId: input.requestId, assetId: input.assetId, type: input.type,
     expectedReturn: input.expectedReturn, vendorName: input.vendorName, cost: input.cost,
+    signatureDataUrl: input.signatureDataUrl,
   });
   if (!converted.success || !converted.ticketNo) return converted;
   const ticket = await prisma.repairTicket.findUnique({ where: { ticketNo: converted.ticketNo }, select: { id: true } });

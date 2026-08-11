@@ -12,6 +12,8 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { updateRepair } from "@/lib/actions/repairs";
+import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
+import type { RepairOutcome } from "@prisma/client";
 
 /** ตรงกับค่าที่ open-repair-dialog เขียนลง claimOutcome และคำไทยในหน้ารายละเอียดใบซ่อม */
 const CLAIM_OUTCOMES: { value: string; label: string }[] = [
@@ -29,6 +31,7 @@ export type RepairEditInit = {
   vendorName: string | null;
   symptom: string | null;
   resolution: string | null;
+  outcome: RepairOutcome | null;
   cost: number | null;
   claimRef: string | null;
   claimOutcome: string | null;
@@ -52,6 +55,7 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
   const [vendorName, setVendorName] = useState(init.vendorName ?? "");
   const [symptom, setSymptom] = useState(init.symptom ?? "");
   const [resolution, setResolution] = useState(init.resolution ?? "");
+  const [outcome, setOutcome] = useState<RepairOutcome | "">(init.outcome ?? "");
   const [cost, setCost] = useState(init.cost != null ? String(init.cost) : "");
   const [claimRef, setClaimRef] = useState(init.claimRef ?? "");
   const [claimOutcome, setClaimOutcome] = useState(init.claimOutcome ?? "");
@@ -106,7 +110,14 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
               <Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} rows={2} />
             </div>
             <div className="grid gap-1.5">
-              <Label>ผลการซ่อม / สิ่งที่ทำ</Label>
+              <Label>ผลการซ่อม</Label>
+              <Select value={outcome} onChange={(e) => setOutcome(e.target.value as RepairOutcome)}>
+                <option value="">— ยังไม่ระบุ —</option>
+                {REPAIR_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{REPAIR_OUTCOME_LABEL[o]}</option>)}
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label>รายละเอียด / สิ่งที่ทำ</Label>
               <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} rows={2} />
             </div>
           </div>
@@ -120,6 +131,7 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
                     vendorName: vendorName.trim() || null,
                     symptom: symptom.trim() || null,
                     resolution: resolution.trim() || null,
+                    outcome: outcome || null,
                     cost: cost ? Number(cost) : null,
                     claimRef: claimRef.trim() || null,
                     claimOutcome: claimOutcome || null,

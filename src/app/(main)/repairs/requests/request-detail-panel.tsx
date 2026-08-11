@@ -23,6 +23,7 @@ import {
 import { searchAssetsAny } from "@/lib/actions/lookups";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
 import { RepairPartsCard, type PendingPart } from "@/components/repairs/repair-parts-card";
+import { SignaturePad } from "@/components/repairs/signature-pad";
 import { Settings2, Trash2, Wrench, Search, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, UserRound } from "lucide-react";
 import type { RequestPriority } from "@prisma/client";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
@@ -65,6 +66,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   const [activeIdx, setActiveIdx] = useState(-1);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pendingParts, setPendingParts] = useState<PendingPart[]>([]);
+  const [intakeSignature, setIntakeSignature] = useState<string | null>(null);
 
   const { priority: prioLabels, status: statusLabels } = useTicketLabels();
   const sm = STATUS_META[request.status] ?? STATUS_META.new;
@@ -107,7 +109,9 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
   function submitConvert() {
     if (!picked) return;
-    const base = { requestId: request.id, assetId: picked.id, type: rtype, expectedReturn: expected || null, vendorName: cvVendor || null, cost: cvCost ? Number(cvCost) : null };
+    // ชื่อ/แผนกผู้ส่งซ่อมดึงจากคำร้องเองอัตโนมัติฝั่ง action (ไม่ต้องกรอกซ้ำ) — ส่งแค่ลายเซ็นออปชัน
+    // จับตอนนี้เพราะ IT ถือเครื่องจริงอยู่ตรงหน้าแล้ว (ตอนแจ้งออนไลน์ไม่มีเครื่อง/ไม่มี IT อยู่ด้วย เซ็นตอนนั้นไม่ได้)
+    const base = { requestId: request.id, assetId: picked.id, type: rtype, expectedReturn: expected || null, vendorName: cvVendor || null, cost: cvCost ? Number(cvCost) : null, signatureDataUrl: intakeSignature };
     start(async () => {
       const r = pendingParts.length > 0
         ? await convertRequestAndIssueParts({ ...base, parts: pendingParts.map((p) => ({ stockItemId: p.stockItemId, quantity: p.quantity, note: p.note })) })
@@ -283,6 +287,14 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 <div className="rounded-lg border border-border p-2.5">
                   <p className="mb-2 text-xs font-medium text-foreground">อะไหล่ที่เบิก</p>
                   <RepairPartsCard mode="pending" pending={pendingParts} onPendingChange={setPendingParts} />
+                </div>
+
+                {/* หลักฐาน ISO ว่าผู้แจ้ง ({request.reporterName}) ส่งเครื่องมาให้ IT จริง — ออปชัน ไม่บังคับ
+                    จับตอนนี้เพราะ IT ถือเครื่องอยู่ตรงหน้าแล้ว ชื่อ/แผนกดึงจากคำร้องอัตโนมัติฝั่ง action ไม่ต้องกรอกซ้ำ */}
+                <div className="grid gap-1">
+                  <label className="text-xs text-muted-foreground">ลายเซ็นผู้ส่งซ่อม ({request.reporterName}) — ถ้ามี</label>
+                  <SignaturePad onSave={setIntakeSignature} />
+                  {intakeSignature && <p className="text-2xs text-emerald-600 dark:text-emerald-400">บันทึกลายเซ็นแล้ว</p>}
                 </div>
 
                 <Button size="sm" className="w-full" loading={pending} disabled={!picked} onClick={submitConvert}>เปิดใบซ่อม (อุปกรณ์ → ส่งซ่อม)</Button>

@@ -793,6 +793,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                   triggerLabel="เปิดเคลมประกัน"
                   vendorNames={vendors.map((v) => v.name)}
                   vendors={vendors}
+                  departments={departments.map((d) => ({ id: d.id, name: d.name }))}
                 />
                 {asset.repairTickets.length > 0 && <DeleteRepairHistoryButton assetId={asset.id} label={asset.assetId} />}
               </div>
@@ -825,7 +826,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                       </div>
                       <div className="flex items-center gap-1.5">
                         <RepairDetailDialog ticket={repairFull.get(t.id)!} />
-                        {active && <RepairActions id={t.id} cost={t.cost != null ? Number(t.cost) : null} receiverNames={receiverNames} assetDbId={asset.id} categoryCode={asset.category.code} />}
+                        {active && <RepairActions id={t.id} cost={t.cost != null ? Number(t.cost) : null} receiverNames={receiverNames} departments={departments.map((d) => ({ id: d.id, name: d.name }))} assetDbId={asset.id} categoryCode={asset.category.code} />}
                       </div>
                     </div>
                   </div>

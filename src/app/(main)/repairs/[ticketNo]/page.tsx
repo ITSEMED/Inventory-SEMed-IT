@@ -9,6 +9,8 @@ import { getSignedUrls } from "@/lib/media";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 import { REPAIR_TYPE_LABEL, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
+import { REPAIR_OUTCOME_META } from "@/lib/repair-outcome";
+import { isOpenRepairStatus } from "@/lib/repair-status";
 import { REPAIR_STATUS_META, FactGrid, Fact, LongTextCard, MetaFooter, type RepairTicketFull } from "@/components/repairs/repair-timeline";
 import { RepairTracker } from "@/components/repairs/repair-tracker";
 import { RepairActions } from "@/components/repairs/repair-actions";
@@ -86,12 +88,14 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
           department: { select: { name: true } },
         },
       },
+      handedOverByEmployee: { select: { fullName: true } },
+      handedOverDepartment: { select: { name: true } },
     },
   });
   // ใบที่ถูก soft-delete ต้องเปิดไม่ได้ (เหมือน maintenance/procurement) — เดิมยังเปิดดูได้ด้วย URL
   if (!ticket || ticket.deletedAt) notFound();
 
-  const [signed, auditLog, employees, operator, canApprove, canEdit, threshold, nameMap] = await Promise.all([
+  const [signed, auditLog, employees, operator, canApprove, canEdit, threshold, nameMap, departments] = await Promise.all([
     // ลายเซ็นผู้รับคืนอยู่ใน bucket เดียวกับไฟล์แนบ — เซ็นครั้งเดียวพร้อมกันไม่ต้องยิงเพิ่ม
     getSignedUrls([...ticket.attachments.map((a) => a.filePath), ...(ticket.signaturePath ? [ticket.signaturePath] : [])]),
     prisma.auditLog.findMany({ where: { entity: "repair", entityRef: ticketNo }, orderBy: { createdAt: "desc" } }),
@@ -105,6 +109,8 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
     hasCap("repair:write"),
     getRepairApprovalThreshold(),
     getNameMap([ticket.createdByEmail]),
+    // ให้เลือก "แผนก" เฉยๆ ตอนรับคืนจากซ่อมได้ — ของกลางที่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน)
+    prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
   const full: RepairTicketFull = {
@@ -148,6 +154,11 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   <span className={`h-1.5 w-1.5 rounded-full ${REPAIR_STATUS_META[ticket.status]?.dot ?? "bg-muted"}`} />
                   {REPAIR_STATUS_META[ticket.status]?.label ?? ticket.status}
                 </span>
+                {ticket.outcome && (
+                  <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${REPAIR_OUTCOME_META[ticket.outcome].cls}`}>
+                    {REPAIR_OUTCOME_META[ticket.outcome].label}
+                  </span>
+                )}
                 {needsApproval && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-2xs font-semibold text-amber-600 dark:text-amber-400">
                     เกินวงเงิน · รออนุมัติ
@@ -171,6 +182,16 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   {full.ipAddress && <span className="inline-flex items-center gap-1"><Network className="h-3 w-3" aria-hidden="true" /> <span className="font-mono text-foreground/80">{full.ipAddress}</span></span>}
                 </div>
               )}
+              {(() => {
+                const handedOverName = ticket.handedOverByEmployee?.fullName || ticket.handedOverByName;
+                const handedOverDept = ticket.handedOverDepartment?.name;
+                if (!handedOverName && !handedOverDept) return null;
+                return (
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    ผู้ส่งซ่อม: {handedOverName ?? "-"}{handedOverDept ? ` · ${handedOverDept}` : ""}
+                  </p>
+                );
+              })()}
             </div>
             <div className="no-print flex flex-wrap items-center gap-1.5">
               {needsApproval && canApprove && <RepairApproveButton id={ticket.id} approved={false} />}
@@ -186,6 +207,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   vendorName: ticket.vendorName,
                   symptom: ticket.symptom,
                   resolution: ticket.resolution,
+                  outcome: ticket.outcome,
                   cost,
                   claimRef: ticket.claimRef,
                   claimOutcome: ticket.claimOutcome,
@@ -193,11 +215,15 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   expectedReturn: ticket.expectedReturn ? ticket.expectedReturn.toISOString().slice(0, 10) : null,
                 }} />
               )}
-              <RepairActions
-                id={ticket.id} cost={cost} receiverNames={receiverNames}
-                isComponentTicket={ticket.assetComponentId != null}
-                assetId={ticket.asset.assetId} assetDbId={ticket.asset.id} categoryCode={ticket.asset.category.code}
-              />
+              {/* เดิมไม่มีเงื่อนไขนี้ — ปุ่ม "รับคืน"/"ยกเลิกใบงาน" โผล่ค้างแม้ใบซ่อมปิดไปแล้ว (ต่างจากหน้ารายการ/หน้าเครื่อง
+                  ที่กรองเฉพาะใบที่ยังเปิดอยู่ก่อนส่งเข้ามาให้ RepairActions render) */}
+              {isOpenRepairStatus(ticket.status) && (
+                <RepairActions
+                  id={ticket.id} cost={cost} receiverNames={receiverNames} departments={departments}
+                  isComponentTicket={ticket.assetComponentId != null}
+                  assetId={ticket.asset.assetId} assetDbId={ticket.asset.id} categoryCode={ticket.asset.category.code}
+                />
+              )}
             </div>
           </div>
         </div>

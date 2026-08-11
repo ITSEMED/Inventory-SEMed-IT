@@ -9,7 +9,7 @@ export default async function RepairRequestsReportPage() {
   const [requests, departments, cfg] = await Promise.all([
     prisma.repairRequest.findMany({
       where: { deletedAt: null },
-      include: { department: true },
+      include: { department: true, convertedTicket: { select: { outcome: true } } },
       orderBy: { createdAt: "desc" },
     }),
     prisma.department.findMany({ orderBy: { name: "asc" } }),
@@ -31,6 +31,7 @@ export default async function RepairRequestsReportPage() {
     status: r.status,
     createdAt: r.createdAt.toISOString(),
     closedAt: r.closedAt ? r.closedAt.toISOString() : null,
+    outcome: r.convertedTicket?.outcome ?? null,
   }));
 
   const departmentOptions = departments.map((d) => ({ id: d.id, name: d.name }));

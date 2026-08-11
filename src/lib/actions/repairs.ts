@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
-import { Prisma } from "@prisma/client";
+import { Prisma, type RepairOutcome } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
@@ -56,6 +56,12 @@ export async function openRepair(input: {
   machineGoesToo?: boolean;
   sentDate?: string | null;
   expectedReturn?: string | null;
+  /** ผู้นำเครื่องมาส่งซ่อม — เลือกพนักงานจริงได้ (auto resolve แผนก) หรือพิมพ์ชื่อเอง ก็ได้ ทั้งหมดออปชัน */
+  handedOverByName?: string | null;
+  handedOverByEmployeeId?: number | null;
+  handedOverDepartmentId?: number | null;
+  /** ลายเซ็นผู้ส่งซ่อม (data URL PNG) — ออปชัน ไม่บังคับ (กันบล็อกงานด่วน) */
+  signatureDataUrl?: string | null;
 }): Promise<ActionResult & { ticketNo?: string; id?: number }> {
   try {
     const { email } = await requireCap("repair:write");
@@ -74,6 +80,12 @@ export async function openRepair(input: {
               ?? await tx.vendor.create({ data: { name: input.vendorName.trim() } });
             vendorId = v.id;
           }
+          // เลือกพนักงานจริงแต่ไม่ได้ระบุแผนกมา → resolve จากแผนกของพนักงานคนนั้นให้เอง (ฝั่ง server ไม่พึ่ง client)
+          let handedOverDeptId = input.handedOverDepartmentId ?? null;
+          if (input.handedOverByEmployeeId != null && handedOverDeptId == null) {
+            const emp = await tx.employee.findUnique({ where: { id: input.handedOverByEmployeeId }, select: { departmentId: true } });
+            handedOverDeptId = emp?.departmentId ?? null;
+          }
           const ticket = await tx.repairTicket.create({
             data: {
               ticketNo,
@@ -91,6 +103,9 @@ export async function openRepair(input: {
               sentDate: input.sentDate ? parseDateInput(input.sentDate) ?? new Date() : new Date(),
               expectedReturn: input.expectedReturn ? parseDateInput(input.expectedReturn) : null,
               createdByEmail: email,
+              handedOverByName: input.handedOverByName?.trim() || null,
+              handedOverByEmployeeId: input.handedOverByEmployeeId ?? null,
+              handedOverDepartmentId: handedOverDeptId,
             },
           });
           ticketId = ticket.id;
@@ -121,6 +136,11 @@ export async function openRepair(input: {
         throw e;
       }
     }
+    // อัปโหลดลายเซ็น "หลัง" สร้างใบสำเร็จ (ต้องรู้ ticketId ก่อน) — กัน orphan file ถ้าเลขใบชนแล้ว retry ซ้ำหลายรอบ
+    if (ticketId != null && input.signatureDataUrl) {
+      const intakeSignaturePath = await uploadRepairSignature(ticketId, input.signatureDataUrl, "intake-signature");
+      if (intakeSignaturePath) await prisma.repairTicket.update({ where: { id: ticketId }, data: { intakeSignaturePath } });
+    }
     await logAudit({ entity: "repair", entityRef: ticketNo, action: "create", byEmail: email, summary: `เปิดใบงาน${input.type === "claim" ? "เคลม" : "ซ่อม"}` });
     revalidateRepairs();
     return { ok: true, ticketNo, id: ticketId };
@@ -131,7 +151,7 @@ export async function openRepair(input: {
 
 export async function updateRepair(input: {
   id: number;
-  data: { vendorName?: string | null; symptom?: string | null; resolution?: string | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "returned" | "cancelled" };
+  data: { vendorName?: string | null; symptom?: string | null; resolution?: string | null; outcome?: RepairOutcome | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "returned" | "cancelled" };
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("repair:write");
@@ -142,6 +162,7 @@ export async function updateRepair(input: {
         vendorName: input.data.vendorName,
         symptom: input.data.symptom,
         resolution: input.data.resolution,
+        outcome: input.data.outcome,
         cost: input.data.cost,
         claimRef: input.data.claimRef,
         claimOutcome: input.data.claimOutcome,
@@ -152,10 +173,10 @@ export async function updateRepair(input: {
     });
     const d = input.data;
     const changes = before ? diffFields(
-      { vendorName: before.vendorName, symptom: before.symptom, resolution: before.resolution,
+      { vendorName: before.vendorName, symptom: before.symptom, resolution: before.resolution, outcome: before.outcome,
         cost: before.cost != null ? Number(before.cost) : null, claimRef: before.claimRef, status: before.status },
       { ...d, cost: d.cost },
-      { vendorName: "ผู้ให้บริการ", symptom: "อาการ", resolution: "ผลซ่อม", cost: "ค่าซ่อม", claimRef: "เลขเคลม", status: "สถานะ" },
+      { vendorName: "ผู้ให้บริการ", symptom: "อาการ", resolution: "ผลซ่อม", outcome: "ผลการซ่อม", cost: "ค่าซ่อม", claimRef: "เลขเคลม", status: "สถานะ" },
     ) : "";
     await logAudit({ entity: "repair", entityId: input.id, entityRef: before?.ticketNo, action: "update", byEmail: email, summary: changes ? `แก้ไขใบซ่อม: ${changes}` : "แก้ไขใบซ่อม" });
     if (input.data.status && input.data.status !== before?.status) await syncRequestFromTicket(input.id, input.data.status);
@@ -170,10 +191,11 @@ export async function updateRepair(input: {
  * อัปโหลดลายเซ็นผู้รับคืน (ถ้ามี) แล้วคืน path — รูปแบบเดียวกับ uploadCustodySignature ของใบยืม
  * คืน null เงียบ ๆ เมื่อไม่ได้เซ็นหรือฟอร์แมตผิด (การเซ็นเป็นออปชัน ไม่ควรทำให้ปิดงานไม่ได้)
  */
-async function uploadRepairSignature(ticketId: number, dataUrl: string | null | undefined): Promise<string | null> {
+/** kind = "received-signature" (ตอนรับคืน) | "intake-signature" (ตอนส่งเข้าซ่อม) — คนละไฟล์คนละคอลัมน์ */
+async function uploadRepairSignature(ticketId: number, dataUrl: string | null | undefined, kind: "received-signature" | "intake-signature" = "received-signature"): Promise<string | null> {
   if (!dataUrl?.startsWith("data:image/png;base64,")) return null;
   const buffer = Buffer.from(dataUrl.split(",")[1], "base64");
-  const path = `repairs/${ticketId}/received-signature-${Date.now()}.png`;
+  const path = `repairs/${ticketId}/${kind}-${Date.now()}.png`;
   const admin = createAdminClient();
   const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });
   return error ? null : path;
@@ -183,10 +205,16 @@ async function uploadRepairSignature(ticketId: number, dataUrl: string | null | 
 export async function closeRepair(input: {
   id: number;
   resolution?: string | null;
+  /** ผลการซ่อมแบบมีโครงสร้าง — ใช้กรอง/สรุปรายงานได้ (resolution ยังเป็นรายละเอียดข้อความเสริม) */
+  outcome?: RepairOutcome | null;
   cost?: number | null;
   backToStatus?: "spare" | "active";
   returnedDate?: string | null;   // ISO — วันรับคืนจริง (default วันนี้)
-  receivedBy?: string | null;     // ชื่อผู้รับคืน
+  receivedBy?: string | null;     // ชื่อผู้รับคืน (แสดงผล/พิมพ์ใบซ่อม — เก็บไว้ backward-compat)
+  /** ผู้รับคืนแบบมีโครงสร้าง — เลือกพนักงานจริงได้ (auto resolve แผนก) หรือพิมพ์ชื่อเอง (recipientName) ก็ได้ */
+  toEmployeeId?: number | null;
+  recipientName?: string | null;
+  toDepartmentId?: number | null;
   /** ลายเซ็นผู้รับคืน (data URL PNG) — ออปชัน ลงคอลัมน์ signaturePath ที่มีมานานแต่ไม่เคยถูกใช้ */
   signatureDataUrl?: string | null;
 }): Promise<ActionResult> {
@@ -211,6 +239,13 @@ export async function closeRepair(input: {
     const signaturePath = await uploadRepairSignature(input.id, input.signatureDataUrl);
     try {
     await prisma.$transaction(async (tx) => {
+      // ผู้รับคืนแบบมีโครงสร้าง — ถ้าเลือกพนักงานจริงแต่ไม่ได้ระบุแผนกมา resolve แผนกจากพนักงานคนนั้นให้เอง
+      // (ฝั่ง server ไม่พึ่ง client ส่งมาตรงๆ ปลอดภัยกว่า — เหมือน issueAsset ที่ resolve จาก asset เดิม)
+      let resolvedDeptId = input.toDepartmentId ?? null;
+      if (input.toEmployeeId != null && resolvedDeptId == null) {
+        const emp = await tx.employee.findUnique({ where: { id: input.toEmployeeId }, select: { departmentId: true } });
+        resolvedDeptId = emp?.departmentId ?? null;
+      }
       const ticket = await tx.repairTicket.update({
         where: { id: input.id },
         data: {
@@ -218,6 +253,7 @@ export async function closeRepair(input: {
           returnedDate: returned,
           receivedBy: input.receivedBy?.trim() || undefined,
           resolution: input.resolution ?? undefined,
+          outcome: input.outcome ?? undefined,
           cost: input.cost ?? undefined,
           signaturePath: signaturePath ?? undefined,
         },
@@ -228,6 +264,8 @@ export async function closeRepair(input: {
       const assetWasSent = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true } });
       const shouldTouchAsset = ticket.assetComponentId == null || assetWasSent?.status === "repair";
       if (shouldTouchAsset) {
+        // มีคนรับ หรือระบุแค่แผนก (ของกลางไม่สังกัดใครในแผนก เช่น ปริ้นเตอร์ใช้ร่วมกัน) ก็ถือว่า "มีผู้รับคืน" ทั้งคู่
+        const hasRecipient = input.toEmployeeId != null || !!input.recipientName?.trim() || resolvedDeptId != null;
         await tx.assetMovement.create({
           data: {
             assetId: ticket.assetId,
@@ -235,12 +273,24 @@ export async function closeRepair(input: {
             movementDate: returned,
             performedByEmail: email,
             documentNo: ticket.ticketNo,
+            toEmployeeId: input.toEmployeeId ?? null,
+            toDepartmentId: resolvedDeptId,
+            recipientName: input.toEmployeeId ? null : input.recipientName?.trim() || null,
             notes: [input.resolution, input.receivedBy ? `ผู้รับคืน: ${input.receivedBy}` : null].filter(Boolean).join(" · ") || null,
           },
         });
         const back = input.backToStatus ?? "spare";
-        // กลับเป็น spare = คืนเข้าคลัง → ล้างผู้ถือครอง (Rule 2)
-        await tx.asset.update({ where: { id: ticket.assetId }, data: { status: back, ...(back === "spare" ? { assignedTo: null, assignedDate: null } : {}) } });
+        // มีผู้รับคืนระบุมา → ตั้งผู้ถือครองเครื่องเป็นผู้รับจริง ไม่ว่า backToStatus จะเป็นอะไร (มิเรอร์ issueAsset)
+        // ไม่มีผู้รับคืน → พฤติกรรมเดิม: spare ล้างผู้ถือครอง (Rule 2), active คงค่าเดิมไว้เฉยๆ
+        await tx.asset.update({
+          where: { id: ticket.assetId },
+          data: {
+            status: back,
+            ...(hasRecipient
+              ? { assignedTo: input.toEmployeeId ?? null, assignedDate: returned, departmentId: resolvedDeptId ?? undefined }
+              : back === "spare" ? { assignedTo: null, assignedDate: null } : {}),
+          },
+        });
       }
     });
     } catch (e) {

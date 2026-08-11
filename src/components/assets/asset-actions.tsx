@@ -189,6 +189,7 @@ export function AssetActions({
           hideTrigger
           open={repairOpen}
           onOpenChange={setRepairOpen}
+          departments={departments}
         />
       )}
 

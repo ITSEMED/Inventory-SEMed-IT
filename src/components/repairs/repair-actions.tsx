@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Select } from "@/components/ui/select";
 import { closeRepair, cancelRepair } from "@/lib/actions/repairs";
 import { uploadRepairAttachment } from "@/lib/actions/media";
 import { addBatteryReplacement } from "@/lib/actions/ups-battery";
@@ -18,27 +19,38 @@ import { addTonerReplacement } from "@/lib/actions/printer-toner";
 import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
 import { TonerRows, type TonerRow } from "@/components/assets/toner-rows";
 import { SignaturePad } from "@/components/repairs/signature-pad";
+import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
+import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
+import type { RepairOutcome } from "@prisma/client";
 
 function todayISO() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function RepairActions({ id, cost, receiverNames = [], isComponentTicket = false, assetId, assetDbId, categoryCode }: { id: number; cost: number | null; receiverNames?: string[]; /** true = ใบซ่อมเฉพาะชิ้นส่วน ต้องรับคืนที่หน้ารายละเอียดเครื่อง */ isComponentTicket?: boolean; assetId?: string; /** Asset.id (numeric PK) — จำเป็นสำหรับบันทึกแบต UPS หลังปิดงาน */ assetDbId?: number; /** AssetCategory.code — ใช้เช็คว่าเป็น UPS (05) เพื่อโชว์ฟอร์มแบต / ปริ้นเตอร์ (14) เพื่อโชว์ฟอร์มหมึก */ categoryCode?: string }) {
+export function RepairActions({ id, cost, receiverNames = [], departments = [], isComponentTicket = false, assetId, assetDbId, categoryCode }: {
+  id: number; cost: number | null; receiverNames?: string[];
+  /** ของกลางที่เป็นของแผนกแต่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน) — เลือกแผนกได้โดยไม่ต้องมีผู้รับเป็นคน */
+  departments?: { id: number; name: string }[];
+  /** true = ใบซ่อมเฉพาะชิ้นส่วน ต้องรับคืนที่หน้ารายละเอียดเครื่อง */ isComponentTicket?: boolean; assetId?: string;
+  /** Asset.id (numeric PK) — จำเป็นสำหรับบันทึกแบต UPS หลังปิดงาน */ assetDbId?: number;
+  /** AssetCategory.code — ใช้เช็คว่าเป็น UPS (05) เพื่อโชว์ฟอร์มแบต / ปริ้นเตอร์ (14) เพื่อโชว์ฟอร์มหมึก */ categoryCode?: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [pending, start] = useTransition();
   const [resolution, setResolution] = useState("");
+  const [outcome, setOutcome] = useState<RepairOutcome | "">("");
   const [finalCost, setFinalCost] = useState(cost != null ? String(cost) : "");
   const [returnedDate, setReturnedDate] = useState(todayISO());
-  const [receivedBy, setReceivedBy] = useState("");
+  const [recipient, setRecipient] = useState<Emp | null>(null);
+  const [deptId, setDeptId] = useState("");
   const [receiptName, setReceiptName] = useState("");
   const [batteries, setBatteries] = useState<BatteryRow[]>([]);
   const [toners, setToners] = useState<TonerRow[]>([]);
   const [signature, setSignature] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const listId = `receivers-${id}`;
   const isUps = categoryCode === "05";
   const isPrinter = categoryCode === "14";
 
@@ -112,11 +124,20 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
               </div>
               <div className="grid gap-1.5">
                 <Label>ผู้รับคืน</Label>
-                <Input list={listId} value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} placeholder="เลือกหรือพิมพ์ชื่อ" />
-                <datalist id={listId}>
-                  {receiverNames.map((n) => <option key={n} value={n} />)}
-                </datalist>
+                {/* เลือกพนักงานจริงจากระบบได้ (auto resolve แผนก) หรือพิมพ์ชื่อเอง (dual-mode ไม่บังคับ) —
+                    เดิมเป็นแค่ input+datalist พิมพ์ชื่ออิสระ ไม่ผูกกับพนักงาน/แผนกจริง */}
+                <EmployeeCombobox value={recipient} onChange={setRecipient} placeholder="เลือกหรือพิมพ์ชื่อผู้รับคืน..." />
               </div>
+              {departments.length > 0 && (
+                <div className="grid gap-1.5">
+                  <Label>แผนก</Label>
+                  {/* ของกลางที่เป็นของแผนกแต่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน) — เลือกแผนกได้โดยไม่ต้องเลือกผู้รับคืนเป็นคนก็ได้ */}
+                  <Select value={deptId} onChange={(e) => setDeptId(e.target.value)}>
+                    <option value="">— ไม่ระบุ —</option>
+                    {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </Select>
+                </div>
+              )}
             </div>
             <div className="grid gap-1.5">
               <Label>ค่าซ่อมจริง</Label>
@@ -124,6 +145,13 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
             </div>
             <div className="grid gap-1.5">
               <Label>ผลการซ่อม</Label>
+              <Select value={outcome} onChange={(e) => setOutcome(e.target.value as RepairOutcome)}>
+                <option value="">— เลือกผลการซ่อม —</option>
+                {REPAIR_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{REPAIR_OUTCOME_LABEL[o]}</option>)}
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label>รายละเอียดเพิ่มเติม (ถ้ามี)</Label>
               <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} />
             </div>
             {/* แนบใบเสร็จ */}
@@ -163,8 +191,16 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
             <Button variant="primary" loading={pending}
-              onClick={() => start(async () => {
-                const r = await closeRepair({ id, resolution: resolution || null, cost: finalCost ? Number(finalCost) : null, returnedDate: returnedDate || null, receivedBy: receivedBy || null, signatureDataUrl: signature });
+              onClick={() => {
+                if (!outcome) { toast.error("กรุณาเลือกผลการซ่อม"); return; }
+                start(async () => {
+                const r = await closeRepair({
+                  id, resolution: resolution || null, outcome, cost: finalCost ? Number(finalCost) : null,
+                  returnedDate: returnedDate || null, receivedBy: recipient?.fullName || null,
+                  toEmployeeId: recipient?.id ?? null, recipientName: recipient?.id ? null : recipient?.fullName || null,
+                  toDepartmentId: deptId ? Number(deptId) : null,
+                  signatureDataUrl: signature,
+                });
                 if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
                 // อัปโหลดใบเสร็จ (ถ้าเลือกไฟล์)
                 const file = fileRef.current?.files?.[0];
@@ -209,13 +245,21 @@ export function RepairActions({ id, cost, receiverNames = [], isComponentTicket 
                   const failed = results.filter((r) => !r.success).length;
                   if (failed > 0) toast.warning(`ปิดงานแล้ว แต่บันทึกหมึกไม่สำเร็จ ${failed} รายการ`);
                 }
-                toast.success("รับคืนเรียบร้อย");
+                // outcome "ซ่อมไม่ได้" → ชวนไปปลดระวางต่อแบบไม่บังคับ (soft link) — ห้าม auto-retire ในนี้เพราะ
+                // retireAsset ต้องผ่านฟอร์มล้างข้อมูล PDPA ก่อนถ้าเป็นคอมพิวเตอร์ (bypass ไม่ได้)
+                toast.success(outcome === "unrepairable" ? "รับคืนเรียบร้อย — เครื่องนี้ซ่อมไม่ได้" : "รับคืนเรียบร้อย", {
+                  action: outcome === "unrepairable" ? { label: "ไปหน้าปลดระวาง", onClick: () => router.push("/defects") } : undefined,
+                });
                 setOpen(false);
+                setOutcome("");
+                setRecipient(null);
+                setDeptId("");
                 setBatteries([]);
                 setToners([]);
                 setSignature(null);
                 router.refresh();
-              })}>
+                });
+              }}>
               ยืนยันรับคืน
             </Button>
           </DialogFooter>

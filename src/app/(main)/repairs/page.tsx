@@ -52,7 +52,7 @@ export default async function RepairsPage() {
   const notCancelled = tickets.filter((t) => t.status !== "cancelled");
   const totalCost = notCancelled.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0)
     + (visitCosts._sum.totalCost != null ? Number(visitCosts._sum.totalCost) : 0);
-  const [categories, employees, vendors, threshold, nameMap] = await Promise.all([
+  const [categories, employees, vendors, threshold, nameMap, departments] = await Promise.all([
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.employee.findMany({
       where: { isActive: true, department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] } },
@@ -63,6 +63,8 @@ export default async function RepairsPage() {
     prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     getRepairApprovalThreshold(),
     getNameMap(active.map((t) => t.createdByEmail)),
+    // ให้เลือก "แผนก" เฉยๆ ตอนรับคืนจากซ่อมได้ — ของกลางที่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน)
+    prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   const vendorNames = vendors.map((v) => v.name);
   // รายชื่อสำหรับ dropdown "ผู้รับคืน" = พนักงาน + ชื่อที่เคยกรอกไว้
@@ -158,7 +160,7 @@ export default async function RepairsPage() {
             <Link href="/repairs/calendar" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
               <CalendarDays className="h-3.5 w-3.5" /> ปฏิทินนัดซ่อม
             </Link>
-            <OpenRepairDialog categories={categories} vendorNames={vendorNames} vendors={vendors} />
+            <OpenRepairDialog categories={categories} vendorNames={vendorNames} vendors={vendors} departments={departments} />
           </div>
         </div>
       </div>
@@ -168,7 +170,7 @@ export default async function RepairsPage() {
           <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-amber-500" /> กำลังซ่อม / รอส่ง ({active.length})</h2>
           <Link href="/repairs/history" className="text-xs text-primary hover:underline">ดูประวัติซ่อม/เคลมทั้งหมด →</Link>
         </div>
-        <RepairActiveTable rows={activeRows} receiverNames={receiverNames} />
+        <RepairActiveTable rows={activeRows} receiverNames={receiverNames} departments={departments} />
         <p className="mt-2 text-xs text-muted-foreground">ประวัติงานที่รับคืน/ยกเลิกแล้ว ดูได้ที่เมนู “ประวัติซ่อม / เคลม”</p>
       </div>
     </PageShell>

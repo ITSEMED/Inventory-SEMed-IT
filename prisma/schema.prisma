@@ -156,6 +156,16 @@ enum RepairStatus {
   cancelled // ยกเลิก
 }
 
+/// ผลของการซ่อมจริง (สิ่งที่เกิดขึ้นกับ "ตัวเครื่อง") — คนละเรื่องกับ RepairStatus (สถานะใบงาน แค่บอกว่าใบยังเปิด/ปิด)
+/// และคนละเรื่องกับ claimOutcome (คำตอบจากบริษัทประกันเฉพาะใบเคลม) ใช้คู่กับ resolution (รายละเอียดแบบข้อความอิสระ)
+/// เพิ่มเพื่อให้กรอง/สรุปรายงาน "เครื่องที่ซ่อมไม่ได้" ได้โดยไม่ต้องอ่าน resolution ทีละใบ
+enum RepairOutcome {
+  repaired // ซ่อมสำเร็จ ใช้งานได้ปกติ
+  unrepairable // ซ่อมไม่ได้ / ชำรุดถาวร — ควรพิจารณาปลดระวาง
+  claimed_replaced // เคลมประกัน ได้เครื่อง/ชิ้นส่วนใหม่มาแทน
+  returned_unfixed // คืนสภาพเดิม ไม่ได้ซ่อม (เช่น ไม่คุ้มค่าซ่อม/หมดประกันไม่รับเคลม)
+}
+
 enum MaintenanceStatus {
   open // กำลังดำเนินการ / รอราคา
   completed // ลงอะไหล่+ราคาครบ ปิดงาน
@@ -237,6 +247,7 @@ model Department {
   softwareLicenses    SoftwareLicense[]
   stockTransactions   StockTransaction[]   @relation("StockTxnDept")
   repairRequests      RepairRequest[]
+  repairTicketsHandedOver RepairTicket[]       @relation("RepairHandedOverDept")
   procurementRequests ProcurementRequest[]
   pmBatches           PmBatch[]
   budgetProjects      BudgetProject[]
@@ -278,6 +289,7 @@ model Employee {
   upsBatteryReplacements    UpsBatteryReplacement[]
   printerTonerReplacements  PrinterTonerReplacement[]
   repairTicketsApproved     RepairTicket[]            @relation("RepairTicketApprover")
+  repairTicketsHandedOver   RepairTicket[]            @relation("RepairHandedOverBy")
   appUser                   AppUser?
   skillLevels               EmployeeSkillLevel[]
   leaveEntries              LeaveEntry[]
@@ -1465,7 +1477,8 @@ model RepairTicket {
   vendorId            Int?         @map("vendor_id")
   vendorName          String?      @map("vendor_name") @db.VarChar(200)
   symptom             String? // อาการ
-  resolution          String? // ผลการซ่อม
+  resolution          String? // ผลการซ่อม (รายละเอียดข้อความเสริม — ดู outcome สำหรับค่าที่กรองรายงานได้)
+  outcome             RepairOutcome? // ผลการซ่อมแบบมีโครงสร้าง — ใช้กรอง/สรุปรายงานได้ (resolution ยังเป็นรายละเอียดเสริม)
   cost                Decimal?     @db.Decimal(12, 2)
   claimRef            String?      @map("claim_ref") @db.VarChar(100)
   claimOutcome        String?      @map("claim_outcome") @db.VarChar(20) // pending | approved | rejected | replaced | repaired
@@ -1478,7 +1491,13 @@ model RepairTicket {
   createdByEmail      String?      @map("created_by_email") @db.VarChar(120)
   technicianName      String?      @map("technician_name") @db.VarChar(100)
   technicianSignature String?      @map("technician_signature") // (เลิกใช้) base64 PNG เดิม — ย้ายไป signaturePath แล้ว
-  signaturePath       String?      @map("signature_path") // path ลายเซ็นใน Supabase Storage (แทน base64 ใน DB)
+  signaturePath       String?      @map("signature_path") // path ลายเซ็นใน Supabase Storage (แทน base64 ใน DB — ลายเซ็น "ตอนรับคืน")
+  /// ผู้นำเครื่องมาส่งซ่อม (ตอนเปิดใบงาน) — คนละช่วงเวลากับ receivedBy/signaturePath ที่เป็นตอนรับคืน
+  /// ทั้งหมดออปชัน ไม่บังคับเซ็น (กันบล็อกงานด่วน) — ใช้เป็นหลักฐาน ISO ตอนมีการเซ็นจริง
+  handedOverByName       String?      @map("handed_over_by_name") @db.VarChar(100)
+  handedOverByEmployeeId Int?         @map("handed_over_by_employee_id")
+  handedOverDepartmentId Int?         @map("handed_over_department_id")
+  intakeSignaturePath    String?      @map("intake_signature_path")
   /// เกินวงเงินอนุมัติ (AppSetting: repair_approval_threshold) แล้วยังไม่มีคนกดอนุมัติ → ปิดงานไม่ได้ (ทำงานต่อได้ปกติ)
   approvedBy          Int?         @map("approved_by")
   approvedAt          DateTime?    @map("approved_at")
@@ -1489,6 +1508,8 @@ model RepairTicket {
   asset               Asset                     @relation(fields: [assetId], references: [id], onDelete: Cascade)
   vendor              Vendor?                   @relation(fields: [vendorId], references: [id])
   approver            Employee?                 @relation("RepairTicketApprover", fields: [approvedBy], references: [id])
+  handedOverByEmployee Employee?                @relation("RepairHandedOverBy", fields: [handedOverByEmployeeId], references: [id])
+  handedOverDepartment Department?              @relation("RepairHandedOverDept", fields: [handedOverDepartmentId], references: [id])
   assetComponent      AssetComponent?           @relation(fields: [assetComponentId], references: [id], onDelete: SetNull)
   sourceRequest       RepairRequest?
   attachments         RepairAttachment[]

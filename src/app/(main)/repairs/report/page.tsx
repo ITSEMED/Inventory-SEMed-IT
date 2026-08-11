@@ -7,6 +7,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
 import { REPAIR_STATUS_LABEL as STATUS_TH } from "@/lib/repair-status";
+import { REPAIR_OUTCOME_LABEL } from "@/lib/repair-outcome";
 import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
@@ -42,7 +43,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
   type UnifiedRow = {
     no: string; asset: string; typeLabel: string; detail: string;
     vendor: string; startDate: Date | null; endDate: Date | null;
-    cost: number | null; statusLabel: string; category: string;
+    cost: number | null; statusLabel: string; category: string; outcomeLabel: string;
   };
   const ticketRows: UnifiedRow[] = tickets.map((t) => ({
     no: t.ticketNo,
@@ -55,7 +56,9 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
     cost: t.cost != null ? Number(t.cost) : null,
     statusLabel: STATUS_TH[t.status] ?? t.status,
     category: t.asset.category.nameTh,
+    outcomeLabel: t.outcome ? REPAIR_OUTCOME_LABEL[t.outcome] : "-",
   }));
+  // งาน on-site (MaintenanceVisit) ไม่มี concept ผลการซ่อมแบบมีโครงสร้าง (คนละโมเดลกับ RepairTicket)
   const visitRows: UnifiedRow[] = visits.map((v) => ({
     no: v.visitNo,
     asset: `${v.asset.assetId} ${v.asset.deviceName ?? v.asset.brand ?? ""}`.trim(),
@@ -67,6 +70,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
     cost: v.totalCost != null ? Number(v.totalCost) : null,
     statusLabel: v.status === "completed" ? "เสร็จสิ้น" : "กำลังดำเนินการ",
     category: v.asset.category.nameTh,
+    outcomeLabel: "-",
   }));
   const rows = [...ticketRows, ...visitRows];
 
@@ -93,11 +97,13 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
     .map(([k, n]) => { const [y, m] = k.split("-").map(Number); return { label: `${TH_MONTHS[m]} ${y + 543}`, n, sort: y * 12 + m }; })
     .sort((a, b) => a.sort - b.sort);
 
+  const unrepairable = tickets.filter((t) => t.outcome === "unrepairable").length;
   const summary = [
     { label: "งานทั้งหมด", value: `${rows.length}` },
     { label: "ซ่อม", value: `${rows.length - claims}` },
     { label: "เคลมประกัน", value: `${claims}` },
     { label: "รับคืนแล้ว", value: `${returned}` },
+    { label: "ซ่อมไม่ได้", value: `${unrepairable}` },
     { label: "ค่าซ่อมรวม", value: formatCurrency(totalCost) },
   ];
 
@@ -122,8 +128,8 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
     appendixOrientation: "landscape" as const,
     table: {
       heading: `รายการงานซ่อม (${rows.length})`,
-      columns: ["เลขที่", "อุปกรณ์", "ประเภท", "รายละเอียด", "ร้าน/ช่าง", "เริ่ม", "เสร็จ", "ค่าใช้จ่าย", "สถานะ"],
-      colFlex: [1.1, 1.5, 0.9, 1.7, 1.1, 1, 1, 1, 0.9],
+      columns: ["เลขที่", "อุปกรณ์", "ประเภท", "รายละเอียด", "ร้าน/ช่าง", "เริ่ม", "เสร็จ", "ค่าใช้จ่าย", "สถานะ", "ผลการซ่อม"],
+      colFlex: [1.1, 1.5, 0.9, 1.7, 1.1, 1, 1, 1, 0.9, 1.2],
       rows: rows.map((r) => [
         r.no,
         r.asset,
@@ -134,6 +140,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
         r.endDate ? formatDate(r.endDate) : "-",
         r.cost != null ? formatCurrency(r.cost) : "-",
         r.statusLabel,
+        r.outcomeLabel,
       ]),
     },
   };
@@ -203,6 +210,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
             <th className="py-1.5">เลขที่</th><th className="py-1.5">อุปกรณ์</th><th className="py-1.5">ประเภท</th>
             <th className="py-1.5">รายละเอียด</th><th className="py-1.5">ร้าน/ช่าง</th><th className="py-1.5">เริ่ม</th>
             <th className="py-1.5">เสร็จ</th><th className="py-1.5 text-right">ค่าใช้จ่าย</th><th className="py-1.5">สถานะ</th>
+            <th className="py-1.5">ผลการซ่อม</th>
           </tr></thead>
           <tbody>
             {rows.map((r, i) => (
@@ -216,9 +224,10 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
                 <td className="py-1.5">{r.endDate ? formatDate(r.endDate) : "-"}</td>
                 <td className="py-1.5 text-right tabular-nums">{r.cost != null ? formatCurrency(r.cost) : "-"}</td>
                 <td className="py-1.5">{r.statusLabel}</td>
+                <td className="py-1.5">{r.outcomeLabel}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-muted-foreground">ไม่มีงานซ่อมในช่วงนี้</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={10} className="py-6 text-center text-muted-foreground">ไม่มีงานซ่อมในช่วงนี้</td></tr>}
           </tbody>
         </table>
         </div>
@@ -241,6 +250,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
                   <span>{r.startDate ? formatDate(r.startDate) : "-"} – {r.endDate ? formatDate(r.endDate) : "-"}</span>
                   <span className="font-semibold tabular-nums text-foreground">{r.cost != null ? formatCurrency(r.cost) : "-"}</span>
                 </p>
+                {r.outcomeLabel !== "-" && <p className="text-2xs text-muted-foreground">ผลการซ่อม: {r.outcomeLabel}</p>}
               </div>
             ))
           )}

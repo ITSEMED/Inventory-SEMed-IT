@@ -18,6 +18,8 @@ import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
 import { Download, CalendarRange, Building2, Wrench, FileSpreadsheet, FileText, Users, Loader2 } from "lucide-react";
 import { STATUS_META as SHARED_STATUS_META } from "@/app/(main)/repairs/requests/shared";
 import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
+import { REPAIR_OUTCOME_LABEL } from "@/lib/repair-outcome";
+import type { RepairOutcome } from "@prisma/client";
 
 export interface RepairRequestRow {
   id: number;
@@ -34,6 +36,12 @@ export interface RepairRequestRow {
   status: string;
   createdAt: string; // ISO
   closedAt: string | null; // ISO — เวลาปิดงาน (closed/converted)
+  /** ผลการซ่อมของใบซ่อมที่แปลงมาจากคำร้องนี้ (ถ้ายังไม่แปลง/ยังไม่ปิดงาน = null) */
+  outcome: RepairOutcome | null;
+}
+
+function outcomeLabel(o: RepairOutcome | null): string {
+  return o ? REPAIR_OUTCOME_LABEL[o] : "-";
 }
 
 interface Props {
@@ -230,11 +238,12 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
   const fileStamp = () => new Date().toISOString().slice(0, 10);
 
   function exportCsv() {
-    const headers = ["เลขที่คำร้อง", "ผู้แจ้ง", "เบอร์โทร", "แผนก", "ประเภทปัญหา", "รายละเอียด", "สถานที่", "ความเร่งด่วน", "สถานะ", "วันที่แจ้ง"];
+    const headers = ["เลขที่คำร้อง", "ผู้แจ้ง", "เบอร์โทร", "แผนก", "ประเภทปัญหา", "รายละเอียด", "สถานที่", "ความเร่งด่วน", "สถานะ", "วันที่แจ้ง", "ผลการซ่อม"];
     const rows = filtered.map((r) => [
       r.requestNo, r.reporterName, r.reporterPhone ?? "", r.departmentName ?? "",
       r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join("; "),
       r.description, r.location, priorityLabel(r.priority), statusLabel(r.status), formatDate(r.createdAt),
+      outcomeLabel(r.outcome),
     ]);
     downloadCsv(`repair-requests-${fileStamp()}`, headers, rows);
   }
@@ -251,6 +260,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
       "ความเร่งด่วน": priorityLabel(r.priority),
       "สถานะ": statusLabel(r.status),
       "วันที่แจ้ง": formatDate(r.createdAt),
+      "ผลการซ่อม": outcomeLabel(r.outcome),
     }));
     downloadXlsxSingle(`repair-requests-${fileStamp()}`, "requests", rows);
   }
@@ -297,8 +307,8 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
         ],
         table: {
           heading: `รายการคำร้อง (${filtered.length} รายการ)`,
-          columns: ["เลขที่", "ผู้แจ้ง", "แผนก", "ประเภท", "ด่วน", "สถานะ", "วันที่แจ้ง"],
-          colFlex: [1.4, 1.7, 1.2, 1.7, 0.8, 1.4, 1.2],
+          columns: ["เลขที่", "ผู้แจ้ง", "แผนก", "ประเภท", "ด่วน", "สถานะ", "วันที่แจ้ง", "ผลการซ่อม"],
+          colFlex: [1.4, 1.7, 1.2, 1.7, 0.8, 1.4, 1.2, 1.3],
           rows: filtered.map((r) => [
             r.requestNo,
             r.reporterName,
@@ -307,6 +317,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
             priorityLabel(r.priority),
             statusLabel(r.status),
             formatDate(r.createdAt),
+            outcomeLabel(r.outcome),
           ]),
         },
       }, `repair-requests-${fileStamp()}.pdf`);
@@ -603,6 +614,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
                 <th className="px-4 py-2.5">ความเร่งด่วน</th>
                 <th className="px-4 py-2.5">สถานะ</th>
                 <th className="px-4 py-2.5">วันที่แจ้ง</th>
+                <th className="px-4 py-2.5">ผลการซ่อม</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -621,6 +633,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
                     <Badge variant={STATUS_META[r.status]?.variant ?? "spare"}>{statusLabel(r.status)}</Badge>
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">{formatDate(r.createdAt)}</td>
+                  <td className="px-4 py-2.5 text-muted-foreground">{outcomeLabel(r.outcome)}</td>
                 </tr>
               ))}
             </tbody>
@@ -651,6 +664,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
                   <p className="text-2xs text-muted-foreground">{r.departmentName ?? "-"} · {formatDate(r.createdAt)}</p>
                   <p className="text-2xs text-muted-foreground">{r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join(", ")}</p>
                   <Badge className={PRIORITY_META[r.priority]?.className}>{priorityLabel(r.priority)}</Badge>
+                  {r.outcome && <p className="text-2xs text-muted-foreground">ผลการซ่อม: {outcomeLabel(r.outcome)}</p>}
                 </div>
               ))}
               {filtered.length > 100 && (

@@ -39,7 +39,7 @@ export type RepairActiveRow = {
 
 type QuickFilter = "all" | "overdue" | "needsApproval" | "claim" | "internal";
 
-export function RepairActiveTable({ rows, receiverNames }: { rows: RepairActiveRow[]; receiverNames: string[] }) {
+export function RepairActiveTable({ rows, receiverNames, departments = [] }: { rows: RepairActiveRow[]; receiverNames: string[]; departments?: { id: number; name: string }[] }) {
   const router = useRouter();
   const [filter, setFilter] = useState<QuickFilter>("all");
   const [pending, start] = useTransition();
@@ -128,7 +128,7 @@ export function RepairActiveTable({ rows, receiverNames }: { rows: RepairActiveR
       key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",
       render: (r) => (
         <RepairActions
-          id={r.id} cost={r.cost} receiverNames={receiverNames}
+          id={r.id} cost={r.cost} receiverNames={receiverNames} departments={departments}
           isComponentTicket={r.isComponentTicket} assetId={r.assetId} assetDbId={r.assetDbId} categoryCode={r.categoryCode}
         />
       ),

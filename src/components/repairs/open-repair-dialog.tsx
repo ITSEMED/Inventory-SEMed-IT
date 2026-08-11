@@ -17,6 +17,8 @@ import { searchAssetsByCategory, listCategories, listVendors } from "@/lib/actio
 import { openRepair } from "@/lib/actions/repairs";
 import { VisitFields, emptyVisitForm, validateVisitForm, submitVisitForm, type VisitForm, type VendorOption } from "@/components/maintenance/visit-fields";
 import { uploadRepairAttachment } from "@/lib/actions/media";
+import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
+import { SignaturePad } from "@/components/repairs/signature-pad";
 
 type Cat = { code: string; nameTh: string };
 type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null; user?: string | null; repairCount?: number };
@@ -31,6 +33,7 @@ export function OpenRepairDialog({
   triggerClassName,
   vendorNames: vendorNamesProp,
   vendors: vendorsProp,
+  departments = [],
   open: openProp,
   onOpenChange,
   hideTrigger = false,
@@ -45,6 +48,8 @@ export function OpenRepairDialog({
   vendorNames?: string[];
   /** ต้องมี id ด้วย ไม่ใช่แค่ชื่อ — โหมด on-site ใช้ resolve vendorId ให้ใบงานผูกกับ Vendor จริง */
   vendors?: VendorOption[];
+  /** ของกลางที่เป็นของแผนกแต่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน) — เลือกแผนกได้โดยไม่ต้องมีผู้ส่งเป็นคน */
+  departments?: { id: number; name: string }[];
   /** โหมดควบคุมจากภายนอก — ใช้เมื่อเปิดจากเมนู "…" แทนปุ่มในตัว (คู่กับ hideTrigger) */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -85,6 +90,9 @@ export function OpenRepairDialog({
   const [claimRef, setClaimRef] = useState("");
   const [claimOutcome, setClaimOutcome] = useState("pending");
   const [replacementSerial, setReplacementSerial] = useState("");
+  const [handedOverBy, setHandedOverBy] = useState<Emp | null>(null);
+  const [handedOverDeptId, setHandedOverDeptId] = useState("");
+  const [intakeSignature, setIntakeSignature] = useState<string | null>(null);
   const [visitForm, setVisitForm] = useState<VisitForm>(emptyVisitForm);
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
@@ -119,6 +127,7 @@ export function OpenRepairDialog({
     setCat(""); setQuery(""); setResults([]); setPicked(prefillAsset ?? null); setType(defaultType ?? "repair");
     setVendorName(""); setCost(""); setExpected(""); setSymptom("");
     setClaimRef(""); setClaimOutcome("pending"); setReplacementSerial("");
+    setHandedOverBy(null); setHandedOverDeptId(""); setIntakeSignature(null);
     setVisitForm(emptyVisitForm());
     setPhotos([]);
   }
@@ -145,6 +154,10 @@ export function OpenRepairDialog({
         assetId: picked.id, type, vendorName: vendorName || null, symptom: symptom || null,
         cost: cost ? Number(cost) : null, expectedReturn: expected || null,
         ...(type === "claim" ? { claimRef: claimRef || null, claimOutcome, replacementSerial: replacementSerial || null } : {}),
+        handedOverByEmployeeId: handedOverBy?.id ?? null,
+        handedOverByName: handedOverBy?.id ? null : handedOverBy?.fullName || null,
+        handedOverDepartmentId: handedOverDeptId ? Number(handedOverDeptId) : null,
+        signatureDataUrl: intakeSignature,
       });
       if (r.ok) {
         let uploadFail = false;
@@ -277,6 +290,24 @@ export function OpenRepairDialog({
                           <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) addPhotos(e.target.files); e.target.value = ""; }} />
                         </label>
                       </div>
+                    </Field>
+                    {/* หลักฐาน ISO ว่าใครส่งเครื่องมาซ่อม/แผนกไหน — ทั้งหมดออปชัน ไม่บังคับ กันบล็อกงานด่วน */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Field label="ผู้ส่งซ่อม (ถ้ามี)">
+                        <EmployeeCombobox value={handedOverBy} onChange={setHandedOverBy} placeholder="เลือกหรือพิมพ์ชื่อผู้ส่งซ่อม..." />
+                      </Field>
+                      {departments.length > 0 && (
+                        <Field label="แผนก (ถ้ามี)">
+                          <Select value={handedOverDeptId} onChange={(e) => setHandedOverDeptId(e.target.value)}>
+                            <option value="">— ไม่ระบุ —</option>
+                            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                          </Select>
+                        </Field>
+                      )}
+                    </div>
+                    <Field label="ลายเซ็นผู้ส่งซ่อม (ถ้ามี)">
+                      <SignaturePad onSave={setIntakeSignature} />
+                      {intakeSignature && <p className="mt-1 text-2xs text-emerald-600 dark:text-emerald-400">บันทึกลายเซ็นแล้ว</p>}
                     </Field>
                   </>
                 )}
