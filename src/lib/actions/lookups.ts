@@ -75,7 +75,7 @@ export async function searchItStaff(query: string): Promise<
  */
 export async function searchAssetsAny(
   query: string,
-  opts?: { includeInactive?: boolean; categoryId?: number },
+  opts?: { includeInactive?: boolean; categoryId?: number; limit?: number },
 ): Promise<
   { id: number; assetId: string; label: string; category: string; status: string; user: string | null; needsDisposal: boolean }[]
 > {
@@ -101,7 +101,10 @@ export async function searchAssetsAny(
       computerSpecs: { select: { assetId: true } },
     },
     orderBy: { assetId: "asc" },
-    take: 25,
+    // ดีฟอลต์ 25 พอสำหรับ type-to-search (query แคบผลลัพธ์อยู่แล้ว) แต่ browse-by-category
+    // (ไม่พิมพ์ query เลย ดู "ทั้งหมดในหมวด") ต้องยกเพดานสูงมาก มิฉะนั้นหมวดที่มี >25 ชิ้น
+    // (เช่นเครื่องพิมพ์) จะโดนตัดครึ่งแบบเงียบๆ ไม่มีสัญญาณให้ผู้ใช้รู้เลย
+    take: opts?.limit ?? 25,
   });
   return rows.map((r) => ({
     id: r.id,

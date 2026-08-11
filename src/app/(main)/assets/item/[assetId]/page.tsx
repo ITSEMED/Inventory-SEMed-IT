@@ -487,6 +487,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               departments={departments}
               revalidatePaths={[revalidatePath]}
               receiverNames={receiverNames}
+              needsDisposal={isComputer}
             />
             {canDelete && (
               <DeleteAssetButton assetId={asset.id} assetIdCode={asset.assetId} categoryHref={assetCategoryHref(asset.category.code)} />

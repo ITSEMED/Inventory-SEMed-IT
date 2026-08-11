@@ -66,7 +66,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
     if (extrasMode === "new" || item.oldAssetId == null) return base;
     return {
       ...base,
-      oldAsset: { id: item.oldAssetId, assetId: item.oldAssetLabel ?? "", label: item.oldAssetLabel ?? "", category: "", status: "", user: null },
+      oldAsset: { id: item.oldAssetId, assetId: item.oldAssetLabel ?? "", label: item.oldAssetLabel ?? "", category: "", status: "", user: null, needsDisposal: false },
     };
   }, [item.requestKind, item.oldAssetId, item.oldAssetLabel]);
 

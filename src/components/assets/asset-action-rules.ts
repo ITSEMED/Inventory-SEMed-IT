@@ -6,7 +6,7 @@
  * (lookups.ts กรองแค่ `status != "repair"` และ repairs.ts คืนสถานะเป็น spare ให้เองตอนรับกลับ)
  * ผู้ใช้ต้องอ้อมไปหน้างานซ่อมแล้วค้นหาเครื่องเอง
  */
-export type AssetActionKey = "issue" | "return" | "transfer" | "repair" | "lost" | "receive" | "reissue";
+export type AssetActionKey = "issue" | "return" | "transfer" | "repair" | "lost" | "receive" | "reissue" | "retire";
 
 export type AssetActionPlan = {
   /** ปุ่มหลัก — โหมดกระชับแสดงเป็นปุ่มจริง (null = สถานะนี้ไม่มี action เลย) */
@@ -24,12 +24,14 @@ export function planAssetActions(status: string, hasUser: boolean): AssetActionP
   const inStock = status === "spare" && !hasUser;
   const inUse = status === "active" || (status === "spare" && hasUser);
 
-  if (inStock) return { lead: "issue", rest: ["repair", "lost"] };
-  if (inUse) return { lead: "return", rest: ["transfer", "repair", "lost"] };
-  if (status === "repair") return { lead: "receive", rest: [] };
+  if (inStock) return { lead: "issue", rest: ["repair", "lost", "retire"] };
+  if (inUse) return { lead: "return", rest: ["transfer", "repair", "lost", "retire"] };
+  if (status === "repair") return { lead: "receive", rest: ["retire"] };
   // "ยกเลิกใช้งาน" = ชำรุด ซึ่งเป็นเหตุผลหลักที่ต้องส่งซ่อม/เคลม
-  if (status === "retired") return { lead: "reissue", rest: ["repair"] };
-  // "สูญหาย" ไม่มีส่งซ่อม — ของหายอยู่ ส่งซ่อมไม่ได้
-  if (status === "lost") return { lead: "reissue", rest: [] };
+  // ยังเปิด "แจ้งชำรุด" ค้างไว้แม้ retired อยู่แล้ว — ไว้ย้อนกลับมากรอก/แก้ฟอร์ม disposal ให้เครื่องที่
+  // เพิ่งถูกเปลี่ยนสถานะไปตรงๆ (ไม่ผ่านฟอร์มนี้ เช่น import เก่า) ได้โดยไม่ต้องอ้อมไปหน้า /defects
+  if (status === "retired") return { lead: "reissue", rest: ["repair", "retire"] };
+  // "สูญหาย" ไม่มีส่งซ่อม — ของหายอยู่ ส่งซ่อมไม่ได้ แต่ยังแก้ข้อมูล disposal ย้อนหลังได้เหมือนกัน
+  if (status === "lost") return { lead: "reissue", rest: ["retire"] };
   return { lead: null, rest: [] };
 }

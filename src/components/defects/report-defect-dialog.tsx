@@ -1,22 +1,22 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, Loader2, Check, Paperclip } from "lucide-react";
+import { AlertTriangle, Check, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { searchAssetsAny } from "@/lib/actions/lookups";
+import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { retireAsset, markLost } from "@/lib/actions/assets";
 import { uploadAssetAttachment } from "@/lib/actions/media";
 import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
 import type { WipeMethod } from "@prisma/client";
 
-type Found = { id: number; assetId: string; label: string; category: string; status: string; user: string | null; needsDisposal: boolean };
+type Found = AssetHit;
 type Category = { id: number; code: string; nameTh: string };
 
 const WIPE_METHOD_OPTIONS: WipeMethod[] = ["clear", "purge", "destroy"];
@@ -26,9 +26,6 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [categoryId, setCategoryId] = useState<number | "">("");
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Found[]>([]);
-  const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<Found | null>(null);
   const [kind, setKind] = useState<"retire" | "lost">("retire");
   const [reason, setReason] = useState("");
@@ -40,23 +37,8 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const showDisposalForm = kind === "retire" && !!picked?.needsDisposal;
 
-  // ต้องเลือกหมวดก่อนถึงจะค้นหาได้ — ผู้ใช้ไอทีมักจำเลข asset ไม่ได้ แต่รู้แน่ๆ ว่าเป็นอุปกรณ์หมวดไหน
-  // (คีย์บอร์ด/จอ/คอม ฯลฯ) แยกหมวดก่อนแล้วค่อยไล่ดูในหมวดนั้นง่ายกว่าพิมพ์ค้นหาทั้งระบบเยอะ
-  useEffect(() => {
-    if (!open || !categoryId) { setResults([]); return; }
-    let active = true;
-    setLoading(true);
-    const t = setTimeout(async () => {
-      // includeInactive: true — จุดที่ต่างจาก picker อื่นที่ใช้ searchAssetsAny ร่วมกัน (เปิดใบซ่อม/นัด PM/เบิกทดแทน)
-      // เพราะที่นี่ต้อง "หาเครื่องที่ถูกยกเลิก (retired/lost) ไปแล้ว" ให้เจอ เพื่อย้อนกลับมากรอกฟอร์มปลดระวางที่ถูกต้อง
-      const r = await searchAssetsAny(query, { includeInactive: true, categoryId });
-      if (active) { setResults(r); setLoading(false); }
-    }, 200);
-    return () => { active = false; clearTimeout(t); };
-  }, [query, open, categoryId]);
-
   function reset() {
-    setCategoryId(""); setQuery(""); setResults([]); setPicked(null); setKind("retire"); setReason("");
+    setCategoryId(""); setPicked(null); setKind("retire"); setReason("");
     setWipeMethod(""); setDestination(""); setVerifiedBy(""); setDisposalNotes(""); setEvidenceFile(null);
   }
 
@@ -108,17 +90,18 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
                 {categoryId && (
                   <div className="grid gap-1.5">
                     <Label>ค้นหาในหมวดนี้ (ไม่พิมพ์ = แสดงทั้งหมด)</Label>
-                    <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Asset ID, ชื่อ, serial, ผู้ใช้..." />
-                    <div className="max-h-56 overflow-y-auto rounded-xl border border-border">
-                      {loading && <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> กำลังค้นหา...</div>}
-                      {!loading && results.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">ไม่พบอุปกรณ์ในหมวดนี้</div>}
-                      {results.map((r) => (
-                        <button key={r.id} onClick={() => setPicked(r)} className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
-                          <span><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-muted-foreground">{r.label}</span></span>
-                          <span className="text-2xs text-muted-foreground/80">{r.category}{r.user ? ` · ${r.user}` : ""}{r.status !== "active" && r.status !== "spare" && r.status !== "repair" ? ` · ${r.status === "retired" ? "ยกเลิกอยู่แล้ว" : "สูญหายอยู่แล้ว"}` : ""}</span>
-                        </button>
-                      ))}
-                    </div>
+                    <AssetPicker
+                      categoryId={categoryId}
+                      includeInactive
+                      browseWhenEmpty
+                      onPick={setPicked}
+                      renderMeta={(r) => (
+                        <>
+                          {r.category}{r.user ? ` · ${r.user}` : ""}
+                          {r.status !== "active" && r.status !== "spare" && r.status !== "repair" ? ` · ${r.status === "retired" ? "ยกเลิกอยู่แล้ว" : "สูญหายอยู่แล้ว"}` : ""}
+                        </>
+                      )}
+                    />
                   </div>
                 )}
               </div>

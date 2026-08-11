@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -20,11 +20,11 @@ import {
   updateRequestStatus, setRequestPriority, assignRequest, setRequestResolution,
   convertRequestToTicket, convertRequestAndIssueParts, deleteRequest, reopenRequest,
 } from "@/lib/actions/repair-requests";
-import { searchAssetsAny } from "@/lib/actions/lookups";
+import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
 import { RepairPartsCard, type PendingPart } from "@/components/repairs/repair-parts-card";
 import { SignaturePad } from "@/components/repairs/signature-pad";
-import { Settings2, Trash2, Wrench, Search, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, UserRound } from "lucide-react";
+import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, UserRound } from "lucide-react";
 import type { RequestPriority } from "@prisma/client";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { RequestTracker } from "@/components/repairs/request-tracker";
@@ -55,16 +55,11 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   }
 
   // convert-to-ticket
-  const [q, setQ] = useState("");
-  const [results, setResults] = useState<{ id: number; assetId: string; label: string }[]>([]);
-  const [picked, setPicked] = useState<{ id: number; assetId: string; label: string } | null>(null);
+  const [picked, setPicked] = useState<AssetHit | null>(null);
   const [rtype, setRtype] = useState<"repair" | "claim">("repair");
   const [expected, setExpected] = useState("");
   const [cvVendor, setCvVendor] = useState("");
   const [cvCost, setCvCost] = useState("");
-  const [searching, setSearching] = useState(false);
-  const [activeIdx, setActiveIdx] = useState(-1);
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pendingParts, setPendingParts] = useState<PendingPart[]>([]);
   const [intakeSignature, setIntakeSignature] = useState<string | null>(null);
 
@@ -90,23 +85,6 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   function apply(fn: () => Promise<{ success: boolean; error?: string }>, ok?: string) {
     start(async () => { const r = await fn(); if (r.success) { if (ok) toast.success(ok); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); });
   }
-  function doSearch(text: string) {
-    setQ(text); setActiveIdx(-1);
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-    if (text.trim().length < 2) { setResults([]); setSearching(false); return; }
-    setSearching(true);
-    searchTimer.current = setTimeout(async () => {
-      try { const rows = await searchAssetsAny(text); setResults(rows.map((x) => ({ id: x.id, assetId: x.assetId, label: x.label }))); } catch { /* */ }
-      setSearching(false);
-    }, 250);
-  }
-  function onSearchKey(e: React.KeyboardEvent) {
-    if (!results.length) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); setActiveIdx((i) => Math.min(i + 1, results.length - 1)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setActiveIdx((i) => Math.max(i - 1, 0)); }
-    else if (e.key === "Enter" && activeIdx >= 0) { e.preventDefault(); setPicked(results[activeIdx]); setResults([]); }
-  }
-
   function submitConvert() {
     if (!picked) return;
     // ชื่อ/แผนกผู้ส่งซ่อมดึงจากคำร้องเองอัตโนมัติฝั่ง action (ไม่ต้องกรอกซ้ำ) — ส่งแค่ลายเซ็นออปชัน
@@ -256,18 +234,10 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               </>
             ) : (
               <div className="space-y-2">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input value={q} onChange={(e) => doSearch(e.target.value)} onKeyDown={onSearchKey} placeholder="ค้นหาอุปกรณ์ที่จะซ่อม: Asset ID/ชื่อ/SN… (≥2 ตัว)" aria-label="ค้นหาอุปกรณ์ที่จะซ่อม" className="pl-8" />
-                </div>
                 {picked ? (
                   <div className="flex items-center justify-between rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs"><span><span className="font-mono text-primary">{picked.assetId}</span> {picked.label}</span><button onClick={() => setPicked(null)} className="text-muted-foreground hover:text-foreground">เปลี่ยน</button></div>
-                ) : q.trim().length >= 2 && (
-                  <div className="max-h-36 overflow-y-auto rounded-lg border border-border" role="listbox">
-                    {searching && <p className="px-2.5 py-1.5 text-xs text-muted-foreground">ค้นหา…</p>}
-                    {!searching && results.length === 0 && <p className="px-2.5 py-1.5 text-xs text-muted-foreground">ไม่พบ</p>}
-                    {results.map((a, i) => <button key={a.id} role="option" aria-selected={i === activeIdx} onMouseEnter={() => setActiveIdx(i)} onClick={() => { setPicked(a); setResults([]); }} className={cn("block w-full border-b border-border px-2.5 py-1.5 text-left text-xs last:border-0", i === activeIdx ? "bg-primary/10" : "hover:bg-foreground/[0.04]")}><span className="font-mono text-primary">{a.assetId}</span> <span className="text-muted-foreground">{a.label}</span></button>)}
-                  </div>
+                ) : (
+                  <AssetPicker placeholder="ค้นหาอุปกรณ์ที่จะซ่อม: Asset ID/ชื่อ/SN… (≥2 ตัว)" onPick={setPicked} />
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <Select value={rtype} onChange={(e) => setRtype(e.target.value as "repair" | "claim")}><option value="repair">ซ่อม</option><option value="claim">เคลมประกัน</option></Select>

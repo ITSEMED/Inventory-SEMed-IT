@@ -29,7 +29,8 @@ export function RepairDetailTabs({ tabs }: { tabs: RepairTab[] }) {
         ))}
       </div>
       {tabs.map((t) => (
-        <div key={t.key} hidden={active !== t.key}>
+        <div key={t.key} className={cn("print:mt-4 print:border-t print:border-border print:pt-3 print:first:mt-0 print:first:border-0 print:first:pt-0", active === t.key ? "block" : "hidden print:block")}>
+          <h2 className="hidden font-manrope text-sm font-semibold print:block">{t.label}</h2>
           {t.content}
         </div>
       ))}

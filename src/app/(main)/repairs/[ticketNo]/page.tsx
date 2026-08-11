@@ -140,6 +140,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
         <div className="no-print"><Breadcrumb items={[{ label: "งานซ่อม / เคลม", href: "/repairs" }, { label: ticket.ticketNo }]} /></div>
         <BackButton fallback="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
 
+        <div className="print-root space-y-4">
         {/* Header band */}
         <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5">
           <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
@@ -348,6 +349,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
             },
           ]}
         />
+        </div>
     </PageShell>
   );
 }

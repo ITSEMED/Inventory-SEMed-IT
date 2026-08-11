@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw, Plus, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw, Plus, MoreHorizontal, Paperclip, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
@@ -18,7 +18,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmployeeCombobox, type Emp } from "./employee-combobox";
 import { planAssetActions, type AssetActionKey } from "./asset-action-rules";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
-import { issueAsset, returnAsset, returnFromRepair, markAssetLost } from "@/lib/actions/assets";
+import { issueAsset, returnAsset, returnFromRepair, markAssetLost, retireAsset } from "@/lib/actions/assets";
+import { uploadAssetAttachment } from "@/lib/actions/media";
+import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
+import type { WipeMethod } from "@prisma/client";
+
+const WIPE_METHOD_OPTIONS: WipeMethod[] = ["clear", "purge", "destroy"];
 
 type Dept = { id: number; name: string };
 
@@ -32,6 +37,7 @@ export function AssetActions({
   revalidatePaths,
   receiverNames = [],
   compact = false,
+  needsDisposal = false,
 }: {
   assetId: number;
   /** Asset.assetId (รหัสที่คนอ่าน) — ใช้แสดงในฟอร์มส่งซ่อม/เคลม */
@@ -44,6 +50,8 @@ export function AssetActions({
   revalidatePaths: string[];
   /** รายชื่อสำหรับช่อง "ผู้รับคืน" ตอนรับกลับจากซ่อม (ไม่ส่ง = พิมพ์เองได้อยู่ดี) */
   receiverNames?: string[];
+  /** เป็นคอมพิวเตอร์ (มี computerSpecs) — บังคับกรอกฟอร์ม disposal ก่อนแจ้งชำรุด เหมือนหน้า /defects */
+  needsDisposal?: boolean;
   /**
    * โหมดกระชับ: แสดงปุ่มหลักตัวเดียว ที่เหลือยุบเข้าเมนู "…"
    *
@@ -54,7 +62,7 @@ export function AssetActions({
    */
   compact?: boolean;
 }) {
-  const [open, setOpen] = useState<null | "issue" | "return" | "receive" | "lost">(null);
+  const [open, setOpen] = useState<null | "issue" | "return" | "receive" | "lost" | "retire">(null);
   const [repairOpen, setRepairOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -69,10 +77,38 @@ export function AssetActions({
   const [resolution, setResolution] = useState("");
   const [finalCost, setFinalCost] = useState("");
   const [receivedBy, setReceivedBy] = useState("");
+  // แจ้งชำรุด (retire) — เหมือนฟอร์มปลดระวางใน report-defect-dialog.tsx
+  const [wipeMethod, setWipeMethod] = useState<WipeMethod | "">("");
+  const [destination, setDestination] = useState("");
+  const [verifiedBy, setVerifiedBy] = useState("");
+  const [disposalNotes, setDisposalNotes] = useState("");
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
+  const showDisposalForm = needsDisposal;
 
   function reset() {
     setEmp(null); setDeptId(""); setLocation(""); setDocumentNo(""); setDate(""); setNote("");
     setResolution(""); setFinalCost(""); setReceivedBy("");
+    setWipeMethod(""); setDestination(""); setVerifiedBy(""); setDisposalNotes(""); setEvidenceFile(null);
+  }
+
+  function submitRetire() {
+    if (showDisposalForm && !wipeMethod) { toast.error("กรุณาเลือกวิธีล้างข้อมูลก่อนปลดระวางเครื่อง"); return; }
+    startTransition(async () => {
+      const r = await retireAsset({
+        assetId, note: note || null, revalidatePaths,
+        disposal: showDisposalForm && wipeMethod ? {
+          wipeMethod, destination: destination || null, verifiedByEmail: verifiedBy || null, notes: disposalNotes || null,
+        } : undefined,
+      });
+      if (!r.ok) { toast.error(r.error ?? "เกิดข้อผิดพลาด"); return; }
+      if (evidenceFile) {
+        const fd = new FormData();
+        fd.append("file", evidenceFile);
+        const up = await uploadAssetAttachment(assetId, fd, "disposal");
+        if (!up.ok) toast.warning("บันทึกแล้ว แต่แนบหลักฐานไม่สำเร็จ");
+      }
+      toast.success("บันทึกอุปกรณ์ชำรุดแล้ว"); setOpen(null); reset();
+    });
   }
 
   function run(fn: () => Promise<{ ok: boolean; error?: string }>, successMsg: string) {
@@ -109,6 +145,10 @@ export function AssetActions({
     lost: { label: "สูญหาย", icon: AlertTriangle, run: () => setOpen("lost"), variant: "ghost", danger: true },
     receive: { label: "รับกลับ", icon: PackageCheck, run: () => setOpen("receive"), variant: "outline" },
     reissue: { label: "เบิกใหม่", icon: RotateCcw, run: () => setOpen("issue"), variant: "outline", title: "นำกลับมาใช้ + จ่ายให้ผู้ใช้" },
+    retire: {
+      label: "แจ้งชำรุด", icon: AlertTriangle, run: () => setOpen("retire"), variant: "ghost", muted: true,
+      title: "ตั้งสถานะชำรุด/ปลดระวาง — เปิดได้แม้เครื่องยกเลิก/สูญหายไปแล้ว เพื่อกรอก/แก้ข้อมูล disposal ย้อนหลัง",
+    },
   };
 
   const plan = planAssetActions(status, hasUser);
@@ -356,6 +396,57 @@ export function AssetActions({
             <Button variant="destructive" loading={pending}
               onClick={() => run(() => markAssetLost({ assetId, movementDate: date || null, note: note || null, revalidatePaths }), "บันทึกอุปกรณ์สูญหายแล้ว")}>
               ยืนยันสูญหาย
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* แจ้งชำรุด — ฟอร์มเดียวกับ report-defect-dialog.tsx (หน้า /defects) เพื่อให้กรอกจากหน้าเครื่องได้ตรง
+          ไม่ต้องอ้อมไปค้นหาเครื่องซ้ำอีกรอบ */}
+      <Dialog open={open === "retire"} onOpenChange={(o) => !o && setOpen(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive"><AlertTriangle className="h-4 w-4" /> แจ้งอุปกรณ์ชำรุด / ปลดระวาง</DialogTitle>
+            <DialogDescription>อุปกรณ์จะเปลี่ยนเป็นสถานะ “ชำรุด” ปลดผู้ใช้งาน และบันทึกในรายงานชำรุด/สูญหาย</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <Field label="สาเหตุ / รายละเอียด">
+              <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น จอเสีย เปิดไม่ติด, ตกน้ำ, ใช้งานหนักจนพัง..." />
+            </Field>
+            {showDisposalForm && (
+              <div className="grid gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.04] p-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                  หลักฐานการล้างข้อมูล (บังคับ — เครื่องนี้เป็นคอมพิวเตอร์)
+                </p>
+                <Field label="วิธีล้างข้อมูล">
+                  <Select value={wipeMethod} onChange={(e) => setWipeMethod(e.target.value as WipeMethod)}>
+                    <option value="">— เลือกวิธีล้างข้อมูล —</option>
+                    {WIPE_METHOD_OPTIONS.map((m) => <option key={m} value={m}>{WIPE_METHOD_LABEL[m]}</option>)}
+                  </Select>
+                </Field>
+                <Field label="ปลายทาง (ผู้รับซาก/บริษัทกำจัด/เก็บคลังภายใน)">
+                  <Input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="เช่น บริษัทรับซื้อซาก ABC, เก็บคลัง IT" />
+                </Field>
+                <Field label="ผู้ตรวจสอบ (ถ้ามี)">
+                  <Input value={verifiedBy} onChange={(e) => setVerifiedBy(e.target.value)} placeholder="ชื่อ/อีเมลผู้ยืนยันว่าล้างข้อมูลแล้วจริง" />
+                </Field>
+                <Field label="หมายเหตุการปลดระวาง">
+                  <Textarea value={disposalNotes} onChange={(e) => setDisposalNotes(e.target.value)} />
+                </Field>
+                <Field label="แนบหลักฐาน (ใบรับรองการทำลาย/รูปถ่าย — ถ้ามี)">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary/45 hover:text-primary">
+                    <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
+                    {evidenceFile ? evidenceFile.name : "เลือกไฟล์"}
+                    <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)} />
+                  </label>
+                </Field>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="destructive" loading={pending} disabled={showDisposalForm && !wipeMethod} onClick={submitRetire}>
+              ยืนยันชำรุด
             </Button>
           </DialogFooter>
         </DialogContent>

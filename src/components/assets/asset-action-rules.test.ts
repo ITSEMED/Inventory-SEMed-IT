@@ -22,8 +22,8 @@ test("spare ที่ยังมีคนถือครอง = ใช้ง�
   assert.ok(!all("spare", true).includes("issue"));
 });
 
-test("ใช้งานอยู่: คืน/โอน/ส่งซ่อม/สูญหาย ครบ", () => {
-  assert.deepEqual(all("active"), ["return", "transfer", "repair", "lost"]);
+test("ใช้งานอยู่: คืน/โอน/ส่งซ่อม/สูญหาย/แจ้งชำรุด ครบ", () => {
+  assert.deepEqual(all("active"), ["return", "transfer", "repair", "lost", "retire"]);
 });
 
 test("ยกเลิกใช้งาน (ชำรุด): ส่งซ่อม/เคลมได้", () => {
@@ -34,8 +34,14 @@ test("สูญหาย: ส่งซ่อมไม่ได้ — ของ�
   assert.ok(!all("lost").includes("repair"));
 });
 
-test("กำลังซ่อม: มีแค่รับกลับ — เปิดใบซ่อมซ้อนไม่ได้ (lookups กรอง status=repair ออก)", () => {
-  assert.deepEqual(planAssetActions("repair", false), { lead: "receive", rest: [] });
+test("กำลังซ่อม: รับกลับ + แจ้งชำรุด — เปิดใบซ่อมซ้อนไม่ได้ (lookups กรอง status=repair ออก)", () => {
+  assert.deepEqual(planAssetActions("repair", false), { lead: "receive", rest: ["retire"] });
+});
+
+test("แจ้งชำรุด (retire) เปิดได้ทุกสถานะที่มี action รวมถึง retired/lost — ไว้ย้อนกลับมากรอก disposal", () => {
+  for (const s of ["active", "spare", "repair", "retired", "lost"]) {
+    assert.ok(all(s).includes("retire"), `${s} ควรมีปุ่มแจ้งชำรุด`);
+  }
 });
 
 test("ทุกสถานะที่มี action ต้องมีปุ่มหลักเสมอ — โหมดกระชับจะได้ไม่เหลือแค่ปุ่ม … ลอย ๆ", () => {
