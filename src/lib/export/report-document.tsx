@@ -82,7 +82,10 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
     filterText: { fontSize: f(8), color: MUTED, lineHeight: 1.4 },
     sectionTitle: { fontSize: f(11), fontWeight: "bold", color: INK, marginBottom: 6 },
     kpiGrid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -3, marginBottom: 14 },
-    kpiInner: { borderWidth: 1, borderColor: LINE, borderRadius: 5, padding: 8, backgroundColor: "#ffffff", height: "100%" },
+    // เดิม height: "100%" — parent (View กว้าง 100/kpiCols%) ไม่มีความสูงตายตัวให้อ้างอิง
+    // Yoga เลยยืดกล่องเต็มพื้นที่ที่เหลือของหน้าแทนที่จะสูงพอดีเนื้อหา (เห็นชัดในหน้า 1 ของทุกรายงาน
+    // ที่มี KPI การ์ด — ค่าตัวเลขอยู่บนสุดแล้วว่างโล่งไปเกือบครึ่งหน้า) ตัดออกให้สูงตามเนื้อหาจริง
+    kpiInner: { borderWidth: 1, borderColor: LINE, borderRadius: 5, padding: 8, backgroundColor: "#ffffff" },
     kpiLabel: { fontSize: f(8), color: MUTED },
     kpiValue: { fontSize: f(16), fontWeight: "bold", color: CY, marginTop: 2 },
     kpiDelta: { fontSize: f(7.5), marginTop: 1 },
