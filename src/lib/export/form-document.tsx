@@ -2,7 +2,7 @@
 
 import { Document, Page, Text, View, Image, StyleSheet, pdf } from "@react-pdf/renderer";
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
-import { registerPdfFonts } from "./pdf-fonts";
+import { registerPdfFonts, safeText } from "./pdf-fonts";
 import { resolveFormPalette, resolveFormAccent, LOGO_SRC, type FormAccentPalette } from "./pdf-theme";
 import { SignatureRows, type SignatureBlockData } from "./pdf-signature";
 
@@ -108,9 +108,9 @@ function FieldsGrid({ fields, styles }: { fields: FormField[]; styles: Styles })
     <View style={styles.grid}>
       {fields.map((f, i) => (
         <View key={i} style={styles.frow}>
-          <Text style={styles.flabel}>{f.label}</Text>
+          <Text style={styles.flabel}>{safeText(f.label)}</Text>
           <Text style={styles.fvalue}>
-            {f.blank ? <Text style={styles.blank}>{DOTS}</Text> : (f.value || "-")}
+            {f.blank ? <Text style={styles.blank}>{DOTS}</Text> : safeText(f.value || "-")}
           </Text>
         </View>
       ))}
@@ -125,11 +125,11 @@ function TableCellView({ cell, styles, align }: { cell: FormTableCell; styles: S
     const { label, bg, fg, border } = cell.badge;
     return (
       <View style={{ alignItems: align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start" }}>
-        <Text style={[styles.badge, { backgroundColor: bg, color: fg, borderColor: border ?? bg }]}>{label}</Text>
+        <Text style={[styles.badge, { backgroundColor: bg, color: fg, borderColor: border ?? bg }]}>{safeText(label)}</Text>
       </View>
     );
   }
-  return <Text style={{ fontSize: 9.5, textAlign: align ?? "left" }}>{cell || "-"}</Text>;
+  return <Text style={{ fontSize: 9.5, textAlign: align ?? "left" }}>{safeText(cell || "-")}</Text>;
 }
 
 function TableSection({ columns, rows, styles }: { columns: FormTableColumn[]; rows: FormTableRow[]; styles: Styles }) {
@@ -137,7 +137,7 @@ function TableSection({ columns, rows, styles }: { columns: FormTableColumn[]; r
     <View style={styles.table}>
       <View style={styles.theadRow}>
         {columns.map((c) => (
-          <Text key={c.key} style={[styles.th, { flex: c.width ? undefined : 1, width: c.width, textAlign: c.align ?? "left" }]}>{c.label}</Text>
+          <Text key={c.key} style={[styles.th, { flex: c.width ? undefined : 1, width: c.width, textAlign: c.align ?? "left" }]}>{safeText(c.label)}</Text>
         ))}
       </View>
       {rows.map((row, ri) => (
@@ -166,22 +166,22 @@ function FormDoc({ spec }: { spec: FormSpec }) {
               {/* eslint-disable-next-line jsx-a11y/alt-text */}
               <Image src={LOGO_SRC} style={st.logo} />
               <View>
-                <Text style={st.org}>{spec.org}</Text>
-                {spec.subOrg ? <Text style={st.subOrg}>{spec.subOrg}</Text> : null}
+                <Text style={st.org}>{safeText(spec.org)}</Text>
+                {spec.subOrg ? <Text style={st.subOrg}>{safeText(spec.subOrg)}</Text> : null}
               </View>
             </View>
           ) : (
             <View>
-              <Text style={st.org}>{spec.org}</Text>
-              {spec.subOrg ? <Text style={st.subOrg}>{spec.subOrg}</Text> : null}
+              <Text style={st.org}>{safeText(spec.org)}</Text>
+              {spec.subOrg ? <Text style={st.subOrg}>{safeText(spec.subOrg)}</Text> : null}
             </View>
           )}
           <View style={{ alignItems: "flex-end" }}>
-            <Text style={st.title}>{spec.title}</Text>
+            <Text style={st.title}>{safeText(spec.title)}</Text>
             {spec.formCode ? (
-              accent ? <Text style={st.formCodeChip}>{spec.formCode}</Text> : <Text style={st.formCode}>{spec.formCode}</Text>
+              accent ? <Text style={st.formCodeChip}>{safeText(spec.formCode)}</Text> : <Text style={st.formCode}>{safeText(spec.formCode)}</Text>
             ) : null}
-            {spec.date ? <Text style={st.date}>วันที่: {spec.date}</Text> : null}
+            {spec.date ? <Text style={st.date}>{safeText(`วันที่: ${spec.date}`)}</Text> : null}
           </View>
         </View>
 
@@ -189,7 +189,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
           if (sec.type === "fields") {
             return (
               <View key={i}>
-                {sec.heading ? <Text style={st.sectionHead}>{sec.heading}</Text> : null}
+                {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
                 <FieldsGrid fields={sec.fields} styles={st} />
               </View>
             );
@@ -197,7 +197,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
           if (sec.type === "table") {
             return (
               <View key={i}>
-                {sec.heading ? <Text style={st.sectionHead}>{sec.heading}</Text> : null}
+                {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
                 <TableSection columns={sec.columns} rows={sec.rows} styles={st} />
               </View>
             );
@@ -205,7 +205,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
           if (sec.type === "box") {
             return (
               <View key={i}>
-                <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{sec.label}</Text>
+                <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{safeText(sec.label)}</Text>
                 <View style={[st.box, { minHeight: sec.height ?? 60 }]} />
               </View>
             );
@@ -213,12 +213,12 @@ function FormDoc({ spec }: { spec: FormSpec }) {
           // terms
           return (
             <View key={i}>
-              <Text style={st.sectionHead}>{sec.heading}</Text>
+              <Text style={st.sectionHead}>{safeText(sec.heading)}</Text>
               <View style={st.termsWrap}>
                 {sec.items.map((it, ti) => (
                   <View key={ti} style={st.termItem}>
                     <Text style={st.termNo}>{ti + 1}.</Text>
-                    <Text style={{ flex: 1 }}>{it}</Text>
+                    <Text style={{ flex: 1 }}>{safeText(it)}</Text>
                   </View>
                 ))}
               </View>
@@ -233,7 +233,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
         {/* ช่องเซ็น — จำนวนคอลัมน์ต่อแถวปรับตามจำนวนช่องจริง (ดู columnsPerRow ใน pdf-signature.tsx) */}
         <SignatureRows signatures={spec.signatures} {...resolveFormPalette(spec.inkSaver)} accent={accent ?? undefined} />
 
-        <Text style={st.footer} fixed>{spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`}</Text>
+        <Text style={st.footer} fixed>{safeText(spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`)}</Text>
       </Page>
     </Document>
   );

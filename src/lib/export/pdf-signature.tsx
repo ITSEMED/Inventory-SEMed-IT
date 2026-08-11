@@ -1,5 +1,6 @@
 import { Text, View, Image, StyleSheet } from "@react-pdf/renderer";
 import type { FormAccentPalette } from "./pdf-theme";
+import { safeText } from "./pdf-fonts";
 
 /**
  * บล็อกลายเซ็นที่ใช้ร่วมกันใน form-document.tsx — 4 สถานะ:
@@ -79,7 +80,7 @@ export function SignatureBlock({ sig, ink, muted, line, accent }: { sig: Signatu
 
   return (
     <View style={st.col}>
-      <Text style={st.role}>{sig.role}</Text>
+      <Text style={st.role}>{safeText(sig.role)}</Text>
       <View style={st.body}>
         {sig.signatureImageUrl ? (
           // eslint-disable-next-line jsx-a11y/alt-text
@@ -90,12 +91,12 @@ export function SignatureBlock({ sig, ink, muted, line, accent }: { sig: Signatu
           <View style={st.approvalBox}>
             <View style={st.approvalHead}>
               <Text style={st.approvalCheck}>✓</Text>
-              <Text style={st.approvalLabel}>{mode === "receipt" ? "รับแจ้งเข้าระบบแล้ว" : "อนุมัติอิเล็กทรอนิกส์"}</Text>
+              <Text style={st.approvalLabel}>{safeText(mode === "receipt" ? "รับแจ้งเข้าระบบแล้ว" : "อนุมัติอิเล็กทรอนิกส์")}</Text>
             </View>
-            <Text style={st.approvalName}>{sig.nameValue ?? "-"}</Text>
-            {sig.jobTitle ? <Text style={st.approvalRow}>{sig.jobTitle}</Text> : null}
-            {sig.signedAt ? <Text style={st.approvalRow}>{sig.signedAt}</Text> : null}
-            {sig.docNo ? <Text style={st.approvalRow}>{sig.docNo}</Text> : null}
+            <Text style={st.approvalName}>{safeText(sig.nameValue ?? "-")}</Text>
+            {sig.jobTitle ? <Text style={st.approvalRow}>{safeText(sig.jobTitle)}</Text> : null}
+            {sig.signedAt ? <Text style={st.approvalRow}>{safeText(sig.signedAt)}</Text> : null}
+            {sig.docNo ? <Text style={st.approvalRow}>{safeText(sig.docNo)}</Text> : null}
             {sig.qrDataUrl ? (
               // eslint-disable-next-line jsx-a11y/alt-text
               <Image src={sig.qrDataUrl} style={st.qr} />
@@ -105,11 +106,11 @@ export function SignatureBlock({ sig, ink, muted, line, accent }: { sig: Signatu
           <>
             {sig.signatureImageUrl ? null : <View style={st.signSpace} />}
             <View style={st.lineRule} />
-            <Text style={st.name}>( {sig.nameValue || "..............................."} )</Text>
+            <Text style={st.name}>{safeText(`( ${sig.nameValue || "..............................."} )`)}</Text>
             {(sig.lines ?? []).map((ln, li) => (
-              <Text key={li} style={st.sub}>{ln.label} {ln.value || "..............................."}</Text>
+              <Text key={li} style={st.sub}>{safeText(`${ln.label} ${ln.value || "..............................."}`)}</Text>
             ))}
-            <Text style={st.sub}>วันที่ ........./........./.............</Text>
+            <Text style={st.sub}>{safeText("วันที่ ........./........./.............")}</Text>
           </>
         )}
       </View>
