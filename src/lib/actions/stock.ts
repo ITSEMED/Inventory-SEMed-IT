@@ -100,6 +100,8 @@ export async function receiveStock(input: {
   stockItemId: number; quantity: number; documentNo?: string | null; note?: string | null; vendorName?: string | null;
   /** ราคา/หน่วยของครั้งนี้ — ผูกกับ "ครั้งที่ซื้อ" (เก็บประวัติราคา+ร้านต่อรอบ) และอัปเดต StockItem.unitPrice เป็นราคาล่าสุดให้อัตโนมัติ */
   unitPrice?: number | null;
+  /** รายการในคำขอเบิกที่ทำให้เกิดการรับเข้านี้ — ไม่บังคับ (รับเข้าทั่วไปไม่ผูกคำขอ) */
+  procurementRequestItemId?: number | null;
 }): Promise<ActionResult> {
   const vendorId = await resolveVendorId(input.vendorName);
   return moveStock({
@@ -107,6 +109,7 @@ export async function receiveStock(input: {
     documentNo: input.documentNo, note: input.note, vendorId,
     txnType: "receive", delta: Math.abs(input.quantity),
     unitPrice: input.unitPrice ?? null,
+    procurementRequestItemId: input.procurementRequestItemId ?? null,
   });
 }
 
@@ -121,6 +124,8 @@ export async function issueStock(input: {
   documentNo?: string | null; txnDate?: string | null; note?: string | null;
   /** ผูกการเบิกนี้กับใบซ่อม — ไม่บังคับ (การเบิกทั่วไปไม่ต้องผูก) */
   repairTicketId?: number | null;
+  /** รายการในคำขอเบิกที่ทำให้เกิดการเบิกนี้ — ไม่บังคับ */
+  procurementRequestItemId?: number | null;
   /** ค่าตั้งต้น "internal" — ต้องเขียนลงไปจริง ไม่ปล่อย null เพราะแถวที่ issueType เป็น null
    *  จะถูกรายงานเหมารวมว่า "ใช้ในองค์กร" อยู่ดี (ทุก filter เขียนเป็น !== "customer")
    *  แต่ query ที่กรองที่ระดับ DB ตีความ null ไม่เหมือนกัน — เขียนให้ชัดปลอดภัยกว่า */
@@ -147,6 +152,8 @@ export async function issueStockToCustomer(input: {
   documentNo?: string | null;
   txnDate?: string | null;
   note?: string | null;
+  /** รายการในคำขอเบิกที่ทำให้เกิดการส่งมอบนี้ — ไม่บังคับ */
+  procurementRequestItemId?: number | null;
 }): Promise<ActionResult> {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
@@ -175,6 +182,7 @@ export async function issueStockToCustomer(input: {
           dataCategory: input.dataCategory || null,
           approvedBy: input.approvedById ?? null,
           approverName: input.approverName?.trim() || null,
+          procurementRequestItemId: input.procurementRequestItemId ?? null,
         },
       });
     });
@@ -208,6 +216,8 @@ export async function issueStockToInternal(input: {
   returnedOldAssetId?: number | null;
   returnedOldNote?: string | null;
   returnedOldDisposition?: "retired" | "lost";                // default "retired" (เสีย); "lost" = หาย
+  /** รายการในคำขอเบิกที่ทำให้เกิดการเบิกนี้ — ไม่บังคับ */
+  procurementRequestItemId?: number | null;
 }): Promise<ActionResult & { createdAssetId?: string }> {
   try {
     if (!input.employeeId) return { ok: false, error: "ต้องระบุผู้เบิก" };
@@ -329,6 +339,7 @@ export async function issueStockToInternal(input: {
           createdAssetId: created[0]?.id ?? null,
           siteId: input.siteId ?? null,
           approverName: input.approverName?.trim() || null,
+          procurementRequestItemId: input.procurementRequestItemId ?? null,
         },
       });
 
@@ -408,6 +419,7 @@ async function moveStock(input: {
   documentNo?: string | null; txnDate?: string | null; note?: string | null; vendorId?: number | null;
   unitPrice?: number | null;
   repairTicketId?: number | null;
+  procurementRequestItemId?: number | null;
   issueType?: StockIssueType | null;
 }): Promise<ActionResult> {
   try {
@@ -445,6 +457,7 @@ async function moveStock(input: {
           vendorId: input.vendorId ?? null,
           unitPrice: txnUnitPrice,
           repairTicketId: input.repairTicketId ?? null,
+          procurementRequestItemId: input.procurementRequestItemId ?? null,
           ...(input.issueType != null ? { issueType: input.issueType } : {}),
         },
       });

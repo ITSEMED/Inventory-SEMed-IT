@@ -21,7 +21,7 @@ import { ProcurementBoard } from "./procurement-board";
 import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "./item-rows-editor";
 import { RequisitionList } from "./requisition-list";
 import { ProcurementTicketBody } from "@/components/procurement/procurement-ticket-body";
-import { createProcurementRequest, setProcStatus } from "@/lib/actions/procurement-requests";
+import { createProcurementRequest, setProcStatus, markProcurementRequestRead } from "@/lib/actions/procurement-requests";
 import type { ProcRow } from "@/lib/queries/procurement-request-row";
 export type { ProcItemRow, ProcRow } from "@/lib/queries/procurement-request-row";
 
@@ -55,7 +55,7 @@ type DialogState =
   | { type: "ticket"; row: ProcRow };
 
 export function ProcurementInbox({
-  requests, departments, sites, categories, stockPick, vendorNames = [],
+  requests, departments, sites, categories, stockPick, vendorNames = [], unreadIds = [],
 }: {
   requests: ProcRow[];
   departments: Dept[];
@@ -63,9 +63,13 @@ export function ProcurementInbox({
   categories: Cat[];
   stockPick: StockPick[];
   vendorNames?: string[];
+  /** คำขอที่ผู้ใช้ปัจจุบันยังไม่เคยเปิดดู — ใบไหนใหม่แล้วยังไม่ได้คลิกเข้าไปดู จะมีจุดเด่นที่แถว */
+  unreadIds?: number[];
 }) {
   const router = useRouter();
   const [dialog, setDialog] = useState<DialogState>(null);
+  // ลบออกจากเซ็ต "ยังไม่อ่าน" ทันทีที่เปิดดู (optimistic) — ไม่ต้องรอ router.refresh() ถึงจะหายจุด
+  const [unread, setUnread] = useState<ReadonlySet<number>>(() => new Set(unreadIds));
   const [pending, startTransition] = useTransition();
   const [, startRow] = useTransition();
   const [view, setView] = useState<"board" | "list">("list");
@@ -134,6 +138,10 @@ export function ProcurementInbox({
   function open(state: DialogState) {
     if (!state || state.type !== "ticket") reset();
     setDialog(state);
+    if (state?.type === "ticket" && unread.has(state.row.id)) {
+      setUnread((s) => { const n = new Set(s); n.delete(state.row.id); return n; });
+      markProcurementRequestRead(state.row.id).catch(() => {}); // ไม่บล็อก UI ถ้า mark read พลาด — แค่จุดจะไม่หายรอบหน้า
+    }
   }
 
   // NB: ต้อง try/catch — ถ้า server action reject (เช่น action-id ไม่ตรงหลัง deploy/รีสตาร์ท,
@@ -227,7 +235,7 @@ export function ProcurementInbox({
       {view === "board" ? (
         <ProcurementBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} />
       ) : (
-        <RequisitionList rows={searchedRows} onOpen={(row) => open({ type: "ticket", row })} />
+        <RequisitionList rows={searchedRows} onOpen={(row) => open({ type: "ticket", row })} unreadIds={unread} />
       )}
 
       {/* ── สร้างคำร้อง (IT คีย์เอง) — หลายรายการ ── */}

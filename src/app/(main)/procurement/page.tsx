@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { toProcRow } from "@/lib/queries/procurement-request-row";
 import { PageShell } from "@/components/layout/page-shell";
+import { getOperator } from "@/lib/actions/_session";
 import { ProcurementInbox } from "./procurement-inbox";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,10 @@ export default async function ProcurementPage() {
         department: { select: { name: true } },
         items: {
           orderBy: { lineNo: "asc" },
-          include: { category: { select: { code: true, nameTh: true } } },
+          include: {
+            category: { select: { code: true, nameTh: true } },
+            stockItem: { select: { brand: true, model: true, unitPrice: true, unit: true } },
+          },
         },
       },
       orderBy: { createdAt: "desc" },
@@ -48,11 +52,32 @@ export default async function ProcurementPage() {
     : [];
   const assetById = new Map(assets.map((a) => [a.id, a]));
 
-  const rows = requests.map((r) => toProcRow(r, assetById));
+  // ชื่อบริษัทที่เบิกให้ — เฉพาะรายการที่จ่ายด้วยโหมด "customer" ผูกผ่าน procurementRequestItemId
+  const itemIds = requests.flatMap((r) => r.items.map((i) => i.id));
+  const companyTxns = itemIds.length
+    ? await prisma.stockTransaction.findMany({
+        where: { procurementRequestItemId: { in: itemIds }, issueType: "customer" },
+        select: { procurementRequestItemId: true, recipientOrg: true },
+      })
+    : [];
+  const companyByItemId = new Map(companyTxns.filter((t) => t.recipientOrg).map((t) => [t.procurementRequestItemId!, t.recipientOrg!]));
+
+  const rows = requests.map((r) => toProcRow(r, assetById, companyByItemId));
+
+  // จุด "ใหม่" ต่อผู้ใช้ — ใบที่ยังไม่มีแถวในนี้ (ของอีเมลปัจจุบัน) ถือว่ายังไม่เคยเปิดดู
+  const operator = await getOperator();
+  const reads = operator.email
+    ? await prisma.procurementRequestRead.findMany({
+        where: { userEmail: operator.email, requestId: { in: requests.map((r) => r.id) } },
+        select: { requestId: true },
+      })
+    : [];
+  const readIds = new Set(reads.map((r) => r.requestId));
+  const unreadIds = operator.email ? rows.filter((r) => !readIds.has(r.id)).map((r) => r.id) : [];
 
   return (
     <PageShell title="คำขอเบิกอุปกรณ์" subtitle="พนักงานขอเบิกออนไลน์ → IT ตรวจ + จ่ายอุปกรณ์ (จากคลัง หรือสร้างเป็นอุปกรณ์ตรง)">
-      <ProcurementInbox requests={rows} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} />
+      <ProcurementInbox requests={rows} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} unreadIds={unreadIds} />
     </PageShell>
   );
 }

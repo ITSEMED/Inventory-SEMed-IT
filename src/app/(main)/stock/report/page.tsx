@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
@@ -26,6 +27,15 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
     },
     orderBy: { createdAt: "desc" },
   });
+
+  // เลขที่คำขอเบิก — StockTransaction เก็บแค่ id ของรายการ (ไม่ทำ Prisma relation ตามแบบ
+  // ProcurementRequestItem.oldAssetId/createdAssetId) ต้อง batch-fetch เอาทีหลังผ่าน relation
+  // request ที่มีอยู่แล้วบน ProcurementRequestItem
+  const procItemIds = [...new Set(txns.map((t) => t.procurementRequestItemId).filter((id): id is number => id != null))];
+  const procItems = procItemIds.length
+    ? await prisma.procurementRequestItem.findMany({ where: { id: { in: procItemIds } }, select: { id: true, request: { select: { requestNo: true } } } })
+    : [];
+  const requestNoOf = new Map(procItems.map((i) => [i.id, i.request.requestNo]));
 
   function fmtTime(d: Date) {
     return new Date(d).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
@@ -76,8 +86,8 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
     appendixOrientation: "landscape" as const,
     table: {
       heading: `รายการเคลื่อนไหว (${txns.length})`,
-      columns: ["วันที่", "รายการ", "ยี่ห้อ/รุ่น", "ประเภท", "จำนวน", "ราคา/หน่วย", "ผู้รับ/ปลายทาง", "Asset ID"],
-      colFlex: [1.1, 1.6, 1.3, 1.1, 0.7, 1, 1.6, 1.1],
+      columns: ["วันที่", "รายการ", "ยี่ห้อ/รุ่น", "ประเภท", "จำนวน", "ราคา/หน่วย", "ผู้รับ/ปลายทาง", "Asset ID", "เลขที่คำขอ"],
+      colFlex: [1.1, 1.6, 1.3, 1.1, 0.7, 1, 1.6, 1.1, 1.1],
       rows: txns.map((t) => [
         formatDate(t.txnDate),
         t.stockItem?.name ?? "-",
@@ -87,6 +97,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
         t.stockItem?.unitPrice != null ? formatCurrency(Number(t.stockItem.unitPrice)) : "-",
         t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-"),
         t.createdAsset?.assetId ?? "-",
+        (t.procurementRequestItemId != null ? requestNoOf.get(t.procurementRequestItemId) : null) ?? "-",
       ]),
     },
   };
@@ -172,6 +183,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
               <th className="px-3 py-2 text-right">ราคา/หน่วย</th>
               <th className="px-3 py-2">ผู้รับ / ปลายทาง</th>
               <th className="px-3 py-2">Asset ID</th>
+              <th className="px-3 py-2">เลขที่คำขอ</th>
             </tr></thead>
             <tbody>
               {txns.map((t, idx) => (
@@ -188,9 +200,14 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
                   <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{t.stockItem?.unitPrice != null ? formatCurrency(Number(t.stockItem.unitPrice)) : "-"}</td>
                   <td className="px-3 py-2">{t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-")}</td>
                   <td className="px-3 py-2 font-mono text-primary">{t.createdAsset?.assetId ?? "-"}</td>
+                  <td className="px-3 py-2 font-mono">
+                    {t.procurementRequestItemId != null && requestNoOf.get(t.procurementRequestItemId) ? (
+                      <Link href={`/procurement/${requestNoOf.get(t.procurementRequestItemId)}`} className="text-primary hover:underline">{requestNoOf.get(t.procurementRequestItemId)}</Link>
+                    ) : "-"}
+                  </td>
                 </tr>
               ))}
-              {txns.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-muted-foreground">ไม่มีการเคลื่อนไหวในช่วงนี้</td></tr>}
+              {txns.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-muted-foreground">ไม่มีการเคลื่อนไหวในช่วงนี้</td></tr>}
             </tbody>
           </table>
         </div>
@@ -216,6 +233,11 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
                 </div>
                 <p className="text-2xs text-muted-foreground">{t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-")}</p>
                 {t.createdAsset?.assetId && <p className="font-mono text-2xs text-primary">{t.createdAsset.assetId}</p>}
+                {t.procurementRequestItemId != null && requestNoOf.get(t.procurementRequestItemId) && (
+                  <Link href={`/procurement/${requestNoOf.get(t.procurementRequestItemId)}`} className="block font-mono text-2xs text-primary hover:underline">
+                    {requestNoOf.get(t.procurementRequestItemId)}
+                  </Link>
+                )}
               </div>
             ))
           )}

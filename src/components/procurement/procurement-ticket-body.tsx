@@ -60,7 +60,12 @@ export function ProcurementTicketBody({
 
   const closed = PROC_CLOSED.includes(row.status);
   const stockById = useMemo(() => new Map(stockPick.map((s) => [s.id, s])), [stockPick]);
-  const panelItems: PanelItem[] = row.items.map((i) => ({ id: i.id, lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity, issuedQty: i.issuedQty, status: i.status, createdAssetLabel: i.createdAssetLabel }));
+  const panelItems: PanelItem[] = row.items.map((i) => ({
+    id: i.id, lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity, issuedQty: i.issuedQty,
+    status: i.status, createdAssetLabel: i.createdAssetLabel,
+    brand: i.stockItemBrand, model: i.stockItemModel, unitPrice: i.stockItemUnitPrice, unit: i.stockItemUnit,
+    categoryLabel: i.categoryLabel, companyName: i.companyName,
+  }));
   const outstanding = outstandingSummary(row.items);
 
 

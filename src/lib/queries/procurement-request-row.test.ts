@@ -30,6 +30,7 @@ const baseRequest = {
     stockItemId: number | null; categoryId: number | null; status: "pending" | "awaiting_stock" | "issued" | "cancelled"; issueMode: string | null;
     createdAssetId: number | null; oldAssetId: number | null; requestKind: string;
     category: { code: string; nameTh: string } | null;
+    stockItem: { brand: string | null; model: string | null; unitPrice: number | null; unit: string } | null;
   }[],
 };
 
@@ -47,6 +48,7 @@ const baseItem: (typeof baseRequest)["items"][number] = {
   oldAssetId: null,
   requestKind: "new",
   category: { code: "02", nameTh: "จอมอนิเตอร์" },
+  stockItem: null,
 };
 
 test("toProcRow: department เป็น null → departmentName เป็น null", () => {

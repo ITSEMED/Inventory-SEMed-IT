@@ -14,6 +14,7 @@ import { LoanTracker } from "@/components/loans/loan-tracker";
 import { ExtendLoanDialog } from "@/components/loans/extend-loan-dialog";
 import { LoanCustodyDialog, type LoanCustodyDialogData } from "@/components/loans/loan-custody-dialog";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
+import { LoanDetailQuickActions } from "@/components/loans/loan-detail-quick-actions";
 // ต้อง import จาก lib โดยตรง — ถ้าดึงผ่าน loans-view.tsx (โมดูล "use client")
 // ค่าจะกลายเป็น client reference แล้ว dot ใช้ฝั่ง server ไม่ได้ (หน้าพังทั้งหน้า)
 import { LOAN_STATUS_META } from "@/lib/loan-status";
@@ -152,6 +153,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
      เพราะระบบไม่มีช่องทางแจ้งกลับผู้ยืม ใส่ไปก็เป็นปุ่มที่กดแล้วไม่เกิดอะไรขึ้น */
   const loanActions = (
     <>
+      <LoanDetailQuickActions loanId={loan.id} status={loan.status} />
       {(loan.status === "approved" || loan.status === "picked_up") && (
         <ExtendLoanDialog loanId={loan.id} currentEnd={loan.endDate} />
       )}

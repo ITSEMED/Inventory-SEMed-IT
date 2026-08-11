@@ -1830,6 +1830,17 @@ model ProcurementRequest {
   @@map("procurement_requests")
 }
 
+/// "อ่านแล้ว" ต่อผู้ใช้ต่อคำขอ — ให้หน้า /procurement ขึ้นจุด "ใหม่" เฉพาะคำขอที่ผู้ใช้คนนั้นยังไม่เคยเปิดดู
+/// คีย์ด้วยอีเมล (ไม่ใช่ AppUser.id) เพราะ getOperator() คืนอีเมลตรงๆ อยู่แล้ว ไม่ต้อง join หา id เพิ่ม
+model ProcurementRequestRead {
+  userEmail String   @map("user_email") @db.VarChar(120)
+  requestId Int      @map("request_id")
+  readAt    DateTime @default(now()) @map("read_at")
+
+  @@id([userEmail, requestId])
+  @@map("procurement_request_reads")
+}
+
 /// รายการที่ขอในคำขอหนึ่งใบ — 1 ใบมีได้หลายรายการ แต่ละรายการจ่ายแยกกันได้ (Phase 8a)
 /// oldAssetId / createdAssetId เก็บเป็น Int เปล่า (ไม่ทำ relation) แล้ว batch-fetch ชื่อทีหลัง
 /// เพื่อไม่ต้องเพิ่ม back-relation บน Asset ซึ่งมีของผูกอยู่เยอะ
@@ -2213,6 +2224,10 @@ model StockTransaction {
   unitPrice      Decimal?        @map("unit_price") @db.Decimal(12, 2)
   /// อะไหล่ที่เบิกให้ใบซ่อมนี้โดยตรง — ไม่บังคับ (การเบิกทั่วไปไม่ผูกกับใบซ่อม)
   repairTicketId Int?            @map("repair_ticket_id")
+  /// รายการในคำขอเบิก (ProcurementRequestItem) ที่ทำให้เกิดธุรกรรมนี้ — ไม่บังคับ (การตัดคลังทั่วไปไม่ผูกคำขอ)
+  /// เก็บเป็น Int เปล่า (ไม่ทำ relation) ตามแบบ oldAssetId/createdAssetId ใน ProcurementRequestItem —
+  /// ฝั่งนั้นตั้งใจไม่เพิ่ม back-relation array เพื่อไม่ให้โมเดลพ่วงกันเยอะเกิน batch-fetch เอาทีหลังแทน
+  procurementRequestItemId Int? @map("procurement_request_item_id")
 
   stockItem    StockItem     @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
   employee     Employee?     @relation(fields: [employeeId], references: [id])
@@ -2228,6 +2243,7 @@ model StockTransaction {
   @@index([txnDate])
   @@index([createdAt])
   @@index([repairTicketId])
+  @@index([procurementRequestItemId])
   @@map("stock_transactions")
 }
 

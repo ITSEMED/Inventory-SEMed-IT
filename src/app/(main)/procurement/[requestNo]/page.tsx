@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getOperator } from "@/lib/actions/_session";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -46,10 +47,30 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
     where: { requestNo },
     include: {
       department: { select: { name: true } },
-      items: { orderBy: { lineNo: "asc" }, include: { category: { select: { code: true, nameTh: true } } } },
+      items: {
+        orderBy: { lineNo: "asc" },
+        include: {
+          category: { select: { code: true, nameTh: true } },
+          stockItem: { select: { brand: true, model: true, unitPrice: true, unit: true } },
+        },
+      },
     },
   });
   if (!request || request.deletedAt) notFound();
+
+  // เข้าหน้าเต็มตรงๆ (ไม่ผ่าน dialog ในหน้ารายการ) ก็ต้องนับว่า "เปิดดูแล้ว" เหมือนกัน
+  // ต้อง await จริง (ไม่ใช่ .then() ทิ้งไว้) — บน serverless function ที่ตอบ response แล้ว
+  // promise ที่ไม่ได้ await อาจถูกตัดก่อนรันเสร็จ ใส่ try/catch แทนเพื่อไม่ให้ล้มทั้งหน้าถ้าเขียนพลาด
+  try {
+    const op = await getOperator();
+    if (op.email) {
+      await prisma.procurementRequestRead.upsert({
+        where: { userEmail_requestId: { userEmail: op.email, requestId: request.id } },
+        create: { userEmail: op.email, requestId: request.id },
+        update: { readAt: new Date() },
+      });
+    }
+  } catch { /* ไม่บล็อกการ render ถ้าจุดนี้พลาด */ }
 
   const [departments, sites, stockItems, vendors, categories] = await lookupsPromise;
   const stockPick = stockItems.map((s) => ({ id: s.id, name: s.name, category: s.category?.nameTh ?? null, inStock: s.onHand > 0, onHand: s.onHand, canConvertToAsset: s.canConvertToAsset }));
@@ -63,7 +84,17 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
     : [];
   const assetById = new Map(assets.map((a) => [a.id, a]));
 
-  const row = toProcRow(request, assetById);
+  // ชื่อบริษัทที่เบิกให้ — เฉพาะรายการที่จ่ายด้วยโหมด "customer" ผูกผ่าน procurementRequestItemId
+  const itemIds = request.items.map((i) => i.id);
+  const companyTxns = itemIds.length
+    ? await prisma.stockTransaction.findMany({
+        where: { procurementRequestItemId: { in: itemIds }, issueType: "customer" },
+        select: { procurementRequestItemId: true, recipientOrg: true },
+      })
+    : [];
+  const companyByItemId = new Map(companyTxns.filter((t) => t.recipientOrg).map((t) => [t.procurementRequestItemId!, t.recipientOrg!]));
+
+  const row = toProcRow(request, assetById, companyByItemId);
   const oldAssets = request.items
     .map((i) => (i.oldAssetId != null ? assetById.get(i.oldAssetId) : null))
     .filter((a): a is NonNullable<typeof a> => a != null);

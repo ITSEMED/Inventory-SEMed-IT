@@ -1,13 +1,17 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
+import { Pagination } from "@/components/ui/data-table";
 import { cn, formatDateTime } from "@/lib/utils";
 import { ArrowRightLeft, Boxes, Wrench, Pencil, Search } from "lucide-react";
+
+/** 400+ แถวเรนเดอร์รวดเดียวแล้วยาวเกิน — ตัดหน้าฝั่ง client ด้วย Pagination ที่ใช้ร่วมกับ data-table.tsx อยู่แล้ว */
+const PAGE_SIZE = 50;
 
 export type MovEntry = {
   key: string;
@@ -54,6 +58,13 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
       return true;
     });
   }, [scoped, q, typeF, from, to]);
+
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paged = useMemo(() => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE), [filtered, safePage]);
+  // ตัวกรองเปลี่ยน → กลับไปหน้า 1 เสมอ กันหน้าเดิมค้างตอนรายการเหลือน้อยลงจนไม่มีหน้านั้นแล้ว
+  useEffect(() => { setPage(1); }, [q, typeF, from, to, tab]);
 
   const tabs = [
     { k: "issue", l: "เบิก-จ่าย", n: entries.filter((e) => e.group === "issue").length },
@@ -130,7 +141,7 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filtered.map((e) => {
+              {paged.map((e) => {
                 const Icon = GROUP_ICON[e.group];
                 return (
                   <tr key={e.key} className="transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
@@ -160,7 +171,7 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
         {filtered.length === 0 ? (
           <Card className="px-4 py-10 text-center text-xs text-muted-foreground">ไม่มีรายการ</Card>
         ) : (
-          filtered.map((e) => {
+          paged.map((e) => {
             const Icon = GROUP_ICON[e.group];
             return (
               <Card key={e.key} className="space-y-1.5 p-3.5 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
@@ -185,6 +196,15 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
           })
         )}
       </div>
+
+      {filtered.length > PAGE_SIZE && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <span className="text-xs text-muted-foreground">
+            แสดง {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} จาก {filtered.length} รายการ
+          </span>
+          <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
+        </div>
+      )}
     </div>
   );
 }

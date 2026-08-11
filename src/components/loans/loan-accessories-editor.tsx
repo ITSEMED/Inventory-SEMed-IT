@@ -4,6 +4,10 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
+/** อุปกรณ์เสริมที่พบบ่อย — คงที่ฝั่ง client ไม่ผูก catalog ต่อหมวดอุปกรณ์ (เกินสโคปสำหรับตอนนี้)
+ *  แค่ให้กดเพิ่มเร็วแทนพิมพ์เอง ถ้าครั้งไหนไม่มีของชิ้นนั้นจริงๆ ผู้ส่งมอบกด "ลบ" รายการนั้นออกเองได้ */
+const COMMON_ACCESSORIES = ["สายชาร์จ", "กระเป๋า", "เมาส์ไร้สาย", "อะแดปเตอร์", "สาย HDMI"];
+
 /**
  * รายการของแถมแบบเพิ่ม/ลบได้อิสระ — ใช้ทั้งตอนตั้งค่าเริ่มต้นที่ตัวเครื่อง (Asset.loanAccessories)
  * และตอนส่งมอบต่อใบ (AssetLoan.handoverAccessories) โดย component นี้ไม่รู้ว่าใครเป็นคนเก็บผล
@@ -12,6 +16,7 @@ export function LoanAccessoriesEditor({
   items, onChange, readOnly = false,
 }: { items: string[]; onChange: (items: string[]) => void; readOnly?: boolean }) {
   const [draft, setDraft] = useState("");
+  const suggestions = COMMON_ACCESSORIES.filter((s) => !items.includes(s));
 
   function add() {
     const v = draft.trim();
@@ -48,6 +53,20 @@ export function LoanAccessoriesEditor({
           </span>
         ))}
       </div>
+      {!readOnly && suggestions.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {suggestions.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => onChange([...items, s])}
+              className="flex items-center gap-1 rounded-lg border border-dashed border-border px-2 py-1 text-2xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+            >
+              <Plus className="h-3 w-3" aria-hidden="true" /> {s}
+            </button>
+          ))}
+        </div>
+      )}
       {!readOnly && (
         <div className="flex items-center gap-1.5">
           <Input

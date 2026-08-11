@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
 import { Package, PackageOpen, Calendar, ChevronRight, ArrowDownWideNarrow, Download, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 import { cn, TH_TIME_ZONE } from "@/lib/utils";
 import {
   PROC_STATUS_TH, PROC_COLUMNS, procColumnOf, outstandingSummary, outstandingQty,
@@ -65,7 +66,7 @@ type ListTab = "all" | "pending" | ProcColumnKey;
 /** ใบนี้ยังมีของค้างไหม — ใบที่ปิดแล้วไม่นับ ต่อให้รายการข้างในยังค้างค้างอยู่ */
 const hasOutstanding = (r: ProcRow) => !PROC_CLOSED.includes(r.status) && outstandingSummary(r.items).qty > 0;
 
-export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (row: ProcRow) => void }) {
+export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; onOpen: (row: ProcRow) => void; unreadIds?: ReadonlySet<number> }) {
   const router = useRouter();
   const [tab, setTab] = useState<ListTab>("all");
   const [prio, setPrio] = useState<"all" | RequestPriority>("all");
@@ -229,7 +230,7 @@ export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (ro
             เลือกทุกคำขอที่แสดง ({visible.length})
           </label>
           <div>
-            {visible.map((r) => <Row key={r.id} r={r} selected={selected.has(r.id)} onToggle={() => toggleRow(r.id)} onOpen={() => onOpen(r)} />)}
+            {visible.map((r) => <Row key={r.id} r={r} selected={selected.has(r.id)} onToggle={() => toggleRow(r.id)} onOpen={() => onOpen(r)} isUnread={unreadIds?.has(r.id) ?? false} />)}
           </div>
         </div>
       )}
@@ -237,7 +238,7 @@ export function RequisitionList({ rows, onOpen }: { rows: ProcRow[]; onOpen: (ro
   );
 }
 
-function Row({ r, selected, onToggle, onOpen }: { r: ProcRow; selected: boolean; onToggle: () => void; onOpen: () => void }) {
+function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected: boolean; onToggle: () => void; onOpen: () => void; isUnread: boolean }) {
   const col = procColumnOf(r.status);
   const closed = ["issued", "rejected", "cancelled"].includes(r.status);
   const out = outstandingSummary(r.items);
@@ -268,7 +269,9 @@ function Row({ r, selected, onToggle, onOpen }: { r: ProcRow; selected: boolean;
         <span className={cn("w-[3px] shrink-0 rounded-full shadow-[0_0_8px_currentColor]", COL_TONE[col])} />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-semibold text-foreground">{r.requestNo}</span>
+            {/* จุด "ใหม่" — คำขอที่เข้ามาแล้วยังไม่มีใครเปิดดูเลย เดิมหาไม่เจอเวลามีคำขอเข้าใหม่ในลิสต์ยาวๆ */}
+            {isUnread && <span className="h-2 w-2 shrink-0 rounded-full bg-sky-500 shadow-[0_0_6px_theme(colors.sky.500)]" aria-label="ยังไม่ได้เปิดดู" title="ยังไม่ได้เปิดดู" />}
+            <span className={cn("font-mono text-xs text-foreground", isUnread ? "font-bold" : "font-semibold")}>{r.requestNo}</span>
             {r.priority === "high" && <span className="rounded-md border border-red-500/30 bg-red-500/10 px-1.5 text-2xs font-semibold text-red-600 dark:text-red-400">เร่งด่วน</span>}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -294,6 +297,13 @@ function Row({ r, selected, onToggle, onOpen }: { r: ProcRow; selected: boolean;
             </div>
           )}
           <div className="mt-0.5 text-2xs text-muted-foreground">{r.source === "public" ? "🌐 ฟอร์มพนักงาน" : "⌨️ IT คีย์เอง"}</div>
+          {/* คำร้องทุกใบมีลิงก์ติดตามสาธารณะ — ต้องเปิด pointer-events กลับเฉพาะจุดนี้เพราะการ์ดทั้งใบเป็น
+              pointer-events-none (คลิกทั้งแถวไปเปิดผ่าน <Link> ที่ซ้อนอยู่ด้านล่างแทน) */}
+          {r.trackToken && (
+            <div className="pointer-events-auto mt-1.5 inline-block" onClick={(e) => e.stopPropagation()}>
+              <CopyTrackLinkButton token={r.trackToken} basePath="/track-request" />
+            </div>
+          )}
         </div>
       </div>
 

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { ChevronDown, PackageOpen, PackageCheck, Ban, Truck, Hand } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   PROC_ITEM_TH, ITEM_STATUS_CLASS, PENDING_REASON_TH,
@@ -15,6 +15,12 @@ export type PanelItem = {
   /** จ่ายไปแล้วกี่ชิ้น — ขอ 2 จ่าย 1 เป็นเรื่องปกติ */
   issuedQty: number;
   status: ItemStatus; createdAssetLabel: string | null;
+  /** ยี่ห้อ/รุ่น/ราคา/หน่วย จากรายการคลังที่ผูกไว้ (ถ้าเลือกจากคลัง — direct_asset ไม่ผ่านคลังจึงเป็น null ทั้งชุด) */
+  brand: string | null; model: string | null; unitPrice: number | null; unit: string | null;
+  /** "04 · อุปกรณ์เสริม" ฯลฯ — มีค่า = ครุภัณฑ์ (มีหมวด asset), ไม่มีค่า = สิ้นเปลืองจากคลังธรรมดา */
+  categoryLabel: string | null;
+  /** ชื่อบริษัทที่เบิกให้ — มีเฉพาะรายการที่จ่ายด้วยโหมด "เบิกให้บริษัท" */
+  companyName: string | null;
 };
 
 type Handlers = {
@@ -135,9 +141,26 @@ function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem }: { 
           <span className={cn("break-words text-xs font-medium text-foreground", it.status === "cancelled" && "line-through opacity-70")}>
             {it.itemDescription}
           </span>
+          {(it.brand || it.model) && (
+            <span className="ml-1.5 text-2xs text-muted-foreground">{[it.brand, it.model].filter(Boolean).join(" ")}</span>
+          )}
           {it.createdAssetLabel && (
             <a href={`/assets/item/${it.createdAssetLabel}`} className="ml-2 font-mono text-2xs text-primary hover:underline">{it.createdAssetLabel}</a>
           )}
+          {/* บ่งชี้ว่าเบิกเป็นครุภัณฑ์ (มีเลขทะเบียน) / สิ้นเปลือง (ตัดออกจากคลังเฉยๆ) / ให้บริษัทไหน —
+              เดิมหน้านี้มีแค่ชื่ออุปกรณ์ ดูไม่ออกเลยว่าชิ้นไหนเบิกให้ใคร/ประเภทไหน */}
+          <div className="mt-1 flex flex-wrap items-center gap-1">
+            <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium",
+              it.categoryLabel ? "bg-violet-500/10 text-violet-600 dark:text-violet-400" : "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400")}>
+              {it.categoryLabel ? `ครุภัณฑ์ · ${it.categoryLabel}` : "สิ้นเปลือง"}
+            </span>
+            {it.unitPrice != null && (
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">{formatCurrency(it.unitPrice)}{it.unit ? `/${it.unit}` : ""}</span>
+            )}
+            {it.companyName && (
+              <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-2xs font-medium text-amber-700 dark:text-amber-300">เบิกให้บริษัท {it.companyName}</span>
+            )}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span className="text-2xs tabular-nums text-muted-foreground">× {it.quantity}</span>

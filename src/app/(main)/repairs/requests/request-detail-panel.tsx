@@ -131,9 +131,26 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <BackLink href="/repairs/requests" label="กลับ" className="w-fit" />
-        <Link href={`/repairs/requests/${request.id}/print`} className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]">
-          🖨️ พิมพ์ใบรับแจ้ง
-        </Link>
+        {/* ปุ่มลบย้ายขึ้นมาไว้แถบบนขวาให้เหมือนหน้าคำขอเบิก (procurement) — เดิมอยู่ล่างสุดของคอลัมน์ขวา
+            หาไม่เจอเพราะต้องเลื่อนจอลงมาสุด */}
+        <div className="flex items-center gap-2">
+          <Link href={`/repairs/requests/${request.id}/print`} className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]">
+            🖨️ พิมพ์ใบรับแจ้ง
+          </Link>
+          {confirmDel ? (
+            <div className="flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-xs">
+              <span className="text-destructive">
+                {request.convertedTicketId ? "ลบคำร้อง? ใบซ่อมที่ผูกอยู่จะถูกลบด้วย" : "ลบคำร้อง? กู้คืนไม่ได้"}
+              </span>
+              <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setConfirmDel(false)} disabled={pending}>ยกเลิก</Button>
+              <Button size="sm" variant="destructive" className="h-7 px-2" loading={pending} onClick={onDelete}>ยืนยันลบ</Button>
+            </div>
+          ) : (
+            <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10" onClick={() => setConfirmDel(true)} disabled={pending}>
+              <Trash2 className="h-3.5 w-3.5" /> ลบคำร้อง
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* คนเปิดพาเนลอยากรู้ก่อนว่า "เรื่องอะไร" ไม่ใช่ "เลขอะไร" — อาการจึงเป็นพาดหัว
@@ -346,23 +363,6 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             <Button variant="outline" size="sm" loading={pending} onClick={() => apply(() => setRequestResolution(request.id, note), "บันทึกแล้ว")}>บันทึก</Button>
           </Card>
 
-          <Card className="p-5">
-            {confirmDel ? (
-              <div className="space-y-2 text-xs">
-                <p className="text-destructive">
-                  {request.convertedTicketId
-                    ? `ลบคำร้อง ${request.requestNo}? มีใบซ่อม ${request.convertedTicket?.ticketNo ?? ""} ผูกอยู่ — ใบซ่อมจะถูกลบไปด้วย (กู้คืนไม่ได้)`
-                    : `ลบคำร้อง ${request.requestNo}? กู้คืนไม่ได้ — ไฟล์แนบจะถูกลบด้วย`}
-                </p>
-                <div className="flex justify-end gap-2">
-                  <Button size="sm" variant="ghost" onClick={() => setConfirmDel(false)} disabled={pending}>ยกเลิก</Button>
-                  <Button size="sm" variant="destructive" loading={pending} onClick={onDelete}>ยืนยันลบ</Button>
-                </div>
-              </div>
-            ) : (
-              <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={() => setConfirmDel(true)} disabled={pending}><Trash2 className="h-3.5 w-3.5" /> ลบคำร้อง</Button>
-            )}
-          </Card>
         </div>
       </div>
     </div>

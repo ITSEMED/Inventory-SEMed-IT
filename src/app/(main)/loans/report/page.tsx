@@ -200,7 +200,9 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
               <tbody>
                 {loans.map((l, idx) => (
                   <tr key={l.id} className={`align-top ${idx % 2 ? "bg-foreground/[0.015]" : ""}`}>
-                    <td className="px-3 py-2 whitespace-nowrap font-mono">{l.loanNo}</td>
+                    <td className="px-3 py-2 whitespace-nowrap font-mono">
+                      <Link href={`/loans/${l.loanNo}`} className="text-primary hover:underline">{l.loanNo}</Link>
+                    </td>
                     <td className="px-3 py-2">
                       <span className="font-mono text-primary">{l.asset.assetId}</span>
                       <span className="ml-1.5 text-muted-foreground">{l.asset.deviceName ?? l.asset.brand ?? ""}</span>
@@ -230,7 +232,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
               loans.map((l) => (
                 <div key={l.id} className="space-y-1.5 rounded-xl border border-border p-3">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono text-xs text-muted-foreground">{l.loanNo}</span>
+                    <Link href={`/loans/${l.loanNo}`} className="font-mono text-xs text-primary hover:underline">{l.loanNo}</Link>
                     <div className="flex flex-wrap justify-end gap-1">
                       <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${STATUS_BADGE[l.status] ?? "bg-muted text-muted-foreground"}`}>
                         {STATUS_TH[l.status] ?? l.status}

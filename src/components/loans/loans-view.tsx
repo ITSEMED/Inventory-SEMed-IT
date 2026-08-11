@@ -28,6 +28,10 @@ export type LoanRow = {
   endDate: string;
   status: LoanStatus;
   trackToken: string | null;
+  /** หมายเหตุภายใน (คนละอย่างกับ purpose) — เดิมมีข้อมูลอยู่แล้วแต่การ์ดในหน้ารายการไม่เคยแสดง */
+  note: string | null;
+  /** null = มาจากฟอร์มสาธารณะ /loan-request, มีค่า = IT คีย์เอง — ให้บ่งบอกที่มาเหมือนหน้าคำขอเบิก */
+  createdByEmail: string | null;
   assetLoanAccessories: string[];
   handoverAccessories: string[];
   attachments: { id: number; phase: "handover" | "returned"; fileName: string | null; contentType: string | null; url: string | null }[];
@@ -65,8 +69,10 @@ function ActiveActions({ loan, pending, currentUser, onApprove, onCancel }: {
         <LoanCustodyDialog
           loan={custodyData} phase="handover" currentUser={currentUser}
           trigger={
-            <button disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-600 hover:bg-amber-500/15 disabled:opacity-50 dark:text-amber-400">
-              <Laptop className="h-3.5 w-3.5" aria-hidden="true" /> รับเครื่องแล้ว
+            // "รับเครื่องแล้ว" เดิมทำให้เข้าใจผิดว่ามีคนมารับไปแล้ว (จริงๆ ปุ่มนี้เปิดฟอร์มส่งมอบ)
+            // และสีเหลืองซ้ำกับ badge สถานะ "กำลังยืม" (picked_up) — เปลี่ยนเป็นสีน้ำเงินแยกออกจากสถานะทั้งหมด
+            <button disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-500/15 disabled:opacity-50 dark:text-blue-400">
+              <Laptop className="h-3.5 w-3.5" aria-hidden="true" /> ส่งมอบเครื่อง
             </button>
           }
         />
@@ -149,6 +155,16 @@ export function LoansView({ loans, currentUser, stats }: { loans: LoanRow[]; cur
                 <span>{formatDate(l.startDate)} – {formatDate(l.endDate)}</span>
                 {timeAgo(l.startDate) && <span className="flex items-center gap-0.5 text-muted-foreground/70"><Clock className="h-3 w-3" aria-hidden="true" /> {timeAgo(l.startDate)}</span>}
               </p>
+              {/* รายละเอียดเพิ่มเติม — เดิมพื้นที่ตรงนี้ว่างเปล่าทั้งที่ข้อมูลมีอยู่แล้ว (หมายเหตุ/อุปกรณ์เสริม/ที่มาคำร้อง) */}
+              {l.note && <p className="rounded-lg border border-border/60 bg-foreground/[0.02] px-2.5 py-1.5 text-xs text-muted-foreground">📝 {l.note}</p>}
+              {l.assetLoanAccessories.length > 0 && (
+                <p className="flex flex-wrap items-center gap-1 text-2xs text-muted-foreground">
+                  {l.assetLoanAccessories.map((a) => (
+                    <span key={a} className="rounded-md border border-border bg-foreground/[0.03] px-1.5 py-0.5">{a}</span>
+                  ))}
+                </p>
+              )}
+              <p className="text-2xs text-muted-foreground/80">{l.createdByEmail ? "⌨️ IT คีย์เอง" : "🌐 ฟอร์มพนักงาน"}</p>
               <div className="relative z-10">
                 <ActiveActions
                   loan={l} pending={pending} currentUser={currentUser}

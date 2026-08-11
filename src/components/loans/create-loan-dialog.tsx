@@ -12,19 +12,8 @@ import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { createLoanDirect } from "@/lib/actions/loans";
-import { formatDate } from "@/lib/utils";
-import { loanDeviceLabel } from "@/lib/utils/loan-device-label";
+import { LoanDevicePicker, type LoanableAsset } from "@/app/loan-request/loan-device-picker";
 
-type AssetOption = {
-  id: number;
-  assetId: string;
-  categoryCode: string;
-  categoryNameTh: string;
-  itemType: string | null;
-  sublabel: string;
-  bookedUntil: string | null;
-  bookedPurpose: string | null;
-};
 type DepartmentOption = { id: number; name: string };
 
 function todayISO(): string {
@@ -32,13 +21,25 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** ให้ IT คีย์รายการยืมเองได้ (อนุมัติทันที) — คู่กับฟอร์มสาธารณะ /loan-request ที่ผู้ยืมกรอกเอง (สถานะ requested รอตรวจ) */
-export function CreateLoanDialog({ assets, departments }: { assets: AssetOption[]; departments: DepartmentOption[] }) {
+/**
+ * ให้ IT คีย์รายการยืมเองได้ (อนุมัติทันที) — คู่กับฟอร์มสาธารณะ /loan-request ที่ผู้ยืมกรอกเอง (สถานะ requested รอตรวจ)
+ * ใช้ตัวเลือกอุปกรณ์ (LoanDevicePicker) แบบเดียวกับฟอร์มสาธารณะ — เลือกได้หลายชิ้นในคราวเดียว
+ * ต่างจากฟอร์มสาธารณะตรงที่ตัดลายเซ็นผู้ยืมกับ honeypot กันบอทออก เพราะเป็น flow ภายในที่ IT กรอกเอง
+ * ไม่มีผู้ยืมมานั่งเซ็นตรงหน้า และผู้ใช้เป็นพนักงานที่ login แล้วอยู่แล้ว
+ */
+export function CreateLoanDialog({ assets, departments }: { assets: LoanableAsset[]; departments: DepartmentOption[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
 
-  const [assetId, setAssetId] = useState("");
+  const [assetIds, setAssetIds] = useState<Set<number>>(new Set());
+  function toggleAsset(id: number) {
+    setAssetIds((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
   const [borrowerName, setBorrowerName] = useState("");
   const [borrowerSurname, setBorrowerSurname] = useState("");
   const [borrowerPhone, setBorrowerPhone] = useState("");
@@ -49,27 +50,36 @@ export function CreateLoanDialog({ assets, departments }: { assets: AssetOption[
   const [note, setNote] = useState("");
 
   function reset() {
-    setAssetId(""); setBorrowerName(""); setBorrowerSurname(""); setBorrowerPhone("");
+    setAssetIds(new Set()); setBorrowerName(""); setBorrowerSurname(""); setBorrowerPhone("");
     setDepartmentId(""); setPurpose(""); setStartDate(todayISO()); setEndDate(""); setNote("");
   }
 
   function submit() {
-    if (!assetId) { toast.error("กรุณาเลือกอุปกรณ์"); return; }
+    if (assetIds.size === 0) { toast.error("กรุณาเลือกอุปกรณ์อย่างน้อย 1 ชิ้น"); return; }
     if (!borrowerName.trim()) { toast.error("กรุณากรอกชื่อผู้ยืม"); return; }
     if (!purpose.trim()) { toast.error("กรุณาระบุงานที่ใช้"); return; }
     if (!endDate) { toast.error("กรุณาเลือกวันที่คืน"); return; }
     start(async () => {
-      const r = await createLoanDirect({
-        assetId: Number(assetId), borrowerName, borrowerSurname: borrowerSurname || null, borrowerPhone: borrowerPhone || null,
-        departmentId: departmentId ? Number(departmentId) : null, purpose, startDate, endDate, note: note || null,
-      });
-      if (!r.success) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
-      toast.success("สร้างรายการยืมแล้ว");
-      setOpen(false); reset(); router.refresh();
+      // แต่ละเครื่องเป็นใบยืมแยกกัน (คนละ loanNo/trackToken) — ยิงทีละใบเหมือน /api/loan-request
+      // ทำฝั่งสาธารณะ กันเครื่องหนึ่งจองไม่ผ่านแล้วดึงเครื่องอื่นที่จองผ่านแล้วให้พังไปด้วย
+      const results = await Promise.all(
+        Array.from(assetIds).map((id) =>
+          createLoanDirect({
+            assetId: id, borrowerName, borrowerSurname: borrowerSurname || null, borrowerPhone: borrowerPhone || null,
+            departmentId: departmentId ? Number(departmentId) : null, purpose, startDate, endDate, note: note || null,
+          }).then((r) => ({ id, r })),
+        ),
+      );
+      const failed = results.filter((x) => !x.r.success);
+      const okCount = results.length - failed.length;
+      if (okCount > 0) toast.success(`สร้างรายการยืมแล้ว ${okCount} เครื่อง`);
+      if (failed.length > 0) {
+        const names = failed.map((f) => assets.find((a) => a.id === f.id)?.label ?? f.id).join(", ");
+        toast.error(`ไม่สำเร็จ ${failed.length} เครื่อง (${names}) — ${failed[0].r.error ?? "ผิดพลาด"}`);
+      }
+      if (okCount > 0) { setOpen(false); reset(); router.refresh(); }
     });
   }
-
-  const picked = assets.find((a) => String(a.id) === assetId);
 
   return (
     <>
@@ -80,19 +90,15 @@ export function CreateLoanDialog({ assets, departments }: { assets: AssetOption[
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>สร้างรายการยืม</DialogTitle></DialogHeader>
           <div className="grid gap-3">
-            <Field label="อุปกรณ์">
-              <Select value={assetId} onChange={(e) => setAssetId(e.target.value)}>
-                <option value="">เลือกอุปกรณ์</option>
-                {assets.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.assetId} · {loanDeviceLabel(a)}{a.sublabel ? ` (${a.sublabel})` : ""}{a.bookedUntil ? ` — ติดจองถึง ${formatDate(a.bookedUntil)}` : ""}
-                  </option>
-                ))}
-              </Select>
-              {picked?.bookedUntil && (
-                <p className="mt-1 text-xs text-amber-500">เครื่องนี้ติดจองถึง {formatDate(picked.bookedUntil)}{picked.bookedPurpose ? ` (${picked.bookedPurpose})` : ""}</p>
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-foreground">อุปกรณ์ที่จะให้ยืม (เลือกได้มากกว่า 1 ชิ้น)</p>
+              <LoanDevicePicker assets={assets} value={assetIds} onToggle={toggleAsset} />
+              {assetIds.size > 0 && (
+                <p className="mt-2 text-xs text-primary">
+                  เลือกแล้ว {assetIds.size} เครื่อง: {assets.filter((a) => assetIds.has(a.id)).map((a) => a.label).join(", ")}
+                </p>
               )}
-            </Field>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="ชื่อผู้ยืม"><Input value={borrowerName} onChange={(e) => setBorrowerName(e.target.value)} /></Field>
               <Field label="นามสกุล" hint="ไม่บังคับ"><Input value={borrowerSurname} onChange={(e) => setBorrowerSurname(e.target.value)} /></Field>

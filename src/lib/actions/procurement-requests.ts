@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { procurementStamp } from "@/lib/procurement-flow";
 import { Prisma, type RequestPriority } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireCap } from "./_session";
+import { requireCap, requireAuth } from "./_session";
+import { generateTrackToken } from "@/lib/track-token-server";
 import { logAudit } from "./audit";
 import { issueStockToInternal, issueStockToCustomer, issueStock, receiveStock, createStockItem } from "./stock";
 import { createAsset, issueAsset } from "./assets";
@@ -85,10 +86,14 @@ export async function createProcurementRequest(input: {
     for (let attempt = 0; attempt < 6; attempt++) {
       const seq = await nextSeq(prefix);
       requestNo = `${prefix}${String(seq).padStart(4, "0")}`;
+      // ต้องออก trackToken ให้เหมือนใบที่มาจากฟอร์มสาธารณะ — ไม่งั้นใบที่ IT คีย์เองจะแชร์ลิงก์ติดตาม
+      // (/track-request/[token]) ไม่ได้
+      const trackToken = generateTrackToken();
       try {
         await prisma.procurementRequest.create({
           data: {
             requestNo,
+            trackToken,
             source: "internal",
             reporterName: input.reporterName.trim(),
             reporterPhone: input.reporterPhone?.trim() || null,
@@ -243,7 +248,7 @@ export async function receiveItemToStock(itemId: number, input: {
 
     let stockItemId = input.stockItemId ?? item.stockItemId ?? null;
     if (stockItemId) {
-      const r = await receiveStock({ stockItemId, quantity: item.quantity, documentNo: input.documentNo ?? item.request.poNumber, note: input.note ?? null });
+      const r = await receiveStock({ stockItemId, quantity: item.quantity, documentNo: input.documentNo ?? item.request.poNumber, note: input.note ?? null, procurementRequestItemId: itemId });
       if (!r.ok) return { success: false, error: r.error };
     } else {
       const r = await createStockItem({
@@ -396,7 +401,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
       usedStockItemId = stockItemId;
 
       if (input.receiveQty && input.receiveQty > 0) {
-        const rr = await receiveStock({ stockItemId, quantity: input.receiveQty, note: `รับเข้าก่อนจ่ายตามคำขอ ${req.requestNo}` });
+        const rr = await receiveStock({ stockItemId, quantity: input.receiveQty, note: `รับเข้าก่อนจ่ายตามคำขอ ${req.requestNo}`, procurementRequestItemId: itemId });
         if (!rr.ok) return { success: false, error: rr.error ?? "รับเข้าไม่สำเร็จ" };
       }
 
@@ -419,6 +424,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           returnedOldAssetId: useOld ? oldAssetId : null,
           returnedOldNote: useOld ? `แทนที่ตามคำร้อง ${req.requestNo}` : null,
           returnedOldDisposition: disposition === "lost" ? "lost" : "retired",
+          procurementRequestItemId: itemId,
         });
         if (!r.ok || !r.createdAssetId) return { success: false, error: r.error ?? "เบิกจ่ายไม่สำเร็จ" };
         createdAssetIdStr = r.createdAssetId;
@@ -435,6 +441,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           approverName: input.approverName ?? null,
           documentNo: req.poNumber,
           note: input.note ?? `ส่งมอบตามคำขอ ${req.requestNo} รายการ #${item.lineNo}`,
+          procurementRequestItemId: itemId,
         });
         if (!r.ok) return { success: false, error: r.error ?? "ส่งมอบไม่สำเร็จ" };
       } else {
@@ -444,6 +451,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           departmentId: input.departmentId ?? req.departmentId ?? null,
           documentNo: req.poNumber,
           note: input.note ?? `เบิกตามคำขอ ${req.requestNo} รายการ #${item.lineNo}`,
+          procurementRequestItemId: itemId,
         });
         if (!r.ok) return { success: false, error: r.error ?? "เบิกไม่สำเร็จ" };
       }
@@ -499,6 +507,22 @@ export async function deleteRequest(id: number): Promise<ActionResult> {
     await auditReq(id, "delete", "ลบคำร้อง (ย้ายไปถังขยะ)", op.email);
     revalidate();
     revalidatePath("/settings/trash");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ── อ่านแล้ว/ยังไม่อ่าน (ต่อผู้ใช้) — ให้หน้ารายการขึ้นจุด "ใหม่" เฉพาะคำขอที่ผู้ใช้คนนั้นยังไม่เคยเปิดดู ──
+export async function markProcurementRequestRead(requestId: number): Promise<ActionResult> {
+  try {
+    const op = await requireAuth();
+    if (!op.email) return { success: true }; // ไม่มีอีเมล (เช่น session ไม่ครบ) — ไม่ใช่ error ที่ต้องแจ้งผู้ใช้ แค่ข้ามไป
+    await prisma.procurementRequestRead.upsert({
+      where: { userEmail_requestId: { userEmail: op.email, requestId } },
+      create: { userEmail: op.email, requestId },
+      update: { readAt: new Date() },
+    });
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
