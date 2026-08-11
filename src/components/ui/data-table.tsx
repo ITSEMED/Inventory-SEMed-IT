@@ -569,10 +569,15 @@ export function DataTable<T>({
                           }
                           className={cn(
                             // ปุ่มเรียงลำดับต้อง "ดูเหมือนกดได้" — เดิมลูกศรจาง 20% บนตัวอักษรจางอยู่แล้ว จนผู้ใช้ไม่รู้ว่าคลิกได้
-                            "group -mx-1.5 flex min-h-[24px] items-center gap-1 rounded px-1.5 uppercase tracking-wider",
+                            // w-full + justify-end (คอลัมน์ text-right) จำเป็น: ปุ่มนี้เป็น flex = กล่อง block
+                            // text-align ของ <th> ไม่มีผลกับกล่อง block เลย (มีผลแค่ inline) ถ้าไม่ทำแบบนี้
+                            // หัวคอลัมน์ตัวเลข (จำนวน/มูลค่า ฯลฯ) จะค้างชิดซ้ายแม้ thClassName สั่ง text-right ไว้แล้ว
+                            // ทำให้ตัวเลขในแถวข้อมูล (จัดชิดขวาถูกต้องเพราะเป็น span แบบ inline) ดูเหมือนไม่ตรงคอลัมน์กับหัวตาราง
+                            "group -mx-1.5 flex w-full min-h-[24px] items-center gap-1 rounded px-1.5 uppercase tracking-wider",
                             "transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
                             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                            sortKey === col.key && "text-foreground"
+                            sortKey === col.key && "text-foreground",
+                            col.thClassName?.includes("text-right") && "justify-end"
                           )}
                         >
                           {col.label}
@@ -585,7 +590,7 @@ export function DataTable<T>({
                           )}
                         </button>
                       ) : (
-                        <div className="flex items-center gap-1">{col.label}</div>
+                        <div className={cn("flex items-center gap-1", col.thClassName?.includes("text-right") && "justify-end")}>{col.label}</div>
                       )}
                     </th>
                   ))}

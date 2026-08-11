@@ -22,7 +22,7 @@ import { SlaBar } from "./sla-bar";
  * ที่เหลือ (อาการ / ผู้แจ้ง) ตัดด้วย … ได้โดยไม่เสียความหมาย จึงเป็น minmax(0, …)
  */
 export const ROW_GRID =
-  "grid grid-cols-[28px_minmax(124px,1.1fr)_minmax(0,2.1fr)_minmax(0,1.5fr)_minmax(100px,1.4fr)_minmax(80px,0.7fr)_minmax(108px,1.4fr)_minmax(96px,1.1fr)_34px] items-center gap-2.5";
+  "grid grid-cols-[28px_minmax(124px,1.1fr)_minmax(0,2.1fr)_minmax(0,1.5fr)_minmax(80px,0.7fr)_minmax(100px,1.4fr)_minmax(108px,1.4fr)_minmax(96px,1.1fr)_34px] items-center gap-2.5";
 
 interface Props {
   row: Row;
@@ -110,14 +110,14 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
         </div>
       </div>
 
-      {/* 5. ผู้รับผิดชอบ */}
-      <div className="relative z-10 min-w-0">
-        <AssigneePill row={r} staff={staff} nameOf={nameOf} disabled={busy} onAssign={onAssign} />
-      </div>
-
-      {/* 6. ความสำคัญ — มีคอลัมน์ของตัวเองแล้ว จึงไม่ต้องมีแถบสีซ้ายมือ/ข้อความซ้ำในเซลล์อื่นอีก */}
+      {/* 5. ความสำคัญ — มีคอลัมน์ของตัวเองแล้ว จึงไม่ต้องมีแถบสีซ้ายมือ/ข้อความซ้ำในเซลล์อื่นอีก */}
       <div className="pointer-events-none relative min-w-0">
         <Badge className={cn("max-w-full truncate", pm.className)}>{prioLabels[r.priority] ?? pm.short}</Badge>
+      </div>
+
+      {/* 6. ผู้รับผิดชอบ */}
+      <div className="relative z-10 min-w-0">
+        <AssigneePill row={r} staff={staff} nameOf={nameOf} disabled={busy} onAssign={onAssign} />
       </div>
 
       {/* 7. สถานะ */}
