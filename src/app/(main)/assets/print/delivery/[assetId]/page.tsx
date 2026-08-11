@@ -30,6 +30,7 @@ export default async function DeliveryPrintPage({ params }: { params: Promise<{ 
     formCode: "FM-IT-19",
     date: today(),
     logo: true,
+    accent: "#1D6FB8",
     sections: [
       {
         type: "fields",

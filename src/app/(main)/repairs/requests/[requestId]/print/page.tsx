@@ -62,6 +62,7 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
     formCode: docNo,
     date: formatDate(request.createdAt),
     logo: true,
+    accent: "#B91C1C",
     sections: [
       { type: "fields", heading: "รายละเอียดคำร้อง", fields: detailFields },
       ...(extraFields.length ? [{ type: "fields" as const, heading: "ข้อมูลเพิ่มเติม", fields: extraFields }] : []),

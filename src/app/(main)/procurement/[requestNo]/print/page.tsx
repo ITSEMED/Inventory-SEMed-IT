@@ -5,7 +5,7 @@ import { buildDocNo } from "@/lib/export/pdf-letterhead";
 import { buildApprovalSignature } from "@/lib/document-signature";
 import { resolveApproverDisplay } from "@/lib/resolve-approver";
 import { formatDate, formatDateTime } from "@/lib/utils";
-import { PROC_ITEM_TH, type ItemStatus } from "@/lib/procurement";
+import { PROC_ITEM_TH, type ItemStatus, type IssueMode } from "@/lib/procurement";
 import type { FormSpec } from "@/lib/export/form-document";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
@@ -21,6 +21,22 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
     },
   });
   if (!request || request.deletedAt) notFound();
+
+  // ผู้รับจริงหาได้แค่ 2 ทาง (internal/direct_asset) ที่ createdAssetId ผูกกับ Asset.assignedTo ชัดเจน —
+  // customer/consumable ไม่มี FK ย้อนกลับไปยัง StockTransaction ที่บันทึก recipientOrg/employeeId ไว้
+  // (createdStockItemId เก็บแค่ "ใช้ StockItem คลังไหน" ไม่ใช่ "ธุรกรรมไหน") จึงยังโชว์ชื่อจริงให้ไม่ได้
+  // โดยไม่เดา — โชว์แค่ประเภทไปก่อน ดู procurement-requests.ts:394,462 (createdStockItemId) เทียบกับ
+  // stock.ts:138-187 (issueStockToCustomer/issueStock ไม่คืน txn id กลับมาให้ผูกเลย)
+  const resolvableAssetIds = request.items
+    .filter((it) => (it.issueMode === "internal" || it.issueMode === "direct_asset") && it.createdAssetId != null)
+    .map((it) => it.createdAssetId as number);
+  const assets = resolvableAssetIds.length
+    ? await prisma.asset.findMany({
+        where: { id: { in: resolvableAssetIds } },
+        select: { id: true, assignedEmployee: { select: { fullName: true } } },
+      })
+    : [];
+  const recipientByAssetId = new Map(assets.map((a) => [a.id, a.assignedEmployee?.fullName ?? null]));
 
   const docNo = buildDocNo("PR", request.createdAt);
   const trackUrl = SITE_URL && request.trackToken ? `${SITE_URL}/track-request/${request.trackToken}` : null;
@@ -48,16 +64,48 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
     cancelled: { bg: "#f3f4f6", fg: "#6b7280", border: "#e5e7eb" },
   };
 
+  const ISSUE_MODE_SHORT: Record<IssueMode, string> = {
+    internal: "พนักงาน",
+    customer: "ลูกค้า",
+    consumable: "สิ้นเปลือง",
+    direct_asset: "ครุภัณฑ์ใหม่",
+  };
+
+  // ผู้รับต่อรายการ + คีย์เอาไว้เช็คว่า "ทั้งใบมีผู้รับคนเดียวกันไหม" สำหรับช่องเซ็นด้านล่าง
+  // resolvableKey ไม่มี = ยังไม่ได้จ่าย (รอดำเนินการ) หรือจ่ายแบบที่หาชื่อจริงไม่ได้ (ลูกค้า/สิ้นเปลือง)
+  function resolveRecipient(it: NonNullable<typeof request>["items"][number]): { label: string; resolvableKey: string | null } {
+    if (!it.issueMode) return { label: "รอดำเนินการ", resolvableKey: null };
+    const mode = it.issueMode as IssueMode;
+    if ((mode === "internal" || mode === "direct_asset") && it.createdAssetId != null) {
+      const name = recipientByAssetId.get(it.createdAssetId);
+      if (name) return { label: name, resolvableKey: `emp:${name}` };
+    }
+    return { label: "-", resolvableKey: null };
+  }
+
   const itemRows = request.items.map((it, i) => {
     const status = (it.status as ItemStatus) ?? "pending";
+    const recipient = resolveRecipient(it);
     return {
       no: String(i + 1),
       item: it.itemDescription,
       qty: String(it.quantity),
       issuedQty: String(it.issuedQty ?? 0),
+      mode: it.issueMode ? (ISSUE_MODE_SHORT[it.issueMode as IssueMode] ?? it.issueMode) : "รอดำเนินการ",
+      recipient: recipient.label,
       status: { badge: { label: PROC_ITEM_TH[status] ?? status, ...ITEM_STATUS_BADGE[status] } },
     };
   });
+
+  // ช่องเซ็น "ผู้รับของ" ท้ายเอกสาร — ยังไม่มีใครจ่ายเลย = เว้นว่างให้เซ็นสด (พฤติกรรมเดิม)
+  // จ่ายแล้วและหาผู้รับได้ตรงกันทุกรายการ = auto-fill ชื่อจริง · ผู้รับต่างกัน/หาไม่ได้บางรายการ = ตัดช่องนี้ทิ้ง
+  // (ช่องเซ็นเดียวพูดถึง "ผู้รับของทั้งใบ" ไม่ได้อีกต่อไปเมื่อแต่ละบรรทัดไปคนละทาง — ดูตาราง "ผู้รับ" แทน)
+  const issuedItems = request.items.filter((it) => it.issueMode != null);
+  const recipientKeys = new Set(issuedItems.map((it) => resolveRecipient(it).resolvableKey));
+  const singleRecipientName =
+    issuedItems.length > 0 && recipientKeys.size === 1 && !recipientKeys.has(null)
+      ? resolveRecipient(issuedItems[0]).label
+      : null;
 
   const pdfSpec: FormSpec = {
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
@@ -84,19 +132,23 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
         type: "table",
         heading: `รายการที่ขอเบิก (${request.items.length})`,
         columns: [
-          { key: "no", label: "ลำดับ", width: 34, align: "center" },
+          { key: "no", label: "ลำดับ", width: 26, align: "center" },
           { key: "item", label: "รายการอุปกรณ์" },
-          { key: "qty", label: "จำนวน", width: 48, align: "center" },
-          { key: "issuedQty", label: "ออกแล้ว", width: 48, align: "center" },
-          { key: "status", label: "สถานะ", width: 84, align: "center" },
+          { key: "qty", label: "จำนวน", width: 36, align: "center" },
+          { key: "issuedQty", label: "ออกแล้ว", width: 36, align: "center" },
+          { key: "mode", label: "ประเภท", width: 56, align: "center" },
+          { key: "recipient", label: "ผู้รับ", width: 84, align: "center" },
+          { key: "status", label: "สถานะ", width: 76, align: "center" },
         ],
-        rows: itemRows.length ? itemRows : [{ no: "-", item: "-", qty: "-", issuedQty: "-", status: "-" }],
+        rows: itemRows.length
+          ? itemRows
+          : [{ no: "-", item: "-", qty: "-", issuedQty: "-", mode: "-", recipient: "-", status: "-" }],
       },
     ],
     signatures: [
       { role: "ผู้ขอเบิก", nameValue: request.reporterName, lines: [{ label: "แผนก", value: request.department?.name ?? undefined }] },
       approverSig,
-      { role: "ผู้รับของ" },
+      ...(issuedItems.length === 0 ? [{ role: "ผู้รับของ" }] : singleRecipientName ? [{ role: "ผู้รับของ", nameValue: singleRecipientName }] : []),
     ],
     footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed IT Inventory · ออกเมื่อ ${formatDateTime(new Date())}`,
   };

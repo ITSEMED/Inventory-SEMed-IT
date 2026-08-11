@@ -30,6 +30,7 @@ export default async function RmaPrintPage({ params }: { params: Promise<{ asset
     formCode: "FM-IT-20",
     date: today(),
     logo: true,
+    accent: "#0E7C7B",
     sections: [
       {
         type: "fields",

@@ -50,6 +50,7 @@ export default async function RepairPrintPage({ params }: { params: Promise<{ ti
     formCode: docNo,
     date: formatDate(ticket.createdAt),
     logo: true,
+    accent: "#C2410C",
     sections: [
       {
         type: "fields",

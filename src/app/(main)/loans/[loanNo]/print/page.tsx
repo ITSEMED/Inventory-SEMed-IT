@@ -70,6 +70,7 @@ export default async function LoanPrintPage({ params }: { params: Promise<{ loan
     formCode: docNo,
     date: formatDate(loan.createdAt),
     logo: true,
+    accent: "#7A4DBF",
     sections: [
       {
         type: "fields",
