@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useEffect, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -15,6 +15,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { createSoftware, updateSoftware, uploadSoftwareLogo, removeSoftwareLogo, type SoftwareInput } from "@/lib/actions/software";
+import { listSoftwarePublishers, listVendors } from "@/lib/actions/lookups";
 import { annualCost, costBase } from "@/lib/software/annual-cost";
 
 export type SoftwareFormInit = {
@@ -83,6 +84,12 @@ export function SoftwareFormDialog({
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [publishers, setPublishers] = useState<string[]>([]);
+  const [vendorNames, setVendorNames] = useState<string[]>([]);
+  useEffect(() => {
+    listSoftwarePublishers().then(setPublishers).catch(() => {});
+    listVendors().then((vs) => setVendorNames(vs.map((v) => v.name))).catch(() => {});
+  }, []);
 
   // ค่าใช้จ่ายต่อปีโดยประมาณ — ช่วยให้เห็นผลของ "รายเดือน vs รายปี" ทันทีตอนกรอก
   // สูตรอยู่ที่ lib/software/annual-cost.ts แหล่งเดียว (หน้ารายละเอียดลิขสิทธิ์ใช้ตัวเดียวกัน)
@@ -230,7 +237,7 @@ export function SoftwareFormDialog({
               <Label>ชื่อซอฟต์แวร์ *</Label>
               <Input value={f.softwareName ?? ""} onChange={(e) => set("softwareName", e.target.value)} placeholder="เช่น Adobe Acrobat Pro" />
             </div>
-            <div className="grid gap-1.5"><Label>ผู้ผลิต (Publisher)</Label><Input value={f.publisher ?? ""} onChange={(e) => set("publisher", e.target.value)} /></div>
+            <div className="grid gap-1.5"><Label>ผู้ผลิต (Publisher)</Label><Combobox value={f.publisher ?? ""} onChange={(v) => set("publisher", v)} options={publishers} placeholder="เลือก/พิมพ์ผู้ผลิต" /></div>
             <div className="grid gap-1.5"><Label>เวอร์ชัน</Label><Input value={f.version ?? ""} onChange={(e) => set("version", e.target.value)} /></div>
             <div className="grid gap-1.5">
               <Label>ประเภทลิขสิทธิ์</Label>
@@ -276,7 +283,7 @@ export function SoftwareFormDialog({
 
             <div className="col-span-2 grid gap-1.5"><Label>License Key</Label><Input value={f.licenseKey ?? ""} onChange={(e) => set("licenseKey", e.target.value)} /></div>
 
-            <div className="grid gap-1.5"><Label>ผู้ขาย (Vendor)</Label><Input value={f.vendorName ?? ""} onChange={(e) => set("vendorName", e.target.value)} /></div>
+            <div className="grid gap-1.5"><Label>ผู้ขาย (Vendor)</Label><Combobox value={f.vendorName ?? ""} onChange={(v) => set("vendorName", v)} options={vendorNames} placeholder="เลือก/พิมพ์ผู้ขาย" /></div>
             <div className="grid gap-1.5"><Label>เบอร์ติดต่อ Vendor</Label><Input value={f.vendorContact ?? ""} onChange={(e) => set("vendorContact", e.target.value)} /></div>
 
             <div className="grid gap-1.5"><Label>วันที่ซื้อครั้งแรก</Label><DatePicker value={f.purchaseDate} onChange={(v) => set("purchaseDate", v)} /></div>

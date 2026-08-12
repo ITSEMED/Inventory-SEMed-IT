@@ -6,15 +6,19 @@ import { StockTable, type StockRow } from "@/components/stock/stock-table";
 import { StockDashboard, type StockStats, type StockIssueRow, type StockLists } from "@/components/stock/stock-dashboard";
 import { RestockBanner, type RestockItem } from "@/components/stock/restock-banner";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { getStockBrands, getStockUnits, getStockLocations } from "@/lib/lookups";
 
 export const dynamic = "force-dynamic";
+
+/** หน่วยนับที่ควรมีให้เลือกเสมอ แม้ยังไม่เคยมีใครกรอกไว้จริงในระบบ — ผสานกับของจริงจาก DB */
+const UNIT_PRESETS = ["ชิ้น", "กล่อง", "ม้วน", "แพ็ค", "ชุด", "ขวด", "หัว", "เมตร", "คู่"];
 
 export default async function StockPage() {
   const monthStart = new Date();
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
 
-  const [items, departments, categories, employees, sites, recentTxns, monthTxns, vendors, latestReceives, pendingItems] = await Promise.all([
+  const [items, departments, categories, employees, sites, recentTxns, monthTxns, vendors, latestReceives, pendingItems, stockBrands, stockUnits, stockLocations] = await Promise.all([
     prisma.stockItem.findMany({
       where: { isActive: true },
       include: { category: { select: { nameTh: true } } },
@@ -59,7 +63,12 @@ export default async function StockPage() {
       },
       orderBy: { id: "desc" },
     }),
+    getStockBrands(),
+    getStockUnits(),
+    getStockLocations(),
   ]);
+  // preset ทั่วไป + หน่วยที่เคยกรอกไว้จริง ผสานกันเป็น options เดียว
+  const unitOptions = Array.from(new Set([...UNIT_PRESETS, ...stockUnits])).sort();
   const latestVendorByItem = new Map<number, string>();
   for (const t of latestReceives) {
     if (!latestVendorByItem.has(t.stockItemId) && t.vendor) latestVendorByItem.set(t.stockItemId, t.vendor.name);
@@ -171,7 +180,7 @@ export default async function StockPage() {
       </div>
       <StockDashboard stats={stats} lists={stockLists} />
       <RestockBanner items={restockItems} vendorNames={vendors.map((v) => v.name)} />
-      <StockTable data={rows} departments={departments} categories={categories} employees={employeeOptions} sites={sites} vendorNames={vendors.map((v) => v.name)} />
+      <StockTable data={rows} departments={departments} categories={categories} employees={employeeOptions} sites={sites} vendorNames={vendors.map((v) => v.name)} brands={stockBrands} units={unitOptions} locations={stockLocations} />
     </PageShell>
   );
 }

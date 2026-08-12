@@ -44,6 +44,9 @@ export function StockTable({
   employees,
   sites,
   vendorNames = [],
+  brands = [],
+  units = [],
+  locations = [],
 }: {
   data: StockRow[];
   departments: Dept[];
@@ -51,6 +54,9 @@ export function StockTable({
   employees: Emp[];
   sites: SiteOpt[];
   vendorNames?: string[];
+  brands?: string[];
+  units?: string[];
+  locations?: string[];
 }) {
   const router = useRouter();
 
@@ -161,7 +167,7 @@ export function StockTable({
             sites={sites}
             vendorNames={vendorNames}
           />
-          <EditStockItem item={{ id: r.id, name: r.name, brand: r.brand, model: r.model, sku: r.sku, unit: r.unit, reorderLevel: r.reorderLevel, location: r.location, unitPrice: r.unitPrice, canConvertToAsset: r.canConvertToAsset }} />
+          <EditStockItem item={{ id: r.id, name: r.name, brand: r.brand, model: r.model, sku: r.sku, unit: r.unit, reorderLevel: r.reorderLevel, location: r.location, unitPrice: r.unitPrice, canConvertToAsset: r.canConvertToAsset }} brands={brands} units={units} locations={locations} />
         </div>
       ),
     },
@@ -184,7 +190,7 @@ export function StockTable({
         onRowClick={(r) => router.push(`/stock/${r.id}`)}
         emptyIcon={<Boxes className="h-10 w-10 text-muted-foreground/30" />}
         emptyText="ยังไม่มีรายการสต๊อก — กด “เพิ่มรายการ” เพื่อเริ่ม"
-        toolbar={<NewStockItem categories={categories} />}
+        toolbar={<NewStockItem categories={categories} brands={brands} units={units} locations={locations} />}
       />
       <div className="flex items-center justify-end gap-2 rounded-xl border border-border bg-foreground/[0.02] px-4 py-2.5">
         <span className="text-xs text-muted-foreground">มูลค่าคงคลังรวมทั้งหมด ({data.length} รายการ)</span>

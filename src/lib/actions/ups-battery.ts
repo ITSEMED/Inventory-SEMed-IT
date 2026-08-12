@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { parseDateInput } from "@/lib/utils";
+import { LOOKUP_TAGS } from "@/lib/lookups";
 
 type ActionResult = { success: boolean; error?: string };
 type Tx = Prisma.TransactionClient;
@@ -140,6 +141,7 @@ export async function addBatteryReplacement(input: {
     });
 
     revalidatePath("/assets/item/[assetId]", "page");
+    updateTag(LOOKUP_TAGS.upsBatteryBrands);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -165,6 +167,7 @@ export async function deleteBatteryReplacement(id: number, assetId: number): Pro
     });
 
     revalidatePath("/assets/item/[assetId]", "page");
+    updateTag(LOOKUP_TAGS.upsBatteryBrands);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -206,6 +209,7 @@ export async function updateBatteryReplacement(input: {
 
     await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `แก้ไขรายการเปลี่ยนแบต UPS #${input.id}` });
     revalidatePath("/assets/item/[assetId]", "page");
+    updateTag(LOOKUP_TAGS.upsBatteryBrands);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -247,6 +251,7 @@ export async function updateBattery(input: {
 
     await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `แก้ไขแบตเตอรี่ UPS #${input.id}` });
     revalidatePath("/assets/item/[assetId]", "page");
+    updateTag(LOOKUP_TAGS.upsBatteryBrands);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -268,6 +273,7 @@ export async function deleteBattery(id: number, assetId: number): Promise<Action
 
     await logAudit({ entity: "asset", entityId: assetId, action: "delete", byEmail: email, summary: `ลบแบตเตอรี่ UPS #${id}` });
     revalidatePath("/assets/item/[assetId]", "page");
+    updateTag(LOOKUP_TAGS.upsBatteryBrands);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -305,6 +311,7 @@ export async function addBatteryToReplacement(input: {
     });
     await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `เพิ่มแบตเตอรี่เข้ารายการ #${input.replacementId}` });
     revalidatePath("/assets/item/[assetId]", "page");
+    updateTag(LOOKUP_TAGS.upsBatteryBrands);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };

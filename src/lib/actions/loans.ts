@@ -11,6 +11,7 @@ import { purgeMedia } from "@/lib/storage-cleanup";
 import { validateExtension } from "@/lib/loan-extension";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { CUSTODY_LABELS, type LoanCustodyPhase } from "@/lib/loans/custody-labels";
+import { LOOKUP_TAGS } from "@/lib/lookups";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 export type LoanConditionGrade = "good" | "minor_flaw" | "damaged";
@@ -267,6 +268,7 @@ export async function setAssetLoanAccessories(assetId: number, items: string[]):
     await requireCap("asset:write");
     const cleaned = items.map((s) => s.trim()).filter(Boolean);
     await prisma.asset.update({ where: { id: assetId }, data: { loanAccessories: cleaned } });
+    updateTag(LOOKUP_TAGS.loanAccessories);
     revalidatePath("/assets/item/[assetId]", "page");
     return { success: true };
   } catch (e) {

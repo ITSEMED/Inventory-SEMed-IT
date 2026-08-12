@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { useConfirm } from "@/components/ui/use-confirm";
 import {
@@ -164,6 +165,10 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
   const [mergeFrom, setMergeFrom] = useState<Person | null>(null); // รวมโปรไฟล์ซ้ำ (employee)
 
   const deptNames = useMemo(() => Array.from(new Set(people.map((p) => p.dept).filter(Boolean))), [people]);
+  // ตำแหน่งงาน/ทีมงาน/ระดับ ที่เคยกรอกไว้จริง — ใช้ทำ Combobox กันพิมพ์ตำแหน่งเดิมซ้ำทุกคน
+  const jobTitles = useMemo(() => Array.from(new Set(people.map((p) => p.role).filter(Boolean))), [people]);
+  const teamOptions = useMemo(() => Array.from(new Set(people.map((p) => p.team).filter((v): v is string => !!v))), [people]);
+  const levelOptions = useMemo(() => Array.from(new Set(people.map((p) => p.level).filter((v): v is string => !!v))), [people]);
   const total = people.length;
   const online = people.filter((m) => m.isActive).length;
   const [suspOnly, setSuspOnly] = useState(false);
@@ -343,6 +348,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
           <div onClick={() => { setOpenId(null); setEditMode(false); }} className="fixed inset-0 z-[60] bg-background/70 backdrop-blur-[3px]" style={{ animation: "fadeIn .2s ease" }} />
           <div className="drawer-scroll fixed inset-y-0 right-0 z-[61] w-[452px] max-w-[92vw] overflow-y-auto overscroll-contain border-l border-primary/15 bg-card shadow-2xl" style={{ animation: "drawerIn .3s cubic-bezier(.2,.8,.25,1)" }}>
             <ProfileDrawer key={openMember.id} m={openMember} kind={kind} departments={departments} editMode={editMode}
+              jobTitles={jobTitles} teamOptions={teamOptions} levelOptions={levelOptions}
               onClose={() => { setOpenId(null); setEditMode(false); }} onEnterEdit={() => setEditMode(true)} onCancelEdit={() => setEditMode(false)}
               onRemove={() => requestRemove(openMember)} onSaved={() => { setEditMode(false); router.refresh(); }} onToggle={() => toggleActive(openMember)}
               onMerge={kind === "employee" ? () => { setMergeFrom(openMember); setOpenId(null); } : undefined} />
@@ -351,7 +357,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
       )}
 
       {/* Add dialog */}
-      {addOpen && <AddDialog kind={kind} departments={departments} onClose={() => setAddOpen(false)} onDone={() => { setAddOpen(false); router.refresh(); }} />}
+      {addOpen && <AddDialog kind={kind} departments={departments} jobTitles={jobTitles} onClose={() => setAddOpen(false)} onDone={() => { setAddOpen(false); router.refresh(); }} />}
 
       {/* Merge duplicate profiles (employee) */}
       {mergeFrom && <MergeEmployeeDialog from={mergeFrom} people={people} onClose={() => setMergeFrom(null)} onDone={() => { setMergeFrom(null); router.refresh(); }} />}
@@ -476,8 +482,9 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
 const LBL = "mb-1.5 block text-xs text-muted-foreground";
 const INFO_CARD = "rounded-[13px] border border-border bg-card/60 px-3.5 py-3";
 
-function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, onCancelEdit, onRemove, onSaved, onToggle, onMerge }: {
+function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions, levelOptions, onClose, onEnterEdit, onCancelEdit, onRemove, onSaved, onToggle, onMerge }: {
   m: Person; kind: "employee" | "user"; departments: Dept[]; editMode: boolean;
+  jobTitles: string[]; teamOptions: string[]; levelOptions: string[];
   onClose: () => void; onEnterEdit: () => void; onCancelEdit: () => void; onRemove: () => void; onSaved: () => void; onToggle: () => void;
   onMerge?: () => void;
 }) {
@@ -758,7 +765,7 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                   <Field label="นามสกุล"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
                 </div>
               )}
-              <Field label="ตำแหน่งงาน"><Input value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} /></Field>
+              <Field label="ตำแหน่งงาน"><Combobox value={f.role} onChange={(v) => setF({ ...f, role: v })} options={jobTitles} placeholder="เลือก/พิมพ์ตำแหน่งงาน" /></Field>
               {kind === "employee" ? (
                 <>
                   <div className="grid grid-cols-2 gap-3">
@@ -796,8 +803,8 @@ function ProfileDrawer({ m, kind, departments, editMode, onClose, onEnterEdit, o
                 </Field>
                 <p className="m-0 text-[11px] text-muted-foreground/70">รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="ทีมงาน"><Input value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })} placeholder="เช่น ทีม Service Desk" /></Field>
-                  <Field label="ระดับ"><Input value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })} placeholder="เช่น L1" /></Field>
+                  <Field label="ทีมงาน"><Combobox value={f.team} onChange={(v) => setF({ ...f, team: v })} options={teamOptions} placeholder="เลือก/พิมพ์ทีมงาน" /></Field>
+                  <Field label="ระดับ"><Combobox value={f.level} onChange={(v) => setF({ ...f, level: v })} options={levelOptions} placeholder="เลือก/พิมพ์ระดับ" /></Field>
                 </div>
                 <p className="m-0 text-[11px] text-muted-foreground/70">ใช้แสดงในหน้ามอบหมายงาน/กระดานมอบหมายงาน — พิมพ์เองได้อิสระ</p>
                 </>
@@ -878,7 +885,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
 }
 
 /* ------------------------- Add dialog --------------------------- */
-function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | "user"; departments: Dept[]; onClose: () => void; onDone: () => void }) {
+function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "employee" | "user"; departments: Dept[]; jobTitles: string[]; onClose: () => void; onDone: () => void }) {
   const [, startTx] = useTransition();
   const [saving, setSaving] = useState(false);
   const [f, setF] = useState({ name: "", nickname: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", role: "staff" as UserRole, m365Plan: "" });
@@ -951,7 +958,7 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
                 <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
               </div>
               <Field label="อีเมล"><Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-              <Field label="ตำแหน่งงาน"><Input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} /></Field>
+              <Field label="ตำแหน่งงาน"><Combobox value={f.jobTitle} onChange={(v) => setF({ ...f, jobTitle: v })} options={jobTitles} placeholder="เลือก/พิมพ์ตำแหน่งงาน" /></Field>
               <Field label="แผนก">
                 <Select aria-label="แผนก" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })}>
                   <option value="">— เลือกแผนก —</option>
@@ -975,7 +982,7 @@ function AddDialog({ kind, departments, onClose, onDone }: { kind: "employee" | 
                 <Field label="นามสกุล"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="ตำแหน่งงาน"><Input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} /></Field>
+                <Field label="ตำแหน่งงาน"><Combobox value={f.jobTitle} onChange={(v) => setF({ ...f, jobTitle: v })} options={jobTitles} placeholder="เลือก/พิมพ์ตำแหน่งงาน" /></Field>
                 <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">

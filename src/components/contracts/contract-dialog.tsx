@@ -17,6 +17,13 @@ import { createContract, updateContract, deleteContract } from "@/lib/actions/co
 import { uploadContractAttachment, removeContractAttachment } from "@/lib/actions/media";
 import { CONTRACT_KIND_LABEL, type ContractKind } from "@/lib/contract-kind";
 
+/** ค่าที่ Contract.billingCycle ตั้งใจให้เป็น (ดูคอมเมนต์ที่ schema) — ชุดค่าปิด ไม่ใช่คำที่มีหลากหลาย จึงเป็น Select ไม่ใช่ Combobox */
+const BILLING_CYCLES: { value: string; label: string }[] = [
+  { value: "monthly", label: "รายเดือน" },
+  { value: "yearly", label: "รายปี" },
+  { value: "one-time", label: "จ่ายครั้งเดียว" },
+];
+
 export type AssetOption = { id: number; assetId: string; label: string };
 export type VendorOption = { id: number; name: string };
 export type SiteOption = { id: number; name: string };
@@ -208,7 +215,16 @@ export function ContractDialog({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="มูลค่าสัญญา" hint="บาท ไม่บังคับ"><Input type="number" min={0} value={value} onChange={(e) => setValue(e.target.value)} /></Field>
-              <Field label="รอบบิล" hint="เช่น รายเดือน/รายปี"><Input value={billingCycle} onChange={(e) => setBillingCycle(e.target.value)} /></Field>
+              <Field label="รอบบิล">
+                <Select value={billingCycle} onChange={(e) => setBillingCycle(e.target.value)}>
+                  <option value="">— ไม่ระบุ —</option>
+                  {BILLING_CYCLES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  {/* ค่าเดิมที่กรอกไว้ก่อนเปลี่ยนเป็น Select (ยุคที่ยังเป็นช่องพิมพ์เอง) — กันข้อมูลหายเงียบๆ ตอนเปิดฟอร์มนี้ */}
+                  {billingCycle && !BILLING_CYCLES.some((c) => c.value === billingCycle) && (
+                    <option value={billingCycle}>{billingCycle} (ค่าเดิม)</option>
+                  )}
+                </Select>
+              </Field>
             </div>
             <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-foreground">
               <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={autoRenew} onChange={(e) => setAutoRenew(e.target.checked)} />

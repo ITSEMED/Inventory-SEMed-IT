@@ -11,6 +11,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
@@ -36,6 +37,7 @@ export function AssetActions({
   departments,
   revalidatePaths,
   receiverNames = [],
+  locations = [],
   compact = false,
   needsDisposal = false,
 }: {
@@ -50,6 +52,8 @@ export function AssetActions({
   revalidatePaths: string[];
   /** รายชื่อสำหรับช่อง "ผู้รับคืน" ตอนรับกลับจากซ่อม (ไม่ส่ง = พิมพ์เองได้อยู่ดี) */
   receiverNames?: string[];
+  /** สถานที่ที่เคยกรอกไว้จริงทั้งระบบ — ใช้ทำ Combobox ในช่อง "สถานที่"/"คืนไปที่" (ไม่ส่ง = พิมพ์เองได้อยู่ดี) */
+  locations?: string[];
   /** เป็นคอมพิวเตอร์ (มี computerSpecs) — บังคับกรอกฟอร์ม disposal ก่อนแจ้งชำรุด เหมือนหน้า /defects */
   needsDisposal?: boolean;
   /**
@@ -252,7 +256,7 @@ export function AssetActions({
             </Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="สถานที่">
-                <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="เช่น 115/3" />
+                <Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์สถานที่ เช่น 115/3" />
               </Field>
               <Field label="วันที่เบิก">
                 <DatePicker value={date} onChange={setDate} />
@@ -297,7 +301,7 @@ export function AssetActions({
           </DialogHeader>
           <div className="grid gap-3">
             <Field label="คืนไปที่">
-              <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="คลัง IT" />
+              <Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์ที่คืน เช่น คลัง IT" />
             </Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="วันที่คืน">

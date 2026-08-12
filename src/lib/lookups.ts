@@ -26,6 +26,17 @@ export const LOOKUP_TAGS = {
   employees: "lookup:employees",
   rooms: "lookup:rooms",
   componentBrands: "lookup:component-brands",
+  stockBrands: "lookup:stock-brands",
+  stockUnits: "lookup:stock-units",
+  stockLocations: "lookup:stock-locations",
+  technicianNames: "lookup:technician-names",
+  loanAccessories: "lookup:loan-accessories",
+  upsBatteryBrands: "lookup:ups-battery-brands",
+  tonerCartridgeModels: "lookup:toner-cartridge-models",
+  rackLocations: "lookup:rack-locations",
+  portRoomLabels: "lookup:port-room-labels",
+  softwarePublishers: "lookup:software-publishers",
+  vendorServiceTypes: "lookup:vendor-service-types",
 } as const;
 
 export const getDepartments = unstable_cache(
@@ -87,4 +98,129 @@ export const getComponentBrands = unstable_cache(
   }),
   ["lk:component-brands"],
   { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.componentBrands] },
+);
+
+/** รุ่นชิ้นส่วนที่เคยกรอกไว้จริง แยกตามหมวด — pattern เดียวกับ getComponentBrands */
+export const getComponentModels = unstable_cache(
+  () => prisma.assetComponent.findMany({
+    where: { model: { not: null } },
+    select: { componentType: true, model: true },
+    distinct: ["componentType", "model"],
+  }),
+  ["lk:component-models"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.componentBrands] },
+);
+
+/** ยี่ห้อสต๊อกสิ้นเปลืองที่เคยกรอกไว้จริง — ใช้ทำ Combobox ในฟอร์มเพิ่ม/แก้รายการสต๊อก */
+export const getStockBrands = unstable_cache(
+  async () => {
+    const rows = await prisma.stockItem.findMany({ where: { brand: { not: null } }, select: { brand: true }, distinct: ["brand"] });
+    return rows.map((r) => r.brand as string);
+  },
+  ["lk:stock-brands"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.stockBrands] },
+);
+
+/** หน่วยนับสต๊อกสิ้นเปลืองที่เคยกรอกไว้จริง — รวมกับ preset ทั่วไปในฟอร์ม กันพิมพ์หน่วยผิด (เช่นพิมพ์ตัวเลขไปแทน) */
+export const getStockUnits = unstable_cache(
+  async () => {
+    const rows = await prisma.stockItem.findMany({ select: { unit: true }, distinct: ["unit"] });
+    return rows.map((r) => r.unit);
+  },
+  ["lk:stock-units"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.stockUnits] },
+);
+
+/** ที่จัดเก็บสต๊อกสิ้นเปลืองที่เคยกรอกไว้จริง — ใช้ทำ Combobox กันพิมพ์ซ้ำ ๆ เอง (เช่น "ห้องไอที") */
+export const getStockLocations = unstable_cache(
+  async () => {
+    const rows = await prisma.stockItem.findMany({ where: { location: { not: null } }, select: { location: true }, distinct: ["location"] });
+    return rows.map((r) => r.location as string);
+  },
+  ["lk:stock-locations"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.stockLocations] },
+);
+
+/** ชื่อช่างที่เคยกรอกไว้จริง (งาน PM) — ช่างจากผู้รับเหมารายเดิมมาซ่อมซ้ำบ่อย ไม่อยากให้พิมพ์ชื่อเองทุกครั้ง */
+export const getTechnicianNames = unstable_cache(
+  async () => {
+    const [visits, rounds] = await Promise.all([
+      prisma.maintenanceVisit.findMany({ where: { technicianName: { not: null } }, select: { technicianName: true }, distinct: ["technicianName"] }),
+      prisma.maintenanceVisitRound.findMany({ where: { technicianName: { not: null } }, select: { technicianName: true }, distinct: ["technicianName"] }),
+    ]);
+    return Array.from(new Set([...visits, ...rounds].map((r) => r.technicianName as string)));
+  },
+  ["lk:technician-names"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.technicianNames] },
+);
+
+/** ชื่อของแถมที่เคยกรอกไว้จริง (Asset.loanAccessories) — เสริม COMMON_ACCESSORIES แบบ hardcode ในฟอร์มยืม
+ * ด้วยของจริงที่องค์กรนี้ใช้ กันพิมพ์ "อะแดปเตอร์ USB-C" ซ้ำมือทุกใบ */
+export const getLoanAccessoryNames = unstable_cache(
+  async () => {
+    const rows = await prisma.asset.findMany({ where: { loanAccessories: { isEmpty: false } }, select: { loanAccessories: true } });
+    return Array.from(new Set(rows.flatMap((r) => r.loanAccessories)));
+  },
+  ["lk:loan-accessories"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.loanAccessories] },
+);
+
+/** ยี่ห้อแบต UPS ที่เคยกรอกไว้จริง — ยี่ห้อแบตซ้ำกันบ่อยมากข้ามรอบเปลี่ยนแบต (Yuasa/Panasonic/Leoch ฯลฯ) */
+export const getUpsBatteryBrands = unstable_cache(
+  async () => {
+    const rows = await prisma.upsBatteryReplacement.findMany({ where: { batteryBrand: { not: null } }, select: { batteryBrand: true }, distinct: ["batteryBrand"] });
+    return rows.map((r) => r.batteryBrand as string);
+  },
+  ["lk:ups-battery-brands"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.upsBatteryBrands] },
+);
+
+/** รุ่นตลับหมึกที่เคยกรอกไว้จริง — เครื่องพิมพ์รุ่นเดิมมักใช้ตลับหมึกรุ่นเดิมซ้ำทุกครั้งที่เติม */
+export const getTonerCartridgeModels = unstable_cache(
+  async () => {
+    const rows = await prisma.printerTonerReplacement.findMany({ where: { cartridgeModel: { not: null } }, select: { cartridgeModel: true }, distinct: ["cartridgeModel"] });
+    return rows.map((r) => r.cartridgeModel as string);
+  },
+  ["lk:toner-cartridge-models"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.tonerCartridgeModels] },
+);
+
+/** ตำแหน่ง/ห้องของแร็คที่เคยกรอกไว้จริง — ตำแหน่งซ้ำกันบ่อยในตึก/ชั้นเดียวกัน */
+export const getRackLocations = unstable_cache(
+  async () => {
+    const rows = await prisma.rack.findMany({ where: { location: { not: null } }, select: { location: true }, distinct: ["location"] });
+    return rows.map((r) => r.location as string);
+  },
+  ["lk:rack-locations"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.rackLocations] },
+);
+
+/** ห้อง/สถานที่ของพอร์ตเครือข่ายที่เคยกรอกไว้จริง — ห้องเดียวกันมักมีพอร์ตซ้ำกันหลายจุด */
+export const getPortRoomLabels = unstable_cache(
+  async () => {
+    const rows = await prisma.networkPort.findMany({ where: { roomLabel: { not: null } }, select: { roomLabel: true }, distinct: ["roomLabel"] });
+    return rows.map((r) => r.roomLabel as string);
+  },
+  ["lk:port-room-labels"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.portRoomLabels] },
+);
+
+/** ผู้ผลิตซอฟต์แวร์ที่เคยกรอกไว้จริง — ซ้ำกันบ่อยมากข้าม license record (Microsoft/Adobe/Autodesk ฯลฯ) */
+export const getSoftwarePublishers = unstable_cache(
+  async () => {
+    const rows = await prisma.softwareLicense.findMany({ where: { publisher: { not: null } }, select: { publisher: true }, distinct: ["publisher"] });
+    return rows.map((r) => r.publisher as string);
+  },
+  ["lk:software-publishers"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.softwarePublishers] },
+);
+
+/** ประเภทบริการผู้ขาย/คู่สัญญาที่เคยกรอกไว้จริง — ซ้ำกันไม่กี่แบบ (ซ่อมปริ้นเตอร์, ISP, ทำความสะอาด ฯลฯ) */
+export const getVendorServiceTypes = unstable_cache(
+  async () => {
+    const rows = await prisma.vendor.findMany({ where: { serviceType: { not: null } }, select: { serviceType: true }, distinct: ["serviceType"] });
+    return rows.map((r) => r.serviceType as string);
+  },
+  ["lk:vendor-service-types"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.vendorServiceTypes] },
 );

@@ -10,11 +10,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { createStockItem } from "@/lib/actions/stock";
 
 type Category = { id: number; code: string; nameTh: string };
 
-export function NewStockItem({ categories }: { categories: Category[] }) {
+const NUMERIC_ONLY = /^\d+$/;
+
+export function NewStockItem({ categories, brands = [], units = [], locations = [] }: { categories: Category[]; brands?: string[]; units?: string[]; locations?: string[] }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [name, setName] = useState("");
@@ -29,7 +32,12 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
   const [initialQty, setInitialQty] = useState("");
   const [canConvertToAsset, setCanConvertToAsset] = useState(false);
 
+  const unitIsNumeric = NUMERIC_ONLY.test(unit.trim());
+  const missingCategoryForAsset = canConvertToAsset && !categoryId;
+  const canSubmit = !!name.trim() && !unitIsNumeric && !missingCategoryForAsset;
+
   function submit() {
+    if (!canSubmit) return;
     startTransition(async () => {
       const res = await createStockItem({
         name,
@@ -47,7 +55,7 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
       if (res.ok) {
         toast.success("เพิ่มรายการสต๊อกเรียบร้อย");
         setOpen(false);
-        setName(""); setBrand(""); setModel(""); setSku(""); setCategoryId(""); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty(""); setCanConvertToAsset(false);
+        setName(""); setBrand(""); setModel(""); setSku(""); setCategoryId(""); setUnit("ชิ้น"); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty(""); setCanConvertToAsset(false);
       } else toast.error(res.error ?? "เกิดข้อผิดพลาด");
     });
   }
@@ -71,11 +79,11 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label>ยี่ห้อ</Label>
-                <Input value={brand} onChange={(e) => setBrand(e.target.value)} />
+                <Combobox value={brand} onChange={setBrand} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
               </div>
               <div className="grid gap-1.5">
                 <Label>รุ่น</Label>
-                <Input value={model} onChange={(e) => setModel(e.target.value)} />
+                <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="เช่น Cat6" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -85,20 +93,17 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
               </div>
               <div className="grid gap-1.5">
                 <Label>หน่วย</Label>
-                <Input value={unit} onChange={(e) => setUnit(e.target.value)} />
+                <Combobox value={unit} onChange={setUnit} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
+                {unitIsNumeric && <p className="text-2xs text-destructive">หน่วยนับต้องไม่ใช่ตัวเลขล้วน</p>}
               </div>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>หมวดหมู่</Label>
-              <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">— ไม่ระบุ —</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
-              </Select>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="grid gap-1.5">
-                <Label>ยอดเริ่มต้น</Label>
+                <Label>ยอดยกมา (ถ้ามีของเดิมอยู่แล้วก่อนเข้าระบบ)</Label>
                 <Input type="number" min={0} value={initialQty} onChange={(e) => setInitialQty(e.target.value)} />
+                <p className="text-2xs text-muted-foreground">
+                  เพิ่งซื้อของนี้มาใหม่? เว้นว่างไว้ (=0) แล้วกด &quot;รับเข้า&quot; หลังบันทึกรายการ เพื่อบันทึกร้านค้า/ราคา/เลขที่เอกสารให้ครบ
+                </p>
               </div>
               <div className="grid gap-1.5">
                 <Label>จุดสั่งซื้อ</Label>
@@ -111,7 +116,7 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
             </div>
             <div className="grid gap-1.5">
               <Label>ที่จัดเก็บ</Label>
-              <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="เช่น ตู้ IT ชั้น 2" />
+              <Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์ที่จัดเก็บ เช่น ห้องไอที" />
             </div>
             <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/20 p-3">
               <input
@@ -126,10 +131,24 @@ export function NewStockItem({ categories }: { categories: Category[] }) {
                 เหมาะกับของที่ใช้ซ้ำได้ เช่น แฟลชไดร์ฟ — เมื่อพนักงานเบิกไปใช้เอง (ไม่ใช่ให้ลูกค้า) ระบบจะสร้าง Asset ID ให้อัตโนมัติ
               </span>
             </label>
+            <div className="grid gap-1.5">
+              <Label>หมวดหมู่{canConvertToAsset && " *"}</Label>
+              <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <option value="">— ไม่ระบุ —</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
+              </Select>
+              {canConvertToAsset ? (
+                <p className="text-2xs text-destructive">
+                  จำเป็นต้องระบุ เพราะเปิด &quot;แปลงเป็น Asset&quot; ไว้ — ใช้กำหนดรูปแบบเลข Asset ID ที่จะสร้าง
+                </p>
+              ) : (
+                <p className="text-2xs text-muted-foreground">ไม่บังคับ — ใช้จัดกลุ่ม/รายงานเท่านั้น</p>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending} disabled={!name.trim()} onClick={submit}>
+            <Button variant="primary" loading={pending} disabled={!canSubmit} onClick={submit}>
               เพิ่มรายการ
             </Button>
           </DialogFooter>

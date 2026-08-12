@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -7,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { createMaintenanceVisit, signVisitRound } from "@/lib/actions/maintenance-visits";
+import { listTechnicianNames } from "@/lib/actions/lookups";
 
 /**
  * ฟิลด์ของ "ใบงานช่างเข้าหน้างาน (on-site)" — แหล่งเดียวของฟอร์มนี้ทั้งระบบ
@@ -84,6 +86,9 @@ export function VisitFields({
   vendorNames: string[];
 }) {
   const set = <K extends keyof VisitForm>(k: K, v: VisitForm[K]) => onChange({ ...value, [k]: v });
+  // ดึงรายชื่อช่างที่เคยกรอกไว้จริงเอง — ฟอร์มนี้ถูกเรียกจาก 2 จุด ไม่ต้องร้อย prop ผ่านทั้งคู่
+  const [technicianNames, setTechnicianNames] = useState<string[]>([]);
+  useEffect(() => { listTechnicianNames().then(setTechnicianNames).catch(() => {}); }, []);
 
   return (
     <>
@@ -108,7 +113,7 @@ export function VisitFields({
         <p className="mb-2 text-xs font-semibold text-foreground">ลายเซ็นช่าง (ไม่บังคับ — เก็บภายหลังก็ได้)</p>
         <p className="mb-2 text-2xs text-muted-foreground">ถ้างานนี้ต้องเข้าหลายวัน/หลายช่าง เซ็นแค่คนแรกตอนนี้ก็พอ — เปิดใบงานภายหลังแล้วกด &ldquo;+ เพิ่มลายเซ็นช่าง&rdquo; ให้คนถัดไปเซ็นเพิ่มได้เรื่อยๆ</p>
         <Field label="ชื่อช่าง / ผู้เข้างาน" className="mb-2">
-          <Input value={value.technicianName} onChange={(e) => set("technicianName", e.target.value)} placeholder="ชื่อ-นามสกุล" />
+          <Combobox value={value.technicianName} onChange={(v) => set("technicianName", v)} options={technicianNames} placeholder="เลือก/พิมพ์ชื่อช่าง" />
         </Field>
         {value.signature ? (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2">

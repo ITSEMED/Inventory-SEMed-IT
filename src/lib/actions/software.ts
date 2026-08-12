@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { parseDateInput } from "@/lib/utils";
+import { LOOKUP_TAGS } from "@/lib/lookups";
 
 type ActionResult = { ok: boolean; error?: string; id?: number };
 
@@ -63,6 +64,7 @@ export async function createSoftware(input: SoftwareInput): Promise<ActionResult
     const lic = await prisma.softwareLicense.create({ data: toData(input) });
     await logAudit({ action: "create", entity: "software", entityRef: lic.softwareName ?? `#${lic.id}`, summary: `เพิ่มซอฟต์แวร์ ${lic.softwareName ?? ""}` });
     revalidatePath("/software");
+    updateTag(LOOKUP_TAGS.softwarePublishers);
     return { ok: true, id: lic.id };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -76,6 +78,7 @@ export async function updateSoftware(id: number, input: SoftwareInput): Promise<
     const lic = await prisma.softwareLicense.update({ where: { id }, data: toData(input) });
     await logAudit({ action: "update", entity: "software", entityRef: lic.softwareName ?? `#${lic.id}`, summary: `แก้ไขซอฟต์แวร์ ${lic.softwareName ?? ""}` });
     revalidatePath("/software");
+    updateTag(LOOKUP_TAGS.softwarePublishers);
     return { ok: true, id: lic.id };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

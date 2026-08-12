@@ -243,16 +243,19 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
 
   const activeHref = findActiveHref(pathname);
 
-  // เริ่มต้น: พับทุกกลุ่ม เหลือเปิดเฉพาะกลุ่มที่มีหน้าปัจจุบัน (ผู้ใช้กดกางเองได้)
+  // เริ่มต้น (ก่อนอ่าน localStorage): พับทุกกลุ่ม เหลือกางแค่กลุ่มแรก ("ภาพรวม") — ผู้ใช้กดกางเองได้
+  // ค่านี้ใช้เฉพาะตอนเข้าเว็บครั้งแรกสุดที่ยังไม่เคยมีประวัติ ถ้าเคยเข้ามาก่อนแล้ว useEffect ด้านล่าง
+  // จะ merge สถานะที่จำไว้ทับให้ทันทีตอน mount
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(navGroups.map((g, i) => [g.label, i !== 0]))
+  );
   // จำสถานะกางกลุ่มไว้ผ่าน localStorage เหมือน rail — เดิมรีเซ็ตทุกครั้งที่เปลี่ยนหน้า/รีเฟรช
   // ต้องกางกลุ่มใหม่ตลอด ทั้งที่ rail (จอ md+) จำให้อยู่แล้ว
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
-    const activeGroup = navGroups.find((g) => g.items.some((i) => i.href === activeHref))?.label;
-    return Object.fromEntries(navGroups.map((g) => [g.label, g.label !== activeGroup]));
-  });
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(GROUPS_KEY);
+      // ยังไม่เคยมีประวัติเลย (เข้าเว็บครั้งแรกสุด) — ปล่อย default ด้านบนไว้ (กางแค่กลุ่มแรก) ไม่ต้อง
+      // auto-open กลุ่มของหน้าปัจจุบันในเคสนี้
       if (!raw) return;
       const saved = JSON.parse(raw) as Record<string, boolean>;
       // ยังคง auto-open กลุ่มที่มีหน้าปัจจุบันเสมอ ต่อให้เคยพับไว้ก่อนหน้า — ไม่งั้นเปิดมาแล้วมองไม่เห็นว่าอยู่หน้าไหน

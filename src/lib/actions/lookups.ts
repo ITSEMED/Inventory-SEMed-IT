@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "./_session";
 import { scoreHit, rankHits, type SearchHit } from "@/lib/search-score";
+import { getTechnicianNames, getLoanAccessoryNames, getTonerCartridgeModels, getRackLocations, getPortRoomLabels, getSoftwarePublishers, getVendorServiceTypes } from "@/lib/lookups";
 
 /** Search employees by name/code for issue pickers. */
 export async function searchEmployees(query: string): Promise<
@@ -225,6 +226,48 @@ export async function listCategories(): Promise<{ code: string; nameTh: string }
 export async function listVendors(): Promise<{ id: number; name: string }[]> {
   await requireAuth();
   return prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+}
+
+/** ชื่อช่างที่เคยกรอกไว้จริง (งาน PM) — ใช้เป็น Combobox ในฟอร์มที่เปิดจาก client เอง (ไม่ผ่าน server component parent) */
+export async function listTechnicianNames(): Promise<string[]> {
+  await requireAuth();
+  return getTechnicianNames();
+}
+
+/** ชื่อของแถมยืมที่เคยกรอกไว้จริง — ใช้เป็น Combobox ใน LoanAccessoriesEditor ที่เปิดจาก client เอง */
+export async function listLoanAccessoryNames(): Promise<string[]> {
+  await requireAuth();
+  return getLoanAccessoryNames();
+}
+
+/** รุ่นตลับหมึกที่เคยกรอกไว้จริง — ใช้เป็น Combobox ทั้งในหน้าอุปกรณ์และฟอร์มปิดใบซ่อม (เปิดจาก client เอง) */
+export async function listTonerCartridgeModels(): Promise<string[]> {
+  await requireAuth();
+  return getTonerCartridgeModels();
+}
+
+/** ตำแหน่ง/ห้องของแร็คที่เคยกรอกไว้จริง — ใช้เป็น Combobox ในไดอะล็อกเพิ่มตู้ Rack (เปิดจาก client เอง) */
+export async function listRackLocations(): Promise<string[]> {
+  await requireAuth();
+  return getRackLocations();
+}
+
+/** ห้อง/สถานที่ของพอร์ตเครือข่ายที่เคยกรอกไว้จริง — ใช้เป็น Combobox ในฟอร์มแก้ไข port (เปิดจาก client เอง) */
+export async function listPortRoomLabels(): Promise<string[]> {
+  await requireAuth();
+  return getPortRoomLabels();
+}
+
+/** ผู้ผลิตซอฟต์แวร์ที่เคยกรอกไว้จริง — ใช้เป็น Combobox ในฟอร์ม Software License (เปิดจาก client เอง มี 2 จุดเรียก) */
+export async function listSoftwarePublishers(): Promise<string[]> {
+  await requireAuth();
+  return getSoftwarePublishers();
+}
+
+/** ประเภทบริการผู้ขายที่เคยกรอกไว้จริง — ใช้เป็น Combobox ในฟอร์มแก้ไขผู้ขาย (เปิดจาก client เอง มี 2 จุดเรียก) */
+export async function listVendorServiceTypes(): Promise<string[]> {
+  await requireAuth();
+  return getVendorServiceTypes();
 }
 
 /** แปลงค่าที่สแกนจากบาร์โค้ด → assetId (จับคู่ asset_id / serial / label) */

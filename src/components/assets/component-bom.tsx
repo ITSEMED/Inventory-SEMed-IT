@@ -272,6 +272,7 @@ export function ComponentBom({
   components,
   vendors,
   knownBrands = {},
+  knownModels = {},
 }: {
   assetId: number;
   assetIdStr: string;
@@ -279,6 +280,8 @@ export function ComponentBom({
   vendors: VendorOpt[];
   /** ยี่ห้อที่เคยกรอกไว้จริงในระบบ แยกตามหมวด — รวมกับ TYPE_BRANDS เป็นตัวเลือกใน dropdown */
   knownBrands?: Record<string, string[]>;
+  /** รุ่นที่เคยกรอกไว้จริงในระบบ แยกตามหมวด — ใช้ทำ Combobox ช่อง "รุ่น / Model" */
+  knownModels?: Record<string, string[]>;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -451,7 +454,13 @@ export function ComponentBom({
             </div>
             <div className="grid gap-1.5">
               <Label>รุ่น / Model</Label>
-              <Input value={form.model} onChange={(e) => set("model", e.target.value)} />
+              <Combobox
+                value={form.model}
+                onChange={(v) => set("model", v)}
+                options={knownModels[form.componentType] ?? []}
+                placeholder="เลือกรุ่น หรือพิมพ์เพิ่ม…"
+                aria-label="รุ่นชิ้นส่วน"
+              />
             </div>
             <div className="grid gap-1.5">
               <Label>Serial No.</Label>

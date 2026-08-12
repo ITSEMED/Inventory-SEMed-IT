@@ -25,7 +25,7 @@ export const ACQUISITION = [
 ];
 const SCREEN_CATS = ["02", "08"];
 
-export type FieldOptions = { types: string[]; brands: string[]; series: string[]; vendors: string[]; locations: string[] };
+export type FieldOptions = { types: string[]; brands: string[]; series: string[]; vendors: string[]; locations: string[]; ispProviders: string[] };
 export type SecretFlags = {
   hasOsProductKey?: boolean; hasMsProductKey?: boolean; hasAnyDeskPass?: boolean;
   hasUbuntuPass?: boolean; hasOmId?: boolean; hasOmPass?: boolean;
@@ -273,7 +273,7 @@ export function AssetForm({
           <p className="col-span-2 text-xs font-semibold text-muted-foreground">อินเทอร์เน็ต / ISP (สำหรับ Router)</p>
           {field("Public IP", "publicIp")}
           {field("DHCP Range", "dhcpRange")}
-          {field("ผู้ให้บริการ (ค่าย)", "ispProvider")}
+          {combo("ผู้ให้บริการ (ค่าย)", "ispProvider", opts.ispProviders)}
           {field("แพ็คเกจ", "ispPackage")}
           {field("ราคา/เดือน (บาท)", "ispMonthlyPrice", "number")}
           {field("ระยะสัญญา (เดือน)", "ispContractMonths", "number")}

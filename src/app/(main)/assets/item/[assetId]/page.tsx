@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Wrench, Trash2 as Trash2Icon, Network as NetworkIcon } from "lucide-react";
 import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
-import { getDepartments, getVendors, getComponentBrands, getActiveEmployees, getAssetCategories, getItEmployees, getRoomsForSite } from "@/lib/lookups";
+import { getDepartments, getVendors, getComponentBrands, getComponentModels, getActiveEmployees, getAssetCategories, getItEmployees, getRoomsForSite, getUpsBatteryBrands } from "@/lib/lookups";
 import { needsRelation, type CategoryRelation } from "@/lib/assets/category-relations";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import { LINKED_ASSET_SELECT, toLinkedAssetSummary } from "@/lib/assets/linked-a
 import { RevealField } from "@/components/assets/reveal-field";
 import { MovementTimeline, type MovementItem } from "@/components/assets/movement-timeline";
 import { hasCap } from "@/lib/actions/_session";
+import { getAssetFieldOptions } from "@/lib/actions/assets";
 import { AssetPhoto } from "@/components/assets/asset-photo";
 import { AssetInfoFields, type InfoFieldItem } from "@/components/assets/asset-info-fields";
 import { AssignedEmployeeCard } from "@/components/assets/assigned-employee-card";
@@ -168,7 +169,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   const catCode = head.category.code;
   const rel = (r: CategoryRelation) => (needsRelation(r, catCode) ? true : undefined);
 
-  const [asset, departments, vendors, componentBrandRows, employees, repairCats, itEmployees, allRooms] = await Promise.all([
+  const [asset, departments, vendors, componentBrandRows, componentModelRows, upsBatteryBrands, employees, repairCats, itEmployees, allRooms] = await Promise.all([
     prisma.asset.findUnique({
       where: { assetId },
       include: {
@@ -233,6 +234,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     getDepartments(),
     getVendors(),
     getComponentBrands(),
+    getComponentModels(),
+    getUpsBatteryBrands(),
     getActiveEmployees(),
     getAssetCategories(),
     getItEmployees(),
@@ -241,6 +244,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   ]);
 
   if (!asset) notFound();
+
+  // สถานที่ (Asset.location — ข้อความอิสระ) ที่เคยกรอกไว้จริงทั้งระบบ — ใช้ทำ Combobox ในไดอะล็อก
+  // เบิก/คืน/แก้ไขที่คีย์ผิด กันพิมพ์ "คลัง IT"/"ห้อง Server" ซ้ำมือทุกครั้ง (เดียวกับที่ asset-form.tsx ใช้)
+  const assetLocations = (await getAssetFieldOptions(asset.category.code)).locations;
 
   // เครื่องที่ระบุอาคารไว้แล้ว → เหลือเฉพาะห้องในอาคารนั้น (ห้อง "บัญชี" ของ 111 กับ 115 คนละห้อง)
   // เครื่องที่ยังไม่ระบุอาคาร → แสดงทุกห้อง ไม่งั้นจะเลือกอะไรไม่ได้เลย
@@ -487,6 +494,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               departments={departments}
               revalidatePaths={[revalidatePath]}
               receiverNames={receiverNames}
+              locations={assetLocations}
               needsDisposal={isComputer}
             />
             {canDelete && (
@@ -737,7 +745,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
           <Card className="space-y-4 p-5">
             <h2 className="font-manrope text-sm font-semibold">ประวัติเบิก-จ่าย / เคลื่อนไหว</h2>
-            <MovementTimeline movements={movementItems} canCorrect={canCorrect} canDelete={canDelete} assetId={asset.assetId} departments={departments.map((d) => ({ id: d.id, name: d.name }))} />
+            <MovementTimeline movements={movementItems} canCorrect={canCorrect} canDelete={canDelete} assetId={asset.assetId} departments={departments.map((d) => ({ id: d.id, name: d.name }))} locations={assetLocations} />
           </Card>
           </div>
 
@@ -931,6 +939,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 if (r.brand) (acc[r.componentType] ??= []).push(r.brand);
                 return acc;
               }, {})}
+              knownModels={componentModelRows.reduce<Record<string, string[]>>((acc, r) => {
+                if (r.model) (acc[r.componentType] ??= []).push(r.model);
+                return acc;
+              }, {})}
               components={asset.components.map((c) => ({
                 id: c.id,
                 componentType: c.componentType,
@@ -985,6 +997,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <UpsBatteryHistory
               assetId={asset.id}
               assetIdStr={asset.assetId}
+              knownBrands={upsBatteryBrands}
               currentDetail={{
                 batterySerialNo: asset.upsDetails.batterySerialNo,
                 batteryReplacementCount: asset.upsDetails.batteryReplacementCount,

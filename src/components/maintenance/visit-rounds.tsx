@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Trash2, Clock, PenLine, CircleAlert, CircleCheck, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -20,6 +21,7 @@ import {
 import {
   addVisitRound, updateVisitRound, deleteVisitRound, signVisitRound, clearVisitRoundSignature,
 } from "@/lib/actions/maintenance-visits";
+import { listTechnicianNames } from "@/lib/actions/lookups";
 
 export type VisitRound = {
   id: number;
@@ -97,6 +99,8 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(defaultDate));
   const [toDelete, setToDelete] = useState<VisitRound | null>(null);
+  const [technicianNames, setTechnicianNames] = useState<string[]>([]);
+  useEffect(() => { listTechnicianNames().then(setTechnicianNames).catch(() => {}); }, []);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
@@ -163,7 +167,8 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
               if (res.success) { toast.success("ลบลายเซ็นแล้ว"); router.refresh(); } else toast.error(res.error ?? "ลบไม่สำเร็จ");
             })}
             pending={pending}
-            form={editingId === r.id ? <RoundForm draft={draft} set={set} pending={pending} onSave={save} onCancel={closeForm} saveLabel="บันทึกรอบ" /> : null}
+            technicianNames={technicianNames}
+            form={editingId === r.id ? <RoundForm draft={draft} set={set} pending={pending} onSave={save} onCancel={closeForm} saveLabel="บันทึกรอบ" technicianNames={technicianNames} /> : null}
           />
         ))}
       </ol>
@@ -175,7 +180,7 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
           {adding ? (
             <div className="overflow-hidden rounded-lg bg-primary/[0.04] p-2.5 ring-1 ring-inset ring-primary/30">
               <p className="mb-2 text-xs font-semibold text-foreground">รอบที่ {rounds.length + 1}</p>
-              <RoundForm draft={draft} set={set} pending={pending} onSave={save} onCancel={closeForm} saveLabel="เพิ่มรอบ" />
+              <RoundForm draft={draft} set={set} pending={pending} onSave={save} onCancel={closeForm} saveLabel="เพิ่มรอบ" technicianNames={technicianNames} />
             </div>
           ) : (
             // ปุ่มหลักของหน้างาน — บนมือถือกินเต็มบรรทัดและสูง 44px กดขณะยืนถือของได้
@@ -204,7 +209,7 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
   );
 }
 
-function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClearSignature, pending, form }: {
+function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClearSignature, pending, form, technicianNames }: {
   round: VisitRound;
   closed: boolean;
   editing: boolean;
@@ -214,6 +219,7 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
   onClearSignature: () => void;
   pending: boolean;
   form: React.ReactNode;
+  technicianNames: string[];
 }) {
   const [signing, setSigning] = useState(false);
   const [signName, setSignName] = useState(r.technicianName ?? "");
@@ -288,7 +294,7 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
         ) : signing ? (
           <div className="space-y-2">
             <Field label="ชื่อช่างที่เซ็นรอบนี้">
-              <Input value={signName} onChange={(e) => setSignName(e.target.value)} placeholder="ชื่อ-นามสกุล" />
+              <Combobox value={signName} onChange={setSignName} options={technicianNames} placeholder="เลือก/พิมพ์ชื่อช่าง" />
             </Field>
             <SignaturePad onSave={(sig) => {
               if (!signName.trim()) return;
@@ -309,13 +315,14 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
   );
 }
 
-function RoundForm({ draft: d, set, pending, onSave, onCancel, saveLabel }: {
+function RoundForm({ draft: d, set, pending, onSave, onCancel, saveLabel, technicianNames }: {
   draft: Draft;
   set: <K extends keyof Draft>(k: K, v: Draft[K]) => void;
   pending: boolean;
   onSave: () => void;
   onCancel: () => void;
   saveLabel: string;
+  technicianNames: string[];
 }) {
   return (
     <div className="grid gap-2.5">
@@ -333,7 +340,7 @@ function RoundForm({ draft: d, set, pending, onSave, onCancel, saveLabel }: {
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <Field label="ชื่อช่างที่มารอบนี้">
-          <Input value={d.technicianName} onChange={(e) => set("technicianName", e.target.value)} placeholder="เว้นได้ถ้ายังไม่รู้…" />
+          <Combobox value={d.technicianName} onChange={(v) => set("technicianName", v)} options={technicianNames} placeholder="เลือก/พิมพ์ชื่อช่าง — เว้นได้ถ้ายังไม่รู้" />
         </Field>
         <Field label="ผลของรอบนี้">
           <Select value={d.outcome} onChange={(e) => set("outcome", e.target.value as RoundOutcome)}>

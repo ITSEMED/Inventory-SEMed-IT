@@ -1,10 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { parseDateInput } from "@/lib/utils";
+import { LOOKUP_TAGS } from "@/lib/lookups";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -55,6 +56,7 @@ export async function addTonerReplacement(input: {
     });
 
     revalidatePath("/assets/item/[assetId]", "page");
+    updateTag(LOOKUP_TAGS.tonerCartridgeModels);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Droplet, Plus, Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -14,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { addTonerReplacement, deleteTonerReplacement } from "@/lib/actions/printer-toner";
+import { listTonerCartridgeModels } from "@/lib/actions/lookups";
 
 type Option = { id: number; name: string };
 type TicketOption = { id: number; ticketNo: string };
@@ -61,6 +63,8 @@ export function PrinterTonerHistory({
   const [form, setForm] = useState(emptyForm);
   const [pending, startTransition] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
+  const [cartridgeModels, setCartridgeModels] = useState<string[]>([]);
+  useEffect(() => { listTonerCartridgeModels().then(setCartridgeModels).catch(() => {}); }, []);
 
   const totalCost = history.reduce((s, h) => s + (h.price ?? 0), 0);
   const totalCartridges = history.reduce((s, h) => s + (h.quantity ?? 0), 0);
@@ -180,7 +184,7 @@ export function PrinterTonerHistory({
             </div>
             <div className="space-y-1">
               <Label>รุ่นหมึก/ตลับ</Label>
-              <Input value={form.cartridgeModel} onChange={(e) => update("cartridgeModel", e.target.value)} placeholder="เช่น TK-1175" />
+              <Combobox value={form.cartridgeModel} onChange={(v) => update("cartridgeModel", v)} options={cartridgeModels} placeholder="เลือก/พิมพ์รุ่นหมึก เช่น TK-1175" />
             </div>
             <div className="space-y-1">
               <Label>สี</Label>

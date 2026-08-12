@@ -69,7 +69,7 @@ function SideChip({ side }: { side: JourneySide }) {
 }
 
 export function MovementTimeline({
-  movements, canCorrect = false, canDelete = false, departments = [], assetId,
+  movements, canCorrect = false, canDelete = false, departments = [], locations = [], assetId,
 }: {
   movements: MovementItem[];
   /** มีสิทธิ์ asset:write — ปุ่มแก้ไขโผล่เฉพาะคนที่ทำได้จริง */
@@ -77,6 +77,8 @@ export function MovementTimeline({
   /** มีสิทธิ์ asset:delete (แอดมิน) — ปุ่มลบถาวรสำหรับล้างข้อมูลที่คีย์ตอนทดสอบระบบ */
   canDelete?: boolean;
   departments?: { id: number; name: string }[];
+  /** สถานที่ที่เคยกรอกไว้จริงทั้งระบบ — ใช้ทำ Combobox ในไดอะล็อก "แก้รายการที่คีย์ผิด" */
+  locations?: string[];
   /** ใช้ revalidate หน้ารายละเอียดเครื่องหลังลบ */
   assetId?: string;
 }) {
@@ -282,7 +284,7 @@ export function MovementTimeline({
       </div>
 
       {canCorrect && (
-        <CorrectMovementDialog movement={correcting} departments={departments} onOpenChange={(v) => { if (!v) setCorrecting(null); }} />
+        <CorrectMovementDialog movement={correcting} departments={departments} locations={locations} onOpenChange={(v) => { if (!v) setCorrecting(null); }} />
       )}
       {dialog}
       {promptDialog}

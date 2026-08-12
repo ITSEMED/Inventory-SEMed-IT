@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useMemo, useTransition } from "react";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Merge, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -42,6 +43,7 @@ export function VendorTab({ vendors }: { vendors: VendorRow[] }) {
   const filtered = vendors.filter((v) =>
     [v.name, v.contact, v.phone].some((f) => (f ?? "").toLowerCase().includes(q.toLowerCase()))
   );
+  const serviceTypes = useMemo(() => Array.from(new Set(vendors.map((v) => v.serviceType).filter((s): s is string => !!s))), [vendors]);
 
   // ชื่อที่ต่างกันนิดเดียวมักเป็นการพิมพ์ผิด (ระบบเคยมี "รัชชานนท์" กับ "รััชชานนท์" ปนกัน)
   // เตือนไว้ให้เห็น จะได้กด "รวม" แทนที่จะปล่อยให้ข้อมูลกระจายสองที่
@@ -136,7 +138,7 @@ export function VendorTab({ vendors }: { vendors: VendorRow[] }) {
               <>
                 <div>
                   <label className="mb-1 block text-xs text-muted-foreground">ประเภทบริการ</label>
-                  <Input value={form.serviceType} onChange={(e) => setForm({ ...form, serviceType: e.target.value })} placeholder="เช่น เช่าและซ่อมเครื่องพิมพ์" />
+                  <Combobox value={form.serviceType} onChange={(v) => setForm({ ...form, serviceType: v })} options={serviceTypes} placeholder="เลือก/พิมพ์ เช่น เช่าและซ่อมเครื่องพิมพ์" />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-muted-foreground">อีเมล</label>

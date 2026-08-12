@@ -1053,13 +1053,13 @@ export async function updateNetworkDetail(input: {
   }
 }
 
-/** ค่าที่มีอยู่จริงต่อหมวด สำหรับ Combobox (ประเภท/ยี่ห้อ/รุ่น) + รายชื่อผู้ขายทั้งหมด + สถานที่ */
+/** ค่าที่มีอยู่จริงต่อหมวด สำหรับ Combobox (ประเภท/ยี่ห้อ/รุ่น) + รายชื่อผู้ขายทั้งหมด + สถานที่ + ผู้ให้บริการเน็ต */
 export async function getAssetFieldOptions(categoryCode: string): Promise<{
-  types: string[]; brands: string[]; series: string[]; vendors: string[]; locations: string[];
+  types: string[]; brands: string[]; series: string[]; vendors: string[]; locations: string[]; ispProviders: string[];
 }> {
   await requireAuth();
   const where = { category: { code: categoryCode } };
-  const [types, brands, series, vendors, locations] = await Promise.all([
+  const [types, brands, series, vendors, locations, ispProviders] = await Promise.all([
     prisma.asset.findMany({ where: { ...where, itemType: { not: null } }, distinct: ["itemType"], select: { itemType: true }, orderBy: { itemType: "asc" } }),
     prisma.asset.findMany({ where: { ...where, brand: { not: null } }, distinct: ["brand"], select: { brand: true }, orderBy: { brand: "asc" } }),
     prisma.asset.findMany({ where: { ...where, series: { not: null } }, distinct: ["series"], select: { series: true }, orderBy: { series: "asc" } }),
@@ -1069,6 +1069,8 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
     // ⚠️ คนละช่องกับ Asset.siteId ซึ่งถอดจากเลข 2 ตัวหน้าของ assetId อัตโนมัติ (ดู createAsset) ผู้ใช้แก้ไม่ได้
     // ค่า "111/115/123" เป็นค่าที่ถูกต้องของทั้งสองช่องพร้อมกัน อย่าสับสนว่าเป็นช่องเดียวกัน
     prisma.asset.findMany({ where: { location: { not: null } }, distinct: ["location"], select: { location: true }, orderBy: { location: "asc" } }),
+    // ผู้ให้บริการเน็ต (AssetNetworkDetail.ispProvider) — ดึงข้ามทุกหมวดเหมือน location เพราะค่ายซ้ำกันได้ทุกหมวดเครือข่าย
+    prisma.assetNetworkDetail.findMany({ where: { ispProvider: { not: null } }, distinct: ["ispProvider"], select: { ispProvider: true }, orderBy: { ispProvider: "asc" } }),
   ]);
   const clean = (arr: (string | null)[]) => arr.map((v) => (v ?? "").trim()).filter(Boolean);
   return {
@@ -1077,6 +1079,7 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
     series: dedupeCaseInsensitive(clean(series.map((s) => s.series))),
     vendors: dedupeCaseInsensitive(clean(vendors.map((v) => v.name))),
     locations: dedupeCaseInsensitive(clean(locations.map((l) => l.location))),
+    ispProviders: dedupeCaseInsensitive(clean(ispProviders.map((i) => i.ispProvider))),
   };
 }
 

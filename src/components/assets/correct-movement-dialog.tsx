@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { PencilLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -33,10 +33,11 @@ function toISODate(d: string | Date | undefined): string {
  * ดูเหตุผลใน src/lib/movement-correction.ts (ระบบนี้เป็นหลักฐาน ISO)
  */
 export function CorrectMovementDialog({
-  movement, departments, onOpenChange,
+  movement, departments, locations = [], onOpenChange,
 }: {
   movement: MovementItem | null;
   departments: { id: number; name: string }[];
+  locations?: string[];
   onOpenChange: (v: boolean) => void;
 }) {
   const router = useRouter();
@@ -118,7 +119,7 @@ export function CorrectMovementDialog({
               </Select>
             </Field>
             <Field label="สถานที่">
-              <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="เช่น อาคาร 115 ชั้น 3" />
+              <Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์สถานที่ เช่น อาคาร 115 ชั้น 3" />
             </Field>
           </div>
 

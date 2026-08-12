@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Phone, Mail, Pencil } from "lucide-react";
@@ -9,6 +9,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -17,6 +18,7 @@ import { formatDate, formatCurrency } from "@/lib/utils";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
 import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
 import { renameVendor } from "@/lib/actions/masterdata";
+import { listVendorServiceTypes } from "@/lib/actions/lookups";
 import { ContractDialog, type AssetOption, type VendorOption, type SiteOption, type ContractDetail } from "./contract-dialog";
 import { QuickAddContractForm } from "./quick-add-contract-form";
 
@@ -49,6 +51,8 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
     name: vendor.name, contact: vendor.contact ?? "", phone: vendor.phone ?? "", website: vendor.website ?? "",
     email: vendor.email ?? "", taxId: vendor.taxId ?? "", address: vendor.address ?? "", serviceType: vendor.serviceType ?? "",
   });
+  const [serviceTypes, setServiceTypes] = useState<string[]>([]);
+  useEffect(() => { listVendorServiceTypes().then(setServiceTypes).catch(() => {}); }, []);
 
   function submit() {
     if (!form.name.trim()) { toast.error("กรุณากรอกชื่อผู้ให้บริการ"); return; }
@@ -71,7 +75,7 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
           <DialogHeader><DialogTitle>แก้ไขข้อมูลผู้ให้บริการ</DialogTitle></DialogHeader>
           <div className="grid gap-3">
             <Field label="ชื่อผู้ให้บริการ"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-            <Field label="ประเภทบริการ" hint="ไม่บังคับ"><Input value={form.serviceType} onChange={(e) => setForm({ ...form, serviceType: e.target.value })} placeholder="เช่น เช่าและซ่อมเครื่องพิมพ์" /></Field>
+            <Field label="ประเภทบริการ" hint="ไม่บังคับ"><Combobox value={form.serviceType} onChange={(v) => setForm({ ...form, serviceType: v })} options={serviceTypes} placeholder="เลือก/พิมพ์ เช่น เช่าและซ่อมเครื่องพิมพ์" /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="ผู้ติดต่อ" hint="ไม่บังคับ"><Input value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} /></Field>
               <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>

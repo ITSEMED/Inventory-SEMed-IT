@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { X, Pencil } from "lucide-react";
@@ -12,6 +12,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { upsertNetworkPort, swapNetworkPortSlots } from "@/lib/actions/racks";
+import { listPortRoomLabels } from "@/lib/actions/lookups";
 import { ROOM, LED } from "@/lib/room-palette";
 import type { NetworkPortStatus, NetworkPortMode } from "@prisma/client";
 
@@ -539,6 +540,8 @@ function PortEditForm({ port, assets, pending, onSave }: {
   const [notes, setNotes] = useState(port.notes ?? "");
   const [assetQuery, setAssetQuery] = useState(port.connectedAssetLabel ?? "");
   const [connectedAssetId, setConnectedAssetId] = useState<number | null>(port.connectedAssetId);
+  const [roomLabels, setRoomLabels] = useState<string[]>([]);
+  useEffect(() => { listPortRoomLabels().then(setRoomLabels).catch(() => {}); }, []);
 
   const assetNames = assets.map((a) => `${a.assetId} · ${a.label}`);
 
@@ -562,7 +565,7 @@ function PortEditForm({ port, assets, pending, onSave }: {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Wall Jack" hint="เช่น ห้องตรวจ 3"><Input value={wallJack} onChange={(e) => setWallJack(e.target.value)} /></Field>
-        <Field label="ห้อง/สถานที่" hint="ไม่บังคับ"><Input value={roomLabel} onChange={(e) => setRoomLabel(e.target.value)} /></Field>
+        <Field label="ห้อง/สถานที่" hint="ไม่บังคับ"><Combobox value={roomLabel} onChange={setRoomLabel} options={roomLabels} placeholder="เลือก/พิมพ์ห้อง" /></Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="โหมดพอร์ต" hint="ไม่บังคับ">

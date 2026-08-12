@@ -1,14 +1,18 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { Prisma, type NetworkPortStatus, type NetworkPortMode } from "@prisma/client";
+import { LOOKUP_TAGS } from "@/lib/lookups";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 
 function revalidateAll() {
   revalidatePath("/network/racks");
+  // เขียน Rack.location/NetworkPort.roomLabel ได้จากหลายจุดในไฟล์นี้ — เรียกกว้างๆ ที่นี่ที่เดียวง่ายกว่าแทรกทีละจุด
+  updateTag(LOOKUP_TAGS.rackLocations);
+  updateTag(LOOKUP_TAGS.portRoomLabels);
 }
 
 export async function createRack(input: { name: string; siteId: number; floorPlanId?: number | null; totalU?: number; location?: string | null; notes?: string | null }): Promise<ActionResult> {

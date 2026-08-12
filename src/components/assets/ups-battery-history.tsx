@@ -9,6 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -135,6 +136,7 @@ export function UpsBatteryHistory({
   vendors,
   employees,
   openTickets,
+  knownBrands = [],
 }: {
   assetId: number;
   assetIdStr: string;
@@ -143,6 +145,8 @@ export function UpsBatteryHistory({
   vendors: Option[];
   employees: Option[];
   openTickets: TicketOption[];
+  /** ยี่ห้อแบตที่เคยกรอกไว้จริงทั้งระบบ — ใช้ทำ Combobox ช่อง "ยี่ห้อแบต" */
+  knownBrands?: string[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -373,7 +377,7 @@ export function UpsBatteryHistory({
             </div>
             <div className="space-y-1">
               <Label>ยี่ห้อแบต</Label>
-              <Input value={form.batteryBrand} onChange={(e) => update("batteryBrand", e.target.value)} />
+              <Combobox value={form.batteryBrand} onChange={(v) => update("batteryBrand", v)} options={knownBrands} placeholder="เลือก/พิมพ์ยี่ห้อแบต" />
             </div>
             <div className="col-span-2 space-y-1">
               <Label>แบตที่เปลี่ยน (ราคาต่อก้อน)</Label>

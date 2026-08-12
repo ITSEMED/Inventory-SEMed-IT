@@ -2,17 +2,20 @@
 
 
 import Link from "next/link";
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Package, PackageOpen, Calendar, ChevronRight, ArrowDownWideNarrow, Download, RefreshCw } from "lucide-react";
+import { Package, PackageOpen, Calendar, ChevronRight, ArrowDownWideNarrow, Download, RefreshCw, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { cn, TH_TIME_ZONE } from "@/lib/utils";
 import {
   PROC_STATUS_TH, PROC_COLUMNS, procColumnOf, outstandingSummary, outstandingQty,
   outstandingAcrossRequests, PROC_CLOSED, type ProcColumnKey,
 } from "@/lib/procurement";
+import { deleteRequest } from "@/lib/actions/procurement-requests";
 import type { ProcRow } from "./procurement-inbox";
 
 // สีตามคอลัมน์ (เดียวกับ kanban) — ใช้กับแถบซ้ายเรืองแสง + จุดสถานะ
@@ -73,6 +76,8 @@ export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; 
   const [sort, setSort] = useState<"needed" | "recent">("needed");
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
+  const [deleting, startDelete] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: rows.length, pending: 0 };
@@ -131,6 +136,37 @@ export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; 
       "ที่มา": r.source === "public" ? "ฟอร์มพนักงาน" : "IT คีย์เอง",
     }));
     downloadXlsxSingle("procurement-selected", "คำขอเบิก", objRows);
+  }
+
+  // ลบได้เฉพาะใบที่ปิดแล้ว (จ่ายแล้ว/ปฏิเสธ/ยกเลิก) — กฎเดียวกับปุ่มลบในหน้ารายละเอียด (ดู procurement-ticket-body.tsx)
+  // กันลบใบที่ยังทำงานอยู่หลุดไปกับการเลือกหลายใบพร้อมกัน
+  async function bulkDelete() {
+    const chosen = visible.filter((r) => selected.has(r.id));
+    const deletable = chosen.filter((r) => PROC_CLOSED.includes(r.status));
+    const blocked = chosen.length - deletable.length;
+    if (deletable.length === 0) {
+      toast.error("ลบได้เฉพาะคำขอที่ปิดแล้ว (จ่ายแล้ว/ปฏิเสธ/ยกเลิก) — ที่เลือกไว้ยังไม่ปิดสักใบ");
+      return;
+    }
+    const ok = await confirm({
+      title: `ลบคำขอ ${deletable.length} รายการ?`,
+      description: blocked > 0
+        ? `ย้ายไปถังขยะ กู้คืนได้ภายหลังจากหน้าตั้งค่า — อีก ${blocked} รายการที่เลือกไว้ยังไม่ปิด จะไม่ถูกลบ`
+        : "ย้ายไปถังขยะ กู้คืนได้ภายหลังจากหน้าตั้งค่า",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    startDelete(async () => {
+      let failed = 0;
+      for (const r of deletable) {
+        const res = await deleteRequest(r.id);
+        if (!res.success) failed++;
+      }
+      if (failed > 0) toast.warning(`ลบไม่สำเร็จ ${failed} จาก ${deletable.length} รายการ`);
+      else toast.success(`ลบ ${deletable.length} รายการแล้ว`);
+      setSelected(new Set());
+      router.refresh();
+    });
   }
 
   return (
@@ -206,6 +242,9 @@ export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; 
           <button onClick={exportXlsx} className="flex items-center gap-1.5 rounded-lg border border-border bg-card/60 px-3 py-1.5 text-2xs text-foreground transition-colors hover:border-primary/35">
             <Download className="h-3.5 w-3.5" /> ส่งออก Excel
           </button>
+          <button onClick={bulkDelete} disabled={deleting} className="flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-2xs text-destructive transition-colors hover:bg-destructive/15 disabled:opacity-50">
+            <Trash2 className="h-3.5 w-3.5" /> ลบที่เลือก
+          </button>
           <button onClick={() => setSelected(new Set())} className="ml-auto text-2xs text-muted-foreground transition-colors hover:text-foreground">ยกเลิก</button>
         </div>
       )}
@@ -234,6 +273,7 @@ export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; 
           </div>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

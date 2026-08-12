@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
@@ -9,6 +9,7 @@ import { purgeMedia } from "@/lib/storage-cleanup";
 import { computeLineTotal, computePartsCost, computeVisitTotal } from "@/lib/utils/maintenance-cost";
 import { nextVisitNo, parseVisitRunning } from "@/lib/utils/visit-no";
 import { normalizeTime, validateRound, type HoldReason, type RoundOutcome } from "@/lib/utils/visit-round";
+import { LOOKUP_TAGS } from "@/lib/lookups";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 export type PartInput = { name: string; quantity: number; unitPrice: number; remark?: string | null };
@@ -24,6 +25,8 @@ function revalidateAll(assetId?: number) {
   // แบบ string (เช่น "11001005") ไม่ใช่ Asset.id ตัวเลขที่มีอยู่ในมือ ณ จุดนี้ ต้องส่งเป็น pattern + type "page"
   // ไม่งั้น revalidate ไป path ที่ไม่มีจริง หน้าอุปกรณ์ (ประวัติซ่อม/TCO) จะค้างข้อมูลเก่า
   if (assetId) revalidatePath("/assets/item/[assetId]", "page");
+  // เขียน technicianName ได้จากหลายจุดในไฟล์นี้ (create visit / add round / sign round) — เรียกกว้างๆ ที่นี่ที่เดียวง่ายกว่าแทรกทีละจุด
+  updateTag(LOOKUP_TAGS.technicianNames);
 }
 
 export async function createMaintenanceVisit(input: {

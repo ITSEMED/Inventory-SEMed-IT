@@ -1,8 +1,11 @@
 "use client";
+import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Plus, X } from "lucide-react";
+import { listTonerCartridgeModels } from "@/lib/actions/lookups";
 
 export type TonerRow = { cartridgeModel: string; color: string; quantity: string; serialNo: string; price: string };
 
@@ -15,6 +18,8 @@ export const emptyToner: TonerRow = { cartridgeModel: "", color: "", quantity: "
  */
 export function TonerRows({ value, onChange }: { value: TonerRow[]; onChange: (v: TonerRow[]) => void }) {
   const set = (i: number, k: keyof TonerRow, v: string) => onChange(value.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  const [cartridgeModels, setCartridgeModels] = useState<string[]>([]);
+  useEffect(() => { listTonerCartridgeModels().then(setCartridgeModels).catch(() => {}); }, []);
   return (
     <div className="grid gap-2">
       {value.map((r, i) => (
@@ -27,7 +32,7 @@ export function TonerRows({ value, onChange }: { value: TonerRow[]; onChange: (v
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="grid gap-1"><label className="text-2xs text-muted-foreground">รุ่นหมึก/ตลับ</label>
-              <Input value={r.cartridgeModel} onChange={(e) => set(i, "cartridgeModel", e.target.value)} placeholder="เช่น TK-1175" /></div>
+              <Combobox value={r.cartridgeModel} onChange={(v) => set(i, "cartridgeModel", v)} options={cartridgeModels} placeholder="เลือก/พิมพ์รุ่นหมึก เช่น TK-1175" /></div>
             <div className="grid gap-1"><label className="text-2xs text-muted-foreground">สี</label>
               <Select value={r.color} onChange={(e) => set(i, "color", e.target.value)}>
                 <option value="">-</option>

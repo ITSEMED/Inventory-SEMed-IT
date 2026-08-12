@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, X } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
+import { listLoanAccessoryNames } from "@/lib/actions/lookups";
 
-/** อุปกรณ์เสริมที่พบบ่อย — คงที่ฝั่ง client ไม่ผูก catalog ต่อหมวดอุปกรณ์ (เกินสโคปสำหรับตอนนี้)
- *  แค่ให้กดเพิ่มเร็วแทนพิมพ์เอง ถ้าครั้งไหนไม่มีของชิ้นนั้นจริงๆ ผู้ส่งมอบกด "ลบ" รายการนั้นออกเองได้ */
+/** อุปกรณ์เสริมที่พบบ่อย — ชุดตั้งต้นเผื่อยังไม่เคยมีใครกรอกอะไรไว้ในระบบเลย
+ *  ผสานกับของจริงที่เคยกรอกไว้ (ดึงจาก Asset.loanAccessories) ตอน mount — กดเลือกเร็วแทนพิมพ์เอง
+ *  ถ้าครั้งไหนไม่มีของชิ้นนั้นจริงๆ ผู้ส่งมอบกด "ลบ" รายการนั้นออกเองได้ */
 const COMMON_ACCESSORIES = ["สายชาร์จ", "กระเป๋า", "เมาส์ไร้สาย", "อะแดปเตอร์", "สาย HDMI"];
 
 /**
@@ -15,14 +17,15 @@ const COMMON_ACCESSORIES = ["สายชาร์จ", "กระเป๋า",
 export function LoanAccessoriesEditor({
   items, onChange, readOnly = false,
 }: { items: string[]; onChange: (items: string[]) => void; readOnly?: boolean }) {
-  const [draft, setDraft] = useState("");
-  const suggestions = COMMON_ACCESSORIES.filter((s) => !items.includes(s));
+  const [knownNames, setKnownNames] = useState<string[]>([]);
+  useEffect(() => { listLoanAccessoryNames().then(setKnownNames).catch(() => {}); }, []);
+  const options = Array.from(new Set([...COMMON_ACCESSORIES, ...knownNames])).filter((s) => !items.includes(s));
+  const suggestions = options.slice(0, 8);
 
-  function add() {
-    const v = draft.trim();
+  function add(value: string) {
+    const v = value.trim();
     if (!v) return;
     onChange([...items, v]);
-    setDraft("");
   }
   function remove(i: number) {
     onChange(items.filter((_, idx) => idx !== i));
@@ -59,7 +62,7 @@ export function LoanAccessoriesEditor({
             <button
               key={s}
               type="button"
-              onClick={() => onChange([...items, s])}
+              onClick={() => add(s)}
               className="flex items-center gap-1 rounded-lg border border-dashed border-border px-2 py-1 text-2xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
             >
               <Plus className="h-3 w-3" aria-hidden="true" /> {s}
@@ -68,23 +71,14 @@ export function LoanAccessoriesEditor({
         </div>
       )}
       {!readOnly && (
-        <div className="flex items-center gap-1.5">
-          <Input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
-            placeholder="เช่น สายชาร์จ, กระเป๋า, เมาส์"
-            className="h-8 text-xs"
-          />
-          <button
-            type="button"
-            onClick={add}
-            disabled={!draft.trim()}
-            className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> เพิ่ม
-          </button>
-        </div>
+        <Combobox
+          value=""
+          onChange={add}
+          options={options}
+          placeholder="เลือก/พิมพ์ของแถม เช่น สายชาร์จ, กระเป๋า, เมาส์"
+          clearable={false}
+          className="h-8 text-xs"
+        />
       )}
     </div>
   );

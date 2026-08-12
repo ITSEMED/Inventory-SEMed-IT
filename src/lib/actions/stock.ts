@@ -7,6 +7,7 @@ import { getOperator, requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
+import { LOOKUP_TAGS } from "@/lib/lookups";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -14,6 +15,13 @@ function revalidateStock(id?: number) {
   revalidatePath("/stock");
   revalidatePath("/movements");
   if (id) revalidatePath(`/stock/${id}`);
+}
+
+/** เรียกทุกจุดที่เขียน brand/unit/location ของ StockItem กัน Combobox ในฟอร์มเพิ่ม/แก้ไม่เห็นค่าล่าสุด */
+function revalidateStockLookups() {
+  updateTag(LOOKUP_TAGS.stockBrands);
+  updateTag(LOOKUP_TAGS.stockUnits);
+  updateTag(LOOKUP_TAGS.stockLocations);
 }
 
 /** หา vendor จากชื่อ ถ้าไม่มีสร้างใหม่ (แพตเทิร์นเดียวกับ createAsset) → คืน vendorId */
@@ -75,6 +83,7 @@ export async function createStockItem(input: {
       return created;
     });
     revalidateStock();
+    revalidateStockLookups();
     return { ok: true, id: item.id };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -89,6 +98,7 @@ export async function updateStockItem(input: {
     await requireCap("stock:write");
     await prisma.stockItem.update({ where: { id: input.id }, data: input.data });
     revalidateStock(input.id);
+    revalidateStockLookups();
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

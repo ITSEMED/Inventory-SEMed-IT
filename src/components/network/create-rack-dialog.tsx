@@ -1,16 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { createRack } from "@/lib/actions/racks";
+import { listRackLocations } from "@/lib/actions/lookups";
 
 type SiteOption = { id: number; name: string };
 
@@ -23,6 +25,8 @@ export function CreateRackDialog({ sites, defaultSiteId }: { sites: SiteOption[]
   const [totalU, setTotalU] = useState("42");
   const [location, setLocation] = useState("");
   const [notes, setNotes] = useState("");
+  const [locations, setLocations] = useState<string[]>([]);
+  useEffect(() => { listRackLocations().then(setLocations).catch(() => {}); }, []);
 
   function submit() {
     if (!name.trim()) { toast.error("กรุณากรอกชื่อตู้ Rack"); return; }
@@ -55,7 +59,7 @@ export function CreateRackDialog({ sites, defaultSiteId }: { sites: SiteOption[]
               </Field>
               <Field label="จำนวน U"><Input type="number" min={1} value={totalU} onChange={(e) => setTotalU(e.target.value)} /></Field>
             </div>
-            <Field label="ตำแหน่ง/ห้อง" hint="ไม่บังคับ"><Input value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
+            <Field label="ตำแหน่ง/ห้อง" hint="ไม่บังคับ"><Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์ตำแหน่ง" /></Field>
             <Field label="หมายเหตุ" hint="ไม่บังคับ"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} /></Field>
           </div>
           <DialogFooter>

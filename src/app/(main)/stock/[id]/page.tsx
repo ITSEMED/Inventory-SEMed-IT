@@ -9,6 +9,9 @@ import { BackLink } from "@/components/ui/back-link";
 import { StockRowActions } from "@/components/stock/stock-row-actions";
 import { EditStockItem } from "@/components/stock/edit-stock-item";
 import { formatDateTime, formatCurrency } from "@/lib/utils";
+import { getStockBrands, getStockUnits, getStockLocations } from "@/lib/lookups";
+
+const UNIT_PRESETS = ["ชิ้น", "กล่อง", "ม้วน", "แพ็ค", "ชุด", "ขวด", "หัว", "เมตร", "คู่"];
 
 const TXN_META: Record<string, { label: string; icon: typeof ArrowDownToLine; color: string; sign: string }> = {
   receive: { label: "รับเข้า", icon: ArrowDownToLine, color: "text-sky-500", sign: "+" },
@@ -42,7 +45,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const itemId = Number(id);
   if (Number.isNaN(itemId)) notFound();
 
-  const [item, departments, employees, sites] = await Promise.all([
+  const [item, departments, employees, sites, stockBrands, stockUnits, stockLocations] = await Promise.all([
     prisma.stockItem.findUnique({
       where: { id: itemId },
       include: {
@@ -63,7 +66,11 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true, department: { select: { name: true } } }, orderBy: { fullName: "asc" } }),
     prisma.site.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
+    getStockBrands(),
+    getStockUnits(),
+    getStockLocations(),
   ]);
+  const unitOptions = Array.from(new Set([...UNIT_PRESETS, ...stockUnits])).sort();
 
   if (!item) notFound();
   const low = item.reorderLevel > 0 && item.onHand <= item.reorderLevel;
@@ -106,6 +113,9 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
               unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
               canConvertToAsset: item.canConvertToAsset,
             }}
+            brands={stockBrands}
+            units={unitOptions}
+            locations={stockLocations}
           />
           <StockRowActions
             stockItemId={item.id}

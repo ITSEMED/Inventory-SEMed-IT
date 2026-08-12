@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
@@ -9,9 +9,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { updateRepair } from "@/lib/actions/repairs";
+import { listVendors } from "@/lib/actions/lookups";
 import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
 import type { RepairOutcome } from "@prisma/client";
 
@@ -61,6 +63,13 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
   const [claimOutcome, setClaimOutcome] = useState(init.claimOutcome ?? "");
   const [replacementSerial, setReplacementSerial] = useState(init.replacementSerial ?? "");
   const [expectedReturn, setExpectedReturn] = useState(init.expectedReturn ?? "");
+  // ดึงรายชื่อร้านค้าเองตอนเปิด dialog (แพตเทิร์นเดียวกับ open-repair-dialog) — ไม่ต้องร้อย prop
+  // ผ่านหน้ารายละเอียดใบซ่อม
+  const [vendorNames, setVendorNames] = useState<string[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    listVendors().then((vs) => setVendorNames(vs.map((v) => v.name))).catch(() => {});
+  }, [open]);
 
   return (
     <>
@@ -75,7 +84,7 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label>ร้าน / ศูนย์บริการ</Label>
-                <Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} />
+                <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
               </div>
               <div className="grid gap-1.5">
                 <Label>ค่าซ่อม (บาท)</Label>

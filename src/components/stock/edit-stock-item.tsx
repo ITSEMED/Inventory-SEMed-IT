@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Combobox } from "@/components/ui/combobox";
 import { updateStockItem } from "@/lib/actions/stock";
 
 export type EditableStock = {
@@ -15,11 +16,13 @@ export type EditableStock = {
   unit: string; reorderLevel: number; location: string | null; unitPrice: number | null; canConvertToAsset: boolean;
 };
 
+const NUMERIC_ONLY = /^\d+$/;
+
 /**
  * ปุ่มแก้ไขรายการสต๊อก — ใช้ทั้งในตาราง (ไอคอนล้วน) และหน้ารายละเอียด (มีข้อความ)
  * ส่ง `label` มาเมื่ออยู่ในที่ที่มีเนื้อที่พอ ไม่งั้นผู้ใช้ต้องเดาว่าไอคอนดินสอคืออะไร
  */
-export function EditStockItem({ item, label }: { item: EditableStock; label?: string }) {
+export function EditStockItem({ item, label, brands = [], units = [], locations = [] }: { item: EditableStock; label?: string; brands?: string[]; units?: string[]; locations?: string[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -29,8 +32,10 @@ export function EditStockItem({ item, label }: { item: EditableStock; label?: st
     unitPrice: item.unitPrice != null ? String(item.unitPrice) : "", canConvertToAsset: item.canConvertToAsset,
   });
   const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
+  const unitIsNumeric = NUMERIC_ONLY.test(f.unit.trim());
 
   function submit() {
+    if (!f.name.trim() || unitIsNumeric) return;
     start(async () => {
       const res = await updateStockItem({
         id: item.id,
@@ -67,9 +72,29 @@ export function EditStockItem({ item, label }: { item: EditableStock; label?: st
           <DialogHeader><DialogTitle>แก้ไขรายการสต๊อก</DialogTitle></DialogHeader>
           <div className="grid gap-3">
             {field("ชื่อรายการ", "name")}
-            <div className="grid grid-cols-2 gap-3">{field("ยี่ห้อ", "brand")}{field("รุ่น", "model")}</div>
-            <div className="grid grid-cols-2 gap-3">{field("รหัส (SKU)", "sku")}{field("หน่วย", "unit")}</div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{field("จุดสั่งซื้อ", "reorderLevel", "number")}{field("ราคา/หน่วย", "unitPrice", "number")}{field("ที่จัดเก็บ", "location")}</div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label>ยี่ห้อ</Label>
+                <Combobox value={f.brand} onChange={(v) => set("brand", v)} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
+              </div>
+              {field("รุ่น", "model")}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {field("รหัส (SKU)", "sku")}
+              <div className="grid gap-1.5">
+                <Label>หน่วย</Label>
+                <Combobox value={f.unit} onChange={(v) => set("unit", v)} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
+                {unitIsNumeric && <p className="text-2xs text-destructive">หน่วยนับต้องไม่ใช่ตัวเลขล้วน</p>}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {field("จุดสั่งซื้อ", "reorderLevel", "number")}
+              {field("ราคา/หน่วย", "unitPrice", "number")}
+              <div className="grid gap-1.5">
+                <Label>ที่จัดเก็บ</Label>
+                <Combobox value={f.location} onChange={(v) => set("location", v)} options={locations} placeholder="เลือก/พิมพ์ที่จัดเก็บ" />
+              </div>
+            </div>
             <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/20 p-3">
               <input type="checkbox" checked={f.canConvertToAsset} onChange={(e) => set("canConvertToAsset", e.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
               <span className="text-xs text-muted-foreground">แปลงเป็นทรัพย์สินได้ (เบิกใช้ในองค์กรแล้วกลายเป็น Asset เช่น แฟลชไดร์ฟ)</span>
@@ -77,7 +102,7 @@ export function EditStockItem({ item, label }: { item: EditableStock; label?: st
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!f.name.trim()}>บันทึก</Button>
+            <Button variant="primary" onClick={submit} loading={pending} disabled={!f.name.trim() || unitIsNumeric}>บันทึก</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
