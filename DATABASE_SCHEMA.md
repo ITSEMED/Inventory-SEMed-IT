@@ -1,5 +1,14 @@
 # SEMed IT Inventory — Database Schema Documentation
 
+> ⚠️ **ครอบคลุมเฉพาะ core inventory tables** (17 ตารางด้านล่าง ตรงกับสโคปของ Excel เดิม
+> FM-IT-18) ระบบจริงตอนนี้มีมากกว่านี้มาก (`prisma/schema.prisma` มี ~93 models) รวมโมดูล
+> ยืม-คืนอุปกรณ์ (`AssetLoan`), ระบบซ่อม (`RepairTicket`/`RepairRequest`), จัดซื้อ/เบิกของ
+> (`ProcurementRequest`, `StockItem`), PM/บำรุงรักษา (`MaintenanceVisit`, `PmSchedule`),
+> IPAM/แร็ค (`Rack`, `NetworkPort`), ผังชั้น (`FloorPlan`, `FloorRoom`), งบประมาณ
+> (`BudgetPlan`, `Expense`), Knowledge Base (`KbArticle`), Agent/telemetry (`AgentDevice*`)
+> และอื่นๆ **สำหรับตารางเหล่านี้ ให้ดู `prisma/schema.prisma` เป็นแหล่งความจริงโดยตรง**
+> เอกสารนี้ไม่ได้ sync ตามเพราะจะล้าสมัยเร็วเกินไป
+
 ## ER Diagram (Overview)
 
 ```

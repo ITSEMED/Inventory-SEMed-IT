@@ -3,8 +3,16 @@
 ## Project Overview
 
 ระบบจัดการทรัพย์สินและสต็อกอุปกรณ์ IT ขององค์กร SEMed (บริษัท เซเมด จำกัด)
-ครอบคลุมการรับอุปกรณ์เข้า (Receive/Purchase) และการจ่ายออก (Issue/Disburse) ให้พนักงาน
+เริ่มจากครอบคลุมการรับอุปกรณ์เข้า (Receive/Purchase) และการจ่ายออก (Issue/Disburse) ให้พนักงาน
 พัฒนาขึ้นมาแทนไฟล์ Excel เดิม: `FM-IT-18 ทะเบียนอุปกรณ์สารสนเทศ 2568-2569.xlsx`
+
+ปัจจุบันระบบขยายมากกว่านั้น ครอบคลุมทั้งวงจรของอุปกรณ์และงาน IT ในองค์กร ได้แก่ ยืม-คืนอุปกรณ์
+(Loan), ระบบแจ้งซ่อม/ใบซ่อม (Repair Request/Ticket), คำขอเบิก/จัดซื้อ (Procurement), งาน PM/
+บำรุงรักษาเชิงป้องกัน (Maintenance Visit), IPAM/แร็คเครือข่าย (Rack/Network Port), ผังชั้นแบบ 3
+มิติ (Floor Plan — ดู `docs/adr/`), งบประมาณ (Budget/Expense), Knowledge Base, การแจ้งเตือน
+หลายระดับ (warranty/battery/SIM/license), และ Agent เก็บข้อมูลเครื่อง (telemetry) — ดู
+`prisma/schema.prisma` สำหรับ schema เต็ม และ `docs/superpowers/specs/` สำหรับ design spec
+ของแต่ละโมดูล
 
 ---
 

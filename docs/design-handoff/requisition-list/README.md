@@ -1,3 +1,7 @@
+> **สถานะ: implemented** — หน้าจริงอยู่ที่ `src/app/(main)/procurement/page.tsx`
+> เอกสารนี้เป็น design spec ตอนส่งมอบงาน เก็บไว้เป็นข้อมูลอ้างอิงดีไซน์ ไม่ใช่ backlog ที่รอทำ
+> (ยังไม่ได้ไล่เทียบทีละ field ว่าตรง spec 100% หรือไม่ — ถ้าจะแก้/ต่อยอดหน้านี้ เปิดโค้ดจริงเทียบก่อน)
+
 # Handoff: IT Equipment Requisition — List Page (คำขอเบิกอุปกรณ์)
 
 ## Overview

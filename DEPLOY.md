@@ -31,7 +31,12 @@
 - สำรอง `ENCRYPTION_KEY` แยกจากโค้ด (password manager)
 
 ## 5. อัปเดต schema ในอนาคต
-```
-set -a && . ./.env.local && set +a   # โหลด env (Windows: source ผ่าน git bash)
-npm run db:push                       # อัปเดต schema (ไม่ใช่ migrate — ดู CLAUDE/memory)
-```
+
+⚠️ **ห้ามใช้ `db:push` และห้ามรัน `migrate dev`/`migrate reset` ใส่ DB prod** — ระบบนี้ใช้
+**Prisma Migrate** เท่านั้น (ดูรายละเอียดเต็มใน `CLAUDE.md` § Database Workflow):
+
+1. Dev local: แก้ `prisma/schema.prisma` แล้วรัน `npm run db:migrate` (`prisma migrate dev --name xxx`)
+   — สร้างไฟล์ migration ใน `prisma/migrations/` + apply กับ DB dev พร้อมกัน
+2. Commit ไฟล์ migration ที่สร้างขึ้นไปกับโค้ด
+3. Push ขึ้น GitHub → Vercel build จะรัน `prisma migrate deploy` ให้อัตโนมัติ
+   (ดู `build` script ใน `package.json`) — apply migration เท่านั้น ไม่ reset ข้อมูล
