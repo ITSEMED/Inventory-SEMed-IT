@@ -99,8 +99,8 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="grid gap-1.5">
-                <Label className="flex items-center gap-1">
-                  ยอดยกมา (ถ้ามีของเดิมอยู่แล้วก่อนเข้าระบบ)
+                <Label className="flex items-end gap-1 sm:min-h-8">
+                  <span>ยอดยกมา (ถ้ามีของเดิมอยู่แล้วก่อนเข้าระบบ)</span>
                   <span
                     className="inline-flex shrink-0"
                     title='เพิ่งซื้อของนี้มาใหม่? เว้นว่างไว้ (=0) แล้วกด "รับเข้า" หลังบันทึกรายการ เพื่อบันทึกร้านค้า/ราคา/เลขที่เอกสารให้ครบ'
@@ -111,11 +111,11 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
                 <Input type="number" min={0} value={initialQty} onChange={(e) => setInitialQty(e.target.value)} />
               </div>
               <div className="grid gap-1.5">
-                <Label>จุดสั่งซื้อ</Label>
+                <Label className="flex items-end sm:min-h-8">จุดสั่งซื้อ</Label>
                 <Input type="number" min={0} value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} />
               </div>
               <div className="grid gap-1.5">
-                <Label>ราคา/หน่วย</Label>
+                <Label className="flex items-end sm:min-h-8">ราคา/หน่วย</Label>
                 <Input type="number" min={0} value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
               </div>
             </div>
