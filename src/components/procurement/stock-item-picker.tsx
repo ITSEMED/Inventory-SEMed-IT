@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { Check, PackageSearch, X, PackagePlus, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type PickItem = { id: number; name: string; category: string | null; inStock: boolean; onHand?: number };
+export type PickItem = { id: number; name: string; category: string | null; inStock: boolean; onHand?: number; categoryId?: number | null };
 export type PickValue = { stockItemId: number | null; itemDescription: string; custom?: boolean };
 
 /**

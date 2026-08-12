@@ -58,7 +58,11 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
           </div>
 
           {/* อุปกรณ์ — เต็มความกว้าง */}
-          <StockItemPicker items={stockItems} value={row.pick} onChange={(v) => patch(i, { pick: v })}
+          <StockItemPicker items={stockItems} value={row.pick}
+            onChange={(v) => {
+              const picked = v.stockItemId != null ? stockItems.find((s) => s.id === v.stockItemId) : null;
+              patch(i, { pick: v, categoryId: picked?.categoryId != null ? String(picked.categoryId) : row.categoryId });
+            }}
             showOnHand={showOnHand} inputClassName={PICKER_INPUT} />
 
           {/* จำนวน / ประเภท / หมวด */}

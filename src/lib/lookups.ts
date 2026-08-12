@@ -125,7 +125,7 @@ export const getStockBrands = unstable_cache(
 export const getStockUnits = unstable_cache(
   async () => {
     const rows = await prisma.stockItem.findMany({ select: { unit: true }, distinct: ["unit"] });
-    return rows.map((r) => r.unit);
+    return rows.map((r) => r.unit).filter((u) => !/^\d+$/.test(u.trim()));
   },
   ["lk:stock-units"],
   { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.stockUnits] },

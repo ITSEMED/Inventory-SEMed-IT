@@ -34,13 +34,13 @@ export default async function ProcurementPage() {
     }),
     prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.site.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
-    prisma.stockItem.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, onHand: true, unit: true, canConvertToAsset: true, category: { select: { nameTh: true } } } }),
+    prisma.stockItem.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, onHand: true, unit: true, canConvertToAsset: true, categoryId: true, category: { select: { nameTh: true } } } }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     prisma.assetCategory.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, nameTh: true } }),
   ]);
 
   // รายการคลังสำหรับ picker (ฝั่ง IT โชว์ยอดจริงได้) — canConvertToAsset ใช้เสนอวิธีจ่าย
-  const stockPick = stockItems.map((s) => ({ id: s.id, name: s.name, category: s.category?.nameTh ?? null, inStock: s.onHand > 0, onHand: s.onHand, canConvertToAsset: s.canConvertToAsset }));
+  const stockPick = stockItems.map((s) => ({ id: s.id, name: s.name, category: s.category?.nameTh ?? null, categoryId: s.categoryId, inStock: s.onHand > 0, onHand: s.onHand, canConvertToAsset: s.canConvertToAsset }));
 
   // เลข asset ที่จ่ายไปแล้ว + อุปกรณ์เดิมที่ถูกแทน — อยู่ที่ระดับรายการแล้ว
   const assetIds = [

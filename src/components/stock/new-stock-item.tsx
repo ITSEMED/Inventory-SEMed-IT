@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Plus, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -76,7 +76,7 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
               <Label>ชื่อรายการ *</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น สาย HDMI 1.5m" />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label>ยี่ห้อ</Label>
                 <Combobox value={brand} onChange={setBrand} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
@@ -86,7 +86,7 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
                 <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="เช่น Cat6" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label>รหัส (SKU)</Label>
                 <Input value={sku} onChange={(e) => setSku(e.target.value)} />
@@ -99,11 +99,16 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="grid gap-1.5">
-                <Label>ยอดยกมา (ถ้ามีของเดิมอยู่แล้วก่อนเข้าระบบ)</Label>
+                <Label className="flex items-center gap-1">
+                  ยอดยกมา (ถ้ามีของเดิมอยู่แล้วก่อนเข้าระบบ)
+                  <span
+                    className="inline-flex shrink-0"
+                    title='เพิ่งซื้อของนี้มาใหม่? เว้นว่างไว้ (=0) แล้วกด "รับเข้า" หลังบันทึกรายการ เพื่อบันทึกร้านค้า/ราคา/เลขที่เอกสารให้ครบ'
+                  >
+                    <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                  </span>
+                </Label>
                 <Input type="number" min={0} value={initialQty} onChange={(e) => setInitialQty(e.target.value)} />
-                <p className="text-2xs text-muted-foreground">
-                  เพิ่งซื้อของนี้มาใหม่? เว้นว่างไว้ (=0) แล้วกด &quot;รับเข้า&quot; หลังบันทึกรายการ เพื่อบันทึกร้านค้า/ราคา/เลขที่เอกสารให้ครบ
-                </p>
               </div>
               <div className="grid gap-1.5">
                 <Label>จุดสั่งซื้อ</Label>

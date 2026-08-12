@@ -91,6 +91,12 @@ export function StockTable({
       ),
     },
     {
+      key: "categoryName",
+      label: "หมวดหมู่",
+      filterText: (r) => r.categoryName ?? "",
+      render: (r) => <span className="text-xs text-muted-foreground">{r.categoryName ?? "-"}</span>,
+    },
+    {
       key: "onHand",
       label: "คงเหลือ",
       sortable: true,
