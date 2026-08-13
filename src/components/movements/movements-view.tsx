@@ -106,21 +106,23 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
       <div className="flex flex-wrap items-end gap-2">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา..." className="h-9 w-56 rounded-xl border border-border bg-card/50 pl-9 pr-3 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา..." className="h-11 w-56 rounded-xl border border-border bg-card/50 pl-9 pr-3 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 sm:h-9" />
         </div>
-        <Select value={typeF} onChange={(e) => setTypeF(e.target.value)} className="h-9 w-40 text-xs">
+        <Select value={typeF} onChange={(e) => setTypeF(e.target.value)} className="h-11 w-40 text-xs sm:h-9">
           <option value="all">ทุกประเภท</option>
           {types.map((t) => <option key={t} value={t}>{t}</option>)}
         </Select>
         {/* เดิมไม่มี flex-wrap ในกลุ่มนี้ — แถวนอกห่อได้ แต่มองกลุ่ม 2 DatePicker (144px×2) เป็นก้อนเดียว
-            แตกไม่ได้ รวมกันกว้างเกิน 320px แน่นอน */}
+            แตกไม่ได้ รวมกันกว้างเกิน 320px แน่นอน
+            className="h-9" เดิมทับ h-11 ฐานของ DatePicker เอง (twMerge ตัด unprefixed class ทิ้งกัน)
+            เลยหลุดจากเกณฑ์ 44px มือถือไปทั้งที่ DatePicker เองแก้ไว้แล้ว — ต้องส่ง sm:h-9 มาแทนตรงๆ */}
         <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-          <DatePicker value={from} onChange={setFrom} className="h-9 w-36 text-xs" />
+          <DatePicker value={from} onChange={setFrom} className="h-11 w-36 text-xs sm:h-9" />
           <span>–</span>
-          <DatePicker value={to} onChange={setTo} className="h-9 w-36 text-xs" />
+          <DatePicker value={to} onChange={setTo} className="h-11 w-36 text-xs sm:h-9" />
         </div>
         {(q || typeF !== "all" || from || to) && (
-          <button onClick={() => { setQ(""); setTypeF("all"); setFrom(""); setTo(""); }} className="h-9 text-xs text-muted-foreground hover:text-foreground">ล้างตัวกรอง</button>
+          <button onClick={() => { setQ(""); setTypeF("all"); setFrom(""); setTo(""); }} className="flex min-h-11 items-center text-xs text-muted-foreground hover:text-foreground sm:min-h-0">ล้างตัวกรอง</button>
         )}
         <span className="ml-auto self-center text-xs text-muted-foreground">{filtered.length} รายการ</span>
       </div>
@@ -173,25 +175,30 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
         ) : (
           paged.map((e) => {
             const Icon = GROUP_ICON[e.group];
-            return (
-              <Card key={e.key} className="space-y-1.5 p-3.5 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
+            // hover ทั้งใบบอกว่า "กดได้ทั้งการ์ด" แต่ของเดิมมีแค่บรรทัดชื่อเรื่อง (~25px) ที่กดได้จริง
+            // ขาดเกณฑ์ 44px มือถือ (DESIGN.md §6) — ทำให้ทั้งการ์ดเป็นลิงก์แทน ให้ตรงกับที่ภาพสื่อไว้
+            const clickable = e.href !== "#";
+            const cardCls = "surface block space-y-1.5 p-3.5 text-card-foreground transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]";
+            const content = (
+              <>
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
                     <Icon className="h-3.5 w-3.5 shrink-0 text-primary" /> {e.type}
                   </span>
                   <span className="shrink-0 whitespace-nowrap text-2xs text-muted-foreground">{formatDateTime(e.ts)}</span>
                 </div>
-                {e.href !== "#" ? (
-                  <Link href={e.href} className="block text-sm font-medium text-foreground hover:text-primary hover:underline">{e.title}</Link>
-                ) : (
-                  <p className="text-sm font-medium text-foreground">{e.title}</p>
-                )}
+                <p className={cn("text-sm font-medium text-foreground", clickable && "hover:text-primary hover:underline")}>{e.title}</p>
                 {e.detail && <p className="text-xs text-muted-foreground">{e.detail}</p>}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                   {e.documentNo ? <Badge variant="secondary">{e.documentNo}</Badge> : <span />}
                   <span className="text-2xs text-muted-foreground">{e.who ?? "-"}</span>
                 </div>
-              </Card>
+              </>
+            );
+            return clickable ? (
+              <Link key={e.key} href={e.href} className={cardCls}>{content}</Link>
+            ) : (
+              <div key={e.key} className={cardCls}>{content}</div>
             );
           })
         )}

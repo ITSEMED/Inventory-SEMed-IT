@@ -231,7 +231,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
           <div className="ml-auto flex items-center gap-0.5 rounded-xl border border-border p-0.5" role="group" aria-label="รูปแบบการแสดงผล">
             {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
               <button key={v} onClick={() => switchView(v)} aria-pressed={view === v}
-                className={cn("flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                className={cn("flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0",
                   view === v ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
                 <Icon className="h-3.5 w-3.5" /> {label}
               </button>

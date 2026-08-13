@@ -301,7 +301,8 @@ export function DataTable<T>({
               key={f.key}
               onClick={() => { setStatusFilter(f.key); setPage(1); }}
               className={cn(
-                "flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium tracking-tight transition-colors",
+                // py-1.5 (~35px รวม line-height) ขาดเกณฑ์ 44px มือถือ — บังคับขั้นต่ำเฉพาะจอแคบ
+                "flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium tracking-tight transition-colors sm:min-h-0",
                 statusFilter === f.key ? "neb-pill-active" : "neb-pill"
               )}
             >
@@ -326,14 +327,15 @@ export function DataTable<T>({
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 placeholder={searchPlaceholder}
-                className="h-9 w-full rounded-xl border border-border bg-card/50 pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground backdrop-blur-sm transition-colors focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-56"
+                // h-9 (36px) ขาดเกณฑ์ 44px มือถือ (DESIGN.md §6) — ขยายเฉพาะจอแคบ จอใหญ่คงเดิม
+                className="h-11 w-full rounded-xl border border-border bg-card/50 pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground backdrop-blur-sm transition-colors focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 sm:h-9 sm:w-56"
               />
             </div>
           )}
           {(filterableColumns.length > 0 || dateRange) && (
             <button
               onClick={() => setShowFilters((s) => !s)}
-              className={cn("flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors",
+              className={cn("flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors sm:h-9",
                 showFilters ? "neb-pill-active" : "neb-toolbar-btn")}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" /> ตัวกรอง
@@ -343,7 +345,7 @@ export function DataTable<T>({
             <button
               onClick={() => exportXlsx(filtered)}
               disabled={exporting}
-              className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors disabled:opacity-60"
+              className="neb-toolbar-btn flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors disabled:opacity-60 sm:h-9"
             >
               <Download className="h-3.5 w-3.5" /> {exporting ? "กำลังส่งออก..." : "Export"}
             </button>
@@ -352,13 +354,13 @@ export function DataTable<T>({
           {views && views.length > 0 ? (
             <div className="flex items-center gap-0.5 rounded-xl border border-border bg-card/50 p-0.5">
               <button onClick={() => changeView("table")} title="มุมมองตาราง"
-                className={cn("flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+                className={cn("flex h-11 w-11 items-center justify-center rounded-lg transition-colors sm:h-8 sm:w-8",
                   viewMode === "table" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>
                 <Table2 className="h-3.5 w-3.5" />
               </button>
               {views.map((v) => (
                 <button key={v.key} onClick={() => changeView(v.key)} title={v.label}
-                  className={cn("flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+                  className={cn("flex h-11 w-11 items-center justify-center rounded-lg transition-colors sm:h-8 sm:w-8",
                     viewMode === v.key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>
                   {v.icon}
                 </button>
@@ -370,7 +372,7 @@ export function DataTable<T>({
             <div className="relative">
               <button onClick={() => setShowSortMenu((s) => !s)}
                 aria-haspopup="menu" aria-expanded={showSortMenu}
-                className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors">
+                className="neb-toolbar-btn flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors sm:h-9">
                 <ArrowDownWideNarrow className="h-3.5 w-3.5" />
                 เรียง: {sortKey ? (columns.find((c) => c.key === sortKey)?.label ?? "—") : "รหัสอุปกรณ์"}
                 {sortKey && (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
@@ -396,7 +398,7 @@ export function DataTable<T>({
             <button
               onClick={() => setShowColMenu((s) => !s)}
               aria-haspopup="menu" aria-expanded={showColMenu}
-              className="neb-toolbar-btn flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors"
+              className="neb-toolbar-btn flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors sm:h-9"
             >
               <Columns3 className="h-3.5 w-3.5" /> คอลัมน์
             </button>

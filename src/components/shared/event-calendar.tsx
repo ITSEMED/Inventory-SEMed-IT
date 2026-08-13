@@ -213,7 +213,8 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
               onClick={() => toggleKind(kind)}
               aria-pressed={!hidden}
               className={cn(
-                "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors",
+                // py-1 ขาดเกณฑ์ 44px มือถือ (DESIGN.md §6) — บังคับขั้นต่ำเฉพาะจอแคบ
+                "flex min-h-11 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors sm:min-h-0",
                 hidden ? "border-border text-muted-foreground" : "border-border bg-foreground/[0.03] text-muted-foreground"
               )}
             >
@@ -231,7 +232,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
               onClick={() => setView(v)}
               aria-pressed={view === v}
               className={cn(
-                "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                "flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0",
                 view === v ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >

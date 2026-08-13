@@ -339,7 +339,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
             <Select
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
-              className="h-9 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
+              className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
             >
               <option value="all">ทุกแผนก</option>
               {departments.map((d) => (
@@ -354,7 +354,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
             <Select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-9 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
+              className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
             >
               <option value="all">ทุกประเภท</option>
               <option value="hardware">Hardware</option>
@@ -369,7 +369,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
             <Select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
+              className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
             >
               <option value="all">ทุกสถานะ</option>
               {STATUS_ORDER.map((k) => (
@@ -383,7 +383,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
             <Select
               value={reporterFilter}
               onChange={(e) => setReporterFilter(e.target.value)}
-              className="h-9 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
+              className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
             >
               <option value="all">ทุกคน ({reporterCounts.length} คน)</option>
               {reporterCounts.map((r) => (
@@ -403,13 +403,13 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
 
           <div className="ml-auto flex items-center gap-2">
             <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
-            <button onClick={exportCsv} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70">
+            <button onClick={exportCsv} className="flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70 sm:h-9">
               <Download className="h-3.5 w-3.5" /> CSV
             </button>
-            <button onClick={exportXlsx} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70">
+            <button onClick={exportXlsx} className="flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70 sm:h-9">
               <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
             </button>
-            <button onClick={exportPdf} disabled={pdfLoading} aria-label="ดาวน์โหลดรายงาน PDF" className="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-60">
+            <button onClick={exportPdf} disabled={pdfLoading} aria-label="ดาวน์โหลดรายงาน PDF" className="flex h-11 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-60 sm:h-9">
               {pdfLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
               {pdfLoading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}
             </button>

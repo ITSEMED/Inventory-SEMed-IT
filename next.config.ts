@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
 
+// Dev-only allowance so impeccable live mode can load.
+const __impeccableLiveDev =
+  process.env.NODE_ENV === "development" ? " http://localhost:8400" : "";
+
 // Content-Security-Policy — 'unsafe-inline' ยังจำเป็นกับ Next (bootstrap script) และ inline style ของธีม nebula;
 // 'unsafe-eval' เปิดเฉพาะ dev (React Fast Refresh) เท่านั้น. frame-ancestors 'none' กัน clickjacking.
 // 'wasm-unsafe-eval' จำเป็นสำหรับ @react-pdf/renderer (คอมไพล์ WebAssembly ตอนสร้าง PDF ฝั่ง client)
@@ -20,7 +24,7 @@ const GOOGLE_MAPS = {
 
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${GOOGLE_MAPS.script}${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${GOOGLE_MAPS.script}${isDev ? " 'unsafe-eval'" : ""}${__impeccableLiveDev}`,
   `style-src 'self' 'unsafe-inline' ${GOOGLE_MAPS.style}`,
   `img-src 'self' data: blob: https://*.supabase.co ${GOOGLE_MAPS.img}`,
   // คลิปโปรไฟล์ (.mp4) โหลดจาก Supabase Storage ตรง — ไม่มี media-src จะ fallback ไป default-src 'self' แล้ว <video> ถูกบล็อกทั้งหมด (การ์ดขึ้นดำ/ว่างเปล่า)
@@ -29,7 +33,7 @@ const csp = [
   // data: จำเป็นสำหรับ @react-pdf/renderer — มันฝัง WebAssembly มาเป็น data: URI แล้ว fetch ตัวเอง
   // (fetch ถูกคุมด้วย connect-src ไม่ใช่ font-src/script-src) ถ้าบล็อก โปรมิสตอนสร้าง PDF จะไม่ settle
   // เลย = ปุ่มพิมพ์/ดาวน์โหลดหมุนค้างตลอดไปโดยไม่มี error ให้เห็น
-  `connect-src 'self' data: https://*.supabase.co wss://*.supabase.co ${GOOGLE_MAPS.connect}`,
+  `connect-src 'self' data: https://*.supabase.co wss://*.supabase.co ${GOOGLE_MAPS.connect}${__impeccableLiveDev}`,
   // react-pdf สร้าง Web Worker จาก blob: URL — ถ้าไม่ตั้ง worker-src เบราว์เซอร์จะ fallback ไปใช้
   // script-src ซึ่งไม่มี blob: → worker ถูกบล็อก และการเรนเดอร์ PDF ค้างเงียบๆ เหมือนกัน
   "worker-src 'self' blob:",

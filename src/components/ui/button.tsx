@@ -26,7 +26,9 @@ const buttonVariants = cva(
        */
       size: {
         default: "h-11 px-4 py-2 sm:h-9",
-        sm: "h-10 rounded-lg px-3 text-xs sm:h-8",
+        // เดิม h-10 (40px) — ตกหล่นจากการไล่แก้รอบก่อน (default/icon ได้ h-11 แต่ sm หลุด) ยังขาดเกณฑ์
+        // 44px มือถืออยู่ 4px — เจอจริงที่ /settings/trash "กู้คืน"/"ลบถาวร" ผ่าน audit sweep
+        sm: "h-11 rounded-lg px-3 text-xs sm:h-8",
         lg: "h-12 rounded-xl px-8 sm:h-10",
         icon: "h-11 w-11 sm:h-9 sm:w-9",
       },

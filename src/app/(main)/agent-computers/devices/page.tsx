@@ -23,7 +23,8 @@ export default async function AgentComputersDevicesPage() {
             ถ้าเปลี่ยนเป็น <Link> จะกลายเป็น client-side navigation ไปหน้าที่ไม่มีจริงแทน */}
         <a
           href="/agent-computers/download"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/20 to-violet-500/10 px-3 py-2 text-xs font-medium text-primary transition-all hover:from-primary/30"
+          // py-2 (~39px) ขาดเกณฑ์ 44px มือถือ — บังคับขั้นต่ำเฉพาะจอแคบ
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/20 to-violet-500/10 px-3 py-2 text-xs font-medium text-primary transition-all hover:from-primary/30 sm:min-h-0"
         >
           <Download className="h-3.5 w-3.5" /> ดาวน์โหลด Agent Installer (.zip)
         </a>

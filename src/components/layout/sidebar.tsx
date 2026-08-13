@@ -411,7 +411,8 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
           <Link
             href="/settings"
             title={rail ? "ตั้งค่า" : undefined}
-            className={cn("flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground", rail && "md:justify-center md:px-0")}
+            // เกณฑ์เดียวกับ nav item ด้านบน (DESIGN.md §6 มือถือ ≥44px) — ลิงก์นี้หลุด pattern เดิมไป
+            className={cn("flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground md:min-h-0", rail && "md:justify-center md:px-0")}
           >
             <Settings className="h-3.5 w-3.5 shrink-0" />
             <span className={cn(rail && "md:hidden")}>ตั้งค่า</span>
@@ -440,7 +441,8 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
       </div>
 
       {/* Mobile close */}
-      <button onClick={() => setOpen(false)} className="absolute right-3 top-4 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground md:hidden" aria-label="ปิด">
+      {/* h-8 w-8 (32px) ขาดเกณฑ์ 44px มือถือ — ปุ่มนี้อยู่ md:hidden อยู่แล้ว ไม่ต้อง responsive toggle แค่ขยายฐาน */}
+      <button onClick={() => setOpen(false)} className="absolute right-3 top-4 flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground md:hidden" aria-label="ปิด">
         <X className="h-4 w-4" />
       </button>
     </aside>
