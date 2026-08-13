@@ -13,6 +13,23 @@ import { purgeMedia } from "@/lib/storage-cleanup";
 
 type ActionResult = { ok: boolean; error?: string };
 
+/**
+ * หา (หรือสร้าง) ร้าน/ผู้ให้บริการจากชื่อ แล้วคืน id — **แหล่งเดียว** ที่ผูก vendorName → vendorId
+ *
+ * ต้องเรียกทุกครั้งที่ `vendorName` ถูกเขียน ไม่ใช่เฉพาะตอนเปิดใบ:
+ * เดิม updateRepair เขียนแต่ vendorName ทิ้ง vendorId ไว้เป็นค่าเก่า/null พอแก้ชื่อร้านทีหลัง
+ * ใบนั้นจะหลุดจากการจัดกลุ่มตามร้าน — รวมถึงคะแนนผู้ขายใน /reports/vendors ที่ key ด้วย
+ * `vendorId ?? vendorName` เลยนับกระจัดกระจายเงียบ ๆ โดยไม่มีใครเห็นว่าผิด
+ */
+async function resolveVendorId(tx: Prisma.TransactionClient, vendorName: string | null | undefined): Promise<number | null> {
+  const name = vendorName?.trim();
+  if (!name) return null;
+  // เทียบแบบไม่สนตัวพิมพ์ ไม่งั้น "Dell" กับ "dell" กลายเป็นคนละร้าน
+  const v = await tx.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } } })
+    ?? await tx.vendor.create({ data: { name } });
+  return v.id;
+}
+
 function revalidateRepairs() {
   revalidatePath("/repairs");
   revalidatePath("/assets/item/[assetId]", "page");
@@ -73,13 +90,7 @@ export async function openRepair(input: {
         await prisma.$transaction(async (tx) => {
           const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
           ticketNo = await nextTicketNo(tx);
-          let vendorId: number | null = null;
-          if (input.vendorName?.trim()) {
-            // เทียบแบบไม่สนตัวพิมพ์ ไม่งั้น "Dell" กับ "dell" กลายเป็นคนละร้าน
-            const v = await tx.vendor.findFirst({ where: { name: { equals: input.vendorName.trim(), mode: "insensitive" } } })
-              ?? await tx.vendor.create({ data: { name: input.vendorName.trim() } });
-            vendorId = v.id;
-          }
+          const vendorId = await resolveVendorId(tx, input.vendorName);
           // เลือกพนักงานจริงแต่ไม่ได้ระบุแผนกมา → resolve จากแผนกของพนักงานคนนั้นให้เอง (ฝั่ง server ไม่พึ่ง client)
           let handedOverDeptId = input.handedOverDepartmentId ?? null;
           if (input.handedOverByEmployeeId != null && handedOverDeptId == null) {
@@ -156,10 +167,16 @@ export async function updateRepair(input: {
   try {
     const { email } = await requireCap("repair:write");
     const before = await prisma.repairTicket.findUnique({ where: { id: input.id } });
-    await prisma.repairTicket.update({
+    // แก้ชื่อร้าน = ต้อง resolve vendorId ใหม่ด้วย ไม่งั้นใบนี้หลุดจากการจัดกลุ่ม/คะแนนผู้ขาย
+    // ทำใน transaction เดียวกับการอัปเดตใบ เพราะเป็นสองการเขียนที่ต้องสำเร็จหรือล้มพร้อมกัน
+    const vendorNameChanged = "vendorName" in input.data && input.data.vendorName !== before?.vendorName;
+    await prisma.$transaction(async (tx) => {
+      const vendorId = vendorNameChanged ? await resolveVendorId(tx, input.data.vendorName) : undefined;
+      await tx.repairTicket.update({
       where: { id: input.id },
       data: {
         vendorName: input.data.vendorName,
+        ...(vendorNameChanged ? { vendorId } : {}),
         symptom: input.data.symptom,
         resolution: input.data.resolution,
         outcome: input.data.outcome,
@@ -169,7 +186,8 @@ export async function updateRepair(input: {
         replacementSerial: input.data.replacementSerial,
         expectedReturn: input.data.expectedReturn ? parseDateInput(input.data.expectedReturn) : undefined,
         status: input.data.status,
-      },
+        },
+      });
     });
     const d = input.data;
     const changes = before ? diffFields(
