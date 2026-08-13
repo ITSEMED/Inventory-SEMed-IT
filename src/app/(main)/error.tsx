@@ -18,7 +18,7 @@ export default function MainError({ error, reset }: { error: Error & { digest?: 
         <p className="mt-1 max-w-md text-sm text-muted-foreground">
           ระบบเจอปัญหาชั่วคราว ลองใหม่อีกครั้ง หากยังพบปัญหาให้แจ้งผู้ดูแลระบบ
         </p>
-        {error?.digest && <p className="mt-2 font-mono text-2xs text-muted-foreground/60">ref: {error.digest}</p>}
+        {error?.digest && <p className="mt-2 font-mono text-2xs text-muted-foreground">ref: {error.digest}</p>}
       </div>
       <div className="flex items-center gap-2">
         <button

@@ -27,7 +27,7 @@ export function SlaBar({ startIso, dueIso, nowMs, closed, label, className }: {
 
   // สีสื่อความเร่งด่วนซ้ำกับข้อความเสมอ ไม่ใช่สื่อด้วยสีอย่างเดียว (ข้อความ due.text อยู่ใต้แถบ)
   const tone = closed
-    ? { bar: "bg-muted-foreground/30", text: "text-muted-foreground/60" }
+    ? { bar: "bg-muted-foreground/30", text: "text-muted-foreground" }
     : due.overdue
       ? { bar: "bg-red-500", text: "text-red-600 dark:text-red-400" }
       : pct >= 0.75

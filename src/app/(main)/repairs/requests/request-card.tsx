@@ -64,7 +64,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
           <span className="font-mono text-2xs text-primary">{r.requestNo}</span>
           <Badge className={cn("shrink-0", pm.className)}>{prioLabel}</Badge>
           {wide && <Badge variant={sm.variant}>{statusLabel(r.status)}</Badge>}
-          <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+          <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
@@ -105,7 +105,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
             </span>
           )}
           {r.status === "closed" && !r.convertedTicket && <Badge variant="retired">{statusLabel("closed")}</Badge>}
-          <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1 text-2xs", assignee ? "text-foreground" : "text-muted-foreground/70")}>
+          <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1 text-2xs", assignee ? "text-foreground" : "text-muted-foreground")}>
             <UserCircle2 className="h-3 w-3 shrink-0" /><span className="min-w-0 truncate">{assignee ?? "ยังไม่มอบหมาย"}</span>
           </span>
         </div>

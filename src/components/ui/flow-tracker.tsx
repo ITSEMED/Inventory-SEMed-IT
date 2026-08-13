@@ -94,7 +94,7 @@ function StepCircle({ state, tone, children }: { state: FlowStepState; tone: Flo
     );
   }
   return (
-    <span className="flex h-12 w-12 items-center justify-center rounded-full border border-dashed border-border bg-foreground/[0.02] text-muted-foreground/50">
+    <span className="flex h-12 w-12 items-center justify-center rounded-full border border-dashed border-border bg-foreground/[0.02] text-muted-foreground">
       {children}
     </span>
   );
@@ -190,11 +190,11 @@ export function FlowTracker({
             {steps.map((s) => (
               <li key={s.key} className="relative flex flex-col items-center gap-2 px-1 text-center">
                 <StepCircle state={s.state} tone={tone}>{s.icon}</StepCircle>
-                <span className={cn("text-sm font-semibold", s.state === "todo" ? "text-muted-foreground/60" : "text-foreground")}>
+                <span className={cn("text-sm font-semibold", s.state === "todo" ? "text-muted-foreground" : "text-foreground")}>
                   {s.label}
                 </span>
                 {s.time}
-                {s.sub && <span className="max-w-full truncate text-2xs text-muted-foreground/70">{s.sub}</span>}
+                {s.sub && <span className="max-w-full truncate text-2xs text-muted-foreground">{s.sub}</span>}
                 {s.badge}
               </li>
             ))}

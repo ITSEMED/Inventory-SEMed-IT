@@ -276,7 +276,7 @@ function RatingWidget({
         onChange={(e) => setComment(e.target.value)}
         placeholder="ความคิดเห็นเพิ่มเติม (ถ้ามี)"
         rows={3}
-        className="w-full rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary/40"
+        className="w-full rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground transition-all focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary/40"
       />
       {error && <p className="text-xs text-destructive">{error}</p>}
       <button

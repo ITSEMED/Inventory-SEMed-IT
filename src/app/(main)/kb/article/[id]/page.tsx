@@ -60,7 +60,7 @@ export default async function KbDetailPage({ params }: { params: Promise<{ id: s
           <div className="space-y-5">
             <KbStatusPanel id={article.id} published={article.published} />
 
-            <Card className="space-y-2 p-5 text-xs">
+            <Card className="space-y-2 p-5 text-sm">
               <CardTitle className="text-sm">ข้อมูลบทความ</CardTitle>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between"><span className="text-muted-foreground">ผู้เขียน</span><span className="text-foreground">{article.createdByEmail ?? "-"}</span></div>

@@ -269,7 +269,7 @@ export function SessionsTable({
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
                           isCurrent
-                            ? "cursor-not-allowed border-border text-muted-foreground/50"
+                            ? "cursor-not-allowed border-border text-muted-foreground"
                             : "border-red-500/25 bg-red-500/10 text-red-600 hover:bg-red-500/20 dark:text-red-400"
                         )}
                       >
@@ -333,7 +333,7 @@ export function SessionsTable({
                   className={cn(
                     "inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors",
                     isCurrent
-                      ? "cursor-not-allowed border-border text-muted-foreground/50"
+                      ? "cursor-not-allowed border-border text-muted-foreground"
                       : "border-red-500/25 bg-red-500/10 text-red-600 hover:bg-red-500/20 dark:text-red-400"
                   )}
                 >

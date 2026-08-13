@@ -104,7 +104,7 @@ export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
           <p className="truncate text-sm font-semibold text-foreground">{display}</p>
           <p className="truncate text-xs text-muted-foreground">{sub}</p>
         </div>
-        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </button>
     </div>
   );

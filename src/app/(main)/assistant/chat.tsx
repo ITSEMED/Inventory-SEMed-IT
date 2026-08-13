@@ -202,7 +202,7 @@ export function AssistantChat() {
                 onKeyDown={handleKeyDown}
                 rows={1}
                 placeholder="ถามอะไรก็ได้เกี่ยวกับทรัพย์สิน IT…"
-                className="max-h-40 w-full resize-none bg-transparent px-4 pb-1.5 pt-3.5 text-sm text-foreground outline-none placeholder:text-muted-foreground/70"
+                className="max-h-40 w-full resize-none bg-transparent px-4 pb-1.5 pt-3.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
               />
               <div className="flex items-center gap-1.5 px-2.5 pb-2.5 pt-1">
                 {/* เริ่มแชทใหม่ */}
@@ -248,7 +248,7 @@ export function AssistantChat() {
               </div>
             </div>
           </div>
-          <p className="mt-1.5 text-center text-2xs text-muted-foreground/70">Enter เพื่อส่ง · Shift+Enter ขึ้นบรรทัดใหม่</p>
+          <p className="mt-1.5 text-center text-2xs text-muted-foreground">Enter เพื่อส่ง · Shift+Enter ขึ้นบรรทัดใหม่</p>
         </div>
       </div>
     </div>

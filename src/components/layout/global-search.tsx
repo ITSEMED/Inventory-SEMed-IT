@@ -163,7 +163,7 @@ export function GlobalSearch() {
           {...inputProps}
           onFocus={() => ordered.length && setOpen(true)}
           aria-label="ค้นหาทั้งระบบ"
-          className="h-9 w-72 rounded-xl border border-border bg-card/60 pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground/70 backdrop-blur-sm transition-all focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)]"
+          className="h-9 w-72 rounded-xl border border-border bg-card/60 pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground backdrop-blur-sm transition-all focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)]"
         />
         {loading && <Loader2 className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden="true" />}
         {open && ordered.length > 0 && (
@@ -199,7 +199,7 @@ export function GlobalSearch() {
               {...inputProps}
               autoFocus
               aria-label="ค้นหาทั้งระบบ"
-              className="h-11 w-full rounded-xl border border-border bg-background pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
+              className="h-11 w-full rounded-xl border border-border bg-background pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
             />
             {loading && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden="true" />}
           </div>

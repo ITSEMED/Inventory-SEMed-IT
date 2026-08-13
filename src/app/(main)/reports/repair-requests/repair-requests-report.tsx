@@ -434,14 +434,14 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
             <CardContent className="p-4">
               <p className="truncate text-xs text-muted-foreground">{s.label}</p>
               <p className={cn("mt-1 text-2xl font-bold tabular-nums", s.color)}>{s.value}</p>
-              {"sub" in s && s.sub && <p className="text-2xs text-muted-foreground/70">{s.sub}</p>}
+              {"sub" in s && s.sub && <p className="text-2xs text-muted-foreground">{s.sub}</p>}
             </CardContent>
           </Card>
         ))}
       </div>
 
       {/* หมายเหตุ: อธิบายสถานะให้ตรงกับบอร์ดคำร้อง */}
-      <p className="-mt-2 text-2xs text-muted-foreground/80">
+      <p className="-mt-2 text-2xs text-muted-foreground">
         * <b>{statusLabel("converted")}</b> = คำร้องที่เปิดใบซ่อมให้อุปกรณ์แล้ว (บนบอร์ดคำร้องจะอยู่คอลัมน์ “ส่งซ่อมอยู่” หรือ “ปิดแล้ว” ตามสถานะใบซ่อม)
       </p>
 
@@ -593,7 +593,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
               </BarChart>
             </ResponsiveContainer>
           )}
-          <p className="mt-1 text-2xs text-muted-foreground/70">กดที่แท่งเพื่อกรองเฉพาะผู้แจ้งคนนั้น</p>
+          <p className="mt-1 text-2xs text-muted-foreground">กดที่แท่งเพื่อกรองเฉพาะผู้แจ้งคนนั้น</p>
         </CardContent>
       </Card>
 

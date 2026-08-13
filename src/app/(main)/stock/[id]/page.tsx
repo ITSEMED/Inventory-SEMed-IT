@@ -287,7 +287,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                         {t.note ?? ""}
                       </p>
                     )}
-                    <p className="text-2xs text-muted-foreground/70">{t.performedByEmail ?? "-"}</p>
+                    <p className="text-2xs text-muted-foreground">{t.performedByEmail ?? "-"}</p>
                   </div>
                 );
               })}

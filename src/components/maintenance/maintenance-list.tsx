@@ -162,7 +162,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                       {formatDate(v.visitDate)}
                       {v.rounds[0]?.scheduledTime && <span className="tabular-nums text-foreground"> · {v.rounds[0].scheduledTime}</span>}
                       {/* งานที่ช่างมาหลายรอบต้องเห็นจากหน้ารายการ ไม่ใช่ต้องเปิดใบถึงจะรู้ */}
-                      {v.rounds.length > 1 && <p className="text-2xs text-muted-foreground/80">ช่างเข้า {v.rounds.length} รอบ</p>}
+                      {v.rounds.length > 1 && <p className="text-2xs text-muted-foreground">ช่างเข้า {v.rounds.length} รอบ</p>}
                     </td>
                     <td className="px-4 py-2.5"><Badge variant="secondary">{KIND_LABEL[v.kind]}</Badge></td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{v.technicianName ?? v.vendorName ?? "-"}</td>
@@ -232,7 +232,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                     <Badge variant="secondary">{KIND_LABEL[v.kind]}</Badge>
                     <span>{formatDate(v.visitDate)}</span>
                     {v.rounds[0]?.scheduledTime && <span className="tabular-nums text-foreground">{v.rounds[0].scheduledTime}</span>}
-                    {v.rounds.length > 1 && <span className="text-2xs text-muted-foreground/80">ช่างเข้า {v.rounds.length} รอบ</span>}
+                    {v.rounds.length > 1 && <span className="text-2xs text-muted-foreground">ช่างเข้า {v.rounds.length} รอบ</span>}
                   </div>
 
                   <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">

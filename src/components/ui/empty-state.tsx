@@ -16,7 +16,7 @@ export function EmptyState({ icon, title, description, action, className }: {
 }) {
   return (
     <div className={cn("flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-10 text-center", className)}>
-      {icon && <div className="text-muted-foreground/70" aria-hidden>{icon}</div>}
+      {icon && <div className="text-muted-foreground" aria-hidden>{icon}</div>}
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">{title}</p>
         {description && <p className="text-xs text-muted-foreground">{description}</p>}

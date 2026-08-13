@@ -138,7 +138,7 @@ export function AssetPicker({
                     )}
                   >
                     <span><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-muted-foreground">{r.label}</span></span>
-                    <span className="text-2xs text-muted-foreground/80">
+                    <span className="text-2xs text-muted-foreground">
                       {renderMeta ? renderMeta(r) : <>{r.category}{r.user ? ` · ${r.user}` : ""}</>}
                     </span>
                   </button>

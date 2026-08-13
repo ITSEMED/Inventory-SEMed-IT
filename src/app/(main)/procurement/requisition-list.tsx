@@ -386,7 +386,7 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
       <div className="pointer-events-none relative col-start-2 text-2xs lg:col-start-auto">
         <div className="text-muted-foreground">ยื่น {fmtDay(r.createdAt)}</div>
         {r.neededByDate && (
-          <div className={cn("mt-0.5 inline-flex items-center gap-1 font-medium", closed ? "text-muted-foreground/60" : dueSoon(r.neededByDate) ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
+          <div className={cn("mt-0.5 inline-flex items-center gap-1 font-medium", closed ? "text-muted-foreground" : dueSoon(r.neededByDate) ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
             <Calendar className="h-3 w-3" /> ต้องการ {fmtDay(r.neededByDate)}
           </div>
         )}

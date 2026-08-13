@@ -131,7 +131,7 @@ export function Combobox({
           className
         )}
       >
-        <span className={cn("min-w-0 flex-1 truncate", !value && "text-muted-foreground/70")}>{value || placeholder}</span>
+        <span className={cn("min-w-0 flex-1 truncate", !value && "text-muted-foreground")}>{value || placeholder}</span>
         <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </button>
 
@@ -157,7 +157,7 @@ export function Combobox({
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onInputKeyDown}
               placeholder="พิมพ์เพื่อค้นหา หรือสร้างใหม่…"
-              className="h-9 w-full bg-transparent text-base sm:text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
+              className="h-9 w-full bg-transparent text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
           </div>
           <div id={listboxId} role="listbox" className="max-h-64 overflow-y-auto overscroll-contain p-1">

@@ -29,7 +29,7 @@ export const blankItemRow = (): ProcItemDraft => ({
 
 type Cat = { id: number; label: string };
 
-const PICKER_INPUT = "h-10 w-full rounded-lg border border-border bg-card/60 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15";
+const PICKER_INPUT = "h-10 w-full rounded-lg border border-border bg-card/60 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15";
 
 export function ItemRowsEditor({ value, onChange, stockItems, categories = [], showCategory = false, showOldAsset = true, showOnHand = false, maxRows = 20 }: {
   value: ProcItemDraft[];

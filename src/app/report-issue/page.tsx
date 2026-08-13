@@ -51,7 +51,7 @@ export default async function ReportIssuePage() {
         </div>
         <div className="text-center">
           <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">{t.form_title}</h1>
-          <p className="mt-1 text-xs tracking-wide text-muted-foreground">{t.form_subtitle}</p>
+          <p className="mt-1 text-sm tracking-wide text-muted-foreground">{t.form_subtitle}</p>
         </div>
 
         {/* ทางเข้าเช็คคำร้องเดิม — ชี้ /service ที่ค้นหาได้ทั้งซ่อม/เบิก/ยืมในช่องเดียว ผู้แจ้งไม่ต้องรู้ว่าเรื่องตัวเองประเภทไหน */}

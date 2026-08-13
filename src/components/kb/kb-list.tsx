@@ -204,7 +204,7 @@ export function KbList({
               {topViewed.map((a, i) => (
                 <li key={a.id}>
                   <Link href={`/kb/article/${a.id}`} className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
-                    <span className="w-4 shrink-0 text-2xs text-muted-foreground/60">{i + 1}</span>
+                    <span className="w-4 shrink-0 text-2xs text-muted-foreground">{i + 1}</span>
                     <span className="min-w-0 flex-1 truncate">{a.title}</span>
                     <span className="shrink-0 tabular-nums text-2xs">{a.viewCount.toLocaleString()}</span>
                   </Link>

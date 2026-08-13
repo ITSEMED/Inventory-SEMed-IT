@@ -324,7 +324,7 @@ export function FloorPlanViewer({
           <aside className="space-y-3">
             <HudPanel title="อุปกรณ์ในอาคาร" right={<span className="font-manrope text-sm font-bold text-[hsl(var(--rk-hud-accent))]">{buildingTotal}</span>}>
               {buildingSummary.length === 0 ? (
-                <p className="py-3 text-center text-xs text-muted-foreground/70">ยังไม่มีการวางอุปกรณ์</p>
+                <p className="py-3 text-center text-xs text-muted-foreground">ยังไม่มีการวางอุปกรณ์</p>
               ) : (
                 <div className="space-y-1.5">
                   {buildingSummary.map(({ code, count }) => {
@@ -343,7 +343,7 @@ export function FloorPlanViewer({
               )}
             </HudPanel>
 
-            <HudPanel title="รายการอุปกรณ์" icon={<List className="h-3.5 w-3.5" />} right={<span className="text-2xs text-muted-foreground/70">{buildingTotal}</span>}>
+            <HudPanel title="รายการอุปกรณ์" icon={<List className="h-3.5 w-3.5" />} right={<span className="text-2xs text-muted-foreground">{buildingTotal}</span>}>
               <div className="max-h-[calc(100vh-24rem)] space-y-1 overflow-y-auto pr-1">
                 {floors.flatMap((f) => f.placements.map((p) => ({ p, f }))).map(({ p, f }) => {
                   const s = styleOf(p.asset.categoryCode);
@@ -360,7 +360,7 @@ export function FloorPlanViewer({
                     </button>
                   );
                 })}
-                {buildingTotal === 0 && <p className="py-6 text-center text-xs text-muted-foreground/70">ยังไม่มีอุปกรณ์บนแปลน</p>}
+                {buildingTotal === 0 && <p className="py-6 text-center text-xs text-muted-foreground">ยังไม่มีอุปกรณ์บนแปลน</p>}
               </div>
             </HudPanel>
           </aside>
@@ -548,15 +548,15 @@ export function FloorPlanViewer({
               <div className="rounded-xl border border-amber-400/25 bg-[hsl(var(--rk-hud-bg))] p-4">
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-200"><TypeIcon className="h-4 w-4" /> แก้ชื่อห้อง</p>
                 <p className="mt-1 text-xs text-muted-foreground">คลิกที่ห้องบนแปลน (กรอบเส้นประเหลือง) แล้วพิมพ์ชื่อใหม่ · Enter บันทึก · Esc ยกเลิก</p>
-                <p className="mt-2 text-xs text-muted-foreground/70">{rooms.length} ห้องในชั้นนี้</p>
+                <p className="mt-2 text-xs text-muted-foreground">{rooms.length} ห้องในชั้นนี้</p>
               </div>
             ) : edit ? (
               <div className="rounded-xl border border-blue-400/25 bg-[hsl(var(--rk-hud-bg))] p-4">
                 <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-blue-700 dark:text-blue-200"><Plus className="h-4 w-4" /> เลือกอุปกรณ์ไปวาง</p>
                 <div className="relative mb-2">
-                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70" />
+                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                   <input value={pickQuery} onChange={(e) => setPickQuery(e.target.value)} placeholder="ค้นหา เลข/ชื่อ/IP..."
-                    className="w-full rounded-md border border-border bg-muted/50 py-1.5 pl-8 pr-2 text-xs text-foreground placeholder:text-muted-foreground/70 focus:border-[hsl(var(--rk-hud-accent)/0.6)] focus:outline-none" />
+                    className="w-full rounded-md border border-border bg-muted/50 py-1.5 pl-8 pr-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-[hsl(var(--rk-hud-accent)/0.6)] focus:outline-none" />
                 </div>
                 <div className="max-h-[52vh] space-y-1 overflow-y-auto pr-1">
                   {filteredPick.map((a) => {
@@ -573,7 +573,7 @@ export function FloorPlanViewer({
                       </button>
                     );
                   })}
-                  {filteredPick.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground/70">ไม่พบอุปกรณ์ที่ยังไม่ได้วาง</p>}
+                  {filteredPick.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">ไม่พบอุปกรณ์ที่ยังไม่ได้วาง</p>}
                 </div>
               </div>
             ) : selectedP ? (
@@ -595,7 +595,7 @@ export function FloorPlanViewer({
                       );
                     })}
                     {(focusFloor?.placements.length ?? 0) === 0 && (
-                      <p className="py-3 text-center text-xs text-muted-foreground/70">ชั้นนี้ยังไม่มีการวางอุปกรณ์{canEdit ? " — กด “วางอุปกรณ์”" : ""}</p>
+                      <p className="py-3 text-center text-xs text-muted-foreground">ชั้นนี้ยังไม่มีการวางอุปกรณ์{canEdit ? " — กด “วางอุปกรณ์”" : ""}</p>
                     )}
                   </div>
                 </div>

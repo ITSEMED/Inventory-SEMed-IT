@@ -45,9 +45,9 @@ export function MaintenanceTracker({ visit, actions }: {
           : formatDateTime(s.at)}
       </span>
     ) : s.state === "done" ? (
-      <span className="text-2xs text-muted-foreground/70">ไม่ได้บันทึกเวลา</span>
+      <span className="text-2xs text-muted-foreground">ไม่ได้บันทึกเวลา</span>
     ) : (
-      <span className="text-2xs text-muted-foreground/70">รอดำเนินการ</span>
+      <span className="text-2xs text-muted-foreground">รอดำเนินการ</span>
     ),
     // ช่างหลายคน/หลายรอบเป็นเรื่องปกติของงานหน้างาน — ต้องเห็นว่ามากี่รอบแล้ว
     badge: s.key === "signed" && signedCount > 1 ? (

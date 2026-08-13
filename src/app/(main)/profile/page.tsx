@@ -45,7 +45,7 @@ export default async function ProfilePage() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h2 className="truncate font-manrope text-xl font-bold tracking-tight text-foreground">{display}</h2>
-                  <BadgeCheck className={`h-5 w-5 shrink-0 ${role === "admin" ? "text-primary" : "text-muted-foreground/60"}`} aria-hidden="true" />
+                  <BadgeCheck className={`h-5 w-5 shrink-0 ${role === "admin" ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
                 </div>
                 {jobTitle?.trim() && <p className="truncate text-sm text-primary/80">{jobTitle}</p>}
                 {email && <p className="truncate text-sm text-muted-foreground">{email}</p>}

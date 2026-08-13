@@ -114,7 +114,7 @@ function BatteryUnitRow({
       {confirmDialog}
       <li className="group flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
-          <span className="text-muted-foreground/60">ก้อน {index + 1}:</span>
+          <span className="text-muted-foreground">ก้อน {index + 1}:</span>
           {battery.serialNo && <span className="ml-1 font-mono text-primary">S/N {battery.serialNo}</span>}
           {battery.warrantyNo && <span className="ml-2">เลขประกัน {battery.warrantyNo}</span>}
           {battery.warrantyEnd && <span className="ml-2">ประกันถึง {formatDate(battery.warrantyEnd)}</span>}

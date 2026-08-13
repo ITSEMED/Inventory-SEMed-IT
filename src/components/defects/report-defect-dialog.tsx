@@ -111,7 +111,7 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                   <div className="min-w-0 flex-1">
                     <span className="font-mono text-xs text-primary">{picked.assetId}</span> <span className="text-xs text-muted-foreground">{picked.label}</span>
-                    <p className="text-2xs text-muted-foreground/80">{picked.category}{picked.user ? ` · ${picked.user}` : ""}</p>
+                    <p className="text-2xs text-muted-foreground">{picked.category}{picked.user ? ` · ${picked.user}` : ""}</p>
                   </div>
                   <button onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
                 </div>

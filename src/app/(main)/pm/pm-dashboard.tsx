@@ -264,7 +264,7 @@ export function PmDashboard({
 
           {filtered.length === 0 ? (
             <Card className="flex flex-col items-center justify-center gap-2 p-12 text-center">
-              <ListChecks className="h-8 w-8 text-muted-foreground/50" />
+              <ListChecks className="h-8 w-8 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">ยังไม่มีแผน PM ที่ตรงกับเงื่อนไข</p>
             </Card>
           ) : (

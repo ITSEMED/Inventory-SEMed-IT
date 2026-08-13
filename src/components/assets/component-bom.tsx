@@ -259,7 +259,7 @@ function Row({ row, isRemoved, pending, onSendClaim, onReceiveBack, onEdit, onRe
             เพราะ onClick={() => remove_delete(row.id)} เดิมมี "=>" ไปลวง regex ให้ตัด attrs สั้นเกินจริง
             พอย้าย callback ออกมาเป็น curried prop (ไม่มี "=>" ในนี้แล้ว) scanner จับได้ถูกต้อง — แก้ของจริง */}
         <button title="ลบถาวร (ข้อมูลผิดพลาด)" aria-label={`ลบข้อมูลชิ้นส่วน ${TYPE_LABEL[row.componentType] ?? row.componentType} ถาวร${row.serialNo ? ` (S/N ${row.serialNo})` : ""}`}
-          onClick={onDeletePermanent} className="text-muted-foreground/60 hover:text-destructive" disabled={pending}>
+          onClick={onDeletePermanent} className="text-muted-foreground hover:text-destructive" disabled={pending}>
           <Trash2 className="h-3 w-3" />
         </button>
       </div>

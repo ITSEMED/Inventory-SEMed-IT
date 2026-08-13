@@ -82,7 +82,7 @@ export function LoanDevicePicker({
                   ว่าง
                 </span>
               )}
-              <span className="font-mono text-2xs text-muted-foreground/60">{a.assetId}</span>
+              <span className="font-mono text-2xs text-muted-foreground">{a.assetId}</span>
             </span>
           </label>
         );

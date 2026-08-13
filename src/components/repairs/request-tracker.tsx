@@ -60,11 +60,11 @@ export function RequestTracker({ request, ticketNo, actions }: {
       time: at ? (
         <span className="text-2xs tabular-nums text-muted-foreground">{formatDateTime(at)}</span>
       ) : state === "done" ? (
-        <span className="text-2xs text-muted-foreground/70">ไม่ได้บันทึกเวลา</span>
+        <span className="text-2xs text-muted-foreground">ไม่ได้บันทึกเวลา</span>
       ) : state === "active" ? (
-        <span className="text-2xs text-muted-foreground/70">กำลังดำเนินการ…</span>
+        <span className="text-2xs text-muted-foreground">กำลังดำเนินการ…</span>
       ) : (
-        <span className="text-2xs text-muted-foreground/70">รอดำเนินการ</span>
+        <span className="text-2xs text-muted-foreground">รอดำเนินการ</span>
       ),
       badge: s.key === "converted" && ticketNo ? (
         <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 font-mono text-2xs text-muted-foreground">{ticketNo}</span>

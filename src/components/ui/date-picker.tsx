@@ -226,7 +226,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
               month_caption: "hidden",     // ใช้ caption ที่เราทำเองด้านบนแทน
               nav: "hidden",
               month_grid: "w-full border-collapse",
-              weekday: "h-7 w-9 text-2xs font-medium tracking-wide text-muted-foreground/70",
+              weekday: "h-7 w-9 text-2xs font-medium tracking-wide text-muted-foreground",
               day: "p-0",
               day_button:
                 "flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-xs tabular-nums text-foreground transition-colors hover:bg-foreground/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
@@ -284,7 +284,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         )}
       >
         <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground/70")}>{selected ? displayTH(selected) : placeholder}</span>
+        <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground")}>{selected ? displayTH(selected) : placeholder}</span>
         {clearable && selected && !disabled && (
           <span role="button" tabIndex={0} aria-label="ล้างวันที่"
             onClick={(e) => { e.stopPropagation(); onChange(""); }}

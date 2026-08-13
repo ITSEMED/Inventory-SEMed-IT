@@ -131,7 +131,7 @@ const M365_STYLE = {
   standard: { label: "M365 Standard", short: "Standard", dot: "bg-violet-500", text: "text-violet-700 dark:text-violet-300", border: "border-violet-500/55", bg: "bg-violet-500/15" },
   basic:    { label: "M365 Basic",    short: "Basic",    dot: "bg-violet-400", text: "text-violet-600 dark:text-violet-300", border: "border-violet-500/30", bg: "bg-card/60" },
   none:     { label: "ไม่มี M365",     short: "ไม่มี",     dot: "bg-muted-foreground/50", text: "text-muted-foreground", border: "border-border", bg: "bg-card/60" },
-  unset:    { label: "ยังไม่ระบุ",      short: "ยังไม่ระบุ", dot: "bg-muted-foreground/30", text: "text-muted-foreground/70", border: "border-border/60", bg: "bg-card/40" },
+  unset:    { label: "ยังไม่ระบุ",      short: "ยังไม่ระบุ", dot: "bg-muted-foreground/30", text: "text-muted-foreground", border: "border-border/60", bg: "bg-card/40" },
 } as const;
 
 type M365Key = keyof typeof M365_STYLE;
@@ -222,12 +222,12 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex h-[42px] w-[280px] max-w-[60vw] items-center gap-[9px] rounded-xl border border-primary/15 bg-card/70 px-3.5">
-            <Ic d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0m10 4 4.3 4.3" className="text-muted-foreground/70" w={16} sw={1.9} />
+            <Ic d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0m10 4 4.3 4.3" className="text-muted-foreground" w={16} sw={1.9} />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="ค้นหาชื่อ, รหัส, แผนก, อีเมล..."
-              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
+              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
           <Button onClick={() => setAddOpen(true)} className="h-[42px] whitespace-nowrap px-[18px] text-[13.5px]">
@@ -318,7 +318,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
           </div>
         </div>
       </div>
-      <p className="mb-5 text-xs text-muted-foreground/70">
+      <p className="mb-5 text-xs text-muted-foreground">
         แสดง <span className="font-semibold text-muted-foreground">{team.length}</span> จาก <span className="font-semibold text-muted-foreground">{total}</span> คน
       </p>
 
@@ -332,7 +332,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
       ) : (
         <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-primary/25 bg-card/40 px-5 py-[70px] text-center">
           <div className="mb-[18px] flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/[0.08]">
-            <Ic d="M9 8m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2 20c0-3.3 3-6 7-6s7 2.7 7 6M17 8h5M19.5 5.5v5" className="text-muted-foreground/70" w={28} sw={1.7} />
+            <Ic d="M9 8m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2 20c0-3.3 3-6 7-6s7 2.7 7 6M17 8h5M19.5 5.5v5" className="text-muted-foreground" w={28} sw={1.7} />
           </div>
           <h3 className="m-0 text-lg font-semibold text-foreground">{total > 0 && filtering ? "ไม่พบรายชื่อที่ตรงกับเงื่อนไข" : "ยังไม่มีรายชื่อในระบบ"}</h3>
           <p className="mx-auto mb-5 mt-2 max-w-[340px] text-[13px] text-muted-foreground">{total > 0 && filtering ? "ลองล้างตัวกรองหรือแก้คำค้นหา" : "เริ่มด้วยการเพิ่มรายชื่อคนแรก"}</p>
@@ -454,15 +454,15 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
           })()}
           {m.disbursed != null && m.disbursed > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 px-2.5 py-1 backdrop-blur-sm">
-              <Ic d="M12 19V5M5 12l7-7 7 7" className="text-muted-foreground/70" w={13} sw={1.8} />
+              <Ic d="M12 19V5M5 12l7-7 7 7" className="text-muted-foreground" w={13} sw={1.8} />
               <span className="text-[11px] font-semibold text-muted-foreground">เบิก {m.disbursed}</span>
             </span>
           )}
         </div>
 
         <div className="mt-3 flex flex-col gap-1.5">
-          {m.email && <div className="flex items-center gap-[9px]"><Ic d="M3 5h18v14H3zM3 7l9 6 9-6" className="text-muted-foreground/70" /><span className="overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">{m.email}</span></div>}
-          {m.phone && <div className="flex items-center gap-[9px]"><Ic d="M4 5c0 9 6 15 15 15l1.5-3.5-4-2-2 2c-2-1-4-3-5-5l2-2-2-4L4 5z" className="text-muted-foreground/70" /><span className="text-xs text-muted-foreground">{m.phone}</span></div>}
+          {m.email && <div className="flex items-center gap-[9px]"><Ic d="M3 5h18v14H3zM3 7l9 6 9-6" className="text-muted-foreground" /><span className="overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">{m.email}</span></div>}
+          {m.phone && <div className="flex items-center gap-[9px]"><Ic d="M4 5c0 9 6 15 15 15l1.5-3.5-4-2-2 2c-2-1-4-3-5-5l2-2-2-4L4 5z" className="text-muted-foreground" /><span className="text-xs text-muted-foreground">{m.phone}</span></div>}
         </div>
 
         <div className="pointer-events-auto mt-4 flex justify-end gap-[9px]">
@@ -614,25 +614,25 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
         {!editMode ? (
           <>
             <div className="mb-[22px] grid grid-cols-2 gap-3">
-              <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground/70">{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</p><p className="mt-[5px] font-mono text-[13px] font-semibold text-foreground">{m.code}</p></div>
-              <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground/70">เบอร์โทร</p><p className="mt-[5px] text-[13px] text-foreground">{m.phone || "-"}</p></div>
-              <div className={cn(INFO_CARD, "col-span-2")}><p className="m-0 text-[10.5px] text-muted-foreground/70">อีเมล</p><p className="mt-[5px] text-[13px] text-foreground">{m.email || "-"}</p></div>
+              <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground">{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</p><p className="mt-[5px] font-mono text-[13px] font-semibold text-foreground">{m.code}</p></div>
+              <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground">เบอร์โทร</p><p className="mt-[5px] text-[13px] text-foreground">{m.phone || "-"}</p></div>
+              <div className={cn(INFO_CARD, "col-span-2")}><p className="m-0 text-[10.5px] text-muted-foreground">อีเมล</p><p className="mt-[5px] text-[13px] text-foreground">{m.email || "-"}</p></div>
               {kind === "employee" && (() => {
                 const g = m365Style(m.m365Plan);
                 return (
                   <div className={cn(INFO_CARD, "col-span-2")}>
-                    <p className="m-0 text-[10.5px] text-muted-foreground/70">Microsoft 365</p>
+                    <p className="m-0 text-[10.5px] text-muted-foreground">Microsoft 365</p>
                     <p className={cn("mt-[5px] flex items-center gap-[7px] text-[13px]", g.text)}>
                       <span className={cn("h-[7px] w-[7px] shrink-0 rounded-full", g.dot)} />
                       {g.label}
-                      {m.m365Plan == null && <span className="text-[11px] text-muted-foreground/70">— กด “แก้ไขข้อมูล” เพื่อระบุ</span>}
+                      {m.m365Plan == null && <span className="text-[11px] text-muted-foreground">— กด “แก้ไขข้อมูล” เพื่อระบุ</span>}
                     </p>
                   </div>
                 );
               })()}
               {kind === "user" && (m.team || m.level) && (
                 <div className={cn(INFO_CARD, "col-span-2")}>
-                  <p className="m-0 text-[10.5px] text-muted-foreground/70">ทีมงาน / ระดับ</p>
+                  <p className="m-0 text-[10.5px] text-muted-foreground">ทีมงาน / ระดับ</p>
                   <p className="mt-[5px] text-[13px] text-foreground">{[m.team, m.level].filter(Boolean).join(" · ")}</p>
                 </div>
               )}
@@ -644,7 +644,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
               <span className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-[3px] text-[11px] font-semibold text-primary">{m.deviceCount} รายการ</span>
             </div>
             {kind === "user" && m.assets.length === 0 ? (
-              <div className="mb-6 rounded-[13px] border border-dashed border-border bg-card/60 p-4 text-center text-[12.5px] text-muted-foreground/70">
+              <div className="mb-6 rounded-[13px] border border-dashed border-border bg-card/60 p-4 text-center text-[12.5px] text-muted-foreground">
                 {m.deviceCount > 0 ? "ดูรายการอุปกรณ์ได้ที่แท็บ “พนักงาน”" : "ไม่มีอุปกรณ์ที่ถือครอง"}
               </div>
             ) : m.assets.length > 0 ? (
@@ -656,7 +656,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold text-foreground">{a.model}</p>
-                      <p className="mt-[3px] text-[11px] text-muted-foreground/70">{a.type} · SN {a.serial}</p>
+                      <p className="mt-[3px] text-[11px] text-muted-foreground">{a.type} · SN {a.serial}</p>
                     </div>
                     <span className="shrink-0 font-mono text-[10.5px] font-semibold text-primary">{a.tag}</span>
                     <button
@@ -672,7 +672,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                 ))}
               </div>
             ) : (
-              <div className="mb-6 rounded-[13px] border border-dashed border-border bg-card/60 p-4 text-center text-[12.5px] text-muted-foreground/70">ไม่มีอุปกรณ์ที่ถือครอง</div>
+              <div className="mb-6 rounded-[13px] border border-dashed border-border bg-card/60 p-4 text-center text-[12.5px] text-muted-foreground">ไม่มีอุปกรณ์ที่ถือครอง</div>
             )}
 
             {/* History (employee) */}
@@ -680,14 +680,14 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
               <>
                 <h4 className="m-0 mb-3 text-sm font-semibold text-foreground">ประวัติเบิก-จ่าย</h4>
                 <div className="mb-[26px] flex flex-col">
-                  {history == null ? <p className="text-xs text-muted-foreground/70">กำลังโหลด...</p>
-                    : history.length === 0 ? <p className="text-xs text-muted-foreground/70">ยังไม่มีประวัติ</p>
+                  {history == null ? <p className="text-xs text-muted-foreground">กำลังโหลด...</p>
+                    : history.length === 0 ? <p className="text-xs text-muted-foreground">ยังไม่มีประวัติ</p>
                     : history.map((h, i) => (
                     <div key={i} className="flex items-start gap-3 border-b border-border py-[11px] last:border-b-0">
                       <span className="mt-0.5 shrink-0 rounded-md bg-primary/[0.14] px-2 py-0.5 text-[10.5px] font-semibold text-primary">{h.action}</span>
                       <div className="min-w-0 flex-1">
                         <p className="m-0 text-[12.5px] text-muted-foreground">{h.item}</p>
-                        {h.date && <p className="mt-[3px] text-[11px] text-muted-foreground/70">{h.date}</p>}
+                        {h.date && <p className="mt-[3px] text-[11px] text-muted-foreground">{h.date}</p>}
                       </div>
                     </div>
                   ))}
@@ -801,12 +801,12 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                     {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                   </Select>
                 </Field>
-                <p className="m-0 text-[11px] text-muted-foreground/70">รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
+                <p className="m-0 text-[11px] text-muted-foreground">รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="ทีมงาน"><Combobox value={f.team} onChange={(v) => setF({ ...f, team: v })} options={teamOptions} placeholder="เลือก/พิมพ์ทีมงาน" /></Field>
                   <Field label="ระดับ"><Combobox value={f.level} onChange={(v) => setF({ ...f, level: v })} options={levelOptions} placeholder="เลือก/พิมพ์ระดับ" /></Field>
                 </div>
-                <p className="m-0 text-[11px] text-muted-foreground/70">ใช้แสดงในหน้ามอบหมายงาน/กระดานมอบหมายงาน — พิมพ์เองได้อิสระ</p>
+                <p className="m-0 text-[11px] text-muted-foreground">ใช้แสดงในหน้ามอบหมายงาน/กระดานมอบหมายงาน — พิมพ์เองได้อิสระ</p>
                 </>
               )}
             </div>
@@ -856,10 +856,10 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
         <label className={LBL}>เลือกโปรไฟล์ปลายทาง (คนที่จะเก็บไว้)</label>
         <div className="mb-2.5 flex h-10 items-center gap-[9px] rounded-[11px] border border-violet-500/25 bg-card/60 px-3">
           <Ic d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0m10 4 4.3 4.3" className="text-violet-600/70 dark:text-violet-400/70" w={15} sw={1.9} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ / รหัส / อีเมล..." className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ / รหัส / อีเมล..." className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" />
         </div>
         <div className="mb-5 flex max-h-60 flex-col gap-1.5 overflow-y-auto overscroll-contain">
-          {targets.length === 0 && <p className="p-3.5 text-center text-xs text-muted-foreground/70">ไม่พบโปรไฟล์อื่น</p>}
+          {targets.length === 0 && <p className="p-3.5 text-center text-xs text-muted-foreground">ไม่พบโปรไฟล์อื่น</p>}
           {targets.map((p) => {
             const sel = p.id === toId;
             return (
@@ -867,7 +867,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
                 <div className="relative h-[38px] w-[38px] shrink-0 overflow-hidden rounded-[10px] bg-muted"><Photo photo={p.photoUrl} name={p.name} fit="cover" /></div>
                 <div className="min-w-0 flex-1">
                   <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold text-foreground">{p.name}</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground/70">{[p.code, p.dept || p.email].filter(Boolean).join(" · ") || "—"} · ถือครอง {p.deviceCount}</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">{[p.code, p.dept || p.email].filter(Boolean).join(" · ") || "—"} · ถือครอง {p.deviceCount}</p>
                 </div>
                 {sel && <Ic d="M20 6 9 17l-5-5" className="text-violet-600 dark:text-violet-300" w={18} sw={2.2} />}
               </button>
@@ -995,7 +995,7 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
               </div>
             </>
           )}
-          {kind === "employee" && <p className="m-0 text-[11px] text-muted-foreground/70">แผนก: ปล่อยว่างได้ ไปเพิ่ม/แก้ไขภายหลังในหน้า ตั้งค่า → แผนก</p>}
+          {kind === "employee" && <p className="m-0 text-[11px] text-muted-foreground">แผนก: ปล่อยว่างได้ ไปเพิ่ม/แก้ไขภายหลังในหน้า ตั้งค่า → แผนก</p>}
         </div>
         <div className="mt-[22px] flex gap-2.5">
           <Button variant="outline" onClick={onClose} className="flex-1">ยกเลิก</Button>

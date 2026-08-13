@@ -157,7 +157,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
         <div className="w-full max-w-sm space-y-2">
           {/* เลขคำร้อง — ไว้อ้างอิงเวลาคุยกับเจ้าหน้าที่ */}
           <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-4 py-2.5">
-            <span className="text-xs text-muted-foreground">เลขที่คำร้อง</span>
+            <span className="text-sm text-muted-foreground">เลขที่คำร้อง</span>
             <span className="flex items-center gap-1.5">
               <span className="font-mono text-sm font-semibold text-foreground">{requestNo}</span>
               <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "no" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
@@ -167,7 +167,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
           {/* รหัสติดตาม — กุญแจสำหรับเปิดดูสถานะ */}
           {trackToken && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5 shadow-[0_0_24px_-8px_hsl(var(--primary)/0.6)]">
-              <span className="text-xs text-muted-foreground">รหัสติดตาม</span>
+              <span className="text-sm text-muted-foreground">รหัสติดตาม</span>
               <span className="flex items-center gap-1.5">
                 <span className="font-mono text-base font-bold tracking-widest text-primary">{formatTrackToken(trackToken)}</span>
                 <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "code" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
@@ -176,7 +176,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
           )}
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3 text-left text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3 text-left text-sm leading-relaxed text-amber-700 dark:text-amber-300">
           <Camera className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>
             <b>แคปหน้าจอเก็บรหัสติดตามไว้</b> ใช้เปิดดูสถานะได้ตลอดโดยไม่ต้องเข้าสู่ระบบ —
@@ -263,7 +263,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
                 {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImagePlus className="h-7 w-7" />}
               </span>
               <span className="text-sm font-medium text-foreground">{uploading ? "กำลังอัปโหลด…" : "เพิ่มรูปภาพ"}</span>
-              <span className="text-xs text-muted-foreground">ลากรูปมาวาง · วางจากคลิปบอร์ด (Ctrl+V) · หรือคลิกเพื่อเลือกไฟล์</span>
+              <span className="text-sm text-muted-foreground">ลากรูปมาวาง · วางจากคลิปบอร์ด (Ctrl+V) · หรือคลิกเพื่อเลือกไฟล์</span>
               <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
             </label>
           ) : (
@@ -285,7 +285,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
                   </label>
                 )}
               </div>
-              <p className="mt-2.5 text-xs text-muted-foreground">
+              <p className="mt-2.5 text-sm text-muted-foreground">
                 {files.length}/{MAX_FILES} รูป · ลากมาวางหรือกด Ctrl+V เพื่อเพิ่ม
               </p>
             </div>
@@ -309,7 +309,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
 /* input ขนาด ≥16px กัน iOS zoom + touch target ใหญ่ (mobile-first) */
 function inputClass(hasError: boolean) {
   return cn(
-    "w-full rounded-xl border bg-background/60 px-3.5 py-3 text-base text-foreground placeholder:text-muted-foreground/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20",
+    "w-full rounded-xl border bg-background/60 px-3.5 py-3 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20",
     hasError ? "border-destructive/50 focus:border-destructive/60" : "border-border focus:border-primary/40"
   );
 }
@@ -319,7 +319,7 @@ function FieldWrap({ id, label, required, error, children }: { id: string; label
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</label>
       {children}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );
 }

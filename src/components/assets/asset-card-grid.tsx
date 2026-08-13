@@ -132,14 +132,14 @@ function AssetCard({ asset: r, variant, portrait, fields, extraCols, nowMs }: { 
           )}
           {metaRows.map((m) => (
             <div key={m.label} className="flex items-center justify-between gap-2">
-              <span className="shrink-0 text-muted-foreground/70">{m.label}</span>
+              <span className="shrink-0 text-muted-foreground">{m.label}</span>
               <span className="truncate font-mono text-foreground/90">{m.value}</span>
             </div>
           ))}
           {/* คอลัมน์ที่การ์ดไม่มีที่ทางเฉพาะ — render ด้วย col.render ตัวเดียวกับตาราง */}
           {extraCols.filter((col) => hasValue(col, r)).map((col) => (
             <div key={col.key} className="flex items-center justify-between gap-2">
-              <span className="shrink-0 text-muted-foreground/70">{col.label}</span>
+              <span className="shrink-0 text-muted-foreground">{col.label}</span>
               <span className="min-w-0 truncate text-right text-foreground/90">{col.render(r)}</span>
             </div>
           ))}
