@@ -293,7 +293,7 @@ export function SoftwareFormDialog({
               <Input type="number" value={f.pricePerSeat ?? ""} onChange={(e) => set("pricePerSeat", e.target.value)} placeholder="เช่น 1050" />
               {f.pricePerSeat && f.totalSeats
                 ? <p className="text-2xs text-muted-foreground">ยอดรวม ≈ ฿{(Number(f.pricePerSeat) * Number(f.totalSeats)).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ({f.totalSeats} seat)</p>
-                : <p className="text-2xs text-muted-foreground/70">ยอดรวมจะคำนวณให้อัตโนมัติ = ราคา/seat × จำนวน seat</p>}
+                : <p className="text-2xs text-muted-foreground">ยอดรวมจะคำนวณให้อัตโนมัติ = ราคา/seat × จำนวน seat</p>}
             </div>
             <div className="grid gap-1.5">
               <Label>แผนก</Label>

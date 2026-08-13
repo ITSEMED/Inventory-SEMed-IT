@@ -86,7 +86,7 @@ export function FloorPlanWorkspace({
         <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 bg-[hsl(var(--rk-hud-bg))] text-center">
           <Layers className="h-12 w-12 text-muted-foreground/40" />
           <p className="text-sm text-muted-foreground">อาคาร <b className="text-foreground">{active?.name}</b> ยังไม่มีแปลนในระบบ</p>
-          <p className="max-w-md text-xs text-muted-foreground/70">
+          <p className="max-w-md text-xs text-muted-foreground">
             วาดผังอาคารนี้เองได้เลย — เพิ่มชั้น แล้วลากเมาส์วาดห้อง/ผนัง บันทึกลงระบบอัตโนมัติ
           </p>
           {canEdit && (

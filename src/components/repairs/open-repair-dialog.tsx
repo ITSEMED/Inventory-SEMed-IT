@@ -219,7 +219,7 @@ export function OpenRepairDialog({
                         <RepairCountBadge n={r.repairCount ?? 0} />
                       </span>
                       {(r.serialNo || r.ipAddress || r.user) && (
-                        <span className="text-2xs text-muted-foreground/80">
+                        <span className="text-2xs text-muted-foreground">
                           {[r.serialNo && `S/N: ${r.serialNo}`, r.ipAddress && `IP: ${r.ipAddress}`, r.user && `ผู้ใช้: ${r.user}`].filter(Boolean).join(" · ")}
                         </span>
                       )}
@@ -240,7 +240,7 @@ export function OpenRepairDialog({
                       <RepairCountBadge n={picked.repairCount ?? 0} />
                     </div>
                     {(picked.serialNo || picked.ipAddress || picked.user) && (
-                      <p className="mt-0.5 text-2xs text-muted-foreground/80">
+                      <p className="mt-0.5 text-2xs text-muted-foreground">
                         {[picked.serialNo && `S/N: ${picked.serialNo}`, picked.ipAddress && `IP: ${picked.ipAddress}`, picked.user && `ผู้ใช้: ${picked.user}`].filter(Boolean).join("  ·  ")}
                       </p>
                     )}

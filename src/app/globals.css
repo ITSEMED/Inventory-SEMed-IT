@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* มุมของ conic-gradient ที่ animate ได้ — ต้องประกาศเป็น @property ไม่งั้นเบราว์เซอร์
+   มองค่านี้เป็นสตริงแล้ว interpolate ไม่ได้ (gradient จะกระโดดแทนที่จะหมุนลื่น)
+   ใช้กับ .beam-ring: หมุน "มุมของ gradient" ไม่ใช่ transform ของ element
+   (หมุน element ที่เป็นสี่เหลี่ยมผืนผ้าจะกวาดมุมออกไปนอกกรอบเป็นเส้นเฉียง) */
+@property --beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 /* ============================================================
    THEME TOKENS
    ============================================================ */
@@ -605,6 +615,123 @@
     mask-composite: exclude;
     animation: spin-slow 8s linear infinite;
     pointer-events: none;
+  }
+
+  /* แสงวิ่งรอบขอบนอกการ์ด สีแดงเตือน — ใช้เฉพาะการ์ดที่ "ต้องลงมือวันนี้จริง" (ของค้าง/เกินกำหนด)
+     ห้ามใช้ประดับการ์ดทั่วไป ไม่งั้นความหมาย "ด่วน" จะเฟ้อจนคนเลิกสนใจ
+
+     ⚠️ ต้องเป็น **element จริง** (`<span className="beam-ring">`) ไม่ใช่ ::before/::after
+     เพราะ .surface กิน pseudo-element ทั้งสองตัวไปทำชั้นดาวแล้ว (ดูนิยาม .surface ด้านบน)
+     เคยเขียนเป็น .beam-urgent::before แล้วมันไปสืบทอด background-size/repeat ของชั้นดาว
+     → conic-gradient ถูกไทล์กลายเป็นเส้นเฉียงพาดออกนอกการ์ด
+
+     การ์ดแม่ต้อง **ไม่มี overflow-hidden** ไม่งั้นส่วนที่ล้ำออกนอกขอบจะถูกตัดทิ้ง */
+  .beam-ring {
+    position: absolute;
+    /* วางทับเส้นขอบการ์ดพอดี (ไม่ดันออกไปข้างนอก) — แสงจึงวิ่งไปตามกรอบและเรืองออกทั้งสองด้านของเส้น
+       ซึ่งคือลุคที่ต้องการ ถ้าตั้ง inset ติดลบ มันจะกลายเป็นวงแยกลอยห่างจากการ์ด */
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    padding: 1.5px;
+    /* ส่วนโค้งเดียว ไล่เฉดกว้าง ๆ (จาง→เข้ม→จาง ตลอด ~125°) ให้ได้เส้นนุ่มลื่น
+       ไม่ใส่แกนสีขาวสว่างและไม่ใส่ส่วนโค้งที่สอง เพราะทั้งสองอย่างทำให้เส้นดูแข็งเป็นนีออน */
+    background-image: conic-gradient(
+      from var(--beam-angle),
+      transparent 0deg,
+      transparent 235deg,
+      hsl(var(--destructive) / 0.35) 275deg,
+      hsl(var(--destructive) / 0.8) 305deg,
+      hsl(var(--destructive)) 320deg,
+      hsl(var(--destructive) / 0.8) 335deg,
+      hsl(var(--destructive) / 0.35) 350deg,
+      transparent 360deg
+    );
+    background-repeat: no-repeat;
+    background-size: auto;
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    filter: drop-shadow(0 0 3px hsl(var(--destructive) / 0.4));
+    /* หมุนมุม gradient ไม่ใช่ transform ของ element — ห้ามเปลี่ยนไปใช้ spin-slow */
+    animation: beam-angle-spin 3.6s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes beam-angle-spin {
+    to { --beam-angle: 360deg; }
+  }
+
+  /* แถบแจ้งเตือนด่วนเลื่อนอัตโนมัติ — เนื้อหาซ้ำกับส่วน "ต้องดำเนินการ" ด้านล่างได้ตั้งใจ
+     (จุดประสงค์คือสแกนเห็นเร็วสุดตอนเปิดหน้า ไม่ใช่แหล่งข้อมูลใหม่) หยุดเลื่อนเมื่อ hover/focus ให้อ่านทัน */
+  .marquee-wrap {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--destructive) / 0.32);
+    background:
+      linear-gradient(180deg, hsl(var(--destructive) / 0.1), hsl(var(--destructive) / 0.04)),
+      hsl(var(--card));
+    box-shadow:
+      inset 0 1px 0 hsl(0 0% 100% / 0.06),
+      0 16px 34px -22px hsl(var(--destructive) / 0.55);
+  }
+  .marquee-wrap::before,
+  .marquee-wrap::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2.5rem;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .marquee-wrap::before {
+    left: 0;
+    background: linear-gradient(90deg, hsl(var(--card)), transparent);
+  }
+  .marquee-wrap::after {
+    right: 0;
+    background: linear-gradient(270deg, hsl(var(--card)), transparent);
+  }
+  .marquee-track {
+    display: flex;
+    width: max-content;
+    gap: 2.5rem;
+    padding: 0.7rem 2.5rem;
+    animation: marquee-scroll 26s linear infinite;
+  }
+  .marquee-wrap:hover .marquee-track,
+  .marquee-wrap:focus-within .marquee-track {
+    animation-play-state: paused;
+  }
+  @keyframes marquee-scroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  .marquee-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+    color: hsl(var(--foreground));
+  }
+  .marquee-item .marquee-dot {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 999px;
+    background: hsl(var(--destructive));
+    flex: none;
+  }
+  .marquee-item b {
+    color: hsl(var(--destructive));
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
 
   /* ── Nebula reusable bits: pills · tabs · toolbar buttons · section titles · skeleton ── */

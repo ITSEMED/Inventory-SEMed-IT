@@ -425,9 +425,9 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
 
           {/* X-axis hint */}
           <div className="mt-2 flex items-center justify-between px-0.5">
-            <span className="text-2xs text-muted-foreground/70">.0</span>
-            <span className="text-2xs text-muted-foreground/70">← last octet →</span>
-            <span className="text-2xs text-muted-foreground/70">.255</span>
+            <span className="text-2xs text-muted-foreground">.0</span>
+            <span className="text-2xs text-muted-foreground">← last octet →</span>
+            <span className="text-2xs text-muted-foreground">.255</span>
           </div>
         </div>
 
@@ -446,7 +446,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                 </div>
                 <button
                   onClick={() => setSelectedOctet(null)}
-                  className="rounded-md p-1 text-muted-foreground/50 transition-colors hover:bg-muted hover:text-foreground"
+                  className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   title="ปิด"
                 >
                   ✕
@@ -487,7 +487,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
           ) : (
             <div className="flex h-full flex-col items-center justify-center text-center">
               <Network className="mb-2 h-8 w-8 text-muted-foreground/25" />
-              <p className="text-xs text-muted-foreground/50">
+              <p className="text-xs text-muted-foreground">
                 คลิกที่ IP ซึ่งใช้งานอยู่
                 <br />
                 เพื่อดูรายละเอียด

@@ -123,11 +123,11 @@ function MaintenanceHistoryCard({
         />
       </div>
       {visits.length === 0 ? (
-        <p className="text-xs text-muted-foreground">ยังไม่มีประวัติช่างเข้าซ่อม</p>
+        <p className="text-sm text-muted-foreground">ยังไม่มีประวัติช่างเข้าซ่อม</p>
       ) : (
         <div className="space-y-2">
           {visits.map((v) => (
-            <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-xs">
+            <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="font-mono text-primary">{v.visitNo}</span>
@@ -509,7 +509,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           const overdue = overdueDaysOf(openWholeMachineTicket.expectedReturn, nowMs);
           return (
             <div className={cn(
-              "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-xs",
+              "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-sm",
               overdue > 0
                 ? "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
                 : "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
@@ -555,7 +555,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 <>
                   {asset.mobileDetails.numberLabel && <Field label="NO" value={asset.mobileDetails.numberLabel} />}
                   <Field label="เบอร์โทรศัพท์" value={asset.mobileDetails.phoneNumber} />
-                  <Field label="IMEI" value={<span className="font-mono text-xs">{asset.mobileDetails.imei ?? "-"}</span>} />
+                  <Field label="IMEI" value={<span className="font-mono text-sm">{asset.mobileDetails.imei ?? "-"}</span>} />
                   {asset.mobileDetails.simPackage && (
                     <Field label="แพ็คเกจซิม" value={`${asset.mobileDetails.simPackage}${asset.mobileDetails.simPackagePrice ? ` · ${formatCurrency(Number(asset.mobileDetails.simPackagePrice))}` : ""}${asset.mobileDetails.simBillingCycle === "monthly" ? "/เดือน" : asset.mobileDetails.simBillingCycle === "yearly" ? "/ปี" : ""}`} />
                   )}
@@ -567,10 +567,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               {asset.networkDetails && (
                 <>
                   {asset.networkDetails.label && <Field label="Label" value={asset.networkDetails.label} />}
-                  {asset.networkDetails.ipAddress && <Field label="IP Address" value={<span className="font-mono text-xs">{asset.networkDetails.ipAddress}</span>} />}
-                  {asset.networkDetails.publicIp && <Field label="Public IP" value={<span className="font-mono text-xs">{asset.networkDetails.publicIp}</span>} />}
-                  {asset.networkDetails.dhcpRange && <Field label="DHCP Range" value={<span className="font-mono text-xs">{asset.networkDetails.dhcpRange}</span>} />}
-                  {asset.networkDetails.macAddress && <Field label="MAC" value={<span className="font-mono text-xs">{asset.networkDetails.macAddress}</span>} />}
+                  {asset.networkDetails.ipAddress && <Field label="IP Address" value={<span className="font-mono text-sm">{asset.networkDetails.ipAddress}</span>} />}
+                  {asset.networkDetails.publicIp && <Field label="Public IP" value={<span className="font-mono text-sm">{asset.networkDetails.publicIp}</span>} />}
+                  {asset.networkDetails.dhcpRange && <Field label="DHCP Range" value={<span className="font-mono text-sm">{asset.networkDetails.dhcpRange}</span>} />}
+                  {asset.networkDetails.macAddress && <Field label="MAC" value={<span className="font-mono text-sm">{asset.networkDetails.macAddress}</span>} />}
                   {asset.networkDetails.firmwareVersion && <Field label="Firmware" value={asset.networkDetails.firmwareVersion} />}
                   {asset.networkDetails.port != null && <Field label="Port" value={asset.networkDetails.port} />}
                 </>
@@ -598,10 +598,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 <p className="mb-1.5 text-xs font-medium text-muted-foreground">ประกันรายชิ้นส่วน</p>
                 <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
                   {componentWarranties.map((c) => (
-                    <div key={c.id} className="flex items-center justify-between gap-2 text-xs">
+                    <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
                       <span className="min-w-0 truncate text-foreground">
                         {c.label}
-                        {c.serialNo && <span className="ml-1.5 font-mono text-2xs text-muted-foreground">{c.serialNo}</span>}
+                        {c.serialNo && <span className="ml-1.5 font-mono text-xs text-muted-foreground">{c.serialNo}</span>}
                       </span>
                       <span className={cn("shrink-0 tabular-nums", c.daysLeft < 0 ? "text-red-500" : c.daysLeft < 90 ? "text-amber-500" : "text-muted-foreground")}>
                         {formatDate(c.warrantyEnd)} {c.daysLeft >= 0 ? `· เหลือ ${c.daysLeft} วัน` : "· หมดแล้ว"}
@@ -615,8 +615,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             {/* คอมพิวเตอร์ที่ยังไม่มีสเปค */}
             {isComputer && !spec && (
               <div className="rounded-xl border border-dashed border-border bg-foreground/[0.02] p-3 text-center">
-                <p className="text-xs text-muted-foreground">ยังไม่มีข้อมูลสเปคเครื่อง (CPU / RAM / VGA / OS)</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">กด “แก้ไข” ด้านบนเพื่อเพิ่มสเปค — ช่วยให้รายงานอัปเกรด/ตรวจสอบครบถ้วน</p>
+                <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูลสเปคเครื่อง (CPU / RAM / VGA / OS)</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">กด “แก้ไข” ด้านบนเพื่อเพิ่มสเปค — ช่วยให้รายงานอัปเกรด/ตรวจสอบครบถ้วน</p>
               </div>
             )}
 
@@ -628,7 +628,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                     <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
                       <KeyRound className="h-3 w-3" /> รหัสล็อกอินอุปกรณ์
                     </p>
-                    {asset.networkDetails.loginUser && <Field label="ผู้ใช้" value={<span className="font-mono text-xs">{asset.networkDetails.loginUser}</span>} />}
+                    {asset.networkDetails.loginUser && <Field label="ผู้ใช้" value={<span className="font-mono text-sm">{asset.networkDetails.loginUser}</span>} />}
                     <Field label="รหัสผ่าน" value={<RevealField assetId={asset.id} source="network" hasValue={!!asset.networkDetails.loginPassEnc} />} />
                   </>
                 )}
@@ -719,7 +719,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               </span>
             </h2>
             {usageSegments.length === 0 ? (
-              <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเบิกจ่ายให้ผู้ใช้</p>
+              <p className="text-sm text-muted-foreground">ยังไม่มีประวัติการเบิกจ่ายให้ผู้ใช้</p>
             ) : (
               <ol className="space-y-2">
                 {usageSegments.map((s, i) => (
@@ -778,7 +778,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Card className="space-y-3 p-5">
             <h2 className="font-manrope text-sm font-semibold">การตรวจเช็คประจำปี</h2>
-            <p className="text-xs text-muted-foreground">คลิกปีเพื่อบันทึกว่าตรวจแล้ว/ยกเลิก</p>
+            <p className="text-sm text-muted-foreground">คลิกปีเพื่อบันทึกว่าตรวจแล้ว/ยกเลิก</p>
             <InspectionPanel
               assetId={asset.id}
               inspections={asset.inspections.map((i) => ({ fiscalYear: i.fiscalYear, result: i.result, inspectionDate: i.inspectionDate ? i.inspectionDate.toISOString() : null, notes: i.notes }))}
@@ -808,13 +808,13 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               </div>
             </div>
             {asset.repairTickets.length === 0 ? (
-              <p className="text-xs text-muted-foreground">ยังไม่มีประวัติซ่อม</p>
+              <p className="text-sm text-muted-foreground">ยังไม่มีประวัติซ่อม</p>
             ) : (
               <div className="space-y-2">
                 {asset.repairTickets.map((t) => {
                   const active = isOpenRepairStatus(t.status);
                   return (
-                  <div key={t.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border px-3 py-2 text-xs">
+                  <div key={t.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
                     {/* flex-1 ต้องมาคู่ min-w-0 ไม่งั้น truncate ของบรรทัดอาการ/ร้านด้านล่างไม่ทำงาน */}
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -863,7 +863,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet-500/25 bg-violet-500/10">
               <NetworkIcon className="h-4 w-4 text-violet-500" aria-hidden="true" />
             </span>
-            <div className="min-w-0 flex-1 text-xs">
+            <div className="min-w-0 flex-1 text-sm">
               <p className="font-semibold text-foreground">จุดเชื่อมต่อเครือข่าย</p>
               <p className="text-muted-foreground">
                 เสียบพอร์ต {portConnection.portNumber} ของ{" "}
@@ -903,7 +903,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             </h2>
             <ol className="space-y-2">
               {asset.disposals.map((d) => (
-                <li key={d.id} className="rounded-lg border border-border px-3 py-2 text-xs">
+                <li key={d.id} className="rounded-lg border border-border px-3 py-2 text-sm">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className={`rounded px-1.5 py-0.5 text-2xs font-medium ${WIPE_METHOD_BADGE[d.wipeMethod] ?? "bg-muted text-muted-foreground"}`}>
                       {WIPE_METHOD_LABEL[d.wipeMethod] ?? d.wipeMethod}
@@ -976,7 +976,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <LinkDeviceDialog parentAssetId={asset.id} revalidatePath={revalidatePath} />
           </div>
           {asset.linkedChildren.length === 0 ? (
-            <p className="text-xs text-muted-foreground">ยังไม่มีอุปกรณ์ที่ผูก — กด “ผูกอุปกรณ์” เพื่อเพิ่ม</p>
+            <p className="text-sm text-muted-foreground">ยังไม่มีอุปกรณ์ที่ผูก — กด “ผูกอุปกรณ์” เพื่อเพิ่ม</p>
           ) : (
             <div className="divide-y divide-border rounded-xl border border-border">
               {asset.linkedChildren.map((c) => (

@@ -173,7 +173,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
           <Card className="space-y-3 p-5">
             <CardTitle className="text-sm">ข้อมูลผู้แจ้ง</CardTitle>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">
               <Info icon={<Building2 className="h-3.5 w-3.5" />} label="ผู้แจ้ง" value={request.reporterName} />
               {request.reporterPhone && <Info icon={<Phone className="h-3.5 w-3.5" />} label="เบอร์ติดต่อ" value={request.reporterPhone} />}
               <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="แจ้งเมื่อ" value={formatDate(request.createdAt)} />
@@ -181,8 +181,8 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             </div>
             {request.trackToken && (
               <div className="flex items-center gap-2 border-t border-border/70 pt-2.5">
-                <span className="text-xs text-muted-foreground">รหัสติดตามของผู้แจ้ง</span>
-                <span className="font-mono text-xs font-semibold tracking-widest text-primary">{formatTrackToken(request.trackToken)}</span>
+                <span className="text-sm text-muted-foreground">รหัสติดตามของผู้แจ้ง</span>
+                <span className="font-mono text-sm font-semibold tracking-widest text-primary">{formatTrackToken(request.trackToken)}</span>
                 <Button variant="outline" size="sm" className="ml-auto h-7" onClick={copyTrackLink}>
                   {linkCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
                   {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
@@ -190,7 +190,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               </div>
             )}
             {extras.length > 0 && (
-              <div className="space-y-0.5 border-t border-border/70 pt-2 text-xs">
+              <div className="space-y-0.5 border-t border-border/70 pt-2 text-sm">
                 {extras.map(([k, v]) => (
                   <p key={k}><span className="text-muted-foreground">{v.label}:</span> <span className="text-foreground">{Array.isArray(v.value) ? v.value.join(", ") : String(v.value ?? "-")}</span></p>
                 ))}
@@ -206,7 +206,8 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
           <Card className="space-y-2.5 p-5">
             <CardTitle className="text-sm">รายละเอียด / อาการ</CardTitle>
-            <p className="whitespace-pre-wrap text-sm text-foreground">{request.description || "—"}</p>
+            {/* ข้อความอิสระที่ผู้แจ้งพิมพ์มา = เนื้อหาที่คนอ่านนานที่สุดในหน้านี้ ใช้ text-base ไม่ใช่ text-sm */}
+            <p className="whitespace-pre-wrap text-base leading-relaxed text-foreground">{request.description || "—"}</p>
           </Card>
 
           {attachments.length > 0 && (

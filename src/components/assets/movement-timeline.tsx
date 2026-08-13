@@ -238,9 +238,9 @@ export function MovementTimeline({
                   </p>
                 )}
 
-                {m.notes && <p className="text-xs text-muted-foreground/80">{m.notes}</p>}
+                {m.notes && <p className="text-xs text-muted-foreground">{m.notes}</p>}
 
-                <p className="text-2xs text-muted-foreground/70">
+                <p className="text-2xs text-muted-foreground">
                   {/* คำนวณจากผลต่างของสองรายการที่ติดกัน — ไม่ต้องเก็บข้อมูลเพิ่มในฐานข้อมูลเลย */}
                   {!voided && held != null && (
                     <span className="text-muted-foreground">

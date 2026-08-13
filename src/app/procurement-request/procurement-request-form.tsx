@@ -227,7 +227,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
 
 function inputClass(hasError: boolean) {
   return cn(
-    "w-full rounded-xl border bg-background/60 px-3.5 py-3 text-base text-foreground placeholder:text-muted-foreground/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20",
+    "w-full rounded-xl border bg-background/60 px-3.5 py-3 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20",
     hasError ? "border-destructive/50 focus:border-destructive/60" : "border-border focus:border-primary/40"
   );
 }

@@ -326,7 +326,7 @@ export function DataTable<T>({
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 placeholder={searchPlaceholder}
-                className="h-9 w-full rounded-xl border border-border bg-card/50 pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground/70 backdrop-blur-sm transition-colors focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-56"
+                className="h-9 w-full rounded-xl border border-border bg-card/50 pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground backdrop-blur-sm transition-colors focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-56"
               />
             </div>
           )}

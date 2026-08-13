@@ -36,7 +36,7 @@ function FieldCell({ label, value, empty }: InfoFieldItem) {
   return (
     <div>
       <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-      {empty ? <p className="text-sm italic text-muted-foreground/50">+ ยังไม่ระบุ</p> : <p className="text-sm text-foreground">{value}</p>}
+      {empty ? <p className="text-sm italic text-muted-foreground">+ ยังไม่ระบุ</p> : <p className="text-sm text-foreground">{value}</p>}
     </div>
   );
 }

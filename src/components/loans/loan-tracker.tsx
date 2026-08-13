@@ -92,11 +92,11 @@ export function LoanTracker({ loan, steps: meta, actions }: {
       time: at ? (
         <span className="text-2xs tabular-nums text-muted-foreground">{formatDateTime(at)}</span>
       ) : s.state === "done" ? (
-        <span className="text-2xs text-muted-foreground/70">ไม่ได้บันทึกเวลา</span>
+        <span className="text-2xs text-muted-foreground">ไม่ได้บันทึกเวลา</span>
       ) : isLastTodo && p.tone === "overdue" ? (
         <span className="text-2xs font-medium text-destructive">เลยกำหนด {formatDate(end)}</span>
       ) : (
-        <span className="text-2xs text-muted-foreground/70">รอดำเนินการ</span>
+        <span className="text-2xs text-muted-foreground">รอดำเนินการ</span>
       ),
       badge: !isLastTodo ? undefined
         : p.tone === "overdue" ? (
@@ -130,7 +130,7 @@ export function LoanTracker({ loan, steps: meta, actions }: {
             </span>
             {/* ใบที่ถูกเลื่อนต้องเห็นวันเดิมด้วย ไม่งั้นดูไม่ออกว่ากำหนดนี้ถูกขยับมาแล้ว */}
             {extensions.length > 0 && (
-              <span className="ml-1.5 text-muted-foreground/80">
+              <span className="ml-1.5 text-muted-foreground">
                 (ต่ออายุ {extensions.length} ครั้ง · เดิม <span className="tabular-nums">{formatDate(extensions[0].previousEnd)}</span>)
               </span>
             )}

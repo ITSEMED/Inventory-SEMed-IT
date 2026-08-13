@@ -80,7 +80,7 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
       {/* 3. อาการ / รายละเอียด */}
       <div className="pointer-events-none relative min-w-0">
         <div className="truncate text-xs font-medium text-foreground">{r.description || "—"}</div>
-        <div className="mt-0.5 flex min-w-0 items-center gap-2 text-2xs text-muted-foreground/80">
+        <div className="mt-0.5 flex min-w-0 items-center gap-2 text-2xs text-muted-foreground">
           {types.length > 0 && (
             <span className="truncate">{types[0]}{types.length > 1 ? ` +${types.length - 1}` : ""}</span>
           )}

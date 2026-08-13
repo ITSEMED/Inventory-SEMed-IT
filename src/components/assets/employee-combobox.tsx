@@ -62,7 +62,7 @@ export function EmployeeCombobox({
         onClick={() => setOpen((o) => !o)}
         className="flex h-9 w-full items-center justify-between rounded-xl border border-border bg-card/60 px-3 text-sm text-foreground shadow-sm backdrop-blur-sm transition-all hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
       >
-        <span className={cn(!value && "text-muted-foreground/70")}>
+        <span className={cn(!value && "text-muted-foreground")}>
           {value ? value.fullName : placeholder}
         </span>
         <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -76,7 +76,7 @@ export function EmployeeCombobox({
                 value={query}
                 onValueChange={setQuery}
                 placeholder="พิมพ์ชื่อพนักงาน..."
-                className="h-9 w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
+                className="h-9 w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
             </div>
             <Command.List className="max-h-56 overflow-y-auto p-1">

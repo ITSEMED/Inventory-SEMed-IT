@@ -213,7 +213,7 @@ export function AssetForm({
 
           <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
             <p className="col-span-2 text-xs font-semibold text-muted-foreground">
-              ลิขสิทธิ์ / รหัสเข้าถึง <span className="font-normal text-muted-foreground/70">(เข้ารหัสในฐานข้อมูล)</span>
+              ลิขสิทธิ์ / รหัสเข้าถึง <span className="font-normal text-muted-foreground">(เข้ารหัสในฐานข้อมูล)</span>
             </p>
             {secretField("Windows Product Key", "osProductKey", secretFlags?.hasOsProductKey)}
             {secretField("MS Product Key", "msProductKey", secretFlags?.hasMsProductKey)}

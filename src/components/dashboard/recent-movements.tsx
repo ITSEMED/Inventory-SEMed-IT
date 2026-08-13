@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { AnimatedList } from "@/components/ui/animated-list";
 import { ArrowRightLeft } from "lucide-react";
 import { formatDateTime } from "@/lib/utils";
 import { MOVEMENT_TYPE_LABEL_SHORT, MOVEMENT_TYPE_BADGE_VARIANT } from "@/lib/movement-type";
@@ -39,11 +40,12 @@ export function RecentMovements({ movements }: Props) {
       </div>
 
       {/* Content */}
-      <div className="space-y-2 p-4">
+      <div className="p-4">
         {movements.length === 0 ? (
           <p className="py-8 text-center text-xs text-muted-foreground">ยังไม่มีการเคลื่อนไหว</p>
         ) : (
           <>
+            <AnimatedList className="space-y-2">
             {movements.map((m) => {
               const cfg = typeConfig[m.movementType] ?? { label: m.movementType, variant: "spare" as const };
               const title = m.asset?.deviceName || m.asset?.category?.nameTh || m.asset?.assetId || "-";
@@ -80,6 +82,7 @@ export function RecentMovements({ movements }: Props) {
                 </Link>
               );
             })}
+            </AnimatedList>
             <Link href="/reports" className="block w-full rounded-lg pt-2 text-center text-xs font-medium tracking-tight text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
               ดูประวัติทั้งหมด →
             </Link>

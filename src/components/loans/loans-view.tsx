@@ -153,7 +153,7 @@ export function LoansView({ loans, currentUser, stats }: { loans: LoanRow[]; cur
               <p className="text-sm text-muted-foreground">{l.purpose}</p>
               <p className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
                 <span>{formatDate(l.startDate)} – {formatDate(l.endDate)}</span>
-                {timeAgo(l.startDate) && <span className="flex items-center gap-0.5 text-muted-foreground/70"><Clock className="h-3 w-3" aria-hidden="true" /> {timeAgo(l.startDate)}</span>}
+                {timeAgo(l.startDate) && <span className="flex items-center gap-0.5 text-muted-foreground"><Clock className="h-3 w-3" aria-hidden="true" /> {timeAgo(l.startDate)}</span>}
               </p>
               {/* รายละเอียดเพิ่มเติม — เดิมพื้นที่ตรงนี้ว่างเปล่าทั้งที่ข้อมูลมีอยู่แล้ว (หมายเหตุ/อุปกรณ์เสริม/ที่มาคำร้อง) */}
               {l.note && <p className="rounded-lg border border-border/60 bg-foreground/[0.02] px-2.5 py-1.5 text-xs text-muted-foreground">📝 {l.note}</p>}
@@ -164,7 +164,7 @@ export function LoansView({ loans, currentUser, stats }: { loans: LoanRow[]; cur
                   ))}
                 </p>
               )}
-              <p className="text-2xs text-muted-foreground/80">{l.createdByEmail ? "⌨️ IT คีย์เอง" : "🌐 ฟอร์มพนักงาน"}</p>
+              <p className="text-2xs text-muted-foreground">{l.createdByEmail ? "⌨️ IT คีย์เอง" : "🌐 ฟอร์มพนักงาน"}</p>
               <div className="relative z-10">
                 <ActiveActions
                   loan={l} pending={pending} currentUser={currentUser}

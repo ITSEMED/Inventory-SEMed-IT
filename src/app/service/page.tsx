@@ -41,7 +41,7 @@ export default function ServicePortalPage() {
         </div>
         <div>
           <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">SEMed IT Services</h1>
-          <p className="mt-1 text-xs tracking-wide text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · วันนี้ต้องการทำอะไร?</p>
+          <p className="mt-1 text-sm tracking-wide text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · วันนี้ต้องการทำอะไร?</p>
         </div>
       </div>
 
@@ -60,7 +60,7 @@ export default function ServicePortalPage() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block font-manrope text-sm font-semibold text-foreground">{s.title}</span>
-                <span className="block text-xs text-muted-foreground">{s.desc}</span>
+                <span className="block text-sm text-muted-foreground">{s.desc}</span>
               </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </Link>
@@ -76,7 +76,7 @@ export default function ServicePortalPage() {
           </span>
           <div>
             <p className="font-manrope text-sm font-semibold text-foreground">ติดตามสถานะ</p>
-            <p className="text-xs text-muted-foreground">ใช้รหัสติดตามเดียวกันได้ทั้งเรื่องแจ้งซ่อม / ขอเบิก / ขอยืม</p>
+            <p className="text-sm text-muted-foreground">ใช้รหัสติดตามเดียวกันได้ทั้งเรื่องแจ้งซ่อม / ขอเบิก / ขอยืม</p>
           </div>
         </div>
         <CombinedTrackLookup />

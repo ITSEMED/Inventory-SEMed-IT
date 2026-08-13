@@ -55,7 +55,7 @@ export function AssetPhoto({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={preview} alt="รูปอุปกรณ์" className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground/50">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
             <Camera className="h-8 w-8" />
             <span className="text-xs">ยังไม่มีรูป</span>
           </div>

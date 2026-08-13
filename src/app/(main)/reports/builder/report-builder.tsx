@@ -125,7 +125,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
     sortable: true,
     sortValue: (r: ReportRow) => (NUMERIC_FIELDS.has(key) ? numOf(r, key) ?? -Infinity : cellValue(r, key)),
     filterText: (r: ReportRow) => cellValue(r, key),
-    render: (r: ReportRow) => cellValue(r, key) || <span className="text-muted-foreground/50">-</span>,
+    render: (r: ReportRow) => cellValue(r, key) || <span className="text-muted-foreground">-</span>,
     className: key === "purchasePrice" ? "text-right tabular-nums" : key === "assetId" ? "font-mono text-primary" : undefined,
   })), [selected]);
 

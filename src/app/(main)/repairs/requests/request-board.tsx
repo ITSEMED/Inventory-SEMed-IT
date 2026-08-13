@@ -66,7 +66,7 @@ export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, o
 
             <div className="flex-1 space-y-2 overflow-y-auto p-2 lg:max-h-[calc(100dvh-19rem)]">
               {shown.length === 0 ? (
-                <div className="flex flex-col items-center gap-1 py-8 text-center text-muted-foreground/70">
+                <div className="flex flex-col items-center gap-1 py-8 text-center text-muted-foreground">
                   <Inbox className="h-6 w-6" />
                   <p className="text-xs">ว่าง</p>
                 </div>

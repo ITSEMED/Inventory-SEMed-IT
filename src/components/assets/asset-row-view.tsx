@@ -190,7 +190,7 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowM
         {r.assignedEmployee ? (
           <div className="truncate text-xs text-foreground">{r.assignedEmployee.fullName}</div>
         ) : (
-          <div className="truncate text-xs text-muted-foreground/70">— ยังไม่ผูกผู้ใช้</div>
+          <div className="truncate text-xs text-muted-foreground">— ยังไม่ผูกผู้ใช้</div>
         )}
         <div className="truncate text-2xs text-muted-foreground">{r.department?.name ?? ""}</div>
       </div>
@@ -205,7 +205,7 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowM
 
       {/* ประกัน · จัดการ */}
       <div className="relative z-10 flex items-center justify-between gap-2">
-        <span className={cn("whitespace-nowrap shrink-0 text-2xs tabular-nums", warExpired ? "font-semibold text-red-600 dark:text-red-400" : r.warrantyEnd ? "text-muted-foreground" : "text-muted-foreground/50")}>
+        <span className={cn("whitespace-nowrap shrink-0 text-2xs tabular-nums", warExpired ? "font-semibold text-red-600 dark:text-red-400" : r.warrantyEnd ? "text-muted-foreground" : "text-muted-foreground")}>
           {r.warrantyEnd ? fmtDate(r.warrantyEnd) : "ไม่มีข้อมูล"}
         </span>
         <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]} compact />

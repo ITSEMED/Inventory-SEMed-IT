@@ -86,7 +86,7 @@ export function DeviceReportPicker({ current, pdfSpec, pdfName }: { current?: { 
         </div>
       ) : (
         <div>
-          <p className="mb-2 text-xs font-medium text-muted-foreground">เลือกอุปกรณ์ที่ต้องการดูประวัติซ่อม <span className="text-muted-foreground/60">(แสดงเฉพาะเครื่องที่เคยซ่อม)</span></p>
+          <p className="mb-2 text-xs font-medium text-muted-foreground">เลือกอุปกรณ์ที่ต้องการดูประวัติซ่อม <span className="text-muted-foreground">(แสดงเฉพาะเครื่องที่เคยซ่อม)</span></p>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหา Asset ID, ชื่อ, serial, ผู้ใช้..."
@@ -98,7 +98,7 @@ export function DeviceReportPicker({ current, pdfSpec, pdfName }: { current?: { 
             {results.map((r) => (
               <button key={r.id} onClick={() => pick(r.id)} className="flex w-full items-center gap-2 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
                 <span className="min-w-0 flex-1 truncate text-sm"><span className="font-mono text-primary">{r.assetId}</span> <span className="text-muted-foreground">{r.label}</span></span>
-                <span className="shrink-0 text-2xs text-muted-foreground/70">{r.category}{r.user ? ` · ${r.user}` : ""}</span>
+                <span className="shrink-0 text-2xs text-muted-foreground">{r.category}{r.user ? ` · ${r.user}` : ""}</span>
               </button>
             ))}
           </div>

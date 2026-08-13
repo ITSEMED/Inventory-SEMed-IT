@@ -250,7 +250,7 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                               {row.softwareName ?? "—"}
                             </Link>
                             {row.version && <div className="text-xs text-muted-foreground">v{row.version}</div>}
-                            {sinceLbl && <div className="text-2xs text-muted-foreground/70">{sinceLbl}</div>}
+                            {sinceLbl && <div className="text-2xs text-muted-foreground">{sinceLbl}</div>}
                           </div>
                         </div>
                       </td>
@@ -272,7 +272,7 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                       </td>
                       <td className="px-4 py-3 tabular-nums text-muted-foreground">
                         {row.purchasePrice != null ? money(row.purchasePrice) : "—"}
-                        {perSeat != null && <div className="text-2xs text-muted-foreground/70">{money(perSeat)}/seat</div>}
+                        {perSeat != null && <div className="text-2xs text-muted-foreground">{money(perSeat)}/seat</div>}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-col gap-1">

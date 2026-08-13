@@ -114,8 +114,8 @@ export function RackElevation({
         className={`flex items-center gap-2 rounded border border-dashed border-border px-2.5 py-1 transition-colors ${dragOverU === u ? "border-primary bg-primary/10" : ""}`}
         style={{ minHeight: "30px" }}
       >
-        <span className="ml-2 w-11 shrink-0 font-mono text-2xs tabular-nums text-muted-foreground/70">U{u}</span>
-        <span className="text-2xs text-muted-foreground/70">ว่าง</span>
+        <span className="ml-2 w-11 shrink-0 font-mono text-2xs tabular-nums text-muted-foreground">U{u}</span>
+        <span className="text-2xs text-muted-foreground">ว่าง</span>
       </div>
     );
   }

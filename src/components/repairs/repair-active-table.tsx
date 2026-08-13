@@ -14,6 +14,8 @@ import { REPAIR_STATUS_LABEL, REPAIR_STATUS_BADGE_VARIANT } from "@/lib/repair-s
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { cancelRepair } from "@/lib/actions/repairs";
+import { VendorHoldingsBoard } from "@/components/repairs/vendor-holdings-board";
+import { groupVendorHoldings, UNKNOWN_VENDOR_KEY } from "@/lib/utils/vendor-holdings";
 import type { RepairType } from "@prisma/client";
 
 export type RepairActiveRow = {
@@ -42,9 +44,14 @@ type QuickFilter = "all" | "overdue" | "needsApproval" | "claim" | "internal";
 export function RepairActiveTable({ rows, receiverNames, departments = [] }: { rows: RepairActiveRow[]; receiverNames: string[]; departments?: { id: number; name: string }[] }) {
   const router = useRouter();
   const [filter, setFilter] = useState<QuickFilter>("all");
+  // กรองตามร้าน แยกจากชิปด้านล่างโดยตั้งใจ — ใช้ร่วมกันได้ (เช่น "เกินกำหนด" + "ร้าน ABC")
+  // และไม่เอาร้าน N ร้านไปยัดรวมกับชิป 5 ตัวจนรกจนหาของเดิมไม่เจอ
+  const [vendorKey, setVendorKey] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const now = useMemo(() => new Date(), []);
+
+  const holdings = useMemo(() => groupVendorHoldings(rows, now.getTime()), [rows, now]);
 
   const overdueCount = rows.filter((r) => r.expectedReturn && r.expectedReturn < now).length;
   const approvalCount = rows.filter((r) => r.needsApproval).length;
@@ -52,14 +59,19 @@ export function RepairActiveTable({ rows, receiverNames, departments = [] }: { r
   const internalCount = rows.filter((r) => r.type === "internal").length;
 
   const filtered = useMemo(() => {
-    switch (filter) {
-      case "overdue": return rows.filter((r) => r.expectedReturn && r.expectedReturn < now);
-      case "needsApproval": return rows.filter((r) => r.needsApproval);
-      case "claim": return rows.filter((r) => r.type === "claim");
-      case "internal": return rows.filter((r) => r.type === "internal");
-      default: return rows;
-    }
-  }, [rows, filter, now]);
+    const byChip = (() => {
+      switch (filter) {
+        case "overdue": return rows.filter((r) => r.expectedReturn && r.expectedReturn < now);
+        case "needsApproval": return rows.filter((r) => r.needsApproval);
+        case "claim": return rows.filter((r) => r.type === "claim");
+        case "internal": return rows.filter((r) => r.type === "internal");
+        default: return rows;
+      }
+    })();
+    if (!vendorKey) return byChip;
+    // คีย์ต้อง normalize แบบเดียวกับ groupVendorHoldings ไม่งั้นกดร้านแล้วตารางว่าง
+    return byChip.filter((r) => (r.vendorName?.trim() ? r.vendorName.trim().toLowerCase() : UNKNOWN_VENDOR_KEY) === vendorKey);
+  }, [rows, filter, now, vendorKey]);
 
   async function bulkCancel(selected: RepairActiveRow[], clear: () => void) {
     if (!(await confirm({ title: `ยกเลิกใบงาน ${selected.length} รายการ?`, description: "ไม่นับค่าใช้จ่าย และคืนสถานะเครื่อง", tone: "destructive" }))) return;
@@ -146,6 +158,7 @@ export function RepairActiveTable({ rows, receiverNames, departments = [] }: { r
   return (
     <div className="space-y-3">
       {confirmDialog}
+      <VendorHoldingsBoard holdings={holdings} selectedKey={vendorKey} onSelect={setVendorKey} />
       <div className="flex flex-wrap gap-1.5">
         {chips.map((c) => (
           <button

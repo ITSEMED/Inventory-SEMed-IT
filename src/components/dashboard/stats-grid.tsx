@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Cpu, CheckCircle2, Wrench, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 
 interface Props {
   statusMap: Record<string, number>;
@@ -62,29 +63,33 @@ export function StatsGrid({ statusMap, total, warrantyCount = 0 }: Props) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {stats.map((stat) => {
+        // เฉพาะการ์ด "ประกันหมดใน 90 วัน" ตอนมีรายการค้างจริง — ไม่ใส่ทุกการ์ดเพราะความหมาย "ด่วน" จะเฟ้อ
+        const isUrgent = stat.accent === accents.red && stat.value > 0;
         const cls = cn(
-          "surface group relative block overflow-hidden p-5",
+          "surface group relative block p-5",
+          // .beam-ring ล้ำออกนอกกรอบโดยตั้งใจ (ดู globals.css) — overflow-hidden จะตัดมันทิ้ง
+          !isUrgent && "overflow-hidden",
           stat.href && "surface-interactive cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
         );
         const inner = (
           <>
+          {isUrgent && <span className="beam-ring" aria-hidden="true" />}
           {/* Top beam */}
           <div className={cn("absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent", stat.accent.beam)} />
-          {/* Hover glow — เฉพาะการ์ดที่กดได้ (สื่อว่าคลิกได้) */}
-          {stat.href && (
-            <div
-              className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-              style={{ background: `radial-gradient(ellipse at top left, ${stat.accent.glow} 0%, transparent 65%)`, borderRadius: "inherit" }}
-            />
-          )}
+          {/* Hover glow — ทุกการ์ด (เดิมใส่เฉพาะการ์ดที่กดได้ ทำให้การ์ดในแถวเดียวกันตอบสนองไม่เหมือนกัน
+              จนดูเหมือนบางใบเสีย) ส่วนที่สื่อว่า "กดได้" คือ surface-interactive (ยกตัว) + cursor-pointer */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+            style={{ background: `radial-gradient(ellipse at top left, ${stat.accent.glow} 0%, transparent 65%)`, borderRadius: "inherit" }}
+          />
 
           <div className="relative z-10 flex items-start justify-between">
             <div className="flex-1">
               <p className="mb-2 text-xs font-medium tracking-tight text-muted-foreground">{stat.label}</p>
               <p className={cn("font-manrope text-3xl font-bold tabular-nums tracking-tight", stat.accent.text)} style={{ textShadow: `0 0 22px ${stat.accent.glow}` }}>
-                {stat.value.toLocaleString()}
+                <AnimatedNumber value={stat.value} />
               </p>
-              <p className="mt-1.5 text-xs tracking-tight text-muted-foreground/80">{stat.sub}</p>
+              <p className="mt-1.5 text-xs tracking-tight text-muted-foreground">{stat.sub}</p>
             </div>
             <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border", stat.accent.iconWrap)} style={{ boxShadow: `0 0 18px -4px ${stat.accent.glow}, inset 0 1px 0 rgba(255,255,255,0.08)` }}>
               <stat.icon className={cn("h-[18px] w-[18px]", stat.accent.icon)} />

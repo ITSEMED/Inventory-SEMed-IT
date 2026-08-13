@@ -377,7 +377,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                     )}
                     <span className={cn(
                       "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all duration-200",
-                      active ? "border border-primary/30 bg-primary/15 text-primary" : "text-muted-foreground/80 group-hover:text-foreground"
+                      active ? "border border-primary/30 bg-primary/15 text-primary" : "text-muted-foreground group-hover:text-foreground"
                     )}>
                       <item.icon className="h-3.5 w-3.5" />
                     </span>

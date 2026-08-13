@@ -130,7 +130,7 @@ export function RackCabinet({ rack, onDelete }: { rack: RackCabinetItem; onDelet
             <Network className="h-3 w-3" aria-hidden="true" /> {usedPct}% ใช้งาน
           </p>
         ) : (
-          <p className="text-2xs text-muted-foreground/50">ยังไม่ตั้งค่าพอร์ต</p>
+          <p className="text-2xs text-muted-foreground">ยังไม่ตั้งค่าพอร์ต</p>
         )}
       </div>
     </Link>

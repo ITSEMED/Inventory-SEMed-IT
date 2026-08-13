@@ -24,13 +24,13 @@ export type StepItem = {
 const CIRCLE: Record<StepItem["state"], string> = {
   done: "h-9 w-9 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
   active: "h-11 w-11 border-amber-500/60 bg-amber-500/15 text-amber-600 ring-4 ring-amber-500/15 dark:text-amber-400",
-  todo: "h-9 w-9 border-dashed border-border bg-muted/30 text-muted-foreground/50",
+  todo: "h-9 w-9 border-dashed border-border bg-muted/30 text-muted-foreground",
 };
 
 const LABEL: Record<StepItem["state"], string> = {
   done: "text-foreground",
   active: "font-semibold text-amber-700 dark:text-amber-300",
-  todo: "text-muted-foreground/60",
+  todo: "text-muted-foreground",
 };
 
 /** คำอ่านสำหรับ screen reader — สีกับไอคอนสื่อไม่ถึงคนที่ใช้เสียง */

@@ -114,11 +114,11 @@ export function ProcurementTracker({ req, actions }: { req: ProcTrackerData; act
         <span className="text-2xs tabular-nums text-muted-foreground">{formatDateTime(at)}</span>
       ) : s.state === "done" ? (
         // ใบเก่าที่คีย์ก่อนแก้บั๊กบันทึกเวลา — บอกตรง ๆ ห้าม backfill ด้วย createdAt (จะเป็นเวลาปลอม)
-        <span className="text-2xs text-muted-foreground/70">ไม่ได้บันทึกเวลา</span>
+        <span className="text-2xs text-muted-foreground">ไม่ได้บันทึกเวลา</span>
       ) : isLastTodo && tone === "overdue" && needed ? (
         <span className="text-2xs font-medium text-destructive">เลยกำหนด {formatDate(needed)}</span>
       ) : (
-        <span className="text-2xs text-muted-foreground/70">รอดำเนินการ</span>
+        <span className="text-2xs text-muted-foreground">รอดำเนินการ</span>
       ),
       badge: !isLastTodo || dead ? undefined
         : tone === "overdue" && p ? (

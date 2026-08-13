@@ -294,7 +294,7 @@ export function PortPanel({
               {k === "faulty" && <span style={{ color: "hsl(var(--rk-led-warn))" }}>(มี ! กำกับ)</span>}
             </span>
           ))}
-          <span className="text-muted-foreground/70">· ลากพอร์ตสลับตำแหน่งได้ ถ้าไม่ตรงกับเครื่องจริง</span>
+          <span className="text-muted-foreground">· ลากพอร์ตสลับตำแหน่งได้ ถ้าไม่ตรงกับเครื่องจริง</span>
         </div>
 
         {/* หน้าปัดสวิตช์ 1U ตามดีไซน์ 1b — ตัวเครื่องสีดำด้าน หูยึดแร็คสองข้าง

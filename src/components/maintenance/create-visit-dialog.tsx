@@ -90,7 +90,7 @@ export function CreateVisitDialog({
                             className="flex w-full items-center gap-2 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
                             <span className="font-mono text-xs text-primary">{a.assetId}</span>
                             <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{a.label}</span>
-                            <span className="shrink-0 text-2xs text-muted-foreground/70">{a.categoryNameTh}</span>
+                            <span className="shrink-0 text-2xs text-muted-foreground">{a.categoryNameTh}</span>
                           </button>
                         ))}
                       </div>

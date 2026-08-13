@@ -51,16 +51,16 @@ export function CombinedTrackLookup() {
           spellCheck={false}
           maxLength={12}
           aria-describedby="track-code-hint"
-          className="w-full rounded-xl border border-border bg-background/60 py-3 pl-10 pr-3.5 text-base font-mono uppercase tracking-widest text-foreground placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+          className="w-full rounded-xl border border-border bg-background/60 py-3 pl-10 pr-3.5 text-base font-mono uppercase tracking-widest text-foreground placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
         />
       </div>
-      <p id="track-code-hint" className="text-xs text-muted-foreground">
+      <p id="track-code-hint" className="text-sm text-muted-foreground">
         รหัส 8 ตัวที่ได้ตอนแจ้งซ่อม / ขอเบิก / ขอยืม · พิมพ์ตัวเล็กหรือไม่ใส่ขีดก็ได้
         {normalized.length > 0 && !ready && <span className="ml-1 text-amber-600 dark:text-amber-400">(ยังไม่ครบ {TRACK_TOKEN_LENGTH} ตัว)</span>}
         {ready && !notFound && <span className="ml-1 text-emerald-600 dark:text-emerald-400">→ {formatTrackToken(normalized)}</span>}
       </p>
       {notFound && (
-        <p className="flex items-center gap-1.5 rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <p className="flex items-center gap-1.5 rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           <SearchX className="h-3.5 w-3.5 shrink-0" aria-hidden /> ไม่พบเรื่องนี้ในระบบ ตรวจสอบรหัสอีกครั้ง
         </p>
       )}

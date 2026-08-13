@@ -214,7 +214,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
               aria-pressed={!hidden}
               className={cn(
                 "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors",
-                hidden ? "border-border text-muted-foreground/50" : "border-border bg-foreground/[0.03] text-muted-foreground"
+                hidden ? "border-border text-muted-foreground" : "border-border bg-foreground/[0.03] text-muted-foreground"
               )}
             >
               <span className={cn("h-2 w-2 rounded-full", hidden ? "bg-muted-foreground/30" : meta.dotCls)} /> {meta.legendLabel}

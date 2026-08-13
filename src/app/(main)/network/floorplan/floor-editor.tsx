@@ -230,10 +230,10 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
                 <button key={f.id} onClick={() => { setFloorId(f.id); setSelRoom(null); }}
                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors ${f.id === floorId ? "bg-[hsl(var(--rk-hud-accent)/0.15)] text-[hsl(var(--rk-hud-ink))] ring-1 ring-[hsl(var(--rk-hud-accent)/0.4)]" : "text-muted-foreground hover:bg-card"}`}>
                   <span className="min-w-0 truncate">{f.name}</span>
-                  <span className="shrink-0 text-2xs text-muted-foreground/70">{f.roomsRaw.length} ห้อง</span>
+                  <span className="shrink-0 text-2xs text-muted-foreground">{f.roomsRaw.length} ห้อง</span>
                 </button>
               ))}
-              {b.floors.length === 0 && <p className="text-xs text-muted-foreground/70">ยังไม่มีชั้น — กด “เพิ่ม”</p>}
+              {b.floors.length === 0 && <p className="text-xs text-muted-foreground">ยังไม่มีชั้น — กด “เพิ่ม”</p>}
             </div>
             {floor && (
               <div className="mt-2 flex gap-1.5">
@@ -340,7 +340,7 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
               </div>
             </div>
           ) : (
-            <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground/70">เลือกหรือเพิ่มชั้นก่อน</div>
+            <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">เลือกหรือเพิ่มชั้นก่อน</div>
           )}
         </div>
 
@@ -353,7 +353,7 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
                 onChange={(patch) => run(() => updateRoom(r.id, patch))}
                 onDelete={() => run(() => deleteRoom(r.id), "ลบห้องแล้ว")} pending={pending} />
             ))}
-            {rooms.length === 0 && <p className="text-xs text-muted-foreground/70">ยังไม่มีห้อง — ลากวาดบนผัง</p>}
+            {rooms.length === 0 && <p className="text-xs text-muted-foreground">ยังไม่มีห้อง — ลากวาดบนผัง</p>}
           </div>
         </div>
       </div>

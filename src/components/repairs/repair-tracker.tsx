@@ -37,11 +37,11 @@ export function RepairTracker({ ticket, actions }: { ticket: RepairTimelineInput
     time: s.at ? (
       <span className="text-2xs tabular-nums text-muted-foreground">{formatDateTime(s.at)}</span>
     ) : s.state === "active" ? (
-      <span className="text-2xs text-muted-foreground/70">กำลังดำเนินการ…</span>
+      <span className="text-2xs text-muted-foreground">กำลังดำเนินการ…</span>
     ) : s.state === "done" ? (
-      <span className="text-2xs text-muted-foreground/70">ไม่ได้บันทึกเวลา</span>
+      <span className="text-2xs text-muted-foreground">ไม่ได้บันทึกเวลา</span>
     ) : (
-      <span className="text-2xs text-muted-foreground/70">รอดำเนินการ</span>
+      <span className="text-2xs text-muted-foreground">รอดำเนินการ</span>
     ),
     // วันคาดว่าจะได้คืนคือสิ่งที่คนถามบ่อยที่สุด — ติดไว้ที่ขั้นสุดท้ายให้เห็นตั้งแต่แรก
     badge: s.key === "done" && pendingReturn && expected && !isNaN(expected.getTime()) ? (

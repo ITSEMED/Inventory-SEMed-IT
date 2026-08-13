@@ -53,7 +53,7 @@ export default async function KbCategoryPage({ params }: { params: Promise<{ cod
           ) : articles.length === 0 ? (
             <div className="flex flex-col items-center gap-4 py-10 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-muted/30">
-                <BookOpen className="h-8 w-8 text-muted-foreground/50" />
+                <BookOpen className="h-8 w-8 text-muted-foreground" />
               </div>
               <div>
                 <h2 className="font-manrope text-lg font-semibold text-foreground">ยังไม่มีเอกสารในหมวด{category.name}</h2>
@@ -75,7 +75,7 @@ export default async function KbCategoryPage({ params }: { params: Promise<{ cod
                       <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">{a.title}</p>
                       {a.summary && <p className="mt-0.5 truncate text-xs text-muted-foreground">{a.summary}</p>}
                     </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
                   </Link>
                 ))}
               </div>
