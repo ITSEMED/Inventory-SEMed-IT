@@ -1,0 +1,107 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import Link from "next/link";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CheckCircle2, Search, HelpCircle, PackageX } from "lucide-react";
+import { formatDateTime } from "@/lib/utils";
+import { confirmLocationUpdate } from "@/lib/actions/stocktake";
+import type { StocktakeNotFoundRow, StocktakeMismatchRow, StocktakeUnregisteredRow } from "@/lib/actions/stocktake";
+
+export function DiscrepancyTabs({
+  sessionOpen,
+  notFound,
+  mismatch,
+  unregistered,
+}: {
+  sessionOpen: boolean;
+  notFound: StocktakeNotFoundRow[];
+  mismatch: StocktakeMismatchRow[];
+  unregistered: StocktakeUnregisteredRow[];
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [confirmingId, setConfirmingId] = useState<number | null>(null);
+
+  async function confirmRow(scanId: number) {
+    setConfirmingId(scanId);
+    const res = await confirmLocationUpdate({ scanId });
+    setConfirmingId(null);
+    if (!res.ok) { toast.error(res.error ?? "ปรับตำแหน่งไม่สำเร็จ"); return; }
+    toast.success("ปรับตำแหน่งแล้ว");
+    start(() => router.refresh());
+  }
+
+  const notFoundCols: Column<StocktakeNotFoundRow>[] = [
+    { key: "assetId", label: "Asset ID", render: (r) => <Link href={`/assets/item/${r.assetIdStr}`} className="font-mono text-xs text-primary hover:underline">{r.assetIdStr}</Link> },
+    { key: "device", label: "อุปกรณ์", render: (r) => <span className="truncate text-xs">{r.deviceName ?? "-"}</span> },
+    { key: "site", label: "อาคาร", render: (r) => <span className="text-xs text-muted-foreground">{r.siteLabel ?? "ไม่ระบุ"}</span> },
+  ];
+
+  const mismatchCols: Column<StocktakeMismatchRow>[] = [
+    { key: "assetId", label: "Asset ID", render: (r) => <Link href={`/assets/item/${r.assetIdStr}`} className="font-mono text-xs text-primary hover:underline">{r.assetIdStr}</Link> },
+    { key: "prev", label: "ระบบบันทึกไว้", render: (r) => <span className="block max-w-[14rem] truncate text-xs text-muted-foreground" title={r.previousLocation ?? undefined}>{r.previousLocation || "(ว่าง)"}</span> },
+    { key: "scanned", label: "เจอจริงที่", render: (r) => <span className="block max-w-[14rem] truncate text-xs font-medium text-foreground" title={r.scannedLocation}>{r.scannedLocation}</span> },
+    {
+      key: "status", label: "สถานะ",
+      render: (r) => r.confirmed
+        ? <Badge variant="active">ปรับแล้ว</Badge>
+        : (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!sessionOpen || (pending && confirmingId === r.scanId)}
+            onClick={() => confirmRow(r.scanId)}
+          >
+            ยืนยันย้าย
+          </Button>
+        ),
+    },
+  ];
+
+  const unregCols: Column<StocktakeUnregisteredRow>[] = [
+    { key: "code", label: "รหัสที่สแกน", render: (r) => <span className="font-mono text-xs" translate="no">{r.rawCode}</span> },
+    { key: "loc", label: "เจอที่", render: (r) => <span className="block max-w-[14rem] truncate text-xs text-muted-foreground" title={r.scannedLocation}>{r.scannedLocation}</span> },
+    { key: "when", label: "เมื่อ", render: (r) => <span className="text-xs text-muted-foreground">{formatDateTime(r.scannedAt)}</span> },
+  ];
+
+  return (
+    <Tabs defaultValue="notFound">
+      <TabsList>
+        <TabsTrigger value="notFound">หาไม่เจอ ({notFound.length})</TabsTrigger>
+        <TabsTrigger value="mismatch">ตำแหน่งไม่ตรง ({mismatch.length})</TabsTrigger>
+        <TabsTrigger value="unregistered">ไม่มีในระบบ ({unregistered.length})</TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="notFound">
+        {notFound.length === 0 ? (
+          <EmptyState icon={<CheckCircle2 className="h-8 w-8" />} title="นับครบทุกเครื่องแล้ว" description="ไม่มีอุปกรณ์ที่ยังไม่ถูกนับในรอบนี้" />
+        ) : (
+          <DataTable data={notFound} columns={notFoundCols} getRowKey={(r) => r.assetId} searchText={(r) => `${r.assetIdStr} ${r.deviceName ?? ""}`} searchPlaceholder="ค้นหา Asset ID / ชื่อ" emptyIcon={<Search className="h-8 w-8" />} />
+        )}
+      </TabsContent>
+
+      <TabsContent value="mismatch">
+        {mismatch.length === 0 ? (
+          <EmptyState icon={<CheckCircle2 className="h-8 w-8" />} title="ยังไม่มีตำแหน่งที่ต่างจากระบบ" />
+        ) : (
+          <DataTable data={mismatch} columns={mismatchCols} getRowKey={(r) => r.scanId} searchText={(r) => `${r.assetIdStr} ${r.previousLocation ?? ""} ${r.scannedLocation}`} searchPlaceholder="ค้นหา Asset ID / ตำแหน่ง" emptyIcon={<HelpCircle className="h-8 w-8" />} />
+        )}
+      </TabsContent>
+
+      <TabsContent value="unregistered">
+        {unregistered.length === 0 ? (
+          <EmptyState icon={<CheckCircle2 className="h-8 w-8" />} title="ไม่มีรหัสที่สแกนแล้วไม่พบในระบบ" />
+        ) : (
+          <DataTable data={unregistered} columns={unregCols} getRowKey={(r) => r.scanId} searchText={(r) => r.rawCode} searchPlaceholder="ค้นหารหัส" emptyIcon={<PackageX className="h-8 w-8" />} />
+        )}
+      </TabsContent>
+    </Tabs>
+  );
+}

@@ -101,6 +101,7 @@ const navGroups = [
       { href: "/sites/map",     label: "แผนที่ทรัพย์สิน",        icon: MapPin },
       { href: "/rooms",         label: "อุปกรณ์ตามห้อง",        icon: DoorOpen },
       { href: "/assets/labels", label: "พิมพ์ป้าย Barcode",     icon: Barcode },
+      { href: "/stocktake",     label: "ตรวจนับทรัพย์สินประจำปี", icon: ListChecks },
     ],
   },
   {

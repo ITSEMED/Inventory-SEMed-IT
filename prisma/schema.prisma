@@ -468,6 +468,7 @@ model Asset {
   rackPlacements           RackDevice[]
   switchPorts              NetworkPort[]             @relation("SwitchPorts")
   connectedPorts           NetworkPort[]             @relation("PortConnectedAsset")
+  stocktakeScans           StocktakeScan[]
 
   @@index([categoryId])
   @@index([departmentId])
@@ -1058,6 +1059,7 @@ model AssetMovement {
   toDepartment   Department?          @relation("MovementToDept", fields: [toDepartmentId], references: [id])
   performer      Employee?            @relation("MovementBy", fields: [performedBy], references: [id])
   attachments    MovementAttachment[]
+  stocktakeScan  StocktakeScan?
 
   @@index([assetId])
   @@index([movementDate])
@@ -2568,4 +2570,73 @@ model DeletedAssetSnapshot {
   @@index([deletedAt])
   @@index([assetId])
   @@map("deleted_asset_snapshots")
+}
+
+/// รอบตรวจนับทรัพย์สินประจำปี — ทั้งองค์กรต่อรอบ (ไม่แบ่งสโคปย่อย เพราะยังไม่มีอุปกรณ์เครื่องไหน
+/// ผูก floorRoomId เลยสักเครื่อง — ดูคอมเมนต์ที่ Asset.floorRoomId) รอบแรกๆ จึงมีหน้าที่จริงคือ
+/// "เดินยืนยัน/กรอกตำแหน่ง (location ข้อความอิสระ) ให้ครบ" มากกว่าตรวจว่าตรงกับผังห้อง
+enum StocktakeStatus {
+  open
+  closed
+}
+
+model StocktakeSession {
+  id            Int             @id @default(autoincrement())
+  fiscalYear    Int             @map("fiscal_year")
+  title         String?         @db.VarChar(200)
+  status        StocktakeStatus @default(open)
+  openedByEmail String?         @map("opened_by_email") @db.VarChar(120)
+  openedAt      DateTime        @default(now()) @map("opened_at")
+  closedByEmail String?         @map("closed_by_email") @db.VarChar(120)
+  closedAt      DateTime?       @map("closed_at")
+  notes         String?
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  scans StocktakeScan[]
+
+  @@index([fiscalYear])
+  @@index([status])
+  @@map("stocktake_sessions")
+}
+
+enum StocktakeScanResult {
+  /// ตำแหน่งที่กรอกตรงกับ Asset.location เดิม (หรือไม่มีการเปลี่ยนแปลง)
+  matched
+  /// ตำแหน่งที่กรอกต่างจาก Asset.location เดิม (รวมกรณีเดิมว่างเปล่า) — ต้องถามก่อนอัปเดตเสมอ
+  mismatch
+  /// สแกน/พิมพ์รหัสได้ แต่ไม่มีอุปกรณ์นี้ในระบบ
+  unregistered
+}
+
+/// 1 แถวต่อ "การนับ 1 ครั้ง" — append-only ไม่ upsert ทับ เพราะสองคนนับห้องเดียวกัน
+/// หรือนับซ้ำไม่ใช่บั๊ก ต้องสืบย้อนได้ว่าใครนับตอนไหน
+model StocktakeScan {
+  id                Int                 @id @default(autoincrement())
+  sessionId         Int                 @map("session_id")
+  /// null เมื่อ result = unregistered
+  assetId           Int?                @map("asset_id")
+  /// ข้อความดิบที่สแกน/พิมพ์มาจริง (asset_id/serial/label — ตัวเดียวกับที่ resolveScan() ใช้จับคู่)
+  rawCode           String              @map("raw_code") @db.VarChar(100)
+  /// "scan" | "list" — สแกนกล้องหรือเลือกจากรายการ ทั้งสองทางบรรจบที่ action เดียวกัน
+  method            String              @db.VarChar(10)
+  result            StocktakeScanResult
+  /// snapshot ของ Asset.location ตอนสแกน (ก่อนแก้ ถ้าแก้)
+  previousLocation  String?             @map("previous_location") @db.VarChar(100)
+  /// ตำแหน่งที่คนเดินนับกรอกเข้ามาจริง ณ ขณะนับ
+  scannedLocation   String              @map("scanned_location") @db.VarChar(100)
+  /// true = ผู้ใช้กด "ยืนยันปรับตำแหน่ง" แล้ว (เขียน Asset.location + assetMovement)
+  locationConfirmed Boolean             @default(false) @map("location_confirmed")
+  /// แถว assetMovement ที่เขียนตอนยืนยันปรับตำแหน่ง (ถ้ามี)
+  movementId        Int?                @unique @map("movement_id")
+  scannedByEmail    String?             @map("scanned_by_email") @db.VarChar(120)
+  createdAt         DateTime            @default(now()) @map("created_at")
+
+  session  StocktakeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  asset    Asset?           @relation(fields: [assetId], references: [id])
+  movement AssetMovement?   @relation(fields: [movementId], references: [id])
+
+  @@index([sessionId])
+  @@index([assetId])
+  @@index([sessionId, assetId])
+  @@map("stocktake_scans")
 }
