@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { Bell, ChevronRight, Inbox, Wrench, CalendarClock, CalendarRange, Clock, PackageX, ShieldAlert, ShieldOff, UserX, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AnimatedList } from "@/components/ui/animated-list";
 import { usePathname } from "next/navigation";
 import { getAlertPulse, getAlertSummary, type AlertGroup, type AlertTone } from "@/lib/actions/alerts";
 
@@ -151,26 +152,29 @@ export function AlertBell() {
               <p className="text-xs text-muted-foreground">ทุกอย่างเรียบร้อยดี</p>
             </div>
           ) : (
-            <div className="max-h-[26rem] space-y-1 overflow-y-auto">
-              {/* สองชั้น: "ต้องทำวันนี้" คือสิ่งที่เลขแดงนับ ส่วนกองงานสะสมเห็นได้แต่ไม่บวกเลข
-                  ถ้าไม่แยก กองที่มีเป็นร้อยจะกลบงานจริงไม่กี่รายการจนหาไม่เจอ */}
-              {groups.filter((g) => g.tier === "today").map((g) => (
-                <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />
-              ))}
-
-              {groups.some((g) => g.tier === "backlog") && (
-                <>
-                  <p className="flex items-center gap-2 px-2 pb-1 pt-3 text-2xs font-medium uppercase tracking-wider text-muted-foreground">
-                    <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
-                    ค้างสะสม · ไม่ต้องรีบวันนี้
-                    <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
-                  </p>
-                  {groups.filter((g) => g.tier === "backlog").map((g) => (
-                    <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />
-                  ))}
-                </>
-              )}
-            </div>
+            // ไล่เข้ามาทีละแถว (stagger สั้นกว่าดีฟอลต์ เพราะเมนูนี้เปิดด้วย hover ได้ ต้องไม่รู้สึกอืด)
+            // ส่งเป็น array ชุดเดียวรวมเส้นแบ่ง เพื่อให้ลำดับการไล่ต่อเนื่องทั้งก้อน
+            <AnimatedList stagger={0.03} className="max-h-[26rem] space-y-1 overflow-y-auto">
+              {[
+                /* สองชั้น: "ต้องทำวันนี้" คือสิ่งที่เลขแดงนับ ส่วนกองงานสะสมเห็นได้แต่ไม่บวกเลข
+                   ถ้าไม่แยก กองที่มีเป็นร้อยจะกลบงานจริงไม่กี่รายการจนหาไม่เจอ */
+                ...groups.filter((g) => g.tier === "today").map((g) => (
+                  <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />
+                )),
+                ...(groups.some((g) => g.tier === "backlog")
+                  ? [
+                      <p key="__backlog-divider" className="flex items-center gap-2 px-2 pb-1 pt-3 text-2xs font-medium uppercase tracking-wider text-muted-foreground">
+                        <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
+                        ค้างสะสม · ไม่ต้องรีบวันนี้
+                        <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
+                      </p>,
+                      ...groups.filter((g) => g.tier === "backlog").map((g) => (
+                        <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />
+                      )),
+                    ]
+                  : []),
+              ]}
+            </AnimatedList>
           )}
 
           <Link href="/alerts" onClick={() => setOpen(false)}
@@ -198,7 +202,7 @@ function GroupRow({ g, onNavigate }: { g: AlertGroup; onNavigate: () => void }) 
         {g.items.map((it, i) => (
           <li key={i} className="truncate text-2xs text-muted-foreground">{it.name} · {it.sub}</li>
         ))}
-        {g.count > g.items.length && <li className="text-2xs text-muted-foreground/70">และอีก {g.count - g.items.length} รายการ</li>}
+        {g.count > g.items.length && <li className="text-2xs text-muted-foreground">และอีก {g.count - g.items.length} รายการ</li>}
       </ul>
     </Link>
   );
