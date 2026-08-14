@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Building2, Network, Layers, Pencil } from "lucide-react";
 import { FloorPlanViewer } from "./floorplan-viewer";
@@ -23,9 +24,25 @@ export function FloorPlanWorkspace({
   canEdit: boolean;
 }) {
   const firstWithFloors = buildings.find((b) => b.floors.length > 0) ?? buildings[0];
-  const [view, setView] = useState<number | "topology">(
-    buildings.length > 1 ? "topology" : (firstWithFloors?.siteId ?? "topology")
-  );
+  const defaultView: number | "topology" = buildings.length > 1 ? "topology" : (firstWithFloors?.siteId ?? "topology");
+
+  // จำอาคาร/มุมมองล่าสุดไว้ใน URL — เดิม reload/กลับมาจากหน้ารายละเอียดอุปกรณ์แล้ว view รีเซ็ตกลับ "topology"
+  // เสมอ ทั้งที่เพิ่งเจาะเข้าไปดูอาคาร/ชั้นที่ต้องการอยู่ ทำให้ต้องกดไล่ อาคาร→ชั้น ใหม่ทุกครั้งตอนรีบ (เช่นระหว่าง incident)
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const buildingParam = searchParams.get("building");
+  const initialView: number | "topology" = buildingParam === "topology"
+    ? "topology"
+    : buildingParam && buildings.some((b) => String(b.siteId) === buildingParam)
+      ? Number(buildingParam)
+      : defaultView;
+  const [view, setViewState] = useState<number | "topology">(initialView);
+  function setView(v: number | "topology") {
+    setViewState(v);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("building", String(v));
+    router.replace(`?${params.toString()}`, { scroll: false });
+  }
 
   const active = typeof view === "number" ? buildings.find((b) => b.siteId === view) ?? null : null;
   const [editing, setEditing] = useState(false);

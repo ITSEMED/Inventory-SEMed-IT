@@ -889,7 +889,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         <RelatedContractsCard
           contracts={relatedContracts.map((c) => ({
             id: c.id, contractNo: c.contractNo, title: c.title, kind: c.kind,
-            vendorLabel: c.vendor?.name ?? c.vendorName ?? "",
+            vendorId: c.vendorId, vendorLabel: c.vendor?.name ?? c.vendorName ?? "",
             endDate: c.endDate.toISOString(), daysLeft: daysTo(c.endDate),
             contactName: c.contactName, contactPhone: c.contactPhone, contactEmail: c.contactEmail,
           }))}

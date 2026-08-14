@@ -24,7 +24,8 @@ export type SoftwareFormInit = {
   publisher: string | null;
   version: string | null;
   licenseType: string | null;
-  licenseKey: string | null;
+  /** ไม่ส่งค่าจริง (เข้ารหัสอยู่) มาแค่บอกว่ามีคีย์ตั้งไว้แล้วหรือไม่ — ฟอร์มแก้ไขเว้นว่างช่องนี้เสมอ */
+  hasLicenseKey: boolean;
   totalSeats: number | null;
   vendorName: string | null;
   vendorContact: string | null;
@@ -53,7 +54,7 @@ function toDateInput(v: string | null): string {
 }
 
 const EMPTY: SoftwareFormInit = {
-  softwareName: "", publisher: "", version: "", licenseType: "", licenseKey: "", totalSeats: null,
+  softwareName: "", publisher: "", version: "", licenseType: "", hasLicenseKey: false, totalSeats: null,
   vendorName: "", vendorContact: "", departmentId: null, purchaseDate: "", expiryDate: "", purchasePrice: null,
   pricePerSeat: null, seatSource: "", billingCycle: "", notes: "",
 };
@@ -81,6 +82,9 @@ export function SoftwareFormDialog({
     expiryDate: toDateInput(base.expiryDate),
   }));
   const set = (k: keyof typeof f, v: unknown) => setF((s) => ({ ...s, [k]: v }));
+  // ช่อง license key แยกออกจาก f — ค่าจริงเข้ารหัสอยู่ ไม่ส่งกลับมาที่ client เลย ฟอร์มแก้ไขจึง
+  // เว้นว่างเสมอ (เห็นแค่ placeholder "มีอยู่แล้ว") พิมพ์ใหม่เมื่อต้องการเปลี่ยนเท่านั้น
+  const [licenseKeyInput, setLicenseKeyInput] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -108,7 +112,8 @@ export function SoftwareFormDialog({
     const num = (v: unknown) => (v != null && `${v}` !== "" ? Number(v) : null);
     const payload: SoftwareInput = {
       softwareName: f.softwareName.trim(),
-      publisher: f.publisher, version: f.version, licenseType: f.licenseType, licenseKey: f.licenseKey,
+      publisher: f.publisher, version: f.version, licenseType: f.licenseType,
+      licenseKey: licenseKeyInput.trim() ? licenseKeyInput.trim() : undefined,
       totalSeats: num(f.totalSeats), vendorName: f.vendorName, vendorContact: f.vendorContact,
       departmentId: f.departmentId ? Number(f.departmentId) : null,
       purchaseDate: f.purchaseDate || null, expiryDate: f.expiryDate || null,
@@ -281,7 +286,14 @@ export function SoftwareFormDialog({
               )}
             </div>
 
-            <div className="col-span-2 grid gap-1.5"><Label>License Key</Label><Input value={f.licenseKey ?? ""} onChange={(e) => set("licenseKey", e.target.value)} /></div>
+            <div className="col-span-2 grid gap-1.5">
+              <Label>License Key{editing && f.hasLicenseKey ? <span className="ml-1 text-2xs font-normal text-muted-foreground">· เว้นว่าง = ไม่เปลี่ยน</span> : ""}</Label>
+              <Input
+                value={licenseKeyInput}
+                onChange={(e) => setLicenseKeyInput(e.target.value)}
+                placeholder={editing && f.hasLicenseKey ? "●●●●●● (มีค่าอยู่แล้ว)" : "กรอกคีย์"}
+              />
+            </div>
 
             <div className="grid gap-1.5"><Label>ผู้ขาย (Vendor)</Label><Combobox value={f.vendorName ?? ""} onChange={(v) => set("vendorName", v)} options={vendorNames} placeholder="เลือก/พิมพ์ผู้ขาย" /></div>
             <div className="grid gap-1.5"><Label>เบอร์ติดต่อ Vendor</Label><Input value={f.vendorContact ?? ""} onChange={(e) => set("vendorContact", e.target.value)} /></div>

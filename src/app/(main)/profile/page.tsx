@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { LogOut, Mail, ShieldCheck, User, Briefcase, BadgeCheck, CircleDot, CalendarDays } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
+import { SignOutForm } from "@/components/layout/signout-form";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { ChangePasswordCard } from "@/components/profile/change-password-card";
@@ -78,14 +79,14 @@ export default async function ProfilePage() {
             {/* role description + logout */}
             <div className="flex flex-col gap-3 border-t border-border bg-foreground/[0.02] p-6 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-muted-foreground">{role ? roleDescription(role) : ""}</p>
-              <form action="/auth/signout" method="POST">
+              <SignOutForm>
                 <button
                   type="submit"
                   className="inline-flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
                 >
                   <LogOut className="h-4 w-4" /> ออกจากระบบ
                 </button>
-              </form>
+              </SignOutForm>
             </div>
           </Card>
 

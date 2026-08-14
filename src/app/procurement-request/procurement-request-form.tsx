@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Department } from "@prisma/client";
 import { AlertCircle, CheckCircle2, Loader2, Copy, Check, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,8 @@ function isItemTouched(i: ProcItemDraft): boolean {
 export type EmpOpt = { id: number; fullName: string; department: string | null };
 
 const PRIORITY_LABELS: Record<string, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
+/** เก็บเฉพาะข้อความ กันข้อมูลหายถ้าแท็บถูกระบบปฏิบัติการ reclaim ระหว่างออกไปทำงานอื่นกลางคัน (เหมือน report-issue) */
+const DRAFT_KEY = "procurement-request-draft-v1";
 
 function todayISO(): string {
   const d = new Date();
@@ -54,6 +56,27 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
   const [requestNo, setRequestNo] = useState<string | null>(null);
   const [trackToken, setTrackToken] = useState("");
   const [copied, setCopied] = useState<"no" | "code" | null>(null);
+  const successHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  // ย้ายโฟกัสไปหัวข้อผลลัพธ์ตอนส่งสำเร็จ — ไม่งั้นเลขคำร้อง+รหัสติดตามเงียบสำหรับ screen reader
+  useEffect(() => {
+    if (requestNo) successHeadingRef.current?.focus();
+  }, [requestNo]);
+
+  // กู้ draft ตอน mount (ข้อความเท่านั้น) — ทำใน effect ไม่ใช่ lazy init กัน render แรกตรงกับฝั่ง server
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as { reporterName?: string; departmentId?: string; neededByDate?: string; reason?: string; priority?: string };
+      if (draft.reporterName) setReporterName(draft.reporterName);
+      if (draft.departmentId) setDepartmentId(draft.departmentId);
+      if (draft.neededByDate) setNeededByDate(draft.neededByDate);
+      if (draft.reason) setReason(draft.reason);
+      if (draft.priority) setPriority(draft.priority);
+    } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // เตือนก่อนออกถ้ากรอกไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
   // ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี trackToken) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ
@@ -61,6 +84,15 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
     !!reporterName.trim() || !!departmentId || !!neededByDate || !!reason.trim() || items.some(isItemTouched)
   );
   useUnsavedChangesGuard(dirty);
+
+  // เซฟ draft ทุกครั้งที่ข้อความเปลี่ยน — ล้างทิ้งถ้าฟอร์มว่างหรือส่งสำเร็จแล้ว
+  useEffect(() => {
+    if (requestNo) return;
+    try {
+      if (dirty) localStorage.setItem(DRAFT_KEY, JSON.stringify({ reporterName, departmentId, neededByDate, reason, priority }));
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch { /* ignore */ }
+  }, [reporterName, departmentId, neededByDate, reason, priority, dirty, requestNo]);
 
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};
@@ -75,7 +107,11 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
     e.preventDefault();
     const v = validate();
     setErrors(v);
-    if (Object.keys(v).length > 0) return;
+    if (Object.keys(v).length > 0) {
+      const first = document.getElementById(Object.keys(v)[0]);
+      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     setLoading(true);
     setSubmitError("");
     try {
@@ -106,6 +142,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
       }
       setTrackToken(data.trackToken ?? "");
       setRequestNo(data.requestNo);
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
     } catch {
       setSubmitError("ส่งข้อมูลไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่");
       setLoading(false);
@@ -121,14 +158,22 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
     } catch { /* ignore */ }
   }
 
+  /** ขอเพิ่มอีกรายการได้จากหน้าเดิม โดยไม่ต้องย้อนกลับ /service เอง */
+  function resetForm() {
+    setReporterName(""); setRequesterEmployeeId(null); setDepartmentId("");
+    setItems([blankItemRow()]); setNeededByDate(""); setReason(""); setPriority("medium");
+    setErrors({}); setSubmitError(""); setRequestNo(null); setTrackToken("");
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+  }
+
   if (requestNo) {
     return (
-      <div className="flex flex-col items-center gap-5 py-6 text-center">
+      <div role="status" aria-live="polite" className="flex flex-col items-center gap-5 py-6 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10">
           <CheckCircle2 className="h-8 w-8 text-emerald-500" />
         </div>
         <div>
-          <h2 className="font-manrope text-lg font-semibold text-foreground">ส่งคำร้องเรียบร้อยแล้ว</h2>
+          <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">ส่งคำร้องเรียบร้อยแล้ว</h2>
           <p className="mt-1 text-sm text-muted-foreground">ฝ่าย IT จะตรวจสอบและดำเนินการต่อไป</p>
         </div>
 
@@ -137,7 +182,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
             <span className="text-xs text-muted-foreground">เลขที่คำร้อง</span>
             <span className="flex items-center gap-1.5">
               <span className="font-mono text-sm font-semibold text-foreground">{requestNo}</span>
-              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground">
+              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
                 {copied === "no" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
             </span>
@@ -148,7 +193,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
               <span className="text-xs text-muted-foreground">รหัสติดตาม</span>
               <span className="flex items-center gap-1.5">
                 <span className="font-mono text-base font-bold tracking-widest text-primary">{formatTrackToken(trackToken)}</span>
-                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground">
+                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
                   {copied === "code" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                 </button>
               </span>
@@ -166,6 +211,10 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
             ติดตามสถานะคำร้อง
           </a>
         )}
+
+        <button type="button" onClick={resetForm} className="mt-1 text-sm font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline">
+          ขอเพิ่มอีกรายการ →
+        </button>
       </div>
     );
   }
@@ -179,7 +228,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
       </Field>
 
       <Field id="departmentId" label="แผนก" required error={errors.departmentId}>
-        <Select id="departmentId" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(!!errors.departmentId)}>
+        <Select id="departmentId" aria-label="แผนก" aria-invalid={!!errors.departmentId} aria-describedby={errors.departmentId ? "departmentId-error" : undefined} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(!!errors.departmentId)}>
           <option value="">— เลือกแผนก —</option>
           {departments.map((d) => <option key={d.id} value={String(d.id)}>{d.code} — {d.name}</option>)}
         </Select>
@@ -198,7 +247,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
         <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="เช่น ตัวเดิมเสีย ใช้งานไม่ได้" className={inputClass(false)} />
       </Field>
 
-      <Field id="priority" label="ความเร่งด่วน">
+      <Field id="priority" label="ความเร่งด่วน" group>
         <div className="grid grid-cols-3 gap-2">
           {(["low", "medium", "high"] as const).map((p) => {
             const on = priority === p;
@@ -232,12 +281,24 @@ function inputClass(hasError: boolean) {
   );
 }
 
-function Field({ id, label, required, error, children }: { id: string; label: string; required?: boolean; error?: string; children: React.ReactNode }) {
+/** group=true สำหรับ radio group — fieldset/legend แทน label[for] ที่ไม่มี control จริงให้ชี้ (เดิมชี้ไปที่
+ *  id ที่ไม่มีอยู่จริงเลยด้วยซ้ำ เพราะ <div> ลูกไม่เคยได้ id นั้น) */
+function Field({ id, label, required, error, group, children }: { id: string; label: string; required?: boolean; error?: string; group?: boolean; children: React.ReactNode }) {
+  const errorEl = error && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{error}</p>;
+  if (group) {
+    return (
+      <fieldset className="space-y-1.5">
+        <legend className="text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</legend>
+        {children}
+        {errorEl}
+      </fieldset>
+    );
+  }
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</label>
       {children}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {errorEl}
     </div>
   );
 }

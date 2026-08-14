@@ -244,7 +244,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     kpis: [
       { label: "มูลค่าทรัพย์สินรวม", value: formatCurrency(totalValue) },
       { label: "มูลค่าคงเหลือ (NBV)", value: formatCurrency(totalNBV) },
-      { label: "ค่าซ่อม/เคลมสะสม", value: `${formatCurrency(repairCost)} (${repairCount})` },
+      { label: "ค่าซ่อม/เคลมช่วงนี้", value: `${formatCurrency(repairCost)} (${repairCount})` },
       { label: "จำนวนทรัพย์สิน", value: `${assets.length} ชิ้น` },
     ],
     callouts: pendingShareInsight(warnCount + refreshCount, depAssets.length, { subject: "อุปกรณ์ที่ใกล้/เกินอายุใช้งาน ควรวางแผนเปลี่ยน" }),
@@ -275,7 +275,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Stat icon={Wallet} label="มูลค่าทรัพย์สินรวม" value={formatCurrency(totalValue)} sub={`${assets.length} ชิ้น`} />
-            <Stat icon={Wrench} label="ค่าซ่อม/เคลมสะสม" value={formatCurrency(repairCost)} sub={`${repairCount} ใบงาน`} />
+            {/* label เดิมเขียนว่า "สะสม" แต่ repairCost คิดตามช่วงเวลาที่เลือก (range-scoped) ไม่ใช่ตัวเลขสะสมทั้งหมด
+                ดู comment บรรทัดที่คำนวณ repairCostAllTime ด้านบน — สองค่านี้ตั้งใจแยกกัน ห้ามเข้าใจผิดว่าเป็นตัวเดียวกัน */}
+            <Stat icon={Wrench} label="ค่าซ่อม/เคลมช่วงนี้" value={formatCurrency(repairCost)} sub={`${repairCount} ใบงาน`} />
             <Stat icon={Package} label="หมวดที่เบิกมากสุด" value={topIssuedCategory[0]?.name ?? "-"} sub={topIssuedCategory[0] ? `${topIssuedCategory[0].value} ครั้ง` : ""} />
             <Stat icon={TrendingUp} label="ของสิ้นเปลืองเบิกมากสุด" value={topIssuedStock[0]?.name ?? "-"} sub={topIssuedStock[0] ? `${topIssuedStock[0].value} หน่วย` : ""} />
           </div>

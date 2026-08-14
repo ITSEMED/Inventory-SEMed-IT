@@ -7,8 +7,11 @@ import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { RoomRosterTable, type RosterRow } from "@/components/rooms/room-roster-table";
 import { formatDateTime } from "@/lib/utils";
+import { requireAuth } from "@/lib/actions/_session";
 
 export default async function RoomRosterPage({ params }: { params: Promise<{ roomId: string }> }) {
+  // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
+  await requireAuth();
   const { roomId } = await params;
   const id = Number(roomId);
   if (!Number.isFinite(id)) notFound();

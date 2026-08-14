@@ -44,8 +44,10 @@ export function FactGrid({ children }: { children: React.ReactNode }) {
 export function LongTextCard({ Icon, title, body, emptyText, accent = "border-l-border" }: {
   Icon: LucideIcon; title: string; body: string | null; emptyText: string; accent?: string;
 }) {
+  // border-l-2 ไม่ใช่ 4 — สียังทำหน้าที่แยกอาการที่แจ้ง (amber) จากผลการซ่อม (emerald) เหมือนเดิม
+  // แค่เบาลงจากขอบหนา 4px ซึ่งเป็น pattern ที่ตัวตรวจจับ AI-slop ระบุว่าดูเหมือน generated UI ชัดเกินไป
   return (
-    <div className={`rounded-xl border border-border border-l-4 ${accent} bg-foreground/[0.02] p-3.5`}>
+    <div className={`rounded-xl border border-border border-l-2 ${accent} bg-foreground/[0.02] p-3.5`}>
       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-foreground"><Icon className="h-3.5 w-3.5 text-muted-foreground" /> {title}</p>
       {body ? (
         <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{body}</p>

@@ -81,7 +81,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   // จริง แทนที่จะเด้ง modal ซ้อน modal ทุกครั้งที่บันทึก
   const [batchCreated, setBatchCreated] = useState<string[]>([]);
   const set = <K extends keyof AssetFormState>(k: K, v: AssetFormState[K]) => setF((s) => ({ ...s, [k]: v }));
-  const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [], locations: [], ispProviders: [] });
+  const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [], locations: [], ispProviders: [], sites: [] });
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
   const [fieldConfig, setFieldConfig] = useState<ResolvedFieldConfig>();
   /** ช่องที่ขาดทั้งหมด — เก็บไว้แสดงรวมกัน ไม่ใช่ toast ทีละอันแล้วหายไป */
@@ -163,6 +163,9 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       values: f as unknown as Record<string, unknown>,
       fieldConfig: fieldConfig as Record<string, { label: string; required?: boolean; visible?: boolean }> | undefined,
     });
+    // สาขาอยู่นอกระบบ fieldConfig (เหมือนแผนก) แต่ตอนนี้บังคับเลือกเสมอ — เดาจาก assetId ไม่ได้แล้ว
+    // (มี 8 สาขา ถ้าปล่อยว่างจะ fallback ไปเดาแบบเดิมที่รองรับแค่ 3 อาคาร แล้วได้สาขาผิดแบบเงียบๆ)
+    if (!f.siteId) miss.push({ key: "siteId", label: "สาขา" });
     setMissing(miss);
     if (miss.length > 0) return;
     if (idTaken) return;
@@ -170,6 +173,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       const res = await createAsset({
         assetId: f.assetId.trim(),
         categoryCode,
+        siteId: Number(f.siteId),
         data: {
           itemType: f.itemType || null, deviceName: f.deviceName || null, brand: f.brand || null,
           series: f.series || null, serialNo: f.serialNo || null, location: f.location || null,
@@ -234,6 +238,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       values: f as unknown as Record<string, unknown>,
       fieldConfig: fieldConfig as Record<string, { label: string; required?: boolean; visible?: boolean }> | undefined,
     });
+    if (!f.siteId) miss.push({ key: "siteId", label: "สาขา" });
     setMissing(miss);
     if (miss.length > 0) return;
 
@@ -257,6 +262,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       const res = await createAssetsBulk({
         categoryCode,
         items,
+        siteId: Number(f.siteId),
         data: {
           itemType: f.itemType || null, deviceName: f.deviceName || null, brand: f.brand || null,
           series: f.series || null, location: f.location || null,

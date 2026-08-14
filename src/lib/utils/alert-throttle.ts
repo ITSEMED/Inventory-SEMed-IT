@@ -21,6 +21,14 @@ export const ESCALATION_DAYS = [90, 60, 30, 14, 7, 3, 1, 0] as const;
 export const WARRANTY_WINDOW_DAYS = ESCALATION_DAYS[0];
 
 /**
+ * หน้าต่างเตือนล่วงหน้าของสัญญาบริการ/SLA (contracts) — ใช้ร่วมกันระหว่าง src/lib/alerts.ts
+ * กับทุกจุดใน src/app/(main)/contracts และ src/components/contracts ที่โชว์ "ใกล้หมดอายุ"
+ * เดิม hardcode `60`/`daysLeft &lt;= 60` แยกกัน 6 จุดใน 5 ไฟล์ ไม่ได้ derive จาก ESCALATION_DAYS
+ * เลย ทั้งที่ comment ข้างบนบอกว่า "แหล่งเดียว ห้ามเขียนเลขซ้ำที่อื่น" — รวมมาไว้ที่นี่จุดเดียว
+ */
+export const CONTRACT_EXPIRY_WINDOW_DAYS = ESCALATION_DAYS[1];
+
+/**
  * เส้นที่นับถอยหลังเลื่อนขั้นมาเป็น "ต้องทำวันนี้" (เลขแดงบนกระดิ่ง)
  *
  * เลือก 30 หลังวัดข้อมูลจริง: หน้าต่าง 30 วันมีประกันใกล้หมด 4 รายการ (90 วัน = 23)

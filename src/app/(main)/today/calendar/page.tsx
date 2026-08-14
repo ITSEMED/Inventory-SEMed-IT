@@ -4,6 +4,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { EventCalendar, type CalendarKindMeta } from "@/components/shared/event-calendar";
 import { buildTodayCalendarEvents } from "@/lib/today-calendar";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
+import { requireAuth } from "@/lib/actions/_session";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,8 @@ const KIND_META: Record<string, CalendarKindMeta> = {
  * ดึงช่วง ±2/+3 เดือนจากวันนี้พอ (เหมือน /repairs/calendar) — เลื่อนดูเดือนอื่นได้แต่ไม่โหลดทั้งประวัติ
  */
 export default async function TodayCalendarPage() {
+  // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
+  await requireAuth();
   const now = new Date();
   const from = new Date(now.getFullYear(), now.getMonth() - 2, 1);
   const to = new Date(now.getFullYear(), now.getMonth() + 3, 0);

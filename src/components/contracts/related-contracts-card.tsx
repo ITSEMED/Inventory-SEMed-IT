@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FileSignature, Phone, Mail } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { formatDate } from "@/lib/utils";
+import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { CONTRACT_KIND_LABEL, type ContractKind } from "@/lib/contract-kind";
 
 export type RelatedContractItem = {
@@ -9,6 +10,7 @@ export type RelatedContractItem = {
   contractNo: string;
   title: string;
   kind: ContractKind;
+  vendorId: number | null;
   vendorLabel: string;
   endDate: string;
   daysLeft: number;
@@ -28,12 +30,12 @@ export function RelatedContractsCard({ contracts }: { contracts: RelatedContract
       <ol className="space-y-2">
         {contracts.map((c) => {
           const expired = c.daysLeft < 0;
-          const urgent = !expired && c.daysLeft <= 60;
+          const urgent = !expired && c.daysLeft <= CONTRACT_EXPIRY_WINDOW_DAYS;
           return (
             <li key={c.id} className="rounded-lg border border-border px-3 py-2 text-xs">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <Link href="/contracts" className="font-mono text-2xs text-primary hover:underline">{c.contractNo}</Link>
+                  <Link href={c.vendorId != null ? `/contracts/${c.vendorId}` : "/contracts"} className="font-mono text-2xs text-primary hover:underline">{c.contractNo}</Link>
                   <p className="font-medium text-foreground">{c.title}</p>
                   <p className="text-muted-foreground">{CONTRACT_KIND_LABEL[c.kind]}{c.vendorLabel ? ` · ${c.vendorLabel}` : ""}</p>
                 </div>

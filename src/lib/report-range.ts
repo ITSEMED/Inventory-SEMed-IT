@@ -62,7 +62,12 @@ export function resolveRange(sp: { period?: string; from?: string; to?: string }
     case "custom": {
       const f = sp.from ? parseISODateParts(sp.from) : { y: nowY, m: nowM, day: 1 };
       const t = sp.to ? parseISODateParts(sp.to) : { y: nowY, m: nowM, day: nowDay };
-      from = startOfDayTh(f.y, f.m, f.day); to = endOfDayTh(t.y, t.m, t.day); break;
+      let fromCandidate = startOfDayTh(f.y, f.m, f.day);
+      let toCandidate = endOfDayTh(t.y, t.m, t.day);
+      // ช่วงกลับด้าน (จากทีหลังถึง) เดิมไม่เช็คเลย — ปล่อยผ่านตรงๆ ทำให้ query ไม่เจอข้อมูลเลย
+      // ดูเหมือน "ไม่มีข้อมูลในช่วงนี้" ทั้งที่จริงคือกรอกกลับด้าน จึงสลับให้ถูกแทนที่จะรายงานผลเพี้ยนเงียบๆ
+      if (fromCandidate > toCandidate) [fromCandidate, toCandidate] = [toCandidate, fromCandidate];
+      from = fromCandidate; to = toCandidate; break;
     }
     case "month":
     default:

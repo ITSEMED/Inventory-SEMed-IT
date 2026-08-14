@@ -38,10 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           {children}
         </ThemeProvider>
-      {/* impeccable-live-start */}
-<script src="http://localhost:8400/live.js?token=f808d6fd-6caa-4464-a4b4-5d2f795025fb"></script>
-{/* impeccable-live-end */}
-</body>
+      </body>
     </html>
   );
 }

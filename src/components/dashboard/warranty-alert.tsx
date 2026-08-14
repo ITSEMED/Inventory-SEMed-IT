@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, Calendar } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { AlertTriangle, Calendar, ShieldCheck } from "lucide-react";
 import { cn, formatDate, daysUntil } from "@/lib/utils";
 import type { Asset, AssetCategory, Vendor } from "@prisma/client";
 
@@ -39,9 +40,11 @@ export function WarrantyAlert({ assets }: Props) {
       {/* Content */}
       <div className="space-y-2 p-4">
         {assets.length === 0 ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">
-            ไม่มีอุปกรณ์ที่ประกันใกล้หมดใน 90 วัน
-          </p>
+          <EmptyState
+            icon={<ShieldCheck className="h-6 w-6" />}
+            title="ไม่มีอุปกรณ์ที่ประกันใกล้หมด"
+            description="ไม่มีรายการภายใน 90 วันข้างหน้า"
+          />
         ) : (
           <>
             {assets.map((item) => {

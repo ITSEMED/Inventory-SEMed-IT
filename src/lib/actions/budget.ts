@@ -22,9 +22,13 @@ export async function listBudgetCategories() {
 /** ดึงแผนของปีงบ (สร้างถ้ายังไม่มี) พร้อมรายการ */
 export async function getOrCreatePlan(fiscalYearBE: number) {
   await requireStaff();
-  const existing = await prisma.budgetPlan.findUnique({ where: { fiscalYearBE } });
-  if (existing) return existing;
-  return prisma.budgetPlan.create({ data: { fiscalYearBE } });
+  return getOrCreatePlanInternal(fiscalYearBE);
+}
+
+// แผนที่สถานะ "อนุมัติ" แล้ว แก้ตัวเลขต่อได้เฉพาะคนมีสิทธิ์อนุมัติ (เหมือนเปิดแผนกลับไปแก้ใหม่) —
+// ไม่งั้นตัวเลขในแผนอนุมัติแล้วแก้ได้อิสระด้วยสิทธิ์ staff ธรรมดา ทำให้ workflow 4 ขั้นในหน้าตาไม่มีผลจริง
+async function assertPlanEditable(plan: { status: BudgetDocStatus }) {
+  if (plan.status === "approved") await requireCap("budget:approve");
 }
 
 export async function upsertBudgetLine(input: {
@@ -36,15 +40,17 @@ export async function upsertBudgetLine(input: {
   months: Partial<Record<MonthKey, number>>;
 }): Promise<ActionResult & { id?: number }> {
   try {
-    await requireCap("budget:write");
+    const op = await requireCap("budget:write");
     if (!input.name?.trim()) return { ok: false, error: "กรุณาระบุชื่อรายการ" };
     const plan = await getOrCreatePlanInternal(input.fiscalYearBE);
+    await assertPlanEditable(plan);
     const monthData = Object.fromEntries(MONTH_KEYS.map((k) => [k, input.months[k] ?? 0]));
     if (input.id) {
       await prisma.budgetLine.update({
         where: { id: input.id },
         data: { categoryId: input.categoryId, name: input.name.trim(), capex: input.capex, ...monthData },
       });
+      await logAudit({ entity: "budget_line", entityId: input.id, action: "update", byEmail: op.email, summary: `แก้ไขรายการงบ "${input.name.trim()}" ปีงบ ${input.fiscalYearBE}` });
       revalidatePath("/budget", "layout");
       return { ok: true, id: input.id };
     }
@@ -52,20 +58,26 @@ export async function upsertBudgetLine(input: {
     const row = await prisma.budgetLine.create({
       data: { planId: plan.id, categoryId: input.categoryId, name: input.name.trim(), capex: input.capex, sortOrder: (maxOrder._max.sortOrder ?? 0) + 1, ...monthData },
     });
+    await logAudit({ entity: "budget_line", entityId: row.id, action: "create", byEmail: op.email, summary: `เพิ่มรายการงบ "${input.name.trim()}" ปีงบ ${input.fiscalYearBE}` });
     revalidatePath("/budget", "layout");
     return { ok: true, id: row.id };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
+// upsert แบบ atomic กันสองคนกดพร้อมกันสร้างแผนปีงบเดียวกันซ้ำแล้วชน @unique fiscalYearBE
+// (เดิม findUnique-แล้ว-create แยกกัน มีช่องให้ทั้งคู่ find เจอ null พร้อมกันแล้ว create ชนกัน)
 async function getOrCreatePlanInternal(fiscalYearBE: number) {
-  const existing = await prisma.budgetPlan.findUnique({ where: { fiscalYearBE } });
-  return existing ?? prisma.budgetPlan.create({ data: { fiscalYearBE } });
+  return prisma.budgetPlan.upsert({ where: { fiscalYearBE }, update: {}, create: { fiscalYearBE } });
 }
 
 export async function deleteBudgetLine(id: number): Promise<ActionResult> {
   try {
-    await requireCap("budget:write");
+    const op = await requireCap("budget:write");
+    const line = await prisma.budgetLine.findUnique({ where: { id }, select: { name: true, plan: { select: { status: true, fiscalYearBE: true } } } });
+    if (!line) return { ok: false, error: "ไม่พบรายการ" };
+    await assertPlanEditable(line.plan);
     await prisma.budgetLine.delete({ where: { id } });
+    await logAudit({ entity: "budget_line", entityId: id, action: "delete", byEmail: op.email, summary: `ลบรายการงบ "${line.name}" ปีงบ ${line.plan.fiscalYearBE}` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -120,7 +132,7 @@ type ExpenseInput = {
 
 export async function createExpense(input: ExpenseInput): Promise<ActionResult & { id?: number }> {
   try {
-    await requireCap("budget:write");
+    const op = await requireCap("budget:write");
     if (!input.title?.trim()) return { ok: false, error: "กรุณาระบุรายการ" };
     if (!input.date) return { ok: false, error: "กรุณาระบุวันที่" };
     const userProvidedDocNo = !!input.docNo?.trim();
@@ -157,6 +169,7 @@ export async function createExpense(input: ExpenseInput): Promise<ActionResult &
         throw e;
       }
     }
+    await logAudit({ entity: "expense", entityId: row!.id, action: "create", byEmail: op.email, summary: `บันทึกค่าใช้จ่าย "${input.title.trim()}" ${input.baseAmount + (input.vatAmount ?? 0) - (input.whtAmount ?? 0)} บาท` });
     revalidatePath("/budget", "layout");
     return { ok: true, id: row!.id };
   } catch (e) {
@@ -167,7 +180,9 @@ export async function createExpense(input: ExpenseInput): Promise<ActionResult &
 
 export async function updateExpense(input: ExpenseInput & { id: number }): Promise<ActionResult> {
   try {
-    await requireCap("budget:write");
+    const op = await requireCap("budget:write");
+    if (!input.title?.trim()) return { ok: false, error: "กรุณาระบุรายการ" };
+    if (!input.date) return { ok: false, error: "กรุณาระบุวันที่" };
     await prisma.expense.update({
       where: { id: input.id },
       data: {
@@ -183,10 +198,12 @@ export async function updateExpense(input: ExpenseInput & { id: number }): Promi
         whtAmount: input.whtAmount ?? 0,
         paymentChannel: input.paymentChannel,
         status: input.status,
+        fiscalYearBE: input.fiscalYearBE,
         assetId: input.assetId ?? null,
         note: input.note?.trim() || null,
       },
     });
+    await logAudit({ entity: "expense", entityId: input.id, action: "update", byEmail: op.email, summary: `แก้ไขค่าใช้จ่าย "${input.title.trim()}"` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) {
@@ -197,8 +214,10 @@ export async function updateExpense(input: ExpenseInput & { id: number }): Promi
 
 export async function deleteExpense(id: number): Promise<ActionResult> {
   try {
-    await requireCap("budget:write");
+    const op = await requireCap("budget:write");
+    const existing = await prisma.expense.findUnique({ where: { id }, select: { title: true } });
     await prisma.expense.delete({ where: { id } });
+    await logAudit({ entity: "expense", entityId: id, action: "delete", byEmail: op.email, summary: `ลบค่าใช้จ่าย "${existing?.title ?? id}"` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -221,16 +240,19 @@ type ProjectInput = {
 
 export async function upsertBudgetProject(input: ProjectInput): Promise<ActionResult & { id?: number }> {
   try {
-    await requireCap("budget:write");
+    const op = await requireCap("budget:write");
     if (!input.name?.trim()) return { ok: false, error: "กรุณาระบุชื่อโครงการ" };
     if (!input.startDate || !input.endDate) return { ok: false, error: "กรุณาระบุช่วงเวลา" };
+    const start = parseDateInput(input.startDate)!;
+    const end = parseDateInput(input.endDate)!;
+    if (end < start) return { ok: false, error: "วันที่สิ้นสุดต้องไม่มาก่อนวันที่เริ่มต้น" };
     const data = {
       name: input.name.trim(),
       team: input.team?.trim() || null,
       departmentId: input.departmentId ?? null,
       budget: input.budget,
-      startDate: parseDateInput(input.startDate)!,
-      endDate: parseDateInput(input.endDate)!,
+      startDate: start,
+      endDate: end,
       progress: Math.max(0, Math.min(100, Math.round(input.progress))),
       status: input.status,
       fiscalYearBE: input.fiscalYearBE,
@@ -238,10 +260,12 @@ export async function upsertBudgetProject(input: ProjectInput): Promise<ActionRe
     } satisfies Prisma.BudgetProjectUncheckedCreateInput;
     if (input.id) {
       await prisma.budgetProject.update({ where: { id: input.id }, data });
+      await logAudit({ entity: "budget_project", entityId: input.id, action: "update", byEmail: op.email, summary: `แก้ไขโครงการ "${input.name.trim()}"` });
       revalidatePath("/budget", "layout");
       return { ok: true, id: input.id };
     }
     const row = await prisma.budgetProject.create({ data });
+    await logAudit({ entity: "budget_project", entityId: row.id, action: "create", byEmail: op.email, summary: `เพิ่มโครงการ "${input.name.trim()}"` });
     revalidatePath("/budget", "layout");
     return { ok: true, id: row.id };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -249,8 +273,10 @@ export async function upsertBudgetProject(input: ProjectInput): Promise<ActionRe
 
 export async function deleteBudgetProject(id: number): Promise<ActionResult> {
   try {
-    await requireCap("budget:write");
+    const op = await requireCap("budget:write");
+    const existing = await prisma.budgetProject.findUnique({ where: { id }, select: { name: true } });
     await prisma.budgetProject.delete({ where: { id } });
+    await logAudit({ entity: "budget_project", entityId: id, action: "delete", byEmail: op.email, summary: `ลบโครงการ "${existing?.name ?? id}"` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

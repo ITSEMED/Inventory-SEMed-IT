@@ -275,6 +275,10 @@ export async function createBuilding(input: {
     if (!code || !name) return { success: false, error: "กรุณากรอกรหัสและชื่ออาคาร" };
     const dup = await prisma.site.findUnique({ where: { code }, select: { id: true } });
     if (dup) return { success: false, error: `มีรหัสอาคาร "${code}" อยู่แล้ว` };
+    // เช็คชื่อซ้ำด้วย (ไม่ใช่แค่รหัส) — นี่คือทางสร้าง Site อีกจุดหนึ่งนอกจาก createSite() ใน sites.ts
+    // ต้องกันซ้ำเหมือนกัน ไม่งั้นสร้างสาขาเดิมซ้ำผ่านทางนี้ได้ (เคยเกิดจริงมาแล้วครั้งหนึ่ง)
+    const dupName = await prisma.site.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
+    if (dupName) return { success: false, error: `มีสาขาชื่อ "${dupName.name}" (รหัส ${dupName.code}) อยู่แล้ว — ใช้สาขาเดิมแทนการสร้างใหม่` };
     // วางอาคารใหม่ไล่ตามจำนวนอาคารที่มี (เว้นระยะ ~34 หน่วยตามแกน X)
     const existing = await prisma.site.count();
     const row = await prisma.site.create({

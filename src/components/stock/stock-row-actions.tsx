@@ -81,7 +81,7 @@ export function StockRowActions({
           </DialogHeader>
 
           <IssueStockForm value={issueForm} onChange={setIssueForm} departments={departments} sites={sites}
-            vendorNames={vendorNames} onHand={onHand} unit={unit} />
+            vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} />
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>

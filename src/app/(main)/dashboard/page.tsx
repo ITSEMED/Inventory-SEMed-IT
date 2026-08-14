@@ -13,12 +13,13 @@ import { WelcomeBar } from "@/components/dashboard/welcome-bar";
 import { AlertMarquee } from "@/components/dashboard/alert-marquee";
 import { HealthScoreBadge } from "@/components/dashboard/health-score-badge";
 import { AnimatedNumber } from "@/components/ui/animated-number";
-import { Card } from "@/components/ui/card";
 import Link from "next/link";
-import { Inbox, Wrench, ClipboardCheck, Boxes, CalendarRange, CalendarClock, ShieldAlert } from "lucide-react";
+import { Inbox, Wrench, Boxes, CalendarRange, CalendarClock, ShieldAlert } from "lucide-react";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
+import { STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+import { cn } from "@/lib/utils";
 
 // ตัวเลขรวม (สถานะ/หมวด/ticket) — เปลี่ยนช้า cache 120 วิ (คืนเฉพาะตัวเลข ไม่มี Date เพื่อ cache ปลอดภัย)
 const getDashboardCounts = unstable_cache(async () => {
@@ -80,32 +81,27 @@ async function getDashboardData() {
 
 const ACTION_STYLE = "surface surface-interactive group relative flex items-center justify-between rounded-[22px] p-4";
 
-/** โทนของการ์ด "ต้องดำเนินการ" — คลาสของชิปกับสีแสงเหลือบตอน hover ต้องมาจากที่เดียวกัน
- *  ไม่งั้นได้การ์ดที่ชิปสีหนึ่งแต่เรืองแสงอีกสีหนึ่ง (และเลิกเดาโทนด้วย chip.includes("red") ที่เปราะ) */
-const ACTION_TONE = {
-  red: { chip: "border-red-500/30 bg-red-500/10 text-red-400", glow: "rgba(239,68,68,0.24)" },
-  amber: { chip: "border-amber-500/30 bg-amber-500/10 text-amber-400", glow: "rgba(245,158,11,0.24)" },
-  sky: { chip: "border-sky-500/30 bg-sky-500/10 text-sky-400", glow: "rgba(14,165,233,0.24)" },
-  emerald: { chip: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400", glow: "rgba(16,185,129,0.26)" },
-  violet: { chip: "border-violet-500/30 bg-violet-500/10 text-violet-400", glow: "rgba(139,92,246,0.26)" },
-} as const;
-type ActionTone = keyof typeof ACTION_TONE;
+/** โทนของการ์ด "ต้องดำเนินการ" — อิง STAT_TILE_ACCENTS แหล่งเดียวกับการ์ดสถิติทั้งระบบ
+ *  (เดิมมีตารางสีแยกที่นี่ ทำให้ชิปกับแสงเหลือบเพี้ยนจากการ์ดหน้าอื่นได้ทีละนิด) */
+type ActionTone = "red" | "amber" | "sky" | "emerald" | "violet";
 
 /** แสงเหลือบตอน hover — ใส่ทุกการ์ดบนหน้านี้ให้ตอบสนองเหมือนกันหมด */
 function HoverGlow({ tone }: { tone: ActionTone }) {
   return (
     <div
       className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-      style={{ background: `radial-gradient(ellipse at top left, ${ACTION_TONE[tone].glow} 0%, transparent 65%)`, borderRadius: "inherit" }}
+      style={{ background: `radial-gradient(ellipse at top left, ${STAT_TILE_ACCENTS[tone].glow} 0%, transparent 65%)`, borderRadius: "inherit" }}
       aria-hidden="true"
     />
   );
 }
 
 export default async function DashboardPage() {
+  // getCachedDataQuality กัน .catch(null) แยกจากอีก 3 ตัว — เดิมถ้า query สุขภาพข้อมูลพัง ทั้งหน้า 500
+  // ทั้งที่มันเป็นแค่การ์ดเสริม ไม่ควรทำให้ "ต้องดำเนินการ"/สถิติ/กราฟที่เหลือใช้งานไม่ได้ไปด้วย
   const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen, openRepairs }, alerts, op, dq] =
-    await Promise.all([getDashboardData(), getCachedAlerts(), getOperator(), getCachedDataQuality()]);
-  const dqBand = scoreBand(dq.score);
+    await Promise.all([getDashboardData(), getCachedAlerts(), getOperator(), getCachedDataQuality().catch(() => null)]);
+  const dqBand = dq ? scoreBand(dq.score) : null;
 
   // การ์ด "ต้องดำเนินการ" ที่โผล่เฉพาะตอนมีของค้างจริง — การ์ดค่า 0 ถาวรจะกลายเป็น noise
   // เดิมหน้าแรกมีแค่ยืมเกินกำหนด ทั้งที่ PM เกินกำหนด แบต UPS และ SIM ใกล้หมด
@@ -129,16 +125,17 @@ export default async function DashboardPage() {
     ...(expiringSoon.length > 0
       ? [{ href: "/alerts", icon: ShieldAlert, label: `ประกัน / แบต UPS / SIM ใกล้หมด (≤${RED_TIER_DAYS} วัน)`, count: expiringSoon.length, tone: "sky" as ActionTone }]
       : []),
-    { href: "/repairs/requests", icon: Inbox, label: "คำร้องแจ้งปัญหา (รอดำเนินการ)", count: reportedOpen, tone: "amber" },
-    { href: "/repairs/requests", icon: ClipboardCheck, label: "ดำเนินการแล้ว", count: reportedDone, sub: `เหลือ ${reportedOpen.toLocaleString()} · ทั้งหมด ${reportedTotal.toLocaleString()}`, tone: "emerald" },
+    // "ดำเนินการแล้ว" ไม่ใช่การ์ดแยกในกลุ่มนี้แล้ว (เดิมปนอยู่ในกลุ่ม "ต้องดำเนินการ" ทั้งที่ความหมายตรงข้าม
+    // — สถานะดี ไม่ใช่เรื่องด่วน) ยุบเป็นบรรทัด sub บนการ์ด "รอดำเนินการ" แทน เลขเดิมยังอยู่ครบ
+    { href: "/repairs/requests", icon: Inbox, label: "คำร้องแจ้งปัญหา (รอดำเนินการ)", count: reportedOpen, sub: `ดำเนินการแล้ว ${reportedDone.toLocaleString()} · ทั้งหมด ${reportedTotal.toLocaleString()}`, tone: "amber" },
     { href: "/repairs", icon: Wrench, label: "กำลังซ่อม/เคลม", count: openRepairs, tone: "red" },
     { href: "/stock", icon: Boxes, label: "ของสิ้นเปลืองใกล้หมด", count: alerts.lowStock.length, tone: "violet" },
   ];
 
   // แถบเลื่อนบนสุด — ซ้ำเนื้อหากับ "ต้องดำเนินการ" ด้านล่างโดยตั้งใจ (สแกนเห็นทันทีตอนเปิดหน้า)
-  // เอาทุกหมวดที่มีของค้างจริง ยกเว้นโทนเขียว ("ดำเนินการแล้ว" = สถานะดีอยู่แล้ว ไม่ใช่เรื่องด่วน)
+  // เอาทุกหมวดที่มีของค้างจริง — ไม่มีโทนเขียวใน `actions` แล้ว (ย้าย "ดำเนินการแล้ว" ไปเป็น sub text)
   const marqueeItems = actions
-    .filter((a) => a.count > 0 && a.tone !== "emerald")
+    .filter((a) => a.count > 0)
     .map((a) => ({ href: a.href, label: a.label, count: a.count }));
 
   return (
@@ -152,25 +149,31 @@ export default async function DashboardPage() {
 
         <WelcomeBar name={op.name} />
 
-        <Link href="/health" className={ACTION_STYLE}>
-          {/* แสงเหลือบสีตามเกณฑ์คะแนน (ดี=เขียว / เตือน=เหลือง / แย่=แดง) ใช้ scoreBand เป็นตัวตัดสินเหมือนวงแหวน */}
-          <HoverGlow tone={dqBand === "good" ? "emerald" : dqBand === "warn" ? "amber" : "red"} />
-          <div className="relative z-10 flex items-center gap-3">
-            <HealthScoreBadge score={dq.score} band={dqBand} />
-            <span className="text-xs font-medium text-foreground">สุขภาพข้อมูล</span>
-          </div>
-          <div className="relative z-10 flex flex-col items-end">
-            <span className="font-manrope text-2xl font-bold tabular-nums text-foreground"><AnimatedNumber value={dq.score} />%</span>
-            <span className="mt-0.5 text-2xs tabular-nums text-muted-foreground"><AnimatedNumber value={dq.totalIssues} /> รายการต้องตรวจ</span>
-          </div>
-        </Link>
+        {dq && dqBand ? (
+          <Link href="/health" className={ACTION_STYLE}>
+            {/* แสงเหลือบสีตามเกณฑ์คะแนน (ดี=เขียว / เตือน=เหลือง / แย่=แดง) ใช้ scoreBand เป็นตัวตัดสินเหมือนวงแหวน */}
+            <HoverGlow tone={dqBand === "good" ? "emerald" : dqBand === "warn" ? "amber" : "red"} />
+            <div className="relative z-10 flex items-center gap-3">
+              <HealthScoreBadge score={dq.score} band={dqBand} />
+              <span className="text-xs font-medium text-foreground">สุขภาพข้อมูล</span>
+            </div>
+            <div className="relative z-10 flex flex-col items-end">
+              <span className="font-manrope text-2xl font-bold tabular-nums text-foreground"><AnimatedNumber value={dq.score} />%</span>
+              <span className="mt-0.5 text-2xs tabular-nums text-muted-foreground"><AnimatedNumber value={dq.totalIssues} /> รายการต้องตรวจ</span>
+            </div>
+          </Link>
+        ) : (
+          // query สุขภาพข้อมูลพัง — โชว์ลิงก์เปล่าๆ แทนที่จะซ่อนหายไปเงียบๆ ยังกดไปเช็คที่ /health เองได้
+          <Link href="/health" className={cn(ACTION_STYLE, "text-muted-foreground")}>
+            <span className="text-xs font-medium">สุขภาพข้อมูล — ตรวจสอบไม่สำเร็จ ลองดูที่หน้ารายละเอียด</span>
+          </Link>
+        )}
 
         {/* ต้องดำเนินการ */}
         <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">ต้องดำเนินการ</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* key ต้องมี label ด้วย — มีสองการ์ดที่ href เดียวกัน (/repairs/requests: รอดำเนินการ + ดำเนินการแล้ว)
-              ใช้ href อย่างเดียวทำให้ key ซ้ำ React reconcile ผิดตัวได้ */}
+          {/* key รวม label ด้วยเผื่อ href ซ้ำกันในอนาคต — ใช้ href อย่างเดียวเสี่ยง key ซ้ำ React reconcile ผิดตัว */}
           {actions.map((a) => {
             // โทนแดง = ของค้าง/เกินกำหนดจริงตามที่กำหนดไว้ตอนสร้าง action นี้แล้ว — ไม่ได้คิดเงื่อนไขใหม่
             const isUrgent = a.tone === "red" && a.count > 0;
@@ -179,7 +182,7 @@ export default async function DashboardPage() {
                 {isUrgent && <span className="beam-ring" aria-hidden="true" />}
                 <HoverGlow tone={a.tone} />
                 <div className="relative z-10 flex items-center gap-3">
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${ACTION_TONE[a.tone].chip}`}>
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${STAT_TILE_ACCENTS[a.tone].chip}`}>
                     <a.icon className="h-[18px] w-[18px]" />
                   </span>
                   <span className="text-xs font-medium text-foreground">{a.label}</span>

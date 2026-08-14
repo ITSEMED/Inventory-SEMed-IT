@@ -86,6 +86,18 @@ export async function createPmSchedule(input: {
     if (!input.dueDate) return { success: false, error: "กรุณาระบุวันที่กำหนด PM" };
     if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
 
+    // กันสร้างแผน PM ซ้ำสำหรับเครื่องเดียวกันที่ยังไม่ปิดงาน — เดิมไม่เช็คเลย สร้างซ้ำได้เงียบๆ
+    // (ปนกับตอนปิดงานที่ upsert AssetInspection ตาม (assetId, fiscalYear) ใบหลังจะเขียนทับผลใบแรกด้วย)
+    if (input.assetId != null) {
+      const existing = await prisma.pmSchedule.findFirst({
+        where: { assetId: input.assetId, status: { not: "done" } },
+        select: { pmNo: true, dueDate: true },
+      });
+      if (existing) {
+        return { success: false, error: `เครื่องนี้มีแผน PM ${existing.pmNo} ค้างอยู่แล้ว (กำหนด ${existing.dueDate.toLocaleDateString("th-TH")}) — ปิดงานเดิมก่อนสร้างใหม่` };
+      }
+    }
+
     // เลข pmNo ชนกันได้ถ้าสองคนกดพร้อมกัน (@unique) — retry เหมือน nextTicketNo ใน repairs.ts
     for (let attempt = 0; ; attempt++) {
       try {
@@ -165,6 +177,14 @@ export async function completePmSchedule(scheduleId: number, notes?: string, res
     await requireCap("pm:write");
     const completedDate = new Date();
     await prisma.$transaction(async (tx) => {
+      // ปิดงานเป็น "ผ่าน" ต้องติ๊กเช็คลิสต์ครบทุกรายการ — ไม่งั้นเช็คลิสต์ (จุดประสงค์หลักของ PM) กลายเป็นแค่ของประดับ
+      // ที่ไม่มีผลอะไรจริง "ไม่ผ่าน" ปิดได้แม้ติ๊กไม่ครบ (เจอปัญหาระหว่างตรวจแล้วต้องหยุด/ส่งต่อช่างอื่น)
+      if (result === "ผ่าน") {
+        const current = await tx.pmSchedule.findUniqueOrThrow({ where: { id: scheduleId }, select: { checklistItems: { select: { checked: true } } } });
+        if (current.checklistItems.some((c) => !c.checked)) {
+          throw new Error('ติ๊กเช็คลิสต์ให้ครบทุกรายการก่อนปิดงานเป็น "ผ่าน"');
+        }
+      }
       const task = await tx.pmSchedule.update({
         where: { id: scheduleId },
         data: { status: "done", completedDate, notes: notes !== undefined ? notes : undefined },
@@ -202,6 +222,18 @@ export async function createPmBatch(input: {
     if (!input.assignedToId) return { success: false, error: "กรุณาเลือกผู้รับผิดชอบ" };
     if (!input.scheduledDate) return { success: false, error: "กรุณาระบุวันที่ทำ PM" };
     if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
+
+    // กันสร้างแผน PM ซ้ำ — เช็คทั้งชุดก่อนเขียนจริง เผื่อเครื่องบางตัวในชุดนี้มีแผน PM ค้างอยู่แล้ว
+    // (เช่นสร้างรอบเดิมซ้ำโดยไม่ตั้งใจ หรือเครื่องถูกเพิ่มเข้ารอบอื่นไปแล้วก่อนหน้า)
+    const dupSchedules = await prisma.pmSchedule.findMany({
+      where: { assetId: { in: input.assets.map((a) => a.assetId) }, status: { not: "done" } },
+      select: { assetId: true, pmNo: true },
+    });
+    if (dupSchedules.length > 0) {
+      const dupIds = new Set(dupSchedules.map((d) => d.assetId));
+      const names = input.assets.filter((a) => dupIds.has(a.assetId)).map((a) => a.deviceName).join(", ");
+      return { success: false, error: `มีแผน PM ค้างอยู่แล้วสำหรับ: ${names} — เอาออกจากรายการนี้ก่อน หรือปิดงานเดิมก่อน` };
+    }
 
     const due = parseDateInput(input.scheduledDate)!;
     const noteVal = input.notes?.trim() || null;

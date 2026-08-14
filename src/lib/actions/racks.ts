@@ -20,6 +20,9 @@ export async function createRack(input: { name: string; siteId: number; floorPla
     await requireCap("network:write");
     const name = input.name.trim();
     if (!name) return { success: false, error: "กรุณากรอกชื่อตู้ Rack" };
+    // กันชื่อแร็คซ้ำในสาขาเดียวกัน (ชื่อซ้ำกันคนละสาขาไม่แปลก เช่นทุกสาขามี "Rack A") — Rack.name ไม่มี unique ใน schema
+    const dup = await prisma.rack.findFirst({ where: { siteId: input.siteId, name: { equals: name, mode: "insensitive" } } });
+    if (dup) return { success: false, error: `มีตู้ Rack ชื่อ "${dup.name}" อยู่แล้วในสาขานี้` };
     const created = await prisma.rack.create({
       data: {
         name, siteId: input.siteId, floorPlanId: input.floorPlanId ?? null,
@@ -60,6 +63,14 @@ export async function addRackDevice(input: { rackId: number; assetId: number; st
         const rack = await tx.rack.findUnique({ where: { id: input.rackId }, select: { totalU: true } });
         if (!rack) throw new Error("ไม่พบตู้ Rack");
         if (input.startU < 1 || input.startU + heightU - 1 > rack.totalU) throw new Error("ตำแหน่ง U เกินขนาดตู้");
+
+        // อุปกรณ์จริง 1 ตัววางในตู้ได้ที่เดียว — @@unique([rackId, assetId]) กันแค่ซ้ำในตู้เดียวกัน
+        // ไม่กันวางพร้อมกันคนละตู้ ถ้าไม่เช็คตรงนี้ผังจะบอกว่าอุปกรณ์ตัวเดียวอยู่ 2 ที่พร้อมกัน
+        const elsewhere = await tx.rackDevice.findFirst({
+          where: { assetId: input.assetId, rackId: { not: input.rackId } },
+          include: { rack: { select: { name: true } } },
+        });
+        if (elsewhere) throw new Error(`อุปกรณ์นี้อยู่ในตู้ "${elsewhere.rack.name}" อยู่แล้ว — เอาออกจากตู้เดิมก่อน`);
 
         const existing = await tx.rackDevice.findMany({ where: { rackId: input.rackId }, select: { startU: true, heightU: true } });
         const overlap = existing.some((d) => input.startU <= d.startU + d.heightU - 1 && d.startU <= input.startU + heightU - 1);
@@ -148,22 +159,52 @@ export async function upsertNetworkPort(input: {
 }): Promise<ActionResult> {
   try {
     await requireCap("network:write");
-    await prisma.networkPort.upsert({
-      where: { switchAssetId_portNumber: { switchAssetId: input.switchAssetId, portNumber: input.portNumber } },
-      create: {
-        switchAssetId: input.switchAssetId, portNumber: input.portNumber,
-        label: input.label?.trim() || null, wallJack: input.wallJack?.trim() || null,
-        roomLabel: input.roomLabel?.trim() || null, connectedAssetId: input.connectedAssetId ?? null,
-        status: input.status, portMode: input.portMode ?? null, vlanIds: input.vlanIds?.trim() || null,
-        notes: input.notes?.trim() || null,
-      },
-      update: {
-        label: input.label?.trim() || null, wallJack: input.wallJack?.trim() || null,
-        roomLabel: input.roomLabel?.trim() || null, connectedAssetId: input.connectedAssetId ?? null,
-        status: input.status, portMode: input.portMode ?? null, vlanIds: input.vlanIds?.trim() || null,
-        notes: input.notes?.trim() || null,
-      },
-    });
+
+    // สถานะ/เครื่องปลายทางต้องสอดคล้องกัน — เดิมฟอร์มตั้งสองค่านี้อิสระกันได้ ทำให้บันทึก
+    // "สถานะ: ว่าง" พร้อม "เครื่องปลายทาง: Server-01" ค้างไว้พร้อมกันได้ (ผังบอกว่าว่างแต่จริงๆ ยังผูกอยู่)
+    const connectedAssetId = input.status === "in_use" ? (input.connectedAssetId ?? null) : null;
+
+    // กันเครื่องเดียวถูกบันทึกว่า "เสียบอยู่" มากกว่า 1 พอร์ตพร้อมกัน — เดิมไม่เช็คเลย ช่างที่ตามสายจากพอร์ต
+    // ผิดจะเจอข้อมูลขัดแย้งกัน (เครื่องปลายทางเดียวกันโผล่ 2 จุด) ไม่รู้จะเชื่อจุดไหน
+    //
+    // เดิม check (findFirst) กับ write (upsert) เป็นคนละ query แยกกัน ไม่มี transaction ป้องกัน —
+    // ครอบด้วย Serializable เหมือน addRackDevice/moveRackDevice ข้างบนในไฟล์นี้ กัน race condition จริง
+    try {
+      await prisma.$transaction(async (tx) => {
+        if (connectedAssetId != null) {
+          const conflict = await tx.networkPort.findFirst({
+            where: {
+              connectedAssetId,
+              NOT: { switchAssetId: input.switchAssetId, portNumber: input.portNumber },
+            },
+            include: { switchAsset: { select: { assetId: true, deviceName: true } } },
+          });
+          if (conflict) {
+            throw new Error(`เครื่องนี้ถูกบันทึกว่าเสียบอยู่ที่พอร์ต ${conflict.portNumber} ของ ${conflict.switchAsset.assetId}${conflict.switchAsset.deviceName ? ` (${conflict.switchAsset.deviceName})` : ""} อยู่แล้ว`);
+          }
+        }
+
+        await tx.networkPort.upsert({
+          where: { switchAssetId_portNumber: { switchAssetId: input.switchAssetId, portNumber: input.portNumber } },
+          create: {
+            switchAssetId: input.switchAssetId, portNumber: input.portNumber,
+            label: input.label?.trim() || null, wallJack: input.wallJack?.trim() || null,
+            roomLabel: input.roomLabel?.trim() || null, connectedAssetId,
+            status: input.status, portMode: input.portMode ?? null, vlanIds: input.vlanIds?.trim() || null,
+            notes: input.notes?.trim() || null,
+          },
+          update: {
+            label: input.label?.trim() || null, wallJack: input.wallJack?.trim() || null,
+            roomLabel: input.roomLabel?.trim() || null, connectedAssetId,
+            status: input.status, portMode: input.portMode ?? null, vlanIds: input.vlanIds?.trim() || null,
+            notes: input.notes?.trim() || null,
+          },
+        });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2034") return { success: false, error: "มีคนแก้ไขพอร์ตนี้พร้อมกัน กรุณาลองใหม่อีกครั้ง" };
+      return { success: false, error: (e as Error).message };
+    }
     revalidateAll();
     return { success: true };
   } catch (e) {

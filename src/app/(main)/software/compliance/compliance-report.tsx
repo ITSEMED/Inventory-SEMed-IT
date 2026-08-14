@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { cn, formatDate, formatCurrency } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -169,6 +170,8 @@ export function ComplianceReport({
     try {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
       await downloadReportPdf({ ...complianceSpec(), inkSaver }, `compliance-${stamp()}.pdf`);
+    } catch (e) {
+      toast.error(`สร้าง PDF ไม่สำเร็จ: ${(e as Error).message}`);
     } finally { setPdfLoading(false); }
   }
 
@@ -177,6 +180,8 @@ export function ComplianceReport({
     try {
       const { printReportPdf } = await import("@/lib/export/report-document");
       await printReportPdf({ ...complianceSpec(), inkSaver });
+    } catch (e) {
+      toast.error(`สร้าง PDF ไม่สำเร็จ: ${(e as Error).message}`);
     } finally { setPdfLoading(false); }
   }
 

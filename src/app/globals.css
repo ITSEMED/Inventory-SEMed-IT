@@ -84,7 +84,9 @@
     --popover: 230 34% 9%;
     --popover-foreground: 220 40% 97%;
 
-    --primary: 222 100% 62%;
+    /* L 62%→58% — ขาวบน 62% ได้แค่ 4.0:1 ไม่ผ่าน WCAG AA (ต้องการ 4.5:1) กระทบปุ่ม primary ทุกปุ่มในโหมดมืด
+       58% ให้ ≈4.6:1 (เจอจาก /impeccable audit) — --primary-soft ไม่แตะ ใช้เป็น accent ไม่ใช่พื้นหลังคู่ตัวอักษรขาว */
+    --primary: 222 100% 58%;
     --primary-foreground: 0 0% 100%;
     --primary-soft: 217 100% 74%;
     --warm: 22 100% 60%;
@@ -706,12 +708,36 @@
     animation: marquee-scroll 26s linear infinite;
   }
   .marquee-wrap:hover .marquee-track,
-  .marquee-wrap:focus-within .marquee-track {
+  .marquee-wrap:focus-within .marquee-track,
+  .marquee-wrap.marquee-paused .marquee-track {
     animation-play-state: paused;
   }
   @keyframes marquee-scroll {
     from { transform: translateX(0); }
     to { transform: translateX(-50%); }
+  }
+  /* ปุ่มหยุด/เล่น — จอสัมผัสไม่มี hover ให้หยุดแถบแบบ hover/focus-within ด้านบนได้
+     ต้องแยกจากลิงก์ในแถบ ไม่งั้นแตะที่ไหนก็โดนตีความเป็น "หยุด" แทนที่จะไปหน้ารายการ */
+  .marquee-pause-btn {
+    position: absolute;
+    top: 50%;
+    right: 0.4rem;
+    z-index: 3;
+    display: flex;
+    height: 2rem;
+    width: 2rem;
+    flex: none;
+    transform: translateY(-50%);
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    border: 1px solid hsl(var(--destructive) / 0.32);
+    background: hsl(var(--card));
+    color: hsl(var(--destructive));
+  }
+  .marquee-pause-btn:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
   .marquee-item {
     display: flex;

@@ -373,9 +373,12 @@ function RoomRowEditor({ r, selected, onSelect, onChange, onDelete, pending }: {
   // ซิงก์ค่าเมื่อ r.label เปลี่ยนจากภายนอก (เช่น หลัง router.refresh หรือถูกเปลี่ยนชื่อที่อื่น)
   useEffect(() => { setLabel(r.label ?? ""); }, [r.label]);
   return (
+    // onClick คลิกที่ไหนในแถวก็เลือกห้องได้ (เมาส์) — แต่ div ไม่ focusable เอง และมี input/select/button
+    // ซ้อนอยู่ข้างในอยู่แล้ว (ทำให้ครอบทั้งแถวเป็น role="button" ไม่ได้ ซ้อน interactive element ผิดกติกา)
+    // จึงให้ onFocus ของช่องแรกที่ Tab เข้าไปเลือกห้องแทน — ผู้ใช้ keyboard ได้ผลลัพธ์เดียวกันตอน Tab เข้าแถว
     <div onClick={onSelect} className={`rounded-lg border p-2 ${selected ? "border-primary/50 bg-primary/[0.06]" : "border-border bg-muted/30"}`}>
       <div className="flex items-center gap-1.5">
-        <input value={label} aria-label="ชื่อห้อง" onChange={(e) => setLabel(e.target.value)} onBlur={() => label !== (r.label ?? "") && onChange({ label })}
+        <input value={label} aria-label="ชื่อห้อง" onFocus={onSelect} onChange={(e) => setLabel(e.target.value)} onBlur={() => label !== (r.label ?? "") && onChange({ label })}
           onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
           className="h-7 min-w-0 flex-1 rounded-md border border-border bg-muted/40 px-2 text-xs text-foreground focus:border-primary/40 focus:outline-none" placeholder="ชื่อห้อง" />
         <button onClick={onDelete} disabled={pending} aria-label="ลบห้องนี้" title="ลบห้องนี้" className="rounded-md p-1 text-red-600 hover:bg-red-500/10 dark:text-red-400 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>

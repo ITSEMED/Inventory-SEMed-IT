@@ -90,8 +90,12 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
         <DatePicker value={ct} onChange={setCt} placeholder="ถึงวันที่" className="w-36 text-xs" />
         {/* เดิมเป็นข้อความเปล่า ๆ ไม่มีกรอบ ปนอยู่กับปุ่มชิปที่มีกรอบทั้งแถว เลยดูเหมือนของเสีย
             และกดยากด้วย (py-0.5) — ให้ใช้ทรงชิปเดียวกับปุ่มช่วงเวลาที่เหลือ */}
-        <button onClick={() => cf && ct && go("custom", `&from=${cf}&to=${ct}`)}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${period === "custom" ? "neb-pill-active" : "neb-pill"}`}>ใช้</button>
+        {/* เดิมกดได้เสมอแต่เงียบไม่ทำอะไรเลยถ้ากรอกวันที่มาแค่ช่องเดียว — ปิดปุ่ม + บอกเหตุผลผ่าน title
+            แทนที่จะให้ผู้ใช้กดแล้วงงว่าทำไมหน้าไม่เปลี่ยน */}
+        <button onClick={() => go("custom", `&from=${cf}&to=${ct}`)}
+          disabled={!cf || !ct}
+          title={!cf || !ct ? "กรอกวันที่ให้ครบทั้งสองช่องก่อน" : undefined}
+          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${period === "custom" ? "neb-pill-active" : "neb-pill"}`}>ใช้</button>
       </div>
       <div className="ml-auto flex items-center gap-2">
         {pdfSpec && <InkSaverToggle value={inkSaver} onChange={setInkSaver} />}

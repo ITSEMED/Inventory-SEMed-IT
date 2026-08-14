@@ -28,6 +28,38 @@ function todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** ยืนยันยกเลิกใบงาน — เดิมก็อปไว้ 2 ที่ (สาขาใบซ่อมชิ้นส่วน vs ใบซ่อมปกติ) เนื้อความเดียวกันเป๊ะ รวมมาที่เดียว */
+function CancelRepairDialog({ id, open, onOpenChange, pending, start, onCancelled }: {
+  id: number; open: boolean; onOpenChange: (v: boolean) => void; pending: boolean;
+  start: (fn: () => Promise<void>) => void; onCancelled: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-destructive">
+            <AlertTriangle className="h-4 w-4" /> ยืนยันยกเลิกใบงาน
+          </DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          เมื่อยกเลิกแล้ว ใบงานนี้จะ<strong className="text-foreground">ไม่ถูกนับเป็นค่าใช้จ่าย</strong> และจะ<strong className="text-foreground">ไม่แสดงในประวัติการซ่อมของเครื่อง</strong> ต้องการยกเลิกใช่หรือไม่?
+        </p>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>ไม่ยกเลิก</Button>
+          <Button variant="destructive" disabled={pending}
+            onClick={() => start(async () => {
+              const r = await cancelRepair({ id });
+              if (r.ok) { toast.success("ยกเลิกใบงานแล้ว"); onOpenChange(false); onCancelled(); }
+              else toast.error(r.error ?? "ผิดพลาด");
+            })}>
+            {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />} ยืนยันยกเลิก
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function RepairActions({ id, cost, receiverNames = [], departments = [], isComponentTicket = false, assetId, assetDbId, categoryCode }: {
   id: number; cost: number | null; receiverNames?: string[];
   /** ของกลางที่เป็นของแผนกแต่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน) — เลือกแผนกได้โดยไม่ต้องมีผู้รับเป็นคน */
@@ -73,30 +105,7 @@ export function RepairActions({ id, cost, receiverNames = [], departments = [], 
           <XCircle className="h-3.5 w-3.5" />
         </Button>
 
-        {/* ยืนยันยกเลิกใบงาน */}
-        <Dialog open={confirmCancel} onOpenChange={setConfirmCancel}>
-          <DialogContent className="max-w-sm">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-destructive">
-                <AlertTriangle className="h-4 w-4" /> ยืนยันยกเลิกใบงาน
-              </DialogTitle>
-            </DialogHeader>
-            <p className="text-sm text-muted-foreground">
-              เมื่อยกเลิกแล้ว ใบงานนี้จะ<strong className="text-foreground">ไม่ถูกนับเป็นค่าใช้จ่าย</strong> และจะ<strong className="text-foreground">ไม่แสดงในประวัติการซ่อมของเครื่อง</strong> ต้องการยกเลิกใช่หรือไม่?
-            </p>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setConfirmCancel(false)} disabled={pending}>ไม่ยกเลิก</Button>
-              <Button variant="destructive" disabled={pending}
-                onClick={() => start(async () => {
-                  const r = await cancelRepair({ id });
-                  if (r.ok) { toast.success("ยกเลิกใบงานแล้ว"); setConfirmCancel(false); router.refresh(); }
-                  else toast.error(r.error ?? "ผิดพลาด");
-                })}>
-                {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />} ยืนยันยกเลิก
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <CancelRepairDialog id={id} open={confirmCancel} onOpenChange={setConfirmCancel} pending={pending} start={start} onCancelled={() => router.refresh()} />
       </div>
     );
   }
@@ -266,30 +275,7 @@ export function RepairActions({ id, cost, receiverNames = [], departments = [], 
         </DialogContent>
       </Dialog>
 
-      {/* ยืนยันยกเลิกใบงาน */}
-      <Dialog open={confirmCancel} onOpenChange={setConfirmCancel}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-4 w-4" /> ยืนยันยกเลิกใบงาน
-            </DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            เมื่อยกเลิกแล้ว ใบงานนี้จะ<strong className="text-foreground">ไม่ถูกนับเป็นค่าใช้จ่าย</strong> และจะ<strong className="text-foreground">ไม่แสดงในประวัติการซ่อมของเครื่อง</strong> ต้องการยกเลิกใช่หรือไม่?
-          </p>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setConfirmCancel(false)} disabled={pending}>ไม่ยกเลิก</Button>
-            <Button variant="destructive" disabled={pending}
-              onClick={() => start(async () => {
-                const r = await cancelRepair({ id });
-                if (r.ok) { toast.success("ยกเลิกใบงานแล้ว"); setConfirmCancel(false); router.refresh(); }
-                else toast.error(r.error ?? "ผิดพลาด");
-              })}>
-              {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />} ยืนยันยกเลิก
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CancelRepairDialog id={id} open={confirmCancel} onOpenChange={setConfirmCancel} pending={pending} start={start} onCancelled={() => router.refresh()} />
     </div>
   );
 }

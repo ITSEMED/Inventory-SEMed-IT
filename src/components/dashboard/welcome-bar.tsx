@@ -14,7 +14,8 @@ export function WelcomeBar({ name }: { name: string | null }) {
   }, []);
 
   const hour = now?.getHours() ?? 9;
-  const greet = hour < 12 ? "อรุณสวัสดิ์" : hour < 17 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนเย็น";
+  // ตี 0-5 = ดึกแล้ว ไม่ใช่ "อรุณสวัสดิ์" — ระบบนี้มีช่างเข้าเวรดึก/on-call จริง (24 ชม.) ทักผิดช่วงเวลาดูแปลก
+  const greet = hour < 5 ? "ดึกแล้ว" : hour < 12 ? "อรุณสวัสดิ์" : hour < 17 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนเย็น";
   const dateStr = now ? now.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TH_TIME_ZONE }) : "—";
   const timeStr = now ? now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: TH_TIME_ZONE }) : "--:--:--";
 

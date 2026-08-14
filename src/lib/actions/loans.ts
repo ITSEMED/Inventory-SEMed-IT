@@ -115,8 +115,12 @@ export async function createLoanDirect(input: {
 }
 
 async function setStatus(id: number, status: "approved" | "cancelled"): Promise<ActionResult> {
-  const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true } });
+  const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true } });
   if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
+  // ยกเลิกได้เฉพาะก่อนรับเครื่องจริง — ไม่งั้นยกเลิกใบที่รับเครื่องไปแล้ว/คืนแล้ว/ยกเลิกไปแล้วซ้ำได้เงียบๆ
+  if (status === "cancelled" && !["requested", "approved"].includes(existing.status)) {
+    return { success: false, error: "ยกเลิกได้เฉพาะรายการที่ยังไม่ได้รับเครื่อง" };
+  }
   await prisma.assetLoan.update({ where: { id }, data: { status } });
   revalidateAll();
   return { success: true };
@@ -125,8 +129,12 @@ async function setStatus(id: number, status: "approved" | "cancelled"): Promise<
 export async function approveLoan(id: number): Promise<ActionResult> {
   try {
     const op = await requireCap("asset:write");
-    const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true } });
+    const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true } });
     if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
+    // กันอนุมัติซ้ำ — เดิมไม่เช็คสถานะก่อนแตะเลย ถ้าสองคนกดอนุมัติพร้อมกัน (คนละแท็บ) คนหลังจะเขียนทับ
+    // ชื่อ/เวลาผู้อนุมัติของคนแรกแบบเงียบๆ โดยไม่มี error เตือนใครเลย (ต่างจาก markLoanPickedUp/markLoanReturned
+    // ที่เช็ค status ก่อนอยู่แล้ว จุดนี้หลุดไปจุดเดียว)
+    if (existing.status !== "requested") return { success: false, error: "ใบนี้ไม่ได้อยู่ในสถานะรออนุมัติแล้ว — อาจมีคนอนุมัติ/ยกเลิกไปก่อนหน้า" };
     // เดิมเขียนแค่ status ไม่เคยบันทึกว่าใครอนุมัติ — ทำให้พิมพ์ใบยืมไม่มีชื่อผู้อนุมัติให้แสดง
     const approverEmployee = op.email ? await prisma.employee.findUnique({ where: { email: op.email }, select: { id: true } }) : null;
     await prisma.assetLoan.update({

@@ -201,13 +201,11 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
           </div>
         </div>
 
-        {/* ไม่มีคอลัมน์ approvedAt จริงในฐานข้อมูล — ไม่ fabricate ด้วย createdAt (จะซ้ำกับ "ขอยืม" เป๊ะๆ ทำให้เข้าใจผิด)
-            ปล่อยเป็น null แล้วให้ buildLoanSteps ตัดสิน "ถึงขั้นตอนนี้แล้ว" จาก status โดยตรง ไม่ผูกกับว่ามี date หรือไม่ */}
         <LoanTracker
           loan={{
             status: loan.status,
             createdAt: loan.createdAt.toISOString(),
-            approvedAt: null,
+            approvedAt: loan.approvedAt?.toISOString() ?? null,
             handoverAt: loan.handoverAt?.toISOString() ?? null,
             returnedAt: loan.returnedAt?.toISOString() ?? null,
             startDate: loan.startDate,
@@ -217,7 +215,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
           }}
           steps={[
             { at: loan.createdAt, by: borrowerFullName || null },
-            { at: null, by: null },
+            { at: loan.approvedAt, by: loan.approvedByName },
             { at: loan.handoverAt, by: loan.handoverToName ?? loan.handoverByName },
             { at: loan.returnedAt, by: loan.returnedByName ?? loan.returnedToName },
           ]}

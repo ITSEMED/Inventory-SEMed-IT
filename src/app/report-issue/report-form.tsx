@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { Department, Site, TicketFieldType } from "@prisma/client";
 import { AlertCircle, CheckCircle2, Loader2, Copy, Check, ImagePlus, X, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -13,9 +13,29 @@ type FieldDTO = {
   key: string; label: string; type: TicketFieldType; placeholder: string | null;
   options: string[]; source: string | null; mapsTo: string | null; required: boolean;
 };
-interface ReportFormProps { departments: Department[]; sites: Site[]; fields: FieldDTO[]; maxFiles: number; priorityLabels: Record<string, string> }
+interface ReportFormProps {
+  departments: Department[]; sites: Site[]; fields: FieldDTO[]; maxFiles: number;
+  priorityLabels: Record<string, string>;
+  /** SLA "ตอบรับ" ต่อระดับ (ชม.) — ใช้เป็นคำอธิบายจริงใต้ตัวเลือกความเร่งด่วน แทนคำอธิบายที่แต่งขึ้นเอง */
+  slaResponseHours: Record<string, number>;
+}
 
 const OTHER = "__OTHER__";
+/** เก็บเฉพาะข้อความ (ไม่รวมรูป — File/blob URL คืนชีพจาก localStorage ไม่ได้) กันข้อมูลหายถ้าแท็บถูก
+ *  ระบบปฏิบัติการ reclaim ระหว่างที่ผู้แจ้งออกไปทำอย่างอื่นกลางคัน (สถานการณ์จริงบนมือถือที่ใช้ร่วมกันในตึก) */
+const DRAFT_KEY = "report-issue-draft-v1";
+
+/** จัดฟิลด์เป็นกลุ่มตาม mapsTo — ฟอร์มยาวเรียงเดี่ยว 9 ฟิลด์อ่านยากว่าเหลืออีกเท่าไหร่
+ *  mapsTo คือ vocabulary คงที่ (คอลัมน์ RepairRequest) แม้ admin จะสลับลำดับ/เปิดปิดฟิลด์ได้เองจาก /settings */
+const SECTION_LABEL = { reporter: "ข้อมูลผู้แจ้ง", problem: "รายละเอียดปัญหา", other: "ข้อมูลเพิ่มเติม" } as const;
+type SectionKey = keyof typeof SECTION_LABEL;
+const REPORTER_FIELDS = new Set(["reporterName", "reporterSurname", "reporterPhone", "departmentId"]);
+const PROBLEM_FIELDS = new Set(["problemTypes", "description", "incidentDate", "location", "priority"]);
+function sectionOf(f: FieldDTO): SectionKey {
+  if (REPORTER_FIELDS.has(f.mapsTo ?? "")) return "reporter";
+  if (PROBLEM_FIELDS.has(f.mapsTo ?? "")) return "problem";
+  return "other";
+}
 
 /** จำนวนรูปที่อัปโหลดพร้อมกันได้ — ดู uploadFiles() ว่าทำไมไม่ใช่ 1 และไม่ใช่ทั้งหมด */
 const UPLOAD_CONCURRENCY = 3;
@@ -26,7 +46,7 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function ReportForm({ departments, sites, fields, maxFiles, priorityLabels }: ReportFormProps) {
+export function ReportForm({ departments, sites, fields, maxFiles, priorityLabels, slaResponseHours }: ReportFormProps) {
   const MAX_FILES = maxFiles;
   const [values, setValues] = useState<Record<string, string | string[]>>({});
   const [others, setOthers] = useState<Record<string, string>>({}); // ค่า "อื่นๆ" ต่อ field
@@ -40,6 +60,35 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   const [requestNo, setRequestNo] = useState<string | null>(null);
   const [trackToken, setTrackToken] = useState<string>("");
   const [copied, setCopied] = useState<"no" | "code" | null>(null);
+  const successHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  // ย้ายโฟกัสไปหัวข้อ "ส่งคำร้องเรียบร้อยแล้ว" ตอนส่งสำเร็จ — ไม่งั้นผลลัพธ์ทั้งหมด (เลขคำร้อง+รหัสติดตาม)
+  // อยู่นอกจุดโฟกัสปัจจุบัน (ปุ่ม "ส่งคำร้อง") ผู้ใช้ screen reader ไม่รู้ว่าเกิดอะไรขึ้นหลังกดส่ง
+  useEffect(() => {
+    if (requestNo) successHeadingRef.current?.focus();
+  }, [requestNo]);
+
+  // กู้ draft ตอน mount — ทำใน useEffect (ไม่ใช่ lazy initial state) เพื่อให้ render แรกตรงกับฝั่ง server เสมอ
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as { values?: typeof values; others?: typeof others };
+      if (draft.values) setValues(draft.values);
+      if (draft.others) setOthers(draft.others);
+    } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // เซฟ draft ทุกครั้งที่ข้อความเปลี่ยน (ไม่รวมรูป) — ล้างทิ้งถ้าฟอร์มว่างหรือส่งสำเร็จแล้ว
+  useEffect(() => {
+    if (requestNo) return;
+    try {
+      const hasContent = Object.values(values).some((v) => (Array.isArray(v) ? v.length > 0 : !!v));
+      if (hasContent) localStorage.setItem(DRAFT_KEY, JSON.stringify({ values, others }));
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch { /* ignore */ }
+  }, [values, others, requestNo]);
 
   // เตือนก่อนออกถ้ากรอก/แนบรูปไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
   // จนเสี่ยงข้อมูลหายโดยไม่รู้ตัว ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี trackToken) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ
@@ -61,8 +110,11 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
     const next: Record<string, string> = {};
     for (const f of fields) {
       if (!f.required) continue;
-      if (f.type === "checkbox") { if (getArr(f.key).length === 0) next[f.key] = "กรุณาเลือกอย่างน้อย 1 รายการ"; }
-      else if (getStr(f.key) === "" || (getStr(f.key) === OTHER && !others[f.key]?.trim())) next[f.key] = "กรุณากรอกข้อมูลนี้";
+      // ข้อความเจาะจงต่อฟิลด์ — เดิมทุกฟิลด์ขึ้น "กรุณากรอกข้อมูลนี้" เหมือนกันหมด ผู้แจ้งที่รีบส่งฟอร์มยาว
+      // ต้องไล่อ่านทีละบรรทัดว่าอันไหนพลาด แทนที่จะรู้ทันทีจากข้อความว่าขาดอะไร
+      if (f.type === "checkbox") { if (getArr(f.key).length === 0) next[f.key] = `กรุณาเลือก${f.label}อย่างน้อย 1 รายการ`; }
+      else if (f.type === "select" || f.type === "radio") { if (getStr(f.key) === "" || (getStr(f.key) === OTHER && !others[f.key]?.trim())) next[f.key] = `กรุณาเลือก${f.label}`; }
+      else if (getStr(f.key) === "") next[f.key] = `กรุณากรอก${f.label}`;
     }
     return next;
   }
@@ -137,6 +189,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
       if (!res.ok || !data.success) { setSubmitError(data.error || "เกิดข้อผิดพลาด กรุณาลองใหม่"); setLoading(false); return; }
       setTrackToken(data.trackToken ?? "");
       setRequestNo(data.requestNo);
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
     } catch { setSubmitError("ส่งข้อมูลไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่"); setLoading(false); }
   }
 
@@ -145,12 +198,20 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
     try { await navigator.clipboard.writeText(text); setCopied(which); setTimeout(() => setCopied(null), 1500); } catch { /* ignore */ }
   }
 
+  /** เดินสำรวจตึกรอบเดียวแล้วเจอของเสียหลายจุด — แจ้งซ้ำได้จากหน้าเดิมโดยไม่ต้องย้อนกลับ /service เอง */
+  function resetForm() {
+    setValues({}); setOthers({}); setFiles([]); setErrors({}); setSubmitError("");
+    setRequestNo(null); setTrackToken("");
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+  }
+
   if (requestNo) {
     return (
-      <div className="flex flex-col items-center gap-5 py-6 text-center">
+      // role="status" + focus ที่หัวข้อ — ไม่งั้นการยืนยัน+รหัสติดตาม (ผลลัพธ์เดียวของทั้งฟอร์ม) เงียบสำหรับ screen reader
+      <div role="status" aria-live="polite" className="flex flex-col items-center gap-5 py-6 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10"><CheckCircle2 className="h-8 w-8 text-emerald-500" /></div>
         <div>
-          <h2 className="font-manrope text-lg font-semibold text-foreground">ส่งคำร้องเรียบร้อยแล้ว</h2>
+          <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">ส่งคำร้องเรียบร้อยแล้ว</h2>
           <p className="mt-1 text-sm text-muted-foreground">ขอบคุณครับ ฝ่าย IT จะดำเนินการโดยเร็วที่สุด</p>
         </div>
 
@@ -160,7 +221,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
             <span className="text-sm text-muted-foreground">เลขที่คำร้อง</span>
             <span className="flex items-center gap-1.5">
               <span className="font-mono text-sm font-semibold text-foreground">{requestNo}</span>
-              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "no" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
+              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "no" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
             </span>
           </div>
 
@@ -170,7 +231,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
               <span className="text-sm text-muted-foreground">รหัสติดตาม</span>
               <span className="flex items-center gap-1.5">
                 <span className="font-mono text-base font-bold tracking-widest text-primary">{formatTrackToken(trackToken)}</span>
-                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "code" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
+                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "code" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
               </span>
             </div>
           )}
@@ -187,6 +248,11 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
         {trackToken && (
           <a href={`/track/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15">ติดตามสถานะคำร้อง</a>
         )}
+
+        {/* เดินสำรวจตึกรอบเดียวแล้วเจอของเสียหลายจุด ต้องแจ้งซ้ำได้โดยไม่ต้องกลับไปหน้า /service เอง */}
+        <button type="button" onClick={resetForm} className="mt-1 text-sm font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline">
+          แจ้งปัญหาอื่นเพิ่ม →
+        </button>
       </div>
     );
   }
@@ -195,11 +261,24 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
-      {fields.map((f) => (
-        <FieldWrap key={f.key} id={`f-${f.key}`} label={f.label} required={f.required} error={errors[f.key]}>
+      {fields.map((f, i) => {
+        const hasError = !!errors[f.key];
+        const describedBy = hasError ? fieldErrorId(`f-${f.key}`) : undefined;
+        // ขึ้นหัวข้อกลุ่มเฉพาะตอนเปลี่ยนกลุ่มจากฟิลด์ก่อนหน้า — แบ่งฟอร์มยาวให้เห็นว่าเหลืออีกกี่ช่วง
+        const section = sectionOf(f);
+        const showHeading = i === 0 || sectionOf(fields[i - 1]) !== section;
+        return (
+        <Fragment key={f.key}>
+        {showHeading && (
+          <h2 className={cn("text-xs font-semibold uppercase tracking-wider text-muted-foreground", i > 0 && "pt-2")}>
+            {SECTION_LABEL[section]}
+          </h2>
+        )}
+        <FieldWrap id={`f-${f.key}`} label={f.label} required={f.required} error={errors[f.key]} group={f.type === "checkbox" || f.type === "radio"}>
           {(f.type === "text" || f.type === "tel") && (
             <input id={`f-${f.key}`} type={f.type === "tel" ? "tel" : "text"} inputMode={f.type === "tel" ? "tel" : undefined}
-              value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} placeholder={f.placeholder ?? ""} className={inputClass(!!errors[f.key])} />
+              aria-invalid={hasError} aria-describedby={describedBy}
+              value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} placeholder={f.placeholder ?? ""} className={inputClass(hasError)} />
           )}
           {f.type === "date" && (
             <DatePicker
@@ -208,38 +287,52 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
               onChange={(v) => setStr(f.key, v)}
               max={todayISO()}
               placeholder={f.placeholder || "เลือกวันที่"}
-              className={cn("h-auto py-3 text-base", errors[f.key] && "border-destructive/60")}
+              className={cn("h-auto py-3 text-base", hasError && "border-destructive/60")}
             />
           )}
           {f.type === "textarea" && (
-            <textarea id={`f-${f.key}`} value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} placeholder={f.placeholder ?? ""} rows={4} className={inputClass(!!errors[f.key])} />
+            <textarea id={`f-${f.key}`} aria-invalid={hasError} aria-describedby={describedBy}
+              value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} placeholder={f.placeholder ?? ""} rows={4} className={inputClass(hasError)} />
           )}
           {f.type === "select" && (
             <>
-              <Select id={`f-${f.key}`} value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} className={inputClass(!!errors[f.key])}>
+              {/* aria-label ชัดเจนต่อฟิลด์ — ไม่งั้น Select ใช้ placeholder "— เลือก —" เป็นชื่อสำรอง
+                  ซึ่งซ้ำกันทุกฟิลด์แบบ select ทำให้ screen reader แยกแผนกกับสถานที่ไม่ออก */}
+              <Select id={`f-${f.key}`} aria-label={f.label} aria-invalid={hasError} value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} className={inputClass(hasError)}>
                 <option value="">— เลือก —</option>
                 {optionsFor(f).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
               {getStr(f.key) === OTHER && (
-                <input type="text" value={others[f.key] ?? ""} onChange={(e) => setOthers((p) => ({ ...p, [f.key]: e.target.value }))} placeholder="ระบุ…" className={cn(inputClass(!!errors[f.key]), "mt-2")} />
+                <input type="text" value={others[f.key] ?? ""} onChange={(e) => setOthers((p) => ({ ...p, [f.key]: e.target.value }))} placeholder="ระบุ…" className={cn(inputClass(hasError), "mt-2")} />
               )}
             </>
           )}
           {(f.type === "checkbox" || f.type === "radio") && (
-            <div id={`f-${f.key}`} className={cn("grid gap-2", f.type === "radio" ? "sm:grid grid-cols-1-cols-3" : "sm:grid grid-cols-1-cols-2")}>
-              {optionsFor(f).map((o) => {
-                const on = f.type === "checkbox" ? getArr(f.key).includes(o.value) : getStr(f.key) === o.value;
-                return (
-                  <label key={o.value} className={cn("flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-colors", on ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
-                    <input type={f.type} name={f.key} checked={on} onChange={() => (f.type === "checkbox" ? toggleArr(f.key, o.value) : setStr(f.key, o.value))} className="h-4 w-4 accent-primary" />
-                    {o.label}
-                  </label>
-                );
-              })}
-            </div>
+            <>
+              <div className={cn("grid grid-cols-1 gap-2", f.type === "radio" ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+                {optionsFor(f).map((o) => {
+                  const on = f.type === "checkbox" ? getArr(f.key).includes(o.value) : getStr(f.key) === o.value;
+                  return (
+                    <label key={o.value} className={cn("flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-colors", on ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
+                      <input type={f.type} name={f.key} checked={on} onChange={() => (f.type === "checkbox" ? toggleArr(f.key, o.value) : setStr(f.key, o.value))} className="h-4 w-4 accent-primary" />
+                      {o.label}
+                    </label>
+                  );
+                })}
+              </div>
+              {/* ระดับความเร่งด่วนไม่มีทางรู้ได้เองว่า "ปานกลาง" ต่างจาก "สูง" ยังไง — ใช้ SLA ตอบรับจริง
+                  (ค่าเดียวกับที่ทีม IT ผูกพันไว้ใน /settings) แทนคำอธิบายที่แต่งขึ้นเอง จะได้ไม่โกหกผู้แจ้ง */}
+              {f.mapsTo === "priority" && (
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  ฝ่าย IT ตอบรับภายใน {(["high", "medium", "low"] as const).map((k) => `${priorityLabels[k] ?? k} ${slaResponseHours[k] ?? "?"} ชม.`).join(" · ")}
+                </p>
+              )}
+            </>
           )}
         </FieldWrap>
-      ))}
+        </Fragment>
+        );
+      })}
 
       {/* แนบรูป (ไม่บังคับ) — ลาก-วาง / วางจาก clipboard / คลิกเลือก */}
       <FieldWrap id="f-attach" label={`แนบรูปหน้าจอ/รูปปัญหา (ไม่บังคับ · สูงสุด ${MAX_FILES} รูป)`}>
@@ -294,7 +387,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
       </FieldWrap>
 
       {submitError && (
-        <div className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5">
+        <div role="alert" className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5">
           <AlertCircle className="h-4 w-4 shrink-0 text-destructive" /><p className="text-sm text-destructive">{submitError}</p>
         </div>
       )}
@@ -314,12 +407,30 @@ function inputClass(hasError: boolean) {
   );
 }
 
-function FieldWrap({ id, label, required, error, children }: { id: string; label: string; required?: boolean; error?: string; children: React.ReactNode }) {
+/** id ของ error message ต่อฟิลด์ — ใช้ผูก aria-describedby จาก input/select เข้ากับข้อความ error จริง
+ *  (เดิมมี <p> error ลอยอยู่โดยไม่มี id ผูกกับอะไรเลย screen reader จึงข้ามไปเงียบๆ) */
+function fieldErrorId(id: string) {
+  return `${id}-error`;
+}
+
+/** group=true สำหรับ checkbox/radio — ใช้ fieldset/legend แทน label[for] ที่ชี้ไปที่ <div>
+ *  (label[for] ใช้ได้เฉพาะ form control จริง ชี้ไปที่ div เฉยๆ ไม่ผูกอะไรเลยสำหรับ screen reader) */
+function FieldWrap({ id, label, required, error, group, children }: { id: string; label: string; required?: boolean; error?: string; group?: boolean; children: React.ReactNode }) {
+  const errorEl = error && <p id={fieldErrorId(id)} role="alert" className="text-sm text-destructive">{error}</p>;
+  if (group) {
+    return (
+      <fieldset className="space-y-1.5">
+        <legend className="text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</legend>
+        {children}
+        {errorEl}
+      </fieldset>
+    );
+  }
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</label>
       {children}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {errorEl}
     </div>
   );
 }

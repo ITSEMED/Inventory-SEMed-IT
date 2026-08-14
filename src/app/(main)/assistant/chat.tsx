@@ -148,7 +148,7 @@ export function AssistantChat() {
         </button>
       )}
       {/* Messages */}
-      <div ref={scrollRef} className="relative z-[1] flex-1 overflow-y-auto px-4 py-6 md:px-6">
+      <div ref={scrollRef} role="log" aria-live="polite" aria-label="บทสนทนากับผู้ช่วย AI" className="relative z-[1] flex-1 overflow-y-auto px-4 py-6 md:px-6">
         <div className="mx-auto flex max-w-3xl flex-col gap-4">
           {empty && (
             <div className="flex flex-col items-center gap-4 py-12 text-center">
@@ -201,6 +201,7 @@ export function AssistantChat() {
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 rows={1}
+                aria-label="พิมพ์คำถามถึงผู้ช่วย AI"
                 placeholder="ถามอะไรก็ได้เกี่ยวกับทรัพย์สิน IT…"
                 className="max-h-40 w-full resize-none bg-transparent px-4 pb-1.5 pt-3.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
               />

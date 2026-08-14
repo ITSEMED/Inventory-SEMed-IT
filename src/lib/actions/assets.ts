@@ -166,6 +166,11 @@ export async function markAssetLost(input: {
     const { email } = await getOperator();
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
+      // เดิมไม่เช็คสถานะปัจจุบันเลย — แจ้งสูญหายซ้ำกับเครื่องที่ retired/lost อยู่แล้วได้ไม่จำกัด
+      // แต่ละครั้งสร้าง AssetMovement ใหม่ ทำให้ KPI "อุปกรณ์เสีย/สูญหายรวม" ในหน้า Defects
+      // (นับจากจำนวนแถว movement ไม่ใช่จำนวนเครื่อง) พองขึ้นจากการกดซ้ำ ไม่ใช่เหตุการณ์จริง
+      if (asset.status === "lost") throw new Error("เครื่องนี้ถูกแจ้งสูญหายอยู่แล้ว");
+      if (asset.status === "retired") throw new Error("เครื่องนี้ถูกปลดระวางไปแล้ว — แจ้งสูญหายซ้ำไม่ได้");
       await tx.assetMovement.create({
         data: {
           assetId: asset.id,
@@ -214,7 +219,9 @@ export async function receiveAsset(input: {
           notes: input.note ?? null,
         },
       });
-      await tx.asset.update({ where: { id: asset.id }, data: { status: "spare" } });
+      // ต้องล้างผู้ถือครองเหมือน simpleStatusMove/returnAsset ไม่งั้นถ้าถูกเรียกกับเครื่องที่ยังมีคนถือ
+      // จะได้สถานะ "สำรอง" ที่ยังผูกกับ assignedTo เดิม (ของค้างจาก legacy import ไม่ควรเกิดกับ path ใหม่)
+      await tx.asset.update({ where: { id: asset.id }, data: { status: "spare", assignedTo: null, assignedDate: null } });
     });
     revalidate(input.revalidatePaths ?? []);
     return { ok: true };
@@ -284,6 +291,9 @@ export async function retireAsset(input: {
         where: { id: input.assetId },
         include: { computerSpecs: { select: { assetId: true } } },
       });
+      // เดิมไม่เช็คสถานะปัจจุบันเลย — ปลดระวางซ้ำกับเครื่องที่ retired อยู่แล้วได้ไม่จำกัด แต่ละครั้ง
+      // สร้าง AssetMovement ใหม่ ทำให้ KPI "อุปกรณ์เสีย/สูญหายรวม" ในหน้า Defects พองจากการกดซ้ำ
+      if (asset.status === "retired") throw new Error("เครื่องนี้ถูกปลดระวางไปแล้ว");
       const needsDisposal = asset.computerSpecs != null;
       if (needsDisposal && !input.disposal) {
         throw new Error("อุปกรณ์นี้เป็นคอมพิวเตอร์ — กรุณากรอกแบบฟอร์มการปลดระวาง (วิธีล้างข้อมูล) ก่อนปลดระวางเครื่อง");
@@ -387,8 +397,10 @@ export type AssetCreateData = {
   customData?: Record<string, string> | null;
 };
 
-/** สาขาจากเลข 2 ตัวหน้าของ assetId (12→123, 13→111, ที่เหลือ→115) — ผู้ใช้แก้ไม่ได้ ดู getAssetFieldOptions
- * ใน assets.ts สำหรับความแตกต่างจากช่อง location (ข้อความอิสระ ผู้ใช้แก้ได้) */
+/** fallback เดิม (ก่อนมี dropdown เลือกสาขาตรงๆ) — เดาสาขาจากเลข 2 ตัวหน้าของ assetId
+ * ใช้เฉพาะตอนผู้เรียกไม่ได้ส่ง siteId มาเอง (เช่น procurement-requests.ts ที่ยังไม่ได้ผูก dropdown)
+ * รองรับแค่ 3 อาคารเดิม (111/115/123) — ของค้างจากยุคที่ระบบมีแค่ 3 สาขา ตอนนี้มี 8 สาขาแล้ว
+ * ต้องใช้ dropdown จริง (ดู add-asset-dialog.tsx) ห้ามพึ่งฟังก์ชันนี้กับสาขาใหม่เด็ดขาด — เดาผิดเงียบๆ เป็น 115 */
 function siteCodeFromAssetId(assetId: string): string {
   const prefix = assetId.substring(0, 2);
   return prefix === "12" ? "123" : prefix === "13" ? "111" : "115";
@@ -432,6 +444,8 @@ async function insertAssetTx(
 export async function createAsset(input: {
   assetId: string;
   categoryCode: string;
+  /** สาขาจริงที่เลือกจาก dropdown — ไม่ส่งมา = fallback ไปเดาจาก assetId (ของเดิม รองรับแค่ 111/115/123) */
+  siteId?: number | null;
   data: AssetCreateData;
   revalidatePaths?: string[];
 }): Promise<ActionResult & { assetId?: string; id?: number }> {
@@ -457,10 +471,12 @@ export async function createAsset(input: {
         ?? await prisma.vendor.create({ data: { name: vname } });
       vendorId = v.id;
     }
-    const site = await prisma.site.findUnique({ where: { code: siteCodeFromAssetId(assetId) } });
+    const resolvedSiteId = input.siteId != null
+      ? input.siteId
+      : (await prisma.site.findUnique({ where: { code: siteCodeFromAssetId(assetId) } }))?.id ?? null;
 
     const created = await insertAssetTx(prisma, {
-      assetId, categoryCode: input.categoryCode, categoryId: category.id, siteId: site?.id ?? null,
+      assetId, categoryCode: input.categoryCode, categoryId: category.id, siteId: resolvedSiteId,
       vendorId, email, d, customData: cf.data,
     });
     await logAudit({ entity: "asset", entityId: created.id, entityRef: assetId, action: "create", byEmail: email, summary: "เพิ่มอุปกรณ์ใหม่" });
@@ -482,6 +498,8 @@ const BULK_CREATE_LIMIT = 20;
 export async function createAssetsBulk(input: {
   categoryCode: string;
   items: { assetId: string; serialNo?: string | null; remark?: string | null }[];
+  /** สาขาจริงที่เลือกจาก dropdown — ทั้งชุดอยู่สาขาเดียวกัน (ไม่ส่งมา = fallback ไปเดาจาก assetId ต่อชิ้น) */
+  siteId?: number | null;
   data: AssetCreateData;
   revalidatePaths?: string[];
 }): Promise<ActionResult & { created?: { id: number; assetId: string }[] }> {
@@ -527,7 +545,8 @@ export async function createAssetsBulk(input: {
       vendorId = v.id;
     }
 
-    const sites = await prisma.site.findMany({ where: { code: { in: [...new Set(ids.map(siteCodeFromAssetId))] } } });
+    // ระบุ siteId ตรงๆ มาแล้ว (ทั้งชุดอยู่สาขาเดียวกัน) ไม่ต้องเดารายชิ้น — เดาได้เฉพาะตอนไม่ส่งมา (ของเดิม)
+    const sites = input.siteId != null ? [] : await prisma.site.findMany({ where: { code: { in: [...new Set(ids.map(siteCodeFromAssetId))] } } });
     const siteIdByCode = new Map(sites.map((s) => [s.code, s.id]));
 
     const created = await prisma.$transaction(async (tx) => {
@@ -535,7 +554,7 @@ export async function createAssetsBulk(input: {
       for (const p of prepared) {
         const row = await insertAssetTx(tx, {
           assetId: p.assetId, categoryCode: input.categoryCode, categoryId: category.id,
-          siteId: siteIdByCode.get(siteCodeFromAssetId(p.assetId)) ?? null, vendorId, email,
+          siteId: input.siteId ?? siteIdByCode.get(siteCodeFromAssetId(p.assetId)) ?? null, vendorId, email,
           d: p.d, customData: p.customData,
         });
         out.push(row);
@@ -699,7 +718,7 @@ export async function updateAsset(input: {
     // อ่านค่าเดิมก่อนแก้ เพื่อทำ diff ลง audit
     const before = await prisma.asset.findUnique({
       where: { id: input.assetId },
-      include: { vendor: { select: { name: true } }, category: { select: { code: true } } },
+      include: { vendor: { select: { name: true } }, category: { select: { code: true } }, computerSpecs: { select: { assetId: true } } },
     });
     if (!before) return { ok: false, error: "ไม่พบอุปกรณ์" };
     // ส่งค่าเดิมเข้าไปด้วย — แถวเก่าที่ช่องบังคับว่างมาแต่ต้นต้องยังแก้ช่องอื่นได้
@@ -730,6 +749,12 @@ export async function updateAsset(input: {
     const statusChanged = d.status !== undefined && !!before && d.status !== before.status;
     if (statusChanged && d.status === "active" && before && !before.assignedTo) {
       return { ok: false, error: "ตั้งเป็น active ไม่ได้เพราะยังไม่มีผู้เบิก — ใช้ปุ่ม “เบิก”" };
+    }
+    // เดิมช่องสถานะในฟอร์มแก้ไขปลดระวางคอมพิวเตอร์ได้ตรงๆ โดยไม่ผ่านฟอร์ม disposal (wipe method)
+    // ที่ retireAsset()/bulkChangeStatus() บังคับไว้แล้ว — คอมอาจมีข้อมูลผู้ป่วย/รหัสผ่านติดเครื่อง
+    // ต้องบังคับกฎเดียวกันทุกทางที่เปลี่ยนเป็น retired ไม่ใช่แค่ปุ่ม "แจ้งชำรุด" ทางเดียว
+    if (statusChanged && d.status === "retired" && before?.computerSpecs) {
+      return { ok: false, error: "อุปกรณ์นี้เป็นคอมพิวเตอร์ — ปลดระวางผ่านฟอร์มแก้ไขไม่ได้ กรุณาใช้ปุ่ม “แจ้งชำรุด/ปลดระวาง” เพื่อกรอกวิธีล้างข้อมูลก่อน" };
     }
     const ownerReconcile = statusChanged && d.status && clearsOwner(d.status) ? { assignedTo: null, assignedDate: null } : {};
     const ops: Prisma.PrismaPromise<unknown>[] = [
@@ -1041,11 +1066,44 @@ export async function updateNetworkDetail(input: {
       ...(contractEnd !== undefined ? { ispContractEnd: contractEnd } : {}),
     };
 
-    await prisma.assetNetworkDetail.upsert({
-      where: { assetId: input.assetId },
-      create: { assetId: input.assetId, ...data },
-      update: data,
-    });
+    // รูปแบบ IPv4 เท่านั้น — เดิมรับข้อความอะไรก็ได้ (ไม่ใช่แค่ไม่กันชน แต่หน้า IPAM
+    // (src/app/(main)/network/ipam/page.tsx) กรอง IP รูปแบบผิดทิ้งเงียบๆ ไม่โผล่ในผังเลย
+    // ทำให้อุปกรณ์ที่กรอกผิดหายไปจากผังทั้งที่ต่อเครือข่ายจริงอยู่ — ต้องกันตั้งแต่ต้นทาง)
+    if (rest.ipAddress) {
+      const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+      const m = rest.ipAddress.match(IPV4);
+      if (!m || m.slice(1).some((oct) => Number(oct) > 255)) {
+        return { ok: false, error: `รูปแบบ IP "${rest.ipAddress}" ไม่ถูกต้อง — ต้องเป็น IPv4 เช่น 192.168.1.10` };
+      }
+    }
+
+    // กัน IP ชนกัน — เดิมไม่เช็คเลย ทำให้ 2 เครื่องได้ IP เดียวกันได้เงียบๆ (สาเหตุ network outage จริง)
+    // ช่องว่าง/null ข้ามได้ (ไม่ใช่ IP จริง ไม่มีอะไรให้ชน) เทียบเฉพาะเครื่องอื่นที่ไม่ใช่ตัวเอง
+    //
+    // เดิม check (findFirst) กับ write (upsert) เป็นคนละ query แยกกัน ไม่มี transaction ป้องกัน —
+    // สองคนบันทึก IP เดียวกันพร้อมกันผ่าน check ทั้งคู่แล้วชนกันได้จริง (TOCTOU) ทั้งที่ไฟล์นี้เอง
+    // (racks.ts: addRackDevice/moveRackDevice) มี pattern Serializable transaction ป้องกันเรื่อง
+    // เดียวกันอยู่แล้ว — ใช้ pattern เดียวกันตรงนี้ด้วยเพราะผลของ IP ชนกันจริงคือ network outage
+    try {
+      await prisma.$transaction(async (tx) => {
+        if (rest.ipAddress) {
+          const conflict = await tx.assetNetworkDetail.findFirst({
+            where: { ipAddress: rest.ipAddress, assetId: { not: input.assetId } },
+            include: { asset: { select: { assetId: true, deviceName: true } } },
+          });
+          if (conflict) {
+            throw new Error(`IP ${rest.ipAddress} ถูกใช้อยู่แล้วโดย ${conflict.asset.assetId}${conflict.asset.deviceName ? ` (${conflict.asset.deviceName})` : ""}`);
+          }
+        }
+        await tx.assetNetworkDetail.upsert({
+          where: { assetId: input.assetId },
+          create: { assetId: input.assetId, ...data },
+          update: data,
+        });
+      }, { isolationLevel: "Serializable" });
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {
@@ -1053,24 +1111,27 @@ export async function updateNetworkDetail(input: {
   }
 }
 
-/** ค่าที่มีอยู่จริงต่อหมวด สำหรับ Combobox (ประเภท/ยี่ห้อ/รุ่น) + รายชื่อผู้ขายทั้งหมด + สถานที่ + ผู้ให้บริการเน็ต */
+/** ค่าที่มีอยู่จริงต่อหมวด สำหรับ Combobox (ประเภท/ยี่ห้อ/รุ่น) + รายชื่อผู้ขายทั้งหมด + สถานที่ + ผู้ให้บริการเน็ต + สาขา */
 export async function getAssetFieldOptions(categoryCode: string): Promise<{
   types: string[]; brands: string[]; series: string[]; vendors: string[]; locations: string[]; ispProviders: string[];
+  sites: { id: number; code: string; name: string }[];
 }> {
   await requireAuth();
   const where = { category: { code: categoryCode } };
-  const [types, brands, series, vendors, locations, ispProviders] = await Promise.all([
+  const [types, brands, series, vendors, locations, ispProviders, sites] = await Promise.all([
     prisma.asset.findMany({ where: { ...where, itemType: { not: null } }, distinct: ["itemType"], select: { itemType: true }, orderBy: { itemType: "asc" } }),
     prisma.asset.findMany({ where: { ...where, brand: { not: null } }, distinct: ["brand"], select: { brand: true }, orderBy: { brand: "asc" } }),
     prisma.asset.findMany({ where: { ...where, series: { not: null } }, distinct: ["series"], select: { series: true }, orderBy: { series: "asc" } }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     // สถานที่ (Asset.location — ข้อความอิสระ) ดึงข้ามทุกหมวดโดยตั้งใจ ไม่กรองตาม categoryCode แบบ 3 ตัวบน
     // เพราะค่าอย่าง "อาคาร Perfect"/"ออกหน่วย" ใช้ร่วมกันได้ทุกหมวด และหมวดที่เพิ่งเปิดใหม่จะได้ไม่ขึ้นดรอปดาวน์ว่าง
-    // ⚠️ คนละช่องกับ Asset.siteId ซึ่งถอดจากเลข 2 ตัวหน้าของ assetId อัตโนมัติ (ดู createAsset) ผู้ใช้แก้ไม่ได้
-    // ค่า "111/115/123" เป็นค่าที่ถูกต้องของทั้งสองช่องพร้อมกัน อย่าสับสนว่าเป็นช่องเดียวกัน
+    // ⚠️ คนละช่องกับ Asset.siteId ซึ่งตอนนี้เลือกตรงๆ จาก dropdown "สาขา" ในฟอร์มเพิ่มอุปกรณ์แล้ว (ดู add-asset-dialog.tsx)
+    // ไม่ได้ถอดจาก assetId อัตโนมัติเหมือนเดิมอีกต่อไป (เดิมรองรับได้แค่ 111/115/123 พอมี 8 สาขาจริงเดาไม่ได้แล้ว)
+    // location ยังเป็นข้อความอิสระเหมือนเดิม อย่าสับสนว่าเป็นช่องเดียวกับ siteId
     prisma.asset.findMany({ where: { location: { not: null } }, distinct: ["location"], select: { location: true }, orderBy: { location: "asc" } }),
     // ผู้ให้บริการเน็ต (AssetNetworkDetail.ispProvider) — ดึงข้ามทุกหมวดเหมือน location เพราะค่ายซ้ำกันได้ทุกหมวดเครือข่าย
     prisma.assetNetworkDetail.findMany({ where: { ispProvider: { not: null } }, distinct: ["ispProvider"], select: { ispProvider: true }, orderBy: { ispProvider: "asc" } }),
+    prisma.site.findMany({ select: { id: true, code: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   const clean = (arr: (string | null)[]) => arr.map((v) => (v ?? "").trim()).filter(Boolean);
   return {
@@ -1080,6 +1141,7 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
     vendors: dedupeCaseInsensitive(clean(vendors.map((v) => v.name))),
     locations: dedupeCaseInsensitive(clean(locations.map((l) => l.location))),
     ispProviders: dedupeCaseInsensitive(clean(ispProviders.map((i) => i.ispProvider))),
+    sites,
   };
 }
 

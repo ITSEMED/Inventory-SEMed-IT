@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,13 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
   const [startDate, setStartDate] = useState(todayISO());
   const [endDate, setEndDate] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const successHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  // ย้ายโฟกัสไปหัวข้อผลลัพธ์ตอนส่งสำเร็จ — ไม่งั้นรายการเครื่อง+รหัสติดตามเงียบสำหรับ screen reader
+  useEffect(() => {
+    if (result) successHeadingRef.current?.focus();
+  }, [result]);
 
   // เตือนก่อนออกถ้ากรอกไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
   // ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี result) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ ไม่นับ startDate เพราะ default เป็นวันนี้อยู่แล้ว
@@ -55,12 +62,27 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
   );
   useUnsavedChangesGuard(dirty);
 
+  // เดิมเช็คทีละเงื่อนไขแล้ว toast ทีละอัน — ผู้แจ้งแก้ได้ทีละจุด ส่งใหม่แล้วเจอ error ถัดไปเรื่อยๆ
+  // รวบรวม error ทั้งหมดครั้งเดียวเหมือนฟอร์ม report-issue/procurement-request ให้เห็นครบตั้งแต่รอบแรก
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (assetIds.size === 0) next.assets = "กรุณาเลือกอุปกรณ์อย่างน้อย 1 ชิ้น";
+    if (!borrowerName.trim()) next.borrowerName = "กรุณากรอกชื่อ";
+    if (!purpose.trim()) next.purpose = "กรุณาระบุงานที่ใช้";
+    if (!startDate) next.startDate = "กรุณาเลือกวันที่จะใช้";
+    if (!endDate) next.endDate = "กรุณาเลือกวันที่คืน";
+    return next;
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (assetIds.size === 0) { toast.error("กรุณาเลือกอุปกรณ์อย่างน้อย 1 ชิ้น"); return; }
-    if (!borrowerName.trim()) { toast.error("กรุณากรอกชื่อ-นามสกุล"); return; }
-    if (!purpose.trim()) { toast.error("กรุณาระบุงานที่ใช้"); return; }
-    if (!startDate || !endDate) { toast.error("กรุณาเลือกวันที่จะใช้และวันที่คืน"); return; }
+    const v = validate();
+    setErrors(v);
+    if (Object.keys(v).length > 0) {
+      const first = document.getElementById(`f-${Object.keys(v)[0]}`);
+      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch("/api/loan-request", {
@@ -84,12 +106,12 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
 
   if (result) {
     return (
-      <div className="flex flex-col items-center gap-4 py-6 text-center">
+      <div role="status" aria-live="polite" className="flex flex-col items-center gap-4 py-6 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10">
           <CheckCircle2 className="h-8 w-8 text-emerald-500" />
         </div>
         <div>
-          <h2 className="font-manrope text-lg font-semibold text-foreground">
+          <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">
             ส่งคำขอยืมแล้ว {result.created.length} เครื่อง
           </h2>
           <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">
@@ -129,7 +151,7 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
     <form onSubmit={submit} className="grid gap-3">
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
-      <div>
+      <div id="f-assets">
         <p className="mb-1.5 text-sm font-medium text-foreground">อุปกรณ์ที่ต้องการยืม (เลือกได้มากกว่า 1 ชิ้น)</p>
         <LoanDevicePicker assets={assets} value={assetIds} onToggle={toggleAsset} />
         {assetIds.size > 0 && (
@@ -137,13 +159,14 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
             เลือกแล้ว {assetIds.size} เครื่อง: {assets.filter((a) => assetIds.has(a.id)).map((a) => a.label).join(", ")}
           </p>
         )}
+        {errors.assets && <p role="alert" className="mt-2 text-sm text-destructive">{errors.assets}</p>}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="ชื่อ"><Input value={borrowerName} onChange={(e) => setBorrowerName(e.target.value)} required /></Field>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div id="f-borrowerName"><Field label="ชื่อ" error={errors.borrowerName}><Input value={borrowerName} onChange={(e) => setBorrowerName(e.target.value)} required /></Field></div>
         <Field label="นามสกุล (ไม่บังคับ)"><Input value={borrowerSurname} onChange={(e) => setBorrowerSurname(e.target.value)} /></Field>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input value={borrowerPhone} onChange={(e) => setBorrowerPhone(e.target.value)} type="tel" /></Field>
         <Field label="แผนก" hint="ไม่บังคับ">
           <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
@@ -152,10 +175,10 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
           </Select>
         </Field>
       </div>
-      <Field label="ใช้สำหรับงานอะไร"><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} required /></Field>
+      <div id="f-purpose"><Field label="ใช้สำหรับงานอะไร" error={errors.purpose}><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} required /></Field></div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="วันที่จะใช้"><DatePicker value={startDate} onChange={setStartDate} /></Field>
-        <Field label="วันที่คืน"><DatePicker value={endDate} onChange={setEndDate} /></Field>
+        <div id="f-startDate"><Field label="วันที่จะใช้" error={errors.startDate}><DatePicker value={startDate} onChange={setStartDate} /></Field></div>
+        <div id="f-endDate"><Field label="วันที่คืน" error={errors.endDate}><DatePicker value={endDate} onChange={setEndDate} /></Field></div>
       </div>
 
       <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">

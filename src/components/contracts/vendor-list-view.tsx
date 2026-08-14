@@ -8,6 +8,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { StarRating } from "@/components/ui/star-rating";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { cn, formatCurrency } from "@/lib/utils";
+import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { VendorQuickAddDialog } from "./vendor-quick-add-dialog";
 
 export type VendorListRow = {
@@ -38,7 +39,7 @@ const accents = STAT_TILE_ACCENTS;
 
 function DaysLeftBadge({ days }: { days: number }) {
   const expired = days < 0;
-  const urgent = !expired && days <= 60;
+  const urgent = !expired && days <= CONTRACT_EXPIRY_WINDOW_DAYS;
   return (
     <span className={cn("shrink-0 text-xs font-medium tabular-nums", expired ? "text-red-500" : urgent ? "text-amber-500" : "text-muted-foreground")}>
       {expired ? `หมดแล้ว ${Math.abs(days)} วัน` : `เหลือ ${days} วัน`}
@@ -99,7 +100,7 @@ export function VendorListView({ vendors, stats, expiring }: {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="ผู้ให้บริการที่ใช้งาน" value={stats.activeVendorCount.toLocaleString()} sub={`${vendors.length} รายทั้งหมด`} icon={Building2} accent={accents.primary} />
         <StatTile label="สัญญาที่ใช้งานอยู่" value={stats.activeContractCount.toLocaleString()} sub="ยังไม่หมดอายุ/ลบ" icon={FileSignature} accent={accents.emerald} />
-        <StatTile label="ใกล้หมดอายุ (60 วัน)" value={stats.expiringSoonCount.toLocaleString()} sub={stats.expiringSoonCount > 0 ? "ควรต่ออายุ" : "ไม่มีรายการ"} icon={AlertTriangle} accent={accents.amber} />
+        <StatTile label={`ใกล้หมดอายุ (${CONTRACT_EXPIRY_WINDOW_DAYS} วัน)`} value={stats.expiringSoonCount.toLocaleString()} sub={stats.expiringSoonCount > 0 ? "ควรต่ออายุ" : "ไม่มีรายการ"} icon={AlertTriangle} accent={accents.amber} />
         <StatTile label="มูลค่าสัญญารวม" value={formatCurrency(stats.totalContractValue)} sub="ทุกสัญญาที่ใช้งานอยู่" icon={Wallet} accent={accents.violet} />
       </div>
 

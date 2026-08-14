@@ -56,9 +56,12 @@ interface Props {
   showQty?: boolean;
   /** แสดงกล่อง "รับเข้าก่อนจ่าย" เมื่อของหมด */
   showReceiveQty?: boolean;
+  /** ของนี้ตั้งค่าไว้ให้ "เบิกใช้ในองค์กร" แปลงเป็น Asset ID ได้จริงไหม — false = เตือนก่อนกด (ของสิ้นเปลืองทั่วไป
+   *  เช่นสายไฟ/หมึกไม่ควรมี Asset ID) เดิมหน้าคลังไม่เช็คช่องนี้เลยต่างจาก procurement ที่เตือนอยู่แล้ว */
+  canConvertToAsset?: boolean;
 }
 
-export function IssueStockForm({ value, onChange, departments, sites = [], vendorNames = [], onHand, unit, allowModeToggle = true, showQty = true, showReceiveQty = false }: Props) {
+export function IssueStockForm({ value, onChange, departments, sites = [], vendorNames = [], onHand, unit, allowModeToggle = true, showQty = true, showReceiveQty = false, canConvertToAsset = true }: Props) {
   const set = <K extends keyof IssueFormValue>(k: K, val: IssueFormValue[K]) => onChange({ ...value, [k]: val });
 
   return (
@@ -94,7 +97,13 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
           {showQty && (
             <div className="grid grid-cols-2 gap-3">
               <Field label={`จำนวน (${unit})`}>
-                <Input type="number" min={1} max={onHand} value={value.qty} onChange={(e) => set("qty", e.target.value)} />
+                {/* min/max ของ <input type=number> ใช้ได้แค่ตอน submit ผ่าน <form> จริง ที่นี่ไม่ใช่ (onClick ปุ่มยืนยัน)
+                    จึงไม่บังคับอะไรเลยจนกว่าจะส่งไปเซิร์ฟเวอร์แล้วโดนเด้งกลับ — clamp เองตรงนี้ให้รู้ผลทันที */}
+                <Input type="number" min={1} max={onHand} value={value.qty}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    set("qty", e.target.value === "" ? "" : String(Number.isFinite(n) ? Math.min(Math.max(n, 0), onHand) : n));
+                  }} />
               </Field>
               <Field label="เลขที่เอกสาร">
                 <Input value={value.documentNo} onChange={(e) => set("documentNo", e.target.value)} />
@@ -132,9 +141,16 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
 
       {value.mode === "internal" && (
         <>
-          <p className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
-            ระบบจะสร้าง Asset ID อัตโนมัติ (ชุด = หลายชิ้นต่อการหักสต๊อก 1 หน่วย) ลงทะเบียนเป็นทรัพย์สิน IT
-          </p>
+          {canConvertToAsset ? (
+            <p className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
+              ระบบจะสร้าง Asset ID อัตโนมัติ (ชุด = หลายชิ้นต่อการหักสต๊อก 1 หน่วย) ลงทะเบียนเป็นทรัพย์สิน IT
+            </p>
+          ) : (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+              รายการนี้ไม่ได้ตั้งค่าไว้ว่าเป็นของที่ควรมี Asset ID (เช่น ของสิ้นเปลืองทั่วไป) แต่การเบิกด้วยวิธีนี้จะสร้าง Asset ID ให้เสมอ —
+              ตรวจสอบให้แน่ใจว่าของชิ้นนี้ควรลงทะเบียนเป็นทรัพย์สิน IT จริงก่อนกดยืนยัน
+            </p>
+          )}
           <Field label="ผู้เบิก *">
             <EmployeeCombobox value={value.emp} onChange={(e) => set("emp", e)} allowCustom={false} />
           </Field>

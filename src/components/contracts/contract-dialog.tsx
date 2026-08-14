@@ -143,7 +143,10 @@ export function ContractDialog({
 
   async function onDelete() {
     if (!contract) return;
-    if (!(await confirm({ title: `ลบสัญญา ${contract.contractNo}?`, description: "กู้คืนไม่ได้", tone: "destructive" }))) return;
+    // ระบบไม่มีถังขยะสำหรับสัญญา (ต่างจาก asset/employee/software) — ลบแล้วกู้คืนเองไม่ได้จริง
+    // ต้องบอกจำนวนเครื่องที่ผูกอยู่ด้วย เพราะลบสัญญาที่มีเครื่องผูกหลายเครื่องกระทบวงกว้างกว่าที่ตาเปล่าเห็น
+    const assetWarning = contract.assetIds.length > 0 ? ` สัญญานี้ผูกกับ ${contract.assetIds.length} เครื่องอยู่` : "";
+    if (!(await confirm({ title: `ลบสัญญา ${contract.contractNo}?`, description: `ลบถาวร กู้คืนเองไม่ได้ (ไม่มีถังขยะสำหรับสัญญา)${assetWarning}`, tone: "destructive" }))) return;
     start(async () => {
       const r = await deleteContract(contract.id);
       if (r.success) { toast.success("ลบสัญญาแล้ว"); setOpen(false); router.refresh(); } else toast.error(r.error ?? "ลบไม่สำเร็จ");

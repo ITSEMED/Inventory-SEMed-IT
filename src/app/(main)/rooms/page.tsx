@@ -6,8 +6,12 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BulkAssignRoom } from "@/components/rooms/bulk-assign-room";
 import type { RoomOption } from "@/lib/actions/asset-room";
+import { requireAuth, hasCap } from "@/lib/actions/_session";
 
 export default async function RoomsPage() {
+  // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
+  await requireAuth();
+  const canBulkAssign = await hasCap("masterdata:manage");
   const [rooms, departments, sites, unassignedCount] = await Promise.all([
     prisma.floorRoom.findMany({
       where: { kind: "room" },
@@ -46,7 +50,7 @@ export default async function RoomsPage() {
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-5 p-4 md:p-6"
     >
-        <BulkAssignRoom departments={departments} sites={sites} rooms={roomOptions} />
+        {canBulkAssign && <BulkAssignRoom departments={departments} sites={sites} rooms={roomOptions} />}
 
         {rooms.length === 0 ? (
           <div className="surface p-8 text-center">

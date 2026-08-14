@@ -5,29 +5,38 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { bulkChangeStatus, bulkInspect } from "@/lib/actions/assets";
 import { currentFiscalYearBE } from "@/lib/utils";
+
+const STATUS_LABEL: Record<string, string> = { spare: "สำรอง", repair: "ส่งซ่อม", retired: "ยกเลิก" };
 
 export function AssetBulkActions({
   ids, clear, revalidatePath,
 }: { ids: number[]; clear: () => void; revalidatePath: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const be = currentFiscalYearBE();
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {confirmDialog}
       <Select defaultValue="" disabled={pending} className="h-8 w-36 text-xs"
         onChange={(e) => {
           const v = e.target.value; e.target.value = "";
           if (!v) return;
           start(async () => {
-            const r = await bulkChangeStatus({ assetIds: ids, status: v as "active" | "spare" | "repair" | "retired" | "lost", revalidatePaths: [revalidatePath] });
+            if (!(await confirm({
+              title: `เปลี่ยนสถานะ ${ids.length} เครื่องเป็น "${STATUS_LABEL[v] ?? v}"?`,
+              description: "กระทบทุกเครื่องที่เลือกพร้อมกัน ย้อนกลับต้องแก้ทีละเครื่อง",
+            }))) return;
+            const r = await bulkChangeStatus({ assetIds: ids, status: v as "spare" | "repair" | "retired" | "lost", revalidatePaths: [revalidatePath] });
             if (r.ok) { toast.success("เปลี่ยนสถานะแล้ว"); clear(); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
           });
         }}>
         <option value="">เปลี่ยนสถานะ...</option>
-        <option value="active">ใช้งาน</option>
+        {/* "ใช้งาน" (active) ตัดออก — server ปฏิเสธเสมอเพราะ bulk ไม่มีผู้เบิกให้ผูกเป็นรายเครื่อง ใช้ปุ่ม "เบิก" แทน */}
         <option value="spare">สำรอง</option>
         <option value="repair">ส่งซ่อม</option>
         <option value="retired">ยกเลิก</option>

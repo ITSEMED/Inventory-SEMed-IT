@@ -22,7 +22,7 @@ export interface SamLicenseRow {
   assetId: string | null;
   softwareName: string | null;
   licenseType: string | null;
-  licenseKey: string | null;
+  hasLicenseKey: boolean;
   totalSeats: number | null;
   publisher: string | null;
   version: string | null;
@@ -51,7 +51,7 @@ type Computer = { id: number; assetId: string; deviceName: string | null };
 function toFormInit(r: SamLicenseRow): SoftwareFormInit {
   return {
     id: r.id, softwareName: r.softwareName, publisher: r.publisher, version: r.version,
-    licenseType: r.licenseType, licenseKey: r.licenseKey, totalSeats: r.totalSeats,
+    licenseType: r.licenseType, hasLicenseKey: r.hasLicenseKey, totalSeats: r.totalSeats,
     vendorName: r.vendorName, vendorContact: r.vendorContact, departmentId: r.departmentId,
     purchaseDate: r.purchaseDate, expiryDate: r.expiryDate, purchasePrice: r.purchasePrice,
     pricePerSeat: r.pricePerSeat, seatSource: r.seatSource, billingCycle: r.billingCycle,

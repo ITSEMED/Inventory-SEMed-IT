@@ -10,6 +10,7 @@ import { parseDateInput } from "@/lib/utils";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { syncRequestFromTicket } from "@/lib/request-sync";
 import { purgeMedia } from "@/lib/storage-cleanup";
+import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -89,6 +90,15 @@ export async function openRepair(input: {
       try {
         await prisma.$transaction(async (tx) => {
           const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
+          // กันเปิดใบซ่อม "ทั้งเครื่อง" ซ้ำ — เครื่องที่สถานะเป็น repair อยู่แล้วแปลว่ามีใบซ่อมทั้งเครื่องเปิดอยู่จริง
+          // (asset.status ถูกตั้งเป็น repair เฉพาะตอน machineGoesToo=true เท่านั้น ดูด้านล่าง) เปิดซ้ำจะทำให้
+          // นับค่าใช้จ่าย/บอร์ดของค้างที่ร้านผิดเป็น 2 เท่า และไม่รู้ว่าใบไหนคือใบจริง
+          // ไม่บล็อกกรณีส่งเฉพาะชิ้นส่วน (machineGoesToo=false) เพราะเครื่องยังอยู่ ส่งเคลมหลายชิ้นพร้อมกันได้จริง
+          const machineGoesToo = input.assetComponentId == null || input.machineGoesToo === true;
+          if (machineGoesToo && asset.status === "repair") {
+            const openTicket = await tx.repairTicket.findFirst({ where: { assetId: input.assetId, ...OPEN_TICKET_WHERE }, select: { ticketNo: true } });
+            if (openTicket) throw new Error(`เครื่องนี้มีใบซ่อม ${openTicket.ticketNo} เปิดอยู่แล้ว — รับคืนใบเดิมก่อนเปิดใบใหม่`);
+          }
           ticketNo = await nextTicketNo(tx);
           const vendorId = await resolveVendorId(tx, input.vendorName);
           // เลือกพนักงานจริงแต่ไม่ได้ระบุแผนกมา → resolve จากแผนกของพนักงานคนนั้นให้เอง (ฝั่ง server ไม่พึ่ง client)
@@ -122,8 +132,7 @@ export async function openRepair(input: {
           ticketId = ticket.id;
           // ส่งเฉพาะชิ้นส่วนโดยเครื่องยังอยู่กับผู้ใช้ → ห้ามแตะสถานะเครื่องและห้ามสร้าง movement
           // ไม่งั้นคอมที่ยังตั้งอยู่บนโต๊ะจะกลายเป็น "ส่งซ่อม" ทั้งเครื่อง และตอนรับคืน
-          // closeRepair(backToStatus: spare) จะล้างผู้ถือครองทิ้งด้วย
-          const machineGoesToo = input.assetComponentId == null || input.machineGoesToo === true;
+          // closeRepair(backToStatus: spare) จะล้างผู้ถือครองทิ้งด้วย (machineGoesToo คำนวณไว้แล้วด้านบน)
           if (machineGoesToo) {
             await tx.assetMovement.create({
               data: {

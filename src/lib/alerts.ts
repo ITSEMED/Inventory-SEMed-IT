@@ -8,6 +8,7 @@ import { countRedTier, type AlertCategoryKey } from "@/lib/alerts/registry";
 import { buildAlertKey, isSuppressed } from "@/lib/alerts/ack-key";
 import { conditionHash } from "@/lib/alerts/ack-hash";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
+import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 
 export type AlertItem = {
   assetId?: string; name: string; sub: string; href: string; days?: number | null;
@@ -121,7 +122,7 @@ export async function getAlerts(): Promise<Alerts> {
   const currentBE = currentFiscalYearBE(now);
   const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
   const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
-  const in60 = new Date(Date.now() + 60 * 86400000);
+  const in60 = new Date(Date.now() + CONTRACT_EXPIRY_WINDOW_DAYS * 86400000);
 
   const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows] = await Promise.all([
     prisma.asset.findMany({

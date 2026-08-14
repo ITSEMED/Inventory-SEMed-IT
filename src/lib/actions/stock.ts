@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import type { StockIssueType } from "@prisma/client";
+import { Prisma, type StockIssueType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -15,6 +15,18 @@ function revalidateStock(id?: number) {
   revalidatePath("/stock");
   revalidatePath("/movements");
   if (id) revalidatePath(`/stock/${id}`);
+}
+
+/** ตัดสต็อกแบบ atomic — เดิมอ่าน onHand มาคำนวณใน JS แล้วเขียนค่าสัมบูรณ์กลับ (read-then-write) ซึ่งไม่ atomic
+ * สองรายการเบิกพร้อมกันตอนของเหลือ 1 ชิ้น อ่านเจอ 1 ทั้งคู่ ผ่านเช็ค >=0 ทั้งคู่ แล้วเขียนทับกัน — ของออกจริง 2
+ * แต่ ledger/ยอดคงเหลือนับแค่ 1 (oversell แบบไม่มีร่องรอย) แก้ด้วย UPDATE...WHERE on_hand >= qty ในคำสั่งเดียว
+ * (row lock ของ Postgres รับประกันว่า WHERE เช็คกับค่าล่าสุดจริง ไม่ใช่ค่าที่อ่านค้างไว้ตอนต้น) คืน onHand ใหม่
+ * จาก RETURNING ตรงๆ ไม่พึ่งค่าที่คำนวณเดาไว้ล่วงหน้า เพราะรายการอื่นอาจแทรกระหว่างอ่าน-เขียนได้เหมือนกัน */
+async function atomicDecrementOnHand(tx: Prisma.TransactionClient, stockItemId: number, quantity: number): Promise<number | null> {
+  const rows = await tx.$queryRaw<{ on_hand: number }[]>(
+    Prisma.sql`UPDATE stock_items SET on_hand = on_hand - ${quantity} WHERE id = ${stockItemId} AND on_hand >= ${quantity} RETURNING on_hand`
+  );
+  return rows[0]?.on_hand ?? null;
 }
 
 /** เรียกทุกจุดที่เขียน brand/unit/location ของ StockItem กัน Combobox ในฟอร์มเพิ่ม/แก้ไม่เห็นค่าล่าสุด */
@@ -52,6 +64,18 @@ export async function createStockItem(input: {
   try {
     if (!input.name?.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
     const { email } = await requireCap("stock:write");
+
+    // กันสร้างรายการซ้ำ (ชื่อ+ยี่ห้อ+รุ่นตรงกันหมด) — เดิมไม่เช็คเลย ของชิ้นเดียวกันแยกเป็น 2 แถวได้
+    // ทำให้จำนวนคงเหลือ "ดูเหมือน" น้อยกว่าจริงต่อแถว จนแจ้งเตือนของใกล้หมดผิดพลาด (นับแยกกันคนละแถว)
+    // เทียบชื่อ/ยี่ห้อ/รุ่นแบบไม่สนตัวพิมพ์ ยี่ห้อ/รุ่นต่างกันจริงถือเป็นคนละรายการ ไม่บล็อก
+    const norm = (v: string | null | undefined) => (v?.trim().toLowerCase() || null);
+    const candidates = await prisma.stockItem.findMany({
+      where: { name: { equals: input.name.trim(), mode: "insensitive" } },
+      select: { id: true, name: true, brand: true, model: true },
+    });
+    const dup = candidates.find((c) => norm(c.brand) === norm(input.brand) && norm(c.model) === norm(input.model));
+    if (dup) return { ok: false, error: `มีรายการ "${dup.name}"${dup.brand ? ` (${dup.brand}${dup.model ? ` ${dup.model}` : ""})` : ""} อยู่แล้ว — เพิ่มจำนวนที่รายการเดิมแทน` };
+
     const item = await prisma.$transaction(async (tx) => {
       const created = await tx.stockItem.create({
         data: {
@@ -172,9 +196,8 @@ export async function issueStockToCustomer(input: {
     const { email } = await getOperator();
     await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
-      const newOnHand = item.onHand - input.quantity;
-      if (newOnHand < 0) throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
-      await tx.stockItem.update({ where: { id: item.id }, data: { onHand: newOnHand } });
+      const newOnHand = await atomicDecrementOnHand(tx, item.id, input.quantity);
+      if (newOnHand == null) throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
       await tx.stockTransaction.create({
         data: {
           stockItemId: item.id,
@@ -245,8 +268,8 @@ export async function issueStockToInternal(input: {
     const firstAssetId = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       // 1 หน่วยสต็อก (เช่น 1 กล่องชุด) → หัก onHand เพียง 1 ไม่ว่าจะได้ Asset กี่ชิ้น
-      const newOnHand = item.onHand - 1;
-      if (newOnHand < 0) throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
+      const newOnHand = await atomicDecrementOnHand(tx, item.id, 1);
+      if (newOnHand == null) throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
 
       // ใช้หมวดของรายการคลัง ถ้ามี ไม่งั้น default เป็นอุปกรณ์เสริม (04)
       const category = item.categoryId
@@ -258,8 +281,6 @@ export async function issueStockToInternal(input: {
       const prefix = String(parseInt(category.code, 10));
       const existing = await tx.asset.findMany({ where: { categoryId: category.id }, select: { assetId: true } });
       const existingIds = existing.map((a) => a.assetId);
-
-      await tx.stockItem.update({ where: { id: item.id }, data: { onHand: newOnHand } });
 
       const baseName = [item.brand, item.model].filter(Boolean).join(" ") || item.name;
       const isSet = pieceList.length > 1;
@@ -438,15 +459,23 @@ async function moveStock(input: {
     await prisma.$transaction(async (tx) => {
       // Re-read on-hand INSIDE the transaction to prevent oversell
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
-      const newOnHand = item.onHand + input.delta;
-      if (newOnHand < 0) {
-        throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
+      let newOnHand: number;
+      if (input.delta < 0) {
+        // ตัดสต็อก (issue) — ต้อง atomic จริง ไม่ใช่แค่ "อ่านในทรานแซกชัน" เฉยๆ (อ่านแล้วเขียนค่าสัมบูรณ์กลับ
+        // ยังชนกันได้ถ้าสองรายการอ่านค่าเดียวกันก่อนต่างฝ่ายต่างเขียนทับ) ดู atomicDecrementOnHand ด้านบน
+        const decremented = await atomicDecrementOnHand(tx, item.id, -input.delta);
+        if (decremented == null) throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
+        newOnHand = decremented;
+        if (input.unitPrice != null) await tx.stockItem.update({ where: { id: item.id }, data: { unitPrice: input.unitPrice } });
+      } else {
+        // รับเข้า/คืน (delta บวก) ไม่มีความเสี่ยง oversell — อัปเดตตรงๆ ได้
+        newOnHand = item.onHand + input.delta;
+        await tx.stockItem.update({
+          where: { id: item.id },
+          // ราคาล่าสุดที่รับเข้า = ราคาปัจจุบันของสินค้า (ผูกกับครั้งที่ซื้อ ไม่ใช่ค่าคงที่ตายตัว)
+          data: { onHand: newOnHand, ...(input.unitPrice != null ? { unitPrice: input.unitPrice } : {}) },
+        });
       }
-      await tx.stockItem.update({
-        where: { id: item.id },
-        // ราคาล่าสุดที่รับเข้า = ราคาปัจจุบันของสินค้า (ผูกกับครั้งที่ซื้อ ไม่ใช่ค่าคงที่ตายตัว)
-        data: { onHand: newOnHand, ...(input.unitPrice != null ? { unitPrice: input.unitPrice } : {}) },
-      });
       // ทางที่รับเข้าแบบเร็ว (/today, รับของตามคำขอจัดซื้อ) ไม่ได้ถามราคา → แถวธุรกรรมเคยได้ unitPrice = null
       // แล้วรายงานมูลค่าซื้อ (reports/page.tsx) ที่คิด quantity × unitPrice นับรอบนั้นเป็น 0 บาทเงียบ ๆ
       // ใช้ราคาล่าสุดของสินค้าเป็นค่าตั้งต้นแทน (ไม่เขียนทับ StockItem.unitPrice เพราะไม่ใช่ราคาใหม่จริง)

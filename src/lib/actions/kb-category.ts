@@ -17,6 +17,9 @@ export async function createKbCategory(input: { name: string; code?: string | nu
     await requireAdmin();
     const name = input.name.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่อหมวด" };
+    // กันชื่อหมวดซ้ำ — ไม่มี unique บนชื่อใน schema หมวดซ้ำจะทำให้บทความแตกกระจายคนละหมวดที่จริงเป็นเรื่องเดียวกัน
+    const dup = await prisma.kbCategory.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
+    if (dup) return { ok: false, error: `มีหมวด "${dup.name}" อยู่แล้ว` };
     const row = await prisma.kbCategory.create({ data: { name, code: input.code?.trim() || null } });
     revalidateKb();
     return { ok: true, id: row.id };

@@ -124,7 +124,12 @@ export function LoanCustodyDialog({
 
   return (
     <>
-      <span onClick={() => setOpen(true)}>{trigger}</span>
+      {/* trigger เป็น ReactNode ที่ผู้เรียกกำหนดเอง (อาจเป็นข้อความ/ไอคอนเฉยๆ ไม่ใช่ <button>) — ครอบด้วย
+          role/tabIndex/onKeyDown ให้เปิด dialog ผ่านคีย์บอร์ดได้เสมอโดยไม่ต้องรู้ว่า trigger คืออะไร */}
+      <span role="button" tabIndex={0} onClick={() => setOpen(true)}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } }}>
+        {trigger}
+      </span>
       <Dialog open={open} onOpenChange={setOpen}>
         {/* dvh ไม่ใช่ vh — บนมือถือ vh ไม่หักแถบเครื่องมือของเบราว์เซอร์ ปุ่มยืนยันจะหลุดจอ */}
         <DialogContent className="max-h-[88dvh] max-w-lg overflow-y-auto">

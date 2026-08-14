@@ -18,6 +18,7 @@ import { loadSeatConsumers } from "@/lib/software/seat-usage";
 import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
 import { SoftwareFormDialog } from "../software-form-dialog";
 import { LicenseKeysDialog } from "../license-keys-dialog";
+import { RevealLicenseKey } from "../reveal-license-key";
 
 const money = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
 
@@ -104,7 +105,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
           <SoftwareFormDialog
             init={{
               id: license.id, softwareName: license.softwareName, publisher: license.publisher, version: license.version,
-              licenseType: license.licenseType, licenseKey: license.licenseKey, totalSeats: license.totalSeats,
+              licenseType: license.licenseType, hasLicenseKey: !!license.licenseKey, totalSeats: license.totalSeats,
               vendorName: license.vendorName, vendorContact: license.vendorContact, departmentId: license.departmentId,
               purchaseDate: license.purchaseDate ? license.purchaseDate.toISOString() : null,
               expiryDate: license.expiryDate ? license.expiryDate.toISOString() : null,
@@ -163,7 +164,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                   <Phone className="h-3 w-3 text-muted-foreground" aria-hidden="true" />{license.vendorContact}
                 </a>
               )} />
-              <Fact label="License Key" value={license.licenseKey && <span className="break-all font-mono text-xs">{license.licenseKey}</span>} />
+              <Fact label="License Key" value={license.licenseKey ? <RevealLicenseKey licenseId={license.id} /> : null} />
             </dl>
           </Card>
 

@@ -63,7 +63,7 @@ export default async function ReportIssuePage() {
         <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
         <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
 
-        <ReportForm departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles} priorityLabels={cfg.priorityLabels} />
+        <ReportForm departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles} priorityLabels={cfg.priorityLabels} slaResponseHours={cfg.slaResponseHours} />
       </div>
 
       {/* Footer */}

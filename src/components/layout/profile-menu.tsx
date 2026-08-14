@@ -6,6 +6,7 @@ import { LogOut, UserCircle, ChevronsUpDown } from "lucide-react";
 import type { UserRole } from "@prisma/client";
 import { cn } from "@/lib/utils";
 import { initials, roleLabel, roleBadgeClass } from "@/lib/user-display";
+import { SignOutForm } from "@/components/layout/signout-form";
 
 /** เดิมนิยามซ้อนในตัว ProfileMenu ทุก hover เปิด/ปิดเมนู (useState open) ทำให้ React
  * unmount+remount avatar ใหม่ทั้งคู่โดยไม่จำเป็น — ย้ายออกมาเป็น component ระดับโมดูล */
@@ -78,14 +79,14 @@ export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
             >
               <UserCircle className="h-4 w-4" /> ดูโปรไฟล์
             </Link>
-            <form action="/auth/signout" method="POST">
+            <SignOutForm>
               <button
                 type="submit"
                 className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-destructive/10 hover:text-destructive"
               >
                 <LogOut className="h-4 w-4" /> ออกจากระบบ
               </button>
-            </form>
+            </SignOutForm>
           </div>
         </div>
       )}

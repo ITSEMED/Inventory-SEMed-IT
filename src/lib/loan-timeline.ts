@@ -54,7 +54,7 @@ export function buildLoanSteps(loan: LoanTimelineInput): LoanStep[] {
       : "todo";
 
     // เดิมโชว์ "—" เมื่อผ่านขั้นแล้วแต่ไม่มีวันที่ ซึ่งอ่านไม่ออกว่าหมายถึงอะไร
-    // ข้อมูลจริงหลายใบเป็นแบบนี้ (นำเข้าทีหลัง และไม่มีคอลัมน์ approvedAt ในฐานข้อมูลจริง ๆ)
+    // ใบเก่าที่อนุมัติไปก่อนจะมีคอลัมน์ approvedAt (เพิ่มทีหลัง) ยังเป็น null จริง — ไม่ใช่บั๊ก แค่ไม่มีข้อมูลย้อนหลัง
     const raw = dates[i];
     const hint = raw ? formatDateTime(raw) : state === "done" ? "ไม่ได้บันทึกเวลา" : undefined;
 

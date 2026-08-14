@@ -25,7 +25,10 @@ export const ACQUISITION = [
 ];
 const SCREEN_CATS = ["02", "08"];
 
-export type FieldOptions = { types: string[]; brands: string[]; series: string[]; vendors: string[]; locations: string[]; ispProviders: string[] };
+export type FieldOptions = {
+  types: string[]; brands: string[]; series: string[]; vendors: string[]; locations: string[]; ispProviders: string[];
+  sites: { id: number; code: string; name: string }[];
+};
 export type SecretFlags = {
   hasOsProductKey?: boolean; hasMsProductKey?: boolean; hasAnyDeskPass?: boolean;
   hasUbuntuPass?: boolean; hasOmId?: boolean; hasOmPass?: boolean;
@@ -36,7 +39,7 @@ export type SecretFlags = {
 export type AssetFormState = {
   // base
   assetId: string; itemType: string; deviceName: string; brand: string; series: string; serialNo: string;
-  location: string; departmentId: string; dateAdded: string; warrantyEnd: string; purchasePrice: string;
+  location: string; departmentId: string; siteId: string; dateAdded: string; warrantyEnd: string; purchasePrice: string;
   vendorName: string; status: string; remark: string; screenSize: string; acquisitionSource: string;
   // network / credentials (top-level ที่ dialog ใช้)
   ipAddress: string; loginUser: string; loginPass: string; hikconnectPass: string;
@@ -69,7 +72,7 @@ export type CustomFieldDef = {
 /** ค่าเริ่มต้นว่าง — ใช้เป็นฐานทั้ง add (ทั้งก้อน) และ edit (map ทับด้วย init) */
 export const BLANK_ASSET_FORM: AssetFormState = {
   assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
-  location: "", departmentId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "",
+  location: "", departmentId: "", siteId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "",
   vendorName: "", status: "spare", remark: "", screenSize: "", acquisitionSource: "purchase",
   ipAddress: "", loginUser: "", loginPass: "", hikconnectPass: "",
   macAddress: "", firmwareVersion: "", port: "", deviceNumber: "",
@@ -167,6 +170,17 @@ export function AssetForm({
           <div className="grid gap-1.5">
             <Label>Asset ID *</Label>
             <Input value={value.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder="เช่น 11001234" />
+          </div>
+        )}
+        {mode === "add" && (
+          <div className="grid gap-1.5">
+            {/* เดิม siteId ถอดจากเลข 2 ตัวหน้าของ assetId อัตโนมัติ รองรับได้แค่ 3 อาคาร (111/115/123)
+                ตอนนี้มี 8 สาขาแล้ว เดาจาก assetId ไม่ได้อีกต่อไป — ต้องเลือกตรงๆ (ดู getAssetFieldOptions) */}
+            <Label>สาขา *</Label>
+            <Select value={value.siteId} onChange={(e) => set("siteId", e.target.value)}>
+              <option value="">— เลือกสาขา —</option>
+              {(opts.sites ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </Select>
           </div>
         )}
         {mode === "add" && (

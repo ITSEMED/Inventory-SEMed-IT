@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
@@ -160,6 +161,8 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
       });
       await downloadReportPdf({ ...spec, inkSaver }, `report-${stamp()}.pdf`);
+    } catch (e) {
+      toast.error(`สร้าง PDF ไม่สำเร็จ: ${(e as Error).message}`);
     } finally { setPdfLoading(false); }
   }
   async function printPdf() {
@@ -171,6 +174,8 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
       });
       await printReportPdf({ ...spec, inkSaver });
+    } catch (e) {
+      toast.error(`สร้าง PDF ไม่สำเร็จ: ${(e as Error).message}`);
     } finally { setPdfLoading(false); }
   }
 

@@ -270,8 +270,14 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
         </>
       )}
 
-      {/* terminal window */}
+      {/* terminal window — phase idle มี document-level Enter listener ข้างบนอยู่แล้ว (ดู onKey)
+          แต่ผู้ใช้ที่กด Tab ไล่หน้า (แทนที่จะอ่าน "กด ENTER..." เป็น text) ยังต้องหาปุ่มนี้เจอด้วย
+          จึงเพิ่ม role/tabIndex เฉพาะตอน idle ให้ Tab แวะเจอ + Space/Enter ที่โฟกัสอยู่ก็ใช้ได้ */}
       <div onClick={() => { if (phase === "idle") boot(); else inputRef.current?.focus(); }}
+        role={phase === "idle" ? "button" : undefined}
+        tabIndex={phase === "idle" ? 0 : undefined}
+        aria-label={phase === "idle" ? "บูตระบบเข้าสู่ระบบ" : undefined}
+        onKeyDown={(e) => { if (phase === "idle" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); boot(); } }}
         style={{ position: "absolute", left: "50%", top: "50%", width: "min(880px,94vw)", height: "min(600px,90vh)", zIndex: 30, cursor: phase === "idle" ? "pointer" : "text",
           transform: "translate(-50%,-50%)" }}>
         <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", borderRadius: 16, overflow: "hidden", background: "rgba(12,18,38,0.40)", backdropFilter: "blur(26px) saturate(150%)", WebkitBackdropFilter: "blur(26px) saturate(150%)", border: "1px solid rgba(140,175,255,.3)", boxShadow: "0 40px 110px rgba(0,0,0,.6),0 0 110px rgba(60,120,255,.18), inset 0 1px 0 rgba(180,205,255,.14)" }}>

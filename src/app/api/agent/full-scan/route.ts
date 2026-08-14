@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { matchBlacklist, matchEdr } from "@/lib/agent-computers/matching";
 import { AGENT_FIELD_LIMITS as L, clamp } from "@/lib/agent-computers/limits";
 import { detectChanges, isStalePatch, type PrevSnapshot } from "@/lib/agent-computers/change-detection";
+import { verifyAgentSecret, isAgentRateLimited } from "@/lib/agent-computers/auth";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -78,10 +79,11 @@ function toDate(v: string | undefined | null): Date | null {
  * Fail-closed ด้วย AGENT_REPORT_SECRET เหมือน heartbeat/cron/notify.
  */
 export async function POST(request: NextRequest) {
-  const secret = process.env.AGENT_REPORT_SECRET;
-  const auth = request.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!verifyAgentSecret(request)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (isAgentRateLimited(request)) {
+    return NextResponse.json({ error: "rate limited" }, { status: 429 });
   }
 
   let body: FullScanBody;

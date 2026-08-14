@@ -21,12 +21,31 @@ export async function openSession(input: {
 }): Promise<ActionResult & { sessionId?: number }> {
   try {
     const { email } = await requireCap("asset:write");
-    const session = await prisma.stocktakeSession.create({
-      data: { fiscalYear: input.fiscalYear, title: input.title ?? null, openedByEmail: email },
-    });
-    await logAudit({ entity: "stocktake", entityId: session.id, action: "create", byEmail: email, summary: `เปิดรอบตรวจนับปี ${input.fiscalYear}` });
+    if (!Number.isInteger(input.fiscalYear) || input.fiscalYear < 2500 || input.fiscalYear > 2700) {
+      return { ok: false, error: "ปีงบไม่ถูกต้อง" };
+    }
+    // เดิมไม่เช็คเลยว่ามีรอบ status="open" อยู่แล้วหรือไม่ ทั้งที่ตั้งใจให้มีรอบเดียวทั้งองค์กร
+    // (ดูคอมเมนต์บนสุดของไฟล์) — เปิดซ้อนกันได้ทำให้ scan กระจายคนละ session แล้วทั้งสองรอบ
+    // รายงาน "หาไม่เจอ" ผิดพลาดเกือบ 100% ทั้งคู่ ครอบด้วย Serializable กัน race ตอนสองคนกดเปิดพร้อมกัน
+    let sessionId: number;
+    try {
+      sessionId = await prisma.$transaction(async (tx) => {
+        const openExisting = await tx.stocktakeSession.findFirst({ where: { status: "open" }, select: { id: true, fiscalYear: true, title: true } });
+        if (openExisting) {
+          throw new Error(`มีรอบตรวจนับปี ${openExisting.fiscalYear}${openExisting.title ? ` (${openExisting.title})` : ""} เปิดอยู่แล้ว — ปิดรอบนั้นก่อนเปิดรอบใหม่`);
+        }
+        const session = await tx.stocktakeSession.create({
+          data: { fiscalYear: input.fiscalYear, title: input.title ?? null, openedByEmail: email },
+        });
+        return session.id;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2034") return { ok: false, error: "มีคนกำลังเปิดรอบพร้อมกัน กรุณาลองใหม่อีกครั้ง" };
+      throw e;
+    }
+    await logAudit({ entity: "stocktake", entityId: sessionId, action: "create", byEmail: email, summary: `เปิดรอบตรวจนับปี ${input.fiscalYear}` });
     revalidateStocktake();
-    return { ok: true, sessionId: session.id };
+    return { ok: true, sessionId };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
@@ -126,7 +145,13 @@ export async function confirmLocationUpdate(input: { scanId: number }): Promise<
     if (scan.locationConfirmed) return { ok: true }; // กดซ้ำได้อย่างปลอดภัย ไม่ error
     if (scan.assetId == null) return { ok: false, error: "รายการนี้ไม่มีอุปกรณ์ผูกอยู่" };
 
+    let alreadyConfirmedByOther = false;
     await prisma.$transaction(async (tx) => {
+      // เดิมไม่เช็คว่า session ยังเปิดอยู่ — ปิดรอบไปแล้วยังเขียน Asset.location/movement ได้จริง
+      const session = await tx.stocktakeSession.findUnique({ where: { id: scan.sessionId }, select: { status: true } });
+      if (session?.status !== "open") {
+        throw new Error("รอบตรวจนับนี้ปิดไปแล้ว — ยืนยันปรับตำแหน่งไม่ได้อีก");
+      }
       // กันย้อนข้อมูลกลับไปเป็นค่าเก่า: scan นี้ snapshot previousLocation ไว้ตอนสแกน
       // ถ้ามีอะไรมาแก้ Asset.location ไปแล้วหลังจากนั้น (เช่นยืนยัน scan ใหม่กว่าของเครื่องเดียวกันไปแล้ว
       // หรือมีคนแก้หน้าอุปกรณ์ตรงๆ) แล้วมากดยืนยัน scan เก่าอันนี้ทีหลัง จะเขียนทับค่าที่ถูกต้องอยู่แล้ว
@@ -135,6 +160,12 @@ export async function confirmLocationUpdate(input: { scanId: number }): Promise<
       if ((current.location?.trim() || null) !== scan.previousLocation) {
         throw new Error("ตำแหน่งของอุปกรณ์นี้เปลี่ยนไปแล้วหลังจากนับครั้งนี้ — รีเฟรชหน้าแล้วสแกนใหม่อีกครั้ง");
       }
+      // เดิมเช็ค scan.locationConfirmed จาก findUnique นอก transaction (ไม่มี row lock) — กดยืนยันซ้ำ
+      // สองครั้งไล่กันเร็วๆ (double-click/network retry) ผ่านเช็คนี้พร้อมกันได้ทั้งคู่ สร้าง AssetMovement
+      // ซ้ำสำหรับการย้ายครั้งเดียว updateMany + WHERE locationConfirmed=false เป็น atomic claim
+      // เดียวกับ pattern atomicDecrementOnHand ใน stock.ts กันไม่ให้เกิดซ้ำจริง
+      const claim = await tx.stocktakeScan.updateMany({ where: { id: scan.id, locationConfirmed: false }, data: { locationConfirmed: true } });
+      if (claim.count === 0) { alreadyConfirmedByOther = true; return; }
       const movement = await tx.assetMovement.create({
         data: {
           assetId: scan.assetId!,
@@ -146,8 +177,9 @@ export async function confirmLocationUpdate(input: { scanId: number }): Promise<
         },
       });
       await tx.asset.update({ where: { id: scan.assetId! }, data: { location: scan.scannedLocation } });
-      await tx.stocktakeScan.update({ where: { id: scan.id }, data: { locationConfirmed: true, movementId: movement.id } });
+      await tx.stocktakeScan.update({ where: { id: scan.id }, data: { movementId: movement.id } });
     });
+    if (alreadyConfirmedByOther) return { ok: true };
 
     await logAudit({
       entity: "asset", entityId: scan.assetId, action: "update", byEmail: email,
@@ -166,36 +198,48 @@ export async function confirmLocationUpdate(input: { scanId: number }): Promise<
 export async function closeSession(input: { sessionId: number }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("asset:write");
-    const session = await prisma.stocktakeSession.findUnique({ where: { id: input.sessionId } });
-    if (!session) return { ok: false, error: "ไม่พบรอบตรวจนับนี้" };
-    if (session.status !== "open") return { ok: false, error: "รอบนี้ปิดไปแล้ว" };
 
-    const countedAssetIds = await prisma.stocktakeScan.findMany({
-      where: { sessionId: input.sessionId, result: { in: ["matched", "mismatch"] }, assetId: { not: null } },
-      select: { assetId: true },
-      distinct: ["assetId"],
-    });
+    // เดิมเช็ค session.status นอก transaction แล้วอัปเดตสถานะท้ายสุดโดยไม่มี WHERE status:"open"
+    // กำกับ — สองคนกดปิดรอบพร้อมกัน (หรือ double-submit) ผ่านเช็คนอก tx พร้อมกันได้ทั้งคู่ วิ่ง
+    // transaction 60 วิซ้ำสองรอบ (audit log ปิดซ้ำ, upsert inspection ซ้ำ) ย้ายเช็คสถานะเข้าไปเป็น
+    // ส่วนหนึ่งของ transaction เดียวกัน (ไม่ใช่แค่ isolation — คำสั่งเดียวจบ ไม่มีช่องให้คนที่สองแทรก)
+    let countedCount = 0;
+    try {
+      await prisma.$transaction(async (tx) => {
+        const session = await tx.stocktakeSession.findUnique({ where: { id: input.sessionId } });
+        if (!session) throw new Error("ไม่พบรอบตรวจนับนี้");
+        if (session.status !== "open") throw new Error("รอบนี้ปิดไปแล้ว");
 
-    // ทั้งองค์กรนับได้ถึง ~900 เครื่อง — เกิน timeout เริ่มต้นของ $transaction (5 วิ) ได้ง่าย
-    // ถ้าปล่อยดีฟอลต์ รอบใหญ่จะปิดไม่ได้เลย (rollback ทั้งชุดเงียบๆ) ต้องใช้ callback-form
-    // ถึงจะส่ง { timeout } ได้ — array-form ข้างบนรับแค่ isolationLevel เท่านั้น
-    await prisma.$transaction(async (tx) => {
-      for (const { assetId } of countedAssetIds) {
-        await tx.assetInspection.upsert({
-          where: { assetId_fiscalYear: { assetId: assetId!, fiscalYear: session.fiscalYear } },
-          create: { assetId: assetId!, fiscalYear: session.fiscalYear, inspectionDate: new Date(), result: "ผ่าน", notes: `นับในรอบตรวจนับ #${session.id}` },
-          update: { inspectionDate: new Date(), result: "ผ่าน", notes: `นับในรอบตรวจนับ #${session.id}` },
+        const countedAssetIds = await tx.stocktakeScan.findMany({
+          where: { sessionId: input.sessionId, result: { in: ["matched", "mismatch"] }, assetId: { not: null } },
+          select: { assetId: true },
+          distinct: ["assetId"],
         });
-      }
-      await tx.stocktakeSession.update({
-        where: { id: input.sessionId },
-        data: { status: "closed", closedAt: new Date(), closedByEmail: email },
-      });
-    }, { timeout: 60_000 });
+        countedCount = countedAssetIds.length;
+
+        for (const { assetId } of countedAssetIds) {
+          await tx.assetInspection.upsert({
+            where: { assetId_fiscalYear: { assetId: assetId!, fiscalYear: session.fiscalYear } },
+            create: { assetId: assetId!, fiscalYear: session.fiscalYear, inspectionDate: new Date(), result: "ผ่าน", notes: `นับในรอบตรวจนับ #${session.id}` },
+            update: { inspectionDate: new Date(), result: "ผ่าน", notes: `นับในรอบตรวจนับ #${session.id}` },
+          });
+        }
+        // WHERE status:"open" ในเงื่อนไข update เดิมไม่มี — ถึงเช็คด้านบนผ่านแล้วก็ยังควรกำกับตรงนี้
+        // ด้วยเพื่อไม่ให้พึ่งพา read-then-write ล้วนๆ ในจุดเขียนจริง
+        const closed = await tx.stocktakeSession.updateMany({
+          where: { id: input.sessionId, status: "open" },
+          data: { status: "closed", closedAt: new Date(), closedByEmail: email },
+        });
+        if (closed.count === 0) throw new Error("รอบนี้ปิดไปแล้ว");
+      }, { timeout: 60_000, isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2034") return { ok: false, error: "มีคนกำลังปิดรอบนี้พร้อมกัน กรุณาลองใหม่อีกครั้ง" };
+      throw e;
+    }
 
     await logAudit({
       entity: "stocktake", entityId: input.sessionId, action: "update", byEmail: email,
-      summary: `ปิดรอบตรวจนับ — นับได้ ${countedAssetIds.length} เครื่อง`,
+      summary: `ปิดรอบตรวจนับ — นับได้ ${countedCount} เครื่อง`,
     });
     revalidatePath("/assets/item/[assetId]", "page");
     revalidateStocktake(input.sessionId);

@@ -28,6 +28,10 @@ export async function createSite(code: string, name: string): Promise<ActionResu
     if (!code.trim() || !name.trim()) return { success: false, error: "ต้องระบุรหัสและชื่อ" };
     const dup = await prisma.site.findUnique({ where: { code: code.trim() } });
     if (dup) return { success: false, error: `รหัส ${code.trim()} มีอยู่แล้ว` };
+    // เช็คชื่อซ้ำด้วย (ไม่ใช่แค่รหัส) — เคยเกิดจริงมาแล้วว่าสร้างสาขาซ้ำเพราะไม่รู้ว่ามีอยู่แล้วภายใต้รหัสอื่น
+    // (ดู [[site-management-audit]]) เทียบแบบไม่สนตัวพิมพ์+ตัดช่องว่าง กันชื่อพิมพ์ต่างเคสแล้วหลุดผ่าน
+    const dupName = await prisma.site.findFirst({ where: { name: { equals: name.trim(), mode: "insensitive" } } });
+    if (dupName) return { success: false, error: `มีสาขาชื่อ "${dupName.name}" (รหัส ${dupName.code}) อยู่แล้ว — ใช้สาขาเดิมแทนการสร้างใหม่` };
     await prisma.site.create({ data: { code: code.trim(), name: name.trim() } });
     revalidatePath("/network/ipam");
     revalidatePath("/sites/map");

@@ -3,10 +3,13 @@ import { CalendarRange } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { getCachedAlerts } from "@/lib/alerts";
 import { TodayBoard } from "@/components/today/today-board";
+import { requireAuth } from "@/lib/actions/_session";
 
 export const dynamic = "force-dynamic";
 
 export default async function TodayPage() {
+  // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
+  await requireAuth();
   const a = await getCachedAlerts();
   const total =
     a.overdueRepair.length + a.dueTodayRepair.length + a.pendingRequests.length +

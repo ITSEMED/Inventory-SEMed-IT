@@ -30,6 +30,9 @@ export function RecordResult({
   const [pending, startTransition] = useTransition();
 
   const selected = schedules.find((s) => s.id === selectedId) ?? null;
+  // ปิดงานเป็น "ผ่าน" ต้องติ๊กครบทุกรายการก่อน (เซิร์ฟเวอร์บังคับอยู่แล้ว — เช็คฝั่งนี้ด้วยกันกดแล้วเจอ error ย้อนกลับ)
+  const allChecked = selected ? selected.checklistItems.every((c) => checkedMap[c.id] ?? c.checked) : true;
+  const blockedByChecklist = result === "ผ่าน" && !allChecked;
 
   useEffect(() => {
     if (preselected) {
@@ -174,13 +177,19 @@ export function RecordResult({
                 </Button>
                 <Button
                   size="sm"
-                  disabled={pending}
+                  disabled={pending || blockedByChecklist}
+                  title={blockedByChecklist ? 'ติ๊กเช็คลิสต์ให้ครบทุกรายการก่อนปิดงานเป็น "ผ่าน"' : undefined}
                   onClick={handleComplete}
                   className="bg-emerald-600 text-white hover:bg-emerald-500 hover:brightness-100"
                 >
                   {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} ปิดงาน PM (เสร็จสิ้น)
                 </Button>
               </div>
+              {blockedByChecklist && (
+                <p className="text-2xs text-muted-foreground">
+                  ติ๊กเช็คลิสต์ให้ครบทุกรายการก่อน หรือเปลี่ยน &quot;ผลการตรวจ&quot; เป็น &quot;ไม่ผ่าน&quot; ถ้าต้องหยุดตรวจกลางคัน
+                </p>
+              )}
             </>
           )}
 

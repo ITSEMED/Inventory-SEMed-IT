@@ -363,7 +363,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     }),
     prisma.contract.findMany({
       where: { deletedAt: null, OR: [{ contractNo: like }, { title: like }, { vendorName: like }] },
-      select: { id: true, contractNo: true, title: true, createdAt: true },
+      select: { id: true, contractNo: true, title: true, createdAt: true, vendorId: true },
       take: TAKE,
     }),
   ]);
@@ -437,8 +437,10 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     })),
     ...contracts.map((c) => ({
       type: "contract" as const,
-      // /contracts/[vendorId] เป็นหน้าของผู้ขาย ไม่ใช่ของสัญญา — พาไปหน้ารวมพร้อมคำค้น
-      href: `/contracts?q=${encodeURIComponent(c.contractNo)}`,
+      // เดิมพาไปหน้ารวม /contracts?q= เสมอ ทั้งที่หน้านั้นค้นหาจากฟิลด์ผู้ขายเท่านั้น (ไม่มี contractNo/title
+      // ให้ match) ทำให้ตารางกรองจนว่างทุกครั้ง — สัญญาที่มี vendor ต้องพาไปหน้าเวนเดอร์ตรงๆ ที่แสดง
+      // รายละเอียดสัญญาจริง ส่วนสัญญาที่ไม่มี vendor (ดู contracts/page.tsx การ์ด "ยังไม่ได้ผูกผู้ขาย") ไปหน้ารวม
+      href: c.vendorId != null ? `/contracts/${c.vendorId}` : "/contracts",
       title: c.contractNo,
       sub: c.title,
       score: scoreHit(q, [c.contractNo, c.title]),

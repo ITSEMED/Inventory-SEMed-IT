@@ -13,6 +13,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { StarRating } from "@/components/ui/star-rating";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
@@ -35,7 +36,7 @@ function daysTo(iso: string): number {
 
 function ContractStatusPill({ daysLeft }: { daysLeft: number }) {
   const expired = daysLeft < 0;
-  const urgent = !expired && daysLeft <= 60;
+  const urgent = !expired && daysLeft <= CONTRACT_EXPIRY_WINDOW_DAYS;
   return (
     <Badge variant={expired ? "lost" : urgent ? "repair" : "active"} className="whitespace-nowrap">
       {expired ? `หมดแล้ว ${Math.abs(daysLeft)} วัน` : urgent ? `เหลือ ${daysLeft} วัน` : "ใช้งานปกติ"}

@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { AlertTriangle } from "lucide-react";
 import { VendorListView, type VendorListRow, type ExpiringContract } from "@/components/contracts/vendor-list-view";
+import { ContractDialog, type ContractDetail } from "@/components/contracts/contract-dialog";
+import { getSignedUrls } from "@/lib/media";
+import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 
 export const dynamic = "force-dynamic";
 
@@ -11,19 +16,49 @@ function daysTo(d: Date): number {
 }
 
 export default async function ContractsPage() {
-  const vendors = await prisma.vendor.findMany({
-    include: {
-      contracts: {
-        where: { deletedAt: null },
-        select: {
-          id: true, contractNo: true, title: true, endDate: true, value: true,
-          // "ทรัพย์สินที่ดูแล" ต้องนับจากเครื่องที่ผูกกับสัญญาบริการ (ContractAsset) ไม่ใช่ Asset.vendorId ("ผู้ขาย")
-          assets: { select: { assetId: true } },
+  // vendors/orphanContracts/allAssets/sites เป็นอิสระต่อกัน — ยิงพร้อมกันกัน request waterfall
+  const [vendors, orphanContractsRaw, allAssets, sites, vendorOptions] = await Promise.all([
+    prisma.vendor.findMany({
+      include: {
+        contracts: {
+          where: { deletedAt: null },
+          select: {
+            id: true, contractNo: true, title: true, endDate: true, value: true,
+            // "ทรัพย์สินที่ดูแล" ต้องนับจากเครื่องที่ผูกกับสัญญาบริการ (ContractAsset) ไม่ใช่ Asset.vendorId ("ผู้ขาย")
+            assets: { select: { assetId: true } },
+          },
         },
       },
-    },
-    orderBy: { name: "asc" },
-  });
+      orderBy: { name: "asc" },
+    }),
+    // สัญญาที่ไม่ได้ผูกผู้ขาย (vendorId: null) เดิมไม่โผล่ที่ไหนในระบบเลย เพราะหน้านี้ query จาก
+    // Vendor.findMany เท่านั้น — พนักงานพิมพ์ชื่อผู้ขายผิดตัวอักษรเดียว (Combobox allowCreate ไม่บังคับ
+    // ให้ตรงกับ vendor ที่มีอยู่) สัญญาจะ "หาย" แบบเงียบๆ ทั้งที่ alert (เตือนใกล้หมดอายุ) ยังจับได้อยู่
+    // แต่ลิงก์ปลายทางพาไปหน้าที่ไม่มีทางแสดงสัญญานั้น — แสดงเป็นการ์ดแยกต่างหากกันไม่ให้หายไปจริง
+    prisma.contract.findMany({
+      where: { vendorId: null, deletedAt: null },
+      include: {
+        assets: { include: { asset: { select: { id: true, assetId: true, deviceName: true, brand: true, status: true, warrantyEnd: true } } } },
+        attachments: { orderBy: { createdAt: "desc" } },
+      },
+      orderBy: { endDate: "asc" },
+    }),
+    prisma.asset.findMany({ select: { id: true, assetId: true, deviceName: true, brand: true }, orderBy: { assetId: "asc" } }),
+    prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+
+  const orphanPaths = orphanContractsRaw.flatMap((c) => c.attachments.map((a) => a.filePath));
+  const orphanSigned = orphanPaths.length ? await getSignedUrls(orphanPaths) : {};
+  const orphanContracts: ContractDetail[] = orphanContractsRaw.map((c) => ({
+    id: c.id, contractNo: c.contractNo, title: c.title, kind: c.kind,
+    vendorId: c.vendorId, vendorName: c.vendorName, siteId: c.siteId,
+    slaTerms: c.slaTerms, contactName: c.contactName, contactPhone: c.contactPhone, contactEmail: c.contactEmail, contactNote: c.contactNote,
+    value: c.value != null ? Number(c.value) : null, billingCycle: c.billingCycle,
+    startDate: c.startDate.toISOString(), endDate: c.endDate.toISOString(), autoRenew: c.autoRenew, notes: c.notes,
+    assetIds: c.assets.map((ca) => ca.asset.id),
+    attachments: c.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: orphanSigned[a.filePath] ?? null })),
+  }));
 
   const expiring: ExpiringContract[] = [];
   const rows: VendorListRow[] = vendors.map((v) => {
@@ -37,7 +72,7 @@ export default async function ContractsPage() {
       const daysLeft = daysTo(c.endDate);
       if (daysLeft < 0) {
         expiredCount++;
-      } else if (daysLeft <= 60) {
+      } else if (daysLeft <= CONTRACT_EXPIRY_WINDOW_DAYS) {
         expiringCount++;
         expiring.push({ id: c.id, contractNo: c.contractNo, title: c.title, vendorId: v.id, vendorLabel: v.name, value, daysLeft });
       }
@@ -67,9 +102,39 @@ export default async function ContractsPage() {
     totalContractValue: rows.reduce((sum, r) => sum + r.totalValue, 0),
   };
 
+  const assetOptions = allAssets.map((a) => ({ id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "" }));
+
   return (
     <PageShell title="สัญญาบริการ / SLA" subtitle="ภาพรวมผู้ให้บริการภายนอกและสัญญาบริการ">
-      <VendorListView vendors={rows} stats={stats} expiring={expiring} />
+      <div className="space-y-5">
+        {orphanContracts.length > 0 && (
+          <Card className="rounded-xl border border-amber-500/30 bg-amber-500/[0.06]">
+            <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="h-4 w-4" /> สัญญาที่ยังไม่ได้ผูกผู้ขาย
+              </CardTitle>
+              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-2xs font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                {orphanContracts.length} ฉบับ
+              </span>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2">
+              <p className="text-xs text-muted-foreground">
+                สัญญาเหล่านี้ไม่ปรากฏในตารางผู้ให้บริการด้านล่าง (เพราะไม่มีผู้ขายผูกอยู่) กด "แก้ไข" เพื่อเลือกผู้ขายที่ถูกต้อง
+              </p>
+              {orphanContracts.map((c) => (
+                <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/20 bg-background/40 px-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">{c.title} <span className="font-mono text-2xs text-muted-foreground">{c.contractNo}</span></p>
+                    <p className="text-2xs text-muted-foreground">{c.vendorName || "ไม่ระบุชื่อผู้ขาย"}</p>
+                  </div>
+                  <ContractDialog assets={assetOptions} vendors={vendorOptions} sites={sites} contract={c} triggerLabel="แก้ไข" triggerVariant="outline" />
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+        <VendorListView vendors={rows} stats={stats} expiring={expiring} />
+      </div>
     </PageShell>
   );
 }

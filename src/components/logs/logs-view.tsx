@@ -12,6 +12,7 @@ import { downloadCsv } from "@/lib/export/csv";
 import {
   Plus, Pencil, Trash2, Eye, Package, Wrench, User, Boxes, Building2, MapPin,
   AppWindow, Store, ArrowLeftRight, FileText, Filter, X, CalendarDays, Download, History,
+  ClipboardList, ShoppingCart, Wallet, Receipt, Map, Bell, Shield, ListChecks, Award, CalendarClock, LogIn, FileSignature, Puzzle, Ticket,
 } from "lucide-react";
 
 export type LogRow = {
@@ -32,11 +33,26 @@ const ACTION: Record<string, { label: string; cls: string; dot: string; icon: ty
   view: { label: "เปิดดูความลับ", cls: "bg-violet-500/15 text-violet-600 dark:text-violet-400 ring-violet-500/25", dot: "bg-violet-500", icon: Eye },
 };
 
+// เดิมมีแค่ 11 คีย์ ทั้งที่ logAudit() ทั่วระบบใช้ entity string ~30 แบบ — ค่าที่ไม่ match
+// (budget_line, login_fail, asset_movement ฯลฯ) หลุดเป็น snake_case ดิบใน dropdown ภาษาไทย
 const ENTITY: Record<string, { label: string; icon: typeof Package }> = {
   asset: { label: "อุปกรณ์", icon: Package },
+  asset_movement: { label: "การเคลื่อนไหวอุปกรณ์", icon: ArrowLeftRight },
+  component: { label: "ชิ้นส่วนอุปกรณ์", icon: Puzzle },
   stock_item: { label: "คลังวัสดุ", icon: Boxes },
   stock: { label: "คลังวัสดุ", icon: Boxes },
   repair: { label: "งานซ่อม", icon: Wrench },
+  repair_request: { label: "คำร้องแจ้งซ่อม", icon: Wrench },
+  ticket: { label: "ใบซ่อม", icon: Ticket },
+  ticket_upload: { label: "ไฟล์แนบใบซ่อม", icon: Ticket },
+  request: { label: "คำร้อง", icon: ClipboardList },
+  procurement_request: { label: "คำขอเบิก/จัดซื้อ", icon: ShoppingCart },
+  loan: { label: "ยืม-คืน", icon: ClipboardList },
+  budget_line: { label: "รายการงบ", icon: Wallet },
+  budget_plan: { label: "แผนงบ", icon: Wallet },
+  budget_project: { label: "โครงการ (งบ)", icon: Wallet },
+  expense: { label: "ค่าใช้จ่าย", icon: Receipt },
+  contract: { label: "สัญญา", icon: FileSignature },
   user: { label: "ผู้ใช้งาน", icon: User },
   employee: { label: "พนักงาน", icon: User },
   department: { label: "แผนก", icon: Building2 },
@@ -44,6 +60,15 @@ const ENTITY: Record<string, { label: string; icon: typeof Package }> = {
   software: { label: "ซอฟต์แวร์", icon: AppWindow },
   vendor: { label: "ผู้ขาย", icon: Store },
   movement: { label: "การเคลื่อนไหว", icon: ArrowLeftRight },
+  floorplan: { label: "ผังชั้น", icon: Map },
+  alert: { label: "การแจ้งเตือน", icon: Bell },
+  role: { label: "สิทธิ์ผู้ใช้", icon: Shield },
+  pm: { label: "แผน PM", icon: ListChecks },
+  stocktake: { label: "ตรวจนับสต็อก", icon: ListChecks },
+  performance_skill: { label: "ทักษะ (ผลงาน)", icon: Award },
+  employee_skill_level: { label: "ระดับทักษะพนักงาน", icon: Award },
+  leave_entry: { label: "วันลา", icon: CalendarClock },
+  login_fail: { label: "ล็อกอินไม่สำเร็จ", icon: LogIn },
 };
 const entityMeta = (e: string) => ENTITY[e] ?? { label: e, icon: FileText };
 

@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
+import { encrypt, decrypt } from "@/lib/crypto";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { parseDateInput } from "@/lib/utils";
 import { LOOKUP_TAGS } from "@/lib/lookups";
@@ -42,7 +43,6 @@ function toData(input: SoftwareInput) {
     publisher: input.publisher?.trim() || null,
     version: input.version?.trim() || null,
     licenseType: input.licenseType?.trim() || null,
-    licenseKey: input.licenseKey?.trim() || null,
     totalSeats: seats,
     vendorName: input.vendorName?.trim() || null,
     vendorContact: input.vendorContact?.trim() || null,
@@ -57,11 +57,29 @@ function toData(input: SoftwareInput) {
   };
 }
 
+// CLAUDE.md ระบุ license key เป็น sensitive field ต้องเข้ารหัส — เดิมเก็บ plaintext ตรงๆ ทั้งที่
+// ระบบมี pattern เข้ารหัสถูกต้องอยู่แล้ว (LicenseKey.keyEnc ในคลังคีย์) encrypt() เป็น idempotent
+// จึงเปิดใช้ได้ทันทีไม่ต้อง backfill — client ส่ง licenseKey: undefined แปลว่า "ไม่แก้ไข" (ฟอร์มแก้ไข
+// เว้นว่างช่องนี้ไว้เสมอ ไม่โชว์ ciphertext กลับมาให้ผู้ใช้เห็น) ต่างจาก "" ที่แปลว่าล้างค่าทิ้งจริง
+function licenseKeyPatch(input: SoftwareInput): { licenseKey?: string | null } {
+  if (input.licenseKey === undefined) return {};
+  return { licenseKey: input.licenseKey?.trim() ? encrypt(input.licenseKey.trim()) : null };
+}
+
 export async function createSoftware(input: SoftwareInput): Promise<ActionResult> {
   try {
     await requireCap("software:write");
     if (!input.softwareName?.trim()) return { ok: false, error: "กรุณาระบุชื่อซอฟต์แวร์" };
-    const lic = await prisma.softwareLicense.create({ data: toData(input) });
+    const dup = await prisma.softwareLicense.findFirst({
+      where: {
+        deletedAt: null,
+        softwareName: { equals: input.softwareName.trim(), mode: "insensitive" },
+        version: input.version?.trim() || null,
+      },
+      select: { id: true },
+    });
+    if (dup) return { ok: false, error: `มีซอฟต์แวร์ "${input.softwareName.trim()}"${input.version ? ` เวอร์ชัน ${input.version}` : ""} อยู่แล้ว — แก้ไขรายการเดิมแทน` };
+    const lic = await prisma.softwareLicense.create({ data: { ...toData(input), ...licenseKeyPatch(input) } });
     await logAudit({ action: "create", entity: "software", entityRef: lic.softwareName ?? `#${lic.id}`, summary: `เพิ่มซอฟต์แวร์ ${lic.softwareName ?? ""}` });
     revalidatePath("/software");
     updateTag(LOOKUP_TAGS.softwarePublishers);
@@ -75,7 +93,7 @@ export async function updateSoftware(id: number, input: SoftwareInput): Promise<
   try {
     await requireCap("software:write");
     if (!input.softwareName?.trim()) return { ok: false, error: "กรุณาระบุชื่อซอฟต์แวร์" };
-    const lic = await prisma.softwareLicense.update({ where: { id }, data: toData(input) });
+    const lic = await prisma.softwareLicense.update({ where: { id }, data: { ...toData(input), ...licenseKeyPatch(input) } });
     await logAudit({ action: "update", entity: "software", entityRef: lic.softwareName ?? `#${lic.id}`, summary: `แก้ไขซอฟต์แวร์ ${lic.softwareName ?? ""}` });
     revalidatePath("/software");
     updateTag(LOOKUP_TAGS.softwarePublishers);
@@ -139,6 +157,19 @@ export async function uploadSoftwareLogo(id: number, formData: FormData): Promis
     await prisma.softwareLicense.update({ where: { id }, data: { logoUrl: path } });
     revalidatePath("/software");
     return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** เปิดดู license key ของ SoftwareLicense (ต่างจาก LicenseKey pool) — gate ด้วย secret:reveal + audit เหมือน revealSecret ของ Asset */
+export async function revealSoftwareLicenseKey(id: number): Promise<{ ok: boolean; value?: string | null; error?: string }> {
+  try {
+    const { email } = await requireCap("secret:reveal");
+    const lic = await prisma.softwareLicense.findUnique({ where: { id }, select: { licenseKey: true, softwareName: true } });
+    if (!lic) return { ok: false, error: "ไม่พบข้อมูล" };
+    await logAudit({ entity: "software", entityId: id, action: "view", summary: `เปิดดู license key: ${lic.softwareName ?? ""}`, byEmail: email });
+    return { ok: true, value: decrypt(lic.licenseKey) };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

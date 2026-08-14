@@ -6,10 +6,21 @@ async function main() {
   console.log("🌱 Seeding database...");
 
   // ── Sites ────────────────────────────────────────────────
+  // 111/115/123 = 3 อาคารของโรงพยาบาลซีเมดลีฟวิ่งแคร์ (สาขาเดิม) — อีก 7 แถวคือสาขา/หน่วยงานอื่นขององค์กร
+  // ที่ระบบยังไม่เคยรองรับมาก่อน (เพิ่มพร้อมตอนเลิกเดา siteId จากเลข 2 ตัวหน้าของ assetId — ดู assets.ts)
   const sites = await Promise.all([
     prisma.site.upsert({ where: { code: "111" }, update: {}, create: { code: "111", name: "อาคาร 111" } }),
     prisma.site.upsert({ where: { code: "115" }, update: {}, create: { code: "115", name: "อาคาร 115" } }),
     prisma.site.upsert({ where: { code: "123" }, update: {}, create: { code: "123", name: "อาคาร 123" } }),
+    prisma.site.upsert({ where: { code: "PERFECT" }, update: {}, create: { code: "PERFECT", name: "อาคาร Semed Perfect" } }),
+    prisma.site.upsert({ where: { code: "SCHOOL" }, update: {}, create: { code: "SCHOOL", name: "โรงเรียนซีเมดการบริบาล" } }),
+    prisma.site.upsert({ where: { code: "NAWANAKORN" }, update: {}, create: { code: "NAWANAKORN", name: "คลินิกสาขานวนคร" } }),
+    // RJN/LKB มีอยู่แล้วในฐานข้อมูลจริงตั้งแต่ 2569-07 (สร้างไว้ก่อนหน้านี้ ไม่รู้ที่มา) — ใช้โค้ดเดิมต่อ
+    // ห้ามใช้ "ROJANA"/"LADKRABANG" ซ้ำ เคยพลาดสร้างแถวซ้ำมาแล้วรอบนึง ต้องลบทิ้งทีหลัง
+    prisma.site.upsert({ where: { code: "RJN" }, update: {}, create: { code: "RJN", name: "คลินิกโรจนะ" } }),
+    prisma.site.upsert({ where: { code: "LKB" }, update: {}, create: { code: "LKB", name: "คลินิกลาดกระบัง" } }),
+    prisma.site.upsert({ where: { code: "TIWANON9" }, update: {}, create: { code: "TIWANON9", name: "คลินิกสาขาเดอะไนน์เซ็นเตอร์ติวานนท์" } }),
+    prisma.site.upsert({ where: { code: "KINGKAEW" }, update: {}, create: { code: "KINGKAEW", name: "คลินิกสาขากิ่งแก้ว" } }),
   ]);
   console.log(`✓ Sites: ${sites.length}`);
 

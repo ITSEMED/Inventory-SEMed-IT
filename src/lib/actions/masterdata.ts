@@ -252,6 +252,12 @@ export async function createDepartment(input: { name: string; code: string; site
     const name = input.name.trim();
     const code = input.code.trim();
     if (!name || !code) return { ok: false, error: "ต้องระบุชื่อและรหัสแผนก" };
+    // เช็คชื่อซ้ำในขอบเขตสาขาเดียวกัน (ไม่ใช่แค่รหัสซ้ำ) — เจอ pattern เดียวกันตอนสร้างสาขาซ้ำจริง (ดู sites.ts createSite)
+    // จำกัดแค่สาขาเดียวกันเพราะแผนกชื่อเดียวกันมีได้จริงคนละสาขา (เช่น "แผนกบัญชี" แยกต่อคลินิก) ไม่ใช่บั๊กเสมอไป
+    const dupName = await prisma.department.findFirst({
+      where: { name: { equals: name, mode: "insensitive" }, siteId: input.siteId ?? null, deletedAt: null },
+    });
+    if (dupName) return { ok: false, error: `มีแผนกชื่อ "${dupName.name}" (รหัส ${dupName.code}) อยู่แล้วในสาขานี้ — ใช้แผนกเดิมแทนการสร้างใหม่` };
     await prisma.department.create({ data: { name, code, siteId: input.siteId ?? null } });
     revalidatePath("/settings"); revalidateLookups();
     return { ok: true };

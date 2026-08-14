@@ -186,8 +186,10 @@ export function PerformanceBoard({
                   <div key={s.id} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 6, alignItems: "center" }}>
                     <span style={{ fontSize: "12.5px", color: "var(--pb-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.label}</span>
                     <span style={{ fontFamily: "var(--font-plex-mono),monospace", fontSize: "12.5px", color: "var(--pb-acc)" }}>{lv}/{MAX_SKILL_LEVEL}</span>
+                    {/* scaleX แทน width — animate layout property (width) ทำให้เบราว์เซอร์ต้อง reflow ทุกเฟรม
+                        transform ใช้ compositor เฉยๆ ลื่นกว่าโดยผลลัพธ์ภาพเหมือนเดิมทุกอย่าง */}
                     <div style={{ gridColumn: "1/-1", height: 3, borderRadius: 3, background: "var(--pb-line)", overflow: "hidden" }}>
-                      <div style={{ height: "100%", borderRadius: 3, background: "var(--pb-acc)", width: `${(lv / MAX_SKILL_LEVEL) * 100}%`, transition: "width .5s ease" }} />
+                      <div style={{ height: "100%", width: "100%", borderRadius: 3, background: "var(--pb-acc)", transformOrigin: "left", transform: `scaleX(${lv / MAX_SKILL_LEVEL})`, transition: "transform .5s ease" }} />
                     </div>
                   </div>
                 );
@@ -294,9 +296,14 @@ export function PerformanceBoard({
                 setSkills((cur) => cur.filter((s) => s.id !== skillId));
               }}
               onLevelChange={async (skillId, level) => {
+                const prevLevel = me.skillLevels[skillId];
                 setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, skillLevels: { ...e.skillLevels, [skillId]: level } } : e)));
                 const res = await setSkillLevel({ employeeId: me.id, skillId, level });
-                if (!res.ok) toast.error(res.error ?? "บันทึกไม่สำเร็จ");
+                if (!res.ok) {
+                  toast.error(res.error ?? "บันทึกไม่สำเร็จ");
+                  // เดิมค้างค่าที่บันทึกไม่สำเร็จไว้บนจอ — ต้อง revert กลับค่าจริงไม่งั้นคะแนนที่โชว์ไม่ตรงกับ DB
+                  setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, skillLevels: { ...e.skillLevels, [skillId]: prevLevel } } : e)));
+                }
               }}
             />
             <LeaveLog

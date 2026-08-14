@@ -36,6 +36,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
   const [catFilter, setCatFilter] = useState<number | "all">("all");
   const [addOpen, setAddOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState<Row | null>(null);
+  const [confirmFill, setConfirmFill] = useState<Row | null>(null);
 
   const catById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const rowTotal = (r: Row) => MK.reduce((s, k) => s + (r.months[k] || 0), 0);
@@ -63,9 +64,13 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, name } : r)));
   }
   function fillAll(r: Row, val: number) {
+    setConfirmFill(null);
     const months = Object.fromEntries(MK.map((k) => [k, val])) as Record<MonthKey, number>;
     setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, months } : x)));
-    startTx(async () => { await upsertBudgetLine({ id: r.id, fiscalYearBE: year, categoryId: r.categoryId, name: r.name, capex: r.capex, months }); });
+    startTx(async () => {
+      const res = await upsertBudgetLine({ id: r.id, fiscalYearBE: year, categoryId: r.categoryId, name: r.name, capex: r.capex, months });
+      if (!res.ok) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); router.refresh(); }
+    });
   }
 
   function doDelete(r: Row) {
@@ -83,9 +88,17 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
   }
 
   const statusIdx = STATUS_STEPS.findIndex((s) => s.key === status);
+  // แผนที่อนุมัติแล้วแก้ตัวเลขได้เฉพาะคนมีสิทธิ์ budget:approve (เซิร์ฟเวอร์บล็อกจริงใน upsertBudgetLine/deleteBudgetLine
+  // อยู่แล้ว — ล็อกฝั่ง UI ด้วยเพื่อไม่ให้พนักงานทั่วไปเสียเวลากรอกแล้วเจอ error ตอนเซฟ)
+  const locked = status === "approved";
 
   return (
     <div className="space-y-4">
+      {locked && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+          แผนงบปีนี้อนุมัติแล้ว — แก้ไขรายการได้เฉพาะผู้มีสิทธิ์อนุมัติงบ (ต้องเปลี่ยนสถานะกลับก่อนแก้)
+        </div>
+      )}
       {/* header: status + totals */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
         <Card className="flex flex-wrap items-center gap-2 p-4">
@@ -128,7 +141,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
             </button>
           ))}
         </div>
-        <Button size="sm" onClick={() => setAddOpen(true)}><Plus className="h-4 w-4" /> เพิ่มรายการ</Button>
+        <Button size="sm" onClick={() => setAddOpen(true)} disabled={locked} title={locked ? "แผนอนุมัติแล้ว — เปลี่ยนสถานะกลับก่อนถึงจะเพิ่มรายการได้" : undefined}><Plus className="h-4 w-4" /> เพิ่มรายการ</Button>
       </div>
 
       {/* grid */}
@@ -164,8 +177,9 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
                           value={r.name}
                           onChange={(e) => editName(r.id, e.target.value)}
                           onBlur={() => saveRow(r)}
+                          disabled={locked}
                           aria-label="ชื่อรายการ"
-                          className="w-full min-w-[180px] rounded bg-transparent px-1 py-0.5 text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                          className="w-full min-w-[180px] rounded bg-transparent px-1 py-0.5 text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
                         />
                       </td>
                       <td className="px-2 py-1.5 text-center">
@@ -178,17 +192,18 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
                             value={r.months[k] ? r.months[k].toLocaleString() : ""}
                             onChange={(e) => editCell(r.id, k, e.target.value)}
                             onBlur={() => saveRow(r)}
+                            disabled={locked}
                             placeholder="–"
                             aria-label={`${r.name} เดือน ${MONTH_LABELS[MK.indexOf(k)]}`}
-                            className="w-16 rounded bg-transparent px-1 py-0.5 text-right tabular-nums text-foreground placeholder:text-muted-foreground/40 hover:bg-foreground/[0.04] focus:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                            className="w-16 rounded bg-transparent px-1 py-0.5 text-right tabular-nums text-foreground placeholder:text-muted-foreground/40 hover:bg-foreground/[0.04] focus:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
                           />
                         </td>
                       ))}
                       <td className="px-3 py-1.5 font-semibold tabular-nums text-foreground">{formatCurrency(rowTotal(r))}</td>
                       <td className="px-2 py-1.5">
                         <div className="flex items-center justify-center gap-0.5">
-                          <button type="button" aria-label="เติมค่าเท่ากันทุกเดือน" title="เติมค่าแรกลงทุกเดือน" onClick={() => fillAll(r, r.months.m01 || 0)} className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Copy className="h-3.5 w-3.5" /></button>
-                          <button type="button" aria-label={`ลบรายการ ${r.name}`} title="ลบ" onClick={() => setConfirmDel(r)} className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><Trash2 className="h-3.5 w-3.5" /></button>
+                          <button type="button" disabled={locked} aria-label="เติมค่าเท่ากันทุกเดือน" title="เติมค่าแรกลงทุกเดือน" onClick={() => setConfirmFill(r)} className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"><Copy className="h-3.5 w-3.5" /></button>
+                          <button type="button" disabled={locked} aria-label={`ลบรายการ ${r.name}`} title="ลบ" onClick={() => setConfirmDel(r)} className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 disabled:pointer-events-none disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /></button>
                         </div>
                       </td>
                     </tr>
@@ -223,6 +238,21 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmDel(null)} disabled={pending}>ยกเลิก</Button>
             <Button variant="destructive" loading={pending} onClick={() => confirmDel && doDelete(confirmDel)}>ลบ</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!confirmFill} onOpenChange={(v) => !v && setConfirmFill(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Copy className="h-4 w-4" /> เติมค่าเท่ากันทุกเดือน</DialogTitle>
+            <DialogDescription>
+              เอายอด {confirmFill ? formatCurrency(confirmFill.months.m01 || 0) : ""} (ม.ค.) ไปแทนที่ทั้ง 12 เดือนของ “{confirmFill?.name}” — ทับค่าที่กรอกไว้เดิมทั้งหมด กู้คืนไม่ได้
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setConfirmFill(null)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="primary" loading={pending} onClick={() => confirmFill && fillAll(confirmFill, confirmFill.months.m01 || 0)}>เติมทุกเดือน</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import type { LeaveType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, requireCap, requireStaff } from "./_session";
+import { requireAdmin, requireCap, requireStaff, type Operator } from "./_session";
 import { getSignedUrls } from "@/lib/media";
 import { setAppSettings } from "./app-settings";
+import { logAudit } from "./audit";
 import { MIN_SKILLS, LEAVE_QUOTAS } from "@/lib/performance/constants";
 import { LEAVE_QUOTA_KEY } from "@/lib/performance/leave-quota-config";
 import type { BoardEmployee, BoardLeaveEntry, BoardSkill } from "@/components/performance/types";
@@ -13,6 +14,20 @@ import type { BoardEmployee, BoardLeaveEntry, BoardSkill } from "@/components/pe
 type ActionResult = { ok: boolean; error?: string };
 
 const PATH = "/performance";
+
+// กันแก้คะแนน/ลบวันลาของตัวเอง — performance:write มอบให้ role staff ได้ (ไม่ใช่แค่ admin)
+// ถ้าคนที่ถือสิทธิ์นี้บังเอิญเป็นคนในบอร์ดเอง จะปรับทักษะ/ลบวันลาไม่แจ้งล่วงหน้าของตัวเองเพื่อดันคะแนนได้
+// โดยไม่มีใครรู้ (บอร์ดนี้ทุกคนในทีมเห็นกัน) — admin ยกเว้นเพราะจัดการสิทธิ์ทั้งระบบอยู่แล้ว
+async function assertNotEditingSelf(op: Operator, employeeId: number) {
+  if (op.role === "admin" || !op.email) return;
+  const self = await prisma.appUser.findUnique({ where: { email: op.email }, select: { employeeId: true } });
+  if (self?.employeeId === employeeId) throw new Error("แก้ไขคะแนน/วันลาของตัวเองไม่ได้ — ให้แอดมินหรือเพื่อนร่วมทีมคนอื่นเป็นคนบันทึกแทน");
+}
+
+function friendlyDbError(e: unknown, dupMessage: string): string {
+  if ((e as { code?: string }).code === "P2002") return dupMessage;
+  return (e as Error).message;
+}
 
 // ── อ่านข้อมูลบอร์ด ──
 // Roster = บัญชีผู้ใช้งานจริง (แท็บ "ผู้ใช้งาน" ใน Settings) ที่ผูกกับพนักงาน — ไม่ใช้รหัสแผนกเดา
@@ -73,40 +88,49 @@ export async function listBoardData(year: number): Promise<{ employees: BoardEmp
 // ── ทักษะ (global) ──
 export async function addSkill(label: string): Promise<ActionResult & { skill?: BoardSkill }> {
   try {
-    await requireCap("performance:write");
+    const op = await requireCap("performance:write");
     const trimmed = label.trim();
     if (!trimmed) return { ok: false, error: "ต้องระบุชื่อทักษะ" };
+    const dup = await prisma.performanceSkill.findFirst({ where: { deletedAt: null, label: { equals: trimmed, mode: "insensitive" } } });
+    if (dup) return { ok: false, error: `มีทักษะ "${dup.label}" อยู่แล้ว` };
     const key = trimmed.toLowerCase().replace(/[^a-z0-9ก-๙]+/gi, "-").slice(0, 40) || `skill-${Date.now()}`;
     const maxSort = await prisma.performanceSkill.aggregate({ _max: { sortOrder: true } });
     const row = await prisma.performanceSkill.create({
       data: { key, label: trimmed, sortOrder: (maxSort._max.sortOrder ?? 0) + 1 },
     });
+    await logAudit({ entity: "performance_skill", entityId: row.id, action: "create", byEmail: op.email, summary: `เพิ่มทักษะ "${trimmed}"` });
     revalidatePath(PATH);
     return { ok: true, skill: { id: row.id, key: row.key, label: row.label, sortOrder: row.sortOrder } };
   } catch (e) {
-    return { ok: false, error: (e as Error).message };
+    return { ok: false, error: friendlyDbError(e, "มีทักษะชื่อนี้อยู่แล้ว") };
   }
 }
 
 export async function renameSkill(input: { skillId: number; label: string }): Promise<ActionResult> {
   try {
-    await requireCap("performance:write");
+    const op = await requireCap("performance:write");
     const trimmed = input.label.trim();
     if (!trimmed) return { ok: false, error: "ต้องระบุชื่อทักษะ" };
+    const dup = await prisma.performanceSkill.findFirst({
+      where: { deletedAt: null, id: { not: input.skillId }, label: { equals: trimmed, mode: "insensitive" } },
+    });
+    if (dup) return { ok: false, error: `มีทักษะ "${dup.label}" อยู่แล้ว` };
     await prisma.performanceSkill.update({ where: { id: input.skillId }, data: { label: trimmed } });
+    await logAudit({ entity: "performance_skill", entityId: input.skillId, action: "update", byEmail: op.email, summary: `เปลี่ยนชื่อทักษะเป็น "${trimmed}"` });
     revalidatePath(PATH);
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: (e as Error).message };
+    return { ok: false, error: friendlyDbError(e, "มีทักษะชื่อนี้อยู่แล้ว") };
   }
 }
 
 export async function deleteSkill(skillId: number): Promise<ActionResult> {
   try {
-    await requireCap("performance:write");
+    const op = await requireCap("performance:write");
     const count = await prisma.performanceSkill.count({ where: { deletedAt: null } });
     if (count <= MIN_SKILLS) return { ok: false, error: `ต้องมีทักษะอย่างน้อย ${MIN_SKILLS} รายการ` };
-    await prisma.performanceSkill.update({ where: { id: skillId }, data: { deletedAt: new Date() } });
+    const skill = await prisma.performanceSkill.update({ where: { id: skillId }, data: { deletedAt: new Date() } });
+    await logAudit({ entity: "performance_skill", entityId: skillId, action: "delete", byEmail: op.email, summary: `ลบทักษะ "${skill.label}"` });
     revalidatePath(PATH);
     return { ok: true };
   } catch (e) {
@@ -116,13 +140,15 @@ export async function deleteSkill(skillId: number): Promise<ActionResult> {
 
 export async function setSkillLevel(input: { employeeId: number; skillId: number; level: number }): Promise<ActionResult> {
   try {
-    await requireCap("performance:write");
+    const op = await requireCap("performance:write");
+    await assertNotEditingSelf(op, input.employeeId);
     const level = Math.max(0, Math.min(5, Math.round(input.level)));
     await prisma.employeeSkillLevel.upsert({
       where: { employeeId_skillId: { employeeId: input.employeeId, skillId: input.skillId } },
       create: { employeeId: input.employeeId, skillId: input.skillId, level },
       update: { level },
     });
+    await logAudit({ entity: "employee_skill_level", entityId: input.employeeId, action: "update", byEmail: op.email, summary: `ปรับระดับทักษะ #${input.skillId} เป็น ${level} (พนักงาน #${input.employeeId})` });
     revalidatePath(PATH);
     return { ok: true };
   } catch (e) {
@@ -140,18 +166,21 @@ export async function addLeaveEntry(input: {
   planned: boolean;
 }): Promise<ActionResult & { entry?: BoardLeaveEntry }> {
   try {
-    await requireCap("performance:write");
+    const op = await requireCap("performance:write");
+    await assertNotEditingSelf(op, input.employeeId);
     if (!input.date || !(input.days > 0)) return { ok: false, error: "ข้อมูลไม่ครบ" };
+    if (input.days > 365) return { ok: false, error: "จำนวนวันลาต่อรายการต้องไม่เกิน 365 วัน" };
     const row = await prisma.leaveEntry.create({
       data: {
         employeeId: input.employeeId,
         type: input.type,
         date: new Date(input.date),
         days: Math.round(input.days),
-        note: input.note?.trim() || null,
+        note: input.note?.trim().slice(0, 200) || null,
         planned: input.planned,
       },
     });
+    await logAudit({ entity: "leave_entry", entityId: row.id, action: "create", byEmail: op.email, summary: `บันทึกวันลา ${row.type} ${row.days} วัน (พนักงาน #${input.employeeId})` });
     revalidatePath(PATH);
     return {
       ok: true,
@@ -164,8 +193,12 @@ export async function addLeaveEntry(input: {
 
 export async function deleteLeaveEntry(id: number): Promise<ActionResult> {
   try {
-    await requireCap("performance:write");
+    const op = await requireCap("performance:write");
+    const entry = await prisma.leaveEntry.findUnique({ where: { id }, select: { employeeId: true, type: true, days: true } });
+    if (!entry) return { ok: false, error: "ไม่พบรายการ" };
+    await assertNotEditingSelf(op, entry.employeeId);
     await prisma.leaveEntry.delete({ where: { id } });
+    await logAudit({ entity: "leave_entry", entityId: id, action: "delete", byEmail: op.email, summary: `ลบวันลา ${entry.type} ${entry.days} วัน (พนักงาน #${entry.employeeId})` });
     revalidatePath(PATH);
     return { ok: true };
   } catch (e) {

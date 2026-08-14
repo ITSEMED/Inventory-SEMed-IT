@@ -59,7 +59,9 @@ export default async function SoftwarePage() {
       assetId: lic.assetId,
       softwareName: lic.softwareName,
       licenseType: lic.licenseType,
-      licenseKey: lic.licenseKey,
+      // ไม่ส่งค่าจริงไป client เลย (เข้ารหัสอยู่ก็จริง แต่ก็ไม่ควรอยู่ใน page props โดยไม่จำเป็น) —
+      // แค่บอกว่ามีคีย์ตั้งไว้แล้วหรือไม่ ดูค่าจริงต้องผ่าน revealSoftwareLicenseKey (secret:reveal)
+      hasLicenseKey: !!lic.licenseKey,
       totalSeats: lic.totalSeats,
       publisher: lic.publisher,
       version: lic.version,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { AnimatedList } from "@/components/ui/animated-list";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ArrowRightLeft } from "lucide-react";
 import { formatDateTime } from "@/lib/utils";
 import { MOVEMENT_TYPE_LABEL_SHORT, MOVEMENT_TYPE_BADGE_VARIANT } from "@/lib/movement-type";
@@ -42,7 +43,11 @@ export function RecentMovements({ movements }: Props) {
       {/* Content */}
       <div className="p-4">
         {movements.length === 0 ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">ยังไม่มีการเคลื่อนไหว</p>
+          <EmptyState
+            icon={<ArrowRightLeft className="h-6 w-6" />}
+            title="ยังไม่มีการเคลื่อนไหว"
+            description="รายการรับเข้า/จ่ายออก/ยืม-คืนจะแสดงที่นี่"
+          />
         ) : (
           <>
             <AnimatedList className="space-y-2">

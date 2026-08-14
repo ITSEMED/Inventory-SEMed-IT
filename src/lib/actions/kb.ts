@@ -55,6 +55,11 @@ export async function createKbArticle(input: KbArticleInput): Promise<ActionResu
     if (!title) return { success: false, error: "กรุณากรอกชื่อเรื่อง" };
     if (!input.contentMd.trim()) return { success: false, error: "กรุณากรอกเนื้อหา" };
 
+    // กันชื่อเรื่องซ้ำเป๊ะ (ไม่ตัดสิทธิ์เอกสารคนละประเภทของเครื่องเดียวกัน เช่น "...วิธีใช้งาน" vs "...วิธีแก้ปัญหา"
+    // ยังสร้างได้ปกติเพราะชื่อไม่ตรงกันเป๊ะ) — กันแค่เคสพนักงานต่างคนเขียนบทความชื่อเดียวกันซ้ำโดยไม่รู้ว่ามีอยู่แล้ว
+    const dupTitle = await prisma.kbArticle.findFirst({ where: { title: { equals: title, mode: "insensitive" } }, select: { publicToken: true } });
+    if (dupTitle) return { success: false, error: `มีบทความชื่อ "${title}" อยู่แล้ว — แก้ไขบทความเดิมแทนถ้าเป็นเรื่องเดียวกัน` };
+
     const gregorianYear = new Date().getFullYear();
     const buddhistYear = gregorianYear + 543;
     const tags = normalizeTags(input.tags);
