@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { postDiscord } from "@/lib/notify";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
 import { assetHasLoanConflict, LOANABLE_ASSET_STATUSES } from "@/lib/queries/loan-conflicts";
@@ -89,10 +90,16 @@ export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
 
   try {
-    const recentCount = await prisma.assetLoan.count({
+    // เดิมนับเป็น "แถว assetLoan" — ฟอร์มนี้เลือกได้ถึง 10 เครื่อง/ครั้ง ต่างจาก report-issue/
+    // procurement-request ที่ 1 submission = 1 แถวเสมอ ยืม 5 เครื่องถูกต้องครั้งเดียวก็ชนเพดานทันที
+    // (ยิ่งอันตรายที่ล็อบบี้ที่หลายคนแชร์ IP เดียวผ่าน WiFi กลาง) ต้องนับเป็น "จำนวนครั้งที่ยิง POST"
+    // (distinct requestGroupToken) ไม่ใช่จำนวนแถวที่ insert
+    const recentGroups = await prisma.assetLoan.findMany({
       where: { ipAddress: ip, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
+      select: { requestGroupToken: true },
+      distinct: ["requestGroupToken"],
     });
-    if (recentCount >= 5) {
+    if (recentGroups.length >= 5) {
       return NextResponse.json({ success: false, error: "ส่งคำขอบ่อยเกินไป กรุณาลองใหม่ภายหลัง" }, { status: 429 });
     }
 
@@ -109,6 +116,10 @@ export async function POST(request: NextRequest) {
     const endDate = parseDateInput(body.endDate);
     if (!startDate || !endDate) errors.push("กรุณาเลือกวันที่จะใช้และวันที่คืน");
     if (startDate && endDate && endDate < startDate) errors.push("วันที่คืนต้องไม่ก่อนวันที่จะใช้");
+    if (startDate) {
+      const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+      if (startDate < todayStart) errors.push("วันที่จะใช้ต้องไม่ใช่วันที่ผ่านมาแล้ว");
+    }
     if (errors.length > 0) return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
 
     const assets = await prisma.asset.findMany({
@@ -116,6 +127,13 @@ export async function POST(request: NextRequest) {
       select: { id: true, isLoanable: true, status: true, deviceName: true, brand: true, itemType: true, category: { select: { code: true, nameTh: true } } },
     });
     const validAssets = assets.filter((a) => a.isLoanable && LOANABLE_ASSET_STATUSES.includes(a.status as (typeof LOANABLE_ASSET_STATUSES)[number]));
+    // เดิมเครื่องที่ status เปลี่ยนไประหว่างผู้ใช้กรอกฟอร์ม (เช่น IT เพิ่งส่งซ่อม) หายไปเงียบๆ ไม่ขึ้น
+    // ทั้งใน created หรือ skipped — ผู้ใช้เห็นแค่ "ส่งคำขอแล้ว N เครื่อง" โดยไม่รู้ว่าเครื่องที่หายไปคือตัวไหน
+    const invalidAssets = assets.filter((a) => !a.isLoanable || !LOANABLE_ASSET_STATUSES.includes(a.status as (typeof LOANABLE_ASSET_STATUSES)[number]));
+    const invalidSkipped = invalidAssets.map((a) => ({
+      assetLabel: loanDeviceLabel({ categoryCode: a.category.code, categoryNameTh: a.category.nameTh, itemType: a.itemType }),
+      reason: "เครื่องนี้ปิดให้ยืมแล้ว",
+    }));
     if (validAssets.length === 0) {
       return NextResponse.json({ success: false, error: "ไม่พบอุปกรณ์ที่เลือก หรือเครื่องที่เลือกไม่เปิดให้ยืมแล้ว" }, { status: 400 });
     }
@@ -134,7 +152,7 @@ export async function POST(request: NextRequest) {
     const requestGroupToken = generateTrackToken();
 
     const created: { loanNo: string; assetLabel: string }[] = [];
-    const skipped: { assetLabel: string }[] = [];
+    const skipped: { assetLabel: string; reason: string }[] = [...invalidSkipped];
 
     for (const asset of validAssets) {
       const label = loanDeviceLabel({ categoryCode: asset.category.code, categoryNameTh: asset.category.nameTh, itemType: asset.itemType });
@@ -149,13 +167,19 @@ export async function POST(request: NextRequest) {
       if (result) {
         created.push({ loanNo: result.loanNo, assetLabel: label });
       } else {
-        skipped.push({ assetLabel: label });
+        skipped.push({ assetLabel: label, reason: "ติดจองแล้วในช่วงเวลานี้" });
       }
     }
 
     if (created.length === 0) {
       return NextResponse.json({ success: false, error: "อุปกรณ์ที่เลือกทั้งหมดถูกจองไปแล้วในช่วงเวลาที่เลือก กรุณาเลือกเครื่องอื่นหรือวันอื่น" }, { status: 409 });
     }
+
+    // ต่างจาก report-issue ที่ยิง webhook เสมอ — คำขอยืมมีบริบทเวลากดดันกว่า (มักยืมด่วนใช้พรุ่งนี้)
+    // เดิมไม่มีการแจ้งเตือน IT เลย คำขอนอนเงียบจนกว่าจะมีคนบังเอิญเปิดหน้า /loans เอง
+    postDiscord({
+      content: `📋 **คำขอยืมอุปกรณ์ใหม่** ${created.map((c) => c.loanNo).join(", ")}\n👤 ${body.borrowerName!.trim()}${body.borrowerPhone ? ` · ☎️ ${body.borrowerPhone}` : ""}\n📦 ${created.map((c) => c.assetLabel).join(", ")}\n📝 ${body.purpose!.trim().slice(0, 300)}`,
+    }).catch(() => {});
 
     return NextResponse.json({ success: true, created, skipped, requestGroupToken });
   } catch (e) {

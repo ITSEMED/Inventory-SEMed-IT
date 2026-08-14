@@ -86,7 +86,8 @@ export async function POST(request: NextRequest) {
     const items = (body.items ?? []).map((i) => ({
       itemDescription: (i.itemDescription ?? "").trim(),
       stockItemId: i.stockItemId ?? null,
-      quantity: i.quantity && i.quantity > 0 ? Math.floor(i.quantity) : 1,
+      // เดิมไม่มีเพดานบน — พิมพ์ผิด/ตั้งใจกวนส่งจำนวนมหาศาลได้ โผล่ตรงใน Discord webhook ทันที
+      quantity: i.quantity && i.quantity > 0 ? Math.min(Math.floor(i.quantity), 999) : 1,
       requestKind: i.requestKind && VALID_KINDS.includes(i.requestKind as (typeof VALID_KINDS)[number]) ? i.requestKind : "new",
     }));
     if (items.length === 0) errors.push("กรุณาระบุอุปกรณ์ที่ต้องการ");

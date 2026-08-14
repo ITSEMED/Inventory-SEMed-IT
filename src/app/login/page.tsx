@@ -230,16 +230,10 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="row-mid">
-            <label className="remember">
-              <input type="checkbox" defaultChecked />
-              <span className="box">
-                <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="#fff" strokeWidth="2.2" aria-hidden="true">
-                  <path d="M2.5 7.5 5.5 10.5 11.5 3.5" />
-                </svg>
-              </span>
-              จำฉันไว้
-            </label>
+          {/* เดิมมีเช็คบ็อกซ์ "จำฉันไว้" อยู่ตรงนี้ — เป็น false affordance ไม่ผูกกับ state/logic ใดๆ เลย
+              (ไม่ส่งค่าไป signIn()/session persistence) ผู้ใช้เข้าใจผิดว่าคุม privacy ได้แต่คุมไม่ได้จริง
+              โดยเฉพาะอันตรายบนเครื่องที่ใช้ร่วมกัน (เคาน์เตอร์พยาบาล) — เอาออกแทนที่จะปล่อยหลอกไว้ */}
+          <div className="row-mid" style={{ justifyContent: "flex-end" }}>
             <button type="button" className="forgot" onClick={handleForgot} style={{ background: "none", border: 0, cursor: "pointer", font: "inherit" }}>
               ลืมรหัสผ่าน?
             </button>

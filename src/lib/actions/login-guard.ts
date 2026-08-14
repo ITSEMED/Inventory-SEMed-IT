@@ -14,37 +14,53 @@ import { createClient } from "@/lib/supabase/server";
 // (และยัดขยะลง audit_logs ได้ไม่จำกัด) — ตอนนี้มีแต่ signIn ที่นับ failure ได้ และมันนับก็ต่อเมื่อ
 // Supabase ปฏิเสธรหัสผ่านจริง ๆ เท่านั้น ปลอมจากภายนอกไม่ได้
 const WINDOW_MS = 15 * 60 * 1000; // 15 นาที
-const MAX_FAILURES = 8; // ครบแล้วล็อกจนกว่าจะพ้นหน้าต่างเวลา
+const MAX_FAILURES_PER_EMAIL = 8; // ครบแล้วล็อกบัญชีนี้จนกว่าจะพ้นหน้าต่างเวลา
+// เดิมนับ IP รวมกับ email ในเงื่อนไข OR เดียว เพดานเดียวกัน (8) — โรงพยาบาลมีหลายสาขา พนักงาน
+// จำนวนมากมักอยู่หลัง NAT/proxy เดียวกัน (IP เดียวกันออกเน็ต) คนเดียวพิมพ์รหัสผิด 8 ครั้ง (เช่น
+// ลืม caps lock) จะ "ล็อกทุกคนที่อยู่หลัง IP เดียวกัน" ทั้งอาคารโดยไม่ต้องมีผู้โจมตีเลย — แยกเพดาน
+// IP ให้สูงกว่ามาก (แค่กัน credential-stuffing กระจายหลาย email จาก IP เดียว ไม่ใช่ hard-block คนทั่วไป)
+const MAX_FAILURES_PER_IP = 40;
 
+/** เหตุผลเดียวกับ report-issue/procurement-request/loan-request: x-real-ip ก่อน แล้วค่อย fallback
+ *  ไปตัวขวาสุดของ x-forwarded-for (ไม่ใช่ซ้ายสุดซึ่งผู้เรียกปลอมเองได้ ใช้หลบ rate-limit ได้) —
+ *  เดิมจุดนี้ใช้ตัวซ้ายสุด ไม่ตรงกับ pattern ที่เหลือของระบบทั้งที่เป็นจุดที่ sensitive ที่สุด */
 async function clientIp(): Promise<string> {
   try {
     const h = await headers();
+    const real = h.get("x-real-ip");
+    if (real) return real.trim().slice(0, 60);
     const fwd = h.get("x-forwarded-for");
-    if (fwd) return fwd.split(",")[0].trim().slice(0, 60);
-    return (h.get("x-real-ip") ?? "unknown").slice(0, 60);
+    if (fwd) {
+      const parts = fwd.split(",").map((s) => s.trim()).filter(Boolean);
+      if (parts.length > 0) return parts[parts.length - 1].slice(0, 60);
+    }
+    return "unknown";
   } catch {
     return "unknown";
   }
 }
 
-/** ตรวจก่อนล็อกอิน: เกินเพดานความพยายามที่ล้มเหลวหรือยัง (นับตาม IP หรือ email) */
+/** ตรวจก่อนล็อกอิน: เกินเพดานความพยายามที่ล้มเหลวหรือยัง (นับ IP กับ email แยกเพดานกัน) */
 async function isLocked(email: string): Promise<{ locked: boolean; retryAfterSec?: number }> {
   try {
     const ip = await clientIp();
     const since = new Date(Date.now() - WINDOW_MS);
     const em = email.trim().toLowerCase().slice(0, 120);
-    const recent = await prisma.auditLog.findMany({
-      where: {
-        entity: "login_fail",
-        createdAt: { gte: since },
-        OR: [{ entityRef: ip }, ...(em ? [{ byEmail: em }] : [])],
-      },
-      select: { createdAt: true },
-      orderBy: { createdAt: "asc" },
-      take: MAX_FAILURES,
-    });
-    if (recent.length >= MAX_FAILURES) {
-      const oldest = recent[0].createdAt.getTime();
+    const [byIp, byEmail] = await Promise.all([
+      prisma.auditLog.findMany({
+        where: { entity: "login_fail", createdAt: { gte: since }, entityRef: ip },
+        select: { createdAt: true }, orderBy: { createdAt: "asc" }, take: MAX_FAILURES_PER_IP,
+      }),
+      em
+        ? prisma.auditLog.findMany({
+            where: { entity: "login_fail", createdAt: { gte: since }, byEmail: em },
+            select: { createdAt: true }, orderBy: { createdAt: "asc" }, take: MAX_FAILURES_PER_EMAIL,
+          })
+        : Promise.resolve([]),
+    ]);
+    const hit = byIp.length >= MAX_FAILURES_PER_IP ? byIp : byEmail.length >= MAX_FAILURES_PER_EMAIL ? byEmail : null;
+    if (hit) {
+      const oldest = hit[0].createdAt.getTime();
       const retryAfterSec = Math.max(1, Math.ceil((oldest + WINDOW_MS - Date.now()) / 1000));
       return { locked: true, retryAfterSec };
     }

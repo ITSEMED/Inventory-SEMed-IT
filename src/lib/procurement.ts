@@ -136,6 +136,8 @@ export function validateItems(items: { itemDescription: string; quantity: number
   for (let i = 0; i < items.length; i++) {
     if (!items[i].itemDescription?.trim()) return `รายการที่ ${i + 1}: ต้องระบุอุปกรณ์`;
     if (!Number.isFinite(items[i].quantity) || items[i].quantity < 1) return `รายการที่ ${i + 1}: จำนวนต้องมากกว่า 0`;
+    // เดิมไม่มีเพดานบน — พิมพ์ผิด/ตั้งใจกวนก็ส่ง 1,000,000 ชิ้นได้ โผล่ตรงใน Discord webhook + dashboard ทันที
+    if (items[i].quantity > 999) return `รายการที่ ${i + 1}: จำนวนต้องไม่เกิน 999 ชิ้นต่อรายการ`;
   }
   return null;
 }

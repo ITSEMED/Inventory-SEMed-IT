@@ -25,7 +25,7 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{
     created: { loanNo: string; assetLabel: string }[];
-    skipped: { assetLabel: string }[];
+    skipped: { assetLabel: string; reason: string }[];
     requestGroupToken: string | null;
   } | null>(null);
   const [honeypot, setHoneypot] = useState("");
@@ -71,6 +71,7 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
     if (!purpose.trim()) next.purpose = "กรุณาระบุงานที่ใช้";
     if (!startDate) next.startDate = "กรุณาเลือกวันที่จะใช้";
     if (!endDate) next.endDate = "กรุณาเลือกวันที่คืน";
+    if (startDate && endDate && endDate < startDate) next.endDate = "วันที่คืนต้องไม่ก่อนวันที่จะใช้";
     return next;
   }
 
@@ -124,10 +125,10 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
         {result.skipped.length > 0 && (
           <div className="w-full rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3 text-left">
             <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
-              {result.skipped.length} เครื่องถูกจองไปแล้วในช่วงที่เลือก — ลองใหม่แยกต่างหากด้วยวันอื่น
+              {result.skipped.length} เครื่องไม่ได้ถูกส่งคำขอ — เหตุผลแยกตามเครื่อง
             </p>
             <ul className="mt-1 text-xs text-muted-foreground">
-              {result.skipped.map((s, i) => <li key={i}>· {s.assetLabel}</li>)}
+              {result.skipped.map((s, i) => <li key={i}>· {s.assetLabel} — {s.reason}</li>)}
             </ul>
           </div>
         )}
@@ -177,8 +178,8 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
       </div>
       <div id="f-purpose"><Field label="ใช้สำหรับงานอะไร" error={errors.purpose}><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} required /></Field></div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div id="f-startDate"><Field label="วันที่จะใช้" error={errors.startDate}><DatePicker value={startDate} onChange={setStartDate} /></Field></div>
-        <div id="f-endDate"><Field label="วันที่คืน" error={errors.endDate}><DatePicker value={endDate} onChange={setEndDate} /></Field></div>
+        <div id="f-startDate"><Field label="วันที่จะใช้" error={errors.startDate}><DatePicker value={startDate} onChange={setStartDate} min={todayISO()} /></Field></div>
+        <div id="f-endDate"><Field label="วันที่คืน" error={errors.endDate}><DatePicker value={endDate} onChange={setEndDate} min={startDate || todayISO()} /></Field></div>
       </div>
 
       <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">

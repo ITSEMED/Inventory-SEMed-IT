@@ -171,6 +171,11 @@ export async function rejectRequest(id: number, reason: string): Promise<ActionR
   try {
     const op = await requireCap("procurement:write");
     if (!reason?.trim()) return { success: false, error: "กรุณาระบุเหตุผลที่ตีกลับ" };
+    // เดิมไม่เช็คสถานะปัจจุบันเลย ต่างจาก setProcStatus/addRequestItem ในไฟล์เดียวกันที่มี guard —
+    // ตีกลับใบที่จ่ายของไปแล้ว (issued) หรือตีกลับซ้ำได้โดยไม่มี error ใดๆ
+    const existing = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!existing) return { success: false, error: "ไม่พบคำขอ" };
+    if (["issued", "rejected", "cancelled"].includes(existing.status)) return { success: false, error: "คำขอนี้ปิดแล้ว" };
     await prisma.procurementRequest.update({
       where: { id },
       data: { status: "rejected", resolutionNote: reason.trim(), closedAt: new Date() },
@@ -211,7 +216,10 @@ export async function markOrdered(id: number, input: {
     if (!input.poNumber?.trim()) return { success: false, error: "กรุณาระบุเลข PO" };
     const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
     if (!req) return { success: false, error: "ไม่พบคำร้อง" };
-    if (req.status !== "approved") return { success: false, error: "บันทึก PO ได้เฉพาะคำร้องที่อนุมัติแล้ว" };
+    // เดิมรอสถานะ "approved" ซึ่งไม่มีทางเกิดในระบบปัจจุบันแล้ว (approveRequest() ถูกลบทิ้งไปแล้ว —
+    // ดู comment หัว procurement-flow.ts) ทำให้ฟังก์ชันนี้ reject ทุกการเรียกเสมอ แก้ให้ตรงกับ flow
+    // จริง (requested → verified → ordered) รอสถานะ "verified" แทน
+    if (req.status !== "verified") return { success: false, error: "บันทึก PO ได้เฉพาะคำร้องที่ตรวจสอบแล้ว" };
     await prisma.procurementRequest.update({
       where: { id },
       data: {
@@ -459,8 +467,13 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
 
     const issuedQty = item.issuedQty + qty;
     const complete = issuedQty >= item.quantity;
-    await prisma.procurementRequestItem.update({
-      where: { id: itemId },
+    // เดิม read-then-write ธรรมดา — item.issuedQty ที่อ่านไว้บรรทัด 342 กับตอนเขียนนี้ไม่มี lock คั่นกลาง
+    // สองคนเปิดใบเดียวกันพร้อมกัน (หรือกดปุ่มซ้ำเร็วๆ) จะอ่าน issuedQty เท่ากัน ตัดสต็อกจริงทั้งคู่
+    // (จุดนั้น atomic แล้ว) แต่ค่า issuedQty ที่เขียนกลับจะเป็น lost update (ค่าใครเขียนทีหลังชนะ
+    // เฉยๆ ไม่ใช่ผลรวม) ทำให้ "ค้างจ่าย" ในแดชบอร์ดไม่ตรงกับที่ตัดสต็อกจริง — updateMany พร้อม
+    // WHERE issuedQty เดิม เป็น optimistic lock อย่างง่าย เช็ค-แล้ว-เขียนในคำสั่งเดียว
+    const updated = await prisma.procurementRequestItem.updateMany({
+      where: { id: itemId, issuedQty: item.issuedQty },
       data: {
         issuedQty,
         // จ่ายไม่ครบ = ยังค้างอยู่ ใช้ awaiting_stock (รอของเข้า) ซึ่งเป็นเหตุผลจริงเกือบทุกครั้ง
@@ -474,6 +487,9 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
         issuedByEmail: op.email ?? null,
       },
     });
+    if (updated.count === 0) {
+      return { success: false, error: "มีคนบันทึกการจ่ายรายการนี้ไปพร้อมกัน — สต็อก/เครื่องที่สร้างไว้ข้างต้นถูกตัดแล้ว กรุณารีเฟรชหน้าเพื่อดูยอดล่าสุด" };
+    }
     const qtyNote = complete ? `×${qty}` : `×${qty} (สะสม ${issuedQty}/${item.quantity} — ยังขาด ${item.quantity - issuedQty})`;
     await auditReq(req.id, "update", `จ่ายรายการ #${item.lineNo} (${item.itemDescription} ${qtyNote}) · ${input.mode}${createdAssetIdStr ? ` → ${createdAssetIdStr}` : ""}`, op.email);
     await applyRollup(req.id);
@@ -488,6 +504,11 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
 export async function cancelRequest(id: number, reason?: string | null): Promise<ActionResult> {
   try {
     const op = await requireCap("procurement:write");
+    // เดิมไม่เช็คสถานะปัจจุบันเลย — ยกเลิกใบที่ issued แล้วได้ ทำให้ ProcurementRequest.status="cancelled"
+    // ทั้งที่ ProcurementRequestItem.status ของรายการข้างในยังเป็น "issued" (ของออกไปแล้วจริง) ขัดกันเอง
+    const existing = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!existing) return { success: false, error: "ไม่พบคำขอ" };
+    if (["issued", "rejected", "cancelled"].includes(existing.status)) return { success: false, error: "คำขอนี้ปิดแล้ว" };
     await prisma.procurementRequest.update({
       where: { id },
       data: { status: "cancelled", resolutionNote: reason?.trim() || null, closedAt: new Date() },

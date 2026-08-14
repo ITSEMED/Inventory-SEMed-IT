@@ -179,7 +179,9 @@ export default function TerminalLogin({ onSubmit, onReset, onFallback, reduced =
     if (busy) return;
     const pw = pwVal;
     if (!pw) return;
-    push('<span style="color:#5b9dff">password:</span> ' + w("•".repeat(Math.min(pw.length, 24))));
+    // ความยาวคงที่เสมอ (ไม่ใช่ Math.min(pw.length,24)) — เดิมจำนวนจุดบอกความยาวรหัสผ่านจริง
+    // ทั้งในสายตา (นับจุดได้) และในสิ่งที่ screen reader อ่านออกเสียงจาก aria-live log นี้
+    push('<span style="color:#5b9dff">password:</span> ' + w("•".repeat(8)));
     setBusy(true); setPhase("working"); push(d("&gt; กำลังตรวจสอบสิทธิ์ …"));
     const res = await onSubmit(emailKept.current, pw);
     setBusy(false);
