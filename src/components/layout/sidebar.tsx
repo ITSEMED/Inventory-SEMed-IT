@@ -12,7 +12,7 @@ import {
   Smartphone, Tablet, Tv2, ShieldCheck, Camera,
   Network, Zap, Keyboard, Package, Phone, Settings,
   Boxes, History, Wrench, HardHat, BarChart3, ClipboardCheck, BellRing, Menu, X, HeartPulse,
-  KeyRound, Globe, Bot, TrendingDown, FileBarChart, ShieldAlert, Users,
+  KeyRound, Globe, Bot, TrendingDown, FileBarChart, FileCheck2, ShieldAlert, Users,
   Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
   Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server, DoorOpen,
@@ -51,6 +51,7 @@ const navGroups = [
     items: [
       { href: "/software",            label: "Software Licenses (SAM)", icon: KeyRound },
       { href: "/software/compliance", label: "Compliance Report",       icon: ShieldAlert },
+      { href: "/software/register",   label: "ทะเบียนซอฟต์แวร์ ISO",     icon: FileCheck2 },
     ],
   },
   {
