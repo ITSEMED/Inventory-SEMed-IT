@@ -1480,9 +1480,11 @@ git commit -m "feat: add software register create/edit/cancel form dialog"
 **Files:**
 - Create: `src/app/(main)/software/register/register-print.tsx`
 
+**⚠️ Correction (found during Task 10 pre-dispatch verification, before this brief was ever handed to an implementer):** the original draft of this task invented an API that doesn't exist in this codebase — there is no exported `FormDocument` component, and `pdf()` isn't meant to be called directly from feature code. The **real, already-established pattern** (confirmed by reading `src/lib/export/form-document.tsx:242-244` and an existing consumer, `src/app/(main)/loans/[loanNo]/print/page.tsx`) is: build a `FormSpec`, then call the exported async helper **`generateFormPdf(spec): Promise<Blob>`** — do not call `pdf()`/`FormDocument` yourself. `printPdfBlob` (from `@/lib/export/csv`) is correct as originally planned. Both are dynamically `import()`-ed at call time in the codebase's own usage (`document-preview.tsx:39,64`), not imported at module top level — this keeps the heavy `@react-pdf/renderer` bundle out of the initial page load. Follow that same dynamic-import convention here.
+
 **Interfaces:**
-- Consumes: `FormSpec`, `FormSection` types and the `pdf`/`triggerDownload`/`printPdfBlob` helpers from `@/lib/export/form-document` and `@/lib/export/csv`; `RegisterRow` from `./register-table`
-- Produces: `RegisterPrintButton` component used by Task 8's table (`rows` prop)
+- Consumes: `FormSpec`, `FormTableRow` types from `@/lib/export/form-document`; `generateFormPdf` (dynamically imported) from `@/lib/export/form-document`; `printPdfBlob` (dynamically imported) from `@/lib/export/csv`; `RegisterRow` from `./register-table`
+- Produces: `RegisterPrintButton` component used by Task 8's table (`rows` prop) — this contract is unchanged from what Task 8 already shipped and expects
 
 - [ ] **Step 1: Write the print trigger + PDF builder**
 
@@ -1493,10 +1495,7 @@ git commit -m "feat: add software register create/edit/cancel form dialog"
 import { useState } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { pdf } from "@react-pdf/renderer";
-import { FormDocument } from "@/lib/export/form-document";
 import type { FormSpec, FormTableRow } from "@/lib/export/form-document";
-import { triggerDownload, printPdfBlob } from "@/lib/export/csv";
 import type { RegisterRow } from "./register-table";
 
 function buildSpec(rows: RegisterRow[]): FormSpec {
@@ -1545,8 +1544,10 @@ export function RegisterPrintButton({ rows }: { rows: RegisterRow[] }) {
     setBusy(true);
     try {
       const spec = buildSpec(rows);
-      const blob = await pdf(<FormDocument spec={spec} />).toBlob();
-      await printPdfBlob(blob);
+      const { generateFormPdf } = await import("@/lib/export/form-document");
+      const { printPdfBlob } = await import("@/lib/export/csv");
+      const blob = await generateFormPdf(spec);
+      printPdfBlob(blob);
     } finally {
       setBusy(false);
     }
@@ -1564,7 +1565,7 @@ export function RegisterPrintButton({ rows }: { rows: RegisterRow[] }) {
 - [ ] **Step 2: Type-check**
 
 Run: `npx tsc --noEmit`
-Expected: no errors — if `FormDocument`/`FormSpec`/`FormTableRow`/`printPdfBlob` export names differ from what's assumed here, open `src/lib/export/form-document.tsx` and `src/lib/export/csv.ts` and adjust the import names/props to match exactly (their read contents in this plan's research showed `FormSpec`/`FormSection`/`FormTableColumn`/`FormTableRow` types and a `pdf` re-export from `@react-pdf/renderer` — confirm the component's actual exported name, e.g. it may be `FormDocument` or similar, before wiring this up)
+Expected: no errors — `generateFormPdf`/`printPdfBlob`/`FormSpec`/`FormTableRow` are confirmed-real exports (re-verified directly against `src/lib/export/form-document.tsx` and `src/lib/export/csv.ts` before this task was dispatched), so this should type-check clean on the first try
 
 - [ ] **Step 3: Manual check in the browser**
 
