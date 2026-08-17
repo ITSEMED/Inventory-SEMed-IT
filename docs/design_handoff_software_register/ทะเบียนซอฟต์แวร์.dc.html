@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<meta name="design_doc_mode" content="canvas">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#e9ebef;font-family:'IBM Plex Sans Thai',system-ui,sans-serif}
+.dv-turn{padding:44px 48px 36px;border-bottom:1px solid rgba(0,0,0,.08);scroll-margin-top:16px}
+.dv-thd{display:flex;align-items:baseline;gap:10px;margin:0 0 24px}
+.dv-tid{font:600 10px 'IBM Plex Mono',monospace;padding:3px 7px;background:#16202c;color:#fff;border-radius:4px;text-decoration:none}
+.dv-tname{font:600 13px/1.2 'IBM Plex Sans Thai',sans-serif;color:#16202c}
+.dv-opts{display:flex;flex-wrap:wrap;gap:36px;align-items:flex-start}
+.dv-opt{flex:none;display:flex;flex-direction:column;gap:11px;scroll-margin-top:16px}
+.dv-oid{font:600 10.5px 'IBM Plex Mono',monospace;padding:3px 7px;background:rgba(0,0,0,.09);color:#16202c;border-radius:5px;text-decoration:none}
+.dv-olabel{display:flex;align-items:baseline;gap:9px;font:400 11.5px/1.35 'IBM Plex Sans Thai',sans-serif;color:rgba(0,0,0,.55);max-width:1240px}
+.dv-card{background:#fff;border-radius:12px;box-shadow:0 6px 28px -8px rgba(16,32,44,.22),0 1px 3px rgba(16,32,44,.1);overflow:hidden}
+.dv-opt:target .dv-oid{background:#2563a6;color:#fff}
+.dv-next{margin:26px 0 0;font:12.5px/1.6 'IBM Plex Sans Thai',sans-serif;color:rgba(0,0,0,.5);max-width:900px}
+</style>
+</helmet>
+
+<section class="dv-turn" id="t3">
+  <div class="dv-thd"><a class="dv-tid" href="#t3">3</a><span class="dv-tname">หน้าพิมพ์สำหรับ Audit + หน้ารายละเอียดแบบเต็มหน้า</span></div>
+  <div class="dv-opts">
+
+    <!-- ===== 3a : AUDIT PRINT SHEET (A4) ===== -->
+    <div class="dv-opt" id="3a">
+      <div class="dv-olabel"><a class="dv-oid" href="#3a">3a</a><span><b style="color:#16202c">หน้าพิมพ์ทะเบียน (A4)</b> — เอกสารควบคุมสำหรับ Audit ISO มีหัวกระดาษ ตาราง และช่องลงนามผู้จัดทำ/อนุมัติ</span></div>
+      <div class="dv-card" style="width:794px;border:1px solid #d9dee5;background:#fff">
+        <div style="padding:40px 44px 0">
+          <!-- print header -->
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;border:1px solid #16202c;border-radius:0">
+            <div style="display:flex;align-items:center;gap:14px;padding:16px 18px;border-right:1px solid #16202c;min-width:210px">
+              <div style="width:42px;height:42px;border:2px solid #16202c;display:grid;place-items:center;font:700 15px 'IBM Plex Sans';color:#16202c">IT</div>
+              <div style="font:700 14px/1.3 'IBM Plex Sans Thai';color:#16202c">บริษัท ตัวอย่าง จำกัด<br><span style="font:400 11px 'IBM Plex Sans Thai';color:#6b7684">ฝ่ายเทคโนโลยีสารสนเทศ</span></div>
+            </div>
+            <div style="flex:1;padding:16px 18px;text-align:center;border-right:1px solid #16202c">
+              <div style="font:700 16px 'IBM Plex Sans Thai';color:#16202c">ทะเบียนซอฟต์แวร์</div>
+              <div style="font:400 11px 'IBM Plex Sans Thai';color:#6b7684;margin-top:3px">Software Register · ISO 9001</div>
+            </div>
+            <table style="border-collapse:collapse;font:400 10.5px 'IBM Plex Sans Thai';color:#16202c">
+              <tr><td style="padding:5px 10px;border-bottom:1px solid #d9dee5">เลขที่เอกสาร</td><td style="padding:5px 10px;border-bottom:1px solid #d9dee5;font:600 10.5px 'IBM Plex Mono'">FM-IT-14</td></tr>
+              <tr><td style="padding:5px 10px;border-bottom:1px solid #d9dee5">แก้ไขครั้งที่</td><td style="padding:5px 10px;border-bottom:1px solid #d9dee5;font:600 10.5px 'IBM Plex Mono'">03</td></tr>
+              <tr><td style="padding:5px 10px;border-bottom:1px solid #d9dee5">ประกาศใช้</td><td style="padding:5px 10px;border-bottom:1px solid #d9dee5">01 ต.ค. 2567</td></tr>
+              <tr><td style="padding:5px 10px">หน้า</td><td style="padding:5px 10px">1 / 6</td></tr>
+            </table>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin:14px 2px 12px;font:400 11px 'IBM Plex Sans Thai';color:#3c4655">
+            <span>วันที่พิมพ์: 17 ส.ค. 2569</span><span>จำนวนทั้งหมด 78 รายการ · ใช้งานอยู่ 77 รายการ</span>
+          </div>
+          <!-- print table -->
+          <table style="width:100%;border-collapse:collapse;border:1px solid #16202c">
+            <thead><tr style="background:#eef1f5">
+              <th style="padding:8px 6px;font:600 10px 'IBM Plex Sans Thai';color:#16202c;border:1px solid #c3cad4;width:26px">ที่</th>
+              <th style="padding:8px 8px;font:600 10px 'IBM Plex Sans Thai';color:#16202c;border:1px solid #c3cad4;text-align:left">เลขทะเบียน</th>
+              <th style="padding:8px 8px;font:600 10px 'IBM Plex Sans Thai';color:#16202c;border:1px solid #c3cad4;text-align:left">ชื่อโปรแกรม</th>
+              <th style="padding:8px 8px;font:600 10px 'IBM Plex Sans Thai';color:#16202c;border:1px solid #c3cad4">License</th>
+              <th style="padding:8px 8px;font:600 10px 'IBM Plex Sans Thai';color:#16202c;border:1px solid #c3cad4">แผนก</th>
+              <th style="padding:8px 8px;font:600 10px 'IBM Plex Sans Thai';color:#16202c;border:1px solid #c3cad4;text-align:left">หมดอายุ</th>
+              <th style="padding:8px 8px;font:600 10px 'IBM Plex Sans Thai';color:#16202c;border:1px solid #c3cad4">สถานะ</th>
+            </tr></thead>
+            <tbody>
+              <tr><td style="padding:7px 6px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">1</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:500 10.5px 'IBM Plex Mono'">EXT-APP-2554-0001</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 11px 'IBM Plex Sans Thai'">Seagate Crystal Report</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">3</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">3</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 10.5px 'IBM Plex Sans Thai'">ตลอดชีพ</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:500 10px 'IBM Plex Sans Thai';color:#7c8698">ยกเลิก</td></tr>
+              <tr><td style="padding:7px 6px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">2</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:500 10.5px 'IBM Plex Mono'">EXT-APP-2557-0001</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 11px 'IBM Plex Sans Thai'">Microsoft Office</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">14</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">14</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 10.5px 'IBM Plex Sans Thai'">ตลอดชีพ</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:500 10px 'IBM Plex Sans Thai';color:#16794d">ใช้งานอยู่</td></tr>
+              <tr><td style="padding:7px 6px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">3</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:500 10.5px 'IBM Plex Mono'">EXT-APP-2557-0002</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 11px 'IBM Plex Sans Thai'">Google Chrome</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">14</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">14</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 10.5px 'IBM Plex Sans Thai'">ตลอดชีพ</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:500 10px 'IBM Plex Sans Thai';color:#16794d">ใช้งานอยู่</td></tr>
+              <tr><td style="padding:7px 6px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">4</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:500 10.5px 'IBM Plex Mono'">EXT-APP-2560-0001</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 11px 'IBM Plex Sans Thai'">LINE</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">14</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">14</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 10.5px 'IBM Plex Sans Thai'">ตลอดชีพ</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:500 10px 'IBM Plex Sans Thai';color:#16794d">ใช้งานอยู่</td></tr>
+              <tr><td style="padding:7px 6px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">5</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:500 10.5px 'IBM Plex Mono'">EXT-APP-2562-0002</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 11px 'IBM Plex Sans Thai'">VMware Cloud Director</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">1</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">1</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 10.5px 'IBM Plex Sans Thai'">31 ม.ค. 2568</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:500 10px 'IBM Plex Sans Thai';color:#b06a12">ใกล้หมดอายุ</td></tr>
+              <tr><td style="padding:7px 6px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">6</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:500 10.5px 'IBM Plex Mono'">EXT-APP-2563-0002</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 11px 'IBM Plex Sans Thai'">Adobe Photoshop</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">2</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">2</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 10.5px 'IBM Plex Sans Thai'">ตลอดชีพ</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:500 10px 'IBM Plex Sans Thai';color:#16794d">ใช้งานอยู่</td></tr>
+              <tr><td style="padding:7px 6px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">7</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:500 10.5px 'IBM Plex Mono'">EXT-APP-2563-0005</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 11px 'IBM Plex Sans Thai'">WordPress</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">1</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">1</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 10.5px 'IBM Plex Sans Thai'">26 พ.ย. 2568</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:500 10px 'IBM Plex Sans Thai';color:#3763c4">รอต่ออายุ</td></tr>
+              <tr><td style="padding:7px 6px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">8</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:500 10.5px 'IBM Plex Mono'">EXT-APP-2563-0001</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 11px 'IBM Plex Sans Thai'">Adobe Illustrator</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">3</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:400 10.5px 'IBM Plex Sans'">3</td><td style="padding:7px 8px;border:1px solid #c3cad4;font:400 10.5px 'IBM Plex Sans Thai'">ตลอดชีพ</td><td style="padding:7px 8px;border:1px solid #c3cad4;text-align:center;font:500 10px 'IBM Plex Sans Thai';color:#16794d">ใช้งานอยู่</td></tr>
+            </tbody>
+          </table>
+          <!-- signatures -->
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid #16202c;border-top:none;margin-bottom:40px">
+            <div style="padding:14px 16px 46px;border-right:1px solid #16202c"><div style="font:400 10.5px 'IBM Plex Sans Thai';color:#6b7684">จัดทำโดย</div><div style="border-bottom:1px dotted #8a95a3;margin:30px 0 6px"></div><div style="font:400 10px 'IBM Plex Sans Thai';color:#6b7684;text-align:center">(เจ้าหน้าที่ IT)</div></div>
+            <div style="padding:14px 16px 46px;border-right:1px solid #16202c"><div style="font:400 10.5px 'IBM Plex Sans Thai';color:#6b7684">ทบทวนโดย</div><div style="border-bottom:1px dotted #8a95a3;margin:30px 0 6px"></div><div style="font:400 10px 'IBM Plex Sans Thai';color:#6b7684;text-align:center">(หัวหน้าแผนก IT)</div></div>
+            <div style="padding:14px 16px 46px"><div style="font:400 10.5px 'IBM Plex Sans Thai';color:#6b7684">อนุมัติโดย</div><div style="border-bottom:1px dotted #8a95a3;margin:30px 0 6px"></div><div style="font:400 10px 'IBM Plex Sans Thai';color:#6b7684;text-align:center">(ผู้จัดการ QMR)</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 3b : FULL DETAIL PAGE ===== -->
+    <div class="dv-opt" id="3b">
+      <div class="dv-olabel"><a class="dv-oid" href="#3b">3b</a><span><b style="color:#16202c">หน้ารายละเอียดแบบเต็มหน้า</b> — เวอร์ชันเต็มของ <a class="dv-oid" href="#2b">2b</a> พร้อม header, สองคอลัมน์, แผงสถานะ และแผนกที่ใช้งาน</span></div>
+      <div class="dv-card" style="width:1320px;border:1px solid #d9dee5">
+        <!-- top bar -->
+        <div style="display:flex;align-items:center;gap:16px;padding:12px 24px;background:#16202c">
+          <div style="display:flex;align-items:center;gap:10px"><div style="width:30px;height:30px;border-radius:8px;background:#2563a6;display:grid;place-items:center;font:700 13px 'IBM Plex Sans';color:#fff">IT</div><span style="font:600 14px 'IBM Plex Sans Thai';color:#fff">ระบบทะเบียนเอกสาร ISO</span></div>
+          <div style="flex:1"></div>
+          <div style="width:30px;height:30px;border-radius:50%;background:#2563a6;display:grid;place-items:center;font:600 12px 'IBM Plex Sans';color:#fff">IT</div>
+        </div>
+        <!-- breadcrumb + title -->
+        <div style="display:flex;align-items:stretch;border-bottom:1px solid #e4e8ee;background:#fbfcfd">
+          <div style="width:6px;background:#2563a6"></div>
+          <div style="flex:1;padding:20px 30px">
+            <div style="display:flex;align-items:center;gap:10px;font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-bottom:12px"><span style="display:inline-flex;align-items:center;gap:5px;color:#2563a6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>กลับไปทะเบียนซอฟต์แวร์</span><span>/</span><span style="color:#16202c">EXT-APP-2562-0002</span></div>
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:20px">
+              <div>
+                <div style="font:500 13px 'IBM Plex Mono';color:#2563a6;margin-bottom:7px">EXT-APP-2562-0002</div>
+                <div style="font:700 27px 'IBM Plex Sans Thai';color:#16202c">VMware Cloud Director</div>
+                <div style="font:400 13px 'IBM Plex Sans Thai';color:#6b7684;margin-top:5px">ภายนอก · APP · หมวด Virtualization</div>
+              </div>
+              <div style="display:flex;gap:10px">
+                <div style="display:flex;align-items:center;gap:7px;padding:10px 16px;border:1px solid #d9dee5;border-radius:8px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655;background:#fff"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4v16h16v-7M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>แก้ไข</div>
+                <div style="display:flex;align-items:center;gap:7px;padding:10px 18px;background:#2563a6;border-radius:8px;font:600 13px 'IBM Plex Sans Thai';color:#fff"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>ต่ออายุ</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- body two-col -->
+        <div style="display:grid;grid-template-columns:1fr 340px;gap:0">
+          <div style="padding:26px 30px;border-right:1px solid #e4e8ee">
+            <!-- info grid -->
+            <div style="font:600 13px 'IBM Plex Sans Thai';color:#16202c;margin-bottom:16px">ข้อมูลทะเบียน</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px 28px;margin-bottom:30px">
+              <div><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">จำนวน License</div><div style="font:600 14px 'IBM Plex Sans Thai';color:#16202c">1 สิทธิ์</div></div>
+              <div><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">แผนกที่ใช้งาน</div><div style="font:600 14px 'IBM Plex Sans Thai';color:#16202c">IT Infrastructure</div></div>
+              <div><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">ผู้รับผิดชอบ</div><div style="font:600 14px 'IBM Plex Sans Thai';color:#16202c">สมชาย ก.</div></div>
+              <div><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">วันที่ลงทะเบียน</div><div style="font:600 14px 'IBM Plex Sans Thai';color:#16202c">15 ก.พ. 2562</div></div>
+              <div><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">วันหมดอายุ</div><div style="font:600 14px 'IBM Plex Sans Thai';color:#b06a12">31 ม.ค. 2568</div></div>
+              <div><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">รูปแบบ License</div><div style="font:600 14px 'IBM Plex Sans Thai';color:#16202c">รายปี (Subscription)</div></div>
+            </div>
+            <!-- timeline -->
+            <div style="font:600 13px 'IBM Plex Sans Thai';color:#16202c;margin-bottom:16px">ประวัติการต่ออายุ</div>
+            <div style="display:flex;flex-direction:column">
+              <div style="display:flex;gap:14px;padding-bottom:18px"><div style="display:flex;flex-direction:column;align-items:center"><span style="width:11px;height:11px;border-radius:50%;background:#e08a1e;margin-top:3px"></span><span style="flex:1;width:2px;background:#e4e8ee"></span></div><div><div style="font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">ต่ออายุครั้งที่ 2</div><div style="font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684;margin-top:3px">01 ก.พ. 2567 → 31 ม.ค. 2568 · โดย สมชาย ก.</div></div></div>
+              <div style="display:flex;gap:14px;padding-bottom:18px"><div style="display:flex;flex-direction:column;align-items:center"><span style="width:11px;height:11px;border-radius:50%;background:#c3cad4;margin-top:3px"></span><span style="flex:1;width:2px;background:#e4e8ee"></span></div><div><div style="font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">ต่ออายุครั้งที่ 1</div><div style="font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684;margin-top:3px">01 ก.พ. 2566 → 31 ม.ค. 2567 · โดย สมชาย ก.</div></div></div>
+              <div style="display:flex;gap:14px"><div style="display:flex;flex-direction:column;align-items:center"><span style="width:11px;height:11px;border-radius:50%;background:#c3cad4;margin-top:3px"></span></div><div><div style="font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">ลงทะเบียนครั้งแรก</div><div style="font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684;margin-top:3px">15 ก.พ. 2562 · โดย วิภา ส.</div></div></div>
+            </div>
+          </div>
+          <!-- right rail -->
+          <div style="padding:26px 26px;background:#fbfcfd">
+            <div style="border:1px solid #f0d9ac;background:#fdf7ec;border-radius:10px;padding:18px;margin-bottom:20px">
+              <div style="display:inline-flex;align-items:center;gap:6px;font:600 12px 'IBM Plex Sans Thai';color:#b06a12;margin-bottom:10px"><span style="width:7px;height:7px;border-radius:50%;background:#e08a1e"></span>ใกล้หมดอายุ</div>
+              <div style="font:700 30px 'IBM Plex Sans';color:#b06a12;line-height:1">62 <span style="font:500 14px 'IBM Plex Sans Thai'">วัน</span></div>
+              <div style="font:400 12px 'IBM Plex Sans Thai';color:#a07a3a;margin-top:6px">ครบกำหนด 31 ม.ค. 2568</div>
+            </div>
+            <div style="font:600 12px 'IBM Plex Sans Thai';color:#16202c;margin-bottom:12px">แผนกที่ใช้งาน (1)</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:22px">
+              <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border:1px solid #e4e8ee;border-radius:8px"><div style="width:26px;height:26px;border-radius:6px;background:#e8eefb;display:grid;place-items:center;font:600 11px 'IBM Plex Sans';color:#2563a6">IT</div><span style="font:500 12.5px 'IBM Plex Sans Thai';color:#16202c">IT Infrastructure</span></div>
+            </div>
+            <div style="font:600 12px 'IBM Plex Sans Thai';color:#16202c;margin-bottom:12px">เอกสารแนบ</div>
+            <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border:1px solid #e4e8ee;border-radius:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d64545" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span style="font:500 12.5px 'IBM Plex Sans Thai';color:#16202c">license-2567.pdf</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <p class="dv-next">ต่อได้เลย เช่น: “เพิ่มปกรายงานหน้าแรกให้หน้าพิมพ์” · “ทำ modal ต่ออายุ” · “ปรับสีหลักเป็นกรมท่า” · “รวมทุกหน้าเป็นโปรโตไทป์กดได้จริง”</p>
+</section>
+<section class="dv-turn" id="t2">
+  <div class="dv-thd"><a class="dv-tid" href="#t2">2</a><span class="dv-tname">ชุดสมบูรณ์สไตล์ <a class="dv-oid" href="#1a">1a</a> — หน้าตารางเต็ม · หน้ารายละเอียด · modal เพิ่ม/แก้ไข</span></div>
+  <div class="dv-opts">
+
+    <!-- ===== 2a : FULL REGISTRY PAGE ===== -->
+    <div class="dv-opt" id="2a">
+      <div class="dv-olabel"><a class="dv-oid" href="#2a">2a</a><span><b style="color:#16202c">หน้าทะเบียนเต็ม</b> — พร้อม header องค์กร ตัวกรอง 3 ชั้น และปุ่มจัดการครบ</span></div>
+      <div class="dv-card" style="width:1320px;border:1px solid #d9dee5">
+        <!-- app top bar -->
+        <div style="display:flex;align-items:center;gap:16px;padding:12px 24px;background:#16202c">
+          <div style="display:flex;align-items:center;gap:10px"><div style="width:30px;height:30px;border-radius:8px;background:#2563a6;display:grid;place-items:center;font:700 13px 'IBM Plex Sans';color:#fff">IT</div><span style="font:600 14px 'IBM Plex Sans Thai';color:#fff">ระบบทะเบียนเอกสาร ISO</span></div>
+          <div style="flex:1"></div>
+          <div style="display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:8px 13px;width:280px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9aa6b4" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg><span style="font:400 12.5px 'IBM Plex Sans Thai';color:#8794a3">ค้นหาอุปกรณ์ ใบซ่อม คำร้อง…</span></div>
+          <div style="position:relative"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#9aa6b4" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg><span style="position:absolute;top:-6px;right:-6px;background:#d64545;color:#fff;font:600 9px 'IBM Plex Sans';padding:1px 4px;border-radius:8px">18</span></div>
+          <div style="width:30px;height:30px;border-radius:50%;background:#2563a6;display:grid;place-items:center;font:600 12px 'IBM Plex Sans';color:#fff">IT</div>
+        </div>
+        <!-- doc control band -->
+        <div style="display:flex;align-items:stretch;border-bottom:1px solid #e4e8ee;background:#fbfcfd">
+          <div style="width:6px;background:#2563a6"></div>
+          <div style="flex:1;padding:20px 26px;display:flex;align-items:center;justify-content:space-between;gap:24px">
+            <div>
+              <div style="font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.14em;color:#2563a6;margin-bottom:7px">CONTROLLED DOCUMENT · ISO 9001</div>
+              <div style="font:700 22px/1.15 'IBM Plex Sans Thai',sans-serif;color:#16202c">ทะเบียนซอฟต์แวร์</div>
+            </div>
+            <div style="display:flex;gap:34px;text-align:right">
+              <div><div style="font:500 10px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:#8a95a3;margin-bottom:5px">DOCUMENT NO.</div><div style="font:600 13px 'IBM Plex Mono',monospace;color:#16202c">FM-IT-14</div></div>
+              <div><div style="font:500 10px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:#8a95a3;margin-bottom:5px">REVISION</div><div style="font:600 13px 'IBM Plex Mono',monospace;color:#16202c">03</div></div>
+              <div><div style="font:500 10px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:#8a95a3;margin-bottom:5px">ประกาศใช้</div><div style="font:600 13px 'IBM Plex Sans Thai',sans-serif;color:#16202c">01 ต.ค. 2567</div></div>
+            </div>
+          </div>
+        </div>
+        <!-- summary strip -->
+        <div style="display:flex;border-bottom:1px solid #e4e8ee">
+          <div style="flex:1;padding:16px 26px;border-right:1px solid #eef1f5"><div style="font:600 24px 'IBM Plex Sans';color:#16202c">78</div><div style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-top:2px">ทั้งหมด</div></div>
+          <div style="flex:1;padding:16px 26px;border-right:1px solid #eef1f5"><div style="font:600 24px 'IBM Plex Sans';color:#16794d">77</div><div style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-top:2px">ใช้งานอยู่</div></div>
+          <div style="flex:1;padding:16px 26px;border-right:1px solid #eef1f5"><div style="font:600 24px 'IBM Plex Sans';color:#b06a12">3</div><div style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-top:2px">ใกล้หมดอายุ (90 วัน)</div></div>
+          <div style="flex:1;padding:16px 26px"><div style="font:600 24px 'IBM Plex Sans';color:#8a95a3">1</div><div style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-top:2px">ยกเลิกใช้งาน</div></div>
+        </div>
+        <!-- filters -->
+        <div style="display:flex;gap:12px;padding:18px 26px 6px">
+          <div style="flex:1;display:flex;align-items:center;gap:9px;background:#fff;border:1px solid #d9dee5;border-radius:8px;padding:10px 13px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a95a3" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg><span style="font:400 13px 'IBM Plex Sans Thai';color:#a4adba">ค้นหาชื่อโปรแกรม / เลขทะเบียน…</span></div>
+          <div style="width:190px;display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid #d9dee5;border-radius:8px;padding:10px 13px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655">ทุกประเภท<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8a95a3" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div>
+          <div style="width:190px;display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid #d9dee5;border-radius:8px;padding:10px 13px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655">ทุกหมวด<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8a95a3" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div>
+          <div style="width:190px;display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid #d9dee5;border-radius:8px;padding:10px 13px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655">ทุกแผนก<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8a95a3" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div>
+        </div>
+        <!-- action row -->
+        <div style="display:flex;align-items:center;gap:10px;padding:12px 26px 18px">
+          <span style="font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">พบ 78 รายการ</span>
+          <div style="flex:1"></div>
+          <div style="display:flex;align-items:center;gap:7px;padding:9px 14px;border:1px solid #d9dee5;border-radius:8px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18M6 12h12M10 19h4"/></svg>ตัวกรอง</div>
+          <div style="display:flex;align-items:center;gap:7px;padding:9px 14px;border:1px solid #d9dee5;border-radius:8px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>Export</div>
+          <div style="display:flex;align-items:center;gap:7px;padding:9px 15px;border:1px solid #d9dee5;border-radius:8px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"/></svg>พิมพ์ทะเบียน</div>
+          <div style="display:flex;align-items:center;gap:7px;padding:9px 16px;background:#2563a6;border-radius:8px;font:600 13px 'IBM Plex Sans Thai';color:#fff"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>เพิ่มรายการ</div>
+        </div>
+        <!-- table -->
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr style="background:#f4f6f9">
+            <th style="text-align:left;padding:13px 26px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">เลขทะเบียน</th>
+            <th style="text-align:left;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">ชื่อโปรแกรม</th>
+            <th style="text-align:left;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">ประเภท</th>
+            <th style="text-align:center;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">LICENSE</th>
+            <th style="text-align:center;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">แผนก</th>
+            <th style="text-align:left;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">ลงทะเบียน</th>
+            <th style="text-align:left;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">หมดอายุ</th>
+            <th style="text-align:left;padding:13px 26px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">สถานะ</th>
+          </tr></thead>
+          <tbody>
+            <tr style="border-bottom:1px solid #eef1f5"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2554-0001</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Seagate Crystal Report</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">3</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">3</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">04 ก.ค. 2554</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#3c4655">ตลอดชีพ</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#16794d;background:#e6f4ec;border:1px solid #bfe3ce;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#1f9d5b"></span>ใช้งานอยู่</span></td></tr>
+            <tr style="border-bottom:1px solid #eef1f5;background:#fbfcfd"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2557-0001</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Microsoft Office (Word, Excel, PowerPoint)</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">14</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">14</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">12 มี.ค. 2557</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#3c4655">ตลอดชีพ</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#16794d;background:#e6f4ec;border:1px solid #bfe3ce;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#1f9d5b"></span>ใช้งานอยู่</span></td></tr>
+            <tr style="border-bottom:1px solid #eef1f5"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2557-0002</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Google Chrome</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">14</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">14</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">08 ม.ค. 2557</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#3c4655">ตลอดชีพ</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#16794d;background:#e6f4ec;border:1px solid #bfe3ce;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#1f9d5b"></span>ใช้งานอยู่</span></td></tr>
+            <tr style="border-bottom:1px solid #eef1f5;background:#fbfcfd"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2560-0001</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">LINE</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">14</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">14</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">05 ก.พ. 2560</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#3c4655">ตลอดชีพ</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#16794d;background:#e6f4ec;border:1px solid #bfe3ce;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#1f9d5b"></span>ใช้งานอยู่</span></td></tr>
+            <tr style="border-bottom:1px solid #eef1f5"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2562-0002</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">VMware Cloud Director</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">1</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">1</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">15 ก.พ. 2562</td><td style="padding:14px 16px;font:600 12.5px 'IBM Plex Sans Thai';color:#b06a12">31 ม.ค. 2568</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#b06a12;background:#fbf0df;border:1px solid #f0d9ac;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#e08a1e"></span>ใกล้หมดอายุ</span></td></tr>
+            <tr style="border-bottom:1px solid #eef1f5;background:#fbfcfd"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2563-0002</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Adobe Photoshop</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">2</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">2</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">20 พ.ค. 2563</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#3c4655">ตลอดชีพ</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#16794d;background:#e6f4ec;border:1px solid #bfe3ce;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#1f9d5b"></span>ใช้งานอยู่</span></td></tr>
+            <tr style="border-bottom:1px solid #eef1f5"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2563-0005</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">WordPress</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">1</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">1</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">26 พ.ย. 2566</td><td style="padding:14px 16px;font:600 12.5px 'IBM Plex Sans Thai';color:#b06a12">26 พ.ย. 2568</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#3763c4;background:#e8eefb;border:1px solid #c3d3f2;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#3763c4"></span>รอต่ออายุ</span></td></tr>
+            <tr><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#a4adba">EXT-APP-2561-0004</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#8a95a3;text-decoration:line-through">Nero Express</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#a4adba">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#a4adba">1</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#a4adba">1</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#a4adba">10 ส.ค. 2561</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#a4adba">—</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#7c8698;background:#f0f2f5;border:1px solid #dde2e9;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#a4adba"></span>ยกเลิกใช้งาน</span></td></tr>
+          </tbody>
+        </table>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:15px 26px;border-top:1px solid #e4e8ee;background:#fbfcfd"><span style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684">แสดง 1–8 จาก 78 รายการ</span><div style="display:flex;gap:6px"><span style="width:30px;height:30px;display:grid;place-items:center;border:1px solid #d9dee5;border-radius:7px;font:500 12.5px 'IBM Plex Sans';background:#2563a6;color:#fff">1</span><span style="width:30px;height:30px;display:grid;place-items:center;border:1px solid #d9dee5;border-radius:7px;font:500 12.5px 'IBM Plex Sans';color:#3c4655">2</span><span style="width:30px;height:30px;display:grid;place-items:center;border:1px solid #d9dee5;border-radius:7px;font:500 12.5px 'IBM Plex Sans';color:#3c4655">3</span><span style="width:30px;height:30px;display:grid;place-items:center;border:1px solid #d9dee5;border-radius:7px;font:500 12.5px 'IBM Plex Sans';color:#3c4655">…</span><span style="width:30px;height:30px;display:grid;place-items:center;border:1px solid #d9dee5;border-radius:7px;font:500 12.5px 'IBM Plex Sans';color:#3c4655">10</span></div></div>
+      </div>
+    </div>
+
+    <!-- ===== 2b : DETAIL PAGE ===== -->
+    <div class="dv-opt" id="2b">
+      <div class="dv-olabel"><a class="dv-oid" href="#2b">2b</a><span><b style="color:#16202c">หน้ารายละเอียดซอฟต์แวร์</b> — ข้อมูลครบ ประวัติการต่ออายุ และแผนกที่ใช้งาน</span></div>
+      <div class="dv-card" style="width:720px;border:1px solid #d9dee5">
+        <div style="display:flex;align-items:stretch;border-bottom:1px solid #e4e8ee;background:#fbfcfd">
+          <div style="width:6px;background:#2563a6"></div>
+          <div style="flex:1;padding:20px 26px">
+            <div style="display:flex;align-items:center;gap:10px;font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-bottom:10px"><span style="color:#2563a6">ทะเบียนซอฟต์แวร์</span><span>/</span><span>รายละเอียด</span></div>
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+              <div>
+                <div style="font:500 12px 'IBM Plex Mono';color:#2563a6;margin-bottom:6px">EXT-APP-2562-0002</div>
+                <div style="font:700 22px 'IBM Plex Sans Thai';color:#16202c">VMware Cloud Director</div>
+              </div>
+              <span style="display:inline-flex;align-items:center;gap:6px;font:600 12px 'IBM Plex Sans Thai';color:#b06a12;background:#fbf0df;border:1px solid #f0d9ac;padding:6px 12px;border-radius:6px"><span style="width:7px;height:7px;border-radius:50%;background:#e08a1e"></span>ใกล้หมดอายุ · เหลือ 62 วัน</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;border-bottom:1px solid #e4e8ee">
+          <div style="padding:16px 26px;border-right:1px solid #eef1f5;border-bottom:1px solid #eef1f5"><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">ประเภท</div><div style="font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">ภายนอก · APP</div></div>
+          <div style="padding:16px 26px;border-bottom:1px solid #eef1f5"><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">หมวด</div><div style="font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Virtualization</div></div>
+          <div style="padding:16px 26px;border-right:1px solid #eef1f5;border-bottom:1px solid #eef1f5"><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">จำนวน License</div><div style="font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">1 สิทธิ์</div></div>
+          <div style="padding:16px 26px;border-bottom:1px solid #eef1f5"><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">แผนกที่ใช้งาน</div><div style="font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">IT Infrastructure</div></div>
+          <div style="padding:16px 26px;border-right:1px solid #eef1f5"><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">วันที่ลงทะเบียน</div><div style="font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">15 ก.พ. 2562</div></div>
+          <div style="padding:16px 26px"><div style="font:400 11px 'IBM Plex Sans Thai';color:#8a95a3;margin-bottom:5px">วันหมดอายุ</div><div style="font:600 13.5px 'IBM Plex Sans Thai';color:#b06a12">31 ม.ค. 2568</div></div>
+        </div>
+        <div style="padding:20px 26px">
+          <div style="font:600 13px 'IBM Plex Sans Thai';color:#16202c;margin-bottom:14px">ประวัติการต่ออายุ</div>
+          <div style="display:flex;flex-direction:column;gap:0">
+            <div style="display:flex;gap:14px;padding-bottom:16px"><div style="display:flex;flex-direction:column;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:#e08a1e;margin-top:4px"></span><span style="flex:1;width:2px;background:#e4e8ee"></span></div><div><div style="font:500 13px 'IBM Plex Sans Thai';color:#16202c">ต่ออายุครั้งที่ 2</div><div style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-top:2px">01 ก.พ. 2567 → 31 ม.ค. 2568 · โดย สมชาย ก.</div></div></div>
+            <div style="display:flex;gap:14px;padding-bottom:16px"><div style="display:flex;flex-direction:column;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:#c3cad4;margin-top:4px"></span><span style="flex:1;width:2px;background:#e4e8ee"></span></div><div><div style="font:500 13px 'IBM Plex Sans Thai';color:#16202c">ต่ออายุครั้งที่ 1</div><div style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-top:2px">01 ก.พ. 2566 → 31 ม.ค. 2567</div></div></div>
+            <div style="display:flex;gap:14px"><div style="display:flex;flex-direction:column;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:#c3cad4;margin-top:4px"></span></div><div><div style="font:500 13px 'IBM Plex Sans Thai';color:#16202c">ลงทะเบียนครั้งแรก</div><div style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-top:2px">15 ก.พ. 2562</div></div></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;padding:16px 26px;border-top:1px solid #e4e8ee;background:#fbfcfd">
+          <div style="flex:1"></div>
+          <div style="display:flex;align-items:center;gap:7px;padding:9px 15px;border:1px solid #d9dee5;border-radius:8px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4v16h16v-7M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>แก้ไข</div>
+          <div style="display:flex;align-items:center;gap:7px;padding:9px 16px;background:#2563a6;border-radius:8px;font:600 13px 'IBM Plex Sans Thai';color:#fff"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>ต่ออายุ</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 2c : ADD/EDIT MODAL ===== -->
+    <div class="dv-opt" id="2c">
+      <div class="dv-olabel"><a class="dv-oid" href="#2c">2c</a><span><b style="color:#16202c">Modal เพิ่ม / แก้ไขรายการ</b> — ฟอร์มกรอกข้อมูลบนฉากหลังจาง</span></div>
+      <div style="width:720px;border-radius:12px;background:rgba(16,32,44,.5);padding:44px;display:flex;justify-content:center">
+        <div class="dv-card" style="width:560px;border:1px solid #d9dee5">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid #e4e8ee">
+            <div><div style="font:600 11px 'IBM Plex Mono';letter-spacing:.12em;color:#2563a6;margin-bottom:5px">FM-IT-14</div><div style="font:700 18px 'IBM Plex Sans Thai';color:#16202c">เพิ่มรายการซอฟต์แวร์</div></div>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8a95a3" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </div>
+          <div style="padding:22px 24px;display:flex;flex-direction:column;gap:16px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+              <div><label style="display:block;font:500 12px 'IBM Plex Sans Thai';color:#3c4655;margin-bottom:6px">เลขทะเบียน</label><div style="border:1px solid #d9dee5;border-radius:8px;padding:10px 12px;font:500 13px 'IBM Plex Mono';color:#a4adba;background:#f4f6f9">สร้างอัตโนมัติ</div></div>
+              <div><label style="display:block;font:500 12px 'IBM Plex Sans Thai';color:#3c4655;margin-bottom:6px">ประเภท</label><div style="border:1px solid #d9dee5;border-radius:8px;padding:10px 12px;font:400 13px 'IBM Plex Sans Thai';color:#3c4655;display:flex;justify-content:space-between;align-items:center">ภายนอก · APP<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8a95a3" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div></div>
+            </div>
+            <div><label style="display:block;font:500 12px 'IBM Plex Sans Thai';color:#3c4655;margin-bottom:6px">ชื่อโปรแกรม</label><div style="border:1.5px solid #2563a6;border-radius:8px;padding:10px 12px;font:400 13px 'IBM Plex Sans Thai';color:#16202c;box-shadow:0 0 0 3px rgba(37,99,166,.12)">Autodesk AutoCAD 2024</div></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+              <div><label style="display:block;font:500 12px 'IBM Plex Sans Thai';color:#3c4655;margin-bottom:6px">จำนวน License</label><div style="border:1px solid #d9dee5;border-radius:8px;padding:10px 12px;font:400 13px 'IBM Plex Sans Thai';color:#16202c">5</div></div>
+              <div><label style="display:block;font:500 12px 'IBM Plex Sans Thai';color:#3c4655;margin-bottom:6px">แผนกที่ใช้งาน</label><div style="border:1px solid #d9dee5;border-radius:8px;padding:10px 12px;font:400 13px 'IBM Plex Sans Thai';color:#3c4655;display:flex;justify-content:space-between;align-items:center">ออกแบบ<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8a95a3" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+              <div><label style="display:block;font:500 12px 'IBM Plex Sans Thai';color:#3c4655;margin-bottom:6px">วันที่ลงทะเบียน</label><div style="border:1px solid #d9dee5;border-radius:8px;padding:10px 12px;font:400 13px 'IBM Plex Sans Thai';color:#16202c">17 ส.ค. 2569</div></div>
+              <div><label style="display:block;font:500 12px 'IBM Plex Sans Thai';color:#3c4655;margin-bottom:6px">วันหมดอายุ</label><div style="border:1px solid #d9dee5;border-radius:8px;padding:10px 12px;font:400 13px 'IBM Plex Sans Thai';color:#16202c">17 ส.ค. 2570</div></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;padding:16px 24px;border-top:1px solid #e4e8ee;background:#fbfcfd"><div style="flex:1"></div><div style="padding:10px 18px;border:1px solid #d9dee5;border-radius:8px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655">ยกเลิก</div><div style="padding:10px 22px;background:#2563a6;border-radius:8px;font:600 13px 'IBM Plex Sans Thai';color:#fff">บันทึกรายการ</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <p class="dv-next">ต่อได้เลย เช่น: “ปรับสีหลักเป็นเขียว/กรมท่า” · “เพิ่มหน้าพิมพ์ทะเบียนสำหรับ Audit” · “ทำ modal ต่ออายุแยก” · “ทำเป็นโปรโตไทป์กดได้จริง”</p>
+</section>
+<section class="dv-turn" id="t1">
+  <div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">หน้าทะเบียนซอฟต์แวร์ — 3 แนวทางให้เลือก (โทนสว่าง เป็นทางการ อ่านง่าย)</span></div>
+  <div class="dv-opts">
+
+    <!-- ============ OPTION 1A : Controlled Document ============ -->
+    <div class="dv-opt" id="1a">
+      <div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a><span><b style="color:#16202c">Controlled Document</b> — สไตล์เอกสารควบคุม ISO ตารางเส้นบาง หัวคอลัมน์ตัวพิมพ์ใหญ่ แถบข้อมูลควบคุมเอกสารด้านบน สะอาด นิ่ง เป็นทางการที่สุด</span></div>
+      <div class="dv-card" style="width:1240px;border:1px solid #d9dee5">
+        <!-- doc control band -->
+        <div style="display:flex;align-items:stretch;border-bottom:1px solid #e4e8ee;background:#fbfcfd">
+          <div style="width:6px;background:#2563a6"></div>
+          <div style="flex:1;padding:20px 26px;display:flex;align-items:center;justify-content:space-between;gap:24px">
+            <div>
+              <div style="font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.14em;color:#2563a6;margin-bottom:7px">CONTROLLED DOCUMENT · ISO 9001</div>
+              <div style="font:700 22px/1.15 'IBM Plex Sans Thai',sans-serif;color:#16202c">ทะเบียนซอฟต์แวร์</div>
+            </div>
+            <div style="display:flex;gap:34px;text-align:right">
+              <div><div style="font:500 10px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:#8a95a3;margin-bottom:5px">DOCUMENT NO.</div><div style="font:600 13px 'IBM Plex Mono',monospace;color:#16202c">FM-IT-14</div></div>
+              <div><div style="font:500 10px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:#8a95a3;margin-bottom:5px">REVISION</div><div style="font:600 13px 'IBM Plex Mono',monospace;color:#16202c">03</div></div>
+              <div><div style="font:500 10px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:#8a95a3;margin-bottom:5px">ประกาศใช้</div><div style="font:600 13px 'IBM Plex Sans Thai',sans-serif;color:#16202c">01 ต.ค. 2567</div></div>
+            </div>
+          </div>
+        </div>
+        <!-- summary strip -->
+        <div style="display:flex;gap:0;border-bottom:1px solid #e4e8ee">
+          <div style="flex:1;padding:16px 26px;border-right:1px solid #eef1f5"><div style="font:600 24px 'IBM Plex Sans',sans-serif;color:#16202c">78</div><div style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-top:2px">ทั้งหมด</div></div>
+          <div style="flex:1;padding:16px 26px;border-right:1px solid #eef1f5"><div style="font:600 24px 'IBM Plex Sans';color:#16794d">77</div><div style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-top:2px">ใช้งานอยู่</div></div>
+          <div style="flex:1;padding:16px 26px;border-right:1px solid #eef1f5"><div style="font:600 24px 'IBM Plex Sans';color:#b06a12">3</div><div style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-top:2px">ใกล้หมดอายุ (90 วัน)</div></div>
+          <div style="flex:1;padding:16px 26px"><div style="font:600 24px 'IBM Plex Sans';color:#8a95a3">1</div><div style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684;margin-top:2px">ยกเลิกใช้งาน</div></div>
+        </div>
+        <!-- toolbar -->
+        <div style="display:flex;align-items:center;gap:12px;padding:16px 26px;background:#fbfcfd;border-bottom:1px solid #e4e8ee">
+          <div style="flex:1;max-width:340px;display:flex;align-items:center;gap:9px;background:#fff;border:1px solid #d9dee5;border-radius:8px;padding:9px 12px">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a95a3" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg>
+            <span style="font:400 13px 'IBM Plex Sans Thai';color:#a4adba">ค้นหาชื่อโปรแกรม / เลขทะเบียน…</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px;padding:9px 14px;border:1px solid #d9dee5;border-radius:8px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18M6 12h12M10 19h4"/></svg>ตัวกรอง</div>
+          <div style="display:flex;align-items:center;gap:7px;padding:9px 14px;border:1px solid #d9dee5;border-radius:8px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>Export</div>
+          <div style="flex:1"></div>
+          <div style="display:flex;align-items:center;gap:7px;padding:9px 15px;border:1px solid #d9dee5;border-radius:8px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"/></svg>พิมพ์ทะเบียน</div>
+          <div style="display:flex;align-items:center;gap:7px;padding:9px 16px;background:#2563a6;border-radius:8px;font:600 13px 'IBM Plex Sans Thai';color:#fff"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>เพิ่มรายการ</div>
+        </div>
+        <!-- table -->
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr style="background:#f4f6f9">
+            <th style="text-align:left;padding:13px 26px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-bottom:1px solid #e4e8ee">เลขทะเบียน</th>
+            <th style="text-align:left;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-bottom:1px solid #e4e8ee">ชื่อโปรแกรม</th>
+            <th style="text-align:left;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-bottom:1px solid #e4e8ee">ประเภท</th>
+            <th style="text-align:center;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-bottom:1px solid #e4e8ee">LICENSE</th>
+            <th style="text-align:center;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-bottom:1px solid #e4e8ee">แผนก</th>
+            <th style="text-align:left;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-bottom:1px solid #e4e8ee">ลงทะเบียน</th>
+            <th style="text-align:left;padding:13px 16px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-bottom:1px solid #e4e8ee">หมดอายุ</th>
+            <th style="text-align:left;padding:13px 26px;font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7c8698;border-bottom:1px solid #e4e8ee">สถานะ</th>
+          </tr></thead>
+          <tbody>
+            <tr style="border-bottom:1px solid #eef1f5"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2557-0001</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Microsoft Office (Word, Excel, PowerPoint)</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">14</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">14</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">12 มี.ค. 2557</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#3c4655">ตลอดชีพ</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#16794d;background:#e6f4ec;border:1px solid #bfe3ce;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#1f9d5b"></span>ใช้งานอยู่</span></td></tr>
+            <tr style="border-bottom:1px solid #eef1f5;background:#fbfcfd"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2557-0002</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Google Chrome</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">14</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">14</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">08 ม.ค. 2557</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#3c4655">ตลอดชีพ</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#16794d;background:#e6f4ec;border:1px solid #bfe3ce;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#1f9d5b"></span>ใช้งานอยู่</span></td></tr>
+            <tr style="border-bottom:1px solid #eef1f5"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2562-0002</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">VMware Cloud Director</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">1</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">1</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">15 ก.พ. 2562</td><td style="padding:14px 16px;font:600 12.5px 'IBM Plex Sans Thai';color:#b06a12">31 ม.ค. 2568</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#b06a12;background:#fbf0df;border:1px solid #f0d9ac;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#e08a1e"></span>ใกล้หมดอายุ</span></td></tr>
+            <tr style="border-bottom:1px solid #eef1f5;background:#fbfcfd"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2563-0002</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Adobe Photoshop</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">2</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">2</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">20 พ.ค. 2563</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#3c4655">ตลอดชีพ</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#16794d;background:#e6f4ec;border:1px solid #bfe3ce;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#1f9d5b"></span>ใช้งานอยู่</span></td></tr>
+            <tr style="border-bottom:1px solid #eef1f5"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2563-0005</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">WordPress</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">1</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">1</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">26 พ.ย. 2566</td><td style="padding:14px 16px;font:600 12.5px 'IBM Plex Sans Thai';color:#b06a12">26 พ.ย. 2568</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#3763c4;background:#e8eefb;border:1px solid #c3d3f2;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#3763c4"></span>รอต่ออายุ</span></td></tr>
+            <tr style="border-bottom:1px solid #eef1f5;background:#fbfcfd"><td style="padding:14px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2554-0001</td><td style="padding:14px 16px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Seagate Crystal Report</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ภายนอก · APP</td><td style="padding:14px 16px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">3</td><td style="padding:14px 16px;text-align:center;font:400 13px 'IBM Plex Sans';color:#3c4655">3</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">04 ก.ค. 2554</td><td style="padding:14px 16px;font:400 12.5px 'IBM Plex Sans Thai';color:#a4adba">—</td><td style="padding:14px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#7c8698;background:#f0f2f5;border:1px solid #dde2e9;padding:4px 10px;border-radius:6px"><span style="width:6px;height:6px;border-radius:50%;background:#a4adba"></span>ยกเลิกใช้งาน</span></td></tr>
+          </tbody>
+        </table>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:15px 26px;border-top:1px solid #e4e8ee;background:#fbfcfd"><span style="font:400 12px 'IBM Plex Sans Thai';color:#6b7684">แสดง 1–6 จาก 78 รายการ</span><div style="display:flex;gap:6px"><span style="width:30px;height:30px;display:grid;place-items:center;border:1px solid #d9dee5;border-radius:7px;font:500 12.5px 'IBM Plex Sans';background:#2563a6;color:#fff">1</span><span style="width:30px;height:30px;display:grid;place-items:center;border:1px solid #d9dee5;border-radius:7px;font:500 12.5px 'IBM Plex Sans';color:#3c4655">2</span><span style="width:30px;height:30px;display:grid;place-items:center;border:1px solid #d9dee5;border-radius:7px;font:500 12.5px 'IBM Plex Sans';color:#3c4655">3</span></div></div>
+      </div>
+    </div>
+
+    <!-- ============ OPTION 1B : Admin console with sidebar ============ -->
+    <div class="dv-opt" id="1b">
+      <div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a><span><b style="color:#16202c">Admin Console</b> — มีแถบเมนูซ้าย การ์ดสรุปสถานะด้านบน ตารางแบบ SaaS สมัยใหม่ เหมาะกับใช้งานรายวัน หาข้อมูลไว</span></div>
+      <div class="dv-card" style="width:1240px;border:1px solid #d9dee5;display:flex">
+        <!-- sidebar -->
+        <div style="width:210px;background:#16202c;padding:22px 16px;display:flex;flex-direction:column;gap:4px">
+          <div style="display:flex;align-items:center;gap:10px;padding:0 8px 20px"><div style="width:30px;height:30px;border-radius:8px;background:#2563a6;display:grid;place-items:center;font:700 13px 'IBM Plex Sans';color:#fff">IT</div><div style="font:600 13px 'IBM Plex Sans Thai';color:#fff">ระบบทะเบียน</div></div>
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(37,99,166,.24);font:600 12.5px 'IBM Plex Sans Thai';color:#fff"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg>ทะเบียนซอฟต์แวร์</div>
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font:400 12.5px 'IBM Plex Sans Thai';color:#9aa6b4"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7 9 18l-5-5"/></svg>ใบอนุญาต / License</div>
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font:400 12.5px 'IBM Plex Sans Thai';color:#9aa6b4"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>ใกล้หมดอายุ</div>
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font:400 12.5px 'IBM Plex Sans Thai';color:#9aa6b4"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>รายงาน ISO</div>
+          <div style="flex:1"></div>
+          <div style="padding:12px;border-radius:8px;background:rgba(255,255,255,.05);font:400 11px/1.5 'IBM Plex Sans Thai';color:#9aa6b4">FM-IT-14 · Rev.03<br>ประกาศใช้ 01 ต.ค. 2567</div>
+        </div>
+        <!-- main -->
+        <div style="flex:1;min-width:0">
+          <div style="padding:22px 26px 18px;border-bottom:1px solid #e4e8ee">
+            <div style="display:flex;align-items:flex-end;justify-content:space-between">
+              <div><div style="font:700 21px 'IBM Plex Sans Thai';color:#16202c">ทะเบียนซอฟต์แวร์</div><div style="font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684;margin-top:3px">ทะเบียนควบคุมตามมาตรฐาน ISO 9001 · ทั้งหมด 78 รายการ</div></div>
+              <div style="display:flex;gap:9px"><div style="display:flex;align-items:center;gap:7px;padding:9px 15px;border:1px solid #d9dee5;border-radius:8px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"/></svg>พิมพ์ทะเบียน</div><div style="display:flex;align-items:center;gap:7px;padding:9px 16px;background:#2563a6;border-radius:8px;font:600 13px 'IBM Plex Sans Thai';color:#fff"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>เพิ่มรายการ</div></div>
+            </div>
+          </div>
+          <!-- stat cards -->
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:20px 26px">
+            <div style="border:1px solid #e4e8ee;border-radius:10px;padding:15px 16px"><div style="font:400 11.5px 'IBM Plex Sans Thai';color:#6b7684">ใช้งานอยู่</div><div style="font:700 26px 'IBM Plex Sans';color:#16794d;margin-top:4px">77</div></div>
+            <div style="border:1px solid #f0d9ac;background:#fdf7ec;border-radius:10px;padding:15px 16px"><div style="font:400 11.5px 'IBM Plex Sans Thai';color:#b06a12">ใกล้หมดอายุ · 90 วัน</div><div style="font:700 26px 'IBM Plex Sans';color:#b06a12;margin-top:4px">3</div></div>
+            <div style="border:1px solid #e4e8ee;border-radius:10px;padding:15px 16px"><div style="font:400 11.5px 'IBM Plex Sans Thai';color:#6b7684">รอต่ออายุ</div><div style="font:700 26px 'IBM Plex Sans';color:#3763c4;margin-top:4px">2</div></div>
+            <div style="border:1px solid #e4e8ee;border-radius:10px;padding:15px 16px"><div style="font:400 11.5px 'IBM Plex Sans Thai';color:#6b7684">ยกเลิกใช้งาน</div><div style="font:700 26px 'IBM Plex Sans';color:#8a95a3;margin-top:4px">1</div></div>
+          </div>
+          <!-- toolbar -->
+          <div style="display:flex;align-items:center;gap:10px;padding:0 26px 16px">
+            <div style="flex:1;display:flex;align-items:center;gap:9px;background:#f4f6f9;border:1px solid #e4e8ee;border-radius:9px;padding:10px 13px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a95a3" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg><span style="font:400 13px 'IBM Plex Sans Thai';color:#a4adba">ค้นหาชื่อโปรแกรม / เลขทะเบียน…</span></div>
+            <div style="display:flex;align-items:center;gap:7px;background:#fff;padding:10px 14px;border:1px solid #e4e8ee;border-radius:9px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655">ทุกประเภท<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div>
+            <div style="display:flex;align-items:center;gap:7px;background:#fff;padding:10px 14px;border:1px solid #e4e8ee;border-radius:9px;font:500 13px 'IBM Plex Sans Thai';color:#3c4655">ทุกแผนก<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div>
+          </div>
+          <table style="width:100%;border-collapse:collapse">
+            <thead><tr style="background:#f4f6f9">
+              <th style="text-align:left;padding:11px 26px;font:600 11px 'IBM Plex Sans Thai';color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">เลขทะเบียน</th>
+              <th style="text-align:left;padding:11px 12px;font:600 11px 'IBM Plex Sans Thai';color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">ชื่อโปรแกรม</th>
+              <th style="text-align:center;padding:11px 12px;font:600 11px 'IBM Plex Sans Thai';color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">License</th>
+              <th style="text-align:left;padding:11px 12px;font:600 11px 'IBM Plex Sans Thai';color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">หมดอายุ</th>
+              <th style="text-align:left;padding:11px 26px;font:600 11px 'IBM Plex Sans Thai';color:#7c8698;border-top:1px solid #e4e8ee;border-bottom:1px solid #e4e8ee">สถานะ</th>
+            </tr></thead>
+            <tbody>
+              <tr style="border-bottom:1px solid #eef1f5"><td style="padding:13px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2557-0001</td><td style="padding:13px 12px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Microsoft Office</td><td style="padding:13px 12px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">14</td><td style="padding:13px 12px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ตลอดชีพ</td><td style="padding:13px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#16794d;background:#e6f4ec;padding:4px 10px;border-radius:20px"><span style="width:6px;height:6px;border-radius:50%;background:#1f9d5b"></span>ใช้งานอยู่</span></td></tr>
+              <tr style="border-bottom:1px solid #eef1f5"><td style="padding:13px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2557-0002</td><td style="padding:13px 12px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Google Chrome</td><td style="padding:13px 12px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">14</td><td style="padding:13px 12px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ตลอดชีพ</td><td style="padding:13px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#16794d;background:#e6f4ec;padding:4px 10px;border-radius:20px"><span style="width:6px;height:6px;border-radius:50%;background:#1f9d5b"></span>ใช้งานอยู่</span></td></tr>
+              <tr style="border-bottom:1px solid #eef1f5;background:#fdf9f2"><td style="padding:13px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2562-0002</td><td style="padding:13px 12px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">VMware Cloud Director</td><td style="padding:13px 12px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">1</td><td style="padding:13px 12px;font:600 12.5px 'IBM Plex Sans Thai';color:#b06a12">31 ม.ค. 2568</td><td style="padding:13px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#b06a12;background:#fbf0df;padding:4px 10px;border-radius:20px"><span style="width:6px;height:6px;border-radius:50%;background:#e08a1e"></span>ใกล้หมดอายุ</span></td></tr>
+              <tr style="border-bottom:1px solid #eef1f5"><td style="padding:13px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2563-0002</td><td style="padding:13px 12px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">Adobe Photoshop</td><td style="padding:13px 12px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">2</td><td style="padding:13px 12px;font:400 12.5px 'IBM Plex Sans Thai';color:#6b7684">ตลอดชีพ</td><td style="padding:13px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#16794d;background:#e6f4ec;padding:4px 10px;border-radius:20px"><span style="width:6px;height:6px;border-radius:50%;background:#1f9d5b"></span>ใช้งานอยู่</span></td></tr>
+              <tr style="border-bottom:1px solid #eef1f5;background:#f6f8fd"><td style="padding:13px 26px;font:500 12.5px 'IBM Plex Mono';color:#16202c">EXT-APP-2563-0005</td><td style="padding:13px 12px;font:500 13.5px 'IBM Plex Sans Thai';color:#16202c">WordPress</td><td style="padding:13px 12px;text-align:center;font:600 13px 'IBM Plex Sans';color:#16202c">1</td><td style="padding:13px 12px;font:600 12.5px 'IBM Plex Sans Thai';color:#3763c4">26 พ.ย. 2568</td><td style="padding:13px 26px"><span style="display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans Thai';color:#3763c4;background:#e8eefb;padding:4px 10px;border-radius:20px"><span style="width:6px;height:6px;border-radius:50%;background:#3763c4"></span>รอต่ออายุ</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ OPTION 1C : Editorial register ============ -->
+    <div class="dv-opt" id="1c">
+      <div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a><span><b style="color:#16202c">Editorial Register</b> — หัวเรื่องตัวใหญ่แบบเอกสารทางการ แถบข้อมูลควบคุมชัด ตารางเว้นช่องกว้าง โทนกระดาษอบอุ่น อ่านสบายตาที่สุด</span></div>
+      <div class="dv-card" style="width:1240px;border:1px solid #ddd8cf;background:#fdfcf9">
+        <div style="padding:30px 34px 24px;border-bottom:2px solid #16202c">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div>
+              <div style="font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.16em;color:#96712a;margin-bottom:9px">แบบฟอร์มควบคุม · ISO 9001</div>
+              <div style="font:700 30px/1.1 'Sarabun',sans-serif;color:#16202c;letter-spacing:-.01em">ทะเบียนซอฟต์แวร์</div>
+            </div>
+            <table style="border-collapse:collapse;font:400 12px 'Sarabun',sans-serif">
+              <tr><td style="padding:3px 14px 3px 0;color:#8a8578">เลขที่เอกสาร</td><td style="padding:3px 0;font:600 12px 'IBM Plex Mono';color:#16202c;border-bottom:1px solid #e5e0d6">FM-IT-14</td></tr>
+              <tr><td style="padding:3px 14px 3px 0;color:#8a8578">แก้ไขครั้งที่</td><td style="padding:3px 0;font:600 12px 'IBM Plex Mono';color:#16202c;border-bottom:1px solid #e5e0d6">03</td></tr>
+              <tr><td style="padding:3px 14px 3px 0;color:#8a8578">วันที่ประกาศใช้</td><td style="padding:3px 0;font:600 12px 'Sarabun';color:#16202c;border-bottom:1px solid #e5e0d6">01 ต.ค. 2567</td></tr>
+            </table>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;padding:18px 34px;border-bottom:1px solid #ece7dd">
+          <div style="flex:1;display:flex;align-items:center;gap:9px;background:#fff;border:1px solid #ddd8cf;border-radius:8px;padding:10px 13px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a89f8c" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg><span style="font:400 13px 'Sarabun';color:#a89f8c">ค้นหาชื่อโปรแกรม / เลขทะเบียน…</span></div>
+          <span style="font:500 12.5px 'Sarabun';color:#6b7684">แสดงทั้งหมด 78 รายการ · ใช้งาน 77</span>
+          <div style="flex:1"></div>
+          <div style="display:flex;align-items:center;gap:7px;padding:10px 17px;background:#16202c;border-radius:8px;font:600 13px 'Sarabun';color:#fff"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>เพิ่มรายการ</div>
+        </div>
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr>
+            <th style="text-align:left;padding:14px 34px;font:600 12px 'Sarabun';color:#96712a;border-bottom:1px solid #ddd8cf">เลขทะเบียน</th>
+            <th style="text-align:left;padding:14px 14px;font:600 12px 'Sarabun';color:#96712a;border-bottom:1px solid #ddd8cf">ชื่อโปรแกรม</th>
+            <th style="text-align:center;padding:14px 14px;font:600 12px 'Sarabun';color:#96712a;border-bottom:1px solid #ddd8cf">License</th>
+            <th style="text-align:left;padding:14px 14px;font:600 12px 'Sarabun';color:#96712a;border-bottom:1px solid #ddd8cf">ลงทะเบียน</th>
+            <th style="text-align:left;padding:14px 14px;font:600 12px 'Sarabun';color:#96712a;border-bottom:1px solid #ddd8cf">หมดอายุ</th>
+            <th style="text-align:left;padding:14px 34px;font:600 12px 'Sarabun';color:#96712a;border-bottom:1px solid #ddd8cf">สถานะ</th>
+          </tr></thead>
+          <tbody>
+            <tr style="border-bottom:1px solid #ece7dd"><td style="padding:16px 34px;font:500 13px 'IBM Plex Mono';color:#16202c">EXT-APP-2557-0001</td><td style="padding:16px 14px;font:500 14.5px 'Sarabun';color:#16202c">Microsoft Office</td><td style="padding:16px 14px;text-align:center;font:600 14px 'Sarabun';color:#16202c">14</td><td style="padding:16px 14px;font:400 13px 'Sarabun';color:#6b7684">12 มี.ค. 2557</td><td style="padding:16px 14px;font:400 13px 'Sarabun';color:#6b7684">ตลอดชีพ</td><td style="padding:16px 34px"><span style="font:600 12.5px 'Sarabun';color:#16794d">● ใช้งานอยู่</span></td></tr>
+            <tr style="border-bottom:1px solid #ece7dd"><td style="padding:16px 34px;font:500 13px 'IBM Plex Mono';color:#16202c">EXT-APP-2557-0002</td><td style="padding:16px 14px;font:500 14.5px 'Sarabun';color:#16202c">Google Chrome</td><td style="padding:16px 14px;text-align:center;font:600 14px 'Sarabun';color:#16202c">14</td><td style="padding:16px 14px;font:400 13px 'Sarabun';color:#6b7684">08 ม.ค. 2557</td><td style="padding:16px 14px;font:400 13px 'Sarabun';color:#6b7684">ตลอดชีพ</td><td style="padding:16px 34px"><span style="font:600 12.5px 'Sarabun';color:#16794d">● ใช้งานอยู่</span></td></tr>
+            <tr style="border-bottom:1px solid #ece7dd"><td style="padding:16px 34px;font:500 13px 'IBM Plex Mono';color:#16202c">EXT-APP-2562-0002</td><td style="padding:16px 14px;font:500 14.5px 'Sarabun';color:#16202c">VMware Cloud Director</td><td style="padding:16px 14px;text-align:center;font:600 14px 'Sarabun';color:#16202c">1</td><td style="padding:16px 14px;font:400 13px 'Sarabun';color:#6b7684">15 ก.พ. 2562</td><td style="padding:16px 14px;font:600 13px 'Sarabun';color:#b06a12">31 ม.ค. 2568</td><td style="padding:16px 34px"><span style="font:600 12.5px 'Sarabun';color:#b06a12">● ใกล้หมดอายุ</span></td></tr>
+            <tr style="border-bottom:1px solid #ece7dd"><td style="padding:16px 34px;font:500 13px 'IBM Plex Mono';color:#16202c">EXT-APP-2563-0005</td><td style="padding:16px 14px;font:500 14.5px 'Sarabun';color:#16202c">WordPress</td><td style="padding:16px 14px;text-align:center;font:600 14px 'Sarabun';color:#16202c">1</td><td style="padding:16px 14px;font:400 13px 'Sarabun';color:#6b7684">26 พ.ย. 2566</td><td style="padding:16px 14px;font:600 13px 'Sarabun';color:#3763c4">26 พ.ย. 2568</td><td style="padding:16px 34px"><span style="font:600 12.5px 'Sarabun';color:#3763c4">● รอต่ออายุ</span></td></tr>
+            <tr><td style="padding:16px 34px;font:500 13px 'IBM Plex Mono';color:#8a8578">EXT-APP-2554-0001</td><td style="padding:16px 14px;font:500 14.5px 'Sarabun';color:#8a8578">Seagate Crystal Report</td><td style="padding:16px 14px;text-align:center;font:600 14px 'Sarabun';color:#8a8578">3</td><td style="padding:16px 14px;font:400 13px 'Sarabun';color:#a89f8c">04 ก.ค. 2554</td><td style="padding:16px 14px;font:400 13px 'Sarabun';color:#a89f8c">—</td><td style="padding:16px 34px"><span style="font:600 12.5px 'Sarabun';color:#a4adba">● ยกเลิกใช้งาน</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+  <p class="dv-next">ลองพิมพ์ต่อได้เลย เช่น: “เอา <a class="dv-oid" href="#1a">1a</a> เป็นหลัก” · “ผสม header ของ <a class="dv-oid" href="#1b">1b</a> กับตารางของ <a class="dv-oid" href="#1a">1a</a>” · “ทำ <a class="dv-oid" href="#1c">1c</a> ให้ครบทั้ง modal เพิ่ม/แก้ไข และหน้ารายละเอียด” · “ขอโทนสีอื่น”</p>
+</section>
+</x-dc>
+</body>
+</html>
