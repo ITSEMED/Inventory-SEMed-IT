@@ -340,7 +340,7 @@ git commit -m "feat: add software register number generator"
 
 **Interfaces:**
 - Consumes: nothing (pure — takes a plain list of `{ name: string }` department rows so it's testable without a DB)
-- Produces: `EXCEL_DEPT_CODES: string[]` (the 20 header codes in the source workbook), `mapExcelDeptCode(code: string, departments: { id: number; name: string }[]): number | null` — Task 7 (import script) calls this by this exact name and signature.
+- Produces: `EXCEL_DEPT_CODES: string[]` (the 18 header codes in the source workbook), `mapExcelDeptCode(code: string, departments: { id: number; name: string }[]): number | null` — Task 7 (import script) calls this by this exact name and signature.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -397,8 +397,8 @@ test("map ได้ตามชื่อ แต่แผนกนั้นไม
   assert.equal(mapExcelDeptCode("IT", []), null);
 });
 
-test("EXCEL_DEPT_CODES ครบ 20 คอลัมน์ตามต้นฉบับ", () => {
-  assert.equal(EXCEL_DEPT_CODES.length, 20);
+test("EXCEL_DEPT_CODES ครบ 18 คอลัมน์ตามต้นฉบับ (ยืนยันตรงกับ header แถวที่ 4 ของชีทจริง)", () => {
+  assert.equal(EXCEL_DEPT_CODES.length, 18);
   assert.ok(EXCEL_DEPT_CODES.includes("AS"));
   assert.ok(EXCEL_DEPT_CODES.includes("Hospitel"));
 });
@@ -413,17 +413,16 @@ Expected: FAIL — `Cannot find module './department-map'`
 
 ```typescript
 // src/lib/software-register/department-map.ts
-// Map คอลัมน์แผนก 20 ตัวในไฟล์ FM-IT-14-0 (โปรแกรมภายใน/ภายนอก) → Department จริงในระบบ
+// Map คอลัมน์แผนก 18 ตัวในไฟล์ FM-IT-14-0 (โปรแกรมภายใน/ภายนอก) → Department จริงในระบบ
+// ยืนยันตรงกับ header แถวที่ 4 ของชีทจริง (อ่านตรงจากไฟล์ xlsx ระหว่างวางแผน — ไม่ใช่ 20 คอลัมน์ตามที่เข้าใจผิดไว้ตอนแรก)
 // อิงชื่อจากหน้า /settings?tab=dept ของระบบจริง ณ 2026-08-17 (มากกว่ารายชื่อ 21 แผนกใน CLAUDE.md/seed.ts ที่ล้าสมัยแล้ว)
 // AS, Hospitel ตัดออกโดยตั้งใจ — ไม่มีแผนกไหนในระบบใกล้เคียงพอที่จะ map แบบไม่เดา
+// HR, MED: โผล่ในคอลัมน์ header จริงเช่นกัน แต่ไม่เคยมี mapping ที่ยืนยันจากผู้ใช้ — ตกไปอยู่ในกลุ่ม "ไม่รู้จัก" (null) เหมือนกัน ให้ import script log คำเตือนแทนที่จะเดา
 
 export const EXCEL_DEPT_CODES = [
   "AS", "FIN", "Hospitel", "HP", "HR", "IT", "LAB", "MD", "MED", "MU",
   "Nurse", "PL", "Process", "QA", "Register", "Safety", "SALE", "Xray",
 ] as const;
-// หมายเหตุ: ต้นฉบับมี 20 คอลัมน์เช็คถูกจริง — เพิ่ม HR/MED (โผล่ในบางแถวแต่ไม่อยู่ใน mapping ที่ยืนยันแล้ว)
-// เข้าไปในรายการ raw นี้ด้วยเพื่อให้ EXCEL_DEPT_CODES นับครบ 20 แต่ยังไม่มี mapping ที่ยืนยัน — ตกไปอยู่ในกลุ่ม "ไม่รู้จัก" (null)
-// ให้ import script log คำเตือนแทนที่จะเดา
 
 const CODE_TO_NAME: Record<string, string> = {
   IT: "เทคโนโลยีสารสนเทศ",
@@ -845,7 +844,7 @@ function readSheetRows(wb: XLSX.WorkBook, sheetName: string): Row[] {
     const r = grid[i] as unknown[];
     if (!r || !s(r[2])) continue; // คอลัมน์ C = ชื่อโปรแกรม — ว่าง = แถวไม่มีข้อมูล
     const deptFlags: Record<string, boolean> = {};
-    for (let col = 8; col < 27; col++) {
+    for (let col = 8; col < 26; col++) { // คอลัมน์ 8..25 = แผนก 18 คอลัมน์ (ยืนยันตรงกับ header จริง) — col 26 คือ "สถานะ" ไม่ใช่แผนก
       const code = deptHeader[col];
       if (code) deptFlags[code] = !!s(r[col]);
     }
