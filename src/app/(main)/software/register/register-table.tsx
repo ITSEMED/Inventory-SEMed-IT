@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FileWarning } from "lucide-react";
 import { Select } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { formatDate } from "@/lib/utils";
 import { RegisterFormDialog } from "./register-form-dialog";
 import { RegisterPrintButton } from "./register-print";
+import { deriveRegisterStatus, REGISTER_STATUS_LABEL, type DerivedRegisterStatus } from "@/lib/utils/software-register-status";
+import { RegisterStatusBadge } from "./register-status-badge";
 
 export type RegisterRow = {
   id: number;
@@ -31,6 +32,7 @@ export type RegisterRow = {
   cancelledAt: string | null;
   cancelledReason: string | null;
   notes: string | null;
+  renewalRequested: boolean;
   softwareLicenseId: number | null;
   softwareLicenseName: string | null;
   departmentIds: number[];
@@ -45,17 +47,13 @@ export type RegisterLicenseOption = {
   installedCount: number;
 };
 
-const STATUS_TH: Record<RegisterRow["status"], string> = {
-  active: "ใช้งานอยู่",
-  cancelled: "ยกเลิกใช้งาน",
-};
-
 export function RegisterTable({
-  rows, departments, licenses,
+  rows, departments, licenses, now,
 }: {
   rows: RegisterRow[];
   departments: { id: number; name: string }[];
   licenses: RegisterLicenseOption[];
+  now: Date;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -82,11 +80,13 @@ export function RegisterTable({
   }), [rows, type, category, dept]);
 
   const searchText = useCallback((r: RegisterRow) => `${r.registrationNo} ${r.name}`, []);
-  const statusOf = useCallback((r: RegisterRow) => r.status, []);
-  const statusFilters = useMemo(() => (["active", "cancelled"] as const)
-    .filter((s) => filtered.some((r) => r.status === s))
-    .map((s) => ({ key: s, label: STATUS_TH[s], count: filtered.filter((r) => r.status === s).length })),
-    [filtered]);
+  const statusOf = useCallback((r: RegisterRow): DerivedRegisterStatus =>
+    deriveRegisterStatus({ status: r.status, expiryDate: r.expiryDate ? new Date(r.expiryDate) : null, isPerpetual: r.isPerpetual, renewalRequested: r.renewalRequested }, now),
+    [now]);
+  const statusFilters = useMemo(() => (["active", "nearExpiry", "pendingRenewal", "expired", "cancelled"] as const)
+    .filter((s) => filtered.some((r) => statusOf(r) === s))
+    .map((s) => ({ key: s, label: REGISTER_STATUS_LABEL[s], count: filtered.filter((r) => statusOf(r) === s).length })),
+    [filtered, statusOf]);
 
   const columns: Column<RegisterRow>[] = useMemo(() => [
     {
@@ -108,12 +108,8 @@ export function RegisterTable({
       render: (r) => <span className="text-xs text-muted-foreground">{r.type === "internal" ? "ภายใน" : "ภายนอก"} · {r.category}</span>,
     },
     {
-      key: "status", label: "สถานะ", sortable: true, sortValue: (r) => r.status,
-      render: (r) => (
-        <Badge variant={r.status === "active" ? "default" : "secondary"}>
-          {STATUS_TH[r.status]}
-        </Badge>
-      ),
+      key: "status", label: "สถานะ", sortable: true, sortValue: (r) => statusOf(r),
+      render: (r) => <RegisterStatusBadge status={statusOf(r)} />,
     },
     {
       key: "departments", label: "แผนกที่ใช้", sortable: true, sortValue: (r) => r.departmentNames.length,
