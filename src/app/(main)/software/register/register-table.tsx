@@ -125,6 +125,34 @@ export function RegisterTable({
 
   return (
     <div className="flex flex-col gap-4">
+      {/* แถวตัวกรอง type/category/dept + ปุ่มพิมพ์/เพิ่ม — แยกออกมาจาก toolbar ของ DataTable เอง
+          (เดิมยัดรวมกับ search/ตัวกรอง/Export/คอลัมน์ของ DataTable ในแถวเดียว ล้นจนเละ) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={type} onChange={(e) => { setType(e.target.value); updateParams({ type: e.target.value }); }} aria-label="ประเภท">
+            <option value="">ทุกประเภท</option>
+            <option value="internal">ภายใน</option>
+            <option value="external">ภายนอก</option>
+          </Select>
+          <Select value={category} onChange={(e) => { setCategory(e.target.value); updateParams({ category: e.target.value }); }} aria-label="หมวด">
+            <option value="">ทุกหมวด</option>
+            <option value="APP">Application</option>
+            <option value="UTL">Utility</option>
+            <option value="SYS">System</option>
+          </Select>
+          <Select value={dept} onChange={(e) => { setDept(e.target.value); updateParams({ dept: e.target.value }); }} aria-label="แผนก">
+            <option value="">ทุกแผนก</option>
+            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </Select>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* พิมพ์ทะเบียน = ชุด type/category/dept ที่กรองอยู่ (ก่อนค้นหา/สถานะ/เรียงของ DataTable)
+              ตั้งใจ: ทะเบียน ISO เอกสารพิมพ์ควรอิงตัวกรองเชิงโครงสร้าง (ประเภท/หมวด/แผนก) ไม่ผูกกับ
+              คำค้นชั่วคราวในกล่องค้นหาของตาราง */}
+          <RegisterPrintButton rows={filtered} />
+          <RegisterFormDialog departments={departments} licenses={licenses} trigger="add" />
+        </div>
+      </div>
       <DataTable
         data={filtered}
         columns={columns}
@@ -138,30 +166,6 @@ export function RegisterTable({
         exportName="software-register"
         emptyText="ไม่พบรายการที่ตรงกับตัวกรอง"
         emptyIcon={<FileWarning className="h-10 w-10 text-primary/35" />}
-        toolbar={(
-          <>
-            <Select value={type} onChange={(e) => { setType(e.target.value); updateParams({ type: e.target.value }); }} aria-label="ประเภท">
-              <option value="">ทุกประเภท</option>
-              <option value="internal">ภายใน</option>
-              <option value="external">ภายนอก</option>
-            </Select>
-            <Select value={category} onChange={(e) => { setCategory(e.target.value); updateParams({ category: e.target.value }); }} aria-label="หมวด">
-              <option value="">ทุกหมวด</option>
-              <option value="APP">Application</option>
-              <option value="UTL">Utility</option>
-              <option value="SYS">System</option>
-            </Select>
-            <Select value={dept} onChange={(e) => { setDept(e.target.value); updateParams({ dept: e.target.value }); }} aria-label="แผนก">
-              <option value="">ทุกแผนก</option>
-              {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </Select>
-            {/* พิมพ์ทะเบียน = ชุด type/category/dept ที่กรองอยู่ (ก่อนค้นหา/สถานะ/เรียงของ DataTable)
-                ตั้งใจ: ทะเบียน ISO เอกสารพิมพ์ควรอิงตัวกรองเชิงโครงสร้าง (ประเภท/หมวด/แผนก) ไม่ผูกกับ
-                คำค้นชั่วคราวในกล่องค้นหาของตาราง */}
-            <RegisterPrintButton rows={filtered} />
-            <RegisterFormDialog departments={departments} licenses={licenses} trigger="add" />
-          </>
-        )}
       />
     </div>
   );

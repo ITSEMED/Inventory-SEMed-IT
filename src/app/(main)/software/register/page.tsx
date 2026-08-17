@@ -1,13 +1,14 @@
 export const dynamic = "force-dynamic";
 
-import { ListChecks, CheckCircle2, Clock3, Ban } from "lucide-react";
+import { ListChecks, CheckCircle2, Clock3, Ban, Code2, Building2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { RegisterTable } from "./register-table";
 import type { RegisterRow } from "./register-table";
-import { deriveRegisterStatus } from "@/lib/utils/software-register-status";
+import { deriveRegisterStatus, type DerivedRegisterStatus } from "@/lib/utils/software-register-status";
 import { SOFTWARE_REGISTER_DOC_META } from "@/lib/utils/software-register-doc-meta";
 import { formatDate } from "@/lib/utils";
 
@@ -61,8 +62,24 @@ export default async function SoftwareRegisterPage() {
     departmentNames: e.departments.map((d) => d.department.name),
   }));
 
-  const derived = rows.map((r) => deriveRegisterStatus({ status: r.status, expiryDate: r.expiryDate ? new Date(r.expiryDate) : null, isPerpetual: r.isPerpetual, renewalRequested: r.renewalRequested }, now));
-  const countOf = (...statuses: string[]) => derived.filter((s) => statuses.includes(s)).length;
+  const rowsWithStatus = rows.map((r) => ({
+    row: r,
+    status: deriveRegisterStatus({ status: r.status, expiryDate: r.expiryDate ? new Date(r.expiryDate) : null, isPerpetual: r.isPerpetual, renewalRequested: r.renewalRequested }, now),
+  }));
+  const countOf = (...statuses: DerivedRegisterStatus[]) => rowsWithStatus.filter((x) => statuses.includes(x.status)).length;
+
+  // แปลงแถวเป็นรายการใน dialog ที่เปิดจากการ์ดสถิติ (คลิกได้ทุกใบ — เหมือน loans/history, repairs/history)
+  const toItem = (r: RegisterRow): StatItem => ({
+    id: r.id,
+    href: `/software/register/${encodeURIComponent(r.registrationNo)}`,
+    primary: `${r.registrationNo} · ${r.name}`,
+    secondary: r.departmentNames.join(", ") || undefined,
+    meta: r.isPerpetual ? "ตลอดชีพ" : formatDate(r.expiryDate),
+  });
+  const itemsFor = (...statuses: DerivedRegisterStatus[]) => rowsWithStatus.filter((x) => statuses.includes(x.status)).map((x) => toItem(x.row));
+  const allItems = rows.map(toItem);
+  const internalItems = rows.filter((r) => r.type === "internal").map(toItem);
+  const externalItems = rows.filter((r) => r.type === "external").map(toItem);
 
   return (
     <PageShell title="ทะเบียนซอฟต์แวร์ ISO 9001" subtitle={`ทั้งหมด ${rows.length} รายการ (${SOFTWARE_REGISTER_DOC_META.formCode})`}>
@@ -87,11 +104,25 @@ export default async function SoftwareRegisterPage() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="ทั้งหมด" value={String(rows.length)} sub="รายการในทะเบียน" icon={ListChecks} accent={STAT_TILE_ACCENTS.primary} />
-        <StatTile label="ใช้งานอยู่" value={String(countOf("active"))} sub="สถานะปกติ" icon={CheckCircle2} accent={STAT_TILE_ACCENTS.emerald} />
-        <StatTile label="ใกล้/รอต่ออายุ" value={String(countOf("nearExpiry", "pendingRenewal", "expired"))} sub="ต้องติดตาม" icon={Clock3} accent={STAT_TILE_ACCENTS.amber} />
-        <StatTile label="ยกเลิกใช้งาน" value={String(countOf("cancelled"))} sub="ปิดรายการแล้ว" icon={Ban} accent={STAT_TILE_ACCENTS.red} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <StatDetailDialog title="ทั้งหมด" items={allItems}>
+          <StatTile label="ทั้งหมด" value={String(rows.length)} sub="รายการในทะเบียน" icon={ListChecks} accent={STAT_TILE_ACCENTS.primary} />
+        </StatDetailDialog>
+        <StatDetailDialog title="ใช้งานอยู่" items={itemsFor("active")}>
+          <StatTile label="ใช้งานอยู่" value={String(countOf("active"))} sub="สถานะปกติ" icon={CheckCircle2} accent={STAT_TILE_ACCENTS.emerald} />
+        </StatDetailDialog>
+        <StatDetailDialog title="ใกล้/รอต่ออายุ" items={itemsFor("nearExpiry", "pendingRenewal", "expired")}>
+          <StatTile label="ใกล้/รอต่ออายุ" value={String(countOf("nearExpiry", "pendingRenewal", "expired"))} sub="ต้องติดตาม" icon={Clock3} accent={STAT_TILE_ACCENTS.amber} />
+        </StatDetailDialog>
+        <StatDetailDialog title="ยกเลิกใช้งาน" items={itemsFor("cancelled")}>
+          <StatTile label="ยกเลิกใช้งาน" value={String(countOf("cancelled"))} sub="ปิดรายการแล้ว" icon={Ban} accent={STAT_TILE_ACCENTS.red} />
+        </StatDetailDialog>
+        <StatDetailDialog title="โปรแกรมภายใน" items={internalItems}>
+          <StatTile label="โปรแกรมภายใน" value={String(internalItems.length)} sub="พัฒนาเอง" icon={Code2} accent={STAT_TILE_ACCENTS.violet} />
+        </StatDetailDialog>
+        <StatDetailDialog title="โปรแกรมภายนอก" items={externalItems}>
+          <StatTile label="โปรแกรมภายนอก" value={String(externalItems.length)} sub="จากผู้ผลิต/ผู้ขาย" icon={Building2} accent={STAT_TILE_ACCENTS.sky} />
+        </StatDetailDialog>
       </div>
 
       <RegisterTable rows={rows} departments={departments} licenses={licenseOptions} now={now} />

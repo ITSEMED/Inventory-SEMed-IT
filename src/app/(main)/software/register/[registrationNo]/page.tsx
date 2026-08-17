@@ -101,106 +101,112 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
         <RegisterFormDialog departments={departments} licenses={licenseOptions} init={row} trigger="edit" triggerContent="แก้ไขรายการ" />
       </div>
 
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm text-primary">{entry.registrationNo}</span>
-          <RegisterStatusBadge status={derivedStatus} />
-          <span className="text-xs text-muted-foreground">{entry.type === "internal" ? "ภายใน" : "ภายนอก"} · {entry.category}</span>
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-sm text-primary">{entry.registrationNo}</span>
+        <RegisterStatusBadge status={derivedStatus} />
+        <span className="text-xs text-muted-foreground">{entry.type === "internal" ? "ภายใน" : "ภายนอก"} · {entry.category}</span>
+      </div>
 
-        {(derivedStatus === "nearExpiry" || derivedStatus === "pendingRenewal" || derivedStatus === "expired") && daysToExpiry !== null && (
-          <Card className={
-            derivedStatus === "expired"
-              ? "border-red-500/30 bg-red-500/5 p-4"
-              : derivedStatus === "pendingRenewal"
-                ? "border-sky-500/30 bg-sky-500/5 p-4"
-                : "border-amber-500/30 bg-amber-500/5 p-4"
-          }>
-            <RegisterStatusBadge status={derivedStatus} />
-            <p className="mt-2 font-manrope text-2xl font-bold tabular-nums text-foreground">
-              {daysToExpiry >= 0 ? `เหลือ ${daysToExpiry} วัน` : `เกินกำหนด ${Math.abs(daysToExpiry)} วัน`}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">ครบกำหนด {formatDate(entry.expiryDate)}</p>
-          </Card>
-        )}
+      {/* สองคอลัมน์ตาม design handoff (3b): ซ้าย = ข้อมูลทะเบียน/License/หมายเหตุ/ประวัติ, ขวา = countdown+แผนก
+          (ไม่ทำ renewal timeline/แนบไฟล์ตามต้นแบบ — ไม่มีข้อมูลรองรับในระบบ ยุบเป็น 1 คอลัมน์ต่ำกว่า lg) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-4 overflow-hidden">
+          {entry.status === "cancelled" && (
+            <Card className="border-destructive/30 bg-destructive/5 p-4">
+              <h2 className="mb-2 font-manrope text-sm font-semibold text-destructive">ยกเลิกใช้งาน</h2>
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2">
+                <Fact label="วันที่ยกเลิก" value={formatDate(entry.cancelledAt)} />
+                <Fact label="เหตุผล" value={entry.cancelledReason} />
+              </dl>
+            </Card>
+          )}
 
-        {entry.status === "cancelled" && (
-          <Card className="border-destructive/30 bg-destructive/5 p-4">
-            <h2 className="mb-2 font-manrope text-sm font-semibold text-destructive">ยกเลิกใช้งาน</h2>
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2">
-              <Fact label="วันที่ยกเลิก" value={formatDate(entry.cancelledAt)} />
-              <Fact label="เหตุผล" value={entry.cancelledReason} />
+          <Card className="p-4">
+            <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">ข้อมูลทะเบียน</h2>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              <Fact label="รายละเอียดการใช้งาน" value={entry.description} />
+              <Fact label="ประเภทสิทธิ์การใช้งาน" value={entry.licenseType} />
+              <Fact
+                label="วันที่ติดตั้ง"
+                value={entry.installedDate ? `${formatDate(entry.installedDate)}${entry.installedDateApprox ? " (ทราบเฉพาะปี)" : ""}` : null}
+              />
+              <Fact label="วันหมดอายุ" value={entry.isPerpetual ? "ตลอดชีพ" : entry.expiryDate ? formatDate(entry.expiryDate) : null} />
+              <Fact label="ราคาค่าบริการ" value={entry.priceNote} />
+              <Fact label="ใช้งานบน" value={onUsage} />
             </dl>
           </Card>
-        )}
 
-        <Card className="p-4">
-          <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">ข้อมูลทะเบียน</h2>
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
-            <Fact label="รายละเอียดการใช้งาน" value={entry.description} />
-            <Fact label="ประเภทสิทธิ์การใช้งาน" value={entry.licenseType} />
-            <Fact
-              label="วันที่ติดตั้ง"
-              value={entry.installedDate ? `${formatDate(entry.installedDate)}${entry.installedDateApprox ? " (ทราบเฉพาะปี)" : ""}` : null}
-            />
-            <Fact label="วันหมดอายุ" value={entry.isPerpetual ? "ตลอดชีพ" : entry.expiryDate ? formatDate(entry.expiryDate) : null} />
-            <Fact label="ราคาค่าบริการ" value={entry.priceNote} />
-            <Fact label="ใช้งานบน" value={onUsage} />
-          </dl>
-        </Card>
+          {entry.softwareLicense && (
+            <Card className="p-4">
+              <h2 className="mb-3 flex items-center gap-1.5 font-manrope text-sm font-semibold text-foreground">
+                <KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> License ที่ผูกไว้
+              </h2>
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                <Fact
+                  label="ชื่อ License"
+                  value={<Link href={`/software/${entry.softwareLicense.id}`} className="text-primary hover:underline">{entry.softwareLicense.softwareName ?? "-"}</Link>}
+                />
+                <Fact label="Seats" value={entry.softwareLicense.totalSeats ?? "—"} />
+                <Fact label="ลงจริง" value={`${entry.softwareLicense._count.installations} เครื่อง`} />
+                <Fact label="หมดอายุ" value={formatDate(entry.softwareLicense.expiryDate)} />
+              </dl>
+            </Card>
+          )}
 
-        {entry.departments.length > 0 && (
-          <Card className="p-4">
-            <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">แผนกที่ใช้งาน</h2>
-            <div className="flex flex-wrap gap-1.5">
-              {entry.departments.map((d) => (
-                <Badge key={d.department.id} variant="secondary">{d.department.name}</Badge>
-              ))}
-            </div>
-          </Card>
-        )}
+          {entry.notes && (
+            <Card className="p-4">
+              <h2 className="mb-2 font-manrope text-sm font-semibold text-foreground">หมายเหตุ</h2>
+              <p className="whitespace-pre-wrap text-sm text-foreground">{entry.notes}</p>
+            </Card>
+          )}
 
-        {entry.softwareLicense && (
           <Card className="p-4">
             <h2 className="mb-3 flex items-center gap-1.5 font-manrope text-sm font-semibold text-foreground">
-              <KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> License ที่ผูกไว้
+              <ScrollText className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ประวัติการเปลี่ยนแปลง
             </h2>
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
-              <Fact
-                label="ชื่อ License"
-                value={<Link href={`/software/${entry.softwareLicense.id}`} className="text-primary hover:underline">{entry.softwareLicense.softwareName ?? "-"}</Link>}
-              />
-              <Fact label="Seats" value={entry.softwareLicense.totalSeats ?? "—"} />
-              <Fact label="ลงจริง" value={`${entry.softwareLicense._count.installations} เครื่อง`} />
-              <Fact label="หมดอายุ" value={formatDate(entry.softwareLicense.expiryDate)} />
-            </dl>
+            {auditLog.length === 0 ? (
+              <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเปลี่ยนแปลง</p>
+            ) : (
+              <ol className="space-y-2">
+                {auditLog.map((l) => (
+                  <li key={l.id} className="rounded-lg border border-border px-3 py-2 text-xs">
+                    <p className="text-foreground">{AUDIT_ACTION_LABEL[l.action] ?? l.action} — {l.summary ?? "-"}</p>
+                    <p className="mt-0.5 text-2xs text-muted-foreground">{l.byEmail ?? "ระบบ"} · {formatDateTime(l.createdAt)}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
           </Card>
-        )}
+        </div>
 
-        {entry.notes && (
-          <Card className="p-4">
-            <h2 className="mb-2 font-manrope text-sm font-semibold text-foreground">หมายเหตุ</h2>
-            <p className="whitespace-pre-wrap text-sm text-foreground">{entry.notes}</p>
-          </Card>
-        )}
-
-        <Card className="p-4">
-          <h2 className="mb-3 flex items-center gap-1.5 font-manrope text-sm font-semibold text-foreground">
-            <ScrollText className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ประวัติการเปลี่ยนแปลง
-          </h2>
-          {auditLog.length === 0 ? (
-            <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเปลี่ยนแปลง</p>
-          ) : (
-            <ol className="space-y-2">
-              {auditLog.map((l) => (
-                <li key={l.id} className="rounded-lg border border-border px-3 py-2 text-xs">
-                  <p className="text-foreground">{AUDIT_ACTION_LABEL[l.action] ?? l.action} — {l.summary ?? "-"}</p>
-                  <p className="mt-0.5 text-2xs text-muted-foreground">{l.byEmail ?? "ระบบ"} · {formatDateTime(l.createdAt)}</p>
-                </li>
-              ))}
-            </ol>
+        <div className="space-y-4 lg:rounded-xl lg:bg-muted/20 lg:p-4">
+          {(derivedStatus === "nearExpiry" || derivedStatus === "pendingRenewal" || derivedStatus === "expired") && daysToExpiry !== null && (
+            <Card className={
+              derivedStatus === "expired"
+                ? "border-red-500/30 bg-red-500/5 p-4"
+                : derivedStatus === "pendingRenewal"
+                  ? "border-sky-500/30 bg-sky-500/5 p-4"
+                  : "border-amber-500/30 bg-amber-500/5 p-4"
+            }>
+              <RegisterStatusBadge status={derivedStatus} />
+              <p className="mt-2 font-manrope text-2xl font-bold tabular-nums text-foreground">
+                {daysToExpiry >= 0 ? `เหลือ ${daysToExpiry} วัน` : `เกินกำหนด ${Math.abs(daysToExpiry)} วัน`}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">ครบกำหนด {formatDate(entry.expiryDate)}</p>
+            </Card>
           )}
-        </Card>
+
+          {entry.departments.length > 0 && (
+            <Card className="p-4">
+              <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">แผนกที่ใช้งาน</h2>
+              <div className="flex flex-wrap gap-1.5">
+                {entry.departments.map((d) => (
+                  <Badge key={d.department.id} variant="secondary">{d.department.name}</Badge>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
       </div>
     </PageShell>
   );
