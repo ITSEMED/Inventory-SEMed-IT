@@ -5,7 +5,7 @@ import { mapExcelDeptCode, EXCEL_DEPT_CODES } from "./department-map";
 
 const DEPTS = [
   { id: 1, name: "เทคโนโลยีสารสนเทศ" },
-  { id: 2, name: "พยาบาล" },
+  { id: 2, name: "การพยาบาล" },
   { id: 3, name: "บัญชี" },
   { id: 4, name: "แผนงาน" },
   { id: 5, name: "ส่งเสริมสุขภาพ" },

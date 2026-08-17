@@ -352,7 +352,7 @@ import { mapExcelDeptCode, EXCEL_DEPT_CODES } from "./department-map";
 
 const DEPTS = [
   { id: 1, name: "เทคโนโลยีสารสนเทศ" },
-  { id: 2, name: "พยาบาล" },
+  { id: 2, name: "การพยาบาล" },
   { id: 3, name: "บัญชี" },
   { id: 4, name: "แผนงาน" },
   { id: 5, name: "ส่งเสริมสุขภาพ" },
@@ -426,7 +426,8 @@ export const EXCEL_DEPT_CODES = [
 
 const CODE_TO_NAME: Record<string, string> = {
   IT: "เทคโนโลยีสารสนเทศ",
-  Nurse: "พยาบาล",
+  // ชื่อจริงในระบบคือ "การพยาบาล" (id 12, รหัส legacy 33xx) ไม่ใช่ "พยาบาล" เฉยๆ — พบตอนรัน Task 7 dry-run จริงกับฐานข้อมูล
+  Nurse: "การพยาบาล",
   FIN: "บัญชี",
   PL: "แผนงาน",
   HP: "ส่งเสริมสุขภาพ",

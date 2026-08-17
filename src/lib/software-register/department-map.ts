@@ -12,7 +12,9 @@ export const EXCEL_DEPT_CODES = [
 
 const CODE_TO_NAME: Record<string, string> = {
   IT: "เทคโนโลยีสารสนเทศ",
-  Nurse: "พยาบาล",
+  // ชื่อจริงในระบบคือ "การพยาบาล" (id 12, รหัส legacy 33xx) ไม่ใช่ "พยาบาล" เฉยๆ — แก้หลัง Task 7
+  // dry-run เจอว่า Nurse map ไม่ติดเลยสักครั้ง (พบตอนเทียบกับฐานข้อมูลจริงตรงๆ)
+  Nurse: "การพยาบาล",
   FIN: "บัญชี",
   PL: "แผนงาน",
   HP: "ส่งเสริมสุขภาพ",
