@@ -73,11 +73,42 @@ function readSheetRows(wb: XLSX.WorkBook, sheetName: string): Row[] {
   return rows;
 }
 
+// แปลง Excel serial date number → UTC Date เอง (ไม่พึ่ง XLSX cellDates:true)
+// เหตุผล: ทดสอบแล้วพบว่า cellDates:true ของไลบรารี xlsx สร้าง Date โดยอิงโซนเวลาเครื่องที่รัน
+// (Node process timezone) แทนที่จะเป็น UTC ล้วนๆ — บนเครื่องที่ตั้งโซน Asia/Bangkok (UTC+7) ผลลัพธ์
+// เพี้ยนไปวันนึงเสมอ (เช่น serial 244014 ควรเป็น 2568-01-31 แต่ cellDates:true ให้ 2568-01-30)
+// สูตรนี้ (วันตั้งแต่ 1899-12-30, สูตรเดียวกับที่ SheetJS ใช้ภายใน) ให้ผลลัพธ์ตรงกับ UTC เสมอ
+// ไม่ขึ้นกับ timezone ของเครื่องที่รันสคริปต์
+function excelSerialToUTCDate(serial: number): Date {
+  return new Date(Math.round((serial - 25569) * 86400 * 1000));
+}
+
+// พบจริงในไฟล์ต้นฉบับ: บางแถวพิมพ์ปี พ.ศ. (เช่น 2568) ลงในช่องวันที่แบบ ค.ศ. ตรงๆ — Excel ไม่ error
+// (รองรับปีถึง 9999) เลยเก็บเป็นวันที่ปี ค.ศ. 2568 จริงๆ (ไกลอนาคตผิดปกติ) แทนที่จะเป็นปี ค.ศ. 2025
+// ที่ตั้งใจจริง เกณฑ์นี้ใช้แยก: ปีเกิน 2100 ไม่มีทางเป็นวันหมดอายุซอฟต์แวร์จริงในชุดข้อมูลนี้
+// → ลบ 543 ปีกลับเป็น ค.ศ. ที่ถูกต้อง (รูปแบบบั๊กเดียวกับปัญหา date BE/CE ที่เคยเจอในโมดูลอื่นของระบบมาก่อน)
+const BE_TYPO_YEAR_THRESHOLD = 2100;
+
 function normalizeExpiry(raw: unknown): { expiryDate: Date | null; isPerpetual: boolean } {
-  if (raw instanceof Date) return { expiryDate: raw, isPerpetual: false };
+  let date: Date | null = null;
+  if (raw instanceof Date) {
+    date = raw;
+  } else if (typeof raw === "number" && Number.isFinite(raw)) {
+    date = excelSerialToUTCDate(raw);
+  }
+  if (date) {
+    let y = date.getUTCFullYear();
+    const m = date.getUTCMonth();
+    const d = date.getUTCDate();
+    if (y > BE_TYPO_YEAR_THRESHOLD) y -= 543;
+    return { expiryDate: new Date(Date.UTC(y, m, d)), isPerpetual: false };
+  }
   const str = s(raw);
   if (!str || str === "-") return { expiryDate: null, isPerpetual: false };
   if (str.includes("life time") || str.includes("ไม่มีหมดอายุ")) return { expiryDate: null, isPerpetual: true };
+  // ค่าที่ไม่ว่าง ไม่ใช่ "-" ไม่ใช่วลี perpetual แต่ก็แปลงเป็นวันที่ไม่ได้ (เช่น "1 ปี", "ทุกวันที่ 14",
+  // "ทุกสิ้นเดือน") — ข้อความกำกวมจริง ไม่ใช่วันที่ที่หายไปเงียบๆ แต่เตือนไว้เผื่อจริงๆ แล้วเป็นวันที่ที่พลาด
+  console.warn(`คำเตือน: ค่าวันหมดอายุ "${str}" แปลงเป็นวันที่ไม่ได้ (ไม่ใช่ "-"/perpetual) — ตรวจสอบด้วยตนเอง`);
   return { expiryDate: null, isPerpetual: false };
 }
 
@@ -97,6 +128,7 @@ async function main() {
   const runningByPrefix = new Map<string, number>(); // "external:APP:2569" → last used running (สำหรับ Autodesk)
   let imported = 0;
   let deptWarnings = 0;
+  let failed = 0;
 
   for (const row of allRows) {
     let registrationNo = row.registrationNo;
@@ -117,7 +149,10 @@ async function main() {
         runningByPrefix.set(key, nextRunning);
         console.warn(`เลขทะเบียนซ้ำในต้นฉบับ — ออกเลขใหม่ "${registrationNo}" ให้ "${row.name}"`);
       } else {
-        runningByPrefix.set(`${type}:${category}:${m[3]}`, Number(m[4]));
+        // ต้อง track ค่า "มากที่สุดที่เคยเจอ" ไม่ใช่ค่าล่าสุด — ชีทต้นฉบับไม่ได้เรียงตามเลข running
+        // ภายใน prefix เดียวกัน (พบจริง: EXT-UTL-2566 ไล่ตามลำดับแถวคือ 0001 → 0006 → 0002)
+        const key = `${type}:${category}:${m[3]}`;
+        runningByPrefix.set(key, Math.max(runningByPrefix.get(key) ?? 0, Number(m[4])));
       }
     } else {
       // Autodesk: ไม่มีเลขเดิม → external/APP ปีปัจจุบัน
@@ -146,26 +181,33 @@ async function main() {
     console.log(`${DRY_RUN ? "[dry-run] " : ""}${registrationNo} — ${row.name} (${departmentIds.length} แผนก)`);
     if (DRY_RUN) { imported++; continue; }
 
-    const created = await prisma.softwareRegisterEntry.create({
-      data: {
-        registrationNo, type, category, name: row.name, description: row.description, licenseType: row.licenseType,
-        installedDate: row.installedYear ? new Date(Date.UTC(row.installedYear - 543, 0, 1)) : null,
-        installedDateApprox: !!row.installedYear,
-        expiryDate, isPerpetual,
-        priceNote: s(row.priceRaw),
-        onPc: row.onPc, onCloud: row.onCloud, onServer: row.onServer,
-        status: row.status,
-      },
-    });
-    if (departmentIds.length) {
-      await prisma.softwareRegisterDepartment.createMany({
-        data: departmentIds.map((departmentId) => ({ entryId: created.id, departmentId })),
+    // แยก try/catch ต่อแถว — แถวเดียวพังไม่ควรทำให้ทั้งสคริปต์ล้มและเหลือ import ค้างครึ่งๆ กลางๆ
+    // โดยไม่รู้ว่าแถวไหนสำเร็จ/ไม่สำเร็จบ้าง
+    try {
+      const created = await prisma.softwareRegisterEntry.create({
+        data: {
+          registrationNo, type, category, name: row.name, description: row.description, licenseType: row.licenseType,
+          installedDate: row.installedYear ? new Date(Date.UTC(row.installedYear - 543, 0, 1)) : null,
+          installedDateApprox: !!row.installedYear,
+          expiryDate, isPerpetual,
+          priceNote: s(row.priceRaw),
+          onPc: row.onPc, onCloud: row.onCloud, onServer: row.onServer,
+          status: row.status,
+        },
       });
+      if (departmentIds.length) {
+        await prisma.softwareRegisterDepartment.createMany({
+          data: departmentIds.map((departmentId) => ({ entryId: created.id, departmentId })),
+        });
+      }
+      imported++;
+    } catch (err) {
+      failed++;
+      console.error(`ล้มเหลว: "${registrationNo}" — ${row.name}:`, err instanceof Error ? err.message : err);
     }
-    imported++;
   }
 
-  console.log(`\nนำเข้าแล้ว ${imported} รายการ (คาดหวัง 78) · คำเตือนแผนก map ไม่ได้ ${deptWarnings} ครั้ง`);
+  console.log(`\nนำเข้าแล้ว ${imported} รายการ (คาดหวัง 78) · ล้มเหลว ${failed} รายการ · คำเตือนแผนก map ไม่ได้ ${deptWarnings} ครั้ง`);
   void EXCEL_DEPT_CODES; // เผื่อ debug เทียบ header จริงกับรายการที่รู้จัก
 }
 
