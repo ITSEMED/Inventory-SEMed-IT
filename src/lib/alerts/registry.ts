@@ -46,7 +46,7 @@ export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | 
 export type AlertRedRule = "always" | "byDays" | "never";
 
 export type AlertCategoryKey =
-  | "warranty" | "warrantyExpired" | "upsBattery" | "sim" | "software" | "componentWarranty"
+  | "warranty" | "warrantyExpired" | "upsBattery" | "sim" | "software" | "softwareRegister" | "componentWarranty"
   | "ispContract" | "contractExpiring" | "lowStock" | "outOfStock" | "noOwner"
   | "overdueRepair" | "dueTodayRepair" | "pendingRequests" | "pmOverdue" | "pmDueToday" | "overdueLoan";
 
@@ -92,6 +92,7 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "ispContract", title: "สัญญา ISP ใกล้หมด (90 วัน)", digestLabel: "🌐 สัญญา ISP ใกล้หมด (90 วัน)", icon: Wifi, severity: "warning", empty: "ไม่มีสัญญา ISP ใกล้หมด", href: "/network", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
   { key: "contractExpiring", title: "สัญญา/MA ใกล้หมด (60 วัน)", digestLabel: "📄 สัญญา/MA ใกล้หมด (60 วัน)", icon: FileText, severity: "warning", empty: "ไม่มีสัญญาใกล้หมด", href: "/contracts", surfaces: ALL, kind: "countdown", entity: "contract", redRule: "byDays", throttleDigest: true },
   { key: "software", title: "ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด (90 วัน)", digestLabel: "💿 Software หมดอายุ (90 วัน)", icon: AppWindow, severity: "warning", empty: "ไม่มีซอฟต์แวร์ใกล้หมดอายุ", href: "/software", surfaces: ALL, kind: "countdown", entity: "software", redRule: "byDays", throttleDigest: true },
+  { key: "softwareRegister", title: "ทะเบียนซอฟต์แวร์ ISO ใกล้หมดอายุ (90 วัน)", digestLabel: "📋 ทะเบียนซอฟต์แวร์ ISO ใกล้หมด (90 วัน)", icon: AppWindow, severity: "warning", empty: "ไม่มีรายการทะเบียนซอฟต์แวร์ใกล้หมดอายุ", href: "/software/register", surfaces: ALL, kind: "countdown", entity: "software", redRule: "byDays", throttleDigest: true },
 
   // ── กองงานสะสม — ต้องเห็นและทยอยแก้ แต่ไม่ใช่ "ต้องทำวันนี้" จึงไม่บวกเลขแดง ──
   // วัดจากข้อมูลจริง: noOwner 92 + warrantyExpired 229 ถ้าเอาเข้าเลขแดง เลขจะค้างหลักร้อยตลอดเวลา

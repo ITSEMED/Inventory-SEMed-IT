@@ -340,7 +340,7 @@ git commit -m "feat: add software register number generator"
 
 **Interfaces:**
 - Consumes: nothing (pure — takes a plain list of `{ name: string }` department rows so it's testable without a DB)
-- Produces: `EXCEL_DEPT_CODES: string[]` (the 20 header codes in the source workbook), `mapExcelDeptCode(code: string, departments: { id: number; name: string }[]): number | null` — Task 7 (import script) calls this by this exact name and signature.
+- Produces: `EXCEL_DEPT_CODES: string[]` (the 18 header codes in the source workbook), `mapExcelDeptCode(code: string, departments: { id: number; name: string }[]): number | null` — Task 7 (import script) calls this by this exact name and signature.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -352,7 +352,7 @@ import { mapExcelDeptCode, EXCEL_DEPT_CODES } from "./department-map";
 
 const DEPTS = [
   { id: 1, name: "เทคโนโลยีสารสนเทศ" },
-  { id: 2, name: "พยาบาล" },
+  { id: 2, name: "การพยาบาล" },
   { id: 3, name: "บัญชี" },
   { id: 4, name: "แผนงาน" },
   { id: 5, name: "ส่งเสริมสุขภาพ" },
@@ -397,8 +397,8 @@ test("map ได้ตามชื่อ แต่แผนกนั้นไม
   assert.equal(mapExcelDeptCode("IT", []), null);
 });
 
-test("EXCEL_DEPT_CODES ครบ 20 คอลัมน์ตามต้นฉบับ", () => {
-  assert.equal(EXCEL_DEPT_CODES.length, 20);
+test("EXCEL_DEPT_CODES ครบ 18 คอลัมน์ตามต้นฉบับ (ยืนยันตรงกับ header แถวที่ 4 ของชีทจริง)", () => {
+  assert.equal(EXCEL_DEPT_CODES.length, 18);
   assert.ok(EXCEL_DEPT_CODES.includes("AS"));
   assert.ok(EXCEL_DEPT_CODES.includes("Hospitel"));
 });
@@ -413,21 +413,21 @@ Expected: FAIL — `Cannot find module './department-map'`
 
 ```typescript
 // src/lib/software-register/department-map.ts
-// Map คอลัมน์แผนก 20 ตัวในไฟล์ FM-IT-14-0 (โปรแกรมภายใน/ภายนอก) → Department จริงในระบบ
+// Map คอลัมน์แผนก 18 ตัวในไฟล์ FM-IT-14-0 (โปรแกรมภายใน/ภายนอก) → Department จริงในระบบ
+// ยืนยันตรงกับ header แถวที่ 4 ของชีทจริง (อ่านตรงจากไฟล์ xlsx ระหว่างวางแผน — ไม่ใช่ 20 คอลัมน์ตามที่เข้าใจผิดไว้ตอนแรก)
 // อิงชื่อจากหน้า /settings?tab=dept ของระบบจริง ณ 2026-08-17 (มากกว่ารายชื่อ 21 แผนกใน CLAUDE.md/seed.ts ที่ล้าสมัยแล้ว)
 // AS, Hospitel ตัดออกโดยตั้งใจ — ไม่มีแผนกไหนในระบบใกล้เคียงพอที่จะ map แบบไม่เดา
+// HR, MED: โผล่ในคอลัมน์ header จริงเช่นกัน แต่ไม่เคยมี mapping ที่ยืนยันจากผู้ใช้ — ตกไปอยู่ในกลุ่ม "ไม่รู้จัก" (null) เหมือนกัน ให้ import script log คำเตือนแทนที่จะเดา
 
 export const EXCEL_DEPT_CODES = [
   "AS", "FIN", "Hospitel", "HP", "HR", "IT", "LAB", "MD", "MED", "MU",
   "Nurse", "PL", "Process", "QA", "Register", "Safety", "SALE", "Xray",
 ] as const;
-// หมายเหตุ: ต้นฉบับมี 20 คอลัมน์เช็คถูกจริง — เพิ่ม HR/MED (โผล่ในบางแถวแต่ไม่อยู่ใน mapping ที่ยืนยันแล้ว)
-// เข้าไปในรายการ raw นี้ด้วยเพื่อให้ EXCEL_DEPT_CODES นับครบ 20 แต่ยังไม่มี mapping ที่ยืนยัน — ตกไปอยู่ในกลุ่ม "ไม่รู้จัก" (null)
-// ให้ import script log คำเตือนแทนที่จะเดา
 
 const CODE_TO_NAME: Record<string, string> = {
   IT: "เทคโนโลยีสารสนเทศ",
-  Nurse: "พยาบาล",
+  // ชื่อจริงในระบบคือ "การพยาบาล" (id 12, รหัส legacy 33xx) ไม่ใช่ "พยาบาล" เฉยๆ — พบตอนรัน Task 7 dry-run จริงกับฐานข้อมูล
+  Nurse: "การพยาบาล",
   FIN: "บัญชี",
   PL: "แผนงาน",
   HP: "ส่งเสริมสุขภาพ",
@@ -845,7 +845,7 @@ function readSheetRows(wb: XLSX.WorkBook, sheetName: string): Row[] {
     const r = grid[i] as unknown[];
     if (!r || !s(r[2])) continue; // คอลัมน์ C = ชื่อโปรแกรม — ว่าง = แถวไม่มีข้อมูล
     const deptFlags: Record<string, boolean> = {};
-    for (let col = 8; col < 27; col++) {
+    for (let col = 8; col < 26; col++) { // คอลัมน์ 8..25 = แผนก 18 คอลัมน์ (ยืนยันตรงกับ header จริง) — col 26 คือ "สถานะ" ไม่ใช่แผนก
       const code = deptHeader[col];
       if (code) deptFlags[code] = !!s(r[col]);
     }
@@ -1480,9 +1480,11 @@ git commit -m "feat: add software register create/edit/cancel form dialog"
 **Files:**
 - Create: `src/app/(main)/software/register/register-print.tsx`
 
+**⚠️ Correction (found during Task 10 pre-dispatch verification, before this brief was ever handed to an implementer):** the original draft of this task invented an API that doesn't exist in this codebase — there is no exported `FormDocument` component, and `pdf()` isn't meant to be called directly from feature code. The **real, already-established pattern** (confirmed by reading `src/lib/export/form-document.tsx:242-244` and an existing consumer, `src/app/(main)/loans/[loanNo]/print/page.tsx`) is: build a `FormSpec`, then call the exported async helper **`generateFormPdf(spec): Promise<Blob>`** — do not call `pdf()`/`FormDocument` yourself. `printPdfBlob` (from `@/lib/export/csv`) is correct as originally planned. Both are dynamically `import()`-ed at call time in the codebase's own usage (`document-preview.tsx:39,64`), not imported at module top level — this keeps the heavy `@react-pdf/renderer` bundle out of the initial page load. Follow that same dynamic-import convention here.
+
 **Interfaces:**
-- Consumes: `FormSpec`, `FormSection` types and the `pdf`/`triggerDownload`/`printPdfBlob` helpers from `@/lib/export/form-document` and `@/lib/export/csv`; `RegisterRow` from `./register-table`
-- Produces: `RegisterPrintButton` component used by Task 8's table (`rows` prop)
+- Consumes: `FormSpec`, `FormTableRow` types from `@/lib/export/form-document`; `generateFormPdf` (dynamically imported) from `@/lib/export/form-document`; `printPdfBlob` (dynamically imported) from `@/lib/export/csv`; `RegisterRow` from `./register-table`
+- Produces: `RegisterPrintButton` component used by Task 8's table (`rows` prop) — this contract is unchanged from what Task 8 already shipped and expects
 
 - [ ] **Step 1: Write the print trigger + PDF builder**
 
@@ -1493,10 +1495,7 @@ git commit -m "feat: add software register create/edit/cancel form dialog"
 import { useState } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { pdf } from "@react-pdf/renderer";
-import { FormDocument } from "@/lib/export/form-document";
 import type { FormSpec, FormTableRow } from "@/lib/export/form-document";
-import { triggerDownload, printPdfBlob } from "@/lib/export/csv";
 import type { RegisterRow } from "./register-table";
 
 function buildSpec(rows: RegisterRow[]): FormSpec {
@@ -1545,8 +1544,10 @@ export function RegisterPrintButton({ rows }: { rows: RegisterRow[] }) {
     setBusy(true);
     try {
       const spec = buildSpec(rows);
-      const blob = await pdf(<FormDocument spec={spec} />).toBlob();
-      await printPdfBlob(blob);
+      const { generateFormPdf } = await import("@/lib/export/form-document");
+      const { printPdfBlob } = await import("@/lib/export/csv");
+      const blob = await generateFormPdf(spec);
+      printPdfBlob(blob);
     } finally {
       setBusy(false);
     }
@@ -1564,7 +1565,7 @@ export function RegisterPrintButton({ rows }: { rows: RegisterRow[] }) {
 - [ ] **Step 2: Type-check**
 
 Run: `npx tsc --noEmit`
-Expected: no errors — if `FormDocument`/`FormSpec`/`FormTableRow`/`printPdfBlob` export names differ from what's assumed here, open `src/lib/export/form-document.tsx` and `src/lib/export/csv.ts` and adjust the import names/props to match exactly (their read contents in this plan's research showed `FormSpec`/`FormSection`/`FormTableColumn`/`FormTableRow` types and a `pdf` re-export from `@react-pdf/renderer` — confirm the component's actual exported name, e.g. it may be `FormDocument` or similar, before wiring this up)
+Expected: no errors — `generateFormPdf`/`printPdfBlob`/`FormSpec`/`FormTableRow` are confirmed-real exports (re-verified directly against `src/lib/export/form-document.tsx` and `src/lib/export/csv.ts` before this task was dispatched), so this should type-check clean on the first try
 
 - [ ] **Step 3: Manual check in the browser**
 

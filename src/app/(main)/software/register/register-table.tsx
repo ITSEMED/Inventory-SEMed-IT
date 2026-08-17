@@ -1,0 +1,170 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { FileWarning } from "lucide-react";
+import { Select } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { formatDate } from "@/lib/utils";
+import { RegisterFormDialog } from "./register-form-dialog";
+import { RegisterPrintButton } from "./register-print";
+
+export type RegisterRow = {
+  id: number;
+  registrationNo: string;
+  type: "internal" | "external";
+  category: "APP" | "UTL" | "SYS";
+  name: string;
+  description: string | null;
+  licenseType: string | null;
+  installedDate: string | null;
+  installedDateApprox: boolean;
+  expiryDate: string | null;
+  isPerpetual: boolean;
+  priceNote: string | null;
+  onPc: boolean;
+  onCloud: boolean;
+  onServer: boolean;
+  status: "active" | "cancelled";
+  cancelledAt: string | null;
+  cancelledReason: string | null;
+  notes: string | null;
+  softwareLicenseId: number | null;
+  softwareLicenseName: string | null;
+  departmentIds: number[];
+  departmentNames: string[];
+};
+
+export type RegisterLicenseOption = {
+  id: number;
+  softwareName: string | null;
+  totalSeats: number | null;
+  expiryDate: string | null;
+  installedCount: number;
+};
+
+const STATUS_TH: Record<RegisterRow["status"], string> = {
+  active: "ใช้งานอยู่",
+  cancelled: "ยกเลิกใช้งาน",
+};
+
+export function RegisterTable({
+  rows, departments, licenses,
+}: {
+  rows: RegisterRow[];
+  departments: { id: number; name: string }[];
+  licenses: RegisterLicenseOption[];
+}) {
+  const router = useRouter();
+  const params = useSearchParams();
+  // เหลือแค่ type/category/dept — q กับ status ยกให้ DataTable จัดการเอง (searchText/statusOf ด้านล่าง)
+  const [type, setType] = useState(params.get("type") ?? "");
+  const [category, setCategory] = useState(params.get("category") ?? "");
+  const [dept, setDept] = useState(params.get("dept") ?? "");
+
+  function updateParams(next: { type?: string; category?: string; dept?: string }) {
+    const p = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(next)) {
+      if (v) p.set(k, v); else p.delete(k);
+    }
+    router.replace(`?${p.toString()}`, { scroll: false });
+  }
+
+  // ตัวกรอง type/category/dept ของหน้านี้เอง (DataTable ไม่มี dropdown filter ทั่วไปแบบนี้ในตัว) —
+  // กรองก่อนส่งเข้า DataTable แล้วให้ค้นหา/สถานะ/เรียง/แบ่งหน้าของ DataTable ทำงานทับอีกชั้นหนึ่ง
+  const filtered = useMemo(() => rows.filter((r) => {
+    if (type && r.type !== type) return false;
+    if (category && r.category !== category) return false;
+    if (dept && !r.departmentIds.includes(Number(dept))) return false;
+    return true;
+  }), [rows, type, category, dept]);
+
+  const searchText = useCallback((r: RegisterRow) => `${r.registrationNo} ${r.name}`, []);
+  const statusOf = useCallback((r: RegisterRow) => r.status, []);
+  const statusFilters = useMemo(() => (["active", "cancelled"] as const)
+    .filter((s) => filtered.some((r) => r.status === s))
+    .map((s) => ({ key: s, label: STATUS_TH[s], count: filtered.filter((r) => r.status === s).length })),
+    [filtered]);
+
+  const columns: Column<RegisterRow>[] = useMemo(() => [
+    {
+      key: "registrationNo", label: "เลขทะเบียน", fixed: true, sortable: true,
+      sortValue: (r) => r.registrationNo, filterText: (r) => r.registrationNo,
+      render: (r) => (
+        <RegisterFormDialog departments={departments} licenses={licenses} init={r} trigger="edit"
+          triggerContent={<span className="font-mono text-xs hover:underline">{r.registrationNo}</span>} />
+      ),
+    },
+    {
+      key: "name", label: "ชื่อโปรแกรม", sortable: true, sortValue: (r) => r.name, filterText: (r) => r.name,
+      render: (r) => <span className="block max-w-xs truncate">{r.name}</span>,
+    },
+    {
+      key: "type", label: "ประเภท", sortable: true, sortValue: (r) => `${r.type} ${r.category}`,
+      filterText: (r) => `${r.type === "internal" ? "ภายใน" : "ภายนอก"} ${r.category}`,
+      render: (r) => <span className="text-xs text-muted-foreground">{r.type === "internal" ? "ภายใน" : "ภายนอก"} · {r.category}</span>,
+    },
+    {
+      key: "status", label: "สถานะ", sortable: true, sortValue: (r) => r.status,
+      render: (r) => (
+        <Badge variant={r.status === "active" ? "default" : "secondary"}>
+          {STATUS_TH[r.status]}
+        </Badge>
+      ),
+    },
+    {
+      key: "departments", label: "แผนกที่ใช้", sortable: true, sortValue: (r) => r.departmentNames.length,
+      render: (r) => <span className="tabular-nums">{r.departmentNames.length || "—"}</span>,
+    },
+    {
+      key: "expiryDate", label: "วันหมดอายุ", sortable: true,
+      sortValue: (r) => r.isPerpetual ? Infinity : r.expiryDate ? new Date(r.expiryDate).getTime() : -Infinity,
+      className: "tabular-nums",
+      render: (r) => <span className="tabular-nums">{r.isPerpetual ? "ตลอดชีพ" : formatDate(r.expiryDate)}</span>,
+    },
+  ], [departments, licenses]);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowKey={(r) => r.id}
+        searchText={searchText}
+        searchPlaceholder="ค้นหาชื่อโปรแกรม/เลขทะเบียน…"
+        statusOf={statusOf}
+        statusFilters={statusFilters}
+        tableId="software-register"
+        urlState
+        exportName="software-register"
+        emptyText="ไม่พบรายการที่ตรงกับตัวกรอง"
+        emptyIcon={<FileWarning className="h-10 w-10 text-primary/35" />}
+        toolbar={(
+          <>
+            <Select value={type} onChange={(e) => { setType(e.target.value); updateParams({ type: e.target.value }); }} aria-label="ประเภท">
+              <option value="">ทุกประเภท</option>
+              <option value="internal">ภายใน</option>
+              <option value="external">ภายนอก</option>
+            </Select>
+            <Select value={category} onChange={(e) => { setCategory(e.target.value); updateParams({ category: e.target.value }); }} aria-label="หมวด">
+              <option value="">ทุกหมวด</option>
+              <option value="APP">Application</option>
+              <option value="UTL">Utility</option>
+              <option value="SYS">System</option>
+            </Select>
+            <Select value={dept} onChange={(e) => { setDept(e.target.value); updateParams({ dept: e.target.value }); }} aria-label="แผนก">
+              <option value="">ทุกแผนก</option>
+              {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </Select>
+            {/* พิมพ์ทะเบียน = ชุด type/category/dept ที่กรองอยู่ (ก่อนค้นหา/สถานะ/เรียงของ DataTable)
+                ตั้งใจ: ทะเบียน ISO เอกสารพิมพ์ควรอิงตัวกรองเชิงโครงสร้าง (ประเภท/หมวด/แผนก) ไม่ผูกกับ
+                คำค้นชั่วคราวในกล่องค้นหาของตาราง */}
+            <RegisterPrintButton rows={filtered} />
+            <RegisterFormDialog departments={departments} licenses={licenses} trigger="add" />
+          </>
+        )}
+      />
+    </div>
+  );
+}

@@ -252,6 +252,7 @@ model Department {
   pmBatches           PmBatch[]
   budgetProjects      BudgetProject[]
   assetLoans          AssetLoan[]
+  softwareRegisterDepartments SoftwareRegisterDepartment[]
 
   @@map("departments")
 }
@@ -2138,6 +2139,7 @@ model SoftwareLicense {
   department    Department?           @relation(fields: [departmentId], references: [id])
   installations LicenseInstallation[]
   keys          LicenseKey[]
+  registerEntry SoftwareRegisterEntry?
 
   @@index([departmentId])
   @@map("software_licenses")
@@ -2639,4 +2641,66 @@ model StocktakeScan {
   @@index([assetId])
   @@index([sessionId, assetId])
   @@map("stocktake_scans")
+}
+
+enum SoftwareRegisterType {
+  internal
+  external
+}
+
+enum SoftwareRegisterCategory {
+  APP
+  UTL
+  SYS
+}
+
+enum SoftwareRegisterStatus {
+  active
+  cancelled
+}
+
+/// ทะเบียนซอฟต์แวร์ ISO 9001 (FM-IT-14) — ครอบคลุมซอฟต์แวร์ทุกตัวที่องค์กรใช้ (ไม่ใช่แค่ที่มี seat/key จริง)
+model SoftwareRegisterEntry {
+  id                  Int                       @id @default(autoincrement())
+  registrationNo      String                    @unique @map("registration_no") @db.VarChar(30)
+  type                SoftwareRegisterType
+  category            SoftwareRegisterCategory
+  name                String                    @db.VarChar(300)
+  description         String?
+  licenseType         String?                   @map("license_type") @db.VarChar(100)
+  installedDate       DateTime?                 @map("installed_date") @db.Date
+  installedDateApprox Boolean                   @default(false) @map("installed_date_approx")
+  expiryDate          DateTime?                 @map("expiry_date") @db.Date
+  isPerpetual         Boolean                   @default(false) @map("is_perpetual")
+  priceNote           String?                   @map("price_note") @db.VarChar(100)
+  onPc                Boolean                   @default(false) @map("on_pc")
+  onCloud             Boolean                   @default(false) @map("on_cloud")
+  onServer            Boolean                   @default(false) @map("on_server")
+  status              SoftwareRegisterStatus    @default(active)
+  cancelledAt         DateTime?                 @map("cancelled_at") @db.Date
+  cancelledReason     String?                   @map("cancelled_reason")
+  softwareLicenseId   Int?                      @unique @map("software_license_id")
+  notes               String?
+  createdAt           DateTime                  @default(now()) @map("created_at")
+  updatedAt           DateTime                  @updatedAt @map("updated_at")
+
+  softwareLicense SoftwareLicense?             @relation(fields: [softwareLicenseId], references: [id])
+  departments     SoftwareRegisterDepartment[]
+
+  @@index([type, category])
+  @@index([status])
+  @@map("software_register_entries")
+}
+
+model SoftwareRegisterDepartment {
+  id           Int      @id @default(autoincrement())
+  entryId      Int      @map("entry_id")
+  departmentId Int      @map("department_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  entry      SoftwareRegisterEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  department Department            @relation(fields: [departmentId], references: [id])
+
+  @@unique([entryId, departmentId])
+  @@map("software_register_departments")
 }
