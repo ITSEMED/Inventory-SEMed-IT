@@ -19,6 +19,7 @@ const prisma = new PrismaClient({
 });
 
 const DRY_RUN = process.argv.includes("--dry-run");
+const FORCE = process.argv.includes("--force");
 const WORKBOOK_PATH = path.join(__dirname, "..", "FM-IT-14-0 แบบฟอร์มทะเบียนซอฟท์แวร์ (1).xlsx");
 
 type Row = {
@@ -113,6 +114,19 @@ function normalizeExpiry(raw: unknown): { expiryDate: Date | null; isPerpetual: 
 }
 
 async function main() {
+  // การ์ดกันรันซ้ำ: สคริปต์นี้ import ครั้งเดียว (78 แถว) แล้ว ถ้ารันอีกครั้งโดยไม่ตั้งใจ
+  // 77 แถวที่มีเลขทะเบียนเดิมจะชน P2002 เงียบๆ (per-row try/catch ทำให้ดูเหมือน partial failure
+  // ปกติ) แต่ Autodesk (ไม่มีเลขทะเบียนเดิม คำนวณใหม่จาก DB lookup) จะได้เลขทะเบียนใหม่ที่ไม่ซ้ำ
+  // แล้วถูก insert เป็นรายการซ้ำซ้อนของซอฟต์แวร์เดิม แบบไม่มีคำเตือนแยกจาก P2002 ปกติ 77 ตัว —
+  // เช็คก่อนเขียนจริงเท่านั้น (dry-run ยัง preview ได้ตามปกติแม้มีข้อมูลอยู่แล้ว)
+  if (!DRY_RUN && !FORCE) {
+    const existing = await prisma.softwareRegisterEntry.count();
+    if (existing > 0) {
+      console.error(`ทะเบียนซอฟต์แวร์มีข้อมูลอยู่แล้ว (${existing} รายการ) — สคริปต์นี้ควร import ครั้งเดียวเท่านั้น ถ้าตั้งใจรันซ้ำจริงๆ ใส่ --force`);
+      process.exit(1);
+    }
+  }
+
   const wb = XLSX.readFile(WORKBOOK_PATH);
   const internal = readSheetRows(wb, "โปรแกรมภายใน").map((r) => ({ ...r, type: "internal" as const }));
   const external = readSheetRows(wb, "โปรแกรมภายนอก").map((r) => ({ ...r, type: "external" as const }));

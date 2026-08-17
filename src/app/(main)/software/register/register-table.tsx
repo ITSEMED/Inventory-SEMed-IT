@@ -34,20 +34,30 @@ export type RegisterRow = {
   departmentNames: string[];
 };
 
+export type RegisterLicenseOption = {
+  id: number;
+  softwareName: string | null;
+  totalSeats: number | null;
+  expiryDate: string | null;
+  installedCount: number;
+};
+
 export function RegisterTable({
   rows, departments, licenses,
 }: {
   rows: RegisterRow[];
   departments: { id: number; name: string }[];
-  licenses: { id: number; softwareName: string | null }[];
+  licenses: RegisterLicenseOption[];
 }) {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState(params.get("q") ?? "");
   const [type, setType] = useState(params.get("type") ?? "");
   const [status, setStatus] = useState(params.get("status") ?? "");
+  const [category, setCategory] = useState(params.get("category") ?? "");
+  const [dept, setDept] = useState(params.get("dept") ?? "");
 
-  function updateParams(next: { q?: string; type?: string; status?: string }) {
+  function updateParams(next: { q?: string; type?: string; status?: string; category?: string; dept?: string }) {
     const p = new URLSearchParams(params.toString());
     for (const [k, v] of Object.entries(next)) {
       if (v) p.set(k, v); else p.delete(k);
@@ -58,9 +68,11 @@ export function RegisterTable({
   const filtered = useMemo(() => rows.filter((r) => {
     if (type && r.type !== type) return false;
     if (status && r.status !== status) return false;
+    if (category && r.category !== category) return false;
+    if (dept && !r.departmentIds.includes(Number(dept))) return false;
     if (q && !`${r.registrationNo} ${r.name}`.toLowerCase().includes(q.toLowerCase())) return false;
     return true;
-  }), [rows, q, type, status]);
+  }), [rows, q, type, status, category, dept]);
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -80,6 +92,16 @@ export function RegisterTable({
           <option value="">ทุกสถานะ</option>
           <option value="active">ใช้งานอยู่</option>
           <option value="cancelled">ยกเลิกใช้งาน</option>
+        </Select>
+        <Select value={category} onChange={(e) => { setCategory(e.target.value); updateParams({ category: e.target.value }); }}>
+          <option value="">ทุกหมวด</option>
+          <option value="APP">Application</option>
+          <option value="UTL">Utility</option>
+          <option value="SYS">System</option>
+        </Select>
+        <Select value={dept} onChange={(e) => { setDept(e.target.value); updateParams({ dept: e.target.value }); }}>
+          <option value="">ทุกแผนก</option>
+          {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </Select>
         <div className="ml-auto flex gap-2">
           <RegisterPrintButton rows={filtered} />
@@ -104,7 +126,7 @@ export function RegisterTable({
               <tr key={r.id} className="border-t hover:bg-muted/30">
                 <td className="px-3 py-2 font-mono text-xs">
                   <RegisterFormDialog departments={departments} licenses={licenses} init={r} trigger="edit"
-                    triggerContent={<button className="hover:underline">{r.registrationNo}</button>} />
+                    triggerContent={<span className="hover:underline">{r.registrationNo}</span>} />
                 </td>
                 <td className="max-w-xs truncate px-3 py-2">{r.name}</td>
                 <td className="px-3 py-2">{r.type === "internal" ? "ภายใน" : "ภายนอก"} · {r.category}</td>

@@ -12,8 +12,20 @@ export default async function SoftwareRegisterPage() {
       orderBy: { registrationNo: "asc" },
     }),
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    prisma.softwareLicense.findMany({ where: { deletedAt: null }, select: { id: true, softwareName: true }, orderBy: { softwareName: "asc" } }),
+    prisma.softwareLicense.findMany({
+      where: { deletedAt: null },
+      select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } },
+      orderBy: { softwareName: "asc" },
+    }),
   ]);
+
+  const licenseOptions = licenses.map((l) => ({
+    id: l.id,
+    softwareName: l.softwareName,
+    totalSeats: l.totalSeats,
+    expiryDate: l.expiryDate ? l.expiryDate.toISOString() : null,
+    installedCount: l._count.installations,
+  }));
 
   const rows: RegisterRow[] = entries.map((e) => ({
     id: e.id,
@@ -44,7 +56,7 @@ export default async function SoftwareRegisterPage() {
   return (
     <div className="flex flex-col">
       <TopBar title="ทะเบียนซอฟต์แวร์ ISO 9001" subtitle={`ทั้งหมด ${rows.length} รายการ (FM-IT-14)`} />
-      <RegisterTable rows={rows} departments={departments} licenses={licenses} />
+      <RegisterTable rows={rows} departments={departments} licenses={licenseOptions} />
     </div>
   );
 }

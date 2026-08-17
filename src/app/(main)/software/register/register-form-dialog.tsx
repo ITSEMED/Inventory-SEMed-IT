@@ -12,7 +12,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { createSoftwareRegisterEntry, updateSoftwareRegisterEntry, cancelSoftwareRegisterEntry, reactivateSoftwareRegisterEntry, type SoftwareRegisterInput } from "@/lib/actions/software-register";
-import type { RegisterRow } from "./register-table";
+import { formatDate } from "@/lib/utils";
+import type { RegisterRow, RegisterLicenseOption } from "./register-table";
 
 const EMPTY: SoftwareRegisterInput & { installedDate: string; expiryDate: string } = {
   type: "external", category: "APP", name: "", description: "", licenseType: "",
@@ -26,7 +27,7 @@ export function RegisterFormDialog({
 }: {
   init?: RegisterRow;
   departments: { id: number; name: string }[];
-  licenses: { id: number; softwareName: string | null }[];
+  licenses: RegisterLicenseOption[];
   trigger: "add" | "edit";
   triggerContent?: React.ReactNode;
 }) {
@@ -89,7 +90,7 @@ export function RegisterFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant={trigger === "add" ? "default" : "ghost"} size={trigger === "add" ? "default" : "icon"} onClick={() => setOpen(true)}>
+      <Button variant={trigger === "add" ? "default" : "ghost"} size={trigger === "add" ? "default" : triggerContent ? "sm" : "icon"} onClick={() => setOpen(true)}>
         {triggerContent ?? (trigger === "add" ? <><Plus className="mr-1 h-4 w-4" />เพิ่มรายการ</> : <Pencil className="h-4 w-4" />)}
       </Button>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
@@ -176,6 +177,15 @@ export function RegisterFormDialog({
               <option value="">— ไม่ผูก —</option>
               {licenses.map((l) => <option key={l.id} value={l.id}>{l.softwareName}</option>)}
             </Select>
+            {f.softwareLicenseId != null && (() => {
+              const linked = licenses.find((l) => l.id === f.softwareLicenseId);
+              if (!linked) return null;
+              return (
+                <div className="mt-1.5 rounded-lg border bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+                  Seats: {linked.totalSeats ?? "—"} · ลงจริง {linked.installedCount} เครื่อง · หมดอายุ: {formatDate(linked.expiryDate)}
+                </div>
+              );
+            })()}
           </div>
 
           <div>

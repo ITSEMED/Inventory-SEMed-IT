@@ -51,11 +51,13 @@ function toData(input: SoftwareRegisterInput) {
   };
 }
 
-async function setDepartments(entryId: number, departmentIds: number[]) {
-  await prisma.softwareRegisterDepartment.deleteMany({ where: { entryId } });
+type PrismaTx = Prisma.TransactionClient;
+
+async function setDepartments(client: PrismaTx, entryId: number, departmentIds: number[]) {
+  await client.softwareRegisterDepartment.deleteMany({ where: { entryId } });
   const unique = Array.from(new Set(departmentIds));
   if (unique.length) {
-    await prisma.softwareRegisterDepartment.createMany({
+    await client.softwareRegisterDepartment.createMany({
       data: unique.map((departmentId) => ({ entryId, departmentId })),
     });
   }
@@ -79,16 +81,26 @@ export async function createSoftwareRegisterEntry(input: SoftwareRegisterInput):
         const lastRunning = latest ? parseSoftwareRegisterRunning(latest.registrationNo, input.type, input.category, buddhistYear) : 0;
         const registrationNo = nextSoftwareRegisterNo(input.type, input.category, year, lastRunning);
 
-        const created = await prisma.softwareRegisterEntry.create({
-          data: { ...toData(input), registrationNo },
-          select: { id: true, registrationNo: true },
+        const created = await prisma.$transaction(async (tx) => {
+          const created = await tx.softwareRegisterEntry.create({
+            data: { ...toData(input), registrationNo },
+            select: { id: true, registrationNo: true },
+          });
+          await setDepartments(tx, created.id, input.departmentIds);
+          return created;
         });
-        await setDepartments(created.id, input.departmentIds);
         await logAudit({ action: "create", entity: "software_register_entry", entityId: created.id, entityRef: created.registrationNo, summary: `เพิ่มทะเบียนซอฟต์แวร์ ${created.registrationNo} — ${input.name.trim()}`, byEmail: op.email });
         createdId = created.id;
         break;
       } catch (e) {
-        const dup = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+        // เจาะจงเฉพาะ P2002 ที่ชนกับ registration_no (unique index) เท่านั้นถึงจะ retry ด้วยเลขทะเบียนใหม่
+        // — P2002 จากที่อื่น (เช่น setDepartments ชน unique constraint ของตัวเอง) ต้อง throw ทันที
+        // ไม่งั้น loop จะ continue แล้วสร้างรายการใหม่ซ้ำซ้อนสำหรับซอฟต์แวร์เดิม ซึ่งทะเบียน ISO ห้ามเกิด
+        const target = e instanceof Prisma.PrismaClientKnownRequestError ? e.meta?.target : undefined;
+        const targetsRegNo = Array.isArray(target)
+          ? target.includes("registration_no")
+          : typeof target === "string" && target.includes("registration_no");
+        const dup = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002" && targetsRegNo;
         if (dup && attempt < 4) continue;
         throw e;
       }
@@ -109,7 +121,7 @@ export async function updateSoftwareRegisterEntry(id: number, input: SoftwareReg
       data: toData(input),
       select: { id: true, registrationNo: true },
     });
-    await setDepartments(id, input.departmentIds);
+    await setDepartments(prisma, id, input.departmentIds);
     await logAudit({ action: "update", entity: "software_register_entry", entityId: id, entityRef: updated.registrationNo, summary: `แก้ไขทะเบียนซอฟต์แวร์ ${updated.registrationNo}`, byEmail: op.email });
     revalidatePath("/software/register");
     return { ok: true, id };
