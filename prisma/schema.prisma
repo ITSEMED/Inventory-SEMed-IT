@@ -2679,6 +2679,8 @@ model SoftwareRegisterEntry {
   status              SoftwareRegisterStatus    @default(active)
   cancelledAt         DateTime?                 @map("cancelled_at") @db.Date
   cancelledReason     String?                   @map("cancelled_reason")
+  renewalRequested    Boolean                   @default(false) @map("renewal_requested")
+    // แจ้งขอต่ออายุแล้ว (ติ๊กเอง ไม่ auto) — แยก "รอต่ออายุ" ออกจาก "ใกล้หมดอายุ" ใน deriveRegisterStatus
   softwareLicenseId   Int?                      @unique @map("software_license_id")
   notes               String?
   createdAt           DateTime                  @default(now()) @map("created_at")

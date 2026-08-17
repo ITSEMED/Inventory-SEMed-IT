@@ -11,11 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { RegisterFormDialog } from "../register-form-dialog";
 import type { RegisterRow } from "../register-table";
-
-const STATUS_TH: Record<RegisterRow["status"], string> = {
-  active: "ใช้งานอยู่",
-  cancelled: "ยกเลิกใช้งาน",
-};
+import { deriveRegisterStatus, daysToRegisterExpiry } from "@/lib/utils/software-register-status";
+import { RegisterStatusBadge } from "../register-status-badge";
 
 /** action นี้เขียนแค่ create/update เท่านั้น (ยกเลิก/เปิดใช้งานอีกครั้งก็ log เป็น update พร้อม summary
     บอกเหตุผลเอง) — ไม่มี delete/view เหมือนหน้าใบซ่อม จึงไม่ต้องมี label ให้ */
@@ -84,6 +81,7 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
     cancelledAt: entry.cancelledAt ? entry.cancelledAt.toISOString() : null,
     cancelledReason: entry.cancelledReason,
     notes: entry.notes,
+    renewalRequested: entry.renewalRequested,
     softwareLicenseId: entry.softwareLicenseId,
     softwareLicenseName: entry.softwareLicense?.softwareName ?? null,
     departmentIds: entry.departments.map((d) => d.department.id),
@@ -91,6 +89,10 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
   };
 
   const onUsage = [entry.onPc && "PC", entry.onCloud && "Cloud", entry.onServer && "Server"].filter(Boolean).join(" · ") || "—";
+
+  const now = new Date();
+  const derivedStatus = deriveRegisterStatus({ status: entry.status, expiryDate: entry.expiryDate, isPerpetual: entry.isPerpetual, renewalRequested: entry.renewalRequested }, now);
+  const daysToExpiry = entry.expiryDate ? daysToRegisterExpiry(entry.expiryDate, now) : null;
 
   return (
     <PageShell title={entry.name} subtitle={entry.registrationNo}>
@@ -102,9 +104,25 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm text-primary">{entry.registrationNo}</span>
-          <Badge variant={entry.status === "active" ? "default" : "secondary"}>{STATUS_TH[entry.status]}</Badge>
+          <RegisterStatusBadge status={derivedStatus} />
           <span className="text-xs text-muted-foreground">{entry.type === "internal" ? "ภายใน" : "ภายนอก"} · {entry.category}</span>
         </div>
+
+        {(derivedStatus === "nearExpiry" || derivedStatus === "pendingRenewal" || derivedStatus === "expired") && daysToExpiry !== null && (
+          <Card className={
+            derivedStatus === "expired"
+              ? "border-red-500/30 bg-red-500/5 p-4"
+              : derivedStatus === "pendingRenewal"
+                ? "border-sky-500/30 bg-sky-500/5 p-4"
+                : "border-amber-500/30 bg-amber-500/5 p-4"
+          }>
+            <RegisterStatusBadge status={derivedStatus} />
+            <p className="mt-2 font-manrope text-2xl font-bold tabular-nums text-foreground">
+              {daysToExpiry >= 0 ? `เหลือ ${daysToExpiry} วัน` : `เกินกำหนด ${Math.abs(daysToExpiry)} วัน`}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">ครบกำหนด {formatDate(entry.expiryDate)}</p>
+          </Card>
+        )}
 
         {entry.status === "cancelled" && (
           <Card className="border-destructive/30 bg-destructive/5 p-4">

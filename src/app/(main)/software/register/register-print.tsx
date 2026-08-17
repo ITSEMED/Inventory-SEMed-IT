@@ -5,6 +5,8 @@ import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FormSpec, FormTableRow } from "@/lib/export/form-document";
 import { formatDate } from "@/lib/utils";
+import { deriveRegisterStatus, REGISTER_STATUS_LABEL } from "@/lib/utils/software-register-status";
+import { SOFTWARE_REGISTER_DOC_META } from "@/lib/utils/software-register-doc-meta";
 import type { RegisterRow } from "./register-table";
 
 function buildSpec(rows: RegisterRow[]): FormSpec {
@@ -14,14 +16,14 @@ function buildSpec(rows: RegisterRow[]): FormSpec {
     licenseType: r.licenseType ?? "-",
     expiry: r.isPerpetual ? "ตลอดชีพ" : formatDate(r.expiryDate),
     departments: r.departmentNames.join(", ") || "-",
-    status: r.status === "active" ? "ใช้งานอยู่" : "ยกเลิกใช้งาน",
+    status: REGISTER_STATUS_LABEL[deriveRegisterStatus({ status: r.status, expiryDate: r.expiryDate ? new Date(r.expiryDate) : null, isPerpetual: r.isPerpetual, renewalRequested: r.renewalRequested }, new Date())],
   }));
 
   return {
     org: "บริษัท เซเมด จำกัด",
     subOrg: "SEMed Living Care",
     title: "ทะเบียนซอฟต์แวร์",
-    formCode: "FM-IT-14",
+    formCode: SOFTWARE_REGISTER_DOC_META.formCode,
     date: formatDate(new Date()),
     logo: true,
     sections: [

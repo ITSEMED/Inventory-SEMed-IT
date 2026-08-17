@@ -19,7 +19,7 @@ const EMPTY: SoftwareRegisterInput & { installedDate: string; expiryDate: string
   type: "external", category: "APP", name: "", description: "", licenseType: "",
   installedDate: "", installedDateApprox: false, expiryDate: "", isPerpetual: false,
   priceNote: "", onPc: false, onCloud: false, onServer: false, softwareLicenseId: null,
-  notes: "", departmentIds: [],
+  notes: "", renewalRequested: false, departmentIds: [],
 };
 
 export function RegisterFormDialog({
@@ -41,7 +41,7 @@ export function RegisterFormDialog({
     installedDateApprox: init.installedDateApprox, expiryDate: init.expiryDate?.slice(0, 10) ?? "",
     isPerpetual: init.isPerpetual, priceNote: init.priceNote ?? "", onPc: init.onPc, onCloud: init.onCloud,
     onServer: init.onServer, softwareLicenseId: init.softwareLicenseId, notes: init.notes ?? "",
-    departmentIds: init.departmentIds,
+    renewalRequested: init.renewalRequested, departmentIds: init.departmentIds,
   } : EMPTY);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelDate, setCancelDate] = useState(new Date().toISOString().slice(0, 10));
@@ -170,6 +170,11 @@ export function RegisterFormDialog({
               ))}
             </div>
           </div>
+
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+            <input type="checkbox" className="h-3.5 w-3.5 accent-primary" checked={f.renewalRequested} onChange={(e) => set("renewalRequested", e.target.checked)} />
+            แจ้งขอต่ออายุแล้ว
+          </label>
 
           <div>
             <Label htmlFor="reg-license-link">ผูกกับ License ที่มีอยู่ (ถ้ามี)</Label>
