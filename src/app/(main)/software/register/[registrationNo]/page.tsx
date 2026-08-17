@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { RegisterFormDialog } from "../register-form-dialog";
 import type { RegisterRow } from "../register-table";
-import { deriveRegisterStatus, REGISTER_STATUS_LABEL } from "@/lib/utils/software-register-status";
+import { deriveRegisterStatus } from "@/lib/utils/software-register-status";
 import { RegisterStatusBadge } from "../register-status-badge";
 
 /** action นี้เขียนแค่ create/update เท่านั้น (ยกเลิก/เปิดใช้งานอีกครั้งก็ log เป็น update พร้อม summary

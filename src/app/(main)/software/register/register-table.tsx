@@ -121,7 +121,7 @@ export function RegisterTable({
       className: "tabular-nums",
       render: (r) => <span className="tabular-nums">{r.isPerpetual ? "ตลอดชีพ" : formatDate(r.expiryDate)}</span>,
     },
-  ], [departments, licenses]);
+  ], [statusOf]);
 
   return (
     <div className="flex flex-col gap-4">
