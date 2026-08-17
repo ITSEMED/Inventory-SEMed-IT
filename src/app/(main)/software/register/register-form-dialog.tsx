@@ -1,0 +1,230 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Plus, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { createSoftwareRegisterEntry, updateSoftwareRegisterEntry, cancelSoftwareRegisterEntry, reactivateSoftwareRegisterEntry, type SoftwareRegisterInput } from "@/lib/actions/software-register";
+import type { RegisterRow } from "./register-table";
+
+const EMPTY: SoftwareRegisterInput & { installedDate: string; expiryDate: string } = {
+  type: "external", category: "APP", name: "", description: "", licenseType: "",
+  installedDate: "", installedDateApprox: false, expiryDate: "", isPerpetual: false,
+  priceNote: "", onPc: false, onCloud: false, onServer: false, softwareLicenseId: null,
+  notes: "", departmentIds: [],
+};
+
+export function RegisterFormDialog({
+  init, departments, licenses, trigger, triggerContent,
+}: {
+  init?: RegisterRow;
+  departments: { id: number; name: string }[];
+  licenses: { id: number; softwareName: string | null }[];
+  trigger: "add" | "edit";
+  triggerContent?: React.ReactNode;
+}) {
+  const router = useRouter();
+  const editing = !!init?.id;
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const [f, setF] = useState(() => init ? {
+    type: init.type, category: init.category, name: init.name, description: init.description ?? "",
+    licenseType: init.licenseType ?? "", installedDate: init.installedDate?.slice(0, 10) ?? "",
+    installedDateApprox: init.installedDateApprox, expiryDate: init.expiryDate?.slice(0, 10) ?? "",
+    isPerpetual: init.isPerpetual, priceNote: init.priceNote ?? "", onPc: init.onPc, onCloud: init.onCloud,
+    onServer: init.onServer, softwareLicenseId: init.softwareLicenseId, notes: init.notes ?? "",
+    departmentIds: init.departmentIds,
+  } : EMPTY);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelDate, setCancelDate] = useState(new Date().toISOString().slice(0, 10));
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+
+  function toggleDept(id: number) {
+    setF((s) => ({
+      ...s,
+      departmentIds: s.departmentIds.includes(id) ? s.departmentIds.filter((x) => x !== id) : [...s.departmentIds, id],
+    }));
+  }
+
+  function submit() {
+    if (!f.name.trim()) { toast.error("กรุณาระบุชื่อโปรแกรม"); return; }
+    start(async () => {
+      const res = editing
+        ? await updateSoftwareRegisterEntry(init!.id, f)
+        : await createSoftwareRegisterEntry(f);
+      if (!res.ok) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); return; }
+      toast.success(editing ? "แก้ไขทะเบียนแล้ว" : "เพิ่มทะเบียนแล้ว");
+      setOpen(false);
+      router.refresh();
+    });
+  }
+
+  function submitCancel() {
+    if (!cancelReason.trim()) { toast.error("กรุณาระบุเหตุผล"); return; }
+    start(async () => {
+      const res = await cancelSoftwareRegisterEntry(init!.id, cancelReason, cancelDate);
+      if (!res.ok) { toast.error(res.error ?? "ยกเลิกไม่สำเร็จ"); return; }
+      toast.success("ยกเลิกใช้งานแล้ว");
+      setOpen(false);
+      router.refresh();
+    });
+  }
+
+  function submitReactivate() {
+    start(async () => {
+      const res = await reactivateSoftwareRegisterEntry(init!.id);
+      if (!res.ok) { toast.error(res.error ?? "เปิดใช้งานไม่สำเร็จ"); return; }
+      toast.success("เปิดใช้งานอีกครั้งแล้ว");
+      setOpen(false);
+      router.refresh();
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button variant={trigger === "add" ? "default" : "ghost"} size={trigger === "add" ? "default" : "icon"} onClick={() => setOpen(true)}>
+        {triggerContent ?? (trigger === "add" ? <><Plus className="mr-1 h-4 w-4" />เพิ่มรายการ</> : <Pencil className="h-4 w-4" />)}
+      </Button>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{editing ? `แก้ไข ${init!.registrationNo}` : "เพิ่มรายการทะเบียนซอฟต์แวร์"}</DialogTitle>
+        </DialogHeader>
+
+        <div className="grid gap-4">
+          {!editing && (
+            <div className="rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              เลขทะเบียนจะออกให้อัตโนมัติเมื่อกดบันทึก ({f.type === "internal" ? "INT" : "EXT"}-{f.category}-{new Date().getFullYear() + 543}-xxxx)
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="reg-type">ประเภท</Label>
+              <Select id="reg-type" value={f.type} onChange={(e) => set("type", e.target.value as typeof f.type)} disabled={editing}>
+                <option value="internal">ภายใน (พัฒนาเอง)</option>
+                <option value="external">ภายนอก</option>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="reg-category">หมวด</Label>
+              <Select id="reg-category" value={f.category} onChange={(e) => set("category", e.target.value as typeof f.category)} disabled={editing}>
+                <option value="APP">Application</option>
+                <option value="UTL">Utility</option>
+                <option value="SYS">System</option>
+              </Select>
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="reg-name">ชื่อโปรแกรม</Label>
+            <Input id="reg-name" value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="เช่น Microsoft 365" />
+          </div>
+
+          <div>
+            <Label htmlFor="reg-desc">รายละเอียดการใช้งาน</Label>
+            <Textarea id="reg-desc" value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} rows={2} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="reg-license-type">ประเภทสิทธิ์การใช้งาน</Label>
+              <Input id="reg-license-type" value={f.licenseType ?? ""} onChange={(e) => set("licenseType", e.target.value)} placeholder="เช่น Free / License Year / ตลอดชีพ" />
+            </div>
+            <div>
+              <Label htmlFor="reg-price">ราคาค่าบริการ</Label>
+              <Input id="reg-price" value={f.priceNote ?? ""} onChange={(e) => set("priceNote", e.target.value)} placeholder="เช่น 90,000 บาท/ปี" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="reg-installed">วันที่ติดตั้ง</Label>
+              <DatePicker id="reg-installed" value={f.installedDate} onChange={(v) => set("installedDate", v)} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="reg-expiry">วันหมดอายุ</Label>
+              <DatePicker id="reg-expiry" value={f.expiryDate} onChange={(v) => set("expiryDate", v)} disabled={f.isPerpetual} />
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" className="h-3.5 w-3.5 accent-primary" checked={f.isPerpetual} onChange={(e) => set("isPerpetual", e.target.checked)} />
+                ตลอดชีพ / ไม่มีวันหมดอายุ
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <Label>ใช้งานบน</Label>
+            <div className="flex gap-4 pt-1">
+              {(["onPc", "onCloud", "onServer"] as const).map((k) => (
+                <label key={k} className="flex cursor-pointer items-center gap-1.5 text-sm">
+                  <input type="checkbox" className="h-3.5 w-3.5 accent-primary" checked={f[k]} onChange={(e) => set(k, e.target.checked)} />
+                  {k === "onPc" ? "PC" : k === "onCloud" ? "Cloud" : "Server"}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="reg-license-link">ผูกกับ License ที่มีอยู่ (ถ้ามี)</Label>
+            <Select id="reg-license-link" value={f.softwareLicenseId ?? ""} onChange={(e) => set("softwareLicenseId", e.target.value ? Number(e.target.value) : null)}>
+              <option value="">— ไม่ผูก —</option>
+              {licenses.map((l) => <option key={l.id} value={l.id}>{l.softwareName}</option>)}
+            </Select>
+          </div>
+
+          <div>
+            <Label>แผนกที่ใช้งาน</Label>
+            <div className="grid grid-cols-3 gap-1.5 rounded-lg border p-2">
+              {departments.map((d) => {
+                const checked = f.departmentIds.includes(d.id);
+                return (
+                  <label key={d.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted/50">
+                    <input type="checkbox" className="h-3.5 w-3.5 accent-primary" checked={checked} onChange={() => toggleDept(d.id)} />
+                    {d.name}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="reg-notes">หมายเหตุ</Label>
+            <Textarea id="reg-notes" value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} rows={2} />
+          </div>
+
+          {editing && init!.status === "active" && (
+            <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+              <Label className="text-destructive">ยกเลิกใช้งาน</Label>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <DatePicker value={cancelDate} onChange={setCancelDate} />
+                <Input placeholder="เหตุผลที่ยกเลิก…" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
+              </div>
+              <Button variant="destructive" size="sm" className="mt-2" disabled={pending} onClick={submitCancel}>
+                ยืนยันยกเลิกใช้งาน
+              </Button>
+            </div>
+          )}
+          {editing && init!.status === "cancelled" && (
+            <div className="rounded-lg border p-3 text-sm text-muted-foreground">
+              ยกเลิกใช้งานเมื่อ {init!.cancelledAt ? new Date(init!.cancelledAt).toLocaleDateString("th-TH") : "-"} — {init!.cancelledReason}
+              <Button variant="outline" size="sm" className="mt-2 block" disabled={pending} onClick={submitReactivate}>
+                เปิดใช้งานอีกครั้ง
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>ยกเลิก</Button>
+          <Button disabled={pending} onClick={submit}>{pending ? "กำลังบันทึก…" : "บันทึก"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
