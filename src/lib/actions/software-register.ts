@@ -28,6 +28,7 @@ export type SoftwareRegisterInput = {
   onServer?: boolean;
   softwareLicenseId?: number | null;
   notes?: string | null;
+  renewalRequested?: boolean;
   departmentIds: number[];
 };
 
@@ -48,6 +49,7 @@ function toData(input: SoftwareRegisterInput) {
     onServer: input.onServer ?? false,
     softwareLicenseId: input.softwareLicenseId ?? null,
     notes: input.notes?.trim() || null,
+    renewalRequested: input.renewalRequested ?? false,
   };
 }
 
