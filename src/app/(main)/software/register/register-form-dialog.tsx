@@ -222,7 +222,7 @@ export function RegisterFormDialog({
           )}
           {editing && init!.status === "cancelled" && (
             <div className="rounded-lg border p-3 text-sm text-muted-foreground">
-              ยกเลิกใช้งานเมื่อ {init!.cancelledAt ? new Date(init!.cancelledAt).toLocaleDateString("th-TH") : "-"} — {init!.cancelledReason}
+              ยกเลิกใช้งานเมื่อ {formatDate(init!.cancelledAt)} — {init!.cancelledReason}
               <Button variant="outline" size="sm" className="mt-2 block" disabled={pending} onClick={submitReactivate}>
                 เปิดใช้งานอีกครั้ง
               </Button>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FormSpec, FormTableRow } from "@/lib/export/form-document";
+import { formatDate } from "@/lib/utils";
 import type { RegisterRow } from "./register-table";
 
 function buildSpec(rows: RegisterRow[]): FormSpec {
@@ -11,7 +12,7 @@ function buildSpec(rows: RegisterRow[]): FormSpec {
     registrationNo: r.registrationNo,
     name: r.name,
     licenseType: r.licenseType ?? "-",
-    expiry: r.isPerpetual ? "ตลอดชีพ" : r.expiryDate ? new Date(r.expiryDate).toLocaleDateString("th-TH") : "-",
+    expiry: r.isPerpetual ? "ตลอดชีพ" : formatDate(r.expiryDate),
     departments: r.departmentNames.join(", ") || "-",
     status: r.status === "active" ? "ใช้งานอยู่" : "ยกเลิกใช้งาน",
   }));
@@ -21,7 +22,7 @@ function buildSpec(rows: RegisterRow[]): FormSpec {
     subOrg: "SEMed Living Care",
     title: "ทะเบียนซอฟต์แวร์",
     formCode: "FM-IT-14",
-    date: new Date().toLocaleDateString("th-TH"),
+    date: formatDate(new Date()),
     logo: true,
     sections: [
       {

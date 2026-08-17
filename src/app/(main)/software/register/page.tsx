@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { RegisterTable } from "./register-table";
 import type { RegisterRow } from "./register-table";
 
@@ -54,9 +54,8 @@ export default async function SoftwareRegisterPage() {
   }));
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="ทะเบียนซอฟต์แวร์ ISO 9001" subtitle={`ทั้งหมด ${rows.length} รายการ (FM-IT-14)`} />
+    <PageShell title="ทะเบียนซอฟต์แวร์ ISO 9001" subtitle={`ทั้งหมด ${rows.length} รายการ (FM-IT-14)`}>
       <RegisterTable rows={rows} departments={departments} licenses={licenseOptions} />
-    </div>
+    </PageShell>
   );
 }
