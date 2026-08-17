@@ -41,6 +41,7 @@ export type Alerts = {
   upsBattery: AlertItem[];    // UPS เปลี่ยนแบตใน 30 วัน
   sim: AlertItem[];           // SIM หมดใน 30 วัน
   software: AlertItem[];      // Software license หมดอายุใน 90 วัน
+  softwareRegister: AlertItem[]; // ทะเบียนซอฟต์แวร์ ISO ใกล้หมดอายุ (ไม่ผูก license จริง)
   lowStock: StockAlertItem[];      // ของสิ้นเปลืองต่ำกว่า reorder
   outOfStock: StockAlertItem[];    // ของสิ้นเปลืองหมด (0)
   noOwner: NoOwnerAlertItem[];       // active แต่ไม่มีผู้ถือครอง (ผิดกฎ)
@@ -124,7 +125,7 @@ export async function getAlerts(): Promise<Alerts> {
   const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
   const in60 = new Date(Date.now() + CONTRACT_EXPIRY_WINDOW_DAYS * 86400000);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows] = await Promise.all([
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -232,6 +233,12 @@ export async function getAlerts(): Promise<Alerts> {
       },
       orderBy: { endDate: "asc" }, take: ALERT_QUERY_CAP.overdueLoan,
     }),
+    // ทะเบียนซอฟต์แวร์ ISO ที่ยังไม่ยกเลิก ไม่ผูก license จริง (ผูกแล้วนับซ้ำกับ "software" ข้างบน) และไม่ใช่ตลอดชีพ
+    prisma.softwareRegisterEntry.findMany({
+      where: { status: "active", softwareLicenseId: null, isPerpetual: false, expiryDate: { gte: now, lte: in90 } },
+      select: { id: true, registrationNo: true, name: true, expiryDate: true },
+      orderBy: { expiryDate: "asc" },
+    }),
   ]);
 
   const warranty: AlertItem[] = warrantyRows.map((a) => ({
@@ -264,6 +271,12 @@ export async function getAlerts(): Promise<Alerts> {
     name: s.softwareName ?? "Software",
     sub: `${s.publisher ? s.publisher + " · " : ""}หมดอายุใน ${daysTo(s.expiryDate!)} วัน`,
     href: `/software`, days: daysTo(s.expiryDate!),
+  }));
+  const softwareRegister: AlertItem[] = softwareRegisterRows.map((s) => ({
+    entityId: s.id, conditionParts: ymd(s.expiryDate),
+    name: `${s.registrationNo} · ${s.name}`,
+    sub: `หมดอายุใน ${daysTo(s.expiryDate!)} วัน`,
+    href: `/software/register`, days: daysTo(s.expiryDate!),
   }));
   // เงื่อนไขของสต๊อก = จุดสั่งซื้อ — ยกระดับ reorder คือดุลพินิจใหม่ ต้องถามใหม่
   const lowStock: StockAlertItem[] = stockRows
@@ -346,7 +359,7 @@ export async function getAlerts(): Promise<Alerts> {
 
   // ตัดรายการที่ถูกรับทราบ/พักไว้ออกก่อนนับและก่อนส่งต่อทุก surface
   const { visible, suppressed } = await applyAcks({
-    warranty, warrantyExpired, upsBattery, sim, software, componentWarranty,
+    warranty, warrantyExpired, upsBattery, sim, software, softwareRegister, componentWarranty,
     ispContract, contractExpiring, lowStock, outOfStock, noOwner,
     overdueRepair, dueTodayRepair, pendingRequests, pmOverdue, pmDueToday, overdueLoan,
   }, now);
