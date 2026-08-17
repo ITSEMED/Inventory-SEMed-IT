@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deriveRegisterStatus, REGISTER_STATUS_LABEL } from "./software-register-status";
+import { deriveRegisterStatus, daysToRegisterExpiry, REGISTER_STATUS_LABEL } from "./software-register-status";
 
 const NOW = new Date("2026-08-17T00:00:00Z");
 const base = { status: "active" as const, expiryDate: null as Date | null, isPerpetual: false, renewalRequested: false };
@@ -41,6 +41,29 @@ test("expiryDate เป็น null และไม่ perpetual → active (ไ�
 
 test("expiryDate ตรงกับวันนี้พอดี (0 วันเหลือ) → nearExpiry ไม่ใช่ expired", () => {
   assert.equal(deriveRegisterStatus({ ...base, expiryDate: NOW }, NOW), "nearExpiry");
+});
+
+test("expiryDate = วันนี้ (เที่ยงคืน) แต่ now = บ่ายของวันเดียวกัน → ยังเป็น nearExpiry ไม่ expired (กันบั๊ก timezone)", () => {
+  const laterSameDay = new Date("2026-08-17T14:00:00Z");
+  assert.equal(deriveRegisterStatus({ ...base, expiryDate: new Date("2026-08-17T00:00:00Z") }, laterSameDay), "nearExpiry");
+});
+
+test("expired ∧ renewalRequested=true พร้อมกัน → expired ชนะ (priority order)", () => {
+  assert.equal(
+    deriveRegisterStatus({ ...base, expiryDate: new Date("2026-08-01"), renewalRequested: true }, NOW),
+    "expired",
+  );
+});
+
+test("daysToRegisterExpiry: วันเดียวกัน → 0, อนาคต → บวก, อดีต → ลบ", () => {
+  // ใช้ local Date constructor ล้วนๆ (ไม่ผสม Z-suffix กับ local) กัน timezone ของเครื่องรันเทสต์ทำให้ผลเพี้ยน
+  const anchorNow = new Date(2026, 7, 17, 14, 0, 0);
+  const sameDay = new Date(2026, 7, 17, 0, 0, 0);
+  const future = new Date(2026, 7, 27, 0, 0, 0);
+  const past = new Date(2026, 7, 1, 0, 0, 0);
+  assert.equal(daysToRegisterExpiry(sameDay, anchorNow), 0);
+  assert.equal(daysToRegisterExpiry(future, anchorNow), 10);
+  assert.equal(daysToRegisterExpiry(past, anchorNow), -16);
 });
 
 test("REGISTER_STATUS_LABEL ครบทั้ง 5 สถานะเป็นภาษาไทย", () => {

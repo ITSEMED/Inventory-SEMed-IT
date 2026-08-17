@@ -6,13 +6,20 @@ export type DerivedRegisterStatus = "active" | "nearExpiry" | "pendingRenewal" |
 
 const MS_PER_DAY = 86_400_000;
 
+/** วันคงเหลือถึง expiryDate นับจากเที่ยงคืนของ `now` (local) — สูตรเดียวกับ daysUntil()/daysTo() ในระบบ ("src/lib/utils.ts","src/lib/alerts.ts") แค่รับ now เป็นพารามิเตอร์แทนการเรียก new Date() เอง */
+export function daysToRegisterExpiry(expiryDate: Date, now: Date): number {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  return Math.ceil((expiryDate.getTime() - today.getTime()) / MS_PER_DAY);
+}
+
 export function deriveRegisterStatus(
   entry: { status: "active" | "cancelled"; expiryDate: Date | null; isPerpetual: boolean; renewalRequested: boolean },
   now: Date,
 ): DerivedRegisterStatus {
   if (entry.status === "cancelled") return "cancelled";
   if (entry.isPerpetual || !entry.expiryDate) return "active";
-  const daysLeft = Math.floor((entry.expiryDate.getTime() - now.getTime()) / MS_PER_DAY);
+  const daysLeft = daysToRegisterExpiry(entry.expiryDate, now);
   if (daysLeft < 0) return "expired";
   if (entry.renewalRequested) return "pendingRenewal";
   if (daysLeft <= 90) return "nearExpiry";

@@ -118,9 +118,14 @@ export async function updateSoftwareRegisterEntry(id: number, input: SoftwareReg
   try {
     const op = await requireCap("software:write");
     if (!input.name?.trim()) return { ok: false, error: "กรุณาระบุชื่อโปรแกรม" };
+    const existing = await prisma.softwareRegisterEntry.findUnique({ where: { id }, select: { expiryDate: true } });
+    const data = toData(input);
+    if (existing?.expiryDate && data.expiryDate && data.expiryDate.getTime() > existing.expiryDate.getTime()) {
+      data.renewalRequested = false; // ต่ออายุจริงแล้ว (expiryDate เลื่อนออกไป) — เคลียร์ flag "รอต่ออายุ" อัตโนมัติ กันค้างตลอดไป
+    }
     const updated = await prisma.softwareRegisterEntry.update({
       where: { id },
-      data: toData(input),
+      data,
       select: { id: true, registrationNo: true },
     });
     await setDepartments(prisma, id, input.departmentIds);

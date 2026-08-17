@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { RegisterFormDialog } from "../register-form-dialog";
 import type { RegisterRow } from "../register-table";
-import { deriveRegisterStatus } from "@/lib/utils/software-register-status";
+import { deriveRegisterStatus, daysToRegisterExpiry } from "@/lib/utils/software-register-status";
 import { RegisterStatusBadge } from "../register-status-badge";
 
 /** action นี้เขียนแค่ create/update เท่านั้น (ยกเลิก/เปิดใช้งานอีกครั้งก็ log เป็น update พร้อม summary
@@ -92,7 +92,7 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
 
   const now = new Date();
   const derivedStatus = deriveRegisterStatus({ status: entry.status, expiryDate: entry.expiryDate, isPerpetual: entry.isPerpetual, renewalRequested: entry.renewalRequested }, now);
-  const daysToExpiry = entry.expiryDate ? Math.floor((entry.expiryDate.getTime() - now.getTime()) / 86_400_000) : null;
+  const daysToExpiry = entry.expiryDate ? daysToRegisterExpiry(entry.expiryDate, now) : null;
 
   return (
     <PageShell title={entry.name} subtitle={entry.registrationNo}>
