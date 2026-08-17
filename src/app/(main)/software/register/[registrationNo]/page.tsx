@@ -1,0 +1,189 @@
+export const dynamic = "force-dynamic";
+
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ScrollText, KeyRound } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { PageShell } from "@/components/layout/page-shell";
+import { BackLink } from "@/components/ui/back-link";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { formatDate, formatDateTime } from "@/lib/utils";
+import { RegisterFormDialog } from "../register-form-dialog";
+import type { RegisterRow } from "../register-table";
+
+const STATUS_TH: Record<RegisterRow["status"], string> = {
+  active: "ใช้งานอยู่",
+  cancelled: "ยกเลิกใช้งาน",
+};
+
+/** action นี้เขียนแค่ create/update เท่านั้น (ยกเลิก/เปิดใช้งานอีกครั้งก็ log เป็น update พร้อม summary
+    บอกเหตุผลเอง) — ไม่มี delete/view เหมือนหน้าใบซ่อม จึงไม่ต้องมี label ให้ */
+const AUDIT_ACTION_LABEL: Record<string, string> = { create: "เพิ่มทะเบียน", update: "แก้ไข" };
+
+function Fact({ label, value }: { label: string; value: React.ReactNode }) {
+  if (value == null || value === "") return null;
+  return (
+    <div>
+      <dt className="text-2xs uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-sm text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+export default async function SoftwareRegisterEntryPage({ params }: { params: Promise<{ registrationNo: string }> }) {
+  const { registrationNo } = await params;
+
+  const [entry, departments, licenses] = await Promise.all([
+    prisma.softwareRegisterEntry.findUnique({
+      where: { registrationNo },
+      include: {
+        departments: { include: { department: { select: { id: true, name: true } } } },
+        softwareLicense: { select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } } },
+      },
+    }),
+    prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.softwareLicense.findMany({
+      where: { deletedAt: null },
+      select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } },
+      orderBy: { softwareName: "asc" },
+    }),
+  ]);
+  if (!entry) notFound();
+
+  const auditLog = await prisma.auditLog.findMany({
+    where: { entity: "software_register_entry", entityRef: registrationNo },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const licenseOptions = licenses.map((l) => ({
+    id: l.id,
+    softwareName: l.softwareName,
+    totalSeats: l.totalSeats,
+    expiryDate: l.expiryDate ? l.expiryDate.toISOString() : null,
+    installedCount: l._count.installations,
+  }));
+
+  const row: RegisterRow = {
+    id: entry.id,
+    registrationNo: entry.registrationNo,
+    type: entry.type,
+    category: entry.category,
+    name: entry.name,
+    description: entry.description,
+    licenseType: entry.licenseType,
+    installedDate: entry.installedDate ? entry.installedDate.toISOString() : null,
+    installedDateApprox: entry.installedDateApprox,
+    expiryDate: entry.expiryDate ? entry.expiryDate.toISOString() : null,
+    isPerpetual: entry.isPerpetual,
+    priceNote: entry.priceNote,
+    onPc: entry.onPc,
+    onCloud: entry.onCloud,
+    onServer: entry.onServer,
+    status: entry.status,
+    cancelledAt: entry.cancelledAt ? entry.cancelledAt.toISOString() : null,
+    cancelledReason: entry.cancelledReason,
+    notes: entry.notes,
+    softwareLicenseId: entry.softwareLicenseId,
+    softwareLicenseName: entry.softwareLicense?.softwareName ?? null,
+    departmentIds: entry.departments.map((d) => d.department.id),
+    departmentNames: entry.departments.map((d) => d.department.name),
+  };
+
+  const onUsage = [entry.onPc && "PC", entry.onCloud && "Cloud", entry.onServer && "Server"].filter(Boolean).join(" · ") || "—";
+
+  return (
+    <PageShell title={entry.name} subtitle={entry.registrationNo}>
+      <div className="flex items-center justify-between">
+        <BackLink href="/software/register" label="กลับทะเบียนซอฟต์แวร์" />
+        <RegisterFormDialog departments={departments} licenses={licenseOptions} init={row} trigger="edit" triggerContent="แก้ไขรายการ" />
+      </div>
+
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-sm text-primary">{entry.registrationNo}</span>
+          <Badge variant={entry.status === "active" ? "default" : "secondary"}>{STATUS_TH[entry.status]}</Badge>
+          <span className="text-xs text-muted-foreground">{entry.type === "internal" ? "ภายใน" : "ภายนอก"} · {entry.category}</span>
+        </div>
+
+        {entry.status === "cancelled" && (
+          <Card className="border-destructive/30 bg-destructive/5 p-4">
+            <h2 className="mb-2 font-manrope text-sm font-semibold text-destructive">ยกเลิกใช้งาน</h2>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2">
+              <Fact label="วันที่ยกเลิก" value={formatDate(entry.cancelledAt)} />
+              <Fact label="เหตุผล" value={entry.cancelledReason} />
+            </dl>
+          </Card>
+        )}
+
+        <Card className="p-4">
+          <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">ข้อมูลทะเบียน</h2>
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+            <Fact label="รายละเอียดการใช้งาน" value={entry.description} />
+            <Fact label="ประเภทสิทธิ์การใช้งาน" value={entry.licenseType} />
+            <Fact
+              label="วันที่ติดตั้ง"
+              value={entry.installedDate ? `${formatDate(entry.installedDate)}${entry.installedDateApprox ? " (ทราบเฉพาะปี)" : ""}` : null}
+            />
+            <Fact label="วันหมดอายุ" value={entry.isPerpetual ? "ตลอดชีพ" : entry.expiryDate ? formatDate(entry.expiryDate) : null} />
+            <Fact label="ราคาค่าบริการ" value={entry.priceNote} />
+            <Fact label="ใช้งานบน" value={onUsage} />
+          </dl>
+        </Card>
+
+        {entry.departments.length > 0 && (
+          <Card className="p-4">
+            <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">แผนกที่ใช้งาน</h2>
+            <div className="flex flex-wrap gap-1.5">
+              {entry.departments.map((d) => (
+                <Badge key={d.department.id} variant="secondary">{d.department.name}</Badge>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {entry.softwareLicense && (
+          <Card className="p-4">
+            <h2 className="mb-3 flex items-center gap-1.5 font-manrope text-sm font-semibold text-foreground">
+              <KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> License ที่ผูกไว้
+            </h2>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              <Fact
+                label="ชื่อ License"
+                value={<Link href={`/software/${entry.softwareLicense.id}`} className="text-primary hover:underline">{entry.softwareLicense.softwareName ?? "-"}</Link>}
+              />
+              <Fact label="Seats" value={entry.softwareLicense.totalSeats ?? "—"} />
+              <Fact label="ลงจริง" value={`${entry.softwareLicense._count.installations} เครื่อง`} />
+              <Fact label="หมดอายุ" value={formatDate(entry.softwareLicense.expiryDate)} />
+            </dl>
+          </Card>
+        )}
+
+        {entry.notes && (
+          <Card className="p-4">
+            <h2 className="mb-2 font-manrope text-sm font-semibold text-foreground">หมายเหตุ</h2>
+            <p className="whitespace-pre-wrap text-sm text-foreground">{entry.notes}</p>
+          </Card>
+        )}
+
+        <Card className="p-4">
+          <h2 className="mb-3 flex items-center gap-1.5 font-manrope text-sm font-semibold text-foreground">
+            <ScrollText className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ประวัติการเปลี่ยนแปลง
+          </h2>
+          {auditLog.length === 0 ? (
+            <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเปลี่ยนแปลง</p>
+          ) : (
+            <ol className="space-y-2">
+              {auditLog.map((l) => (
+                <li key={l.id} className="rounded-lg border border-border px-3 py-2 text-xs">
+                  <p className="text-foreground">{AUDIT_ACTION_LABEL[l.action] ?? l.action} — {l.summary ?? "-"}</p>
+                  <p className="mt-0.5 text-2xs text-muted-foreground">{l.byEmail ?? "ระบบ"} · {formatDateTime(l.createdAt)}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+      </div>
+    </PageShell>
+  );
+}

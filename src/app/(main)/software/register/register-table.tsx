@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FileWarning } from "lucide-react";
 import { Select } from "@/components/ui/select";
@@ -92,8 +93,9 @@ export function RegisterTable({
       key: "registrationNo", label: "เลขทะเบียน", fixed: true, sortable: true,
       sortValue: (r) => r.registrationNo, filterText: (r) => r.registrationNo,
       render: (r) => (
-        <RegisterFormDialog departments={departments} licenses={licenses} init={r} trigger="edit"
-          triggerContent={<span className="font-mono text-xs hover:underline">{r.registrationNo}</span>} />
+        <Link href={`/software/register/${encodeURIComponent(r.registrationNo)}`} className="font-mono text-xs hover:underline">
+          {r.registrationNo}
+        </Link>
       ),
     },
     {
