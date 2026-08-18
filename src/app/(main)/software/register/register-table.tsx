@@ -48,11 +48,12 @@ export type RegisterLicenseOption = {
 };
 
 export function RegisterTable({
-  rows, departments, licenses, now,
+  rows, departments, licenses, licenseTypes = [], now,
 }: {
   rows: RegisterRow[];
   departments: { id: number; name: string }[];
   licenses: RegisterLicenseOption[];
+  licenseTypes?: string[];
   now: Date;
 }) {
   const router = useRouter();
@@ -124,7 +125,7 @@ export function RegisterTable({
     <div className="flex flex-col gap-4">
       <div className="flex justify-end gap-2">
         <RegisterPrintButton rows={visibleRows} />
-        <RegisterFormDialog departments={departments} licenses={licenses} trigger="add" />
+        <RegisterFormDialog departments={departments} licenses={licenses} licenseTypes={licenseTypes} trigger="add" />
       </div>
       <DataTable
         data={rows}

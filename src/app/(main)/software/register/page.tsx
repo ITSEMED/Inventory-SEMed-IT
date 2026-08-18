@@ -15,7 +15,7 @@ import { getSignedUrls } from "@/lib/media";
 
 export default async function SoftwareRegisterPage() {
   const now = new Date();
-  const [entries, departments, licenses] = await Promise.all([
+  const [entries, departments, licenses, distinctLicenseTypes] = await Promise.all([
     prisma.softwareRegisterEntry.findMany({
       include: { departments: { include: { department: { select: { id: true, name: true } } } }, softwareLicense: { select: { id: true, softwareName: true, totalSeats: true, expiryDate: true } } },
       orderBy: { registrationNo: "asc" },
@@ -26,7 +26,10 @@ export default async function SoftwareRegisterPage() {
       select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } },
       orderBy: { softwareName: "asc" },
     }),
+    prisma.softwareRegisterEntry.findMany({ distinct: ["licenseType"], select: { licenseType: true } }),
   ]);
+
+  const licenseTypes = Array.from(new Set(distinctLicenseTypes.map((e) => e.licenseType).filter((v): v is string => !!v))).sort();
 
   const licenseOptions = licenses.map((l) => ({
     id: l.id,
@@ -130,7 +133,7 @@ export default async function SoftwareRegisterPage() {
         </StatDetailDialog>
       </div>
 
-      <RegisterTable rows={rows} departments={departments} licenses={licenseOptions} now={now} />
+      <RegisterTable rows={rows} departments={departments} licenses={licenseOptions} licenseTypes={licenseTypes} now={now} />
     </PageShell>
   );
 }
