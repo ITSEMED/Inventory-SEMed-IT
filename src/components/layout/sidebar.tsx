@@ -32,11 +32,13 @@ const BOTTOM_NAV = [
   { href: "/repairs",   label: "ซ่อม",      icon: Wrench },
 ];
 
+/** ปักไว้เหนือกลุ่มพับ-กางทั้งหมด — จุดเริ่มต้นที่กดถึงได้เสมอโดยไม่ต้องกางกลุ่มใด ๆ ก่อน */
+const PINNED_TOP = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
+
 const navGroups = [
   {
     label: "ภาพรวม",
     items: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/today",     label: "งานประจำวัน", icon: ListChecks },
       { href: "/today/calendar", label: "ปฏิทินงานประจำวัน", icon: CalendarRange },
       { href: "/assistant", label: "ผู้ช่วย AI", icon: Bot },
@@ -47,11 +49,13 @@ const navGroups = [
     ],
   },
   {
-    label: "ซอฟต์แวร์",
+    label: "Ticket Support",
     items: [
-      { href: "/software",            label: "Software Licenses (SAM)", icon: KeyRound },
-      { href: "/software/compliance", label: "Compliance Report",       icon: ShieldAlert },
-      { href: "/software/register",   label: "ทะเบียนซอฟต์แวร์ ISO",     icon: FileCheck2 },
+      { href: "/repairs/requests",        label: "คำร้องแจ้งปัญหา (ใหม่)", icon: Inbox },
+      { href: "/repairs/dispatch",        label: "กระดานมอบหมายงาน",      icon: Users },
+      { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา",  icon: FileBarChart },
+      { href: "/settings/ticket-form",    label: "ตั้งค่าฟอร์ม Ticket",     icon: Settings },
+      { href: "/kb",                      label: "คลังความรู้ (KEDB)",     icon: BookOpen },
     ],
   },
   {
@@ -70,16 +74,6 @@ const navGroups = [
       { href: "/loans",         label: "จัดการยืม-คืน",     icon: CalendarRange },
       { href: "/loans/history", label: "ประวัติการยืม",     icon: History },
       { href: "/loans/report",  label: "รายงานการยืม",      icon: FileBarChart },
-    ],
-  },
-  {
-    label: "Ticket Support",
-    items: [
-      { href: "/repairs/requests",        label: "คำร้องแจ้งปัญหา (ใหม่)", icon: Inbox },
-      { href: "/repairs/dispatch",        label: "กระดานมอบหมายงาน",      icon: Users },
-      { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา",  icon: FileBarChart },
-      { href: "/settings/ticket-form",    label: "ตั้งค่าฟอร์ม Ticket",     icon: Settings },
-      { href: "/kb",                      label: "คลังความรู้ (KEDB)",     icon: BookOpen },
     ],
   },
   {
@@ -103,6 +97,14 @@ const navGroups = [
       { href: "/rooms",         label: "อุปกรณ์ตามห้อง",        icon: DoorOpen },
       { href: "/assets/labels", label: "พิมพ์ป้าย Barcode",     icon: Barcode },
       { href: "/stocktake",     label: "ตรวจนับทรัพย์สินประจำปี", icon: ListChecks },
+    ],
+  },
+  {
+    label: "ซอฟต์แวร์",
+    items: [
+      { href: "/software",            label: "Software Licenses (SAM)", icon: KeyRound },
+      { href: "/software/compliance", label: "Compliance Report",       icon: ShieldAlert },
+      { href: "/software/register",   label: "ทะเบียนซอฟต์แวร์ ISO",     icon: FileCheck2 },
     ],
   },
   {
@@ -177,12 +179,11 @@ const navGroups = [
 /** เลือก item ที่ href ยาวที่สุดที่ match กับ pathname ปัจจุบัน (กัน parent route แอบ active ค้างตอนอยู่หน้าลูก) */
 function findActiveHref(pathname: string): string | null {
   let best: string | null = null;
-  for (const group of navGroups) {
-    for (const item of group.items) {
-      const matches = pathname === item.href || pathname.startsWith(item.href + "/");
-      if (matches && (best === null || item.href.length > best.length)) {
-        best = item.href;
-      }
+  const allItems = [PINNED_TOP, ...navGroups.flatMap((g) => g.items)];
+  for (const item of allItems) {
+    const matches = pathname === item.href || pathname.startsWith(item.href + "/");
+    if (matches && (best === null || item.href.length > best.length)) {
+      best = item.href;
     }
   }
   return best;
@@ -245,11 +246,12 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
 
   const activeHref = findActiveHref(pathname);
 
-  // เริ่มต้น (ก่อนอ่าน localStorage): พับทุกกลุ่ม เหลือกางแค่กลุ่มแรก ("ภาพรวม") — ผู้ใช้กดกางเองได้
+  // เริ่มต้น (ก่อนอ่าน localStorage): พับทุกกลุ่มหมด — จุดเข้าเว็บเริ่มต้นมีแค่ปุ่ม Dashboard ที่ปักไว้
+  // เหนือกลุ่มทั้งหมด (PINNED_TOP) ผู้ใช้กดกางกลุ่มที่ต้องการเอง
   // ค่านี้ใช้เฉพาะตอนเข้าเว็บครั้งแรกสุดที่ยังไม่เคยมีประวัติ ถ้าเคยเข้ามาก่อนแล้ว useEffect ด้านล่าง
   // จะ merge สถานะที่จำไว้ทับให้ทันทีตอน mount
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(navGroups.map((g, i) => [g.label, i !== 0]))
+    Object.fromEntries(navGroups.map((g) => [g.label, true]))
   );
   // จำสถานะกางกลุ่มไว้ผ่าน localStorage เหมือน rail — เดิมรีเซ็ตทุกครั้งที่เปลี่ยนหน้า/รีเฟรช
   // ต้องกางกลุ่มใหม่ตลอด ทั้งที่ rail (จอ md+) จำให้อยู่แล้ว
@@ -336,6 +338,35 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
 
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto px-3 py-4">
+        {/* ปักไว้เหนือกลุ่มพับ-กางทั้งหมด — กดถึงได้เสมอโดยไม่ต้องกางกลุ่มใด ๆ ก่อน */}
+        <div className="mb-5">
+          <Link
+            href={PINNED_TOP.href}
+            aria-current={PINNED_TOP.href === activeHref ? "page" : undefined}
+            title={rail ? PINNED_TOP.label : undefined}
+            className={cn(
+              "group relative mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
+              rail && "md:justify-center md:px-0",
+              PINNED_TOP.href === activeHref
+                ? "bg-gradient-to-r from-primary/25 via-violet-500/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
+                : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
+            )}
+          >
+            {PINNED_TOP.href === activeHref && (
+              <>
+                <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet-500 glow-primary-sm", rail && "md:hidden")} />
+                <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/20" />
+              </>
+            )}
+            <span className={cn(
+              "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all duration-200",
+              PINNED_TOP.href === activeHref ? "border border-primary/30 bg-primary/15 text-primary" : "text-muted-foreground group-hover:text-foreground"
+            )}>
+              <PINNED_TOP.icon className="h-3.5 w-3.5" />
+            </span>
+            <span className={cn("flex-1 truncate font-medium tracking-tight", rail && "md:hidden")}>{PINNED_TOP.label}</span>
+          </Link>
+        </div>
         {navGroups.map((group) => {
           const isCollapsed = !!collapsed[group.label];
           const groupHasActive = group.items.some((item) => item.href === activeHref);
