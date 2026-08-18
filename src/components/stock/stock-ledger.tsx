@@ -34,7 +34,30 @@ const TXN_META: Record<string, { label: string; icon: typeof ArrowDownToLine; co
   adjust:  { label: "ปรับยอด", icon: SlidersHorizontal, color: "text-amber-500", sign: "±" },
 };
 
+/** ป้ายสถานะแบบพิลล์สีต่อ txnType — ให้คอลัมน์ "ประเภท" อ่านเร็วกว่าไอคอน+ตัวหนังสือมุ่งเดิม */
+const TXN_PILL: Record<string, string> = {
+  receive: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+  issue: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  return: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+  adjust: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+};
+
 type Filter = "all" | "issue" | "receive";
+
+/** ผู้เบิก/ปลายทางของแถวเดียว — รวม 3 กรณีเดิม (ลูกค้า/asset ที่สร้าง/พนักงาน+แผนก) ให้เป็นคอลัมน์เดียว
+ *  เพราะไม่มีแถวไหนมีมากกว่าหนึ่งกรณีพร้อมกันอยู่แล้ว การกางเป็นหลายคอลัมน์เดิมเลยว่างซ้ำซ้อนแทบทุกแถว */
+function txnParty(t: LedgerTxn): { text: string; tone?: string; href?: string } {
+  if (t.issueType === "customer") {
+    return { text: `ให้ลูกค้า: ${t.recipientOrg ?? "-"}${t.dataCategory ? ` (${t.dataCategory})` : ""}`, tone: "text-amber-600 dark:text-amber-400" };
+  }
+  if (t.issueType === "internal" && t.createdAssetId) {
+    return { text: `→ Asset ${t.createdAssetId}`, href: `/assets/item/${t.createdAssetId}` };
+  }
+  if (t.employeeName || t.departmentName) {
+    return { text: [t.employeeName, t.departmentName].filter(Boolean).join(" · ") };
+  }
+  return { text: "-" };
+}
 
 /** ประวัติการเคลื่อนไหว — ตาราง (≥md) / การ์ด (<md) ข้อมูลชุดเดียวกัน
  *  ตัวกรองทำฝั่ง client ล้วน (ข้อมูล 200 แถวสุดท้ายโหลดมาแล้ว ไม่ต้องยิง query ใหม่ต่อการกดชิป) */
@@ -75,62 +98,54 @@ export function StockLedger({ transactions }: { transactions: LedgerTxn[] }) {
         <p className="px-4 py-6 text-xs text-muted-foreground">ยังไม่มีรายการ</p>
       ) : (
         <>
-          {/* ตาราง (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน */}
+          {/* ตาราง (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน
+              เดิม 9 คอลัมน์แน่นเกินไป อ่านยาก — รวม "ผู้เบิก/แผนก" กับ "ปลายทาง" เป็นคอลัมน์เดียว (ไม่มีรายการไหน
+              มีทั้งคู่พร้อมกันอยู่แล้ว) และย้ายร้าน/ราคาซื้อ + หมายเหตุ ไปเป็นบรรทัดรองใต้ "เอกสาร" แทนที่จะกางเป็น
+              คอลัมน์แยก ให้เหลือ 7 คอลัมน์ตามที่ออกแบบไว้ */}
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="w-full min-w-[680px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-4 py-2 text-left">วันที่</th>
                   <th className="px-4 py-2 text-left">ประเภท</th>
                   <th className="px-4 py-2 text-right">จำนวน</th>
                   <th className="px-4 py-2 text-right">คงเหลือ</th>
-                  <th className="px-4 py-2 text-left">ผู้เบิก / แผนก</th>
-                  <th className="px-4 py-2 text-left">ร้าน / ราคาซื้อ</th>
-                  <th className="px-4 py-2 text-left">ปลายทาง</th>
-                  <th className="px-4 py-2 text-left">เอกสาร / หมายเหตุ</th>
-                  <th className="px-4 py-2 text-left">ผู้ทำรายการ</th>
+                  <th className="px-4 py-2 text-left">ผู้เบิก / ปลายทาง</th>
+                  <th className="px-4 py-2 text-left">เอกสาร</th>
+                  <th className="px-4 py-2 text-right">ผู้ทำรายการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {shown.map((t) => {
                   const meta = TXN_META[t.txnType] ?? TXN_META.adjust;
-                  const Icon = meta.icon;
+                  const party = txnParty(t);
+                  const docSub = [
+                    t.txnType === "receive" ? [t.vendorName, t.unitPrice != null ? formatCurrency(t.unitPrice) : null].filter(Boolean).join(" · ") : null,
+                    t.note,
+                  ].filter(Boolean).join(" · ");
                   return (
                     <tr key={t.id} className="hover:bg-foreground/[0.02]">
-                      <td className="whitespace-nowrap px-4 py-2 text-xs text-muted-foreground">{formatDateTime(t.createdAt)}</td>
+                      <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-muted-foreground">{formatDateTime(t.createdAt)}</td>
                       <td className="px-4 py-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs">
-                          <Icon className={`h-3.5 w-3.5 ${meta.color}`} /> {meta.label}
+                        <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold", TXN_PILL[t.txnType] ?? TXN_PILL.adjust)}>
+                          {meta.label}
                         </span>
                       </td>
-                      <td className={`px-4 py-2 text-right text-xs tabular-nums ${meta.color}`}>{meta.sign}{t.quantity}</td>
-                      <td className="px-4 py-2 text-right text-xs tabular-nums text-foreground">{t.balanceAfter}</td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground">
-                        {t.employeeName ?? "-"}{t.departmentName ? ` · ${t.departmentName}` : ""}
-                      </td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground">
-                        {t.txnType === "receive" ? [t.vendorName, t.unitPrice != null ? formatCurrency(t.unitPrice) : null].filter(Boolean).join(" · ") || "-" : "-"}
+                      <td className={`px-4 py-2 text-right font-mono text-xs font-semibold tabular-nums ${meta.color}`}>{meta.sign}{t.quantity}</td>
+                      <td className="px-4 py-2 text-right font-mono text-xs tabular-nums text-foreground">{t.balanceAfter}</td>
+                      <td className="max-w-[220px] px-4 py-2 text-xs">
+                        {party.href ? (
+                          <Link href={party.href} className="truncate text-primary hover:underline">{party.text}</Link>
+                        ) : (
+                          <span className={cn("truncate", party.tone ?? "text-muted-foreground")}>{party.text}</span>
+                        )}
                       </td>
                       <td className="px-4 py-2 text-xs">
-                        {t.issueType === "customer" && (
-                          <span className="text-amber-600 dark:text-amber-400">
-                            ให้ลูกค้า: {t.recipientOrg ?? "-"}
-                            {t.dataCategory ? ` (${t.dataCategory})` : ""}
-                            {t.approverName ? ` · อนุมัติโดย ${t.approverName}` : ""}
-                          </span>
-                        )}
-                        {t.issueType === "internal" && t.createdAssetId && (
-                          <Link href={`/assets/item/${t.createdAssetId}`} className="text-primary hover:underline">
-                            → Asset {t.createdAssetId}
-                          </Link>
-                        )}
-                        {!t.issueType && "-"}
+                        {t.documentNo && <Badge variant="secondary" className="mr-1 align-middle">{t.documentNo}</Badge>}
+                        {docSub && <p className="mt-0.5 truncate text-2xs text-muted-foreground">{docSub}</p>}
+                        {!t.documentNo && !docSub && <span className="text-muted-foreground">-</span>}
                       </td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground">
-                        {t.documentNo && <Badge variant="secondary" className="mr-1">{t.documentNo}</Badge>}
-                        {t.note ?? ""}
-                      </td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground">{t.performedByEmail ?? "-"}</td>
+                      <td className="px-4 py-2 text-right font-mono text-2xs text-muted-foreground">{t.performedByEmail ?? "-"}</td>
                     </tr>
                   );
                 })}
@@ -142,40 +157,33 @@ export function StockLedger({ transactions }: { transactions: LedgerTxn[] }) {
           <div className="space-y-2 p-3 md:hidden">
             {shown.map((t) => {
               const meta = TXN_META[t.txnType] ?? TXN_META.adjust;
-              const Icon = meta.icon;
+              const party = txnParty(t);
+              const docSub = [
+                t.txnType === "receive" ? [t.vendorName, t.unitPrice != null ? formatCurrency(t.unitPrice) : null].filter(Boolean).join(" · ") : null,
+                t.note,
+              ].filter(Boolean).join(" · ");
               return (
                 <div key={t.id} className="space-y-1.5 rounded-xl border border-border p-3">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs">
-                      <Icon className={`h-3.5 w-3.5 ${meta.color}`} /> {meta.label}
-                    </span>
-                    <span className="shrink-0 text-2xs text-muted-foreground">{formatDateTime(t.createdAt)}</span>
+                    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold", TXN_PILL[t.txnType] ?? TXN_PILL.adjust)}>{meta.label}</span>
+                    <span className="shrink-0 font-mono text-2xs text-muted-foreground">{formatDateTime(t.createdAt)}</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className={`font-semibold tabular-nums ${meta.color}`}>{meta.sign}{t.quantity}</span>
-                    <span className="text-muted-foreground">คงเหลือ <span className="tabular-nums text-foreground">{t.balanceAfter}</span></span>
+                    <span className={`font-mono font-semibold tabular-nums ${meta.color}`}>{meta.sign}{t.quantity}</span>
+                    <span className="text-muted-foreground">คงเหลือ <span className="font-mono tabular-nums text-foreground">{t.balanceAfter}</span></span>
                   </div>
-                  <p className="text-2xs text-muted-foreground">
-                    {t.employeeName ?? "-"}{t.departmentName ? ` · ${t.departmentName}` : ""}
-                  </p>
-                  {t.txnType === "receive" && (t.vendorName || t.unitPrice != null) && (
-                    <p className="text-2xs text-muted-foreground">{[t.vendorName, t.unitPrice != null ? formatCurrency(t.unitPrice) : null].filter(Boolean).join(" · ")}</p>
+                  {party.href ? (
+                    <Link href={party.href} className="block text-2xs text-primary hover:underline">{party.text}</Link>
+                  ) : (
+                    <p className={cn("text-2xs", party.tone ?? "text-muted-foreground")}>{party.text}</p>
                   )}
-                  {t.issueType === "customer" && (
-                    <p className="text-2xs text-amber-600 dark:text-amber-400">
-                      ให้ลูกค้า: {t.recipientOrg ?? "-"}{t.dataCategory ? ` (${t.dataCategory})` : ""}{t.approverName ? ` · อนุมัติโดย ${t.approverName}` : ""}
-                    </p>
-                  )}
-                  {t.issueType === "internal" && t.createdAssetId && (
-                    <Link href={`/assets/item/${t.createdAssetId}`} className="text-2xs text-primary hover:underline">→ Asset {t.createdAssetId}</Link>
-                  )}
-                  {(t.documentNo || t.note) && (
+                  {(t.documentNo || docSub) && (
                     <p className="text-2xs text-muted-foreground">
                       {t.documentNo && <Badge variant="secondary" className="mr-1">{t.documentNo}</Badge>}
-                      {t.note ?? ""}
+                      {docSub}
                     </p>
                   )}
-                  <p className="text-2xs text-muted-foreground">{t.performedByEmail ?? "-"}</p>
+                  <p className="font-mono text-2xs text-muted-foreground">{t.performedByEmail ?? "-"}</p>
                 </div>
               );
             })}

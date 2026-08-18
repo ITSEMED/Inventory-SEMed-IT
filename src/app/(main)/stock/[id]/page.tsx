@@ -139,18 +139,30 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
       locations={stockLocations}
     />
   );
-  const rowActions = (
-    <StockRowActions
-      stockItemId={item.id}
-      unit={item.unit}
-      onHand={item.onHand}
-      departments={departments}
-      canConvertToAsset={item.canConvertToAsset}
-      employees={employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }))}
-      sites={sites}
-      itemName={item.name}
-    />
-  );
+  const rowActionsBase = {
+    stockItemId: item.id,
+    unit: item.unit,
+    onHand: item.onHand,
+    departments,
+    canConvertToAsset: item.canConvertToAsset,
+    employees: employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null })),
+    sites,
+    itemName: item.name,
+  };
+  // แถบล่างมือถือ = แถวปุ่มเล็ก (compact, ของเดิม) · การ์ด "การจัดการด่วน" บนเดสก์ท็อป = ปุ่มใหญ่ 2x2 ตามดีไซน์
+  const rowActionsCompact = <StockRowActions {...rowActionsBase} variant="compact" />;
+  const rowActionsGrid = <StockRowActions {...rowActionsBase} variant="grid" />;
+
+  // รายละเอียดอุปกรณ์ — ใช้ฟิลด์จริงที่มีอยู่แล้วเท่านั้น (ของเดิมในดีไซน์ต้นแบบเป็น spec เฉพาะอุปกรณ์เครือข่ายตัวอย่าง
+  // ที่ schema ไม่มีข้อมูลรองรับจริง จึงสลับมาใช้ยี่ห้อ/รุ่น/หมวดหมู่/หน่วยนับ/ที่จัดเก็บ/จุดสั่งซื้อแทน)
+  const specChips: { label: string; value: string }[] = [
+    { label: "ยี่ห้อ", value: item.brand ?? "-" },
+    { label: "รุ่น", value: item.model ?? "-" },
+    { label: "หมวดหมู่", value: item.category?.nameTh ?? "-" },
+    { label: "หน่วยนับ", value: item.unit },
+    { label: "ที่จัดเก็บ", value: item.location ?? "-" },
+    { label: "จุดสั่งซื้อ", value: item.reorderLevel > 0 ? `${item.reorderLevel} ${item.unit}` : "ไม่ได้ตั้งไว้" },
+  ];
 
   return (
     <PageShell title={item.name} subtitle={item.sku ?? item.category?.nameTh ?? undefined}
@@ -185,7 +197,17 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                 )}
               </div>
               <h1 className="font-manrope text-xl font-bold tracking-tight text-foreground">{item.name}</h1>
-              <p className="text-sm text-muted-foreground">{[item.brand, item.model].filter(Boolean).join(" ") || "ไม่ระบุยี่ห้อ/รุ่น"}</p>
+              {/* ยี่ห้อ/รุ่น — เดิมเป็นข้อความสีเทาก้อนเดียวจนแยกไม่ออกว่าไหนป้าย ไหนค่า แก้เป็นคู่ label+value
+                  แบบเดียวกับดีไซน์ต้นแบบ (label สีเทา ค่าสีเข้ม น้ำหนักกลาง คั่นด้วยจุด) */}
+              {(item.brand || item.model) ? (
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
+                  {item.brand && <span className="text-foreground"><span className="text-muted-foreground">ยี่ห้อ</span> <span className="font-medium">{item.brand}</span></span>}
+                  {item.brand && item.model && <span className="h-1 w-1 rounded-full bg-border" aria-hidden="true" />}
+                  {item.model && <span className="text-foreground"><span className="text-muted-foreground">รุ่น</span> <span className="font-medium">{item.model}</span></span>}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">ไม่ระบุยี่ห้อ/รุ่น</p>
+              )}
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span>SKU <span className="font-mono text-foreground">{item.sku ?? "-"}</span></span>
                 <span className="inline-flex items-center gap-1">
@@ -193,6 +215,19 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                 </span>
               </div>
               <div className="pt-1 lg:hidden">{editButton}</div>
+            </div>
+          </Card>
+
+          {/* รายละเอียดอุปกรณ์ — การ์ด spec chip ตามดีไซน์ต้นแบบ ใช้ฟิลด์จริงที่มีอยู่ในระบบ */}
+          <Card className="p-4">
+            <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">รายละเอียดอุปกรณ์</h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {specChips.map((c) => (
+                <div key={c.label} className="rounded-xl border border-border bg-foreground/[0.02] px-3 py-2">
+                  <p className="text-2xs text-muted-foreground">{c.label}</p>
+                  <p className="truncate text-sm font-medium text-foreground">{c.value}</p>
+                </div>
+              ))}
             </div>
           </Card>
 
@@ -233,7 +268,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
           <div className="sticky top-6 space-y-4">
             <Card className="space-y-3 p-4">
               <h2 className="font-manrope text-sm font-semibold">การจัดการด่วน</h2>
-              <div className="flex flex-wrap items-center gap-2">{rowActions}</div>
+              {rowActionsGrid}
               {editButton}
             </Card>
 
@@ -307,7 +342,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
           <span className="min-w-0 truncate text-xs text-muted-foreground">
             คงเหลือ <span className={`font-semibold tabular-nums ${stockTone.accent}`}>{item.onHand}</span> {item.unit}
           </span>
-          {rowActions}
+          {rowActionsCompact}
         </div>
       </div>
     </PageShell>

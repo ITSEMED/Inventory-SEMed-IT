@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Trash2, EyeOff, MoreVertical } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Trash2, EyeOff, MoreVertical, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -31,6 +31,7 @@ export function StockRowActions({
   sites = [],
   vendorNames = [],
   itemName,
+  variant = "compact",
 }: {
   stockItemId: number;
   unit: string;
@@ -42,6 +43,8 @@ export function StockRowActions({
   vendorNames?: string[];
   /** ชื่อรายการ — ใส่เมื่ออยากให้มีเมนู "ลบ" (ต้องเอ่ยชื่อในกล่องยืนยัน ไม่งั้นผู้ใช้ไม่รู้ว่ากำลังลบแถวไหน) */
   itemName?: string;
+  /** compact = แถวปุ่มเล็กในตาราง/แถบล่างมือถือ (ของเดิม) · grid = การ์ดปุ่มใหญ่ 2x2 สำหรับ "การจัดการด่วน" หน้ารายละเอียด */
+  variant?: "compact" | "grid";
 }) {
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -101,34 +104,65 @@ export function StockRowActions({
     });
   }
 
-  return (
-    <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-      <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => setOpen("issue")}>
-        <ArrowUpFromLine className="h-3.5 w-3.5" /> เบิก
-      </Button>
-      <Button variant="outline" size="icon" aria-label="รับเข้า" className="h-11 w-11 sm:h-8 sm:w-8" title="รับเข้า" onClick={() => setOpen("receive")}>
-        <ArrowDownToLine className="h-3.5 w-3.5" />
-      </Button>
-      <Button variant="ghost" size="icon" aria-label="ปรับยอด" className="h-11 w-11 sm:h-8 sm:w-8" title="ปรับยอด" onClick={() => { setNewOnHand(String(onHand)); setOpen("adjust"); }}>
-        <SlidersHorizontal className="h-3.5 w-3.5" />
-      </Button>
+  const moreMenu = itemName && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        {variant === "grid" ? (
+          <button type="button" className="flex flex-col items-start gap-0.5 rounded-xl border border-border bg-foreground/[0.03] p-3 text-left transition-colors hover:bg-foreground/[0.06]">
+            <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><MoreHorizontal className="h-4 w-4" aria-hidden="true" /> เพิ่มเติม</span>
+            <span className="text-2xs text-muted-foreground">ปิดใช้งาน/ลบ</span>
+          </button>
+        ) : (
+          <Button variant="ghost" size="icon" aria-label={`ลบ ${itemName}`} className="h-11 w-11 sm:h-8 sm:w-8" title="ลบรายการ">
+            <MoreVertical className="h-3.5 w-3.5" />
+          </Button>
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => { void onDeactivate(); }}>
+          <EyeOff className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> ปิดใช้งาน
+        </DropdownMenuItem>
+        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { void onDeleteForever(); }}>
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> ลบถาวร
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
-      {itemName && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={`ลบ ${itemName}`} className="h-11 w-11 sm:h-8 sm:w-8" title="ลบรายการ">
-              <MoreVertical className="h-3.5 w-3.5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => { void onDeactivate(); }}>
-              <EyeOff className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> ปิดใช้งาน
-            </DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { void onDeleteForever(); }}>
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> ลบถาวร
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+  return (
+    <div onClick={(e) => e.stopPropagation()}>
+      {variant === "grid" ? (
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => setOpen("issue")}
+            className="flex flex-col items-start gap-0.5 rounded-xl bg-gradient-to-br from-primary to-violet-600 p-3 text-left text-primary-foreground shadow-sm">
+            <span className="flex items-center gap-1.5 text-sm font-semibold"><ArrowUpFromLine className="h-4 w-4" aria-hidden="true" /> เบิก</span>
+            <span className="text-2xs opacity-85">จ่ายออกจากคลัง</span>
+          </button>
+          <button type="button" onClick={() => setOpen("receive")}
+            className="flex flex-col items-start gap-0.5 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.1] p-3 text-left text-emerald-600 dark:text-emerald-400">
+            <span className="flex items-center gap-1.5 text-sm font-semibold"><ArrowDownToLine className="h-4 w-4" aria-hidden="true" /> รับเข้า</span>
+            <span className="text-2xs opacity-80">รับของเข้าคลัง</span>
+          </button>
+          <button type="button" onClick={() => { setNewOnHand(String(onHand)); setOpen("adjust"); }}
+            className="flex flex-col items-start gap-0.5 rounded-xl border border-border bg-foreground/[0.03] p-3 text-left transition-colors hover:bg-foreground/[0.06]">
+            <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> ปรับยอด</span>
+            <span className="text-2xs text-muted-foreground">หลังตรวจนับ</span>
+          </button>
+          {moreMenu}
+        </div>
+      ) : (
+        <div className="flex items-center justify-end gap-1.5">
+          <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => setOpen("issue")}>
+            <ArrowUpFromLine className="h-3.5 w-3.5" /> เบิก
+          </Button>
+          <Button variant="outline" size="icon" aria-label="รับเข้า" className="h-11 w-11 sm:h-8 sm:w-8" title="รับเข้า" onClick={() => setOpen("receive")}>
+            <ArrowDownToLine className="h-3.5 w-3.5" />
+          </Button>
+          <Button variant="ghost" size="icon" aria-label="ปรับยอด" className="h-11 w-11 sm:h-8 sm:w-8" title="ปรับยอด" onClick={() => { setNewOnHand(String(onHand)); setOpen("adjust"); }}>
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+          </Button>
+          {moreMenu}
+        </div>
       )}
       {confirmDialog}
 
