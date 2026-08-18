@@ -35,8 +35,11 @@ export function BarcodeScanner() {
     if (res.assetId) {
       toast.success(`พบอุปกรณ์ ${res.assetId}`);
       router.push(`/assets/item/${res.assetId}`);
+    } else if (res.stockItemId) {
+      toast.success("พบรายการในคลัง");
+      router.push(`/stock/${res.stockItemId}`);
     } else {
-      toast.error(`ไม่พบอุปกรณ์สำหรับ "${text}"`);
+      toast.error(`ไม่พบอุปกรณ์/รายการในคลังสำหรับ "${text}"`);
       setChecking(false);
       setTimeout(() => { busyRef.current = false; }, 1200);
     }

@@ -1,19 +1,22 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Trash2, EyeOff, MoreVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { buildIssuePayload } from "@/components/procurement/issue-asset-extras";
 import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValue } from "./issue-stock-form";
 import { ReceiveStockDialog } from "./receive-stock-dialog";
-import { adjustStock, issueStockToCustomer, issueStockToInternal } from "@/lib/actions/stock";
+import { adjustStock, issueStockToCustomer, issueStockToInternal, deactivateStockItem, deleteStockItemPermanently } from "@/lib/actions/stock";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
@@ -27,6 +30,7 @@ export function StockRowActions({
   employees = [],
   sites = [],
   vendorNames = [],
+  itemName,
 }: {
   stockItemId: number;
   unit: string;
@@ -36,7 +40,11 @@ export function StockRowActions({
   employees?: { id: number; fullName: string; department: string | null }[];
   sites?: SiteOpt[];
   vendorNames?: string[];
+  /** ชื่อรายการ — ใส่เมื่ออยากให้มีเมนู "ลบ" (ต้องเอ่ยชื่อในกล่องยืนยัน ไม่งั้นผู้ใช้ไม่รู้ว่ากำลังลบแถวไหน) */
+  itemName?: string;
 }) {
+  const router = useRouter();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [open, setOpen] = useState<null | "receive" | "issue" | "adjust">(null);
   const [pending, startTransition] = useTransition();
   const [newOnHand, setNewOnHand] = useState("");
@@ -60,6 +68,39 @@ export function StockRowActions({
     });
   }
 
+  async function onDeactivate() {
+    const ok = await confirm({
+      title: `ปิดใช้งาน “${itemName}”?`,
+      description: "รายการจะหายไปจากคลัง แต่ประวัติการเบิก/รับเข้าทั้งหมดยังอยู่ครบ และเปิดใช้งานกลับมาได้ภายหลัง",
+      confirmLabel: "ปิดใช้งาน", tone: "default",
+    });
+    if (!ok) return;
+    startTransition(async () => {
+      const res = await deactivateStockItem(stockItemId);
+      if (res.ok) { toast.success("ปิดใช้งานรายการแล้ว"); router.refresh(); }
+      else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+    });
+  }
+
+  async function onDeleteForever() {
+    // 2 ชั้น: ชั้นแรกบอกผลกระทบ (ประวัติหายด้วยเพราะ StockTransaction cascade) ชั้นสองกันมือลั่น
+    if (!(await confirm({
+      title: `ลบ “${itemName}” ถาวร?`,
+      description: "จะลบประวัติการเบิกจ่าย/รับเข้าของรายการนี้ทั้งหมดไปด้วย ย้อนกลับไม่ได้ — ถ้าแค่อยากซ่อนออกจากคลัง ให้ใช้ “ปิดใช้งาน” แทน",
+      confirmLabel: "เข้าใจแล้ว ลบต่อ",
+    }))) return;
+    if (!(await confirm({
+      title: "ยืนยันอีกครั้ง",
+      description: `ลบรายการและประวัติทั้งหมดของ “${itemName}” อย่างถาวร`,
+      confirmLabel: "ลบถาวร",
+    }))) return;
+    startTransition(async () => {
+      const res = await deleteStockItemPermanently(stockItemId);
+      if (res.ok) { toast.success("ลบรายการถาวรแล้ว"); router.refresh(); }
+      else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+    });
+  }
+
   return (
     <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
       <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => setOpen("issue")}>
@@ -71,6 +112,25 @@ export function StockRowActions({
       <Button variant="ghost" size="icon" aria-label="ปรับยอด" className="h-11 w-11 sm:h-8 sm:w-8" title="ปรับยอด" onClick={() => { setNewOnHand(String(onHand)); setOpen("adjust"); }}>
         <SlidersHorizontal className="h-3.5 w-3.5" />
       </Button>
+
+      {itemName && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label={`ลบ ${itemName}`} className="h-11 w-11 sm:h-8 sm:w-8" title="ลบรายการ">
+              <MoreVertical className="h-3.5 w-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => { void onDeactivate(); }}>
+              <EyeOff className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> ปิดใช้งาน
+            </DropdownMenuItem>
+            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { void onDeleteForever(); }}>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> ลบถาวร
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {confirmDialog}
 
       {/* เบิก */}
       <Dialog open={open === "issue"} onOpenChange={(o) => !o && setOpen(null)}>

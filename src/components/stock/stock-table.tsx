@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column, type StatusFilter } from "@/components/ui/data-table";
-import { Boxes, AlertTriangle } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
+import { Boxes, AlertTriangle, Package } from "lucide-react";
+import { cn, formatCurrency } from "@/lib/utils";
 import { NewStockItem } from "./new-stock-item";
 import { StockRowActions } from "./stock-row-actions";
 import { EditStockItem } from "./edit-stock-item";
@@ -73,12 +73,25 @@ export function StockTable({
       label: "รายการ",
       sortable: true,
       sortValue: (r) => r.name,
-      render: (r) => (
-        <div>
-          <p className="text-xs font-semibold text-foreground">{r.name}</p>
-          <p className="text-xs text-muted-foreground">{r.sku ?? "-"}{r.categoryName ? ` · ${r.categoryName}` : ""}</p>
-        </div>
-      ),
+      render: (r) => {
+        const st = stockStatus(r);
+        return (
+          <div className="flex items-center gap-2.5">
+            <span className={cn(
+              "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border",
+              st === "out" ? "border-red-500/20 bg-red-500/[0.08] text-red-500"
+                : st === "low" ? "border-amber-500/20 bg-amber-500/[0.08] text-amber-500"
+                : "border-primary/20 bg-primary/[0.06] text-primary"
+            )}>
+              <Package className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-foreground">{r.name}</p>
+              <p className="truncate text-xs text-muted-foreground">{r.sku ?? "-"}{r.categoryName ? ` · ${r.categoryName}` : ""}</p>
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: "brand",
@@ -103,13 +116,26 @@ export function StockTable({
       sortValue: (r) => r.onHand,
       render: (r) => {
         const st = stockStatus(r);
+        // เทียบคงเหลือกับ "สองเท่าของจุดสั่งซื้อ" — แถบเต็มแปลว่ามีของสบาย ๆ แถบสั้นแปลว่าใกล้ต้องสั่ง
+        // ไม่มีจุดสั่งซื้อ (0) ก็ไม่มีอะไรให้เทียบ → ไม่แสดงแถบ
+        const scale = r.reorderLevel > 0 ? Math.max(r.reorderLevel * 2, r.onHand) : 0;
+        const pct = scale > 0 ? Math.min(100, Math.round((r.onHand / scale) * 100)) : 0;
         return (
-          <div className="flex items-center gap-1.5">
-            <span className={`tabular-nums text-sm font-semibold ${st === "out" ? "text-red-500" : st === "low" ? "text-amber-500" : "text-foreground"}`}>
-              {r.onHand}
-            </span>
-            <span className="text-xs text-muted-foreground">{r.unit}</span>
-            {st !== "ok" && <AlertTriangle className={`h-3.5 w-3.5 ${st === "out" ? "text-red-500" : "text-amber-500"}`} />}
+          <div className="min-w-[110px] space-y-1">
+            <div className="flex items-center gap-1.5">
+              <span className={`tabular-nums text-sm font-semibold ${st === "out" ? "text-red-500" : st === "low" ? "text-amber-500" : "text-foreground"}`}>
+                {r.onHand}
+              </span>
+              <span className="text-xs text-muted-foreground">{r.unit}</span>
+              {st !== "ok" && <AlertTriangle className={`h-3.5 w-3.5 ${st === "out" ? "text-red-500" : "text-amber-500"}`} />}
+            </div>
+            {r.reorderLevel > 0 && (
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/[0.08]">
+                <div className={cn("h-full rounded-full transition-all",
+                  st === "out" ? "bg-red-500" : st === "low" ? "bg-amber-500" : "bg-emerald-500")}
+                  style={{ width: `${Math.max(pct, r.onHand > 0 ? 4 : 0)}%` }} />
+              </div>
+            )}
           </div>
         );
       },
@@ -172,6 +198,7 @@ export function StockTable({
             employees={employees}
             sites={sites}
             vendorNames={vendorNames}
+            itemName={r.name}
           />
           <EditStockItem item={{ id: r.id, name: r.name, brand: r.brand, model: r.model, sku: r.sku, unit: r.unit, reorderLevel: r.reorderLevel, location: r.location, unitPrice: r.unitPrice, canConvertToAsset: r.canConvertToAsset }} brands={brands} units={units} locations={locations} />
         </div>
