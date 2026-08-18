@@ -52,11 +52,11 @@ const config: Config = {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        // IBM Plex Sans Thai นำหน้า — ครอบทั้งไทยและละติน ทำให้ตัวอักษรเข้าชุดกัน
+        // Noto Sans Thai นำหน้า — ครอบทั้งไทยและละติน ทำให้ตัวอักษรเข้าชุดกัน
         // (เดิม Geist กินละติน / Plex กินไทย → x-height กับน้ำหนักไม่ตรงกัน)
-        sans:    ["var(--font-plex-thai)", "system-ui", "sans-serif"],
-        mono:    ["var(--font-plex-mono)", "var(--font-plex-thai)", "monospace"],
-        manrope: ["var(--font-manrope)", "var(--font-plex-thai)", "sans-serif"],
+        sans:    ["var(--font-noto-thai)", "system-ui", "sans-serif"],
+        mono:    ["var(--font-plex-mono)", "var(--font-noto-thai)", "monospace"],
+        manrope: ["var(--font-noto-thai)", "system-ui", "sans-serif"],
       },
       // type scale เดียวของทั้งระบบ — line-height สูงกว่า default เพราะไทยมีสระบน/ล่าง
       // (ทำงานคู่กับ html{font-size:17px} ใน globals.css → px จริง ≈ rem × 17)
