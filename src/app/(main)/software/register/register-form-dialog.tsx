@@ -117,7 +117,7 @@ export function RegisterFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant={trigger === "add" ? "default" : "ghost"} size={trigger === "add" ? "default" : triggerContent ? "sm" : "icon"} onClick={() => setOpen(true)}>
+      <Button variant="default" size={trigger === "add" ? "default" : triggerContent ? "sm" : "icon"} onClick={() => setOpen(true)}>
         {triggerContent ?? (trigger === "add" ? <><Plus className="mr-1 h-4 w-4" />เพิ่มรายการ</> : <Pencil className="h-4 w-4" />)}
       </Button>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
