@@ -1,28 +1,24 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Undo2, Boxes, Wallet, TriangleAlert, Store, MapPin, type LucideIcon } from "lucide-react";
+import { Boxes, Wallet, TriangleAlert, Store, MapPin, ChevronRight, PackageCheck, QrCode, type LucideIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { BackLink } from "@/components/ui/back-link";
+import { QrButton } from "@/components/kb/qr-button";
 import { StockRowActions } from "@/components/stock/stock-row-actions";
 import { EditStockItem } from "@/components/stock/edit-stock-item";
-import { formatDateTime, formatCurrency } from "@/lib/utils";
+import { StockItemImage } from "@/components/stock/stock-item-image";
+import { StockLedger, type LedgerTxn } from "@/components/stock/stock-ledger";
+import { formatCurrency } from "@/lib/utils";
+import { getSignedUrl } from "@/lib/media";
 import { getStockBrands, getStockUnits, getStockLocations } from "@/lib/lookups";
 
 const UNIT_PRESETS = ["ชิ้น", "กล่อง", "ม้วน", "แพ็ค", "ชุด", "ขวด", "หัว", "เมตร", "คู่"];
 
-const TXN_META: Record<string, { label: string; icon: typeof ArrowDownToLine; color: string; sign: string }> = {
-  receive: { label: "รับเข้า", icon: ArrowDownToLine, color: "text-sky-500", sign: "+" },
-  issue:   { label: "เบิก",    icon: ArrowUpFromLine, color: "text-emerald-500", sign: "−" },
-  return:  { label: "คืน",     icon: Undo2, color: "text-sky-500", sign: "+" },
-  adjust:  { label: "ปรับยอด", icon: SlidersHorizontal, color: "text-amber-500", sign: "±" },
-};
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "");
 
-function Stat({
-  label, value, sub, icon: Icon, accent,
-}: {
+function Stat({ label, value, sub, icon: Icon, accent }: {
   label: string;
   value: React.ReactNode;
   sub?: React.ReactNode;
@@ -31,7 +27,7 @@ function Stat({
 }) {
   return (
     <Card className="flex flex-col gap-1.5 rounded-[22px] p-4">
-      <span className={`flex items-center gap-1.5 text-xs font-medium text-muted-foreground`}>
+      <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {label}
       </span>
       <span className={`font-manrope text-2xl font-bold tabular-nums ${accent ?? "text-foreground"}`}>{value}</span>
@@ -73,7 +69,13 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const unitOptions = Array.from(new Set([...UNIT_PRESETS, ...stockUnits])).sort();
 
   if (!item) notFound();
+  const imageUrl = item.imageUrl ? await getSignedUrl(item.imageUrl) : null;
   const low = item.reorderLevel > 0 && item.onHand <= item.reorderLevel;
+  const stockTone = item.onHand <= 0
+    ? { label: "หมดสต็อก", cls: "border-red-500/30 bg-red-500/10 text-red-500", accent: "text-red-500" }
+    : low
+    ? { label: "ใกล้หมด", cls: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400", accent: "text-amber-500" }
+    : { label: "พร้อมจ่าย", cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400", accent: "text-foreground" };
 
   // เทียบราคาต่อร้าน — จากประวัติรับเข้าที่มีทั้งร้านและราคา (ผูกกับครั้งที่ซื้อ ไม่ใช่ราคาคงที่ของสินค้า)
   const priceByVendor = new Map<string, { count: number; total: number; last: number; lastDate: Date; phone: string | null }>();
@@ -92,209 +94,220 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const vendorComparison = Array.from(priceByVendor.entries())
     .map(([name, v]) => ({ name, count: v.count, avg: v.total / v.count, last: v.last }))
     .sort((a, b) => a.avg - b.avg);
-  // ผู้ขายหลัก = ร้านที่รับเข้าบ่อยที่สุด (นับครั้ง ไม่ใช่ถูกสุด) — ใช้ในการ์ดสถิติ
+  // ผู้ขายหลัก = ร้านที่รับเข้าบ่อยที่สุด (นับครั้ง ไม่ใช่ถูกสุด)
   const mainVendor = Array.from(priceByVendor.entries())
     .map(([name, v]) => ({ name, count: v.count, phone: v.phone }))
     .sort((a, b) => b.count - a.count)[0] ?? null;
   const inventoryValue = item.unitPrice != null ? item.onHand * Number(item.unitPrice) : null;
 
+  // เบิกใช้ในองค์กรแล้วกลายเป็น Asset จริง — ข้อมูลอยู่ใน transactions ที่ query มาแล้ว ไม่ต้องยิงเพิ่ม
+  const convertedAssets = item.transactions
+    .filter((t) => t.issueType === "internal" && t.createdAsset != null)
+    .map((t) => ({ id: t.id, assetId: t.createdAsset!.assetId, employeeName: t.employee?.fullName ?? null, txnDate: t.txnDate }));
+
+  const ledger: LedgerTxn[] = item.transactions.map((t) => ({
+    id: t.id,
+    txnType: t.txnType,
+    quantity: t.quantity,
+    balanceAfter: t.balanceAfter,
+    createdAt: t.createdAt,
+    employeeName: t.employee?.fullName ?? null,
+    departmentName: t.department?.name ?? null,
+    vendorName: t.vendor?.name ?? null,
+    unitPrice: t.unitPrice != null ? Number(t.unitPrice) : null,
+    issueType: t.issueType,
+    recipientOrg: t.recipientOrg,
+    dataCategory: t.dataCategory,
+    approverName: t.approver?.fullName ?? null,
+    createdAssetId: t.createdAsset?.assetId ?? null,
+    documentNo: t.documentNo,
+    note: t.note,
+    performedByEmail: t.performedByEmail,
+  }));
+
+  const editButton = (
+    <EditStockItem
+      label="แก้ไขอุปกรณ์"
+      item={{
+        id: item.id, name: item.name, brand: item.brand, model: item.model, sku: item.sku,
+        unit: item.unit, reorderLevel: item.reorderLevel, location: item.location,
+        unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
+        canConvertToAsset: item.canConvertToAsset,
+      }}
+      brands={stockBrands}
+      units={unitOptions}
+      locations={stockLocations}
+    />
+  );
+  const rowActions = (
+    <StockRowActions
+      stockItemId={item.id}
+      unit={item.unit}
+      onHand={item.onHand}
+      departments={departments}
+      canConvertToAsset={item.canConvertToAsset}
+      employees={employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }))}
+      sites={sites}
+      itemName={item.name}
+    />
+  );
+
   return (
     <PageShell title={item.name} subtitle={item.sku ?? item.category?.nameTh ?? undefined}
-      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-5 p-4 md:p-6">
-        <div className="flex items-center justify-between">
+      // pb เผื่อแถบปุ่มลอยล่างจอบนมือถือ ไม่ให้ทับเนื้อหาท้ายหน้า
+      className="space-y-5 p-4 pb-28 md:p-6 lg:pb-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <BackLink href="/stock" label="กลับคลัง" />
-          <div className="flex items-center gap-2">
-          <EditStockItem
-            label="แก้ไขอุปกรณ์"
-            item={{
-              id: item.id, name: item.name, brand: item.brand, model: item.model, sku: item.sku,
-              unit: item.unit, reorderLevel: item.reorderLevel, location: item.location,
-              unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
-              canConvertToAsset: item.canConvertToAsset,
-            }}
-            brands={stockBrands}
-            units={unitOptions}
-            locations={stockLocations}
-          />
-          <StockRowActions
-            stockItemId={item.id}
-            unit={item.unit}
-            onHand={item.onHand}
-            departments={departments}
-            canConvertToAsset={item.canConvertToAsset}
-            employees={employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }))}
-            sites={sites}
-          />
-          </div>
+          <nav aria-label="breadcrumb" className="hidden min-w-0 items-center gap-1 text-xs text-muted-foreground sm:flex">
+            <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {item.category?.nameTh && <><span className="truncate">{item.category.nameTh}</span><ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></>}
+            <span className="truncate text-foreground">{item.name}</span>
+          </nav>
         </div>
+        <div className="hidden items-center gap-2 lg:flex">{editButton}</div>
+      </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <Stat
-            label="คงเหลือปัจจุบัน" icon={Boxes}
-            value={`${item.onHand} ${item.unit}`}
-            accent={item.onHand <= 0 ? "text-red-500" : low ? "text-amber-500" : "text-foreground"}
-            sub={low && (
-              <span className="inline-flex w-fit items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-2xs font-medium text-amber-600 dark:text-amber-400">
-                <TriangleAlert className="h-3 w-3" aria-hidden="true" /> ต่ำกว่าจุดสั่งซื้อ
-              </span>
-            )}
-          />
-          <Stat label="มูลค่าคงคลัง" icon={Wallet} value={inventoryValue != null ? formatCurrency(inventoryValue) : "-"}
-            sub={item.unitPrice != null && <span className="text-2xs text-muted-foreground">ราคา {formatCurrency(Number(item.unitPrice))}/หน่วย</span>} />
-          <Stat label="จุดสั่งซื้อ" icon={TriangleAlert} value={item.reorderLevel || "-"} />
-          <Stat label="ผู้ขายหลัก" icon={Store}
-            value={mainVendor ? <span className="text-base font-semibold">{mainVendor.name}</span> : "-"}
-            sub={mainVendor && <span className="text-2xs text-muted-foreground">{mainVendor.phone ?? `ซื้อแล้ว ${mainVendor.count} ครั้ง`}</span>} />
-          <Stat label="ที่จัดเก็บ" icon={MapPin} value={<span className="text-base font-semibold">{item.location ?? "-"}</span>} />
-        </div>
-
-        {vendorComparison.length > 0 && (
-          <Card className="p-4">
-            <h2 className="mb-2 font-manrope text-sm font-semibold">เทียบราคาต่อร้าน</h2>
-            <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-border bg-foreground/[0.03] text-2xs uppercase tracking-wider text-muted-foreground">
-                    <th className="px-3 py-2 text-left">ร้าน</th>
-                    <th className="px-3 py-2 text-right">ซื้อมาแล้ว</th>
-                    <th className="px-3 py-2 text-right">ราคาเฉลี่ย</th>
-                    <th className="px-3 py-2 text-right">ราคาล่าสุด</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {vendorComparison.map((v, i) => (
-                    <tr key={v.name} className={i === 0 ? "bg-emerald-500/[0.04]" : undefined}>
-                      <td className="px-3 py-2 text-foreground">{v.name}{i === 0 && vendorComparison.length > 1 && <span className="ml-1.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-2xs font-medium text-emerald-600 dark:text-emerald-400">ถูกสุด</span>}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{v.count} ครั้ง</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-foreground">{formatCurrency(v.avg)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{formatCurrency(v.last)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        {/* ── คอลัมน์ซ้าย ─────────────────────────────────────── */}
+        <div className="min-w-0 space-y-4">
+          {/* Identity hero */}
+          <Card className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start">
+            <StockItemImage id={item.id} name={item.name} imageUrl={imageUrl} />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {item.category?.nameTh && (
+                  <span className="rounded-full border border-border bg-foreground/[0.04] px-2 py-0.5 text-2xs font-medium text-muted-foreground">{item.category.nameTh}</span>
+                )}
+                <span className={`rounded-full border px-2 py-0.5 text-2xs font-semibold ${stockTone.cls}`}>{stockTone.label}</span>
+                {item.canConvertToAsset && (
+                  <span className="rounded-full border border-primary/25 bg-primary/[0.08] px-2 py-0.5 text-2xs font-medium text-primary">แปลงเป็นทรัพย์สินได้</span>
+                )}
+              </div>
+              <h1 className="font-manrope text-xl font-bold tracking-tight text-foreground">{item.name}</h1>
+              <p className="text-sm text-muted-foreground">{[item.brand, item.model].filter(Boolean).join(" ") || "ไม่ระบุยี่ห้อ/รุ่น"}</p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <span>SKU <span className="font-mono text-foreground">{item.sku ?? "-"}</span></span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {item.location ?? "ยังไม่ระบุที่จัดเก็บ"}
+                </span>
+              </div>
+              <div className="pt-1 lg:hidden">{editButton}</div>
             </div>
           </Card>
-        )}
 
-        <Card className="overflow-hidden">
-          <div className="border-b border-border px-4 py-3">
-            <h2 className="font-manrope text-sm font-semibold">ประวัติการเคลื่อนไหว (Ledger)</h2>
+          {/* การ์ด "คงเหลือตอนนี้" — แทนคอลัมน์ขวาบนจอมือถือ */}
+          <Card className={`flex items-center justify-between gap-3 p-4 lg:hidden ${item.onHand <= 0 ? "border-red-500/25" : low ? "border-amber-500/25" : ""}`}>
+            <div>
+              <p className="text-xs text-muted-foreground">คงเหลือตอนนี้</p>
+              <p className={`font-manrope text-4xl font-bold tabular-nums ${stockTone.accent}`}>{item.onHand}</p>
+              <p className="text-xs text-muted-foreground">{item.unit}{item.reorderLevel > 0 ? ` · จุดสั่งซื้อ ${item.reorderLevel}` : ""}</p>
+            </div>
+            <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${stockTone.cls}`}>{stockTone.label}</span>
+          </Card>
+
+          {/* KPI 4 ใบ */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat
+              label="คงเหลือปัจจุบัน" icon={Boxes}
+              value={`${item.onHand} ${item.unit}`}
+              accent={stockTone.accent}
+              sub={low && (
+                <span className="inline-flex w-fit items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-2xs font-medium text-amber-600 dark:text-amber-400">
+                  <TriangleAlert className="h-3 w-3" aria-hidden="true" /> ต่ำกว่าจุดสั่งซื้อ
+                </span>
+              )}
+            />
+            <Stat label="มูลค่าคงคลัง" icon={Wallet} value={inventoryValue != null ? formatCurrency(inventoryValue) : "-"}
+              sub={item.unitPrice != null && <span className="text-2xs text-muted-foreground">ราคา {formatCurrency(Number(item.unitPrice))}/หน่วย</span>} />
+            <Stat label="จุดสั่งซื้อ" icon={TriangleAlert} value={item.reorderLevel || "-"} />
+            <Stat label="แปลงเป็น Asset แล้ว" icon={PackageCheck} value={convertedAssets.length}
+              sub={<span className="text-2xs text-muted-foreground">{convertedAssets.length > 0 ? "จากการเบิกใช้ในองค์กร" : "ยังไม่มี"}</span>} />
           </div>
-          {item.transactions.length === 0 ? (
-            <p className="px-4 py-6 text-xs text-muted-foreground">ยังไม่มีรายการ</p>
-          ) : (
-            <>
-            {/* ตาราง (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); เดิมไม่มี overflow-x-auto เลย
-                (ตารางนี้ 9 คอลัมน์ ล้นจอมือถือแน่นอนถ้าไม่มี wrapper ของตัวเอง — overflow-hidden
-                ของ Card ข้างนอกมีไว้ตัดมุมโค้งเท่านั้น ไม่ได้ตั้งใจกันสโครลแนวนอน) */}
-            <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead>
-                <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
-                  <th className="px-4 py-2 text-left">วันที่</th>
-                  <th className="px-4 py-2 text-left">ประเภท</th>
-                  <th className="px-4 py-2 text-right">จำนวน</th>
-                  <th className="px-4 py-2 text-right">คงเหลือ</th>
-                  <th className="px-4 py-2 text-left">ผู้เบิก / แผนก</th>
-                  <th className="px-4 py-2 text-left">ร้าน / ราคาซื้อ</th>
-                  <th className="px-4 py-2 text-left">ปลายทาง</th>
-                  <th className="px-4 py-2 text-left">เอกสาร / หมายเหตุ</th>
-                  <th className="px-4 py-2 text-left">ผู้ทำรายการ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {item.transactions.map((t) => {
-                  const meta = TXN_META[t.txnType] ?? TXN_META.adjust;
-                  const Icon = meta.icon;
-                  return (
-                    <tr key={t.id} className="hover:bg-foreground/[0.02]">
-                      <td className="whitespace-nowrap px-4 py-2 text-xs text-muted-foreground">{formatDateTime(t.createdAt)}</td>
-                      <td className="px-4 py-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs">
-                          <Icon className={`h-3.5 w-3.5 ${meta.color}`} /> {meta.label}
-                        </span>
-                      </td>
-                      <td className={`px-4 py-2 text-right text-xs tabular-nums ${meta.color}`}>{meta.sign}{t.quantity}</td>
-                      <td className="px-4 py-2 text-right text-xs tabular-nums text-foreground">{t.balanceAfter}</td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground">
-                        {t.employee?.fullName ?? "-"}{t.department ? ` · ${t.department.name}` : ""}
-                      </td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground">
-                        {t.txnType === "receive" ? [t.vendor?.name, t.unitPrice != null ? formatCurrency(Number(t.unitPrice)) : null].filter(Boolean).join(" · ") || "-" : "-"}
-                      </td>
-                      <td className="px-4 py-2 text-xs">
-                        {t.issueType === "customer" && (
-                          <span className="text-amber-600 dark:text-amber-400">
-                            ให้ลูกค้า: {t.recipientOrg ?? "-"}
-                            {t.dataCategory ? ` (${t.dataCategory})` : ""}
-                            {t.approver ? ` · อนุมัติโดย ${t.approver.fullName}` : ""}
-                          </span>
-                        )}
-                        {t.issueType === "internal" && t.createdAsset && (
-                          <Link href={`/assets/item/${t.createdAsset.assetId}`} className="text-primary hover:underline">
-                            → Asset {t.createdAsset.assetId}
-                          </Link>
-                        )}
-                        {!t.issueType && "-"}
-                      </td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground">
-                        {t.documentNo && <Badge variant="secondary" className="mr-1">{t.documentNo}</Badge>}
-                        {t.note ?? ""}
-                      </td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground">{t.performedByEmail ?? "-"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            </div>
 
-            {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
-            <div className="space-y-2 p-3 md:hidden">
-              {item.transactions.map((t) => {
-                const meta = TXN_META[t.txnType] ?? TXN_META.adjust;
-                const Icon = meta.icon;
-                return (
-                  <div key={t.id} className="space-y-1.5 rounded-xl border border-border p-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs">
-                        <Icon className={`h-3.5 w-3.5 ${meta.color}`} /> {meta.label}
+          <StockLedger transactions={ledger} />
+        </div>
+
+        {/* ── คอลัมน์ขวา (rail) ───────────────────────────────── */}
+        <aside className="hidden lg:block">
+          <div className="sticky top-6 space-y-4">
+            <Card className="space-y-3 p-4">
+              <h2 className="font-manrope text-sm font-semibold">การจัดการด่วน</h2>
+              <div className="flex flex-wrap items-center gap-2">{rowActions}</div>
+              {editButton}
+            </Card>
+
+            <Card className="space-y-3 p-4">
+              <h2 className="flex items-center gap-1.5 font-manrope text-sm font-semibold">
+                <QrCode className="h-4 w-4 text-primary" aria-hidden="true" /> QR ป้ายชั้นวาง
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                พิมพ์ไปแปะหน้าตู้/ชั้นวาง สแกนด้วยมือถือแล้วเช็คคงเหลือหรือเบิกได้ทันที (ต้องล็อกอินก่อนเหมือนทุกหน้าในระบบ)
+              </p>
+              {SITE_URL
+                ? <QrButton url={`${SITE_URL}/stock/${item.id}`} title={item.name} />
+                : <p className="text-2xs text-amber-600 dark:text-amber-400">ยังไม่ได้ตั้งค่า NEXT_PUBLIC_SITE_URL — QR จะไม่มีโดเมนให้สแกน</p>}
+            </Card>
+
+            {vendorComparison.length > 0 && (
+              <Card className="space-y-2 p-4">
+                <h2 className="flex items-center gap-1.5 font-manrope text-sm font-semibold">
+                  <Store className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> เทียบราคาต่อร้าน
+                </h2>
+                {mainVendor && <p className="text-2xs text-muted-foreground">ผู้ขายหลัก: {mainVendor.name} · ซื้อแล้ว {mainVendor.count} ครั้ง</p>}
+                <div className="space-y-1.5">
+                  {vendorComparison.map((v, i) => (
+                    <div key={v.name} className={`rounded-xl border px-3 py-2 ${i === 0 && vendorComparison.length > 1 ? "border-emerald-500/25 bg-emerald-500/[0.05]" : "border-border"}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 truncate text-xs font-medium text-foreground">{v.name}</span>
+                        {i === 0 && vendorComparison.length > 1 && (
+                          <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-2xs font-medium text-emerald-600 dark:text-emerald-400">ถูกสุด</span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex items-center justify-between gap-2 text-2xs text-muted-foreground">
+                        <span>เฉลี่ย <span className="tabular-nums text-foreground">{formatCurrency(v.avg)}</span></span>
+                        <span>ล่าสุด <span className="tabular-nums">{formatCurrency(v.last)}</span></span>
+                        <span className="tabular-nums">{v.count} ครั้ง</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+
+            {convertedAssets.length > 0 && (
+              <Card className="space-y-2 p-4">
+                <h2 className="flex items-center gap-1.5 font-manrope text-sm font-semibold">
+                  <PackageCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> แปลงเป็น Asset แล้ว
+                </h2>
+                <div className="space-y-1">
+                  {convertedAssets.map((a) => (
+                    <Link key={a.id} href={`/assets/item/${a.assetId}`}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-1.5 transition-colors hover:border-primary/40 hover:bg-foreground/[0.02]">
+                      <span className="min-w-0">
+                        <span className="block font-mono text-xs text-primary">{a.assetId}</span>
+                        {a.employeeName && <span className="block truncate text-2xs text-muted-foreground">{a.employeeName}</span>}
                       </span>
-                      <span className="shrink-0 text-2xs text-muted-foreground">{formatDateTime(t.createdAt)}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className={`font-semibold tabular-nums ${meta.color}`}>{meta.sign}{t.quantity}</span>
-                      <span className="text-muted-foreground">คงเหลือ <span className="tabular-nums text-foreground">{t.balanceAfter}</span></span>
-                    </div>
-                    <p className="text-2xs text-muted-foreground">
-                      {t.employee?.fullName ?? "-"}{t.department ? ` · ${t.department.name}` : ""}
-                    </p>
-                    {t.txnType === "receive" && (t.vendor || t.unitPrice != null) && (
-                      <p className="text-2xs text-muted-foreground">{[t.vendor?.name, t.unitPrice != null ? formatCurrency(Number(t.unitPrice)) : null].filter(Boolean).join(" · ")}</p>
-                    )}
-                    {t.issueType === "customer" && (
-                      <p className="text-2xs text-amber-600 dark:text-amber-400">
-                        ให้ลูกค้า: {t.recipientOrg ?? "-"}{t.dataCategory ? ` (${t.dataCategory})` : ""}{t.approver ? ` · อนุมัติโดย ${t.approver.fullName}` : ""}
-                      </p>
-                    )}
-                    {t.issueType === "internal" && t.createdAsset && (
-                      <Link href={`/assets/item/${t.createdAsset.assetId}`} className="text-2xs text-primary hover:underline">→ Asset {t.createdAsset.assetId}</Link>
-                    )}
-                    {(t.documentNo || t.note) && (
-                      <p className="text-2xs text-muted-foreground">
-                        {t.documentNo && <Badge variant="secondary" className="mr-1">{t.documentNo}</Badge>}
-                        {t.note ?? ""}
-                      </p>
-                    )}
-                    <p className="text-2xs text-muted-foreground">{t.performedByEmail ?? "-"}</p>
-                  </div>
-                );
-              })}
-            </div>
-            </>
-          )}
-        </Card>
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+              </Card>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      {/* แถบปุ่มลอยล่างจอ (มือถือ) — ยืนหน้าตู้แล้วเอื้อมกดได้ทันที ใช้ dialog ชุดเดียวกับบนเดสก์ท็อป */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-xl lg:hidden"
+        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate text-xs text-muted-foreground">
+            คงเหลือ <span className={`font-semibold tabular-nums ${stockTone.accent}`}>{item.onHand}</span> {item.unit}
+          </span>
+          {rowActions}
+        </div>
+      </div>
     </PageShell>
   );
 }

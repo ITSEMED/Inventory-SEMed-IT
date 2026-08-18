@@ -8,8 +8,12 @@ import { logAudit } from "./audit";
 import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
 import { LOOKUP_TAGS } from "@/lib/lookups";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 
 type ActionResult = { ok: boolean; error?: string };
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+const MB = 1024 * 1024;
 
 function revalidateStock(id?: number) {
   revalidatePath("/stock");
@@ -27,6 +31,16 @@ async function atomicDecrementOnHand(tx: Prisma.TransactionClient, stockItemId: 
     Prisma.sql`UPDATE stock_items SET on_hand = on_hand - ${quantity} WHERE id = ${stockItemId} AND on_hand >= ${quantity} RETURNING on_hand`
   );
   return rows[0]?.on_hand ?? null;
+}
+
+/** คู่ตรงข้ามของ atomicDecrementOnHand — คืนยอดเข้าสต็อกในคำสั่งเดียว (ไม่ต้องเช็คเงื่อนไข เพราะบวกอย่างเดียว
+ * ไม่มีทางติดลบ) ใช้ตอนย้อนรายการเบิกที่ถูกลบ ถ้าอ่าน onHand มาบวกใน JS แล้วเขียนกลับ รายการเบิกที่เกิดพร้อมกัน
+ * จะถูกเขียนทับหายไป */
+async function atomicIncrementOnHand(tx: Prisma.TransactionClient, stockItemId: number, quantity: number): Promise<number> {
+  const rows = await tx.$queryRaw<{ on_hand: number }[]>(
+    Prisma.sql`UPDATE stock_items SET on_hand = on_hand + ${quantity} WHERE id = ${stockItemId} RETURNING on_hand`
+  );
+  return rows[0]?.on_hand ?? 0;
 }
 
 /** เรียกทุกจุดที่เขียน brand/unit/location ของ StockItem กัน Combobox ในฟอร์มเพิ่ม/แก้ไม่เห็นค่าล่าสุด */
@@ -123,6 +137,117 @@ export async function updateStockItem(input: {
     await prisma.stockItem.update({ where: { id: input.id }, data: input.data });
     revalidateStock(input.id);
     revalidateStockLookups();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** ปิดใช้งานรายการ (soft delete) — หายจากลิสต์หลักที่กรอง isActive: true แต่ประวัติยังอยู่ครบ */
+export async function deactivateStockItem(id: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("stock:write");
+    const res = await updateStockItem({ id, data: { isActive: false } });
+    if (!res.ok) return res;
+    const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true } });
+    await logAudit({ entity: "stock_item", entityId: id, entityRef: item?.name ?? `#${id}`, action: "update", byEmail: email, summary: `ปิดใช้งานรายการคลัง ${item?.name ?? ""}` });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** ลบถาวร — ลบประวัติ StockTransaction ตามไปด้วย (onDelete: Cascade) กู้คืนไม่ได้
+ *  ProcurementRequestItem/AlertNotification ไม่มี onDelete clause (= Restrict) จึงบล็อกด้วย P2003 ถ้ายังถูกอ้างถึง */
+export async function deleteStockItemPermanently(id: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("stock:write");
+    const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true } });
+    if (!item) return { ok: false, error: "ไม่พบรายการนี้" };
+    await prisma.stockItem.delete({ where: { id } });
+    await logAudit({ entity: "stock_item", entityId: id, entityRef: item.name, action: "delete", byEmail: email, summary: `ลบรายการคลังถาวร ${item.name}` });
+    revalidateStock(id);
+    revalidateStockLookups();
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") {
+      return { ok: false, error: "ลบถาวรไม่ได้ เพราะยังมีการอ้างอิงในคำขอเบิก/การแจ้งเตือน — กรุณาใช้ “ปิดใช้งาน” แทน" };
+    }
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** ยกเลิกรายการเบิก (undo) — คืนยอดเข้าสต็อกแล้วลบแถวธุรกรรมทิ้ง
+ *  รองรับเฉพาะ txnType = "issue" เพราะเป็นจุดเดียวที่มีปุ่มลบ (ลิสต์ "การเบิกจ่ายล่าสุด")
+ *  ชนิดอื่นต้องย้อนผลข้างเคียงคนละแบบ (receive คืนราคาซื้อ, adjust ไม่มีค่าเดิมให้ย้อน) จึงปฏิเสธไว้ก่อน */
+export async function deleteStockTransaction(id: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("stock:write");
+    const txn = await prisma.stockTransaction.findUnique({
+      where: { id },
+      select: { id: true, txnType: true, quantity: true, stockItemId: true, createdAssetId: true, stockItem: { select: { name: true, unit: true } } },
+    });
+    if (!txn) return { ok: false, error: "ไม่พบรายการนี้" };
+    if (txn.txnType !== "issue") return { ok: false, error: "ลบได้เฉพาะรายการเบิกเท่านั้น (รับเข้า/คืน/ปรับยอด ต้องแก้ด้วยการปรับยอดแทน)" };
+    // เบิกแล้วกลายเป็น Asset จริง — ลบรายการเบิกทิ้งเฉย ๆ จะเหลือ Asset ลอยที่ไม่มีที่มา
+    if (txn.createdAssetId) return { ok: false, error: "รายการนี้สร้างอุปกรณ์ (Asset) ไปแล้ว — ต้องปลดระวางอุปกรณ์นั้นก่อน จึงจะลบรายการเบิกได้" };
+
+    await prisma.$transaction(async (tx) => {
+      await atomicIncrementOnHand(tx, txn.stockItemId, txn.quantity);
+      await tx.stockTransaction.delete({ where: { id: txn.id } });
+    });
+    await syncLowStockAlert(txn.stockItemId);
+    await logAudit({
+      entity: "stock_txn", entityId: txn.id, entityRef: txn.stockItem?.name ?? `#${txn.stockItemId}`,
+      action: "delete", byEmail: email,
+      summary: `ยกเลิกรายการเบิก ${txn.stockItem?.name ?? ""} ${txn.quantity} ${txn.stockItem?.unit ?? ""} (คืนยอดเข้าสต็อก)`,
+    });
+    revalidateStock(txn.stockItemId);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+// ─── รูปอุปกรณ์ (Supabase Storage) ────────────────────────────────────────────
+/** อัปโหลดรูปอุปกรณ์ในคลัง — เก็บ path ใน imageUrl (แพตเทิร์นเดียวกับ uploadSoftwareLogo) */
+export async function uploadStockItemImage(id: number, formData: FormData): Promise<ActionResult> {
+  try {
+    await requireCap("stock:write");
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)" };
+    if (file.size > 2 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 2MB" };
+
+    const ext = (file.name.includes(".") ? file.name.split(".").pop()! : "png").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+    const path = `stock/${id}/image-${Date.now()}.${ext}`;
+    const admin = createAdminClient();
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, {
+      contentType: file.type || "image/png", upsert: true,
+    });
+    if (error) throw new Error(error.message);
+
+    const prev = await prisma.stockItem.findUnique({ where: { id }, select: { imageUrl: true } });
+    if (prev?.imageUrl && prev.imageUrl !== path) await admin.storage.from(MEDIA_BUCKET).remove([prev.imageUrl]).catch(() => {});
+    await prisma.stockItem.update({ where: { id }, data: { imageUrl: path } });
+    revalidateStock(id);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeStockItemImage(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("stock:write");
+    const prev = await prisma.stockItem.findUnique({ where: { id }, select: { imageUrl: true } });
+    if (prev?.imageUrl) {
+      const admin = createAdminClient();
+      await admin.storage.from(MEDIA_BUCKET).remove([prev.imageUrl]).catch(() => {});
+    }
+    await prisma.stockItem.update({ where: { id }, data: { imageUrl: null } });
+    revalidateStock(id);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

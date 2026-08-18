@@ -302,10 +302,11 @@ export async function listVendorServiceTypes(): Promise<string[]> {
   return getVendorServiceTypes();
 }
 
-/** แปลงค่าที่สแกนจากบาร์โค้ด → assetId (จับคู่ asset_id / serial / label) */
-export async function resolveScan(text: string): Promise<{ assetId: string | null }> {
+/** แปลงค่าที่สแกนจากบาร์โค้ด → อุปกรณ์ (asset_id / serial / label) หรือรายการในคลัง (SKU)
+ *  ค้น Asset ก่อนเสมอ — สติ๊กเกอร์ที่แปะบนตัวเครื่องคือกรณีที่พบบ่อยกว่ามาก และ SKU ของคลังเป็นคนละชุดรหัสกันอยู่แล้ว */
+export async function resolveScan(text: string): Promise<{ assetId: string | null; stockItemId: number | null }> {
   const q = text.trim();
-  if (!q) return { assetId: null };
+  if (!q) return { assetId: null, stockItemId: null };
   await requireAuth();
   const asset = await prisma.asset.findFirst({
     where: {
@@ -318,7 +319,13 @@ export async function resolveScan(text: string): Promise<{ assetId: string | nul
     },
     select: { assetId: true },
   });
-  return { assetId: asset?.assetId ?? null };
+  if (asset) return { assetId: asset.assetId, stockItemId: null };
+
+  const stockItem = await prisma.stockItem.findFirst({
+    where: { isActive: true, sku: { equals: q, mode: "insensitive" } },
+    select: { id: true },
+  });
+  return { assetId: null, stockItemId: stockItem?.id ?? null };
 }
 
 /** ป้ายไทยของชนิดชิ้นส่วน (ใช้ในผลค้นหา) */

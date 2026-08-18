@@ -2,9 +2,10 @@ import Link from "next/link";
 import { FileBarChart, Building2 } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { prisma } from "@/lib/prisma";
-import { StockTable, type StockRow } from "@/components/stock/stock-table";
+import { type StockRow } from "@/components/stock/stock-table";
 import { StockDashboard, type StockStats, type StockIssueRow, type StockLists } from "@/components/stock/stock-dashboard";
-import { RestockBanner, type RestockItem } from "@/components/stock/restock-banner";
+import { StockScanButton } from "@/components/stock/stock-scan-button";
+import { type RestockItem } from "@/components/stock/restock-banner";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getStockBrands, getStockUnits, getStockLocations } from "@/lib/lookups";
 
@@ -18,7 +19,7 @@ export default async function StockPage() {
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
 
-  const [items, departments, categories, employees, sites, recentTxns, monthTxns, vendors, latestReceives, pendingItems, stockBrands, stockUnits, stockLocations] = await Promise.all([
+  const [items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems, stockBrands, stockUnits, stockLocations] = await Promise.all([
     prisma.stockItem.findMany({
       where: { isActive: true },
       include: { category: { select: { nameTh: true } } },
@@ -28,10 +29,12 @@ export default async function StockPage() {
     prisma.assetCategory.findMany({ select: { id: true, code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true, department: { select: { name: true } } }, orderBy: { fullName: "asc" } }),
     prisma.site.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
+    // ดึงชุดเดียว 100 รายการ — แท็บ "ประวัติเบิกจ่าย" ใช้ทั้งชุด ส่วนการ์ด "การเบิกจ่ายล่าสุด" ตัดเอา 10 แรก
+    // (ประวัติเต็มระบบอยู่ที่ /movements ซึ่งมี pagination อยู่แล้ว ไม่ต้องทำซ้ำที่นี่)
     prisma.stockTransaction.findMany({
       where: { txnType: "issue" },
       orderBy: { createdAt: "desc" },
-      take: 10,
+      take: 100,
       include: {
         stockItem: { select: { name: true, unit: true } },
         employee: { select: { fullName: true } },
@@ -99,7 +102,7 @@ export default async function StockPage() {
   const employeeOptions = employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }));
 
   const inventoryValue = items.reduce((sum, i) => sum + i.onHand * (i.unitPrice ? Number(i.unitPrice) : 0), 0);
-  const recentIssues: StockIssueRow[] = recentTxns.map((t) => ({
+  const issueHistory: StockIssueRow[] = issueTxns.map((t) => ({
     id: t.id,
     itemName: t.stockItem?.name ?? "-",
     quantity: t.quantity,
@@ -109,6 +112,7 @@ export default async function StockPage() {
     createdAssetId: t.createdAsset?.assetId ?? null,
     txnDate: t.txnDate,
   }));
+  const recentIssues = issueHistory.slice(0, 10);
   // เบิกบ่อยเดือนนี้ — รวมจำนวนและนับครั้งต่อรายการ (ตรรกะเดียวกับ byItem ใน /stock/report แต่จำกัดเดือนปัจจุบัน)
   const issuedMap = new Map<string, { qty: number; times: number }>();
   for (const t of monthTxns) {
@@ -170,7 +174,8 @@ export default async function StockPage() {
       title="คลังอุปกรณ์สิ้นเปลือง"
       subtitle={`${rows.length} รายการ${lowCount > 0 ? ` · ${lowCount} รายการใกล้หมด/หมด` : ""}`}
     >
-      <div className="mb-4 flex flex-wrap justify-end gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+        <StockScanButton />
         <Link href="/stock/report/by-department" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
           <Building2 className="h-3.5 w-3.5" /> เบิกรายแผนก / รายคน
         </Link>
@@ -178,9 +183,11 @@ export default async function StockPage() {
           <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
         </Link>
       </div>
-      <StockDashboard stats={stats} lists={stockLists} />
-      <RestockBanner items={restockItems} vendorNames={vendors.map((v) => v.name)} />
-      <StockTable data={rows} departments={departments} categories={categories} employees={employeeOptions} sites={sites} vendorNames={vendors.map((v) => v.name)} brands={stockBrands} units={unitOptions} locations={stockLocations} />
+      <StockDashboard
+        stats={stats} lists={stockLists} rows={rows} restockItems={restockItems} issueHistory={issueHistory}
+        departments={departments} categories={categories} employees={employeeOptions} sites={sites}
+        vendorNames={vendors.map((v) => v.name)} brands={stockBrands} units={unitOptions} locations={stockLocations}
+      />
     </PageShell>
   );
 }
