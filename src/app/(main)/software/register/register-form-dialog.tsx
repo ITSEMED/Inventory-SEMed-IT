@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Pencil } from "lucide-react";
+import { Plus, Pencil, ImagePlus, Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { createSoftwareRegisterEntry, updateSoftwareRegisterEntry, cancelSoftwareRegisterEntry, reactivateSoftwareRegisterEntry, type SoftwareRegisterInput } from "@/lib/actions/software-register";
+import { createSoftwareRegisterEntry, updateSoftwareRegisterEntry, cancelSoftwareRegisterEntry, reactivateSoftwareRegisterEntry, uploadSoftwareRegisterLogo, removeSoftwareRegisterLogo, type SoftwareRegisterInput } from "@/lib/actions/software-register";
 import { formatDate } from "@/lib/utils";
 import type { RegisterRow, RegisterLicenseOption } from "./register-table";
 
@@ -45,6 +45,25 @@ export function RegisterFormDialog({
   } : EMPTY);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelDate, setCancelDate] = useState(new Date().toISOString().slice(0, 10));
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+
+  function acceptLogo(file: File | null | undefined) {
+    if (!file) return;
+    if (!LOGO_TYPES.includes(file.type)) { toast.error("รองรับเฉพาะ PNG / JPG / WEBP / GIF / SVG"); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error("ไฟล์ต้องไม่เกิน 2MB"); return; }
+    setLogoFile(file);
+    setLogoPreview((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(file); });
+  }
+  function onPickLogo(e: React.ChangeEvent<HTMLInputElement>) { acceptLogo(e.target.files?.[0]); }
+  function onDropLogo(e: React.DragEvent) { e.preventDefault(); setDragOver(false); acceptLogo(e.dataTransfer.files?.[0]); }
+  function onPasteLogo(e: React.ClipboardEvent) {
+    const img = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/"));
+    if (img) { e.preventDefault(); acceptLogo(img); }
+  }
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
   function toggleDept(id: number) {
@@ -61,8 +80,16 @@ export function RegisterFormDialog({
         ? await updateSoftwareRegisterEntry(init!.id, f)
         : await createSoftwareRegisterEntry(f);
       if (!res.ok) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); return; }
+      const id = editing ? init!.id : res.id;
+      if (logoFile && id) {
+        const fd = new FormData();
+        fd.append("file", logoFile);
+        const up = await uploadSoftwareRegisterLogo(id, fd);
+        if (!up.ok) toast.error(up.error ?? "อัปโหลดโลโก้ไม่สำเร็จ");
+      }
       toast.success(editing ? "แก้ไขทะเบียนแล้ว" : "เพิ่มทะเบียนแล้ว");
       setOpen(false);
+      setLogoFile(null); setLogoPreview(null);
       router.refresh();
     });
   }
@@ -97,6 +124,46 @@ export function RegisterFormDialog({
         <DialogHeader>
           <DialogTitle>{editing ? `แก้ไข ${init!.registrationNo}` : "เพิ่มรายการทะเบียนซอฟต์แวร์"}</DialogTitle>
         </DialogHeader>
+
+        <div
+          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={onDropLogo}
+          onPaste={onPasteLogo}
+          tabIndex={0}
+          role="group"
+          aria-label="โลโก้ซอฟต์แวร์ — ลากรูปมาวาง วางจากคลิปบอร์ด หรือคลิกเลือกไฟล์"
+          className={`flex w-full items-center gap-4 rounded-xl border border-dashed p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${dragOver ? "border-primary/70 bg-primary/[0.08]" : "border-border hover:border-primary/35"}`}
+        >
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
+            {logoPreview || init?.logoUrl
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={logoPreview ?? init?.logoUrl ?? ""} alt="โลโก้ซอฟต์แวร์" className="h-full w-full object-contain" />
+              : <ImagePlus className="h-7 w-7 text-muted-foreground" />}
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <input ref={inputRef} type="file" accept={LOGO_TYPES.join(",")} className="hidden" onChange={onPickLogo} />
+            <p className="text-sm font-medium text-foreground">{logoPreview || init?.logoUrl ? "เปลี่ยนโลโก้" : "ลากรูปโลโก้มาวางที่นี่"}</p>
+            <p className="text-xs text-muted-foreground">
+              หรือวางจากคลิปบอร์ด (Ctrl+V) · PNG / JPG / WEBP / GIF / SVG ไม่เกิน 2MB
+              {!editing && " · บันทึกแล้วโลโก้จะถูกอัปโหลด"}
+            </p>
+            <div className="flex gap-1.5 pt-0.5">
+              <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
+                {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />} เลือกไฟล์
+              </Button>
+              {(logoPreview || init?.logoUrl) && (
+                <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending}
+                  onClick={() => {
+                    if (logoPreview) { URL.revokeObjectURL(logoPreview); setLogoFile(null); setLogoPreview(null); if (inputRef.current) inputRef.current.value = ""; return; }
+                    if (init?.id) start(async () => { const r = await removeSoftwareRegisterLogo(init.id!); if (r.ok) router.refresh(); });
+                  }}>
+                  <Trash2 className="h-3 w-3" /> ลบ
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
 
         <div className="grid gap-4">
           {!editing && (
