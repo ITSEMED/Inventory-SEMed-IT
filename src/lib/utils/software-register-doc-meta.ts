@@ -15,5 +15,5 @@ export const SOFTWARE_REGISTER_DOC_META = {
 export const SOFTWARE_REGISTER_ENTRY_DOC_META = {
   formCode: "FM-IT-12/0",
   revision: "00",
-  effectiveDate: "2024-10-01", // 01 ต.ค. 2567 — ไม่มีหลักฐานวันที่จริงของฟอร์มนี้ ใช้ค่าเดียวกับ FM-IT-14 ชั่วคราว
+  effectiveDate: "2025-03-06", // "วันปรกาศใช้ 6/3/2568" ตามท้ายกระดาษแบบฟอร์มต้นฉบับจริง (2568 พ.ศ. = 2025 ค.ศ.)
 } as const;
