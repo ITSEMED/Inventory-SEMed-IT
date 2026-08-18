@@ -26,6 +26,7 @@ function buildSpec(rows: RegisterRow[]): FormSpec {
     formCode: SOFTWARE_REGISTER_DOC_META.formCode,
     date: formatDate(new Date()),
     logo: true,
+    orientation: "landscape",
     sections: [
       {
         type: "table",
