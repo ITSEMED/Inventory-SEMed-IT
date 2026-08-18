@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  Building2, CalendarClock, Phone, Users, Monitor, KeyRound, Wallet, StickyNote, Tag, ShoppingCart,
+  Building2, CalendarClock, Phone, Users, Monitor, KeyRound, Wallet, StickyNote, Tag, ShoppingCart, ScrollText,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
@@ -44,6 +44,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
       include: {
         department: true,
         keys: { include: { asset: { select: { assetId: true, deviceName: true } } }, orderBy: { id: "asc" } },
+        registerEntry: { select: { registrationNo: true, name: true, status: true } },
       },
     }),
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -241,6 +242,24 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
               <p className="whitespace-pre-wrap text-sm text-foreground">{license.notes}</p>
             </Card>
           )}
+
+          {/* ลิงก์ย้อนกลับไปทะเบียน ISO — mirror ของการ์ด "License ที่ผูกไว้" ฝั่ง register/[registrationNo]/page.tsx */}
+          <Card className="space-y-3 p-5">
+            <h3 className="flex items-center gap-1.5 font-manrope text-sm font-semibold"><ScrollText className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ทะเบียนซอฟต์แวร์ ISO</h3>
+            {license.registerEntry ? (
+              <Link
+                href={`/software/register/${encodeURIComponent(license.registerEntry.registrationNo)}`}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 text-xs hover:bg-muted/50"
+              >
+                <span className="min-w-0 truncate text-foreground">{license.registerEntry.registrationNo} · {license.registerEntry.name}</span>
+                <span className="shrink-0 text-2xs text-muted-foreground">{license.registerEntry.status === "cancelled" ? "ยกเลิกใช้งาน" : "ใช้งานอยู่"}</span>
+              </Link>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                ยังไม่ได้ขึ้นทะเบียน ISO — <Link href="/software/register" className="text-primary hover:underline">ไปเพิ่มในทะเบียนซอฟต์แวร์</Link>
+              </p>
+            )}
+          </Card>
         </div>
 
         <div className="space-y-4">

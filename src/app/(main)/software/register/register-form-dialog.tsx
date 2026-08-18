@@ -11,8 +11,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { createSoftwareRegisterEntry, updateSoftwareRegisterEntry, cancelSoftwareRegisterEntry, reactivateSoftwareRegisterEntry, uploadSoftwareRegisterLogo, removeSoftwareRegisterLogo, type SoftwareRegisterInput } from "@/lib/actions/software-register";
 import { formatDate } from "@/lib/utils";
+import { LICENSE_TYPE_PRESETS } from "@/lib/utils/software-license-types";
 import type { RegisterRow, RegisterLicenseOption } from "./register-table";
 
 const EMPTY: SoftwareRegisterInput & { installedDate: string; expiryDate: string } = {
@@ -23,11 +25,12 @@ const EMPTY: SoftwareRegisterInput & { installedDate: string; expiryDate: string
 };
 
 export function RegisterFormDialog({
-  init, departments, licenses, trigger, triggerContent,
+  init, departments, licenses, licenseTypes = [], trigger, triggerContent,
 }: {
   init?: RegisterRow;
   departments: { id: number; name: string }[];
   licenses: RegisterLicenseOption[];
+  licenseTypes?: string[];
   trigger: "add" | "edit";
   triggerContent?: React.ReactNode;
 }) {
@@ -203,7 +206,14 @@ export function RegisterFormDialog({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="reg-license-type">ประเภทสิทธิ์การใช้งาน</Label>
-              <Input id="reg-license-type" value={f.licenseType ?? ""} onChange={(e) => set("licenseType", e.target.value)} placeholder="เช่น Free / License Year / ตลอดชีพ" />
+              <Combobox
+                id="reg-license-type"
+                value={f.licenseType ?? ""}
+                onChange={(v) => set("licenseType", v)}
+                options={[...LICENSE_TYPE_PRESETS, ...licenseTypes]}
+                placeholder="เลือกหรือพิมพ์ใหม่…"
+                aria-label="ประเภทสิทธิ์การใช้งาน"
+              />
             </div>
             <div>
               <Label htmlFor="reg-price">ราคาค่าบริการ</Label>

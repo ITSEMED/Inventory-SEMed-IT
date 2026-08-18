@@ -35,7 +35,7 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
 export default async function SoftwareRegisterEntryPage({ params }: { params: Promise<{ registrationNo: string }> }) {
   const { registrationNo } = await params;
 
-  const [entry, departments, licenses] = await Promise.all([
+  const [entry, departments, licenses, distinctLicenseTypes] = await Promise.all([
     prisma.softwareRegisterEntry.findUnique({
       where: { registrationNo },
       include: {
@@ -49,8 +49,11 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
       select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } },
       orderBy: { softwareName: "asc" },
     }),
+    prisma.softwareRegisterEntry.findMany({ distinct: ["licenseType"], select: { licenseType: true } }),
   ]);
   if (!entry) notFound();
+
+  const licenseTypes = Array.from(new Set(distinctLicenseTypes.map((e) => e.licenseType).filter((v): v is string => !!v))).sort();
 
   const logoUrl = entry.logoUrl ? await getSignedUrl(entry.logoUrl) : null;
 
@@ -110,7 +113,7 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
         <BackLink href="/software/register" label="กลับทะเบียนซอฟต์แวร์" />
         <div className="flex items-center gap-2">
           <RegisterSinglePrintButton row={row} />
-          <RegisterFormDialog departments={departments} licenses={licenseOptions} init={row} trigger="edit" triggerContent="แก้ไขรายการ" />
+          <RegisterFormDialog departments={departments} licenses={licenseOptions} licenseTypes={licenseTypes} init={row} trigger="edit" triggerContent="แก้ไขรายการ" />
         </div>
       </div>
 

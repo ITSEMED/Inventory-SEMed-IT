@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { createSoftware, updateSoftware, uploadSoftwareLogo, removeSoftwareLogo, type SoftwareInput } from "@/lib/actions/software";
 import { listSoftwarePublishers, listVendors } from "@/lib/actions/lookups";
 import { annualCost, costBase } from "@/lib/software/annual-cost";
+import { LICENSE_TYPE_PRESETS } from "@/lib/utils/software-license-types";
 
 export type SoftwareFormInit = {
   id?: number;
@@ -251,7 +252,7 @@ export function SoftwareFormDialog({
               <Combobox
                 value={f.licenseType ?? ""}
                 onChange={(v) => set("licenseType", v)}
-                options={["Subscription", "Perpetual", "OEM", "Volume/Open", "Freeware", ...licenseTypes]}
+                options={[...LICENSE_TYPE_PRESETS, ...licenseTypes]}
                 placeholder="เลือกหรือพิมพ์ใหม่…"
                 aria-label="ประเภทลิขสิทธิ์"
               />

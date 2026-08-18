@@ -6,9 +6,12 @@ import { Button } from "@/components/ui/button";
 import type { FormSpec } from "@/lib/export/form-document";
 import { formatDate } from "@/lib/utils";
 import { deriveRegisterStatus, REGISTER_STATUS_LABEL } from "@/lib/utils/software-register-status";
-import { SOFTWARE_REGISTER_DOC_META } from "@/lib/utils/software-register-doc-meta";
+import { SOFTWARE_REGISTER_ENTRY_DOC_META } from "@/lib/utils/software-register-doc-meta";
 import type { RegisterRow } from "./register-table";
 
+/** ลำดับ/รายการฟิลด์ตรงกับแบบฟอร์มกระดาษจริง FM-IT-12/0 ทุกช่อง — ห้ามสลับลำดับ
+ *  (หมายเลขทะเบียน → ชื่อโปรแกรม → รายละเอียดการใช้งาน → ประเภทสิทธิ์การใช้งาน → วันที่ติดตั้ง →
+ *  วันหมดอายุ → หน่วยงานที่ใช้โปรแกรม → สถานะ → หมายเหตุ) */
 function buildSingleEntrySpec(r: RegisterRow): FormSpec {
   const status = REGISTER_STATUS_LABEL[deriveRegisterStatus(
     { status: r.status, expiryDate: r.expiryDate ? new Date(r.expiryDate) : null, isPerpetual: r.isPerpetual, renewalRequested: r.renewalRequested },
@@ -17,8 +20,8 @@ function buildSingleEntrySpec(r: RegisterRow): FormSpec {
   return {
     org: "บริษัท เซเมด จำกัด",
     subOrg: "SEMed Living Care",
-    title: `ทะเบียนซอฟต์แวร์ · ${r.registrationNo}`,
-    formCode: SOFTWARE_REGISTER_DOC_META.formCode,
+    title: `ใบขึ้นทะเบียนซอฟต์แวร์ · ${r.registrationNo}`,
+    formCode: SOFTWARE_REGISTER_ENTRY_DOC_META.formCode,
     date: formatDate(new Date()),
     logo: true,
     sections: [
@@ -26,18 +29,25 @@ function buildSingleEntrySpec(r: RegisterRow): FormSpec {
         type: "fields",
         heading: r.name,
         fields: [
-          { label: "เลขทะเบียน", value: r.registrationNo },
-          { label: "ประเภท", value: `${r.type === "internal" ? "ภายใน" : "ภายนอก"} · ${r.category}` },
-          { label: "สถานะ", value: status },
+          { label: "หมายเลขทะเบียน", value: r.registrationNo },
+          { label: "ชื่อโปรแกรม", value: r.name },
+          { label: "รายละเอียดการใช้งาน", value: r.description ?? "-" },
           { label: "ประเภทสิทธิ์การใช้งาน", value: r.licenseType ?? "-" },
+          {
+            label: "วันที่ติดตั้ง",
+            value: r.installedDate ? `${formatDate(r.installedDate)}${r.installedDateApprox ? " (ทราบเฉพาะปี)" : ""}` : "-",
+          },
           { label: "วันหมดอายุ", value: r.isPerpetual ? "ตลอดชีพ" : formatDate(r.expiryDate) },
-          { label: "แผนกที่ใช้งาน", value: r.departmentNames.join(", ") || "-" },
+          { label: "หน่วยงานที่ใช้โปรแกรม", value: r.departmentNames.join(", ") || "-" },
+          { label: "สถานะ", value: status },
+          { label: "หมายเหตุ", value: r.notes ?? "-" },
         ],
       },
     ],
     signatures: [
-      { role: "ผู้จัดทำ", nameValue: "" },
-      { role: "ผู้อนุมัติ", nameValue: "" },
+      { role: "แผนกเทคโนโลยีสารสนเทศ · ผู้ตรวจสอบ", nameValue: "" },
+      { role: "ผู้บังคับบัญชา · ผู้ตรวจสอบ", nameValue: "" },
+      { role: "กรรมการผู้จัดการ · ผู้อนุมัติ", nameValue: "นายพันธุ์สิทธิ์ ขลิบทอง" },
     ],
   };
 }
