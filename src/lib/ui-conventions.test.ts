@@ -482,6 +482,279 @@ test("ทุก export ในไฟล์ \"use server\" ต้องมี guar
   assert.deepEqual(bad, [], "เพิ่ม guard หรือย้ายออกจากไฟล์ \"use server\":\n  " + bad.join("\n  "));
 });
 
+/**
+ * ═══ Phase 3 — สวีปสี hardcode ทั่วระบบ (theme/verdant-console) ═══
+ * ตอนเริ่มธีม Verdant Console (2569-08) พบว่า 198 ไฟล์ hardcode สี Tailwind แบบตายตัว
+ * (bg-blue-500, text-emerald-600 ฯลฯ) ไม่ได้ผ่าน token — เปลี่ยนแค่ globals.css จึงรีธีมได้แค่ครึ่งเดียว
+ *
+ * แพตเทิร์นเดียวกับ ROOM_PENDING ด้านบน: ใส่ทุกไฟล์ที่ยังไม่แก้เข้า PALETTE_PENDING ก่อน
+ * แล้ว **ลบออกทีละไฟล์เมื่อกวาดเสร็จ** ห้ามเพิ่มไฟล์ใหม่เข้าไปพัก — ไฟล์ใหม่ที่เขียนหลังจากนี้ต้องใช้
+ * token ตั้งแต่แรก ไม่งั้นเทสต์จะจับตอน `npm test` ทันที
+ */
+const PALETTE_PENDING = new Set<string>([
+  "src/app/(main)/agent-computers/[deviceId]/page.tsx",
+  "src/app/(main)/agent-computers/devices/page.tsx",
+  "src/app/(main)/agent-computers/page.tsx",
+  "src/app/(main)/assets/item/[assetId]/page.tsx",
+  "src/app/(main)/assets/labels/label-generator.tsx",
+  "src/app/(main)/assistant/chat.tsx",
+  "src/app/(main)/budget/compare/page.tsx",
+  "src/app/(main)/budget/expenses/expenses-client.tsx",
+  "src/app/(main)/budget/page.tsx",
+  "src/app/(main)/budget/planning/planning-client.tsx",
+  "src/app/(main)/budget/projects/projects-client.tsx",
+  "src/app/(main)/budget/reports/page.tsx",
+  "src/app/(main)/contracts/page.tsx",
+  "src/app/(main)/defects/page.tsx",
+  "src/app/(main)/layout.tsx",
+  "src/app/(main)/loans/[loanNo]/page.tsx",
+  "src/app/(main)/loans/calendar/page.tsx",
+  "src/app/(main)/loans/report/page.tsx",
+  "src/app/(main)/logs/page.tsx",
+  "src/app/(main)/network/floorplan/floor-editor.tsx",
+  "src/app/(main)/network/floorplan/floorplan-viewer.tsx",
+  "src/app/(main)/network/floorplan/floorplan-workspace.tsx",
+  "src/app/(main)/network/ipam/ipam-grid.tsx",
+  "src/app/(main)/pm/add-pm-modal.tsx",
+  "src/app/(main)/pm/bulk-pm-modal.tsx",
+  "src/app/(main)/pm/labels/pm-label-picker.tsx",
+  "src/app/(main)/pm/pm-dashboard.tsx",
+  "src/app/(main)/pm/record-result.tsx",
+  "src/app/(main)/procurement/[requestNo]/page.tsx",
+  "src/app/(main)/procurement/issue-item-dialog.tsx",
+  "src/app/(main)/procurement/procurement-board.tsx",
+  "src/app/(main)/procurement/procurement-inbox.tsx",
+  "src/app/(main)/procurement/request-items-panel.tsx",
+  "src/app/(main)/procurement/requisition-list.tsx",
+  "src/app/(main)/profile/page.tsx",
+  "src/app/(main)/repairs/[ticketNo]/page.tsx",
+  "src/app/(main)/repairs/calendar/page.tsx",
+  "src/app/(main)/repairs/component-report/page.tsx",
+  "src/app/(main)/repairs/device-report/page.tsx",
+  "src/app/(main)/repairs/page.tsx",
+  "src/app/(main)/repairs/requests/board-filters.tsx",
+  "src/app/(main)/repairs/requests/list-logic.ts",
+  "src/app/(main)/repairs/requests/request-card.tsx",
+  "src/app/(main)/repairs/requests/request-detail-panel.tsx",
+  "src/app/(main)/repairs/requests/request-list.tsx",
+  "src/app/(main)/repairs/requests/request-row.tsx",
+  "src/app/(main)/repairs/requests/shared.ts",
+  "src/app/(main)/repairs/requests/sla-bar.tsx",
+  "src/app/(main)/reports/acquisitions/acquisitions-report.tsx",
+  "src/app/(main)/reports/builder/report-filter-drawer.tsx",
+  "src/app/(main)/reports/compliance/page.tsx",
+  "src/app/(main)/reports/lifecycle/page.tsx",
+  "src/app/(main)/reports/repair-requests/repair-requests-report.tsx",
+  "src/app/(main)/rooms/page.tsx",
+  "src/app/(main)/sessions/sessions-table.tsx",
+  "src/app/(main)/settings/backup/backup-manager.tsx",
+  "src/app/(main)/settings/sites/site-coords-form.tsx",
+  "src/app/(main)/settings/storage/storage-view.tsx",
+  "src/app/(main)/settings/ticket-form/ticket-form-client.tsx",
+  "src/app/(main)/settings/ticket-system/ticket-system-client.tsx",
+  "src/app/(main)/software/[id]/page.tsx",
+  "src/app/(main)/software/compliance/compliance-report.tsx",
+  "src/app/(main)/software/license-keys-dialog.tsx",
+  "src/app/(main)/software/register/[registrationNo]/page.tsx",
+  "src/app/(main)/software/register/register-status-badge.tsx",
+  "src/app/(main)/software/sam-table.tsx",
+  "src/app/(main)/software/software-dashboard.tsx",
+  "src/app/(main)/stock/[id]/page.tsx",
+  "src/app/(main)/stock/report/page.tsx",
+  "src/app/(main)/stocktake/[sessionId]/page.tsx",
+  "src/app/(main)/stocktake/page.tsx",
+  "src/app/(main)/today/calendar/page.tsx",
+  "src/app/loan-request/loan-device-picker.tsx",
+  "src/app/loan-request/loan-request-form.tsx",
+  "src/app/login/page.tsx",
+  "src/app/pm/[token]/_components/service-history.tsx",
+  "src/app/pm/[token]/page.tsx",
+  "src/app/procurement-request/procurement-request-form.tsx",
+  "src/app/report-issue/report-form.tsx",
+  "src/app/service/combined-track-lookup.tsx",
+  "src/app/service/page.tsx",
+  "src/app/track-loan/track-loan-lookup.tsx",
+  "src/app/track-request/track-request-lookup.tsx",
+  "src/app/track/[token]/status-tracker.tsx",
+  "src/app/track/track-lookup.tsx",
+  "src/components/alerts/alerts-board.tsx",
+  "src/components/assets/asset-actions.tsx",
+  "src/components/assets/asset-card-grid.tsx",
+  "src/components/assets/asset-documents.tsx",
+  "src/components/assets/asset-list-table.tsx",
+  "src/components/assets/asset-row-config.ts",
+  "src/components/assets/asset-row-view.tsx",
+  "src/components/assets/care-chips.tsx",
+  "src/components/assets/component-bom.tsx",
+  "src/components/assets/document-preview.tsx",
+  "src/components/assets/inspection-panel.tsx",
+  "src/components/assets/linked-asset-card.tsx",
+  "src/components/assets/loanable-toggle.tsx",
+  "src/components/assets/movement-timeline.tsx",
+  "src/components/assets/open-repair-chip.tsx",
+  "src/components/assets/printer-toner-history.tsx",
+  "src/components/assets/problem-note-dialog.tsx",
+  "src/components/assets/repair-count-badge.tsx",
+  "src/components/assets/ups-battery-history.tsx",
+  "src/components/compliance/compliance-sections.tsx",
+  "src/components/contracts/related-contracts-card.tsx",
+  "src/components/contracts/vendor-list-view.tsx",
+  "src/components/dashboard/health-score-badge.tsx",
+  "src/components/dashboard/warranty-alert.tsx",
+  "src/components/dashboard/welcome-bar.tsx",
+  "src/components/defects/report-defect-dialog.tsx",
+  "src/components/health/health-summary.tsx",
+  "src/components/health/rule-group.tsx",
+  "src/components/kb/grill-with-docs-form.tsx",
+  "src/components/kb/kb-list.tsx",
+  "src/components/kb/qr-button.tsx",
+  "src/components/layout/alert-bell.tsx",
+  "src/components/layout/coming-soon.tsx",
+  "src/components/layout/idle-logout.tsx",
+  "src/components/layout/sidebar.tsx",
+  "src/components/layout/topbar.tsx",
+  "src/components/loans/loan-custody-dialog.tsx",
+  "src/components/loans/loan-history-table.tsx",
+  "src/components/loans/loan-request-link.tsx",
+  "src/components/loans/loan-return-checklist.tsx",
+  "src/components/loans/loans-view.tsx",
+  "src/components/logs/logs-view.tsx",
+  "src/components/maintenance/maintenance-list.tsx",
+  "src/components/maintenance/visit-fields.tsx",
+  "src/components/maintenance/visit-rounds.tsx",
+  "src/components/network/port-panel.tsx",
+  "src/components/network/rack-cabinet.tsx",
+  "src/components/network/rack-elevation.tsx",
+  "src/components/network/racks-view.tsx",
+  "src/components/pm/pm-table.tsx",
+  "src/components/procurement/issue-asset-extras.tsx",
+  "src/components/procurement/old-asset-picker.tsx",
+  "src/components/procurement/procurement-status-view.tsx",
+  "src/components/procurement/procurement-ticket-body.tsx",
+  "src/components/procurement/procurement-tracker.tsx",
+  "src/components/procurement/stock-item-picker.tsx",
+  "src/components/profile/signature-card.tsx",
+  "src/components/repairs/dispatch-board-view.tsx",
+  "src/components/repairs/open-repair-dialog.tsx",
+  "src/components/repairs/repair-actions.tsx",
+  "src/components/repairs/repair-active-table.tsx",
+  "src/components/repairs/repair-approve-button.tsx",
+  "src/components/repairs/repair-comments.tsx",
+  "src/components/repairs/repair-history-table.tsx",
+  "src/components/repairs/repairs-dashboard.tsx",
+  "src/components/repairs/request-tracker.tsx",
+  "src/components/repairs/signature-pad.tsx",
+  "src/components/reports/asset-depreciation-table.tsx",
+  "src/components/reports/depreciation-summary.tsx",
+  "src/components/reports/maintenance-risk-table.tsx",
+  "src/components/reports/period-report.tsx",
+  "src/components/reports/pm-inspections-table.tsx",
+  "src/components/reports/vendor-scorecard-table.tsx",
+  "src/components/scan/barcode-scanner.tsx",
+  "src/components/settings/bulk-workbook-import.tsx",
+  "src/components/settings/custom-fields-tab.tsx",
+  "src/components/settings/kb-category-tab.tsx",
+  "src/components/settings/notify-channels-card.tsx",
+  "src/components/settings/people-directory.tsx",
+  "src/components/settings/restore-drill-chip.tsx",
+  "src/components/settings/restore-drill-integrity-card.tsx",
+  "src/components/settings/settings-client.tsx",
+  "src/components/settings/vendor-tab.tsx",
+  "src/components/shared/event-calendar.tsx",
+  "src/components/stock/issue-stock-form.tsx",
+  "src/components/stock/restock-banner.tsx",
+  "src/components/stock/stock-dashboard.tsx",
+  "src/components/stock/stock-ledger.tsx",
+  "src/components/stock/stock-row-actions.tsx",
+  "src/components/stock/stock-table.tsx",
+  "src/components/stocktake/count-screen.tsx",
+  "src/components/today/today-board.tsx",
+  "src/components/ui/aurora-bg.tsx",
+  "src/components/ui/data-table.tsx",
+  "src/components/ui/futuristic-bg.tsx",
+  "src/components/ui/image-lightbox.tsx",
+  "src/components/ui/star-rating.tsx",
+  "src/components/ui/stat-tile.tsx",
+  "src/components/ui/step-tracker.tsx",
+  "src/components/ui/tabs.tsx",
+  "src/lib/loan-status.ts",
+  "src/lib/maintenance-status.ts",
+  "src/lib/procurement.ts",
+  "src/lib/repair-outcome.ts",
+  "src/lib/repair-status.ts",
+  "src/lib/repair-type.ts",
+  "src/lib/user-display.ts",
+  "src/lib/wipe-method.ts",
+]);
+/**
+ * ครอบทุกตระกูลสี Tailwind (ไม่ใช่แค่โทนเทาแบบ PALETTE_RE ของ ROOM_GLOBS ด้านบน)
+ *
+ * "violet" ต้องมีเลขเฉด (-500 ฯลฯ) ตามหลังเสมอถึงจะนับผิด — ต่างจากสีอื่นที่ไม่มีเฉดก็ผิดแล้ว
+ * เพราะ tailwind.config.ts เพิ่ม key "violet" (ไม่มีเฉด) แม็ปไปที่ hsl(var(--violet)) โดยตั้งใจ
+ * (ธีม Verdant Console ใช้เป็น secondary accent) `text-violet`/`border-violet/30` จึงเป็น token
+ * ที่ถูกต้องแล้ว ส่วน `violet-500`/`violet-600` ยังเป็นสีตายตัวจากพาเลตของ Tailwind ต้องห้ามเหมือนเดิม
+ */
+const ANY_PALETTE_RE =
+  /\b(?:text|bg|border|from|via|to|ring|fill|stroke|shadow|divide|outline|decoration|accent|caret|placeholder)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?|violet-\d{2,3})\b/;
+
+test("ห้ามใช้ Tailwind palette utility ตายตัวนอก PALETTE_PENDING (ธีม Verdant Console — ต้องใช้ token)", () => {
+  const bad = FILES.filter((f) =>
+    !PALETTE_PENDING.has(f) && !ROOM_ALLOW.has(f) && ANY_PALETTE_RE.test(code(f))
+  );
+  assert.deepEqual(bad, [],
+    "ใช้ token สีของธีม (bg-primary, text-muted-foreground, border-border ฯลฯ) หรือ helper ที่มีอยู่ " +
+    "(chart-palette.ts / room-palette.ts / badge variant) แทน — ถ้าเป็นไฟล์เก่าที่ยังไม่ถึงคิวกวาด " +
+    "ให้เพิ่มชื่อเข้า PALETTE_PENDING ชั่วคราว ห้ามเพิ่มไฟล์ที่เพิ่งเขียนใหม่เข้าไป:\n  " + bad.join("\n  "));
+});
+
+test("PALETTE_PENDING ต้องไม่มีไฟล์ที่แก้เสร็จแล้วค้างอยู่ (กันลืมลบตอนกวาดเสร็จ)", () => {
+  // ตรงข้ามกับเทสต์ข้างบน — ถ้าไฟล์ไหนสะอาดแล้วแต่ชื่อยังค้างใน PENDING ให้เตือนว่าลบได้แล้ว
+  // (ไม่ fail แรง ๆ แบบข้างบน เพราะไม่ใช่ของที่ "พัง" แค่ทำความสะอาดรายชื่อ)
+  const stale = [...PALETTE_PENDING].filter((f) => fs.existsSync(f) && !ANY_PALETTE_RE.test(code(f)));
+  assert.deepEqual(stale, [], "ไฟล์เหล่านี้กวาดสีเสร็จแล้ว — ลบชื่อออกจาก PALETTE_PENDING ได้:\n  " + stale.join("\n  "));
+});
+
+test("คู่สีที่เป็นตัวหนังสือบนพื้นต้องผ่าน WCAG AA (4.5:1) ทั้งสองโหมด — ธีม Verdant Console เข้มมากโดยตั้งใจ", () => {
+  const css = read("src/app/globals.css");
+  const hslToRgb = (h: number, s: number, l: number) => {
+    s /= 100; l /= 100;
+    const k = (n: number) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return [f(0), f(8), f(4)].map((v) => Math.round(255 * v));
+  };
+  const lum = (rgb: number[]) => {
+    const c = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a: number[], b: number[]) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const pickIn = (block: string, name: string) => {
+    const m = new RegExp(`--${name}:\\s*([^;]+);`).exec(block);
+    assert.ok(m, `หา token --${name} ไม่เจอในบล็อกนี้`);
+    return m![1].trim().split(/\s+/).map((v) => parseFloat(v)) as [number, number, number];
+  };
+  const rootBlock = /:root\s*\{[\s\S]*?\n  \}/.exec(css)![0];
+  const darkBlock = /\.dark\s*\{[\s\S]*?\n  \}/.exec(css)![0];
+
+  const bad: string[] = [];
+  for (const [label, block] of [["light", rootBlock], ["dark", darkBlock]] as const) {
+    const pairs: [string, string, string][] = [
+      ["foreground", "background", "ตัวหนังสือหลักบนพื้น"],
+      ["foreground", "card", "ตัวหนังสือหลักบนการ์ด"],
+      ["muted-foreground", "card", "ตัวหนังสือรองบนการ์ด"],
+      ["primary-foreground", "primary", "ตัวหนังสือบนปุ่มหลัก"],
+    ];
+    for (const [fg, bg, desc] of pairs) {
+      const r = ratio(hslToRgb(...pickIn(block, fg)), hslToRgb(...pickIn(block, bg)));
+      if (r < 4.5) bad.push(`${label} — ${desc} (--${fg} vs --${bg}): ${r.toFixed(2)}:1`);
+    }
+  }
+  assert.deepEqual(bad, [], "คู่สีต่อไปนี้ตกเกณฑ์ WCAG AA (4.5:1):\n  " + bad.join("\n  "));
+});
+
 test("ห้าม export ตัวนับ login failure — client โกหกได้ว่า 'ล็อกอินพลาด' แล้วล็อกคนอื่นออกจากระบบ", () => {
   // ช่องโหว่จริง: recordLoginFailure เคย export จากไฟล์ "use server" = เป็น RPC endpoint
   // ใครรู้อีเมลพนักงานยิง 8 ครั้งก็ล็อกคนนั้นออก 15 นาทีได้ (checkLoginGuard นับตาม byEmail)

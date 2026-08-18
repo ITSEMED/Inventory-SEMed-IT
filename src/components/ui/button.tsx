@@ -9,13 +9,13 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-gradient-to-br from-primary to-violet-600 text-primary-foreground shadow-sm hover:brightness-110 glow-primary-sm",
-        destructive: "bg-gradient-to-br from-destructive to-rose-600 text-destructive-foreground shadow-sm hover:brightness-110 shadow-[0_0_18px_-6px_hsl(var(--destructive)/0.7)]",
+        default: "bg-gradient-to-br from-primary to-violet text-primary-foreground shadow-sm hover:brightness-110 glow-primary-sm",
+        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:brightness-110 shadow-[0_0_18px_-6px_hsl(var(--destructive)/0.7)]",
         outline: "border border-border bg-card/50 backdrop-blur-sm hover:border-primary/40 hover:bg-foreground/[0.04] hover:shadow-[0_0_18px_-8px_hsl(var(--primary)/0.6)]",
         secondary: "bg-secondary text-secondary-foreground hover:bg-muted",
         ghost: "hover:bg-foreground/[0.06] hover:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",
-        primary: "bg-gradient-to-br from-primary to-violet-600 text-primary-foreground font-semibold shadow-sm hover:brightness-110 glow-primary-sm",
+        primary: "bg-gradient-to-br from-primary to-violet text-primary-foreground font-semibold shadow-sm hover:brightness-110 glow-primary-sm",
       },
       /**
        * ขนาดเป็น mobile-first: จอเล็กได้เป้ากด ≥44px ตามเกณฑ์ แล้วหดลงที่ `sm:` (≥640px)

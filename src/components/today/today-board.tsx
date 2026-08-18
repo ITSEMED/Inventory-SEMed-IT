@@ -163,7 +163,7 @@ export function TodayBoard({ data }: { data: TodayData }) {
 
   if (total === 0) {
     return (
-      <div className="surface aurora-ring flex flex-col items-center justify-center gap-3 rounded-[28px] p-14 text-center">
+      <div className="surface flex flex-col items-center justify-center gap-3 rounded-[28px] p-14 text-center">
         <div className="relative flex h-16 w-16 items-center justify-center">
           <span className="absolute inset-0 rounded-full bg-emerald-500/15" style={{ animation: "neb-pulseGlow 2.4s ease-in-out infinite" }} aria-hidden="true" />
           <CheckCircle2 className="relative h-10 w-10 text-emerald-500" aria-hidden="true" />

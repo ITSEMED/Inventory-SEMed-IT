@@ -23,100 +23,102 @@
        (ใน layout.tsx) เพราะ inline style บน descendant จะบังค่าที่ JS เซ็ตไว้ที่ :root ถาวร ทำให้เนื้อหา
        ไม่ขยับตามตอนย่อ/ขยาย sidebar */
     --sidebar-w: 16rem;
-    /* ---------- LIGHT MODE (Nebula) ---------- */
-    --background: 226 50% 96%;
-    --foreground: 230 30% 12%;
+    /* ---------- LIGHT MODE (Verdant Console) ----------
+       ล็อกจาก Phase 0 (mockup ที่ผู้ใช้เลือกเอง): โทน "ไลม์" ความเข้ม 50 ระยะห่างพื้น↔การ์ด 1.4
+       --border-strong/--input ปรับแยกจากสูตรระยะห่าง — ที่ระยะห่าง 1.4 พื้นกับการ์ดชิดกันมาก
+       ถ้าผูกตามสูตรเดิมเส้นขอบจะจางเหลือ ~1.6:1 (ตกเกณฑ์ WCAG 1.4.11 ที่ต้องการ 3:1)
+       ดูเทสต์ "--border-strong ต้องผ่าน 3:1" ใน src/lib/ui-conventions.test.ts */
+    --background: 128 16% 95.4%;
+    --foreground: 128 25% 6.3%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 230 30% 12%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 230 30% 12%;
+    --card: 128 16% 96.8%;
+    --card-foreground: 128 25% 6.3%;
+    --popover: 128 16% 96.8%;
+    --popover-foreground: 128 25% 6.3%;
 
-    --primary: 222 90% 54%;
+    --primary: 128 62% 26.2%;
     --primary-foreground: 0 0% 100%;
-    --primary-soft: 217 92% 62%;
-    /* accent สี Nebula เพิ่มเติม */
-    --warm: 22 92% 52%;
-    --violet: 257 68% 56%;
+    --primary-soft: 128 62% 21.2%;
+    --warm: 38 89% 29%;
+    /* secondary accent (เขียวอมฟ้า) — แทนม่วงเดิมของ Nebula ใช้จุดเดียวกัน (scrollbar/tab underline/
+       section-title bar) เพื่อให้ gradient สองสียังมีจังหวะ ไม่ใช่เขียวเรียบแบนตลอด */
+    --violet: 162 60% 26%;
 
-    --secondary: 226 30% 95%;
-    --secondary-foreground: 230 25% 16%;
-    --muted: 226 26% 95%;
-    --muted-foreground: 228 14% 42%;
-    --accent: 222 60% 94%;
-    --accent-foreground: 222 80% 38%;
-    --destructive: 0 72% 48%;
+    --secondary: 128 16% 95.8%;
+    --secondary-foreground: 128 25% 6.3%;
+    --muted: 128 16% 95.8%;
+    --muted-foreground: 128 8% 35%;
+    --accent: 128 16% 96.4%;
+    --accent-foreground: 128 62% 21.2%;
+    --destructive: 3 63% 41%;
     --destructive-foreground: 0 0% 100%;
 
-    /* เดิม 87% = คอนทราสต์ 1.41:1 บนการ์ดขาว — มองไม่เห็นจริง ๆ (ผู้ใช้แจ้งว่าปุ่มดูไม่ออกว่าเป็นปุ่ม)
-       72% ให้ 2.24:1 เห็นเส้นชัดโดยไม่หนักเกินสำหรับเส้นแบ่งตาราง */
-    --border: 224 28% 72%;
-    /* ขอบของ "ของที่กดได้/กล่องบรรจุ" — ต้องผ่าน WCAG 1.4.11 (3:1) เพราะขอบคือสิ่งเดียวที่บอกว่านี่คือปุ่ม
-       62% = 3.17:1 บนการ์ดขาว · ใช้กับ .neb-pill/.neb-toolbar-btn/ปุ่มที่มีแต่กรอบ ไม่ใช้กับเส้นแบ่ง */
-    --border-strong: 224 30% 62%;
-    --input: 224 32% 85%;
-    --ring: 222 90% 55%;
+    --border: 128 14% 69.2%;
+    --border-strong: 128 14% 52.3%;
+    --input: 128 14% 52.3%;
+    --ring: 128 62% 26.2%;
     --radius: 1rem;
 
-    /* surfaces & effects */
-    --surface-alpha: 0.7;
+    /* surfaces & effects — Verdant Console การ์ดทึบเสมอ (ไม่มีแก้วโปร่งแสงแบบ Nebula) */
+    --surface-alpha: 1;
     --shadow-soft:
       inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      0 14px 32px -12px rgba(40, 70, 160, 0.16),
-      0 2px 6px -2px rgba(40, 70, 160, 0.08);
+      0 14px 32px -12px rgba(10, 40, 20, 0.14),
+      0 2px 6px -2px rgba(10, 40, 20, 0.07);
     --shadow-pop:
       inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      0 24px 48px -16px rgba(40, 70, 160, 0.24);
-    --glow-strength: 0.2;
-    --grid-line: 224 40% 30%;
+      0 24px 48px -16px rgba(10, 40, 20, 0.2);
+    --glow-strength: 0.16;
+    --grid-line: 128 30% 22%;
     --grid-alpha: 0.04;
     --noise-alpha: 0.015;
   }
 
   .dark {
     color-scheme: dark;
-    /* ---------- DARK MODE (Nebula deep space) ---------- */
-    --background: 228 44% 4%;
-    --foreground: 220 40% 97%;
+    /* ---------- DARK MODE (Verdant Console) ----------
+       โหมดหลักของธีมนี้ — คอนโซลเฝ้าระวังดำสนิทอมเขียว เดินตามค่าที่ล็อกจาก Phase 0 เหมือนฝั่ง light
+       --border-strong/--input ปรับแยกจากสูตรระยะห่างด้วยเหตุผลเดียวกับฝั่ง light (ดูคอมเมนต์ที่นั่น) */
+    --background: 128 11% 2.9%;
+    --foreground: 128 22% 92.5%;
 
-    --card: 230 34% 9%;
-    --card-foreground: 220 40% 97%;
-    --popover: 230 34% 9%;
-    --popover-foreground: 220 40% 97%;
+    --card: 128 11% 4.3%;
+    --card-foreground: 128 22% 92.5%;
+    --popover: 128 11% 4.3%;
+    --popover-foreground: 128 22% 92.5%;
 
-    /* L 62%→58% — ขาวบน 62% ได้แค่ 4.0:1 ไม่ผ่าน WCAG AA (ต้องการ 4.5:1) กระทบปุ่ม primary ทุกปุ่มในโหมดมืด
-       58% ให้ ≈4.6:1 (เจอจาก /impeccable audit) — --primary-soft ไม่แตะ ใช้เป็น accent ไม่ใช่พื้นหลังคู่ตัวอักษรขาว */
-    --primary: 222 100% 58%;
-    --primary-foreground: 0 0% 100%;
-    --primary-soft: 217 100% 74%;
-    --warm: 22 100% 60%;
-    --violet: 257 72% 64%;
+    --primary: 128 62% 50%;
+    --primary-foreground: 128 82% 8%;
+    --primary-soft: 128 72% 66%;
+    --warm: 38 91% 55%;
+    /* secondary accent (เขียวอมฟ้า) — แทนม่วงเดิมของ Nebula
+       ⚠️ ทราบแล้วว่าเขียวไลม์กับ --warm สว่างใกล้เคียงกันมาก (~1:1) คนตาบอดสีแดง-เขียวอาจแยก
+       badge "ใช้งานอยู่" กับ "ประกันใกล้หมด" ยาก — ผู้ใช้รับความเสี่ยงนี้แล้วตอนเลือกโทนที่ Phase 0 */
+    --violet: 162 55% 58%;
 
-    --secondary: 230 24% 14%;
-    --secondary-foreground: 220 40% 97%;
-    --muted: 230 24% 12%;
-    --muted-foreground: 224 22% 62%;
-    --accent: 230 32% 16%;
-    --accent-foreground: 217 100% 74%;
-    --destructive: 0 72% 58%;
-    --destructive-foreground: 0 0% 98%;
+    --secondary: 128 11% 3.3%;
+    --secondary-foreground: 128 22% 92.5%;
+    --muted: 128 11% 3.3%;
+    --muted-foreground: 128 9% 58%;
+    --accent: 128 11% 3.9%;
+    --accent-foreground: 128 72% 66%;
+    --destructive: 4 86% 59%;
+    --destructive-foreground: 0 0% 100%;
 
-    /* เดิม 18% = 1.24:1 บนการ์ดมืด — จางพอ ๆ กับฝั่ง light · 32% ให้ ~1.9:1 เห็นเส้นชัดขึ้นมาก */
-    --border: 226 30% 32%;
-    /* ขอบของที่กดได้ — 46% = 3.08:1 บนการ์ดมืด ผ่าน WCAG 1.4.11 */
-    --border-strong: 226 32% 46%;
-    --input: 226 34% 20%;
-    --ring: 222 100% 62%;
+    --border: 128 9% 24.3%;
+    --border-strong: 128 9% 35.5%;
+    --input: 128 9% 35.5%;
+    --ring: 128 62% 50%;
 
-    --surface-alpha: 0.26;
+    --surface-alpha: 1;
     --shadow-soft:
-      inset 0 1px 0 rgba(150, 180, 255, 0.06),
+      inset 0 1px 0 rgba(140, 255, 190, 0.05),
       0 16px 44px -12px rgba(0, 0, 0, 0.72);
     --shadow-pop:
-      inset 0 1px 0 rgba(150, 180, 255, 0.08),
+      inset 0 1px 0 rgba(140, 255, 190, 0.07),
       0 28px 62px -16px rgba(0, 0, 0, 0.82);
-    --glow-strength: 0.32;
-    --grid-line: 220 100% 75%;
+    --glow-strength: 0.28;
+    --grid-line: 128 60% 60%;
     --grid-alpha: 0.035;
     --noise-alpha: 0.02;
   }
@@ -173,110 +175,46 @@
    LUXURY COMPONENT UTILITIES
    ============================================================ */
 @layer components {
-  /* Glass surface — Nebula: การ์ดกระจกไล่ฟ้า→ม่วง โปร่งแสง */
+  /* การ์ดทึบ Verdant Console — เดิมเป็นแก้วโปร่งแสงไล่ฟ้า→ม่วงแบบ Nebula (backdrop-filter blur
+     ทุกการ์ด) เปลี่ยนเป็นทึบธรรมดา: เบากว่า (ไม่มี blur ให้ GPU แบก) และเข้ากับคอนโซลจอเข้มที่ต้อง
+     อ่านได้นิ่งไม่มีอะไรทะลุมาซ้อน ความลึกมาจากเส้นไฮไลต์บนขอบบน + เงาแทน */
   .surface {
     position: relative;
     isolation: isolate;
     border-radius: 22px;
     background-color: hsl(var(--card) / var(--surface-alpha));
-    /* Nebula glass gradient (จาก Nebula Dashboard reference) — ฟ้า→ม่วง→ลึก */
-    background-image: linear-gradient(
-      150deg,
-      hsl(222 100% 62% / 0.12) 0%,
-      hsl(257 74% 60% / 0.08) 40%,
-      hsl(230 40% 24% / 0.05) 72%,
-      hsl(230 40% 8% / 0.04) 100%
-    );
-    background-repeat: no-repeat;
-    border: 1px solid hsl(219 96% 76% / 0.14);
-    backdrop-filter: blur(22px) saturate(165%);
-    -webkit-backdrop-filter: blur(22px) saturate(165%);
-    box-shadow: var(--shadow-soft), inset 0 1px 0 hsl(217 100% 80% / 0.14);
-    transition: box-shadow 0.5s cubic-bezier(0.22, 0.61, 0.36, 1),
-      border-color 0.5s ease, transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-soft);
+    transition: box-shadow 0.4s cubic-bezier(0.22, 0.61, 0.36, 1),
+      border-color 0.4s ease, transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
   }
-  /* light mode: การ์ดขาวทึบอ่านง่าย — ลดโทน nebula ลง */
-  :root:not(.dark) .surface {
-    background-image: linear-gradient(
-      150deg,
-      hsl(222 90% 60% / 0.07) 0%,
-      hsl(257 70% 60% / 0.05) 42%,
-      hsl(230 40% 40% / 0.02) 100%
-    );
-    border-color: hsl(var(--border));
+  /* เส้นไฮไลต์บาง ๆ บนขอบบนการ์ด — แทนแสงสะท้อนของแก้วเดิม */
+  .surface::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1px;
+    border-radius: 22px 22px 0 0;
+    background: linear-gradient(90deg, transparent, hsl(var(--primary-soft) / 0.35), transparent);
+    pointer-events: none;
   }
   /* ── ห้องเซิร์ฟเวอร์ (กลุ่มเมนู "โครงสร้างพื้นฐาน") ──
      หน้า Rack / IPAM / Floorplan เป็นภาพของ "สถานที่จริง" ไม่ใช่หน้าตารางข้อมูล
-     จึงคุมโทนเป็นห้องเซิร์ฟเวอร์แยกจาก Nebula ของหน้าอื่น + ไฟทำงานโทนอำพัน/ส้ม
 
-     ❗ วิธีทำสำคัญ: **เขียนทับ token ของธีมภายในขอบเขตนี้** ไม่ใช่ไล่ใส่สีดิบทีละกล่อง
-     ทำแบบนี้แล้ว Card / Input / Select / Badge / ตาราง ที่มีอยู่เดิมเปลี่ยนตามทันทีทั้งหมด
-     ไม่งั้นจะได้ผลลัพธ์ครึ่ง ๆ กลาง ๆ — กล่องที่แก้เป็นห้องเซิร์ฟเวอร์ แต่ของรอบ ๆ ยังเป็น Nebula
-     แล้วเห็นสองโลกซ้อนกันในหน้าเดียว (บั๊กจริงที่เคยเกิด)
+     เดิม (ธีม Nebula) ห้องนี้เขียนทับ token ของธีมทั้งชุดเป็นโลกแยก (โทนอำพัน/ส้ม คนละภาษากับ
+     หน้าอื่นที่เป็นฟ้า-ม่วง) เพราะตอนนั้นสีหลักของแอปกับสีของห้องเซิร์ฟเวอร์เป็นคนละเรื่องกันจริง ๆ
 
-     เดิมห้องนี้มืดคงที่ทั้งสองโหมด (ตั้งใจไว้ว่า "ห้องเซิร์ฟเวอร์มันมืดของมันแบบนั้น")
-     ภายหลังกลับด้านการตัดสินใจนั้น — ห้องนี้ตามธีมของแอปแล้ว: โหมดสว่าง = ห้องเซิร์ฟเวอร์ตอนเปิดไฟ
-     (โลหะสีเทาอ่อน ตัวหนังสือเข้มบนหน้ากาก) ไม่ใช่ภาพเนกาทีฟของโหมดมืด ดูรายละเอียดวัสดุ/สกรู/
-     พอร์ต/LED ที่บล็อก --rk-* ด้านล่าง */
+     ยุบทิ้งแล้วในธีม Verdant Console — สีหลักของทั้งแอปตอนนี้คือดำอมเขียวคอนโซล ซึ่งเป็นภาษาเดียว
+     กับห้องเซิร์ฟเวอร์อยู่แล้ว (จอมอนิเตอร์เขียว/ไฟ LED ก็เข้ากับคอนโซลเฝ้าระวัง) .room-scope จึงเหลือ
+     แค่ **สโคปวัสดุ** (--rk-*) สำหรับหนังตู้แร็ค/สกรู/พอร์ต/HUD ด้านล่าง ไม่เขียนทับ token สีของธีมแล้ว
+     ป้าย/ปุ่ม/การ์ดในหน้า Rack/IPAM/Floorplan จึงเดินตามธีมแอปเหมือนหน้าอื่นทุกหน้า */
   .room-scope {
     color: hsl(var(--foreground));
     position: relative;
     isolation: isolate;
   }
-  .dark .room-scope {
-    --background: 228 12% 6%;
-    --foreground: 37 39% 93%;
-    --card: 223 13% 10%;
-    --card-foreground: 37 39% 93%;
-    --popover: 223 13% 12%;
-    --popover-foreground: 37 39% 93%;
-    --muted: 225 13% 12%;
-    --muted-foreground: 226 8% 58%;
-    --border: 225 9% 18%;
-    --input: 225 9% 18%;
-    --ring: 21 100% 62%;
-    --primary: 21 100% 62%;          /* ไฟทำงานสีส้มโซเดียม */
-    --primary-foreground: 240 17% 4%;
-    --primary-soft: 21 90% 68%;
-    --violet: 21 80% 58%;            /* ในห้องนี้ไม่มีม่วง — ดึงกลับมาเป็นโทนอำพัน */
-    --warm: 21 100% 62%;
-    --destructive: 0 84% 61%;
-    --destructive-foreground: 37 39% 93%;
-    --accent: 225 13% 14%;
-    --accent-foreground: 37 39% 93%;
-    /* การ์ดในห้องนี้ต้องทึบ — ไม่มีพื้นหลัง Nebula ให้มองทะลุอีกแล้ว */
-    --surface-alpha: 1;
-    --glow-strength: 0.35;
-  }
-  :root:not(.dark) .room-scope {
-    --background: 220 16% 91%;
-    --foreground: 225 20% 14%;
-    --card: 0 0% 100%;
-    --card-foreground: 225 20% 14%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 225 20% 14%;
-    --muted: 220 16% 94%;
-    --muted-foreground: 222 10% 38%;
-    --border: 220 14% 82%;
-    --input: 220 14% 76%;
-    --ring: 21 88% 42%;
-    /* ส้มโซเดียมเดิม (21 100% 62%) บนพื้นขาว ≈ 2.2:1 — ตกทุกเกณฑ์คอนทราสต์ ต้องเข้มลง
-       ห้ามถอยไปใช้น้ำเงินของแอป — ห้องจะกลืนกับหน้าอื่นในโหมดสว่างแต่ยังแยกในโหมดมืด = แย่กว่าเดิม */
-    --primary: 21 88% 38%;           /* อำพัน/สนิมเข้ม — ขาวบนสีนี้ ≈ 5.4:1 ผ่าน AA */
-    --primary-foreground: 0 0% 100%;
-    --primary-soft: 24 78% 46%;
-    --violet: 24 66% 42%;
-    --warm: 21 88% 38%;
-    --destructive: 0 72% 40%;
-    --destructive-foreground: 0 0% 100%;
-    --accent: 26 62% 93%;
-    --accent-foreground: 21 88% 28%;
-    --surface-alpha: 1;
-    --glow-strength: 0.12;
-  }
   /* ฉากหลังห้องแบบ fixed เต็มจอ — ไม่พึ่งความสูงของ element
-     (ถ้าใช้พื้นหลังบน element ตรง ๆ แล้วเนื้อหาสั้นกว่าจอ จะเห็นดาวของธีมหลักโผล่ที่ขอบ)
-     z-index:-1 อยู่ในสแต็กของ .room-scope เอง จึงอยู่ใต้เนื้อหาแต่ยังทับชั้นดาวที่ z-0 ของหน้าแม่ */
+     z-index:-1 อยู่ในสแต็กของ .room-scope เอง จึงอยู่ใต้เนื้อหาเสมอ */
   .room-scope::before {
     content: "";
     position: fixed;
@@ -289,11 +227,6 @@
       radial-gradient(ellipse 50% 35% at 80% 10%, hsl(var(--rk-haze-cool) / var(--rk-haze-cool-a)), transparent 60%),
       linear-gradient(180deg, hsl(var(--rk-backdrop-top)), transparent 75%);
     background-repeat: no-repeat;
-  }
-  /* .surface ในห้องนี้ต้องไม่มี gradient ฟ้า-ม่วงของ Nebula ทับ ไม่งั้นการ์ดจะออกน้ำเงินอยู่ดี */
-  .room-scope .surface {
-    background-image: linear-gradient(150deg, hsl(var(--rk-haze-warm) / 0.07) 0%, hsl(var(--rk-haze-warm) / 0.02) 45%, transparent 100%);
-    border-color: hsl(var(--border));
   }
   .room-scope .surface:hover {
     border-color: hsl(var(--primary) / 0.45);
@@ -407,31 +340,10 @@
     --rk-cat-firewall: 22 88% 36%; --rk-cat-fallback: 215 16% 38%;
     --rk-cat-control: 332 70% 38%;
   }
-  /* ⚠️ จุดที่พลาดไปสองรอบ: ดาวไม่ได้มาจากพื้นหลังของหน้า แต่ **ทุกการ์ด .surface มีชั้นดาว
-     เป็นของตัวเอง** ที่ ::before/::after (ดูนิยาม .surface ด้านบน) การแก้ background-image
-     ของ .surface อย่างเดียวจึงไม่พอ — ดาวยังลอยอยู่บนการ์ดทุกใบในห้องเซิร์ฟเวอร์
-     ห้องนี้เป็นสถานที่จริง ไม่ใช่อวกาศ จึงต้องปิดชั้นดาวทิ้งทั้งหมด */
-  .room-scope .surface::before,
-  .room-scope .surface::after,
-  .room-scope .surface-interactive::before,
-  .room-scope .surface-interactive::after {
-    display: none;
-  }
-  /* เผื่อกรณีชั้นบรรยากาศของหน้าแม่ถูก render ซ้อนเข้ามาในสโคปนี้ */
-  .room-scope .neb-stars,
-  .room-scope .neb-stars-2,
-  .room-scope .neb-stars-bright,
-  .room-scope .neb-band,
-  .room-scope .neb-orb,
-  .room-scope .aurora-ring {
-    display: none;
-  }
-
   /* ── เมนู/ป็อปอัปลอย — ต้องทึบเสมอ ──
-     .surface ออกแบบมาเป็นการ์ด "บนพื้นหลัง Nebula" จึงโปร่ง (--surface-alpha = 0.7 สว่าง / 0.26 มืด)
-     ซึ่งใช้กับของที่ลอยทับเนื้อหาไม่ได้ ตัวหนังสือในเมนูจะไปซ้อนกับตาราง/ข้อความข้างหลังจนอ่านยาก
-     โดยเฉพาะโหมดมืดที่ทึบแค่ 26% — blur ช่วยได้ไม่พอเมื่อข้างหลังมีตัวอักษรคมๆ
-     ตัวนี้ใช้ --card เต็มส่วน ไม่มี gradient ไม่มี blur (ไม่ต้องใช้เมื่อทึบแล้ว = เบากว่าด้วย) */
+     ต่างจาก .surface (การ์ดในเนื้อหา) ตรงที่ตัวนี้ลอยทับเนื้อหาอื่น เมนูซ้อนตาราง/ข้อความ
+     ข้างหลังไม่ได้ ต้องทึบเต็มร้อยเสมอไม่ว่า --surface-alpha ของ .surface จะเป็นเท่าไหร่
+     ยกสว่างกว่าพื้นการ์ดปกตินิดหนึ่งในโหมดมืด เพื่อให้เห็นว่าเป็นชั้นที่ลอยอยู่ข้างบน */
   .surface-menu {
     position: relative;
     isolation: isolate;
@@ -440,19 +352,17 @@
     box-shadow: var(--shadow-pop);
   }
   .dark .surface-menu {
-    /* โหมดมืด: ยกให้สว่างกว่าพื้นการ์ดปกตินิดหนึ่ง เพื่อให้เห็นว่าเป็นชั้นที่ลอยอยู่ข้างบน */
-    background-color: hsl(230 32% 13%);
+    background-color: hsl(128 11% 6.5%);
     border-color: hsl(var(--border));
   }
 
-  /* hover → เรืองแสง nebula ฟ้า-ม่วง (จาก reference) ทุกการ์ด */
+  /* hover → เรืองแสงโทนเขียวของธีมเอง (แทนฟ้า-ม่วงของ Nebula เดิม) ทุกการ์ด */
   .surface:hover {
-    border-color: hsl(250 100% 80% / 0.45);
+    border-color: hsl(var(--primary) / 0.4);
     box-shadow:
       0 20px 48px -8px rgba(0, 0, 0, 0.5),
-      inset 0 1px 0 rgba(160, 170, 255, 0.18),
-      0 0 20px rgba(120, 110, 235, 0.32),
-      0 0 44px rgba(150, 90, 210, 0.16);
+      inset 0 1px 0 hsl(var(--primary-soft) / 0.14),
+      0 0 28px hsl(var(--primary) / 0.16);
   }
   :root:not(.dark) .surface:hover {
     box-shadow:
@@ -460,51 +370,6 @@
       0 0 0 1px hsl(var(--primary) / 0.18),
       0 12px 48px -14px hsl(var(--primary) / 0.28);
   }
-  /* ดาวลอย 2 ชั้นในการ์ด (dark เท่านั้น) — ตามต้นฉบับ Nebula Dashboard · ใต้เนื้อหา */
-  .surface::before,
-  .surface::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background-repeat: repeat;
-  }
-  .surface::before {
-    background-image:
-      /* ดวงเด่นมีรัศมีสี (ระยิบระยับ) */
-      radial-gradient(2.4px 2.4px at 20% 30%, rgba(255, 255, 255, 1), rgba(170, 205, 255, 0.5) 42%, transparent 72%),
-      radial-gradient(2.2px 2.2px at 82% 68%, rgba(255, 245, 235, 1), rgba(255, 205, 170, 0.45) 42%, transparent 72%),
-      /* ดวงรอง */
-      radial-gradient(1.4px 1.4px at 90% 42%, rgba(255, 255, 255, 0.9), transparent 58%),
-      radial-gradient(2px 2px at 48% 48%, rgba(255, 255, 255, 0.85), transparent 58%),
-      radial-gradient(1.4px 1.4px at 8% 12%, rgba(255, 255, 255, 0.9), transparent 58%),
-      radial-gradient(1.4px 1.4px at 58% 88%, rgba(210, 225, 255, 0.85), transparent 58%),
-      radial-gradient(1.6px 1.6px at 96% 22%, rgba(255, 255, 255, 0.9), transparent 58%),
-      radial-gradient(1.2px 1.2px at 30% 60%, rgba(255, 240, 235, 0.8), transparent 58%),
-      radial-gradient(1.4px 1.4px at 70% 8%, rgba(220, 230, 255, 0.85), transparent 58%);
-    background-size: 200px 170px;
-    animation: neb-twinkleFast 3.4s ease-in-out infinite, neb-starScrollCard 55s linear infinite;
-  }
-  .surface::after {
-    background-image:
-      /* ดวงเด่นมีรัศมีสี (สลับตำแหน่งกับ ::before) */
-      radial-gradient(2.4px 2.4px at 62% 18%, rgba(210, 230, 255, 1), rgba(150, 190, 255, 0.5) 42%, transparent 72%),
-      radial-gradient(2.2px 2.2px at 35% 82%, rgba(255, 255, 255, 1), rgba(200, 180, 255, 0.45) 42%, transparent 72%),
-      /* ดวงรอง */
-      radial-gradient(1.4px 1.4px at 12% 62%, rgba(200, 220, 255, 0.85), transparent 58%),
-      radial-gradient(1.2px 1.2px at 72% 40%, rgba(255, 240, 230, 0.85), transparent 58%),
-      radial-gradient(1.4px 1.4px at 44% 14%, rgba(255, 255, 255, 0.9), transparent 58%),
-      radial-gradient(1.4px 1.4px at 88% 78%, rgba(210, 225, 255, 0.85), transparent 58%),
-      radial-gradient(1.5px 1.5px at 22% 44%, rgba(255, 255, 255, 0.85), transparent 58%),
-      radial-gradient(1.2px 1.2px at 54% 62%, rgba(220, 230, 255, 0.8), transparent 58%),
-      radial-gradient(1.3px 1.3px at 6% 90%, rgba(255, 245, 240, 0.8), transparent 58%);
-    background-size: 230px 195px;
-    animation: neb-twinkle 5.4s ease-in-out infinite -2.4s, neb-starScrollCard2 74s linear infinite;
-  }
-  :root:not(.dark) .surface::before,
-  :root:not(.dark) .surface::after { display: none; }
   .surface-interactive {
     /* scale() ขยายจากจุดกึ่งกลางโดย default — การ์ดที่สูงมาก (เช่นลิสต์ยาวไม่มีเพดาน) จะขยับขอบบนขึ้น
        ไปทับหัวข้อ/ข้อความด้านบนตอน hover ได้เห็นชัด ยิ่งการ์ดสูงยิ่งขยับมาก ตรึงจุดขยายไว้ที่ขอบบนแทน
@@ -514,12 +379,11 @@
       box-shadow 0.4s ease, border-color 0.4s ease, background-color 0.4s ease;
   }
   .surface-interactive:hover {
-    border-color: rgba(150, 150, 255, 0.45);
+    border-color: hsl(var(--primary) / 0.45);
     box-shadow:
       0 20px 48px -8px rgba(0, 0, 0, 0.5),
-      inset 0 1px 0 rgba(160, 170, 255, 0.18),
-      0 0 20px rgba(120, 110, 235, 0.32),
-      0 0 44px rgba(150, 90, 210, 0.16);
+      inset 0 1px 0 hsl(var(--primary-soft) / 0.16),
+      0 0 28px hsl(var(--primary) / 0.18);
     transform: translateY(-4px) scale(1.01);
   }
   :root:not(.dark) .surface-interactive:hover {
@@ -586,45 +450,12 @@
     box-shadow: 0 0 14px hsl(var(--primary) / var(--glow-strength));
   }
 
-  /* Rotating conic glow border — เส้นขอบเรืองแสงวิ่งรอบ */
-  .aurora-ring {
-    position: relative;
-    border-radius: 28px;
-  }
-  .aurora-ring::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: conic-gradient(
-      from 0deg,
-      transparent 0deg,
-      hsl(var(--primary) / 0.7) 40deg,
-      transparent 110deg,
-      transparent 200deg,
-      hsl(var(--primary) / 0.45) 250deg,
-      transparent 320deg
-    );
-    -webkit-mask:
-      linear-gradient(#fff 0 0) content-box,
-      linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask:
-      linear-gradient(#fff 0 0) content-box,
-      linear-gradient(#fff 0 0);
-    mask-composite: exclude;
-    animation: spin-slow 8s linear infinite;
-    pointer-events: none;
-  }
-
   /* แสงวิ่งรอบขอบนอกการ์ด สีแดงเตือน — ใช้เฉพาะการ์ดที่ "ต้องลงมือวันนี้จริง" (ของค้าง/เกินกำหนด)
      ห้ามใช้ประดับการ์ดทั่วไป ไม่งั้นความหมาย "ด่วน" จะเฟ้อจนคนเลิกสนใจ
 
      ⚠️ ต้องเป็น **element จริง** (`<span className="beam-ring">`) ไม่ใช่ ::before/::after
-     เพราะ .surface กิน pseudo-element ทั้งสองตัวไปทำชั้นดาวแล้ว (ดูนิยาม .surface ด้านบน)
-     เคยเขียนเป็น .beam-urgent::before แล้วมันไปสืบทอด background-size/repeat ของชั้นดาว
+     เพราะ .surface ใช้ ::before เป็นเส้นไฮไลต์ขอบบนอยู่แล้ว (ดูนิยาม .surface ด้านบน)
+     เคยเขียนเป็น .beam-urgent::before แล้วมันไปสืบทอด background-size/repeat ของ pseudo-element เดิม
      → conic-gradient ถูกไทล์กลายเป็นเส้นเฉียงพาดออกนอกการ์ด
 
      การ์ดแม่ต้อง **ไม่มี overflow-hidden** ไม่งั้นส่วนที่ล้ำออกนอกขอบจะถูกตัดทิ้ง */
@@ -760,7 +591,9 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ── Nebula reusable bits: pills · tabs · toolbar buttons · section titles · skeleton ── */
+  /* ── ชิ้นส่วนใช้ซ้ำ: pills · tabs · toolbar buttons · section titles · skeleton ──
+     ชื่อคลาส .neb-* คงไว้ตามเดิม (ยังอ้างอิงอยู่หลายสิบจุดทั่วระบบ) แม้ธีมจะไม่ใช่ Nebula แล้ว
+     ตัวคลาสเองไม่เคยผูกกับจักรวาล/ดาว แค่ดึงสีจาก --primary/--violet ที่นิยามใหม่ */
   .neb-pill {
     border: 1px solid hsl(var(--border-strong));
     background: hsl(var(--card) / 0.5);
@@ -919,98 +752,8 @@
   to { transform: rotate(360deg); }
 }
 
-/* ── Nebula ambient (orbs + starfield) ── */
 @keyframes neb-pulseGlow { 0%,100% { opacity: 0.6; } 50% { opacity: 1; } }
-@keyframes neb-floatA { 0%,100% { transform: translate(0,0); } 50% { transform: translate(50px,-36px); } }
-@keyframes neb-floatB { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-44px,30px); } }
-@keyframes neb-floatC { 0%,100% { transform: translate(0,0); } 50% { transform: translate(34px,42px); } }
-@keyframes neb-twinkle { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
-@keyframes neb-twinkleFast { 0%,100% { opacity: 0.45; } 45% { opacity: 1; } 70% { opacity: 0.65; } }
-@keyframes neb-starScroll1 { from { background-position: 0 0; } to { background-position: 260px 230px; } }
-@keyframes neb-starScroll2 { from { background-position: 0 0; } to { background-position: -620px 560px; } }
-@keyframes neb-starScroll3 { from { background-position: 0 0; } to { background-position: 300px -600px; } }
-@keyframes neb-starScrollCard { from { background-position: 0 0; } to { background-position: 230px 190px; } }
-@keyframes neb-starScrollCard2 { from { background-position: 0 0; } to { background-position: -260px 210px; } }
 @keyframes neb-shimmer { 100% { transform: translateX(100%); } }
-
-.neb-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
-.neb-orb { position: fixed; border-radius: 50%; pointer-events: none; z-index: 0; }
-.neb-stars {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.85;
-  background-image:
-    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,0.85), transparent 60%),
-    radial-gradient(1.4px 1.4px at 78% 12%, rgba(255,255,255,0.8), transparent 60%),
-    radial-gradient(1px 1px at 28% 82%, rgba(255,255,255,0.7), transparent 60%),
-    radial-gradient(1.2px 1.2px at 92% 58%, rgba(200,220,255,0.75), transparent 60%),
-    radial-gradient(0.8px 0.8px at 84% 40%, rgba(220,230,255,0.6), transparent 60%),
-    radial-gradient(1px 1px at 40% 8%, rgba(255,255,255,0.7), transparent 60%),
-    radial-gradient(1px 1px at 60% 46%, rgba(210,225,255,0.68), transparent 60%),
-    radial-gradient(0.9px 0.9px at 16% 66%, rgba(255,245,240,0.6), transparent 60%),
-    radial-gradient(1.1px 1.1px at 70% 90%, rgba(255,255,255,0.65), transparent 60%),
-    radial-gradient(0.8px 0.8px at 4% 34%, rgba(220,230,255,0.6), transparent 60%);
-  background-size: 230px 205px; background-repeat: repeat;
-  /* เดิมมี neb-starScroll1 ด้วย — animate background-position ซึ่งไม่ใช่ compositor-friendly
-     บังคับ repaint เต็มจอทุกเฟรมตลอดเวลา ทำให้ทั้งเว็บหน่วง (คลิกอะไรก็ช้า) ตัดออก
-     เหลือ twinkle ที่ animate opacity อย่างเดียว = composite ล้วน ไม่ repaint */
-  animation: neb-twinkle 3.6s ease-in-out infinite;
-}
-.neb-stars-2 {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.9;
-  background-image:
-    radial-gradient(1px 1px at 48% 34%, rgba(190,215,255,0.75), transparent 60%),
-    radial-gradient(1px 1px at 66% 72%, rgba(200,220,255,0.75), transparent 60%),
-    radial-gradient(1px 1px at 5% 55%, rgba(255,255,255,0.65), transparent 60%),
-    radial-gradient(0.8px 0.8px at 35% 55%, rgba(255,230,220,0.6), transparent 60%),
-    radial-gradient(1px 1px at 88% 24%, rgba(255,255,255,0.68), transparent 60%),
-    radial-gradient(1.1px 1.1px at 30% 40%, rgba(255,255,255,0.6), transparent 60%),
-    radial-gradient(0.8px 0.8px at 74% 52%, rgba(255,245,240,0.58), transparent 60%),
-    radial-gradient(1px 1px at 10% 88%, rgba(220,230,255,0.6), transparent 60%);
-  background-size: 270px 250px; background-repeat: repeat;
-  animation: neb-twinkleFast 5s ease-in-out infinite -2.6s;
-}
-/* ชั้นดาวสว่าง (ดวงใหญ่ มีรัศมีสี) — "ระยิบระยับลอยชัด" ตามต้นฉบับ */
-.neb-stars-bright {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 1;
-  background-image:
-    radial-gradient(2.8px 2.8px at 22% 28%, rgba(255,255,255,1), rgba(180,210,255,0.55) 40%, transparent 70%),
-    radial-gradient(3px 3px at 70% 66%, rgba(255,245,235,1), rgba(255,200,180,0.45) 40%, transparent 70%),
-    radial-gradient(2.6px 2.6px at 88% 20%, rgba(210,230,255,1), rgba(150,190,255,0.55) 40%, transparent 70%),
-    radial-gradient(2.8px 2.8px at 44% 84%, rgba(255,255,255,1), rgba(200,180,255,0.5) 40%, transparent 70%),
-    radial-gradient(2.6px 2.6px at 12% 72%, rgba(230,235,255,1), rgba(160,195,255,0.5) 40%, transparent 70%),
-    radial-gradient(2.6px 2.6px at 58% 34%, rgba(255,250,240,1), rgba(255,210,190,0.45) 40%, transparent 70%);
-  background-size: 620px 560px; background-repeat: repeat;
-  animation: neb-twinkleFast 2.6s ease-in-out infinite;
-}
-/* แถบทางช้างเผือกทแยง (nebula band) */
-.neb-band {
-  position: fixed; top: -10%; left: -10%; width: 120%; height: 120%; z-index: 0;
-  pointer-events: none; transform: rotate(-24deg); transform-origin: center;
-  background: linear-gradient(90deg, transparent 30%, rgba(150,140,255,0.10) 47%, rgba(120,180,255,0.13) 53%, transparent 70%);
-  filter: blur(30px);
-}
-/* โหมดสว่าง: ซ่อนสนามดาว + band (ให้พื้นสว่างสะอาด) */
-:root:not(.dark) .neb-stars,
-:root:not(.dark) .neb-stars-2,
-:root:not(.dark) .neb-stars-bright,
-:root:not(.dark) .neb-band { display: none; }
-/* vignette เฉพาะ dark */
-.neb-vignette { background: radial-gradient(120% 100% at 50% 42%, transparent 52%, rgba(3,5,12,0.5) 100%); }
-:root:not(.dark) .neb-vignette { display: none; }
-
-/* ── มือถือ: ปิดฉากหลัง nebula ทั้งหมด ──────────────────────────────────────
-   เบราว์เซอร์มือถือย่อ/ขยายแถบ URL ระหว่างเลื่อนจอ → viewport เปลี่ยนขนาดทุกเฟรม
-   ทำให้เลเยอร์ position:fixed ทั้ง 4 ชั้น (+ blur 30px + ดาวในทุกการ์ด) ต้องวาดใหม่
-   ตลอด = จอกระพริบและกระตุกเฉพาะ dark mode (light ปิดเลเยอร์พวกนี้อยู่แล้ว จึงลื่น)
-   บนจอ < 768px สนามดาวแทบมองไม่เห็นอยู่แล้ว — ตัดทิ้งได้โดยไม่เสียอะไร */
-@media (max-width: 767px) {
-  .neb-stars,
-  .neb-stars-2,
-  .neb-stars-bright,
-  .neb-band,
-  .neb-vignette { display: none !important; }
-  .surface::before,
-  .surface::after { display: none !important; }
-}
 
 /* ── มือถือ: ชั้นพื้นฐานสำหรับการใช้งานด้วยนิ้ว ─────────────────────────────
    1) iOS Safari ซูมหน้าจอเองเมื่อโฟกัสช่องกรอกที่ตัวอักษรเล็กกว่า 16px แล้ว "ไม่ซูมกลับ"
@@ -1086,10 +829,8 @@ summary {
   }
   .print-root [class*="border"] { border-color: #bbb !important; }
 
-  /* ชั้นตกแต่งของธีม Nebula (ดาว/ออร่า/เรืองแสง) กินหมึกและบังเนื้อหา */
-  .neb-stars, .neb-stars-2, .neb-stars-bright, .neb-band, .neb-orb, .neb-layer,
-  .neb-vignette, .aurora-ring, .noise-overlay, .dot-bg, .grid-bg,
-  .surface::before, .surface::after {
+  /* ชั้นตกแต่ง (พื้นลาย/เส้นไฮไลต์) กินหมึกและบังเนื้อหา */
+  .noise-overlay, .dot-bg, .grid-bg, .surface::before {
     display: none !important;
   }
   .surface, .surface-interactive { backdrop-filter: none !important; }

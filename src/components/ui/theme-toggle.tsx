@@ -62,14 +62,16 @@ export function ThemeToggle({ className }: { className?: string }) {
       {/* knob */}
       <span
         className={cn(
-          "relative z-10 flex h-5 w-7 items-center justify-center rounded-full text-white transition-transform duration-300 ease-out",
+          "relative z-10 flex h-5 w-7 items-center justify-center rounded-full transition-transform duration-300 ease-out",
           isDark ? "translate-x-[32px]" : "translate-x-0"
         )}
         style={{
+          // ไล่เฉดเข้มลงจากสีเดียวกัน (ไม่ใช่ hex ดิบตัวที่สอง) — ให้ปุ่มดูมีมิติโดยไม่ผูกกับเฉดตายตัว
           background: isDark
-            ? "linear-gradient(180deg, hsl(var(--primary)/.95), hsl(142 71% 34%))"
-            : "linear-gradient(180deg, hsl(var(--destructive)/.95), hsl(0 72% 40%))",
+            ? "linear-gradient(180deg, hsl(var(--primary)/.95), hsl(var(--primary-soft)/.85))"
+            : "linear-gradient(180deg, hsl(var(--destructive)/.95), hsl(var(--destructive)/.7))",
           boxShadow: `0 0 12px ${isDark ? "hsl(var(--primary)/.75)" : "hsl(var(--destructive)/.7)"}, inset 0 1px 1px rgba(255,255,255,.35)`,
+          color: "#fff",
         }}
       >
         {mounted && (isDark ? <Moon className="h-3 w-3" /> : <Sun className="h-3 w-3" />)}

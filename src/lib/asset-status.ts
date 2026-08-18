@@ -20,11 +20,18 @@ export const ASSET_STATUS_BADGE_VARIANT: Record<AssetStatus, AssetStatus> = {
   active: "active", spare: "spare", repair: "repair", retired: "retired", lost: "lost",
 };
 
-/** สีฮาร์ดโค้ดสำหรับกราฟ/แผนที่ (recharts, Leaflet popup) ที่ใช้ hex ตรงๆ แทน Badge component */
+/**
+ * สีฮาร์ดโค้ดสำหรับ Google Maps marker (src/app/(main)/sites/map/map-inner.tsx) — จุดเดียวที่
+ * "ต้อง" เป็น hex ดิบจริง ๆ เพราะ Google Maps Symbol.fillColor วาดนอก DOM/CSS ของหน้า
+ * hsl(var(--x)) ใช้ไม่ได้ (เหมือนข้อจำกัดของ campus-3d ใน room-palette.ts) — ที่อื่นทั้งหมด
+ * (กราฟ/badge) ต้องใช้ token ผ่าน chart-palette.ts/badge.tsx ไม่ใช่ไฟล์นี้
+ *
+ * ค่านี้ล็อกตามธีม Verdant Console (Phase 0): ยึดโทนของโหมดมืดเพราะเด่นชัดบนพื้นแผนที่ทุกแบบ
+ * ไม่ผูกกับโหมดสว่าง/มืดของแอป (แผนที่ Google ไม่รับรู้ธีมของเราอยู่แล้ว) */
 export const ASSET_STATUS_COLOR: Record<AssetStatus, string> = {
-  active: "#10b981",
-  spare: "#0ea5e9",
-  repair: "#f59e0b",
-  retired: "#71717a",
-  lost: "#ef4444",
+  active: "#30cf46",
+  spare: "#59cfab",
+  repair: "#f5a824",
+  retired: "#8a9e8d",
+  lost: "#f0493d",
 };
