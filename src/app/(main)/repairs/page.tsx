@@ -6,7 +6,7 @@ import { RepairActiveTable, type RepairActiveRow } from "@/components/repairs/re
 import { RepairsDashboard, type RepairStats, type RepairLists } from "@/components/repairs/repairs-dashboard";
 import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { formatDate, formatCurrency } from "@/lib/utils";
-import { Wrench, FileBarChart, MonitorCheck, CalendarDays } from "lucide-react";
+import { Wrench, FileBarChart, MonitorCheck, CalendarDays, Cpu } from "lucide-react";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { REPAIR_STATUS_LABEL, isOpenRepairStatus } from "@/lib/repair-status";
 import { getNameMap } from "@/lib/user-names.server";
@@ -156,6 +156,9 @@ export default async function RepairsPage() {
             </Link>
             <Link href="/repairs/report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
               <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
+            </Link>
+            <Link href="/repairs/component-report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
+              <Cpu className="h-3.5 w-3.5" /> รายงานอัพเกรด/เปลี่ยนชิ้นส่วน
             </Link>
             <Link href="/repairs/calendar" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
               <CalendarDays className="h-3.5 w-3.5" /> ปฏิทินนัดซ่อม

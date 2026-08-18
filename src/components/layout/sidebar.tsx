@@ -81,6 +81,7 @@ const navGroups = [
     items: [
       { href: "/repairs",          label: "งานซ่อม / เคลม",        icon: Wrench },
       { href: "/repairs/history",  label: "ประวัติซ่อม / เคลม",     icon: History },
+      { href: "/repairs/component-report", label: "รายงานอัพเกรด/เปลี่ยนชิ้นส่วน", icon: Cpu },
       { href: "/maintenance",      label: "ช่างเข้าซ่อมบำรุง (on-site)", icon: HardHat },
       { href: "/pm",                 label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },
       { href: "/pm/labels",          label: "พิมพ์สติ๊กเกอร์ QR (PM)", icon: QrCode },
