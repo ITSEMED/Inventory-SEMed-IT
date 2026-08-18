@@ -76,8 +76,8 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
                       <td className="px-4 py-2.5 text-right tabular-nums">{formatCurrency(c.plan)}</td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{formatCurrency(c.committed)}</td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{formatCurrency(c.paid)}</td>
-                      <td className={`px-4 py-2.5 text-right tabular-nums ${rem < 0 ? "text-red-500" : "text-foreground"}`}>{formatCurrency(rem)}</td>
-                      <td className={`px-4 py-2.5 text-right tabular-nums ${p > 100 ? "text-red-500" : "text-muted-foreground"}`}>{p}%</td>
+                      <td className={`px-4 py-2.5 text-right tabular-nums ${rem < 0 ? "text-destructive" : "text-foreground"}`}>{formatCurrency(rem)}</td>
+                      <td className={`px-4 py-2.5 text-right tabular-nums ${p > 100 ? "text-destructive" : "text-muted-foreground"}`}>{p}%</td>
                     </tr>
                   );
                 })}
@@ -101,11 +101,11 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
                 <div key={c.id} className="space-y-1.5 rounded-xl border border-border p-3 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 font-medium text-foreground"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.nameTh}</span>
-                    <span className={`tabular-nums ${p > 100 ? "text-red-500" : "text-muted-foreground"}`}>{p}%</span>
+                    <span className={`tabular-nums ${p > 100 ? "text-destructive" : "text-muted-foreground"}`}>{p}%</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-2xs">
                     <div><p className="text-muted-foreground">งบอนุมัติ</p><p className="tabular-nums text-foreground">{formatCurrency(c.plan)}</p></div>
-                    <div><p className="text-muted-foreground">คงเหลือ</p><p className={`tabular-nums ${rem < 0 ? "text-red-500" : "text-foreground"}`}>{formatCurrency(rem)}</p></div>
+                    <div><p className="text-muted-foreground">คงเหลือ</p><p className={`tabular-nums ${rem < 0 ? "text-destructive" : "text-foreground"}`}>{formatCurrency(rem)}</p></div>
                     <div><p className="text-muted-foreground">จองแล้ว</p><p className="tabular-nums text-foreground">{formatCurrency(c.committed)}</p></div>
                     <div><p className="text-muted-foreground">จ่ายจริง</p><p className="tabular-nums text-foreground">{formatCurrency(c.paid)}</p></div>
                   </div>

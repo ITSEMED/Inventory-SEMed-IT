@@ -22,14 +22,14 @@ export type StepItem = {
 };
 
 const CIRCLE: Record<StepItem["state"], string> = {
-  done: "h-9 w-9 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  active: "h-11 w-11 border-amber-500/60 bg-amber-500/15 text-amber-600 ring-4 ring-amber-500/15 dark:text-amber-400",
+  done: "h-9 w-9 border-primary/40 bg-primary/10 text-primary",
+  active: "h-11 w-11 border-warm/60 bg-warm/15 text-warm ring-4 ring-warm/15",
   todo: "h-9 w-9 border-dashed border-border bg-muted/30 text-muted-foreground",
 };
 
 const LABEL: Record<StepItem["state"], string> = {
   done: "text-foreground",
-  active: "font-semibold text-amber-700 dark:text-amber-300",
+  active: "font-semibold text-warm",
   todo: "text-muted-foreground",
 };
 
@@ -71,7 +71,7 @@ export function StepTracker({ steps }: { steps: StepItem[] }) {
               </span>
               {/* ป้ายนี้คือตัวบอก "ถึงไหนแล้ว" ที่ไม่ต้องอาศัยสี — ที่ขาดไปคือสาเหตุที่เดิมดูไม่ออก */}
               {s.state === "active" && (
-                <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-2xs font-medium text-amber-700 dark:text-amber-300">
+                <span className="rounded-full border border-warm/40 bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm">
                   อยู่ขั้นนี้
                 </span>
               )}
@@ -81,7 +81,7 @@ export function StepTracker({ steps }: { steps: StepItem[] }) {
             </div>
             {!isLast && (
               <span
-                className={cn("mx-1 mt-[1.125rem] h-0.5 min-w-0 flex-1 rounded-full", s.state === "done" ? "bg-emerald-500/50" : "bg-border")}
+                className={cn("mx-1 mt-[1.125rem] h-0.5 min-w-0 flex-1 rounded-full", s.state === "done" ? "bg-primary/50" : "bg-border")}
                 aria-hidden="true"
               />
             )}

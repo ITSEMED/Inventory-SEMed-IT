@@ -167,11 +167,11 @@ export function GrillWithDocsForm() {
       {draft && (
         <Card className="space-y-4 p-5">
           {!draft.grounded && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+            <div className="flex items-start gap-2.5 rounded-xl border border-warm/40 bg-warm/10 p-3 text-xs text-warm">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <p>
                 AI ไม่พบข้อมูลเรื่องนี้ในเอกสารที่แนบ ผลลัพธ์อาจไม่แม่นยำ — โปรดตรวจสอบก่อนบันทึก
-                {draft.groundingNote && <span className="block mt-1 text-amber-700/80 dark:text-amber-300/80">{draft.groundingNote}</span>}
+                {draft.groundingNote && <span className="block mt-1 text-warm/80">{draft.groundingNote}</span>}
               </p>
             </div>
           )}

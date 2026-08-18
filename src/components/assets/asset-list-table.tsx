@@ -155,7 +155,7 @@ export function AssetListTable({
       render: (r) => <span className="text-xs text-muted-foreground">{r.osLicenseType ?? "-"}</span> },
     { key: "edr", label: "EDR",
       render: (r) => r.edrInstalled == null ? <span className="text-xs text-muted-foreground">-</span>
-        : r.edrInstalled ? <Shield className="h-3.5 w-3.5 text-emerald-500" /> : <ShieldOff className="h-3.5 w-3.5 text-red-500" /> },
+        : r.edrInstalled ? <Shield className="h-3.5 w-3.5 text-primary" /> : <ShieldOff className="h-3.5 w-3.5 text-destructive" /> },
     { key: "screenSize", label: "ขนาดหน้าจอ", filterText: (r) => r.screenSize ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.screenSize ?? "-"}</span> },
     { key: "parent", label: "ผูกกับ", filterText: (r) => r.parentAsset ? [r.parentAsset.assetId, r.parentAsset.deviceName].filter(Boolean).join(" ") : "",

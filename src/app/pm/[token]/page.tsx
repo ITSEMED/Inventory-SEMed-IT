@@ -125,7 +125,7 @@ export default async function PmPublicPage({ params }: { params: Promise<{ token
                   </div>
                 </div>
                 {asset.status !== "active" && (
-                  <span className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-2xs font-medium text-amber-500">
+                  <span className="shrink-0 rounded-full border border-warm/30 bg-warm/10 px-2.5 py-1 text-2xs font-medium text-warm">
                     {ASSET_STATUS_LABEL[asset.status]}
                   </span>
                 )}
@@ -152,9 +152,9 @@ export default async function PmPublicPage({ params }: { params: Promise<{ token
                           <span
                             className={`rounded-full px-2 py-0.5 text-2xs font-medium ${
                               i.result === "ผ่าน"
-                                ? "bg-emerald-500/10 text-emerald-500"
+                                ? "bg-primary/10 text-primary"
                                 : i.result === "ไม่ผ่าน"
-                                  ? "bg-red-500/10 text-red-500"
+                                  ? "bg-destructive/10 text-destructive"
                                   : "bg-foreground/10 text-muted-foreground"
                             }`}
                           >

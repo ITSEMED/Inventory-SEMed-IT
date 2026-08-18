@@ -25,11 +25,11 @@ function Card({ icon: Icon, label, value, sub, tone }: {
   tone: "amber" | "sky" | "emerald" | "violet" | "red";
 }) {
   const tones: Record<string, string> = {
-    amber: "border-amber-500/20 bg-amber-500/[0.06] text-amber-500",
-    sky: "border-sky-500/20 bg-sky-500/[0.06] text-sky-500",
-    emerald: "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-500",
-    violet: "border-violet-500/20 bg-violet-500/[0.06] text-violet-500",
-    red: "border-red-500/20 bg-red-500/[0.06] text-red-500",
+    amber: "border-warm/20 bg-warm/[0.06] text-warm",
+    sky: "border-violet/20 bg-violet/[0.06] text-violet",
+    emerald: "border-primary/20 bg-primary/[0.06] text-primary",
+    violet: "border-violet/20 bg-violet/[0.06] text-violet",
+    red: "border-destructive/20 bg-destructive/[0.06] text-destructive",
   };
   return (
     <div className="surface flex items-center gap-3 p-4">
@@ -86,7 +86,7 @@ export function RepairsDashboard({ stats, lists }: { stats: RepairStats; lists: 
                 <div key={c.name} className="flex items-center gap-2 text-xs">
                   <span className="w-32 shrink-0 truncate text-muted-foreground">{c.name}</span>
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted/40">
-                    <div className="h-full rounded-full bg-amber-500" style={{ width: `${(c.count / maxCat) * 100}%` }} />
+                    <div className="h-full rounded-full bg-warm" style={{ width: `${(c.count / maxCat) * 100}%` }} />
                   </div>
                   <span className="w-6 text-right font-semibold tabular-nums text-foreground">{c.count}</span>
                 </div>

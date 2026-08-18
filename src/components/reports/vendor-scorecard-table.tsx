@@ -37,7 +37,7 @@ export function VendorScorecardTable({ rows }: { rows: VendorScorecardDisplayRow
         if (r.recurrenceRatePercent == null) return <span className="text-xs text-muted-foreground">-</span>;
         const high = r.recurrenceRatePercent >= HIGH_RECURRENCE_THRESHOLD;
         return (
-          <span className={`text-xs font-medium tabular-nums ${high ? "text-red-500" : "text-muted-foreground"}`}>
+          <span className={`text-xs font-medium tabular-nums ${high ? "text-destructive" : "text-muted-foreground"}`}>
             {r.recurrenceRatePercent.toFixed(0)}%{high && " ⚠"}
           </span>
         );

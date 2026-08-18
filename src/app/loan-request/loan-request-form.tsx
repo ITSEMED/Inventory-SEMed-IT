@@ -108,8 +108,8 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
   if (result) {
     return (
       <div role="status" aria-live="polite" className="flex flex-col items-center gap-4 py-6 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10">
-          <CheckCircle2 className="h-8 w-8 text-emerald-500" />
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
+          <CheckCircle2 className="h-8 w-8 text-primary" />
         </div>
         <div>
           <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">
@@ -123,8 +123,8 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
         </div>
 
         {result.skipped.length > 0 && (
-          <div className="w-full rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3 text-left">
-            <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+          <div className="w-full rounded-xl border border-warm/25 bg-warm/[0.06] p-3 text-left">
+            <p className="text-xs font-medium text-warm">
               {result.skipped.length} เครื่องไม่ได้ถูกส่งคำขอ — เหตุผลแยกตามเครื่อง
             </p>
             <ul className="mt-1 text-xs text-muted-foreground">
@@ -185,10 +185,10 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
       <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
         <p className="mb-2 text-xs font-semibold text-foreground">ลายเซ็นผู้ยืม (ไม่บังคับ)</p>
         {signature ? (
-          <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2">
+          <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-white object-contain" />
-            <span className="flex-1 text-xs text-emerald-600 dark:text-emerald-400">เซ็นแล้ว</span>
+            <span className="flex-1 text-xs text-primary">เซ็นแล้ว</span>
             <button type="button" onClick={() => setSignature(null)} className="text-xs text-muted-foreground hover:text-foreground">เซ็นใหม่</button>
           </div>
         ) : (

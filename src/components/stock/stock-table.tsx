@@ -79,8 +79,8 @@ export function StockTable({
           <div className="flex items-center gap-2.5">
             <span className={cn(
               "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border",
-              st === "out" ? "border-red-500/20 bg-red-500/[0.08] text-red-500"
-                : st === "low" ? "border-amber-500/20 bg-amber-500/[0.08] text-amber-500"
+              st === "out" ? "border-destructive/20 bg-destructive/[0.08] text-destructive"
+                : st === "low" ? "border-warm/20 bg-warm/[0.08] text-warm"
                 : "border-primary/20 bg-primary/[0.06] text-primary"
             )}>
               <Package className="h-4 w-4" aria-hidden="true" />
@@ -123,16 +123,16 @@ export function StockTable({
         return (
           <div className="min-w-[110px] space-y-1">
             <div className="flex items-center gap-1.5">
-              <span className={`tabular-nums text-sm font-semibold ${st === "out" ? "text-red-500" : st === "low" ? "text-amber-500" : "text-foreground"}`}>
+              <span className={`tabular-nums text-sm font-semibold ${st === "out" ? "text-destructive" : st === "low" ? "text-warm" : "text-foreground"}`}>
                 {r.onHand}
               </span>
               <span className="text-xs text-muted-foreground">{r.unit}</span>
-              {st !== "ok" && <AlertTriangle className={`h-3.5 w-3.5 ${st === "out" ? "text-red-500" : "text-amber-500"}`} />}
+              {st !== "ok" && <AlertTriangle className={`h-3.5 w-3.5 ${st === "out" ? "text-destructive" : "text-warm"}`} />}
             </div>
             {r.reorderLevel > 0 && (
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/[0.08]">
                 <div className={cn("h-full rounded-full transition-all",
-                  st === "out" ? "bg-red-500" : st === "low" ? "bg-amber-500" : "bg-emerald-500")}
+                  st === "out" ? "bg-destructive" : st === "low" ? "bg-warm" : "bg-primary")}
                   style={{ width: `${Math.max(pct, r.onHand > 0 ? 4 : 0)}%` }} />
               </div>
             )}

@@ -100,7 +100,7 @@ export function RepairActiveTable({ rows, receiverNames, departments = [] }: { r
           <Link href={`/assets/item/${r.assetId}`} className="font-mono text-xs text-primary hover:underline">{r.assetId}</Link>
           <p className="max-w-[160px] truncate text-xs text-muted-foreground">{r.assetLabel}</p>
           {r.componentLabel && (
-            <span className="mt-0.5 inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-2xs font-medium text-sky-600 dark:text-sky-400">
+            <span className="mt-0.5 inline-flex items-center gap-1 rounded-md border border-violet/30 bg-violet/10 px-1.5 py-0.5 text-2xs font-medium text-violet">
               เฉพาะชิ้นส่วน · {r.componentLabel}
             </span>
           )}
@@ -122,7 +122,7 @@ export function RepairActiveTable({ rows, receiverNames, departments = [] }: { r
       render: (r) => (
         <div className="text-right">
           <span className="text-xs tabular-nums">{r.cost != null ? formatCurrency(r.cost) : "-"}</span>
-          {r.needsApproval && <p className="text-2xs font-medium text-amber-600 dark:text-amber-400">รออนุมัติ</p>}
+          {r.needsApproval && <p className="text-2xs font-medium text-warm">รออนุมัติ</p>}
         </div>
       ),
       thClassName: "text-right",

@@ -247,7 +247,7 @@ export function BulkPmModal({
                 <Button type="button" size="sm" variant="outline" onClick={addCustomItem}><Plus className="h-3.5 w-3.5" /> เพิ่ม</Button>
               </div>
             </div>
-            <p className={cn("mt-1.5 text-xs", selectedCount === 0 ? "text-red-500" : "text-muted-foreground")}>
+            <p className={cn("mt-1.5 text-xs", selectedCount === 0 ? "text-destructive" : "text-muted-foreground")}>
               {selectedCount === 0 ? "กรุณาเลือกอย่างน้อย 1 รายการงาน" : `เลือก ${selectedCount} รายการงาน · จะสร้าง ${selected.size} แผน`}
             </p>
           </div>

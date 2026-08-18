@@ -167,7 +167,7 @@ export function PrinterTonerHistory({
                 {h.notes && <p className="text-xs text-muted-foreground">หมายเหตุ: {h.notes}</p>}
               </div>
               <button disabled={pending} onClick={() => remove(h.id)} title="ลบประวัตินี้"
-                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50">
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50">
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>

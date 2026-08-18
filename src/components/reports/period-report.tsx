@@ -85,10 +85,10 @@ export function PeriodReport({ events, years }: { events: PeriodEvent[]; years: 
       </Card>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile icon={ShoppingCart} label="ซื้อเข้า" main={formatCurrency(buyValue)} sub={`${buy.length} รายการ`} color="border border-sky-500/25 bg-sky-500/10 text-sky-500" />
-        <Tile icon={ArrowUpFromLine} label="จ่ายออก / เบิก" main={String(issue.length)} sub="ครั้ง" color="border border-emerald-500/25 bg-emerald-500/10 text-emerald-500" />
-        <Tile icon={ArrowDownToLine} label="รับเข้าคลัง" main={String(receive.length)} sub="ครั้ง" color="border border-violet-500/25 bg-violet-500/10 text-violet-500" />
-        <Tile icon={AlertTriangle} label="เสีย / ส่งซ่อม" main={String(broken.length)} sub="รายการ" color="border border-amber-500/25 bg-amber-500/10 text-amber-500" />
+        <Tile icon={ShoppingCart} label="ซื้อเข้า" main={formatCurrency(buyValue)} sub={`${buy.length} รายการ`} color="border border-violet/25 bg-violet/10 text-violet" />
+        <Tile icon={ArrowUpFromLine} label="จ่ายออก / เบิก" main={String(issue.length)} sub="ครั้ง" color="border border-primary/25 bg-primary/10 text-primary" />
+        <Tile icon={ArrowDownToLine} label="รับเข้าคลัง" main={String(receive.length)} sub="ครั้ง" color="border border-violet/25 bg-violet/10 text-violet" />
+        <Tile icon={AlertTriangle} label="เสีย / ส่งซ่อม" main={String(broken.length)} sub="รายการ" color="border border-warm/25 bg-warm/10 text-warm" />
       </div>
 
       <Card className="p-5">

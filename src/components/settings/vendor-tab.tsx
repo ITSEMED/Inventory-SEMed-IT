@@ -86,7 +86,7 @@ export function VendorTab({ vendors }: { vendors: VendorRow[] }) {
                     <span className="text-xs font-medium text-foreground">{v.name}</span>
                     {looksDup(v) && (
                       <span title="มีชื่อคล้ายกันอยู่ในระบบ — อาจพิมพ์ผิด ลองใช้ปุ่ม “รวม”"
-                        className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-2xs font-medium text-amber-700 dark:text-amber-300">
+                        className="inline-flex items-center gap-1 rounded-md border border-warm/40 bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm">
                         <AlertTriangle className="h-3 w-3" /> ชื่อคล้ายกัน
                       </span>
                     )}
@@ -103,7 +103,7 @@ export function VendorTab({ vendors }: { vendors: VendorRow[] }) {
                 <td className="whitespace-nowrap px-4 py-2 text-right">
                   <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(v)}><Pencil className="h-3 w-3" /> แก้ไข</Button>
                   <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => { setFrom(v); setToId(""); }}><Merge className="h-3 w-3" /> รวม</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-red-500 hover:text-red-500" onClick={() => setDel(v)}><Trash2 className="h-3 w-3" /> ลบ</Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(v)}><Trash2 className="h-3 w-3" /> ลบ</Button>
                 </td>
               </tr>
             ))}

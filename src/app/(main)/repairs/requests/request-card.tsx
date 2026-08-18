@@ -41,14 +41,14 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
       className={cn(
         "group relative overflow-hidden rounded-xl border bg-card/70 text-left shadow-sm backdrop-blur-sm transition-all",
         "hover:border-primary/40 hover:shadow-[0_0_24px_-10px_hsl(var(--primary)/0.7)]",
-        r.overdue ? "border-red-500/35" : "border-border",
+        r.overdue ? "border-destructive/35" : "border-border",
         !open && "opacity-[0.82] hover:opacity-100",
         canDrag && "lg:cursor-grab lg:active:cursor-grabbing",
         dragging && "opacity-40"
       )}
     >
       {/* แถบซ้ายบอกความเร่งด่วน — ไม่พึ่งสีอย่างเดียว มี badge กำกับด้วย */}
-      <span className={cn("absolute inset-y-0 left-0 w-0.5", r.priority === "high" ? "bg-red-500" : r.priority === "medium" ? "bg-sky-500" : "bg-slate-400/60")} />
+      <span className={cn("absolute inset-y-0 left-0 w-0.5", r.priority === "high" ? "bg-destructive" : r.priority === "medium" ? "bg-violet" : "bg-muted-foreground/60")} />
 
       {/* ตัวการ์ด — คลิก/Enter เพื่อเปิดรายละเอียด */}
       <div
@@ -93,14 +93,14 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
 
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           {r.overdue ? (
-            <span className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-1.5 py-0.5 text-2xs font-medium text-red-600 dark:text-red-400">
+            <span className="inline-flex items-center gap-1 rounded-md border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive">
               <Clock className="h-3 w-3" />เกินกำหนด
             </span>
           ) : open ? (
             <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground"><Clock className="h-3 w-3" />ครบกำหนด {fmtDue(r.dueDate)}</span>
           ) : null}
           {r.convertedTicket && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-2xs text-emerald-600 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-2xs text-primary">
               <Wrench className="h-3 w-3" />{r.convertedTicket.ticketNo} · {REPAIR_STATUS[r.convertedTicket.status] ?? r.convertedTicket.status}
             </span>
           )}

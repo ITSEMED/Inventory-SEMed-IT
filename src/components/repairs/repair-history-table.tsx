@@ -27,7 +27,7 @@ export type RepairHistoryRow = {
 };
 
 const KIND_LABEL: Record<string, string> = { ...REPAIR_TYPE_LABEL_SHORT, visit: "ช่างเข้าหน้างาน" };
-const KIND_BADGE: Record<string, string> = { ...REPAIR_TYPE_BADGE_CLASS, visit: "border-violet-500/30 bg-violet-500/15 text-violet-500" };
+const KIND_BADGE: Record<string, string> = { ...REPAIR_TYPE_BADGE_CLASS, visit: "border-violet/30 bg-violet/15 text-violet" };
 
 // แถวในตารางนี้ผสมทั้ง RepairTicket.status (RepairStatus) และ MaintenanceVisit.status (MaintenanceStatus)
 // เข้าคอลัมน์เดียว — ยึดป้ายจาก REPAIR_STATUS_LABEL (แหล่งเดียวกับทั้งระบบ) แล้วเติม "completed" ของ visit เพิ่ม

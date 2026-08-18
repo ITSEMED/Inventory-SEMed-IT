@@ -55,10 +55,10 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
   const cnt = (a: string) => countByAction.get(a) ?? 0;
   const stats = [
     { act: "all", label: "ทั้งหมด", value: totalCount, icon: Activity, cls: "text-primary bg-primary/10 border-primary/25" },
-    { act: "create", label: "เพิ่ม", value: cnt("create"), icon: Plus, cls: "text-emerald-500 bg-emerald-500/10 border-emerald-500/25" },
-    { act: "update", label: "แก้ไข", value: cnt("update"), icon: Pencil, cls: "text-amber-500 bg-amber-500/10 border-amber-500/25" },
-    { act: "delete", label: "ลบ", value: cnt("delete"), icon: Trash2, cls: "text-red-500 bg-red-500/10 border-red-500/25" },
-    { act: "view", label: "เปิดดูความลับ", value: cnt("view"), icon: Eye, cls: "text-violet-500 bg-violet-500/10 border-violet-500/25" },
+    { act: "create", label: "เพิ่ม", value: cnt("create"), icon: Plus, cls: "text-primary bg-primary/10 border-primary/25" },
+    { act: "update", label: "แก้ไข", value: cnt("update"), icon: Pencil, cls: "text-warm bg-warm/10 border-warm/25" },
+    { act: "delete", label: "ลบ", value: cnt("delete"), icon: Trash2, cls: "text-destructive bg-destructive/10 border-destructive/25" },
+    { act: "view", label: "เปิดดูความลับ", value: cnt("view"), icon: Eye, cls: "text-violet bg-violet/10 border-violet/25" },
   ];
   const cardHref = (act: string) => `/logs?months=${monthsBack}${act === "all" ? "" : `&action=${act}`}`;
 

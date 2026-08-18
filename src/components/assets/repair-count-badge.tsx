@@ -8,7 +8,7 @@ import { formatCurrency } from "@/lib/utils";
 export function RepairCountBadge({ n, cost }: { n: number; cost?: number }) {
   if (!n) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-2xs font-medium text-emerald-500">
+      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
         <Wrench className="h-2.5 w-2.5" aria-hidden="true" /> ยังไม่เคยซ่อม
       </span>
     );
@@ -16,7 +16,7 @@ export function RepairCountBadge({ n, cost }: { n: number; cost?: number }) {
   const hot = n >= 3;
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-semibold ${hot ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}
+      className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-semibold ${hot ? "bg-destructive/15 text-destructive" : "bg-warm/15 text-warm"}`}
     >
       <Wrench className="h-2.5 w-2.5" aria-hidden="true" />
       ซ่อม {n} ครั้ง{cost != null && cost > 0 ? ` · ${formatCurrency(cost)}` : ""}

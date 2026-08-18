@@ -55,7 +55,7 @@ export function TicketFormClient({ publicUrl, fields, texts }: { publicUrl: stri
           <p className="truncate text-xs text-muted-foreground">{publicUrl || "— ยังไม่ได้ตั้ง NEXT_PUBLIC_SITE_URL —"}</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={copyLink} disabled={!publicUrl}>{copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />} คัดลอกลิงก์</Button>
+          <Button variant="outline" size="sm" onClick={copyLink} disabled={!publicUrl}>{copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />} คัดลอกลิงก์</Button>
           <a href={publicUrl || "#"} target="_blank" rel="noopener noreferrer" className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", !publicUrl && "pointer-events-none opacity-50")}><ExternalLink className="h-3.5 w-3.5" /> เปิดฟอร์ม</a>
         </div>
       </Card>

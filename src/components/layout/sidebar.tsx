@@ -321,14 +321,14 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
       <div className={cn("flex h-16 items-center gap-3 border-b border-border px-5", rail && "md:justify-center md:px-0")}>
         <div className="relative shrink-0">
           {/* layered glow */}
-          <div className="pointer-events-none absolute -inset-1.5 rounded-2xl bg-gradient-to-br from-primary/40 via-violet-500/25 to-transparent opacity-70 blur-md" aria-hidden />
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/35 bg-gradient-to-br from-primary/30 via-primary/12 to-violet-500/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-8px_hsl(var(--primary)/0.7)]">
+          <div className="pointer-events-none absolute -inset-1.5 rounded-2xl bg-gradient-to-br from-primary/40 via-violet/25 to-transparent opacity-70 blur-md" aria-hidden />
+          <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/35 bg-gradient-to-br from-primary/30 via-primary/12 to-violet/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-8px_hsl(var(--primary)/0.7)]">
             <Cpu className="relative z-10 h-[19px] w-[19px] text-primary drop-shadow-[0_0_6px_hsl(var(--primary)/0.6)]" />
           </div>
           {/* online status dot */}
           <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5" aria-hidden>
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/70 motion-reduce:hidden" />
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-400" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/70 motion-reduce:hidden" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full border-2 border-card bg-primary" />
           </span>
         </div>
         <div className={cn("min-w-0", rail && "md:hidden")}>
@@ -349,13 +349,13 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
               "group relative mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
               rail && "md:justify-center md:px-0",
               PINNED_TOP.href === activeHref
-                ? "bg-gradient-to-r from-primary/25 via-violet-500/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
+                ? "bg-gradient-to-r from-primary/25 via-violet/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
                 : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
             )}
           >
             {PINNED_TOP.href === activeHref && (
               <>
-                <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet-500 glow-primary-sm", rail && "md:hidden")} />
+                <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet glow-primary-sm", rail && "md:hidden")} />
                 <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/20" />
               </>
             )}
@@ -399,13 +399,13 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                       "group relative mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
                       rail && "md:justify-center md:px-0",
                       active
-                        ? "bg-gradient-to-r from-primary/25 via-violet-500/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
+                        ? "bg-gradient-to-r from-primary/25 via-violet/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
                         : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
                     )}
                   >
                     {active && (
                       <>
-                        <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet-500 glow-primary-sm", rail && "md:hidden")} />
+                        <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet glow-primary-sm", rail && "md:hidden")} />
                         <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/20" />
                       </>
                     )}

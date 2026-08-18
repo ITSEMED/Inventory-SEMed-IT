@@ -53,9 +53,9 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
   const issuedValueInternal = issues.filter((t) => t.issueType !== "customer").reduce((s, t) => s + lineValue(t), 0);
   const issuedValueCustomer = issues.filter((t) => t.issueType === "customer").reduce((s, t) => s + lineValue(t), 0);
   const valueCards = [
-    { label: "มูลค่ารับเข้า", value: formatCurrency(receivedValue), accent: "#06b6d4" },
-    { label: "มูลค่าเบิก · ในองค์กร", value: formatCurrency(issuedValueInternal), accent: "#10b981" },
-    { label: "มูลค่าเบิก · ลูกค้า", value: formatCurrency(issuedValueCustomer), accent: "#ec4899" },
+    { label: "มูลค่ารับเข้า", value: formatCurrency(receivedValue), accent: "hsl(var(--violet))" },
+    { label: "มูลค่าเบิก · ในองค์กร", value: formatCurrency(issuedValueInternal), accent: "hsl(var(--primary))" },
+    { label: "มูลค่าเบิก · ลูกค้า", value: formatCurrency(issuedValueCustomer), accent: "hsl(var(--violet))" },
   ];
 
   // เบิกออกแยกตามรายการ
@@ -64,11 +64,11 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
   const byItem = Array.from(itemMap.entries()).map(([name, qty]) => ({ name, qty })).sort((a, b) => b.qty - a.qty);
 
   const summary: { label: string; value: string; accent: string }[] = [
-    { label: "รายการเคลื่อนไหว", value: `${txns.length}`, accent: "#6366f1" },
-    { label: "เบิกออก (ครั้ง)", value: `${issues.length}`, accent: "#f59e0b" },
-    { label: "ใช้ในองค์กร", value: `${internal}`, accent: "#10b981" },
-    { label: "ให้ลูกค้า", value: `${customer}`, accent: "#ec4899" },
-    { label: "รับเข้า (หน่วย)", value: `${received}`, accent: "#06b6d4" },
+    { label: "รายการเคลื่อนไหว", value: `${txns.length}`, accent: "hsl(var(--violet))" },
+    { label: "เบิกออก (ครั้ง)", value: `${issues.length}`, accent: "hsl(var(--warm))" },
+    { label: "ใช้ในองค์กร", value: `${internal}`, accent: "hsl(var(--primary))" },
+    { label: "ให้ลูกค้า", value: `${customer}`, accent: "hsl(var(--violet))" },
+    { label: "รับเข้า (หน่วย)", value: `${received}`, accent: "hsl(var(--violet))" },
   ];
 
   const pdfSpec = {
@@ -192,7 +192,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
                   <td className="px-3 py-2 font-medium">{t.stockItem?.name ?? "-"}</td>
                   <td className="px-3 py-2 text-muted-foreground">{[t.stockItem?.brand, t.stockItem?.model].filter(Boolean).join(" ") || "-"}</td>
                   <td className="px-3 py-2">
-                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${t.txnType === "issue" ? "bg-amber-500/15 text-amber-600" : t.txnType === "receive" ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"}`}>
+                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${t.txnType === "issue" ? "bg-warm/15 text-warm" : t.txnType === "receive" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
                       {TXN_TH[t.txnType] ?? t.txnType}{t.txnType === "issue" ? (t.issueType === "customer" ? " · ลูกค้า" : " · ในองค์กร") : ""}
                     </span>
                   </td>
@@ -221,7 +221,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
               <div key={t.id} className="space-y-1.5 rounded-xl border border-border p-3">
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-2xs text-muted-foreground">{formatDate(t.txnDate)} {fmtTime(t.createdAt)}</span>
-                  <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${t.txnType === "issue" ? "bg-amber-500/15 text-amber-600" : t.txnType === "receive" ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"}`}>
+                  <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${t.txnType === "issue" ? "bg-warm/15 text-warm" : t.txnType === "receive" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
                     {TXN_TH[t.txnType] ?? t.txnType}{t.txnType === "issue" ? (t.issueType === "customer" ? " · ลูกค้า" : " · ในองค์กร") : ""}
                   </span>
                 </div>

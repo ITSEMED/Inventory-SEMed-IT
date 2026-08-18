@@ -209,7 +209,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
     return (
       // role="status" + focus ที่หัวข้อ — ไม่งั้นการยืนยัน+รหัสติดตาม (ผลลัพธ์เดียวของทั้งฟอร์ม) เงียบสำหรับ screen reader
       <div role="status" aria-live="polite" className="flex flex-col items-center gap-5 py-6 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10"><CheckCircle2 className="h-8 w-8 text-emerald-500" /></div>
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10"><CheckCircle2 className="h-8 w-8 text-primary" /></div>
         <div>
           <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">ส่งคำร้องเรียบร้อยแล้ว</h2>
           <p className="mt-1 text-sm text-muted-foreground">ขอบคุณครับ ฝ่าย IT จะดำเนินการโดยเร็วที่สุด</p>
@@ -221,7 +221,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
             <span className="text-sm text-muted-foreground">เลขที่คำร้อง</span>
             <span className="flex items-center gap-1.5">
               <span className="font-mono text-sm font-semibold text-foreground">{requestNo}</span>
-              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "no" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
+              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "no" ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}</button>
             </span>
           </div>
 
@@ -231,13 +231,13 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
               <span className="text-sm text-muted-foreground">รหัสติดตาม</span>
               <span className="flex items-center gap-1.5">
                 <span className="font-mono text-base font-bold tracking-widest text-primary">{formatTrackToken(trackToken)}</span>
-                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "code" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
+                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "code" ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}</button>
               </span>
             </div>
           )}
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3 text-left text-sm leading-relaxed text-amber-700 dark:text-amber-300">
+        <div className="flex items-start gap-2.5 rounded-xl border border-warm/25 bg-warm/[0.08] px-4 py-3 text-left text-sm leading-relaxed text-warm">
           <Camera className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>
             <b>แคปหน้าจอเก็บรหัสติดตามไว้</b> ใช้เปิดดูสถานะได้ตลอดโดยไม่ต้องเข้าสู่ระบบ —

@@ -6,9 +6,9 @@
  * แล้วถูก server component ใช้จะพังตอน build (มี client-boundary.test.ts เฝ้าอยู่)
  */
 export const VISIT_STATUS: Record<string, { label: string; cls: string; dot: string }> = {
-  open:      { label: "กำลังดำเนินการ", cls: "border-amber-500/30 bg-amber-500/15 text-amber-500", dot: "bg-amber-500" },
-  completed: { label: "เสร็จสิ้น",       cls: "border-emerald-500/30 bg-emerald-500/15 text-emerald-500", dot: "bg-emerald-500" },
-  cancelled: { label: "ยกเลิก",          cls: "border-red-500/30 bg-red-500/15 text-red-500", dot: "bg-red-500" },
+  open:      { label: "กำลังดำเนินการ", cls: "border-warm/30 bg-warm/15 text-warm", dot: "bg-warm" },
+  completed: { label: "เสร็จสิ้น",       cls: "border-primary/30 bg-primary/15 text-primary", dot: "bg-primary" },
+  cancelled: { label: "ยกเลิก",          cls: "border-border-strong/50 bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
 };
 
 export const VISIT_KIND_LABEL: Record<string, string> = { corrective: "ซ่อมเสีย", preventive: "บำรุงรักษา" };

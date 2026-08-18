@@ -41,12 +41,12 @@ const TAB_BY_KEY = Object.fromEntries(LIST_TABS.map((t) => [t.key, t])) as Recor
 
 const CARD_TABS: { key: ListTabKey; accent: string }[] = [
   { key: "all", accent: "text-foreground" },
-  { key: "new", accent: "text-sky-500" },
-  { key: "reviewing", accent: "text-amber-500" },
-  { key: "waiting_parts", accent: "text-violet-500" },
-  { key: "converted", accent: "text-cyan-500" },
-  { key: "closed", accent: "text-emerald-500" },
-  { key: "overdue", accent: "text-red-500" },
+  { key: "new", accent: "text-violet" },
+  { key: "reviewing", accent: "text-warm" },
+  { key: "waiting_parts", accent: "text-violet" },
+  { key: "converted", accent: "text-violet" },
+  { key: "closed", accent: "text-primary" },
+  { key: "overdue", accent: "text-destructive" },
 ];
 
 export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onStatus, onAssign, onBulkStatus, onBulkAssign, onDelete }: Props) {

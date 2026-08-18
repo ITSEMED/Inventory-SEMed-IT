@@ -50,15 +50,15 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile label={`งบตามแผน (${STATUS_LABEL[sum.planStatus ?? "draft"]})`} value={formatCurrency(sum.totals.plan)} sub={`ปีงบ ${year}`} icon={Wallet} tone="bg-primary/10 text-primary" />
-          <StatTile label="จองแล้ว (Commitment)" value={formatCurrency(sum.totals.committed)} sub={`${usedPct}% ของงบ`} icon={CircleCheck} tone="bg-sky-500/10 text-sky-500" />
-          <StatTile label="จ่ายจริง" value={formatCurrency(sum.totals.paid)} sub={`${paidPct}% ของงบ`} icon={TrendingUp} tone="bg-emerald-500/10 text-emerald-500" />
-          <StatTile label="คงเหลือ" value={formatCurrency(remaining)} sub="หลังหักยอดจอง" icon={Clock} tone="bg-amber-500/10 text-amber-500" />
+          <StatTile label="จองแล้ว (Commitment)" value={formatCurrency(sum.totals.committed)} sub={`${usedPct}% ของงบ`} icon={CircleCheck} tone="bg-violet/10 text-violet" />
+          <StatTile label="จ่ายจริง" value={formatCurrency(sum.totals.paid)} sub={`${paidPct}% ของงบ`} icon={TrendingUp} tone="bg-primary/10 text-primary" />
+          <StatTile label="คงเหลือ" value={formatCurrency(remaining)} sub="หลังหักยอดจอง" icon={Clock} tone="bg-warm/10 text-warm" />
         </div>
 
         {/* โครงการ — แยกต่างหาก ไม่รวมในยอดงบด้านบน (กันนับซ้ำ; ค่าใช้จ่ายจริงนับจากเบิกจ่าย) */}
         <Link href={`/budget/projects?y=${year}`} className="surface surface-interactive flex flex-wrap items-center justify-between gap-3 rounded-[22px] px-5 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-500"><GanttChartSquare className="h-4.5 w-4.5" /></span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet/10 text-violet"><GanttChartSquare className="h-4.5 w-4.5" /></span>
             <div>
               <p className="text-sm font-semibold text-foreground">โครงการปีงบ {year} <span className="ml-1 text-xs font-normal text-muted-foreground">({projects.length} โครงการ)</span></p>
               <p className="text-xs text-muted-foreground">งบวางแผนโครงการ (อ้างอิง — ไม่รวมในยอดงบด้านบน · ค่าใช้จ่ายจริงนับจากเบิกจ่าย)</p>
@@ -109,8 +109,8 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
                       <td className="px-4 py-2 text-right tabular-nums">{formatCurrency(c.plan)}</td>
                       <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">{formatCurrency(c.committed)}</td>
                       <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">{formatCurrency(c.paid)}</td>
-                      <td className={`px-4 py-2 text-right tabular-nums ${rem < 0 ? "text-red-500" : "text-foreground"}`}>{formatCurrency(rem)}</td>
-                      <td className={`px-4 py-2 text-right tabular-nums ${p > 100 ? "text-red-500" : "text-muted-foreground"}`}>{p}%</td>
+                      <td className={`px-4 py-2 text-right tabular-nums ${rem < 0 ? "text-destructive" : "text-foreground"}`}>{formatCurrency(rem)}</td>
+                      <td className={`px-4 py-2 text-right tabular-nums ${p > 100 ? "text-destructive" : "text-muted-foreground"}`}>{p}%</td>
                     </tr>
                   );
                 })}
@@ -126,11 +126,11 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
                   <div key={c.id} className="space-y-1.5 rounded-xl border border-border p-3 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="inline-flex items-center gap-1.5 font-medium text-foreground"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.nameTh}</span>
-                      <span className={`tabular-nums ${p > 100 ? "text-red-500" : "text-muted-foreground"}`}>{p}%</span>
+                      <span className={`tabular-nums ${p > 100 ? "text-destructive" : "text-muted-foreground"}`}>{p}%</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-2xs">
                       <div><p className="text-muted-foreground">งบ</p><p className="tabular-nums text-foreground">{formatCurrency(c.plan)}</p></div>
-                      <div><p className="text-muted-foreground">คงเหลือ</p><p className={`tabular-nums ${rem < 0 ? "text-red-500" : "text-foreground"}`}>{formatCurrency(rem)}</p></div>
+                      <div><p className="text-muted-foreground">คงเหลือ</p><p className={`tabular-nums ${rem < 0 ? "text-destructive" : "text-foreground"}`}>{formatCurrency(rem)}</p></div>
                       <div><p className="text-muted-foreground">จองแล้ว</p><p className="tabular-nums text-foreground">{formatCurrency(c.committed)}</p></div>
                       <div><p className="text-muted-foreground">จ่ายจริง</p><p className="tabular-nums text-foreground">{formatCurrency(c.paid)}</p></div>
                     </div>
@@ -142,14 +142,14 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
           <Card className="p-5">
             <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">การแจ้งเตือน</h2>
             {overBudget.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-3 text-xs text-emerald-600 dark:text-emerald-400">
+              <div className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-3 text-xs text-primary">
                 <CircleCheck className="h-4 w-4" /> ทุกหมวดยังอยู่ในกรอบงบ
               </div>
             ) : (
               <div className="space-y-2">
                 {overBudget.map((c) => (
-                  <Link key={c.id} href={`/budget/expenses?y=${year}`} className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2.5 text-xs transition-colors hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden />
+                  <Link key={c.id} href={`/budget/expenses?y=${year}`} className="flex items-start gap-2 rounded-xl border border-warm/25 bg-warm/[0.06] px-3 py-2.5 text-xs transition-colors hover:bg-warm/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warm" aria-hidden />
                     <span>
                       <span className="font-semibold text-foreground">หมวด {c.nameTh} จองเกินงบ</span>
                       <span className="block text-muted-foreground">จอง {formatCurrency(c.committed)} / งบ {formatCurrency(c.plan)} ({Math.round((c.committed / c.plan) * 100)}%)</span>

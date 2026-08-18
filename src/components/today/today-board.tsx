@@ -37,9 +37,9 @@ const MODULES: { key: Key; title: string; icon: typeof Wrench; urgency: Urgency;
 // สีอิงภาษาคัดแยกอาการฉุกเฉินของ รพ. (แดง/เหลือง/เขียว) แทนฟ้าที่ไม่มีความหมายเชิงคัดแยกในบริบทนี้ —
 // เขียวยังสอดคล้องกับสี "ปกติ/ใช้งานอยู่" ที่ใช้ทั่วแอปอยู่แล้ว (เช่น PortPanel, IPAM)
 const URGENCY_META: Record<Urgency, { label: string; icon: typeof Flame; text: string; ring: string; bar: string; chipBg: string; glow: string }> = {
-  overdue: { label: "เกินกำหนด", icon: Flame, text: "text-rose-400", ring: "border-rose-500/25", bar: "bg-rose-500", chipBg: "bg-rose-500/10 text-rose-400 border-rose-500/25", glow: "hsl(0 84% 60%)" },
-  today: { label: "วันนี้", icon: Sun, text: "text-amber-400", ring: "border-amber-500/25", bar: "bg-amber-500", chipBg: "bg-amber-500/10 text-amber-300 border-amber-500/25", glow: "hsl(38 92% 55%)" },
-  backlog: { label: "งานค้าง", icon: Layers, text: "text-emerald-400", ring: "border-emerald-500/25", bar: "bg-emerald-500", chipBg: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25", glow: "hsl(152 60% 45%)" },
+  overdue: { label: "เกินกำหนด", icon: Flame, text: "text-destructive", ring: "border-destructive/25", bar: "bg-destructive", chipBg: "bg-destructive/10 text-destructive border-destructive/25", glow: "hsl(var(--destructive))" },
+  today: { label: "วันนี้", icon: Sun, text: "text-warm", ring: "border-warm/25", bar: "bg-warm", chipBg: "bg-warm/10 text-warm border-warm/25", glow: "hsl(var(--warm))" },
+  backlog: { label: "งานค้าง", icon: Layers, text: "text-primary", ring: "border-primary/25", bar: "bg-primary", chipBg: "bg-primary/10 text-primary border-primary/25", glow: "hsl(var(--primary))" },
 };
 
 /** ระยะหน่วง reveal ต่อการ์ด/แถว ให้เข้าจอไล่กันเป็นจังหวะเดียว ไม่ใช่กระพริบพร้อมกันหมด */
@@ -87,12 +87,12 @@ function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]
                 href={it.href}
                 className={cn(
                   "group/row flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                  stale && "bg-rose-500/[0.06]"
+                  stale && "bg-destructive/[0.06]"
                 )}
               >
                 <span className="hidden shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground sm:inline">{String(i + 1).padStart(2, "0")}</span>
-                <span className={cn("min-w-0 flex-1 truncate text-xs", stale ? "font-semibold text-rose-400" : "text-foreground")}>{it.name}</span>
-                <span className={cn("shrink-0 whitespace-nowrap text-right text-xs tabular-nums", stale ? "text-rose-400" : "text-muted-foreground")}>
+                <span className={cn("min-w-0 flex-1 truncate text-xs", stale ? "font-semibold text-destructive" : "text-foreground")}>{it.name}</span>
+                <span className={cn("shrink-0 whitespace-nowrap text-right text-xs tabular-nums", stale ? "text-destructive" : "text-muted-foreground")}>
                   {stale ? `${it.sub} · ค้าง ${(it as PendingRequestAlertItem).ageDays} วัน` : it.sub}
                 </span>
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 -translate-x-1 text-muted-foreground/0 transition-[transform,color] group-hover/row:translate-x-0 group-hover/row:text-muted-foreground" aria-hidden="true" />
@@ -165,8 +165,8 @@ export function TodayBoard({ data }: { data: TodayData }) {
     return (
       <div className="surface flex flex-col items-center justify-center gap-3 rounded-[28px] p-14 text-center">
         <div className="relative flex h-16 w-16 items-center justify-center">
-          <span className="absolute inset-0 rounded-full bg-emerald-500/15" style={{ animation: "neb-pulseGlow 2.4s ease-in-out infinite" }} aria-hidden="true" />
-          <CheckCircle2 className="relative h-10 w-10 text-emerald-500" aria-hidden="true" />
+          <span className="absolute inset-0 rounded-full bg-primary/15" style={{ animation: "neb-pulseGlow 2.4s ease-in-out infinite" }} aria-hidden="true" />
+          <CheckCircle2 className="relative h-10 w-10 text-primary" aria-hidden="true" />
         </div>
         <p className="font-manrope text-base font-semibold text-foreground">ไม่มีงานค้างวันนี้ 🎉</p>
         <p className="text-xs text-muted-foreground">งานของทีมทั้งหมดอยู่ในเกณฑ์ปกติ — เช็คอีกครั้งพรุ่งนี้</p>

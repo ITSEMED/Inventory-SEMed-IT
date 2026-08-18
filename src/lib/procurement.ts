@@ -94,9 +94,9 @@ export const PROC_ITEM_TH: Record<ItemStatus, string> = {
 
 /** สี badge ของสถานะรายการ — ใช้ร่วมทั้งหน้า IT (panel) และหน้าติดตามของผู้ขอ */
 export const ITEM_STATUS_CLASS: Record<ItemStatus, string> = {
-  pending:        "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  awaiting_stock: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  issued:         "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  pending:        "bg-violet/10 text-violet",
+  awaiting_stock: "bg-warm/10 text-warm",
+  issued:         "bg-primary/10 text-primary",
   cancelled:      "bg-muted text-muted-foreground",
 };
 

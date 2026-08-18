@@ -23,15 +23,15 @@ const SOURCE_TH: Record<string, string> = {
 };
 const SOURCE_ORDER = ["purchase", "from_stock", "donation", "transfer", "unknown"];
 const SOURCE_TONE: Record<string, string> = {
-  purchase: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  from_stock: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  donation: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  transfer: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+  purchase: "bg-violet/10 text-violet",
+  from_stock: "bg-warm/10 text-warm",
+  donation: "bg-primary/10 text-primary",
+  transfer: "bg-violet/10 text-violet",
   unknown: "bg-muted text-muted-foreground",
 };
 const SOURCE_DOT: Record<string, string> = {
-  purchase: "bg-sky-500", from_stock: "bg-amber-500", donation: "bg-emerald-500",
-  transfer: "bg-violet-500", unknown: "bg-muted-foreground/50",
+  purchase: "bg-violet", from_stock: "bg-warm", donation: "bg-primary",
+  transfer: "bg-violet", unknown: "bg-muted-foreground/50",
 };
 const be = (iso: string) => new Date(iso).getFullYear() + 543;
 const monthOf = (iso: string) => new Date(iso).getMonth() + 1;

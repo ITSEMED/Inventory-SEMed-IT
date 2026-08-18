@@ -26,7 +26,7 @@ export function WelcomeBar({ name }: { name: string | null }) {
       {/* min-w-0 ต้องอยู่ที่ flex item ชั้นนี้ด้วย ไม่ใช่แค่ชั้นใน — ไม่งั้น truncate ของชื่อไม่ทำงาน
           (ชื่อไทยไม่มีจุดตัดคำ กล่องเลยกว้างเท่าชื่อแล้วทะลุขอบการ์ดออกไป) */}
       <div className="relative flex min-w-0 flex-1 items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet-500/10 text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet/10 text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
           <Sparkles className="h-5 w-5" aria-hidden />
         </span>
         <div className="min-w-0">

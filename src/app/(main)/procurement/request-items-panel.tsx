@@ -53,8 +53,8 @@ export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock,
   return (
     <div className="space-y-3">
       {outstanding.length > 0 && (
-        <section className="rounded-xl border border-amber-500/30 bg-amber-500/[0.05] p-2.5">
-          <h3 className="mb-2 flex flex-wrap items-center gap-2 px-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+        <section className="rounded-xl border border-warm/30 bg-warm/[0.05] p-2.5">
+          <h3 className="mb-2 flex flex-wrap items-center gap-2 px-0.5 text-xs font-semibold text-warm">
             <PackageOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
             ค้างจ่าย {sum.qty} ชิ้น
             <span className="font-normal text-muted-foreground">({outstanding.length} รายการ)</span>
@@ -69,7 +69,7 @@ export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock,
       <Collapsible
         title="จ่ายแล้ว"
         count={issued.length}
-        icon={<PackageCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
+        icon={<PackageCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
       >
         <div className="space-y-1.5">{issued.map((it) => <ItemCard key={it.id} it={it} {...h} />)}</div>
       </Collapsible>
@@ -151,14 +151,14 @@ function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem }: { 
               เดิมหน้านี้มีแค่ชื่ออุปกรณ์ ดูไม่ออกเลยว่าชิ้นไหนเบิกให้ใคร/ประเภทไหน */}
           <div className="mt-1 flex flex-wrap items-center gap-1">
             <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium",
-              it.categoryLabel ? "bg-violet-500/10 text-violet-600 dark:text-violet-400" : "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400")}>
+              it.categoryLabel ? "bg-violet/10 text-violet" : "bg-muted text-muted-foreground")}>
               {it.categoryLabel ? `ครุภัณฑ์ · ${it.categoryLabel}` : "สิ้นเปลือง"}
             </span>
             {it.unitPrice != null && (
               <span className="rounded-md bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">{formatCurrency(it.unitPrice)}{it.unit ? `/${it.unit}` : ""}</span>
             )}
             {it.companyName && (
-              <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-2xs font-medium text-amber-700 dark:text-amber-300">เบิกให้บริษัท {it.companyName}</span>
+              <span className="rounded-md bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm">เบิกให้บริษัท {it.companyName}</span>
             )}
           </div>
         </div>
@@ -172,10 +172,10 @@ function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem }: { 
       {partial && (
         <div className="mt-1.5 flex items-center gap-2 pl-[2.75rem]">
           <div className="h-1.5 w-24 overflow-hidden rounded-full bg-foreground/10" role="img" aria-label={`จ่ายแล้ว ${it.issuedQty} จาก ${it.quantity} ชิ้น`}>
-            <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(it.issuedQty / it.quantity) * 100}%` }} />
+            <span className="block h-full rounded-full bg-primary" style={{ width: `${(it.issuedQty / it.quantity) * 100}%` }} />
           </div>
           <span className="text-2xs tabular-nums text-muted-foreground">
-            จ่ายแล้ว {it.issuedQty}/{it.quantity} · ค้างอีก <span className="font-semibold text-amber-600 dark:text-amber-400">{remaining}</span>
+            จ่ายแล้ว {it.issuedQty}/{it.quantity} · ค้างอีก <span className="font-semibold text-warm">{remaining}</span>
           </span>
         </div>
       )}

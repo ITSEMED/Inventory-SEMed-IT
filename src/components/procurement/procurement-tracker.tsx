@@ -23,11 +23,11 @@ const STEP_ICON: Record<string, ReactNode> = {
 
 const STATUS_CLS: Record<ProcurementStatus, string> = {
   requested: "border-border bg-muted/60 text-muted-foreground",
-  verified: "border-sky-500/40 bg-sky-500/15 text-sky-600 dark:text-sky-400",
-  approved: "border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-400",
-  ordered: "border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  received: "border-cyan-500/40 bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",
-  issued: "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  verified: "border-violet/40 bg-violet/15 text-violet",
+  approved: "border-violet/40 bg-violet/15 text-violet",
+  ordered: "border-warm/40 bg-warm/15 text-warm",
+  received: "border-violet/40 bg-violet/15 text-violet",
+  issued: "border-primary/40 bg-primary/15 text-primary",
   rejected: "border-destructive/40 bg-destructive/15 text-destructive",
   cancelled: "border-border bg-muted/60 text-muted-foreground",
 };

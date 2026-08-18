@@ -90,7 +90,7 @@ export function AssetDocuments({ assetId, docs }: { assetId: number; docs: Asset
                 <button
                   onClick={() => remove(d.id)}
                   disabled={pending}
-                  className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white group-hover:flex"
+                  className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground group-hover:flex"
                   aria-label="ลบไฟล์"
                 >
                   <X className="h-3 w-3" />

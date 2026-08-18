@@ -39,9 +39,9 @@ export default async function MainLayout({ children }: { children: React.ReactNo
             title: "!text-foreground !font-semibold",
             description: "!text-muted-foreground",
             closeButton: "!bg-card/70 !border-border !text-muted-foreground hover:!text-foreground",
-            success: "!text-emerald-400",
-            error: "!text-red-400",
-            warning: "!text-amber-400",
+            success: "!text-primary",
+            error: "!text-destructive",
+            warning: "!text-warm",
             info: "!text-primary",
           },
         }}

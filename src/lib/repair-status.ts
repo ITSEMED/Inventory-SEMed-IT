@@ -48,8 +48,8 @@ export const REPAIR_STATUS_BADGE_VARIANT: Record<RepairStatus, "active" | "spare
 
 /** ใช้กับจุดที่ต้องการ cls (border/bg/text เต็ม) + จุดสี (dot) เอง เช่นหน้ารายละเอียดใบซ่อม/ไทม์ไลน์ */
 export const REPAIR_STATUS_META: Record<RepairStatus, { label: string; cls: string; dot: string }> = {
-  open:        { label: REPAIR_STATUS_LABEL.open,        cls: "border-slate-500/30 bg-slate-500/15 text-slate-300",   dot: "bg-slate-400" },
-  in_progress: { label: REPAIR_STATUS_LABEL.in_progress, cls: "border-amber-500/30 bg-amber-500/15 text-amber-500",   dot: "bg-amber-500" },
-  returned:    { label: REPAIR_STATUS_LABEL.returned,    cls: "border-emerald-500/30 bg-emerald-500/15 text-emerald-500", dot: "bg-emerald-500" },
-  cancelled:   { label: REPAIR_STATUS_LABEL.cancelled,   cls: "border-red-500/30 bg-red-500/15 text-red-500",         dot: "bg-red-500" },
+  open:        { label: REPAIR_STATUS_LABEL.open,        cls: "border-violet/30 bg-violet/15 text-violet",       dot: "bg-violet" },
+  in_progress: { label: REPAIR_STATUS_LABEL.in_progress, cls: "border-warm/30 bg-warm/15 text-warm",             dot: "bg-warm" },
+  returned:    { label: REPAIR_STATUS_LABEL.returned,    cls: "border-primary/30 bg-primary/15 text-primary",   dot: "bg-primary" },
+  cancelled:   { label: REPAIR_STATUS_LABEL.cancelled,   cls: "border-border-strong/50 bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
 };

@@ -33,9 +33,9 @@ function StatCard({
 }) {
   const iconCls =
     accent === "red"
-      ? "border-red-500/25 bg-red-500/10 text-red-400"
+      ? "border-destructive/25 bg-destructive/10 text-destructive"
       : accent === "amber"
-      ? "border-amber-500/25 bg-amber-500/10 text-amber-400"
+      ? "border-warm/25 bg-warm/10 text-warm"
       : "border-primary/25 bg-primary/10 text-primary";
 
   return (

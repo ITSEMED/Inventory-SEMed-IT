@@ -46,7 +46,7 @@ export function PmInspectionsTable({
       render: (r) => (
         <span className={cn(
           "rounded-md px-1.5 py-0.5 text-2xs font-medium",
-          r.result === "ไม่ผ่าน" ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          r.result === "ไม่ผ่าน" ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"
         )}>
           {r.result ?? "-"}
         </span>

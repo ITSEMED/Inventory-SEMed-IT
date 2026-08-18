@@ -95,7 +95,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
   return (
     <div className="space-y-4">
       {locked && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+        <div className="rounded-lg border border-warm/30 bg-warm/10 px-3 py-2 text-xs text-warm">
           แผนงบปีนี้อนุมัติแล้ว — แก้ไขรายการได้เฉพาะผู้มีสิทธิ์อนุมัติงบ (ต้องเปลี่ยนสถานะกลับก่อนแก้)
         </div>
       )}
@@ -112,7 +112,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
               aria-current={s.key === status ? "step" : undefined}
               className={cn(
                 "flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                i <= statusIdx ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-border text-muted-foreground hover:text-foreground"
+                i <= statusIdx ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"
               )}
             >
               {i <= statusIdx && <Check className="h-3 w-3" aria-hidden />} {s.label}
@@ -183,7 +183,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
                         />
                       </td>
                       <td className="px-2 py-1.5 text-center">
-                        <span className={cn("rounded px-1.5 py-0.5 text-2xs font-medium", r.capex === "capex" ? "bg-sky-500/10 text-sky-600 dark:text-sky-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400")}>{r.capex === "capex" ? "CAPEX" : "OPEX"}</span>
+                        <span className={cn("rounded px-1.5 py-0.5 text-2xs font-medium", r.capex === "capex" ? "bg-violet/10 text-violet" : "bg-warm/10 text-warm")}>{r.capex === "capex" ? "CAPEX" : "OPEX"}</span>
                       </td>
                       {MK.map((k) => (
                         <td key={k} className="px-0.5 py-1">

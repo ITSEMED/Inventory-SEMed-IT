@@ -682,7 +682,7 @@ export function Pagination({
             key={p}
             onClick={() => onPage(p)}
             className={cn(btn, page === p
-              ? "bg-gradient-to-r from-primary/25 to-violet-500/15 text-primary ring-1 ring-primary/40 shadow-[0_0_14px_-4px_hsl(var(--primary)/0.7)]"
+              ? "bg-gradient-to-r from-primary/25 to-violet/15 text-primary ring-1 ring-primary/40 shadow-[0_0_14px_-4px_hsl(var(--primary)/0.7)]"
               : "text-muted-foreground hover:bg-foreground/[0.06]")}
           >
             {p}

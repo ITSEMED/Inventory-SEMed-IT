@@ -70,13 +70,13 @@ export function FloorPlanWorkspace({
           >
             <Building2 className="h-3.5 w-3.5" /> {b.name}
             <span className="rounded bg-foreground/[0.06] px-1.5 py-0.5 text-2xs text-muted-foreground">{b.counts.total}</span>
-            {b.floors.length === 0 && <span className="text-2xs text-amber-600 dark:text-amber-400/80">ยังไม่มีแปลน</span>}
+            {b.floors.length === 0 && <span className="text-2xs text-warm">ยังไม่มีแปลน</span>}
           </button>
         ))}
         {canEdit && (
           <button
             onClick={() => setEditing(true)}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/25 dark:text-amber-100"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-warm/50 bg-warm/15 px-3 py-1.5 text-xs font-semibold text-warm transition-colors hover:bg-warm/25"
           >
             <Pencil className="h-3.5 w-3.5" /> แก้ไขผัง / วาดเอง
           </button>
@@ -107,7 +107,7 @@ export function FloorPlanWorkspace({
             วาดผังอาคารนี้เองได้เลย — เพิ่มชั้น แล้วลากเมาส์วาดห้อง/ผนัง บันทึกลงระบบอัตโนมัติ
           </p>
           {canEdit && (
-            <button onClick={() => setEditing(true)} className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-500/25 dark:text-amber-100">
+            <button onClick={() => setEditing(true)} className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-warm/50 bg-warm/15 px-4 py-2 text-xs font-semibold text-warm hover:bg-warm/25">
               <Pencil className="h-3.5 w-3.5" /> เริ่มวาดผัง
             </button>
           )}

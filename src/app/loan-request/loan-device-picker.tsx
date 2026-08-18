@@ -74,11 +74,11 @@ export function LoanDevicePicker({
             {a.sublabel && <span className="mt-0.5 text-xs text-muted-foreground">{a.sublabel}</span>}
             <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {a.bookedUntil ? (
-                <span className="rounded px-1.5 py-0.5 text-2xs font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/15">
+                <span className="rounded px-1.5 py-0.5 text-2xs font-semibold text-warm bg-warm/15">
                   ติดจองถึง {formatDate(a.bookedUntil)}
                 </span>
               ) : (
-                <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-2xs font-semibold text-emerald-600 dark:text-emerald-400">
+                <span className="rounded bg-primary/15 px-1.5 py-0.5 text-2xs font-semibold text-primary">
                   ว่าง
                 </span>
               )}

@@ -51,11 +51,11 @@ export function AuroraBackground({
       {/* Aurora blobs — เบลอหนา drift ช้า นุ่ม */}
       <div className="absolute -left-[15%] top-[-10%] h-[65vh] w-[65vh] rounded-full bg-primary/25 blur-[130px] animate-aurora-drift" />
       <div
-        className="absolute -right-[12%] bottom-[-8%] h-[60vh] w-[60vh] rounded-full bg-sky-500/[0.18] blur-[140px] animate-aurora-drift"
+        className="absolute -right-[12%] bottom-[-8%] h-[60vh] w-[60vh] rounded-full bg-violet/[0.18] blur-[140px] animate-aurora-drift"
         style={{ animationDelay: "-9s" }}
       />
       <div
-        className="absolute left-1/2 top-1/2 h-[55vh] w-[55vh] -translate-x-1/2 -translate-y-1/2 rounded-full bg-fuchsia-500/[0.12] blur-[150px] animate-aurora-drift"
+        className="absolute left-1/2 top-1/2 h-[55vh] w-[55vh] -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet/[0.12] blur-[150px] animate-aurora-drift"
         style={{ animationDelay: "-18s" }}
       />
 

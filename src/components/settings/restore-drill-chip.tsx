@@ -23,9 +23,9 @@ export function RestoreDrillChip({ dueDate }: { dueDate: string | null }) {
   const status = daysLeft == null ? "unset" : daysLeft < 0 ? "overdue" : daysLeft <= 14 ? "soon" : "ok";
   const STYLE: Record<string, string> = {
     unset: "border-border text-muted-foreground",
-    ok: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    soon: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    overdue: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
+    ok: "border-primary/30 bg-primary/10 text-primary",
+    soon: "border-warm/30 bg-warm/10 text-warm",
+    overdue: "border-destructive/30 bg-destructive/10 text-destructive",
   };
   const LABEL: Record<string, string> = {
     unset: "ยังไม่ได้ตั้งกำหนดซ้อมกู้คืน",

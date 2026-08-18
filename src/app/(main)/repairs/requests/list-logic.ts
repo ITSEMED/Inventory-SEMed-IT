@@ -9,8 +9,8 @@ export type SortKey = "prio" | "recent";
  */
 export const LIST_TABS: readonly { key: ListTabKey; label: string | null; dot: string | null }[] = [
   { key: "all", label: "ทั้งหมด", dot: null },
-  { key: "overdue", label: "เกินกำหนด", dot: "bg-red-500" },
-  { key: "unassigned", label: "ยังไม่มอบหมาย", dot: "bg-slate-400" },
+  { key: "overdue", label: "เกินกำหนด", dot: "bg-destructive" },
+  { key: "unassigned", label: "ยังไม่มอบหมาย", dot: "bg-muted-foreground" },
   ...COLUMNS.map((c) => ({ key: c.key as ListTabKey, label: null, dot: ACCENT[c.accent].dot })),
 ];
 
@@ -74,9 +74,9 @@ export function initials(name: string | null): string {
 
 const AVATAR_TONES = [
   "bg-primary/20 text-primary",
-  "bg-violet-500/20 text-violet-600 dark:text-violet-300",
-  "bg-emerald-500/20 text-emerald-600 dark:text-emerald-300",
-  "bg-amber-500/20 text-amber-600 dark:text-amber-300",
+  "bg-violet/20 text-violet",
+  "bg-primary/20 text-primary",
+  "bg-warm/20 text-warm",
 ] as const;
 
 /** สีวงกลม avatar ตามคีย์ (อีเมล) — คีย์เดิมได้สีเดิมทุกครั้ง ไม่ต้องเก็บลง DB */

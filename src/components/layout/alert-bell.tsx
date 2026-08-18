@@ -13,10 +13,10 @@ const POLL_MS = 60_000;
 const HOVER_DELAY = 120;
 
 const TONE: Record<AlertTone, { dot: string; text: string; ring: string }> = {
-  red:   { dot: "bg-red-500",   text: "text-red-600 dark:text-red-400",     ring: "ring-red-500/25" },
-  amber: { dot: "bg-amber-500", text: "text-amber-600 dark:text-amber-400", ring: "ring-amber-500/25" },
-  sky:   { dot: "bg-sky-500",   text: "text-sky-600 dark:text-sky-400",     ring: "ring-sky-500/25" },
-  slate: { dot: "bg-slate-400", text: "text-slate-600 dark:text-slate-300", ring: "ring-slate-500/25" },
+  red:   { dot: "bg-destructive",       text: "text-destructive",       ring: "ring-destructive/25" },
+  amber: { dot: "bg-warm",              text: "text-warm",              ring: "ring-warm/25" },
+  sky:   { dot: "bg-violet",            text: "text-violet",            ring: "ring-violet/25" },
+  slate: { dot: "bg-muted-foreground",  text: "text-muted-foreground",  ring: "ring-border-strong/25" },
 };
 // key ต้องตรงกับที่ getAlertSummary() สร้าง — ไม่ตรงจะตกไปใช้ไอคอนกระดิ่งกลาง ๆ แทน
 const ICON: Record<string, typeof Inbox> = {
@@ -113,8 +113,8 @@ export function AlertBell() {
         <Bell className={cn("h-3.5 w-3.5", ring && "animate-bell-ring")} />
         {count > 0 && (
           <span className={cn(
-            "absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-2xs font-bold leading-none text-white",
-            pulse.newRequests > 0 && "shadow-[0_0_12px_-1px_rgb(239,68,68)]"
+            "absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-2xs font-bold leading-none text-destructive-foreground",
+            pulse.newRequests > 0 && "shadow-[0_0_12px_-1px_hsl(var(--destructive))]"
           )}>
             {count > 99 ? "99+" : count}
           </span>
@@ -147,7 +147,7 @@ export function AlertBell() {
             </div>
           ) : groups.length === 0 ? (
             <div className="flex flex-col items-center gap-1.5 px-3 py-7 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-500"><Check className="h-5 w-5" /></span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary"><Check className="h-5 w-5" /></span>
               <p className="text-sm text-foreground">ไม่มีเรื่องค้าง</p>
               <p className="text-xs text-muted-foreground">ทุกอย่างเรียบร้อยดี</p>
             </div>
@@ -196,7 +196,7 @@ function GroupRow({ g, onNavigate }: { g: AlertGroup; onNavigate: () => void }) 
       <div className="flex items-center gap-2">
         <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ring-1", tone.ring, tone.text)}><Icon className="h-3.5 w-3.5" /></span>
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{g.label}</span>
-        <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-2xs font-bold tabular-nums text-white", tone.dot)}>{g.count}</span>
+        <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-2xs font-bold tabular-nums text-primary-foreground", tone.dot)}>{g.count}</span>
       </div>
       <ul className="mt-1 space-y-0.5 pl-8">
         {g.items.map((it, i) => (

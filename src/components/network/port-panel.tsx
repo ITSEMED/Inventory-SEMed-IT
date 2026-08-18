@@ -108,7 +108,7 @@ function Jack({ cell, flipped = false, active, onToggle, onDrop }: {
       aria-label={`${jackTooltip(`พอร์ต ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
       aria-pressed={active}
       className={`flex flex-col items-center gap-[2px] rounded-[5px] border px-[3px] py-[3px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
-        active ? "border-primary/70 bg-primary/10" : dragOver ? "border-primary bg-primary/10" : "border-transparent hover:border-sky-400/40 hover:bg-sky-400/[0.07]"
+        active ? "border-primary/70 bg-primary/10" : dragOver ? "border-primary bg-primary/10" : "border-transparent hover:border-violet/40 hover:bg-violet/[0.07]"
       }`}
     >
       {flipped ? <>{number}{jack}{leds}</> : <>{leds}{jack}{number}</>}
@@ -136,7 +136,7 @@ function SfpCage({ cell, active, onToggle, onDrop }: {
       aria-label={`${jackTooltip(`SFP ${cell.portNumber}`, cell)} — ${STATUS_LABEL[cell.status]}`}
       aria-pressed={active}
       className={`flex flex-col items-center gap-[3px] rounded-[5px] border px-[3px] py-[3px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
-        active ? "border-primary/70 bg-primary/10" : dragOver ? "border-primary bg-primary/10" : "border-transparent hover:border-sky-400/40 hover:bg-sky-400/[0.07]"
+        active ? "border-primary/70 bg-primary/10" : dragOver ? "border-primary bg-primary/10" : "border-transparent hover:border-violet/40 hover:bg-violet/[0.07]"
       }`}
     >
       <span aria-hidden="true" className="flex h-[30px] w-[52px] items-center justify-center rounded-[2px] shadow-[inset_0_0_0_2px_hsl(var(--rk-bezel-hi))]" style={{ backgroundImage: ROOM.bezel }}>
@@ -190,16 +190,15 @@ const STATUS_LABEL: Record<NetworkPortStatus, string> = { empty: "ว่าง",
 
 const STATUS_BADGE: Record<NetworkPortStatus, string> = {
   empty: "border-border bg-muted/40 text-muted-foreground",
-  in_use: "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-  faulty: "border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-500",
+  in_use: "border-primary/40 bg-primary/15 text-primary",
+  faulty: "border-destructive/40 bg-destructive/15 text-destructive",
 };
 
 const PORT_MODE_LABEL: Record<NetworkPortMode, string> = { access: "Access", trunk: "Trunk", uplink: "Uplink", other: "อื่นๆ" };
 const PORT_MODE_BADGE: Record<NetworkPortMode, string> = {
-  access: "border-sky-500/40 bg-sky-500/15 text-sky-600 dark:text-sky-400",
-  trunk: "border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-400",
-  // amber-600 บนพื้นขาว ≈ 3.1:1 ตกเกณฑ์ AA (ต้อง 4.5:1) — ใช้ amber-700 ในโหมดสว่างแทน
-  uplink: "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  access: "border-violet/40 bg-violet/15 text-violet",
+  trunk: "border-violet/40 bg-violet/15 text-violet",
+  uplink: "border-warm/40 bg-warm/15 text-warm",
   other: "border-border bg-muted/40 text-muted-foreground",
 };
 

@@ -49,7 +49,7 @@ export function InspectionPanel({
         return (
           <div
             key={year}
-            className={`rounded-xl border ${done ? "border-emerald-500/25 bg-emerald-500/[0.06]" : "border-border bg-card/40"}`}
+            className={`rounded-xl border ${done ? "border-primary/25 bg-primary/[0.06]" : "border-border bg-card/40"}`}
           >
             <div className="flex items-center gap-2 px-3 py-2">
               {/* toggle (เฉพาะปีปัจจุบัน/ย้อนหลัง) */}
@@ -62,16 +62,16 @@ export function InspectionPanel({
                   aria-label={done ? `ยกเลิกบันทึกตรวจปี ${year}` : `บันทึกตรวจปี ${year}`}
                   className="flex items-center gap-1.5 rounded-lg text-xs text-foreground transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
-                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : done ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
+                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : done ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
                 </button>
               ) : (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden />
               )}
 
               <span className="text-xs font-semibold tabular-nums text-foreground">ปี {year}</span>
 
               {done && insp?.result && (
-                <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-2xs font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
                   {insp.result}
                 </span>
               )}

@@ -55,7 +55,7 @@ export function KbCategoryTab({ categories }: { categories: KbCategoryRow[] }) {
                 </td>
                 <td className="whitespace-nowrap px-4 py-2 text-right">
                   <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(c)}><Pencil className="h-3 w-3" /> แก้ไข</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-red-500 hover:text-red-500" onClick={() => setDel(c)}><Trash2 className="h-3 w-3" /> ลบ</Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(c)}><Trash2 className="h-3 w-3" /> ลบ</Button>
                 </td>
               </tr>
             ))}

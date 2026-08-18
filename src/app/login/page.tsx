@@ -241,7 +241,7 @@ export default function LoginPage() {
 
           {/* Session-timeout notice */}
           {notice && !error && (
-            <div className="err" role="status" aria-live="polite" style={{ background: "rgba(245,158,11,0.12)", borderColor: "rgba(245,158,11,0.4)", color: "#d97706" }}>
+            <div className="err" role="status" aria-live="polite" style={{ background: "hsl(var(--warm) / 0.12)", borderColor: "hsl(var(--warm) / 0.4)", color: "hsl(var(--warm))" }}>
               <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
               {notice}
             </div>

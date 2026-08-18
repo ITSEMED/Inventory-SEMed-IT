@@ -161,9 +161,9 @@ function warrantyBadgeClass(warrantyEnd: string | null): string {
   if (!warrantyEnd) return "text-muted-foreground";
   const days = daysUntil(warrantyEnd);
   if (days == null) return "text-muted-foreground";
-  if (days < 0) return "text-red-600 dark:text-red-400 font-semibold";
-  if (days <= 30) return "text-red-600 dark:text-red-400 font-semibold";
-  if (days <= 90) return "text-amber-600 dark:text-amber-400 font-semibold";
+  if (days < 0) return "text-destructive font-semibold";
+  if (days <= 30) return "text-destructive font-semibold";
+  if (days <= 90) return "text-warm font-semibold";
   return "text-foreground";
 }
 
@@ -203,7 +203,7 @@ function Row({ row, isRemoved, pending, onSendClaim, onReceiveBack, onEdit, onRe
         {/* "กำลังส่งซ่อม" อนุมานจากใบซ่อมที่ยังเปิด ไม่ได้เก็บเป็นสถานะซ้ำใน DB
             ยกเลิกใบซ่อมเมื่อไหร่ ป้ายนี้หายเองทันที ไม่มีทาง desync */}
         {row.openTicketNo && (
-          <span className="ml-2 inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-2xs font-medium text-sky-600 dark:text-sky-400">
+          <span className="ml-2 inline-flex items-center gap-1 rounded-md border border-violet/30 bg-violet/10 px-1.5 py-0.5 text-2xs font-medium text-violet">
             <Wrench className="h-3 w-3" /> กำลังส่งซ่อม · {row.openTicketNo}
           </span>
         )}
@@ -235,23 +235,23 @@ function Row({ row, isRemoved, pending, onSendClaim, onReceiveBack, onEdit, onRe
           <>
             {/* ส่งซ่อม → กลายเป็นปุ่มรับคืนเมื่อมีใบค้าง (ปุ่มเดียวเปลี่ยนตามสถานะ ไม่เพิ่มไอคอนให้รก) */}
             {row.openTicketNo ? (
-              <button title={`รับคืนจากใบ ${row.openTicketNo}`} onClick={onReceiveBack} className="text-sky-500 hover:text-emerald-500" disabled={pending}>
+              <button title={`รับคืนจากใบ ${row.openTicketNo}`} onClick={onReceiveBack} className="text-violet hover:text-primary" disabled={pending}>
                 <PackageCheck className="h-3.5 w-3.5" />
               </button>
             ) : (
-              <button title="ส่งซ่อม / เคลมชิ้นนี้" onClick={onSendClaim} className="text-muted-foreground hover:text-sky-500" disabled={pending}>
+              <button title="ส่งซ่อม / เคลมชิ้นนี้" onClick={onSendClaim} className="text-muted-foreground hover:text-violet" disabled={pending}>
                 <Wrench className="h-3.5 w-3.5" />
               </button>
             )}
             <button title="แก้ไข" onClick={onEdit} className="text-muted-foreground hover:text-primary" disabled={pending}>
               <Pencil className="h-3.5 w-3.5" />
             </button>
-            <button title="ถอดออก" onClick={onRemove} className="text-muted-foreground hover:text-amber-500" disabled={pending}>
+            <button title="ถอดออก" onClick={onRemove} className="text-muted-foreground hover:text-warm" disabled={pending}>
               <PackageMinus className="h-3.5 w-3.5" />
             </button>
           </>
         ) : (
-          <button title="คืนสถานะ" onClick={onReactivate} className="text-muted-foreground hover:text-emerald-500" disabled={pending}>
+          <button title="คืนสถานะ" onClick={onReactivate} className="text-muted-foreground hover:text-primary" disabled={pending}>
             <PackagePlus className="h-3.5 w-3.5" />
           </button>
         )}

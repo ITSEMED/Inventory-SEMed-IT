@@ -307,13 +307,13 @@ export function OpenRepairDialog({
                     </div>
                     <Field label="ลายเซ็นผู้ส่งซ่อม (ถ้ามี)">
                       <SignaturePad onSave={setIntakeSignature} />
-                      {intakeSignature && <p className="mt-1 text-2xs text-emerald-600 dark:text-emerald-400">บันทึกลายเซ็นแล้ว</p>}
+                      {intakeSignature && <p className="mt-1 text-2xs text-primary">บันทึกลายเซ็นแล้ว</p>}
                     </Field>
                   </>
                 )}
                 {type === "claim" && (
-                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-sky-500/25 bg-sky-500/[0.04] p-3">
-                    <div className="col-span-2 text-xs font-semibold uppercase tracking-wider text-sky-500">ข้อมูลการเคลมประกัน</div>
+                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-violet/25 bg-violet/[0.04] p-3">
+                    <div className="col-span-2 text-xs font-semibold uppercase tracking-wider text-violet">ข้อมูลการเคลมประกัน</div>
                     <Field label="เลขอ้างอิงเคลม (Claim Ref)"><Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} /></Field>
                     <Field label="ผลการเคลม">
                       <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value)}>

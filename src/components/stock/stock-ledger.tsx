@@ -28,18 +28,18 @@ export type LedgerTxn = {
 };
 
 const TXN_META: Record<string, { label: string; icon: typeof ArrowDownToLine; color: string; sign: string }> = {
-  receive: { label: "รับเข้า", icon: ArrowDownToLine, color: "text-sky-500", sign: "+" },
-  issue:   { label: "เบิก",    icon: ArrowUpFromLine, color: "text-emerald-500", sign: "−" },
-  return:  { label: "คืน",     icon: Undo2, color: "text-sky-500", sign: "+" },
-  adjust:  { label: "ปรับยอด", icon: SlidersHorizontal, color: "text-amber-500", sign: "±" },
+  receive: { label: "รับเข้า", icon: ArrowDownToLine, color: "text-violet", sign: "+" },
+  issue:   { label: "เบิก",    icon: ArrowUpFromLine, color: "text-primary", sign: "−" },
+  return:  { label: "คืน",     icon: Undo2, color: "text-violet", sign: "+" },
+  adjust:  { label: "ปรับยอด", icon: SlidersHorizontal, color: "text-warm", sign: "±" },
 };
 
 /** ป้ายสถานะแบบพิลล์สีต่อ txnType — ให้คอลัมน์ "ประเภท" อ่านเร็วกว่าไอคอน+ตัวหนังสือมุ่งเดิม */
 const TXN_PILL: Record<string, string> = {
-  receive: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  issue: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  return: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  adjust: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  receive: "bg-violet/10 text-violet",
+  issue: "bg-primary/10 text-primary",
+  return: "bg-violet/10 text-violet",
+  adjust: "bg-warm/10 text-warm",
 };
 
 type Filter = "all" | "issue" | "receive";
@@ -48,7 +48,7 @@ type Filter = "all" | "issue" | "receive";
  *  เพราะไม่มีแถวไหนมีมากกว่าหนึ่งกรณีพร้อมกันอยู่แล้ว การกางเป็นหลายคอลัมน์เดิมเลยว่างซ้ำซ้อนแทบทุกแถว */
 function txnParty(t: LedgerTxn): { text: string; tone?: string; href?: string } {
   if (t.issueType === "customer") {
-    return { text: `ให้ลูกค้า: ${t.recipientOrg ?? "-"}${t.dataCategory ? ` (${t.dataCategory})` : ""}`, tone: "text-amber-600 dark:text-amber-400" };
+    return { text: `ให้ลูกค้า: ${t.recipientOrg ?? "-"}${t.dataCategory ? ` (${t.dataCategory})` : ""}`, tone: "text-warm" };
   }
   if (t.issueType === "internal" && t.createdAssetId) {
     return { text: `→ Asset ${t.createdAssetId}`, href: `/assets/item/${t.createdAssetId}` };

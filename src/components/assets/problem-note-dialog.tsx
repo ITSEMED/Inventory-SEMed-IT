@@ -101,7 +101,7 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
                     disabled={pending}
                     className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium transition-colors ${
                       n.resolved
-                        ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        ? "border-primary/30 bg-primary/15 text-primary"
                         : "border-border text-muted-foreground hover:text-foreground"
                     }`}
                   >

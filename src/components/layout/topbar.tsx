@@ -26,7 +26,7 @@ export function TopBar({ title, subtitle }: TopBarProps) {
         <GlobalSearch />
 
         {/* มือถือ: ปุ่มสี่เหลี่ยม 44px ตามเกณฑ์ touch target · จอใหญ่ค่อยมีข้อความกำกับ */}
-        <Link href="/scan" className="flex h-11 w-11 items-center justify-center gap-1.5 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/20 to-violet-500/10 text-xs font-medium text-primary transition-all hover:from-primary/30 hover:shadow-[0_0_18px_-6px_hsl(var(--primary)/0.7)] sm:h-8 sm:w-auto sm:px-3" title="สแกนบาร์โค้ด" aria-label="สแกนบาร์โค้ด">
+        <Link href="/scan" className="flex h-11 w-11 items-center justify-center gap-1.5 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/20 to-violet/10 text-xs font-medium text-primary transition-all hover:from-primary/30 hover:shadow-[0_0_18px_-6px_hsl(var(--primary)/0.7)] sm:h-8 sm:w-auto sm:px-3" title="สแกนบาร์โค้ด" aria-label="สแกนบาร์โค้ด">
           <ScanLine className="h-3.5 w-3.5" /> <span className="hidden sm:inline">สแกน</span>
         </Link>
 

@@ -25,9 +25,9 @@ const SERVICES: { href: string; icon: LucideIcon; title: string; desc: string; a
 ];
 
 const ACCENT: Record<string, string> = {
-  amber: "border-amber-500/25 bg-amber-500/10 text-amber-500",
-  violet: "border-violet-500/25 bg-violet-500/10 text-violet-500",
-  emerald: "border-emerald-500/25 bg-emerald-500/10 text-emerald-500",
+  amber: "border-warm/25 bg-warm/10 text-warm",
+  violet: "border-violet/25 bg-violet/10 text-violet",
+  emerald: "border-primary/25 bg-primary/10 text-primary",
   primary: "border-primary/25 bg-primary/10 text-primary",
 };
 

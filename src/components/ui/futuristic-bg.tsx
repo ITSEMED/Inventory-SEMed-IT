@@ -38,8 +38,8 @@ export function FuturisticBackground({
 
       {/* Aurora blobs */}
       <div className="absolute -left-1/4 top-0 h-[60vh] w-[60vh] rounded-full bg-primary/20 blur-[120px] animate-aurora" />
-      <div className="absolute -right-1/4 bottom-0 h-[55vh] w-[55vh] rounded-full bg-fuchsia-500/15 blur-[120px] animate-aurora" style={{ animationDelay: "-6s" }} />
-      <div className="absolute left-1/3 top-1/2 h-[45vh] w-[45vh] rounded-full bg-sky-500/10 blur-[110px] animate-aurora" style={{ animationDelay: "-11s" }} />
+      <div className="absolute -right-1/4 bottom-0 h-[55vh] w-[55vh] rounded-full bg-violet/15 blur-[120px] animate-aurora" style={{ animationDelay: "-6s" }} />
+      <div className="absolute left-1/3 top-1/2 h-[45vh] w-[45vh] rounded-full bg-violet/10 blur-[110px] animate-aurora" style={{ animationDelay: "-11s" }} />
 
       {/* Rotating conic ring */}
       <div

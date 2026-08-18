@@ -42,7 +42,7 @@ function InspectCell({ row, year }: { row: PmRow; year: number }) {
         });
       }}
       className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-all disabled:opacity-50 ${
-        shown ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-border text-muted-foreground hover:border-primary/30"
+        shown ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/30"
       }`}
     >
       {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : shown ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5" />}
@@ -93,7 +93,7 @@ export function PmTable({ rows, years }: { rows: PmRow[]; years: number[] }) {
         </div>
         <div className="ml-auto flex items-center gap-3">
           <div className="h-2 w-40 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
           </div>
           <span className="text-xs font-semibold text-foreground tabular-nums">{doneCount}/{rows.length} ({pct}%)</span>
         </div>

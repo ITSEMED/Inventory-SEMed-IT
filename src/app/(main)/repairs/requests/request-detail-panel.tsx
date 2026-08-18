@@ -152,8 +152,8 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant={sm.variant}>{statusLabel(request.status)}</Badge>
           <Badge className={pm.className}>{prioLabel(request.priority)}</Badge>
-          {request.overdue && <Badge className="border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">เกินกำหนดแก้ไข</Badge>}
-          {request.responseOverdue && <Badge className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">เกินกำหนดตอบรับ</Badge>}
+          {request.overdue && <Badge className="border-destructive/30 bg-destructive/10 text-destructive">เกินกำหนดแก้ไข</Badge>}
+          {request.responseOverdue && <Badge className="border-warm/30 bg-warm/10 text-warm">เกินกำหนดตอบรับ</Badge>}
         </div>
       </div>
 
@@ -184,7 +184,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 <span className="text-sm text-muted-foreground">รหัสติดตามของผู้แจ้ง</span>
                 <span className="font-mono text-sm font-semibold tracking-widest text-primary">{formatTrackToken(request.trackToken)}</span>
                 <Button variant="outline" size="sm" className="ml-auto h-7" onClick={copyTrackLink}>
-                  {linkCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
+                  {linkCopied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Link2 className="h-3.5 w-3.5" />}
                   {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
                 </Button>
               </div>
@@ -229,7 +229,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             <CardTitle className="flex items-center gap-1.5 text-sm"><Wrench className="h-3.5 w-3.5 text-primary" /> แปลงเป็นใบซ่อม</CardTitle>
             {request.convertedTicket ? (
               <>
-                <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                <p className="text-xs text-primary">
                   แปลงแล้ว → ใบซ่อม <Link href={`/repairs/${request.convertedTicket.ticketNo}`} className="underline">{request.convertedTicket.ticketNo}</Link> · สถานะ {REPAIR_STATUS[request.convertedTicket.status] ?? request.convertedTicket.status}
                 </p>
               </>
@@ -265,7 +265,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 <div className="grid gap-1">
                   <label className="text-xs text-muted-foreground">ลายเซ็นผู้ส่งซ่อม ({request.reporterName}) — ถ้ามี</label>
                   <SignaturePad onSave={setIntakeSignature} />
-                  {intakeSignature && <p className="text-2xs text-emerald-600 dark:text-emerald-400">บันทึกลายเซ็นแล้ว</p>}
+                  {intakeSignature && <p className="text-2xs text-primary">บันทึกลายเซ็นแล้ว</p>}
                 </div>
 
                 <Button size="sm" className="w-full" loading={pending} disabled={!picked} onClick={submitConvert}>เปิดใบซ่อม (อุปกรณ์ → ส่งซ่อม)</Button>
@@ -288,9 +288,9 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 <div className="flex items-center justify-between gap-2">
                   <span className="shrink-0 text-muted-foreground">กำหนดตอบรับ</span>
                   {request.respondedAt ? (
-                    <span className="truncate text-emerald-600 dark:text-emerald-400">ตอบรับแล้ว · {formatDate(request.respondedAt)}</span>
+                    <span className="truncate text-primary">ตอบรับแล้ว · {formatDate(request.respondedAt)}</span>
                   ) : (
-                    <span className={cn("truncate", request.responseOverdue ? "font-semibold text-amber-600 dark:text-amber-400" : "text-foreground")}>{fmtDue(request.responseDueDate)}</span>
+                    <span className={cn("truncate", request.responseOverdue ? "font-semibold text-warm" : "text-foreground")}>{fmtDue(request.responseDueDate)}</span>
                   )}
                 </div>
                 {nowMs !== null && !request.respondedAt && (
@@ -302,7 +302,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="shrink-0 text-muted-foreground">กำหนดแก้ไขเสร็จ</span>
-                  <span className={cn("truncate", request.overdue ? "font-semibold text-red-600 dark:text-red-400" : "text-foreground")}>{fmtDue(request.dueDate)}</span>
+                  <span className={cn("truncate", request.overdue ? "font-semibold text-destructive" : "text-foreground")}>{fmtDue(request.dueDate)}</span>
                 </div>
                 {nowMs !== null && (
                   <SlaBar startIso={request.createdAt} dueIso={request.dueDate} nowMs={nowMs}

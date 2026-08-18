@@ -132,7 +132,7 @@ export function PmLabelPicker({ rows }: { rows: PmLabelAssetRow[] }) {
       sortValue: (r) => (r.token ? 1 : 0),
       filterText: (r) => (r.token ? "เคยพิมพ์แล้ว" : "ยังไม่เคยพิมพ์"),
       render: (r) => r.token ? (
-        <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-emerald-500">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-primary">
           <QrCode className="h-3 w-3" /> เคยพิมพ์แล้ว
         </span>
       ) : (

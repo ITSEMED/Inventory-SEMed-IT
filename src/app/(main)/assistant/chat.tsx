@@ -228,7 +228,7 @@ export function AssistantChat() {
                       className={cn(
                         "flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-all",
                         listening
-                          ? "border-red-500/40 bg-red-500/15 text-red-500"
+                          ? "border-destructive/40 bg-destructive/15 text-destructive"
                           : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
                       )}
                     >
@@ -240,7 +240,7 @@ export function AssistantChat() {
                     onClick={() => send(input)}
                     disabled={loading || !input.trim()}
                     title="ส่ง"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-[0_0_16px_-4px_hsl(var(--primary)/.8)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-primary-foreground shadow-[0_0_16px_-4px_hsl(var(--primary)/.8)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
                     style={{ background: "linear-gradient(135deg, hsl(var(--primary-soft)), hsl(var(--primary)))" }}
                   >
                     <Send className="h-4 w-4" />
@@ -267,7 +267,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
           isUser
             ? "border border-primary/25 bg-primary/15 text-foreground"
             : message.error
-              ? "border border-red-500/30 bg-red-500/10 text-red-400"
+              ? "border border-destructive/30 bg-destructive/10 text-destructive"
               : "border border-border bg-card text-foreground",
         )}
       >

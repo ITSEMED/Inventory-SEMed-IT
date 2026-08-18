@@ -11,7 +11,7 @@ function StatCard({ icon: Icon, label, value, tone }: { icon: typeof Wifi; label
   return (
     <Card>
       <CardContent className="flex items-center gap-3 p-4">
-        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone === "bad" ? "bg-destructive/10 text-destructive" : tone === "good" ? "bg-emerald-500/10 text-emerald-500" : "bg-primary/10 text-primary"}`}>
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone === "bad" ? "bg-destructive/10 text-destructive" : tone === "good" ? "bg-primary/10 text-primary" : "bg-primary/10 text-primary"}`}>
           <Icon className="h-5 w-5" />
         </div>
         <div>

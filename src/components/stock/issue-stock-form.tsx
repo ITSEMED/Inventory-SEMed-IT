@@ -82,8 +82,8 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
       )}
 
       {showReceiveQty && onHand <= 0 && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
-          <p className="font-medium text-amber-600 dark:text-amber-400">คงเหลือ {onHand} {unit} — ไม่พอจ่าย</p>
+        <div className="rounded-xl border border-warm/30 bg-warm/10 p-3 text-xs">
+          <p className="font-medium text-warm">คงเหลือ {onHand} {unit} — ไม่พอจ่าย</p>
           <label className="mt-2 flex items-center gap-2">
             รับเข้าก่อน
             <Input value={value.receiveQty} onChange={(e) => set("receiveQty", e.target.value)} inputMode="numeric" className="h-8 w-24" aria-label="จำนวนที่รับเข้าก่อนจ่าย" />
@@ -146,7 +146,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
               ระบบจะสร้าง Asset ID อัตโนมัติ (ชุด = หลายชิ้นต่อการหักสต๊อก 1 หน่วย) ลงทะเบียนเป็นทรัพย์สิน IT
             </p>
           ) : (
-            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+            <p className="rounded-lg border border-warm/30 bg-warm/10 px-3 py-2 text-xs text-warm">
               รายการนี้ไม่ได้ตั้งค่าไว้ว่าเป็นของที่ควรมี Asset ID (เช่น ของสิ้นเปลืองทั่วไป) แต่การเบิกด้วยวิธีนี้จะสร้าง Asset ID ให้เสมอ —
               ตรวจสอบให้แน่ใจว่าของชิ้นนี้ควรลงทะเบียนเป็นทรัพย์สิน IT จริงก่อนกดยืนยัน
             </p>

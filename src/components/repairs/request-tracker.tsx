@@ -81,7 +81,7 @@ export function RequestTracker({ request, ticketNo, actions }: {
           <span className="text-xs text-muted-foreground">สถานะตอนนี้</span>
           <span className={cn(
             "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold",
-            closed ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+            closed ? "border-primary/30 bg-primary/10 text-primary"
               : "border-primary/30 bg-primary/10 text-primary",
           )}>
             {meta?.label ?? request.status}

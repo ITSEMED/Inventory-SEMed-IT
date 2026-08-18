@@ -321,7 +321,7 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                         <div
-                          className={critical ? "h-full rounded-full bg-gradient-to-r from-destructive to-rose-500" : "h-full rounded-full bg-gradient-to-r from-primary to-violet-600"}
+                          className={critical ? "h-full rounded-full bg-destructive" : "h-full rounded-full bg-gradient-to-r from-primary to-violet"}
                           style={{ width: `${pct}%` }}
                         />
                       </div>

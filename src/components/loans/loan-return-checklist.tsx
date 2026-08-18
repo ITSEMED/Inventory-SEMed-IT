@@ -26,7 +26,7 @@ export function LoanReturnChecklist({
   return (
     <div className="space-y-1.5">
       {items.map((it, i) => (
-        <div key={`${it.name}-${i}`} className={cn("rounded-lg border px-2.5 py-2", it.included ? "border-border" : "border-amber-500/30 bg-amber-500/[0.05]")}>
+        <div key={`${it.name}-${i}`} className={cn("rounded-lg border px-2.5 py-2", it.included ? "border-border" : "border-warm/30 bg-warm/[0.05]")}>
           <label className="flex cursor-pointer items-center gap-2 text-xs">
             <input
               type="checkbox"
@@ -34,8 +34,8 @@ export function LoanReturnChecklist({
               onChange={() => toggle(i)}
               className="h-3.5 w-3.5 accent-[hsl(var(--primary))]"
             />
-            <span className={cn("flex-1", it.included ? "text-foreground" : "font-medium text-amber-600 dark:text-amber-400")}>{it.name}</span>
-            <span className={cn("text-2xs", it.included ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
+            <span className={cn("flex-1", it.included ? "text-foreground" : "font-medium text-warm")}>{it.name}</span>
+            <span className={cn("text-2xs", it.included ? "text-primary" : "text-warm")}>
               {it.included ? "คืนครบ" : "ไม่ได้คืน"}
             </span>
           </label>

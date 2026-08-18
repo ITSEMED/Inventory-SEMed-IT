@@ -35,17 +35,17 @@ type StockPick = PickItem & { canConvertToAsset: boolean };
 const PRIORITY_TH: Record<RequestPriority, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
 const PRIORITY_CLASS: Record<RequestPriority, string> = {
   low: "bg-muted text-muted-foreground",
-  medium: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  high: "bg-red-500/10 text-red-600 dark:text-red-400",
+  medium: "bg-violet/10 text-violet",
+  high: "bg-destructive/10 text-destructive",
 };
 const STATUS_CLASS: Record<ProcurementStatus, string> = {
-  requested: "bg-slate-500/10 text-slate-600 dark:text-slate-300",
-  verified: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  approved: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  ordered: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  received: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
-  issued: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  rejected: "bg-red-500/10 text-red-600 dark:text-red-400",
+  requested: "bg-muted text-muted-foreground",
+  verified: "bg-violet/10 text-violet",
+  approved: "bg-violet/15 text-violet",
+  ordered: "bg-warm/10 text-warm",
+  received: "bg-violet/15 text-violet",
+  issued: "bg-primary/10 text-primary",
+  rejected: "bg-destructive/10 text-destructive",
   cancelled: "bg-muted text-muted-foreground",
 };
 

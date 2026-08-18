@@ -53,9 +53,9 @@ const ALL_MODULES: { key: ModuleKey; title: string }[] = [
 ];
 
 const SEV_META: Record<Severity, { label: string; dot: string; text: string; ring: string; bar: string; chipBg: string }> = {
-  critical: { label: "เร่งด่วน", dot: "bg-rose-500", text: "text-rose-400", ring: "border-rose-500/25", bar: "bg-rose-500", chipBg: "bg-rose-500/10 text-rose-400 border-rose-500/25" },
-  warning: { label: "เตือน", dot: "bg-amber-500", text: "text-amber-400", ring: "border-amber-500/25", bar: "bg-amber-500", chipBg: "bg-amber-500/10 text-amber-300 border-amber-500/25" },
-  info: { label: "งานค้าง", dot: "bg-sky-500", text: "text-sky-400", ring: "border-sky-500/25", bar: "bg-sky-500", chipBg: "bg-sky-500/10 text-sky-400 border-sky-500/25" },
+  critical: { label: "เร่งด่วน", dot: "bg-destructive", text: "text-destructive", ring: "border-destructive/25", bar: "bg-destructive", chipBg: "bg-destructive/10 text-destructive border-destructive/25" },
+  warning: { label: "เตือน", dot: "bg-warm", text: "text-warm", ring: "border-warm/25", bar: "bg-warm", chipBg: "bg-warm/10 text-warm border-warm/25" },
+  info: { label: "งานค้าง", dot: "bg-violet", text: "text-violet", ring: "border-violet/25", bar: "bg-violet", chipBg: "bg-violet/10 text-violet border-violet/25" },
 };
 
 const STORAGE_KEY = "alerts:hidden";
@@ -76,7 +76,7 @@ function AlertRow({ it, category, onAck }: { it: AlertItem; category: AlertCateg
         {/* คำอธิบายเป็น shrink-0 พอจอแคบมันกินที่หมดจนชื่อ/รหัสอุปกรณ์เหลือ 0px
             จอเล็กจึงวางสองบรรทัด (รหัสอยู่บน) จอกว้างค่อยกลับมาเรียงบรรทัดเดียวเหมือนเดิม */}
         <span className="min-w-0 flex-1 truncate text-xs text-foreground">{it.name}</span>
-        <span className={`shrink-0 whitespace-nowrap text-xs tabular-nums sm:text-right ${urgent ? "font-semibold text-rose-400" : "text-muted-foreground"}`}>
+        <span className={`shrink-0 whitespace-nowrap text-xs tabular-nums sm:text-right ${urgent ? "font-semibold text-destructive" : "text-muted-foreground"}`}>
           {it.sub}
         </span>
       </Link>
@@ -335,7 +335,7 @@ export function AlertsBoard({ data, canAck = false }: { data: AlertsData; canAck
       {/* ── nothing to do ── */}
       {nothingVisible ? (
         <Card className="flex flex-col items-center justify-center gap-2 p-10 text-center">
-          <CheckCircle2 className="h-9 w-9 text-emerald-500" aria-hidden="true" />
+          <CheckCircle2 className="h-9 w-9 text-primary" aria-hidden="true" />
           <p className="text-sm font-semibold text-foreground">ทุกอย่างปกติ</p>
           <p className="text-xs text-muted-foreground">ไม่มีรายการที่ต้องจัดการในตอนนี้</p>
         </Card>
@@ -370,11 +370,11 @@ export function AlertsBoard({ data, canAck = false }: { data: AlertsData; canAck
           {/* ── normal strip ── */}
           {clearNames.length > 0 && (
             <Card className="flex flex-wrap items-center gap-2 p-3.5">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-500">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> ปกติ
               </span>
               {clearNames.map((n, i) => (
-                <span key={i} className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-0.5 text-xs text-muted-foreground">{n}</span>
+                <span key={i} className="rounded-full border border-primary/20 bg-primary/[0.06] px-2 py-0.5 text-xs text-muted-foreground">{n}</span>
               ))}
             </Card>
           )}

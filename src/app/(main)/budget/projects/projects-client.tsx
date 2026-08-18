@@ -17,11 +17,11 @@ import { upsertBudgetProject, deleteBudgetProject } from "@/lib/actions/budget";
 import type { BudgetProjectStatus } from "@prisma/client";
 
 const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
-const STATUS: Record<BudgetProjectStatus, { label: string; bar: string; badge: string }> = {
-  done: { label: "เสร็จแล้ว", bar: "#3f7d3a", badge: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
-  in_progress: { label: "กำลังทำ", bar: "#7f9a3a", badge: "border-lime-500/25 bg-lime-500/10 text-lime-700 dark:text-lime-400" },
-  pending: { label: "รอเริ่ม", bar: "#8a93a8", badge: "border-border bg-muted text-muted-foreground" },
-  delayed: { label: "ล่าช้า", bar: "#9a6a3a", badge: "border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400" },
+const STATUS: Record<BudgetProjectStatus, { label: string; bar: string; barSoft: string; badge: string }> = {
+  done: { label: "เสร็จแล้ว", bar: "hsl(var(--primary))", barSoft: "hsl(var(--primary) / 0.2)", badge: "border-primary/25 bg-primary/10 text-primary" },
+  in_progress: { label: "กำลังทำ", bar: "hsl(var(--primary))", barSoft: "hsl(var(--primary) / 0.2)", badge: "border-primary/25 bg-primary/10 text-primary" },
+  pending: { label: "รอเริ่ม", bar: "hsl(var(--muted-foreground))", barSoft: "hsl(var(--muted-foreground) / 0.2)", badge: "border-border bg-muted text-muted-foreground" },
+  delayed: { label: "ล่าช้า", bar: "hsl(var(--warm))", barSoft: "hsl(var(--warm) / 0.2)", badge: "border-warm/25 bg-warm/10 text-warm" },
 };
 
 type Dept = { id: number; name: string };
@@ -66,9 +66,9 @@ export function ProjectsClient({ year, departments, rows: initial }: { year: num
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="โครงการทั้งหมด" value={String(stats.total)} icon={GanttChartSquare} tone="bg-primary/10 text-primary" />
-        <StatTile label="งบรวมโครงการ" value={formatCurrency(stats.budget)} icon={Wallet} tone="bg-sky-500/10 text-sky-500" />
-        <StatTile label="คืบหน้าเฉลี่ย" value={`${stats.avg}%`} icon={TrendingUp} tone="bg-emerald-500/10 text-emerald-500" />
-        <StatTile label="ล่าช้า" value={String(stats.delayed)} icon={AlertTriangle} tone="bg-amber-500/10 text-amber-500" />
+        <StatTile label="งบรวมโครงการ" value={formatCurrency(stats.budget)} icon={Wallet} tone="bg-violet/10 text-violet" />
+        <StatTile label="คืบหน้าเฉลี่ย" value={`${stats.avg}%`} icon={TrendingUp} tone="bg-primary/10 text-primary" />
+        <StatTile label="ล่าช้า" value={String(stats.delayed)} icon={AlertTriangle} tone="bg-warm/10 text-warm" />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -110,7 +110,7 @@ export function ProjectsClient({ year, departments, rows: initial }: { year: num
                   {MONTHS.map((_, i) => <div key={i} className="h-6 border-l border-border/30" />)}
                   <div
                     className="absolute top-1/2 flex h-5 -translate-y-1/2 items-center overflow-hidden rounded-full"
-                    style={{ left: `${(start / 12) * 100}%`, width: `${(span / 12) * 100}%`, background: `${meta.bar}33` }}
+                    style={{ left: `${(start / 12) * 100}%`, width: `${(span / 12) * 100}%`, background: meta.barSoft }}
                     title={`${r.progress}%`}
                   >
                     <div className="h-full rounded-full" style={{ width: `${r.progress}%`, background: meta.bar }} />

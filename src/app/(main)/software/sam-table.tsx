@@ -89,7 +89,7 @@ function CancelSoftwareButton({ id, cancelled }: { id: number; cancelled: boolea
   const [pending, start] = useTransition();
   return (
     <Button
-      variant="ghost" size="sm" className={cn("gap-1 text-xs", cancelled ? "text-emerald-500" : "text-muted-foreground hover:text-amber-500")}
+      variant="ghost" size="sm" className={cn("gap-1 text-xs", cancelled ? "text-primary" : "text-muted-foreground hover:text-warm")}
       disabled={pending} title={cancelled ? "เปิดใช้งานอีกครั้ง" : "ยกเลิกการใช้งาน"}
       onClick={() => start(async () => {
         const r = await setSoftwareCancelled(id, !cancelled);
@@ -115,7 +115,7 @@ function SeatBar({ used, total, clickable, onClick }: { used: number; total: num
       {total ? (
         <div className="h-1.5 rounded-full bg-muted">
           <div
-            className={cn("h-1.5 rounded-full transition-all", used >= total ? "bg-destructive" : (used / total) * 100 >= 80 ? "bg-amber-500" : "bg-emerald-500")}
+            className={cn("h-1.5 rounded-full transition-all", used >= total ? "bg-destructive" : (used / total) * 100 >= 80 ? "bg-warm" : "bg-primary")}
             style={{ width: `${Math.min((used / total) * 100, 100)}%` }}
           />
         </div>
@@ -138,9 +138,9 @@ function ExpiryCountdown({ days }: { days: number | null }) {
   if (days === null) return <span className="text-muted-foreground text-xs">—</span>;
   if (days < 0) return <Badge className="border-destructive/30 bg-destructive/15 text-destructive text-xs">หมดอายุแล้ว {Math.abs(days)} วัน</Badge>;
   const cls = days <= 30 ? "border-destructive/30 bg-destructive/15 text-destructive"
-    : days <= 60 ? "border-amber-500/30 bg-amber-500/15 text-amber-400"
-      : days <= 90 ? "border-sky-500/30 bg-sky-500/15 text-sky-400"
-        : "border-emerald-500/30 bg-emerald-500/15 text-emerald-400";
+    : days <= 60 ? "border-warm/30 bg-warm/15 text-warm"
+      : days <= 90 ? "border-violet/30 bg-violet/15 text-violet"
+        : "border-primary/30 bg-primary/15 text-primary";
   return <Badge className={cn("text-xs", cls)}>เหลือ {days} วัน</Badge>;
 }
 
@@ -148,8 +148,8 @@ function StatusBadge({ days, cancelled }: { days: number | null; cancelled: bool
   if (cancelled) return <Badge className="border-border bg-muted text-muted-foreground text-xs">ยกเลิกแล้ว</Badge>;
   if (days === null) return <Badge className="border-primary/30 bg-primary/15 text-primary text-xs">Active</Badge>;
   if (days < 0) return <Badge className="border-destructive/30 bg-destructive/15 text-destructive text-xs">Expired</Badge>;
-  if (days <= 60) return <Badge className="border-amber-500/30 bg-amber-500/15 text-amber-400 text-xs">Expiring Soon</Badge>;
-  return <Badge className="border-emerald-500/30 bg-emerald-500/15 text-emerald-400 text-xs">Active</Badge>;
+  if (days <= 60) return <Badge className="border-warm/30 bg-warm/15 text-warm text-xs">Expiring Soon</Badge>;
+  return <Badge className="border-primary/30 bg-primary/15 text-primary text-xs">Active</Badge>;
 }
 
 /** "ใช้งานมา X วัน" นับจากวันซื้อครั้งแรก */

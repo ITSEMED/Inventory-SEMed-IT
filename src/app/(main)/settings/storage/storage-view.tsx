@@ -3,6 +3,7 @@
 import { Card } from "@/components/ui/card";
 import { HardDrive, Database } from "lucide-react";
 import type { StorageUsage } from "@/lib/storage-usage";
+import { CHART_COLOR } from "@/lib/chart-palette";
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return "0 B";
@@ -11,7 +12,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
 }
 
-const BAR = ["#3c78ff", "#7c6bff", "#22d3ee", "#a06bff", "#ff7a2d", "#60a5fa", "#f472b6"];
+const BAR = [CHART_COLOR.primary, CHART_COLOR.violet, CHART_COLOR.warm, CHART_COLOR.primarySoft, CHART_COLOR.subtle];
 
 export function StorageUsageView({ usage }: { usage: StorageUsage }) {
   const pct = Math.min(100, (usage.totalBytes / usage.quotaBytes) * 100);
@@ -23,7 +24,7 @@ export function StorageUsageView({ usage }: { usage: StorageUsage }) {
       <Card className="p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet-500/5 text-primary shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet/5 text-primary shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
               <HardDrive className="h-5 w-5" />
             </div>
             <div>
@@ -33,19 +34,19 @@ export function StorageUsageView({ usage }: { usage: StorageUsage }) {
               </p>
             </div>
           </div>
-          <span className={`rounded-full border px-3 py-1 text-xs font-semibold tabular-nums ${near ? "border-amber-500/40 bg-amber-500/10 text-amber-500" : "border-primary/30 bg-primary/10 text-primary"}`}>
+          <span className={`rounded-full border px-3 py-1 text-xs font-semibold tabular-nums ${near ? "border-warm/40 bg-warm/10 text-warm" : "border-primary/30 bg-primary/10 text-primary"}`}>
             {pct.toFixed(1)}%
           </span>
         </div>
         <div className="mt-4 h-3 w-full overflow-hidden rounded-full bg-foreground/[0.06]">
           <div
             className="h-full rounded-full transition-all"
-            style={{ width: `${pct}%`, background: near ? "linear-gradient(90deg,#f59e0b,#ff7a2d)" : "linear-gradient(90deg,#3c78ff,#7c6bff)" }}
+            style={{ width: `${pct}%`, background: near ? `linear-gradient(90deg,${CHART_COLOR.warm},${CHART_COLOR.warm})` : `linear-gradient(90deg,${CHART_COLOR.primary},${CHART_COLOR.violet})` }}
           />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           {usage.totalFiles.toLocaleString("th-TH")} ไฟล์ · เหลือพื้นที่ {formatBytes(usage.quotaBytes - usage.totalBytes)}
-          {near && <span className="ml-1 text-amber-500">— ใกล้เต็ม ควรเก็บกวาด/ลดไฟล์</span>}
+          {near && <span className="ml-1 text-warm">— ใกล้เต็ม ควรเก็บกวาด/ลดไฟล์</span>}
         </p>
       </Card>
 

@@ -101,7 +101,7 @@ function BatteryUnitRow({
           <DatePicker value={warrantyEnd} onChange={setWarrantyEnd} />
           <div className="flex items-center gap-1">
             <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="ราคา" aria-label="ราคา" className="h-7 px-2 text-xs" />
-            <button onClick={save} disabled={pending} aria-label="บันทึก" className="shrink-0 rounded p-1 text-emerald-600 hover:bg-emerald-500/10 disabled:opacity-50"><Check className="h-3.5 w-3.5" /></button>
+            <button onClick={save} disabled={pending} aria-label="บันทึก" className="shrink-0 rounded p-1 text-primary hover:bg-primary/10 disabled:opacity-50"><Check className="h-3.5 w-3.5" /></button>
             <button onClick={() => setEditing(false)} disabled={pending} aria-label="ยกเลิกแก้ไข" className="shrink-0 rounded p-1 text-muted-foreground hover:bg-foreground/10"><X className="h-3.5 w-3.5" /></button>
           </div>
         </li>
@@ -122,7 +122,7 @@ function BatteryUnitRow({
         </span>
         <span className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
           <button onClick={() => setEditing(true)} aria-label={`แก้ไขแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-foreground/10 hover:text-foreground"><Pencil className="h-3 w-3" /></button>
-          <button onClick={remove} disabled={pending} aria-label={`ลบแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>
+          <button onClick={remove} disabled={pending} aria-label={`ลบแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>
         </span>
       </li>
     </>
@@ -277,7 +277,7 @@ export function UpsBatteryHistory({
           <p
             className={cn(
               "flex items-center gap-1 text-sm",
-              isDueSoon ? (dueInDays! < 0 ? "text-red-500" : "text-amber-500") : "text-foreground"
+              isDueSoon ? (dueInDays! < 0 ? "text-destructive" : "text-warm") : "text-foreground"
             )}
           >
             {isDueSoon && <AlertTriangle className="h-3.5 w-3.5" />}
@@ -351,7 +351,7 @@ export function UpsBatteryHistory({
                     <button
                       disabled={pending}
                       onClick={() => remove(h.id)}
-                      className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50"
+                      className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
                       title="ลบประวัตินี้ทั้งชุด"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
