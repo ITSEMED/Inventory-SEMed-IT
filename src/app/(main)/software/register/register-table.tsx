@@ -33,6 +33,7 @@ export type RegisterRow = {
   cancelledReason: string | null;
   notes: string | null;
   renewalRequested: boolean;
+  logoUrl: string | null;
   softwareLicenseId: number | null;
   softwareLicenseName: string | null;
   departmentIds: number[];
@@ -100,7 +101,17 @@ export function RegisterTable({
     },
     {
       key: "name", label: "ชื่อโปรแกรม", sortable: true, sortValue: (r) => r.name, filterText: (r) => r.name,
-      render: (r) => <span className="block max-w-xs truncate">{r.name}</span>,
+      render: (r) => (
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+            {r.logoUrl
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={r.logoUrl} alt="" className="h-full w-full object-contain" />
+              : <span className="text-xs font-semibold text-muted-foreground">{r.name.slice(0, 2).toUpperCase()}</span>}
+          </div>
+          <span className="block min-w-0 truncate">{r.name}</span>
+        </div>
+      ),
     },
     {
       key: "type", label: "ประเภท", sortable: true, sortValue: (r) => `${r.type} ${r.category}`,
