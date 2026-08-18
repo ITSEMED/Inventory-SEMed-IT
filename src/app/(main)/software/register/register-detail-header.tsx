@@ -26,7 +26,14 @@ export function RegisterDetailHeader({
       <button
         type="button"
         aria-label={`คัดลอกเลขทะเบียน ${registrationNo}`}
-        onClick={() => { navigator.clipboard.writeText(registrationNo); toast.success("คัดลอกเลขทะเบียนแล้ว"); }}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(registrationNo);
+            toast.success("คัดลอกเลขทะเบียนแล้ว");
+          } catch {
+            toast.error("คัดลอกไม่สำเร็จ");
+          }
+        }}
         className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <Copy className="h-3.5 w-3.5" />
