@@ -298,8 +298,10 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
         </aside>
       </div>
 
-      {/* แถบปุ่มลอยล่างจอ (มือถือ) — ยืนหน้าตู้แล้วเอื้อมกดได้ทันที ใช้ dialog ชุดเดียวกับบนเดสก์ท็อป */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-xl lg:hidden"
+      {/* แถบปุ่มลอยล่างจอ (มือถือ) — ยืนหน้าตู้แล้วเอื้อมกดได้ทันที ใช้ dialog ชุดเดียวกับบนเดสก์ท็อป
+          bottom-16 ใต้ md: เผื่อที่ให้แถบเมนูลัดของแอป (sidebar.tsx เมนูลัด, h-16, ซ่อนที่ md:hidden)
+          ไม่งั้นทั้งสองแถบซ้อนทับกันพอดี (fixed bottom-0 เท่ากันทั้งคู่) เหลือแค่แถบเดียวที่เห็น */}
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-xl md:bottom-0 lg:hidden"
         style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
         <div className="flex items-center justify-between gap-2">
           <span className="min-w-0 truncate text-xs text-muted-foreground">
