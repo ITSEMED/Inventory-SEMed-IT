@@ -18,7 +18,7 @@ import { addTonerReplacement, deleteTonerReplacement } from "@/lib/actions/print
 import { listTonerCartridgeModels, searchItDeptEmployees } from "@/lib/actions/lookups";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { QuickAddPopover } from "@/components/ui/quick-add-popover";
-import { createEmployee } from "@/lib/actions/masterdata";
+import { createEmployee, createVendor } from "@/lib/actions/masterdata";
 
 type Option = { id: number; name: string };
 type TicketOption = { id: number; ticketNo: string };
@@ -64,6 +64,7 @@ export function PrinterTonerHistory({
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [performedByEmp, setPerformedByEmp] = useState<Emp | null>(null);
+  const [vendorOptions, setVendorOptions] = useState<Option[]>(vendors);
   const [pending, startTransition] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [cartridgeModels, setCartridgeModels] = useState<string[]>([]);
@@ -220,8 +221,17 @@ export function PrinterTonerHistory({
               <Label>ผู้จำหน่าย</Label>
               <Select value={form.vendorId} onChange={(e) => update("vendorId", e.target.value)}>
                 <option value="">-</option>
-                {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                {vendorOptions.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </Select>
+              <QuickAddPopover
+                label="เพิ่มผู้จำหน่ายใหม่"
+                placeholder="ชื่อผู้จำหน่าย"
+                onCreate={async (name) => {
+                  const res = await createVendor({ name });
+                  if (res.ok && res.id) { setVendorOptions((prev) => [...prev, { id: res.id!, name }]); update("vendorId", String(res.id)); }
+                  return res;
+                }}
+              />
             </div>
             <div className="space-y-1">
               <Label>ผู้ดำเนินการ</Label>
