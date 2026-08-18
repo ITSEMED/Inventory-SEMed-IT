@@ -28,7 +28,7 @@
   background: var(--cs-void);
   color: var(--cs-ink);
   /* เดิมเป็น ui-sans-serif/"Segoe UI" ซึ่งเป็นคนละฟอนต์กับทั้งเว็บ (ตัวไทยจะตกไป Segoe UI) */
-  font-family: var(--font-plex-thai), system-ui, sans-serif;
+  font-family: var(--font-noto-thai), system-ui, sans-serif;
   overflow: hidden;
   padding: 0 0 28px;
 }

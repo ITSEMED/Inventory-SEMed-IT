@@ -39,7 +39,7 @@ export default function ResetPasswordPage() {
   const card: React.CSSProperties = {
     width: "min(420px,92vw)", background: "#050a16", border: "1px solid rgba(60,120,255,.25)",
     borderRadius: 18, padding: 28, boxShadow: "0 30px 90px rgba(0,0,0,.6),0 0 60px rgba(60,120,255,.08)",
-    fontFamily: "var(--font-plex-thai), system-ui, sans-serif", color: "#dcfce7",
+    fontFamily: "var(--font-noto-thai), system-ui, sans-serif", color: "#dcfce7",
   };
   const inp: React.CSSProperties = {
     width: "100%", boxSizing: "border-box", height: 44, borderRadius: 11, padding: "0 12px",
