@@ -157,6 +157,7 @@ export function RegisterTable({
         data={filtered}
         columns={columns}
         getRowKey={(r) => r.id}
+        onRowClick={(r) => router.push(`/software/register/${encodeURIComponent(r.registrationNo)}`)}
         searchText={searchText}
         searchPlaceholder="ค้นหาชื่อโปรแกรม/เลขทะเบียน…"
         statusOf={statusOf}
