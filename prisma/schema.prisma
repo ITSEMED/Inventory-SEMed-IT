@@ -2203,6 +2203,7 @@ model StockItem {
   unitPrice         Decimal? @map("unit_price") @db.Decimal(12, 2)
   isActive          Boolean  @default(true) @map("is_active")
   canConvertToAsset Boolean  @default(false) @map("can_convert_to_asset") // เช่น แฟลชไดร์ฟ — เบิกใช้ในองค์กรได้กลายเป็น Asset
+  imageUrl          String?  @map("image_url")
   remark            String?
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
