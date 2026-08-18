@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileWarning } from "lucide-react";
@@ -56,6 +56,7 @@ export function RegisterTable({
   now: Date;
 }) {
   const router = useRouter();
+  const [visibleRows, setVisibleRows] = useState<RegisterRow[]>(rows);
 
   const searchText = useCallback((r: RegisterRow) => `${r.registrationNo} ${r.name}`, []);
   const statusOf = useCallback((r: RegisterRow): DerivedRegisterStatus =>
@@ -106,6 +107,8 @@ export function RegisterTable({
     },
     {
       key: "departments", label: "แผนกที่ใช้", sortable: true, sortValue: (r) => r.departmentNames.length,
+      // ตัวเลือกในแผงตัวกรองจะโชว์เป็น "ชุดค่าผสม" ของแผนก (เช่น "A, B") ไม่ใช่รายชื่อแผนกเดี่ยว ๆ
+      // เพราะ DataTable สร้างตัวเลือกจากค่า filterText ทั้งสตริงที่ไม่ซ้ำกันต่อแถว — แต่การพิมพ์ค้นหาชื่อแผนกตรง ๆ (substring match) ยังกรองถูกต้องปกติ
       filterText: (r) => r.departmentNames.join(", "),
       render: (r) => <span className="tabular-nums">{r.departmentNames.length || "—"}</span>,
     },
@@ -120,7 +123,7 @@ export function RegisterTable({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex justify-end gap-2">
-        <RegisterPrintButton rows={rows} />
+        <RegisterPrintButton rows={visibleRows} />
         <RegisterFormDialog departments={departments} licenses={licenses} trigger="add" />
       </div>
       <DataTable
@@ -132,6 +135,7 @@ export function RegisterTable({
         searchPlaceholder="ค้นหาชื่อโปรแกรม/เลขทะเบียน…"
         statusOf={statusOf}
         statusFilters={statusFilters}
+        onFilteredChange={setVisibleRows}
         tableId="software-register"
         urlState
         exportName="software-register"

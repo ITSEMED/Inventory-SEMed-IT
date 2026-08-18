@@ -52,12 +52,11 @@ const emptyForm = {
 };
 
 export function PrinterTonerHistory({
-  assetId, history, vendors, employees, openTickets,
+  assetId, history, vendors, openTickets,
 }: {
   assetId: number;
   history: TonerHistoryItem[];
   vendors: Option[];
-  employees: Option[];
   openTickets: TicketOption[];
 }) {
   const router = useRouter();

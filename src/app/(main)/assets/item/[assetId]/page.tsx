@@ -1050,7 +1050,6 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 notes: h.notes,
               }))}
               vendors={vendors}
-              employees={(itEmployees.length ? itEmployees : employees).map((e) => ({ id: e.id, name: e.fullName }))}
               openTickets={openTickets}
             />
           </Card>
