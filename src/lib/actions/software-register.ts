@@ -9,8 +9,12 @@ import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { parseDateInput } from "@/lib/utils";
 import { nextSoftwareRegisterNo, parseSoftwareRegisterRunning } from "@/lib/utils/software-register-no";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 
 export type ActionResult = { ok: boolean; error?: string; id?: number };
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+const MB = 1024 * 1024;
 
 export type SoftwareRegisterInput = {
   type: SoftwareRegisterType;
@@ -167,6 +171,50 @@ export async function reactivateSoftwareRegisterEntry(id: number): Promise<Actio
     await logAudit({ action: "update", entity: "software_register_entry", entityId: id, entityRef: entry.registrationNo, summary: `เปิดใช้งานทะเบียนซอฟต์แวร์ ${entry.registrationNo} อีกครั้ง`, byEmail: op.email });
     revalidatePath("/software/register");
     return { ok: true, id };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** อัปโหลดโลโก้ทะเบียนซอฟต์แวร์ — เก็บ path ใน logoUrl (mirror uploadSoftwareLogo ใน software.ts) */
+export async function uploadSoftwareRegisterLogo(id: number, formData: FormData): Promise<ActionResult> {
+  try {
+    await requireCap("software:write");
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)" };
+    if (file.size > 2 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 2MB" };
+
+    const ext = (file.name.includes(".") ? file.name.split(".").pop()! : "png").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+    const path = `software-register/${id}/logo-${Date.now()}.${ext}`;
+    const admin = createAdminClient();
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, {
+      contentType: file.type || "image/png", upsert: true,
+    });
+    if (error) throw new Error(error.message);
+
+    const prev = await prisma.softwareRegisterEntry.findUnique({ where: { id }, select: { logoUrl: true } });
+    if (prev?.logoUrl && prev.logoUrl !== path) await admin.storage.from(MEDIA_BUCKET).remove([prev.logoUrl]).catch(() => {});
+    await prisma.softwareRegisterEntry.update({ where: { id }, data: { logoUrl: path } });
+    revalidatePath("/software/register");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeSoftwareRegisterLogo(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("software:write");
+    const prev = await prisma.softwareRegisterEntry.findUnique({ where: { id }, select: { logoUrl: true } });
+    if (prev?.logoUrl) {
+      const admin = createAdminClient();
+      await admin.storage.from(MEDIA_BUCKET).remove([prev.logoUrl]).catch(() => {});
+    }
+    await prisma.softwareRegisterEntry.update({ where: { id }, data: { logoUrl: null } });
+    revalidatePath("/software/register");
+    return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
