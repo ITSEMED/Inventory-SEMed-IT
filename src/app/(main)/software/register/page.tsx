@@ -11,6 +11,7 @@ import type { RegisterRow } from "./register-table";
 import { deriveRegisterStatus, type DerivedRegisterStatus } from "@/lib/utils/software-register-status";
 import { SOFTWARE_REGISTER_DOC_META } from "@/lib/utils/software-register-doc-meta";
 import { formatDate } from "@/lib/utils";
+import { getSignedUrls } from "@/lib/media";
 
 export default async function SoftwareRegisterPage() {
   const now = new Date();
@@ -35,6 +36,9 @@ export default async function SoftwareRegisterPage() {
     installedCount: l._count.installations,
   }));
 
+  const logoPaths = entries.map((e) => e.logoUrl).filter((v): v is string => !!v);
+  const signedLogos = await getSignedUrls(logoPaths);
+
   const rows: RegisterRow[] = entries.map((e) => ({
     id: e.id,
     registrationNo: e.registrationNo,
@@ -56,6 +60,7 @@ export default async function SoftwareRegisterPage() {
     cancelledReason: e.cancelledReason,
     notes: e.notes,
     renewalRequested: e.renewalRequested,
+    logoUrl: e.logoUrl ? signedLogos[e.logoUrl] ?? null : null,
     softwareLicenseId: e.softwareLicenseId,
     softwareLicenseName: e.softwareLicense?.softwareName ?? null,
     departmentIds: e.departments.map((d) => d.department.id),

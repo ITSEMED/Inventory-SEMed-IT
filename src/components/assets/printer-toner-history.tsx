@@ -15,7 +15,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { addTonerReplacement, deleteTonerReplacement } from "@/lib/actions/printer-toner";
-import { listTonerCartridgeModels } from "@/lib/actions/lookups";
+import { listTonerCartridgeModels, searchItDeptEmployees } from "@/lib/actions/lookups";
+import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
+import { QuickAddPopover } from "@/components/ui/quick-add-popover";
+import { createEmployee, createVendor } from "@/lib/actions/masterdata";
 
 type Option = { id: number; name: string };
 type TicketOption = { id: number; ticketNo: string };
@@ -44,23 +47,23 @@ const emptyForm = {
   price: "",
   pageCount: "",
   vendorId: "",
-  performedBy: "",
   repairTicketId: "",
   notes: "",
 };
 
 export function PrinterTonerHistory({
-  assetId, history, vendors, employees, openTickets,
+  assetId, history, vendors, openTickets,
 }: {
   assetId: number;
   history: TonerHistoryItem[];
   vendors: Option[];
-  employees: Option[];
   openTickets: TicketOption[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [performedByEmp, setPerformedByEmp] = useState<Emp | null>(null);
+  const [vendorOptions, setVendorOptions] = useState<Option[]>(vendors);
   const [pending, startTransition] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [cartridgeModels, setCartridgeModels] = useState<string[]>([]);
@@ -86,7 +89,7 @@ export function PrinterTonerHistory({
         price: form.price ? Number(form.price) : null,
         pageCount: form.pageCount ? Number(form.pageCount) : null,
         vendorId: form.vendorId ? Number(form.vendorId) : null,
-        performedBy: form.performedBy ? Number(form.performedBy) : null,
+        performedBy: performedByEmp?.id ?? null,
         repairTicketId: form.repairTicketId ? Number(form.repairTicketId) : null,
         notes: form.notes || null,
       });
@@ -94,6 +97,7 @@ export function PrinterTonerHistory({
         toast.success("บันทึกการเปลี่ยนหมึกแล้ว");
         setOpen(false);
         setForm(emptyForm);
+        setPerformedByEmp(null);
         router.refresh();
       } else {
         toast.error(res.error ?? "เกิดข้อผิดพลาด");
@@ -216,15 +220,30 @@ export function PrinterTonerHistory({
               <Label>ผู้จำหน่าย</Label>
               <Select value={form.vendorId} onChange={(e) => update("vendorId", e.target.value)}>
                 <option value="">-</option>
-                {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                {vendorOptions.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </Select>
+              <QuickAddPopover
+                label="เพิ่มผู้จำหน่ายใหม่"
+                placeholder="ชื่อผู้จำหน่าย"
+                onCreate={async (name) => {
+                  const res = await createVendor({ name });
+                  if (res.ok && res.id) { setVendorOptions((prev) => [...prev, { id: res.id!, name }]); update("vendorId", String(res.id)); }
+                  return res;
+                }}
+              />
             </div>
             <div className="space-y-1">
               <Label>ผู้ดำเนินการ</Label>
-              <Select value={form.performedBy} onChange={(e) => update("performedBy", e.target.value)}>
-                <option value="">-</option>
-                {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-              </Select>
+              <EmployeeCombobox value={performedByEmp} onChange={setPerformedByEmp} search={searchItDeptEmployees} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
+              <QuickAddPopover
+                label="เพิ่มพนักงานใหม่"
+                placeholder="ชื่อ-นามสกุล"
+                onCreate={async (name) => {
+                  const res = await createEmployee({ fullName: name });
+                  if (res.ok && res.id) setPerformedByEmp({ id: res.id, fullName: name, department: null });
+                  return res;
+                }}
+              />
             </div>
             <div className="col-span-2 space-y-1">
               <Label>ผูกกับใบซ่อม (ถ้ามี)</Label>

@@ -8,7 +8,7 @@ export const metadata = {
 const INSPECTION_URL = process.env.NEXT_PUBLIC_INSPECTION_URL ?? "https://semed-it-daily-check.vercel.app/";
 
 const MONO = "var(--font-plex-mono), ui-monospace, Menlo, monospace";
-const SANS = "var(--font-plex-thai), system-ui, sans-serif";
+const SANS = "var(--font-noto-thai), system-ui, sans-serif";
 
 const STYLE = `
 @keyframes portalGlow{0%,100%{opacity:.55}50%{opacity:.9}}

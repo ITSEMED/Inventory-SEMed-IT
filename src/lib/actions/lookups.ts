@@ -67,6 +67,38 @@ export async function searchItStaff(query: string): Promise<
 }
 
 /**
+ * เจ้าหน้าที่ IT ตามแผนก (10xx/50xx) แบบค้นหาได้ — ต่างจาก searchItStaff ที่กรองด้วย appUser.isActive
+ * (คนละนิยาม "IT staff": อันนี้กรองแผนกในทะเบียนพนักงานเหมือน getItEmployees ใน src/lib/lookups.ts)
+ */
+export async function searchItDeptEmployees(query: string): Promise<
+  { id: number; fullName: string; department: string | null }[]
+> {
+  await requireAuth();
+  const rows = await prisma.employee.findMany({
+    where: {
+      deletedAt: null,
+      department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] },
+      ...(query
+        ? {
+            OR: [
+              { fullName: { contains: query, mode: "insensitive" } },
+              { employeeCode: { contains: query, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    },
+    include: { department: true },
+    orderBy: { fullName: "asc" },
+    take: 25,
+  });
+  return rows.map((e) => ({
+    id: e.id,
+    fullName: e.fullName,
+    department: e.department?.name ?? null,
+  }));
+}
+
+/**
  * ค้นหาอุปกรณ์ทุกหมวด (สำหรับแจ้งชำรุด/รับคืนของเก่า/เลือกเครื่องเข้าใบซ่อม-PM)
  *
  * ดีฟอลต์เห็นเฉพาะ active/spare/repair (ของที่ "ยังใช้การอยู่" — เหมาะกับ caller ส่วนใหญ่ที่เรียกฟังก์ชันนี้

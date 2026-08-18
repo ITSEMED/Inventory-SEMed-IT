@@ -2681,6 +2681,8 @@ model SoftwareRegisterEntry {
   cancelledReason     String?                   @map("cancelled_reason")
   renewalRequested    Boolean                   @default(false) @map("renewal_requested")
     // แจ้งขอต่ออายุแล้ว (ติ๊กเอง ไม่ auto) — แยก "รอต่ออายุ" ออกจาก "ใกล้หมดอายุ" ใน deriveRegisterStatus
+  logoUrl             String?                   @map("logo_url")
+    // path ใน Supabase Storage bucket ส่วนกลาง (MEDIA_BUCKET) เช่น "software-register/12/logo-....png" — ไม่ใช่ URL ตรง ต้องเซ็น signed URL ก่อนแสดงผล
   softwareLicenseId   Int?                      @unique @map("software_license_id")
   notes               String?
   createdAt           DateTime                  @default(now()) @map("created_at")

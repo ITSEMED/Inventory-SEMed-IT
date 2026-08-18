@@ -1,12 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope, Orbitron, Chakra_Petch, IBM_Plex_Sans_Thai, IBM_Plex_Mono } from "next/font/google";
+import { Noto_Sans_Thai, Orbitron, Chakra_Petch, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 
-const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
-// ฟอนต์ไทยหลักของทั้งระบบ (Thai + Latin) — อ่านง่าย คงที่ทุกเครื่อง
-const plexThai = IBM_Plex_Sans_Thai({ variable: "--font-plex-thai", subsets: ["thai", "latin"], weight: ["300", "400", "500", "600", "700"] });
-// mono คู่ตระกูลกับ Plex Sans Thai — หลายหน้าอ้าง "IBM Plex Mono" อยู่แล้วแต่ไม่เคยโหลด
+// ฟอนต์หลักของทั้งระบบ (Thai + Latin) — ใช้ทั้ง body และหัวข้อ ต่างกันแค่ weight/ขนาด
+const notoThai = Noto_Sans_Thai({ variable: "--font-noto-thai", subsets: ["thai", "latin"], weight: ["300", "400", "500", "600", "700"] });
+// mono คู่ตระกูลกับ Noto Sans Thai — หลายหน้าอ้าง "IBM Plex Mono" อยู่แล้วแต่ไม่เคยโหลด
 const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500", "600"] });
 // ฟอนต์สำหรับฉาก 3D HUD (Campus 3D)
 const orbitron = Orbitron({ variable: "--font-orbitron", subsets: ["latin"], weight: ["500", "700", "900"] });
@@ -34,7 +33,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="th" suppressHydrationWarning>
-      <body className={`${manrope.variable} ${plexThai.variable} ${plexMono.variable} ${orbitron.variable} ${chakra.variable} antialiased`}>
+      <body className={`${notoThai.variable} ${plexMono.variable} ${orbitron.variable} ${chakra.variable} antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           {children}
         </ThemeProvider>

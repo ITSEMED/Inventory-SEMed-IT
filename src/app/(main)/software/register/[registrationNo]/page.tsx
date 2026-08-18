@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ScrollText, KeyRound } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { getSignedUrl } from "@/lib/media";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { Card } from "@/components/ui/card";
@@ -13,6 +14,9 @@ import { RegisterFormDialog } from "../register-form-dialog";
 import type { RegisterRow } from "../register-table";
 import { deriveRegisterStatus, daysToRegisterExpiry } from "@/lib/utils/software-register-status";
 import { RegisterStatusBadge } from "../register-status-badge";
+import { RegisterDetailHeader } from "../register-detail-header";
+import { RegisterQr } from "../register-qr";
+import { RegisterSinglePrintButton } from "../register-single-print";
 
 /** action นี้เขียนแค่ create/update เท่านั้น (ยกเลิก/เปิดใช้งานอีกครั้งก็ log เป็น update พร้อม summary
     บอกเหตุผลเอง) — ไม่มี delete/view เหมือนหน้าใบซ่อม จึงไม่ต้องมี label ให้ */
@@ -48,6 +52,8 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
   ]);
   if (!entry) notFound();
 
+  const logoUrl = entry.logoUrl ? await getSignedUrl(entry.logoUrl) : null;
+
   const auditLog = await prisma.auditLog.findMany({
     where: { entity: "software_register_entry", entityRef: registrationNo },
     orderBy: { createdAt: "desc" },
@@ -82,6 +88,7 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
     cancelledReason: entry.cancelledReason,
     notes: entry.notes,
     renewalRequested: entry.renewalRequested,
+    logoUrl,
     softwareLicenseId: entry.softwareLicenseId,
     softwareLicenseName: entry.softwareLicense?.softwareName ?? null,
     departmentIds: entry.departments.map((d) => d.department.id),
@@ -94,18 +101,20 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
   const derivedStatus = deriveRegisterStatus({ status: entry.status, expiryDate: entry.expiryDate, isPerpetual: entry.isPerpetual, renewalRequested: entry.renewalRequested }, now);
   const daysToExpiry = entry.expiryDate ? daysToRegisterExpiry(entry.expiryDate, now) : null;
 
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "");
+  const detailUrl = siteUrl ? `${siteUrl}/software/register/${encodeURIComponent(entry.registrationNo)}` : null;
+
   return (
     <PageShell title={entry.name} subtitle={entry.registrationNo}>
       <div className="flex items-center justify-between">
         <BackLink href="/software/register" label="กลับทะเบียนซอฟต์แวร์" />
-        <RegisterFormDialog departments={departments} licenses={licenseOptions} init={row} trigger="edit" triggerContent="แก้ไขรายการ" />
+        <div className="flex items-center gap-2">
+          <RegisterSinglePrintButton row={row} />
+          <RegisterFormDialog departments={departments} licenses={licenseOptions} init={row} trigger="edit" triggerContent="แก้ไขรายการ" />
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-sm text-primary">{entry.registrationNo}</span>
-        <RegisterStatusBadge status={derivedStatus} />
-        <span className="text-xs text-muted-foreground">{entry.type === "internal" ? "ภายใน" : "ภายนอก"} · {entry.category}</span>
-      </div>
+      <RegisterDetailHeader registrationNo={entry.registrationNo} logoUrl={logoUrl} status={derivedStatus} type={entry.type} category={entry.category} />
 
       {/* สองคอลัมน์ตาม design handoff (3b): ซ้าย = ข้อมูลทะเบียน/License/หมายเหตุ/ประวัติ, ขวา = countdown+แผนก
           (ไม่ทำ renewal timeline/แนบไฟล์ตามต้นแบบ — ไม่มีข้อมูลรองรับในระบบ ยุบเป็น 1 คอลัมน์ต่ำกว่า lg) */}
@@ -206,6 +215,8 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
               </div>
             </Card>
           )}
+
+          {detailUrl && <RegisterQr url={detailUrl} />}
         </div>
       </div>
     </PageShell>

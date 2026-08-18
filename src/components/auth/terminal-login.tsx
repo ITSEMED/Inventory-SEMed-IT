@@ -27,7 +27,7 @@ export interface TerminalLoginProps {
 }
 
 const MONO = "var(--font-plex-mono), ui-monospace, Menlo, monospace";
-const SANS = "var(--font-plex-thai), system-ui, sans-serif";
+const SANS = "var(--font-noto-thai), system-ui, sans-serif";
 
 const STARS_A = `
   radial-gradient(1.1px 1.1px at 12% 18%, rgba(255,255,255,.9), transparent 60%),

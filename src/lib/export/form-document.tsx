@@ -43,6 +43,8 @@ export type FormSpec = {
   /** สีประจำเอกสาร (hex) — ไม่ใส่ = ฟอร์มขาว-ดำสไตล์เดิมทุกจุด (ค่าเริ่มต้นของฟอร์มส่วนใหญ่)
    *  ใส่แล้วหัวฟอร์ม/หัวข้อ/กรอบอนุมัติจะย้อมสีนี้ — ใช้แยกฟอร์มแต่ละประเภทด้วยสีประจำตัว */
   accent?: string;
+  /** ทิศทางกระดาษ — ไม่ใส่ = portrait เดิม (ค่าเริ่มต้นของฟอร์มส่วนใหญ่) */
+  orientation?: "portrait" | "landscape";
 };
 
 const DOTS = "................................................";
@@ -158,7 +160,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
   const st = buildStyles(spec.inkSaver, accent);
   return (
     <Document title={spec.title} author={spec.org}>
-      <Page size="A4" style={st.page}>
+      <Page size="A4" orientation={spec.orientation ?? "portrait"} style={st.page}>
         {/* หัวฟอร์ม */}
         <View style={st.header}>
           {spec.logo ? (

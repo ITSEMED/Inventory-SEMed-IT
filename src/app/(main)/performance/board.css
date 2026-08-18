@@ -34,7 +34,7 @@
   --pb-shadow-h: 222 30% 55%;
   --pb-glow: 0 0 0 1px hsl(var(--pb-acc-h) / 0.14), 0 18px 40px hsl(var(--pb-shadow-h) / 0.25);
   --pb-fdisp: var(--font-chakra), sans-serif;
-  --pb-fbody: var(--font-plex-thai), system-ui, sans-serif;
+  --pb-fbody: var(--font-noto-thai), system-ui, sans-serif;
   --pb-grid: hsl(var(--pb-acc-h) / 0.055);
   --pb-fs: 1;
 
