@@ -1,0 +1,641 @@
+/* ============================================================
+   SEMed IT — หน้า Login (ทิศทาง CIRCUIT)
+   พอร์ตจาก design handoff `design_handoff_login_circuit/login.html`
+   ซึ่งเป็น ground truth ของสี ตัวอักษร ระยะ เงา และการเคลื่อนไหว
+
+   ทำไมหน้านี้มีชุดสีของตัวเอง (ไม่ใช้ token Verdant Console ในglobals.css):
+   แบบที่อนุมัติมาใช้เขียวคนละเฉด (#34d67a / #7ef0a8) และพื้นคนละค่า (#080a09)
+   ตั้งใจให้หน้าแรกสุดมีบุคลิกของตัวเอง — ทุกตัวแปรอยู่ใต้ .lgc เท่านั้น ไม่รั่วออกไปที่อื่น
+
+   ธีมสว่าง/มืด ผูกกับ next-themes ของแอป (attribute="class" → html.dark / html.light)
+   ไม่ได้ใช้ localStorage แยกแบบในไฟล์อ้างอิง กดที่หน้านี้แล้วเข้าแดชบอร์ดจะได้ธีมเดียวกันต่อ
+   ============================================================ */
+
+.lgc {
+  /* ── โหมดมืด (ค่าเริ่มต้น) ── */
+  --bg: #080a09;
+  --glass: rgba(9, 13, 11, 0.66);
+  /* เฉพาะแผงมือถือ (เต็มจอ) — ทึบน้อยกว่า --glass เพื่อให้ฉาก circuit ทะลุออกมาชัดขึ้น
+     ทดสอบคอนทราสต์แล้ว: พื้นกระจกใกล้เคียงสี --bg มาก อัตราส่วนตัวหนังสือแทบไม่ขยับ ยังผ่าน AA */
+  --glass-mobile: rgba(9, 13, 11, 0.5);
+  --ink: #eafff2;
+  --ink2: #9fb5a8;
+  /* แบบเดิมใช้ .55 → คอนทราสต์ 4.27:1 ตกเกณฑ์ WCAG AA (ต้อง ≥4.5:1 สำหรับตัวอักษรปกติ)
+     ตัวสีนี้ใช้กับ label 11px / footer 10px / คำอธิบาย 14px ซึ่งเล็กทั้งหมด
+     .62 → 5.15:1 ผ่านเกณฑ์ โดยตายังอ่านว่าเป็นสีจางเหมือนเดิม (ผู้ใช้อนุมัติให้แก้เฉพาะตัวนี้) */
+  --mut: rgba(190, 208, 197, 0.62);
+  --line: rgba(52, 214, 122, 0.16);
+  --field: rgba(255, 255, 255, 0.03);
+  --green: #34d67a;
+  --mint: #7ef0a8;
+  /* เขียวสำหรับ "ตัวหนังสือ" แยกจาก --green ที่ใช้กับพื้น/เส้น/เงา
+     โหมดมืดค่าเดียวกันได้ (10.34:1) แต่โหมดสว่าง #16a34a บนพื้นแผงได้แค่ 2.99:1 ต้องเข้มกว่า */
+  --green-text: #34d67a;
+  --lime: #a3e635;
+  --btnink: #04140c;
+  /* แถบแจ้งเตือน/ข้อผิดพลาด — แบบอ้างอิงไม่มีสถานะนี้ (เป็นต้นแบบ ไม่ได้ต่อ auth จริง)
+     เพิ่มให้อยู่ในภาษาสีเดียวกัน */
+  --warn: #f5a824;
+  --warn-bg: rgba(245, 168, 36, 0.11);
+  --warn-line: rgba(245, 168, 36, 0.34);
+  --err: #ff6f62;
+  --err-bg: rgba(255, 111, 98, 0.11);
+  --err-line: rgba(255, 111, 98, 0.36);
+}
+
+html.light .lgc {
+  --bg: #eef6f0;
+  --glass: rgba(238, 246, 240, 0.6);
+  --glass-mobile: rgba(238, 246, 240, 0.46);
+  --ink: #06251a;
+  --ink2: #3c6b52;
+  /* แบบเดิม .6 → 3.66:1 ตกเกณฑ์ · .70 → 4.78:1 ผ่าน */
+  --mut: rgba(6, 60, 40, 0.7);
+  --line: rgba(20, 120, 70, 0.24);
+  --field: rgba(20, 120, 70, 0.05);
+  --green: #16a34a;
+  --mint: #22c55e;
+  --lime: #4d7c0f;
+  --green-text: #15803d; /* 4.56:1 บนพื้นแผง — #16a34a ได้แค่ 2.99 */
+  /* ขาวบนปุ่มเขียวได้ 3.30:1 (ปลายเข้ม) และ 2.28:1 (ปลายอ่อน) — ตกทั้งคู่
+     ใช้หมึกเขียวเข้มตัวเดียวกับโหมดมืดแทน = 5.74 / 8.30 และปุ่มยังสว่างสดเหมือนแบบเดิม */
+  --btnink: #04140c;
+  --warn: #8a5200;
+  --warn-bg: rgba(138, 82, 0, 0.1);
+  --warn-line: rgba(138, 82, 0, 0.3);
+  --err: #a4231b;
+  --err-bg: rgba(164, 35, 27, 0.09);
+  --err-line: rgba(164, 35, 27, 0.28);
+}
+
+/* ฉากเต็มจอ — กันไม่ให้ body เลื่อนซ้อนกับแผงฟอร์มที่เลื่อนเองอยู่แล้ว */
+body:has(.lgc) {
+  overflow: hidden;
+}
+
+.lgc {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-noto-thai), system-ui, sans-serif;
+}
+.lgc *,
+.lgc *::before,
+.lgc *::after {
+  box-sizing: border-box;
+}
+.lgc a {
+  color: var(--green-text);
+  text-decoration: none;
+}
+.lgc a:hover {
+  text-decoration: underline;
+}
+.lgc input::placeholder {
+  color: var(--mut);
+}
+.lgc input:-webkit-autofill {
+  -webkit-text-fill-color: var(--ink);
+  transition: background-color 9999s;
+}
+.lgc :focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+/* ช่องกรอกแสดงโฟกัสที่กล่องรอบนอก (.lgc-inp:focus-within — ขอบเขียว + วงเรือง) ตามแบบอยู่แล้ว
+   ถ้าปล่อยให้ outline ด้านบนจับ <input> ด้วยจะได้กรอบสี่เหลี่ยมซ้อนอีกชั้นข้างใน */
+.lgc-inp input:focus-visible {
+  outline: none;
+}
+
+.lgc-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+}
+.lgc-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 45% 42%, transparent 45%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+/* ── โลโก้มุมบนซ้าย ── */
+.lgc-logo {
+  position: absolute;
+  top: 24px;
+  left: 26px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.lgc-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 20px -6px var(--green);
+}
+.lgc-name {
+  font: 800 15px/1 var(--font-noto-thai), sans-serif;
+  color: var(--ink);
+}
+.lgc-sub {
+  font: 600 9px/1.5 var(--font-plex-mono), monospace;
+  letter-spacing: 0.24em;
+  color: var(--mut);
+}
+
+/* ── คำโปรยฝั่งซ้าย (ซ่อนบนมือถือ) ── */
+.lgc-hero {
+  position: absolute;
+  left: 30px;
+  right: 500px;
+  bottom: 26px;
+  z-index: 2;
+}
+.lgc-eyebrow {
+  font: 600 11px/1 var(--font-plex-mono), monospace;
+  letter-spacing: 0.28em;
+  color: var(--green-text);
+  text-transform: uppercase;
+  margin-bottom: 13px;
+}
+/* ขนาด/น้ำหนักเท่ากับ h1 ในไฟล์อ้างอิงเป๊ะ แต่ใช้แท็ก <p> — เพราะบนมือถือบล็อกนี้ถูกซ่อน
+   ถ้าเป็น h1 จริงหน้าจะไม่เหลือหัวเรื่องระดับ 1 เลย · h1 จริงย้ายไปที่ "เข้าสู่ระบบ" ในฟอร์ม
+   ซึ่งอยู่ทุกขนาดจอและตรงกับสิ่งที่หน้านี้ทำ (ต่างเฉพาะโครงสร้าง ตาเห็นเหมือนเดิม) */
+.lgc-hero-h {
+  font: 700 30px/1.2 var(--font-noto-thai), sans-serif;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+  margin: 0;
+  text-wrap: balance;
+}
+.lgc-chips {
+  display: flex;
+  gap: 20px;
+  margin-top: 17px;
+  font: 600 11px var(--font-noto-thai), sans-serif;
+  color: var(--mut);
+}
+.lgc-chips span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── แผงฟอร์มกระจก ── */
+.lgc-panel {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  bottom: 24px;
+  width: 428px;
+  z-index: 3;
+  background: var(--glass);
+  border: 1px solid rgba(52, 214, 122, 0.24);
+  border-radius: 20px;
+  box-shadow:
+    0 34px 74px -30px rgba(0, 0, 0, 0.78),
+    0 0 48px -20px rgba(52, 214, 122, 0.42);
+  padding: 28px 40px;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+html.light .lgc-panel {
+  border-color: rgba(20, 120, 70, 0.3);
+  box-shadow:
+    0 34px 74px -30px rgba(6, 60, 40, 0.28),
+    0 0 48px -20px rgba(22, 163, 74, 0.24);
+}
+
+.lgc-toprow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lgc-back {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--mut);
+  font: 500 12px var(--font-noto-thai), sans-serif;
+  cursor: pointer;
+}
+.lgc-back:hover {
+  color: var(--ink);
+  border-color: var(--green);
+  text-decoration: none;
+}
+/* พื้นที่แตะ 44px ตามเกณฑ์ โดยที่ตัวปุ่มยังสูง 34px เท่าแบบ */
+.lgc-back::before {
+  content: "";
+  position: absolute;
+  inset: -5px -4px;
+}
+
+.lgc-tgl {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--field);
+}
+.lgc-tgl button {
+  position: relative;
+  width: 34px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--mut);
+}
+.lgc-tgl button::before {
+  content: "";
+  position: absolute;
+  inset: -8px -3px;
+}
+/* สถานะ "เลือกอยู่" ขับด้วย CSS จากคลาสบน <html> ที่ next-themes เขียนก่อน paint
+   ไม่ใช้ state ของ React — จะได้ไม่มีวูบตอน hydrate และไม่มี mismatch */
+html.dark .lgc-tgl button[data-mode="dark"],
+html.light .lgc-tgl button[data-mode="light"] {
+  background: var(--green);
+  color: var(--btnink);
+}
+
+/* ── บล็อกโปรยเฉพาะมือถือ ── */
+.lgc-mobhero {
+  display: none;
+  margin: 16px 0 2px;
+}
+.lgc-mobhero .lgc-eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.26em;
+  margin-bottom: 12px;
+}
+
+/* ── ฟอร์ม ── */
+.lgc-form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 22px 0;
+}
+.lgc-h1 {
+  font: 700 30px/1.1 var(--font-noto-thai), sans-serif;
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+.lgc-lede {
+  font: 400 14px var(--font-noto-thai), sans-serif;
+  color: var(--mut);
+  margin: 0 0 26px;
+}
+.lgc-fl {
+  display: block;
+  font: 500 11px var(--font-plex-mono), monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mut);
+  margin-bottom: 9px;
+}
+.lgc-pwrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 18px 0 9px;
+}
+.lgc-pwrow .lgc-fl {
+  margin-bottom: 0;
+}
+.lgc-forgot {
+  position: relative;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--green-text);
+  font: 500 12px var(--font-noto-thai), sans-serif;
+}
+/* ตัวปุ่มสูงแค่ 18px — ขยายพื้นที่แตะให้ถึงเกณฑ์โดยไม่ขยับเลย์เอาต์ (เหมือน .lgc-back / .lgc-eye) */
+.lgc-forgot::before {
+  content: "";
+  position: absolute;
+  inset: -9px -8px;
+}
+.lgc-forgot:hover {
+  text-decoration: underline;
+}
+
+.lgc-inp {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 52px;
+  padding: 0 15px;
+  border-radius: 13px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.lgc-inp:focus-within {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(52, 214, 122, 0.14);
+}
+.lgc-inp input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--ink);
+  /* handoff ระบุ 15px บนมือถือ แต่ต่ำกว่า 16px ทำให้ iOS ซูมหน้าจอเองตอนโฟกัส
+     แล้วเลย์เอาต์เต็มจอจะเพี้ยน — คงไว้ 16px ทุกขนาด (ต่างจากแบบโดยตั้งใจ) */
+  font: 500 16px var(--font-noto-thai), sans-serif;
+}
+.lgc-eye {
+  position: relative;
+  border: none;
+  background: none;
+  color: var(--mut);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  border-radius: 8px;
+}
+.lgc-eye::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+.lgc-eye .slash {
+  opacity: 0;
+}
+.lgc-eye[data-showing="true"] .slash {
+  opacity: 1;
+}
+
+.lgc-btn {
+  width: 100%;
+  height: 54px;
+  margin-top: 22px;
+  border: none;
+  border-radius: 13px;
+  color: var(--btnink);
+  font: 700 15px var(--font-noto-thai), sans-serif;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: linear-gradient(120deg, var(--mint), var(--green));
+  box-shadow: 0 12px 34px -8px var(--green);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.lgc-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 44px -8px var(--green);
+}
+.lgc-btn:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.lgc-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 24px 0;
+  color: var(--mut);
+  font: 400 12px var(--font-plex-mono), monospace;
+}
+.lgc-divider .l {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line));
+}
+.lgc-divider .r {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line), transparent);
+}
+
+.lgc-ms {
+  width: 100%;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  border-radius: 12px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: 500 14px var(--font-noto-thai), sans-serif;
+  cursor: pointer;
+}
+.lgc-ms:hover {
+  border-color: var(--green);
+  text-decoration: none;
+}
+
+.lgc-foot {
+  text-align: center;
+  font: 400 10px var(--font-plex-mono), monospace;
+  color: var(--mut);
+  letter-spacing: 0.12em;
+}
+
+/* ── แถบแจ้งเตือน / ข้อผิดพลาด (เพิ่มจากแบบ) ── */
+.lgc-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 18px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  font: 400 12.5px/1.6 var(--font-noto-thai), sans-serif;
+  border: 1px solid;
+}
+.lgc-alert svg {
+  flex: none;
+  margin-top: 2px;
+}
+.lgc-alert[data-tone="warn"] {
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+  color: var(--warn);
+}
+.lgc-alert[data-tone="error"] {
+  background: var(--err-bg);
+  border-color: var(--err-line);
+  color: var(--err);
+}
+
+/* ── ขอบเรืองวิ่งรอบกรอบ (border beam) ── */
+@property --lgcBeamA {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes lgc-beamspin {
+  to {
+    --lgcBeamA: 360deg;
+  }
+}
+.lgc-beam {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.4px;
+  pointer-events: none;
+  z-index: 20;
+  background: conic-gradient(
+    from var(--lgcBeamA),
+    transparent 0 70%,
+    var(--mint) 82%,
+    #eafff2 90%,
+    var(--green) 96%,
+    transparent 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: lgc-beamspin 5s linear infinite;
+}
+.lgc > .lgc-beam {
+  border-radius: 0;
+}
+
+/* ── ประกายกวาดบนปุ่มหลัก ── */
+.lgc-shine {
+  position: relative;
+  overflow: hidden;
+}
+.lgc-shine::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -65%;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  transform: skewX(-18deg);
+  animation: lgc-shine 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes lgc-shine {
+  0% {
+    left: -65%;
+  }
+  55% {
+    left: 130%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lgc-beam,
+  .lgc-shine::after {
+    animation: none;
+  }
+  .lgc-btn {
+    transition: none;
+  }
+}
+
+/* ── มือถือ: ฟอร์มโปร่งเต็มจอทับฉากที่ฝ้าอยู่ข้างหลัง ──
+   critique 2569-08-19: ตรวจด้วยการสุ่มพิกเซลจริงแล้วพบว่า blur(30px) เดิมทับพื้นที่เกือบดำสนิท
+   (--bg ดำ 96%) จนภาพวงจรที่ตั้งใจให้ "ทะลุแบบฝ้า" ออกมาดับกลายเป็นพื้นดำเรียบ — จุดขายของหน้านี้
+   หายไปเลยบนมือถือซึ่งน่าจะเป็นความประทับใจแรกของคนจำนวนมาก ลด blur ลง + ลดความทึบของกระจกลง
+   (ตรวจคอนทราสต์ตัวหนังสือซ้ำแล้ว — พื้นกระจกใกล้เคียงสี --bg มากจนอัตราส่วนแทบไม่ขยับ ยังผ่าน AA) */
+@media (max-width: 640px) {
+  .lgc-panel {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    border: none;
+    border-radius: 0;
+    padding: calc(72px + env(safe-area-inset-top)) calc(26px + env(safe-area-inset-right))
+      calc(26px + env(safe-area-inset-bottom)) calc(26px + env(safe-area-inset-left));
+    justify-content: center;
+    box-shadow: none;
+    background: var(--glass-mobile);
+  }
+  .lgc-panel > .lgc-beam {
+    display: none;
+  }
+  .lgc-hero {
+    display: none;
+  }
+  .lgc-mobhero {
+    display: block;
+  }
+  .lgc-logo {
+    top: calc(24px + env(safe-area-inset-top));
+    left: calc(26px + env(safe-area-inset-left));
+  }
+  .lgc-inp {
+    height: 50px;
+  }
+  .lgc-btn {
+    height: 52px;
+  }
+}
+
+/* ── ฝ้ากระจก ──
+   ต้องอยู่ใน @supports: ถ้าประกาศ backdrop-filter ตรง ๆ ในกฎปกติ ตัวคอมไพล์ CSS ของ Turbopack
+   จะตัดทั้งบรรทัดทิ้ง (พิสูจน์แล้ว — PostCSS/autoprefixer ไม่ได้ตัด แต่ CSS ที่เสิร์ฟจริงไม่มี)
+   ผลคือแผงฟอร์มบนมือถือใสแจ๋วจนอ่านตัวหนังสือไม่ออกเพราะฉากวงจรทะลุขึ้นมา */
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .lgc-panel {
+    -webkit-backdrop-filter: blur(24px) saturate(1.15);
+    backdrop-filter: blur(24px) saturate(1.15);
+  }
+  @media (max-width: 640px) {
+    .lgc-panel {
+      /* เดิม 30px — บนพื้นเกือบดำสนิทค่านี้ดับภาพวงจรจนมองไม่เห็นอะไรเลย (ตรวจด้วยการสุ่มพิกเซลจริง) */
+      -webkit-backdrop-filter: blur(14px) saturate(1.15);
+      backdrop-filter: blur(14px) saturate(1.15);
+    }
+  }
+}

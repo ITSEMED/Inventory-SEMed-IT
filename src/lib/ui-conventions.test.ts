@@ -500,8 +500,6 @@ test("ทุก export ในไฟล์ \"use server\" ต้องมี guar
  *      จับคู่กับสี s.color ต่อหมวดจาก floor-shared.tsx ซึ่งเป็นคนละระบบ)
  *   - ปุ่ม/ลูกบิดสลับสถานะบนพื้นสีทึบ (toggle knob) ใช้ขาวคงที่ตามธีมเดิม เพื่อคอนทราสต์แน่นอน
  *     (asset-card-grid, loanable-toggle)
- *   - หน้า /login มีฉากอวกาศของตัวเอง (aurora-login.css) ตั้งใจแยกจากธีมแอป + โลโก้ Microsoft 365
- *     ที่ต้องใช้สีแบรนด์จริงของ Microsoft (login/page.tsx)
  *   - ปุ่ม merge บนพื้น violet ทึบใน people-directory.tsx ใช้ text-white ตรง ๆ (ยังไม่มี
  *     -foreground token คู่กับ violet ในระบบตอนนี้ — ควรพิจารณาเพิ่มถ้ามีจุดแบบนี้เพิ่มอีก)
  *
@@ -513,7 +511,8 @@ const PALETTE_PENDING = new Set<string>([
   "src/app/(main)/network/floorplan/floorplan-viewer.tsx",
   "src/app/(main)/repairs/[ticketNo]/page.tsx",
   "src/app/loan-request/loan-request-form.tsx",
-  "src/app/login/page.tsx",
+  // login/page.tsx ออกจากรายการแล้ว — เขียนใหม่เป็นทิศทาง CIRCUIT ไม่มี Tailwind palette utility เหลือ
+  // (ชุดสีของหน้านั้นอยู่ใน src/app/login/login-circuit.css เป็นตัวแปร CSS ของตัวเอง ไม่ใช่ utility)
   "src/app/report-issue/report-form.tsx",
   "src/components/assets/asset-card-grid.tsx",
   "src/components/assets/document-preview.tsx",
