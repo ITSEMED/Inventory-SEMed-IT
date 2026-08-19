@@ -40,7 +40,7 @@ export function BoardFilters({ overdueOnly, onOverdueOnly, unassignedOnly, onUna
           className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
             columnFilter === c.key ? cn("border-transparent bg-primary/10 ring-2", ACCENT[c.accent].text, ACCENT[c.accent].ring) : "border-border text-muted-foreground hover:text-foreground")}>
           <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
-          {statusLabels[c.key] ?? c.label} <span className="tabular-nums opacity-70">({colCounts[c.key]})</span>
+          {statusLabels[c.key] ?? c.label} <span className="tabular-nums">({colCounts[c.key]})</span>
         </button>
       ))}
     </div>

@@ -64,7 +64,7 @@ export function MaintenanceForecastChart({
 
   return (
     <ResponsiveContainer width="100%" height={240}>
-      <BarChart
+      <BarChart aria-hidden="true" accessibilityLayer={false}
         data={chartData}
         margin={{ left: 12, right: 16, top: 24, bottom: 4 }}
         barCategoryGap="30%"

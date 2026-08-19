@@ -103,7 +103,10 @@
     --accent: 128 11% 3.9%;
     --accent-foreground: 128 72% 66%;
     --destructive: 4 86% 59%;
-    --destructive-foreground: 0 0% 100%;
+    /* โหมดมืดสีแดงสว่างมาก ตัวหนังสือขาวบนพื้นนี้ได้แค่ 3.67:1 (ตก AA)
+       ใช้หมึกแดงเข้มแทน = 5.18:1 — แพตเทิร์นเดียวกับ --primary-foreground ที่เป็นหมึกเข้มบนเขียวสว่าง
+       (โหมดสว่างแดงเข้มกว่า ขาวได้ 6.74:1 อยู่แล้ว จึงคงขาวไว้) */
+    --destructive-foreground: 4 90% 8%;
 
     --border: 128 9% 24.3%;
     --border-strong: 128 9% 35.5%;
@@ -790,6 +793,19 @@ summary {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* ข้อยกเว้น — การเคลื่อนไหวที่ "เป็นข้อมูล" ไม่ใช่การตกแต่ง
+   *
+   * บล็อกเหมารวมด้านบนเคยฆ่าสปินเนอร์ไปด้วย: ปุ่มขึ้นว่า "กำลังบันทึก…" แต่ไอคอนค้างนิ่งสนิท
+   * ผู้ใช้ที่ตั้งค่าลดการเคลื่อนไหวจึงแยกไม่ออกว่าระบบกำลังทำงานอยู่หรือแฮงก์ไปแล้ว
+   * WCAG 2.3.3 คุมเฉพาะแอนิเมชันที่ "ไม่จำเป็น" — ตัวบอกสถานะไม่เข้าข่ายนั้น
+   * ทางที่ถูกคือหมุนช้าลง ไม่ใช่หยุด · ใส่ data-motion-keep กับตัวอื่นที่เข้าเงื่อนไขเดียวกันได้
+   */
+  .animate-spin,
+  [data-motion-keep] {
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
   }
 }
 

@@ -62,7 +62,7 @@ export function StepTracker({ steps }: { steps: StepItem[] }) {
         return (
           <li key={s.key} className="flex flex-1 items-start last:flex-none" aria-current={s.state === "active" ? "step" : undefined}>
             <div className="flex min-w-0 shrink-0 flex-col items-center gap-1.5 text-center">
-              <span className={cn("flex items-center justify-center rounded-full border transition-all", CIRCLE[s.state])} aria-hidden="true">
+              <span className={cn("flex items-center justify-center rounded-full border transition-[background-color,border-color,color]", CIRCLE[s.state])} aria-hidden="true">
                 {s.icon ?? defaultIcon(s.state)}
               </span>
               <span className={cn("max-w-[6.5rem] break-words text-2xs leading-tight sm:max-w-[8rem] sm:text-xs", LABEL[s.state])}>

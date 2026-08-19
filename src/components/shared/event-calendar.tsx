@@ -256,7 +256,8 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
                 key={w}
                 className={cn(
                   "border-b border-r border-border bg-foreground/[0.04] py-1.5 text-center text-xs font-semibold",
-                  i === 0 ? "text-destructive/80" : i === 6 ? "text-primary/80" : "text-muted-foreground",
+                  // เดิมหรี่ /80 → หัวคอลัมน์ อา./ส. ตกเกณฑ์คอนทราสต์ (บนพื้น foreground/[0.04])
+                  i === 0 ? "text-destructive" : i === 6 ? "text-primary" : "text-muted-foreground",
                 )}
               >
                 {w}

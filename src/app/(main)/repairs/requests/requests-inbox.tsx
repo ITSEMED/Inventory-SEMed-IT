@@ -258,7 +258,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
               className={cn("flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                 mobileColumn === c.key ? "neb-pill-active" : "neb-pill")}>
               <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
-              {colLabel(c)} <span className="tabular-nums opacity-70">({colCounts[c.key]})</span>
+              {colLabel(c)} <span className="tabular-nums">({colCounts[c.key]})</span>
             </button>
           ))}
         </div>

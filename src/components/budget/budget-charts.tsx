@@ -18,7 +18,7 @@ export function PlanActualBars({ data }: { data: { plan: number; actual: number 
   const rows = data.map((d, i) => ({ month: MONTHS[i], ...d }));
   return (
     <ResponsiveContainer width="100%" height={280}>
-      <BarChart data={rows} barGap={2} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+      <BarChart aria-hidden="true" accessibilityLayer={false} data={rows} barGap={2} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
         <XAxis dataKey="month" tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
         <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<TT />} cursor={CHART_CURSOR} />
@@ -35,7 +35,7 @@ export function CumulativeLine({ data }: { data: { plan: number; actual: number 
   const rows = data.map((d, i) => { cp += d.plan; ca += d.actual; return { month: MONTHS[i], plan: cp, actual: ca }; });
   return (
     <ResponsiveContainer width="100%" height={280}>
-      <LineChart data={rows} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+      <LineChart aria-hidden="true" accessibilityLayer={false} data={rows} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
         <XAxis dataKey="month" tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
         <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<TT />} />
@@ -52,8 +52,8 @@ export function CategoryDonut({ data }: { data: { name: string; value: number; c
   if (shown.length === 0) return <div className="flex h-56 items-center justify-center text-xs text-muted-foreground">ยังไม่มีข้อมูลงบ</div>;
   return (
     <ResponsiveContainer width="100%" height={240}>
-      <PieChart>
-        <Pie data={shown} cx="50%" cy="50%" innerRadius={56} outerRadius={90} paddingAngle={3} cornerRadius={6} dataKey="value" strokeWidth={0}>
+      <PieChart aria-hidden="true" accessibilityLayer={false}>
+        <Pie rootTabIndex={-1} data={shown} cx="50%" cy="50%" innerRadius={56} outerRadius={90} paddingAngle={3} cornerRadius={6} dataKey="value" strokeWidth={0}>
           {shown.map((d) => <Cell key={d.name} fill={d.color} />)}
         </Pie>
         <Tooltip content={<TT />} />
@@ -65,7 +65,7 @@ export function CategoryDonut({ data }: { data: { name: string; value: number; c
 export function YearlyBars({ data }: { data: { year: number; plan: number }[] }) {
   return (
     <ResponsiveContainer width="100%" height={240}>
-      <BarChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+      <BarChart aria-hidden="true" accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
         <XAxis dataKey="year" tick={{ fontSize: 11, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
         <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<TT />} cursor={CHART_CURSOR} />

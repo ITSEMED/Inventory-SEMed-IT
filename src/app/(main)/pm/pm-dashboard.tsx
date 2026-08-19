@@ -238,13 +238,13 @@ export function PmDashboard({
               placeholder="ค้นหารหัส PM, อุปกรณ์, ผู้รับผิดชอบ..."
               className="w-full sm:w-64"
             />
-            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "all" | PmStatusValue)} className="w-36">
+            <Select aria-label="กรองตามสถานะ" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "all" | PmStatusValue)} className="w-36">
               <option value="all">ทุกสถานะ</option>
               <option value="pending">รอดำเนินการ</option>
               <option value="in_progress">กำลังดำเนินการ</option>
               <option value="done">เสร็จสมบูรณ์</option>
             </Select>
-            <Select value={String(yearFilter)} onChange={(e) => setYearFilter(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-28">
+            <Select aria-label="กรองตามปี" value={String(yearFilter)} onChange={(e) => setYearFilter(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-28">
               <option value="all">ทุกปี</option>
               {years.map((y) => (
                 <option key={y} value={y}>
@@ -252,7 +252,7 @@ export function PmDashboard({
                 </option>
               ))}
             </Select>
-            <Select value={String(monthFilter)} onChange={(e) => setMonthFilter(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-32">
+            <Select aria-label="กรองตามเดือน" value={String(monthFilter)} onChange={(e) => setMonthFilter(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-32">
               <option value="all">ทุกเดือน</option>
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <option key={m} value={m}>

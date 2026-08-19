@@ -33,10 +33,12 @@ export function TopBar({ title, subtitle }: TopBarProps) {
         <ThemeToggle />
         <AlertBell />
 
-        {/* ป้าย "IT" เป็นของตกแต่งล้วน (ไม่ใช่ปุ่ม) — มือถือซ่อนไว้ เอาที่ไปให้ชื่อหน้า */}
+        {/* ป้าย "IT" เป็นของตกแต่งล้วน (ไม่ใช่ปุ่ม) — มือถือซ่อนไว้ เอาที่ไปให้ชื่อหน้า
+            เดิมมีชั้นเรืองแสง blur ทับอยู่ข้างใต้ตัวหนังสือ โหมดสว่างสีพื้นใต้ตัวอักษรเลยเข้มขึ้นจน
+            text-primary เหลือคอนทราสต์แค่ 4.30:1 (ตก AA) — ตัดชั้นเรืองออก ป้าย 8×8px นี้ก็เด่นพออยู่แล้ว
+            จากขอบ+พื้นทินต์ ไม่ต้องมีแสงเรืองเพิ่ม (6.13:1 บนพื้นการ์ดล้วน) */}
         <div className="relative hidden h-8 w-8 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 sm:flex">
-          <div className="absolute inset-0 rounded-xl bg-primary/15 blur-sm" />
-          <span className="relative z-10 text-xs font-bold text-primary">IT</span>
+          <span className="text-xs font-bold text-primary">IT</span>
         </div>
       </div>
     </header>

@@ -164,6 +164,7 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
           className="h-8 w-52 text-xs"
         />
         <Select
+          aria-label="กรองตามสถานะค่าเสื่อม"
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value as DepreciationStatus | "all"); setPage(1); }}
           className="h-8 w-36 text-xs"

@@ -21,7 +21,7 @@ export function RefreshButton({ className }: { className?: string }) {
       onClick={handleRefresh}
       disabled={refreshing}
       className={cn(
-        "flex items-center gap-1.5 rounded-lg border border-border bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-all hover:bg-muted/40 disabled:opacity-50",
+        "flex items-center gap-1.5 rounded-lg border border-border bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-[background-color,opacity] hover:bg-muted/40 disabled:opacity-50",
         className
       )}
     >

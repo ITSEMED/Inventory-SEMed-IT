@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -146,7 +147,7 @@ function TextsCard({ texts }: { texts: Record<string, string> }) {
         {TEXT_META.map((m) => (
           <Field key={m.key} label={m.label}>
             {m.area
-              ? <textarea value={vals[m.key] ?? ""} onChange={(e) => setVals((p) => ({ ...p, [m.key]: e.target.value }))} rows={2} className="flex w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" />
+              ? <Textarea value={vals[m.key] ?? ""} onChange={(e) => setVals((p) => ({ ...p, [m.key]: e.target.value }))} rows={2} />
               : <Input value={vals[m.key] ?? ""} onChange={(e) => setVals((p) => ({ ...p, [m.key]: e.target.value }))} />}
           </Field>
         ))}
@@ -190,7 +191,7 @@ function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () =
           </Field>
           {!sourceDriven && choice && (
             <Field label="ตัวเลือก (บรรทัดละ 1 รายการ)">
-              <textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)} rows={4} className="flex w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" placeholder={"Hardware\nSoftware\nอื่นๆ"} />
+              <Textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)} rows={4} placeholder={"Hardware\nSoftware\nอื่นๆ"} />
             </Field>
           )}
           {sourceDriven && <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">ตัวเลือกดึงจากตาราง{row?.source === "department" ? "แผนก" : "สถานที่"}อัตโนมัติ (จัดการที่หน้าตั้งค่า)</p>}

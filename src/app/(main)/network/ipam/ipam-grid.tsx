@@ -192,19 +192,19 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
         <div className="flex flex-wrap justify-center gap-2">
           <Link
             href="/assets/network"
-            className="rounded-xl border border-warm/30 bg-warm/10 px-4 py-2 text-sm font-medium text-warm transition-all hover:bg-warm/15"
+            className="rounded-xl border border-warm/30 bg-warm/10 px-4 py-2 text-sm font-medium text-warm transition-all hover:bg-warm/12"
           >
             อุปกรณ์เครือข่าย
           </Link>
           <Link
             href="/assets/ap"
-            className="rounded-xl border border-warm/30 bg-warm/10 px-4 py-2 text-sm font-medium text-warm transition-all hover:bg-warm/15"
+            className="rounded-xl border border-warm/30 bg-warm/10 px-4 py-2 text-sm font-medium text-warm transition-all hover:bg-warm/12"
           >
             Access Point
           </Link>
           <Link
             href="/assets/access-control"
-            className="rounded-xl border border-warm/30 bg-warm/10 px-4 py-2 text-sm font-medium text-warm transition-all hover:bg-warm/15"
+            className="rounded-xl border border-warm/30 bg-warm/10 px-4 py-2 text-sm font-medium text-warm transition-all hover:bg-warm/12"
           >
             ระบบเข้าออก
           </Link>
@@ -239,7 +239,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
               className={cn(
                 "flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold font-manrope transition-all",
                 selectedSite === s.siteKey
-                  ? "border-warm/50 bg-warm/15 text-warm shadow-sm"
+                  ? "border-warm/50 bg-warm/12 text-warm shadow-sm"
                   : s.siteKey === ALL_KEY
                   ? "border-[hsl(var(--rk-hud-accent)/0.4)] bg-[hsl(var(--rk-hud-accent)/0.08)] text-[hsl(var(--rk-hud-accent))] hover:bg-[hsl(var(--rk-hud-accent)/0.15)]"
                   : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
@@ -250,7 +250,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
               <span
                 className={cn(
                   "ml-0.5 rounded-md px-1.5 py-0.5 text-2xs tabular-nums",
-                  selectedSite === s.siteKey ? "bg-warm/20 text-warm" : "bg-muted text-muted-foreground"
+                  selectedSite === s.siteKey ? "bg-warm/12 text-warm" : "bg-muted text-muted-foreground"
                 )}
               >
                 {s.count}
@@ -272,7 +272,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
             className={cn(
               "rounded-xl border px-3 py-1.5 text-xs font-medium font-manrope transition-all",
               activeSubnet === s.subnet
-                ? "border-warm/40 bg-warm/15 text-warm"
+                ? "border-warm/40 bg-warm/12 text-warm"
                 : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
             )}
           >
@@ -281,7 +281,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
               className={cn(
                 "ml-1.5 rounded-md px-1 py-0.5 text-2xs tabular-nums",
                 activeSubnet === s.subnet
-                  ? "bg-warm/20 text-warm"
+                  ? "bg-warm/12 text-warm"
                   : "bg-muted text-muted-foreground"
               )}
             >
@@ -348,8 +348,8 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
       {/* Legend */}
       <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
         {[
-          { color: "bg-warm/20 border border-warm/40", label: "ใช้งานอยู่" },
-          { color: "bg-warm/20 border border-warm/40", label: "Gateway (.1, .254)" },
+          { color: "bg-warm/12 border border-warm/40", label: "ใช้งานอยู่" },
+          { color: "bg-warm/12 border border-warm/40", label: "Gateway (.1, .254)" },
           { color: "bg-muted/30 border border-border/50", label: "ว่าง" },
           { color: "bg-muted/20 border border-border/30", label: "Reserved (.0, .255)" },
         ].map((l) => (

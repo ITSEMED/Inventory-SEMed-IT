@@ -130,7 +130,7 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
               )}
             >
               {p.label}
-              <span className="ml-1 tabular-nums opacity-70">{p.count}</span>
+              <span className="ml-1 tabular-nums">{p.count}</span>
             </button>
           ))}
         </div>

@@ -56,7 +56,7 @@ export default async function BudgetComparePage({ searchParams }: { searchParams
           </Card>
           <Card className="overflow-hidden p-0">
             <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">ตารางรายเดือน</h2>
-            <div className="max-h-[300px] overflow-y-auto">
+            <div className="max-h-[300px] overflow-y-auto" tabIndex={0} role="group" aria-label="ตารางรายเดือน">
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 border-b border-border bg-card text-xs text-muted-foreground">
                   <tr><th className="px-4 py-2 font-medium">เดือน</th><th className="px-4 py-2 text-right font-medium">แผน</th><th className="px-4 py-2 text-right font-medium">จ่ายจริง</th><th className="px-4 py-2 text-right font-medium">%</th></tr>

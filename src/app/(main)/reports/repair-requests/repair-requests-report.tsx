@@ -338,7 +338,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
         <CardContent className="flex flex-wrap items-end gap-3 p-4">
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted-foreground">แผนก</label>
-            <Select
+            <Select aria-label="แผนก"
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
               className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
@@ -353,7 +353,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
 
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted-foreground">ประเภทปัญหา</label>
-            <Select
+            <Select aria-label="ประเภทปัญหา"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
               className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
@@ -368,7 +368,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
 
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted-foreground">สถานะ</label>
-            <Select
+            <Select aria-label="สถานะ"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
@@ -382,7 +382,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
 
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted-foreground">ผู้แจ้ง</label>
-            <Select
+            <Select aria-label="ผู้แจ้ง"
               value={reporterFilter}
               onChange={(e) => setReporterFilter(e.target.value)}
               className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
@@ -473,7 +473,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
             <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูลในช่วงที่เลือก</p>
           ) : (
             <ResponsiveContainer width="100%" height={240}>
-              <BarChart data={trendData} margin={{ left: 4, right: 16, top: 8, bottom: 4 }}>
+              <BarChart aria-hidden="true" accessibilityLayer={false} data={trendData} margin={{ left: 4, right: 16, top: 8, bottom: 4 }}>
                 <defs>
                   <linearGradient id="rrTrend" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={CYAN} stopOpacity={0.98} />
@@ -510,7 +510,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
               <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>
             ) : (
               <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={byDepartment} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
+                <BarChart aria-hidden="true" accessibilityLayer={false} data={byDepartment} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
                   <defs>
                     <linearGradient id="rrDept" x1="0" y1="0" x2="1" y2="0">
                       <stop offset="0%" stopColor={BLUE} stopOpacity={0.95} />
@@ -540,7 +540,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
               <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>
             ) : (
               <ResponsiveContainer width="100%" height={260}>
-                <PieChart>
+                <PieChart aria-hidden="true" accessibilityLayer={false}>
                   <defs>
                     {CATEGORY_COLORS.map((c, i) => (
                       <linearGradient key={i} id={`rrCat${i}`} x1="0" y1="0" x2="0" y2="1">
@@ -549,7 +549,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
                       </linearGradient>
                     ))}
                   </defs>
-                  <Pie data={byProblemType} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={85} paddingAngle={3} cornerRadius={6}>
+                  <Pie rootTabIndex={-1} data={byProblemType} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={85} paddingAngle={3} cornerRadius={6}>
                     {byProblemType.map((_, i) => (
                       <Cell key={i} fill={`url(#rrCat${i % CATEGORY_COLORS.length})`} />
                     ))}
@@ -580,7 +580,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
             <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>
           ) : (
             <ResponsiveContainer width="100%" height={Math.max(160, byReporter.length * 30)}>
-              <BarChart data={byReporter} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
+              <BarChart aria-hidden="true" accessibilityLayer={false} data={byReporter} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
                 <defs>
                   <linearGradient id="rrReporter" x1="0" y1="0" x2="1" y2="0">
                     <stop offset="0%" stopColor={CYAN} stopOpacity={0.95} />

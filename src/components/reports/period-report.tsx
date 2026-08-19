@@ -33,7 +33,8 @@ function PeriodList({ title, items }: { title: string; items: PeriodEvent[] }) {
   return (
     <Card className="p-4">
       <h3 className="mb-2 text-xs font-semibold text-foreground">{title} ({items.length})</h3>
-      <div className="max-h-56 space-y-1 overflow-y-auto">
+      {/* กล่องเลื่อนต้องรับโฟกัสได้ ไม่งั้นคนใช้คีย์บอร์ดเลื่อนดูรายการที่ล้นออกไปไม่ได้เลย (axe: scrollable-region-focusable) */}
+      <div className="max-h-56 space-y-1 overflow-y-auto" tabIndex={0} role="group" aria-label={title}>
         {items.length === 0 && <p className="text-xs text-muted-foreground">— ไม่มี —</p>}
         {items.map((e, i) => (
           <div key={i} className="flex items-center justify-between border-b border-border/50 py-1 text-xs last:border-0">
@@ -71,13 +72,13 @@ export function PeriodReport({ events, years }: { events: PeriodEvent[]; years: 
         <span className="font-manrope text-sm font-semibold">วิเคราะห์ตามช่วงเวลา</span>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">ปี พ.ศ.</span>
-          <Select value={String(year)} onChange={(e) => setYear(Number(e.target.value))} className="w-28">
+          <Select aria-label="ปี พ.ศ." value={String(year)} onChange={(e) => setYear(Number(e.target.value))} className="w-28">
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </Select>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">เดือน</span>
-          <Select value={String(month)} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-32">
+          <Select aria-label="เดือน" value={String(month)} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-32">
             <option value="all">ทั้งปี</option>
             {MONTHS.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
           </Select>

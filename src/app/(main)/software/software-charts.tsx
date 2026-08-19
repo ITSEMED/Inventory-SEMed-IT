@@ -19,7 +19,7 @@ export function SoftwareCharts({ publisherData, typeData }: { publisherData: Dat
           <p className="py-10 text-center text-xs text-muted-foreground">ยังไม่มีข้อมูลราคา</p>
         ) : (
           <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={publisherData} layout="vertical" margin={{ left: 8, right: 16 }}>
+            <BarChart aria-hidden="true" accessibilityLayer={false} data={publisherData} layout="vertical" margin={{ left: 8, right: 16 }}>
               <defs>
                 {COLORS.map((c, i) => (
                   <linearGradient key={i} id={`swGradH${i}`} x1="0" y1="0" x2="1" y2="0">
@@ -49,7 +49,7 @@ export function SoftwareCharts({ publisherData, typeData }: { publisherData: Dat
           <p className="py-10 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>
         ) : (
           <ResponsiveContainer width="100%" height={240}>
-            <PieChart>
+            <PieChart aria-hidden="true" accessibilityLayer={false}>
               <defs>
                 {COLORS.map((c, i) => (
                   <linearGradient key={i} id={`swGradV${i}`} x1="0" y1="0" x2="0" y2="1">
@@ -58,7 +58,7 @@ export function SoftwareCharts({ publisherData, typeData }: { publisherData: Dat
                   </linearGradient>
                 ))}
               </defs>
-              <Pie data={typeData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={80} paddingAngle={3} cornerRadius={6}>
+              <Pie rootTabIndex={-1} data={typeData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={80} paddingAngle={3} cornerRadius={6}>
                 {typeData.map((_, i) => <Cell key={i} fill={`url(#swGradV${i % COLORS.length})`} />)}
               </Pie>
               <Tooltip content={<ChartTooltip hideLabel formatter={(e) => [`${e.value} รายการ`, e.name]} />} />

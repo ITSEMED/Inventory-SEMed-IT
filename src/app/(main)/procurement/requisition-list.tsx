@@ -310,7 +310,8 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             {/* จุด "ใหม่" — คำขอที่เข้ามาแล้วยังไม่มีใครเปิดดูเลย เดิมหาไม่เจอเวลามีคำขอเข้าใหม่ในลิสต์ยาวๆ */}
-            {isUnread && <span className="h-2 w-2 shrink-0 rounded-full bg-violet shadow-[0_0_6px_hsl(var(--violet))]" aria-label="ยังไม่ได้เปิดดู" title="ยังไม่ได้เปิดดู" />}
+            {/* role="img" จำเป็น — <span> เปล่า ๆ ใส่ aria-label ไม่ได้ตามสเปก ARIA (axe: aria-prohibited-attr) */}
+            {isUnread && <span role="img" className="h-2 w-2 shrink-0 rounded-full bg-violet shadow-[0_0_6px_hsl(var(--violet))]" aria-label="ยังไม่ได้เปิดดู" title="ยังไม่ได้เปิดดู" />}
             <span className={cn("font-mono text-xs text-foreground", isUnread ? "font-bold" : "font-semibold")}>{r.requestNo}</span>
             {r.priority === "high" && <span className="rounded-md border border-destructive/30 bg-destructive/10 px-1.5 text-2xs font-semibold text-destructive">เร่งด่วน</span>}
           </div>

@@ -59,7 +59,7 @@ export function CategoryChart({ data }: Props) {
           <ChartDataToggle rows={display.map((d, i) => ({ name: d.name, value: d.value, color: COLORS[i % COLORS.length] }))} valueLabel="เครื่อง">
           <div style={{ filter: "drop-shadow(0 4px 18px rgba(79,139,255,0.42))" }}>
           <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={display} barSize={18} margin={{ top: 4, right: 8, left: -18, bottom: 64 }}>
+            <BarChart aria-hidden="true" accessibilityLayer={false} data={display} barSize={18} margin={{ top: 4, right: 8, left: -18, bottom: 64 }}>
               <defs>
                 {COLORS.map((c, i) => (
                   <linearGradient key={i} id={`catGrad${i}`} x1="0" y1="0" x2="0" y2="1">
