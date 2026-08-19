@@ -4,10 +4,10 @@ import { cn } from "@/lib/utils";
 import type { CareRule, CareTone } from "./asset-row-config";
 
 const TONE: Record<CareTone, { num: string; dot: string; ring: string }> = {
-  red:    { num: "text-red-600 dark:text-red-400",       dot: "bg-red-500",     ring: "border-red-500/40 bg-red-500/5" },
-  orange: { num: "text-orange-600 dark:text-orange-400", dot: "bg-orange-500",  ring: "border-orange-500/40 bg-orange-500/5" },
-  slate:  { num: "text-slate-600 dark:text-slate-300",   dot: "bg-slate-400",   ring: "border-slate-400/40 bg-slate-400/5" },
-  amber:  { num: "text-amber-600 dark:text-amber-400",   dot: "bg-amber-500",   ring: "border-amber-500/40 bg-amber-500/5" },
+  red:    { num: "text-destructive",       dot: "bg-destructive",     ring: "border-destructive/40 bg-destructive/5" },
+  orange: { num: "text-warm", dot: "bg-warm",  ring: "border-warm/40 bg-warm/5" },
+  slate:  { num: "text-muted-foreground",   dot: "bg-muted-foreground",   ring: "border-border-strong/40 bg-muted" },
+  amber:  { num: "text-warm",   dot: "bg-warm",   ring: "border-warm/40 bg-warm/5" },
 };
 
 /** แถบ "ต้องดูแล" — การ์ดตัวเลขที่กดกรองได้ (เลือกทีละอัน) */

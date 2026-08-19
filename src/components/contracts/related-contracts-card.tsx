@@ -39,7 +39,7 @@ export function RelatedContractsCard({ contracts }: { contracts: RelatedContract
                   <p className="font-medium text-foreground">{c.title}</p>
                   <p className="text-muted-foreground">{CONTRACT_KIND_LABEL[c.kind]}{c.vendorLabel ? ` · ${c.vendorLabel}` : ""}</p>
                 </div>
-                <span className={`shrink-0 whitespace-nowrap text-right tabular-nums ${expired ? "font-semibold text-red-500" : urgent ? "font-semibold text-amber-500" : "text-muted-foreground"}`}>
+                <span className={`shrink-0 whitespace-nowrap text-right tabular-nums ${expired ? "font-semibold text-destructive" : urgent ? "font-semibold text-warm" : "text-muted-foreground"}`}>
                   {expired ? `หมดแล้ว ${Math.abs(c.daysLeft)} วัน` : `หมด ${formatDate(c.endDate)}`}
                 </span>
               </div>

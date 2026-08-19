@@ -104,7 +104,7 @@ export function LicenseKeysDialog({
 
           {/* คลัง (ว่าง) */}
           <div>
-            <p className="mb-1.5 text-xs font-semibold text-emerald-500">ในคลัง · ว่าง ({available.length})</p>
+            <p className="mb-1.5 text-xs font-semibold text-primary">ในคลัง · ว่าง ({available.length})</p>
             <div className="space-y-1">
               {available.length === 0 && <p className="rounded-lg border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">ยังไม่มีคีย์ว่างในคลัง</p>}
               {available.map((k) => (
@@ -158,7 +158,7 @@ export function LicenseKeysDialog({
                     <span className="font-mono text-primary">{k.assetId}</span>
                     <span className="max-w-[110px] truncate text-muted-foreground">{k.deviceName ?? ""}</span>
                   </span>
-                  <button onClick={() => doUnassign(k.id)} className="rounded p-1 text-amber-500 hover:bg-amber-500/10" title="ถอดกลับคลัง"><Unlink className="h-3.5 w-3.5" /></button>
+                  <button onClick={() => doUnassign(k.id)} className="rounded p-1 text-warm hover:bg-warm/10" title="ถอดกลับคลัง"><Unlink className="h-3.5 w-3.5" /></button>
                 </div>
               ))}
             </div>

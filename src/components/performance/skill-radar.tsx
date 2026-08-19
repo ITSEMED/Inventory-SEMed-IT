@@ -11,7 +11,7 @@ export function SkillRadar({ data }: { data: SkillPoint[] }) {
   return (
     <div style={{ position: "relative", width: "100%", maxWidth: 430, margin: "0 auto", aspectRatio: "1", minHeight: 360 }}>
       <ResponsiveContainer width="100%" height="100%">
-        <RadarChart data={chartData} outerRadius="68%">
+        <RadarChart aria-hidden="true" accessibilityLayer={false} data={chartData} outerRadius="68%">
           <PolarGrid stroke="var(--pb-line)" />
           <PolarAngleAxis
             dataKey="subject"

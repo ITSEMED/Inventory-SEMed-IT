@@ -41,10 +41,10 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
   const repeatInsight = thresholdCountInsight(returnedCount, 3, { subject: `เครื่องนี้ซ่อม` })[0];
 
   const summary = [
-    { Icon: Wrench, label: "ซ่อมจบแล้ว", value: `${returnedCount} ครั้ง`, accent: "#22c55e" },
-    { Icon: RotateCcw, label: "งานทั้งหมด", value: `${tickets.length} (เคลม ${claims})`, accent: "#3b82f6" },
-    { Icon: Calendar, label: "ซ่อมครั้งแรก", value: firstDate ? formatDate(firstDate) : "-", accent: "#a855f7" },
-    { Icon: Coins, label: "ค่าซ่อมรวม", value: formatCurrency(totalCost), accent: "#f59e0b" },
+    { Icon: Wrench, label: "ซ่อมจบแล้ว", value: `${returnedCount} ครั้ง`, accent: "hsl(var(--primary))" },
+    { Icon: RotateCcw, label: "งานทั้งหมด", value: `${tickets.length} (เคลม ${claims})`, accent: "hsl(var(--violet))" },
+    { Icon: Calendar, label: "ซ่อมครั้งแรก", value: firstDate ? formatDate(firstDate) : "-", accent: "hsl(var(--violet))" },
+    { Icon: Coins, label: "ค่าซ่อมรวม", value: formatCurrency(totalCost), accent: "hsl(var(--warm))" },
   ];
 
   const pdfSpec = asset
@@ -126,7 +126,7 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
 
               {/* ข้อความมาจาก report-insights.ts (แหล่งเดียวกับที่ PDF ใช้) — เว็บกับ PDF จึงพูดตรงกันเป๊ะ */}
               {repeatInsight && (
-                <p className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-500">
+                <p className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
                   ⚠ {repeatInsight.text}
                 </p>
               )}

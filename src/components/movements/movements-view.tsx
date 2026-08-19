@@ -108,7 +108,7 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา..." className="h-11 w-56 rounded-xl border border-border bg-card/50 pl-9 pr-3 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 sm:h-9" />
         </div>
-        <Select value={typeF} onChange={(e) => setTypeF(e.target.value)} className="h-11 w-40 text-xs sm:h-9">
+        <Select aria-label="กรองตามประเภทการเคลื่อนไหว" value={typeF} onChange={(e) => setTypeF(e.target.value)} className="h-11 w-40 text-xs sm:h-9">
           <option value="all">ทุกประเภท</option>
           {types.map((t) => <option key={t} value={t}>{t}</option>)}
         </Select>

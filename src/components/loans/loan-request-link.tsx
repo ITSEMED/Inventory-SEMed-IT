@@ -17,7 +17,7 @@ export function LoanRequestLink({ publicUrl }: { publicUrl: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button type="button" variant="outline" size="sm" className="gap-1.5 text-xs" onClick={copy}>
-        {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
+        {copied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Link2 className="h-3.5 w-3.5" />}
         {copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ฟอร์มขอยืม"}
       </Button>
       <Button asChild type="button" variant="outline" size="sm" className="gap-1.5 text-xs">

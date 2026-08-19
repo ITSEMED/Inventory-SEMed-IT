@@ -128,8 +128,8 @@ const statusStyle = (on: boolean) =>
  * Standard ทึบกว่า Basic โดยตั้งใจ เพราะแพงกว่าราว 2.5 เท่า มองทั้งกริดแล้วเห็นความเข้มข้นของค่าใช้จ่าย
  */
 const M365_STYLE = {
-  standard: { label: "M365 Standard", short: "Standard", dot: "bg-violet-500", text: "text-violet-700 dark:text-violet-300", border: "border-violet-500/55", bg: "bg-violet-500/15" },
-  basic:    { label: "M365 Basic",    short: "Basic",    dot: "bg-violet-400", text: "text-violet-600 dark:text-violet-300", border: "border-violet-500/30", bg: "bg-card/60" },
+  standard: { label: "M365 Standard", short: "Standard", dot: "bg-violet", text: "text-violet", border: "border-violet/55", bg: "bg-violet/15" },
+  basic:    { label: "M365 Basic",    short: "Basic",    dot: "bg-violet/70", text: "text-violet", border: "border-violet/30", bg: "bg-card/60" },
   none:     { label: "ไม่มี M365",     short: "ไม่มี",     dot: "bg-muted-foreground/50", text: "text-muted-foreground", border: "border-border", bg: "bg-card/60" },
   unset:    { label: "ยังไม่ระบุ",      short: "ยังไม่ระบุ", dot: "bg-muted-foreground/30", text: "text-muted-foreground", border: "border-border/60", bg: "bg-card/40" },
 } as const;
@@ -262,11 +262,11 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
               onClick={() => setSuspOnly((v) => !v)}
               title="แสดงเฉพาะแถวที่อาจเป็นอุปกรณ์ใส่ผิด (รหัสคล้าย asset id / ไม่มีอีเมล+แผนก)"
               className={cn(
-                "flex items-center gap-1.5 rounded-[10px] border px-[13px] py-2 text-xs font-semibold text-amber-700 dark:text-amber-300",
-                suspOnly ? "border-amber-500/70 bg-amber-500/20" : "border-amber-500/35 bg-card/60"
+                "flex items-center gap-1.5 rounded-[10px] border px-[13px] py-2 text-xs font-semibold text-warm",
+                suspOnly ? "border-warm/70 bg-warm/20" : "border-warm/35 bg-card/60"
               )}
             >
-              ⚠ น่าสงสัย <span className="rounded-full bg-amber-500/25 px-1.5 py-px text-[10.5px]">{suspCount}</span>
+              ⚠ น่าสงสัย <span className="rounded-full bg-warm/25 px-1.5 py-px text-[10.5px]">{suspCount}</span>
             </button>
           )}
           {/* M365 — ชิปกรองพร้อมตัวนับ ตอบโจทย์ "กวาดตาหาว่าใครมี/ไม่มี" โดยไม่เพิ่ม UI แยก */}
@@ -277,13 +277,13 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
                 aria-pressed={m365Filter === "has"}
                 title={`ถือ Microsoft 365 อยู่ ${m365Counts.has} คน (Basic ${m365Counts.basic} · Standard ${m365Counts.standard})`}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-[10px] border px-[13px] py-2 text-xs font-semibold text-violet-700 dark:text-violet-300",
-                  m365Filter === "has" ? "border-violet-500/75 bg-violet-500/25" : "border-violet-500/30 bg-card/60"
+                  "flex items-center gap-1.5 rounded-[10px] border px-[13px] py-2 text-xs font-semibold text-violet",
+                  m365Filter === "has" ? "border-violet/75 bg-violet/25" : "border-violet/30 bg-card/60"
                 )}
               >
                 <M365Ic size={12} /> มี M365
-                <span className="rounded-full bg-violet-500/25 px-1.5 py-px text-[10.5px]">{m365Counts.has}</span>
-                {m365Counts.has > 0 && <span className="text-[10.5px] font-medium text-violet-600/80 dark:text-violet-400/80">B {m365Counts.basic} · S {m365Counts.standard}</span>}
+                <span className="rounded-full bg-violet/25 px-1.5 py-px text-[10.5px]">{m365Counts.has}</span>
+                {m365Counts.has > 0 && <span className="text-[10.5px] font-medium text-violet/80">B {m365Counts.basic} · S {m365Counts.standard}</span>}
               </button>
               <button
                 onClick={() => setM365Filter((v) => (v === "unset" ? null : "unset"))}
@@ -418,7 +418,7 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
         {m.permLabel}
       </div>
       {susp && (
-        <div title="อาจเป็นอุปกรณ์ที่ใส่ผิดช่องพนักงาน — ตรวจสอบและย้าย/ลบ" className="pointer-events-none absolute right-3 top-11 flex items-center gap-1 rounded-full border border-amber-500/50 bg-amber-500/25 px-2.5 py-1 text-[9.5px] font-bold text-amber-800 backdrop-blur-md dark:text-amber-200">
+        <div title="อาจเป็นอุปกรณ์ที่ใส่ผิดช่องพนักงาน — ตรวจสอบและย้าย/ลบ" className="pointer-events-none absolute right-3 top-11 flex items-center gap-1 rounded-full border border-warm/50 bg-warm/25 px-2.5 py-1 text-[9.5px] font-bold text-warm backdrop-blur-md">
           ⚠ น่าสงสัย
         </div>
       )}
@@ -720,7 +720,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                 </button>
                 {grantOpen && (
                   <div className="mt-2.5 flex flex-col gap-2">
-                    {!m.email && <p className="m-0 text-[11px] text-amber-700 dark:text-amber-300">พนักงานคนนี้ยังไม่มีอีเมล — เพิ่มอีเมลก่อน (แก้ไขข้อมูล)</p>}
+                    {!m.email && <p className="m-0 text-[11px] text-warm">พนักงานคนนี้ยังไม่มีอีเมล — เพิ่มอีเมลก่อน (แก้ไขข้อมูล)</p>}
                     <div className="flex gap-2">
                       <Input type="password" autoComplete="new-password" value={grantPw} onChange={(e) => setGrantPw(e.target.value)} placeholder="รหัสผ่านเริ่มต้น (≥8)" className="flex-1" />
                       <Select aria-label="สิทธิ์การใช้งาน" value={grantRole} onChange={(e) => setGrantRole(e.target.value as UserRole)} className="w-[120px]">
@@ -734,7 +734,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
             )}
 
             {onMerge && (
-              <button onClick={onMerge} className="mb-3 flex w-full items-center justify-center gap-[7px] rounded-xl border border-violet-500/30 bg-violet-500/10 p-[11px] text-[13px] font-semibold text-violet-700 dark:text-violet-300">
+              <button onClick={onMerge} className="mb-3 flex w-full items-center justify-center gap-[7px] rounded-xl border border-violet/30 bg-violet/10 p-[11px] text-[13px] font-semibold text-violet">
                 <Ic d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3M12 8v8M8 12h8" w={15} sw={1.9} />
                 รวมโปรไฟล์ซ้ำ (ย้ายอุปกรณ์ไปคนเดียว)
               </button>
@@ -847,15 +847,15 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
 
   return (
     <div onClick={onClose} className="fixed inset-0 z-[80] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
-      <div onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-[460px] max-w-full overflow-y-auto overscroll-contain rounded-[20px] border border-violet-500/30 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+      <div onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-[460px] max-w-full overflow-y-auto overscroll-contain rounded-[20px] border border-violet/30 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
         <h3 className="m-0 mb-1.5 text-lg font-bold text-foreground">รวมโปรไฟล์ซ้ำ</h3>
         <p className="m-0 mb-4 text-[12.5px] leading-relaxed text-muted-foreground">
-          รวม <b className="text-violet-700 dark:text-violet-300">{from.name}</b>{from.code ? <span className="font-mono text-[11px] font-semibold text-violet-600/80 dark:text-violet-400/80"> ({from.code})</span> : null} — ถือครอง <b className="text-foreground">{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b className="text-destructive">ลบโปรไฟล์นี้ถาวร</b>
+          รวม <b className="text-violet">{from.name}</b>{from.code ? <span className="font-mono text-[11px] font-semibold text-violet/80"> ({from.code})</span> : null} — ถือครอง <b className="text-foreground">{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b className="text-destructive">ลบโปรไฟล์นี้ถาวร</b>
         </p>
 
         <label className={LBL}>เลือกโปรไฟล์ปลายทาง (คนที่จะเก็บไว้)</label>
-        <div className="mb-2.5 flex h-10 items-center gap-[9px] rounded-[11px] border border-violet-500/25 bg-card/60 px-3">
-          <Ic d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0m10 4 4.3 4.3" className="text-violet-600/70 dark:text-violet-400/70" w={15} sw={1.9} />
+        <div className="mb-2.5 flex h-10 items-center gap-[9px] rounded-[11px] border border-violet/25 bg-card/60 px-3">
+          <Ic d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0m10 4 4.3 4.3" className="text-violet/70" w={15} sw={1.9} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ / รหัส / อีเมล..." className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" />
         </div>
         <div className="mb-5 flex max-h-60 flex-col gap-1.5 overflow-y-auto overscroll-contain">
@@ -863,13 +863,13 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
           {targets.map((p) => {
             const sel = p.id === toId;
             return (
-              <button key={p.id} onClick={() => setToId(p.id)} className={cn("flex items-center gap-[11px] rounded-xl border px-3 py-2.5 text-left", sel ? "border-violet-500/50 bg-violet-500/[0.14]" : "border-border bg-card/60")}>
+              <button key={p.id} onClick={() => setToId(p.id)} className={cn("flex items-center gap-[11px] rounded-xl border px-3 py-2.5 text-left", sel ? "border-violet/50 bg-violet/[0.14]" : "border-border bg-card/60")}>
                 <div className="relative h-[38px] w-[38px] shrink-0 overflow-hidden rounded-[10px] bg-muted"><Photo photo={p.photoUrl} name={p.name} fit="cover" /></div>
                 <div className="min-w-0 flex-1">
                   <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold text-foreground">{p.name}</p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">{[p.code, p.dept || p.email].filter(Boolean).join(" · ") || "—"} · ถือครอง {p.deviceCount}</p>
                 </div>
-                {sel && <Ic d="M20 6 9 17l-5-5" className="text-violet-600 dark:text-violet-300" w={18} sw={2.2} />}
+                {sel && <Ic d="M20 6 9 17l-5-5" className="text-violet" w={18} sw={2.2} />}
               </button>
             );
           })}
@@ -877,7 +877,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
 
         <div className="flex gap-2.5">
           <Button variant="outline" onClick={onClose} disabled={saving} className="flex-1">ยกเลิก</Button>
-          <Button onClick={submit} disabled={saving || toId == null} loading={saving} className="flex-1 bg-gradient-to-br from-violet-600 to-violet-700 text-white hover:brightness-110">ยืนยันรวมโปรไฟล์</Button>
+          <Button onClick={submit} disabled={saving || toId == null} loading={saving} className="flex-1 bg-gradient-to-br from-violet to-violet/80 text-white hover:brightness-110">ยืนยันรวมโปรไฟล์</Button>
         </div>
       </div>
     </div>

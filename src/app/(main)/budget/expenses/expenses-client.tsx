@@ -27,8 +27,8 @@ type Row = {
 const net = (r: { baseAmount: number; vatAmount: number; whtAmount: number }) => r.baseAmount + r.vatAmount - r.whtAmount;
 const CHANNEL_LABEL: Record<PaymentChannel, string> = { transfer: "เงินโอน", cash: "เงินสด", cheque: "เช็ค", credit: "บัตรเครดิต" };
 const STATUS_META: Record<ExpenseStatus, { label: string; cls: string }> = {
-  committed: { label: "จองงบ", cls: "border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400" },
-  paid: { label: "จ่ายแล้ว", cls: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
+  committed: { label: "จองงบ", cls: "border-warm/25 bg-warm/10 text-warm" },
+  paid: { label: "จ่ายแล้ว", cls: "border-primary/25 bg-primary/10 text-primary" },
 };
 
 function Tile({ label, value, tone }: { label: string; value: string; tone?: string }) {
@@ -67,9 +67,9 @@ export function ExpensesClient({ year, categories, vendors, rows: initial }: { y
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Tile label="จองแล้ว (รวม net)" value={formatCurrency(totals.reserved)} tone="text-primary" />
-        <Tile label="จ่ายจริง (net)" value={formatCurrency(totals.paid)} tone="text-emerald-600 dark:text-emerald-400" />
+        <Tile label="จ่ายจริง (net)" value={formatCurrency(totals.paid)} tone="text-primary" />
         <Tile label="VAT รวม" value={formatCurrency(totals.vat)} />
-        <Tile label="หัก ณ ที่จ่ายรวม" value={formatCurrency(totals.wht)} tone="text-amber-600 dark:text-amber-400" />
+        <Tile label="หัก ณ ที่จ่ายรวม" value={formatCurrency(totals.wht)} tone="text-warm" />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">

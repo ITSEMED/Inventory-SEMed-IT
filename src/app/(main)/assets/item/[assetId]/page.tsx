@@ -69,9 +69,9 @@ const ACQUISITION_TH: Record<string, string> = {
 function Chip({ label, value, tone = "neutral" }: { label: string; value: React.ReactNode; tone?: "neutral" | "good" | "warn" | "bad" }) {
   const cls = {
     neutral: "border-border bg-foreground/[0.03] text-foreground",
-    good: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    warn: "border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    bad: "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400",
+    good: "border-primary/25 bg-primary/10 text-primary",
+    warn: "border-warm/25 bg-warm/10 text-warm",
+    bad: "border-destructive/25 bg-destructive/10 text-destructive",
   }[tone];
   return (
     <div className={`rounded-xl border px-3 py-2 ${cls}`}>
@@ -106,12 +106,12 @@ function MaintenanceHistoryCard({
   vendors: { id: number; name: string }[]; prominent: boolean;
 }) {
   return (
-    <Card className={prominent ? "space-y-3 border-amber-500/30 bg-gradient-to-br from-amber-500/[0.08] via-card to-card p-5" : "space-y-3 p-5"}>
+    <Card className={prominent ? "space-y-3 border-warm/30 bg-gradient-to-br from-warm/[0.08] via-card to-card p-5" : "space-y-3 p-5"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
-          <HardHat className={prominent ? "h-4 w-4 text-amber-500" : "h-4 w-4 text-muted-foreground"} aria-hidden="true" />
+          <HardHat className={prominent ? "h-4 w-4 text-warm" : "h-4 w-4 text-muted-foreground"} aria-hidden="true" />
           ประวัติช่างเข้าซ่อม
-          {prominent && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-2xs font-semibold text-amber-600 dark:text-amber-400">เครื่องพิมพ์ — ดูแลบ่อย</span>}
+          {prominent && <span className="rounded-full bg-warm/15 px-2 py-0.5 text-2xs font-semibold text-warm">เครื่องพิมพ์ — ดูแลบ่อย</span>}
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">{visits.length}</span>
         </h2>
         <CreateVisitDialog
@@ -133,7 +133,7 @@ function MaintenanceHistoryCard({
                   <span className="font-mono text-primary">{v.visitNo}</span>
                   <span className="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">{MV_KIND_TH[v.kind] ?? v.kind}</span>
                   <span className="text-muted-foreground">{formatDate(v.visitDate)}</span>
-                  {v.status === "open" && <span className="rounded px-1.5 py-0.5 text-2xs bg-amber-500/15 text-amber-600 dark:text-amber-400">กำลังดำเนินการ</span>}
+                  {v.status === "open" && <span className="rounded px-1.5 py-0.5 text-2xs bg-warm/15 text-warm">กำลังดำเนินการ</span>}
                 </div>
                 <p className="mt-0.5 truncate text-muted-foreground">{[v.technicianName, v.vendorName].filter(Boolean).join(" · ") || "-"}</p>
               </div>
@@ -511,8 +511,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <div className={cn(
               "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-sm",
               overdue > 0
-                ? "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                ? "border-destructive/30 bg-destructive/10 text-destructive"
+                : "border-warm/30 bg-warm/10 text-warm",
             )}>
               <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="font-semibold">เครื่องนี้กำลังส่งซ่อม</span>
@@ -603,7 +603,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                         {c.label}
                         {c.serialNo && <span className="ml-1.5 font-mono text-xs text-muted-foreground">{c.serialNo}</span>}
                       </span>
-                      <span className={cn("shrink-0 tabular-nums", c.daysLeft < 0 ? "text-red-500" : c.daysLeft < 90 ? "text-amber-500" : "text-muted-foreground")}>
+                      <span className={cn("shrink-0 tabular-nums", c.daysLeft < 0 ? "text-destructive" : c.daysLeft < 90 ? "text-warm" : "text-muted-foreground")}>
                         {formatDate(c.warrantyEnd)} {c.daysLeft >= 0 ? `· เหลือ ${c.daysLeft} วัน` : "· หมดแล้ว"}
                       </span>
                     </div>
@@ -821,10 +821,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                         <Link href={`/repairs/${t.ticketNo}`} className="font-mono text-primary hover:underline">{t.ticketNo}</Link>
                         <span className={`rounded px-1.5 py-0.5 text-2xs ${REPAIR_TYPE_BADGE_CLASS[t.type] ?? "bg-muted text-muted-foreground"}`}>{REPAIR_TYPE_LABEL_SHORT[t.type] ?? t.type}</span>
                         {t.type === "claim" && t.claimOutcome && (
-                          <span className="rounded bg-sky-500/10 px-1.5 py-0.5 text-2xs text-sky-500">{CLAIM_OUTCOME_LABEL[t.claimOutcome] ?? t.claimOutcome}</span>
+                          <span className="rounded bg-violet/10 px-1.5 py-0.5 text-2xs text-violet">{CLAIM_OUTCOME_LABEL[t.claimOutcome] ?? t.claimOutcome}</span>
                         )}
                         <span className="text-muted-foreground">{t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt)}</span>
-                        {active && <span className="rounded px-1.5 py-0.5 text-2xs bg-amber-500/15 text-amber-600 dark:text-amber-400">รอรับคืน</span>}
+                        {active && <span className="rounded px-1.5 py-0.5 text-2xs bg-warm/15 text-warm">รอรับคืน</span>}
                       </div>
                       <p className="mt-0.5 truncate text-muted-foreground">{[t.symptom, t.vendorName].filter(Boolean).join(" · ") || "-"}</p>
                     </div>
@@ -860,8 +860,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
         {portConnection && (
           <Card className="flex items-center gap-3 p-4">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet-500/25 bg-violet-500/10">
-              <NetworkIcon className="h-4 w-4 text-violet-500" aria-hidden="true" />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet/25 bg-violet/10">
+              <NetworkIcon className="h-4 w-4 text-violet" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-semibold text-foreground">จุดเชื่อมต่อเครือข่าย</p>

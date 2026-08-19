@@ -116,10 +116,10 @@ export function VisitFields({
           <Combobox value={value.technicianName} onChange={(v) => set("technicianName", v)} options={technicianNames} placeholder="เลือก/พิมพ์ชื่อช่าง" />
         </Field>
         {value.signature ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value.signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-white object-contain" />
-            <span className="min-w-0 flex-1 text-xs text-emerald-600 dark:text-emerald-400">เซ็นแล้ว — พร้อมบันทึก</span>
+            <img src={value.signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-card object-contain" />
+            <span className="min-w-0 flex-1 text-xs text-primary">เซ็นแล้ว — พร้อมบันทึก</span>
             <button type="button" onClick={() => set("signature", null)} className="text-xs text-muted-foreground hover:text-foreground">เซ็นใหม่</button>
           </div>
         ) : (

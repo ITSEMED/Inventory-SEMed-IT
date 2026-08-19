@@ -276,7 +276,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex h-11 sm:h-9 w-full items-center gap-2 rounded-xl border border-border bg-card/60 px-3 py-2 text-left text-sm shadow-sm backdrop-blur-sm transition-all",
+          "flex h-11 sm:h-9 w-full items-center gap-2 rounded-xl border border-input bg-card/60 px-3 py-2 text-left text-sm shadow-sm backdrop-blur-sm transition-[color,box-shadow,border-color]",
           "focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)]",
           open && "border-primary/40 ring-2 ring-primary/15",
           "disabled:cursor-not-allowed disabled:opacity-50",
@@ -284,19 +284,25 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         )}
       >
         <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground")}>{selected ? displayTH(selected) : placeholder}</span>
-        {clearable && selected && !disabled && (
-          <span role="button" tabIndex={0} aria-label="ล้างวันที่"
-            onClick={(e) => { e.stopPropagation(); onChange(""); }}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onChange(""); } }}
-            /* กากบาทเล็กแต่ต้องกดโดน — ขยายเป้าด้วย padding ลบ ไม่ใช่ขยายไอคอน
-               (ขยายไอคอนจะทำให้ปุ่มเลือกวันสูงขึ้นตาม แล้วเลย์เอาต์ฟอร์มทั้งแอปขยับ)
-               ห้ามใส่ margin ลบ "ด้านขวา": ปุ่มนี้เป็นลูกตัวขวาสุด กล่อง 44px จะล้นออกนอกกรอบ
-               ไปทับ/ไปกินเป้ากดของช่องที่อยู่ถัดไปในแถวเดียวกัน (เจอจริงที่แถว
-               วันที่จะใช้/วันที่คืน ในฟอร์มขอยืม) — เอาแค่ -my/-ml ก็ได้ 44×44 ครบแล้ว */
-            className="-my-2 -ml-2 flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:text-destructive sm:-my-1 sm:-ml-1 sm:h-7 sm:w-7"><X className="h-3.5 w-3.5" /></span>
-        )}
+        <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground", clearable && selected && !disabled && "pr-8 sm:pr-5")}>{selected ? displayTH(selected) : placeholder}</span>
       </button>
+
+      {/* ปุ่มล้างวันที่ต้องเป็น "พี่น้อง" ของปุ่มเลือกวัน ไม่ใช่ลูกของมัน
+          เดิมเป็น <span role="button" tabIndex=0> ซ้อนอยู่ใน <button> ซึ่งผิดสเปก
+          (axe: nested-interactive) โปรแกรมอ่านหน้าจอบางตัวมองไม่เห็นปุ่มข้างในเลย
+          วางทับด้วย absolute ในกรอบ .relative เดิม — ตำแหน่งที่ตาเห็นเท่าเดิมเป๊ะ
+          และกล่องเป้ากด 44px ยังอยู่ในกรอบช่อง ไม่ล้นไปกินเป้าของช่องถัดไปในแถวเดียวกัน
+          (ข้อควรระวังเดิมตอนแก้แถววันที่จะใช้/วันที่คืน ในฟอร์มขอยืม) */}
+      {clearable && selected && !disabled && (
+        <button
+          type="button"
+          aria-label="ล้างวันที่"
+          onClick={() => onChange("")}
+          className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-7 sm:w-7"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
 
       {typeof document !== "undefined" && panel ? createPortal(panel, document.body) : null}
     </div>

@@ -141,7 +141,7 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel }: { 
           <span>แจ้งเมื่อ: {formatDate(request.createdAt)}</span>
         </div>
         {request.status === "waiting_parts" && (
-          <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">⏸ สถานะ: {waitingPartsLabel} — เจ้าหน้าที่จะอัปเดตความคืบหน้าให้ทราบ</p>
+          <p className="rounded-lg border border-warm/25 bg-warm/10 px-3 py-2 text-xs text-warm">⏸ สถานะ: {waitingPartsLabel} — เจ้าหน้าที่จะอัปเดตความคืบหน้าให้ทราบ</p>
         )}
         <div className="flex flex-wrap gap-1.5">
           {request.problemTypes.map((pt) => (
@@ -207,17 +207,17 @@ function RatingWidget({
     const finalRating = submitted ? rating : existingRating!;
     const finalComment = submitted ? comment : existingComment;
     return (
-      <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4">
+      <div className="space-y-2 rounded-xl border border-primary/25 bg-primary/10 p-4">
         <div className="flex items-center gap-1">
           {[1, 2, 3, 4, 5].map((n) => (
             <Star
               key={n}
-              className={cn("h-5 w-5", n <= finalRating ? "fill-amber-400 text-amber-400" : "text-muted-foreground")}
+              className={cn("h-5 w-5", n <= finalRating ? "fill-warm text-warm" : "text-muted-foreground")}
             />
           ))}
         </div>
         {finalComment && <p className="text-sm text-foreground">{finalComment}</p>}
-        <p className="text-xs text-emerald-600 dark:text-emerald-400">ขอบคุณสำหรับการให้คะแนน</p>
+        <p className="text-xs text-primary">ขอบคุณสำหรับการให้คะแนน</p>
       </div>
     );
   }
@@ -265,7 +265,7 @@ function RatingWidget({
             <Star
               className={cn(
                 "h-7 w-7",
-                n <= (hover || rating) ? "fill-amber-400 text-amber-400" : "text-muted-foreground"
+                n <= (hover || rating) ? "fill-warm text-warm" : "text-muted-foreground"
               )}
             />
           </button>

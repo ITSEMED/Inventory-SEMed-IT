@@ -195,10 +195,10 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
           {(derivedStatus === "nearExpiry" || derivedStatus === "pendingRenewal" || derivedStatus === "expired") && daysToExpiry !== null && (
             <Card className={
               derivedStatus === "expired"
-                ? "border-red-500/30 bg-red-500/5 p-4"
+                ? "border-destructive/30 bg-destructive/5 p-4"
                 : derivedStatus === "pendingRenewal"
-                  ? "border-sky-500/30 bg-sky-500/5 p-4"
-                  : "border-amber-500/30 bg-amber-500/5 p-4"
+                  ? "border-violet/30 bg-violet/5 p-4"
+                  : "border-warm/30 bg-warm/5 p-4"
             }>
               <RegisterStatusBadge status={derivedStatus} />
               <p className="mt-2 font-manrope text-2xl font-bold tabular-nums text-foreground">

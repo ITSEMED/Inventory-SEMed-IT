@@ -56,7 +56,7 @@ export default async function BudgetComparePage({ searchParams }: { searchParams
           </Card>
           <Card className="overflow-hidden p-0">
             <h2 className="border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">ตารางรายเดือน</h2>
-            <div className="max-h-[300px] overflow-y-auto">
+            <div className="max-h-[300px] overflow-y-auto" tabIndex={0} role="group" aria-label="ตารางรายเดือน">
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 border-b border-border bg-card text-xs text-muted-foreground">
                   <tr><th className="px-4 py-2 font-medium">เดือน</th><th className="px-4 py-2 text-right font-medium">แผน</th><th className="px-4 py-2 text-right font-medium">จ่ายจริง</th><th className="px-4 py-2 text-right font-medium">%</th></tr>
@@ -101,7 +101,7 @@ export default async function BudgetComparePage({ searchParams }: { searchParams
                       <td className="px-4 py-2"><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.nameTh}</span></td>
                       <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">{prev ? formatCurrency(prev) : "–"}</td>
                       <td className="px-4 py-2 text-right tabular-nums text-foreground">{c.plan ? formatCurrency(c.plan) : "–"}</td>
-                      <td className={`px-4 py-2 text-right tabular-nums ${diff > 0 ? "text-emerald-600 dark:text-emerald-400" : diff < 0 ? "text-red-500" : "text-muted-foreground"}`}>{prev || c.plan ? `${diff > 0 ? "+" : ""}${diff}%` : "–"}</td>
+                      <td className={`px-4 py-2 text-right tabular-nums ${diff > 0 ? "text-primary" : diff < 0 ? "text-destructive" : "text-muted-foreground"}`}>{prev || c.plan ? `${diff > 0 ? "+" : ""}${diff}%` : "–"}</td>
                     </tr>
                   );
                 })}

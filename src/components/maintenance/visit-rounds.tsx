@@ -228,7 +228,7 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
   const holdText = r.holdReason === "other" ? r.holdNote?.trim() || "อื่นๆ" : r.holdReason ? HOLD_REASON_TH[r.holdReason] : null;
 
   return (
-    <li className={cn("overflow-hidden rounded-lg px-2.5 py-2 ring-1 ring-inset", held ? "bg-amber-500/[0.04] ring-amber-500/30" : "bg-card ring-border")}>
+    <li className={cn("overflow-hidden rounded-lg px-2.5 py-2 ring-1 ring-inset", held ? "bg-warm/[0.04] ring-warm/30" : "bg-card ring-border")}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 text-2xs font-semibold tabular-nums text-muted-foreground">
           รอบ {r.roundNo}
@@ -248,8 +248,8 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
         )}
         <span className={cn(
           "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs font-semibold",
-          held ? "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-            : "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+          held ? "border-warm/35 bg-warm/10 text-warm"
+            : "border-primary/35 bg-primary/10 text-primary",
         )}>
           {held ? <CircleAlert className="h-3 w-3" aria-hidden="true" /> : <CircleCheck className="h-3 w-3" aria-hidden="true" />}
           {held ? "ค้างต่อ" : "จบงาน"}
@@ -269,7 +269,7 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
 
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-2xs text-muted-foreground">
         <span>ช่าง: <span className="text-foreground">{r.technicianName ?? "ยังไม่ระบุ"}</span></span>
-        {held && holdText && <span className="text-amber-700 dark:text-amber-300">ค้างเพราะ {holdText}</span>}
+        {held && holdText && <span className="text-warm">ค้างเพราะ {holdText}</span>}
       </div>
       {r.note && <p className="mt-1 whitespace-pre-wrap break-words text-2xs text-muted-foreground">{r.note}</p>}
 
@@ -278,7 +278,7 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
         {r.signatureUrl ? (
           <div className="flex items-center gap-3">
             <ImageLightbox src={r.signatureUrl} alt={`ลายเซ็น ${r.technicianName ?? ""} รอบ ${r.roundNo}`}
-              className="h-12 w-28 shrink-0 rounded-lg border border-border bg-white" />
+              className="h-12 w-28 shrink-0 rounded-lg border border-border bg-card" />
             <p className="min-w-0 flex-1 text-2xs text-muted-foreground">
               เซ็นเมื่อ {r.signedAt ? formatDateTime(r.signedAt) : "-"}
             </p>
@@ -352,7 +352,7 @@ function RoundForm({ draft: d, set, pending, onSave, onCancel, saveLabel, techni
 
       {/* ถามเหตุผลเฉพาะตอนที่ค้าง — ถามตลอดเวลาจะกลายเป็นช่องที่ทุกคนข้าม */}
       {d.outcome === "hold" && (
-        <div className="grid gap-2.5 overflow-hidden rounded-lg bg-amber-500/[0.05] p-2.5 ring-1 ring-inset ring-amber-500/30">
+        <div className="grid gap-2.5 overflow-hidden rounded-lg bg-warm/[0.05] p-2.5 ring-1 ring-inset ring-warm/30">
           <Field label="ค้างเพราะอะไร *">
             <Select value={d.holdReason} onChange={(e) => set("holdReason", e.target.value as HoldReason)}>
               {HOLD_REASONS.map((k) => <option key={k} value={k}>{HOLD_REASON_TH[k]}</option>)}

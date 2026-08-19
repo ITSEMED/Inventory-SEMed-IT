@@ -146,7 +146,7 @@ export function ProcurementTicketBody({
             รายการ ({row.items.length})
             {/* สรุปของค้างซ้ำที่หัวข้อ — คนที่เลื่อนมาจากข้างบนต้องรู้ทันทีว่ายังมีงานเหลือ ไม่ต้องอ่านทีละการ์ด */}
             {!closed && outstanding.qty > 0 && (
-              <span className="rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-semibold normal-case tracking-normal text-amber-700 dark:text-amber-300">
+              <span className="rounded-full border border-warm/35 bg-warm/10 px-2 py-0.5 font-semibold normal-case tracking-normal text-warm">
                 ค้างจ่าย {outstanding.qty} ชิ้น
                 {outstanding.awaitingStock > 0 && ` · รอของ ${outstanding.awaitingStock}`}
               </span>
@@ -232,7 +232,7 @@ export function RequestInfo({ row }: { row: ProcRow }) {
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs text-foreground">{formatTrackToken(row.trackToken)}</span>
               <Button variant="outline" size="sm" className="h-7 gap-1" onClick={() => onCopy(row.trackToken!)}>
-                {linkCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
+                {linkCopied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Link2 className="h-3.5 w-3.5" />}
                 {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
               </Button>
             </div>
@@ -250,7 +250,7 @@ function Detail({ label, value, mono, amber, span }: { label: string; value: str
   return (
     <div className={cn("space-y-0.5", span && "col-span-2 md:col-span-3")}>
       <span className="block text-2xs text-muted-foreground">{label}</span>
-      <span className={cn("block break-words text-sm text-foreground", mono && "font-mono text-xs", amber && "text-amber-600 dark:text-amber-400")}>{value}</span>
+      <span className={cn("block break-words text-sm text-foreground", mono && "font-mono text-xs", amber && "text-warm")}>{value}</span>
     </div>
   );
 }

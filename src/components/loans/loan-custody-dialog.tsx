@@ -213,11 +213,11 @@ export function LoanCustodyDialog({
             <div>
               <p className="mb-1.5 text-sm font-medium text-foreground">ลายเซ็น{toLabel}</p>
               {signature ? (
-                <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2">
+                <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
                   {/* ลายเซ็นเป็น data URL จาก canvas — next/image ทำอะไรกับมันไม่ได้ */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-white object-contain" />
-                  <span className="flex-1 text-xs text-emerald-600 dark:text-emerald-400">เซ็นแล้ว</span>
+                  <img src={signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-card object-contain" />
+                  <span className="flex-1 text-xs text-primary">เซ็นแล้ว</span>
                   <button type="button" onClick={() => setSignature(null)} className="text-xs text-muted-foreground hover:text-foreground">เซ็นใหม่</button>
                 </div>
               ) : (

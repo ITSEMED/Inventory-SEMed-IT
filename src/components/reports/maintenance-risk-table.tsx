@@ -30,23 +30,23 @@ type FilterKind = "all" | "high" | "critical";
 
 const LEVEL_STYLES: Record<RiskLevel, { bar: string; badge: string; label: string }> = {
   low: {
-    bar: "bg-emerald-500",
-    badge: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    bar: "bg-primary",
+    badge: "border-primary/25 bg-primary/10 text-primary",
     label: "ต่ำ",
   },
   medium: {
-    bar: "bg-amber-500",
-    badge: "border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    bar: "bg-warm",
+    badge: "border-warm/25 bg-warm/10 text-warm",
     label: "ปานกลาง",
   },
   high: {
-    bar: "bg-orange-500",
-    badge: "border-orange-500/25 bg-orange-500/10 text-orange-600 dark:text-orange-400",
+    bar: "bg-warm",
+    badge: "border-warm/25 bg-warm/10 text-warm",
     label: "สูง",
   },
   critical: {
-    bar: "bg-red-500",
-    badge: "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400",
+    bar: "bg-destructive",
+    badge: "border-destructive/25 bg-destructive/10 text-destructive",
     label: "วิกฤต",
   },
 };
@@ -130,7 +130,7 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
               )}
             >
               {p.label}
-              <span className="ml-1 tabular-nums opacity-70">{p.count}</span>
+              <span className="ml-1 tabular-nums">{p.count}</span>
             </button>
           ))}
         </div>

@@ -128,8 +128,8 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
                 </div>
 
                 {showDisposalForm && (
-                  <div className="grid gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.04] p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                  <div className="grid gap-3 rounded-xl border border-warm/25 bg-warm/[0.04] p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-warm">
                       หลักฐานการล้างข้อมูล (บังคับ — เครื่องนี้เป็นคอมพิวเตอร์)
                     </p>
                     <div className="grid gap-1.5">

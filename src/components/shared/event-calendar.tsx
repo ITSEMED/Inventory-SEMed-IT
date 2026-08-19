@@ -256,7 +256,8 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
                 key={w}
                 className={cn(
                   "border-b border-r border-border bg-foreground/[0.04] py-1.5 text-center text-xs font-semibold",
-                  i === 0 ? "text-red-500/80" : i === 6 ? "text-primary/80" : "text-muted-foreground",
+                  // เดิมหรี่ /80 → หัวคอลัมน์ อา./ส. ตกเกณฑ์คอนทราสต์ (บนพื้น foreground/[0.04])
+                  i === 0 ? "text-destructive" : i === 6 ? "text-primary" : "text-muted-foreground",
                 )}
               >
                 {w}
@@ -355,8 +356,8 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
  */
 const STATUS_TONE_CLS: Record<CalendarStatusTone, string> = {
   open: "border-primary/30 bg-primary/10 text-primary",
-  warn: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  done: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  warn: "border-warm/30 bg-warm/10 text-warm",
+  done: "border-primary/30 bg-primary/10 text-primary",
   dead: "border-border bg-muted text-muted-foreground",
 };
 

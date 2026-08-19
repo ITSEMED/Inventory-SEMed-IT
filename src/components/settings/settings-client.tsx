@@ -105,7 +105,7 @@ function MergeTab({ items }: { items: NamedItem[] }) {
                 <td className="whitespace-nowrap px-4 py-2 text-right">
                   <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(i)}><Pencil className="h-3 w-3" /> แก้ไข</Button>
                   <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => { setFrom(i); setToId(""); }}><Merge className="h-3 w-3" /> รวม</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-red-500 hover:text-red-500" onClick={() => setDel(i)}><Trash2 className="h-3 w-3" /> ลบ</Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(i)}><Trash2 className="h-3 w-3" /> ลบ</Button>
                 </td>
               </tr>
             ))}
@@ -253,7 +253,7 @@ function SystemTab() {
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {SYSTEM_LINKS.map((l) => (
         <Link key={l.href} href={l.href} className="surface surface-interactive group flex items-start gap-3 rounded-2xl p-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet-500/5 text-primary shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet/5 text-primary shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
             <l.icon className="h-5 w-5" />
           </div>
           <div className="min-w-0">

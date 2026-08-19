@@ -40,6 +40,14 @@ const config: Config = {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
         },
+        /** สีเตือน (ประกันใกล้หมด/SIM หมดอายุ ฯลฯ) — เดิมมีแค่เป็นตัวแปร CSS ดิบ ใช้จาก Tailwind
+            ไม่ได้ (ต้อง hsl(var(--warm)) เขียนมือทุกที่) ไฟล์จำนวนมากเลยหลีกไปใช้ amber-500 ของ
+            Tailwind แทนซึ่งไม่ตามธีม — เพิ่ม key นี้เพื่อให้ `bg-warm/10 text-warm border-warm/30`
+            ใช้ได้ตรง ๆ (ดู Phase 3 sweep ใน src/lib/ui-conventions.test.ts) */
+        warm: "hsl(var(--warm))",
+        /** secondary accent (เขียวอมฟ้า ธีม Verdant Console) — ใช้แทนกลุ่มสี info/violet เดิม
+            ด้วยเหตุผลเดียวกับ warm ด้านบน */
+        violet: "hsl(var(--violet))",
         border: "hsl(var(--border))",
         /** ขอบของที่กดได้/กล่องบรรจุ — ผ่าน 3:1 (WCAG 1.4.11) ใช้กับปุ่ม/การ์ด ไม่ใช้กับเส้นแบ่ง */
         "border-strong": "hsl(var(--border-strong))",
@@ -57,6 +65,9 @@ const config: Config = {
         sans:    ["var(--font-noto-thai)", "system-ui", "sans-serif"],
         mono:    ["var(--font-plex-mono)", "var(--font-noto-thai)", "monospace"],
         manrope: ["var(--font-noto-thai)", "system-ui", "sans-serif"],
+        // Verdant Console: หัวข้อ h1 + ตัวเลขสถิติ/แดชบอร์ดเท่านั้น (ล็อกจาก Phase 0 mockup)
+        // ตกลงเนื้อหาปกติ/ฟอร์ม/ตารางยังเป็น font-sans (Noto Sans Thai) เหมือนเดิม
+        display: ["var(--font-anuphan)", "var(--font-noto-thai)", "system-ui", "sans-serif"],
       },
       // type scale เดียวของทั้งระบบ — line-height สูงกว่า default เพราะไทยมีสระบน/ล่าง
       // (ทำงานคู่กับ html{font-size:17px} ใน globals.css → px จริง ≈ rem × 17)

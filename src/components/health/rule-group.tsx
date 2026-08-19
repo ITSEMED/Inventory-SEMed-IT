@@ -16,7 +16,7 @@ export type RuleGroupData = {
 };
 
 const SEV_ICON = { critical: AlertOctagon, warning: AlertTriangle, info: Info } as const;
-const SEV_CLS = { critical: "text-red-400", warning: "text-amber-400", info: "text-sky-400" } as const;
+const SEV_CLS = { critical: "text-destructive", warning: "text-warm", info: "text-violet" } as const;
 
 export function RuleGroup({ data }: { data: RuleGroupData }) {
   const [open, setOpen] = useState(false);
@@ -52,9 +52,9 @@ export function RuleGroup({ data }: { data: RuleGroupData }) {
       {open && (
         <div className="border-t border-border p-4">
           {!data.ok ? (
-            <p className="text-sm text-red-400">กฎนี้เช็คไม่สำเร็จ: {data.error}</p>
+            <p className="text-sm text-destructive">กฎนี้เช็คไม่สำเร็จ: {data.error}</p>
           ) : count === 0 ? (
-            <p className="text-sm text-emerald-400">ข้อมูลสะอาด 🎉</p>
+            <p className="text-sm text-primary">ข้อมูลสะอาด 🎉</p>
           ) : (
             <>
               <div className="mb-3 flex justify-end">

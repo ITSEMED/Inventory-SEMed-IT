@@ -4,9 +4,9 @@ import { Card } from "@/components/ui/card";
 import { ShieldCheck, AlertTriangle, Info, AlertOctagon } from "lucide-react";
 
 const BAND_STYLE: Record<string, string> = {
-  good: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
-  warn: "text-amber-400 border-amber-500/30 bg-amber-500/10",
-  bad: "text-red-400 border-red-500/30 bg-red-500/10",
+  good: "text-primary border-primary/30 bg-primary/10",
+  warn: "text-warm border-warm/30 bg-warm/10",
+  bad: "text-destructive border-destructive/30 bg-destructive/10",
 };
 const BAND_LABEL: Record<string, string> = { good: "ดี", warn: "ควรปรับปรุง", bad: "ต้องแก้ด่วน" };
 
@@ -18,9 +18,9 @@ export function HealthSummary({
   counts: { critical: number; warning: number; info: number };
 }) {
   const chips = [
-    { key: "critical", label: "รุนแรง", n: counts.critical, icon: AlertOctagon, cls: "text-red-400" },
-    { key: "warning", label: "เตือน", n: counts.warning, icon: AlertTriangle, cls: "text-amber-400" },
-    { key: "info", label: "ควรเก็บให้ครบ", n: counts.info, icon: Info, cls: "text-sky-400" },
+    { key: "critical", label: "รุนแรง", n: counts.critical, icon: AlertOctagon, cls: "text-destructive" },
+    { key: "warning", label: "เตือน", n: counts.warning, icon: AlertTriangle, cls: "text-warm" },
+    { key: "info", label: "ควรเก็บให้ครบ", n: counts.info, icon: Info, cls: "text-violet" },
   ] as const;
 
   return (

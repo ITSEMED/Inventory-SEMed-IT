@@ -29,10 +29,10 @@ export function SlaBar({ startIso, dueIso, nowMs, closed, label, className }: {
   const tone = closed
     ? { bar: "bg-muted-foreground/30", text: "text-muted-foreground" }
     : due.overdue
-      ? { bar: "bg-red-500", text: "text-red-600 dark:text-red-400" }
+      ? { bar: "bg-destructive", text: "text-destructive" }
       : pct >= 0.75
-        ? { bar: "bg-amber-500", text: "text-amber-600 dark:text-amber-400" }
-        : { bar: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400" };
+        ? { bar: "bg-warm", text: "text-warm" }
+        : { bar: "bg-primary", text: "text-primary" };
 
   return (
     <div className={cn("min-w-0", className)}>

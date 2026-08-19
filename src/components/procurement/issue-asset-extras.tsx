@@ -138,7 +138,7 @@ export function IssueAssetExtras({
 
       {/* ค้น/สแกนของเก่า (เมื่อทดแทน) */}
       {value.mode !== "new" && (
-        <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.06] p-3">
+        <div className="rounded-lg border border-warm/25 bg-warm/[0.06] p-3">
           <OldAssetPicker value={value.oldAsset} onChange={(a) => set({ oldAsset: a })}
             dispositionLabel={value.mode === "lost" ? "สูญหาย" : "ชำรุด"} />
         </div>

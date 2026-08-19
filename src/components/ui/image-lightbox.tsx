@@ -49,7 +49,7 @@ export function ImageLightbox({ src, alt, className }: { src: string; alt: strin
           <img
             src={src}
             alt={alt}
-            className="max-h-full max-w-full rounded-xl border border-border bg-white object-contain shadow-2xl"
+            className="max-h-full max-w-full rounded-xl border border-border bg-card object-contain shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           />
         </div>,

@@ -55,7 +55,7 @@ export function ReportFilterDrawer({
 
   return (
     <div role="dialog" aria-modal="true" aria-label="ตัวกรองขั้นสูง" className="fixed inset-0 z-50 print:hidden">
-      <div className="absolute inset-0 bg-black/30" onClick={onClose} />
+      <div className="absolute inset-0 bg-background/75 backdrop-blur-md" onClick={onClose} />
       <div className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col overflow-y-auto border-l border-border bg-background p-4 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-manrope text-sm font-semibold text-foreground">ตัวกรองขั้นสูง</h2>

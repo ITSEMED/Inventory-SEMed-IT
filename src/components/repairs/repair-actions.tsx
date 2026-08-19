@@ -180,7 +180,7 @@ export function RepairActions({ id, cost, receiverNames = [], departments = [], 
             <div className="grid gap-1.5">
               <Label>ลายเซ็นผู้รับคืน (ถ้ามี)</Label>
               <SignaturePad onSave={setSignature} />
-              {signature && <p className="text-2xs text-emerald-600 dark:text-emerald-400">บันทึกลายเซ็นแล้ว</p>}
+              {signature && <p className="text-2xs text-primary">บันทึกลายเซ็นแล้ว</p>}
             </div>
             {/* แบตเตอรี่ที่เปลี่ยน — เฉพาะ UPS (cat 05), optional */}
             {isUps && (

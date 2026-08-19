@@ -151,7 +151,7 @@ export function KbList({
                           <Link href={`/kb/article/${a.id}`} className="min-w-0 flex-1 truncate font-manrope text-sm font-semibold text-foreground hover:text-primary hover:underline">
                             {a.title}
                           </Link>
-                          {!a.published && <span className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-2xs font-medium text-amber-500">ร่าง</span>}
+                          {!a.published && <span className="shrink-0 rounded-full border border-warm/30 bg-warm/10 px-2 py-0.5 text-2xs font-medium text-warm">ร่าง</span>}
                         </div>
                         <p className="font-mono text-2xs text-muted-foreground">{a.articleCode}</p>
                         {a.summary && <p className="line-clamp-2 text-xs text-muted-foreground">{a.summary}</p>}

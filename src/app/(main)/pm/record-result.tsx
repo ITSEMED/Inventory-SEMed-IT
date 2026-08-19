@@ -180,7 +180,7 @@ export function RecordResult({
                   disabled={pending || blockedByChecklist}
                   title={blockedByChecklist ? 'ติ๊กเช็คลิสต์ให้ครบทุกรายการก่อนปิดงานเป็น "ผ่าน"' : undefined}
                   onClick={handleComplete}
-                  className="bg-emerald-600 text-white hover:bg-emerald-500 hover:brightness-100"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 hover:brightness-100"
                 >
                   {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} ปิดงาน PM (เสร็จสิ้น)
                 </Button>

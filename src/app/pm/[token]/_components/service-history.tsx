@@ -25,8 +25,8 @@ export type PublicVisit = {
 const VISIT_KIND: Record<MaintenanceKind, string> = { corrective: "ช่างเข้าซ่อม", preventive: "ช่างเข้าบำรุงรักษา" };
 const VISIT_STATUS: Record<MaintenanceStatus, string> = { open: "กำลังดำเนินการ", completed: "จบงานแล้ว", cancelled: "ยกเลิก" };
 
-const OPEN_TONE = "bg-amber-500/10 text-amber-500";
-const DONE_TONE = "bg-emerald-500/10 text-emerald-500";
+const OPEN_TONE = "bg-warm/10 text-warm";
+const DONE_TONE = "bg-primary/10 text-primary";
 const DEAD_TONE = "bg-foreground/10 text-muted-foreground";
 
 type Entry = { key: string; date: Date; heading: string; statusLabel: string; tone: string; detail: string | null };

@@ -410,11 +410,11 @@ export function FloorPlanViewer({
           {canEdit && !render3d && (
             <div className="ml-auto flex items-center gap-2">
               <button onClick={() => { setRoomEdit((v) => !v); setEditingRoom(null); setEdit(false); setPickAsset(null); }}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${roomEdit ? "bg-amber-500/20 text-amber-700 dark:text-amber-200 ring-1 ring-amber-400/50" : "border border-border bg-card text-foreground hover:bg-foreground/[0.06]"}`}>
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${roomEdit ? "bg-warm/20 text-warm ring-1 ring-warm/50" : "border border-border bg-card text-foreground hover:bg-foreground/[0.06]"}`}>
                 <TypeIcon className="h-3.5 w-3.5" /> แก้ชื่อห้อง
               </button>
               <button onClick={() => { setEdit((v) => !v); setRoomEdit(false); setPickAsset(null); setSelected(null); }}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${edit ? "bg-blue-500/20 text-blue-700 dark:text-blue-200 ring-1 ring-blue-400/50" : "border border-border bg-card text-foreground hover:bg-foreground/[0.06]"}`}>
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${edit ? "bg-violet/20 text-violet ring-1 ring-violet/50" : "border border-border bg-card text-foreground hover:bg-foreground/[0.06]"}`}>
                 {edit ? <><Check className="h-3.5 w-3.5" /> กำลังแก้ไข</> : <><Pencil className="h-3.5 w-3.5" /> วางอุปกรณ์</>}
               </button>
             </div>
@@ -465,7 +465,7 @@ export function FloorPlanViewer({
                     key={i}
                     onClick={(e) => { e.stopPropagation(); setEditingRoom({ index: i, value: r.label }); }}
                     onPointerDown={(e) => e.stopPropagation()}
-                    className="absolute rounded border border-dashed border-amber-400/50 bg-amber-400/5 hover:bg-amber-400/15"
+                    className="absolute rounded border border-dashed border-warm/50 bg-warm/5 hover:bg-warm/15"
                     style={{ left: `${(r.x / BUILDING.w) * 100}%`, top: `${(r.y / BUILDING.h) * 100}%`, width: `${(r.w / BUILDING.w) * 100}%`, height: `${(r.h / BUILDING.h) * 100}%` }}
                     title={`แก้ชื่อ: ${r.label}`}
                   />
@@ -503,7 +503,7 @@ export function FloorPlanViewer({
                         <button
                           onClick={(e) => { e.stopPropagation(); doDelete(p.id); }}
                           onPointerDown={(e) => e.stopPropagation()}
-                          className="absolute -right-2 -top-2 z-20 flex h-4 w-4 items-center justify-center rounded-full border border-white/70 bg-red-500 text-white shadow-lg transition-colors hover:bg-red-600"
+                          className="absolute -right-2 -top-2 z-20 flex h-4 w-4 items-center justify-center rounded-full border border-white/70 bg-destructive text-white shadow-lg transition-colors hover:bg-destructive/90"
                           title="ลบหมุดนี้"
                         >
                           <X className="h-2.5 w-2.5" strokeWidth={3} />
@@ -531,7 +531,7 @@ export function FloorPlanViewer({
                       onChange={(e) => setEditingRoom({ index: editingRoom.index, value: e.target.value })}
                       onKeyDown={(e) => { if (e.key === "Enter") doRename(editingRoom.index, editingRoom.value); if (e.key === "Escape") setEditingRoom(null); }}
                       onBlur={() => doRename(editingRoom.index, editingRoom.value)}
-                      className="w-40 rounded-md border border-amber-400/70 bg-muted px-2 py-1 text-center text-xs text-amber-900 shadow-xl outline-none dark:text-amber-100"
+                      className="w-40 rounded-md border border-warm/70 bg-muted px-2 py-1 text-center text-xs text-warm shadow-xl outline-none"
                       style={{ transform: `scale(${1 / zoom})` }}
                     />
                   </div>
@@ -545,14 +545,14 @@ export function FloorPlanViewer({
           {/* ── side panel ── */}
           <div className="space-y-3">
             {roomEdit ? (
-              <div className="rounded-xl border border-amber-400/25 bg-[hsl(var(--rk-hud-bg))] p-4">
-                <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-200"><TypeIcon className="h-4 w-4" /> แก้ชื่อห้อง</p>
+              <div className="rounded-xl border border-warm/25 bg-[hsl(var(--rk-hud-bg))] p-4">
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-warm"><TypeIcon className="h-4 w-4" /> แก้ชื่อห้อง</p>
                 <p className="mt-1 text-xs text-muted-foreground">คลิกที่ห้องบนแปลน (กรอบเส้นประเหลือง) แล้วพิมพ์ชื่อใหม่ · Enter บันทึก · Esc ยกเลิก</p>
                 <p className="mt-2 text-xs text-muted-foreground">{rooms.length} ห้องในชั้นนี้</p>
               </div>
             ) : edit ? (
-              <div className="rounded-xl border border-blue-400/25 bg-[hsl(var(--rk-hud-bg))] p-4">
-                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-blue-700 dark:text-blue-200"><Plus className="h-4 w-4" /> เลือกอุปกรณ์ไปวาง</p>
+              <div className="rounded-xl border border-violet/25 bg-[hsl(var(--rk-hud-bg))] p-4">
+                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-violet"><Plus className="h-4 w-4" /> เลือกอุปกรณ์ไปวาง</p>
                 <div className="relative mb-2">
                   <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                   <input value={pickQuery} onChange={(e) => setPickQuery(e.target.value)} placeholder="ค้นหา เลข/ชื่อ/IP..."
@@ -564,7 +564,7 @@ export function FloorPlanViewer({
                     const isPicked = pickAsset?.id === a.id;
                     return (
                       <button key={a.id} onClick={() => setPickAsset(isPicked ? null : a)}
-                        className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${isPicked ? "border-blue-400/60 bg-blue-400/10" : "border-border bg-muted/40 hover:bg-card"}`}>
+                        className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${isPicked ? "border-violet/60 bg-violet/10" : "border-border bg-muted/40 hover:bg-card"}`}>
                         <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-white" style={{ background: s.color }}><s.Icon className="h-3 w-3" strokeWidth={2.5} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-xs font-medium text-foreground">{a.deviceName || (a.categoryCode === "06" ? a.phone : a.netLabel) || a.assetId}</span>
@@ -694,7 +694,7 @@ function DetailPanel({ p, onClose, canEdit, onDelete }: { p: PlacementDTO; onClo
         </Link>
         {canEdit && (
           <button onClick={() => onDelete(p.id)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-red-400/40 bg-red-500/10 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-200 hover:bg-red-500/20">
+            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/20">
             <Trash2 className="h-3.5 w-3.5" /> ลบหมุด
           </button>
         )}

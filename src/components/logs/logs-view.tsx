@@ -27,10 +27,10 @@ export type LogRow = {
 };
 
 const ACTION: Record<string, { label: string; cls: string; dot: string; icon: typeof Plus }> = {
-  create: { label: "เพิ่ม", cls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-emerald-500/25", dot: "bg-emerald-500", icon: Plus },
-  update: { label: "แก้ไข", cls: "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-amber-500/25", dot: "bg-amber-500", icon: Pencil },
-  delete: { label: "ลบ", cls: "bg-red-500/15 text-red-600 dark:text-red-400 ring-red-500/25", dot: "bg-red-500", icon: Trash2 },
-  view: { label: "เปิดดูความลับ", cls: "bg-violet-500/15 text-violet-600 dark:text-violet-400 ring-violet-500/25", dot: "bg-violet-500", icon: Eye },
+  create: { label: "เพิ่ม", cls: "bg-primary/15 text-primary ring-primary/25", dot: "bg-primary", icon: Plus },
+  update: { label: "แก้ไข", cls: "bg-warm/15 text-warm ring-warm/25", dot: "bg-warm", icon: Pencil },
+  delete: { label: "ลบ", cls: "bg-destructive/15 text-destructive ring-destructive/25", dot: "bg-destructive", icon: Trash2 },
+  view: { label: "เปิดดูความลับ", cls: "bg-violet/15 text-violet ring-violet/25", dot: "bg-violet", icon: Eye },
 };
 
 // เดิมมีแค่ 11 คีย์ ทั้งที่ logAudit() ทั่วระบบใช้ entity string ~30 แบบ — ค่าที่ไม่ match

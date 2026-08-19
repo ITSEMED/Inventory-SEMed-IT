@@ -77,8 +77,8 @@ export function RestoreDrillIntegrityCard({ result }: { result: IntegrityCheckRe
             <div className={cn(
               "flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs",
               current.ok
-                ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                : "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400"
+                ? "border-primary/25 bg-primary/10 text-primary"
+                : "border-destructive/25 bg-destructive/10 text-destructive"
             )}>
               {current.ok ? <ShieldCheck className="h-3.5 w-3.5 shrink-0" /> : <ShieldAlert className="h-3.5 w-3.5 shrink-0" />}
               <span className="font-medium">{current.ok ? "ผ่าน" : "ไม่ผ่าน"}</span>
@@ -89,19 +89,19 @@ export function RestoreDrillIntegrityCard({ result }: { result: IntegrityCheckRe
             </div>
 
             {current.error && (
-              <p className="text-xs text-red-500">เหตุผล: {current.error}</p>
+              <p className="text-xs text-destructive">เหตุผล: {current.error}</p>
             )}
 
             {anomalies > 0 && (
               <div className="space-y-1.5 text-xs">
                 {current.missingTables.length > 0 && (
-                  <p className="text-red-500">❌ ตารางหายไปจากไฟล์สำรอง: {current.missingTables.join(", ")}</p>
+                  <p className="text-destructive">❌ ตารางหายไปจากไฟล์สำรอง: {current.missingTables.join(", ")}</p>
                 )}
                 {current.truncatedTables.length > 0 && (
-                  <p className="text-red-500">❌ ตารางที่จำนวนแถวไม่ตรงกับที่ประกาศไว้ (ไฟล์อาจถูกตัดตอน): {current.truncatedTables.join(", ")}</p>
+                  <p className="text-destructive">❌ ตารางที่จำนวนแถวไม่ตรงกับที่ประกาศไว้ (ไฟล์อาจถูกตัดตอน): {current.truncatedTables.join(", ")}</p>
                 )}
                 {current.countDrift.length > 0 && (
-                  <div className="text-amber-600 dark:text-amber-400">
+                  <div className="text-warm">
                     ⚠️ จำนวนแถวต่างจากฐานข้อมูลจริง:
                     <ul className="ml-4 list-disc">
                       {current.countDrift.map((d) => (
@@ -111,7 +111,7 @@ export function RestoreDrillIntegrityCard({ result }: { result: IntegrityCheckRe
                   </div>
                 )}
                 {current.fkViolations.length > 0 && (
-                  <div className="text-amber-600 dark:text-amber-400">
+                  <div className="text-warm">
                     ⚠️ พบ FK อ้างอิงไม่ครบ:
                     <ul className="ml-4 list-disc">
                       {current.fkViolations.map((v) => (

@@ -21,7 +21,7 @@ export function BarReport({
 }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16, top: 4, bottom: 4 }}>
+      <BarChart aria-hidden="true" accessibilityLayer={false} data={data} layout="vertical" margin={{ left: 8, right: 16, top: 4, bottom: 4 }}>
         <defs>
           <linearGradient id="repGradSolid" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor={color} stopOpacity={0.95} />
@@ -53,8 +53,8 @@ export function BarReport({
 export function PieReport({ data, height = 280 }: { data: { name: string; value: number }[]; height?: number }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <PieChart>
-        <Pie data={data} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={2}>
+      <PieChart aria-hidden="true" accessibilityLayer={false}>
+        <Pie rootTabIndex={-1} data={data} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={2}>
           {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
         </Pie>
         <Tooltip content={<ChartTooltip hideLabel formatter={(e) => [fmt(Number(e.value)), e.name]} />} />

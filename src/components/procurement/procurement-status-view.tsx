@@ -38,8 +38,8 @@ export function ProcurementStatusView({ req }: { req: ProcReq }) {
     <div className="flex flex-col gap-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className={`flex h-14 w-14 items-center justify-center rounded-2xl border ${issued ? "border-emerald-500/25 bg-emerald-500/10" : negative ? "border-destructive/25 bg-destructive/10" : "border-amber-500/25 bg-amber-500/10"}`}>
-            {issued ? <PackageCheck className="h-7 w-7 text-emerald-500" /> : negative ? <XCircle className="h-7 w-7 text-destructive" /> : <Clock className="h-7 w-7 text-amber-500" />}
+          <div className={`flex h-14 w-14 items-center justify-center rounded-2xl border ${issued ? "border-primary/25 bg-primary/10" : negative ? "border-destructive/25 bg-destructive/10" : "border-warm/25 bg-warm/10"}`}>
+            {issued ? <PackageCheck className="h-7 w-7 text-primary" /> : negative ? <XCircle className="h-7 w-7 text-destructive" /> : <Clock className="h-7 w-7 text-warm" />}
           </div>
           <div>
             <p className="font-mono text-sm font-semibold text-foreground">{req.requestNo}</p>

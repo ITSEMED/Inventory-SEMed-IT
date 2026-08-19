@@ -40,7 +40,7 @@ export function RepairApproveButton({ id, approved }: { id: number; approved: bo
     );
   }
   return (
-    <Button size="sm" className="gap-1.5 bg-amber-500 text-xs text-white hover:bg-amber-600" disabled={pending} onClick={approve}>
+    <Button size="sm" className="gap-1.5 bg-warm text-xs text-white hover:bg-warm/90" disabled={pending} onClick={approve}>
       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> อนุมัติค่าซ่อม
     </Button>
   );

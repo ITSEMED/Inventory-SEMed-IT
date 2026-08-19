@@ -81,7 +81,7 @@ export function NotifyChannelsCard({ status, log }: { status: Status; log: Notif
             Discord
             {status.discordConfigured ? (
               <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-medium",
-                status.discordFromSettings ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "bg-amber-500/15 text-amber-600 dark:text-amber-400")}>
+                status.discordFromSettings ? "bg-primary/15 text-primary" : "bg-warm/15 text-warm")}>
                 <ShieldCheck className="h-3 w-3" aria-hidden="true" /> {status.discordFromSettings ? "ตั้งค่าไว้แล้ว" : "ใช้ค่าจาก env"}
               </span>
             ) : (
@@ -111,7 +111,7 @@ export function NotifyChannelsCard({ status, log }: { status: Status; log: Notif
           <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
             Telegram
             {status.telegramConfigured ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-2xs font-medium text-emerald-600 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-2xs font-medium text-primary">
                 <ShieldCheck className="h-3 w-3" aria-hidden="true" /> ตั้งค่าไว้แล้ว
               </span>
             ) : (
@@ -157,9 +157,9 @@ export function NotifyChannelsCard({ status, log }: { status: Status; log: Notif
                     <td className="px-3 py-1.5 capitalize text-foreground">{l.channel}</td>
                     <td className="px-3 py-1.5">
                       {l.success ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> สำเร็จ</span>
+                        <span className="inline-flex items-center gap-1 text-primary"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> สำเร็จ</span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-red-500" title={l.message ?? ""}><XCircle className="h-3.5 w-3.5" aria-hidden="true" /> {l.message ? l.message.slice(0, 60) : "ล้มเหลว"}</span>
+                        <span className="inline-flex items-center gap-1 text-destructive" title={l.message ?? ""}><XCircle className="h-3.5 w-3.5" aria-hidden="true" /> {l.message ? l.message.slice(0, 60) : "ล้มเหลว"}</span>
                       )}
                     </td>
                   </tr>

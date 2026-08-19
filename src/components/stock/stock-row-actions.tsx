@@ -134,12 +134,12 @@ export function StockRowActions({
       {variant === "grid" ? (
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setOpen("issue")}
-            className="flex flex-col items-start gap-0.5 rounded-xl bg-gradient-to-br from-primary to-violet-600 p-3 text-left text-primary-foreground shadow-sm">
+            className="flex flex-col items-start gap-0.5 rounded-xl bg-gradient-to-br from-primary to-violet p-3 text-left text-primary-foreground shadow-sm">
             <span className="flex items-center gap-1.5 text-sm font-semibold"><ArrowUpFromLine className="h-4 w-4" aria-hidden="true" /> เบิก</span>
             <span className="text-2xs opacity-85">จ่ายออกจากคลัง</span>
           </button>
           <button type="button" onClick={() => setOpen("receive")}
-            className="flex flex-col items-start gap-0.5 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.1] p-3 text-left text-emerald-600 dark:text-emerald-400">
+            className="flex flex-col items-start gap-0.5 rounded-xl border border-primary/30 bg-primary/[0.1] p-3 text-left text-primary">
             <span className="flex items-center gap-1.5 text-sm font-semibold"><ArrowDownToLine className="h-4 w-4" aria-hidden="true" /> รับเข้า</span>
             <span className="text-2xs opacity-80">รับของเข้าคลัง</span>
           </button>

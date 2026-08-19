@@ -2,11 +2,11 @@ import { Badge } from "@/components/ui/badge";
 import { REGISTER_STATUS_LABEL, REGISTER_STATUS_BADGE_VARIANT, type DerivedRegisterStatus } from "@/lib/utils/software-register-status";
 
 const DOT_COLOR: Record<DerivedRegisterStatus, string> = {
-  active: "bg-emerald-500",
-  nearExpiry: "bg-amber-500",
-  pendingRenewal: "bg-sky-500",
-  expired: "bg-red-500",
-  cancelled: "bg-zinc-400",
+  active: "bg-primary",
+  nearExpiry: "bg-warm",
+  pendingRenewal: "bg-violet",
+  expired: "bg-destructive",
+  cancelled: "bg-muted-foreground",
 };
 
 /** ป้ายสถานะทะเบียนซอฟต์แวร์ — จุดกลม + ข้อความเสมอ (ห้ามสื่อด้วยสีอย่างเดียว) */

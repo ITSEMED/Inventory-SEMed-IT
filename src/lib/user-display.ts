@@ -33,8 +33,8 @@ export function roleDescription(role?: UserRole | null): string {
 export function roleBadgeClass(role?: UserRole | null): string {
   switch (role) {
     case "admin": return "border-primary/30 bg-primary/10 text-primary";
-    case "staff": return "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400";
-    case "viewer": return "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400";
+    case "staff": return "border-violet/30 bg-violet/10 text-violet";
+    case "viewer": return "border-warm/30 bg-warm/10 text-warm";
     default: return "border-border bg-muted text-muted-foreground";
   }
 }

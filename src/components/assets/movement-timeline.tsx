@@ -250,7 +250,7 @@ export function MovementTimeline({
                   {!voided && held != null && (m.performedByEmail || backdated) && " · "}
                   {m.performedByEmail && <span>บันทึกโดย {m.performedByEmail}</span>}
                   {/* เวลาที่แสดงมาจาก createdAt (ตอนคีย์) ส่วน movementDate ไม่มีเวลา — ถ้าคนละวันต้องกำกับ ไม่งั้นเข้าใจผิด */}
-                  {backdated && <span className="text-amber-600 dark:text-amber-400"> · {backdated}</span>}
+                  {backdated && <span className="text-warm"> · {backdated}</span>}
                 </p>
 
                 {attachments.length > 0 && <MovementAttachments movementId={m.id} attachments={attachments} />}

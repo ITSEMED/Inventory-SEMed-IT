@@ -25,7 +25,7 @@ export function StarRating({
         {[1, 2, 3, 4, 5].map((i) => (
           <Star
             key={i}
-            className={cn(SIZE[size], i <= (value ?? 0) ? "fill-amber-400 text-amber-400" : "fill-transparent text-muted-foreground/40")}
+            className={cn(SIZE[size], i <= (value ?? 0) ? "fill-warm text-warm" : "fill-transparent text-muted-foreground/40")}
             aria-hidden
           />
         ))}
@@ -45,7 +45,7 @@ export function StarRating({
           aria-label={`ให้คะแนน ${i} ดาว`}
           className="flex h-6 w-6 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         >
-          <Star className={cn(SIZE[size], i <= shown ? "fill-amber-400 text-amber-400" : "fill-transparent text-muted-foreground/40")} aria-hidden />
+          <Star className={cn(SIZE[size], i <= shown ? "fill-warm text-warm" : "fill-transparent text-muted-foreground/40")} aria-hidden />
         </button>
       ))}
     </div>

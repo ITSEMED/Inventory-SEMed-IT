@@ -200,7 +200,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
             {item.itemDescription} × {item.quantity}
             {/* จ่ายไปแล้วบางส่วน = ต้องเห็นตั้งแต่บรรทัดแรก ไม่งั้นจะจ่ายซ้ำจำนวนเดิม */}
             {item.issuedQty > 0 && (
-              <span className="ml-1.5 font-medium text-amber-600 dark:text-amber-400">
+              <span className="ml-1.5 font-medium text-warm">
                 · จ่ายแล้ว {item.issuedQty} · เหลืออีก {remaining}
               </span>
             )}
@@ -210,7 +210,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
         {/* ── ของนอกคลัง: 2 ทางเลือก ── */}
         {!linked ? (
           <div className="space-y-3">
-            <p className="rounded-lg border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+            <p className="rounded-lg border border-warm/30 bg-warm/[0.08] px-3 py-2 text-xs text-warm">
               รายการนี้ยังไม่ได้อยู่ในคลัง (ผู้ขอพิมพ์ชื่อเอง) — เลือกวิธีดำเนินการ
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -284,7 +284,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
                         !suggested && mode !== m && "opacity-70")}>
                       <p className="text-xs font-medium text-foreground">{ISSUE_MODE_TH[m].label}{suggested && <span className="ml-1.5 text-2xs text-primary">แนะนำ</span>}</p>
                       <p className="text-2xs text-muted-foreground">{ISSUE_MODE_TH[m].hint}</p>
-                      {reason && <p className="mt-0.5 text-2xs text-amber-600 dark:text-amber-400">{reason}</p>}
+                      {reason && <p className="mt-0.5 text-2xs text-warm">{reason}</p>}
                     </button>
                   );
                 })}

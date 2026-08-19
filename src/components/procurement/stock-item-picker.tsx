@@ -46,7 +46,7 @@ export function StockItemPicker({
   return (
     <div ref={wrapRef} className="relative">
       <div className="relative">
-        <PackageSearch className={cn("pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2", value.custom ? "text-amber-500" : value.stockItemId != null ? "text-emerald-500" : "text-muted-foreground")} />
+        <PackageSearch className={cn("pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2", value.custom ? "text-warm" : value.stockItemId != null ? "text-primary" : "text-muted-foreground")} />
         <input
           value={value.itemDescription}
           onChange={(e) => { onChange({ stockItemId: null, itemDescription: e.target.value, custom: false }); setOpen(true); }}
@@ -55,8 +55,8 @@ export function StockItemPicker({
           className={cn(inputClassName, "w-full pl-9 pr-16")}
         />
         <span className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
-          {value.stockItemId != null && <Check className="h-4 w-4 text-emerald-500" />}
-          {value.custom && <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-2xs font-medium text-amber-600 dark:text-amber-400">นอกคลัง</span>}
+          {value.stockItemId != null && <Check className="h-4 w-4 text-primary" />}
+          {value.custom && <span className="rounded-md bg-warm/15 px-1.5 py-0.5 text-2xs font-medium text-warm">นอกคลัง</span>}
           {value.itemDescription
             ? <button type="button" aria-label="ล้าง" onClick={() => onChange({ stockItemId: null, itemDescription: "", custom: false })} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
             : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
@@ -69,11 +69,11 @@ export function StockItemPicker({
             <button
               type="button"
               onClick={() => { onChange({ stockItemId: null, itemDescription: raw, custom: true }); setOpen(false); }}
-              className="mb-1 flex w-full items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2 text-left hover:bg-amber-500/[0.14]"
+              className="mb-1 flex w-full items-center gap-2 rounded-lg border border-warm/30 bg-warm/[0.08] px-3 py-2 text-left hover:bg-warm/[0.14]"
             >
-              <PackagePlus className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <PackagePlus className="h-4 w-4 shrink-0 text-warm" />
               <span className="min-w-0 flex-1 text-sm text-foreground">
-                ยืนยันขอเบิก <b className="text-amber-700 dark:text-amber-300">“{raw}”</b>
+                ยืนยันขอเบิก <b className="text-warm">“{raw}”</b>
                 <span className="block text-2xs text-muted-foreground">ไม่มีในคลัง — IT จะจัดหา/รับเข้าก่อนจ่าย</span>
               </span>
             </button>
@@ -94,16 +94,16 @@ export function StockItemPicker({
                   <span className="block truncate text-sm text-foreground">{it.name}</span>
                   {it.category && <span className="block truncate text-2xs text-muted-foreground">{it.category}</span>}
                 </span>
-                {selected && <Check className="h-4 w-4 shrink-0 text-emerald-500" />}
+                {selected && <Check className="h-4 w-4 shrink-0 text-primary" />}
                 {showOnHand ? (
                   <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium tabular-nums",
-                    !it.inStock ? "bg-red-500/10 text-red-600 dark:text-red-400"
-                    : (it.onHand ?? 0) <= 5 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400")}>
+                    !it.inStock ? "bg-destructive/10 text-destructive"
+                    : (it.onHand ?? 0) <= 5 ? "bg-warm/10 text-warm"
+                    : "bg-primary/10 text-primary")}>
                     คงเหลือ {it.onHand ?? 0}
                   </span>
                 ) : (
-                  !it.inStock && <span className="shrink-0 rounded-md bg-red-500/10 px-1.5 py-0.5 text-2xs font-medium text-red-600 dark:text-red-400">หมด</span>
+                  !it.inStock && <span className="shrink-0 rounded-md bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive">หมด</span>
                 )}
               </button>
             );
@@ -111,7 +111,7 @@ export function StockItemPicker({
         </div>
       )}
       {!chosen && value.itemDescription && !open && (
-        <p className="mt-1 text-2xs text-amber-600 dark:text-amber-400">ยังไม่ได้เลือก — กดที่ช่องแล้วเลือกจากคลัง หรือยืนยัน “ขอเบิกนอกคลัง”</p>
+        <p className="mt-1 text-2xs text-warm">ยังไม่ได้เลือก — กดที่ช่องแล้วเลือกจากคลัง หรือยืนยัน “ขอเบิกนอกคลัง”</p>
       )}
     </div>
   );

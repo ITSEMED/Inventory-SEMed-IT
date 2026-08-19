@@ -56,8 +56,8 @@ export function CombinedTrackLookup() {
       </div>
       <p id="track-code-hint" className="text-sm text-muted-foreground">
         รหัส 8 ตัวที่ได้ตอนแจ้งซ่อม / ขอเบิก / ขอยืม · พิมพ์ตัวเล็กหรือไม่ใส่ขีดก็ได้
-        {normalized.length > 0 && !ready && <span className="ml-1 text-amber-600 dark:text-amber-400">(ยังไม่ครบ {TRACK_TOKEN_LENGTH} ตัว)</span>}
-        {ready && !notFound && <span className="ml-1 text-emerald-600 dark:text-emerald-400">→ {formatTrackToken(normalized)}</span>}
+        {normalized.length > 0 && !ready && <span className="ml-1 text-warm">(ยังไม่ครบ {TRACK_TOKEN_LENGTH} ตัว)</span>}
+        {ready && !notFound && <span className="ml-1 text-primary">→ {formatTrackToken(normalized)}</span>}
       </p>
       {notFound && (
         <p className="flex items-center gap-1.5 rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm text-destructive">

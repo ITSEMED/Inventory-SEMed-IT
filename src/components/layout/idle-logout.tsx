@@ -88,7 +88,7 @@ export function IdleLogout() {
       aria-modal="true"
       aria-labelledby="idle-warn-title"
       aria-describedby="idle-warn-desc"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/75 p-4 backdrop-blur-md"
     >
       <div className="w-full max-w-sm rounded-xl border bg-background p-6 shadow-xl">
         <h2 id="idle-warn-title" className="text-lg font-semibold text-foreground">

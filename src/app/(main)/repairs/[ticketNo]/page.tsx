@@ -163,12 +163,12 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   </span>
                 )}
                 {needsApproval && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-2xs font-semibold text-amber-600 dark:text-amber-400">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-warm/30 bg-warm/15 px-2 py-0.5 text-2xs font-semibold text-warm">
                     เกินวงเงิน · รออนุมัติ
                   </span>
                 )}
                 {ticket.approvedAt && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-2xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/15 px-2 py-0.5 text-2xs font-semibold text-primary">
                     <ShieldCheck className="h-3 w-3" aria-hidden="true" /> อนุมัติแล้ว{ticket.approver ? ` · ${ticket.approver.fullName}` : ""}
                   </span>
                 )}

@@ -57,11 +57,11 @@ export function SignatureCard({ signatureUrl, showSignatureImage }: { signatureU
       {signing ? (
         <SignaturePad onSave={handleSave} />
       ) : signatureUrl ? (
-        <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5">
+        <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={signatureUrl} alt="ลายเซ็นของคุณ" className="h-14 w-32 rounded-lg border border-border bg-white object-contain" />
           <div className="flex-1">
-            <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">ตั้งลายเซ็นไว้แล้ว</p>
+            <p className="text-xs font-medium text-primary">ตั้งลายเซ็นไว้แล้ว</p>
           </div>
           <Button size="sm" variant="outline" onClick={() => setSigning(true)} disabled={pending}>
             <PenLine className="h-3.5 w-3.5" /> เซ็นใหม่

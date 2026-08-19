@@ -170,7 +170,7 @@ export default async function RepairsPage() {
       <RepairsDashboard stats={repairStats} lists={repairLists} />
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-amber-500" /> กำลังซ่อม / รอส่ง ({active.length})</h2>
+          <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-warm" /> กำลังซ่อม / รอส่ง ({active.length})</h2>
           <Link href="/repairs/history" className="text-xs text-primary hover:underline">ดูประวัติซ่อม/เคลมทั้งหมด →</Link>
         </div>
         <RepairActiveTable rows={activeRows} receiverNames={receiverNames} departments={departments} />

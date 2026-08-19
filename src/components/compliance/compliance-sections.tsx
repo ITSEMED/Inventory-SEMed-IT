@@ -9,9 +9,9 @@ const ACTION_TH: Record<string, string> = { create: "เพิ่ม", update: "
 const fmtTs = (iso: string) => new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 
 function band(pct: number): { cls: string; label: string } {
-  if (pct >= 90) return { cls: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10", label: "ครบถ้วนดี" };
-  if (pct >= 70) return { cls: "text-amber-400 border-amber-500/30 bg-amber-500/10", label: "ควรเร่งตรวจ" };
-  return { cls: "text-red-400 border-red-500/30 bg-red-500/10", label: "ต่ำกว่าเกณฑ์" };
+  if (pct >= 90) return { cls: "text-primary border-primary/30 bg-primary/10", label: "ครบถ้วนดี" };
+  if (pct >= 70) return { cls: "text-warm border-warm/30 bg-warm/10", label: "ควรเร่งตรวจ" };
+  return { cls: "text-destructive border-destructive/30 bg-destructive/10", label: "ต่ำกว่าเกณฑ์" };
 }
 
 export function ComplianceSections({ report }: { report: ComplianceReport }) {
@@ -48,7 +48,7 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
               )}
             </div>
             {report.inspection.notInspected.length === 0 ? (
-              <p className="text-sm text-emerald-400">ตรวจครบทุกเครื่องแล้ว 🎉</p>
+              <p className="text-sm text-primary">ตรวจครบทุกเครื่องแล้ว 🎉</p>
             ) : (
               <div className="max-h-72 overflow-auto">
                 <table className="w-full text-sm">

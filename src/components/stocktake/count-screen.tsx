@@ -130,8 +130,8 @@ export function CountScreen({ sessionId, sessionOpen }: { sessionId: number; ses
       {dialog}
 
       <div className="surface flex items-center justify-around rounded-xl p-3 text-center text-xs">
-        <div><p className="font-manrope text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{tally.matched}</p><p className="text-muted-foreground">ตรงระบบ</p></div>
-        <div><p className="font-manrope text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400">{tally.mismatch}</p><p className="text-muted-foreground">ตำแหน่งต่าง</p></div>
+        <div><p className="font-manrope text-lg font-bold tabular-nums text-primary">{tally.matched}</p><p className="text-muted-foreground">ตรงระบบ</p></div>
+        <div><p className="font-manrope text-lg font-bold tabular-nums text-warm">{tally.mismatch}</p><p className="text-muted-foreground">ตำแหน่งต่าง</p></div>
         <div><p className="font-manrope text-lg font-bold tabular-nums text-destructive">{tally.unregistered}</p><p className="text-muted-foreground">ไม่มีในระบบ</p></div>
       </div>
 

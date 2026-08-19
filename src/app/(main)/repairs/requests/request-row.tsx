@@ -88,7 +88,7 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
             <span className="inline-flex shrink-0 items-center gap-0.5"><Paperclip className="h-3 w-3" />{attachments}</span>
           )}
           {r.convertedTicket && (
-            <span className="inline-flex min-w-0 items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
+            <span className="inline-flex min-w-0 items-center gap-0.5 text-primary">
               <Wrench className="h-3 w-3 shrink-0" />
               <span className="truncate">{r.convertedTicket.ticketNo} · {REPAIR_STATUS[r.convertedTicket.status] ?? r.convertedTicket.status}</span>
             </span>

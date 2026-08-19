@@ -59,7 +59,7 @@ export function SoftwareDashboard({ licenses: allLicenses, filter, onFilter }: {
    */
   const cards: { label: string; value: string; icon: typeof Wallet; accent: string; mode?: FilterMode }[] = [
     { label: "ค่าใช้จ่ายรวม", value: BAHT(stats.totalSpend), icon: Wallet, accent: "text-primary" },
-    { label: "ใกล้หมดอายุ (90 วัน)", value: `${stats.expiring90.length}`, icon: CalendarClock, accent: stats.expiring90.length > 0 ? "text-amber-400" : "text-foreground", mode: "expiring" },
+    { label: "ใกล้หมดอายุ (90 วัน)", value: `${stats.expiring90.length}`, icon: CalendarClock, accent: stats.expiring90.length > 0 ? "text-warm" : "text-foreground", mode: "expiring" },
     { label: "หมดอายุแล้ว", value: `${stats.expired}`, icon: PackageX, accent: stats.expired > 0 ? "text-destructive" : "text-foreground", mode: "expired" },
     { label: "จำนวนผู้ผลิต", value: `${stats.publisherCount}`, icon: Building2, accent: "text-foreground" },
   ];
@@ -102,16 +102,16 @@ export function SoftwareDashboard({ licenses: allLicenses, filter, onFilter }: {
       {/* Expiring soon list */}
       {stats.expiring90.length > 0 && (
         <Card className="p-4">
-          <h3 className="mb-3 flex items-center gap-1.5 font-manrope text-sm font-semibold text-amber-500">
+          <h3 className="mb-3 flex items-center gap-1.5 font-manrope text-sm font-semibold text-warm">
             <CalendarClock className="h-4 w-4" /> ใกล้หมดอายุภายใน 90 วัน
           </h3>
           <div className="flex flex-wrap gap-2">
             {/* ชิปแต่ละอันพาไปหน้ารายละเอียดของลิขสิทธิ์นั้น — เดิมเป็น div เฉย ๆ เห็นชื่อแล้วไปต่อไม่ได้ */}
             {stats.expiring90.sort((a, b) => (a.daysToExpiry ?? 0) - (b.daysToExpiry ?? 0)).map((l) => (
               <Link key={l.id} href={`/software/${l.id}`}
-                className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-1.5 transition-colors hover:bg-amber-500/15">
+                className="flex items-center gap-2 rounded-lg border border-warm/30 bg-warm/5 px-3 py-1.5 transition-colors hover:bg-warm/15">
                 <span className="text-xs font-medium text-foreground">{l.softwareName ?? "—"}</span>
-                <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-2xs font-semibold text-amber-500">{l.daysToExpiry} วัน</span>
+                <span className="rounded-md bg-warm/15 px-1.5 py-0.5 text-2xs font-semibold text-warm">{l.daysToExpiry} วัน</span>
               </Link>
             ))}
           </div>

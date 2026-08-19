@@ -279,7 +279,7 @@ export function BulkWorkbookImport() {
       {preview && !result && (
         <>
           {preview.unknownSheets.length > 0 && (
-            <Card className="flex items-start gap-2 border-amber-500/25 bg-amber-500/[0.04] p-4 text-xs text-amber-600 dark:text-amber-400">
+            <Card className="flex items-start gap-2 border-warm/25 bg-warm/[0.04] p-4 text-xs text-warm">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>พบชีตที่ไม่รู้จัก ({preview.unknownSheets.join(", ")}) — ข้ามไป ไม่นำเข้า</span>
             </Card>
@@ -305,20 +305,20 @@ export function BulkWorkbookImport() {
               <div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">อุปกรณ์เพิ่มใหม่</p><p className="text-lg font-semibold text-primary">{preview.assets.creates.length}</p></div>
               <div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">อุปกรณ์แก้ไข</p><p className="text-lg font-semibold">{preview.assets.updates.length}</p></div>
               <div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">พนักงานเพิ่ม/แก้</p><p className="text-lg font-semibold">{preview.employees.creates.length + preview.employees.updates.length}</p></div>
-              <div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">พนักงานจะถูกลบ</p><p className="text-lg font-semibold text-red-500">{preview.employees.deletes.length}</p></div>
+              <div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">พนักงานจะถูกลบ</p><p className="text-lg font-semibold text-destructive">{preview.employees.deletes.length}</p></div>
             </div>
 
             {(preview.assets.errors.length > 0 || preview.employees.errors.length > 0) && (
-              <div className="rounded-xl border border-red-500/25 bg-red-500/[0.04] p-3">
-                <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-red-500"><AlertTriangle className="h-3.5 w-3.5" /> แถวที่มีปัญหา ({preview.assets.errors.length + preview.employees.errors.length}) — ต้องแก้ก่อนนำเข้าได้</p>
+              <div className="rounded-xl border border-destructive/25 bg-destructive/[0.04] p-3">
+                <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-destructive"><AlertTriangle className="h-3.5 w-3.5" /> แถวที่มีปัญหา ({preview.assets.errors.length + preview.employees.errors.length}) — ต้องแก้ก่อนนำเข้าได้</p>
                 <ul className="max-h-40 space-y-0.5 overflow-auto text-xs text-muted-foreground">
                   {[...preview.assets.errors, ...preview.employees.errors].map((er, i) => <li key={i}>• {er.ref}: {er.message}</li>)}
                 </ul>
               </div>
             )}
             {preview.employees.warnings.length > 0 && (
-              <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.04] p-3">
-                <p className="mb-1 text-xs font-semibold text-amber-600 dark:text-amber-400">คำเตือน ({preview.employees.warnings.length})</p>
+              <div className="rounded-xl border border-warm/25 bg-warm/[0.04] p-3">
+                <p className="mb-1 text-xs font-semibold text-warm">คำเตือน ({preview.employees.warnings.length})</p>
                 <ul className="max-h-32 space-y-0.5 overflow-auto text-xs text-muted-foreground">
                   {preview.employees.warnings.map((w, i) => <li key={i}>• {w.ref}: {w.message}</li>)}
                 </ul>
@@ -338,9 +338,9 @@ export function BulkWorkbookImport() {
                 <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold"><Pencil className="h-3.5 w-3.5" /> อุปกรณ์แก้ไข ({preview.assets.updates.length})</summary>
                 <ul className="mt-2 space-y-2 text-xs">
                   {preview.assets.updates.map((r, i) => (
-                    <li key={i} className={r.concurrencyWarning ? "rounded-lg bg-amber-500/[0.06] p-2" : ""}>
+                    <li key={i} className={r.concurrencyWarning ? "rounded-lg bg-warm/[0.06] p-2" : ""}>
                       <p className="font-medium">{r.assetId} · {r.label}</p>
-                      {r.concurrencyWarning && <p className="mt-0.5 flex items-center gap-1 text-amber-600 dark:text-amber-400"><AlertTriangle className="h-3 w-3" /> {r.concurrencyWarning}</p>}
+                      {r.concurrencyWarning && <p className="mt-0.5 flex items-center gap-1 text-warm"><AlertTriangle className="h-3 w-3" /> {r.concurrencyWarning}</p>}
                       <DiffTable diffs={r.diffs} />
                     </li>
                   ))}
@@ -358,9 +358,9 @@ export function BulkWorkbookImport() {
                 <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold"><Pencil className="h-3.5 w-3.5" /> พนักงานแก้ไข ({preview.employees.updates.length})</summary>
                 <ul className="mt-2 space-y-2 text-xs">
                   {preview.employees.updates.map((r, i) => (
-                    <li key={i} className={r.concurrencyWarning ? "rounded-lg bg-amber-500/[0.06] p-2" : ""}>
+                    <li key={i} className={r.concurrencyWarning ? "rounded-lg bg-warm/[0.06] p-2" : ""}>
                       <p className="font-medium">{r.label}</p>
-                      {r.concurrencyWarning && <p className="mt-0.5 flex items-center gap-1 text-amber-600 dark:text-amber-400"><AlertTriangle className="h-3 w-3" /> {r.concurrencyWarning}</p>}
+                      {r.concurrencyWarning && <p className="mt-0.5 flex items-center gap-1 text-warm"><AlertTriangle className="h-3 w-3" /> {r.concurrencyWarning}</p>}
                       <DiffTable diffs={r.diffs} />
                     </li>
                   ))}
@@ -368,8 +368,8 @@ export function BulkWorkbookImport() {
               </details>
             )}
             {preview.employees.deletes.length > 0 && (
-              <details open className="rounded-xl border border-red-500/25 bg-red-500/[0.03] p-3">
-                <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-red-500"><Trash2 className="h-3.5 w-3.5" /> พนักงานจะถูกลบ ({preview.employees.deletes.length})</summary>
+              <details open className="rounded-xl border border-destructive/25 bg-destructive/[0.03] p-3">
+                <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-destructive"><Trash2 className="h-3.5 w-3.5" /> พนักงานจะถูกลบ ({preview.employees.deletes.length})</summary>
                 <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{preview.employees.deletes.map((r, i) => <li key={i}>{r.label}</li>)}</ul>
               </details>
             )}

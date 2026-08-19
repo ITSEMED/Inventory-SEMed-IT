@@ -116,7 +116,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
-            <HardHat className="h-4 w-4 text-amber-500" /> รายการเข้าซ่อมบำรุง ({filtered.length} / {visits.length}) · กำลังดำเนินการ {activeCount}
+            <HardHat className="h-4 w-4 text-warm" /> รายการเข้าซ่อมบำรุง ({filtered.length} / {visits.length}) · กำลังดำเนินการ {activeCount}
           </h2>
         </div>
         <Card className="hidden overflow-hidden md:block">
@@ -175,7 +175,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                         const signed = v.rounds.filter((r) => r.signedAt).length;
                         if (signed === 0) return <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">ยังไม่เซ็น</span>;
                         return (
-                          <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
+                          <span className="inline-flex items-center gap-1 text-xs text-primary">
                             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                             <span className="tabular-nums">{signed}/{v.rounds.length}</span>
                             <span className="sr-only">เซ็นแล้ว {signed} จาก {v.rounds.length} รอบ</span>
@@ -244,7 +244,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                     {signed === 0 ? (
                       <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">ยังไม่เซ็น</span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1 text-xs text-primary">
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                         <span className="tabular-nums">เซ็นแล้ว {signed}/{v.rounds.length}</span>
                       </span>

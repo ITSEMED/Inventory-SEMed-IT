@@ -24,7 +24,7 @@ export function WarrantyAlert({ assets }: Props) {
   return (
     <div className="surface relative overflow-hidden">
       {/* amber hairline */}
-      <div className="pointer-events-none absolute inset-x-[12%] top-0 h-px bg-gradient-to-r from-transparent via-amber-500/50 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-[12%] top-0 h-px bg-gradient-to-r from-transparent via-warm/50 to-transparent" />
 
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
@@ -32,8 +32,8 @@ export function WarrantyAlert({ assets }: Props) {
           <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">ประกันใกล้หมดอายุ</h2>
           <p className="text-xs tracking-tight text-muted-foreground">ภายใน 90 วันข้างหน้า</p>
         </div>
-        <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10">
-          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+        <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-warm/20 bg-warm/10">
+          <AlertTriangle className="h-3.5 w-3.5 text-warm" />
         </div>
       </div>
 
@@ -59,9 +59,9 @@ export function WarrantyAlert({ assets }: Props) {
                   <div className="flex items-center gap-3">
                     <div className={cn(
                       "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border",
-                      days <= 30 ? "border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400" :
-                      days <= 60 ? "border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400" :
-                      "border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                      days <= 30 ? "border-destructive/20 bg-destructive/10 text-destructive" :
+                      days <= 60 ? "border-warm/20 bg-warm/10 text-warm" :
+                      "border-violet/20 bg-violet/10 text-violet"
                     )}>
                       <Calendar className="h-3.5 w-3.5" />
                     </div>

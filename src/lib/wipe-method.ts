@@ -9,8 +9,8 @@ export const WIPE_METHOD_LABEL: Record<WipeMethod, string> = {
 };
 
 export const WIPE_METHOD_BADGE: Record<WipeMethod, string> = {
-  clear: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
-  purge: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  destroy: "bg-red-500/15 text-red-600 dark:text-red-400",
+  clear: "bg-violet/15 text-violet",
+  purge: "bg-warm/15 text-warm",
+  destroy: "bg-destructive/15 text-destructive",
   na: "bg-muted text-muted-foreground",
 };

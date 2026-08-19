@@ -59,10 +59,10 @@ function StatCard({ icon: Icon, label, value, sub, tone = "primary" }: {
 }) {
   const tones: Record<string, string> = {
     primary: "border-primary/20 bg-primary/[0.06] text-primary",
-    amber: "border-amber-500/20 bg-amber-500/[0.06] text-amber-500",
-    emerald: "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-500",
-    violet: "border-violet-500/20 bg-violet-500/[0.06] text-violet-500",
-    sky: "border-sky-500/20 bg-sky-500/[0.06] text-sky-500",
+    amber: "border-warm/20 bg-warm/[0.06] text-warm",
+    emerald: "border-primary/20 bg-primary/[0.06] text-primary",
+    violet: "border-violet/20 bg-violet/[0.06] text-violet",
+    sky: "border-violet/20 bg-violet/[0.06] text-violet",
   };
   return (
     <div className="surface flex h-full items-center gap-3 p-4">
@@ -83,7 +83,7 @@ function IssueRow({ r, onDelete }: { r: StockIssueRow; onDelete?: (r: StockIssue
   return (
     <div className="flex items-center justify-between gap-3 px-5 py-2.5">
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${r.issueType === "customer" ? "border-sky-500/20 bg-sky-500/10 text-sky-500" : "border-emerald-500/20 bg-emerald-500/10 text-emerald-500"}`}>
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${r.issueType === "customer" ? "border-violet/20 bg-violet/10 text-violet" : "border-primary/20 bg-primary/10 text-primary"}`}>
           {r.issueType === "customer" ? <Building2 className="h-3.5 w-3.5" /> : <Users className="h-3.5 w-3.5" />}
         </span>
         <div className="min-w-0">
@@ -221,7 +221,7 @@ export function StockDashboard({
           <TabsTrigger value="low">
             ของใกล้หมด
             {restockItems.length > 0 && (
-              <span className="rounded-full bg-amber-500/20 px-1.5 text-2xs font-semibold tabular-nums text-amber-600 dark:text-amber-400">{restockItems.length}</span>
+              <span className="rounded-full bg-warm/20 px-1.5 text-2xs font-semibold tabular-nums text-warm">{restockItems.length}</span>
             )}
           </TabsTrigger>
           <TabsTrigger value="reports">รายงาน</TabsTrigger>
@@ -248,7 +248,7 @@ export function StockDashboard({
                   stats.topIssued.map((r, i) => (
                     <div key={r.name} className="flex items-center justify-between gap-3 px-5 py-2.5">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-violet-500/20 bg-violet-500/10 text-2xs font-bold text-violet-500">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-violet/20 bg-violet/10 text-2xs font-bold text-violet">
                           {i + 1}
                         </span>
                         <div className="min-w-0">
@@ -311,14 +311,14 @@ export function StockDashboard({
               <span className="text-xs text-muted-foreground">สรุปคงเหลือ มูลค่า และการเคลื่อนไหวตามช่วงเวลา พร้อมพิมพ์</span>
             </Link>
             <Link href="/stock/report/by-department" className="surface group flex flex-col gap-2 p-5 transition-colors hover:border-primary/40">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-500/20 bg-violet-500/[0.06] text-violet-500">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet/20 bg-violet/[0.06] text-violet">
                 <Building2 className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="font-manrope text-sm font-semibold text-foreground">เบิกรายแผนก / รายคน</span>
               <span className="text-xs text-muted-foreground">ดูว่าแผนกไหน ใครเบิกอะไรไปเท่าไหร่ในช่วงที่เลือก</span>
             </Link>
             <Card className="flex flex-col items-start gap-2 p-5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-500">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/20 bg-primary/[0.06] text-primary">
                 <FileSpreadsheet className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="font-manrope text-sm font-semibold text-foreground">ส่งออก Excel</span>
@@ -328,7 +328,7 @@ export function StockDashboard({
               </Button>
             </Card>
             <Link href="/movements" className="surface group flex flex-col gap-2 p-5 transition-colors hover:border-primary/40 md:col-span-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-500/20 bg-sky-500/[0.06] text-sky-500">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet/20 bg-violet/[0.06] text-violet">
                 <History className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="font-manrope text-sm font-semibold text-foreground">ประวัติการเคลื่อนไหวทั้งระบบ</span>

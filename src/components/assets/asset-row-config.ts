@@ -50,17 +50,17 @@ export const CODE_TO_ROW_VARIANT: Record<string, RowVariant> = {
 /** สีชิปตามโทน — ใช้ร่วมกันระหว่างมุมมองแถวกับการ์ดอุปกรณ์ที่ผูกกัน */
 export const CHIP_TONE: Record<ChipTone, string> = {
   neutral: "border-border bg-muted text-muted-foreground",
-  good: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  bad: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
+  good: "border-primary/30 bg-primary/10 text-primary",
+  bad: "border-destructive/30 bg-destructive/10 text-destructive",
 };
 
 /** สีแถบซ้าย = สีสถานะ (ผูกกับ statusConfig เดิม) เรืองแสงด้วย currentColor */
 export const STATUS_BAR: Record<string, string> = {
-  active: "bg-emerald-500 text-emerald-500",
-  spare: "bg-sky-500 text-sky-500",
-  repair: "bg-amber-500 text-amber-500",
-  retired: "bg-zinc-500 text-zinc-500",
-  lost: "bg-red-500 text-red-500",
+  active: "bg-primary text-primary",
+  spare: "bg-violet text-violet",
+  repair: "bg-warm text-warm",
+  retired: "bg-muted-foreground text-muted-foreground",
+  lost: "bg-destructive text-destructive",
 };
 
 export const isExpired = (d: string | Date | null | undefined, nowMs: number): boolean => {

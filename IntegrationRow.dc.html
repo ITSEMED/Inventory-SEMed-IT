@@ -1,0 +1,286 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+  <style>
+    body { margin: 0; font-family: "Noto Sans Thai", system-ui, sans-serif; }
+    a { color: #6AE77B; text-decoration: none; }
+    a:hover { color: #30CF46; }
+    @keyframes ir-flow { to { stroke-dashoffset: -100; } }
+    .ir-beam { stroke-dasharray: 12 88; animation: ir-flow 2.6s linear infinite; }
+    @keyframes ir-breathe { 0%, 100% { opacity: 0.45; transform: scale(1); } 50% { opacity: 1; transform: scale(1.12); } }
+    .ir-hub { transform-box: fill-box; transform-origin: center; animation: ir-breathe 3.2s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .ir-beam, .ir-hub { animation: none; }
+      .ir-beam { stroke-dasharray: none; opacity: 0.45; }
+    }
+  </style>
+</helmet>
+
+<div style="width: 1280px; height: 800px; display: flex; background: #070807; color: #E8F0E9; overflow: hidden;">
+
+  <!-- ══ ซ้าย: ฉากไอโซเมตริกนิ่ง + แถบ integration ══ -->
+  <div style="position: relative; width: 700px; flex: none; overflow: hidden; background: #070807;">
+
+    <!-- ฉากไอโซเมตริก (นิ่ง ไม่มีไฟวิ่ง) -->
+    <svg viewBox="0 0 700 800" style="position: absolute; inset: 0; width: 700px; height: 800px;" aria-hidden="true">
+      <defs>
+        <radialGradient id="ir-halo" cx="50%" cy="30%" r="52%">
+          <stop offset="0%" stop-color="#30CF46" stop-opacity="0.14"></stop>
+          <stop offset="100%" stop-color="#30CF46" stop-opacity="0"></stop>
+        </radialGradient>
+      </defs>
+      <rect width="700" height="800" fill="url(#ir-halo)"></rect>
+      <path d="{{ gridD }}" fill="none" stroke="#30CF46" stroke-opacity="0.08" stroke-width="1"></path>
+      <path d="{{ leftD }}" fill="#0b100c" stroke="#30CF46" stroke-opacity="0.24" stroke-width="1.1" stroke-linejoin="round"></path>
+      <path d="{{ rightD }}" fill="#0e140f" stroke="#30CF46" stroke-opacity="0.18" stroke-width="1.1" stroke-linejoin="round"></path>
+      <path d="{{ topD }}" fill="#14200f" fill-opacity="0.85" stroke="#6AE77B" stroke-opacity="0.5" stroke-width="1.3" stroke-linejoin="round"></path>
+      <g fill="none" stroke="#30CF46" stroke-opacity="0.2" stroke-width="1.2">
+        <path d="{{ l0 }}"></path><path d="{{ l1 }}"></path><path d="{{ l2 }}"></path><path d="{{ l3 }}"></path>
+      </g>
+      <circle cx="{{ n0x }}" cy="{{ n0y }}" r="2.4" fill="#6AE77B"></circle>
+      <circle cx="{{ n1x }}" cy="{{ n1y }}" r="2.4" fill="#6AE77B"></circle>
+      <circle cx="{{ n2x }}" cy="{{ n2y }}" r="2.4" fill="#6AE77B"></circle>
+      <circle cx="{{ n3x }}" cy="{{ n3y }}" r="2.4" fill="#F5A824"></circle>
+    </svg>
+
+    <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,8,7,0.7) 0%, rgba(7,8,7,0) 20%, rgba(7,8,7,0) 34%, rgba(7,8,7,0.94) 55%, #070807 68%);"></div>
+
+    <!-- ── แถบ integration: อุปกรณ์ทุกชนิดยิงเข้าทะเบียนกลาง ── -->
+    <svg viewBox="0 0 700 800" style="position: absolute; inset: 0; width: 700px; height: 800px;" aria-hidden="true">
+      <defs>
+        <linearGradient id="ir-grad" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#30CF46" stop-opacity="0"></stop>
+          <stop offset="55%" stop-color="#9BFFB4" stop-opacity="1"></stop>
+          <stop offset="100%" stop-color="#30CF46" stop-opacity="0"></stop>
+        </linearGradient>
+        <filter id="ir-glow" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="3" result="b"></feGaussianBlur>
+          <feMerge><feMergeNode in="b"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge>
+        </filter>
+      </defs>
+      <!-- เส้นฐาน -->
+      <g fill="none" stroke="#30CF46" stroke-opacity="0.22" stroke-width="1.3">
+        <path d="{{ b0 }}"></path><path d="{{ b1 }}"></path><path d="{{ b2 }}"></path><path d="{{ b3 }}"></path><path d="{{ b4 }}"></path>
+      </g>
+      <!-- ลำแสงวิ่งเข้าศูนย์กลาง -->
+      <g fill="none" stroke="url(#ir-grad)" stroke-width="2.4" stroke-linecap="round" filter="url(#ir-glow)">
+        <path class="ir-beam" pathLength="100" d="{{ b0 }}"></path>
+        <path class="ir-beam" pathLength="100" style="animation-delay: -0.5s" d="{{ b1 }}"></path>
+        <path class="ir-beam" pathLength="100" style="animation-delay: -1s" d="{{ b2 }}"></path>
+        <path class="ir-beam" pathLength="100" style="animation-delay: -1.5s" d="{{ b3 }}"></path>
+        <path class="ir-beam" pathLength="100" style="animation-delay: -2s" d="{{ b4 }}"></path>
+      </g>
+      <circle class="ir-hub" cx="350" cy="628" r="34" fill="#30CF46" fill-opacity="0.13"></circle>
+    </svg>
+
+    <!-- เนื้อหาทับ -->
+    <div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 48px 56px 40px; box-sizing: border-box;">
+
+      <div style="display: flex; align-items: center; gap: 13px;">
+        <div style="width: 44px; height: 44px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: linear-gradient(160deg, rgba(48,207,70,0.22), rgba(48,207,70,0.06)); border: 1px solid rgba(48,207,70,0.32); color: #30CF46; box-shadow: 0 0 26px -8px rgba(48,207,70,0.55);">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"></rect><rect x="9.5" y="9.5" width="5" height="5" rx="1"></rect><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5"></path></svg>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <div style="font-family: Anuphan, sans-serif; font-weight: 600; font-size: 19px; letter-spacing: -0.015em; line-height: 1.2;">SEMed IT</div>
+          <div style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.17em; text-transform: uppercase; color: #8A9E8D;">Inventory</div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 0;">
+        <div style="display: flex; flex-direction: column; gap: 13px; max-width: 480px; margin-bottom: 26px;">
+          <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #30CF46;">Intelligent Inventory</div>
+          <h2 style="margin: 0; font-family: Anuphan, sans-serif; font-weight: 600; font-size: 38px; line-height: 1.18; letter-spacing: -0.028em; text-wrap: balance;">อุปกรณ์ทุกชนิด<br>รวมอยู่ที่เดียว</h2>
+        </div>
+
+        <!-- ศูนย์กลาง -->
+        <div style="display: flex; justify-content: center; margin-bottom: 46px;">
+          <div style="position: relative; width: 62px; height: 62px; border-radius: 18px; display: flex; align-items: center; justify-content: center; background: linear-gradient(160deg, rgba(48,207,70,0.28), rgba(48,207,70,0.08)); border: 1px solid rgba(48,207,70,0.5); color: #6AE77B; box-shadow: 0 0 44px -10px rgba(48,207,70,0.85);">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"></rect><rect x="9.5" y="9.5" width="5" height="5" rx="1"></rect><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5"></path></svg>
+          </div>
+        </div>
+
+        <!-- แถวอุปกรณ์ -->
+        <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px;">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+            <span style="width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 13px; background: rgba(10,12,10,0.88); border: 1px solid #38443A; color: #8A9E8D;">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="12.5" rx="1.6"></rect><path d="M9 20h6M12 16.5V20"></path></svg>
+            </span>
+            <span style="font-size: 11px; color: #8A9E8D;">คอมพิวเตอร์</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+            <span style="width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 13px; background: rgba(10,12,10,0.88); border: 1px solid #38443A; color: #8A9E8D;">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9V3.5h11V9"></path><rect x="3" y="9" width="18" height="7" rx="1.6"></rect><path d="M6.5 16h11v5h-11z"></path></svg>
+            </span>
+            <span style="font-size: 11px; color: #8A9E8D;">เครื่องพิมพ์</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+            <span style="width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 13px; background: rgba(10,12,10,0.88); border: 1px solid #38443A; color: #8A9E8D;">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="16" r="2.2"></circle><path d="M7.5 12.5a6 6 0 019 0M4 9a10.5 10.5 0 0116 0"></path></svg>
+            </span>
+            <span style="font-size: 11px; color: #8A9E8D;">Access Point</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+            <span style="width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 13px; background: rgba(10,12,10,0.88); border: 1px solid #38443A; color: #8A9E8D;">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="1.8"></rect><path d="M13 7l-3.5 5.5h5L11 17"></path></svg>
+            </span>
+            <span style="font-size: 11px; color: #8A9E8D;">UPS</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+            <span style="width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 13px; background: rgba(10,12,10,0.88); border: 1px solid #38443A; color: #8A9E8D;">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2"></rect><path d="M10.5 18.5h3"></path></svg>
+            </span>
+            <span style="font-size: 11px; color: #8A9E8D;">แท็บเล็ต</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ ขวา: ฟอร์ม ══ -->
+  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: #0A0C0A; border-left: 1px solid #38443A;">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 20px 40px; border-bottom: 1px solid rgba(56,68,58,0.6);">
+      <a href="#" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #8A9E8D;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+        หน้าหลัก
+      </a>
+      <div style="display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; border: 1px solid #38443A; background: #080908;">
+        <span style="width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: linear-gradient(180deg, #6AE77B, #30CF46); color: #042508;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"></path></svg>
+        </span>
+        <span style="width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #526355;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12H5M19 12h2.5M4.2 19.8L6 18M18 6l1.8-1.8"></path></svg>
+        </span>
+      </div>
+    </div>
+
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 40px;">
+      <div style="width: 100%; max-width: 396px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px;">
+        <div style="display: flex; flex-direction: column; gap: 7px;">
+          <h1 style="margin: 0; font-family: Anuphan, sans-serif; font-weight: 600; font-size: 27px; letter-spacing: -0.025em;">เข้าสู่ระบบ</h1>
+          <p style="margin: 0; font-size: 13.5px; color: #8A9E8D;">สำหรับเจ้าหน้าที่แผนกสารสนเทศเท่านั้น</p>
+        </div>
+
+        <sc-if value="{{ showNotice }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px; border-radius: 11px; background: rgba(245,168,36,0.11); border: 1px solid rgba(245,168,36,0.34); color: #F5A824; font-size: 12.5px; line-height: 1.6;">
+            <svg width="15" height="15" style="flex: none; margin-top: 2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></svg>
+            <span>เซสชันหมดเวลา (ไม่มีการใช้งานเกิน 15 นาที) กรุณาเข้าสู่ระบบใหม่</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ showError }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px; border-radius: 11px; background: rgba(240,73,61,0.11); border: 1px solid rgba(240,73,61,0.36); color: #F0493D; font-size: 12.5px; line-height: 1.6;">
+            <svg width="15" height="15" style="flex: none; margin-top: 2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5M12 16.2v.3"></path></svg>
+            <span>อีเมลหรือรหัสผ่านไม่ถูกต้อง</span>
+          </div>
+        </sc-if>
+
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; flex-direction: column; gap: 7px;">
+            <label style="font-size: 12.5px; font-weight: 500; color: #E8F0E9;">อีเมล</label>
+            <div style="display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 12px; background: #080908; border: 1px solid #38443A;">
+              <svg width="16" height="16" style="flex: none;" viewBox="0 0 20 20" fill="none" stroke="#526355" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7" r="3.2"></circle><path d="M4 17c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"></path></svg>
+              <span style="font-size: 14px; color: #526355;">name@semed.co.th</span>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 7px;">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px;">
+              <label style="font-size: 12.5px; font-weight: 500; color: #E8F0E9;">รหัสผ่าน</label>
+              <a href="#" style="font-size: 12px;">ลืมรหัสผ่าน?</a>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 12px; background: #080908; border: 1px solid rgba(48,207,70,0.45); box-shadow: 0 0 0 3px rgba(48,207,70,0.12);">
+              <svg width="16" height="16" style="flex: none;" viewBox="0 0 20 20" fill="none" stroke="#8A9E8D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8" rx="2"></rect><path d="M7 9V6.5a3 3 0 016 0V9"></path></svg>
+              <span style="flex: 1; min-width: 0; letter-spacing: 3px; color: #E8F0E9; font-size: 14px;">••••••••••</span>
+              <svg width="17" height="17" style="flex: none;" viewBox="0 0 22 22" fill="none" stroke="#8A9E8D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="11" cy="11" rx="9" ry="6"></ellipse><circle cx="11" cy="11" r="2.6" fill="#8A9E8D" stroke="none"></circle></svg>
+            </div>
+          </div>
+        </div>
+
+        <button style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border: 0; border-radius: 12px; cursor: pointer; font-family: 'Noto Sans Thai', sans-serif; font-size: 14.5px; font-weight: 600; color: #042508; background: linear-gradient(180deg, #6AE77B 0%, #30CF46 100%); box-shadow: 0 8px 24px -9px rgba(48,207,70,0.65), inset 0 1px 0 rgba(255,255,255,0.35);">
+          เข้าสู่ระบบ
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12.5 5.5L19 12l-6.5 6.5"></path></svg>
+        </button>
+
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="flex: 1; height: 1px; background: #38443A;"></span>
+          <span style="font-size: 11.5px; color: #526355;">หรือ</span>
+          <span style="flex: 1; height: 1px; background: #38443A;"></span>
+        </div>
+
+        <a href="#" style="display: flex; align-items: center; justify-content: center; gap: 9px; height: 46px; border-radius: 12px; border: 1px solid #526355; background: #080908; color: #E8F0E9; font-size: 13.5px; font-weight: 500;">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="0" y="0" width="7" height="7" fill="#F25022"></rect><rect x="9" y="0" width="7" height="7" fill="#7FBA00"></rect><rect x="0" y="9" width="7" height="7" fill="#00A4EF"></rect><rect x="9" y="9" width="7" height="7" fill="#FFB900"></rect></svg>
+          เข้าสู่ระบบด้วย Microsoft 365
+        </a>
+      </div>
+    </div>
+
+    <div style="padding: 20px 40px; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: #526355; border-top: 1px solid rgba(56,68,58,0.6);">SEMED-IT-INVENTORY · v2.4</div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"state":{"editor":"enum","options":["ปกติ","เซสชันหมดเวลา","รหัสผ่านผิด"],"default":"ปกติ","section":"สถานะหน้าจอ"}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = 34, COS = 0.8660254, SIN = 0.5, ZS = S * 0.55, OX = 350, OY = 246;
+    const P = (x, y, z) => [OX + (x - y) * COS * S, OY + (x + y) * SIN * S - z * ZS];
+    const f = (p) => p[0].toFixed(1) + "," + p[1].toFixed(1);
+    const poly = (a) => "M" + a.map(f).join("L") + "Z";
+    const faces = (x, y, w, h, z) => {
+      const B = P(x + w, y, 0), C = P(x + w, y + h, 0), D = P(x, y + h, 0);
+      const a = P(x, y, z), b = P(x + w, y, z), c = P(x + w, y + h, z), d = P(x, y + h, z);
+      return { top: poly([a, b, c, d]), right: poly([B, C, c, b]), left: poly([D, C, c, d]), apex: P(x + w / 2, y + h / 2, z) };
+    };
+
+    const boxes = [
+      faces(-2.2, -1.4, 4.0, 3.0, 4.6),
+      faces(3.4, -0.6, 3.4, 3.4, 6.8),
+      faces(-1.4, 4.4, 4.6, 3.0, 3.4),
+      faces(5.2, 4.6, 0.85, 1.7, 2.3),
+      faces(6.35, 4.6, 0.85, 1.7, 2.3),
+      faces(7.5, 4.6, 0.85, 1.7, 2.3),
+    ];
+
+    let gridD = "";
+    for (let i = -5; i <= 11; i += 2) {
+      gridD += "M" + f(P(i, -5, 0)) + "L" + f(P(i, 10, 0));
+      gridD += "M" + f(P(-5, i, 0)) + "L" + f(P(11, i, 0));
+    }
+
+    const link = (p, q) => {
+      const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2 - 42;
+      return "M" + f(p) + "Q" + mx.toFixed(1) + "," + my.toFixed(1) + " " + f(q);
+    };
+    const n = [boxes[0].apex, boxes[1].apex, boxes[2].apex, boxes[4].apex];
+
+    // ลำแสงจากไอคอนอุปกรณ์ (แถวล่าง) ขึ้นสู่ศูนย์กลาง
+    const HUB_X = 350, HUB_Y = 660, ICON_Y = 706;
+    const cols = [126, 238, 350, 462, 574];
+    const beam = (ix) => "M" + ix + "," + ICON_Y + " C" + ix + "," + (ICON_Y - 26) + " " + HUB_X + "," + (HUB_Y + 26) + " " + HUB_X + "," + HUB_Y;
+
+    const s = this.props.state ?? "ปกติ";
+    return {
+      showNotice: s === "เซสชันหมดเวลา",
+      showError: s === "รหัสผ่านผิด",
+      gridD,
+      topD: boxes.map((b) => b.top).join(""),
+      leftD: boxes.map((b) => b.left).join(""),
+      rightD: boxes.map((b) => b.right).join(""),
+      l0: link(n[0], n[1]), l1: link(n[1], n[3]), l2: link(n[3], n[2]), l3: link(n[2], n[0]),
+      n0x: n[0][0].toFixed(1), n0y: n[0][1].toFixed(1),
+      n1x: n[1][0].toFixed(1), n1y: n[1][1].toFixed(1),
+      n2x: n[2][0].toFixed(1), n2y: n[2][1].toFixed(1),
+      n3x: n[3][0].toFixed(1), n3y: n[3][1].toFixed(1),
+      b0: beam(cols[0]), b1: beam(cols[1]), b2: beam(cols[2]), b3: beam(cols[3]), b4: beam(cols[4]),
+    };
+  }
+}
+</script>
+</body>
+</html>

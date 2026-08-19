@@ -15,8 +15,9 @@ export function ClassificationDonut({ data }: { data: DonutSlice[] }) {
       <div className="relative h-[104px] w-[104px] shrink-0">
         {total > 0 ? (
           <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
+            <PieChart aria-hidden="true" accessibilityLayer={false}>
               <Pie
+                rootTabIndex={-1}
                 data={shown}
                 dataKey="value"
                 innerRadius={34}

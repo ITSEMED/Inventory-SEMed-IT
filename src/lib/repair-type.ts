@@ -19,6 +19,6 @@ export const REPAIR_TYPE_LABEL_SHORT: Record<RepairType, string> = {
 
 export const REPAIR_TYPE_BADGE_CLASS: Record<RepairType, string> = {
   repair: "border-border bg-muted text-muted-foreground",
-  internal: "border-emerald-500/30 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-  claim: "border-sky-500/30 bg-sky-500/15 text-sky-500",
+  internal: "border-primary/30 bg-primary/15 text-primary",
+  claim: "border-violet/30 bg-violet/15 text-violet",
 };

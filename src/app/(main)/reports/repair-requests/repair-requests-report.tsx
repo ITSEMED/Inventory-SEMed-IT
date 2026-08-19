@@ -19,6 +19,7 @@ import { Download, CalendarRange, Building2, Wrench, FileSpreadsheet, FileText, 
 import { STATUS_META as SHARED_STATUS_META } from "@/app/(main)/repairs/requests/shared";
 import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 import { REPAIR_OUTCOME_LABEL } from "@/lib/repair-outcome";
+import { CHART_COLOR } from "@/lib/chart-palette";
 import type { RepairOutcome } from "@prisma/client";
 
 export interface RepairRequestRow {
@@ -65,19 +66,20 @@ const STATUS_META: Record<string, { fallback: string; variant: "active" | "spare
   Object.fromEntries(Object.entries(SHARED_STATUS_META).map(([k, v]) => [k, { fallback: v.label, variant: v.variant }]));
 
 const PRIORITY_META: Record<string, { fallback: string; className: string }> = {
-  low: { fallback: "ต่ำ", className: "border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400" },
-  medium: { fallback: "ปานกลาง", className: "border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400" },
-  high: { fallback: "สูง", className: "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400" },
+  low: { fallback: "ต่ำ", className: "border-violet/25 bg-violet/10 text-violet" },
+  medium: { fallback: "ปานกลาง", className: "border-warm/25 bg-warm/10 text-warm" },
+  high: { fallback: "สูง", className: "border-destructive/25 bg-destructive/10 text-destructive" },
 };
 
 // ลำดับสถานะสำหรับ dropdown/การ์ดสรุป
 const STATUS_ORDER = ["new", "reviewing", "waiting_parts", "converted", "closed"] as const;
 
-const CYAN = "hsl(185 96% 45%)";
-const BLUE = "hsl(210 100% 56%)";
-const AMBER = "hsl(38 92% 50%)";
-const RED = "hsl(0 84% 60%)";
-const VIOLET = "hsl(262 83% 66%)";
+// สีกราฟ — ใช้โทเคนจาก chart-palette เท่านั้น ห้ามฮาร์ดโค้ด hex (ดู CLAUDE.md/chart-palette.ts)
+const CYAN = CHART_COLOR.primary;
+const BLUE = CHART_COLOR.violet;
+const AMBER = CHART_COLOR.warm;
+const RED = "hsl(var(--destructive))";
+const VIOLET = CHART_COLOR.violet;
 const CATEGORY_COLORS = [CYAN, BLUE, AMBER, VIOLET, RED];
 
 type GroupBy = "week" | "month" | "year";
@@ -336,7 +338,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
         <CardContent className="flex flex-wrap items-end gap-3 p-4">
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted-foreground">แผนก</label>
-            <Select
+            <Select aria-label="แผนก"
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
               className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
@@ -351,7 +353,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
 
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted-foreground">ประเภทปัญหา</label>
-            <Select
+            <Select aria-label="ประเภทปัญหา"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
               className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
@@ -366,7 +368,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
 
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted-foreground">สถานะ</label>
-            <Select
+            <Select aria-label="สถานะ"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
@@ -380,7 +382,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
 
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted-foreground">ผู้แจ้ง</label>
-            <Select
+            <Select aria-label="ผู้แจ้ง"
               value={reporterFilter}
               onChange={(e) => setReporterFilter(e.target.value)}
               className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
@@ -421,14 +423,14 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {[
           { label: "ทั้งหมด", value: String(stats.total), color: "text-primary" },
-          { label: statusLabel("new"), value: String(stats.new), color: "text-sky-500" },
-          { label: statusLabel("reviewing"), value: String(stats.reviewing), color: "text-amber-500" },
-          { label: statusLabel("waiting_parts"), value: String(stats.waiting_parts), color: "text-violet-500" },
-          { label: statusLabel("converted"), value: String(stats.converted), color: "text-emerald-500" },
+          { label: statusLabel("new"), value: String(stats.new), color: "text-violet" },
+          { label: statusLabel("reviewing"), value: String(stats.reviewing), color: "text-warm" },
+          { label: statusLabel("waiting_parts"), value: String(stats.waiting_parts), color: "text-violet" },
+          { label: statusLabel("converted"), value: String(stats.converted), color: "text-primary" },
           { label: statusLabel("closed"), value: String(stats.closed), color: "text-muted-foreground" },
-          { label: "ความเร่งด่วนสูง", value: String(stats.high), color: "text-red-500" },
-          { label: "ผู้แจ้ง (คน)", value: String(stats.reporters), color: "text-cyan-500" },
-          { label: "เวลาแก้เฉลี่ย", value: resolution.avg == null ? "—" : `${resolution.avg.toFixed(1)} วัน`, color: "text-fuchsia-500", sub: resolution.count > 0 ? `จาก ${resolution.count} คำร้อง` : undefined },
+          { label: "ความเร่งด่วนสูง", value: String(stats.high), color: "text-destructive" },
+          { label: "ผู้แจ้ง (คน)", value: String(stats.reporters), color: "text-primary" },
+          { label: "เวลาแก้เฉลี่ย", value: resolution.avg == null ? "—" : `${resolution.avg.toFixed(1)} วัน`, color: "text-violet", sub: resolution.count > 0 ? `จาก ${resolution.count} คำร้อง` : undefined },
         ].map((s) => (
           <Card key={s.label}>
             <CardContent className="p-4">
@@ -471,7 +473,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
             <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูลในช่วงที่เลือก</p>
           ) : (
             <ResponsiveContainer width="100%" height={240}>
-              <BarChart data={trendData} margin={{ left: 4, right: 16, top: 8, bottom: 4 }}>
+              <BarChart aria-hidden="true" accessibilityLayer={false} data={trendData} margin={{ left: 4, right: 16, top: 8, bottom: 4 }}>
                 <defs>
                   <linearGradient id="rrTrend" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={CYAN} stopOpacity={0.98} />
@@ -508,7 +510,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
               <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>
             ) : (
               <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={byDepartment} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
+                <BarChart aria-hidden="true" accessibilityLayer={false} data={byDepartment} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
                   <defs>
                     <linearGradient id="rrDept" x1="0" y1="0" x2="1" y2="0">
                       <stop offset="0%" stopColor={BLUE} stopOpacity={0.95} />
@@ -538,7 +540,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
               <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>
             ) : (
               <ResponsiveContainer width="100%" height={260}>
-                <PieChart>
+                <PieChart aria-hidden="true" accessibilityLayer={false}>
                   <defs>
                     {CATEGORY_COLORS.map((c, i) => (
                       <linearGradient key={i} id={`rrCat${i}`} x1="0" y1="0" x2="0" y2="1">
@@ -547,7 +549,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
                       </linearGradient>
                     ))}
                   </defs>
-                  <Pie data={byProblemType} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={85} paddingAngle={3} cornerRadius={6}>
+                  <Pie rootTabIndex={-1} data={byProblemType} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={85} paddingAngle={3} cornerRadius={6}>
                     {byProblemType.map((_, i) => (
                       <Cell key={i} fill={`url(#rrCat${i % CATEGORY_COLORS.length})`} />
                     ))}
@@ -578,7 +580,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
             <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>
           ) : (
             <ResponsiveContainer width="100%" height={Math.max(160, byReporter.length * 30)}>
-              <BarChart data={byReporter} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
+              <BarChart aria-hidden="true" accessibilityLayer={false} data={byReporter} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
                 <defs>
                   <linearGradient id="rrReporter" x1="0" y1="0" x2="1" y2="0">
                     <stop offset="0%" stopColor={CYAN} stopOpacity={0.95} />

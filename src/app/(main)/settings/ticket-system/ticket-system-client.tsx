@@ -144,7 +144,7 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
           className={cn("flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
             discordEnabled ? "border-primary/40 bg-primary/10 text-foreground" : "border-border text-muted-foreground")}>
           <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", discordEnabled ? "bg-primary" : "bg-muted-foreground/30")}>
-            <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all", discordEnabled ? "left-[1.125rem]" : "left-0.5")} />
+            <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-background transition-all", discordEnabled ? "left-[1.125rem]" : "left-0.5")} />
           </span>
           แจ้งเตือน Discord เมื่อมีคำร้องใหม่ · {discordEnabled ? "เปิด" : "ปิด"}
         </button>

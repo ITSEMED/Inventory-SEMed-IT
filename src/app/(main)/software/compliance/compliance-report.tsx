@@ -43,9 +43,9 @@ export interface ComplianceSummary {
 }
 
 function pctColor(pct: number): string {
-  if (pct >= 95) return "text-emerald-500";
-  if (pct >= 80) return "text-amber-500";
-  return "text-red-500";
+  if (pct >= 95) return "text-primary";
+  if (pct >= 80) return "text-warm";
+  return "text-destructive";
 }
 
 function SeatBar({ used, total }: { used: number; total: number | null }) {
@@ -54,10 +54,10 @@ function SeatBar({ used, total }: { used: number; total: number | null }) {
   }
   const pct = total > 0 ? (used / total) * 100 : 0;
   const barColor =
-    pct >= 100 ? "bg-red-500" : pct >= 80 ? "bg-amber-500" : "bg-emerald-500";
+    pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-warm" : "bg-primary";
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted print:border print:border-zinc-300">
+      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted print:border print:border-border-strong">
         <div className={cn("h-full rounded-full", barColor)} style={{ width: `${Math.min(pct, 100)}%` }} />
       </div>
       <span className="tabular-nums text-xs text-muted-foreground">
@@ -79,7 +79,7 @@ function StatCard({
   tone?: "default" | "emerald" | "red";
 }) {
   const valueColor =
-    tone === "emerald" ? "text-emerald-500" : tone === "red" ? "text-red-500" : "text-foreground";
+    tone === "emerald" ? "text-primary" : tone === "red" ? "text-destructive" : "text-foreground";
   return (
     <Card className="rounded-xl border border-border bg-card">
       <CardContent className="p-4">
@@ -277,9 +277,9 @@ export function ComplianceReport({
 
       {/* Risk alerts */}
       {riskRows.length > 0 && (
-        <Card className="rounded-xl border border-red-500/30 bg-red-500/[0.06]">
+        <Card className="rounded-xl border border-destructive/30 bg-destructive/[0.06]">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm text-red-500">
+            <CardTitle className="flex items-center gap-2 text-sm text-destructive">
               <AlertTriangle className="h-4 w-4" /> พบความเสี่ยงด้าน Compliance ({riskRows.length})
             </CardTitle>
           </CardHeader>
@@ -287,17 +287,17 @@ export function ComplianceReport({
             {riskRows.map((r) => (
               <div
                 key={r.id}
-                className="flex flex-wrap items-center gap-2 rounded-lg border border-red-500/20 bg-background/40 px-3 py-2 text-sm"
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/20 bg-background/40 px-3 py-2 text-sm"
               >
-                <AlertTriangle className="h-4 w-4 shrink-0 text-red-500" />
+                <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
                 <span className="font-medium text-foreground">{r.softwareName ?? "—"}</span>
                 {r.complianceStatus === "over-deployed" && (
-                  <span className="text-red-500">
+                  <span className="text-destructive">
                     ติดตั้ง {r.usedSeats} เกินสิทธิ์ {r.totalSeats}
                   </span>
                 )}
                 {r.expired && (
-                  <span className="text-amber-500">
+                  <span className="text-warm">
                     หมดอายุแล้ว ({formatDate(r.expiryDate)})
                   </span>
                 )}
@@ -336,7 +336,7 @@ export function ComplianceReport({
                     key={r.id}
                     className={cn(
                       "border-b border-border/60 last:border-0",
-                      (r.complianceStatus === "over-deployed" || r.expired) && "bg-red-500/[0.04]"
+                      (r.complianceStatus === "over-deployed" || r.expired) && "bg-destructive/[0.04]"
                     )}
                   >
                     <td className="px-4 py-2 font-medium text-foreground">{r.softwareName ?? "—"}</td>
@@ -346,7 +346,7 @@ export function ComplianceReport({
                       <SeatBar used={r.usedSeats} total={r.totalSeats} />
                     </td>
                     <td className="px-4 py-2 text-muted-foreground">{r.department?.name ?? "—"}</td>
-                    <td className={cn("px-4 py-2", r.expired ? "text-red-500" : "text-muted-foreground")}>
+                    <td className={cn("px-4 py-2", r.expired ? "text-destructive" : "text-muted-foreground")}>
                       {formatDate(r.expiryDate)}
                     </td>
                     <td className="px-4 py-2">
@@ -365,7 +365,7 @@ export function ComplianceReport({
                 key={r.id}
                 className={cn(
                   "space-y-1.5 rounded-xl border border-border p-3.5",
-                  (r.complianceStatus === "over-deployed" || r.expired) && "bg-red-500/[0.04]"
+                  (r.complianceStatus === "over-deployed" || r.expired) && "bg-destructive/[0.04]"
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -376,7 +376,7 @@ export function ComplianceReport({
                 <SeatBar used={r.usedSeats} total={r.totalSeats} />
                 <p className="flex items-center justify-between border-t border-border/60 pt-1.5 text-2xs text-muted-foreground">
                   <span>{r.department?.name ?? "—"}</span>
-                  <span className={r.expired ? "text-red-500" : ""}>{formatDate(r.expiryDate)}</span>
+                  <span className={r.expired ? "text-destructive" : ""}>{formatDate(r.expiryDate)}</span>
                 </p>
               </div>
             ))}

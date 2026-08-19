@@ -108,12 +108,12 @@ export default async function ContractsPage() {
     <PageShell title="สัญญาบริการ / SLA" subtitle="ภาพรวมผู้ให้บริการภายนอกและสัญญาบริการ">
       <div className="space-y-5">
         {orphanContracts.length > 0 && (
-          <Card className="rounded-xl border border-amber-500/30 bg-amber-500/[0.06]">
+          <Card className="rounded-xl border border-warm/30 bg-warm/[0.06]">
             <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+              <CardTitle className="flex items-center gap-2 text-sm text-warm">
                 <AlertTriangle className="h-4 w-4" /> สัญญาที่ยังไม่ได้ผูกผู้ขาย
               </CardTitle>
-              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-2xs font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+              <span className="rounded-full border border-warm/30 bg-warm/10 px-2.5 py-0.5 text-2xs font-semibold tabular-nums text-warm">
                 {orphanContracts.length} ฉบับ
               </span>
             </CardHeader>
@@ -122,7 +122,7 @@ export default async function ContractsPage() {
                 สัญญาเหล่านี้ไม่ปรากฏในตารางผู้ให้บริการด้านล่าง (เพราะไม่มีผู้ขายผูกอยู่) กด "แก้ไข" เพื่อเลือกผู้ขายที่ถูกต้อง
               </p>
               {orphanContracts.map((c) => (
-                <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/20 bg-background/40 px-3 py-2 text-sm">
+                <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warm/20 bg-background/40 px-3 py-2 text-sm">
                   <div className="min-w-0">
                     <p className="truncate font-medium text-foreground">{c.title} <span className="font-mono text-2xs text-muted-foreground">{c.contractNo}</span></p>
                     <p className="text-2xs text-muted-foreground">{c.vendorName || "ไม่ระบุชื่อผู้ขาย"}</p>

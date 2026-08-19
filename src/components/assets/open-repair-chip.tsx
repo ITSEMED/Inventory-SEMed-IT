@@ -29,9 +29,9 @@ export function OpenRepairChip({ ticketNo, expectedReturn, nowMs, className, asL
   const cls = cn(
     "inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs font-medium transition-colors",
     overdue
-      ? "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
-      : "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    asLink && (overdue ? "hover:bg-red-500/20" : "hover:bg-amber-500/20"),
+      ? "border-destructive/30 bg-destructive/10 text-destructive"
+      : "border-warm/30 bg-warm/10 text-warm",
+    asLink && (overdue ? "hover:bg-destructive/20" : "hover:bg-warm/20"),
     className,
   );
   const body = (

@@ -54,26 +54,26 @@ type SortDir = "asc" | "desc";
 function statusBadge(status: DepreciationStatus) {
   if (status === "refresh")
     return (
-      <Badge className="border-red-500/25 bg-red-500/10 text-red-500 dark:text-red-400">
+      <Badge className="border-destructive/25 bg-destructive/10 text-destructive">
         ต้องเปลี่ยน
       </Badge>
     );
   if (status === "warn")
     return (
-      <Badge className="border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+      <Badge className="border-warm/25 bg-warm/10 text-warm">
         เตือน
       </Badge>
     );
   return (
-    <Badge className="border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+    <Badge className="border-primary/25 bg-primary/10 text-primary">
       ปกติ
     </Badge>
   );
 }
 
 function rowAccent(status: DepreciationStatus): string {
-  if (status === "refresh") return "border-l-2 border-l-red-500/60";
-  if (status === "warn") return "border-l-2 border-l-amber-500/60";
+  if (status === "refresh") return "border-l-2 border-l-destructive/60";
+  if (status === "warn") return "border-l-2 border-l-warm/60";
   return "";
 }
 
@@ -81,10 +81,10 @@ function LifeBar({ ratio }: { ratio: number }) {
   const pct = Math.min(100, ratio * 100);
   const color =
     ratio >= 1.0
-      ? "bg-red-500"
+      ? "bg-destructive"
       : ratio >= 0.8
-      ? "bg-amber-500"
-      : "bg-emerald-500";
+      ? "bg-warm"
+      : "bg-primary";
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
@@ -164,6 +164,7 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
           className="h-8 w-52 text-xs"
         />
         <Select
+          aria-label="กรองตามสถานะค่าเสื่อม"
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value as DepreciationStatus | "all"); setPage(1); }}
           className="h-8 w-36 text-xs"

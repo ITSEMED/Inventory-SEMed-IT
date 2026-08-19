@@ -72,10 +72,10 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const imageUrl = item.imageUrl ? await getSignedUrl(item.imageUrl) : null;
   const low = item.reorderLevel > 0 && item.onHand <= item.reorderLevel;
   const stockTone = item.onHand <= 0
-    ? { label: "หมดสต็อก", cls: "border-red-500/30 bg-red-500/10 text-red-500", accent: "text-red-500" }
+    ? { label: "หมดสต็อก", cls: "border-destructive/30 bg-destructive/10 text-destructive", accent: "text-destructive" }
     : low
-    ? { label: "ใกล้หมด", cls: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400", accent: "text-amber-500" }
-    : { label: "พร้อมจ่าย", cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400", accent: "text-foreground" };
+    ? { label: "ใกล้หมด", cls: "border-warm/30 bg-warm/10 text-warm", accent: "text-warm" }
+    : { label: "พร้อมจ่าย", cls: "border-primary/30 bg-primary/10 text-primary", accent: "text-foreground" };
 
   // เทียบราคาต่อร้าน — จากประวัติรับเข้าที่มีทั้งร้านและราคา (ผูกกับครั้งที่ซื้อ ไม่ใช่ราคาคงที่ของสินค้า)
   const priceByVendor = new Map<string, { count: number; total: number; last: number; lastDate: Date; phone: string | null }>();
@@ -232,7 +232,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
           </Card>
 
           {/* การ์ด "คงเหลือตอนนี้" — แทนคอลัมน์ขวาบนจอมือถือ */}
-          <Card className={`flex items-center justify-between gap-3 p-4 lg:hidden ${item.onHand <= 0 ? "border-red-500/25" : low ? "border-amber-500/25" : ""}`}>
+          <Card className={`flex items-center justify-between gap-3 p-4 lg:hidden ${item.onHand <= 0 ? "border-destructive/25" : low ? "border-warm/25" : ""}`}>
             <div>
               <p className="text-xs text-muted-foreground">คงเหลือตอนนี้</p>
               <p className={`font-manrope text-4xl font-bold tabular-nums ${stockTone.accent}`}>{item.onHand}</p>
@@ -248,7 +248,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
               value={`${item.onHand} ${item.unit}`}
               accent={stockTone.accent}
               sub={low && (
-                <span className="inline-flex w-fit items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-2xs font-medium text-amber-600 dark:text-amber-400">
+                <span className="inline-flex w-fit items-center gap-1 rounded-full bg-warm/15 px-2 py-0.5 text-2xs font-medium text-warm">
                   <TriangleAlert className="h-3 w-3" aria-hidden="true" /> ต่ำกว่าจุดสั่งซื้อ
                 </span>
               )}
@@ -281,7 +281,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
               </p>
               {SITE_URL
                 ? <QrButton url={`${SITE_URL}/stock/${item.id}`} title={item.name} />
-                : <p className="text-2xs text-amber-600 dark:text-amber-400">ยังไม่ได้ตั้งค่า NEXT_PUBLIC_SITE_URL — QR จะไม่มีโดเมนให้สแกน</p>}
+                : <p className="text-2xs text-warm">ยังไม่ได้ตั้งค่า NEXT_PUBLIC_SITE_URL — QR จะไม่มีโดเมนให้สแกน</p>}
             </Card>
 
             {vendorComparison.length > 0 && (
@@ -292,11 +292,11 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                 {mainVendor && <p className="text-2xs text-muted-foreground">ผู้ขายหลัก: {mainVendor.name} · ซื้อแล้ว {mainVendor.count} ครั้ง</p>}
                 <div className="space-y-1.5">
                   {vendorComparison.map((v, i) => (
-                    <div key={v.name} className={`rounded-xl border px-3 py-2 ${i === 0 && vendorComparison.length > 1 ? "border-emerald-500/25 bg-emerald-500/[0.05]" : "border-border"}`}>
+                    <div key={v.name} className={`rounded-xl border px-3 py-2 ${i === 0 && vendorComparison.length > 1 ? "border-primary/25 bg-primary/[0.05]" : "border-border"}`}>
                       <div className="flex items-center justify-between gap-2">
                         <span className="min-w-0 truncate text-xs font-medium text-foreground">{v.name}</span>
                         {i === 0 && vendorComparison.length > 1 && (
-                          <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-2xs font-medium text-emerald-600 dark:text-emerald-400">ถูกสุด</span>
+                          <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">ถูกสุด</span>
                         )}
                       </div>
                       <div className="mt-0.5 flex items-center justify-between gap-2 text-2xs text-muted-foreground">

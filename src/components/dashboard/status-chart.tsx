@@ -38,7 +38,7 @@ export function StatusChart({ statusMap }: Props) {
           <ChartDataToggle rows={data}>
             <div style={{ filter: "drop-shadow(0 0 20px rgba(79,139,255,0.5))" }}>
             <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
+              <PieChart aria-hidden="true" accessibilityLayer={false}>
                 <defs>
                   {data.map((entry, i) => (
                     <linearGradient key={i} id={`stGrad${i}`} x1="0" y1="0" x2="0" y2="1">
@@ -47,7 +47,7 @@ export function StatusChart({ statusMap }: Props) {
                     </linearGradient>
                   ))}
                 </defs>
-                <Pie data={data} cx="50%" cy="50%" innerRadius={52} outerRadius={78} paddingAngle={4} cornerRadius={8} dataKey="value" strokeWidth={0}>
+                <Pie rootTabIndex={-1} data={data} cx="50%" cy="50%" innerRadius={52} outerRadius={78} paddingAngle={4} cornerRadius={8} dataKey="value" strokeWidth={0}>
                   {data.map((entry, i) => <Cell key={i} fill={`url(#stGrad${i})`} />)}
                 </Pie>
                 <Tooltip content={<ChartTooltip hideLabel formatter={(e) => [e.value, e.name]} />} />

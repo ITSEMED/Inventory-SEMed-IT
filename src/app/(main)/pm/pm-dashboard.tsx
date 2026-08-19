@@ -34,9 +34,9 @@ import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/comp
    ยุบมาใช้ตัวกลางแล้วได้มุมมองรายการ/สถานะเลยกำหนด/ไอคอน มาฟรี และเลิก maintain สองตัว
    จัดกลุ่มตามสถานะงาน (ไม่ใช่ชนิดอุปกรณ์) เพราะคำถามบนปฏิทินคือ "อันไหนยังไม่เสร็จ" */
 const PM_KIND_META: Record<string, CalendarKindMeta> = {
-  overdue: { cls: "border-l-4 border-l-red-500 bg-red-500/5 text-red-600 dark:text-red-400", dotCls: "bg-red-500", legendLabel: "ยังไม่เริ่ม", icon: "pm" },
-  in_progress: { cls: "border-l-4 border-l-amber-500 bg-amber-500/5 text-amber-600 dark:text-amber-400", dotCls: "bg-amber-500", legendLabel: "กำลังตรวจ", icon: "pm" },
-  done: { cls: "border-l-4 border-l-cyan-500 bg-cyan-500/5 text-cyan-600 dark:text-cyan-400", dotCls: "bg-cyan-500", legendLabel: "ตรวจแล้ว", icon: "pm" },
+  overdue: { cls: "border-l-4 border-l-destructive bg-destructive/5 text-destructive", dotCls: "bg-destructive", legendLabel: "ยังไม่เริ่ม", icon: "pm" },
+  in_progress: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "กำลังตรวจ", icon: "pm" },
+  done: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "ตรวจแล้ว", icon: "pm" },
 };
 
 export type PmDeviceTypeValue = PmDeviceType;
@@ -104,9 +104,9 @@ function buildDeviceTypeMeta(pmCategories: PmCategoryOption[]): DeviceTypeMeta {
 }
 
 const STATUS_META: Record<PmStatusValue, { label: string; className: string }> = {
-  done: { label: "เสร็จ", className: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
-  in_progress: { label: "ดำเนินการ", className: "border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400" },
-  pending: { label: "รอ", className: "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400" },
+  done: { label: "เสร็จ", className: "border-primary/25 bg-primary/10 text-primary" },
+  in_progress: { label: "ดำเนินการ", className: "border-warm/25 bg-warm/10 text-warm" },
+  pending: { label: "รอ", className: "border-destructive/25 bg-destructive/10 text-destructive" },
 };
 
 function StatCard({ label, value, icon: Icon, tone }: { label: string; value: string; icon: typeof ListChecks; tone: string }) {
@@ -192,9 +192,9 @@ export function PmDashboard({
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="ทั้งหมด" value={String(stats.total)} icon={ListChecks} tone="bg-primary/10 text-primary" />
-        <StatCard label="เสร็จสมบูรณ์" value={String(stats.completed)} icon={CheckCircle2} tone="bg-emerald-500/10 text-emerald-500" />
-        <StatCard label="รอดำเนินการ" value={String(stats.pending)} icon={Clock} tone="bg-amber-500/10 text-amber-500" />
-        <StatCard label="อัตราเสร็จสมบูรณ์" value={`${stats.completionRate}%`} icon={CalendarDays} tone="bg-sky-500/10 text-sky-500" />
+        <StatCard label="เสร็จสมบูรณ์" value={String(stats.completed)} icon={CheckCircle2} tone="bg-primary/10 text-primary" />
+        <StatCard label="รอดำเนินการ" value={String(stats.pending)} icon={Clock} tone="bg-warm/10 text-warm" />
+        <StatCard label="อัตราเสร็จสมบูรณ์" value={`${stats.completionRate}%`} icon={CalendarDays} tone="bg-violet/10 text-violet" />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -238,13 +238,13 @@ export function PmDashboard({
               placeholder="ค้นหารหัส PM, อุปกรณ์, ผู้รับผิดชอบ..."
               className="w-full sm:w-64"
             />
-            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "all" | PmStatusValue)} className="w-36">
+            <Select aria-label="กรองตามสถานะ" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "all" | PmStatusValue)} className="w-36">
               <option value="all">ทุกสถานะ</option>
               <option value="pending">รอดำเนินการ</option>
               <option value="in_progress">กำลังดำเนินการ</option>
               <option value="done">เสร็จสมบูรณ์</option>
             </Select>
-            <Select value={String(yearFilter)} onChange={(e) => setYearFilter(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-28">
+            <Select aria-label="กรองตามปี" value={String(yearFilter)} onChange={(e) => setYearFilter(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-28">
               <option value="all">ทุกปี</option>
               {years.map((y) => (
                 <option key={y} value={y}>
@@ -252,7 +252,7 @@ export function PmDashboard({
                 </option>
               ))}
             </Select>
-            <Select value={String(monthFilter)} onChange={(e) => setMonthFilter(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-32">
+            <Select aria-label="กรองตามเดือน" value={String(monthFilter)} onChange={(e) => setMonthFilter(e.target.value === "all" ? "all" : Number(e.target.value))} className="w-32">
               <option value="all">ทุกเดือน</option>
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <option key={m} value={m}>
@@ -532,7 +532,7 @@ function BatchCard({
         <div className="flex items-center gap-2">
           <span className="tabular-nums text-xs text-muted-foreground">{batch.taskDone}/{batch.taskTotal} เครื่อง</span>
           <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-            <div className={cn("h-full rounded-full", pct === 100 ? "bg-emerald-500" : "bg-primary")} style={{ width: `${pct}%` }} />
+            <div className={cn("h-full rounded-full bg-primary")} style={{ width: `${pct}%` }} />
           </div>
           <button
             type="button"

@@ -142,7 +142,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
             <Badge className="border-destructive/30 bg-destructive/15 text-xs text-destructive">หมดอายุแล้ว {Math.abs(daysToExpiry)} วัน</Badge>
           )}
           {!cancelled && daysToExpiry != null && daysToExpiry >= 0 && daysToExpiry <= 90 && (
-            <Badge className="border-amber-500/30 bg-amber-500/15 text-xs text-amber-500">เหลือ {daysToExpiry} วัน</Badge>
+            <Badge className="border-warm/30 bg-warm/15 text-xs text-warm">เหลือ {daysToExpiry} วัน</Badge>
           )}
           {overQuota && <Badge className="border-destructive/30 bg-destructive/15 text-xs text-destructive">เกินโควต้า</Badge>}
         </div>
@@ -183,7 +183,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
             {license.totalSeats ? (
               <div className="h-2 rounded-full bg-muted">
                 <div className={cn("h-2 rounded-full transition-all",
-                  usedSeats >= license.totalSeats ? "bg-destructive" : (usedSeats / license.totalSeats) * 100 >= 80 ? "bg-amber-500" : "bg-emerald-500")}
+                  usedSeats >= license.totalSeats ? "bg-destructive" : (usedSeats / license.totalSeats) * 100 >= 80 ? "bg-warm" : "bg-primary")}
                   style={{ width: `${Math.min((usedSeats / license.totalSeats) * 100, 100)}%` }} />
               </div>
             ) : null}
@@ -293,7 +293,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
               <Fact label="วันหมดอายุ" value={license.expiryDate && (
                 <span className={cn("inline-flex items-center gap-1.5",
                   daysToExpiry != null && daysToExpiry < 0 ? "font-semibold text-destructive"
-                    : daysToExpiry != null && daysToExpiry <= 90 ? "font-semibold text-amber-600 dark:text-amber-400" : "")}>
+                    : daysToExpiry != null && daysToExpiry <= 90 ? "font-semibold text-warm" : "")}>
                   {formatDate(license.expiryDate)}
                   {daysToExpiry != null && (
                     <span className="text-2xs">{daysToExpiry < 0 ? `· เลยมา ${Math.abs(daysToExpiry)} วัน` : `· เหลือ ${daysToExpiry} วัน`}</span>

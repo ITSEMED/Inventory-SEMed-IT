@@ -51,8 +51,8 @@ function OnlineDot({ online }: { online: boolean }) {
   if (online) {
     return (
       <span className="relative flex h-2 w-2">
-        <span className="animate-ping absolute h-full w-full rounded-full bg-emerald-400 opacity-75" />
-        <span className="relative rounded-full h-2 w-2 bg-emerald-500" />
+        <span className="animate-ping absolute h-full w-full rounded-full bg-primary opacity-75" />
+        <span className="relative rounded-full h-2 w-2 bg-primary" />
       </span>
     );
   }
@@ -64,7 +64,7 @@ function ProviderCell({ provider }: { provider: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
       {isAzure ? (
-        <Cloud className="h-3.5 w-3.5 text-sky-500" />
+        <Cloud className="h-3.5 w-3.5 text-violet" />
       ) : (
         <Mail className="h-3.5 w-3.5 text-primary" />
       )}
@@ -163,16 +163,16 @@ export function SessionsTable({
           accent="bg-primary/10"
         />
         <StatCard
-          icon={<Activity className="h-5 w-5 text-sky-500" />}
+          icon={<Activity className="h-5 w-5 text-violet" />}
           label="ใช้งานใน 24 ชม."
           value={stats.active24h}
-          accent="bg-sky-500/10"
+          accent="bg-violet/10"
         />
         <StatCard
-          icon={<Radio className="h-5 w-5 text-emerald-500" />}
+          icon={<Radio className="h-5 w-5 text-primary" />}
           label="ออนไลน์ตอนนี้"
           value={stats.online}
-          accent="bg-emerald-500/10"
+          accent="bg-primary/10"
         />
       </div>
 
@@ -192,7 +192,7 @@ export function SessionsTable({
           <p
             className={cn(
               "text-xs font-medium",
-              message.ok ? "text-emerald-500" : "text-red-500"
+              message.ok ? "text-primary" : "text-destructive"
             )}
           >
             {message.text}
@@ -248,7 +248,7 @@ export function SessionsTable({
                           className={cn(
                             "text-xs",
                             u.isOnline
-                              ? "text-emerald-500"
+                              ? "text-primary"
                               : "text-muted-foreground"
                           )}
                         >
@@ -270,7 +270,7 @@ export function SessionsTable({
                           "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
                           isCurrent
                             ? "cursor-not-allowed border-border text-muted-foreground"
-                            : "border-red-500/25 bg-red-500/10 text-red-600 hover:bg-red-500/20 dark:text-red-400"
+                            : "border-destructive/25 bg-destructive/10 text-destructive hover:bg-destructive/20"
                         )}
                       >
                         {isPending ? (
@@ -319,7 +319,7 @@ export function SessionsTable({
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1.5">
                     <OnlineDot online={u.isOnline} />
-                    <span className={cn("text-xs", u.isOnline ? "text-emerald-500" : "text-muted-foreground")}>
+                    <span className={cn("text-xs", u.isOnline ? "text-primary" : "text-muted-foreground")}>
                       {u.isOnline ? "ออนไลน์" : "ออฟไลน์"}
                     </span>
                   </span>
@@ -334,7 +334,7 @@ export function SessionsTable({
                     "inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors",
                     isCurrent
                       ? "cursor-not-allowed border-border text-muted-foreground"
-                      : "border-red-500/25 bg-red-500/10 text-red-600 hover:bg-red-500/20 dark:text-red-400"
+                      : "border-destructive/25 bg-destructive/10 text-destructive hover:bg-destructive/20"
                   )}
                 >
                   {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}

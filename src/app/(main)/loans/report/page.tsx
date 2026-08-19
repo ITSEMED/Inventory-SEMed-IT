@@ -16,10 +16,10 @@ const STATUS_TH: Record<string, string> = {
 };
 
 const STATUS_BADGE: Record<string, string> = {
-  requested: "bg-sky-500/15 text-sky-600",
-  approved: "bg-violet-500/15 text-violet-600",
-  picked_up: "bg-amber-500/15 text-amber-600",
-  returned: "bg-emerald-500/15 text-emerald-600",
+  requested: "bg-violet/15 text-violet",
+  approved: "bg-violet/15 text-violet",
+  picked_up: "bg-warm/15 text-warm",
+  returned: "bg-primary/15 text-primary",
   cancelled: "bg-muted text-muted-foreground",
 };
 
@@ -61,11 +61,11 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
   const overdueByBorrower = rank(loans.filter(isOverdue), borrowerName);
 
   const summary: { label: string; value: string; accent: string }[] = [
-    { label: "การยืมทั้งหมด", value: `${loans.length}`, accent: "#6366f1" },
-    { label: "คืนแล้ว", value: `${returned}`, accent: "#10b981" },
-    { label: "กำลังยืม", value: `${pickedUp}`, accent: "#f59e0b" },
-    { label: "เกินกำหนดคืน", value: `${overdue}`, accent: "#ef4444" },
-    { label: "ยกเลิก", value: `${cancelled}`, accent: "#94a3b8" },
+    { label: "การยืมทั้งหมด", value: `${loans.length}`, accent: "hsl(var(--violet))" },
+    { label: "คืนแล้ว", value: `${returned}`, accent: "hsl(var(--primary))" },
+    { label: "กำลังยืม", value: `${pickedUp}`, accent: "hsl(var(--warm))" },
+    { label: "เกินกำหนดคืน", value: `${overdue}`, accent: "hsl(var(--destructive))" },
+    { label: "ยกเลิก", value: `${cancelled}`, accent: "hsl(var(--muted-foreground))" },
   ];
 
   const pdfSpec = {
@@ -215,7 +215,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
                       <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${STATUS_BADGE[l.status] ?? "bg-muted text-muted-foreground"}`}>
                         {STATUS_TH[l.status] ?? l.status}
                       </span>
-                      {isOverdue(l) && <span className="ml-1.5 inline-flex items-center rounded-full bg-red-500/15 px-2 py-0.5 text-2xs font-semibold text-red-600">เกินกำหนด</span>}
+                      {isOverdue(l) && <span className="ml-1.5 inline-flex items-center rounded-full bg-destructive/15 px-2 py-0.5 text-2xs font-semibold text-destructive">เกินกำหนด</span>}
                     </td>
                   </tr>
                 ))}
@@ -237,7 +237,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
                       <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${STATUS_BADGE[l.status] ?? "bg-muted text-muted-foreground"}`}>
                         {STATUS_TH[l.status] ?? l.status}
                       </span>
-                      {isOverdue(l) && <span className="inline-flex items-center rounded-full bg-red-500/15 px-2 py-0.5 text-2xs font-semibold text-red-600">เกินกำหนด</span>}
+                      {isOverdue(l) && <span className="inline-flex items-center rounded-full bg-destructive/15 px-2 py-0.5 text-2xs font-semibold text-destructive">เกินกำหนด</span>}
                     </div>
                   </div>
                   <p className="text-xs">

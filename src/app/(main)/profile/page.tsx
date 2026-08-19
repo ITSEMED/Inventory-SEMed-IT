@@ -26,7 +26,7 @@ export default async function ProfilePage() {
 
   const stats: { icon: typeof ShieldCheck; label: string; value: string; valueClass?: string }[] = [
     { icon: ShieldCheck, label: "สิทธิ์", value: role ? roleLabel(role) : "-", valueClass: role === "admin" ? "text-primary" : undefined },
-    { icon: CircleDot, label: "สถานะ", value: meta?.isActive === false ? "ปิดใช้งาน" : "ใช้งาน", valueClass: meta?.isActive === false ? "text-muted-foreground" : "text-emerald-500" },
+    { icon: CircleDot, label: "สถานะ", value: meta?.isActive === false ? "ปิดใช้งาน" : "ใช้งาน", valueClass: meta?.isActive === false ? "text-muted-foreground" : "text-primary" },
     { icon: CalendarDays, label: "เข้าร่วมเมื่อ", value: meta?.createdAt ? formatDate(meta.createdAt) : "-" },
   ];
 

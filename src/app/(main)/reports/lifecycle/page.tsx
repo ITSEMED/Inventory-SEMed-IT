@@ -28,7 +28,7 @@ export default async function LifecycleReportPage() {
         <div className="flex justify-end"><PdfExportButton spec={pdfSpec} name="lifecycle-report" /></div>
       )}
       {!report.ok ? (
-        <Card className="rounded-[22px] p-5 text-sm text-red-400">โหลดรายงานไม่สำเร็จ: {report.error}</Card>
+        <Card className="rounded-[22px] p-5 text-sm text-destructive">โหลดรายงานไม่สำเร็จ: {report.error}</Card>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

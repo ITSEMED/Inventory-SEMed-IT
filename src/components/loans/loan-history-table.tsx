@@ -27,9 +27,9 @@ const CONDITION_LABEL: Record<LoanConditionGrade, string> = {
 };
 
 const CONDITION_BADGE: Record<LoanConditionGrade, string> = {
-  good: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  minor_flaw: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  damaged: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
+  good: "border-primary/30 bg-primary/10 text-primary",
+  minor_flaw: "border-warm/30 bg-warm/10 text-warm",
+  damaged: "border-destructive/30 bg-destructive/10 text-destructive",
 };
 
 export function LoanHistoryTable({ data }: { data: LoanHistoryRow[] }) {
@@ -84,7 +84,7 @@ export function LoanHistoryTable({ data }: { data: LoanHistoryRow[] }) {
     {
       key: "status", label: "สถานะ", sortable: true, sortValue: (r) => r.status, filterText: (r) => (r.status === "returned" ? "คืนแล้ว" : "ยกเลิก"),
       render: (r) => (
-        <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${r.status === "returned" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-muted-foreground/30 bg-muted text-muted-foreground"}`}>
+        <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${r.status === "returned" ? "border-primary/30 bg-primary/10 text-primary" : "border-muted-foreground/30 bg-muted text-muted-foreground"}`}>
           {r.status === "returned" ? "คืนแล้ว" : "ยกเลิก"}
         </span>
       ),

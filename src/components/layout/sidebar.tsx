@@ -13,7 +13,7 @@ import {
   Network, Zap, Keyboard, Package, Phone, Settings,
   Boxes, History, Wrench, HardHat, BarChart3, ClipboardCheck, BellRing, Menu, X, HeartPulse,
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, FileCheck2, ShieldAlert, Users,
-  Barcode, MapPin, Inbox, DatabaseBackup, ChevronDown, Layers, Trash2,
+  Barcode, MapPin, Inbox, ChevronDown, Layers,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
   Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, Radar, PanelLeftClose, PanelLeftOpen, QrCode, Timer, ScanLine, ListTodo,
@@ -77,15 +77,22 @@ const navGroups = [
     ],
   },
   {
+    // เดิมกลุ่มเดียว 10 รายการ (ฝ่าเกณฑ์ ≤4/กลุ่ม หนักสุดในเมนูทั้งหมด — ดู critique 2569-08-19)
+    // แยกฝั่ง "แจ้งซ่อมแล้ว" (reactive) ออกจากฝั่ง "ป้องกันล่วงหน้า + วิเคราะห์" (proactive)
     label: "งานซ่อม / เคลม",
     items: [
       { href: "/repairs",          label: "งานซ่อม / เคลม",        icon: Wrench },
       { href: "/repairs/history",  label: "ประวัติซ่อม / เคลม",     icon: History },
       { href: "/repairs/component-report", label: "รายงานอัพเกรด/เปลี่ยนชิ้นส่วน", icon: Cpu },
+      { href: "/defects",          label: "อุปกรณ์ชำรุด / เสีย",    icon: TrendingDown },
+    ],
+  },
+  {
+    label: "PM / บำรุงรักษาเชิงป้องกัน",
+    items: [
       { href: "/maintenance",      label: "ช่างเข้าซ่อมบำรุง (on-site)", icon: HardHat },
       { href: "/pm",                 label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },
       { href: "/pm/labels",          label: "พิมพ์สติ๊กเกอร์ QR (PM)", icon: QrCode },
-      { href: "/defects",          label: "อุปกรณ์ชำรุด / เสีย",    icon: TrendingDown },
       { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
       { href: "/reports/vendors",     label: "คะแนนร้านซ่อม (Vendor Scorecard)", icon: Store },
       { href: "/reports/mttr",        label: "เวลาซ่อมเฉลี่ย (MTTR)", icon: Timer },
@@ -128,6 +135,8 @@ const navGroups = [
     ],
   },
   {
+    // เดิมกลุ่มเดียว 8 รายการ ผสม "อุปกรณ์ที่นับสต็อกได้" กับ "เครื่องมือผังเครือข่าย" ไว้ด้วยกัน
+    // แยกตามแพตเทิร์นเดียวกับ "อุปกรณ์หลัก"/"อุปกรณ์สื่อสาร" ด้านบน (กลุ่มอุปกรณ์ vs กลุ่มเครื่องมือ)
     label: "โครงสร้างพื้นฐาน",
     items: [
       { href: ASSET_CATEGORY_ROUTES["13"], label: "อุปกรณ์เครือข่าย", icon: Network,    count: 20 },
@@ -135,6 +144,11 @@ const navGroups = [
       { href: ASSET_CATEGORY_ROUTES["08"], label: "โทรทัศน์",          icon: Tv2,        count: 21 },
       { href: ASSET_CATEGORY_ROUTES["12"], label: "กล้องวงจรปิด",     icon: Camera,     count: 12 },
       { href: ASSET_CATEGORY_ROUTES["10"], label: "ระบบเข้าออก",      icon: ShieldCheck, count: 20 },
+    ],
+  },
+  {
+    label: "ผังเครือข่าย",
+    items: [
       { href: "/network/ipam",           label: "IPAM — แผนผัง IP",  icon: Globe },
       { href: "/network/racks",          label: "Rack & Port Mapping", icon: Server },
       { href: "/network/floorplan",      label: "แผนผัง 3D อาคาร",   icon: Layers },
@@ -321,14 +335,14 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
       <div className={cn("flex h-16 items-center gap-3 border-b border-border px-5", rail && "md:justify-center md:px-0")}>
         <div className="relative shrink-0">
           {/* layered glow */}
-          <div className="pointer-events-none absolute -inset-1.5 rounded-2xl bg-gradient-to-br from-primary/40 via-violet-500/25 to-transparent opacity-70 blur-md" aria-hidden />
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/35 bg-gradient-to-br from-primary/30 via-primary/12 to-violet-500/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-8px_hsl(var(--primary)/0.7)]">
+          <div className="pointer-events-none absolute -inset-1.5 rounded-2xl bg-gradient-to-br from-primary/40 via-violet/25 to-transparent opacity-70 blur-md" aria-hidden />
+          <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/35 bg-gradient-to-br from-primary/30 via-primary/12 to-violet/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-8px_hsl(var(--primary)/0.7)]">
             <Cpu className="relative z-10 h-[19px] w-[19px] text-primary drop-shadow-[0_0_6px_hsl(var(--primary)/0.6)]" />
           </div>
           {/* online status dot */}
           <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5" aria-hidden>
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/70 motion-reduce:hidden" />
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-400" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/70 motion-reduce:hidden" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full border-2 border-card bg-primary" />
           </span>
         </div>
         <div className={cn("min-w-0", rail && "md:hidden")}>
@@ -349,13 +363,13 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
               "group relative mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
               rail && "md:justify-center md:px-0",
               PINNED_TOP.href === activeHref
-                ? "bg-gradient-to-r from-primary/25 via-violet-500/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
+                ? "bg-gradient-to-r from-primary/25 via-violet/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
                 : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
             )}
           >
             {PINNED_TOP.href === activeHref && (
               <>
-                <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet-500 glow-primary-sm", rail && "md:hidden")} />
+                <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet glow-primary-sm", rail && "md:hidden")} />
                 <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/20" />
               </>
             )}
@@ -365,7 +379,10 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
             )}>
               <PINNED_TOP.icon className="h-3.5 w-3.5" />
             </span>
-            <span className={cn("flex-1 truncate font-medium tracking-tight", rail && "md:hidden")}>{PINNED_TOP.label}</span>
+            {/* rail: md:sr-only ไม่ใช่ md:hidden — hidden คือ display:none ที่ลบออกจาก accessibility
+                tree ไปด้วย ทำให้โปรแกรมอ่านหน้าจอเจอแค่ไอคอนไม่มีชื่อ (title เป็น fallback ที่ไม่แน่นอน)
+                sr-only ยังคงอยู่ใน DOM/a11y tree แค่ซ่อนจากสายตา ชื่อเมนูจึงยังประกาศได้ปกติ */}
+            <span className={cn("flex-1 truncate font-medium tracking-tight", rail && "md:sr-only")}>{PINNED_TOP.label}</span>
           </Link>
         </div>
         {navGroups.map((group) => {
@@ -399,13 +416,13 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                       "group relative mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
                       rail && "md:justify-center md:px-0",
                       active
-                        ? "bg-gradient-to-r from-primary/25 via-violet-500/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
+                        ? "bg-gradient-to-r from-primary/25 via-violet/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
                         : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
                     )}
                   >
                     {active && (
                       <>
-                        <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet-500 glow-primary-sm", rail && "md:hidden")} />
+                        <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet glow-primary-sm", rail && "md:hidden")} />
                         <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/20" />
                       </>
                     )}
@@ -415,7 +432,8 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                     )}>
                       <item.icon className="h-3.5 w-3.5" />
                     </span>
-                    <span className={cn("flex-1 truncate font-medium tracking-tight", rail && "md:hidden")}>{item.label}</span>
+                    {/* md:sr-only ไม่ใช่ md:hidden — ดูเหตุผลที่ PINNED_TOP ด้านบน */}
+                    <span className={cn("flex-1 truncate font-medium tracking-tight", rail && "md:sr-only")}>{item.label}</span>
                     {"count" in item && (
                       <span className={cn(
                         "rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums tracking-tight transition-colors",
@@ -430,8 +448,9 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                   </Link>
                 );
               })}
+              {/* เดิม text-primary/70 → 3.29:1 บนพื้นการ์ด ตกเกณฑ์ AA (ต้อง 4.5:1 เพราะเป็น text-2xs) — ใช้เต็มความทึบ */}
               {!rail && isCollapsed && groupHasActive && (
-                <p className="px-2 text-2xs text-primary/70">• มีหน้าที่กำลังดูอยู่ในกลุ่มนี้</p>
+                <p className="px-2 text-2xs text-primary">• มีหน้าที่กำลังดูอยู่ในกลุ่มนี้</p>
               )}
             </div>
           );

@@ -42,7 +42,7 @@ function AccessoryList({ items }: { items: unknown }) {
             title={missing && a.reason ? a.reason : undefined}
             className={cn(
               "rounded-lg border px-2 py-1 text-xs",
-              missing ? "border-amber-500/30 bg-amber-500/10 text-amber-600 line-through dark:text-amber-400" : "border-border bg-foreground/[0.03] text-foreground"
+              missing ? "border-warm/30 bg-warm/10 text-warm line-through" : "border-border bg-foreground/[0.03] text-foreground"
             )}
           >
             {a.name}
@@ -75,7 +75,7 @@ function CustodyBlock({ phase, Icon, at, byName, toName, condition, note, access
         <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
           <Icon className="h-4 w-4 text-primary" aria-hidden="true" /> {L.section}
           {missingCount > 0 && (
-            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-2xs font-semibold text-amber-600 dark:text-amber-400">
+            <span className="rounded-full border border-warm/30 bg-warm/10 px-2 py-0.5 text-2xs font-semibold text-warm">
               ของไม่ครบ {missingCount} รายการ
             </span>
           )}
@@ -91,7 +91,7 @@ function CustodyBlock({ phase, Icon, at, byName, toName, condition, note, access
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">{L.accessoriesView}</p>
         <AccessoryList items={accessories} />
       </div>
-      {note && <LongTextCard Icon={CalendarClock} title="หมายเหตุ" body={note} emptyText="-" accent="border-l-amber-500/60" />}
+      {note && <LongTextCard Icon={CalendarClock} title="หมายเหตุ" body={note} emptyText="-" accent="border-l-warm/60" />}
       {attachments.length > 0 && (
         <div>
           <p className="mb-1.5 text-xs font-medium text-muted-foreground">รูปสภาพเครื่อง ({attachments.length})</p>
@@ -160,13 +160,13 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
       {loan.status === "approved" && (
         <LoanCustodyDialog
           loan={custodyData} phase="handover" currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }}
-          trigger={<button className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-600 hover:bg-amber-500/15 dark:text-amber-400"><PackageCheck className="h-3.5 w-3.5" aria-hidden="true" /> บันทึกส่งมอบ</button>}
+          trigger={<button className="inline-flex items-center gap-1 rounded-lg border border-warm/30 bg-warm/10 px-3 py-1.5 text-xs font-medium text-warm hover:bg-warm/15"><PackageCheck className="h-3.5 w-3.5" aria-hidden="true" /> บันทึกส่งมอบ</button>}
         />
       )}
       {loan.status === "picked_up" && (
         <LoanCustodyDialog
           loan={custodyData} phase="returned" currentUser={{ id: operatorEmployee?.id ?? null, fullName: operator.name ?? operator.email ?? "" }}
-          trigger={<button className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400"><Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> บันทึกรับคืน</button>}
+          trigger={<button className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/15"><Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> บันทึกรับคืน</button>}
         />
       )}
     </>

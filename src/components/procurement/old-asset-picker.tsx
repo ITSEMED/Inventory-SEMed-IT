@@ -18,9 +18,9 @@ export function OldAssetPicker({
 }) {
   if (value) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5">
+      <div className="flex items-center gap-2 rounded-lg border border-warm/30 bg-warm/5 px-2.5 py-1.5">
         <span className="min-w-0 flex-1 truncate text-xs"><span className="font-mono text-primary">{value.assetId}</span> <span className="text-muted-foreground">{value.label}</span></span>
-        {dispositionLabel && <span className="shrink-0 text-2xs text-amber-600 dark:text-amber-400">→ {dispositionLabel}</span>}
+        {dispositionLabel && <span className="shrink-0 text-2xs text-warm">→ {dispositionLabel}</span>}
         <button type="button" aria-label="เอาของเก่าออก" onClick={() => onChange(null)} className="shrink-0 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
       </div>
     );

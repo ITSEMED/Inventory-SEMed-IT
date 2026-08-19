@@ -71,7 +71,7 @@ function ActiveActions({ loan, pending, currentUser, onApprove, onCancel }: {
           trigger={
             // "รับเครื่องแล้ว" เดิมทำให้เข้าใจผิดว่ามีคนมารับไปแล้ว (จริงๆ ปุ่มนี้เปิดฟอร์มส่งมอบ)
             // และสีเหลืองซ้ำกับ badge สถานะ "กำลังยืม" (picked_up) — เปลี่ยนเป็นสีน้ำเงินแยกออกจากสถานะทั้งหมด
-            <button disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-500/15 disabled:opacity-50 dark:text-blue-400">
+            <button disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-violet/30 bg-violet/10 px-2.5 py-1.5 text-xs font-medium text-violet hover:bg-violet/15 disabled:opacity-50">
               <Laptop className="h-3.5 w-3.5" aria-hidden="true" /> ส่งมอบเครื่อง
             </button>
           }
@@ -81,7 +81,7 @@ function ActiveActions({ loan, pending, currentUser, onApprove, onCancel }: {
         <LoanCustodyDialog
           loan={custodyData} phase="returned" currentUser={currentUser}
           trigger={
-            <button disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-600 hover:bg-emerald-500/15 disabled:opacity-50 dark:text-emerald-400">
+            <button disabled={pending} className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary/15 disabled:opacity-50">
               <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> คืนแล้ว
             </button>
           }

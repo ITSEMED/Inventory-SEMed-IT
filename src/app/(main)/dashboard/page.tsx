@@ -19,7 +19,6 @@ import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
 import { STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
-import { cn } from "@/lib/utils";
 
 // ตัวเลขรวม (สถานะ/หมวด/ticket) — เปลี่ยนช้า cache 120 วิ (คืนเฉพาะตัวเลข ไม่มี Date เพื่อ cache ปลอดภัย)
 const getDashboardCounts = unstable_cache(async () => {
@@ -145,29 +144,40 @@ export default async function DashboardPage() {
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-7 p-4 md:p-6"
     >
-        <AlertMarquee items={marqueeItems} />
+        {/* แถบสถานะบนสุด — เดิม marquee กับสุขภาพข้อมูลเป็นการ์ดเต็มความกว้างคนละแถว รวมกับ welcome bar
+            และการ์ด "ต้องดำเนินการ" อีกสูงสุด 4 ใบ กลายเป็น 4 โซนที่ "ดูสำคัญเท่ากันหมด" เหนือ fold
+            (critique 2569-08-19: ไม่มีจุดโฟกัสเดียวตอนเข้าหน้าแรก) ทั้ง marquee และสุขภาพข้อมูลเป็น
+            "ข้อมูลสรุปให้ดูผ่าน ๆ" เหมือนกัน — รวมเป็นแถบเดียวให้เหลือ 1 โซน ก่อนเข้าสู่ "ต้องดำเนินการ"
+            ที่เป็นจุดโฟกัสหลักจริง ๆ ของหน้า */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+          <div className="min-w-0 flex-1">
+            <AlertMarquee items={marqueeItems} />
+          </div>
+          {dq && dqBand ? (
+            <Link
+              href="/health"
+              className="surface surface-interactive group relative flex shrink-0 items-center gap-3 rounded-[22px] px-4 py-3 sm:w-64"
+            >
+              {/* แสงเหลือบสีตามเกณฑ์คะแนน (ดี=เขียว / เตือน=เหลือง / แย่=แดง) ใช้ scoreBand เป็นตัวตัดสินเหมือนวงแหวน */}
+              <HoverGlow tone={dqBand === "good" ? "emerald" : dqBand === "warn" ? "amber" : "red"} />
+              <div className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
+                <HealthScoreBadge score={dq.score} band={dqBand} />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium text-foreground">สุขภาพข้อมูล</p>
+                  <p className="text-2xs tabular-nums text-muted-foreground"><AnimatedNumber value={dq.totalIssues} /> รายการต้องตรวจ</p>
+                </div>
+              </div>
+              <span className="relative z-10 shrink-0 font-manrope text-xl font-bold tabular-nums text-foreground"><AnimatedNumber value={dq.score} />%</span>
+            </Link>
+          ) : (
+            // query สุขภาพข้อมูลพัง — โชว์ลิงก์เปล่าๆ แทนที่จะซ่อนหายไปเงียบๆ ยังกดไปเช็คที่ /health เองได้
+            <Link href="/health" className="surface flex shrink-0 items-center px-4 py-3 text-xs font-medium text-muted-foreground sm:w-64">
+              สุขภาพข้อมูล — ตรวจสอบไม่สำเร็จ ลองดูที่หน้ารายละเอียด
+            </Link>
+          )}
+        </div>
 
         <WelcomeBar name={op.name} />
-
-        {dq && dqBand ? (
-          <Link href="/health" className={ACTION_STYLE}>
-            {/* แสงเหลือบสีตามเกณฑ์คะแนน (ดี=เขียว / เตือน=เหลือง / แย่=แดง) ใช้ scoreBand เป็นตัวตัดสินเหมือนวงแหวน */}
-            <HoverGlow tone={dqBand === "good" ? "emerald" : dqBand === "warn" ? "amber" : "red"} />
-            <div className="relative z-10 flex items-center gap-3">
-              <HealthScoreBadge score={dq.score} band={dqBand} />
-              <span className="text-xs font-medium text-foreground">สุขภาพข้อมูล</span>
-            </div>
-            <div className="relative z-10 flex flex-col items-end">
-              <span className="font-manrope text-2xl font-bold tabular-nums text-foreground"><AnimatedNumber value={dq.score} />%</span>
-              <span className="mt-0.5 text-2xs tabular-nums text-muted-foreground"><AnimatedNumber value={dq.totalIssues} /> รายการต้องตรวจ</span>
-            </div>
-          </Link>
-        ) : (
-          // query สุขภาพข้อมูลพัง — โชว์ลิงก์เปล่าๆ แทนที่จะซ่อนหายไปเงียบๆ ยังกดไปเช็คที่ /health เองได้
-          <Link href="/health" className={cn(ACTION_STYLE, "text-muted-foreground")}>
-            <span className="text-xs font-medium">สุขภาพข้อมูล — ตรวจสอบไม่สำเร็จ ลองดูที่หน้ารายละเอียด</span>
-          </Link>
-        )}
 
         {/* ต้องดำเนินการ */}
         <section className="space-y-3">

@@ -20,28 +20,28 @@ import type { ProcRow } from "./procurement-inbox";
 
 // สีตามคอลัมน์ (เดียวกับ kanban) — ใช้กับแถบซ้ายเรืองแสง + จุดสถานะ
 const COL_TONE: Record<ProcColumnKey, string> = {
-  requested: "bg-sky-500 text-sky-500",
-  verified: "bg-amber-500 text-amber-500",
-  ordered: "bg-violet-500 text-violet-500",
-  issued: "bg-emerald-500 text-emerald-500",
-  rejected: "bg-rose-500 text-rose-500",
+  requested: "bg-violet text-violet",
+  verified: "bg-warm text-warm",
+  ordered: "bg-violet text-violet",
+  issued: "bg-primary text-primary",
+  rejected: "bg-destructive text-destructive",
 };
 const STATUS_PILL: Record<ProcurementStatus, string> = {
-  requested: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  verified: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  approved: "border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  ordered: "border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  received: "border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
-  issued: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  rejected: "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400",
+  requested: "border-violet/30 bg-violet/10 text-violet",
+  verified: "border-warm/30 bg-warm/10 text-warm",
+  approved: "border-violet/30 bg-violet/10 text-violet",
+  ordered: "border-violet/30 bg-violet/10 text-violet",
+  received: "border-violet/30 bg-violet/10 text-violet",
+  issued: "border-primary/30 bg-primary/10 text-primary",
+  rejected: "border-destructive/30 bg-destructive/10 text-destructive",
   cancelled: "border-border bg-muted text-muted-foreground",
 };
 const PRIORITY_TH: Record<RequestPriority, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
 
 const AVATAR_TONES = [
-  "bg-primary/20 text-primary", "bg-violet-500/20 text-violet-600 dark:text-violet-300",
-  "bg-emerald-500/20 text-emerald-600 dark:text-emerald-300", "bg-amber-500/20 text-amber-600 dark:text-amber-300",
-  "bg-rose-500/20 text-rose-600 dark:text-rose-300",
+  "bg-primary/20 text-primary", "bg-violet/20 text-violet",
+  "bg-warm/20 text-warm", "bg-destructive/20 text-destructive",
+  "bg-muted-foreground/20 text-muted-foreground",
 ];
 function avatarTone(key: string): string {
   let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
@@ -179,11 +179,11 @@ export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; 
           aria-pressed={tab === "pending"}
           className={cn(
             "flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-            tab === "pending" ? "border-amber-500/50 bg-amber-500/[0.12]" : "border-amber-500/30 bg-amber-500/[0.07] hover:bg-amber-500/[0.11]",
+            tab === "pending" ? "border-warm/50 bg-warm/[0.12]" : "border-warm/30 bg-warm/[0.07] hover:bg-warm/[0.11]",
           )}
         >
-          <PackageOpen className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-          <span className="text-sm font-semibold text-amber-700 dark:text-amber-300">
+          <PackageOpen className="h-4 w-4 shrink-0 text-warm" aria-hidden="true" />
+          <span className="text-sm font-semibold text-warm">
             ค้างจ่าย <span className="tabular-nums">{outstanding.qty}</span> ชิ้น จาก <span className="tabular-nums">{outstanding.requests}</span> ใบ
           </span>
           {outstanding.overdueRequests > 0 && (
@@ -207,7 +207,7 @@ export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; 
               /* 44px บนมือถือตามเกณฑ์เป้ากด · 32px บนเดสก์ท็อปที่ใช้เมาส์เล็งได้แม่นกว่า */
               className={cn("flex h-11 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:h-8",
                 active ? "neb-pill-active" : "neb-pill")}>
-              {!active && key === "pending" && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
+              {!active && key === "pending" && <span className="h-1.5 w-1.5 rounded-full bg-warm" />}
               {!active && key !== "all" && key !== "pending" && <span className={cn("h-1.5 w-1.5 rounded-full", COL_TONE[key as ProcColumnKey].split(" ")[0])} />}
               {label}
               <span className={cn("rounded-full px-1.5 text-2xs font-semibold tabular-nums", active ? "bg-primary/20" : "bg-muted text-muted-foreground")}>{counts[key] ?? 0}</span>
@@ -310,9 +310,10 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             {/* จุด "ใหม่" — คำขอที่เข้ามาแล้วยังไม่มีใครเปิดดูเลย เดิมหาไม่เจอเวลามีคำขอเข้าใหม่ในลิสต์ยาวๆ */}
-            {isUnread && <span className="h-2 w-2 shrink-0 rounded-full bg-sky-500 shadow-[0_0_6px_theme(colors.sky.500)]" aria-label="ยังไม่ได้เปิดดู" title="ยังไม่ได้เปิดดู" />}
+            {/* role="img" จำเป็น — <span> เปล่า ๆ ใส่ aria-label ไม่ได้ตามสเปก ARIA (axe: aria-prohibited-attr) */}
+            {isUnread && <span role="img" className="h-2 w-2 shrink-0 rounded-full bg-violet shadow-[0_0_6px_hsl(var(--violet))]" aria-label="ยังไม่ได้เปิดดู" title="ยังไม่ได้เปิดดู" />}
             <span className={cn("font-mono text-xs text-foreground", isUnread ? "font-bold" : "font-semibold")}>{r.requestNo}</span>
-            {r.priority === "high" && <span className="rounded-md border border-red-500/30 bg-red-500/10 px-1.5 text-2xs font-semibold text-red-600 dark:text-red-400">เร่งด่วน</span>}
+            {r.priority === "high" && <span className="rounded-md border border-destructive/30 bg-destructive/10 px-1.5 text-2xs font-semibold text-destructive">เร่งด่วน</span>}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1">
             <span className={cn("inline-block rounded-md border px-1.5 py-0.5 text-2xs font-medium", STATUS_PILL[r.status])}>
@@ -321,7 +322,7 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
             {/* "ค้าง 3 ชิ้น" แยกป้ายออกจากสถานะใบ — เดิมเป็น "3/5" ต่อท้ายป้ายสถานะซึ่งอ่านไม่ออกว่าคืออะไร
                 และไม่ได้บอกว่าเหลือเท่าไร (ต้องลบเอง) ป้ายนี้บอกจำนวนที่ยังต้องทำตรง ๆ */}
             {showOutstanding && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-2xs font-semibold text-amber-700 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1 rounded-md border border-warm/35 bg-warm/10 px-1.5 py-0.5 text-2xs font-semibold text-warm">
                 ค้าง {out.qty} ชิ้น
                 {out.awaitingStock > 0 && out.ready > 0 && (
                   <span className="font-normal opacity-80">({out.ready} พร้อมจ่าย)</span>
@@ -333,7 +334,7 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
           {/* แถบความคืบหน้า — เห็นสัดส่วนได้ในพริบตาโดยไม่ต้องอ่านตัวเลข */}
           {showOutstanding && totalQty > 0 && (
             <div className="mt-1 h-1 w-24 overflow-hidden rounded-full bg-foreground/10" role="img" aria-label={`จ่ายแล้ว ${issuedQty} จาก ${totalQty} ชิ้น`}>
-              <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(issuedQty / totalQty) * 100}%` }} />
+              <span className="block h-full rounded-full bg-primary" style={{ width: `${(issuedQty / totalQty) * 100}%` }} />
             </div>
           )}
           <div className="mt-0.5 text-2xs text-muted-foreground">{r.source === "public" ? "🌐 ฟอร์มพนักงาน" : "⌨️ IT คีย์เอง"}</div>
@@ -366,14 +367,14 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
             <span key={it.id} className={cn(
               "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs",
               cancelled ? "border-border bg-muted text-muted-foreground line-through"
-                : left > 0 ? "border-amber-500/35 bg-amber-500/[0.08] text-foreground"
+                : left > 0 ? "border-warm/35 bg-warm/[0.08] text-foreground"
                 : "border-border bg-muted text-muted-foreground",
             )}>
               {/* จุดสี: ส้ม = ยังค้าง · เขียว = จ่ายครบแล้ว — แยกออกได้โดยไม่ต้องอ่านตัวเลข */}
-              {!cancelled && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", left > 0 ? "bg-amber-500" : "bg-emerald-500")} aria-hidden="true" />}
+              {!cancelled && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", left > 0 ? "bg-warm" : "bg-primary")} aria-hidden="true" />}
               {cancelled && <Package className="h-2.5 w-2.5 shrink-0 text-muted-foreground" />}
               <span className="max-w-[140px] truncate">{it.itemDescription}</span>
-              <span className={cn(left > 0 ? "font-semibold text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
+              <span className={cn(left > 0 ? "font-semibold text-warm" : "text-muted-foreground")}>
                 {left > 0 && left < it.quantity ? `ค้าง ${left}/${it.quantity}` : `×${it.quantity}`}
               </span>
             </span>
@@ -386,7 +387,7 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
       <div className="pointer-events-none relative col-start-2 text-2xs lg:col-start-auto">
         <div className="text-muted-foreground">ยื่น {fmtDay(r.createdAt)}</div>
         {r.neededByDate && (
-          <div className={cn("mt-0.5 inline-flex items-center gap-1 font-medium", closed ? "text-muted-foreground" : dueSoon(r.neededByDate) ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
+          <div className={cn("mt-0.5 inline-flex items-center gap-1 font-medium", closed ? "text-muted-foreground" : dueSoon(r.neededByDate) ? "text-warm" : "text-muted-foreground")}>
             <Calendar className="h-3 w-3" /> ต้องการ {fmtDay(r.neededByDate)}
           </div>
         )}
@@ -395,9 +396,9 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
       {/* ดำเนินการ — มือถือ: แถบเต็มความกว้างใต้เนื้อหา ปุ่มสูง 44px กดด้วยนิ้วได้จริง */}
       <div className="relative z-10 col-start-2 flex items-center justify-end gap-1.5 border-t border-border/50 pt-2 lg:col-start-auto lg:border-0 lg:pt-0">
         {r.status === "issued" ? (
-          <span className="rounded-md bg-emerald-500/10 px-2 py-1 text-2xs font-medium text-emerald-600 dark:text-emerald-400">จ่ายแล้ว</span>
+          <span className="rounded-md bg-primary/10 px-2 py-1 text-2xs font-medium text-primary">จ่ายแล้ว</span>
         ) : r.status === "rejected" ? (
-          <span className="rounded-md bg-rose-500/10 px-2 py-1 text-2xs font-medium text-rose-600 dark:text-rose-400">ตีกลับแล้ว</span>
+          <span className="rounded-md bg-destructive/10 px-2 py-1 text-2xs font-medium text-destructive">ตีกลับแล้ว</span>
         ) : r.status === "cancelled" ? (
           <span className="rounded-md bg-muted px-2 py-1 text-2xs font-medium text-muted-foreground">ยกเลิกแล้ว</span>
         ) : (

@@ -33,7 +33,7 @@ export default async function StocktakeSessionPage({ params }: { params: Promise
         <span
           className={
             session.status === "open"
-              ? "rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+              ? "rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"
               : "rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
           }
         >

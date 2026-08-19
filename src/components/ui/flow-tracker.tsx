@@ -37,29 +37,29 @@ export type FlowStep = {
 
 export const FLOW_TONE: Record<FlowTone, { banner: string; icon: typeof AlertTriangle; text: string; line: string; bar: string }> = {
   ok: {
-    banner: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-    icon: CircleCheck, text: "text-emerald-700 dark:text-emerald-300",
-    line: "text-primary", bar: "bg-gradient-to-r from-emerald-500 to-primary",
+    banner: "border-primary/25 bg-primary/10 text-primary",
+    icon: CircleCheck, text: "text-primary",
+    line: "text-primary", bar: "bg-primary",
   },
   "due-soon": {
-    banner: "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-    icon: Clock, text: "text-amber-700 dark:text-amber-300",
-    line: "text-amber-500", bar: "bg-gradient-to-r from-emerald-500 to-amber-500",
+    banner: "border-warm/25 bg-warm/10 text-warm",
+    icon: Clock, text: "text-warm",
+    line: "text-warm", bar: "bg-gradient-to-r from-primary to-warm",
   },
   overdue: {
     banner: "border-destructive/30 bg-destructive/10 text-destructive",
     icon: AlertTriangle, text: "text-destructive",
-    line: "text-destructive", bar: "bg-gradient-to-r from-emerald-500 to-amber-500",
+    line: "text-destructive", bar: "bg-gradient-to-r from-primary to-warm",
   },
   done: {
-    banner: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-    icon: CircleCheck, text: "text-emerald-700 dark:text-emerald-300",
-    line: "text-emerald-500", bar: "bg-emerald-500",
+    banner: "border-primary/25 bg-primary/10 text-primary",
+    icon: CircleCheck, text: "text-primary",
+    line: "text-primary", bar: "bg-primary",
   },
   "done-late": {
-    banner: "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-    icon: AlertTriangle, text: "text-amber-700 dark:text-amber-300",
-    line: "text-amber-500", bar: "bg-gradient-to-r from-emerald-500 to-amber-500",
+    banner: "border-warm/25 bg-warm/10 text-warm",
+    icon: AlertTriangle, text: "text-warm",
+    line: "text-warm", bar: "bg-gradient-to-r from-primary to-warm",
   },
   pending: {
     banner: "border-border bg-muted/60 text-muted-foreground",
@@ -77,7 +77,7 @@ export const FLOW_TONE: Record<FlowTone, { banner: string; icon: typeof AlertTri
 function StepCircle({ state, tone, children }: { state: FlowStepState; tone: FlowTone; children: ReactNode }) {
   if (state === "done") {
     return (
-      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-primary/50 bg-primary/10 text-primary">
         {children}
       </span>
     );
@@ -180,7 +180,7 @@ export function FlowTracker({
                   aria-hidden="true"
                   className={cn(
                     "absolute top-[1.4375rem] h-1 rounded-full",
-                    flowing ? cn("loan-connector-active", t.line) : passed ? "bg-emerald-500/70" : "bg-border",
+                    flowing ? cn("loan-connector-active", t.line) : passed ? "bg-primary/70" : "bg-border",
                   )}
                   style={{ left: `calc(${half + i * (100 / n)}% + 1.9rem)`, width: `calc(${100 / n}% - 3.8rem)` }}
                 />

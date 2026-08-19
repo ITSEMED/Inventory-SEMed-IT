@@ -244,7 +244,7 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
                   <Button variant="ghost" size="sm" className="gap-1 text-xs" disabled={pending || i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-3 w-3" /></Button>
                   <Button variant="ghost" size="sm" className="gap-1 text-xs" disabled={pending || i === fields.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-3 w-3" /></Button>
                   <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(f)}><Pencil className="h-3 w-3" /> แก้ไข</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-red-500 hover:text-red-500" onClick={() => setDel(f)}><Trash2 className="h-3 w-3" /> ลบ</Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(f)}><Trash2 className="h-3 w-3" /> ลบ</Button>
                 </td>
               </tr>
             ))}

@@ -123,7 +123,7 @@ function SiteCard({ site }: { site: SiteRow }) {
         หาพิกัดได้จาก Google Maps: คลิกขวาที่ตำแหน่ง &gt; เลือกตัวเลขพิกัดที่แสดง (เช่น 13.756300, 100.501800)
       </p>
 
-      {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
+      {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
 
       <div className="mt-3 flex items-center gap-3">
         <button
@@ -139,7 +139,7 @@ function SiteCard({ site }: { site: SiteRow }) {
         </button>
 
         {saved && (
-          <span className="flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+          <span className="flex items-center gap-1 text-xs font-medium text-primary">
             <Check className="h-3.5 w-3.5" /> บันทึกแล้ว
           </span>
         )}
@@ -150,7 +150,7 @@ function SiteCard({ site }: { site: SiteRow }) {
         </button>
       </div>
 
-      {delError && <p className="mt-2 text-xs text-red-500">{delError}</p>}
+      {delError && <p className="mt-2 text-xs text-destructive">{delError}</p>}
 
       {confirmDel && (
         <div className="mt-3 space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs">
@@ -203,7 +203,7 @@ function AddSiteDialog() {
         <Field label="ชื่อสาขา/อาคาร">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="อาคาร 111" />
         </Field>
-        {error && <p className="text-xs text-red-500">{error}</p>}
+        {error && <p className="text-xs text-destructive">{error}</p>}
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
           <Button loading={pending} disabled={!code.trim() || !name.trim()} onClick={submit}>เพิ่มสาขา</Button>

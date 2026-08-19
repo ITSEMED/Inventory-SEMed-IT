@@ -87,7 +87,7 @@ export default async function RoomsPage() {
         {unassignedCount > 0 && (
           <Link href="/rooms/unassigned" className="surface surface-interactive flex items-center justify-between p-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-500">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-warm/30 bg-warm/10 text-warm">
                 <PackageSearch className="h-[18px] w-[18px]" />
               </span>
               <span className="text-xs font-medium text-foreground">อุปกรณ์ที่ยังไม่ระบุห้อง</span>

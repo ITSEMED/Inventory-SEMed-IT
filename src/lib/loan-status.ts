@@ -17,9 +17,11 @@ import type { LoanStatus } from "@prisma/client";
  * ActiveActions (loans-view.tsx) ทำให้แยกไม่ออกว่าอันไหนคือสถานะ อันไหนคือปุ่มกด
  */
 export const LOAN_STATUS_META: Record<LoanStatus, { label: string; cls: string }> = {
-  requested: { label: "รอตรวจ", cls: "border-sky-500/40 bg-sky-500/15 text-sky-600 dark:text-sky-400 font-semibold" },
-  approved: { label: "อนุมัติแล้ว รอรับเครื่อง", cls: "border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-400 font-semibold" },
-  picked_up: { label: "กำลังยืม", cls: "border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold" },
-  returned: { label: "คืนแล้ว", cls: "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold" },
+  // requested/approved ทั้งคู่เป็น violet (เป็นกลาง/รอดำเนินการ) แต่ requested จางกว่า —
+  // ยังไม่มีใครทำอะไรกับมัน ส่วน approved มีคนตัดสินใจแล้วแค่รอรับเครื่อง ต้องเด่นกว่า
+  requested: { label: "รอตรวจ", cls: "border-violet/25 bg-violet/8 text-violet font-medium" },
+  approved: { label: "อนุมัติแล้ว รอรับเครื่อง", cls: "border-violet/40 bg-violet/15 text-violet font-semibold" },
+  picked_up: { label: "กำลังยืม", cls: "border-warm/40 bg-warm/15 text-warm font-semibold" },
+  returned: { label: "คืนแล้ว", cls: "border-primary/40 bg-primary/15 text-primary font-semibold" },
   cancelled: { label: "ยกเลิก", cls: "border-muted-foreground/30 bg-muted text-muted-foreground font-semibold" },
 };

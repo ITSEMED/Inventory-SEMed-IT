@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -55,7 +56,7 @@ export function TicketFormClient({ publicUrl, fields, texts }: { publicUrl: stri
           <p className="truncate text-xs text-muted-foreground">{publicUrl || "— ยังไม่ได้ตั้ง NEXT_PUBLIC_SITE_URL —"}</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={copyLink} disabled={!publicUrl}>{copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />} คัดลอกลิงก์</Button>
+          <Button variant="outline" size="sm" onClick={copyLink} disabled={!publicUrl}>{copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />} คัดลอกลิงก์</Button>
           <a href={publicUrl || "#"} target="_blank" rel="noopener noreferrer" className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", !publicUrl && "pointer-events-none opacity-50")}><ExternalLink className="h-3.5 w-3.5" /> เปิดฟอร์ม</a>
         </div>
       </Card>
@@ -146,7 +147,7 @@ function TextsCard({ texts }: { texts: Record<string, string> }) {
         {TEXT_META.map((m) => (
           <Field key={m.key} label={m.label}>
             {m.area
-              ? <textarea value={vals[m.key] ?? ""} onChange={(e) => setVals((p) => ({ ...p, [m.key]: e.target.value }))} rows={2} className="flex w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" />
+              ? <Textarea value={vals[m.key] ?? ""} onChange={(e) => setVals((p) => ({ ...p, [m.key]: e.target.value }))} rows={2} />
               : <Input value={vals[m.key] ?? ""} onChange={(e) => setVals((p) => ({ ...p, [m.key]: e.target.value }))} />}
           </Field>
         ))}
@@ -190,7 +191,7 @@ function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () =
           </Field>
           {!sourceDriven && choice && (
             <Field label="ตัวเลือก (บรรทัดละ 1 รายการ)">
-              <textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)} rows={4} className="flex w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" placeholder={"Hardware\nSoftware\nอื่นๆ"} />
+              <Textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)} rows={4} placeholder={"Hardware\nSoftware\nอื่นๆ"} />
             </Field>
           )}
           {sourceDriven && <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">ตัวเลือกดึงจากตาราง{row?.source === "department" ? "แผนก" : "สถานที่"}อัตโนมัติ (จัดการที่หน้าตั้งค่า)</p>}

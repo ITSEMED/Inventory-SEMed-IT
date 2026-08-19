@@ -38,8 +38,8 @@ export function TrackLookup() {
       </div>
       <p id="track-code-hint" className="text-xs text-muted-foreground">
         รหัส 8 ตัวที่ได้ตอนแจ้งปัญหา · พิมพ์ตัวเล็กหรือไม่ใส่ขีดก็ได้
-        {normalized.length > 0 && !ready && <span className="ml-1 text-amber-600 dark:text-amber-400">(ยังไม่ครบ {TRACK_TOKEN_LENGTH} ตัว)</span>}
-        {ready && <span className="ml-1 text-emerald-600 dark:text-emerald-400">→ {formatTrackToken(normalized)}</span>}
+        {normalized.length > 0 && !ready && <span className="ml-1 text-warm">(ยังไม่ครบ {TRACK_TOKEN_LENGTH} ตัว)</span>}
+        {ready && <span className="ml-1 text-primary">→ {formatTrackToken(normalized)}</span>}
       </p>
       <button type="submit" disabled={!ready} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-base font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
         ติดตามสถานะ <ArrowRight className="h-4 w-4" aria-hidden />

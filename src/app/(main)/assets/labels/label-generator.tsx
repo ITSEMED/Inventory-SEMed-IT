@@ -656,7 +656,7 @@ export function LabelGenerator({ rows, categories }: Props) {
             </div>
 
             {labelFit.cut > 0 && (
-              <div role="status" className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 py-2.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+              <div role="status" className="flex items-start gap-2.5 rounded-xl border border-warm/30 bg-warm/[0.08] px-3.5 py-2.5 text-xs leading-relaxed text-warm">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                 <span>
                   <b>เนื้อหาเกินขนาดป้าย — จะถูกตัด {labelFit.cut} บรรทัด</b>

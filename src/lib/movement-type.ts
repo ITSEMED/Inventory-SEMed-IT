@@ -43,14 +43,14 @@ export const MOVEMENT_TYPE_ICON: Record<MovementType, LucideIcon> = {
 };
 
 export const MOVEMENT_TYPE_COLOR: Record<MovementType, string> = {
-  receive: "text-sky-500",
-  assign: "text-emerald-500",
-  return: "text-sky-500",
-  repair_out: "text-amber-500",
-  repair_in: "text-emerald-500",
-  retire: "text-zinc-500",
-  transfer: "text-violet-500",
-  lost: "text-red-500",
+  receive: "text-violet",
+  assign: "text-primary",
+  return: "text-violet",
+  repair_out: "text-warm",
+  repair_in: "text-primary",
+  retire: "text-muted-foreground",
+  transfer: "text-violet",
+  lost: "text-destructive",
 };
 
 /**
@@ -59,14 +59,14 @@ export const MOVEMENT_TYPE_COLOR: Record<MovementType, string> = {
  * คู่สี 600/400 ให้คอนทราสต์ผ่านทั้งโหมดสว่างและมืด (DESIGN.md — light ไม่ใช่ของแถม)
  */
 export const MOVEMENT_TYPE_PILL: Record<MovementType, string> = {
-  receive: "text-sky-600 dark:text-sky-400 border-sky-500/30 bg-sky-500/10",
-  assign: "text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
-  return: "text-sky-600 dark:text-sky-400 border-sky-500/30 bg-sky-500/10",
-  repair_out: "text-amber-600 dark:text-amber-400 border-amber-500/30 bg-amber-500/10",
-  repair_in: "text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
-  retire: "text-zinc-600 dark:text-zinc-400 border-zinc-500/30 bg-zinc-500/10",
-  transfer: "text-violet-600 dark:text-violet-400 border-violet-500/30 bg-violet-500/10",
-  lost: "text-red-600 dark:text-red-400 border-red-500/30 bg-red-500/10",
+  receive: "text-violet border-violet/30 bg-violet/10",
+  assign: "text-primary border-primary/30 bg-primary/10",
+  return: "text-violet border-violet/30 bg-violet/10",
+  repair_out: "text-warm border-warm/30 bg-warm/10",
+  repair_in: "text-primary border-primary/30 bg-primary/10",
+  retire: "text-muted-foreground border-border-strong/40 bg-muted",
+  transfer: "text-violet border-violet/30 bg-violet/10",
+  lost: "text-destructive border-destructive/30 bg-destructive/10",
 };
 
 /** ใช้กับ <Badge variant=...> ที่ reuse สีสถานะ asset (active/spare/repair/retired/lost) */

@@ -122,7 +122,7 @@ export function DispatchBoardView({ rows, staff, departments, labels }: {
                         <p className="truncate text-xs font-medium text-foreground">{r.description || "—"}</p>
                         <div className="mt-0.5 flex items-center gap-1.5">
                           <span className={cn("rounded-md border px-1.5 py-0.5 text-2xs font-medium", pm.className)}>{labels.priority[r.priority] ?? pm.short}</span>
-                          <span className={cn("text-2xs", r.overdue ? "font-semibold text-red-500" : "text-muted-foreground")}>{fmtDue(r.dueDate)}</span>
+                          <span className={cn("text-2xs", r.overdue ? "font-semibold text-destructive" : "text-muted-foreground")}>{fmtDue(r.dueDate)}</span>
                         </div>
                       </div>
                       <div className="w-40 shrink-0">
@@ -164,7 +164,7 @@ export function DispatchBoardView({ rows, staff, departments, labels }: {
                         </div>
                         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                           <div
-                            className={cn("h-full rounded-full", overdueCount > 0 ? "bg-red-500" : urgentCount > 0 ? "bg-amber-500" : "bg-primary")}
+                            className={cn("h-full rounded-full", overdueCount > 0 ? "bg-destructive" : urgentCount > 0 ? "bg-warm" : "bg-primary")}
                             style={{ width: `${(list.length / maxLoad) * 100}%` }}
                           />
                         </div>
@@ -173,7 +173,7 @@ export function DispatchBoardView({ rows, staff, departments, labels }: {
                         {list.map((r) => (
                           <li key={r.id} className="flex items-center justify-between gap-2 text-2xs">
                             <Link href={`/repairs/requests/${r.id}`} className="min-w-0 flex-1 truncate text-primary hover:underline">{r.requestNo} · {r.description || "—"}</Link>
-                            <span className={r.overdue ? "shrink-0 font-semibold text-red-500" : "shrink-0 text-muted-foreground"}>{fmtDue(r.dueDate)}</span>
+                            <span className={r.overdue ? "shrink-0 font-semibold text-destructive" : "shrink-0 text-muted-foreground"}>{fmtDue(r.dueDate)}</span>
                           </li>
                         ))}
                       </ul>

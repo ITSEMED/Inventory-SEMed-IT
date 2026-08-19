@@ -91,10 +91,10 @@ export default async function ComponentReportPage({ searchParams }: { searchPara
     .flatMap((a) => thresholdCountInsight(a.count, 3, { subject: `${a.label} เปลี่ยนชิ้นส่วน` }));
 
   const summary = [
-    { Icon: RotateCcw, label: "การเปลี่ยน/อัพเกรดทั้งหมด", value: `${components.length} ครั้ง`, accent: "#3b82f6" },
-    { Icon: Coins, label: "มูลค่ารวม", value: formatCurrency(totalValue), accent: "#f59e0b" },
-    { Icon: Boxes, label: "อุปกรณ์ที่ได้รับผลกระทบ", value: `${assetIds.size} เครื่อง`, accent: "#a855f7" },
-    { Icon: Cpu, label: "ประเภทที่เปลี่ยนบ่อยสุด", value: topType ? `${topType.label} (${topType.n})` : "-", accent: "#22c55e" },
+    { Icon: RotateCcw, label: "การเปลี่ยน/อัพเกรดทั้งหมด", value: `${components.length} ครั้ง`, accent: "hsl(var(--violet))" },
+    { Icon: Coins, label: "มูลค่ารวม", value: formatCurrency(totalValue), accent: "hsl(var(--warm))" },
+    { Icon: Boxes, label: "อุปกรณ์ที่ได้รับผลกระทบ", value: `${assetIds.size} เครื่อง`, accent: "hsl(var(--violet))" },
+    { Icon: Cpu, label: "ประเภทที่เปลี่ยนบ่อยสุด", value: topType ? `${topType.label} (${topType.n})` : "-", accent: "hsl(var(--primary))" },
   ];
 
   function statusLabel(c: (typeof components)[number]): string {
@@ -176,7 +176,7 @@ export default async function ComponentReportPage({ searchParams }: { searchPara
         {repeatInsights.length > 0 && (
           <div className="mb-4 space-y-1.5">
             {repeatInsights.map((ins, i) => (
-              <p key={i} className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-600 dark:text-amber-400">
+              <p key={i} className="rounded-lg border border-warm/30 bg-warm/10 px-3 py-2 text-xs font-medium text-warm">
                 ⚠ {ins.text}
               </p>
             ))}

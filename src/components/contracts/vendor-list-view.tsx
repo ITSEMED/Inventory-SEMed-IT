@@ -41,7 +41,7 @@ function DaysLeftBadge({ days }: { days: number }) {
   const expired = days < 0;
   const urgent = !expired && days <= CONTRACT_EXPIRY_WINDOW_DAYS;
   return (
-    <span className={cn("shrink-0 text-xs font-medium tabular-nums", expired ? "text-red-500" : urgent ? "text-amber-500" : "text-muted-foreground")}>
+    <span className={cn("shrink-0 text-xs font-medium tabular-nums", expired ? "text-destructive" : urgent ? "text-warm" : "text-muted-foreground")}>
       {expired ? `หมดแล้ว ${Math.abs(days)} วัน` : `เหลือ ${days} วัน`}
     </span>
   );
@@ -85,8 +85,8 @@ export function VendorListView({ vendors, stats, expiring }: {
       render: (r) => (
         <div>
           <span className="text-xs tabular-nums text-foreground">{r.contractCount}</span>
-          {r.expiredCount > 0 && <p className="text-2xs font-medium text-red-500">หมดอายุ {r.expiredCount}</p>}
-          {r.expiringCount > 0 && <p className="text-2xs text-amber-500">ใกล้หมด {r.expiringCount}</p>}
+          {r.expiredCount > 0 && <p className="text-2xs font-medium text-destructive">หมดอายุ {r.expiredCount}</p>}
+          {r.expiringCount > 0 && <p className="text-2xs text-warm">ใกล้หมด {r.expiringCount}</p>}
         </div>
       ),
     },
@@ -105,12 +105,12 @@ export function VendorListView({ vendors, stats, expiring }: {
       </div>
 
       {expiring.length > 0 && (
-        <Card className="rounded-xl border border-red-500/30 bg-red-500/[0.06]">
+        <Card className="rounded-xl border border-destructive/30 bg-destructive/[0.06]">
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm text-red-500">
+            <CardTitle className="flex items-center gap-2 text-sm text-destructive">
               <AlertTriangle className="h-4 w-4" /> สัญญาที่ต้องต่ออายุ
             </CardTitle>
-            <span className="rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 text-2xs font-semibold tabular-nums text-red-500">
+            <span className="rounded-full border border-destructive/30 bg-destructive/10 px-2.5 py-0.5 text-2xs font-semibold tabular-nums text-destructive">
               {expiring.length} ฉบับ
             </span>
           </CardHeader>
@@ -119,7 +119,7 @@ export function VendorListView({ vendors, stats, expiring }: {
               <Link
                 key={c.id}
                 href={`/contracts/${c.vendorId}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/20 bg-background/40 px-3 py-2 text-sm transition-colors hover:bg-background/70"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-background/40 px-3 py-2 text-sm transition-colors hover:bg-background/70"
               >
                 <div className="min-w-0">
                   <p className="truncate font-medium text-foreground">{c.title} <span className="font-mono text-2xs text-muted-foreground">{c.contractNo}</span></p>

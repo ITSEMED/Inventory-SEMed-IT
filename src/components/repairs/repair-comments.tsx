@@ -74,7 +74,7 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
       ) : (
         <ol className="space-y-2">
           {comments.map((c) => (
-            <li key={c.id} className={cn("group rounded-lg border px-3 py-2 text-xs", c.internal ? "border-amber-500/25 bg-amber-500/[0.05]" : "border-border")}>
+            <li key={c.id} className={cn("group rounded-lg border px-3 py-2 text-xs", c.internal ? "border-warm/25 bg-warm/[0.05]" : "border-border")}>
               <div className="flex items-start justify-between gap-2">
                 <p className="whitespace-pre-wrap text-foreground">{c.body}</p>
                 {c.authorEmail === currentEmail && (

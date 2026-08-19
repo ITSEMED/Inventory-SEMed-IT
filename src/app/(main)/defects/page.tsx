@@ -52,10 +52,10 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
   const maxMonth = Math.max(1, ...byMonth.map((m) => m.n));
 
   const summary: { label: string; value: string; accent: string }[] = [
-    { label: "อุปกรณ์เสีย/สูญหายรวม", value: `${events.length}`, accent: "#6366f1" },
-    { label: "ชำรุด (retired)", value: `${retired}`, accent: "#f59e0b" },
-    { label: "สูญหาย (lost)", value: `${lost}`, accent: "#ef4444" },
-    { label: "ประเภทที่พบมากสุด", value: byCat[0]?.name ?? "-", accent: "#10b981" },
+    { label: "อุปกรณ์เสีย/สูญหายรวม", value: `${events.length}`, accent: "hsl(var(--violet))" },
+    { label: "ชำรุด (retired)", value: `${retired}`, accent: "hsl(var(--warm))" },
+    { label: "สูญหาย (lost)", value: `${lost}`, accent: "hsl(var(--destructive))" },
+    { label: "ประเภทที่พบมากสุด", value: byCat[0]?.name ?? "-", accent: "hsl(var(--primary))" },
   ];
 
   const pdfSpec = {
@@ -98,10 +98,10 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
 
         <div className="print-root overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">
           {/* Header band */}
-          <div className="relative overflow-hidden border-b-4 border-red-500/70 bg-gradient-to-r from-red-500/10 via-card to-card px-6 py-5">
+          <div className="relative overflow-hidden border-b-4 border-destructive/70 bg-gradient-to-r from-destructive/10 via-card to-card px-6 py-5">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-500/15 text-red-500 print:border print:border-red-300">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-destructive/15 text-destructive print:border print:border-destructive/40">
                   <span className="text-xl">⚠️</span>
                 </div>
                 <div>
@@ -137,7 +137,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                   {byMonth.map((m) => (
                     <div key={m.label} className="flex items-center gap-2 text-xs">
                       <span className="w-24 shrink-0 text-muted-foreground">{m.label}</span>
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted/40"><div className="h-full rounded-full bg-red-500" style={{ width: `${(m.n / maxMonth) * 100}%` }} /></div>
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted/40"><div className="h-full rounded-full bg-destructive" style={{ width: `${(m.n / maxMonth) * 100}%` }} /></div>
                       <span className="w-6 text-right font-semibold tabular-nums">{m.n}</span>
                     </div>
                   ))}
@@ -180,7 +180,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                     <td className="px-3 py-2">{e.asset.deviceName ?? e.asset.brand ?? "-"}</td>
                     <td className="px-3 py-2">{e.asset.category.nameTh}</td>
                     <td className="px-3 py-2">
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${e.movementType === "lost" ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600"}`}>
+                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${e.movementType === "lost" ? "bg-destructive/15 text-destructive" : "bg-warm/15 text-warm"}`}>
                         {e.movementType === "lost" ? "สูญหาย" : "ชำรุด"}
                       </span>
                     </td>
@@ -205,7 +205,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                 <div key={e.id} className="space-y-1.5 rounded-xl border border-border p-3">
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-mono text-xs text-primary">{e.asset.assetId}</span>
-                    <span className={`shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${e.movementType === "lost" ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600"}`}>
+                    <span className={`shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${e.movementType === "lost" ? "bg-destructive/15 text-destructive" : "bg-warm/15 text-warm"}`}>
                       {e.movementType === "lost" ? "สูญหาย" : "ชำรุด"}
                     </span>
                   </div>

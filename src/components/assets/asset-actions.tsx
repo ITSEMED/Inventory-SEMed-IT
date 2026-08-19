@@ -418,8 +418,8 @@ export function AssetActions({
               <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น จอเสีย เปิดไม่ติด, ตกน้ำ, ใช้งานหนักจนพัง..." />
             </Field>
             {showDisposalForm && (
-              <div className="grid gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.04] p-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              <div className="grid gap-3 rounded-xl border border-warm/25 bg-warm/[0.04] p-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-warm">
                   หลักฐานการล้างข้อมูล (บังคับ — เครื่องนี้เป็นคอมพิวเตอร์)
                 </p>
                 <Field label="วิธีล้างข้อมูล">

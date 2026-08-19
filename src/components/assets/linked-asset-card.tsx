@@ -94,7 +94,7 @@ export function LinkedAssetCard({ asset, nowMs, action }: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className={cn(
             "inline-flex items-center gap-1 text-2xs tabular-nums",
-            warExpired ? "font-semibold text-red-600 dark:text-red-400" : asset.warrantyEnd ? "text-muted-foreground" : "text-muted-foreground",
+            warExpired ? "font-semibold text-destructive" : asset.warrantyEnd ? "text-muted-foreground" : "text-muted-foreground",
           )}>
             <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
             {asset.warrantyEnd

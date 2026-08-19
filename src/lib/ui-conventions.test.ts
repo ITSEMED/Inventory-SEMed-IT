@@ -482,6 +482,121 @@ test("ทุก export ในไฟล์ \"use server\" ต้องมี guar
   assert.deepEqual(bad, [], "เพิ่ม guard หรือย้ายออกจากไฟล์ \"use server\":\n  " + bad.join("\n  "));
 });
 
+/**
+ * ═══ Phase 3 — สวีปสี hardcode ทั่วระบบ (theme/verdant-console) ═══
+ * ตอนเริ่มธีม Verdant Console (2569-08) พบว่า 193 ไฟล์ hardcode สี Tailwind แบบตายตัว
+ * (bg-blue-500, text-emerald-600 ฯลฯ) ไม่ได้ผ่าน token — เปลี่ยนแค่ globals.css จึงรีธีมได้แค่ครึ่งเดียว
+ * กวาดเสร็จแล้ว 173 ไฟล์ (สวีปด้วย background agent 11 ตัวขนานกัน + 8 ไฟล์ lib ที่ทำเอง)
+ *
+ * เหลือ 20 ไฟล์ด้านล่าง — **ข้อยกเว้นถาวรที่ตรวจแล้วทีละจุด** ไม่ใช่ของที่ยังไม่ได้แก้
+ * ทุกจุดเป็นสีที่ต้อง "คงที่ไม่ว่าธีมแอปจะเป็นอะไร" ด้วยเหตุผลเชิงฟิสิกส์/มาตรฐานภายนอก ไม่ใช่ความหมายเชิงสถานะ:
+ *   - กระดาษ/ลายเซ็น/พรีวิวป้ายพิมพ์ ต้องขาว-ดำเสมอเพื่อให้ตรงกับสิ่งที่พิมพ์ออกมาจริง
+ *     (label-generator, signature-pad, signature-card, document-preview, repair-approve-button
+ *      ปุ่มลายเซ็น, repairs/[ticketNo] รูปลายเซ็นที่คืนแล้ว, report-form/loan-request-form รูปแนบ)
+ *   - QR code ต้องมี quiet zone ขาวล้วนให้สแกนเนอร์อ่านได้ (qr-button)
+ *   - กล้อง/สแกนเนอร์ใช้ scrim ดำทึบเป็นพื้นหลังวิดีโอ ไม่ใช่สีความหมาย (barcode-scanner, count-screen)
+ *   - ห้องเซิร์ฟเวอร์แบบจำลองวัสดุจริง (โลหะ/สกรู/เงา) ใช้ระบบสี --rk-* ของตัวเอง ไม่ใช่ token ของธีม
+ *     (rack-cabinet, rack-elevation, racks-view, floor-editor, floorplan-viewer — HUD ในหน้านี้
+ *      จับคู่กับสี s.color ต่อหมวดจาก floor-shared.tsx ซึ่งเป็นคนละระบบ)
+ *   - ปุ่ม/ลูกบิดสลับสถานะบนพื้นสีทึบ (toggle knob) ใช้ขาวคงที่ตามธีมเดิม เพื่อคอนทราสต์แน่นอน
+ *     (asset-card-grid, loanable-toggle)
+ *   - ปุ่ม merge บนพื้น violet ทึบใน people-directory.tsx ใช้ text-white ตรง ๆ (ยังไม่มี
+ *     -foreground token คู่กับ violet ในระบบตอนนี้ — ควรพิจารณาเพิ่มถ้ามีจุดแบบนี้เพิ่มอีก)
+ *
+ * แพตเทิร์นเดียวกับ ROOM_PENDING ด้านบน: ห้ามเพิ่มไฟล์ใหม่เข้ามาพัก ไฟล์ใหม่ต้องใช้ token ตั้งแต่แรก
+ */
+const PALETTE_PENDING = new Set<string>([
+  "src/app/(main)/assets/labels/label-generator.tsx",
+  "src/app/(main)/network/floorplan/floor-editor.tsx",
+  "src/app/(main)/network/floorplan/floorplan-viewer.tsx",
+  "src/app/(main)/repairs/[ticketNo]/page.tsx",
+  "src/app/loan-request/loan-request-form.tsx",
+  // login/page.tsx ออกจากรายการแล้ว — เขียนใหม่เป็นทิศทาง CIRCUIT ไม่มี Tailwind palette utility เหลือ
+  // (ชุดสีของหน้านั้นอยู่ใน src/app/login/login-circuit.css เป็นตัวแปร CSS ของตัวเอง ไม่ใช่ utility)
+  "src/app/report-issue/report-form.tsx",
+  "src/components/assets/asset-card-grid.tsx",
+  "src/components/assets/document-preview.tsx",
+  "src/components/assets/loanable-toggle.tsx",
+  "src/components/kb/qr-button.tsx",
+  "src/components/network/rack-cabinet.tsx",
+  "src/components/network/rack-elevation.tsx",
+  "src/components/network/racks-view.tsx",
+  "src/components/profile/signature-card.tsx",
+  "src/components/repairs/repair-approve-button.tsx",
+  "src/components/repairs/signature-pad.tsx",
+  "src/components/scan/barcode-scanner.tsx",
+  "src/components/settings/people-directory.tsx",
+  "src/components/stocktake/count-screen.tsx",
+]);
+/**
+ * ครอบทุกตระกูลสี Tailwind (ไม่ใช่แค่โทนเทาแบบ PALETTE_RE ของ ROOM_GLOBS ด้านบน)
+ *
+ * "violet" ต้องมีเลขเฉด (-500 ฯลฯ) ตามหลังเสมอถึงจะนับผิด — ต่างจากสีอื่นที่ไม่มีเฉดก็ผิดแล้ว
+ * เพราะ tailwind.config.ts เพิ่ม key "violet" (ไม่มีเฉด) แม็ปไปที่ hsl(var(--violet)) โดยตั้งใจ
+ * (ธีม Verdant Console ใช้เป็น secondary accent) `text-violet`/`border-violet/30` จึงเป็น token
+ * ที่ถูกต้องแล้ว ส่วน `violet-500`/`violet-600` ยังเป็นสีตายตัวจากพาเลตของ Tailwind ต้องห้ามเหมือนเดิม
+ */
+const ANY_PALETTE_RE =
+  /\b(?:text|bg|border|from|via|to|ring|fill|stroke|shadow|divide|outline|decoration|accent|caret|placeholder)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?|violet-\d{2,3})\b/;
+
+test("ห้ามใช้ Tailwind palette utility ตายตัวนอก PALETTE_PENDING (ธีม Verdant Console — ต้องใช้ token)", () => {
+  const bad = FILES.filter((f) =>
+    !PALETTE_PENDING.has(f) && !ROOM_ALLOW.has(f) && ANY_PALETTE_RE.test(code(f))
+  );
+  assert.deepEqual(bad, [],
+    "ใช้ token สีของธีม (bg-primary, text-muted-foreground, border-border ฯลฯ) หรือ helper ที่มีอยู่ " +
+    "(chart-palette.ts / room-palette.ts / badge variant) แทน — ถ้าเป็นไฟล์เก่าที่ยังไม่ถึงคิวกวาด " +
+    "ให้เพิ่มชื่อเข้า PALETTE_PENDING ชั่วคราว ห้ามเพิ่มไฟล์ที่เพิ่งเขียนใหม่เข้าไป:\n  " + bad.join("\n  "));
+});
+
+test("PALETTE_PENDING ต้องไม่มีไฟล์ที่แก้เสร็จแล้วค้างอยู่ (กันลืมลบตอนกวาดเสร็จ)", () => {
+  // ตรงข้ามกับเทสต์ข้างบน — ถ้าไฟล์ไหนสะอาดแล้วแต่ชื่อยังค้างใน PENDING ให้เตือนว่าลบได้แล้ว
+  // (ไม่ fail แรง ๆ แบบข้างบน เพราะไม่ใช่ของที่ "พัง" แค่ทำความสะอาดรายชื่อ)
+  const stale = [...PALETTE_PENDING].filter((f) => fs.existsSync(f) && !ANY_PALETTE_RE.test(code(f)));
+  assert.deepEqual(stale, [], "ไฟล์เหล่านี้กวาดสีเสร็จแล้ว — ลบชื่อออกจาก PALETTE_PENDING ได้:\n  " + stale.join("\n  "));
+});
+
+test("คู่สีที่เป็นตัวหนังสือบนพื้นต้องผ่าน WCAG AA (4.5:1) ทั้งสองโหมด — ธีม Verdant Console เข้มมากโดยตั้งใจ", () => {
+  const css = read("src/app/globals.css");
+  const hslToRgb = (h: number, s: number, l: number) => {
+    s /= 100; l /= 100;
+    const k = (n: number) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return [f(0), f(8), f(4)].map((v) => Math.round(255 * v));
+  };
+  const lum = (rgb: number[]) => {
+    const c = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a: number[], b: number[]) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const pickIn = (block: string, name: string) => {
+    const m = new RegExp(`--${name}:\\s*([^;]+);`).exec(block);
+    assert.ok(m, `หา token --${name} ไม่เจอในบล็อกนี้`);
+    return m![1].trim().split(/\s+/).map((v) => parseFloat(v)) as [number, number, number];
+  };
+  const rootBlock = /:root\s*\{[\s\S]*?\n  \}/.exec(css)![0];
+  const darkBlock = /\.dark\s*\{[\s\S]*?\n  \}/.exec(css)![0];
+
+  const bad: string[] = [];
+  for (const [label, block] of [["light", rootBlock], ["dark", darkBlock]] as const) {
+    const pairs: [string, string, string][] = [
+      ["foreground", "background", "ตัวหนังสือหลักบนพื้น"],
+      ["foreground", "card", "ตัวหนังสือหลักบนการ์ด"],
+      ["muted-foreground", "card", "ตัวหนังสือรองบนการ์ด"],
+      ["primary-foreground", "primary", "ตัวหนังสือบนปุ่มหลัก"],
+    ];
+    for (const [fg, bg, desc] of pairs) {
+      const r = ratio(hslToRgb(...pickIn(block, fg)), hslToRgb(...pickIn(block, bg)));
+      if (r < 4.5) bad.push(`${label} — ${desc} (--${fg} vs --${bg}): ${r.toFixed(2)}:1`);
+    }
+  }
+  assert.deepEqual(bad, [], "คู่สีต่อไปนี้ตกเกณฑ์ WCAG AA (4.5:1):\n  " + bad.join("\n  "));
+});
+
 test("ห้าม export ตัวนับ login failure — client โกหกได้ว่า 'ล็อกอินพลาด' แล้วล็อกคนอื่นออกจากระบบ", () => {
   // ช่องโหว่จริง: recordLoginFailure เคย export จากไฟล์ "use server" = เป็น RPC endpoint
   // ใครรู้อีเมลพนักงานยิง 8 ครั้งก็ล็อกคนนั้นออก 15 นาทีได้ (checkLoginGuard นับตาม byEmail)

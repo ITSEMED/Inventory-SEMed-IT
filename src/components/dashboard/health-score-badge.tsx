@@ -5,9 +5,9 @@ import { HeartPulse } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const BAND_STYLE = {
-  good: { chip: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400", ring: "stroke-emerald-400" },
-  warn: { chip: "border-amber-500/30 bg-amber-500/10 text-amber-400", ring: "stroke-amber-400" },
-  bad: { chip: "border-red-500/30 bg-red-500/10 text-red-400", ring: "stroke-red-400" },
+  good: { chip: "border-primary/30 bg-primary/10 text-primary", ring: "stroke-primary" },
+  warn: { chip: "border-warm/30 bg-warm/10 text-warm", ring: "stroke-warm" },
+  bad: { chip: "border-destructive/30 bg-destructive/10 text-destructive", ring: "stroke-destructive" },
 } as const;
 
 const R = 16;

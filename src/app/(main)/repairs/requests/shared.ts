@@ -38,9 +38,9 @@ export const STATUS_META: Record<string, { label: string; variant: "active" | "s
 
 export const PRIORITY_META: Record<string, { label: string; short: string; className: string }> = {
   // แยกสีออกจากแบดจ์สถานะ (reviewing=amber) กันเหลืองชนเหลือง
-  low:    { label: "ด่วน: ต่ำ", short: "ต่ำ", className: "border-slate-500/25 bg-slate-500/10 text-slate-600 dark:text-slate-300" },
-  medium: { label: "ด่วน: ปานกลาง", short: "ปานกลาง", className: "border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400" },
-  high:   { label: "ด่วน: สูง", short: "สูง", className: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 dark:shadow-[0_0_10px_-3px_rgba(239,68,68,0.6)]" },
+  low:    { label: "ด่วน: ต่ำ", short: "ต่ำ", className: "border-border-strong/40 bg-muted text-muted-foreground" },
+  medium: { label: "ด่วน: ปานกลาง", short: "ปานกลาง", className: "border-violet/25 bg-violet/10 text-violet" },
+  high:   { label: "ด่วน: สูง", short: "สูง", className: "border-destructive/30 bg-destructive/10 text-destructive" },
 };
 
 export const PRIORITY_RANK: Record<string, number> = { high: 3, medium: 2, low: 1 };
@@ -63,11 +63,11 @@ export const COLUMNS = [
 export type ColumnKey = (typeof COLUMNS)[number]["key"];
 
 export const ACCENT: Record<string, { bar: string; dot: string; text: string; ring: string; tint: string }> = {
-  sky:     { bar: "bg-sky-500",     dot: "bg-sky-500",     text: "text-sky-600 dark:text-sky-400",         ring: "ring-sky-500/30",     tint: "border-sky-500/30 bg-sky-500/10" },
-  amber:   { bar: "bg-amber-500",   dot: "bg-amber-500",   text: "text-amber-600 dark:text-amber-400",     ring: "ring-amber-500/30",   tint: "border-amber-500/30 bg-amber-500/10" },
-  violet:  { bar: "bg-violet-500",  dot: "bg-violet-500",  text: "text-violet-600 dark:text-violet-400",   ring: "ring-violet-500/30",  tint: "border-violet-500/30 bg-violet-500/10" },
-  cyan:    { bar: "bg-cyan-500",    dot: "bg-cyan-500",    text: "text-cyan-600 dark:text-cyan-400",       ring: "ring-cyan-500/30",    tint: "border-cyan-500/30 bg-cyan-500/10" },
-  emerald: { bar: "bg-emerald-500", dot: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400", ring: "ring-emerald-500/30", tint: "border-emerald-500/30 bg-emerald-500/10" },
+  sky:     { bar: "bg-violet",  dot: "bg-violet",  text: "text-violet",           ring: "ring-violet/30",  tint: "border-violet/30 bg-violet/10" },
+  amber:   { bar: "bg-warm",    dot: "bg-warm",    text: "text-warm",             ring: "ring-warm/30",    tint: "border-warm/30 bg-warm/10" },
+  violet:  { bar: "bg-violet",  dot: "bg-violet",  text: "text-violet",           ring: "ring-violet/30",  tint: "border-violet/30 bg-violet/10" },
+  cyan:    { bar: "bg-violet",  dot: "bg-violet",  text: "text-violet",           ring: "ring-violet/30",  tint: "border-violet/30 bg-violet/10" },
+  emerald: { bar: "bg-primary", dot: "bg-primary", text: "text-primary",          ring: "ring-primary/30", tint: "border-primary/30 bg-primary/10" },
 };
 
 /** คำร้อง → คอลัมน์ (on_hold ที่เลิกใช้แล้วให้ตกไปกอง "กำลังตรวจสอบ" ตามที่ย้ายข้อมูลไป) */

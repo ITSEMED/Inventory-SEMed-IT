@@ -143,8 +143,8 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
             <div className={cn(
               "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs",
               message.type === "success"
-                ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                : "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400"
+                ? "border-primary/25 bg-primary/10 text-primary"
+                : "border-destructive/25 bg-destructive/10 text-destructive"
             )}>
               {message.type === "success" ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
               {message.text}
@@ -231,7 +231,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
                         <button
                           onClick={() => handleDelete(b.name)}
                           disabled={isPending && busyName === b.name}
-                          className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50"
+                          className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                         >
                           <Trash2 className="h-3 w-3" />
                           ลบ
@@ -262,7 +262,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
                     <button
                       onClick={() => handleDelete(b.name)}
                       disabled={isPending && busyName === b.name}
-                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50"
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                     >
                       <Trash2 className="h-3 w-3" />
                       ลบ
