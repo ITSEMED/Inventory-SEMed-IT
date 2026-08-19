@@ -1,0 +1,154 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+  <style>
+    body { margin: 0; font-family: "Noto Sans Thai", system-ui, sans-serif; }
+    a { color: #6AE77B; text-decoration: none; }
+    a:hover { color: #30CF46; }
+  </style>
+</helmet>
+
+<div style="width: 1280px; height: 800px; position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; background-color: #070807; background-image: radial-gradient(760px 420px at 50% 0%, rgba(48,207,70,0.10), transparent 66%), repeating-linear-gradient(180deg, rgba(138,158,141,0.05) 0 1px, transparent 1px 6px); color: #E8F0E9; overflow: hidden;">
+
+  <!-- ลิงก์กลับ -->
+  <a href="#" style="position: absolute; left: 32px; top: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 11px; border: 1px solid #38443A; background: rgba(10,12,10,0.7); font-size: 12.5px; color: #8A9E8D;">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+    หน้าหลัก
+  </a>
+
+  <!-- ── ตู้แร็ค ── -->
+  <div style="width: 560px; border-radius: 16px; background: linear-gradient(180deg, #141a15 0%, #0d110d 100%); border: 1px solid #526355; box-shadow: 0 40px 90px -34px #000, inset 0 1px 0 rgba(200,230,205,0.09); overflow: hidden;">
+
+    <!-- หน้ากากบน: สกรู + LED + ช่องระบายอากาศ -->
+    <div style="position: relative; display: flex; align-items: center; gap: 16px; padding: 15px 22px; border-bottom: 1px solid #38443A; background: linear-gradient(180deg, #1a211b, #10150f);">
+      <span style="position: absolute; left: 8px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #9fb3a2, #3d4a3f); box-shadow: inset 0 -1px 1px rgba(0,0,0,0.6);"></span>
+      <span style="position: absolute; right: 8px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #9fb3a2, #3d4a3f); box-shadow: inset 0 -1px 1px rgba(0,0,0,0.6);"></span>
+      <span style="position: absolute; left: 8px; bottom: 8px; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #9fb3a2, #3d4a3f); box-shadow: inset 0 -1px 1px rgba(0,0,0,0.6);"></span>
+      <span style="position: absolute; right: 8px; bottom: 8px; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #9fb3a2, #3d4a3f); box-shadow: inset 0 -1px 1px rgba(0,0,0,0.6);"></span>
+
+      <!-- ไฟสถานะ -->
+      <div style="display: flex; flex-direction: column; gap: 5px; flex: none; margin-left: 8px;">
+        <span style="width: 7px; height: 7px; border-radius: 50%; background: #30CF46; box-shadow: 0 0 8px #30CF46;"></span>
+        <span style="width: 7px; height: 7px; border-radius: 50%; background: #F5A824; box-shadow: 0 0 7px rgba(245,168,36,0.75);"></span>
+        <span style="width: 7px; height: 7px; border-radius: 50%; background: #2a332b;"></span>
+      </div>
+
+      <!-- ป้ายเครื่อง -->
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;">
+        <div style="font-family: Anuphan, sans-serif; font-weight: 600; font-size: 15px; letter-spacing: 0.01em;">SEMed IT · Inventory</div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.13em; color: #8A9E8D;">S/N SM-INV-2569 · 2U · ONLINE</div>
+      </div>
+
+      <!-- ช่องระบายอากาศ -->
+      <div style="display: grid; grid-template-columns: repeat(6, 4px); gap: 3px; flex: none; margin-right: 8px;">
+        <span style="height: 20px; border-radius: 2px; background: #090c09; box-shadow: inset 0 1px 2px #000;"></span>
+        <span style="height: 20px; border-radius: 2px; background: #090c09; box-shadow: inset 0 1px 2px #000;"></span>
+        <span style="height: 20px; border-radius: 2px; background: #090c09; box-shadow: inset 0 1px 2px #000;"></span>
+        <span style="height: 20px; border-radius: 2px; background: #090c09; box-shadow: inset 0 1px 2px #000;"></span>
+        <span style="height: 20px; border-radius: 2px; background: #090c09; box-shadow: inset 0 1px 2px #000;"></span>
+        <span style="height: 20px; border-radius: 2px; background: #090c09; box-shadow: inset 0 1px 2px #000;"></span>
+      </div>
+    </div>
+
+    <!-- แผงในเครื่อง (ร่องจม) -->
+    <div style="padding: 32px 40px 34px; background: #080a08; box-shadow: inset 0 3px 10px -3px #000;">
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <div style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: #30CF46;">Secure Access</div>
+          <h1 style="margin: 0; font-family: Anuphan, sans-serif; font-weight: 600; font-size: 25px; letter-spacing: -0.022em;">เข้าสู่ระบบทรัพย์สินสารสนเทศ</h1>
+        </div>
+
+        <sc-if value="{{showNotice}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px; border-radius: 10px; background: rgba(245,168,36,0.1); border: 1px solid rgba(245,168,36,0.34); color: #F5A824; font-size: 12.5px; line-height: 1.6;">
+            <svg width="15" height="15" style="flex: none; margin-top: 2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></svg>
+            <span>เซสชันหมดเวลา (ไม่มีการใช้งานเกิน 15 นาที) กรุณาเข้าสู่ระบบใหม่</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showError}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px; border-radius: 10px; background: rgba(240,73,61,0.1); border: 1px solid rgba(240,73,61,0.36); color: #F0493D; font-size: 12.5px; line-height: 1.6;">
+            <svg width="15" height="15" style="flex: none; margin-top: 2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5M12 16.2v.3"></path></svg>
+            <span>อีเมลหรือรหัสผ่านไม่ถูกต้อง</span>
+          </div>
+        </sc-if>
+
+        <div style="display: flex; flex-direction: column; gap: 13px;">
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #8A9E8D;">อีเมล</label>
+            <div style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 13px; border-radius: 9px; background: #050705; border: 1px solid #38443A; box-shadow: inset 0 2px 5px -2px #000;">
+              <svg width="16" height="16" style="flex: none;" viewBox="0 0 20 20" fill="none" stroke="#526355" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7" r="3.2"></circle><path d="M4 17c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"></path></svg>
+              <span style="font-size: 14px; color: #526355;">name@semed.co.th</span>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px;">
+              <label style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #8A9E8D;">รหัสผ่าน</label>
+              <a href="#" style="font-size: 11.5px;">ลืมรหัสผ่าน?</a>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 13px; border-radius: 9px; background: #050705; border: 1px solid rgba(48,207,70,0.5); box-shadow: inset 0 2px 5px -2px #000, 0 0 0 3px rgba(48,207,70,0.1);">
+              <svg width="16" height="16" style="flex: none;" viewBox="0 0 20 20" fill="none" stroke="#8A9E8D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8" rx="2"></rect><path d="M7 9V6.5a3 3 0 016 0V9"></path></svg>
+              <span style="flex: 1; min-width: 0; letter-spacing: 3px; font-size: 14px;">••••••••••</span>
+              <svg width="17" height="17" style="flex: none;" viewBox="0 0 22 22" fill="none" stroke="#8A9E8D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="11" cy="11" rx="9" ry="6"></ellipse><circle cx="11" cy="11" r="2.6" fill="#8A9E8D" stroke="none"></circle></svg>
+            </div>
+          </div>
+        </div>
+
+        <button style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border: 0; border-radius: 10px; cursor: pointer; font-family: 'Noto Sans Thai', sans-serif; font-size: 14.5px; font-weight: 600; color: #042508; background: linear-gradient(180deg, #6AE77B 0%, #30CF46 100%); box-shadow: 0 8px 24px -9px rgba(48,207,70,0.65), inset 0 1px 0 rgba(255,255,255,0.35);">
+          เข้าสู่ระบบ
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12.5 5.5L19 12l-6.5 6.5"></path></svg>
+        </button>
+
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="flex: 1; height: 1px; background: #38443A;"></span>
+          <span style="font-size: 11.5px; color: #526355;">หรือ</span>
+          <span style="flex: 1; height: 1px; background: #38443A;"></span>
+        </div>
+
+        <a href="#" style="display: flex; align-items: center; justify-content: center; gap: 9px; height: 44px; border-radius: 10px; border: 1px solid #526355; background: #050705; color: #E8F0E9; font-size: 13.5px; font-weight: 500;">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="0" y="0" width="7" height="7" fill="#F25022"></rect><rect x="9" y="0" width="7" height="7" fill="#7FBA00"></rect><rect x="0" y="9" width="7" height="7" fill="#00A4EF"></rect><rect x="9" y="9" width="7" height="7" fill="#FFB900"></rect></svg>
+          เข้าสู่ระบบด้วย Microsoft 365
+        </a>
+      </div>
+    </div>
+
+    <!-- แถบพอร์ตด้านล่าง -->
+    <div style="display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-top: 1px solid #38443A; background: linear-gradient(180deg, #10150f, #0b0f0b);">
+      <div style="display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; flex: none;">
+        <span style="width: 11px; height: 8px; border-radius: 2px; background: #30CF46; box-shadow: 0 0 6px -1px #30CF46;"></span>
+        <span style="width: 11px; height: 8px; border-radius: 2px; background: #30CF46; box-shadow: 0 0 6px -1px #30CF46;"></span>
+        <span style="width: 11px; height: 8px; border-radius: 2px; background: #30CF46; box-shadow: 0 0 6px -1px #30CF46;"></span>
+        <span style="width: 11px; height: 8px; border-radius: 2px; background: #2a332b;"></span>
+        <span style="width: 11px; height: 8px; border-radius: 2px; background: #30CF46; box-shadow: 0 0 6px -1px #30CF46;"></span>
+        <span style="width: 11px; height: 8px; border-radius: 2px; background: #2a332b;"></span>
+        <span style="width: 11px; height: 8px; border-radius: 2px; background: #30CF46; box-shadow: 0 0 6px -1px #30CF46;"></span>
+        <span style="width: 11px; height: 8px; border-radius: 2px; background: #2a332b;"></span>
+      </div>
+      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.11em; color: #526355;">TLS 1.3 · SESSION 15MIN</span>
+      <span style="margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: #526355;">SEMed Living Care Hospital</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"state":{"editor":"enum","options":["ปกติ","เซสชันหมดเวลา","รหัสผ่านผิด"],"default":"ปกติ","section":"สถานะหน้าจอ"}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.props.state ?? "ปกติ";
+    return {
+      showNotice: s === "เซสชันหมดเวลา",
+      showError: s === "รหัสผ่านผิด",
+    };
+  }
+}
+</script>
+</body>
+</html>

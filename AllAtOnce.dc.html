@@ -1,0 +1,309 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+  <style>
+    body { margin: 0; font-family: "Noto Sans Thai", system-ui, sans-serif; }
+    a { color: #6AE77B; text-decoration: none; }
+    a:hover { color: #30CF46; }
+
+.scene { display:block; margin:0 auto; overflow:visible; }
+.wire { fill:none; stroke:#2A3A2D; stroke-width:1.2; }
+.beam { fill:none; stroke:#6AE77B; stroke-width:2.2; stroke-linecap:round;
+        stroke-dasharray:11 89; filter:drop-shadow(0 0 5px rgba(48,207,70,.9)); }
+.chip { fill:#1B2A1D; stroke:#38443A; stroke-width:1; }
+.side { fill:#0D110D; stroke:#2A3A2D; stroke-width:1; }
+.top  { fill:#121913; stroke:#38443A; stroke-width:1.1; }
+.topLit { fill:none; stroke:#30CF46; stroke-width:1.4; opacity:0; }
+.halo { fill:#30CF46; opacity:0; filter:blur(11px); }
+.lbl, .sub, .hubLbl { paint-order:stroke; stroke:#070807; stroke-width:4px; stroke-linejoin:round; }
+.icon { fill:none; stroke:#8A9E8D; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.workTrack { fill:#1B2A1D; }
+.workFill  { fill:#30CF46; transform-origin:left center; transform:scaleX(0); }
+.lbl { fill:#D6E3D8; font:600 12.5px Anuphan, "Noto Sans Thai", sans-serif; text-anchor:middle; }
+.sub { fill:#6E8371; font:500 9.5px "IBM Plex Mono", monospace; text-anchor:middle; }
+.hubRing { fill:none; stroke:#30CF46; stroke-width:1.4; opacity:.55; }
+.hubTop  { fill:#101710; stroke:#3E6B45; stroke-width:1.2; }
+.coreBox { fill:#0B2E12; stroke:#30CF46; stroke-width:1.4; }
+.coreIcon { fill:none; stroke:#6AE77B; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.pulse { fill:none; stroke:#30CF46; stroke-width:1.4; opacity:0; }
+.hubLbl { fill:#8A9E8D; font:600 11px "IBM Plex Mono", monospace; letter-spacing:.09em; text-anchor:middle; }
+
+@keyframes hubPulse { 0%{transform:scale(.55);opacity:.75} 100%{transform:scale(1.6);opacity:0} }
+.pulse  { animation:hubPulse 3s ease-out infinite; }
+.pulse.p2 { animation-delay:1.5s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .beam, .topLit, .workFill, .pulse, .halo, .icon, .coreBox { animation:none !important; }
+  .beam { opacity:.5; stroke-dasharray:none; }
+  .workFill { transform:scaleX(.6); }
+  .pulse { opacity:0; }
+}
+
+/* ทุกก้านทำงานพร้อมกันตลอด */
+@keyframes runBeam { from{stroke-dashoffset:0} to{stroke-dashoffset:-100} }
+@keyframes runLit  { 0%,100%{opacity:.25} 50%{opacity:1} }
+@keyframes runHalo { 0%,100%{opacity:.06} 50%{opacity:.24} }
+@keyframes runWork { 0%{transform:scaleX(0)} 70%{transform:scaleX(1)} 100%{transform:scaleX(1)} }
+.beam    { animation:runBeam 2.4s linear infinite; }
+.topLit  { animation:runLit  2.2s ease-in-out infinite; }
+.halo    { animation:runHalo 2.2s ease-in-out infinite; }
+.icon    { stroke:#A9C4AC; }
+.workFill{ animation:runWork 1.9s ease-out infinite; }
+.b0,.m0 .topLit,.m0 .halo,.m0 .workFill { animation-delay:0s }
+.b1,.m1 .topLit,.m1 .halo,.m1 .workFill { animation-delay:-.35s }
+.b2,.m2 .topLit,.m2 .halo,.m2 .workFill { animation-delay:-.8s }
+.b3,.m3 .topLit,.m3 .halo,.m3 .workFill { animation-delay:-1.2s }
+.b4,.m4 .topLit,.m4 .halo,.m4 .workFill { animation-delay:-1.6s }
+.b5,.m5 .topLit,.m5 .halo,.m5 .workFill { animation-delay:-2s }
+
+  </style>
+</helmet>
+
+<div style="width: 1280px; height: 800px; display: flex; background: #070807; color: #E8F0E9; overflow: hidden;">
+
+  <!-- ── ซ้าย: ฉาก hub-and-spoke ── -->
+  <div style="width: 700px; flex: none; position: relative; display: flex; flex-direction: column; padding: 40px 48px; box-sizing: border-box; background-color: #070807; background-image: radial-gradient(700px 460px at 50% 46%, rgba(48,207,70,0.10), transparent 62%), linear-gradient(rgba(138,158,141,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(138,158,141,0.05) 1px, transparent 1px); background-size: auto, 34px 34px, 34px 34px;">
+
+    <div style="display: flex; align-items: center; gap: 13px;">
+      <div style="width: 42px; height: 42px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: linear-gradient(160deg, rgba(48,207,70,0.22), rgba(48,207,70,0.06)); border: 1px solid rgba(48,207,70,0.32); color: #30CF46; box-shadow: 0 0 26px -8px rgba(48,207,70,0.55);">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"></rect><rect x="9.5" y="9.5" width="5" height="5" rx="1"></rect><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5"></path></svg>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <div style="font-family: Anuphan, sans-serif; font-weight: 600; font-size: 18px; letter-spacing: -0.015em; line-height: 1.2;">SEMed IT</div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.17em; text-transform: uppercase; color: #8A9E8D;">Inventory</div>
+      </div>
+      <span style="margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: 0.15em; text-transform: uppercase; color: #526355; border: 1px solid #2A3A2D; border-radius: 999px; padding: 5px 11px;">Concurrent</span>
+    </div>
+
+    <div style="margin-top: 26px; display: flex; flex-direction: column; gap: 10px;">
+      <div style="font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase; color: #30CF46;">Intelligent Inventory</div>
+      <h2 style="margin: 0; font-family: Anuphan, sans-serif; font-weight: 600; font-size: 33px; line-height: 1.22; letter-spacing: -0.028em;">ทุกงาน IT ของโรงพยาบาล<br>เชื่อมอยู่ที่ทะเบียนเดียว</h2>
+    </div>
+
+    <div style="flex: 1; display: flex; align-items: center; justify-content: center; margin: 4px -12px 0;">
+      <svg class="scene" viewBox="0 0 604 400" width="604" height="400" aria-hidden="true">
+  <defs>
+    <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#30CF46" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#30CF46" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="302" cy="165" rx="270" ry="165" fill="url(#hubGlow)"/>
+
+  <g class="wires"><path class="wire" d="M302,165L302,35"/><path class="beam b0" d="M302,165L302,35" pathLength="100"/><path class="wire" d="M302,165L482.1,100"/><path class="beam b1" d="M302,165L482.1,100" pathLength="100"/><path class="wire" d="M302,165L482.1,230"/><path class="beam b2" d="M302,165L482.1,230" pathLength="100"/><path class="wire" d="M302,165L302,295"/><path class="beam b3" d="M302,165L302,295" pathLength="100"/><path class="wire" d="M302,165L121.9,230"/><path class="beam b4" d="M302,165L121.9,230" pathLength="100"/><path class="wire" d="M302,165L121.9,100"/><path class="beam b5" d="M302,165L121.9,100" pathLength="100"/></g>
+  <g class="chips"><rect class="chip" x="299.4" y="110.4" width="5.2" height="5.2" rx="1.2" transform="rotate(45 302 113)"/><rect class="chip" x="299.4" y="81.8" width="5.2" height="5.2" rx="1.2" transform="rotate(45 302 84.4)"/><rect class="chip" x="371.5" y="136.4" width="5.2" height="5.2" rx="1.2" transform="rotate(45 374.1 139)"/><rect class="chip" x="411.1" y="122.1" width="5.2" height="5.2" rx="1.2" transform="rotate(45 413.7 124.7)"/><rect class="chip" x="371.5" y="188.4" width="5.2" height="5.2" rx="1.2" transform="rotate(45 374.1 191)"/><rect class="chip" x="411.1" y="202.7" width="5.2" height="5.2" rx="1.2" transform="rotate(45 413.7 205.3)"/><rect class="chip" x="299.4" y="214.4" width="5.2" height="5.2" rx="1.2" transform="rotate(45 302 217)"/><rect class="chip" x="299.4" y="243" width="5.2" height="5.2" rx="1.2" transform="rotate(45 302 245.6)"/><rect class="chip" x="227.3" y="188.4" width="5.2" height="5.2" rx="1.2" transform="rotate(45 229.9 191)"/><rect class="chip" x="187.7" y="202.7" width="5.2" height="5.2" rx="1.2" transform="rotate(45 190.3 205.3)"/><rect class="chip" x="227.3" y="136.4" width="5.2" height="5.2" rx="1.2" transform="rotate(45 229.9 139)"/><rect class="chip" x="187.7" y="122.1" width="5.2" height="5.2" rx="1.2" transform="rotate(45 190.3 124.7)"/></g>
+
+  <!-- แท่นกลาง -->
+  <g class="hub">
+    <path class="hubRing" d="M302,127L376,165L302,203L228,165Z"/>
+    <path class="side" d="M228,165L302,203L302,218L228,180Z"/><path class="side" d="M302,203L376,165L376,180L302,218Z"/>
+    <path class="hubTop" d="M302,127L376,165L302,203L228,165Z"/>
+    <g class="core" transform="translate(302,161)">
+      <circle class="pulse" r="26"/>
+      <circle class="pulse p2" r="26"/>
+      <rect x="-17" y="-17" width="34" height="34" rx="9" class="coreBox"/>
+      <g transform="translate(-11,-11)" class="coreIcon">
+        <rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/>
+        <path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5"/>
+      </g>
+    </g>
+    <text class="hubLbl" x="302" y="240">SEMed IT · ทะเบียนกลาง</text>
+  </g>
+
+  <g class="mods"><g class="mod m0" style="--i:0">
+  <path class="halo" d="M302,8L354,35L302,62L250,35Z"/>
+  <path class="side" d="M250,35L302,62L302,73L250,46Z"/><path class="side" d="M302,62L354,35L354,46L302,73Z"/>
+  <path class="top" d="M302,8L354,35L302,62L250,35Z"/>
+  <path class="topLit" d="M302,8L354,35L302,62L250,35Z"/>
+  <g class="icon" transform="translate(291,22) scale(0.92)"><path d="M12 3.2 19.5 7v10L12 20.8 4.5 17V7Z"/><path d="M12 12 19.5 8M12 12v8.8M12 12 4.5 8"/></g>
+  <text class="lbl" x="302" y="91">ทะเบียนทรัพย์สิน</text>
+  <text class="sub" x="302" y="105">931 เครื่อง</text>
+  <g class="work" transform="translate(281,113)">
+    <rect class="workTrack" x="0" y="0" width="42" height="3" rx="1.5"/>
+    <rect class="workFill" x="0" y="0" width="42" height="3" rx="1.5"/>
+  </g>
+</g><g class="mod m1" style="--i:1">
+  <path class="halo" d="M482.1,73L534.1,100L482.1,127L430.1,100Z"/>
+  <path class="side" d="M430.1,100L482.1,127L482.1,138L430.1,111Z"/><path class="side" d="M482.1,127L534.1,100L534.1,111L482.1,138Z"/>
+  <path class="top" d="M482.1,73L534.1,100L482.1,127L430.1,100Z"/>
+  <path class="topLit" d="M482.1,73L534.1,100L482.1,127L430.1,100Z"/>
+  <g class="icon" transform="translate(471.1,87) scale(0.92)"><path d="M15.6 3.6a4.6 4.6 0 0 0-4 6.8L4 18l2.4 2.4 7.6-7.6a4.6 4.6 0 0 0 6.8-4l-3.2 3.2-2.7-.5-.5-2.7z"/></g>
+  <text class="lbl" x="482.1" y="156">งานซ่อม · Ticket</text>
+  <text class="sub" x="482.1" y="170">MTTR 1.8 วัน</text>
+  <g class="work" transform="translate(461.1,178)">
+    <rect class="workTrack" x="0" y="0" width="42" height="3" rx="1.5"/>
+    <rect class="workFill" x="0" y="0" width="42" height="3" rx="1.5"/>
+  </g>
+</g><g class="mod m2" style="--i:2">
+  <path class="halo" d="M482.1,203L534.1,230L482.1,257L430.1,230Z"/>
+  <path class="side" d="M430.1,230L482.1,257L482.1,268L430.1,241Z"/><path class="side" d="M482.1,257L534.1,230L534.1,241L482.1,268Z"/>
+  <path class="top" d="M482.1,203L534.1,230L482.1,257L430.1,230Z"/>
+  <path class="topLit" d="M482.1,203L534.1,230L482.1,257L430.1,230Z"/>
+  <g class="icon" transform="translate(471.1,217) scale(0.92)"><rect x="3.5" y="12.5" width="8" height="8" rx="1.4"/><rect x="12.5" y="12.5" width="8" height="8" rx="1.4"/><rect x="8" y="3.5" width="8" height="8" rx="1.4"/></g>
+  <text class="lbl" x="482.1" y="286">คลังเบิก-จ่าย</text>
+  <text class="sub" x="482.1" y="300">246 รายการ</text>
+  <g class="work" transform="translate(461.1,308)">
+    <rect class="workTrack" x="0" y="0" width="42" height="3" rx="1.5"/>
+    <rect class="workFill" x="0" y="0" width="42" height="3" rx="1.5"/>
+  </g>
+</g><g class="mod m3" style="--i:3">
+  <path class="halo" d="M302,268L354,295L302,322L250,295Z"/>
+  <path class="side" d="M250,295L302,322L302,333L250,306Z"/><path class="side" d="M302,322L354,295L354,306L302,333Z"/>
+  <path class="top" d="M302,268L354,295L302,322L250,295Z"/>
+  <path class="topLit" d="M302,268L354,295L302,322L250,295Z"/>
+  <g class="icon" transform="translate(291,282) scale(0.92)"><rect x="3" y="6" width="18" height="13" rx="2.6"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.6"/></g>
+  <text class="lbl" x="302" y="351">งบประมาณ IT</text>
+  <text class="sub" x="302" y="365">ปีงบ 2569</text>
+  <g class="work" transform="translate(281,373)">
+    <rect class="workTrack" x="0" y="0" width="42" height="3" rx="1.5"/>
+    <rect class="workFill" x="0" y="0" width="42" height="3" rx="1.5"/>
+  </g>
+</g><g class="mod m4" style="--i:4">
+  <path class="halo" d="M121.9,203L173.9,230L121.9,257L69.9,230Z"/>
+  <path class="side" d="M69.9,230L121.9,257L121.9,268L69.9,241Z"/><path class="side" d="M121.9,257L173.9,230L173.9,241L121.9,268Z"/>
+  <path class="top" d="M121.9,203L173.9,230L121.9,257L69.9,230Z"/>
+  <path class="topLit" d="M121.9,203L173.9,230L121.9,257L69.9,230Z"/>
+  <g class="icon" transform="translate(110.9,217) scale(0.92)"><path d="M4 11a8 8 0 0 1 13.6-5.7L20 7.7"/><path d="M20 3.6v4.1h-4.1"/><path d="M20 13a8 8 0 0 1-13.6 5.7L4 16.3"/><path d="M4 20.4v-4.1h4.1"/></g>
+  <text class="lbl" x="121.9" y="286">ยืม-คืนอุปกรณ์</text>
+  <text class="sub" x="121.9" y="300">12 รายการ</text>
+  <g class="work" transform="translate(100.9,308)">
+    <rect class="workTrack" x="0" y="0" width="42" height="3" rx="1.5"/>
+    <rect class="workFill" x="0" y="0" width="42" height="3" rx="1.5"/>
+  </g>
+</g><g class="mod m5" style="--i:5">
+  <path class="halo" d="M121.9,73L173.9,100L121.9,127L69.9,100Z"/>
+  <path class="side" d="M69.9,100L121.9,127L121.9,138L69.9,111Z"/><path class="side" d="M121.9,127L173.9,100L173.9,111L121.9,138Z"/>
+  <path class="top" d="M121.9,73L173.9,100L121.9,127L69.9,100Z"/>
+  <path class="topLit" d="M121.9,73L173.9,100L121.9,127L69.9,100Z"/>
+  <g class="icon" transform="translate(110.9,87) scale(0.92)"><rect x="9" y="3" width="6" height="5" rx="1.4"/><rect x="2.5" y="16" width="6" height="5" rx="1.4"/><rect x="15.5" y="16" width="6" height="5" rx="1.4"/><path d="M12 8v4M5.5 16v-2.4h13V16"/></g>
+  <text class="lbl" x="121.9" y="156">เครือข่าย · IPAM</text>
+  <text class="sub" x="121.9" y="170">8 สาขา</text>
+  <g class="work" transform="translate(100.9,178)">
+    <rect class="workTrack" x="0" y="0" width="42" height="3" rx="1.5"/>
+    <rect class="workFill" x="0" y="0" width="42" height="3" rx="1.5"/>
+  </g>
+</g></g>
+</svg>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 20px; font-size: 12px; color: #8A9E8D;">
+      <span style="display: flex; align-items: center; gap: 7px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30CF46" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.4-7.5 9.5-4.3-1.1-7.5-4.9-7.5-9.5V6z"></path><path d="M9 12l2 2 4-4"></path></svg>
+        ปลอดภัย
+      </span>
+      <span style="display: flex; align-items: center; gap: 7px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30CF46" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"></path></svg>
+        เรียลไทม์
+      </span>
+      <span style="display: flex; align-items: center; gap: 7px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30CF46" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></svg>
+        24·7
+      </span>
+      <span style="margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: #526355;">SEMed Living Care Hospital</span>
+    </div>
+  </div>
+
+  <!-- ── ขวา: ฟอร์ม ── -->
+  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: #0A0C0A; border-left: 1px solid #38443A;">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 20px 40px; border-bottom: 1px solid rgba(56,68,58,0.6);">
+      <a href="#" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #8A9E8D;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+        หน้าหลัก
+      </a>
+      <div style="display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; border: 1px solid #38443A; background: #080908;">
+        <span style="width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: linear-gradient(180deg, #6AE77B, #30CF46); color: #042508;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"></path></svg>
+        </span>
+        <span style="width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #526355;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12H5M19 12h2.5M4.2 19.8L6 18M18 6l1.8-1.8"></path></svg>
+        </span>
+      </div>
+    </div>
+
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 40px;">
+      <div style="width: 100%; max-width: 396px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px;">
+        <div style="display: flex; flex-direction: column; gap: 7px;">
+          <h1 style="margin: 0; font-family: Anuphan, sans-serif; font-weight: 600; font-size: 27px; letter-spacing: -0.025em;">เข้าสู่ระบบ</h1>
+          <p style="margin: 0; font-size: 13.5px; color: #8A9E8D;">สำหรับเจ้าหน้าที่แผนกสารสนเทศเท่านั้น</p>
+        </div>
+
+        <sc-if value="{{showNotice}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px; border-radius: 11px; background: rgba(245,168,36,0.11); border: 1px solid rgba(245,168,36,0.34); color: #F5A824; font-size: 12.5px; line-height: 1.6;">
+            <svg width="15" height="15" style="flex: none; margin-top: 2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></svg>
+            <span>เซสชันหมดเวลา (ไม่มีการใช้งานเกิน 15 นาที) กรุณาเข้าสู่ระบบใหม่</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showError}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px; border-radius: 11px; background: rgba(240,73,61,0.11); border: 1px solid rgba(240,73,61,0.36); color: #F0493D; font-size: 12.5px; line-height: 1.6;">
+            <svg width="15" height="15" style="flex: none; margin-top: 2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5M12 16.2v.3"></path></svg>
+            <span>อีเมลหรือรหัสผ่านไม่ถูกต้อง</span>
+          </div>
+        </sc-if>
+
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; flex-direction: column; gap: 7px;">
+            <label style="font-size: 12.5px; font-weight: 500; color: #E8F0E9;">อีเมล</label>
+            <div style="display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 12px; background: #080908; border: 1px solid #38443A;">
+              <svg width="16" height="16" style="flex: none;" viewBox="0 0 20 20" fill="none" stroke="#526355" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7" r="3.2"></circle><path d="M4 17c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"></path></svg>
+              <span style="font-size: 14px; color: #526355;">name@semed.co.th</span>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 7px;">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px;">
+              <label style="font-size: 12.5px; font-weight: 500; color: #E8F0E9;">รหัสผ่าน</label>
+              <a href="#" style="font-size: 12px;">ลืมรหัสผ่าน?</a>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 12px; background: #080908; border: 1px solid rgba(48,207,70,0.45); box-shadow: 0 0 0 3px rgba(48,207,70,0.12);">
+              <svg width="16" height="16" style="flex: none;" viewBox="0 0 20 20" fill="none" stroke="#8A9E8D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8" rx="2"></rect><path d="M7 9V6.5a3 3 0 016 0V9"></path></svg>
+              <span style="flex: 1; min-width: 0; letter-spacing: 3px; color: #E8F0E9; font-size: 14px;">••••••••••</span>
+              <svg width="17" height="17" style="flex: none;" viewBox="0 0 22 22" fill="none" stroke="#8A9E8D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="11" cy="11" rx="9" ry="6"></ellipse><circle cx="11" cy="11" r="2.6" fill="#8A9E8D" stroke="none"></circle></svg>
+            </div>
+          </div>
+        </div>
+
+        <button style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border: 0; border-radius: 12px; cursor: pointer; font-family: 'Noto Sans Thai', sans-serif; font-size: 14.5px; font-weight: 600; color: #042508; background: linear-gradient(180deg, #6AE77B 0%, #30CF46 100%); box-shadow: 0 8px 24px -9px rgba(48,207,70,0.65), inset 0 1px 0 rgba(255,255,255,0.35);">
+          เข้าสู่ระบบ
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12.5 5.5L19 12l-6.5 6.5"></path></svg>
+        </button>
+
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="flex: 1; height: 1px; background: #38443A;"></span>
+          <span style="font-size: 11.5px; color: #526355;">หรือ</span>
+          <span style="flex: 1; height: 1px; background: #38443A;"></span>
+        </div>
+
+        <a href="#" style="display: flex; align-items: center; justify-content: center; gap: 9px; height: 46px; border-radius: 12px; border: 1px solid #526355; background: #080908; color: #E8F0E9; font-size: 13.5px; font-weight: 500;">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="0" y="0" width="7" height="7" fill="#F25022"></rect><rect x="9" y="0" width="7" height="7" fill="#7FBA00"></rect><rect x="0" y="9" width="7" height="7" fill="#00A4EF"></rect><rect x="9" y="9" width="7" height="7" fill="#FFB900"></rect></svg>
+          เข้าสู่ระบบด้วย Microsoft 365
+        </a>
+      </div>
+    </div>
+
+    <div style="padding: 20px 40px; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: #526355; border-top: 1px solid rgba(56,68,58,0.6);">SEMED-IT-INVENTORY · v2.4</div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"state":{"editor":"enum","options":["ปกติ","เซสชันหมดเวลา","รหัสผ่านผิด"],"default":"ปกติ","section":"สถานะหน้าจอ"}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.props.state ?? "ปกติ";
+    return {
+      showNotice: s === "เซสชันหมดเวลา",
+      showError: s === "รหัสผ่านผิด",
+    };
+  }
+}
+</script>
+</body>
+</html>
