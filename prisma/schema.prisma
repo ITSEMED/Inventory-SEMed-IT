@@ -259,6 +259,16 @@ model Department {
   @@map("departments")
 }
 
+/// รายการตำแหน่งงานแบบจำกัด (master list) — ให้ dropdown ตำแหน่งในฟอร์มพนักงาน/ผู้ใช้เลือกจากที่นี่แทน
+/// การพิมพ์อิสระ (Employee.jobTitle / AppUser.jobTitle ยังเป็น string เดิม ไม่ผูก FK — กันของเก่าพัง)
+model Position {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("positions")
+}
+
 model Employee {
   id                        Int                       @id @default(autoincrement())
   employeeCode              String?                   @unique @map("employee_code") @db.VarChar(20)
@@ -301,6 +311,7 @@ model Employee {
   loanHandoversReceived     AssetLoan[]               @relation("LoanHandoverTo")
   loanReturnsGiven          AssetLoan[]               @relation("LoanReturnedBy")
   loanReturnsReceived       AssetLoan[]               @relation("LoanReturnedTo")
+  simsHeld                  Sim[]
 
   @@index([departmentId])
   @@map("employees")
@@ -445,6 +456,7 @@ model Asset {
   mobileDetails            AssetMobileDetail?
   networkDetails           AssetNetworkDetail?
   phoneDetails             AssetPhoneDetail?
+  sim                      Sim?
   tvDetails                AssetTvDetail?
   printerDetails           AssetPrinterDetail?
   movements                AssetMovement[]
@@ -1028,6 +1040,36 @@ model PhoneDirectoryEntry {
   site         Site?       @relation(fields: [siteId], references: [id])
 
   @@map("phone_directory_entries")
+}
+
+/// ทะเบียนซิม (โปรโมชั่น/ประเภท/วันหมดอายุ/ผู้ถือครอง) แยกจาก Asset — ให้ /network/phone-directory
+/// เป็นหน้าจัดการซิมโดยตรง ไม่ต้องอ้อมไปแก้ที่ฟอร์มอุปกรณ์ ผูกกับ asset ได้ (ไม่บังคับ — ซิมสำรอง/เบอร์ลอย
+/// ยังไม่มีเครื่องใส่ก็สร้างได้) เมื่อผูกกับ asset ที่มี AssetMobileDetail/AssetNetworkDetail จะ mirror
+/// ฟิลด์ที่ยังใช้อยู่ (simExpiry/simNumber ฯลฯ) กลับไปให้อัตโนมัติ — กันไม่ให้ฟอร์มอุปกรณ์เดิม/หน้าแจ้งเตือน
+/// SIM หมดอายุ (lib/alerts.ts) หลุด sync กับของที่แก้ผ่านหน้านี้ (ดูรายละเอียดที่ src/lib/actions/sim.ts)
+model Sim {
+  id               Int       @id @default(autoincrement())
+  phoneNumber      String    @unique @db.VarChar(30) @map("phone_number")
+  imei             String?   @db.VarChar(30)
+  carrier          String?   @db.VarChar(60) // AIS/DTAC/True/NT
+  simType          String?   @map("sim_type") @db.VarChar(30) // เติมเงิน/รายเดือน/รายปี
+  packageName      String?   @map("package_name") @db.VarChar(120)
+  monthlyPrice     Decimal?  @map("monthly_price") @db.Decimal(12, 2)
+  billingCycle     String?   @map("billing_cycle") @db.VarChar(20) // monthly | yearly
+  expiryDate       DateTime? @map("expiry_date") @db.Date
+  companyOwned     Boolean   @default(true) @map("company_owned")
+  status           String    @default("active") @db.VarChar(20) // active | spare | inactive | lost
+  holderEmployeeId Int?      @map("holder_employee_id")
+  assetId          Int?      @unique @map("asset_id")
+  notes            String?
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  holderEmployee Employee? @relation(fields: [holderEmployeeId], references: [id])
+  asset          Asset?    @relation(fields: [assetId], references: [id])
+
+  @@map("sims")
 }
 
 model AssetTvDetail {
