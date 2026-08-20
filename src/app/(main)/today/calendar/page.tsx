@@ -8,9 +8,11 @@ import { requireAuth } from "@/lib/actions/_session";
 
 export const dynamic = "force-dynamic";
 
+// เดิม visit/pm สีม่วงเหมือนกันเป๊ะ แยกได้แค่ไอคอน — คำอธิบายสัญลักษณ์เห็นจุดม่วง 2 จุดติดกัน
+// แยกไม่ออกว่าอันไหนคืออะไรจนกว่าจะจำไอคอนได้ (ผู้ใช้แจ้ง 2569-08-20) ย้าย pm ไปฟ้า (สีเดียวที่ยังว่าง)
 const KIND_META: Record<string, CalendarKindMeta> = {
   visit: { cls: "border-l-4 border-l-violet bg-violet/5 text-violet", dotCls: "bg-violet", legendLabel: "ช่างเข้าหน้างาน", icon: "visit" },
-  pm: { cls: "border-l-4 border-l-violet bg-violet/5 text-violet", dotCls: "bg-violet", legendLabel: "PM ครบกำหนด", icon: "pm" },
+  pm: { cls: "border-l-4 border-l-sky bg-sky/5 text-sky", dotCls: "bg-sky", legendLabel: "PM ครบกำหนด", icon: "pm" },
   repair: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "คาดว่าจะได้เครื่องคืน", icon: "repair" },
   loan: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "กำหนดคืนอุปกรณ์ยืม", icon: "loan" },
   contract: { cls: "border-l-4 border-l-destructive bg-destructive/5 text-destructive", dotCls: "bg-destructive", legendLabel: "สัญญาหมดอายุ", icon: "contract" },

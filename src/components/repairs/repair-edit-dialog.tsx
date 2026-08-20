@@ -15,7 +15,12 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { updateRepair } from "@/lib/actions/repairs";
 import { listVendors } from "@/lib/actions/lookups";
 import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
-import type { RepairOutcome } from "@prisma/client";
+import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
+import type { RepairOutcome, RepairType } from "@prisma/client";
+
+/** 3 ค่านี้เท่านั้น — "visit" ที่เห็นใน open-repair-dialog เป็นตัวเลือกฝั่งสร้างใบที่จริง ๆ ไปสร้าง
+ *  MaintenanceVisit คนละตารางเลย ไม่ใช่ RepairType จึงห้ามโผล่ในนี้ */
+const REPAIR_TYPES: RepairType[] = ["repair", "internal", "claim"];
 
 /** ตรงกับค่าที่ open-repair-dialog เขียนลง claimOutcome และคำไทยในหน้ารายละเอียดใบซ่อม */
 const CLAIM_OUTCOMES: { value: string; label: string }[] = [
@@ -29,7 +34,7 @@ const CLAIM_OUTCOMES: { value: string; label: string }[] = [
 
 export type RepairEditInit = {
   id: number;
-  isClaim: boolean;
+  type: RepairType;
   vendorName: string | null;
   symptom: string | null;
   resolution: string | null;
@@ -54,6 +59,8 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const [type, setType] = useState<RepairType>(init.type);
+  const isClaim = type === "claim";
   const [vendorName, setVendorName] = useState(init.vendorName ?? "");
   const [symptom, setSymptom] = useState(init.symptom ?? "");
   const [resolution, setResolution] = useState(init.resolution ?? "");
@@ -81,25 +88,42 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
         <DialogContent>
           <DialogHeader><DialogTitle>แก้ไขใบซ่อม</DialogTitle></DialogHeader>
           <div className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label>ประเภทงาน</Label>
+              <Select value={type} onChange={(e) => setType(e.target.value as RepairType)}>
+                {REPAIR_TYPES.map((t) => <option key={t} value={t}>{REPAIR_TYPE_LABEL[t]}</option>)}
+              </Select>
+              {/* เตือนเฉพาะตอนกำลังจะเปลี่ยนจริง — ไม่ให้ขึ้นค้างเวลาเปิด dialog มาแก้เรื่องอื่น */}
+              {type !== init.type && (
+                <p className="text-2xs text-warm">
+                  เปลี่ยนประเภทแล้วข้อมูลร้าน/เคลมที่เคยบันทึกไว้จะยังอยู่ครบ — ระบบไม่ลบให้อัตโนมัติ
+                </p>
+              )}
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="grid gap-1.5">
-                <Label>ร้าน / ศูนย์บริการ</Label>
-                <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
-              </div>
+              {type !== "internal" && (
+                <div className="grid gap-1.5">
+                  <Label>ร้าน / ศูนย์บริการ</Label>
+                  <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
+                </div>
+              )}
               <div className="grid gap-1.5">
                 <Label>ค่าซ่อม (บาท)</Label>
                 <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
               </div>
-              <div className="grid gap-1.5">
-                <Label>คาดว่าจะได้คืน</Label>
-                <DatePicker value={expectedReturn} onChange={setExpectedReturn} />
-              </div>
+              {type !== "internal" && (
+                <div className="grid gap-1.5">
+                  <Label>คาดว่าจะได้คืน</Label>
+                  <DatePicker value={expectedReturn} onChange={setExpectedReturn} />
+                </div>
+              )}
               <div className="grid gap-1.5">
                 <Label>เลขเคลม / RMA</Label>
                 <Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} />
               </div>
-              {/* ฟิลด์เคลม: โชว์เสมอสำหรับใบเคลม หรือเมื่อเคยกรอกไว้แล้ว */}
-              {(init.isClaim || init.claimOutcome || init.replacementSerial) && (
+              {/* ฟิลด์เคลม: โชว์เสมอสำหรับใบเคลม หรือเมื่อเคยกรอกไว้แล้ว — isClaim มาจาก state ตัวเลือก
+                  ประเภทด้านบนแล้ว (ไม่ใช่ init.isClaim เดิม) พอสลับเป็น "เคลม" ช่องพวกนี้โผล่ทันทีไม่ต้องรีเฟรช */}
+              {(isClaim || init.claimOutcome || init.replacementSerial) && (
                 <>
                   <div className="grid gap-1.5">
                     <Label>ผลเคลม</Label>
@@ -137,6 +161,7 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
                 const r = await updateRepair({
                   id: init.id,
                   data: {
+                    type: type !== init.type ? type : undefined,
                     vendorName: vendorName.trim() || null,
                     symptom: symptom.trim() || null,
                     resolution: resolution.trim() || null,

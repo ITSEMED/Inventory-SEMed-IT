@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { Prisma, type RepairOutcome } from "@prisma/client";
+import { Prisma, type RepairOutcome, type RepairType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
@@ -11,6 +11,7 @@ import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-ap
 import { syncRequestFromTicket } from "@/lib/request-sync";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
+import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -171,7 +172,7 @@ export async function openRepair(input: {
 
 export async function updateRepair(input: {
   id: number;
-  data: { vendorName?: string | null; symptom?: string | null; resolution?: string | null; outcome?: RepairOutcome | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "returned" | "cancelled" };
+  data: { type?: RepairType; vendorName?: string | null; symptom?: string | null; resolution?: string | null; outcome?: RepairOutcome | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "returned" | "cancelled" };
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("repair:write");
@@ -179,11 +180,17 @@ export async function updateRepair(input: {
     // แก้ชื่อร้าน = ต้อง resolve vendorId ใหม่ด้วย ไม่งั้นใบนี้หลุดจากการจัดกลุ่ม/คะแนนผู้ขาย
     // ทำใน transaction เดียวกับการอัปเดตใบ เพราะเป็นสองการเขียนที่ต้องสำเร็จหรือล้มพร้อมกัน
     const vendorNameChanged = "vendorName" in input.data && input.data.vendorName !== before?.vendorName;
+    // เปลี่ยนประเภทเป็น "เคลม" ทีหลัง (ตอนแรกไม่ได้เปิดเป็นเคลม) ต้องมี claimOutcome ตั้งต้นเหมือนตอน
+    // openRepair (บรรทัด ~121) ไม่งั้นช่อง "ผลเคลม" จะว่างตลอดโดยไม่มีทางกรอกครั้งแรก
+    const becomingClaim = input.data.type === "claim" && before?.type !== "claim";
     await prisma.$transaction(async (tx) => {
       const vendorId = vendorNameChanged ? await resolveVendorId(tx, input.data.vendorName) : undefined;
       await tx.repairTicket.update({
       where: { id: input.id },
       data: {
+        // ตั้งใจไม่ล้าง vendorName/vendorId/ฟิลด์เคลมตอนเปลี่ยนประเภท — ใบอาจเคยอยู่ร้านจริงมาก่อน
+        // ลบเงียบ ๆ ตรงนี้กู้คืนไม่ได้ ฝั่ง dialog ซ่อนช่องที่ไม่เกี่ยวแทนการล้างค่า
+        type: input.data.type,
         vendorName: input.data.vendorName,
         ...(vendorNameChanged ? { vendorId } : {}),
         symptom: input.data.symptom,
@@ -191,7 +198,7 @@ export async function updateRepair(input: {
         outcome: input.data.outcome,
         cost: input.data.cost,
         claimRef: input.data.claimRef,
-        claimOutcome: input.data.claimOutcome,
+        claimOutcome: input.data.claimOutcome ?? (becomingClaim ? "pending" : undefined),
         replacementSerial: input.data.replacementSerial,
         expectedReturn: input.data.expectedReturn ? parseDateInput(input.data.expectedReturn) : undefined,
         status: input.data.status,
@@ -200,10 +207,10 @@ export async function updateRepair(input: {
     });
     const d = input.data;
     const changes = before ? diffFields(
-      { vendorName: before.vendorName, symptom: before.symptom, resolution: before.resolution, outcome: before.outcome,
+      { type: REPAIR_TYPE_LABEL[before.type], vendorName: before.vendorName, symptom: before.symptom, resolution: before.resolution, outcome: before.outcome,
         cost: before.cost != null ? Number(before.cost) : null, claimRef: before.claimRef, status: before.status },
-      { ...d, cost: d.cost },
-      { vendorName: "ผู้ให้บริการ", symptom: "อาการ", resolution: "ผลซ่อม", outcome: "ผลการซ่อม", cost: "ค่าซ่อม", claimRef: "เลขเคลม", status: "สถานะ" },
+      { ...d, type: d.type ? REPAIR_TYPE_LABEL[d.type] : undefined, cost: d.cost },
+      { type: "ประเภทงาน", vendorName: "ผู้ให้บริการ", symptom: "อาการ", resolution: "ผลซ่อม", outcome: "ผลการซ่อม", cost: "ค่าซ่อม", claimRef: "เลขเคลม", status: "สถานะ" },
     ) : "";
     await logAudit({ entity: "repair", entityId: input.id, entityRef: before?.ticketNo, action: "update", byEmail: email, summary: changes ? `แก้ไขใบซ่อม: ${changes}` : "แก้ไขใบซ่อม" });
     if (input.data.status && input.data.status !== before?.status) await syncRequestFromTicket(input.id, input.data.status);

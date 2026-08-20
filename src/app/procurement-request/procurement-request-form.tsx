@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Department } from "@prisma/client";
 import { AlertCircle, CheckCircle2, Loader2, Copy, Check, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
@@ -12,13 +11,15 @@ import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "@/app/(main)/p
 import { validateItems } from "@/lib/procurement";
 import { formatTrackToken } from "@/lib/track-token";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
 
 // แถวรายการนับว่า "แตะแล้ว" ถ้าต่างจาก blankItemRow() ค่าเริ่มต้น — ใช้เช็คว่าฟอร์มมีอะไรที่ยังไม่ได้บันทึกหรือยัง
 function isItemTouched(i: ProcItemDraft): boolean {
   return !!i.pick.stockItemId || !!i.pick.itemDescription || i.quantity !== "1" || i.requestKind !== "new" || !!i.categoryId || !!i.oldAsset;
 }
 
-export type EmpOpt = { id: number; fullName: string; department: string | null };
+/** @deprecated ใช้ EmployeeOption จาก @/lib/public-form-options — เก็บ alias นี้ไว้กันโค้ดอื่นที่ยัง import ชื่อเดิม */
+export type EmpOpt = EmployeeOption;
 
 const PRIORITY_LABELS: Record<string, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
 /** เก็บเฉพาะข้อความ กันข้อมูลหายถ้าแท็บถูกระบบปฏิบัติการ reclaim ระหว่างออกไปทำงานอื่นกลางคัน (เหมือน report-issue) */
@@ -29,7 +30,7 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function ProcurementRequestForm({ departments, stockItems, employees }: { departments: Department[]; stockItems: PickItem[]; employees: EmpOpt[] }) {
+export function ProcurementRequestForm({ departments, stockItems, employees }: { departments: DepartmentOption[]; stockItems: PickItem[]; employees: EmployeeOption[] }) {
   const [reporterName, setReporterName] = useState("");
   const [requesterEmployeeId, setRequesterEmployeeId] = useState<number | null>(null);
   const [departmentId, setDepartmentId] = useState("");
@@ -40,10 +41,8 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
     setReporterName(name);
     const emp = employees.find((e) => e.fullName === name);
     setRequesterEmployeeId(emp?.id ?? null);
-    if (emp?.department) {
-      const dept = departments.find((d) => d.name === emp.department);
-      if (dept) setDepartmentId(String(dept.id));
-    }
+    const deptId = departmentIdForEmployee(emp, departments);
+    if (deptId) setDepartmentId(deptId);
   }
   const [items, setItems] = useState<ProcItemDraft[]>([blankItemRow()]);
   const [neededByDate, setNeededByDate] = useState("");
@@ -229,8 +228,8 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
 
       <Field id="departmentId" label="แผนก" required error={errors.departmentId}>
         <Select id="departmentId" aria-label="แผนก" aria-invalid={!!errors.departmentId} aria-describedby={errors.departmentId ? "departmentId-error" : undefined} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(!!errors.departmentId)}>
-          <option value="">— เลือกแผนก —</option>
-          {departments.map((d) => <option key={d.id} value={String(d.id)}>{d.code} — {d.name}</option>)}
+          <option value="">{DEPARTMENT_PLACEHOLDER}</option>
+          {departments.map((d) => <option key={d.id} value={String(d.id)}>{departmentLabel(d)}</option>)}
         </Select>
       </Field>
 

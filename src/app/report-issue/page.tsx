@@ -3,6 +3,7 @@ import { Cpu } from "lucide-react";
 import { ReportForm } from "./report-form";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { getTicketConfig } from "@/lib/ticket-config";
+import { getDepartments } from "@/lib/lookups";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
 import { TrackPill } from "@/components/public/track-pill";
@@ -23,7 +24,7 @@ export const metadata = {
 
 export default async function ReportIssuePage() {
   const [departments, sites, fields, texts, cfg] = await Promise.all([
-    prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } }),
+    getDepartments(),
     prisma.site.findMany({ orderBy: { code: "asc" } }),
     prisma.ticketField.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     getAppSettings(["form_title", "form_subtitle", "form_footer"]),

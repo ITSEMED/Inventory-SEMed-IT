@@ -13,9 +13,12 @@ const PLAY_MODE_KEY = "pb-cs-play-mode";
 
 type PlayMode = "hover" | "all";
 
-/** สีประจำตัวการ์ดคงที่ต่อคน — derive จาก id ตรงๆ ไม่ต้องเก็บในฐานข้อมูล */
+/** สีประจำตัวการ์ดคงที่ต่อคน — derive จาก id ตรงๆ ไม่ต้องเก็บในฐานข้อมูล
+ *  เดิมสุ่มทั้งวงล้อสี (id*47 % 360) ได้สีที่ไม่มีความหมายอะไร แถมบางค่าไปชนโทนแดง/ส้มที่ธีมใช้สื่อ
+ *  สถานะ (destructive/warm) พอดี — ตอนนี้จำกัดให้อยู่ในตระกูลเขียวของธีมเท่านั้น (2569-08-20) */
+const CARD_HUES = [160, 168, 152, 174, 145] as const;
 function hueOf(id: number): number {
-  return (id * 47) % 360;
+  return CARD_HUES[id % CARD_HUES.length];
 }
 
 function initials(name: string): string {

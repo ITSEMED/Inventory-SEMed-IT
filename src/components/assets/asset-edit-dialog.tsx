@@ -38,6 +38,8 @@ type Init = {
   // router ISP
   ispProvider?: string | null; ispPackage?: string | null; ispMonthlyPrice?: number | null;
   ispContractMonths?: number | null; ispContractEnd?: string | null; ispSpeedDown?: string | null; ispSpeedUp?: string | null;
+  // เบอร์ซิม (network/access-point/access-control ที่มีซิมในตัว)
+  simNumber?: string | null; simRenewalDate?: string | null;
   deskPhoneNumber?: string | null;   // เบอร์โต๊ะ (06)
   customData?: Record<string, string> | null;
 };
@@ -99,6 +101,8 @@ export function AssetEditDialog({ init }: { init: Init }) {
     ispContractEnd: toDateInput(init.ispContractEnd ?? null),
     ispSpeedDown: init.ispSpeedDown ?? "",
     ispSpeedUp: init.ispSpeedUp ?? "",
+    simNumber: init.simNumber ?? "",
+    simRenewalDate: toDateInput(init.simRenewalDate ?? null),
     customData: init.customData ?? {},
   }));
   const set = <K extends keyof AssetFormState>(k: K, v: AssetFormState[K]) => setF((s) => ({ ...s, [k]: v }));
@@ -186,8 +190,9 @@ export function AssetEditDialog({ init }: { init: Init }) {
       if (isMobile) {
         detailResults.push(await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null, simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null } }));
       }
+      let netWarning: string | undefined;
       if (hasNetSection) {
-        detailResults.push(await updateNetworkDetail({
+        const netResult = await updateNetworkDetail({
           assetId: init.id,
           data: {
             ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
@@ -196,6 +201,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
             // ส่งเฉพาะเมื่อกรอกรหัสใหม่ (ว่าง = ไม่แตะของเดิม)
             ...(f.loginPass ? { loginPass: f.loginPass } : {}),
             ...(f.hikconnectPass ? { hikconnectPass: f.hikconnectPass } : {}),
+            simNumber: f.simNumber || null, simRenewalDate: f.simRenewalDate || null,
             ...(isRouter ? {
               publicIp: f.publicIp || null, dhcpRange: f.dhcpRange || null,
               ispProvider: f.ispProvider || null, ispPackage: f.ispPackage || null, ispMonthlyPrice: num(f.ispMonthlyPrice),
@@ -203,7 +209,9 @@ export function AssetEditDialog({ init }: { init: Init }) {
               ispSpeedDown: f.ispSpeedDown || null, ispSpeedUp: f.ispSpeedUp || null,
             } : {}),
           },
-        }));
+        });
+        detailResults.push(netResult);
+        netWarning = netResult.warning;
       }
       if (init.categoryCode === "06") {
         detailResults.push(await updatePhoneDetail({ assetId: init.id, phoneNumber: f.deskPhone || null }));
@@ -211,6 +219,8 @@ export function AssetEditDialog({ init }: { init: Init }) {
       const failed = detailResults.find((r) => !r.ok);
       if (failed) {
         toast.warning(`บันทึกข้อมูลหลักแล้ว แต่รายละเอียดบางส่วนไม่สำเร็จ: ${failed.error ?? ""}`);
+      } else if (netWarning) {
+        toast.warning(`บันทึกเรียบร้อย — ${netWarning}`);
       } else {
         toast.success("บันทึกข้อมูลเรียบร้อย");
       }

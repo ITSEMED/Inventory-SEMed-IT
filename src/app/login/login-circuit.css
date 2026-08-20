@@ -183,7 +183,9 @@ html.light .lgc-spot {
   color: var(--ink);
 }
 .lgc-sub {
-  font: 600 8.5px/1.45 var(--font-plex-mono), monospace;
+  /* เดิม 8.5px — เล็กเกินอ่านจริงจนแจ้งจากผู้ใช้ (2569-08-20) ขยับเป็น 10px ยังคุมความยาวบรรทัดด้วย
+     .lgc-brandtext max-width เท่าเดิม (168px) ไม่ล้นทับคำโปรยฝั่งซ้าย */
+  font: 600 10px/1.4 var(--font-plex-mono), monospace;
   letter-spacing: 0.12em;
   color: var(--mut);
   margin-top: 2px;
@@ -245,7 +247,11 @@ html.light .lgc-spot {
 .lgc-panel {
   position: absolute;
   top: 24px;
-  right: 24px;
+  /* เดิม right: 24px คงที่ — บนจอกว้าง (1440px+) 24px แทบไม่มีผลเป็นระยะห่างเลยเพราะพื้นหลังทึบ
+     ดำสนิทไม่มีขอบให้เทียบ การ์ดเลยดูชิดขอบขวาจนเหมือนไม่มี margin (แจ้งจากผู้ใช้ 2569-08-20)
+     clamp() ให้ระยะห่างมากขึ้นตามความกว้างจอจริง แต่ยังไม่เกิน 64px กันดันการ์ดเข้ากลางเกินไป
+     บนจอ ≤640px มีกฎแยกทับ (right: 0 เต็มจอ) อยู่แล้ว ไม่กระทบ */
+  right: clamp(24px, 4vw, 64px);
   bottom: 24px;
   width: 428px;
   z-index: 3;
@@ -517,7 +523,8 @@ html.light .lgc-tgl button[data-mode="light"] {
 
 .lgc-foot {
   text-align: center;
-  font: 400 10px var(--font-plex-mono), monospace;
+  /* เดิม 10px — ขยับให้เท่า .lgc-fl (label ในฟอร์ม, 11px) เพื่อความสม่ำเสมอ + อ่านง่ายขึ้น (2569-08-20) */
+  font: 400 11px var(--font-plex-mono), monospace;
   color: var(--mut);
   letter-spacing: 0.12em;
 }

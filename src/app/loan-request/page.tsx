@@ -9,6 +9,7 @@ import { LoanRequestForm } from "./loan-request-form";
 import { getSignedUrls } from "@/lib/media";
 import { loanDeviceLabel, loanDeviceIconKey } from "@/lib/utils/loan-device-label";
 import type { LoanableAsset } from "./loan-device-picker";
+import { getDepartments } from "@/lib/lookups";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,18 @@ export const metadata = {
 };
 
 export default async function LoanRequestPage() {
-  const [rawAssets, departments] = await Promise.all([
+  const [rawAssets, departments, employeeRows] = await Promise.all([
     getLoanableAssetsWithBookings(),
-    prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    getDepartments(),
+    // ชื่อ+แผนกเท่านั้น (รูปแบบเดียวกับ procurement-request/page.tsx) — ให้ dropdown "ชื่อผู้ขอ"
+    // เลือกจากทะเบียนพนักงานได้เหมือนหน้าอื่น แทนที่จะพิมพ์เองล้วนแบบเดิม
+    prisma.employee.findMany({
+      where: { deletedAt: null, isActive: true },
+      orderBy: { fullName: "asc" },
+      select: { id: true, fullName: true, department: { select: { name: true } } },
+    }),
   ]);
+  const employees = employeeRows.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }));
 
   // sign เฉพาะรูปของเครื่องที่เปิดให้ยืม — หน้านี้ไม่ต้องล็อกอิน จึงจำกัดขอบเขตให้แคบที่สุด
   const signed = await getSignedUrls(rawAssets.map((a) => a.imagePath).filter((p): p is string => !!p));
@@ -62,7 +71,7 @@ export default async function LoanRequestPage() {
 
       <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
         <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-        <LoanRequestForm assets={assets} departments={departments} />
+        <LoanRequestForm assets={assets} departments={departments} employees={employees} />
       </div>
 
       <PublicFooter note="ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงฝ่าย IT" />

@@ -12,7 +12,8 @@ import { BoardFilters } from "./board-filters";
 import { RequestBoard } from "./request-board";
 import { RequestList } from "./request-list";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { ACCENT, COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
+import { KanbanColumnTabs, type KanbanColumn } from "@/components/kanban/kanban-board";
+import { COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
 import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
 import { useUrlState } from "./use-url-state";
 
@@ -214,7 +215,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
   const overdueCount = useMemo(() => live.filter((r) => r.overdue).length, [live]);
 
   // คอลัมน์ที่ผูกกับสถานะใช้ป้ายที่ตั้งค่าได้; "repairing" เป็น pseudo-status ไม่มีใน labels → ใช้ default
-  const colLabel = (c: (typeof COLUMNS)[number]) => labels.status[c.key] ?? c.label;
+  const colLabel = (c: KanbanColumn<ColumnKey>) => labels.status[c.key] ?? c.label;
 
   return (
     <TicketLabelsProvider value={labels}>
@@ -252,16 +253,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
 
       {/* ---------- แท็บคอลัมน์ (เฉพาะจอเล็ก โหมดบอร์ด) ---------- */}
       {view === "board" && (
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5 lg:hidden">
-          {COLUMNS.map((c) => (
-            <button key={c.key} onClick={() => setMobileColumn(c.key)} aria-pressed={mobileColumn === c.key}
-              className={cn("flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                mobileColumn === c.key ? "neb-pill-active" : "neb-pill")}>
-              <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
-              {colLabel(c)} <span className="tabular-nums">({colCounts[c.key]})</span>
-            </button>
-          ))}
-        </div>
+        <KanbanColumnTabs columns={COLUMNS} value={mobileColumn} onChange={setMobileColumn} counts={colCounts} labelOf={colLabel} />
       )}
 
       {/* ---------- เนื้อหา ---------- */}

@@ -118,7 +118,7 @@ export class CampusScene {
   private init() {
     const cont = this.cont;
     const W = cont.clientWidth || 800, H = cont.clientHeight || 600;
-    const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x070a1a, 0.0032);
+    const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x060a08, 0.0032);
     const cam = new THREE.PerspectiveCamera(45, W / H, 0.5, 2000); cam.position.set(-58, 46, 66);
     const rend = new THREE.WebGLRenderer({ antialias: true, alpha: true }); rend.setSize(W, H); rend.setPixelRatio(Math.min(devicePixelRatio, 2)); rend.setClearColor(0x000000, 0);
     // ── premium output: sRGB + ACES filmic tone mapping + soft shadows ──
@@ -130,20 +130,20 @@ export class CampusScene {
     rend.shadowMap.autoUpdate = false; // เงา static — คำนวณเมื่อจำเป็นเท่านั้น (setQuality/ตอนสร้าง)
     cont.appendChild(rend.domElement);
     const ctr = new OrbitControls(cam, rend.domElement); ctr.enableDamping = true; ctr.dampingFactor = 0.07; ctr.maxPolarAngle = Math.PI / 2 - 0.04; ctr.minDistance = 14; ctr.maxDistance = 180; ctr.target.set(0, 6, 0);
-    scene.add(new THREE.AmbientLight(0x22305e, 1.0));
-    scene.add(new THREE.HemisphereLight(0x3a5ad0, 0x050a1a, 0.7));
-    const d1 = new THREE.DirectionalLight(0xe6ecff, 1.5); d1.position.set(40, 90, 30);
+    scene.add(new THREE.AmbientLight(0x1d3a2e, 1.0));
+    scene.add(new THREE.HemisphereLight(0x2f8f6a, 0x050a07, 0.7));
+    const d1 = new THREE.DirectionalLight(0xeafff4, 1.5); d1.position.set(40, 90, 30);
     d1.castShadow = true; d1.shadow.mapSize.set(2048, 2048);
     const sc = d1.shadow.camera as THREE.OrthographicCamera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 1; sc.far = 320;
     d1.shadow.bias = -0.0004; d1.shadow.normalBias = 0.6; scene.add(d1); this.d1 = d1;
-    const p1 = new THREE.PointLight(0x3c78ff, 2.2, 160); p1.position.set(-30, 20, 20); scene.add(p1);
-    const p2 = new THREE.PointLight(0x7c5bff, 1.4, 140); p2.position.set(30, 10, -20); scene.add(p2);
-    const grid = new THREE.GridHelper(300, 120, 0x2440a0, 0x131f4a); grid.position.y = -0.05; scene.add(grid); this.grid = grid;
+    const p1 = new THREE.PointLight(0x10b981, 2.2, 160); p1.position.set(-30, 20, 20); scene.add(p1);
+    const p2 = new THREE.PointLight(0x0e9e73, 1.4, 140); p2.position.set(30, 10, -20); scene.add(p2);
+    const grid = new THREE.GridHelper(300, 120, 0x14603f, 0x0c2a1e); grid.position.y = -0.05; scene.add(grid); this.grid = grid;
     // ── พื้นเรียบ (ถาวร) + พื้นสะท้อน (เปิดเฉพาะ high) + ตัวรับเงานุ่ม ──
-    const gp = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshBasicMaterial({ color: 0x0a1630, transparent: true, opacity: 0.85, depthWrite: false })); gp.rotation.x = -Math.PI / 2; gp.position.y = -0.17; scene.add(gp); this.flatGround = gp;
+    const gp = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshBasicMaterial({ color: 0x081a13, transparent: true, opacity: 0.85, depthWrite: false })); gp.rotation.x = -Math.PI / 2; gp.position.y = -0.17; scene.add(gp); this.flatGround = gp;
     try {
       const refl = new Reflector(new THREE.PlaneGeometry(300, 300), {
-        color: 0x0a1428, textureWidth: 512, textureHeight: 512, clipBias: 0.003,
+        color: 0x07160f, textureWidth: 512, textureHeight: 512, clipBias: 0.003,
       });
       refl.rotation.x = -Math.PI / 2; refl.position.y = -0.16; scene.add(refl); this.reflector = refl;
     } catch { /* Reflector ไม่รองรับ → ใช้พื้นเรียบอย่างเดียว */ }
@@ -224,12 +224,12 @@ export class CampusScene {
     // ── พื้นหลัง: ไล่เฉด galaxy (ม่วงเข้มบน → น้ำเงิน → ดำอวกาศล่าง) ──
     const BG = 1024, bc = document.createElement("canvas"); bc.width = bc.height = BG; const bx = bc.getContext("2d")!;
     const lg = bx.createLinearGradient(0, 0, 0, BG);
-    lg.addColorStop(0, "#0a0620"); lg.addColorStop(0.34, "#0b1140"); lg.addColorStop(0.62, "#081026"); lg.addColorStop(1, "#03040e");
+    lg.addColorStop(0, "#04120c"); lg.addColorStop(0.34, "#06301f"); lg.addColorStop(0.62, "#041a12"); lg.addColorStop(1, "#030806");
     bx.fillStyle = lg; bx.fillRect(0, 0, BG, BG);
     // แต้มแก๊สนุ่มๆ ลงบนพื้นหลังให้ดูมีมิติ (ตำแหน่งคงที่ — ไม่ใช้ Math.random)
     const blobs: [number, number, number, string][] = [
-      [0.24, 0.30, 0.42, "rgba(96,130,255,0.22)"], [0.74, 0.22, 0.36, "rgba(150,90,230,0.20)"],
-      [0.60, 0.66, 0.44, "rgba(40,90,220,0.16)"], [0.34, 0.78, 0.34, "rgba(180,80,190,0.12)"],
+      [0.24, 0.30, 0.42, "rgba(16,185,129,0.22)"], [0.74, 0.22, 0.36, "rgba(52,211,153,0.20)"],
+      [0.60, 0.66, 0.44, "rgba(13,148,136,0.16)"], [0.34, 0.78, 0.34, "rgba(110,231,183,0.12)"],
     ];
     for (const [px, py, pr, col] of blobs) {
       const g = bx.createRadialGradient(px * BG, py * BG, 0, px * BG, py * BG, pr * BG);
@@ -242,7 +242,7 @@ export class CampusScene {
     const sky = new THREE.Group(); this.scene.add(sky); this.skyGroup = sky;
 
     // ── เมฆ nebula (sprite radial-gradient, additive) วางไกลด้านหลัง ──
-    const cloudCols = ["96,130,255", "150,90,230", "40,110,220", "190,80,180", "60,180,220"];
+    const cloudCols = ["16,185,129", "52,211,153", "13,148,136", "110,231,183", "5,150,105"];
     const cloudDef: [number, number, number, number, number][] = [
       // x, y, z, scale, colorIndex
       [-260, 90, -420, 340, 0], [300, 140, -360, 300, 1], [-120, -40, -460, 380, 2],
@@ -309,9 +309,9 @@ export class CampusScene {
   private buildBuildings() {
     const { thick } = CFG;
     // ผิวด้าน (matte) ลดการสะท้อน/แสงวาบ เพื่อให้เห็นเส้นกรอบ/เส้นห้อง/หมุดชัดขึ้น
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0x0d2246, metalness: 0.0, roughness: 0.55, transmission: 0.3, transparent: true, opacity: 0.5, ior: 1.3, clearcoat: 0, envMapIntensity: 0.25, side: THREE.DoubleSide });
-    const edgeMat = () => new THREE.LineBasicMaterial({ color: 0x5b9dff, transparent: true, opacity: 0.5 });
-    const facMat = () => new THREE.LineBasicMaterial({ color: 0x3161e0, transparent: true, opacity: 0.22 });
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b241b, metalness: 0.0, roughness: 0.55, transmission: 0.3, transparent: true, opacity: 0.5, ior: 1.3, clearcoat: 0, envMapIntensity: 0.25, side: THREE.DoubleSide });
+    const edgeMat = () => new THREE.LineBasicMaterial({ color: 0x2f8f6a, transparent: true, opacity: 0.5 });
+    const facMat = () => new THREE.LineBasicMaterial({ color: 0x136e4e, transparent: true, opacity: 0.22 });
     this.buildings.forEach((def) => {
       const group = new THREE.Group(); group.position.set(...def.pos); group.userData = { buildingId: def.id };
       const slabs: Slab[] = []; const extras: { o: THREE.Mesh | THREE.LineSegments; glass: boolean }[] = [];
@@ -331,7 +331,7 @@ export class CampusScene {
       const ent = this.makeEntrance(rp, thick, glass); ent.meshes.forEach((o) => { slabs[0].group.add(o); slabs[0].boxes.push(o); }); ent.lines.forEach((o) => { slabs[0].group.add(o); slabs[0].edges.push(o); });
       def.foot.forEach((part) => {
         const geo = new THREE.BoxGeometry(part.w + 2.2, 1.4, part.d + 2.2); const m = new THREE.Mesh(geo, glass.clone()); m.material.opacity = 0.35; m.position.set(part.x, -0.7, part.z); group.add(m); extras.push({ o: m, glass: true });
-        const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x3161e0, transparent: true, opacity: 0.4 })); e.position.copy(m.position); group.add(e); extras.push({ o: e, glass: false });
+        const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x136e4e, transparent: true, opacity: 0.4 })); e.position.copy(m.position); group.add(e); extras.push({ o: e, glass: false });
       });
       this.scene.add(group);
       this.buildings3d[def.id] = { def, group, slabs, explode: 0, extras };
@@ -347,16 +347,16 @@ export class CampusScene {
   }
   private makeRoof(part: { x: number; z: number; w: number; d: number }, thick: number, glass: THREE.MeshPhysicalMaterial) {
     const meshes: THREE.Mesh[] = [], lines: THREE.Object3D[] = []; const y = thick * 0.92;
-    const add = (w: number, hh: number, d: number, x: number, z: number) => { const geo = new THREE.BoxGeometry(w, hh, d); const m = new THREE.Mesh(geo, glass.clone()); m.position.set(x, y + hh / 2, z); meshes.push(m); const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x5b9dff, transparent: true, opacity: 0.5 })); e.position.copy(m.position); lines.push(e); };
+    const add = (w: number, hh: number, d: number, x: number, z: number) => { const geo = new THREE.BoxGeometry(w, hh, d); const m = new THREE.Mesh(geo, glass.clone()); m.position.set(x, y + hh / 2, z); meshes.push(m); const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x2f8f6a, transparent: true, opacity: 0.5 })); e.position.copy(m.position); lines.push(e); };
     add(part.w * 0.26, 1.2, part.d * 0.42, part.x - part.w * 0.18, part.z); add(part.w * 0.16, 0.7, part.d * 0.28, part.x + part.w * 0.22, part.z + part.d * 0.12);
-    const rg = new THREE.EdgesGeometry(new THREE.BoxGeometry(part.w * 0.94, 0.55, part.d * 0.94)); const rail = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0x3161e0, transparent: true, opacity: 0.35 })); rail.position.set(part.x, y + 0.27, part.z); lines.push(rail);
-    const ap = [new THREE.Vector3(part.x + part.w * 0.32, y, part.z - part.d * 0.2), new THREE.Vector3(part.x + part.w * 0.32, y + 3.6, part.z - part.d * 0.2)]; lines.push(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ap), new THREE.LineBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: 0.7 })));
+    const rg = new THREE.EdgesGeometry(new THREE.BoxGeometry(part.w * 0.94, 0.55, part.d * 0.94)); const rail = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0x136e4e, transparent: true, opacity: 0.35 })); rail.position.set(part.x, y + 0.27, part.z); lines.push(rail);
+    const ap = [new THREE.Vector3(part.x + part.w * 0.32, y, part.z - part.d * 0.2), new THREE.Vector3(part.x + part.w * 0.32, y + 3.6, part.z - part.d * 0.2)]; lines.push(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ap), new THREE.LineBasicMaterial({ color: 0x8fbfae, transparent: true, opacity: 0.7 })));
     return { meshes, lines };
   }
   private makeEntrance(part: { x: number; z: number; w: number; d: number }, thick: number, glass: THREE.MeshPhysicalMaterial) {
     const meshes: THREE.Mesh[] = [], lines: THREE.Object3D[] = []; const geo = new THREE.BoxGeometry(part.w * 0.3, 0.4, 3.6); const m = new THREE.Mesh(geo, glass.clone()); m.position.set(part.x, 1.3, part.z + part.d / 2 + 1.6); meshes.push(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: 0.6 })); e.position.copy(m.position); lines.push(e);
-    [-part.w * 0.13, part.w * 0.13].forEach((px) => { const pg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(part.x + px, 0, part.z + part.d / 2 + 3.0), new THREE.Vector3(part.x + px, 1.3, part.z + part.d / 2 + 3.0)]); lines.push(new THREE.Line(pg, new THREE.LineBasicMaterial({ color: 0x5b9dff, transparent: true, opacity: 0.5 }))); });
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x8fbfae, transparent: true, opacity: 0.6 })); e.position.copy(m.position); lines.push(e);
+    [-part.w * 0.13, part.w * 0.13].forEach((px) => { const pg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(part.x + px, 0, part.z + part.d / 2 + 3.0), new THREE.Vector3(part.x + px, 1.3, part.z + part.d / 2 + 3.0)]); lines.push(new THREE.Line(pg, new THREE.LineBasicMaterial({ color: 0x2f8f6a, transparent: true, opacity: 0.5 }))); });
     return { meshes, lines };
   }
 
@@ -365,7 +365,7 @@ export class CampusScene {
     if (this._iconTex[type]) return this._iconTex[type]!;
     const S = 160, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d")!; const col = TYPES[type].color; const cx = S / 2;
     const gr = x.createRadialGradient(cx, cx, 12, cx, cx, cx); gr.addColorStop(0, this._hexA(col, 0.5)); gr.addColorStop(0.55, this._hexA(col, 0.14)); gr.addColorStop(1, this._hexA(col, 0)); x.fillStyle = gr; x.fillRect(0, 0, S, S);
-    x.beginPath(); x.arc(cx, cx, 50, 0, 7); x.fillStyle = "rgba(4,16,36,0.92)"; x.fill();
+    x.beginPath(); x.arc(cx, cx, 50, 0, 7); x.fillStyle = "rgba(4,20,14,0.92)"; x.fill();
     x.lineWidth = 6; x.strokeStyle = col; x.beginPath(); x.arc(cx, cx, 50, 0, 7); x.stroke();
     x.globalAlpha = 0.45; x.lineWidth = 2; x.beginPath(); x.arc(cx, cx, 41, 0, 7); x.stroke(); x.globalAlpha = 1;
     x.save(); x.translate(cx, cx); x.scale(0.86, 0.86); x.strokeStyle = col; x.fillStyle = col; x.lineCap = "round"; x.lineJoin = "round"; this.drawGlyph(x, type); x.restore();
@@ -373,14 +373,14 @@ export class CampusScene {
   }
   private makeRingTexture() { const S = 128, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d")!; const g = x.createRadialGradient(S / 2, S / 2, 18, S / 2, S / 2, 60); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.72, "rgba(255,255,255,0)"); g.addColorStop(0.87, "rgba(255,255,255,0.95)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, S, S); return new THREE.CanvasTexture(c); }
 
-  private makeDotTexture() { const S = 64, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d")!; const g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); g.addColorStop(0, "rgba(215,230,255,1)"); g.addColorStop(0.35, "rgba(91,157,255,0.95)"); g.addColorStop(1, "rgba(91,157,255,0)"); x.fillStyle = g; x.fillRect(0, 0, S, S); return new THREE.CanvasTexture(c); }
+  private makeDotTexture() { const S = 64, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d")!; const g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); g.addColorStop(0, "rgba(220,255,240,1)"); g.addColorStop(0.35, "rgba(47,143,106,0.95)"); g.addColorStop(1, "rgba(47,143,106,0)"); x.fillStyle = g; x.fillRect(0, 0, S, S); return new THREE.CanvasTexture(c); }
 
   /** ป้ายชื่อตึกลอยเหนือหลังคา + สายเคเบิลเชื่อมตึก + แพ็กเก็ตแสงวิ่ง (โชว์หน้ารวม) */
   private buildCampusExtras() {
     const { thick } = CFG;
     // ป้ายชื่อตึก
     Object.values(this.buildings3d).forEach(({ def, group }) => {
-      const lbl = this.makeTextSprite(`อาคาร ${def.code}`, { sub: def.name.replace(/^อาคาร\s*\S+\s*·?\s*/, "") || undefined, scale: 1.15, persist: true, color: "#bcd2ff" });
+      const lbl = this.makeTextSprite(`อาคาร ${def.code}`, { sub: def.name.replace(/^อาคาร\s*\S+\s*·?\s*/, "") || undefined, scale: 1.15, persist: true, color: "#a7f3d0" });
       lbl.position.set(0, def.floors * thick + 6, 0); lbl.renderOrder = 30; group.add(lbl); this.buildingLabels.push(lbl);
     });
     // สายเคเบิลเชื่อมทุกคู่ตึก + แพ็กเก็ตแสง
@@ -391,7 +391,7 @@ export class CampusScene {
         const a = tops[i], c = tops[j];
         const mid = a.clone().add(c).multiplyScalar(0.5); mid.y += 12 + a.distanceTo(c) * 0.12;
         const curve = new THREE.QuadraticBezierCurve3(a, mid, c);
-        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(44)), new THREE.LineBasicMaterial({ color: 0x3c78ff, transparent: true, opacity: 0.25 }));
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(44)), new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.25 }));
         line.renderOrder = 2; this.scene.add(line); this.cableLines.push(line);
         for (let k = 0; k < 2; k++) {
           const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this._packetTex, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.set(1.6, 1.6, 1); sp.renderOrder = 12; this.scene.add(sp);
@@ -418,7 +418,7 @@ export class CampusScene {
 
   /** ป้ายข้อความลอย (canvas texture → sprite) — ตั้งตรงเสมอ, พื้นโปร่ง */
   private makeTextSprite(text: string, opts: { color?: string; sub?: string; scale?: number; box?: boolean; persist?: boolean } = {}) {
-    const color = opts.color ?? "#dbe6ff"; const box = opts.box !== false; const dpr = 2; const fs = 34, subFs = 23, pad = box ? 13 : 6;
+    const color = opts.color ?? "#e6fff5"; const box = opts.box !== false; const dpr = 2; const fs = 34, subFs = 23, pad = box ? 13 : 6;
     const canvas = document.createElement("canvas"); const ctx = canvas.getContext("2d")!;
     const dispFont = this.cssFont("--font-chakra", "sans-serif");
     const monoFont = this.cssFont("--font-plex-mono", "monospace");
@@ -427,17 +427,17 @@ export class CampusScene {
     const cw = Math.ceil(Math.max(w1, w2) + pad * 2 + (box ? 0 : 8)), ch = Math.ceil((opts.sub ? fs + subFs + 8 : fs) + pad * 2);
     canvas.width = cw * dpr; canvas.height = ch * dpr; ctx.scale(dpr, dpr);
     if (box) {
-      ctx.fillStyle = "rgba(8,14,34,0.74)"; this.roundRectPath(ctx, 0.5, 0.5, cw - 1, ch - 1, 6); ctx.fill();
-      ctx.strokeStyle = "rgba(91,157,255,0.35)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = "rgba(6,18,13,0.74)"; this.roundRectPath(ctx, 0.5, 0.5, cw - 1, ch - 1, 6); ctx.fill();
+      ctx.strokeStyle = "rgba(47,143,106,0.45)"; ctx.lineWidth = 1; ctx.stroke();
     }
     ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
     const drawLine = (t: string, y: number, fill: string, font: string) => {
       ctx.font = font;
-      if (!box) { ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(4,8,22,0.7)"; ctx.strokeText(t, cw / 2, y); } // halo บางลง อ่านคมขึ้น
+      if (!box) { ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(3,12,8,0.7)"; ctx.strokeText(t, cw / 2, y); } // halo บางลง อ่านคมขึ้น
       ctx.fillStyle = fill; ctx.fillText(t, cw / 2, y);
     };
     drawLine(text, pad, color, `700 ${fs}px ${dispFont}`);
-    if (opts.sub) drawLine(opts.sub, pad + fs + 6, "#9fc4ff", `500 ${subFs}px ${monoFont}`);
+    if (opts.sub) drawLine(opts.sub, pad + fs + 6, "#6ee7b7", `500 ${subFs}px ${monoFont}`);
     const tex = new THREE.CanvasTexture(canvas); tex.anisotropy = 4; (opts.persist ? this._persistTex : this.floorLabelTex).push(tex);
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false })); spr.renderOrder = 20;
     const worldH = 1.35 * (opts.scale ?? 1); const bw = worldH * (cw / ch);
@@ -504,15 +504,15 @@ export class CampusScene {
       const rooms = b.def.floorRooms[fid] ?? []; const outline = b.def.outline ?? []; const oy = thick * 1.0;
       if (outline.length) {
         const pts = outline.map(([nx, nz]) => { const p = toXZ(nx, nz); return new THREE.Vector3(p.x, oy, p.z); }); pts.push(pts[0].clone());
-        layer.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x5b9dff, transparent: true, opacity: 0.55 })));
+        layer.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x2f8f6a, transparent: true, opacity: 0.55 })));
       }
       rooms.forEach((r) => {
         if (r.kind === "label") return;
         const corners = ([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h], [r.x, r.y]] as [number, number][]).map(([nx, nz]) => { const p = toXZ(nx, nz); return new THREE.Vector3(p.x, oy, p.z); });
-        const col = r.accent ? new THREE.Color(r.accent) : new THREE.Color(0x5b9dff);
+        const col = r.accent ? new THREE.Color(r.accent) : new THREE.Color(0x2f8f6a);
         layer.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(corners), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: r.accent ? 0.9 : 0.72 })));
         const c = toXZ(r.x + r.w / 2, r.y + r.h / 2);
-        const rl = this.makeTextSprite(r.label, { color: r.accent ?? "#bcd2ff", scale: 0.5, box: false }); rl.position.set(c.x, oy + 0.25, c.z); rl.renderOrder = 18; rl.userData = { floorId: fid };
+        const rl = this.makeTextSprite(r.label, { color: r.accent ?? "#8fbfae", scale: 0.5, box: false }); rl.position.set(c.x, oy + 0.25, c.z); rl.renderOrder = 18; rl.userData = { floorId: fid };
         layer.add(rl); this.roomLabels.push(rl);
       });
     });

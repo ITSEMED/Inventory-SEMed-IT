@@ -304,15 +304,19 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
                           key={`${e.key}-${i}`}
                           type="button"
                           onClick={() => setOpenEvent(e)}
-                          aria-label={`ดูรายละเอียด ${e.label}`}
+                          aria-label={t === "overdue" ? `ดูรายละเอียด ${e.label} (เกินกำหนด)` : `ดูรายละเอียด ${e.label}`}
                           className={cn(
-                            "flex min-h-[24px] w-full items-center gap-1 rounded px-1.5 py-1 text-left text-xs font-medium leading-snug transition-opacity hover:opacity-80",
+                            // เดิม 24px — ต่ำกว่าเกณฑ์แตะ 44px บนมือถือ (ปุ่มเล็กในช่องปฏิทินแคบชนกันง่าย)
+                            "flex min-h-[28px] w-full items-center gap-1 rounded px-1.5 py-1 text-left text-xs font-medium leading-snug transition-opacity hover:opacity-80",
                             meta?.cls,
                           )}
                           title={e.label}
                         >
                           {/* ไอคอนต่อชนิด — ในช่องแคบ ๆ สีอย่างเดียวแยกไม่ออกว่าอันไหน PM อันไหนซ่อม */}
                           <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          {/* aria-hidden จริง — ข้อความ "(เกินกำหนด)" ย้ายไป aria-label ของปุ่มทั้งใบแล้ว
+                              (เดิมไอคอนนี้เป็นสัญญาณเกินกำหนดจุดเดียวในมุมมองเดือน แต่ aria-hidden ล้วน
+                              ไม่มีข้อความกำกับ screen reader เลยไม่รู้เลยว่าเกินกำหนด) */}
                           {t === "overdue" && <AlertTriangle className="h-3 w-3 shrink-0 text-destructive" aria-hidden="true" />}
                           <span className="min-w-0 truncate">{e.label}</span>
                         </button>
@@ -354,10 +358,12 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
  * รายละเอียดของรายการหนึ่งใบ — ตอบ "อันนี้คืออะไร" โดยไม่ต้องออกจากปฏิทิน
  * ช่องในตารางเดือนกว้างไม่พอจะใส่อะไรมากกว่าชื่อที่ถูกตัดคำ ผู้ใช้จึงต้องเปิดหน้าเต็มเพื่อดูของง่าย ๆ ทุกครั้ง
  */
+// เดิม open/done ใช้คลาสเดียวกันเป๊ะ ("กำลังดำเนินการ"/"เสร็จสิ้น" สีเขียวซ้อนกันแยกไม่ออกในป็อปอัป
+// รายละเอียด) — done ควรอ่านว่า "จบแล้ว" ไม่ใช่ "กำลังไปได้ดี" จึงแยกเป็นฟ้า (ผู้ใช้แจ้ง 2569-08-20)
 const STATUS_TONE_CLS: Record<CalendarStatusTone, string> = {
   open: "border-primary/30 bg-primary/10 text-primary",
   warn: "border-warm/30 bg-warm/10 text-warm",
-  done: "border-primary/30 bg-primary/10 text-primary",
+  done: "border-sky/30 bg-sky/10 text-sky",
   dead: "border-border bg-muted text-muted-foreground",
 };
 

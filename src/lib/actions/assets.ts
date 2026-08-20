@@ -1048,23 +1048,38 @@ export async function updateNetworkDetail(input: {
     ispContractEnd?: string | null; // ISO date
     ispSpeedDown?: string | null;
     ispSpeedUp?: string | null;
+    // เบอร์ซิม (Router 4G / Access Point / Access Control ที่มีซิมในตัว)
+    simNumber?: string | null;
+    simRenewalDate?: string | null; // ISO date
   };
-}): Promise<ActionResult> {
+}): Promise<ActionResult & { warning?: string }> {
   try {
     await requireCap("asset:write");
-    const { loginPass, hikconnectPass, ispContractEnd, ...rest } = input.data;
+    const { loginPass, hikconnectPass, ispContractEnd, simRenewalDate, ...rest } = input.data;
 
     // เข้ารหัสรหัส — undefined = ไม่แตะของเดิม; "" = ล้างรหัส
     const passField: { loginPassEnc?: string | null; hikconnectPassEnc?: string | null } = {};
     if (loginPass !== undefined) passField.loginPassEnc = loginPass ? encrypt(loginPass) : null;
     if (hikconnectPass !== undefined) passField.hikconnectPassEnc = hikconnectPass ? encrypt(hikconnectPass) : null;
     const contractEnd = ispContractEnd ? parseDateInput(ispContractEnd) : ispContractEnd === "" ? null : undefined;
+    const simRenewal = simRenewalDate ? parseDateInput(simRenewalDate) : simRenewalDate === "" ? null : undefined;
 
     const data = {
       ...rest,
       ...passField,
       ...(contractEnd !== undefined ? { ispContractEnd: contractEnd } : {}),
+      ...(simRenewal !== undefined ? { simRenewalDate: simRenewal } : {}),
     };
+
+    // เตือน (ไม่บล็อก) ถ้าเบอร์ซิมซ้ำกับอุปกรณ์อื่น — ต่างจากการชน IP ด้านล่างซึ่งบล็อกจริง
+    // เพราะเบอร์ซิมซ้ำมักเป็นการคีย์ผิด ไม่ใช่ปัญหาระบบเหมือน IP ชนกัน ผู้ใช้ควรแก้เองได้โดยไม่ถูกบังคับ
+    let warning: string | undefined;
+    if (rest.simNumber) {
+      const dupes = await findDuplicatePhoneNumbers(rest.simNumber, input.assetId);
+      if (dupes.length > 0) {
+        warning = `เบอร์ซิม ${rest.simNumber} ซ้ำกับ ${dupes.map((d) => d.assetId).join(", ")}`;
+      }
+    }
 
     // รูปแบบ IPv4 เท่านั้น — เดิมรับข้อความอะไรก็ได้ (ไม่ใช่แค่ไม่กันชน แต่หน้า IPAM
     // (src/app/(main)/network/ipam/page.tsx) กรอง IP รูปแบบผิดทิ้งเงียบๆ ไม่โผล่ในผังเลย
@@ -1105,10 +1120,35 @@ export async function updateNetworkDetail(input: {
       return { ok: false, error: (e as Error).message };
     }
     revalidatePath("/assets/item/[assetId]", "page");
-    return { ok: true };
+    return { ok: true, warning };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
+}
+
+/**
+ * หาอุปกรณ์อื่นที่ใช้เบอร์เดียวกัน — ค้นข้าม 3 แหล่ง (โทรตั้งโต๊ะ/มือถือ/ซิมเราเตอร์)
+ * ใช้เตือนแบบ soft (ไม่บล็อกการบันทึก) เพราะเบอร์ซ้ำในระบบนี้มักเป็นการคีย์ผิด ไม่ใช่ข้อผิดพลาดร้ายแรงแบบ IP ชนกัน
+ */
+export async function findDuplicatePhoneNumbers(
+  number: string,
+  excludeAssetId?: number
+): Promise<{ assetId: string; deviceName: string | null }[]> {
+  const [phone, mobile, network] = await Promise.all([
+    prisma.assetPhoneDetail.findMany({
+      where: { phoneNumber: number, assetId: excludeAssetId != null ? { not: excludeAssetId } : undefined },
+      select: { asset: { select: { assetId: true, deviceName: true } } },
+    }),
+    prisma.assetMobileDetail.findMany({
+      where: { phoneNumber: number, assetId: excludeAssetId != null ? { not: excludeAssetId } : undefined },
+      select: { asset: { select: { assetId: true, deviceName: true } } },
+    }),
+    prisma.assetNetworkDetail.findMany({
+      where: { simNumber: number, assetId: excludeAssetId != null ? { not: excludeAssetId } : undefined },
+      select: { asset: { select: { assetId: true, deviceName: true } } },
+    }),
+  ]);
+  return [...phone, ...mobile, ...network].map((r) => r.asset);
 }
 
 /** ค่าที่มีอยู่จริงต่อหมวด สำหรับ Combobox (ประเภท/ยี่ห้อ/รุ่น) + รายชื่อผู้ขายทั้งหมด + สถานที่ + ผู้ให้บริการเน็ต + สาขา */

@@ -201,7 +201,9 @@ export function buildTodayCalendarEvents(sources: TodayCalendarSources, now: Dat
       const away = daysSince(r.sentDate, now);
       return {
         key: `repair${r.id}`, date: r.expectedReturn, kind: "repair",
-        label: `${r.ticketNo} · ${r.assetLabel}`, href: `/repairs/${r.ticketNo}`,
+        // เดิมเลขที่ใบซ่อมขึ้นก่อน — ในมุมมองเดือน ช่องแคบ (~74px) ตัดคำเหลือแต่เลขเอกสาร ไม่เห็นชื่อ
+        // เครื่องเลย สลับให้ส่วนที่มีความหมายขึ้นก่อน เลขที่ตามหลัง (ผู้ใช้แจ้ง 2569-08-20)
+        label: `${r.assetLabel} · ${r.ticketNo}`, href: `/repairs/${r.ticketNo}`,
         statusLabel: st?.label, statusTone: st?.tone,
         assetHref: assetHref(r.assetKey), assetLabel: r.assetId,
         attachmentCount: r.attachmentCount,
@@ -222,7 +224,7 @@ export function buildTodayCalendarEvents(sources: TodayCalendarSources, now: Dat
       const st = l.status ? LOAN_STATUS_TH[l.status] : undefined;
       return {
         key: `loan${l.id}`, date: l.startDate, endDate: l.endDate, kind: "loan",
-        label: `${l.loanNo} · ${l.borrowerLabel}`, href: `/loans/${l.loanNo}`,
+        label: `${l.borrowerLabel} · ${l.loanNo}`, href: `/loans/${l.loanNo}`,
         statusLabel: st?.label, statusTone: st?.tone,
         assetHref: assetHref(l.assetKey), assetLabel: l.assetId,
         detail: facts([
@@ -236,7 +238,7 @@ export function buildTodayCalendarEvents(sources: TodayCalendarSources, now: Dat
       };
     }),
     ...sources.contracts.map((c): CalendarEvent => ({
-      key: `contract${c.id}`, date: c.endDate, kind: "contract", label: `${c.contractNo} · ${c.title}`,
+      key: `contract${c.id}`, date: c.endDate, kind: "contract", label: `${c.title} · ${c.contractNo}`,
       href: c.vendorId ? `/contracts/${c.vendorId}` : `/contracts`,
       // สัญญาไม่มีสถานะใน DB — สถานะที่มีความหมายคือ "ต่อเองไหม" ซึ่งเปลี่ยนว่าต้องลงมือหรือแค่รับรู้
       statusLabel: c.autoRenew == null ? undefined : c.autoRenew ? "ต่ออัตโนมัติ" : "ต้องต่อเอง",

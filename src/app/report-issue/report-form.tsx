@@ -1,20 +1,21 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import type { Department, Site, TicketFieldType } from "@prisma/client";
+import type { Site, TicketFieldType } from "@prisma/client";
 import { AlertCircle, CheckCircle2, Loader2, Copy, Check, ImagePlus, X, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { formatTrackToken } from "@/lib/track-token";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { departmentLabel, DEPARTMENT_PLACEHOLDER, type DepartmentOption } from "@/lib/public-form-options";
 
 type FieldDTO = {
   key: string; label: string; type: TicketFieldType; placeholder: string | null;
   options: string[]; source: string | null; mapsTo: string | null; required: boolean;
 };
 interface ReportFormProps {
-  departments: Department[]; sites: Site[]; fields: FieldDTO[]; maxFiles: number;
+  departments: DepartmentOption[]; sites: Site[]; fields: FieldDTO[]; maxFiles: number;
   priorityLabels: Record<string, string>;
   /** SLA "ตอบรับ" ต่อระดับ (ชม.) — ใช้เป็นคำอธิบายจริงใต้ตัวเลือกความเร่งด่วน แทนคำอธิบายที่แต่งขึ้นเอง */
   slaResponseHours: Record<string, number>;
@@ -101,7 +102,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   const toggleArr = (k: string, v: string) => setValues((p) => { const cur = Array.isArray(p[k]) ? (p[k] as string[]) : []; return { ...p, [k]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] }; });
 
   function optionsFor(f: FieldDTO): { value: string; label: string }[] {
-    if (f.source === "department") return departments.map((d) => ({ value: String(d.id), label: `${d.code} — ${d.name}` }));
+    if (f.source === "department") return departments.map((d) => ({ value: String(d.id), label: departmentLabel(d) }));
     if (f.source === "site") return [...sites.map((s) => ({ value: s.name, label: `${s.code} — ${s.name}` })), { value: OTHER, label: "อื่นๆ (ระบุสถานที่)" }];
     return f.options.map((o) => ({ value: o, label: f.mapsTo === "priority" ? (priorityLabels[o] ?? o) : o }));
   }
@@ -299,7 +300,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
               {/* aria-label ชัดเจนต่อฟิลด์ — ไม่งั้น Select ใช้ placeholder "— เลือก —" เป็นชื่อสำรอง
                   ซึ่งซ้ำกันทุกฟิลด์แบบ select ทำให้ screen reader แยกแผนกกับสถานที่ไม่ออก */}
               <Select id={`f-${f.key}`} aria-label={f.label} aria-invalid={hasError} value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} className={inputClass(hasError)}>
-                <option value="">— เลือก —</option>
+                <option value="">{f.source === "department" ? DEPARTMENT_PLACEHOLDER : "— เลือก —"}</option>
                 {optionsFor(f).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
               {getStr(f.key) === OTHER && (

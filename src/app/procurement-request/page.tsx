@@ -5,6 +5,7 @@ import { PublicFooter } from "@/components/public/public-footer";
 import { TrackPill } from "@/components/public/track-pill";
 import { BackLink } from "@/components/ui/back-link";
 import { ProcurementRequestForm } from "./procurement-request-form";
+import { getDepartments } from "@/lib/lookups";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export const metadata = {
 
 export default async function ProcurementRequestPage() {
   const [departments, stockRows, employeeRows] = await Promise.all([
-    prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } }),
+    getDepartments(),
     prisma.stockItem.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },

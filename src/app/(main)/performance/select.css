@@ -11,14 +11,16 @@
   --cs-line: hsl(240 12% 72%);
   --cs-ink: hsl(240 30% 12%);
   --cs-muted: hsl(240 10% 38%);
-  --cs-hot: hsl(344 78% 42%);
-  --cs-volt: hsl(76 72% 26%);
+  /* เดิมชมพูนีออน/เขียวมะนาว (โทน "fighting-game roster" ต้นฉบับ) — ผู้ใช้ขอให้เปลี่ยนเป็นเขียวของธีม
+     คงเอกลักษณ์โครงสร้างไว้ทั้งหมด (ริบบิ้นเอียง, มุมตัด, การ์ด) เปลี่ยนแค่เฉดสี (2569-08-20) */
+  --cs-hot: hsl(160 84% 26%);
+  --cs-volt: hsl(160 50% 34%);
   --cs-fs: 1;
   /* alias ให้ component ที่ใช้ร่วมกับบอร์ดคะแนน (เช่น ModeToggle ที่อ้าง var(--pb-*)) render ถูกสีในหน้านี้ด้วย โดยไม่ต้อง fork component แยก */
   --pb-line: var(--cs-line);
   --pb-dim: var(--cs-muted);
   --pb-acc: var(--cs-hot);
-  --pb-glow: 0 0 14px hsl(340 100% 55% / 0.5);
+  --pb-glow: 0 0 14px hsl(var(--primary) / 0.5);
 
   position: relative;
   min-height: 100%;
@@ -33,15 +35,16 @@
   padding: 0 0 28px;
 }
 
-/* ---------- DARK: ชุดค่าเดิมของหน้าเลือกตัวละคร ---------- */
+/* ---------- DARK: เขียวของธีม (เดิม hex ดิบชมพู/เขียวมะนาว — เปลี่ยนเป็นอ้าง token ของเว็บตรง ๆ แทน
+   เพื่อไม่ให้หลุด sync กับธีมอีกในอนาคต, ผู้ใช้ขอ 2569-08-20) ---------- */
 .dark .cs-root {
-  --cs-void: #07070c;
-  --cs-panel: #131620;
-  --cs-line: #2a2e3d;
-  --cs-ink: #f4f3ef;
-  --cs-muted: #8b8fa6;
-  --cs-hot: #ff2f5e;
-  --cs-volt: #c8ff3f;
+  --cs-void: hsl(var(--background));
+  --cs-panel: hsl(var(--card));
+  --cs-line: hsl(var(--border));
+  --cs-ink: hsl(var(--foreground));
+  --cs-muted: hsl(var(--muted-foreground));
+  --cs-hot: hsl(var(--primary));
+  --cs-volt: hsl(160 70% 72%);
 }
 .cs-root[data-cs-mode="tv"] { --cs-fs: 1.4; }
 
@@ -61,9 +64,9 @@
   position: absolute;
   inset: -20%;
   background:
-    radial-gradient(900px 500px at 12% -10%, hsl(340 100% 55% / 0.16), transparent 60%),
-    radial-gradient(700px 480px at 96% 10%, hsl(72 100% 60% / 0.1), transparent 55%),
-    radial-gradient(1100px 700px at 50% 120%, hsl(230 60% 30% / 0.3), transparent 60%);
+    radial-gradient(900px 500px at 12% -10%, hsl(var(--primary) / 0.16), transparent 60%),
+    radial-gradient(700px 480px at 96% 10%, hsl(160 70% 72% / 0.1), transparent 55%),
+    radial-gradient(1100px 700px at 50% 120%, hsl(160 40% 20% / 0.3), transparent 60%);
 }
 .cs-bg::after {
   content: "";
@@ -116,7 +119,7 @@
   letter-spacing: -0.01em;
   transform: skewX(-9deg);
   clip-path: polygon(0 0, 100% 0, 94% 100%, 0% 100%);
-  box-shadow: 0 10px 30px -8px hsl(340 100% 55% / 0.55);
+  box-shadow: 0 10px 30px -8px hsl(var(--primary) / 0.55);
 }
 .cs-ribbon span { display: inline-block; transform: skewX(9deg); }
 .cs-ribbon-sub {
@@ -251,7 +254,7 @@
   pointer-events: none;
   opacity: 0;
   border: 2px solid var(--cs-volt);
-  box-shadow: 0 0 0 4px hsl(72 100% 60% / 0.18), 0 0 30px hsl(72 100% 60% / 0.5);
+  box-shadow: 0 0 0 4px hsl(160 70% 72% / 0.18), 0 0 30px hsl(160 70% 72% / 0.5);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
 }
 .cs-fighter.cs-spotlit .cs-attract-ring { opacity: 1; animation: cs-ringPulse 1.4s ease-in-out infinite; }

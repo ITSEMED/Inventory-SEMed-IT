@@ -6,16 +6,17 @@
    โครงสร้าง/เอฟเฟกต์ทั้งหมดอ้าง token เดียวกัน จึงไม่ต้องแก้ component สักตัว */
 
 .pb-root {
-  /* ---------- LIGHT (ค่าเริ่มต้น): กระดาษไข หมึกน้ำเงินเข้ม ---------- */
-  --pb-bg-h: 42 30% 94%;
-  --pb-card-h: 40 34% 98%;
-  --pb-fg-h: 222 45% 14%;
-  --pb-muted-h: 222 18% 34%;
-  --pb-destructive-h: 356 68% 42%;
+  /* ---------- LIGHT (ค่าเริ่มต้น): กระดาษไข หมึกเขียวเข้ม ----------
+     เดิมหมึกน้ำตาล/verdigris (โทน "Field Dossier" ต้นฉบับ) — ผู้ใช้ขอให้เปลี่ยนเป็นเขียวของธีม
+     (2569-08-20) คงโครงสร้าง/เอฟเฟกต์ทั้งหมดไว้ (grain, grid, ตรายาง, รอยปรุ) เปลี่ยนแค่เฉดสี */
+  --pb-bg-h: 220 14% 96%;
+  --pb-card-h: 220 14% 98.5%;
+  --pb-fg-h: 220 20% 10%;
+  --pb-muted-h: 220 8% 38%;
+  --pb-destructive-h: 3 63% 41%;
 
-  /* brass/verdigris ต้องเข้มลงมากในโหมดสว่าง ไม่งั้นตัวหนังสือบนพื้นกระดาษอ่านไม่ออก */
-  --pb-acc-h: 34 82% 34%;
-  --pb-acc2-h: 178 62% 26%;
+  --pb-acc-h: 160 84% 26%;
+  --pb-acc2-h: 160 50% 32%;
 
   --pb-bg: hsl(var(--pb-bg-h));
   --pb-bg2: hsl(var(--pb-card-h));
@@ -39,7 +40,9 @@
   --pb-fs: 1;
 
   position: relative;
-  background: var(--pb-bg);
+  /* เดิมทึบเต็ม — ทับสปอตไลต์ 3 ชั้นของ page shell (.lumen-*) หายไปทั้งแผ่น เปลี่ยนเป็นวอชโปร่งแสง
+     ให้ยังเห็นแสงลอดผ่านมาบาง ๆ แต่ยังอ่านกระดาษ/ตัวหนังสือได้ชัดเหมือนเดิม (2569-08-20) */
+  background: hsl(var(--pb-bg-h) / 0.35);
   color: var(--pb-text);
   font-family: var(--pb-fbody);
   /* เดิม 300 (เบาสุด) บางเกินไปสำหรับ Plex Sans Thai บนพื้นมืด — ตัวหนังสือ/วรรณยุกต์เล็กจางจนอ่านยาก */
@@ -51,20 +54,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- DARK: ชุดค่าเดิมของบอร์ด (Field Dossier กระดาษหมึกน้ำเงินบนพื้นมืด) ---------- */
+/* ---------- DARK: Field Dossier เขียวของธีม (เดิมทองเหลือง/verdigris — ผู้ใช้ขอเปลี่ยนสี 2569-08-20) ---------- */
 .dark .pb-root {
-  --pb-bg-h: 220 30% 6%;
-  --pb-card-h: 222 26% 10%;
-  --pb-fg-h: 42 28% 94%;
-  /* เพิ่มความสว่าง/ทึบของสีรอง — เดิมจางเกินไปจนอ่านตัวเลข/ป้ายกำกับยาก โดยเฉพาะ Plex Sans Thai ที่ตัวบางอยู่แล้วบนพื้นมืด */
-  --pb-muted-h: 220 16% 72%;
-  --pb-destructive-h: 356 72% 56%;
+  --pb-bg-h: 0 0% 3.1%;
+  --pb-card-h: 0 0% 7.8%;
+  --pb-fg-h: 214 32% 91.4%;
+  --pb-muted-h: 215 20% 65.1%;
+  --pb-destructive-h: 0 84% 60%;
 
-  /* "Brass" — default accent pairing (warm brass + verdigris) */
-  --pb-acc-h: 38 92% 58%;
-  --pb-acc2-h: 174 55% 48%;
+  /* เขียวมรกตของธีม (--primary) + เขียวมิ้นต์อ่อนกว่าเป็นปากกาที่สอง (แทนทองเหลือง+verdigris เดิม) */
+  --pb-acc-h: 160 84% 39.4%;
+  --pb-acc2-h: 160 40% 55%;
 
-  --pb-shadow-h: 220 60% 2%;
+  --pb-shadow-h: 0 0% 0%;
   --pb-glow: 0 0 0 1px hsl(var(--pb-acc-h) / 0.14), 0 18px 40px hsl(var(--pb-shadow-h) / 0.5);
 
   color-scheme: dark;
@@ -187,7 +189,9 @@
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background: var(--pb-bg);
+  /* เดิมอ้าง --pb-bg (สีกระดาษ) — แต่ตอนนี้ .pb-root ทึบแค่ 0.35 แล้ว ใช้สีกระดาษเดิมรูจะดูโปร่งครึ่งๆ
+     กลางๆ ไม่เหมือน "รูเจาะทะลุ" อ้าง --background ของ page shell จริงแทนให้ดูทะลุถึงพื้นจริง */
+  background: hsl(var(--background));
   border: 1px solid var(--pb-line);
   transform: translateY(-50%);
 }

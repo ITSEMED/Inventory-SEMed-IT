@@ -21,10 +21,10 @@ test("buildTodayCalendarEvents: map ทั้ง 5 แหล่งครบ พ�
   // ใบที่ไม่มีรอบ (ข้อมูลเก่าก่อน migration) → ปั้นรอบเดียวจากหัวใบ key จึงลงท้ายด้วย r1
   assert.deepEqual(core(events.find((e) => e.key === "visit1r1")!), { key: "visit1r1", date: "2026-07-31", endDate: undefined, kind: "visit", label: "Notebook Dell · ช่างสมศักดิ์", href: "/maintenance/MV-2569-0001" });
   assert.deepEqual(core(events.find((e) => e.key === "pm2")!), { key: "pm2", date: "2026-08-01", endDate: undefined, kind: "pm", label: "Printer Canon", href: "/pm" });
-  assert.deepEqual(core(events.find((e) => e.key === "repair3")!), { key: "repair3", date: "2026-08-02", endDate: undefined, kind: "repair", label: "RP-2569-0003 · UPS APC", href: "/repairs/RP-2569-0003" });
+  assert.deepEqual(core(events.find((e) => e.key === "repair3")!), { key: "repair3", date: "2026-08-02", endDate: undefined, kind: "repair", label: "UPS APC · RP-2569-0003", href: "/repairs/RP-2569-0003" });
   // ใบยืมลิงก์ไปหน้าใบนั้นตรง ๆ ได้แล้ว (เดิมโยนไปหน้ารายการรวมให้ผู้ใช้ไปหาเอง)
-  assert.deepEqual(core(events.find((e) => e.key === "loan4")!), { key: "loan4", date: "2026-08-01", endDate: "2026-08-03", kind: "loan", label: "LN-2569-0004 · สมชาย ใจดี", href: "/loans/LN-2569-0004" });
-  assert.deepEqual(core(events.find((e) => e.key === "contract5")!), { key: "contract5", date: "2026-08-10", endDate: undefined, kind: "contract", label: "CT-2569-0005 · MA เครื่องพิมพ์", href: "/contracts/7" });
+  assert.deepEqual(core(events.find((e) => e.key === "loan4")!), { key: "loan4", date: "2026-08-01", endDate: "2026-08-03", kind: "loan", label: "สมชาย ใจดี · LN-2569-0004", href: "/loans/LN-2569-0004" });
+  assert.deepEqual(core(events.find((e) => e.key === "contract5")!), { key: "contract5", date: "2026-08-10", endDate: undefined, kind: "contract", label: "MA เครื่องพิมพ์ · CT-2569-0005", href: "/contracts/7" });
 });
 
 test("detail: ทุกชนิดมีรายละเอียดสำหรับ popup", () => {

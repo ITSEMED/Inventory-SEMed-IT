@@ -40,8 +40,11 @@ export const LOOKUP_TAGS = {
 } as const;
 
 export const getDepartments = unstable_cache(
-  () => prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-  ["lk:departments"],
+  // เดิมไม่กรอง deletedAt (แผนกที่ลบไปแล้วยังโผล่ใน dropdown) และไม่ select code (ทำป้าย "รหัส — ชื่อ"
+  // ให้ตรงกับ 3 ฟอร์มสาธารณะไม่ได้) แก้พร้อมกันตอนย้ายฟอร์มสาธารณะมาใช้ helper นี้ (2569-08-20)
+  () => prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, code: true, name: true }, orderBy: { name: "asc" } }),
+  ["lk:departments-v2"], // ⚠️ เปลี่ยน key จากเดิม ("lk:departments") ตั้งใจ — ไม่งั้น entry เก่าที่ไม่มี code
+  // อาจถูกเสิร์ฟต่อได้ถึง LOOKUP_TTL วิหลัง deploy ทำให้ departmentLabel() ได้ "undefined — ชื่อ"
   { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.departments] },
 );
 

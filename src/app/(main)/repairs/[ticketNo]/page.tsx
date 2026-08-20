@@ -206,7 +206,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
               {canEdit && (
                 <RepairEditDialog init={{
                   id: ticket.id,
-                  isClaim: ticket.type === "claim",
+                  type: ticket.type,
                   vendorName: ticket.vendorName,
                   symptom: ticket.symptom,
                   resolution: ticket.resolution,

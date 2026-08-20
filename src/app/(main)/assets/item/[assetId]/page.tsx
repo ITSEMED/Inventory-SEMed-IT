@@ -483,6 +483,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               ispContractMonths: asset.networkDetails?.ispContractMonths,
               ispContractEnd: asset.networkDetails?.ispContractEnd ? asset.networkDetails.ispContractEnd.toISOString() : null,
               ispSpeedDown: asset.networkDetails?.ispSpeedDown, ispSpeedUp: asset.networkDetails?.ispSpeedUp,
+              simNumber: asset.networkDetails?.simNumber ?? null,
+              simRenewalDate: asset.networkDetails?.simRenewalDate ? asset.networkDetails.simRenewalDate.toISOString() : null,
               deskPhoneNumber: asset.phoneDetails?.phoneNumber ?? null,
               customData: (asset.customData as Record<string, string> | null) ?? {},
             }} />
@@ -574,6 +576,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                   {asset.networkDetails.macAddress && <Field label="MAC" value={<span className="font-mono text-sm">{asset.networkDetails.macAddress}</span>} />}
                   {asset.networkDetails.firmwareVersion && <Field label="Firmware" value={asset.networkDetails.firmwareVersion} />}
                   {asset.networkDetails.port != null && <Field label="Port" value={asset.networkDetails.port} />}
+                  {asset.networkDetails.simNumber && <Field label="เบอร์ซิม" value={asset.networkDetails.simNumber} />}
+                  {asset.networkDetails.simRenewalDate && <Field label="วันต่ออายุซิม" value={formatDate(asset.networkDetails.simRenewalDate)} />}
                 </>
               )}
             </div>

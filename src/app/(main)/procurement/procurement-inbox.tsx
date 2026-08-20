@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Plus, ExternalLink, LayoutGrid, List } from "lucide-react";
+import { Plus, ExternalLink, LayoutGrid, List, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -13,10 +13,12 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
-import { PROC_STATUS_TH, PROC_CLOSED, procColumnOf, validateItems, type ProcColumnKey } from "@/lib/procurement";
+import { PROC_COLUMNS, PROC_STATUS_TH, PROC_CLOSED, procColumnOf, validateItems, type ProcColumnKey } from "@/lib/procurement";
 import { sessionErrorToast } from "@/lib/session-error";
+import { KanbanColumnTabs } from "@/components/kanban/kanban-board";
 import { ProcurementBoard } from "./procurement-board";
 import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "./item-rows-editor";
 import { RequisitionList } from "./requisition-list";
@@ -73,6 +75,7 @@ export function ProcurementInbox({
   const [pending, startTransition] = useTransition();
   const [, startRow] = useTransition();
   const [view, setView] = useState<"board" | "list">("list");
+  const [mobileColumn, setMobileColumn] = useState<ProcColumnKey>("requested");
   const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
   const [optimisticRows, applyPatch] = useOptimistic(requests, (state: ProcRow[], patch: { id: number; status: ProcurementStatus }) =>
     state.map((r) => (r.id === patch.id ? { ...r, ...patch } : r))
@@ -90,6 +93,11 @@ export function ProcurementInbox({
     !q || [r.requestNo, r.reporterName, r.departmentName, ...r.items.map((i) => i.itemDescription)].some((s) => (s ?? "").toLowerCase().includes(q))
   ), [optimisticRows, q]);
   const rows = useMemo(() => (statusFilter === "all" ? searchedRows : searchedRows.filter((r) => r.status === statusFilter)), [searchedRows, statusFilter]);
+  const colCounts = useMemo(() => {
+    const c = Object.fromEntries(PROC_COLUMNS.map((x) => [x.key, 0])) as Record<ProcColumnKey, number>;
+    for (const r of searchedRows) c[procColumnOf(r.status)]++;
+    return c;
+  }, [searchedRows]);
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
@@ -219,21 +227,29 @@ export function ProcurementInbox({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่/ผู้ขอ/แผนก/อุปกรณ์…"
-          className="h-8 w-56 rounded-lg border border-border bg-card/60 px-2.5 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15" />
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่/ผู้ขอ/แผนก/อุปกรณ์…" aria-label="ค้นหาคำขอ" className="w-56 pl-8" />
+        </div>
         {view === "board" && (<>
-          <button onClick={() => setStatusFilter("all")} className={cn("rounded-full px-2.5 py-1 text-xs", statusFilter === "all" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>ทั้งหมด ({optimisticRows.length})</button>
+          <button onClick={() => setStatusFilter("all")} className={cn("rounded-full border px-2.5 py-1 text-xs", statusFilter === "all" ? "neb-pill-active" : "neb-pill")}>ทั้งหมด ({optimisticRows.length})</button>
           {(Object.keys(statusCounts) as ProcurementStatus[]).map((s) => (
             <button key={s} onClick={() => setStatusFilter((cur) => (cur === s ? "all" : s))}
-              className={cn("rounded-full px-2.5 py-1 text-xs", statusFilter === s ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
+              className={cn("rounded-full border px-2.5 py-1 text-xs", statusFilter === s ? "neb-pill-active" : "neb-pill")}>
               {PROC_STATUS_TH[s]} ({statusCounts[s]})
             </button>
           ))}
         </>)}
       </div>
 
+      {/* ---------- แท็บคอลัมน์ (เฉพาะจอเล็ก โหมดบอร์ด) — เดิมไม่มี ต่างจากบอร์ด repairs/requests
+          ที่มีอยู่แล้ว ทำให้บนมือถือได้ 5 คอลัมน์ซ้อนกันยาวไม่มีทางกรอง (ผู้ใช้แจ้ง 2569-08-20) ---------- */}
+      {view === "board" && (
+        <KanbanColumnTabs columns={PROC_COLUMNS} value={mobileColumn} onChange={setMobileColumn} counts={colCounts} />
+      )}
+
       {view === "board" ? (
-        <ProcurementBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} />
+        <ProcurementBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} mobileColumn={mobileColumn} />
       ) : (
         <RequisitionList rows={searchedRows} onOpen={(row) => open({ type: "ticket", row })} unreadIds={unread} />
       )}

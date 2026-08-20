@@ -218,6 +218,19 @@
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
+  /* การ์ดบนบอร์ด kanban (repairs/requests, procurement) — สูตรเดียวกับ .surface แต่ radius 12px
+     (ซ้อนอยู่ใน .surface ของคอลัมน์ที่ 16px) และ **ไม่มี backdrop-filter** เพราะการ์ดหลายสิบใบต่อ
+     คอลัมน์คือเคสที่ DESIGN.md §0.5 เตือนไว้ตรง ๆ ("ถ้าหน่วงให้ปิด blur เฉพาะการ์ดในลิสต์ คงพื้นโปร่งไว้ได้
+     ตัดแค่ blur") วัดจริงแล้วไม่ใช่คอขวด (ดู §0.6) แต่การ์ดในบอร์ดนี้คือจุดที่เข้าเงื่อนไขนั้นพอดี
+     จึงกันไว้ตั้งแต่แรกแทนที่จะรอวัดซ้ำทีหลัง */
+  .kanban-card {
+    position: relative;
+    isolation: isolate;
+    border-radius: 12px;
+    background-color: hsl(var(--card) / var(--surface-alpha));
+    border: 0.5px solid hsl(var(--border));
+    box-shadow: var(--shadow-soft);
+  }
   /* ── ห้องเซิร์ฟเวอร์ (กลุ่มเมนู "โครงสร้างพื้นฐาน") ──
      หน้า Rack / IPAM / Floorplan เป็นภาพของ "สถานที่จริง" ไม่ใช่หน้าตารางข้อมูล
 
@@ -300,10 +313,14 @@
     --rk-led-warn: 33 100% 59%; --rk-led-err: 0 84% 61%;
     --rk-led-idle: 240 4% 46%; --rk-glow-a: 0.70;
 
-    --rk-hud-bg: 212 60% 9%;  --rk-hud-bg-a: 0.80;
-    --rk-hud-line: 188 90% 60%; --rk-hud-line-a: 0.25;
-    --rk-hud-accent: 187 92% 69%;
-    --rk-hud-ink: 186 80% 92%; --rk-hud-ink-dim: 215 20% 65%;
+    /* เดิมฟ้า/cyan (188-212) — เปลี่ยนเป็นเขียวของธีมแล้ว (ผู้ใช้แจ้ง 2569-08-20) นี่เป็นแค่ chrome
+       ตกแต่งของแผง HUD (พื้น/เส้น/ขอบตึก/ขอบโฟกัส) ไม่ใช่สีสถานะ — ห้ามใช้ 160 84% 39.4% (=--primary/
+       เท่า STATUS_COLOR.online ใน scene-data.ts) ตรง ๆ เพราะจะกลืนกับสถานะ "ออนไลน์" ของอุปกรณ์จริง
+       ใช้เฉดใกล้เคียงแต่ต่าง lightness/hue เล็กน้อยแทน */
+    --rk-hud-bg: 0 0% 6%;  --rk-hud-bg-a: 0.80;
+    --rk-hud-line: 160 84% 45%; --rk-hud-line-a: 0.25;
+    --rk-hud-accent: 160 76% 55%;
+    --rk-hud-ink: 160 20% 92%; --rk-hud-ink-dim: 215 20% 65%;
 
     --rk-cat-ap: 189 94% 55%;      --rk-cat-switch: 160 64% 52%;
     --rk-cat-cctv: 213 94% 68%;    --rk-cat-rack: 43 96% 56%;
@@ -349,10 +366,10 @@
     --rk-led-warn: 28 92% 36%; --rk-led-err: 0 72% 40%;
     --rk-led-idle: 220 8% 46%; --rk-glow-a: 0.28;
 
-    --rk-hud-bg: 205 40% 97%;  --rk-hud-bg-a: 0.92;
-    --rk-hud-line: 192 76% 30%; --rk-hud-line-a: 0.35;
-    --rk-hud-accent: 192 84% 26%;
-    --rk-hud-ink: 205 30% 16%; --rk-hud-ink-dim: 215 16% 40%;
+    --rk-hud-bg: 160 20% 97%;  --rk-hud-bg-a: 0.92;
+    --rk-hud-line: 160 70% 28%; --rk-hud-line-a: 0.35;
+    --rk-hud-accent: 160 84% 26%;
+    --rk-hud-ink: 160 20% 14%; --rk-hud-ink-dim: 215 16% 40%;
 
     --rk-cat-ap: 191 90% 28%;      --rk-cat-switch: 161 84% 26%;
     --rk-cat-cctv: 221 78% 40%;    --rk-cat-rack: 35 92% 32%;

@@ -7,21 +7,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { formatTrackToken } from "@/lib/track-token";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { LoanDevicePicker, type LoanableAsset } from "./loan-device-picker";
-
-type DepartmentOption = { id: number; name: string };
+import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER_OPTIONAL, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
 
 function todayISO(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset[]; departments: DepartmentOption[] }) {
+export function LoanRequestForm({ assets, departments, employees }: { assets: LoanableAsset[]; departments: DepartmentOption[]; employees: EmployeeOption[] }) {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{
     created: { loanNo: string; assetLabel: string }[];
@@ -42,6 +42,16 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
   const [borrowerSurname, setBorrowerSurname] = useState("");
   const [borrowerPhone, setBorrowerPhone] = useState("");
   const [departmentId, setDepartmentId] = useState("");
+  // เลือกชื่อพนักงานจากทะเบียน → เติมแผนกอัตโนมัติ (แพตเทิร์นเดียวกับ procurement-request-form)
+  // allowCreate ของ Combobox เปิดไว้ (ค่า default) — คนนอกทะเบียนพนักงานยังพิมพ์ชื่อเองแล้วส่งได้ตามเดิม
+  function pickBorrower(name: string) {
+    setBorrowerName(name);
+    const emp = employees.find((e) => e.fullName === name);
+    if (!emp) return; // พิมพ์เอง ไม่ใช่เลือกจากรายชื่อ — ไม่ต้องแตะช่องอื่น
+    setBorrowerSurname(""); // fullName ของพนักงานรวมนามสกุลไว้แล้ว กันซ้ำถ้าเคยพิมพ์นามสกุลไว้ก่อนหน้า
+    const deptId = departmentIdForEmployee(emp, departments);
+    if (deptId) setDepartmentId(deptId);
+  }
   const [purpose, setPurpose] = useState("");
   const [startDate, setStartDate] = useState(todayISO());
   const [endDate, setEndDate] = useState("");
@@ -164,15 +174,19 @@ export function LoanRequestForm({ assets, departments }: { assets: LoanableAsset
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div id="f-borrowerName"><Field label="ชื่อ" error={errors.borrowerName}><Input value={borrowerName} onChange={(e) => setBorrowerName(e.target.value)} required /></Field></div>
-        <Field label="นามสกุล (ไม่บังคับ)"><Input value={borrowerSurname} onChange={(e) => setBorrowerSurname(e.target.value)} /></Field>
+        <div id="f-borrowerName">
+          <Field label="ชื่อผู้ขอ" error={errors.borrowerName} hint="เลือกจากรายชื่อ หรือพิมพ์เอง">
+            <Combobox value={borrowerName} onChange={pickBorrower} options={employees.map((e) => e.fullName)} placeholder="เลือกชื่อพนักงาน หรือพิมพ์เอง…" />
+          </Field>
+        </div>
+        <Field label="นามสกุล (ไม่บังคับ)" hint="เว้นว่างถ้าเลือกชื่อจากรายการแล้ว"><Input value={borrowerSurname} onChange={(e) => setBorrowerSurname(e.target.value)} /></Field>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input value={borrowerPhone} onChange={(e) => setBorrowerPhone(e.target.value)} type="tel" /></Field>
         <Field label="แผนก" hint="ไม่บังคับ">
           <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-            <option value="">ไม่ระบุ</option>
-            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            <option value="">{DEPARTMENT_PLACEHOLDER_OPTIONAL}</option>
+            {departments.map((d) => <option key={d.id} value={d.id}>{departmentLabel(d)}</option>)}
           </Select>
         </Field>
       </div>

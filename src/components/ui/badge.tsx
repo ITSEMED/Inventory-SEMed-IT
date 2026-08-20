@@ -31,6 +31,9 @@ const badgeVariants = cva(
         pendingRenewal: "border-violet/30 bg-gradient-to-b from-violet/18 to-violet/5 text-violet shadow-[0_0_10px_-3px_hsl(var(--violet)/0.55)]",
         expired:        "border-destructive/30 bg-gradient-to-b from-destructive/18 to-destructive/5 text-destructive shadow-[0_0_10px_-3px_hsl(var(--destructive)/0.6)]",
         cancelled:      "border-border-strong/60 bg-gradient-to-b from-muted-foreground/12 to-transparent text-muted-foreground border-dashed",
+        // "ต้องตรวจสอบ" ทั่วไป (เช่น ข้อมูลซ้ำ) — เจตนาแยกจาก "repair" (สถานะซ่อมอุปกรณ์) แม้สีเดียวกัน
+        // เพื่อไม่ให้ป้ายเตือนข้อมูลถูกอ่านผิดว่าอุปกรณ์เสีย
+        duplicate:      "border-warm/30 bg-gradient-to-b from-warm/18 to-warm/5 text-warm shadow-[0_0_10px_-3px_hsl(var(--warm)/0.5)]",
       },
     },
     defaultVariants: { variant: "default" },

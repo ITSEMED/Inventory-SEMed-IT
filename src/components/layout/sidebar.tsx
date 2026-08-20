@@ -152,6 +152,7 @@ const navGroups = [
       { href: "/network/ipam",           label: "IPAM — แผนผัง IP",  icon: Globe },
       { href: "/network/racks",          label: "Rack & Port Mapping", icon: Server },
       { href: "/network/floorplan",      label: "แผนผัง 3D อาคาร",   icon: Layers },
+      { href: "/network/phone-directory", label: "ทะเบียนเบอร์โทรภายใน", icon: Phone },
     ],
   },
   {

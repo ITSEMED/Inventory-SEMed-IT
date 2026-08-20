@@ -56,6 +56,8 @@ export type AssetFormState = {
   // ISP (router)
   publicIp: string; dhcpRange: string; ispProvider: string; ispPackage: string; ispMonthlyPrice: string;
   ispContractMonths: string; ispContractEnd: string; ispSpeedDown: string; ispSpeedUp: string;
+  // เบอร์ซิม (network/access-point/access-control ที่มีซิมในตัว)
+  simNumber: string; simRenewalDate: string;
   // custom fields (per category, config ใน Settings)
   customData: Record<string, string>;
 };
@@ -83,6 +85,7 @@ export const BLANK_ASSET_FORM: AssetFormState = {
   osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
   publicIp: "", dhcpRange: "", ispProvider: "", ispPackage: "", ispMonthlyPrice: "",
   ispContractMonths: "", ispContractEnd: "", ispSpeedDown: "", ispSpeedUp: "",
+  simNumber: "", simRenewalDate: "",
   customData: {},
 };
 
@@ -266,6 +269,8 @@ export function AssetForm({
           {isRouter && field("Firmware", "firmwareVersion")}
           {isRouter && field("Port", "port", "number")}
           {isRouter && field("Device No.", "deviceNumber", "number")}
+          {field("เบอร์ซิม", "simNumber")}
+          {field("วันต่ออายุซิม", "simRenewalDate", "date")}
           {showLogin && field("Username", "loginUser")}
           {showLogin && (
             <div className="grid gap-1.5">
