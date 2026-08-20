@@ -223,7 +223,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
       <Field id="reporterName" label="ชื่อผู้ขอ" required error={errors.reporterName}>
-        <Combobox value={reporterName} onChange={pickEmployee} options={employeeNames} allowCreate={false} placeholder="เลือกชื่อพนักงาน…" />
+        <Combobox value={reporterName} onChange={pickEmployee} options={employeeNames} allowCreate={false} placeholder="เลือกชื่อพนักงาน…" openDirection="down" />
       </Field>
 
       <Field id="departmentId" label="แผนก" required error={errors.departmentId}>

@@ -31,6 +31,13 @@ export interface ComboboxProps {
   allowCreate?: boolean;
   /** ให้ล้างค่าได้ (default: true) */
   clearable?: boolean;
+  /**
+   * ทิศทางเปิดแผง: "auto" (ค่าเริ่มต้น) เดายกขึ้น/ลงจากพื้นที่ว่างในวิวพอร์ต — เหมาะกับ Combobox ที่อยู่ใน
+   * Dialog/Sheet ความสูงคงที่ (เลื่อนจอไม่ได้) "down" บังคับเปิดลงเสมอ — ใช้กับฟอร์มหน้าเต็มที่เลื่อนได้ปกติ
+   * เพราะ "auto" เข้าใจผิดว่าพื้นที่ด้านล่างไม่พอ (วัดจากวิวพอร์ต ไม่รู้ว่าหน้าเลื่อนได้) แล้วยกแผงทึบขึ้นไป
+   * บังตัวเลือก/ตารางที่อยู่เหนือช่องนี้แทน (ผู้ใช้แจ้ง 2569-08-20 ที่ /procurement-request, /loan-request)
+   */
+  openDirection?: "auto" | "down";
   disabled?: boolean;
   className?: string;
   id?: string;
@@ -41,7 +48,7 @@ type Row = { id: string; kind: "option" | "create"; value: string };
 
 export function Combobox({
   value, onChange, options, placeholder = "เลือกหรือพิมพ์…",
-  allowCreate = true, clearable = true, disabled, className, id, ...rest
+  allowCreate = true, clearable = true, openDirection = "auto", disabled, className, id, ...rest
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
   const [openUp, setOpenUp] = React.useState(false);
@@ -83,12 +90,13 @@ export function Combobox({
   React.useEffect(() => {
     if (!open) { setQuery(""); return; }
     inputRef.current?.focus();
+    if (openDirection === "down") { setOpenUp(false); return; }
     const r = wrapRef.current?.getBoundingClientRect();
     if (r) {
       const below = window.innerHeight - r.bottom;
       setOpenUp(below < 288 && r.top > below);
     }
-  }, [open]);
+  }, [open, openDirection]);
 
   React.useEffect(() => { setActiveIndex(0); }, [rows.length, query]);
   React.useEffect(() => {

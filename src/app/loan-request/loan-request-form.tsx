@@ -39,16 +39,16 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
     });
   }
   const [borrowerName, setBorrowerName] = useState("");
-  const [borrowerSurname, setBorrowerSurname] = useState("");
   const [borrowerPhone, setBorrowerPhone] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   // เลือกชื่อพนักงานจากทะเบียน → เติมแผนกอัตโนมัติ (แพตเทิร์นเดียวกับ procurement-request-form)
-  // allowCreate ของ Combobox เปิดไว้ (ค่า default) — คนนอกทะเบียนพนักงานยังพิมพ์ชื่อเองแล้วส่งได้ตามเดิม
+  // allowCreate ของ Combobox เปิดไว้ (ค่า default) — คนนอกทะเบียนพนักงานยังพิมพ์ชื่อเต็มเองแล้วส่งได้ตามเดิม
+  // เดิมมีช่อง "นามสกุล" แยกด้วย แต่ fullName ที่เลือกจากรายชื่อรวมนามสกุลไว้แล้ว ช่องแยกเลยซ้ำซ้อน/สับสน
+  // (ผู้ใช้แจ้ง 2569-08-20) — ตัดออก ให้เหมือน procurement-request-form ที่มีช่องชื่อเดียว
   function pickBorrower(name: string) {
     setBorrowerName(name);
     const emp = employees.find((e) => e.fullName === name);
     if (!emp) return; // พิมพ์เอง ไม่ใช่เลือกจากรายชื่อ — ไม่ต้องแตะช่องอื่น
-    setBorrowerSurname(""); // fullName ของพนักงานรวมนามสกุลไว้แล้ว กันซ้ำถ้าเคยพิมพ์นามสกุลไว้ก่อนหน้า
     const deptId = departmentIdForEmployee(emp, departments);
     if (deptId) setDepartmentId(deptId);
   }
@@ -67,7 +67,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
   // เตือนก่อนออกถ้ากรอกไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
   // ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี result) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ ไม่นับ startDate เพราะ default เป็นวันนี้อยู่แล้ว
   const dirty = !result && (
-    assetIds.size > 0 || !!borrowerName.trim() || !!borrowerSurname.trim() || !!borrowerPhone.trim() ||
+    assetIds.size > 0 || !!borrowerName.trim() || !!borrowerPhone.trim() ||
     !!departmentId || !!purpose.trim() || !!endDate || signature !== null
   );
   useUnsavedChangesGuard(dirty);
@@ -100,7 +100,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          assetIds: Array.from(assetIds), borrowerName, borrowerSurname: borrowerSurname || undefined,
+          assetIds: Array.from(assetIds), borrowerName,
           borrowerPhone: borrowerPhone || undefined, departmentId: departmentId ? Number(departmentId) : undefined,
           purpose, startDate, endDate, signatureDataUrl: signature ?? undefined, website: honeypot,
         }),
@@ -173,13 +173,10 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
         {errors.assets && <p role="alert" className="mt-2 text-sm text-destructive">{errors.assets}</p>}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div id="f-borrowerName">
-          <Field label="ชื่อผู้ขอ" error={errors.borrowerName} hint="เลือกจากรายชื่อ หรือพิมพ์เอง">
-            <Combobox value={borrowerName} onChange={pickBorrower} options={employees.map((e) => e.fullName)} placeholder="เลือกชื่อพนักงาน หรือพิมพ์เอง…" />
-          </Field>
-        </div>
-        <Field label="นามสกุล (ไม่บังคับ)" hint="เว้นว่างถ้าเลือกชื่อจากรายการแล้ว"><Input value={borrowerSurname} onChange={(e) => setBorrowerSurname(e.target.value)} /></Field>
+      <div id="f-borrowerName">
+        <Field label="ชื่อผู้ขอ" error={errors.borrowerName} hint="เลือกจากรายชื่อ หรือพิมพ์ชื่อ-นามสกุลเอง">
+          <Combobox value={borrowerName} onChange={pickBorrower} options={employees.map((e) => e.fullName)} placeholder="เลือกชื่อพนักงาน หรือพิมพ์เอง…" openDirection="down" />
+        </Field>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input value={borrowerPhone} onChange={(e) => setBorrowerPhone(e.target.value)} type="tel" /></Field>

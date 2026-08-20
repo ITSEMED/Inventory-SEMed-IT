@@ -228,6 +228,7 @@ model Site {
   floorPlans        FloorPlan[]
   contracts         Contract[]
   racks             Rack[]
+  phoneDirectoryEntries PhoneDirectoryEntry[]
 
   @@map("sites")
 }
@@ -253,6 +254,7 @@ model Department {
   budgetProjects      BudgetProject[]
   assetLoans          AssetLoan[]
   softwareRegisterDepartments SoftwareRegisterDepartment[]
+  phoneDirectoryEntries PhoneDirectoryEntry[]
 
   @@map("departments")
 }
@@ -1002,6 +1004,30 @@ model AssetPhoneDetail {
   asset       Asset   @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@map("asset_phone_details")
+}
+
+// เบอร์ที่ไม่ผูกกับอุปกรณ์ชิ้นใดชิ้นหนึ่ง — ทะเบียนเบอร์โทรหลัก (/network/phone-directory) ปกติดึงเบอร์จาก
+// 3 ช่องของ Asset (AssetPhoneDetail/AssetMobileDetail/AssetNetworkDetail.simNumber) แต่บางเบอร์ไม่มีอุปกรณ์
+// จริงผูกอยู่ (เบอร์ส่วนกลาง/เบอร์แผนก/เบอร์สำรอง) จึงต้องมีตารางแยกสำหรับเบอร์ประเภทนี้โดยเฉพาะ
+// (ผู้ใช้แจ้ง 2569-08-20 — ตกลงว่าอนุญาต "เบอร์ลอย" ไม่ต้องผูก asset)
+model PhoneDirectoryEntry {
+  id           Int         @id @default(autoincrement())
+  number       String      @db.VarChar(50)
+  // "โทรตั้งโต๊ะ" | "มือถือ" | "ซิมเราเตอร์" | "อื่นๆ" — ข้อความล้วน ไม่ใช้ enum เพราะ 3 ค่าแรกต้องตรงกับ
+  // PhoneEntry.kind ฝั่ง TypeScript เป๊ะ (phone-directory-table.tsx) ส่วน "อื่นๆ" ไว้สำหรับเบอร์ที่ไม่เข้าพวก
+  kind         String      @db.VarChar(20)
+  // ชื่อ/คำอธิบายเบอร์ — แทนตำแหน่งของ "ชื่ออุปกรณ์" ในแถวที่ผูก asset เช่น "เบอร์กลางแผนกต้อนรับ"
+  label        String      @db.VarChar(150)
+  departmentId Int?        @map("department_id")
+  siteId       Int?        @map("site_id")
+  note         String?
+  deletedAt    DateTime?   @map("deleted_at")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  department   Department? @relation(fields: [departmentId], references: [id])
+  site         Site?       @relation(fields: [siteId], references: [id])
+
+  @@map("phone_directory_entries")
 }
 
 model AssetTvDetail {

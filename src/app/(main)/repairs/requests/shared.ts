@@ -54,9 +54,11 @@ export const REPAIR_STATUS: Record<string, string> = REPAIR_STATUS_LABEL;
  */
 /** accent ก่อนหน้านี้ "sky"/"violet"/"cyan" สามชื่อชี้ไปคลาสสีเดียวกันหมด (bg-violet ทั้งหมด) ทำให้
  *  "ใหม่"/"รออะไหล่"/"ส่งซ่อมอยู่" บนบอร์ดแยกไม่ออก — ตอนนี้ทั้ง 5 คีย์ชี้คลาสของตัวเองจริงแล้ว
- *  (ดู ACCENT ด้านล่าง — "neutral" ใหม่สำหรับ "ใหม่", "sky" ตอนนี้มีสีฟ้าจริงจาก --sky ใน globals.css) */
+ *  (ดู ACCENT ด้านล่าง — "sky" มีสีฟ้าจริงจาก --sky ใน globals.css)
+ *  "ใหม่" เดิมใช้ "neutral" (เทา) จางจนดูเหมือนไม่มีสถานะแสดงเลย (ผู้ใช้แจ้ง 2569-08-20) — เปลี่ยนเป็น
+ *  "rose" แทน (สีเดียวที่เหลือไม่ชนกับอีก 4 คอลัมน์) ให้แถว "ใหม่" เด่นขึ้นมาเป็นอันดับแรกที่ต้องมีคนรับ */
 export const COLUMNS = [
-  { key: "new",           label: "ใหม่",         accent: "neutral", hint: "ยังไม่มีใครรับ" },
+  { key: "new",           label: "ใหม่",         accent: "rose",    hint: "ยังไม่มีใครรับ" },
   { key: "reviewing",     label: "กำลังตรวจสอบ", accent: "amber",   hint: "กำลังดำเนินการ" },
   { key: "waiting_parts", label: "รออะไหล่",     accent: "violet",  hint: "สั่งของแล้ว รอของถึง" },
   { key: "converted",     label: "ส่งซ่อมอยู่",  accent: "sky",     hint: "เปิดใบซ่อมแล้ว ยังไม่ได้คืน" },
@@ -71,6 +73,7 @@ export const ACCENT: Record<string, { bar: string; dot: string; text: string; ri
   violet:  { bar: "bg-violet",           dot: "bg-violet",           text: "text-violet",            ring: "ring-violet/30",  tint: "border-violet/30 bg-violet/10" },
   sky:     { bar: "bg-sky",              dot: "bg-sky",              text: "text-sky",               ring: "ring-sky/30",     tint: "border-sky/30 bg-sky/10" },
   emerald: { bar: "bg-primary",          dot: "bg-primary",          text: "text-primary",           ring: "ring-primary/30", tint: "border-primary/30 bg-primary/10" },
+  rose:    { bar: "bg-destructive",      dot: "bg-destructive",      text: "text-destructive",       ring: "ring-destructive/30", tint: "border-destructive/30 bg-destructive/10" },
 };
 
 /** คำร้อง → คอลัมน์ (on_hold ที่เลิกใช้แล้วให้ตกไปกอง "กำลังตรวจสอบ" ตามที่ย้ายข้อมูลไป) */

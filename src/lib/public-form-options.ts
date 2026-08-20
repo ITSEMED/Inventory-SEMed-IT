@@ -7,9 +7,17 @@
 export type DepartmentOption = { id: number; code: string; name: string };
 export type EmployeeOption = { id: number; fullName: string; department: string | null };
 
-/** ป้ายแผนกที่ต้องใช้ตรงกันทุก dropdown — Department.code เป็น NOT NULL + unique (schema.prisma) */
+/**
+ * ป้ายแผนกที่ต้องใช้ตรงกันทุก dropdown — Department.code เป็น NOT NULL + unique (schema.prisma)
+ *
+ * ข้อมูลจริง 64 แถวปนกัน 3 รูปแบบรหัส: เลขแผนกจริง ("10xx"), เลขลำดับเก่า ("1".."23"), และรหัสสุ่มที่ระบบ
+ * ปั๊มให้เองตอนสร้างแผนกโดยไม่กรอกรหัส (เช่น "Ak8bap0" — ขึ้นต้นด้วยตัวอักษรเสมอ ต่างจากรหัสจริงที่ขึ้นต้น
+ * ด้วยตัวเลขเสมอ) — โชว์รหัสพวกนี้ตรง ๆ ใน dropdown แล้วดูเหมือนข้อมูลพัง (ผู้ใช้แจ้ง 2569-08-20)
+ * จึงซ่อนเฉพาะรหัสที่ไม่ขึ้นต้นด้วยตัวเลข เหลือแค่ชื่อแผนกล้วน ๆ — ไม่แตะ/ลบ/รวมข้อมูลจริงในตาราง
+ * Department เลย (ยังเป็นงานแยกที่ตกลงไว้แล้วว่ายังไม่ทำตอนนี้)
+ */
 export function departmentLabel(d: DepartmentOption): string {
-  return `${d.code} — ${d.name}`;
+  return /^\d/.test(d.code) ? `${d.code} — ${d.name}` : d.name;
 }
 
 /** ฟอร์มที่บังคับเลือกแผนก (report-issue, procurement-request) */
