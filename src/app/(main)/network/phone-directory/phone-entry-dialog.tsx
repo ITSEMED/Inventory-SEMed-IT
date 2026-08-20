@@ -19,7 +19,9 @@ export type PhoneEntryDraft = {
   note: string;
 };
 
-const KINDS: PhoneEntryDraft["kind"][] = ["โทรตั้งโต๊ะ", "มือถือ", "ซิมเราเตอร์", "อื่นๆ"];
+// "มือถือ"/"ซิมเราเตอร์" ย้ายไปจัดการที่ Sim model แล้ว (ดู sim-section.tsx/sim-dialog.tsx) —
+// เบอร์ลอยที่ยังพิมพ์เองได้ที่นี่เหลือแค่เบอร์ตั้งโต๊ะ/อื่นๆ ที่ไม่ใช่ซิมจริงๆ
+const KINDS: PhoneEntryDraft["kind"][] = ["โทรตั้งโต๊ะ", "อื่นๆ"];
 
 const BLANK: PhoneEntryDraft = { number: "", kind: "โทรตั้งโต๊ะ", label: "", departmentId: null, siteId: null, note: "" };
 

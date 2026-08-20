@@ -152,7 +152,7 @@ export function M365Ic({ className, size = 13 }: { className?: string; size?: nu
 }
 
 /* --------------------------- Component ---------------------------- */
-export function PeopleDirectory({ kind, people, departments }: { kind: "employee" | "user"; people: Person[]; departments: Dept[] }) {
+export function PeopleDirectory({ kind, people, departments, jobTitles }: { kind: "employee" | "user"; people: Person[]; departments: Dept[]; jobTitles: string[] }) {
   const router = useRouter();
   const [, startTx] = useTransition();
   const [query, setQuery] = useState("");
@@ -165,8 +165,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
   const [mergeFrom, setMergeFrom] = useState<Person | null>(null); // รวมโปรไฟล์ซ้ำ (employee)
 
   const deptNames = useMemo(() => Array.from(new Set(people.map((p) => p.dept).filter(Boolean))), [people]);
-  // ตำแหน่งงาน/ทีมงาน/ระดับ ที่เคยกรอกไว้จริง — ใช้ทำ Combobox กันพิมพ์ตำแหน่งเดิมซ้ำทุกคน
-  const jobTitles = useMemo(() => Array.from(new Set(people.map((p) => p.role).filter(Boolean))), [people]);
+  // ทีมงาน/ระดับ ที่เคยกรอกไว้จริง — ใช้ทำ Combobox กันพิมพ์ซ้ำ (ตำแหน่งงานมาจาก master list "Position" แทน ดู jobTitles prop)
   const teamOptions = useMemo(() => Array.from(new Set(people.map((p) => p.team).filter((v): v is string => !!v))), [people]);
   const levelOptions = useMemo(() => Array.from(new Set(people.map((p) => p.level).filter((v): v is string => !!v))), [people]);
   const total = people.length;
@@ -765,7 +764,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                   <Field label="นามสกุล"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
                 </div>
               )}
-              <Field label="ตำแหน่งงาน"><Combobox value={f.role} onChange={(v) => setF({ ...f, role: v })} options={jobTitles} placeholder="เลือก/พิมพ์ตำแหน่งงาน" /></Field>
+              <Field label="ตำแหน่งงาน"><Combobox value={f.role} onChange={(v) => setF({ ...f, role: v })} options={jobTitles} allowCreate={false} placeholder="เลือกตำแหน่งงาน" /></Field>
               {kind === "employee" ? (
                 <>
                   <div className="grid grid-cols-2 gap-3">
@@ -958,7 +957,7 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
                 <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
               </div>
               <Field label="อีเมล"><Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-              <Field label="ตำแหน่งงาน"><Combobox value={f.jobTitle} onChange={(v) => setF({ ...f, jobTitle: v })} options={jobTitles} placeholder="เลือก/พิมพ์ตำแหน่งงาน" /></Field>
+              <Field label="ตำแหน่งงาน"><Combobox value={f.jobTitle} onChange={(v) => setF({ ...f, jobTitle: v })} options={jobTitles} allowCreate={false} placeholder="เลือกตำแหน่งงาน" /></Field>
               <Field label="แผนก">
                 <Select aria-label="แผนก" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })}>
                   <option value="">— เลือกแผนก —</option>
@@ -982,7 +981,7 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
                 <Field label="นามสกุล"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="ตำแหน่งงาน"><Combobox value={f.jobTitle} onChange={(v) => setF({ ...f, jobTitle: v })} options={jobTitles} placeholder="เลือก/พิมพ์ตำแหน่งงาน" /></Field>
+                <Field label="ตำแหน่งงาน"><Combobox value={f.jobTitle} onChange={(v) => setF({ ...f, jobTitle: v })} options={jobTitles} allowCreate={false} placeholder="เลือกตำแหน่งงาน" /></Field>
                 <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -1014,5 +1013,8 @@ const KEYFRAMES = `
 .empcard{transition:transform .22s cubic-bezier(.2,.7,.3,1),box-shadow .22s,border-color .22s}
 .empcard:hover{transform:translateY(-4px) scale(1.01);box-shadow:0 20px 48px -20px rgba(0,0,0,.5),0 0 0 1px hsl(var(--primary)/0.6) inset,0 0 18px -8px hsl(var(--violet)/0.4),0 0 40px -16px hsl(var(--violet)/0.2);border-color:hsl(var(--primary)/0.45)}
 .empcard:focus-visible{outline:2px solid hsl(var(--primary));outline-offset:2px}
-.drawer-scroll::-webkit-scrollbar{width:8px}.drawer-scroll::-webkit-scrollbar-thumb{background:hsl(var(--primary)/0.25);border-radius:4px}
+.drawer-scroll{scrollbar-width:auto;scrollbar-color:hsl(var(--primary)/0.35) transparent}
+.drawer-scroll::-webkit-scrollbar{width:14px}.drawer-scroll::-webkit-scrollbar-track{background:transparent}
+.drawer-scroll::-webkit-scrollbar-thumb{background:hsl(var(--primary)/0.35);border-radius:8px;border:4px solid transparent;background-clip:padding-box}
+.drawer-scroll::-webkit-scrollbar-thumb:hover{background:hsl(var(--primary)/0.6);background-clip:padding-box}
 `;

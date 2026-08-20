@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const op = await getOperator();
-  const [users, employees, departments, vendors, categories, kbCategories] = await Promise.all([
+  const [users, employees, departments, vendors, categories, kbCategories, positions] = await Promise.all([
     prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] }),
     prisma.employee.findMany({
       where: { deletedAt: null },
@@ -35,6 +35,7 @@ export default async function SettingsPage() {
     }),
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.kbCategory.findMany({ include: { _count: { select: { articles: { where: { deletedAt: null } } } } }, orderBy: { name: "asc" } }),
+    prisma.position.findMany({ orderBy: { name: "asc" } }),
   ]);
 
   // sign รูป (ผู้ใช้ + พนักงาน) แบบ batch เดียว
@@ -101,12 +102,18 @@ export default async function SettingsPage() {
     })),
   }));
 
+  // นับจำนวนคนที่ใช้แต่ละตำแหน่งอยู่ — jobTitle เป็น string อิสระ (ไม่มี FK) จึงนับด้วยชื่อที่ตรงกัน
+  const jobTitleCounts = new Map<string, number>();
+  for (const e of employees) if (e.jobTitle) jobTitleCounts.set(e.jobTitle, (jobTitleCounts.get(e.jobTitle) ?? 0) + 1);
+  for (const u of users) if (u.jobTitle) jobTitleCounts.set(u.jobTitle, (jobTitleCounts.get(u.jobTitle) ?? 0) + 1);
+
   return (
     <PageShell title="ตั้งค่าระบบ" subtitle="จัดการผู้ใช้งาน พนักงาน สิทธิ์ และข้อมูลหลัก">
         <SettingsClient
           role={op.role}
           users={userCards}
           employees={empCards}
+          positions={positions.map((p) => ({ id: p.id, name: p.name, usageCount: jobTitleCounts.get(p.name) ?? 0 }))}
           departments={departments.map((d) => ({ id: d.id, name: d.name, code: d.code, assetCount: d._count.assets, employeeCount: d._count.employees, sub: `${d._count.assets} ชิ้น · ${d._count.employees} คน` }))}
           vendors={vendors.map((v) => ({
             id: v.id, name: v.name, contact: v.contact, phone: v.phone, website: v.website,
