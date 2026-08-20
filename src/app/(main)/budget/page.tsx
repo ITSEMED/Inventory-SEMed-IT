@@ -12,16 +12,18 @@ import { CumulativeLine, CategoryDonut } from "@/components/budget/budget-charts
 
 const STATUS_LABEL: Record<string, string> = { draft: "ร่าง", submitted: "จัดทำ", reviewing: "ตรวจสอบ", approved: "อนุมัติแล้ว" };
 
-function StatTile({ label, value, sub, icon: Icon, tone }: { label: string; value: string; sub?: string; icon: typeof Wallet; tone: string }) {
+function StatTile({ label, value, sub, icon: Icon, tone, negative }: { label: string; value: string; sub?: string; icon: typeof Wallet; tone: string; negative?: boolean }) {
   return (
     <Card className="p-5">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="mt-1 font-manrope text-2xl font-bold tabular-nums text-foreground">{value}</p>
+          <p className={`kpi-value mt-1 font-manrope tabular-nums ${negative ? "text-destructive" : "text-foreground"}`}>{value}</p>
           {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
         </div>
-        <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}><Icon className="h-4.5 w-4.5" /></span>
+        {/* ติดลบ = สีแดงเดียวกับคอลัมน์ "คงเหลือ" ในตารางด้านล่าง (บรรทัด 133) — เดิมการ์ดนี้ตายตัวสีอำพัน
+            ไม่ว่ายอดจะติดลบหรือไม่ ทำให้ยอดขาดดุลจริงดูเหมือนสถานะปกติ (critique 2569-08-20) */}
+        <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${negative ? "bg-destructive/10 text-destructive" : tone}`}><Icon className="h-4.5 w-4.5" /></span>
       </div>
     </Card>
   );
@@ -52,11 +54,11 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
           <StatTile label={`งบตามแผน (${STATUS_LABEL[sum.planStatus ?? "draft"]})`} value={formatCurrency(sum.totals.plan)} sub={`ปีงบ ${year}`} icon={Wallet} tone="bg-primary/10 text-primary" />
           <StatTile label="จองแล้ว (Commitment)" value={formatCurrency(sum.totals.committed)} sub={`${usedPct}% ของงบ`} icon={CircleCheck} tone="bg-violet/10 text-violet" />
           <StatTile label="จ่ายจริง" value={formatCurrency(sum.totals.paid)} sub={`${paidPct}% ของงบ`} icon={TrendingUp} tone="bg-primary/10 text-primary" />
-          <StatTile label="คงเหลือ" value={formatCurrency(remaining)} sub="หลังหักยอดจอง" icon={Clock} tone="bg-warm/10 text-warm" />
+          <StatTile label="คงเหลือ" value={formatCurrency(remaining)} sub="หลังหักยอดจอง" icon={Clock} tone="bg-warm/10 text-warm" negative={remaining < 0} />
         </div>
 
         {/* โครงการ — แยกต่างหาก ไม่รวมในยอดงบด้านบน (กันนับซ้ำ; ค่าใช้จ่ายจริงนับจากเบิกจ่าย) */}
-        <Link href={`/budget/projects?y=${year}`} className="surface surface-interactive flex flex-wrap items-center justify-between gap-3 rounded-[22px] px-5 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+        <Link href={`/budget/projects?y=${year}`} className="surface surface-interactive flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet/10 text-violet"><GanttChartSquare className="h-4.5 w-4.5" /></span>
             <div>

@@ -72,8 +72,10 @@ export function AssetPhoto({
           onClick={() => inputRef.current?.click()}>
           <ImagePlus className="h-3.5 w-3.5" /> {preview ? "เปลี่ยนรูป" : "อัปโหลดรูป"}
         </Button>
+        {/* ไม่ใส่ h-8 w-8 เอง — size="icon" ของ Button จัดการเป้ากด 44px/มือถือ ให้แล้ว (ดู button.tsx บรรทัด 25:
+            ที่ไหนส่ง className ความสูงมาเองจะทับ twMerge เป้ากดจะหดกลับไป 32px ต่ำกว่าเกณฑ์) */}
         {preview && (
-          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" disabled={pending} onClick={onRemove}>
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" disabled={pending} onClick={onRemove}>
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         )}

@@ -84,7 +84,7 @@ function StatCard({
     <Card className="rounded-xl border border-border bg-card">
       <CardContent className="p-4">
         <p className="text-xs font-medium tracking-tight text-muted-foreground">{label}</p>
-        <p className={cn("mt-1 font-manrope text-2xl font-bold tabular-nums", valueColor)}>{value}</p>
+        <p className={cn("kpi-value mt-1 font-manrope", valueColor)}>{value}</p>
         {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
       </CardContent>
     </Card>

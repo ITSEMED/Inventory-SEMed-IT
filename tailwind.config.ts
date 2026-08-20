@@ -24,6 +24,9 @@ const config: Config = {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
         },
+        /** เขียวมรกตสว่างกว่า --primary — Lumen Console (DESIGN.md §0.1) กราฟเท่านั้น ห้ามใช้กับ
+            ตัวอักษร (โหมดสว่าง 3.25:1 ตก AA) โหมดมืดค่าเดียวกับ --primary */
+        "primary-bright": "hsl(var(--primary-bright))",
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",
@@ -45,9 +48,12 @@ const config: Config = {
             Tailwind แทนซึ่งไม่ตามธีม — เพิ่ม key นี้เพื่อให้ `bg-warm/10 text-warm border-warm/30`
             ใช้ได้ตรง ๆ (ดู Phase 3 sweep ใน src/lib/ui-conventions.test.ts) */
         warm: "hsl(var(--warm))",
-        /** secondary accent (เขียวอมฟ้า ธีม Verdant Console) — ใช้แทนกลุ่มสี info/violet เดิม
-            ด้วยเหตุผลเดียวกับ warm ด้านบน */
+        /** secondary accent (ม่วงคราม) — ใช้แทนกลุ่มสี info/violet เดิม ด้วยเหตุผลเดียวกับ warm ด้านบน
+            (Lumen Console ย้ายจาก hue 162 ไป 262 เพราะ 162 ใกล้ --primary ใหม่ hue 160 เกินไป) */
         violet: "hsl(var(--violet))",
+        /** accent สีฟ้าแท้ — เพิ่มเพราะ --violet (เขียวอมฟ้า) ใกล้ --primary เกินไปจะใช้แยกสถานะ
+            5 อย่างบนกระดาน repairs/requests ไม่พอ (ดู globals.css) */
+        sky: "hsl(var(--sky))",
         border: "hsl(var(--border))",
         /** ขอบของที่กดได้/กล่องบรรจุ — ผ่าน 3:1 (WCAG 1.4.11) ใช้กับปุ่ม/การ์ด ไม่ใช้กับเส้นแบ่ง */
         "border-strong": "hsl(var(--border-strong))",

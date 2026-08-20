@@ -24,7 +24,7 @@ export function StatTile({ label, value, sub, icon: Icon, accent }: {
       <div className="relative z-10 flex items-start justify-between">
         <div className="flex-1">
           <p className="mb-2 text-xs font-medium tracking-tight text-muted-foreground">{label}</p>
-          <p className={cn("font-manrope text-3xl font-bold tabular-nums tracking-tight", accent.text)} style={{ textShadow: `0 0 22px ${accent.glow}` }}>{value}</p>
+          <p className={cn("kpi-value font-manrope tabular-nums", accent.text)} style={{ textShadow: `0 0 22px ${accent.glow}` }}>{value}</p>
           <p className="mt-1.5 text-xs tracking-tight text-muted-foreground">{sub}</p>
         </div>
         <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border", accent.iconWrap)} style={{ boxShadow: `0 0 18px -4px ${accent.glow}, inset 0 1px 0 rgba(255,255,255,0.08)` }}>

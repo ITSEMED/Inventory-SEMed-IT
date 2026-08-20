@@ -28,13 +28,13 @@ export default async function LifecycleReportPage() {
         <div className="flex justify-end"><PdfExportButton spec={pdfSpec} name="lifecycle-report" /></div>
       )}
       {!report.ok ? (
-        <Card className="rounded-[22px] p-5 text-sm text-destructive">โหลดรายงานไม่สำเร็จ: {report.error}</Card>
+        <Card className="p-5 text-sm text-destructive">โหลดรายงานไม่สำเร็จ: {report.error}</Card>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Card className="rounded-[22px] p-5"><p className="text-xs text-muted-foreground">จำนวนเครื่อง</p><p className="font-manrope text-2xl font-bold tabular-nums">{report.totals.assetCount.toLocaleString()}</p></Card>
-            <Card className="rounded-[22px] p-5"><p className="text-xs text-muted-foreground">มูลค่าคงเหลือรวม</p><p className="font-manrope text-2xl font-bold tabular-nums">{baht(report.totals.totalBookValue)}</p></Card>
-            <Card className="rounded-[22px] p-5"><p className="text-xs text-muted-foreground">TCO รวม</p><p className="font-manrope text-2xl font-bold tabular-nums">{baht(report.totals.totalTco)}</p></Card>
+            <Card className="p-5"><p className="text-xs text-muted-foreground">จำนวนเครื่อง</p><p className="kpi-value font-manrope tabular-nums">{report.totals.assetCount.toLocaleString()}</p></Card>
+            <Card className="p-5"><p className="text-xs text-muted-foreground">มูลค่าคงเหลือรวม</p><p className="kpi-value font-manrope tabular-nums">{baht(report.totals.totalBookValue)}</p></Card>
+            <Card className="p-5"><p className="text-xs text-muted-foreground">TCO รวม</p><p className="kpi-value font-manrope tabular-nums">{baht(report.totals.totalTco)}</p></Card>
           </div>
 
           <section className="space-y-3">
@@ -42,9 +42,9 @@ export default async function LifecycleReportPage() {
               <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">แผนเปลี่ยนเครื่องต่อปีงบ</h2>
               <Link href="/budget/planning" className="text-xs text-primary hover:underline">ไปวางแผนงบ →</Link>
             </div>
-            <Card className="rounded-[22px] p-5"><ForecastChart data={report.forecastByYear} /></Card>
+            <Card className="p-5"><ForecastChart data={report.forecastByYear} /></Card>
             {report.forecastByYear.length > 0 && (
-              <Card className="rounded-[22px] p-5">
+              <Card className="p-5">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
@@ -77,7 +77,7 @@ export default async function LifecycleReportPage() {
 
           <section className="space-y-3">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">รายเครื่อง</h2>
-            <Card className="rounded-[22px] p-5"><LifecycleTable rows={report.rows} /></Card>
+            <Card className="p-5"><LifecycleTable rows={report.rows} /></Card>
           </section>
         </>
       )}

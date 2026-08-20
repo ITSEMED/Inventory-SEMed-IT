@@ -435,7 +435,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
           <Card key={s.label}>
             <CardContent className="p-4">
               <p className="truncate text-xs text-muted-foreground">{s.label}</p>
-              <p className={cn("mt-1 text-2xl font-bold tabular-nums", s.color)}>{s.value}</p>
+              <p className={cn("kpi-value mt-1", s.color)}>{s.value}</p>
               {"sub" in s && s.sub && <p className="text-2xs text-muted-foreground">{s.sub}</p>}
             </CardContent>
           </Card>

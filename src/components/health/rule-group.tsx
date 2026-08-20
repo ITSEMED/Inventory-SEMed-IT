@@ -32,7 +32,7 @@ export function RuleGroup({ data }: { data: RuleGroupData }) {
   }
 
   return (
-    <div className="surface rounded-[22px] overflow-hidden">
+    <div className="surface overflow-hidden">
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}

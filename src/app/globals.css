@@ -23,105 +23,107 @@
        (ใน layout.tsx) เพราะ inline style บน descendant จะบังค่าที่ JS เซ็ตไว้ที่ :root ถาวร ทำให้เนื้อหา
        ไม่ขยับตามตอนย่อ/ขยาย sidebar */
     --sidebar-w: 16rem;
-    /* ---------- LIGHT MODE (Verdant Console) ----------
-       ล็อกจาก Phase 0 (mockup ที่ผู้ใช้เลือกเอง): โทน "ไลม์" ความเข้ม 50 ระยะห่างพื้น↔การ์ด 1.4
-       --border-strong/--input ปรับแยกจากสูตรระยะห่าง — ที่ระยะห่าง 1.4 พื้นกับการ์ดชิดกันมาก
-       ถ้าผูกตามสูตรเดิมเส้นขอบจะจางเหลือ ~1.6:1 (ตกเกณฑ์ WCAG 1.4.11 ที่ต้องการ 3:1)
-       ดูเทสต์ "--border-strong ต้องผ่าน 3:1" ใน src/lib/ui-conventions.test.ts */
-    --background: 128 16% 95.4%;
-    --foreground: 128 25% 6.3%;
+    /* ---------- LIGHT MODE (Lumen Console — ดู DESIGN.md §0) ----------
+       แทนที่ Verdant Console (เขียวไลม์ hue 128 ผูกกับพื้น/การ์ด/ตัวหนังสือทุกจุด) ด้วยธีมเป้าหมาย
+       ที่อนุมัติ 2569-08-20: กลาง (background/card/foreground/muted-foreground/border) เป็นเทาเย็น
+       เป็นกลางล้วน ไม่มี hue เขียวปนอีกต่อไป ส่วนเขียวเปลี่ยนจากไลม์ (hue 128) เป็นมรกต (hue 160)
+       และปรากฏเฉพาะจุดที่ตั้งใจสื่อความหมาย (primary/ring/เส้นกราฟ) ค่า 9 ตัวหลัก
+       (background/card/border/foreground/muted-foreground/primary/primary-bright/warm/sky/destructive)
+       คัดลอกตรงจาก DESIGN.md §0.1 ทุกตัวเลข — ค่าอื่นที่ไม่ได้ระบุไว้ในตารางนั้น (secondary/accent/
+       popover/input/ring/shadow-soft ฯลฯ) แปลงตามหลักการเดียวกัน (ตัดเขียวออกจาก neutral, ย้าย
+       accent จาก hue 128→160) แล้วปรับ --border-strong ใหม่ให้วัดคอนทราสต์กับ --card ใหม่จริงแล้ว
+       ผ่าน 3:1 (ดูเทสต์ ui-conventions.test.ts) — ห้ามลอกสูตรระยะห่างเดิมเพราะ --card เปลี่ยนไปมาก */
+    --background: 220 14% 96%;
+    --foreground: 220 20% 10%;
 
-    --card: 128 16% 96.8%;
-    --card-foreground: 128 25% 6.3%;
-    --popover: 128 16% 96.8%;
-    --popover-foreground: 128 25% 6.3%;
+    --card: 220 14% 98.5%;
+    --card-foreground: 220 20% 10%;
+    --popover: 220 14% 98.5%;
+    --popover-foreground: 220 20% 10%;
 
-    --primary: 128 62% 26.2%;
-    --primary-foreground: 0 0% 100%;
-    --primary-soft: 128 62% 21.2%;
-    --warm: 38 89% 29%;
-    /* secondary accent (เขียวอมฟ้า) — แทนม่วงเดิมของ Nebula ใช้จุดเดียวกัน (scrollbar/tab underline/
-       section-title bar) เพื่อให้ gradient สองสียังมีจังหวะ ไม่ใช่เขียวเรียบแบนตลอด */
-    --violet: 162 60% 26%;
+    --primary: 160 84% 26%;
+    --primary-foreground: 0 0% 100%; /* #0b7a55 บนขาว = 5.49:1 ผ่าน AA (คำนวณแล้ว ต่างจากปุ่ม gradient ของหน้า login) */
+    --primary-bright: 160 84% 34%; /* DESIGN.md: กราฟเท่านั้น ห้ามใช้กับตัวอักษร (3.25:1 ตก AA) */
+    --primary-soft: 160 62% 21.2%;
+    --warm: 32 92% 34%;
+    /* secondary accent (ม่วง/คราม) — เดิมอยู่ hue 162 ซึ่งใกล้เขียวมรกตใหม่ (hue 160) เกินไปจนแยกไม่ออก
+       (เคยเป็น hue 162 ตอนที่ --primary ยังอยู่ hue 128 ห่างกันมาก ตอนนี้ต้องย้ายจริง ไม่ใช่แค่ hue swap)
+       ย้ายไปม่วงคราม (hue 262) ให้ตัดกับทั้งเขียวมรกตและฟ้าชัดเจน ยังต้องใช้แยกสถานะ 5 อย่างบนกระดาน
+       repairs/requests อยู่ (ดู ui-conventions.test.ts/shared.ts) */
+    --violet: 262 55% 45%;
+    --sky: 217 85% 38%;
 
-    --secondary: 128 16% 95.8%;
-    --secondary-foreground: 128 25% 6.3%;
-    --muted: 128 16% 95.8%;
-    --muted-foreground: 128 8% 35%;
-    --accent: 128 16% 96.4%;
-    --accent-foreground: 128 62% 21.2%;
+    --secondary: 220 14% 95%;
+    --secondary-foreground: 220 20% 10%;
+    --muted: 220 14% 95%;
+    --muted-foreground: 220 8% 38%;
+    --accent: 220 14% 96%;
+    --accent-foreground: 160 62% 21.2%;
     --destructive: 3 63% 41%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 128 14% 69.2%;
-    --border-strong: 128 14% 52.3%;
-    --input: 128 14% 52.3%;
-    --ring: 128 62% 26.2%;
+    --border: 220 10% 70%;
+    --border-strong: 220 10% 50%;
+    --input: 220 10% 50%;
+    --ring: 160 84% 26%;
     --radius: 1rem;
 
-    /* surfaces & effects — Verdant Console การ์ดทึบเสมอ (ไม่มีแก้วโปร่งแสงแบบ Nebula) */
-    --surface-alpha: 1;
-    --shadow-soft:
-      inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      0 14px 32px -12px rgba(10, 40, 20, 0.14),
-      0 2px 6px -2px rgba(10, 40, 20, 0.07);
-    --shadow-pop:
-      inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      0 24px 48px -16px rgba(10, 40, 20, 0.2);
+    /* surfaces & effects — Lumen Console: การ์ดกลับมาโปร่งแสง (ย้อนกฎ "ทึบเสมอ" ของ Verdant Console
+       ดู DESIGN.md §0.3/§3) .surface ใช้ hsl(var(--card) / var(--surface-alpha)) อยู่แล้ว แค่ปลดล็อกค่า
+       ที่เคยล็อกไว้ที่ 1 กลับไปที่ 0.7 ตามสูตร .card-raised */
+    --surface-alpha: 0.7;
+    --shadow-soft: 0 20px 40px -10px rgba(20, 40, 20, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.05);
+    --shadow-pop: 0 24px 48px -16px rgba(20, 40, 20, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.06);
     --glow-strength: 0.16;
-    --grid-line: 128 30% 22%;
+    --grid-line: 160 30% 30%;
     --grid-alpha: 0.04;
     --noise-alpha: 0.015;
   }
 
   .dark {
     color-scheme: dark;
-    /* ---------- DARK MODE (Verdant Console) ----------
-       โหมดหลักของธีมนี้ — คอนโซลเฝ้าระวังดำสนิทอมเขียว เดินตามค่าที่ล็อกจาก Phase 0 เหมือนฝั่ง light
-       --border-strong/--input ปรับแยกจากสูตรระยะห่างด้วยเหตุผลเดียวกับฝั่ง light (ดูคอมเมนต์ที่นั่น) */
-    --background: 128 11% 2.9%;
-    --foreground: 128 22% 92.5%;
+    /* ---------- DARK MODE (Lumen Console — ดู DESIGN.md §0) ----------
+       โหมดหลัก — ดำสนิทไม่มี hue เขียวปน (เดิม 128 11% 2.9%) เขียวเหลือแค่จุดที่สื่อความหมาย
+       ดูหมายเหตุค่าที่ไม่ได้อยู่ใน DESIGN.md §0.1 ตรง ๆ (secondary/accent/shadow ฯลฯ) ที่บล็อก :root ด้านบน
+       — หลักการเดียวกัน ใช้กับโหมดมืดด้วย */
+    --background: 0 0% 3.1%;
+    --foreground: 214 32% 91.4%;
 
-    --card: 128 11% 4.3%;
-    --card-foreground: 128 22% 92.5%;
-    --popover: 128 11% 4.3%;
-    --popover-foreground: 128 22% 92.5%;
+    --card: 0 0% 7.8%;
+    --card-foreground: 214 32% 91.4%;
+    --popover: 0 0% 7.8%;
+    --popover-foreground: 214 32% 91.4%;
 
-    --primary: 128 62% 50%;
-    --primary-foreground: 128 82% 8%;
-    --primary-soft: 128 72% 66%;
-    --warm: 38 91% 55%;
-    /* secondary accent (เขียวอมฟ้า) — แทนม่วงเดิมของ Nebula
-       ⚠️ ทราบแล้วว่าเขียวไลม์กับ --warm สว่างใกล้เคียงกันมาก (~1:1) คนตาบอดสีแดง-เขียวอาจแยก
-       badge "ใช้งานอยู่" กับ "ประกันใกล้หมด" ยาก — ผู้ใช้รับความเสี่ยงนี้แล้วตอนเลือกโทนที่ Phase 0 */
-    --violet: 162 55% 58%;
+    --primary: 160 84% 39.4%;
+    --primary-foreground: 160 82% 8%; /* หมึกเข้มบนเขียวสว่าง — ขาวได้แค่ 2.5:1 (ตก AA) */
+    --primary-bright: 160 84% 39.4%; /* DESIGN.md: โหมดมืด "= --primary" ไม่มีค่าซ้อนต่างหาก */
+    --primary-soft: 160 72% 66%;
+    --warm: 38 92% 50.2%;
+    /* ย้ายจาก hue 162 → 262 (ม่วงคราม) ด้วยเหตุผลเดียวกับฝั่ง light ด้านบน */
+    --violet: 262 55% 68%;
+    --sky: 217 91% 60%;
 
-    --secondary: 128 11% 3.3%;
-    --secondary-foreground: 128 22% 92.5%;
-    --muted: 128 11% 3.3%;
-    --muted-foreground: 128 9% 58%;
-    --accent: 128 11% 3.9%;
-    --accent-foreground: 128 72% 66%;
-    --destructive: 4 86% 59%;
-    /* โหมดมืดสีแดงสว่างมาก ตัวหนังสือขาวบนพื้นนี้ได้แค่ 3.67:1 (ตก AA)
-       ใช้หมึกแดงเข้มแทน = 5.18:1 — แพตเทิร์นเดียวกับ --primary-foreground ที่เป็นหมึกเข้มบนเขียวสว่าง
-       (โหมดสว่างแดงเข้มกว่า ขาวได้ 6.74:1 อยู่แล้ว จึงคงขาวไว้) */
-    --destructive-foreground: 4 90% 8%;
+    --secondary: 0 0% 6%;
+    --secondary-foreground: 214 32% 91.4%;
+    --muted: 0 0% 6%;
+    --muted-foreground: 215 20% 65.1%;
+    --accent: 0 0% 7%;
+    --accent-foreground: 160 72% 66%;
+    --destructive: 0 84% 60%;
+    /* โหมดมืดสีแดงสว่าง ตัวหนังสือขาวบนพื้นนี้ตก AA — ใช้หมึกแดงเข้มแทน แพตเทิร์นเดียวกับ
+       --primary-foreground ที่เป็นหมึกเข้มบนเขียวสว่าง (โหมดสว่างแดงเข้มกว่า ขาวยังผ่าน จึงคงขาวไว้) */
+    --destructive-foreground: 0 90% 8%;
 
-    --border: 128 9% 24.3%;
-    --border-strong: 128 9% 35.5%;
-    --input: 128 9% 35.5%;
-    --ring: 128 62% 50%;
+    --border: 0 0% 28%;
+    --border-strong: 0 0% 41%;
+    --input: 0 0% 41%;
+    --ring: 160 84% 39.4%;
 
-    --surface-alpha: 1;
-    --shadow-soft:
-      inset 0 1px 0 rgba(140, 255, 190, 0.05),
-      0 16px 44px -12px rgba(0, 0, 0, 0.72);
-    --shadow-pop:
-      inset 0 1px 0 rgba(140, 255, 190, 0.07),
-      0 28px 62px -16px rgba(0, 0, 0, 0.82);
+    --surface-alpha: 0.7;
+    --shadow-soft: 0 20px 40px -10px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --shadow-pop: 0 28px 62px -16px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.06);
     --glow-strength: 0.28;
-    --grid-line: 128 60% 60%;
+    --grid-line: 160 60% 55%;
     --grid-alpha: 0.035;
     --noise-alpha: 0.02;
   }
@@ -178,28 +180,43 @@
    LUXURY COMPONENT UTILITIES
    ============================================================ */
 @layer components {
-  /* การ์ดทึบ Verdant Console — เดิมเป็นแก้วโปร่งแสงไล่ฟ้า→ม่วงแบบ Nebula (backdrop-filter blur
-     ทุกการ์ด) เปลี่ยนเป็นทึบธรรมดา: เบากว่า (ไม่มี blur ให้ GPU แบก) และเข้ากับคอนโซลจอเข้มที่ต้อง
-     อ่านได้นิ่งไม่มีอะไรทะลุมาซ้อน ความลึกมาจากเส้นไฮไลต์บนขอบบน + เงาแทน */
+  /* การ์ดกระจก Lumen Console (DESIGN.md §0.3 — สูตร .card-raised) — ย้อนกฎ "ทึบเสมอ" ของ
+     Verdant Console กลับไปโปร่งแสง+เบลอ เพื่อให้สปอตไลต์ของ page shell (ดู layout.tsx) ซึมผ่าน
+     ผิวการ์ดขึ้นมาเอง ไม่ใช่วางแสงทับ (§0.2 ย้ำว่าเคยทำผิดมาแล้วด้วยการแปะ mix-blend-mode ทับการ์ด)
+     ขอบ/เงาใช้ token --border/--shadow-soft เดิมของไฟล์ (ปรับค่าให้ตรง §0.3 แล้วในบล็อก :root/.dark
+     ด้านบน) แทนการ hardcode rgba(255,255,255,.1) ซ้ำอีกที่นี่ ให้ยังเป็นแหล่งความจริงเดียวจุดเดียว
+     วัด performance บนมือถือจริงแล้ว (audit 2569-08-20, ดู DESIGN.md §0.6) — ไม่หน่วง เพราะ .surface
+     ไม่เคยถูกวางซ้ำต่อแถวในตาราง/ลิสต์ยาวเลยในสถาปัตยกรรมนี้ (แถวตารางเป็น bg-card/50 ธรรมดา ไม่มี blur)
+     ⚠️ ถ้าจะเพิ่ม .surface/<Card> ต่อแถวในลิสต์ยาวในอนาคต ต้องวัดซ้ำก่อน — เลขที่วัดไว้ใช้กับสถาปัตยกรรม
+     ปัจจุบันเท่านั้น ไม่ใช่ใบอนุญาตถาวร (ธีม Nebula เดิมพังเพราะวาง blur ซ้ำต่อแถวแบบนี้พอดี) */
   .surface {
     position: relative;
     isolation: isolate;
-    border-radius: 22px;
+    border-radius: 16px;
     background-color: hsl(var(--card) / var(--surface-alpha));
-    border: 1px solid hsl(var(--border));
+    border: 0.5px solid hsl(var(--border));
     box-shadow: var(--shadow-soft);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     transition: box-shadow 0.4s cubic-bezier(0.22, 0.61, 0.36, 1),
       border-color 0.4s ease, transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
   }
-  /* เส้นไฮไลต์บาง ๆ บนขอบบนการ์ด — แทนแสงสะท้อนของแก้วเดิม */
+  /* เส้นไฮไลต์บาง ๆ บนขอบบนการ์ด */
   .surface::before {
     content: "";
     position: absolute;
     inset: 0 0 auto;
     height: 1px;
-    border-radius: 22px 22px 0 0;
+    border-radius: 16px 16px 0 0;
     background: linear-gradient(90deg, transparent, hsl(var(--primary-soft) / 0.35), transparent);
     pointer-events: none;
+  }
+  /* ต่อท้าย .surface เมื่อการ์ดนั้นต้องการทึบปกติ (ไม่โปร่งแสง/ไม่เบลอ) — เช่นการ์ดเมนูบนพื้นหลังที่มี
+     ลวดลาย (วงจร/สปอตไลต์) เยอะอยู่แล้ว ให้ตัวเลือกยังอ่านง่ายชัดเจนโดยไม่ต้องเสียเอฟเฟกต์กระจกทั้งระบบ */
+  .surface-opaque {
+    background-color: hsl(var(--card));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
   /* ── ห้องเซิร์ฟเวอร์ (กลุ่มเมนู "โครงสร้างพื้นฐาน") ──
      หน้า Rack / IPAM / Floorplan เป็นภาพของ "สถานที่จริง" ไม่ใช่หน้าตารางข้อมูล
@@ -355,7 +372,7 @@
     box-shadow: var(--shadow-pop);
   }
   .dark .surface-menu {
-    background-color: hsl(128 11% 6.5%);
+    background-color: hsl(0 0% 6.5%);
     border-color: hsl(var(--border));
   }
 
@@ -396,6 +413,94 @@
       0 16px 52px -14px hsl(var(--primary) / 0.3);
   }
 
+  /* ═══ Lumen Console — สปอตไลต์สามชั้นของ page shell (DESIGN.md §0.2) ═══
+     ตรึงกับกรอบ <main> ไม่ใช่ viewport (sidebar กินพื้นที่ซ้ายอยู่ — ถ้า fixed กับ viewport แสงจะ
+     เยื้องออกนอกกรอบเนื้อหา) และไม่เลื่อนตามเนื้อหา — 4 element นี้เป็นพี่น้องกันที่วางไว้ "นอก"
+     container ที่ overflow-y:auto ใน (main)/layout.tsx (เนื้อหาเลื่อนอยู่ข้างใต้ ไม่ใช่แสงเลื่อนไปด้วย)
+     ⚠️ ค่า opacity/ตำแหน่งด้านล่างอ้างอิงจาก mockup กรอบ 1440px ตาม DESIGN.md — ต้องวัดพิกเซลจริงซ้ำ
+     ถ้ากรอบ <main> จริงต่างจากนี้มาก (ห้ามลอกตัวเลขไปตรง ๆ ตามที่เอกสารเตือนไว้) */
+  .lumen-shell {
+    position: relative;
+    isolation: isolate;
+    background: radial-gradient(
+      circle at center top,
+      hsl(var(--foreground) / 0.04) 0%,
+      transparent 55%
+    );
+  }
+  .dark .lumen-shell {
+    background: radial-gradient(
+      circle at center top,
+      rgba(255, 255, 255, 0.1) 0%,
+      rgba(20, 20, 20, 0.8) 40%,
+      rgba(0, 0, 0, 1) 100%
+    );
+  }
+  /* ชั้น 3a — ก้อนแสงขาวนุ่ม */
+  .lumen-blob {
+    position: absolute;
+    top: -30%;
+    left: 26%;
+    width: 1000px;
+    height: 900px;
+    max-width: 140%;
+    pointer-events: none;
+    background: #fff;
+    opacity: 0.06;
+    border-radius: 50%;
+    filter: blur(130px);
+    z-index: 0;
+  }
+  .dark .lumen-blob {
+    opacity: 0.13;
+  }
+  /* ชั้น 3b — ลำแสงสาดจากขอบบนลงล่าง */
+  .lumen-shaft {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(
+      95% 88% at 50% -12%,
+      rgba(255, 255, 255, 0.95) 0%,
+      rgba(255, 255, 255, 0.5) 22%,
+      rgba(255, 255, 255, 0.2) 44%,
+      rgba(0, 0, 0, 0.02) 64%,
+      rgba(0, 0, 0, 0.05) 88%
+    );
+  }
+  .dark .lumen-shaft {
+    background: radial-gradient(
+      95% 88% at 50% -12%,
+      rgba(255, 255, 255, 0.15) 0%,
+      rgba(255, 255, 255, 0.105) 22%,
+      rgba(255, 255, 255, 0.06) 44%,
+      rgba(255, 255, 255, 0.025) 64%,
+      transparent 88%
+    );
+  }
+  /* เส้นเรืองแสงขอบซ้าย — จุดเดียวที่มีสีเขียวเด่นบนโครงหน้า (ไม่ใช่หมอกเขียวทั้งจอ) */
+  .lumen-edge {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 2px;
+    z-index: 2;
+    pointer-events: none;
+    background: #10b981;
+    box-shadow: 0 0 15px #10b981;
+    opacity: 0.4;
+  }
+  /* หน้าสำหรับพิมพ์ห้ามได้ธีมนี้เลย (DESIGN.md §0.5/§3/§8) — ทั้ง 6 หน้าพิมพ์และคอมโพเนนต์พิมพ์แบบ
+     inline ห่อด้วย `.print-root` อยู่แล้วทุกจุด ใช้ :has() เช็คแทนการเช็ค pathname ให้ครอบคลุมทั้ง
+     route พิมพ์เต็มหน้าและคอมโพเนนต์พิมพ์ที่ฝังอยู่ในหน้าอื่น (เช่น software/register) */
+  main.lumen-shell:has(.print-root) {
+    background: none;
+  }
+  main.lumen-shell:has(.print-root) .lumen-blob,
+  main.lumen-shell:has(.print-root) .lumen-shaft,
+  main.lumen-shell:has(.print-root) .lumen-edge {
+    display: none;
+  }
   /* Hairline gradient on top edge of a card */
   .hairline-top::before {
     content: "";
@@ -411,6 +516,16 @@
       transparent
     );
     pointer-events: none;
+  }
+
+  /* ตัวเลข KPI ของหน้าแดชบอร์ด/สรุป (DESIGN.md §0.5) — 32px คงที่จุดเดียว ไม่ผูกกับ text-2xl/3xl
+     ของ Tailwind ที่แต่ละหน้าเลือกไม่ตรงกัน (เคยเจอ 24px/30px ปนกันในการ์ด KPI คนละหน้า)
+     ใช้เฉพาะตัวเลขสรุปบนหน้า dashboard/หน้าสรุปเท่านั้น — ห้ามใช้ในหน้าตาราง/ฟอร์ม */
+  .kpi-value {
+    font-size: 32px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.01em;
   }
 
   /* Gradient display heading */

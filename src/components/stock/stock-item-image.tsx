@@ -59,11 +59,11 @@ export function StockItemImage({ id, name, imageUrl }: { id: number; name: strin
 
       {imageUrl && (
         <div className="absolute inset-x-0 bottom-0 flex justify-center gap-1 bg-background/85 p-1 opacity-0 backdrop-blur transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-          <Button variant="ghost" size="icon" className="h-7 w-7" title="เปลี่ยนรูป" aria-label="เปลี่ยนรูปอุปกรณ์"
+          <Button variant="ghost" size="icon" title="เปลี่ยนรูป" aria-label="เปลี่ยนรูปอุปกรณ์"
             disabled={pending} onClick={() => inputRef.current?.click()}>
             {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
           </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" title="ลบรูป" aria-label="ลบรูปอุปกรณ์"
+          <Button variant="ghost" size="icon" className="text-destructive" title="ลบรูป" aria-label="ลบรูปอุปกรณ์"
             disabled={pending}
             onClick={() => start(async () => {
               const res = await removeStockItemImage(id);

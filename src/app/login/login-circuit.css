@@ -1,37 +1,38 @@
 /* ============================================================
-   SEMed IT — หน้า Login (ทิศทาง CIRCUIT)
-   พอร์ตจาก design handoff `design_handoff_login_circuit/login.html`
-   ซึ่งเป็น ground truth ของสี ตัวอักษร ระยะ เงา และการเคลื่อนไหว
+   SEMed IT — หน้า Login (ทิศทาง CIRCUIT, รีสกินตาม Lumen Console)
+   โครง/อัลกอริทึมของฉาก circuit พอร์ตมาจาก design handoff เดิม
+   (`design_handoff_login_circuit/login.html`) แต่สี/พื้นผิวการ์ด/แสง เปลี่ยนไปใช้
+   ธีมเป้าหมาย "Lumen Console" ตาม DESIGN.md §0 แล้ว (อนุมัติ 2569-08-20 ผ่าน mockup ใน /design)
 
-   ทำไมหน้านี้มีชุดสีของตัวเอง (ไม่ใช้ token Verdant Console ในglobals.css):
-   แบบที่อนุมัติมาใช้เขียวคนละเฉด (#34d67a / #7ef0a8) และพื้นคนละค่า (#080a09)
-   ตั้งใจให้หน้าแรกสุดมีบุคลิกของตัวเอง — ทุกตัวแปรอยู่ใต้ .lgc เท่านั้น ไม่รั่วออกไปที่อื่น
+   ทำไมหน้านี้ยังมีชุดตัวแปรสีของตัวเอง (ไม่อ้าง var(--primary) ตรงจาก globals.css):
+   หน้า /login โหลดก่อนทุกหน้า ต้องเบาที่สุดและไม่ผูกกับ CSS ของกลุ่ม (main) — ทุกตัวแปรอยู่ใต้
+   .lgc เท่านั้น ไม่รั่วออกไปที่อื่น แต่ "ค่า" ตอนนี้ตรงกับ token ของ Lumen Console แล้ว
+   (--green = #10b981 เท่ากับ --primary ของธีมเป้าหมาย, --mint = #34d399 เท่ากับสถานะ die/ไฮไลต์)
 
    ธีมสว่าง/มืด ผูกกับ next-themes ของแอป (attribute="class" → html.dark / html.light)
    ไม่ได้ใช้ localStorage แยกแบบในไฟล์อ้างอิง กดที่หน้านี้แล้วเข้าแดชบอร์ดจะได้ธีมเดียวกันต่อ
    ============================================================ */
 
 .lgc {
-  /* ── โหมดมืด (ค่าเริ่มต้น) ── */
-  --bg: #080a09;
-  --glass: rgba(9, 13, 11, 0.66);
-  /* เฉพาะแผงมือถือ (เต็มจอ) — ทึบน้อยกว่า --glass เพื่อให้ฉาก circuit ทะลุออกมาชัดขึ้น
-     ทดสอบคอนทราสต์แล้ว: พื้นกระจกใกล้เคียงสี --bg มาก อัตราส่วนตัวหนังสือแทบไม่ขยับ ยังผ่าน AA */
-  --glass-mobile: rgba(9, 13, 11, 0.5);
-  --ink: #eafff2;
-  --ink2: #9fb5a8;
-  /* แบบเดิมใช้ .55 → คอนทราสต์ 4.27:1 ตกเกณฑ์ WCAG AA (ต้อง ≥4.5:1 สำหรับตัวอักษรปกติ)
-     ตัวสีนี้ใช้กับ label 11px / footer 10px / คำอธิบาย 14px ซึ่งเล็กทั้งหมด
-     .62 → 5.15:1 ผ่านเกณฑ์ โดยตายังอ่านว่าเป็นสีจางเหมือนเดิม (ผู้ใช้อนุมัติให้แก้เฉพาะตัวนี้) */
-  --mut: rgba(190, 208, 197, 0.62);
-  --line: rgba(52, 214, 122, 0.16);
+  /* ── โหมดมืด (ค่าเริ่มต้น) — Lumen Console: ไม่มี hue เขียวปนบนโทนกลาง (bg/ink/mut) อีกต่อไป
+     สีเขียวปรากฏเฉพาะจุดที่ตั้งใจสื่อความหมาย (ลิงก์/เส้น/ปุ่ม/ไดกลาง) ตาม DESIGN.md §0 ข้อ 1 ── */
+  --bg: #080808;
+  /* การ์ดกลับมาโปร่งแสง rgba(20,20,20,.7) ตามสูตร .card-raised ของ Lumen Console (DESIGN.md §0.3)
+     แทนกระจกเขียวเข้มแบบเดิม */
+  --glass: rgba(20, 20, 20, 0.7);
+  --glass-mobile: rgba(20, 20, 20, 0.55);
+  --ink: #e2e8f0;
+  --ink2: #94a3b8;
+  /* rgba(148,163,184,.78) บนพื้นแผง (~#101010) วัดได้ ~4.9:1 ผ่าน AA (≥4.5:1 สำหรับตัวอักษรปกติ) */
+  --mut: rgba(148, 163, 184, 0.78);
+  --line: rgba(16, 185, 129, 0.16);
   --field: rgba(255, 255, 255, 0.03);
-  --green: #34d67a;
-  --mint: #7ef0a8;
-  /* เขียวสำหรับ "ตัวหนังสือ" แยกจาก --green ที่ใช้กับพื้น/เส้น/เงา
-     โหมดมืดค่าเดียวกันได้ (10.34:1) แต่โหมดสว่าง #16a34a บนพื้นแผงได้แค่ 2.99:1 ต้องเข้มกว่า */
-  --green-text: #34d67a;
-  --lime: #a3e635;
+  --green: #10b981;
+  --mint: #34d399;
+  /* #10b981 บนพื้นแผงโหมดมืดวัดได้ ~7.5:1 ผ่านทั้ง AA/AAA จึงใช้ค่าเดียวกับ --green ได้เลย */
+  --green-text: #10b981;
+  /* ไฮไลต์จุด "เอเจนต์" วิ่งบนราง — เขียวมรกตอ่อนกว่า mint ให้เด่นแยกจากราง/ไดกลาง */
+  --lime: #6ee7b7;
   --btnink: #04140c;
   /* แถบแจ้งเตือน/ข้อผิดพลาด — แบบอ้างอิงไม่มีสถานะนี้ (เป็นต้นแบบ ไม่ได้ต่อ auth จริง)
      เพิ่มให้อยู่ในภาษาสีเดียวกัน */
@@ -44,21 +45,22 @@
 }
 
 html.light .lgc {
-  --bg: #eef6f0;
-  --glass: rgba(238, 246, 240, 0.6);
-  --glass-mobile: rgba(238, 246, 240, 0.46);
-  --ink: #06251a;
-  --ink2: #3c6b52;
-  /* แบบเดิม .6 → 3.66:1 ตกเกณฑ์ · .70 → 4.78:1 ผ่าน */
-  --mut: rgba(6, 60, 40, 0.7);
-  --line: rgba(20, 120, 70, 0.24);
-  --field: rgba(20, 120, 70, 0.05);
-  --green: #16a34a;
-  --mint: #22c55e;
-  --lime: #4d7c0f;
-  --green-text: #15803d; /* 4.56:1 บนพื้นแผง — #16a34a ได้แค่ 2.99 */
-  /* ขาวบนปุ่มเขียวได้ 3.30:1 (ปลายเข้ม) และ 2.28:1 (ปลายอ่อน) — ตกทั้งคู่
-     ใช้หมึกเขียวเข้มตัวเดียวกับโหมดมืดแทน = 5.74 / 8.30 และปุ่มยังสว่างสดเหมือนแบบเดิม */
+  /* พื้นกลางเป็นเทาเย็นเป็นกลาง (ไม่ผสมเขียว) ตาม token --bg ของ Lumen Console โหมดสว่าง */
+  --bg: #f1f3f5;
+  --glass: rgba(255, 255, 255, 0.7);
+  --glass-mobile: rgba(255, 255, 255, 0.55);
+  --ink: #0f172a;
+  --ink2: #475569;
+  --mut: rgba(71, 85, 105, 0.78);
+  --line: rgba(11, 122, 85, 0.24);
+  --field: rgba(11, 122, 85, 0.05);
+  /* hsl(160 84% 26%) ตาม --primary ของ Lumen Console โหมดสว่าง (DESIGN.md §0.1) */
+  --green: #0b7a55;
+  /* hsl(160 84% 34%) ตาม --primary-bright — DESIGN.md เตือนว่าค่านี้ "กราฟเท่านั้น ห้ามใช้กับตัวอักษร"
+     (3.25:1 ตก AA ตัวอักษร) ในไฟล์นี้ใช้แค่กับเส้น/ไอคอน/ไดกลาง ไม่เคยใช้กับตัวหนังสือ */
+  --mint: #0ea56f;
+  --lime: #059669;
+  --green-text: #065f46; /* emerald-800 บนพื้นแผงโหมดสว่างวัดได้ ~6.6:1 ผ่าน AA มีระยะกันชน */
   --btnink: #04140c;
   --warn: #8a5200;
   --warn-bg: rgba(138, 82, 0, 0.1);
@@ -110,6 +112,30 @@ body:has(.lgc) {
   outline: none;
 }
 
+/* สปอตไลต์บนพื้นนอก (Lumen Console ชั้นแสงที่ 1 — DESIGN.md §0.2) ของเดิมหน้านี้ไม่มี
+   วางไว้หลังฉาก circuit (z-index ต่ำกว่า .lgc-scene) ให้เป็นแค่บรรยากาศด้านหลัง ไม่แย่งซีนฮับ */
+.lgc-spot {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    70% 60% at 40% 8%,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.05) 26%,
+    rgba(255, 255, 255, 0.02) 50%,
+    transparent 78%
+  );
+}
+html.light .lgc-spot {
+  background: radial-gradient(
+    70% 60% at 40% 8%,
+    rgba(15, 23, 42, 0.06) 0%,
+    rgba(15, 23, 42, 0.03) 26%,
+    transparent 60%
+  );
+}
+
 .lgc-scene {
   position: absolute;
   inset: 0;
@@ -147,14 +173,20 @@ body:has(.lgc) {
   justify-content: center;
   box-shadow: 0 0 20px -6px var(--green);
 }
+/* ข้อความยาวขึ้น ("SMART INVENTORY ASSET MANAGEMENT") ต้องคุมความกว้างไว้ ไม่งั้นดันจน
+   ล้นไปทับคำโปรยฝั่งซ้าย/แผงฟอร์ม — ให้ขึ้นบรรทัดใหม่แทนแทนที่จะยืดแนวนอน */
+.lgc-brandtext {
+  max-width: 168px;
+}
 .lgc-name {
   font: 800 15px/1 var(--font-noto-thai), sans-serif;
   color: var(--ink);
 }
 .lgc-sub {
-  font: 600 9px/1.5 var(--font-plex-mono), monospace;
-  letter-spacing: 0.24em;
+  font: 600 8.5px/1.45 var(--font-plex-mono), monospace;
+  letter-spacing: 0.12em;
   color: var(--mut);
+  margin-top: 2px;
 }
 
 /* ── คำโปรยฝั่งซ้าย (ซ่อนบนมือถือ) ── */
@@ -182,10 +214,19 @@ body:has(.lgc) {
   margin: 0;
   text-wrap: balance;
 }
+/* การ์ดกระจกโปร่งแยกออกจากคำโปรย — เดิมเป็นแค่แถวตัวหนังสือลอย ๆ อ่านไม่ออกว่าเป็นกลุ่มเดียวกัน
+   ใส่กรอบ+พื้นกระจกให้จับกลุ่มชัดเจนขึ้น (blur จริงอยู่ใน @supports ด้านล่างไฟล์) */
 .lgc-chips {
   display: flex;
-  gap: 20px;
-  margin-top: 17px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  width: fit-content;
+  padding: 11px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--glass);
   font: 600 11px var(--font-noto-thai), sans-serif;
   color: var(--mut);
 }
@@ -193,9 +234,14 @@ body:has(.lgc) {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+}
+.lgc-chips span + span {
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
 }
 
-/* ── แผงฟอร์มกระจก ── */
+/* ── แผงฟอร์มกระจก — สูตร .card-raised ของ Lumen Console (DESIGN.md §0.3) ── */
 .lgc-panel {
   position: absolute;
   top: 24px;
@@ -204,11 +250,11 @@ body:has(.lgc) {
   width: 428px;
   z-index: 3;
   background: var(--glass);
-  border: 1px solid rgba(52, 214, 122, 0.24);
-  border-radius: 20px;
+  border: 0.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
   box-shadow:
-    0 34px 74px -30px rgba(0, 0, 0, 0.78),
-    0 0 48px -20px rgba(52, 214, 122, 0.42);
+    0 20px 40px -10px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(255, 255, 255, 0.05);
   padding: 28px 40px;
   display: flex;
   flex-direction: column;
@@ -216,10 +262,10 @@ body:has(.lgc) {
   overscroll-behavior: contain;
 }
 html.light .lgc-panel {
-  border-color: rgba(20, 120, 70, 0.3);
+  border-color: rgba(15, 23, 42, 0.1);
   box-shadow:
-    0 34px 74px -30px rgba(6, 60, 40, 0.28),
-    0 0 48px -20px rgba(22, 163, 74, 0.24);
+    0 20px 40px -10px rgba(15, 23, 42, 0.18),
+    0 0 0 1px rgba(15, 23, 42, 0.04);
 }
 
 .lgc-toprow {
@@ -517,15 +563,16 @@ html.light .lgc-tgl button[data-mode="light"] {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1.4px;
+  padding: 0.75px;
   pointer-events: none;
   z-index: 20;
+  /* บางลงอีก (โค้งสว่างแคบกว่าเดิม 92%→100%) สีเขียวโทนเดียวกับส่วนอื่นของหน้า (มิ้นท์/เขียว —
+     ตัดจุดไฮไลต์สีขาวออก) หมุนช้าลง (5s → 9s) ให้ดูนิ่ง/พรีเมียมกว่าเดิม ไม่ใช่แสงกวาดเร็ว */
   background: conic-gradient(
     from var(--lgcBeamA),
-    transparent 0 70%,
-    var(--mint) 82%,
-    #eafff2 90%,
-    var(--green) 96%,
+    transparent 0 92%,
+    var(--mint) 96%,
+    var(--green) 99%,
     transparent 100%
   );
   -webkit-mask:
@@ -536,10 +583,7 @@ html.light .lgc-tgl button[data-mode="light"] {
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
-  animation: lgc-beamspin 5s linear infinite;
-}
-.lgc > .lgc-beam {
-  border-radius: 0;
+  animation: lgc-beamspin 9s linear infinite;
 }
 
 /* ── ประกายกวาดบนปุ่มหลัก ── */
@@ -627,15 +671,22 @@ html.light .lgc-tgl button[data-mode="light"] {
    จะตัดทั้งบรรทัดทิ้ง (พิสูจน์แล้ว — PostCSS/autoprefixer ไม่ได้ตัด แต่ CSS ที่เสิร์ฟจริงไม่มี)
    ผลคือแผงฟอร์มบนมือถือใสแจ๋วจนอ่านตัวหนังสือไม่ออกเพราะฉากวงจรทะลุขึ้นมา */
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  /* blur(10px) ตามสูตร .card-raised ของ Lumen Console (DESIGN.md §0.3) — ลดจากเดิม 24px
+     ตัด saturate ออกด้วย (ของเดิมใส่ไว้เพื่อดันความอิ่มตัวของเขียวเข้ม ซึ่งไม่ใช่ทิศทางของธีมใหม่แล้ว) */
   .lgc-panel {
-    -webkit-backdrop-filter: blur(24px) saturate(1.15);
-    backdrop-filter: blur(24px) saturate(1.15);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  .lgc-chips {
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
   }
   @media (max-width: 640px) {
     .lgc-panel {
-      /* เดิม 30px — บนพื้นเกือบดำสนิทค่านี้ดับภาพวงจรจนมองไม่เห็นอะไรเลย (ตรวจด้วยการสุ่มพิกเซลจริง) */
-      -webkit-backdrop-filter: blur(14px) saturate(1.15);
-      backdrop-filter: blur(14px) saturate(1.15);
+      /* มือถือยังลดจากเดสก์ท็อปอีกชั้นตามเหตุผลเดิม (บนพื้นเกือบดำสนิท blur แรงเกินไปจะดับภาพวงจร
+         จนมองไม่เห็นอะไรเลย — ตรวจด้วยการสุ่มพิกเซลจริงตอนแก้ครั้งก่อน ค่านี้แค่ปรับสัดส่วนลงตามเดสก์ท็อปใหม่) */
+      -webkit-backdrop-filter: blur(7px);
+      backdrop-filter: blur(7px);
     }
   }
 }

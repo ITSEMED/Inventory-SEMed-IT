@@ -18,6 +18,7 @@ export type AlertsData = {
   upsBattery: AlertItem[];
   sim: AlertItem[];
   software: AlertItem[];
+  softwareRegister: AlertItem[];
   lowStock: AlertItem[];
   outOfStock: AlertItem[];
   noOwner: AlertItem[];

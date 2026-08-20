@@ -49,7 +49,7 @@ export function StatsGrid({ statusMap, total, warrantyCount = 0 }: Props) {
           <div className="relative z-10 flex items-start justify-between">
             <div className="flex-1">
               <p className="mb-2 text-xs font-medium tracking-tight text-muted-foreground">{stat.label}</p>
-              <p className={cn("font-manrope text-3xl font-bold tabular-nums tracking-tight", stat.accent.text)} style={{ textShadow: `0 0 22px ${stat.accent.glow}` }}>
+              <p className={cn("kpi-value font-manrope tracking-tight", stat.accent.text)} style={{ textShadow: `0 0 22px ${stat.accent.glow}` }}>
                 <AnimatedNumber value={stat.value} />
               </p>
               <p className="mt-1.5 text-xs tracking-tight text-muted-foreground">{stat.sub}</p>

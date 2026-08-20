@@ -26,7 +26,8 @@ export function TonerRows({ value, onChange }: { value: TonerRow[]; onChange: (v
         <div key={i} className="rounded-xl border border-border p-2.5">
           <div className="mb-1.5 flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">ตลับ {i + 1}</span>
-            <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+            {/* size="icon" ไม่ใช่ "sm" + h-6 w-6 p-0 เอง — เดิมเป้ากดเหลือ 24px ต่ำกว่าเกณฑ์มือถือ 44px (audit 2569-08-20) */}
+            <Button type="button" variant="ghost" size="icon" onClick={() => onChange(value.filter((_, j) => j !== i))}>
               <X className="h-3.5 w-3.5" />
             </Button>
           </div>

@@ -31,7 +31,7 @@ function StatTile({ label, value, icon: Icon, tone }: { label: string; value: st
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between">
-        <div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-manrope text-2xl font-semibold tabular-nums text-foreground">{value}</p></div>
+        <div><p className="text-xs text-muted-foreground">{label}</p><p className="kpi-value mt-1 font-manrope tabular-nums text-foreground">{value}</p></div>
         <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}><Icon className="h-4.5 w-4.5" /></span>
       </div>
     </Card>

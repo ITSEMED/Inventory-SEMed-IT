@@ -531,13 +531,15 @@ const PALETTE_PENDING = new Set<string>([
 /**
  * ครอบทุกตระกูลสี Tailwind (ไม่ใช่แค่โทนเทาแบบ PALETTE_RE ของ ROOM_GLOBS ด้านบน)
  *
- * "violet" ต้องมีเลขเฉด (-500 ฯลฯ) ตามหลังเสมอถึงจะนับผิด — ต่างจากสีอื่นที่ไม่มีเฉดก็ผิดแล้ว
- * เพราะ tailwind.config.ts เพิ่ม key "violet" (ไม่มีเฉด) แม็ปไปที่ hsl(var(--violet)) โดยตั้งใจ
- * (ธีม Verdant Console ใช้เป็น secondary accent) `text-violet`/`border-violet/30` จึงเป็น token
- * ที่ถูกต้องแล้ว ส่วน `violet-500`/`violet-600` ยังเป็นสีตายตัวจากพาเลตของ Tailwind ต้องห้ามเหมือนเดิม
+ * "violet"/"sky" ต้องมีเลขเฉด (-500 ฯลฯ) ตามหลังเสมอถึงจะนับผิด — ต่างจากสีอื่นที่ไม่มีเฉดก็ผิดแล้ว
+ * เพราะ tailwind.config.ts เพิ่ม key "violet"/"sky" (ไม่มีเฉด) แม็ปไปที่ hsl(var(--violet))/
+ * hsl(var(--sky)) โดยตั้งใจ (ธีม Verdant Console ใช้เป็น secondary accent — "sky" เพิ่มมาให้สถานะ
+ * "แปลงเป็นใบซ่อม" ในกระดาน repairs/requests มีสีของตัวเอง แยกจาก violet ที่ waiting_parts ใช้อยู่)
+ * `text-violet`/`border-violet/30`/`text-sky`/`border-sky/30` จึงเป็น token ที่ถูกต้องแล้ว ส่วน
+ * `violet-500`/`sky-500` ฯลฯ ยังเป็นสีตายตัวจากพาเลตของ Tailwind ต้องห้ามเหมือนเดิม
  */
 const ANY_PALETTE_RE =
-  /\b(?:text|bg|border|from|via|to|ring|fill|stroke|shadow|divide|outline|decoration|accent|caret|placeholder)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?|violet-\d{2,3})\b/;
+  /\b(?:text|bg|border|from|via|to|ring|fill|stroke|shadow|divide|outline|decoration|accent|caret|placeholder)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|blue|indigo|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?|(?:violet|sky)-\d{2,3})\b/;
 
 test("ห้ามใช้ Tailwind palette utility ตายตัวนอก PALETTE_PENDING (ธีม Verdant Console — ต้องใช้ token)", () => {
   const bad = FILES.filter((f) =>

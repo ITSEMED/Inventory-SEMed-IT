@@ -52,22 +52,25 @@ export const REPAIR_STATUS: Record<string, string> = REPAIR_STATUS_LABEL;
  * เดิมมีคอลัมน์สังเคราะห์ "repairing" เพราะ converted ถูกปั๊ม closed_at ทันทีที่แปลง
  * ทำให้ต้องไปแอบดูสถานะใบซ่อมเอาเอง ตอนนี้ converted แปลว่า "ส่งซ่อมอยู่" ตรงตัว
  */
+/** accent ก่อนหน้านี้ "sky"/"violet"/"cyan" สามชื่อชี้ไปคลาสสีเดียวกันหมด (bg-violet ทั้งหมด) ทำให้
+ *  "ใหม่"/"รออะไหล่"/"ส่งซ่อมอยู่" บนบอร์ดแยกไม่ออก — ตอนนี้ทั้ง 5 คีย์ชี้คลาสของตัวเองจริงแล้ว
+ *  (ดู ACCENT ด้านล่าง — "neutral" ใหม่สำหรับ "ใหม่", "sky" ตอนนี้มีสีฟ้าจริงจาก --sky ใน globals.css) */
 export const COLUMNS = [
-  { key: "new",           label: "ใหม่",         accent: "sky",     hint: "ยังไม่มีใครรับ" },
+  { key: "new",           label: "ใหม่",         accent: "neutral", hint: "ยังไม่มีใครรับ" },
   { key: "reviewing",     label: "กำลังตรวจสอบ", accent: "amber",   hint: "กำลังดำเนินการ" },
   { key: "waiting_parts", label: "รออะไหล่",     accent: "violet",  hint: "สั่งของแล้ว รอของถึง" },
-  { key: "converted",     label: "ส่งซ่อมอยู่",  accent: "cyan",    hint: "เปิดใบซ่อมแล้ว ยังไม่ได้คืน" },
+  { key: "converted",     label: "ส่งซ่อมอยู่",  accent: "sky",     hint: "เปิดใบซ่อมแล้ว ยังไม่ได้คืน" },
   { key: "closed",        label: "ปิดแล้ว",      accent: "emerald", hint: "จบงานแล้ว" },
 ] as const;
 
 export type ColumnKey = (typeof COLUMNS)[number]["key"];
 
 export const ACCENT: Record<string, { bar: string; dot: string; text: string; ring: string; tint: string }> = {
-  sky:     { bar: "bg-violet",  dot: "bg-violet",  text: "text-violet",           ring: "ring-violet/30",  tint: "border-violet/30 bg-violet/10" },
-  amber:   { bar: "bg-warm",    dot: "bg-warm",    text: "text-warm",             ring: "ring-warm/30",    tint: "border-warm/30 bg-warm/10" },
-  violet:  { bar: "bg-violet",  dot: "bg-violet",  text: "text-violet",           ring: "ring-violet/30",  tint: "border-violet/30 bg-violet/10" },
-  cyan:    { bar: "bg-violet",  dot: "bg-violet",  text: "text-violet",           ring: "ring-violet/30",  tint: "border-violet/30 bg-violet/10" },
-  emerald: { bar: "bg-primary", dot: "bg-primary", text: "text-primary",          ring: "ring-primary/30", tint: "border-primary/30 bg-primary/10" },
+  neutral: { bar: "bg-muted-foreground", dot: "bg-muted-foreground", text: "text-muted-foreground", ring: "ring-border",     tint: "border-border bg-muted/40" },
+  amber:   { bar: "bg-warm",             dot: "bg-warm",             text: "text-warm",              ring: "ring-warm/30",    tint: "border-warm/30 bg-warm/10" },
+  violet:  { bar: "bg-violet",           dot: "bg-violet",           text: "text-violet",            ring: "ring-violet/30",  tint: "border-violet/30 bg-violet/10" },
+  sky:     { bar: "bg-sky",              dot: "bg-sky",              text: "text-sky",               ring: "ring-sky/30",     tint: "border-sky/30 bg-sky/10" },
+  emerald: { bar: "bg-primary",          dot: "bg-primary",          text: "text-primary",           ring: "ring-primary/30", tint: "border-primary/30 bg-primary/10" },
 };
 
 /** คำร้อง → คอลัมน์ (on_hold ที่เลิกใช้แล้วให้ตกไปกอง "กำลังตรวจสอบ" ตามที่ย้ายข้อมูลไป) */

@@ -1,0 +1,331 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Anuphan:wght@600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    /* de-green ตัวเนื้อกลาง (bg/card/border/fg/muted) เหตุผลเดียวกับ Main.dc.html — เก็บสีเขียวไว้
+       เฉพาะจุดเน้นข้อมูล ไม่ใช่ทาทั้งพื้นหลัง */
+    :root{
+      --bg: 220 14% 96%;
+      --card: 220 14% 98.5%;
+      --card2: 220 16% 100%;
+      --border: 220 10% 70%;
+      --fg: 220 20% 10%;
+      --muted: 220 8% 38%;
+      --primary: 160 84% 26%;
+      --primary-bright: 160 84% 34%;
+      --violet: 160 84% 26%;
+      --sky: 217 85% 38%;
+      --warm: 32 92% 34%;
+      --destructive: 3 63% 41%;
+    }
+    *{box-sizing:border-box;}
+    body{margin:0;background:hsl(var(--bg));color:hsl(var(--fg));font-family:'Noto Sans Thai',system-ui,sans-serif;}
+    a{color:hsl(var(--primary));} a:hover{color:hsl(var(--primary)/0.8);}
+    .num{font-family:'Anuphan','Noto Sans Thai',system-ui,sans-serif;font-variant-numeric:tabular-nums;}
+    .mono{font-family:'IBM Plex Mono',monospace;}
+  </style>
+</helmet>
+
+<div style="position:relative;width:1440px;min-height:1260px;padding:38px;background:radial-gradient(circle at center top, rgba(255,255,255,1) 0%, rgba(226,232,231,0.9) 40%, rgba(203,213,211,1) 100%);">
+<div style="position:relative;width:100%;min-height:100%;overflow:hidden;border-radius:16px;border:1px solid rgba(0,0,0,0.06);background:hsl(var(--bg)/0.8);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:-10px 0 50px rgba(16,185,129,0.06);">
+
+  <!-- ลำแสงสาดจากขอบบน — โครงเดียวกับโหมดมืด (radial ที่ 50% -12% รัศมีสูง สาดลงมาไกลและนุ่ม)
+       ต่างกันที่โหมดสว่างต้องใช้ "แสงขาว" ทำให้ส่วนบนสว่างขึ้น แล้วไล่ไปเป็นเงาเทาอ่อนด้านล่าง
+       ไม่งั้นแสงขาวบนพื้นขาวจะไม่เห็นอะไรเลย -->
+  <div style="position:absolute;inset:0;pointer-events:none;z-index:1;
+    background:radial-gradient(95% 88% at 50% -12%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.55) 22%, rgba(255,255,255,0.18) 46%, rgba(0,0,0,0.02) 70%, rgba(0,0,0,0.05) 100%);">
+  </div>
+  <div style="position:absolute;top:-30%;left:26%;width:1000px;height:900px;pointer-events:none;z-index:1;
+    background:#fff;opacity:0.55;border-radius:50%;filter:blur(130px);">
+  </div>
+  <div style="position:absolute;top:0;left:0;bottom:0;width:2px;pointer-events:none;z-index:3;
+    background:#10b981;box-shadow:0 0 15px #10b981;opacity:0.5;border-radius:16px 0 0 16px;">
+  </div>
+
+  <div style="position:relative;z-index:2;padding:28px 32px 60px;display:flex;flex-direction:column;gap:20px;">
+
+    <!-- แถบแจ้งเตือนบนสุด -->
+    <div style="display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:14px;border:1px solid hsl(var(--border));
+      background:hsl(var(--card));font-size:12.5px;color:hsl(var(--muted));
+      box-shadow:0 1px 2px rgba(20,40,20,0.04);">
+      <span style="display:flex;align-items:center;gap:6px;color:hsl(var(--fg)/0.85);font-weight:600;">
+        <span style="width:6px;height:6px;border-radius:50%;background:hsl(var(--destructive));"></span>
+        ประกัน / แบต UPS / SIM ใกล้หมด (≤30 วัน) <span class="num">15</span>
+      </span>
+      <span style="opacity:.35;">•</span>
+      <span style="display:flex;align-items:center;gap:6px;color:hsl(var(--fg)/0.85);font-weight:600;">
+        <span style="width:6px;height:6px;border-radius:50%;background:hsl(var(--warm));"></span>
+        คำร้องแจ้งปัญหา (รอดำเนินการ) <span class="num">7</span>
+      </span>
+      <span style="opacity:.35;">•</span>
+      <span style="display:flex;align-items:center;gap:6px;color:hsl(var(--fg)/0.85);font-weight:600;">
+        <span style="width:6px;height:6px;border-radius:50%;background:hsl(var(--violet));"></span>
+        ของสิ้นเปลืองใกล้หมด <span class="num">1</span>
+      </span>
+    </div>
+
+    <!-- welcome bar -->
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-radius:16px;
+      border:1px solid hsl(var(--border));background:hsl(var(--card));
+      box-shadow:0 1px 2px rgba(20,40,20,0.04);">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div style="width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+          background:hsl(var(--primary)/0.10);border:1px solid hsl(var(--primary)/0.3);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="hsl(var(--primary))" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16M10 4v16"/></svg>
+        </div>
+        <div>
+          <div style="font-size:11.5px;color:hsl(var(--muted));">อรุณสวัสดิ์</div>
+          <div style="font-size:17px;font-weight:700;">ยินดีต้อนรับ, คุณรัชชานนท์ เสือสิงห์</div>
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:11.5px;color:hsl(var(--muted));">วันพฤหัสบดีที่ 20 สิงหาคม 2569</div>
+        <div class="num" style="font-size:20px;font-weight:700;">08:46:09 <span style="font-size:13px;font-weight:500;color:hsl(var(--muted));">น.</span></div>
+      </div>
+    </div>
+
+    <!-- ต้องดำเนินการ -->
+    <div>
+      <div style="font-size:11px;font-weight:600;letter-spacing:.08em;color:hsl(var(--muted));text-transform:uppercase;margin-bottom:10px;">ต้องดำเนินการ</div>
+      <div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:16px;">
+
+        <div style="position:relative;overflow:hidden;border-radius:16px;padding:18px;border:0.5px solid rgba(255,255,255,0.7);background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 40px -10px rgba(20,40,20,0.14), 0 0 0 1px rgba(0,0,0,0.05);">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <div style="width:36px;height:36px;border-radius:12px;background:hsl(var(--sky)/0.10);border:1px solid hsl(var(--sky)/0.3);display:flex;align-items:center;justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="hsl(var(--sky))" stroke-width="1.8" stroke-linecap="round"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>
+            </div>
+            <div style="font-size:12px;font-weight:500;color:hsl(var(--fg)/0.85);">ประกัน / แบต UPS / SIM ใกล้หมด (≤30 วัน)</div>
+          </div>
+          <div class="num" style="font-size:30px;font-weight:800;">15</div>
+        </div>
+
+        <div style="position:relative;overflow:hidden;border-radius:16px;padding:18px;border:0.5px solid rgba(255,255,255,0.7);background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 40px -10px rgba(20,40,20,0.14), 0 0 0 1px rgba(0,0,0,0.05);">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <div style="width:36px;height:36px;border-radius:12px;background:hsl(var(--warm)/0.10);border:1px solid hsl(var(--warm)/0.3);display:flex;align-items:center;justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="hsl(var(--warm))" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 8h18"/></svg>
+            </div>
+            <div style="font-size:12px;font-weight:500;color:hsl(var(--fg)/0.85);">คำร้องแจ้งปัญหา (รอดำเนินการ)</div>
+          </div>
+          <div class="num" style="font-size:30px;font-weight:800;">7</div>
+          <div style="font-size:10.5px;color:hsl(var(--muted));margin-top:2px;">ดำเนินการแล้ว 0 · ทั้งหมด 7</div>
+        </div>
+
+        <div style="position:relative;overflow:hidden;border-radius:16px;padding:18px;border:0.5px solid rgba(255,255,255,0.7);background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 40px -10px rgba(20,40,20,0.14), 0 0 0 1px rgba(0,0,0,0.05);">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <div style="width:36px;height:36px;border-radius:12px;background:hsl(var(--destructive)/0.10);border:1px solid hsl(var(--destructive)/0.3);display:flex;align-items:center;justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="hsl(var(--destructive))" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.8 2.8-2-2z"/></svg>
+            </div>
+            <div style="font-size:12px;font-weight:500;color:hsl(var(--fg)/0.85);">กำลังซ่อม/เคลม</div>
+          </div>
+          <div class="num" style="font-size:30px;font-weight:800;">0</div>
+        </div>
+
+        <div style="position:relative;overflow:hidden;border-radius:16px;padding:18px;border:0.5px solid rgba(255,255,255,0.7);background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 40px -10px rgba(20,40,20,0.14), 0 0 0 1px rgba(0,0,0,0.05);">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <div style="width:36px;height:36px;border-radius:12px;background:hsl(var(--violet)/0.10);border:1px solid hsl(var(--violet)/0.3);display:flex;align-items:center;justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="hsl(var(--violet))" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </div>
+            <div style="font-size:12px;font-weight:500;color:hsl(var(--fg)/0.85);">ของสิ้นเปลืองใกล้หมด</div>
+          </div>
+          <div class="num" style="font-size:30px;font-weight:800;">1</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ภาพรวมทรัพย์สิน -->
+    <div>
+      <div style="font-size:11px;font-weight:600;letter-spacing:.08em;color:hsl(var(--muted));text-transform:uppercase;margin-bottom:10px;">ภาพรวมทรัพย์สิน</div>
+      <div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:16px;">
+
+        <div style="position:relative;overflow:hidden;border-radius:16px;padding:18px;border:0.5px solid rgba(255,255,255,0.7);background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 40px -10px rgba(20,40,20,0.14), 0 0 0 1px rgba(0,0,0,0.05);min-height:172px;">
+          <div style="font-size:13px;font-weight:600;color:hsl(var(--fg)/0.9);">ทรัพย์สินทั้งหมด</div>
+          <div style="font-size:10.5px;color:hsl(var(--muted));margin-top:1px;">อุปกรณ์ทั้งหมดในระบบ</div>
+          <div class="num" style="font-size:32px;font-weight:800;margin-top:14px;">937</div>
+          <div style="margin-top:2px;font-size:11px;">
+            <span style="font-weight:700;color:hsl(var(--primary));">+3</span>
+            <span style="color:hsl(var(--muted));"> สาขาใหม่ปีนี้</span>
+          </div>
+          <svg viewBox="0 0 200 70" preserveAspectRatio="none" width="100%" height="70" style="position:absolute;left:0;right:0;bottom:0;">
+            <defs><linearGradient id="gAreaL1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="hsl(var(--primary))" stop-opacity="0.25"/><stop offset="100%" stop-color="hsl(var(--primary))" stop-opacity="0"/></linearGradient></defs>
+            <path d="M20,50 55,42 90,45 125,28 160,34 200,14 200,70 20,70 Z" fill="url(#gAreaL1)"/>
+            <polyline points="20,50 55,42 90,45 125,28 160,34 200,14" fill="none" stroke="hsl(var(--primary-bright))" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <div style="position:relative;overflow:hidden;border-radius:16px;padding:18px;border:0.5px solid rgba(255,255,255,0.7);background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 40px -10px rgba(20,40,20,0.14), 0 0 0 1px rgba(0,0,0,0.05);min-height:172px;">
+          <div style="font-size:13px;font-weight:600;color:hsl(var(--fg)/0.9);">ใช้งานอยู่</div>
+          <div style="font-size:10.5px;color:hsl(var(--muted));margin-top:1px;">เทียบกับทรัพย์สินทั้งหมด</div>
+          <div class="num" style="font-size:32px;font-weight:800;margin-top:14px;">684</div>
+          <div style="margin-top:2px;font-size:11px;">
+            <span style="font-weight:700;color:hsl(var(--primary));">73.0%</span>
+            <span style="color:hsl(var(--muted));"> ของทั้งหมด</span>
+          </div>
+          <svg viewBox="0 0 200 70" preserveAspectRatio="none" width="100%" height="70" style="position:absolute;left:0;right:0;bottom:0;">
+            <defs><linearGradient id="gAreaL2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="hsl(var(--primary))" stop-opacity="0.25"/><stop offset="100%" stop-color="hsl(var(--primary))" stop-opacity="0"/></linearGradient></defs>
+            <path d="M20,46 55,49 90,38 125,42 160,22 200,30 200,70 20,70 Z" fill="url(#gAreaL2)"/>
+            <polyline points="20,46 55,49 90,38 125,42 160,22 200,30" fill="none" stroke="hsl(var(--primary-bright))" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <div style="position:relative;overflow:hidden;border-radius:16px;padding:18px;border:0.5px solid rgba(255,255,255,0.7);background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 40px -10px rgba(20,40,20,0.14), 0 0 0 1px rgba(0,0,0,0.05);min-height:172px;">
+          <div style="font-size:13px;font-weight:600;color:hsl(var(--fg)/0.9);">ส่งซ่อม</div>
+          <div style="font-size:10.5px;color:hsl(var(--muted));margin-top:1px;">อยู่ระหว่างซ่อม/เคลม</div>
+          <div class="num" style="font-size:32px;font-weight:800;margin-top:14px;">0</div>
+          <div style="margin-top:2px;font-size:11px;">
+            <span style="color:hsl(var(--muted));">ไม่มีรายการ</span>
+          </div>
+          <svg viewBox="0 0 200 70" preserveAspectRatio="none" width="100%" height="70" style="position:absolute;left:0;right:0;bottom:0;">
+            <polyline points="20,45 55,45 90,45 125,45 160,45 200,45" fill="none" stroke="hsl(var(--border))" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 6"/>
+          </svg>
+        </div>
+
+        <div style="position:relative;overflow:hidden;border-radius:16px;padding:18px;border:0.5px solid rgba(255,255,255,0.7);background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 40px -10px rgba(20,40,20,0.14), 0 0 0 1px rgba(0,0,0,0.05);min-height:172px;">
+          <div style="font-size:13px;font-weight:600;color:hsl(var(--fg)/0.9);">ประกันหมดใน 90 วัน</div>
+          <div style="font-size:10.5px;color:hsl(var(--muted));margin-top:1px;">ต้องวางแผนต่อ/เปลี่ยน</div>
+          <div class="num" style="font-size:32px;font-weight:800;margin-top:14px;">27</div>
+          <div style="margin-top:2px;font-size:11px;">
+            <span style="font-weight:700;color:hsl(var(--destructive));">คลิกดู</span>
+            <span style="color:hsl(var(--muted));"> รายการ</span>
+          </div>
+          <svg viewBox="0 0 200 70" preserveAspectRatio="none" width="100%" height="70" style="position:absolute;left:0;right:0;bottom:0;">
+            <defs><linearGradient id="gAreaL4" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="hsl(var(--destructive))" stop-opacity="0.25"/><stop offset="100%" stop-color="hsl(var(--destructive))" stop-opacity="0"/></linearGradient></defs>
+            <path d="M20,20 55,26 90,24 125,36 160,42 200,52 200,70 20,70 Z" fill="url(#gAreaL4)"/>
+            <polyline points="20,20 55,26 90,24 125,36 160,42 200,52" fill="none" stroke="hsl(var(--destructive))" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- กราฟ -->
+    <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:16px;">
+
+      <!-- donut -->
+      <div style="position:relative;border-radius:16px;padding:20px;border:0.5px solid rgba(255,255,255,0.7);background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 40px -10px rgba(20,40,20,0.14), 0 0 0 1px rgba(0,0,0,0.05);">
+        <div style="font-size:13px;font-weight:600;">สถานะอุปกรณ์</div>
+        <div style="font-size:11px;color:hsl(var(--muted));margin-bottom:14px;">แบ่งตาม status ปัจจุบัน</div>
+        <div style="position:relative;display:flex;align-items:center;justify-content:center;height:190px;">
+          <div style="position:absolute;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle, rgba(0,0,0,0.05), transparent 70%);filter:blur(6px);"></div>
+          <svg width="180" height="180" viewBox="0 0 180 180" style="position:relative;">
+            <circle cx="90" cy="90" r="70" fill="none" stroke="hsl(var(--border))" stroke-width="18"/>
+            <circle cx="90" cy="90" r="70" fill="none" stroke="hsl(var(--primary))" stroke-width="18" stroke-linecap="round"
+              stroke-dasharray="320.9 439.6" stroke-dashoffset="0" transform="rotate(-90 90 90)"/>
+            <circle cx="90" cy="90" r="70" fill="none" stroke="hsl(var(--violet))" stroke-width="18"
+              stroke-dasharray="65.9 439.6" stroke-dashoffset="-320.9" transform="rotate(-90 90 90)"/>
+            <circle cx="90" cy="90" r="70" fill="none" stroke="hsl(var(--warm))" stroke-width="18"
+              stroke-dasharray="35.2 439.6" stroke-dashoffset="-386.8" transform="rotate(-90 90 90)"/>
+            <circle cx="90" cy="90" r="70" fill="none" stroke="hsl(var(--destructive))" stroke-width="18"
+              stroke-dasharray="17.6 439.6" stroke-dashoffset="-422" transform="rotate(-90 90 90)"/>
+          </svg>
+          <div style="position:absolute;text-align:center;">
+            <div class="num" style="font-size:26px;font-weight:800;">937</div>
+            <div style="font-size:10px;color:hsl(var(--muted));text-transform:uppercase;letter-spacing:.06em;">อุปกรณ์</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:7px;margin-top:8px;">
+          <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;"><span style="width:8px;height:8px;border-radius:2px;background:hsl(var(--primary));"></span><span style="flex:1;color:hsl(var(--fg)/0.85);">ใช้งานอยู่</span><span class="num" style="color:hsl(var(--muted));">73%</span></div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;"><span style="width:8px;height:8px;border-radius:2px;background:hsl(var(--violet));"></span><span style="flex:1;color:hsl(var(--fg)/0.85);">สำรอง</span><span class="num" style="color:hsl(var(--muted));">15%</span></div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;"><span style="width:8px;height:8px;border-radius:2px;background:hsl(var(--warm));"></span><span style="flex:1;color:hsl(var(--fg)/0.85);">ส่งซ่อม</span><span class="num" style="color:hsl(var(--muted));">8%</span></div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;"><span style="width:8px;height:8px;border-radius:2px;background:hsl(var(--destructive));"></span><span style="flex:1;color:hsl(var(--fg)/0.85);">ชำรุด/สูญหาย</span><span class="num" style="color:hsl(var(--muted));">4%</span></div>
+        </div>
+      </div>
+
+      <!-- bar -->
+      <div style="position:relative;overflow:hidden;border-radius:16px;padding:20px;border:0.5px solid rgba(255,255,255,0.7);background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 40px -10px rgba(20,40,20,0.14), 0 0 0 1px rgba(0,0,0,0.05);">
+        <div style="font-size:13px;font-weight:600;">อุปกรณ์ตามประเภท</div>
+        <div style="font-size:11px;color:hsl(var(--muted));margin-bottom:18px;">จำนวนอุปกรณ์แยกตาม category (top 6)</div>
+        <div style="position:absolute;right:20px;top:60px;width:220px;height:160px;border-radius:50%;background:radial-gradient(circle, rgba(0,0,0,0.04), transparent 70%);filter:blur(10px);pointer-events:none;"></div>
+
+        <div style="position:relative;display:flex;align-items:flex-end;gap:22px;height:190px;padding-top:22px;">
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <div class="num" style="font-size:12px;font-weight:700;color:hsl(var(--primary-bright));">246</div>
+            <div style="width:100%;height:160px;border-radius:9px 9px 4px 4px;background:linear-gradient(180deg, hsl(var(--primary)), hsl(var(--primary)/0.8));
+              box-shadow:0 0 18px -6px hsl(var(--primary)/0.5);"></div>
+            <div style="font-size:10.5px;color:hsl(var(--muted));text-align:center;">อุปกรณ์เสริม</div>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <div class="num" style="font-size:11px;color:hsl(var(--muted));">220</div>
+            <div style="width:100%;height:143px;border-radius:9px 9px 4px 4px;background:hsl(var(--primary)/0.78);"></div>
+            <div style="font-size:10.5px;color:hsl(var(--muted));text-align:center;">คอมพิวเตอร์</div>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <div class="num" style="font-size:11px;color:hsl(var(--muted));">91</div>
+            <div style="width:100%;height:59px;border-radius:9px 9px 4px 4px;background:hsl(var(--primary)/0.58);"></div>
+            <div style="font-size:10.5px;color:hsl(var(--muted));text-align:center;">จอมอนิเตอร์</div>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <div class="num" style="font-size:11px;color:hsl(var(--muted));">69</div>
+            <div style="width:100%;height:45px;border-radius:9px 9px 4px 4px;background:hsl(var(--primary)/0.45);"></div>
+            <div style="font-size:10.5px;color:hsl(var(--muted));text-align:center;">คีย์บอร์ด/เมาส์</div>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <div class="num" style="font-size:11px;color:hsl(var(--muted));">68</div>
+            <div style="width:100%;height:44px;border-radius:9px 9px 4px 4px;background:hsl(var(--primary)/0.38);"></div>
+            <div style="font-size:10.5px;color:hsl(var(--muted));text-align:center;">เครื่องพิมพ์</div>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <div class="num" style="font-size:11px;color:hsl(var(--muted));">62</div>
+            <div style="width:100%;height:40px;border-radius:9px 9px 4px 4px;background:hsl(var(--primary)/0.30);"></div>
+            <div style="font-size:10.5px;color:hsl(var(--muted));text-align:center;">UPS</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- รายการล่าสุด -->
+    <div style="border-radius:16px;padding:20px;border:0.5px solid rgba(255,255,255,0.7);background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 40px -10px rgba(20,40,20,0.14), 0 0 0 1px rgba(0,0,0,0.05);">
+      <div style="font-size:13px;font-weight:600;margin-bottom:14px;">รายการเคลื่อนไหวล่าสุด</div>
+      <div style="display:flex;flex-direction:column;">
+
+        <div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid hsl(var(--border)/0.6);">
+          <div style="width:32px;height:32px;border-radius:10px;background:hsl(var(--primary)/0.10);border:1px solid hsl(var(--primary)/0.28);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="hsl(var(--primary))" stroke-width="1.9" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:12.5px;font-weight:500;">11001005 · เบิกให้พนักงาน</div>
+            <div style="font-size:10.5px;color:hsl(var(--muted));">กาย · ระบบคุณภาพ (ISO)</div>
+          </div>
+          <div class="mono" style="font-size:10.5px;color:hsl(var(--muted));">10 ส.ค. 2569</div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid hsl(var(--border)/0.6);">
+          <div style="width:32px;height:32px;border-radius:10px;background:hsl(var(--sky)/0.10);border:1px solid hsl(var(--sky)/0.28);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="hsl(var(--sky))" stroke-width="1.9" stroke-linecap="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:12.5px;font-weight:500;">11001001 · คืนเข้าคลัง</div>
+            <div style="font-size:10.5px;color:hsl(var(--muted));">ทาย → คลัง</div>
+          </div>
+          <div class="mono" style="font-size:10.5px;color:hsl(var(--muted));">30 ก.ค. 2569</div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:12px;padding:11px 0;">
+          <div style="width:32px;height:32px;border-radius:10px;background:hsl(var(--warm)/0.10);border:1px solid hsl(var(--warm)/0.28);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="hsl(var(--warm))" stroke-width="1.9" stroke-linecap="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.8 2.8-2-2z"/></svg>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:12.5px;font-weight:500;">5063 · รับกลับจากซ่อม</div>
+            <div style="font-size:10.5px;color:hsl(var(--muted));">เครื่องสำรองไฟห้องเซิร์ฟเวอร์ · คลัง</div>
+          </div>
+          <div class="mono" style="font-size:10.5px;color:hsl(var(--muted));">25 ก.ค. 2569</div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+</x-dc>
+</body>
+</html>

@@ -23,7 +23,7 @@ export function LeaveQuotaConfigForm({ rows }: { rows: LeaveQuotaRow[] }) {
   }
 
   return (
-    <Card className="rounded-[22px] p-5">
+    <Card className="p-5">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {rows.map((r) => (
           <label key={r.type} className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">

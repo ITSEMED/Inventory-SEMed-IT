@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { CIRCUIT_MODULES, CIRCUIT_COLORS, type CircuitIconKind } from "@/lib/circuit-layout";
 
 /**
  * ฉาก CIRCUIT ของหน้า /login — Canvas 2D ล้วน ไม่มี dependency
@@ -11,6 +12,10 @@ import { useEffect, useRef } from "react";
  *
  * เป็นของตกแต่งล้วน ไม่มีข้อมูลจริง → ตัว <canvas> ใส่ aria-hidden ไว้ที่หน้าเรียก
  * ห้ามเอา three.js มาลงหน้านี้: หน้า login คือหน้าแรกสุดที่ต้องเบาที่สุด
+ *
+ * ชื่อโมดูล/มุม/สี มาจาก src/lib/circuit-layout.ts (ใช้ร่วมกับฉากนิ่งของหน้าสาธารณะใน
+ * components/layout/nebula-ambient.tsx) — ค่าที่ import เข้ามาตรงกับที่เคยฮาร์ดโค้ดในไฟล์นี้เป๊ะ
+ * ไม่เปลี่ยนพฤติกรรมของหน้า login แต่อย่างใด
  */
 
 type Pt = { x: number; y: number };
@@ -18,23 +23,12 @@ type Pt = { x: number; y: number };
 type Poly = { pts: Pt[]; seg: number[]; len: number };
 
 type Pad = Pt & { label: string; icon: IconKind; pulse: number };
-type IconKind = "db" | "code" | "health" | "wrench" | "server" | "net" | "gear" | "chip" | "refresh" | "stack";
+type IconKind = CircuitIconKind;
 
-const DEFS: [string, IconKind][] = [
-  ["Database", "db"],
-  ["Software", "code"],
-  ["SEMed Health+", "health"],
-  ["Ticket Support", "wrench"],
-  ["Infrastructure", "server"],
-  ["Network", "net"],
-  ["Maintenance", "gear"],
-  ["Hardware", "chip"],
-  ["Equipment Borrowing", "refresh"],
-  ["Stock Management", "stack"],
-];
+const DEFS: [string, IconKind][] = CIRCUIT_MODULES.map((m) => [m.label, m.icon]);
 
-const DARK = { mint: "#7ef0a8", lime: "#a3e635", dim: "rgba(160,214,182,.5)", glow: "126,240,168", hub: "52,214,122", die2: "#2fb866", chip: "#04140c" };
-const LIGHT = { mint: "#22c55e", lime: "#4d7c0f", dim: "rgba(6,60,40,.5)", glow: "22,163,74", hub: "22,163,74", die2: "#16a34a", chip: "#fff" };
+const DARK = CIRCUIT_COLORS.dark;
+const LIGHT = CIRCUIT_COLORS.light;
 
 const elbow = (a: Pt, b: Pt): Pt[] => {
   const mx = (a.x + b.x) / 2;
@@ -96,16 +90,17 @@ export default function CircuitScene() {
 
     function layout() {
       let x0: number, x1: number, R: number, maxX: number;
+      // รัศมี R กว้างขึ้นอีกรอบ (ลดระยะกันชนบน/ล่างลงอีก) ตามที่ขอให้ฉากขยายกว้างกว่าเดิม
       if (mobile) {
         x0 = 24; x1 = W - 24;
         cx = (x0 + x1) / 2; cy = H * 0.44;
-        R = Math.max(70, Math.min((x1 - x0) / 2, Math.min(cy - 76, H - 120 - cy)));
+        R = Math.max(90, Math.min((x1 - x0) / 2, Math.min(cy - 40, H - 70 - cy)));
         maxX = W;
       } else {
-        const RP = 470, mL = 66, mR = 28;
+        const RP = 470, mL = 50, mR = 20;
         x0 = mL; x1 = W - RP - mR;
         cx = (x0 + x1) / 2; cy = H * 0.42;
-        R = Math.max(70, Math.min((x1 - x0) / 2, Math.min(cy - 114, H - 198 - cy)));
+        R = Math.max(90, Math.min((x1 - x0) / 2, Math.min(cy - 45, H - 100 - cy)));
         maxX = W - RP + 40;
       }
       die = { x: cx, y: cy };
@@ -137,6 +132,10 @@ export default function CircuitScene() {
         const m = p.pts[1];
         deco.push(meas([{ x: m.x, y: m.y }, { x: m.x, y: m.y + (Math.random() < 0.5 ? -1 : 1) * (34 + Math.random() * 34) }]));
       });
+      // ลายพื้นหลังเชื่อมตรงเข้าไดกลาง — Lumen Console (เลือกจากสองตัวเลือกใน mockup: "จางหายที่ขอบวงแสง"
+      // กับ "เชื่อมตรงเข้าไดกลาง" — อันนี้คือแบบที่เลือก) วาดด้วยสไตล์ราง "ประดับ" เดิม (จางกว่ารางหลัก 10 เส้น)
+      // จึงยังแยกออกจาก 10 เส้นเชื่อมจริงไปแต่ละโมดูลได้ชัดเจน ไม่ถูกเข้าใจผิดว่าเป็นเส้นเชื่อมที่ 11
+      if (!mobile) for (let i = 0; i < 4; i++) deco.push(meas(elbow(gp(), die)));
 
       vias = [];
       for (let i = 0; i < 14; i++) vias.push(gp());
@@ -144,9 +143,10 @@ export default function CircuitScene() {
       agents = [];
     }
 
-    function icon(type: IconKind, x: number, y: number, color: string) {
+    function icon(type: IconKind, x: number, y: number, color: string, scale = 1) {
       ctx!.save();
       ctx!.translate(x, y);
+      ctx!.scale(scale, scale);
       ctx!.strokeStyle = color;
       ctx!.fillStyle = color;
       ctx!.lineWidth = 1.6;
@@ -324,51 +324,51 @@ export default function CircuitScene() {
         ctx!.fillStyle = `rgba(${C.glow},0.75)`; ctx!.shadowColor = C.mint; ctx!.shadowBlur = 6; ctx!.fill(); ctx!.shadowBlur = 0;
       }
 
-      // แพดโมดูล
+      // แพดโมดูล — ใหญ่ขึ้นกว่าเดิม (กล่อง 26→32px, ไอคอน/ป้ายชื่อขยายตาม) ตามที่ขอให้อ่านง่ายขึ้น
       pads.forEach((p) => {
         if (p.pulse > 0) {
-          ctx!.beginPath(); ctx!.arc(p.x, p.y, 15 + (1 - p.pulse) * 16, 0, 7);
+          ctx!.beginPath(); ctx!.arc(p.x, p.y, 18 + (1 - p.pulse) * 18, 0, 7);
           ctx!.strokeStyle = `rgba(${C.glow},${p.pulse * 0.5})`; ctx!.lineWidth = 1.4; ctx!.stroke();
           p.pulse -= dt * 0.0017;
         }
         ctx!.save(); ctx!.translate(p.x, p.y);
-        ctx!.beginPath(); ctx!.roundRect(-13, -13, 26, 26, 5);
-        ctx!.fillStyle = `rgba(${C.glow},0.08)`; ctx!.fill();
-        ctx!.strokeStyle = `rgba(${C.glow},0.5)`; ctx!.lineWidth = 1.4; ctx!.stroke();
+        ctx!.beginPath(); ctx!.roundRect(-16, -16, 32, 32, 6);
+        ctx!.fillStyle = `rgba(${C.glow},0.1)`; ctx!.fill();
+        ctx!.strokeStyle = `rgba(${C.glow},0.55)`; ctx!.lineWidth = 1.6; ctx!.stroke();
         ctx!.restore();
-        icon(p.icon, p.x, p.y, C.mint);
+        icon(p.icon, p.x, p.y, C.mint, 1.3);
         if (!mobile) {
           ctx!.textAlign = "center";
           ctx!.fillStyle = C.dim;
-          ctx!.font = `9px ${monoFamily}, monospace`;
-          ctx!.fillText(p.label, p.x, p.y + 26);
+          ctx!.font = `600 11px ${monoFamily}, monospace`;
+          ctx!.fillText(p.label, p.x, p.y + 32);
         }
       });
 
-      // ไดกลาง (CPU)
-      const gg = ctx!.createRadialGradient(die.x, die.y, 0, die.x, die.y, 64);
+      // ไดกลาง (CPU) — ใหญ่ขึ้นตามสัดส่วนแพด (44→52px)
+      const gg = ctx!.createRadialGradient(die.x, die.y, 0, die.x, die.y, 74);
       gg.addColorStop(0, `rgba(${C.hub},0.30)`);
       gg.addColorStop(1, `rgba(${C.hub},0)`);
       ctx!.fillStyle = gg;
-      ctx!.beginPath(); ctx!.arc(die.x, die.y, 64, 0, 7); ctx!.fill();
+      ctx!.beginPath(); ctx!.arc(die.x, die.y, 74, 0, 7); ctx!.fill();
 
       ctx!.save(); ctx!.translate(die.x, die.y);
-      ctx!.strokeStyle = `rgba(${C.glow},0.5)`; ctx!.lineWidth = 1.4;
+      ctx!.strokeStyle = `rgba(${C.glow},0.5)`; ctx!.lineWidth = 1.5;
       for (let i = -1; i <= 1; i++) {
         ctx!.beginPath();
-        ctx!.moveTo(-22, i * 10); ctx!.lineTo(-30, i * 10);
-        ctx!.moveTo(22, i * 10); ctx!.lineTo(30, i * 10);
-        ctx!.moveTo(i * 10, -22); ctx!.lineTo(i * 10, -30);
-        ctx!.moveTo(i * 10, 22); ctx!.lineTo(i * 10, 30);
+        ctx!.moveTo(-26, i * 12); ctx!.lineTo(-35, i * 12);
+        ctx!.moveTo(26, i * 12); ctx!.lineTo(35, i * 12);
+        ctx!.moveTo(i * 12, -26); ctx!.lineTo(i * 12, -35);
+        ctx!.moveTo(i * 12, 26); ctx!.lineTo(i * 12, 35);
         ctx!.stroke();
       }
-      const gr = ctx!.createLinearGradient(-22, -22, 22, 22);
+      const gr = ctx!.createLinearGradient(-26, -26, 26, 26);
       gr.addColorStop(0, C.mint);
       gr.addColorStop(1, C.die2);
-      ctx!.fillStyle = gr; ctx!.shadowColor = C.mint; ctx!.shadowBlur = 22;
-      ctx!.beginPath(); ctx!.roundRect(-22, -22, 44, 44, 7); ctx!.fill();
+      ctx!.fillStyle = gr; ctx!.shadowColor = C.mint; ctx!.shadowBlur = 26;
+      ctx!.beginPath(); ctx!.roundRect(-26, -26, 52, 52, 8); ctx!.fill();
       ctx!.shadowBlur = 0; ctx!.restore();
-      icon("chip", die.x, die.y, C.chip);
+      icon("chip", die.x, die.y, C.chip, 1.18);
     }
 
     function fit() {

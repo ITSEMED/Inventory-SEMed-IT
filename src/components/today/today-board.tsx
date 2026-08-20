@@ -60,7 +60,7 @@ function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]
   const rest = items.length - shown.length;
   return (
     <div
-      className="surface surface-interactive relative animate-in fade-in slide-in-from-bottom-2 overflow-hidden rounded-[22px] p-0 duration-500"
+      className="surface surface-interactive relative animate-in fade-in slide-in-from-bottom-2 overflow-hidden p-0 duration-500"
       style={stagger(cardIndex, 80)}
     >
       <span className={`absolute inset-y-0 left-0 w-[3px] ${meta.bar} ${m.urgency === "overdue" ? "shadow-[0_0_12px_currentColor]" : ""}`} aria-hidden="true" style={m.urgency === "overdue" ? { color: meta.glow, animation: "neb-pulseGlow 2.2s ease-in-out infinite" } : undefined} />
@@ -119,7 +119,7 @@ function HeroStrip({ total, groups }: { total: number; groups: Record<Urgency, (
   const ORDER: Urgency[] = ["overdue", "today", "backlog"];
   const countOf = (u: Urgency) => groups[u].reduce((s, m) => s + m.count, 0);
   return (
-    <div className="surface relative flex flex-wrap items-center gap-5 overflow-hidden rounded-[22px] p-5">
+    <div className="surface relative flex flex-wrap items-center gap-5 overflow-hidden p-5">
       <div className="flex items-baseline gap-3">
         <span className="text-gradient-primary font-manrope text-4xl font-bold tabular-nums leading-none">{total}</span>
         <span className="text-xs leading-tight text-muted-foreground">
@@ -163,7 +163,7 @@ export function TodayBoard({ data }: { data: TodayData }) {
 
   if (total === 0) {
     return (
-      <div className="surface flex flex-col items-center justify-center gap-3 rounded-[28px] p-14 text-center">
+      <div className="surface flex flex-col items-center justify-center gap-3 p-14 text-center">
         <div className="relative flex h-16 w-16 items-center justify-center">
           <span className="absolute inset-0 rounded-full bg-primary/15" style={{ animation: "neb-pulseGlow 2.4s ease-in-out infinite" }} aria-hidden="true" />
           <CheckCircle2 className="relative h-10 w-10 text-primary" aria-hidden="true" />

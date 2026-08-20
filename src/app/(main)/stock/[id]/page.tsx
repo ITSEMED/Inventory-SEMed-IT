@@ -26,7 +26,7 @@ function Stat({ label, value, sub, icon: Icon, accent }: {
   accent?: string;
 }) {
   return (
-    <Card className="flex flex-col gap-1.5 rounded-[22px] p-4">
+    <Card className="flex flex-col gap-1.5 p-4">
       <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {label}
       </span>

@@ -11,8 +11,9 @@ import CircuitScene from "@/components/auth/circuit-scene";
 import "./login-circuit.css";
 
 /**
- * หน้า /login — ทิศทาง CIRCUIT
- * สร้างตาม design handoff `design_handoff_login_circuit/` (ไฟล์ `login.html` คือ ground truth)
+ * หน้า /login — ทิศทาง CIRCUIT รีสกินตาม Lumen Console (DESIGN.md §0, อนุมัติ 2569-08-20)
+ * โครง/อัลกอริทึมของฉาก circuit ยังพอร์ตมาจาก design handoff เดิม
+ * `design_handoff_login_circuit/` (ไฟล์ `login.html`) แต่สี/พื้นผิวการ์ด/แสง เปลี่ยนไปใช้ธีมเป้าหมายแล้ว
  * สี/ตัวอักษร/ระยะ/เงา/จังหวะ อยู่ใน ./login-circuit.css · ฉากอยู่ใน components/auth/circuit-scene.tsx
  *
  * ต่างจากไฟล์อ้างอิงโดยตั้งใจ (ไฟล์อ้างอิงเป็นต้นแบบ ไม่ได้ต่อ auth จริง):
@@ -79,7 +80,12 @@ export default function LoginClient() {
   // (ใช้ effect เพราะ autoFocus เป็นแอตทริบิวต์ตอน render จะดูขนาดจอฝั่งเซิร์ฟเวอร์ไม่ได้)
   useEffect(() => {
     if (window.matchMedia("(min-width: 641px)").matches) emailRef.current?.focus();
-  }, []);
+    // เตรียม route /dashboard ไว้ล่วงหน้าตั้งแต่ยังไม่กดเข้าสู่ระบบ (โค้ด + payload ของ RSC)
+    // เพราะ /login อยู่นอกกลุ่ม layout (main) ทั้งหมด สลับหน้าไปแดชบอร์ดจึงต้องโหลด layout+sidebar
+    // ใหม่ทั้งชุด prefetch ล่วงหน้าตัดเวลารอส่วนนี้ออกได้ (ผลลัพธ์จริงยังขึ้นกับความหน่วง DB ของ
+    // getOperator/getDashboardCounts ที่ router.refresh() หลังล็อกอินสำเร็จจะบังคับดึงข้อมูลสดอีกที)
+    router.prefetch("/dashboard");
+  }, [router]);
 
   /** เข้าสู่ระบบ — ตรวจเพดานความพยายาม/รหัสผ่าน/นับ failure ทำฝั่ง server ทั้งหมดใน signIn()
    *  (ดูเหตุผลด้านความปลอดภัยที่หัวไฟล์ src/lib/actions/login-guard.ts) */
@@ -120,7 +126,7 @@ export default function LoginClient() {
 
   return (
     <div className="lgc">
-      <div className="lgc-beam" aria-hidden="true" />
+      <div className="lgc-spot" aria-hidden="true" />
       <CircuitScene />
       <div className="lgc-vignette" aria-hidden="true" />
 
@@ -133,20 +139,16 @@ export default function LoginClient() {
             <path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3" />
           </svg>
         </div>
-        <div>
-          <div className="lgc-name">SEMed IT</div>
-          <div className="lgc-sub">INVENTORY</div>
+        <div className="lgc-brandtext">
+          <div className="lgc-name">SEMed</div>
+          <div className="lgc-sub">SMART INVENTORY ASSET MANAGEMENT</div>
         </div>
       </div>
 
       {/* คำโปรยฝั่งซ้าย (ซ่อนบนมือถือ) */}
       <div className="lgc-hero">
         <div className="lgc-eyebrow">Intelligent Inventory</div>
-        <p className="lgc-hero-h">
-          ทุกงาน IT ของโรงพยาบาล
-          <br />
-          เชื่อมอยู่ที่ทะเบียนเดียว
-        </p>
+        <p className="lgc-hero-h">SEMed Central Hub Information Technology System</p>
         <div className="lgc-chips">
           <ChipIcons />
         </div>

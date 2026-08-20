@@ -21,7 +21,8 @@ import { LinkedAssetCard } from "@/components/assets/linked-asset-card";
 import { overdueDaysOf } from "@/components/assets/open-repair-chip";
 import { LINKED_ASSET_SELECT, toLinkedAssetSummary } from "@/lib/assets/linked-asset-summary";
 import { RevealField } from "@/components/assets/reveal-field";
-import { MovementTimeline, type MovementItem } from "@/components/assets/movement-timeline";
+import { type MovementItem } from "@/components/assets/movement-timeline";
+import { MovementHistoryCard } from "@/components/assets/movement-history-card";
 import { hasCap } from "@/lib/actions/_session";
 import { getAssetFieldOptions } from "@/lib/actions/assets";
 import { AssetPhoto } from "@/components/assets/asset-photo";
@@ -743,10 +744,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             )}
           </Card>
 
-          <Card className="space-y-4 p-5">
-            <h2 className="font-manrope text-sm font-semibold">ประวัติเบิก-จ่าย / เคลื่อนไหว</h2>
-            <MovementTimeline movements={movementItems} canCorrect={canCorrect} canDelete={canDelete} assetId={asset.assetId} departments={departments.map((d) => ({ id: d.id, name: d.name }))} locations={assetLocations} />
-          </Card>
+          <MovementHistoryCard movements={movementItems} canCorrect={canCorrect} canDelete={canDelete} assetId={asset.assetId} departments={departments.map((d) => ({ id: d.id, name: d.name }))} locations={assetLocations} />
           </div>
 
           {/* Right column: sidebar — รูป/ผู้ใช้ปัจจุบัน/เอกสาร เป็นการ์ดสั้นๆ ตายตัว เตี้ยกว่าคอลัมน์ซ้ายได้ตามปกติ (เหมือน sidebar ทั่วไป) */}

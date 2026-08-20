@@ -201,7 +201,7 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
                   : "border-warm/30 bg-warm/5 p-4"
             }>
               <RegisterStatusBadge status={derivedStatus} />
-              <p className="mt-2 font-manrope text-2xl font-bold tabular-nums text-foreground">
+              <p className="kpi-value mt-2 font-manrope text-foreground">
                 {daysToExpiry >= 0 ? `เหลือ ${daysToExpiry} วัน` : `เกินกำหนด ${Math.abs(daysToExpiry)} วัน`}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">ครบกำหนด {formatDate(entry.expiryDate)}</p>

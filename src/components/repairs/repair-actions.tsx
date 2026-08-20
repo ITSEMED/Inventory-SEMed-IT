@@ -99,7 +99,8 @@ export function RepairActions({ id, cost, receiverNames = [], departments = [], 
         ) : (
           <span className="text-xs text-muted-foreground">รับคืนที่หน้ารายละเอียดเครื่อง</span>
         )}
-        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+        {/* ไม่ใส่ h-8 w-8 เอง — size="icon" ของ Button จัดการเป้ากด 44px/มือถือ ให้แล้ว */}
+        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"
           disabled={pending} title="ยกเลิกใบงาน" aria-label={assetId ? `ยกเลิกใบซ่อมของเครื่อง ${assetId}` : "ยกเลิกใบซ่อม"}
           onClick={() => setConfirmCancel(true)}>
           <XCircle className="h-3.5 w-3.5" />
@@ -115,7 +116,7 @@ export function RepairActions({ id, cost, receiverNames = [], departments = [], 
       <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
         <PackageCheck className="h-3.5 w-3.5" /> รับคืน
       </Button>
-      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"
         disabled={pending} title="ยกเลิกใบงาน" aria-label={assetId ? `ยกเลิกใบซ่อมของเครื่อง ${assetId}` : "ยกเลิกใบซ่อม"}
         onClick={() => setConfirmCancel(true)}>
         <XCircle className="h-3.5 w-3.5" />

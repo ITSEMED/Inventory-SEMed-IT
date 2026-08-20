@@ -17,14 +17,22 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     // เกินจอสลับไปมาเวลาเลื่อน — h-dvh (100dvh) นับตามพื้นที่มองเห็นจริง คงไว้ทั้งคู่: เบราว์เซอร์เก่าที่
     // ไม่รู้จัก dvh จะเมิน h-dvh ทิ้งไปทั้งเส้น เหลือ h-screen เดิมทำงานต่อ ไม่มีจอเปล่า
     <div className="app-root relative flex h-screen h-dvh overflow-hidden bg-background">
-      {/* Verdant Console เป็นธีมพื้นเรียบ — ไม่มีฉากหลังตกแต่งแบบ Nebula เดิม (สนามดาว 4 ชั้น +
-          ก้อนเนบิวลาเบลอ 3-5 ก้อน) ที่เคยกิน GPU จนหน่วงทั้งเว็บบนมือถือ ความลึกตอนนี้มาจาก
-          --glow-corner บนการ์ดแต่ละใบ (ดู .kpi::after ใน globals.css) แทน */}
-
       <Sidebar role={role} email={email} name={name} jobTitle={jobTitle} photoUrl={photoUrl} />
       <div className="print-content relative z-10 flex flex-1 flex-col overflow-hidden transition-[margin-left] duration-200 md:ml-[var(--sidebar-w)]">
-        {/* pb-16 กันเนื้อหาโดน bottom nav ของมือถือบัง (h-16 + safe-area-inset — ดู Sidebar) md+ ไม่มี bottom nav จึงไม่ต้องเว้น */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden pb-16 md:pb-0">{children}</main>
+        {/* Lumen Console — สปอตไลต์สามชั้น (DESIGN.md §0.2) ตรึงกับกรอบ <main> นี้ ไม่ใช่ viewport
+            (sidebar กินพื้นที่ซ้ายอยู่) และไม่เลื่อนตามเนื้อหา — เนื้อหาจริงอยู่ใน div ลูกที่
+            overflow-y:auto แยกต่างหาก ส่วน .lumen-* เป็นพี่น้องอยู่นอก scroll container จึงค้างตำแหน่ง
+            เดิมเสมอเหมือนโคมไฟติดเพดาน (สำคัญมากกับหน้าตารางยาวหลายร้อยแถว) หน้าพิมพ์ (ห่อด้วย
+            .print-root) ถูกกฎ :has() ใน globals.css ปิดชั้นแสงทั้งหมดให้อัตโนมัติ */}
+        <main className="lumen-shell relative flex-1 overflow-hidden">
+          <div className="lumen-blob" aria-hidden="true" />
+          <div className="lumen-shaft" aria-hidden="true" />
+          <div className="lumen-edge" aria-hidden="true" />
+          {/* pb-16 กันเนื้อหาโดน bottom nav ของมือถือบัง (h-16 + safe-area-inset — ดู Sidebar) md+ ไม่มี bottom nav จึงไม่ต้องเว้น */}
+          <div className="relative z-10 h-full overflow-y-auto overflow-x-hidden pb-16 md:pb-0">
+            {children}
+          </div>
+        </main>
       </div>
       <IdleLogout />
       <WelcomeToast />

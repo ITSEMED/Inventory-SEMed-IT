@@ -34,13 +34,13 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">การตรวจประจำปี (Inspection Coverage)</h2>
         {/* minmax(0, ...) กัน bare fr ดันล้นแนวนอน (DESIGN.md §5) */}
         <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
-          <Card className={`flex flex-col items-center justify-center rounded-[22px] border p-6 ${b.cls}`}>
+          <Card className={`flex flex-col items-center justify-center border p-6 ${b.cls}`}>
             <ShieldCheck className="mb-1 h-5 w-5" aria-hidden />
             <span className="font-manrope text-4xl font-bold tabular-nums">{report.inspection.coveragePct}%</span>
             <span className="mt-1 text-xs font-semibold">ตรวจแล้ว · {b.label}</span>
             <span className="mt-0.5 text-2xs text-muted-foreground tabular-nums">{report.inspection.inspected}/{report.inspection.total} เครื่อง</span>
           </Card>
-          <Card className="rounded-[22px] p-5">
+          <Card className="p-5">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-medium text-foreground">ยังไม่ตรวจ ({report.inspection.notInspectedTotal.toLocaleString()})</p>
               {report.inspection.notInspected.length > 0 && (
@@ -78,7 +78,7 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
             <button onClick={exportSensitive} className="surface surface-interactive flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Download className="h-3.5 w-3.5" aria-hidden /> Export CSV</button>
           )}
         </div>
-        <Card className="rounded-[22px] p-5">
+        <Card className="p-5">
           {report.sensitive.length === 0 ? (
             <p className="text-sm text-muted-foreground">ไม่มีการเปิดข้อมูลอ่อนไหวในปีงบนี้</p>
           ) : (
@@ -137,15 +137,15 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
           {["create", "update", "delete"].map((a) => {
             const n = report.change.byAction.find((x) => x.action === a)?.count ?? 0;
             return (
-              <Card key={a} className="rounded-[22px] p-5">
+              <Card key={a} className="p-5">
                 <p className="text-xs text-muted-foreground">{ACTION_TH[a]}</p>
-                <p className="font-manrope text-2xl font-bold tabular-nums text-foreground">{n.toLocaleString()}</p>
+                <p className="kpi-value font-manrope text-foreground">{n.toLocaleString()}</p>
               </Card>
             );
           })}
         </div>
         {report.change.topUsers.length > 0 && (
-          <Card className="rounded-[22px] p-5">
+          <Card className="p-5">
             <p className="mb-2 text-sm font-medium text-foreground">ผู้ใช้ที่เปลี่ยนแปลงมากสุด</p>
             <table className="w-full text-sm">
               <tbody>

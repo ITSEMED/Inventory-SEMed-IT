@@ -78,7 +78,7 @@ async function getDashboardData() {
   return { ...counts, warrantyAlerts, recentMovements };
 }
 
-const ACTION_STYLE = "surface surface-interactive group relative flex items-center justify-between rounded-[22px] p-4";
+const ACTION_STYLE = "surface surface-interactive group relative flex items-center justify-between p-4";
 
 /** โทนของการ์ด "ต้องดำเนินการ" — อิง STAT_TILE_ACCENTS แหล่งเดียวกับการ์ดสถิติทั้งระบบ
  *  (เดิมมีตารางสีแยกที่นี่ ทำให้ชิปกับแสงเหลือบเพี้ยนจากการ์ดหน้าอื่นได้ทีละนิด) */
@@ -156,7 +156,7 @@ export default async function DashboardPage() {
           {dq && dqBand ? (
             <Link
               href="/health"
-              className="surface surface-interactive group relative flex shrink-0 items-center gap-3 rounded-[22px] px-4 py-3 sm:w-64"
+              className="surface surface-interactive group relative flex shrink-0 items-center gap-3 px-4 py-3 sm:w-64"
             >
               {/* แสงเหลือบสีตามเกณฑ์คะแนน (ดี=เขียว / เตือน=เหลือง / แย่=แดง) ใช้ scoreBand เป็นตัวตัดสินเหมือนวงแหวน */}
               <HoverGlow tone={dqBand === "good" ? "emerald" : dqBand === "warn" ? "amber" : "red"} />
@@ -198,7 +198,7 @@ export default async function DashboardPage() {
                   <span className="text-xs font-medium text-foreground">{a.label}</span>
                 </div>
                 <div className="relative z-10 flex flex-col items-end">
-                  <span className="font-manrope text-2xl font-bold tabular-nums text-foreground"><AnimatedNumber value={a.count} /></span>
+                  <span className="kpi-value font-manrope tabular-nums text-foreground"><AnimatedNumber value={a.count} /></span>
                   {a.sub && <span className="mt-0.5 text-2xs tabular-nums text-muted-foreground">{a.sub}</span>}
                 </div>
               </Link>

@@ -132,7 +132,9 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
       </div>
 
       {/* 9. ลบ — จาง ๆ ไว้จนกว่าจะ hover/โฟกัสแถว เพื่อไม่ให้ปุ่มทำลายข้อมูลเด่นกว่าเนื้อหา
-             แต่ยังคลิกได้ตลอดและ Tab ถึงเสมอ (opacity ไม่ใช่ hidden) */}
+             แต่ยังคลิกได้ตลอดและ Tab ถึงเสมอ (opacity ไม่ใช่ hidden)
+             เดิมซ้อน text-muted-foreground/45 กับ opacity-60 คูณกันเหลือทึบจริงแค่ ~27% ผู้ใช้สายตาเลือน
+             ที่ไม่ได้ hover จะมองไม่เห็นว่ามีปุ่มนี้อยู่เลย (critique 2569-08-20) — เหลือตัวหน่วงชั้นเดียว */}
       <div className="relative z-10 flex justify-end">
         <button
           type="button"
@@ -140,7 +142,7 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
           disabled={busy}
           aria-label={`ลบคำร้อง ${r.requestNo}`}
           title={`ลบคำร้อง ${r.requestNo}`}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground/45 opacity-60 transition-all hover:bg-destructive/10 hover:text-destructive hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 group-hover/row:opacity-100 disabled:pointer-events-none disabled:opacity-30"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground opacity-70 transition-all hover:bg-destructive/10 hover:text-destructive hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 group-hover/row:opacity-100 disabled:pointer-events-none disabled:opacity-30"
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

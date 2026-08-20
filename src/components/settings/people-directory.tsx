@@ -330,7 +330,7 @@ export function PeopleDirectory({ kind, people, departments }: { kind: "employee
           ))}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-primary/25 bg-card/40 px-5 py-[70px] text-center">
+        <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-primary/25 bg-card/40 px-5 py-[70px] text-center">
           <div className="mb-[18px] flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/[0.08]">
             <Ic d="M9 8m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2 20c0-3.3 3-6 7-6s7 2.7 7 6M17 8h5M19.5 5.5v5" className="text-muted-foreground" w={28} sw={1.7} />
           </div>
@@ -398,7 +398,7 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
   const susp = kind === "employee" && isSuspicious(m);
   return (
     <div
-      className="empcard relative h-[472px] overflow-hidden rounded-[22px] border border-border bg-card shadow-2xl"
+      className="empcard relative h-[472px] overflow-hidden rounded-[16px] border border-border bg-card shadow-2xl"
       onClick={onOpen} role="button" tabIndex={0} aria-label={`ดูโปรไฟล์ ${m.name}`}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
       title="คลิกเพื่อดูโปรไฟล์เต็ม"

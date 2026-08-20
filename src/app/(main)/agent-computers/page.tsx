@@ -16,7 +16,7 @@ function StatCard({ icon: Icon, label, value, tone }: { icon: typeof Wifi; label
         </div>
         <div>
           <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-xl font-semibold tabular-nums">{value}</p>
+          <p className="kpi-value tabular-nums">{value}</p>
         </div>
       </CardContent>
     </Card>
@@ -34,7 +34,7 @@ function ActionCard({ href, icon: Icon, label, hint, count }: { href: string; ic
     >
       <div className="flex items-center justify-between">
         <Icon className={`h-4 w-4 ${isZero ? "text-muted-foreground" : "text-destructive"}`} />
-        <span className={`text-2xl font-semibold tabular-nums ${isZero ? "text-muted-foreground" : "text-destructive"}`}>{count}</span>
+        <span className={`kpi-value tabular-nums ${isZero ? "text-muted-foreground" : "text-destructive"}`}>{count}</span>
       </div>
       <div>
         <p className="text-sm font-medium">{label}</p>

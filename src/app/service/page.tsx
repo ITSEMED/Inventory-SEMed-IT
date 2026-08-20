@@ -52,7 +52,7 @@ export default function ServicePortalPage() {
             <Link
               key={s.href}
               href={s.href}
-              className="surface surface-interactive flex min-h-[76px] animate-in fade-in slide-in-from-bottom-2 items-center gap-4 rounded-2xl p-4 duration-500"
+              className="surface surface-interactive surface-opaque flex min-h-[76px] animate-in fade-in slide-in-from-bottom-2 items-center gap-4 rounded-2xl p-4 duration-500"
               style={{ animationDelay: `${i * 80}ms`, animationFillMode: "both" }}
             >
               <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${ACCENT[s.accent]}`}>
@@ -68,7 +68,7 @@ export default function ServicePortalPage() {
         })}
       </div>
 
-      <div className="surface mt-4 animate-in fade-in slide-in-from-bottom-2 rounded-2xl p-5 duration-500"
+      <div className="surface surface-opaque mt-4 animate-in fade-in slide-in-from-bottom-2 rounded-2xl p-5 duration-500"
         style={{ animationDelay: `${SERVICES.length * 80}ms`, animationFillMode: "both" }}>
         <div className="mb-3 flex items-center gap-2">
           <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${ACCENT.primary}`}>

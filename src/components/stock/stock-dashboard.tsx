@@ -102,7 +102,7 @@ function IssueRow({ r, onDelete }: { r: StockIssueRow; onDelete?: (r: StockIssue
       <div className="flex shrink-0 items-center gap-1">
         <span className="text-xs text-muted-foreground">{formatDate(r.txnDate)}</span>
         {onDelete && (
-          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"
             aria-label={`ยกเลิกรายการเบิก ${r.itemName}`} title="ยกเลิกรายการเบิก (คืนยอดเข้าสต็อก)"
             onClick={() => onDelete(r)}>
             <Trash2 className="h-3.5 w-3.5" />

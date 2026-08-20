@@ -24,6 +24,17 @@ export function PublicShell({
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10">
       <NebulaAmbient />
+      {/* วิเนตต์กลบวงจรตรงคอลัมน์เนื้อหา — หัวข้อ/ท้ายหน้าเป็นข้อความล้วนไม่มีการ์ดรองพื้น
+          (ต่างจากปุ่มบริการที่มี surface-opaque ของตัวเอง) ถ้าไม่กลบ แพดวงจรจะทะลุทับตัวอักษรพอดี
+          เพราะคอลัมน์เนื้อหาอยู่กึ่งกลางจอเดียวกับฮับของฉาก */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[1]"
+        style={{
+          background:
+            "radial-gradient(ellipse 62% 72% at 50% 50%, hsl(var(--background) / 0.94) 0%, hsl(var(--background) / 0.6) 55%, transparent 82%)",
+        }}
+      />
       <div className={`relative z-10 w-full ${MAX_W[width]}`}>{children}</div>
     </div>
   );

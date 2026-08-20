@@ -33,7 +33,7 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
           {pdfSpec && <PdfExportButton spec={pdfSpec} name={`compliance-fy${fyBE}`} />}
         </div>
         {!report.ok ? (
-          <Card className="rounded-[22px] p-5 text-sm text-destructive">โหลดรายงานไม่สำเร็จ: {report.error}</Card>
+          <Card className="p-5 text-sm text-destructive">โหลดรายงานไม่สำเร็จ: {report.error}</Card>
         ) : (
           <ComplianceSections report={report} />
         )}

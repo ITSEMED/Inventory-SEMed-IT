@@ -74,7 +74,7 @@ export function SoftwareDashboard({ licenses: allLicenses, filter, onFilter }: {
                 <p className="text-xs text-muted-foreground">{c.label}</p>
                 <c.icon className="h-4 w-4 text-muted-foreground" />
               </div>
-              <p className={`mt-1 font-manrope text-2xl font-bold tabular-nums ${c.accent}`}>{c.value}</p>
+              <p className={`kpi-value mt-1 font-manrope ${c.accent}`}>{c.value}</p>
             </>
           );
           if (!c.mode || !onFilter) {

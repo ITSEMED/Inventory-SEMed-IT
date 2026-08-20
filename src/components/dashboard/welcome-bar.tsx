@@ -20,11 +20,18 @@ export function WelcomeBar({ name }: { name: string | null }) {
   const timeStr = now ? now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: TH_TIME_ZONE }) : "--:--:--";
 
   return (
-    <div className="surface relative flex flex-wrap items-center justify-between gap-4 overflow-hidden p-5">
+    <div className="surface relative flex flex-col gap-3 overflow-hidden p-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
       {/* accent glow */}
       <div className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-primary/15 blur-3xl" aria-hidden />
       {/* min-w-0 ต้องอยู่ที่ flex item ชั้นนี้ด้วย ไม่ใช่แค่ชั้นใน — ไม่งั้น truncate ของชื่อไม่ทำงาน
-          (ชื่อไทยไม่มีจุดตัดคำ กล่องเลยกว้างเท่าชื่อแล้วทะลุขอบการ์ดออกไป) */}
+          (ชื่อไทยไม่มีจุดตัดคำ กล่องเลยกว้างเท่าชื่อแล้วทะลุขอบการ์ดออกไป)
+          จอแคบ (&lt;sm) วางเป็นคอลัมน์แทน flex-wrap เฉย ๆ — เพราะ min-w-0 ทำให้ browser หดกล่องชื่อ
+          จนสุดแทนที่จะขึ้นบรรทัดใหม่ (min-w-0 คือสิ่งที่ปิด min-content คุมการ wrap ไปในตัว) ผลคือ
+          ชื่อยาวโดนตัดเหลือ "ยิ..." บนมือถือทั้งที่มีที่ว่างเต็มบรรทัดถ้าให้ชื่อขึ้นบรรทัดเดี่ยว
+          ⚠️ ห้ามใส่ items-start บน container นี้ (เคยพลาดมาแล้ว, re-critique 2569-08-20 จับได้) —
+          align-items ควบคุมแกนขวางด้วย ตอน flex-col แกนขวาง=แนวนอน items-start เลยทำให้แถวนี้ไม่ถูก
+          stretch เต็มความกว้างการ์ด min-w-0/truncate ข้างในเลยไม่มีความกว้างให้ตัดชื่อจริง ๆ ปล่อย
+          default (stretch) ไว้เฉย ๆ แล้วค่อย sm:items-center ทับตอนเป็นแถวแนวนอน */}
       <div className="relative flex min-w-0 flex-1 items-center gap-3">
         {/* ไอคอนซีพียู — echo ภาษาภาพเดียวกับโลโก้ sidebar และฉากวงจรในหน้า login (critique 2569-08-19:
             ความเฉพาะเจาะจงของ login จางไปทันทีหลังเข้าระบบ) จุดนี้เป็นสิ่งแรกที่เห็นทุกวันเหมือนกับ
