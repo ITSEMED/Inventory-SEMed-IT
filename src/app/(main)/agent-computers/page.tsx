@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { Wifi, WifiOff, ShieldAlert, ShieldX, KeyRound, Clock, History, ArrowRight, Monitor } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
+import { AgentSubnav } from "@/components/layout/module-subnavs";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { requireAuth } from "@/lib/actions/_session";
 import { getAgentOverviewStats, getHeartbeatSeries72h } from "@/lib/agent-computers-query";
@@ -54,7 +55,7 @@ export default async function AgentComputersOverviewPage() {
   const [stats, series] = await Promise.all([getAgentOverviewStats(), getHeartbeatSeries72h()]);
 
   return (
-    <PageShell title="Agent Computers" subtitle="ภาพรวมระบบตรวจสอบเครื่องคอมพิวเตอร์ทั้งองค์กร"
+    <PageShell subnav={<AgentSubnav />} title="Agent Computers" subtitle="ภาพรวมระบบตรวจสอบเครื่องคอมพิวเตอร์ทั้งองค์กร"
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-6 p-4 md:p-6">
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3">

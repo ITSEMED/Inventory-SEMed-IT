@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FileBarChart, Building2 } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
+import { StockSubnav } from "@/components/layout/module-subnavs";
 import { prisma } from "@/lib/prisma";
 import { type StockRow } from "@/components/stock/stock-table";
 import { StockDashboard, type StockStats, type StockIssueRow, type StockLists } from "@/components/stock/stock-dashboard";
@@ -181,7 +182,7 @@ export default async function StockPage() {
   };
 
   return (
-    <PageShell
+    <PageShell subnav={<StockSubnav />}
       title="คลังอุปกรณ์สิ้นเปลือง"
       subtitle={`${rows.length} รายการ${lowCount > 0 ? ` · ${lowCount} รายการใกล้หมด/หมด` : ""}`}
     >

@@ -8,15 +8,13 @@ import { ASSET_CATEGORY_ROUTES } from "@/lib/asset-category-routes";
 import type { UserRole } from "@prisma/client";
 import { ProfileMenu } from "@/components/layout/profile-menu";
 import {
-  LayoutDashboard, Monitor, Cpu, Wifi, Printer,
-  Smartphone, Tablet, Tv2, ShieldCheck, Camera,
-  Network, Zap, Keyboard, Package, Phone, Settings,
-  Boxes, History, Wrench, HardHat, BarChart3, ClipboardCheck, BellRing, Menu, X, HeartPulse,
-  KeyRound, Globe, Bot, TrendingDown, FileBarChart, FileCheck2, ShieldAlert, Users,
-  Barcode, MapPin, Inbox, ChevronDown, Layers,
-  Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
-  Coins, Store, ListChecks, Building2, BookOpen, CalendarRange, Server, DoorOpen,
-  MonitorCog, Radar, PanelLeftClose, PanelLeftOpen, QrCode, Timer, ScanLine, ListTodo,
+  LayoutDashboard, Cpu, Phone, Settings,
+  Boxes, History, Wrench, HardHat, BarChart3, ClipboardCheck, BellRing, Menu, X,
+  KeyRound, Globe, Bot, TrendingDown, Users,
+  Inbox, ChevronDown, Layers,
+  Wallet, ShoppingCart,
+  Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
+  MonitorCog, PanelLeftClose, PanelLeftOpen, ScanLine, ListTodo,
 } from "lucide-react";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
@@ -24,7 +22,7 @@ const GROUPS_KEY = "sidebar-collapsed-groups";
 const RAIL_W = "4.5rem";
 const FULL_W = "16rem";
 
-/** ปุ่มลัดล่างจอ (<md) — ทางลัดที่ใช้บ่อยที่สุดโดยไม่ต้องเปิด drawer 83 รายการทุกครั้ง */
+/** ปุ่มลัดล่างจอ (<md) — ทางลัดที่ใช้บ่อยที่สุดโดยไม่ต้องเปิด drawer ทั้งหมดทุกครั้ง */
 const BOTTOM_NAV = [
   { href: "/dashboard", label: "หน้าหลัก", icon: LayoutDashboard },
   { href: "/scan",      label: "สแกน",     icon: ScanLine },
@@ -35,161 +33,89 @@ const BOTTOM_NAV = [
 /** ปักไว้เหนือกลุ่มพับ-กางทั้งหมด — จุดเริ่มต้นที่กดถึงได้เสมอโดยไม่ต้องกางกลุ่มใด ๆ ก่อน */
 const PINNED_TOP = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
 
+/**
+ * เมนูข้าง — 8 กลุ่ม / 28 ลิงก์ (เดิม 15 กลุ่ม / 71 ลิงก์)
+ *
+ * หลักการยุบ: **ย้ายทางเข้า ไม่ย้ายหน้า** — ไม่มี route ไหนถูกลบเลย ทุก URL/bookmark เดิมยังใช้ได้
+ * หน้าลูกที่หายจากเมนูนี้ไปอยู่ที่:
+ *   - แท็บของหน้าแม่ → `module-subnavs.tsx` (ยืม-คืน · งานซ่อม · คลัง · ซอฟต์แวร์ · Agent ·
+ *     ห้อง/แผนที่ · งานประจำวัน)
+ *   - ชิปหมวดบนหน้าทะเบียนอุปกรณ์ → `assets/asset-category-nav.tsx` (14 หมวด เดิมกิน 3 กลุ่ม)
+ *   - ศูนย์รายงาน `/reports` → `lib/report-hub.ts` (15 รายงาน เดิมกระจายอยู่ 5 กลุ่ม)
+ *   - หน้าตั้งค่า `/settings` → `SYSTEM_LINKS` ใน `settings/settings-client.tsx`
+ *
+ * `nav-coverage.test.ts` ตรวจให้ทั้งสองทาง: ไม่มีลิงก์ตาย และไม่มีหน้าไหนเข้าถึงไม่ได้จากเมนูใด ๆ
+ */
 const navGroups = [
   {
     label: "ภาพรวม",
     items: [
+      // ปฏิทินงานประจำวัน (/today/calendar) → แท็บในหน้านี้
       { href: "/today",     label: "งานประจำวัน", icon: ListChecks },
-      { href: "/today/calendar", label: "ปฏิทินงานประจำวัน", icon: CalendarRange },
-      { href: "/assistant", label: "ผู้ช่วย AI", icon: Bot },
       { href: "/alerts",    label: "การแจ้งเตือน", icon: BellRing },
-      { href: "/health",    label: "สุขภาพข้อมูล", icon: HeartPulse },
-      { href: "/performance", label: "IT Performance Board", icon: Radar },
-      { href: "/service",   label: "SEMed IT Services (QR)", icon: QrCode },
+      { href: "/assistant", label: "ผู้ช่วย AI", icon: Bot },
     ],
   },
   {
-    label: "Ticket Support",
+    label: "Service Desk",
     items: [
-      { href: "/repairs/requests",        label: "คำร้องแจ้งปัญหา (ใหม่)", icon: Inbox },
-      { href: "/repairs/dispatch",        label: "กระดานมอบหมายงาน",      icon: Users },
-      { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา",  icon: FileBarChart },
-      { href: "/settings/ticket-form",    label: "ตั้งค่าฟอร์ม Ticket",     icon: Settings },
-      { href: "/kb",                      label: "คลังความรู้ (KEDB)",     icon: BookOpen },
+      { href: "/repairs/requests", label: "คำร้องแจ้งปัญหา", icon: Inbox },
+      { href: "/repairs/dispatch", label: "กระดานมอบหมายงาน", icon: Users },
+      { href: "/kb",               label: "คลังความรู้ (KEDB)", icon: BookOpen },
     ],
   },
   {
-    label: "คลังเบิก-จ่าย",
+    label: "ซ่อมบำรุง",
     items: [
-      { href: "/procurement",      label: "คำขอเบิกอุปกรณ์",       icon: ShoppingCart },
-      { href: "/stock",            label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
-      { href: "/stock/report",     label: "รายงานคลังสิ้นเปลือง",  icon: FileBarChart },
-      { href: "/stock/report/by-department", label: "เบิกรายแผนก / รายคน", icon: Building2 },
-      { href: "/movements",        label: "ประวัติเบิก-จ่าย",       icon: History },
+      // ประวัติ/ปฏิทิน/รายงานซ่อม/รายงานรายเครื่อง/อัพเกรดชิ้นส่วน → แท็บในหน้า /repairs
+      { href: "/repairs",     label: "งานซ่อม / เคลม",           icon: Wrench },
+      { href: "/defects",     label: "อุปกรณ์ชำรุด / เสีย",       icon: TrendingDown },
+      { href: "/maintenance", label: "ช่างเข้าซ่อมบำรุง (on-site)", icon: HardHat },
+      // พิมพ์สติ๊กเกอร์ QR (/pm/labels) → ปุ่มในหน้า /pm
+      { href: "/pm",          label: "แผนงานบำรุงรักษา (PM)",     icon: ClipboardCheck },
     ],
   },
   {
-    label: "ยืม-คืนอุปกรณ์",
+    label: "ทะเบียนอุปกรณ์",
     items: [
-      { href: "/loans",         label: "จัดการยืม-คืน",     icon: CalendarRange },
-      { href: "/loans/history", label: "ประวัติการยืม",     icon: History },
-      { href: "/loans/report",  label: "รายงานการยืม",      icon: FileBarChart },
+      // 14 หมวด (คอมพิวเตอร์/จอ/UPS/เครือข่าย/CCTV/…) → ชิปหมวดบนหน้า ไม่ใช่ 14 ลิงก์ในเมนูนี้
+      { href: ASSET_CATEGORY_ROUTES["01"], label: "ทะเบียนอุปกรณ์", icon: Cpu },
+      { href: "/software",  label: "Software Licenses (SAM)", icon: KeyRound },
+      { href: "/rooms",     label: "อุปกรณ์ตามห้อง / แผนที่",  icon: DoorOpen },
+      { href: "/stocktake", label: "ตรวจนับทรัพย์สินประจำปี",  icon: ListChecks },
+      { href: "/agent-computers", label: "Agent เก็บข้อมูลเครื่อง", icon: MonitorCog },
     ],
   },
   {
-    // เดิมกลุ่มเดียว 10 รายการ (ฝ่าเกณฑ์ ≤4/กลุ่ม หนักสุดในเมนูทั้งหมด — ดู critique 2569-08-19)
-    // แยกฝั่ง "แจ้งซ่อมแล้ว" (reactive) ออกจากฝั่ง "ป้องกันล่วงหน้า + วิเคราะห์" (proactive)
-    label: "งานซ่อม / เคลม",
+    label: "คลัง & เบิก-ยืม",
     items: [
-      { href: "/repairs",          label: "งานซ่อม / เคลม",        icon: Wrench },
-      { href: "/repairs/history",  label: "ประวัติซ่อม / เคลม",     icon: History },
-      { href: "/repairs/component-report", label: "รายงานอัพเกรด/เปลี่ยนชิ้นส่วน", icon: Cpu },
-      { href: "/defects",          label: "อุปกรณ์ชำรุด / เสีย",    icon: TrendingDown },
+      { href: "/procurement", label: "คำขอเบิกอุปกรณ์",       icon: ShoppingCart },
+      { href: "/stock",       label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
+      { href: "/movements",   label: "ประวัติเบิก-จ่าย",       icon: History },
+      { href: "/loans",       label: "ยืม-คืนอุปกรณ์",        icon: CalendarRange },
     ],
   },
   {
-    label: "PM / บำรุงรักษาเชิงป้องกัน",
+    label: "เครือข่าย & ผัง",
     items: [
-      { href: "/maintenance",      label: "ช่างเข้าซ่อมบำรุง (on-site)", icon: HardHat },
-      { href: "/pm",                 label: "แผนงานบำรุงรักษา (PM)",  icon: ClipboardCheck },
-      { href: "/pm/labels",          label: "พิมพ์สติ๊กเกอร์ QR (PM)", icon: QrCode },
-      { href: "/reports/maintenance", label: "Predictive Maintenance", icon: TrendingDown },
-      { href: "/reports/vendors",     label: "คะแนนร้านซ่อม (Vendor Scorecard)", icon: Store },
-      { href: "/reports/mttr",        label: "เวลาซ่อมเฉลี่ย (MTTR)", icon: Timer },
-    ],
-  },
-  {
-    label: "สาขา / อุปกรณ์",
-    items: [
-      { href: "/sites/map",     label: "แผนที่ทรัพย์สิน",        icon: MapPin },
-      { href: "/rooms",         label: "อุปกรณ์ตามห้อง",        icon: DoorOpen },
-      { href: "/assets/labels", label: "พิมพ์ป้าย Barcode",     icon: Barcode },
-      { href: "/stocktake",     label: "ตรวจนับทรัพย์สินประจำปี", icon: ListChecks },
-    ],
-  },
-  {
-    label: "ซอฟต์แวร์",
-    items: [
-      { href: "/software",            label: "Software Licenses (SAM)", icon: KeyRound },
-      { href: "/software/compliance", label: "Compliance Report",       icon: ShieldAlert },
-      { href: "/software/register",   label: "ทะเบียนซอฟต์แวร์ ISO",     icon: FileCheck2 },
-    ],
-  },
-  {
-    label: "อุปกรณ์หลัก",
-    items: [
-      { href: ASSET_CATEGORY_ROUTES["01"], label: "คอมพิวเตอร์",    icon: Cpu,      count: 219 },
-      { href: ASSET_CATEGORY_ROUTES["02"], label: "จอมอนิเตอร์",    icon: Monitor,  count: 91  },
-      { href: ASSET_CATEGORY_ROUTES["03"], label: "คีย์บอร์ด/เมาส์", icon: Keyboard, count: 69  },
-      { href: ASSET_CATEGORY_ROUTES["04"], label: "อุปกรณ์เสริม",   icon: Package,  count: 246 },
-      { href: ASSET_CATEGORY_ROUTES["05"], label: "เครื่องสำรองไฟ",   icon: Zap,        count: 62 },
-      { href: ASSET_CATEGORY_ROUTES["14"], label: "เครื่องพิมพ์",     icon: Printer,    count: 68 },
-    ],
-  },
-  {
-    label: "อุปกรณ์สื่อสาร",
-    items: [
-      { href: ASSET_CATEGORY_ROUTES["06"], label: "โทรศัพท์ตั้งโต๊ะ", icon: Phone,      count: 28 },
-      { href: ASSET_CATEGORY_ROUTES["09"], label: "โทรศัพท์มือถือ",   icon: Smartphone, count: 38 },
-      { href: ASSET_CATEGORY_ROUTES["07"], label: "แท็บเล็ต",          icon: Tablet,     count: 33 },
-    ],
-  },
-  {
-    // เดิมกลุ่มเดียว 8 รายการ ผสม "อุปกรณ์ที่นับสต็อกได้" กับ "เครื่องมือผังเครือข่าย" ไว้ด้วยกัน
-    // แยกตามแพตเทิร์นเดียวกับ "อุปกรณ์หลัก"/"อุปกรณ์สื่อสาร" ด้านบน (กลุ่มอุปกรณ์ vs กลุ่มเครื่องมือ)
-    label: "โครงสร้างพื้นฐาน",
-    items: [
-      { href: ASSET_CATEGORY_ROUTES["13"], label: "อุปกรณ์เครือข่าย", icon: Network,    count: 20 },
-      { href: ASSET_CATEGORY_ROUTES["11"], label: "Access Point",      icon: Wifi,       count: 35 },
-      { href: ASSET_CATEGORY_ROUTES["08"], label: "โทรทัศน์",          icon: Tv2,        count: 21 },
-      { href: ASSET_CATEGORY_ROUTES["12"], label: "กล้องวงจรปิด",     icon: Camera,     count: 12 },
-      { href: ASSET_CATEGORY_ROUTES["10"], label: "ระบบเข้าออก",      icon: ShieldCheck, count: 20 },
-    ],
-  },
-  {
-    label: "ผังเครือข่าย",
-    items: [
-      { href: "/network/ipam",           label: "IPAM — แผนผัง IP",  icon: Globe },
-      { href: "/network/racks",          label: "Rack & Port Mapping", icon: Server },
-      { href: "/network/floorplan",      label: "แผนผัง 3D อาคาร",   icon: Layers },
+      { href: "/network/ipam",            label: "IPAM — แผนผัง IP",     icon: Globe },
+      { href: "/network/racks",           label: "Rack & Port Mapping",   icon: Server },
+      { href: "/network/floorplan",       label: "แผนผัง 3D อาคาร",       icon: Layers },
       { href: "/network/phone-directory", label: "ทะเบียนเบอร์โทรภายใน", icon: Phone },
+    ],
+  },
+  {
+    label: "งบประมาณ & จัดซื้อ",
+    items: [
+      // โมดูลงบมีแถบย่อย 9 แท็บของตัวเองอยู่แล้ว (budget-subnav) — เมนูนี้เหลือทางเข้าเดียวพอ
+      { href: "/budget",  label: "งบประมาณ IT",       icon: Wallet },
+      { href: "/vendors", label: "ผู้จำหน่าย / สัญญา", icon: Store },
     ],
   },
   {
     label: "รายงาน",
     items: [
-      { href: "/reports",             label: "รายงานผู้บริหาร",   icon: BarChart3 },
-      { href: "/reports/pm",          label: "ผลตรวจ PM ประจำปี", icon: ClipboardCheck },
-      { href: "/reports/acquisitions", label: "ครุภัณฑ์รับเข้า",   icon: PackagePlus },
-      { href: "/reports/showback",    label: "IT Showback (ต้นทุนรายแผนก)", icon: Building2 },
-      { href: "/reports/builder",     label: "Custom Report Builder", icon: FileBarChart },
-      { href: "/reports/lifecycle",   label: "ค่าเสื่อม & เปลี่ยนเครื่อง", icon: Coins },
-      { href: "/reports/compliance", label: "ตรวจสอบ & ISO", icon: ShieldCheck },
-    ],
-  },
-  {
-    label: "งบประมาณ IT",
-    items: [
-      { href: "/budget",          label: "แดชบอร์ดงบ",   icon: Wallet },
-      { href: "/budget/planning", label: "วางแผนงบ",      icon: LayoutDashboard },
-      { href: "/budget/expenses", label: "บันทึกเบิกจ่าย", icon: Receipt },
-      { href: "/budget/compare",  label: "เปรียบเทียบงบ",  icon: GitCompareArrows },
-      { href: "/budget/projects", label: "โครงการ (Gantt)", icon: GanttChartSquare },
-      // ตกหล่นมาก่อน: หน้านี้มีในแถบย่อยของโมดูลงบ (budget-subnav) แต่ไม่มีในเมนูข้าง
-      // ทำให้ตอนอยู่ /budget/reports เมนูไปไฮไลต์ "แดชบอร์ดงบ" ผิดตัว (match แบบ prefix)
-      { href: "/budget/reports",  label: "รายงานงบ",       icon: FileBarChart },
-      // เดิมชื่อ "สัญญาบริการ / SLA" ชี้ /contracts — แต่หน้านี้คือ "รายชื่อผู้จำหน่าย" มาตลอด (สัญญาเป็นแค่
-      // ส่วนหนึ่งข้างใน) ชื่อเดิมทำให้หาไม่เจอเวลาอยากดูข้อมูลร้าน จึงเปลี่ยนทั้งชื่อและ path
-      { href: "/vendors",         label: "ผู้จำหน่าย / สัญญา", icon: Store },
-    ],
-  },
-  {
-    label: "Agent Computers",
-    items: [
-      { href: "/agent-computers",          label: "ภาพรวม",                   icon: MonitorCog },
-      { href: "/agent-computers/devices",  label: "รายการเครื่อง",            icon: Monitor },
-      { href: "/agent-computers/changes",  label: "การเปลี่ยนแปลงล่าสุด",     icon: History },
-      { href: "/agent-computers/settings", label: "Blacklist / EDR Settings", icon: Settings },
+      { href: "/reports", label: "ศูนย์รายงาน", icon: BarChart3 },
     ],
   },
 ];
@@ -219,7 +145,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
   const openerRef = useRef<HTMLElement | null>(null);
 
   // Drawer มือถือ: เดิมไม่มี Escape, ไม่มี focus trap, ไม่มี focus restore, ไม่ล็อก body scroll
-  // ทั้งที่เป็น overlay ที่ถูกใช้บ่อยที่สุดในแอป (83 รายการใน 12 กลุ่ม) — เปิด drawer แล้วเลื่อนนิ้ว
+  // ทั้งที่เป็น overlay ที่ถูกใช้บ่อยที่สุดในแอป — เปิด drawer แล้วเลื่อนนิ้ว
   // หน้าข้างหลังเลื่อนตามไปด้วย, กด Tab ไล่ออกไปโดนปุ่มที่ถูกซ่อนอยู่หลัง backdrop ได้
   useEffect(() => {
     if (!open) return;
@@ -279,7 +205,12 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
       // ยังไม่เคยมีประวัติเลย (เข้าเว็บครั้งแรกสุด) — ปล่อย default ด้านบนไว้ (กางแค่กลุ่มแรก) ไม่ต้อง
       // auto-open กลุ่มของหน้าปัจจุบันในเคสนี้
       if (!raw) return;
-      const saved = JSON.parse(raw) as Record<string, boolean>;
+      const parsed = JSON.parse(raw) as Record<string, boolean>;
+      // กรองชื่อกลุ่มที่ไม่มีอยู่แล้วทิ้ง — คนที่เคยใช้ระบบก่อนยุบเมนู (15 กลุ่ม) มีค่าค้างใน
+      // localStorage เป็นชื่อกลุ่มเก่า ("อุปกรณ์หลัก", "ผังเครือข่าย", …) ปล่อยไว้จะบวมขึ้นเรื่อย ๆ
+      // และทำให้ debug ยากเวลากลุ่มใหม่ใช้ชื่อซ้ำกับกลุ่มเก่าที่เคยถูกพับไว้
+      const known = new Set(navGroups.map((g) => g.label));
+      const saved = Object.fromEntries(Object.entries(parsed).filter(([k]) => known.has(k)));
       // ยังคง auto-open กลุ่มที่มีหน้าปัจจุบันเสมอ ต่อให้เคยพับไว้ก่อนหน้า — ไม่งั้นเปิดมาแล้วมองไม่เห็นว่าอยู่หน้าไหน
       const activeGroup = navGroups.find((g) => g.items.some((i) => i.href === activeHref))?.label;
       setCollapsed((prev) => ({ ...prev, ...saved, ...(activeGroup ? { [activeGroup]: false } : {}) }));
@@ -436,18 +367,10 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                       <item.icon className="h-3.5 w-3.5" />
                     </span>
                     {/* md:sr-only ไม่ใช่ md:hidden — ดูเหตุผลที่ PINNED_TOP ด้านบน */}
+                    {/* เดิมมีป้ายตัวเลขจำนวนอุปกรณ์ต่อหมวดตรงนี้ — เป็นเลข hard-code จาก CLAUDE.md ไม่ใช่
+                        ยอดจริงจาก DB เอาออกพร้อมกับการยุบ 14 หมวดลงไปเป็นชิปบนหน้า (จำนวนจริงนับสด
+                        อยู่ในหัวเรื่องของแต่ละหน้าอยู่แล้ว) */}
                     <span className={cn("flex-1 truncate font-medium tracking-tight", rail && "md:sr-only")}>{item.label}</span>
-                    {"count" in item && (
-                      <span className={cn(
-                        "rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums tracking-tight transition-colors",
-                        rail && "md:hidden",
-                        active
-                          ? "bg-primary/15 text-primary"
-                          : "bg-muted text-muted-foreground group-hover:bg-foreground/[0.06]"
-                      )}>
-                        {item.count}
-                      </span>
-                    )}
                   </Link>
                 );
               })}

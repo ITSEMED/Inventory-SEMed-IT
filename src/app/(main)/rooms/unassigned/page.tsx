@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { RoomSubnav } from "@/components/layout/module-subnavs";
 import { BackLink } from "@/components/ui/back-link";
 import { RoomRosterTable, type RosterRow } from "@/components/rooms/room-roster-table";
 import { requireAuth } from "@/lib/actions/_session";
@@ -33,7 +34,7 @@ export default async function UnassignedRoomPage() {
   }));
 
   return (
-    <PageShell title="อุปกรณ์ที่ยังไม่ระบุห้อง" subtitle={`${rows.length} เครื่อง · เรียงตามแผนกเพื่อใช้กับเครื่องมือกรอกทีเดียวทั้งแผนก`}>
+    <PageShell subnav={<RoomSubnav />} title="อุปกรณ์ที่ยังไม่ระบุห้อง" subtitle={`${rows.length} เครื่อง · เรียงตามแผนกเพื่อใช้กับเครื่องมือกรอกทีเดียวทั้งแผนก`}>
       <BackLink href="/rooms" label="กลับรายการห้อง" className="no-print" />
       <p className="text-xs text-muted-foreground">
         ข้อความในวงเล็บหลังชื่ออุปกรณ์คือช่อง &quot;สถานที่&quot; แบบข้อความเดิม — ใช้เป็นเบาะแสว่าควรผูกกับห้องไหน

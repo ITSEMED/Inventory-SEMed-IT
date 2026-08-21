@@ -5,6 +5,7 @@ import { Cpu, Coins, Boxes, RotateCcw, BatteryWarning } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { RepairSubnav } from "@/components/layout/module-subnavs";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
@@ -187,7 +188,7 @@ export default async function ComponentReportPage({ searchParams }: { searchPara
     };
 
     return (
-      <PageShell title="รายงานอัพเกรด/เปลี่ยนชิ้นส่วน &amp; แบตเตอรี่ UPS" subtitle="สรุปการเปลี่ยนแบตเตอรี่เครื่องสำรองไฟ (UPS) — พิมพ์เป็น PDF ได้">
+      <PageShell subnav={<RepairSubnav />} title="รายงานอัพเกรด/เปลี่ยนชิ้นส่วน &amp; แบตเตอรี่ UPS" subtitle="สรุปการเปลี่ยนแบตเตอรี่เครื่องสำรองไฟ (UPS) — พิมพ์เป็น PDF ได้">
         <BackLink href="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
         {typeToggle}
         <ReportToolbar basePath="/repairs/component-report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="component-report-ups" keepParams={{ type: "ups" }} />
@@ -391,7 +392,7 @@ export default async function ComponentReportPage({ searchParams }: { searchPara
   };
 
   return (
-    <PageShell title="รายงานอัพเกรด/เปลี่ยนชิ้นส่วน &amp; แบตเตอรี่ UPS" subtitle="สรุปอุปกรณ์ที่มีการเปลี่ยน/อัพเกรดชิ้นส่วนภายใน (RAM, SSD, ฯลฯ) — พิมพ์เป็น PDF ได้">
+    <PageShell subnav={<RepairSubnav />} title="รายงานอัพเกรด/เปลี่ยนชิ้นส่วน &amp; แบตเตอรี่ UPS" subtitle="สรุปอุปกรณ์ที่มีการเปลี่ยน/อัพเกรดชิ้นส่วนภายใน (RAM, SSD, ฯลฯ) — พิมพ์เป็น PDF ได้">
       <BackLink href="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
       {typeToggle}
       <ReportToolbar basePath="/repairs/component-report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="component-report" keepParams={{ type: "component" }} />

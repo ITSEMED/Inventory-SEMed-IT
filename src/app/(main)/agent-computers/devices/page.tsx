@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 import { Download } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
+import { AgentSubnav } from "@/components/layout/module-subnavs";
 import { requireAuth } from "@/lib/actions/_session";
 import { getAgentDevices } from "@/lib/agent-computers-query";
 import { AgentDeviceListTable } from "@/components/agent-computers/agent-device-list-table";
@@ -11,7 +12,7 @@ export default async function AgentComputersDevicesPage() {
   const online = rows.filter((r) => r.online).length;
 
   return (
-    <PageShell title="รายการเครื่อง" subtitle={`Agent Computers · ทั้งหมด ${rows.length} เครื่อง · ออนไลน์ ${online} เครื่อง`}>
+    <PageShell subnav={<AgentSubnav />} title="รายการเครื่อง" subtitle={`Agent Computers · ทั้งหมด ${rows.length} เครื่อง · ออนไลน์ ${online} เครื่อง`}>
       <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <p>
           แตกไฟล์ .zip ที่ดาวน์โหลดแล้วดับเบิลคลิก <code className="rounded bg-muted px-1">install.bat</code> —

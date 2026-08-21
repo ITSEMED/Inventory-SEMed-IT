@@ -1,0 +1,60 @@
+/**
+ * รายการรายงานทั้งหมดของระบบ — แหล่งเดียว ใช้ทั้งหน้า /reports และเทสต์ nav-coverage
+ *
+ * แยกออกมาจาก page.tsx เพราะเทสต์ต้อง import รายการนี้โดยไม่ลาก React/ไอคอนเข้ามาด้วย
+ * (ไอคอนเก็บเป็นชื่อ แล้วให้หน้าเว็บ map เป็น component เอง)
+ */
+export type ReportLink = {
+  href: string;
+  label: string;
+  desc: string;
+  icon:
+    | "BarChart3" | "Building2" | "Coins" | "FileBarChart" | "ClipboardCheck" | "PackagePlus"
+    | "ShieldCheck" | "Timer" | "TrendingDown" | "Store" | "HeartPulse" | "Radar" | "Boxes"
+    | "CalendarRange";
+};
+
+export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[] }[] = [
+  {
+    title: "ผู้บริหาร & การเงิน",
+    desc: "ภาพรวมต้นทุนและมูลค่าทรัพย์สินสำหรับใช้ตัดสินใจ/ตั้งงบ",
+    links: [
+      { href: "/reports/executive", label: "รายงานผู้บริหาร", desc: "ค่าเสื่อมราคา มูลค่าคงเหลือ และภาพรวมทั้งระบบ", icon: "BarChart3" },
+      { href: "/reports/showback", label: "IT Showback", desc: "ต้นทุน IT รายแผนก — ใครใช้ทรัพยากรเท่าไร", icon: "Building2" },
+      { href: "/reports/lifecycle", label: "ค่าเสื่อม & เปลี่ยนเครื่อง", desc: "เครื่องที่ถึงรอบเปลี่ยน พร้อมประมาณการงบ", icon: "Coins" },
+      { href: "/reports/builder", label: "Custom Report Builder", desc: "เลือกคอลัมน์/เงื่อนไขเอง แล้วส่งออก Excel", icon: "FileBarChart" },
+    ],
+  },
+  {
+    title: "งานบริการ & ซ่อมบำรุง",
+    desc: "ประสิทธิภาพงานซ่อม งาน PM และคุณภาพร้านซ่อม",
+    links: [
+      { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา", desc: "ปริมาณคำร้อง ประเภทปัญหา และเวลาตอบสนอง", icon: "FileBarChart" },
+      { href: "/reports/mttr", label: "เวลาซ่อมเฉลี่ย (MTTR)", desc: "ซ่อมเสร็จเร็วแค่ไหน แยกตามประเภท/ร้าน", icon: "Timer" },
+      { href: "/reports/maintenance", label: "Predictive Maintenance", desc: "เครื่องที่มีแนวโน้มจะเสีย จากสถิติซ่อมย้อนหลัง", icon: "TrendingDown" },
+      { href: "/reports/vendors", label: "คะแนนร้านซ่อม (Vendor Scorecard)", desc: "เทียบร้านซ่อมด้วยเวลา ค่าใช้จ่าย และงานซ่อมซ้ำ", icon: "Store" },
+      { href: "/reports/pm", label: "ผลตรวจ PM ประจำปี", desc: "สรุปผลบำรุงรักษาเชิงป้องกันตามปีงบ", icon: "ClipboardCheck" },
+    ],
+  },
+  {
+    title: "ทรัพย์สิน & คลัง",
+    desc: "การรับเข้า เบิกจ่าย และการยืมอุปกรณ์",
+    links: [
+      { href: "/reports/acquisitions", label: "ครุภัณฑ์รับเข้า", desc: "อุปกรณ์ที่รับเข้าระบบในช่วงเวลาที่เลือก", icon: "PackagePlus" },
+      { href: "/stock/report", label: "รายงานคลังสิ้นเปลือง", desc: "รับเข้า เบิกออก คืน และปรับยอดของคลัง", icon: "Boxes" },
+      { href: "/loans/report", label: "รายงานการยืม", desc: "ใบยืมทั้งหมด รวมรายการที่เกินกำหนดคืน", icon: "CalendarRange" },
+    ],
+  },
+  {
+    title: "ตรวจสอบ & คุณภาพข้อมูล",
+    desc: "ใช้กับงาน ISO/Audit และการตรวจความครบถ้วนของทะเบียน",
+    links: [
+      { href: "/reports/compliance", label: "ตรวจสอบ & ISO", desc: "ชุดข้อมูลสำหรับผู้ตรวจ ISO 9001", icon: "ShieldCheck" },
+      { href: "/health", label: "สุขภาพข้อมูล", desc: "ช่องข้อมูลที่ยังว่าง/ขัดกันเอง — จุดที่ต้องไล่กรอก", icon: "HeartPulse" },
+      { href: "/performance", label: "IT Performance Board", desc: "ตัวชี้วัดการทำงานของทีม IT", icon: "Radar" },
+    ],
+  },
+];
+
+/** ทุก href ในศูนย์รายงาน — ให้เทสต์ nav-coverage รวบไปตรวจว่าไม่มีลิงก์ตาย */
+export const REPORT_HUB_HREFS = REPORT_SECTIONS.flatMap((s) => s.links.map((l) => l.href));

@@ -1,0 +1,103 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { ASSET_CATEGORY_ROUTES } from "./asset-category-routes";
+import { REPORT_HUB_HREFS } from "./report-hub";
+
+/**
+ * ตรวจเมนูทั้งสองทาง หลังยุบเมนูข้างจาก 15 กลุ่ม/71 ลิงก์ → 8 กลุ่ม/28 ลิงก์
+ *
+ *   1. ไม่มีลิงก์ตาย  — ทุก href ในเมนูทุกชั้นต้องมีไฟล์ page.tsx จริงรองรับ
+ *   2. ไม่มีหน้าหาย  — ทุกหน้าใน (main) ต้องเข้าถึงได้จากเมนูใดเมนูหนึ่ง
+ *
+ * ข้อ 2 คือข้อที่สำคัญกว่า: การยุบเมนูคือ "ย้ายทางเข้า ไม่ย้ายหน้า" ถ้าเผลอย้ายลิงก์ออกจากเมนูข้าง
+ * แล้วลืมใส่กลับเป็นแท็บ/การ์ดในหน้าแม่ หน้านั้นจะกลายเป็นหน้ากำพร้าที่ยังทำงานได้แต่ไม่มีใครหาเจอ
+ * — บั๊กที่มองไม่เห็นจากการกดใช้งานปกติ เพราะหน้าไม่พัง แค่หาไม่เจอ
+ *
+ * สแกนซอร์สแทน import: ไฟล์เมนูเป็น "use client" ที่ import next/link + next/navigation
+ * ซึ่ง import ตรง ๆ ใน node test runner ไม่ได้ (แพตเทิร์นเดียวกับ ui-conventions.test.ts)
+ */
+
+const norm = (p: string) => p.split(path.sep).join("/");
+const root = path.join(process.cwd(), "src");
+
+/** ไฟล์ที่ "นิยามเมนู" ทุกชั้น — เพิ่มเมนูใหม่ที่ไหนต้องมาเพิ่มที่นี่ด้วย ไม่งั้นเทสต์ข้อ 2 จะฟ้อง */
+const NAV_SOURCES = [
+  "components/layout/sidebar.tsx",          // เมนูข้าง + bottom nav มือถือ
+  "components/layout/module-subnavs.tsx",   // แท็บย่อยของแต่ละโมดูล
+  "components/layout/topbar.tsx",           // ปุ่มสแกนบนแถบบน
+  "components/layout/profile-menu.tsx",     // เมนูโปรไฟล์
+  "components/assets/asset-category-nav.tsx", // ชิปหมวดอุปกรณ์ 14 หมวด + พิมพ์ป้าย
+  "components/budget/budget-subnav.tsx",    // แท็บโมดูลงบประมาณ
+  "components/settings/settings-client.tsx", // การ์ดในหน้า /settings (SYSTEM_LINKS)
+  "app/(main)/pm/page.tsx",                 // ปุ่ม "พิมพ์สติ๊กเกอร์ QR (PM)" — ทางเข้าเดียวของ /pm/labels
+];
+
+/** ดึง path ทุกอันที่เขียนเป็น literal ในไฟล์เมนู — ครอบคลุมทั้ง href: "/x" และ href="/x" */
+function hrefsIn(file: string): string[] {
+  const src = fs.readFileSync(path.join(root, file), "utf8");
+  const found = new Set<string>();
+  for (const m of src.matchAll(/href(?:=|:\s*)"(\/[^"?#]*)"/g)) found.add(m[1]);
+  return [...found];
+}
+
+const navHrefs = new Set<string>([
+  ...NAV_SOURCES.flatMap(hrefsIn),
+  // sidebar/asset-category-nav อ้าง route ผ่าน ASSET_CATEGORY_ROUTES ไม่ใช่ literal — เติมเอง
+  ...Object.values(ASSET_CATEGORY_ROUTES),
+  ...REPORT_HUB_HREFS,
+]);
+
+/** เดินหา route ทั้งหมดที่มี page.tsx จริง แปลง path ไฟล์ → path URL */
+function routeOf(pageFile: string): string {
+  const rel = norm(path.relative(path.join(root, "app"), pageFile)).replace(/(^|\/)page\.tsx$/, "");
+  const segs = rel.split("/").filter((s) => s && !/^\(.+\)$/.test(s)); // ตัด route group เช่น (main)
+  return "/" + segs.join("/");
+}
+
+function allPages(dir: string): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) return allPages(p);
+    return e.name === "page.tsx" ? [p] : [];
+  });
+}
+
+const pageFiles = allPages(path.join(root, "app"));
+const allRoutes = new Set(pageFiles.map(routeOf));
+
+test("ไม่มีลิงก์ตาย: ทุก href ในเมนูมีหน้าจริงรองรับ", () => {
+  const dead = [...navHrefs].filter((h) => !allRoutes.has(h));
+  assert.deepEqual(dead, [], `เมนูชี้ไปหน้าที่ไม่มีอยู่จริง (404): ${dead.join(", ")}`);
+});
+
+/**
+ * หน้าที่ไม่ต้องอยู่ในเมนู — ต้องมีเหตุผลกำกับทุกบรรทัด
+ * ห้ามใส่เพิ่มเพื่อให้เทสต์ผ่านเฉย ๆ ถ้าหน้าหนึ่งควรหาเจอ ให้ไปเพิ่มทางเข้าในเมนู ไม่ใช่มาเพิ่มที่นี่
+ */
+const OFF_MENU_OK = [
+  /\[[^\]]+\]/,                 // หน้ารายละเอียด/หน้าที่ต้องมี id — เข้าจากรายการเสมอ
+  /^\/$/,                        // landing portal
+  /^\/(login|reset-password)$/,  // ยังไม่ล็อกอิน
+  /^\/(report-issue|loan-request|procurement-request)$/, // ฟอร์มสาธารณะ เข้าจาก QR/ลิงก์ที่แชร์
+  /^\/(track|track-request|track-loan)$/,                // หน้าติดตามสถานะแบบมี token
+  /^\/print(\/|$)|\/print$/,     // หน้าสำหรับพิมพ์ เปิดจากปุ่มพิมพ์ในหน้าแม่
+  /^\/kb\/(category|grill-with-docs|new)/, // เข้าจากในหน้า /kb เอง (ปุ่ม "เพิ่มเอกสาร")
+  /^\/styleguide$/,              // หน้าอ้างอิงดีไซน์ สำหรับคนพัฒนา ไม่ใช่เมนูผู้ใช้
+  /^\/settings\/employees$/,     // stub ที่ redirect ไป /settings (ของเดิมย้ายไปเป็นแท็บแล้ว)
+  /^\/profile$/,                 // อยู่ในเมนูโปรไฟล์ (ProfileMenu ใช้ router ไม่ใช่ <Link href>)
+];
+
+test("ไม่มีหน้าหาย: ทุกหน้าใน (main) เข้าถึงได้จากเมนู", () => {
+  const orphans = [...allRoutes]
+    .filter((r) => !navHrefs.has(r))
+    .filter((r) => !OFF_MENU_OK.some((re) => re.test(r)))
+    .sort();
+  assert.deepEqual(
+    orphans,
+    [],
+    `หน้าเหล่านี้ยังอยู่ในระบบแต่ไม่มีทางเข้าจากเมนูใดเลย — เพิ่มทางเข้าในเมนู/แท็บ/hub ` +
+      `หรือถ้าตั้งใจให้เข้าจากในหน้าอื่นเท่านั้น ให้ใส่เหตุผลใน OFF_MENU_OK: ${orphans.join(", ")}`
+  );
+});

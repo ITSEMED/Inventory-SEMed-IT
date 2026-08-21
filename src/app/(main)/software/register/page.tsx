@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { ListChecks, CheckCircle2, Clock3, Ban, Code2, Building2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { SoftwareSubnav } from "@/components/layout/module-subnavs";
 import { Card } from "@/components/ui/card";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
@@ -90,7 +91,7 @@ export default async function SoftwareRegisterPage() {
   const externalItems = rows.filter((r) => r.type === "external").map(toItem);
 
   return (
-    <PageShell title="ทะเบียนซอฟต์แวร์ ISO 9001" subtitle={`ทั้งหมด ${rows.length} รายการ (${SOFTWARE_REGISTER_DOC_META.formCode})`}>
+    <PageShell subnav={<SoftwareSubnav />} title="ทะเบียนซอฟต์แวร์ ISO 9001" subtitle={`ทั้งหมด ${rows.length} รายการ (${SOFTWARE_REGISTER_DOC_META.formCode})`}>
       <Card className="flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-primary p-4">
         <div>
           <p className="font-mono text-2xs font-semibold tracking-widest text-primary">CONTROLLED DOCUMENT · ISO 9001</p>

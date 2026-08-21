@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { TodaySubnav } from "@/components/layout/module-subnavs";
 import { BackLink } from "@/components/ui/back-link";
 import { EventCalendar, type CalendarKindMeta } from "@/components/shared/event-calendar";
 import { buildTodayCalendarEvents } from "@/lib/today-calendar";
@@ -132,7 +133,7 @@ export default async function TodayCalendarPage() {
   }, now);
 
   return (
-    <PageShell title="ปฏิทินงานประจำวัน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญาหมดอายุ">
+    <PageShell subnav={<TodaySubnav />} title="ปฏิทินงานประจำวัน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญาหมดอายุ">
       <BackLink href="/today" label="กลับหน้างานประจำวัน" />
       {/* เดิม maxPerDay default = 3 พอดีชนกับเคสจริง (เพิ่ม PM 3 เครื่องวันเดียว) เลยไม่เคยพับเป็น
           "+N เพิ่มเติม" เลย ทำให้แถวปฏิทินยืดสูงเวลาวันไหนมีงานพอดี 3 ชิ้น ลดเพดานลงให้พับเร็วขึ้น */}

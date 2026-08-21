@@ -1,6 +1,7 @@
 import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { RepairSubnav } from "@/components/layout/module-subnavs";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
 import { visitRoundEvents } from "@/lib/today-calendar";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
@@ -66,7 +67,7 @@ export default async function RepairCalendarPage() {
   ];
 
   return (
-    <PageShell title="ปฏิทินนัดซ่อม" subtitle="ช่างเข้าหน้างาน และวันคาดว่าจะได้เครื่องคืนจากร้าน">
+    <PageShell subnav={<RepairSubnav />} title="ปฏิทินนัดซ่อม" subtitle="ช่างเข้าหน้างาน และวันคาดว่าจะได้เครื่องคืนจากร้าน">
       <BackLink href="/repairs" label="กลับหน้างานซ่อม" />
       <EventCalendar events={events} kindMeta={KIND_META} />
     </PageShell>

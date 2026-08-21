@@ -1,6 +1,7 @@
 import { Wrench, Clock3, Receipt, CalendarDays } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { RepairSubnav } from "@/components/layout/module-subnavs";
 import { BackLink } from "@/components/ui/back-link";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
@@ -92,7 +93,7 @@ export default async function RepairHistoryPage() {
   });
 
   return (
-    <PageShell title="ประวัติซ่อม / เคลม" subtitle="งานซ่อม เคลม และช่างเข้าหน้างานทั้งหมด — เปรียบเทียบ เรียง กรอง ส่งออก CSV ได้">
+    <PageShell subnav={<RepairSubnav />} title="ประวัติซ่อม / เคลม" subtitle="งานซ่อม เคลม และช่างเข้าหน้างานทั้งหมด — เปรียบเทียบ เรียง กรอง ส่งออก CSV ได้">
         <BackLink href="/repairs" label="กลับหน้างานซ่อม" />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
