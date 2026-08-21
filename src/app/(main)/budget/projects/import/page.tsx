@@ -1,0 +1,33 @@
+export const dynamic = "force-dynamic";
+
+import { prisma } from "@/lib/prisma";
+import { PageShell } from "@/components/layout/page-shell";
+import { BudgetSubnav } from "@/components/budget/budget-subnav";
+import { currentFiscalYearBE } from "@/lib/utils";
+import { ImportClient } from "./import-client";
+
+export default async function BudgetProjectsImportPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
+  const { y } = await searchParams;
+  const year = Number(y) || currentFiscalYearBE();
+
+  const [projects, existingActivities] = await Promise.all([
+    prisma.budgetProject.findMany({
+      where: { fiscalYearBE: year },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, docStatus: true },
+    }),
+    // ส่งไปให้พรีวิวฝั่ง client ตรวจซ้ำด้วยกฎเดียวกับ server — ไม่งั้นพรีวิวบอก "พร้อมนำเข้า"
+    // แต่ server ข้ามแถวเพราะซ้ำ ผู้ใช้จะงงว่าทำไมตัวเลขไม่ตรงกัน
+    prisma.budgetProjectActivity.findMany({
+      where: { project: { fiscalYearBE: year } },
+      select: { projectId: true, name: true },
+    }),
+  ]);
+
+  return (
+    <PageShell title="นำเข้ากิจกรรมจาก Excel" subtitle={`โครงการ · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
+      <BudgetSubnav year={year} />
+      <ImportClient year={year} projects={projects} existingActivities={existingActivities} />
+    </PageShell>
+  );
+}

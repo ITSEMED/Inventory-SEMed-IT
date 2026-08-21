@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, GanttChartSquare, TrendingUp, AlertTriangle, Wallet } from "lucide-react";
+import { Plus, Pencil, Trash2, GanttChartSquare, TrendingUp, AlertTriangle, Wallet, PlayCircle, CheckCircle2, CircleDashed } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -14,6 +16,8 @@ import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { cn, formatCurrency } from "@/lib/utils";
 import { upsertBudgetProject, deleteBudgetProject } from "@/lib/actions/budget";
+import { beToCe } from "@/lib/utils/project-weeks";
+import { projectProgress, portfolioProgress, varianceLabel } from "@/lib/budget-project-progress";
 import type { BudgetProjectStatus } from "@prisma/client";
 
 const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
@@ -25,22 +29,16 @@ const STATUS: Record<BudgetProjectStatus, { label: string; bar: string; barSoft:
 };
 
 type Dept = { id: number; name: string };
-type Row = { id: number; name: string; team: string | null; departmentId: number | null; departmentName: string | null; budget: number; startDate: string; endDate: string; progress: number; status: BudgetProjectStatus; note: string | null };
+type RowActivity = { id: number; name: string; startDate: string; targetDate: string; actualSlots: number[] };
+type Row = { id: number; name: string; team: string | null; departmentId: number | null; departmentName: string | null; budget: number; startDate: string; endDate: string; progress: number; status: BudgetProjectStatus; note: string | null; activities: RowActivity[] };
 
-function StatTile({ label, value, icon: Icon, tone }: { label: string; value: string; icon: typeof Wallet; tone: string }) {
-  return (
-    <Card className="p-4">
-      <div className="flex items-center justify-between">
-        <div><p className="text-xs text-muted-foreground">{label}</p><p className="kpi-value mt-1 font-manrope tabular-nums text-foreground">{value}</p></div>
-        <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}><Icon className="h-4.5 w-4.5" /></span>
-      </div>
-    </Card>
-  );
-}
+// การ์ดสถิติใช้ <StatTile> กลางจาก components/ui — เดิมไฟล์นี้ประกาศเวอร์ชันของตัวเองซ้อนไว้
+// ทั้งที่ stat-tile.tsx เขียนกำกับไว้ชัดว่าห้ามสร้างตารางสี/การ์ดคู่ขนานที่อื่น
+const accents = STAT_TILE_ACCENTS;
 
 const monthIdx = (iso: string) => Math.max(0, Math.min(11, new Date(iso).getMonth()));
 
-export function ProjectsClient({ year, departments, rows: initial }: { year: number; departments: Dept[]; rows: Row[] }) {
+export function ProjectsClient({ year, departments, rows: initial, nowMs }: { year: number; departments: Dept[]; rows: Row[]; nowMs: number }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(initial);
   useEffect(() => setRows(initial), [initial]); // sync หลัง router.refresh
@@ -49,12 +47,27 @@ export function ProjectsClient({ year, departments, rows: initial }: { year: num
   const [confirmDel, setConfirmDel] = useState<Row | null>(null);
   const [pending, setPending] = useState(false);
 
+  const yearCe = beToCe(year);
+  const now = useMemo(() => new Date(nowMs), [nowMs]);
+
+  // %Result/%Plan จริงต่อโครงการ — โครงการที่ยังไม่มีกิจกรรมจะตกไปใช้ progress ที่กรอกมือให้เอง
+  const progressById = useMemo(() => new Map(rows.map((r) => [r.id, projectProgress({
+    startDate: r.startDate, endDate: r.endDate, manualProgress: r.progress,
+    activities: r.activities, yearCe, now,
+  })])), [rows, yearCe, now]);
+
   const stats = useMemo(() => {
-    const total = rows.length; const budget = rows.reduce((s, r) => s + r.budget, 0);
-    const avg = total ? Math.round(rows.reduce((s, r) => s + r.progress, 0) / total) : 0;
-    const delayed = rows.filter((r) => r.status === "delayed").length;
-    return { total, budget, avg, delayed };
-  }, [rows]);
+    const portfolio = portfolioProgress([...progressById.values()]);
+    return {
+      total: rows.length,
+      budget: rows.reduce((s, r) => s + r.budget, 0),
+      inProgress: rows.filter((r) => r.status === "in_progress").length,
+      done: rows.filter((r) => r.status === "done").length,
+      delayed: rows.filter((r) => r.status === "delayed").length,
+      pending: rows.filter((r) => r.status === "pending").length,
+      portfolio,
+    };
+  }, [rows, progressById]);
   const shown = filter === "all" ? rows : rows.filter((r) => r.status === filter);
 
   function doDelete(r: Row) {
@@ -64,12 +77,22 @@ export function ProjectsClient({ year, departments, rows: initial }: { year: num
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="โครงการทั้งหมด" value={String(stats.total)} icon={GanttChartSquare} tone="bg-primary/10 text-primary" />
-        <StatTile label="งบรวมโครงการ" value={formatCurrency(stats.budget)} icon={Wallet} tone="bg-violet/10 text-violet" />
-        <StatTile label="คืบหน้าเฉลี่ย" value={`${stats.avg}%`} icon={TrendingUp} tone="bg-primary/10 text-primary" />
-        <StatTile label="ล่าช้า" value={String(stats.delayed)} icon={AlertTriangle} tone="bg-warm/10 text-warm" />
+      {/* การ์ดสถิติชุดเดียวกับต้นแบบ — แยกสถานะให้ครบ และ %Result ต้องมีแผนกำกับเสมอ */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+        <StatTile label="โครงการทั้งหมด" value={String(stats.total)} sub={`ปีงบ ${year}`} icon={GanttChartSquare} accent={accents.primary} />
+        <StatTile label="กำลังดำเนินการ" value={String(stats.inProgress)} sub="On-going" icon={PlayCircle} accent={accents.sky} />
+        <StatTile label="เสร็จสิ้น" value={String(stats.done)} sub="Complete 100%" icon={CheckCircle2} accent={accents.emerald} />
+        <StatTile label="ล่าช้ากว่าแผน" value={String(stats.delayed)} sub={stats.delayed > 0 ? "ต้องมี Countermeasure" : "ไม่มีรายการ"} icon={AlertTriangle} accent={stats.delayed > 0 ? accents.amber : accents.emerald} />
+        <StatTile label="รอเริ่ม / Pending" value={String(stats.pending)} sub="ยังไม่ kick-off" icon={CircleDashed} accent={accents.violet} />
+        <StatTile
+          label="% Result เฉลี่ย (Actual)"
+          value={`${stats.portfolio.avgResultPct}%`}
+          sub={`แผน ${stats.portfolio.avgPlanPct}% · ${varianceLabel(stats.portfolio.tone, stats.portfolio.variancePct)}`}
+          icon={TrendingUp}
+          accent={stats.portfolio.tone === "behind" ? accents.amber : accents.emerald}
+        />
       </div>
+      <p className="text-2xs text-muted-foreground">งบรวมทุกโครงการปีนี้ {formatCurrency(stats.budget)}</p>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
@@ -94,11 +117,14 @@ export function ProjectsClient({ year, departments, rows: initial }: { year: num
             const s = monthIdx(r.startDate), e = monthIdx(r.endDate);
             const start = Math.min(s, e), span = Math.abs(e - s) + 1;
             const meta = STATUS[r.status];
+            const prog = progressById.get(r.id)!;
             return (
               <div key={r.id} className="flex items-center border-b border-border/40 last:border-0 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
                 <div className="flex w-[280px] shrink-0 items-center justify-between gap-2 px-4 py-2.5">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-foreground">{r.name}</p>
+                    <Link href={`/budget/projects/${r.id}`} className="block truncate text-xs font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                      {r.name}
+                    </Link>
                     <p className="truncate text-2xs text-muted-foreground">{[r.team || r.departmentName, formatCurrency(r.budget)].filter(Boolean).join(" · ")} · <span className={cn("rounded px-1 py-px", meta.badge)}>{meta.label}</span></p>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
@@ -108,14 +134,22 @@ export function ProjectsClient({ year, departments, rows: initial }: { year: num
                 </div>
                 <div className="relative grid flex-1 grid-cols-12 py-3">
                   {MONTHS.map((_, i) => <div key={i} className="h-6 border-l border-border/30" />)}
+                  {/* แถบใช้ %Result จริง (คำนวณจากกิจกรรม) ไม่ใช่ progress ที่กรอกมือ — และมี "แผน X%" กำกับเสมอ
+                      ตามหลักของทั้งโมดูลว่าไม่มีตัวเลขความคืบหน้าไหนลอยอยู่โดยไม่มีแผนให้เทียบ */}
                   <div
                     className="absolute top-1/2 flex h-5 -translate-y-1/2 items-center overflow-hidden rounded-full"
                     style={{ left: `${(start / 12) * 100}%`, width: `${(span / 12) * 100}%`, background: meta.barSoft }}
-                    title={`${r.progress}%`}
+                    title={`ทำจริง ${prog.resultPct}% · แผน ${prog.planPct}% — ${varianceLabel(prog.tone, prog.variancePct)}`}
                   >
-                    <div className="h-full rounded-full" style={{ width: `${r.progress}%`, background: meta.bar }} />
-                    <span className="absolute right-1.5 text-2xs font-semibold text-foreground/80">{r.progress}%</span>
+                    <div className="h-full rounded-full" style={{ width: `${Math.min(100, prog.resultPct)}%`, background: meta.bar }} />
+                    <span className="absolute right-1.5 text-2xs font-semibold text-foreground/80">{prog.resultPct}%</span>
                   </div>
+                </div>
+                <div className="w-[92px] shrink-0 pr-3 text-right">
+                  <p className="text-2xs text-muted-foreground">แผน {prog.planPct}%</p>
+                  <p className={cn("text-2xs", prog.tone === "behind" ? "text-warm" : "text-muted-foreground")}>
+                    {varianceLabel(prog.tone, prog.variancePct)}
+                  </p>
                 </div>
               </div>
             );

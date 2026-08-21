@@ -8,9 +8,23 @@ import { Card } from "@/components/ui/card";
 import { Wallet, CircleCheck, TrendingUp, Clock, AlertTriangle, GanttChartSquare, ArrowRight } from "lucide-react";
 import { currentFiscalYearBE, formatCurrency } from "@/lib/utils";
 import { getBudgetSummary } from "@/lib/budget-aggregate";
-import { CumulativeLine, CategoryDonut } from "@/components/budget/budget-charts-lazy";
+import { CumulativeLine, CategoryDonut, ProjectPlanActualBars, ProjectStatusDonut } from "@/components/budget/budget-charts-lazy";
+import { beToCe } from "@/lib/utils/project-weeks";
+import { projectProgress, portfolioProgress, varianceLabel } from "@/lib/budget-project-progress";
+import type { BudgetProjectStatus } from "@prisma/client";
 
 const STATUS_LABEL: Record<string, string> = { draft: "ร่าง", submitted: "จัดทำ", reviewing: "ตรวจสอบ", approved: "อนุมัติแล้ว" };
+
+const PROJECT_STATUS_LABEL: Record<BudgetProjectStatus, string> = {
+  done: "เสร็จสิ้น", in_progress: "กำลังดำเนินการ", delayed: "ล่าช้า", pending: "รอเริ่ม/Pending",
+};
+/** สีโดนัทสถานะโครงการ — ดึงจาก token ของธีม ไม่ hardcode hex (ui-conventions บังคับไว้) */
+const PROJECT_STATUS_COLOR = [
+  "hsl(var(--primary))",
+  "hsl(var(--primary) / 0.55)",
+  "hsl(var(--warm))",
+  "hsl(var(--muted-foreground) / 0.5)",
+];
 
 function StatTile({ label, value, sub, icon: Icon, tone, negative }: { label: string; value: string; sub?: string; icon: typeof Wallet; tone: string; negative?: boolean }) {
   return (
@@ -34,10 +48,41 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
   const year = Number(y) || currentFiscalYearBE();
   const [sum, projects] = await Promise.all([
     getBudgetSummary(year),
-    prisma.budgetProject.findMany({ where: { fiscalYearBE: year }, select: { budget: true, progress: true } }),
+    prisma.budgetProject.findMany({
+      where: { fiscalYearBE: year },
+      orderBy: [{ startDate: "asc" }, { id: "asc" }],
+      select: {
+        id: true, name: true, budget: true, progress: true, status: true, startDate: true, endDate: true,
+        activities: { select: { id: true, name: true, startDate: true, targetDate: true, weeks: { select: { slot: true } } } },
+      },
+    }),
   ]);
   const projTotal = projects.reduce((s, p) => s + Number(p.budget), 0);
-  const projAvg = projects.length ? Math.round(projects.reduce((s, p) => s + p.progress, 0) / projects.length) : 0;
+
+  // ⚠️ ต้องใช้ projectProgress() ตัวเดียวกับหน้าโครงการ/Gantt/PDF — เดิมหน้านี้เฉลี่ยจาก p.progress
+  // ที่กรอกมือ ทำให้แดชบอร์ดโชว์ 50% ขณะที่หน้าโครงการโชว์ 66% สำหรับโครงการเดียวกัน
+  const now = new Date();
+  const yearCe = beToCe(year);
+  const projProgress = projects.map((p) => ({
+    project: p,
+    progress: projectProgress({
+      startDate: p.startDate.toISOString(), endDate: p.endDate.toISOString(), manualProgress: p.progress,
+      activities: p.activities.map((a) => ({
+        id: a.id, name: a.name,
+        startDate: a.startDate.toISOString(), targetDate: a.targetDate.toISOString(),
+        actualSlots: a.weeks.map((w) => w.slot),
+      })),
+      yearCe, now,
+    }),
+  }));
+  const portfolio = portfolioProgress(projProgress.map((x) => x.progress));
+  const projStatusCount = (s: BudgetProjectStatus) => projects.filter((p) => p.status === s).length;
+  const projectBars = projProgress.map((x) => ({
+    name: x.project.name, planPct: x.progress.planPct, actualPct: x.progress.resultPct,
+  }));
+  const projectStatusDonut = (Object.keys(PROJECT_STATUS_LABEL) as BudgetProjectStatus[])
+    .map((s, i) => ({ name: PROJECT_STATUS_LABEL[s], value: projStatusCount(s), color: PROJECT_STATUS_COLOR[i] }))
+    .filter((d) => d.value > 0);
 
   const remaining = sum.totals.plan - sum.totals.committed;
   const usedPct = sum.totals.plan ? Math.round((sum.totals.committed / sum.totals.plan) * 100) : 0;
@@ -57,21 +102,51 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
           <StatTile label="คงเหลือ" value={formatCurrency(remaining)} sub="หลังหักยอดจอง" icon={Clock} tone="bg-warm/10 text-warm" negative={remaining < 0} />
         </div>
 
-        {/* โครงการ — แยกต่างหาก ไม่รวมในยอดงบด้านบน (กันนับซ้ำ; ค่าใช้จ่ายจริงนับจากเบิกจ่าย) */}
-        <Link href={`/budget/projects?y=${year}`} className="surface surface-interactive flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet/10 text-violet"><GanttChartSquare className="h-4.5 w-4.5" /></span>
-            <div>
-              <p className="text-sm font-semibold text-foreground">โครงการปีงบ {year} <span className="ml-1 text-xs font-normal text-muted-foreground">({projects.length} โครงการ)</span></p>
-              <p className="text-xs text-muted-foreground">งบวางแผนโครงการ (อ้างอิง — ไม่รวมในยอดงบด้านบน · ค่าใช้จ่ายจริงนับจากเบิกจ่าย)</p>
+        {/* ── โครงการ ── แยกจากยอดงบด้านบน (กันนับซ้ำ; ค่าใช้จ่ายจริงนับจากเบิกจ่าย)
+            ตัวเลขทุกตัวในบล็อกนี้มาจาก projectProgress()/portfolioProgress() ชุดเดียวกับหน้า
+            /budget/projects, /budget/projects/gantt และรายงาน PDF — ห้ามคำนวณเองซ้ำที่นี่ */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <h2 className="font-manrope text-sm font-semibold text-foreground">
+            โครงการปีงบ {year} <span className="ml-1 text-xs font-normal text-muted-foreground">({projects.length} โครงการ · งบรวม {formatCurrency(projTotal)})</span>
+          </h2>
+          <Link href={`/budget/projects?y=${year}`} className="inline-flex items-center gap-1 text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+            ดูแผนงานโครงการทั้งหมด <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          </Link>
+        </div>
+
+        {projects.length === 0 ? (
+          <Card className="p-5 text-center text-xs text-muted-foreground">ยังไม่มีโครงการในปีงบนี้</Card>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+              <StatTile label="กำลังดำเนินการ" value={String(projStatusCount("in_progress"))} sub="On-going" icon={GanttChartSquare} tone="bg-primary/10 text-primary" />
+              <StatTile label="เสร็จสิ้น" value={String(projStatusCount("done"))} sub="Complete 100%" icon={CircleCheck} tone="bg-primary/10 text-primary" />
+              <StatTile label="ล่าช้ากว่าแผน" value={String(projStatusCount("delayed"))} sub={projStatusCount("delayed") > 0 ? "ต้องมี Countermeasure" : "ไม่มีรายการ"} icon={AlertTriangle} tone="bg-warm/10 text-warm" />
+              <StatTile label="รอเริ่ม / Pending" value={String(projStatusCount("pending"))} sub="ยังไม่ kick-off" icon={Clock} tone="bg-violet/10 text-violet" />
+              <StatTile
+                label="% Result เฉลี่ย (Actual)"
+                value={`${portfolio.avgResultPct}%`}
+                sub={`แผน ${portfolio.avgPlanPct}% · ${varianceLabel(portfolio.tone, portfolio.variancePct)}`}
+                icon={TrendingUp}
+                tone={portfolio.tone === "behind" ? "bg-warm/10 text-warm" : "bg-primary/10 text-primary"}
+              />
             </div>
-          </div>
-          <div className="flex items-center gap-5">
-            <div className="text-right"><p className="text-xs text-muted-foreground">งบรวมโครงการ</p><p className="font-manrope text-lg font-bold tabular-nums text-foreground">{formatCurrency(projTotal)}</p></div>
-            <div className="text-right"><p className="text-xs text-muted-foreground">คืบหน้าเฉลี่ย</p><p className="font-manrope text-lg font-bold tabular-nums text-foreground">{projAvg}%</p></div>
-            <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden />
-          </div>
-        </Link>
+
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+              <Card className="p-5">
+                <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">สถานะโครงการ</h2>
+                <ProjectStatusDonut data={projectStatusDonut} />
+              </Card>
+              <Card className="p-5">
+                <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">Plan vs Actual รายโครงการ (%)</h2>
+                <ProjectPlanActualBars data={projectBars} />
+                <p className="mt-2 text-2xs text-muted-foreground">
+                  แผน = ควรได้เท่าไหร่ ณ วันนี้ · ผลจริง = ทำได้จริง (เกิน 100% ได้เมื่อทำนอกช่วงที่วางแผนไว้)
+                </p>
+              </Card>
+            </div>
+          </>
+        )}
 
         {/* minmax(0, ...) กัน bare fr ดันล้นแนวนอนถ้าเนื้อหาข้างในไม่ยอมหด — DESIGN.md §5 */}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

@@ -18,10 +18,12 @@ import type { ExpenseDocType, ExpenseStatus, PaymentChannel } from "@prisma/clie
 
 type Cat = { id: number; nameTh: string; color: string };
 type Vendor = { id: number; name: string };
+type Project = { id: number; name: string };
 type Row = {
   id: number; docNo: string; docType: ExpenseDocType; date: string; title: string;
   vendorId: number | null; vendorName: string | null; categoryId: number; categoryName: string; categoryColor: string;
-  baseAmount: number; vatAmount: number; whtAmount: number; paymentChannel: PaymentChannel; status: ExpenseStatus; note: string | null;
+  baseAmount: number; vatAmount: number; whtAmount: number; paymentChannel: PaymentChannel; status: ExpenseStatus;
+  projectId: number | null; note: string | null;
 };
 
 const net = (r: { baseAmount: number; vatAmount: number; whtAmount: number }) => r.baseAmount + r.vatAmount - r.whtAmount;
@@ -40,7 +42,7 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: str
   );
 }
 
-export function ExpensesClient({ year, categories, vendors, rows: initial }: { year: number; categories: Cat[]; vendors: Vendor[]; rows: Row[] }) {
+export function ExpensesClient({ year, categories, vendors, projects, rows: initial }: { year: number; categories: Cat[]; vendors: Vendor[]; projects: Project[]; rows: Row[] }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(initial);
   useEffect(() => setRows(initial), [initial]); // sync เมื่อ server ส่งข้อมูลใหม่ (หลัง router.refresh)
@@ -165,7 +167,7 @@ export function ExpensesClient({ year, categories, vendors, rows: initial }: { y
         )}
       </div>
 
-      {edit && <ExpenseDialog year={year} categories={categories} vendors={vendors} row={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
+      {edit && <ExpenseDialog year={year} categories={categories} vendors={vendors} projects={projects} row={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
 
       <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
         <DialogContent className="max-w-sm">
@@ -183,7 +185,7 @@ export function ExpensesClient({ year, categories, vendors, rows: initial }: { y
   );
 }
 
-function ExpenseDialog({ year, categories, vendors, row, onClose, onSaved }: { year: number; categories: Cat[]; vendors: Vendor[]; row: Row | null; onClose: () => void; onSaved: () => void }) {
+function ExpenseDialog({ year, categories, vendors, projects, row, onClose, onSaved }: { year: number; categories: Cat[]; vendors: Vendor[]; projects: Project[]; row: Row | null; onClose: () => void; onSaved: () => void }) {
   const [docType, setDocType] = useState<ExpenseDocType>(row?.docType ?? "invoice");
   const [docNo, setDocNo] = useState(row?.docNo ?? "");
   const [date, setDate] = useState(row?.date ? row.date.slice(0, 10) : new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
@@ -195,6 +197,7 @@ function ExpenseDialog({ year, categories, vendors, row, onClose, onSaved }: { y
   const [wht, setWht] = useState(String(row?.whtAmount ?? ""));
   const [channel, setChannel] = useState<PaymentChannel>(row?.paymentChannel ?? "transfer");
   const [status, setStatus] = useState<ExpenseStatus>(row?.status ?? "committed");
+  const [projectId, setProjectId] = useState<string>(row?.projectId ? String(row.projectId) : "");
   const [note, setNote] = useState(row?.note ?? "");
   const [saving, setSaving] = useState(false);
 
@@ -208,7 +211,8 @@ function ExpenseDialog({ year, categories, vendors, row, onClose, onSaved }: { y
     const payload = {
       docType, docNo: docNo.trim() || null, date, title: title.trim(), categoryId,
       vendorName: vendorName.trim() || null, vendorId: vendors.find((v) => v.name === vendorName.trim())?.id ?? null,
-      baseAmount: num(base), vatAmount: num(vat), whtAmount: num(wht), paymentChannel: channel, status, fiscalYearBE: year, note: note.trim() || null,
+      baseAmount: num(base), vatAmount: num(vat), whtAmount: num(wht), paymentChannel: channel, status, fiscalYearBE: year,
+      projectId: projectId ? Number(projectId) : null, note: note.trim() || null,
     };
     const res = row ? await updateExpense({ ...payload, id: row.id }) : await createExpense(payload);
     setSaving(false);
@@ -265,6 +269,12 @@ function ExpenseDialog({ year, categories, vendors, row, onClose, onSaved }: { y
               </Select>
             </Field>
           </div>
+          <Field label="โครงการ" hint="ไม่บังคับ — ผูกแล้วจะไปโผล่ในกล่อง “งบเทียบใช้จริง” ของโครงการนั้น">
+            <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <option value="">— ไม่ผูกโครงการ —</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+          </Field>
           <Field label="หมายเหตุ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={1} /></Field>
           <div className="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-right text-sm">
             สุทธิ <span className="font-manrope text-lg font-bold tabular-nums text-primary">{formatCurrency(netVal)}</span>

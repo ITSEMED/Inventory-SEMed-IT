@@ -2476,6 +2476,18 @@ enum BudgetProjectStatus {
   delayed // ล่าช้า
 }
 
+enum BudgetProjectIssueStatus {
+  ongoing // กำลังแก้
+  closed // ปิดแล้ว
+  delayed // ค้าง/ล่าช้า
+}
+
+enum ProjectChangeRequestStatus {
+  pending // รอพิจารณา
+  approved // อนุมัติให้แก้
+  rejected // ไม่อนุมัติ
+}
+
 /// หมวดงบประมาณ (Hardware/Software/ค่าบริการ/ค่าเช่า/Project/PeopleWare)
 model BudgetCategory {
   id        Int          @id @default(autoincrement())
@@ -2551,38 +2563,139 @@ model Expense {
   status         ExpenseStatus  @default(committed)
   fiscalYearBE   Int            @map("fiscal_year_be")
   assetId        Int?           @map("asset_id")
+  /// ผูกค่าใช้จ่ายเข้าโครงการ เพื่อดู "งบที่ตั้งไว้ vs ใช้จริง" คู่กับ %ความคืบหน้า
+  /// ไม่บังคับ — ค่าใช้จ่ายทั่วไปที่ไม่ได้อยู่ในโครงการไหนก็ยังบันทึกได้เหมือนเดิม
+  projectId      Int?           @map("project_id")
   note           String?
   createdAt      DateTime       @default(now()) @map("created_at")
   updatedAt      DateTime       @updatedAt @map("updated_at")
   vendor         Vendor?        @relation(fields: [vendorId], references: [id])
   category       BudgetCategory @relation(fields: [categoryId], references: [id])
   asset          Asset?         @relation(fields: [assetId], references: [id])
+  project        BudgetProject? @relation(fields: [projectId], references: [id])
 
   @@index([fiscalYearBE])
   @@index([categoryId])
   @@index([status])
+  @@index([projectId])
   @@map("expenses")
 }
 
 /// โครงการ (Gantt) — งบ/ช่วงเวลา/ความคืบหน้า
+///
+/// `progress` เป็นค่าที่ "กรอกมือ" ตั้งแต่รุ่นแรก และยังใช้อยู่กับโครงการที่ไม่มีกิจกรรมย่อย
+/// (ดู projectProgress() ใน src/lib/budget-project-progress.ts — โครงการที่มี activities แล้ว
+/// จะคำนวณ % จากช่องสัปดาห์จริงแทน ไม่อ่านค่านี้) ห้ามลบทิ้ง ข้อมูลเดิมทั้งหมดพึ่งมันอยู่
 model BudgetProject {
-  id           Int                 @id @default(autoincrement())
-  name         String              @db.VarChar(200)
-  team         String?             @db.VarChar(120)
-  departmentId Int?                @map("department_id")
-  budget       Decimal             @default(0) @db.Decimal(12, 2)
-  startDate    DateTime            @map("start_date") @db.Date
-  endDate      DateTime            @map("end_date") @db.Date
-  progress     Int                 @default(0)
-  status       BudgetProjectStatus @default(pending)
-  fiscalYearBE Int                 @map("fiscal_year_be")
-  note         String?
-  createdAt    DateTime            @default(now()) @map("created_at")
-  updatedAt    DateTime            @updatedAt @map("updated_at")
-  department   Department?         @relation(fields: [departmentId], references: [id])
+  id              Int                 @id @default(autoincrement())
+  name            String              @db.VarChar(200)
+  team            String?             @db.VarChar(120)
+  /// ผู้รับผิดชอบหลัก (P.I.C) — อีเมลผู้ใช้ระบบ ใช้ทั้งแสดงผลและตัดสินสิทธิ์กรอกผลจริง
+  picEmail        String?             @map("pic_email") @db.VarChar(120)
+  departmentId    Int?                @map("department_id")
+  budget          Decimal             @default(0) @db.Decimal(12, 2)
+  startDate       DateTime            @map("start_date") @db.Date
+  endDate         DateTime            @map("end_date") @db.Date
+  progress        Int                 @default(0)
+  status          BudgetProjectStatus @default(pending)
+  /// สถานะเอกสาร — ใช้ enum เดียวกับแผนงบรายปี (BudgetPlan) เพื่อให้ stepper/ภาษาตรงกันทั้งโมดูล
+  /// อนุมัติแล้ว = แผนถูกล็อก ต้องยื่นคำขอแก้ไขก่อน (ดู BudgetProjectChangeRequest)
+  docStatus       BudgetDocStatus     @default(draft) @map("doc_status")
+  preparedByEmail String?             @map("prepared_by_email") @db.VarChar(120)
+  preparedAt      DateTime?           @map("prepared_at")
+  reviewedByEmail String?             @map("reviewed_by_email") @db.VarChar(120)
+  reviewedAt      DateTime?           @map("reviewed_at")
+  approvedByEmail String?             @map("approved_by_email") @db.VarChar(120)
+  approvedAt      DateTime?           @map("approved_at")
+  fiscalYearBE    Int                 @map("fiscal_year_be")
+  note            String?
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+  department      Department?         @relation(fields: [departmentId], references: [id])
+
+  activities     BudgetProjectActivity[]
+  issues         BudgetProjectIssue[]
+  changeRequests BudgetProjectChangeRequest[]
+  expenses       Expense[]
 
   @@index([fiscalYearBE])
   @@map("budget_projects")
+}
+
+/// กิจกรรมย่อยของโครงการ — หนึ่งแถวในตารางติดตามรายสัปดาห์
+///
+/// แถบ "Plan" ของกิจกรรมไม่ได้เก็บไว้ในฐานข้อมูล แต่คำนวณสดจาก startDate/targetDate ทุกครั้ง
+/// (planSlots() ใน src/lib/utils/project-weeks.ts) เพื่อไม่ให้แผนที่เก็บไว้กับวันที่จริงหลุดจากกัน
+/// เงียบ ๆ — แก้วันที่เมื่อไหร่ แถบต้องขยับตามทันทีเสมอ
+model BudgetProjectActivity {
+  id         Int      @id @default(autoincrement())
+  projectId  Int      @map("project_id")
+  name       String   @db.VarChar(200)
+  detail     String?
+  picEmail   String?  @map("pic_email") @db.VarChar(120)
+  startDate  DateTime @map("start_date") @db.Date
+  targetDate DateTime @map("target_date") @db.Date
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  project BudgetProject       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  weeks   BudgetProjectWeek[]
+
+  @@index([projectId])
+  @@map("budget_project_activities")
+}
+
+/// ผลจริงรายสัปดาห์ — เก็บ "เฉพาะช่องที่ระบายแล้ว" (sparse) ไม่ใช่ 48 แถวต่อกิจกรรม
+/// slot 0–47 = เดือน×4 + สัปดาห์ในเดือน (ม.ค. W1 = 0 · ธ.ค. W4 = 47) ตามปีปฏิทินของโครงการ
+model BudgetProjectWeek {
+  id          Int      @id @default(autoincrement())
+  activityId  Int      @map("activity_id")
+  slot        Int
+  doneByEmail String?  @map("done_by_email") @db.VarChar(120)
+  doneAt      DateTime @default(now()) @map("done_at")
+
+  activity BudgetProjectActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@unique([activityId, slot])
+  @@map("budget_project_weeks")
+}
+
+/// ปัญหาและมาตรการแก้ (Problem & Countermeasure) — โครงการที่ล่าช้าควรมีอย่างน้อยหนึ่งรายการ
+model BudgetProjectIssue {
+  id               Int                      @id @default(autoincrement())
+  projectId        Int                      @map("project_id")
+  problem          String
+  countermeasure   String?
+  status           BudgetProjectIssueStatus @default(ongoing)
+  startDate        DateTime?                @map("start_date") @db.Date
+  targetDate       DateTime?                @map("target_date") @db.Date
+  responsibleEmail String?                  @map("responsible_email") @db.VarChar(120)
+  createdAt        DateTime                 @default(now()) @map("created_at")
+  updatedAt        DateTime                 @updatedAt @map("updated_at")
+
+  project BudgetProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("budget_project_issues")
+}
+
+/// คำขอแก้ไขโครงการที่อนุมัติไปแล้ว — แผนที่อนุมัติแล้วแก้ตรง ๆ ไม่ได้ ต้องขออนุมัติเปิดแก้ก่อน
+model BudgetProjectChangeRequest {
+  id               Int                        @id @default(autoincrement())
+  projectId        Int                        @map("project_id")
+  reason           String
+  status           ProjectChangeRequestStatus @default(pending)
+  requestedByEmail String                     @map("requested_by_email") @db.VarChar(120)
+  requestedAt      DateTime                   @default(now()) @map("requested_at")
+  decidedByEmail   String?                    @map("decided_by_email") @db.VarChar(120)
+  decidedAt        DateTime?                  @map("decided_at")
+  decisionNote     String?                    @map("decision_note")
+
+  project BudgetProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, status])
+  @@map("budget_project_change_requests")
 }
 
 // ─── IT Performance Board ────────────────────────────────────────────────────

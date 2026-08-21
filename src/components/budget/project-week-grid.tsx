@@ -1,0 +1,296 @@
+"use client";
+
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { AlertTriangle, Pencil, Trash2, Check, CircleDot, Circle, Maximize2, Minimize2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { MONTHS_TH, WEEKS_PER_MONTH, SLOTS_PER_YEAR, slotLabel, currentSlot } from "@/lib/utils/project-weeks";
+import { activityProgress, type ActivityInput } from "@/lib/budget-project-progress";
+import { toggleActivityWeek } from "@/lib/actions/budget-projects";
+
+/**
+ * ตารางติดตามรายสัปดาห์ W1–W4 × 12 เดือน (48 ช่อง) — หัวใจของหน้าติดตามโครงการ
+ *
+ * สองแถวต่อกิจกรรม โดยตั้งใจให้ทำหน้าที่ต่างกันคนละอย่าง:
+ *   • แถว Plan (เข้ม) = อ่านอย่างเดียว คำนวณสดจาก Start/Target Date ทุกครั้ง แก้ตรง ๆ ไม่ได้
+ *   • แถว Actual (อ่อน) = คลิกกรอกเอง ทีละช่อง
+ * การแยกแบบนี้คือสิ่งที่กันไม่ให้ "แผน" ถูกขยับย้อนหลังให้ตรงกับผลงานเงียบ ๆ ซึ่งเป็นโรคประจำของ
+ * ตารางติดตามงานทั่วไป — ถ้าจะเลื่อนแผน ต้องไปแก้วันที่ของกิจกรรม แล้วแถบจะขยับตามให้เอง
+ *
+ * `nowMs` รับมาจาก server แทนการเรียก new Date() ตอน render (กัน hydration mismatch — DESIGN.md ข้อ 7)
+ */
+
+export type GridActivity = {
+  id: number;
+  name: string;
+  detail: string | null;
+  picEmail: string | null;
+  startDate: string;
+  targetDate: string;
+  actualSlots: number[];
+};
+
+const CELL = "w-6 min-w-[1.5rem] border-l border-border/40";
+
+export function ProjectWeekGrid({
+  activities, yearCe, nowMs, canEdit, canMarkByActivity, onEdit, onDelete, onChanged,
+}: {
+  activities: GridActivity[];
+  yearCe: number;
+  nowMs: number;
+  canEdit: boolean;
+  /** สิทธิ์กรอกผลจริง แยกรายกิจกรรม (P.I.C กรอกได้เฉพาะกิจกรรมของตัวเอง) */
+  canMarkByActivity: Record<number, boolean>;
+  onEdit: (a: GridActivity) => void;
+  onDelete: (a: GridActivity) => void;
+  onChanged: () => void;
+}) {
+  const now = useMemo(() => new Date(nowMs), [nowMs]);
+  const nowSlot = useMemo(() => currentSlot(now, yearCe), [now, yearCe]);
+  const [, startTransition] = useTransition();
+  const [full, setFull] = useState(false);
+  // เก็บผลจริงไว้ใน state เพื่อให้คลิกแล้วเห็นทันที ไม่ต้องรอ round-trip
+  //
+  // ⚠️ ต้อง sync ใหม่เมื่อ props เปลี่ยนด้วย (แพตเทิร์นเดียวกับ projects-client/expenses-client):
+  // initializer ของ useState รันครั้งเดียวตอน mount และ key มีครบทุกกิจกรรมอยู่แล้ว ตัว `?? a.actualSlots`
+  // จึงไม่มีวันทำงาน — ถ้าไม่ sync ตารางจะค้างอยู่กับ snapshot ตอน mount ตลอดทั้ง session
+  // (คนอื่นกดช่องแล้วเราไม่เห็น และ % ในตารางจะเพี้ยนจาก KPI ด้านบนที่อ่านจาก props สด)
+  const [localActual, setLocalActual] = useState<Record<number, number[]>>(() =>
+    Object.fromEntries(activities.map((a) => [a.id, a.actualSlots])),
+  );
+  useEffect(() => {
+    setLocalActual(Object.fromEntries(activities.map((a) => [a.id, a.actualSlots])));
+  }, [activities]);
+
+  const rows = useMemo(() => activities.map((a) => {
+    const input: ActivityInput = {
+      id: a.id, name: a.name, startDate: a.startDate, targetDate: a.targetDate,
+      actualSlots: localActual[a.id] ?? a.actualSlots,
+    };
+    return { activity: a, progress: activityProgress(input, yearCe, now) };
+  }), [activities, localActual, yearCe, now]);
+
+  const flagged = rows.filter((r) => r.progress.needsReview);
+
+  /** ตั้งค่าช่องหนึ่งเป็น on/off แบบ functional — ไม่ยึด snapshot เก่า จึงไม่ทับการกดช่องอื่นที่เกิดระหว่างรอ */
+  function setSlot(activityId: number, slot: number, on: boolean) {
+    setLocalActual((p) => {
+      const cur = p[activityId] ?? [];
+      if (on) return cur.includes(slot) ? p : { ...p, [activityId]: [...cur, slot] };
+      return { ...p, [activityId]: cur.filter((s) => s !== slot) };
+    });
+  }
+
+  function toggle(activityId: number, slot: number) {
+    if (!canMarkByActivity[activityId]) return;
+    const optimistic = !(localActual[activityId] ?? []).includes(slot);
+    setSlot(activityId, slot, optimistic);
+    // ไม่ครอบด้วย startTransition ทั้งก้อน — เดิม pending ค้างยาวถึงตอน router.refresh เสร็จ ทำให้ปุ่มทุกช่อง
+    // ในตาราง (48 ช่อง × จำนวนกิจกรรม) ถูก disable พร้อมกัน กดรัวหลายสัปดาห์ติดกันไม่ได้ และโฟกัสคีย์บอร์ดหลุด
+    void (async () => {
+      const res = await toggleActivityWeek(activityId, slot);
+      if (!res.ok) {
+        setSlot(activityId, slot, !optimistic); // ย้อนกลับเฉพาะช่องนี้
+        toast.error(res.error ?? "บันทึกไม่สำเร็จ");
+        return;
+      }
+      // ยึดค่าที่เซิร์ฟเวอร์ตอบกลับเป็นหลัก — กรณีสองคนกดช่องเดียวกันพร้อมกัน server จะกลืน P2002
+      // แล้วตอบ done:true ถ้าเราเดาเองว่า "ปิด" หน้าจอจะค้างไม่ตรงกับ DB
+      if (typeof res.done === "boolean" && res.done !== optimistic) setSlot(activityId, slot, res.done);
+      startTransition(() => onChanged());
+    })();
+  }
+
+  if (activities.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-xs text-muted-foreground">
+        ยังไม่มีกิจกรรมในโครงการนี้ — เพิ่มกิจกรรมเพื่อเริ่มติดตามความคืบหน้ารายสัปดาห์
+      </p>
+    );
+  }
+
+  return (
+    <div className={cn(
+      "space-y-3",
+      // เต็มจอด้วย CSS ล้วน ไม่ใช้ Fullscreen API — ตารางนี้อยู่ในหน้าที่มี dialog/toast อยู่แล้ว
+      // ถ้าใช้ requestFullscreen ตัว overlay ที่ portal ไป body จะไปโผล่นอก element ที่เต็มจอ (มองไม่เห็น)
+      full && "fixed inset-0 z-50 overflow-auto bg-background p-4",
+    )}>
+      {flagged.length > 0 && (
+        <p className="flex items-start gap-2 rounded-lg border border-warm/40 bg-warm/10 px-3 py-2 text-xs text-warm">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span>
+            มี <strong className="tabular-nums">{flagged.length}</strong> จาก {rows.length} กิจกรรมที่ชื่อเป็นสีส้ม —
+            ยังไม่ได้บันทึกผลจริง หรือผลจริงอยู่นอกช่วงที่วางแผนไว้ · ชี้ที่ชื่อกิจกรรมเพื่อดูเหตุผล
+          </span>
+        </p>
+      )}
+
+      <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-2xs leading-relaxed text-muted-foreground">
+        แถบ <span className="font-semibold text-foreground">Plan</span> สร้างจากวันที่ Start / Target ของกิจกรรม —
+        คลิกแก้ตรง ๆ ไม่ได้ ให้กดปุ่มแก้ไขของกิจกรรมนั้นแล้วแถบจะขยับตามให้เอง ·
+        แถบ <span className="font-semibold text-foreground">Actual</span> คลิกที่ช่องเพื่อบันทึกผลจริงได้เลย
+      </p>
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setFull((v) => !v)}
+          aria-pressed={full}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-2xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          {full ? <Minimize2 className="h-3.5 w-3.5" aria-hidden /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden />}
+          {full ? "ออกจากเต็มจอ" : "ดูเต็มจอ"}
+        </button>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-border">
+        {/* border-separate ไม่ใช่ border-collapse — เมื่อ collapse เส้นขอบเป็นของ "ตาราง" ไม่ใช่ของเซลล์
+            คอลัมน์ชื่อที่ sticky จึงลอยทับโดยเส้นคั่นไม่ติดมาด้วย เห็นแถบสัปดาห์เลื่อนลอดใต้ชื่อกิจกรรม */}
+        <table className="w-max border-separate border-spacing-0 text-2xs">
+          <thead>
+            <tr className="bg-foreground/[0.03]">
+              <th rowSpan={2} scope="col" className="sticky left-0 z-20 w-[240px] min-w-[240px] border-b border-r border-border bg-card px-3 py-2 text-left font-semibold text-foreground">
+                กิจกรรม
+              </th>
+              <th rowSpan={2} scope="col" className="border-b border-r border-border px-2 py-2 text-left font-medium text-muted-foreground">ช่วงเวลา</th>
+              <th rowSpan={2} scope="col" className="border-b border-r border-border px-2 py-2 text-center font-medium text-muted-foreground">%</th>
+              {MONTHS_TH.map((m, i) => (
+                <th key={m} colSpan={WEEKS_PER_MONTH} scope="colgroup"
+                  className={cn("border-b border-l border-border px-1 py-1.5 text-center font-medium text-muted-foreground", i % 2 === 1 && "bg-foreground/[0.02]")}>
+                  {m}
+                </th>
+              ))}
+            </tr>
+            <tr className="bg-foreground/[0.03]">
+              {Array.from({ length: SLOTS_PER_YEAR }, (_, s) => (
+                <th key={s} scope="col"
+                  className={cn(CELL, "border-b border-border px-0 py-1 text-center font-normal text-muted-foreground",
+                    s === nowSlot && "bg-destructive/15 text-destructive")}>
+                  {s % WEEKS_PER_MONTH + 1}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {/* หนึ่ง <tbody> ต่อหนึ่งกิจกรรม (ถูกต้องตามสเปก HTML) — จับคู่แถว Plan/Actual ให้อยู่ด้วยกัน
+              และได้เส้นคั่นระหว่างกิจกรรมโดยไม่ต้องคำนวณ border รายแถวเอง */}
+          {rows.map(({ activity: a, progress: p }) => {
+            const actual = new Set(p.actualSlots);
+            const plan = new Set(p.planSlots);
+            return (
+              <tbody key={a.id} className="border-t border-border-strong">
+                  <tr>
+                    <th rowSpan={2} scope="rowgroup" className="sticky left-0 z-10 border-r border-border bg-card px-3 py-2 text-left align-top font-normal">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className={cn("truncate text-xs font-semibold", p.needsReview ? "text-warm" : "text-foreground")}
+                            title={p.reviewReason ?? a.detail ?? undefined}>
+                            {p.needsReview && <AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden />}
+                            {a.name}
+                          </p>
+                          {a.detail && <p className="truncate text-2xs text-muted-foreground" title={a.detail}>{a.detail}</p>}
+                          {a.picEmail && <p className="truncate text-2xs text-muted-foreground">{a.picEmail}</p>}
+                        </div>
+                        {canEdit && (
+                          <span className="flex shrink-0 gap-0.5">
+                            <button type="button" aria-label={`แก้ไขกิจกรรม ${a.name}`} title="แก้ไข" onClick={() => onEdit(a)}
+                              className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                              <Pencil className="h-3 w-3" aria-hidden />
+                            </button>
+                            <button type="button" aria-label={`ลบกิจกรรม ${a.name}`} title="ลบ" onClick={() => onDelete(a)}
+                              className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40">
+                              <Trash2 className="h-3 w-3" aria-hidden />
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    </th>
+                    <td rowSpan={2} className="whitespace-nowrap border-r border-border px-2 py-2 align-top text-muted-foreground">
+                      {fmtShort(a.startDate)} – {fmtShort(a.targetDate)}
+                      {(p.overflowBefore || p.overflowAfter) && (
+                        <span className="ml-1 text-2xs text-warm" title="กิจกรรมนี้คาบเกี่ยวนอกปีที่กำลังดู">
+                          {p.overflowBefore ? "←" : ""}{p.overflowAfter ? "→" : ""}
+                        </span>
+                      )}
+                    </td>
+                    <td rowSpan={2} className="border-r border-border px-2 py-2 text-center align-top">
+                      <span className="tabular-nums font-semibold text-foreground">{p.resultPct}%</span>
+                      <span className="block text-2xs text-muted-foreground">แผน {p.planPct}%</span>
+                      <StatusDot complete={p.complete} started={p.actualCount > 0} />
+                    </td>
+                    <th scope="row" className="sr-only">แผน (Plan) — {a.name}</th>
+                    {Array.from({ length: SLOTS_PER_YEAR }, (_, s) => (
+                      <td key={s} className={cn(CELL, "h-6 p-0", s === nowSlot && "bg-destructive/10")}>
+                        {plan.has(s) && (
+                          <span className="block h-5 w-full bg-primary" title={`แผน · ${slotLabel(s)}`}>
+                            {/* แถบ Plan เป็นกราฟิกล้วน — ถ้าไม่มีข้อความ screen reader จะอ่านได้แค่ช่องว่าง 48 ช่องติดกัน */}
+                            <span className="sr-only">วางแผนไว้ {slotLabel(s)}</span>
+                          </span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th scope="row" className="sr-only">ผลจริง (Actual) — {a.name}</th>
+                    {Array.from({ length: SLOTS_PER_YEAR }, (_, s) => {
+                      const on = actual.has(s);
+                      const offPlan = on && !plan.has(s);
+                      const editable = !!canMarkByActivity[a.id];
+                      return (
+                        <td key={s} className={cn(CELL, "h-6 p-0", s === nowSlot && "bg-destructive/10")}>
+                          <button
+                            type="button"
+                            disabled={!editable}
+                            onClick={() => toggle(a.id, s)}
+                            aria-pressed={on}
+                            aria-label={`ผลจริง ${slotLabel(s)} — ${a.name}${on ? " (บันทึกแล้ว)" : " (ยังไม่บันทึก)"}`}
+                            title={`ผลจริง · ${slotLabel(s)}${offPlan ? " (นอกช่วงแผน)" : ""}`}
+                            className={cn(
+                              "block h-6 w-full transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
+                              on ? (offPlan ? "bg-warm" : "bg-primary/45") : editable ? "hover:bg-primary/15" : "",
+                              !editable && "cursor-not-allowed",
+                            )}
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+              </tbody>
+            );
+          })}
+        </table>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 text-2xs text-muted-foreground">
+        <Legend className="bg-primary" label="Plan (คำนวณจากวันที่)" />
+        <Legend className="bg-primary/45" label="Actual (คลิกกรอก)" />
+        <Legend className="bg-warm" label="Actual นอกช่วงแผน" />
+        <Legend className="bg-destructive/10" label="สัปดาห์ปัจจุบัน" />
+      </div>
+    </div>
+  );
+}
+
+function Legend({ className, label }: { className: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={cn("h-2.5 w-4 rounded-sm", className)} aria-hidden />
+      {label}
+    </span>
+  );
+}
+
+function StatusDot({ complete, started }: { complete: boolean; started: boolean }) {
+  const Icon = complete ? Check : started ? CircleDot : Circle;
+  const label = complete ? "เสร็จครบตามแผน" : started ? "กำลังทำ" : "ยังไม่เริ่ม";
+  return (
+    <span className="mt-0.5 flex justify-center" title={label}>
+      <Icon className={cn("h-3 w-3", complete ? "text-primary" : "text-muted-foreground")} aria-label={label} />
+    </span>
+  );
+}
+
+/** 5 ม.ค. — สั้นพอให้อยู่ในคอลัมน์แคบ ๆ ได้ ระบุ timeZone เสมอ (Vercel รัน UTC ผู้ใช้ UTC+7) */
+function fmtShort(iso: string): string {
+  return new Date(iso).toLocaleDateString("th-TH", { day: "numeric", month: "short", timeZone: "UTC" });
+}
