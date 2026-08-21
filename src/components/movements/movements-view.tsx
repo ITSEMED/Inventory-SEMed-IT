@@ -75,7 +75,7 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
     <div className="space-y-4">
       {/* Tabs */}
       {!hideTabs && (
-      <div className="flex gap-1.5 border-b border-border">
+      <div className="flex gap-1.5 border-b border-border-strong">
         {tabs.map((t) => (
           <button key={t.k} onClick={() => { setTab(t.k); setTypeF("all"); }}
             className={`flex items-center gap-1.5 px-4 py-2 text-sm transition-all ${tab === t.k ? "neb-tab-active" : "neb-tab"}`}>
@@ -93,7 +93,7 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
             return (
               <button key={t} onClick={() => setTypeF(active ? "all" : t)} aria-pressed={active}
                 className={cn("surface-interactive flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                  active ? "border-primary/50 bg-primary/[0.06]" : "border-border")}>
+                  active ? "border-primary/50 bg-primary/[0.06]" : "border-border-strong")}>
                 <span className="min-w-0 truncate text-xs font-medium text-foreground">{t}</span>
                 <span className="shrink-0 font-manrope text-lg font-bold tabular-nums text-foreground">{n.toLocaleString("th-TH")}</span>
               </button>
@@ -106,7 +106,7 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
       <div className="flex flex-wrap items-end gap-2">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา..." className="h-11 w-56 rounded-xl border border-border bg-card/50 pl-9 pr-3 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 sm:h-9" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา..." className="h-11 w-56 rounded-xl border border-border-strong bg-card/50 pl-9 pr-3 text-xs focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 sm:h-9" />
         </div>
         <Select aria-label="กรองตามประเภทการเคลื่อนไหว" value={typeF} onChange={(e) => setTypeF(e.target.value)} className="h-11 w-40 text-xs sm:h-9">
           <option value="all">ทุกประเภท</option>
@@ -133,7 +133,7 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-sm">
             <thead>
-              <tr className="border-b border-border bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border-strong bg-foreground/[0.03] text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-2.5 text-left">วันที่ / เวลา</th>
                 <th className="px-4 py-2.5 text-left">ประเภท</th>
                 <th className="px-4 py-2.5 text-left">รายการ</th>
@@ -142,7 +142,7 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
                 <th className="px-4 py-2.5 text-left">ผู้ทำรายการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-border-strong">
               {paged.map((e) => {
                 const Icon = GROUP_ICON[e.group];
                 return (

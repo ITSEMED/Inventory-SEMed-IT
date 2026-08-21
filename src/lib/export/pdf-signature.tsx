@@ -38,9 +38,11 @@ export type SignatureBlockData = {
 };
 
 // ชื่อ/ตำแหน่งในช่องเซ็นให้ใหญ่กว่าตัวหนังสือทั่วไปในเอกสาร เพราะเป็นจุดที่คนต้องอ่านตอนเซ็นจริง
-const NAME_SIZE = 11;
-const ROLE_SIZE = 10;
-const META_SIZE = 8.5;
+// 2569-08-21: เนื้อหาหลักของฟอร์ม (form-document.tsx fvalue/td) ขยับเป็น 14pt แล้ว — ปรับขนาดตรงนี้
+// ขึ้นตามสัดส่วนเดิมเพื่อให้ยังคง "ใหญ่กว่าตัวหนังสือทั่วไป" ตามเจตนาเดิม ไม่ใช่เล็กกว่าโดยไม่ตั้งใจ
+const NAME_SIZE = 15;
+const ROLE_SIZE = 12;
+const META_SIZE = 10;
 
 function buildStyles(ink: string, muted: string, line: string, accent?: FormAccentPalette) {
   // accent ไม่ใส่ (ค่าเริ่มต้นของฟอร์มส่วนใหญ่) = กรอบอนุมัติ/เส้นเซ็นเหมือนเดิมทุกจุด ไม่เปลี่ยนอะไร
@@ -62,14 +64,14 @@ function buildStyles(ink: string, muted: string, line: string, accent?: FormAcce
     // มี accent = เส้นประ (ตามดีไซน์ใหม่), ไม่มี = เส้นตรงทึบเดิม — ยังเป็น View ล้วนเหมือนเดิม (ดูคอมเมนต์
     // บนไฟล์เรื่องบั๊กเส้นล้นคอลัมน์เดิม) แค่เปลี่ยน borderStyle จึงไม่เสี่ยงบั๊กเดิมกลับมา
     lineRule: { borderTopWidth: 1, borderTopColor: ink, borderStyle: accent ? "dotted" : "solid", width: "80%" },
-    name: { textAlign: "center", fontSize: NAME_SIZE, color: ink },
-    sub: { textAlign: "center", fontSize: META_SIZE, color: muted },
-    approvalBox: { borderWidth: accent ? 1.5 : 1, borderColor: approvalBorder, backgroundColor: approvalBg, borderRadius: accent ? 9 : 4, padding: 8, width: "100%", alignItems: "center" },
-    approvalHead: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginBottom: 4 },
+    name: { textAlign: "center", fontSize: NAME_SIZE, lineHeight: 1.3, color: ink },
+    sub: { textAlign: "center", fontSize: META_SIZE, lineHeight: 1.4, color: muted },
+    approvalBox: { borderWidth: accent ? 1.5 : 1, borderColor: approvalBorder, backgroundColor: approvalBg, borderRadius: accent ? 9 : 4, padding: 9, width: "100%", alignItems: "center" },
+    approvalHead: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginBottom: 5 },
     approvalCheck: { fontSize: META_SIZE, color: "#15803d", fontWeight: "bold" },
-    approvalLabel: { fontSize: META_SIZE, fontWeight: "bold", color: accent ? approvalText : undefined },
-    approvalName: { fontSize: NAME_SIZE, fontWeight: "bold", color: accent ? approvalText : ink, textAlign: "center", marginTop: 2 },
-    approvalRow: { fontSize: META_SIZE, color: accent ? approvalText : muted, textAlign: "center", marginTop: 1 },
+    approvalLabel: { fontSize: META_SIZE, lineHeight: 1.3, fontWeight: "bold", color: accent ? approvalText : undefined },
+    approvalName: { fontSize: NAME_SIZE, lineHeight: 1.3, fontWeight: "bold", color: accent ? approvalText : ink, textAlign: "center", marginTop: 3 },
+    approvalRow: { fontSize: META_SIZE, lineHeight: 1.4, color: accent ? approvalText : muted, textAlign: "center", marginTop: 2 },
     qr: { width: 36, height: 36, marginTop: 5 },
   });
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
-import { BackLink } from "@/components/ui/back-link";
+import { StockSubnav } from "@/components/layout/module-subnavs";
 import { formatDate, formatDateTime, formatCurrency, TH_TIME_ZONE } from "@/lib/utils";
 import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
@@ -104,7 +104,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
 
   return (
     <div className="flex flex-col p-6">
-      <BackLink href="/stock" label="กลับหน้าคลัง" className="no-print mb-3" />
+      <div className="no-print mb-3"><StockSubnav /></div>
       <ReportToolbar basePath="/stock/report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="stock-report" />
 
       <div className="print-root mt-4 overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">

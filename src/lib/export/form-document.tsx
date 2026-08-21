@@ -79,24 +79,26 @@ function buildStyles(inkSaver?: boolean, accent?: FormAccentPalette | null) {
   // flex-basis คงที่บน parent ที่กว้างเต็มแถวจริง (ไม่ซ้อน) value เป็น flex:1 ตัดบรรทัดได้ตามจริง
   grid: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, marginBottom: 12 },
   frow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
-  flabel: { flexBasis: "34%", flexGrow: 0, flexShrink: 0, backgroundColor: LABEL_BG, borderRightWidth: 1, borderRightColor: LINE, paddingVertical: 4, paddingHorizontal: 7, fontWeight: "bold", fontSize: 9.5, color: MUTED },
-  fvalue: { flex: 1, paddingVertical: 4, paddingHorizontal: 7, fontSize: 9.5 },
+  flabel: { flexBasis: "34%", flexGrow: 0, flexShrink: 0, backgroundColor: LABEL_BG, borderRightWidth: 1, borderRightColor: LINE, paddingVertical: 6, paddingHorizontal: 7, fontWeight: "bold", fontSize: 10.5, lineHeight: 1.4, color: MUTED },
+  // 2569-08-21: เนื้อหารายละเอียด (ค่าที่กรอกจริง) ขยับเป็น 14pt ตามที่ผู้ใช้แจ้งว่าอ่านตอนพิมพ์ยาก
+  // ที่ขนาดเดิม 9.5pt — เพิ่ม lineHeight คู่กันเพราะไทยมีสระบน/ล่าง
+  fvalue: { flex: 1, paddingVertical: 6, paddingHorizontal: 7, fontSize: 14, lineHeight: 1.4 },
   blank: { color: MUTED },
 
   box: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, marginBottom: 12 },
   boxLabel: { backgroundColor: LABEL_BG, borderBottomWidth: 1, borderBottomColor: LINE, paddingVertical: 3, paddingHorizontal: 5, fontWeight: "bold", fontSize: 9 },
 
-  termsWrap: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, backgroundColor: LABEL_BG, paddingVertical: 6, paddingHorizontal: 8, marginBottom: 14 },
-  termItem: { flexDirection: "row", marginBottom: 2, fontSize: 8.5, color: MUTED },
-  termNo: { width: 14 },
+  termsWrap: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, backgroundColor: LABEL_BG, paddingVertical: 7, paddingHorizontal: 8, marginBottom: 14 },
+  termItem: { flexDirection: "row", marginBottom: 4, fontSize: 10.5, lineHeight: 1.5, color: MUTED },
+  termNo: { width: 16 },
 
   // ตารางรายการ (table section) — หัวตารางใช้สีธีมเมื่อมี accent, แถวข้อมูลยังขาว-ดำเสมอเพื่อให้อ่านง่าย
   table: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, marginBottom: 12 },
   trow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
   theadRow: { flexDirection: "row", backgroundColor: LABEL_BG },
-  th: { paddingVertical: 5, paddingHorizontal: 6, fontSize: 8.5, fontWeight: "bold", color: MUTED },
-  td: { paddingVertical: 6, paddingHorizontal: 6, fontSize: 9.5 },
-  badge: { alignSelf: "flex-start", borderRadius: 999, borderWidth: 1, paddingVertical: 1.5, paddingHorizontal: 7, fontSize: 8 },
+  th: { paddingVertical: 6, paddingHorizontal: 6, fontSize: 9.5, lineHeight: 1.3, fontWeight: "bold", color: MUTED },
+  td: { paddingVertical: 7, paddingHorizontal: 6, fontSize: 14 },
+  badge: { alignSelf: "flex-start", borderRadius: 999, borderWidth: 1, paddingVertical: 2, paddingHorizontal: 7, fontSize: 9 },
 
     footer: { position: "absolute", bottom: 16, left: 40, right: 40, borderTopWidth: 1, borderTopColor: "#d1d5db", paddingTop: 5, textAlign: "center", fontSize: 7.5, color: MUTED },
   });
@@ -131,7 +133,7 @@ function TableCellView({ cell, styles, align }: { cell: FormTableCell; styles: S
       </View>
     );
   }
-  return <Text style={{ fontSize: 9.5, textAlign: align ?? "left" }}>{safeText(cell || "-")}</Text>;
+  return <Text style={{ fontSize: styles.td.fontSize, lineHeight: 1.4, textAlign: align ?? "left" }}>{safeText(cell || "-")}</Text>;
 }
 
 function TableSection({ columns, rows, styles }: { columns: FormTableColumn[]; rows: FormTableRow[]; styles: Styles }) {

@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
+import { SoftwareSubnav } from "@/components/layout/module-subnavs";
 import { getSignedUrls } from "@/lib/media";
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
 import { SamTable } from "./sam-table";
@@ -104,6 +105,8 @@ export default async function SoftwarePage() {
   return (
     <div className="flex flex-col">
       <TopBar title="Software Asset Management" subtitle={subtitle} />
+      {/* หน้านี้ยังไม่ได้ย้ายมาใช้ <PageShell> (SamTable คุม padding เอง) — จัดระยะให้ตรงกับ p-4/md:p-6 ของ PageShell */}
+      <div className="px-4 pt-4 md:px-6"><SoftwareSubnav /></div>
       <SamTable licenses={rows} departments={departments} computers={computers} licenseTypes={licenseTypes} />
     </div>
   );

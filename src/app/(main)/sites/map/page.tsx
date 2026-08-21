@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { PageShell } from "@/components/layout/page-shell";
+import { RoomSubnav } from "@/components/layout/module-subnavs";
 import { prisma } from "@/lib/prisma";
 import { SiteMap } from "./site-map";
 import type { AssetStatus } from "@prisma/client";
@@ -83,7 +84,7 @@ export default async function SiteMapPage() {
   });
 
   return (
-    <PageShell title="แผนที่ทรัพย์สิน" subtitle="ภาพรวมอุปกรณ์ IT ตามสาขา/อาคาร">
+    <PageShell subnav={<RoomSubnav />} title="แผนที่ทรัพย์สิน" subtitle="ภาพรวมอุปกรณ์ IT ตามสาขา/อาคาร">
       <SiteMap sites={data} />
     </PageShell>
   );

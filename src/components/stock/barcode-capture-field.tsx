@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { CameraPreviewFrame } from "@/components/scan/barcode-scanner";
+import { safeStopScanner } from "@/lib/utils/scanner";
 
 const FORMATS = [
   Html5QrcodeSupportedFormats.CODE_128,
@@ -77,7 +78,7 @@ function ScannerBody({ onCapture, onRetry }: { onCapture: (text: string) => void
 
     return () => {
       cancelled = true;
-      scanner.stop().then(() => scanner.clear()).catch(() => {});
+      safeStopScanner(scanner);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

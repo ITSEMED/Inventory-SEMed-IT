@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
-import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet } from "lucide-react";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -239,6 +239,10 @@ function BackfillBar() {
 const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof ShieldCheck }[] = [
   { href: "/settings/permissions", label: "สิทธิ์การใช้งาน", desc: "กำหนดว่าแต่ละบทบาททำอะไรได้", icon: ShieldCheck },
   { href: "/settings/ticket-system", label: "ตั้งค่าระบบ Ticket", desc: "SLA · ไฟล์แนบ · การแจ้งเตือน · ป้ายสถานะ", icon: Ticket },
+  // ย้ายมาจากเมนูข้าง (กลุ่ม "Ticket Support") ตอนยุบเมนู — เป็นหน้าตั้งค่า ไม่ใช่หน้าทำงานประจำวัน
+  { href: "/settings/ticket-form", label: "ตั้งค่าฟอร์ม Ticket", desc: "ฟิลด์ที่ผู้แจ้งต้องกรอกในฟอร์มแจ้งปัญหา", icon: Ticket },
+  // ย้ายมาจากเมนูข้าง (กลุ่ม "ภาพรวม") — เป็นหน้า public สำหรับติด QR ไม่ใช่เมนูใช้งานประจำวัน
+  { href: "/service", label: "SEMed IT Services (QR)", desc: "หน้ารวมบริการ IT สำหรับติด QR ให้พนักงานสแกน", icon: QrCode },
   { href: "/settings/trash", label: "ถังขยะ (กู้คืน)", desc: "กู้คืนพนักงาน/แผนก/ซอฟต์แวร์ที่ลบ", icon: Trash2 },
   { href: "/settings/backup", label: "สำรองข้อมูล", desc: "สำรอง/กู้คืนฐานข้อมูล + Discord", icon: DatabaseBackup },
   { href: "/settings/sites", label: "พิกัด GPS สาขา", desc: "ตำแหน่งอาคารบนแผนที่", icon: MapPin },

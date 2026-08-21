@@ -1,6 +1,7 @@
 import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { LoanSubnav } from "@/components/layout/module-subnavs";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
 
 const KIND_META: Record<string, CalendarKindMeta> = {
@@ -40,7 +41,7 @@ export default async function LoansCalendarPage() {
   }));
 
   return (
-    <PageShell title="ปฏิทินการจองยืม" subtitle="ใบที่อนุมัติแล้วและกำลังยืมอยู่ — เครื่องไหนว่างช่วงไหน">
+    <PageShell subnav={<LoanSubnav />} title="ปฏิทินการจองยืม" subtitle="ใบที่อนุมัติแล้วและกำลังยืมอยู่ — เครื่องไหนว่างช่วงไหน">
       <BackLink href="/loans" label="กลับหน้ายืม-คืน" />
       <EventCalendar events={events} kindMeta={KIND_META} />
     </PageShell>

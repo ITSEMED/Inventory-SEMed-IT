@@ -1,0 +1,131 @@
+export const dynamic = "force-dynamic";
+
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { PageShell } from "@/components/layout/page-shell";
+import { BudgetSubnav } from "@/components/budget/budget-subnav";
+import { hasCap } from "@/lib/actions/_session";
+import { getOperator } from "@/lib/actions/_session";
+import { beToCe } from "@/lib/utils/project-weeks";
+import { buildBudgetProjectSpec } from "@/lib/export/budget-project-report-specs";
+import { PdfExportButton } from "@/components/reports/pdf-export-button";
+import { ProjectBoard } from "./project-board";
+
+export default async function BudgetProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const projectId = Number(id);
+  if (!Number.isFinite(projectId)) notFound();
+
+  const project = await prisma.budgetProject.findUnique({
+    where: { id: projectId },
+    include: {
+      department: { select: { name: true } },
+      activities: {
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+        include: { weeks: { select: { slot: true } } },
+      },
+      issues: { orderBy: [{ status: "asc" }, { id: "desc" }] },
+      changeRequests: { orderBy: { id: "desc" }, take: 5 },
+      expenses: { select: { id: true, status: true, baseAmount: true, vatAmount: true, whtAmount: true } },
+    },
+  });
+  if (!project) notFound();
+
+  const [canWrite, canApprove, op] = await Promise.all([
+    hasCap("budget:write"),
+    hasCap("budget:approve"),
+    getOperator(),
+  ]);
+
+  // net = base + vat − wht (สูตรเดียวกับที่ budget-aggregate.ts ใช้ — อย่าคำนวณต่างกันคนละหน้า)
+  const net = (e: { baseAmount: unknown; vatAmount: unknown; whtAmount: unknown }) =>
+    Number(e.baseAmount) + Number(e.vatAmount) - Number(e.whtAmount);
+  const committed = project.expenses.filter((e) => e.status === "committed").reduce((s, e) => s + net(e), 0);
+  const paid = project.expenses.filter((e) => e.status === "paid").reduce((s, e) => s + net(e), 0);
+
+  const now = new Date();
+  const pdfSpec = buildBudgetProjectSpec({
+    id: project.id,
+    name: project.name, team: project.team, picEmail: project.picEmail, departmentName: project.department?.name ?? null,
+    fiscalYearBE: project.fiscalYearBE, startDate: project.startDate.toISOString(), endDate: project.endDate.toISOString(),
+    manualProgress: project.progress, status: project.status, docStatus: project.docStatus,
+    activities: project.activities.map((a) => ({
+      id: a.id, name: a.name, detail: a.detail, picEmail: a.picEmail,
+      startDate: a.startDate.toISOString(), targetDate: a.targetDate.toISOString(),
+      actualSlots: a.weeks.map((w) => w.slot),
+    })),
+    issues: project.issues.map((i) => ({
+      problem: i.problem, countermeasure: i.countermeasure, status: i.status,
+      startDate: i.startDate?.toISOString() ?? null, targetDate: i.targetDate?.toISOString() ?? null,
+      responsibleEmail: i.responsibleEmail,
+    })),
+    spend: { budget: Number(project.budget), committed, paid },
+    now,
+    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(now),
+    preparedBy: op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined,
+  });
+
+  return (
+    <PageShell
+      title={project.name}
+      subtitle={`โครงการ · ปีงบ ${project.fiscalYearBE}${project.department?.name ? ` · ${project.department.name}` : ""}`}
+    >
+      <BudgetSubnav year={project.fiscalYearBE} />
+      <div className="flex justify-end"><PdfExportButton spec={pdfSpec} name={`budget-project-${project.id}`} /></div>
+      <ProjectBoard
+        nowMs={now.getTime()}
+        yearCe={beToCe(project.fiscalYearBE)}
+        canWrite={canWrite}
+        canApprove={canApprove}
+        operatorEmail={op.email}
+        project={{
+          id: project.id,
+          name: project.name,
+          team: project.team,
+          picEmail: project.picEmail,
+          departmentName: project.department?.name ?? null,
+          budget: Number(project.budget),
+          startDate: project.startDate.toISOString(),
+          endDate: project.endDate.toISOString(),
+          progress: project.progress,
+          status: project.status,
+          docStatus: project.docStatus,
+          preparedByEmail: project.preparedByEmail,
+          preparedAt: project.preparedAt?.toISOString() ?? null,
+          reviewedByEmail: project.reviewedByEmail,
+          reviewedAt: project.reviewedAt?.toISOString() ?? null,
+          approvedByEmail: project.approvedByEmail,
+          approvedAt: project.approvedAt?.toISOString() ?? null,
+          note: project.note,
+        }}
+        activities={project.activities.map((a) => ({
+          id: a.id,
+          name: a.name,
+          detail: a.detail,
+          picEmail: a.picEmail,
+          startDate: a.startDate.toISOString(),
+          targetDate: a.targetDate.toISOString(),
+          actualSlots: a.weeks.map((w) => w.slot),
+        }))}
+        issues={project.issues.map((i) => ({
+          id: i.id,
+          problem: i.problem,
+          countermeasure: i.countermeasure,
+          status: i.status,
+          startDate: i.startDate?.toISOString() ?? null,
+          targetDate: i.targetDate?.toISOString() ?? null,
+          responsibleEmail: i.responsibleEmail,
+        }))}
+        changeRequests={project.changeRequests.map((c) => ({
+          id: c.id,
+          reason: c.reason,
+          status: c.status,
+          requestedByEmail: c.requestedByEmail,
+          requestedAt: c.requestedAt.toISOString(),
+          decisionNote: c.decisionNote,
+        }))}
+        spend={{ budget: Number(project.budget), committed, paid }}
+      />
+    </PageShell>
+  );
+}

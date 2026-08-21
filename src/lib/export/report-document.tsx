@@ -78,39 +78,50 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
     page: { paddingTop: 30, paddingBottom: 40, paddingHorizontal: 30, fontFamily: "Sarabun", fontSize: f(9), color: INK },
     band: { position: "absolute", top: 0, left: 0, right: 0, height: 6, backgroundColor: CY },
     rule: { height: 2, backgroundColor: CY, marginTop: 6, marginBottom: 8, borderRadius: 1 },
-    filterBox: { backgroundColor: ZEBRA, borderRadius: 4, borderWidth: 1, borderColor: LINE, padding: 7, marginBottom: 12 },
-    filterText: { fontSize: f(8), color: MUTED, lineHeight: 1.4 },
+    filterBox: { backgroundColor: ZEBRA, borderRadius: 8, borderWidth: 1, borderColor: LINE, padding: 8, marginBottom: 12 },
+    filterText: { fontSize: f(8), color: MUTED, lineHeight: 1.5 },
     sectionTitle: { fontSize: f(11), fontWeight: "bold", color: INK, marginBottom: 6 },
     kpiGrid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -3, marginBottom: 14 },
     // เดิม height: "100%" — parent (View กว้าง 100/kpiCols%) ไม่มีความสูงตายตัวให้อ้างอิง
     // Yoga เลยยืดกล่องเต็มพื้นที่ที่เหลือของหน้าแทนที่จะสูงพอดีเนื้อหา (เห็นชัดในหน้า 1 ของทุกรายงาน
     // ที่มี KPI การ์ด — ค่าตัวเลขอยู่บนสุดแล้วว่างโล่งไปเกือบครึ่งหน้า) ตัดออกให้สูงตามเนื้อหาจริง
-    kpiInner: { borderWidth: 1, borderColor: LINE, borderRadius: 5, padding: 8, backgroundColor: "#ffffff" },
-    kpiLabel: { fontSize: f(8), color: MUTED },
-    kpiValue: { fontSize: f(16), fontWeight: "bold", color: CY, marginTop: 2 },
-    kpiDelta: { fontSize: f(7.5), marginTop: 1 },
+    // borderTopWidth 3 = "แถบสีบนการ์ด" ตามดีไซน์ใหม่ — สีจริงกำหนดต่อการ์ดที่จุดเรียก (ตาม tone/accent)
+    kpiInner: { borderWidth: 1, borderColor: LINE, borderTopWidth: 3, borderTopColor: LINE, borderRadius: 8, padding: 9, backgroundColor: "#ffffff" },
+    kpiLabel: { fontSize: f(8), color: MUTED, lineHeight: 1.35 },
+    kpiValue: { fontSize: f(16), fontWeight: "bold", color: CY, marginTop: 3 },
+    kpiDelta: { fontSize: f(7.5), marginTop: 2, lineHeight: 1.35 },
     twoCol: { flexDirection: "row", marginHorizontal: -6, marginBottom: 14 },
     col: { flex: 1, paddingHorizontal: 6 },
+    // barName/barVal เป็นชิ้นส่วนกราฟ (เหมือน RankedBars ใน pdf-charts.tsx) ไม่ใช่ตารางรายละเอียดหลัก —
+    // จงใจไม่ขยับเป็น 14pt ตาม td (จะทำให้กราฟสองคอลัมน์ในหน้าสรุปแน่นเกินไป) แค่เพิ่ม lineHeight
     barRow: { flexDirection: "row", alignItems: "center", marginBottom: 4 },
-    barName: { width: "45%", fontSize: f(8), color: INK, paddingRight: 4 },
+    barName: { width: "45%", fontSize: f(8), lineHeight: 1.35, color: INK, paddingRight: 4 },
     barTrack: { flex: 1, height: 8, backgroundColor: "#eef2f7", borderRadius: 4, overflow: "hidden" },
     barFill: { height: 8, backgroundColor: CY, borderRadius: 4 },
-    barVal: { width: 22, fontSize: f(8), color: MUTED, textAlign: "right" },
-    emptyText: { fontSize: f(8), color: MUTED },
+    barVal: { width: 22, fontSize: f(8), lineHeight: 1.35, color: MUTED, textAlign: "right" },
+    emptyText: { fontSize: f(8), lineHeight: 1.4, color: MUTED },
     chartGrid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -6 },
     chartCell: { width: "50%", paddingHorizontal: 6, marginBottom: 10 },
     // เดิม overflow:"hidden" ตัดข้อความที่ล้นทิ้งเงียบ ๆ (สาเหตุ "ข้อมูลขาด" อีกจุดหนึ่ง นอกจาก
     // hyphenation) — ตอนนี้ hyphenation ตัดคำไทยได้แล้ว เซลล์ยาวจะดันแถวสูงขึ้นแทนโดนตัดทิ้ง
-    table: { borderWidth: 1, borderColor: LINE, borderRadius: 4 },
+    // ไม่ใส่ overflow:"hidden" ที่นี่โดยตั้งใจ — เคยมีบั๊กจริงที่ overflow:hidden ตัดข้อความเซลล์ที่ล้นทิ้ง
+    // เงียบ ๆ (ดูคอมเมนต์ที่ td ด้านล่าง) borderRadius จึงไม่ clip แถบหัวตารางให้โค้งตามกรอบนอกเป๊ะ
+    // (หัวตารางเป็นเหลี่ยมเล็กน้อยที่มุม) แลกกับความปลอดภัยของข้อมูลที่เคยพังมาแล้ว
+    table: { borderWidth: 1, borderColor: LINE, borderRadius: 8 },
     tHead: { flexDirection: "row", backgroundColor: CY },
     // เส้นคั่นคอลัมน์ (rgba ขาวจาง บนพื้นสี CY ของหัวตาราง) — จำเป็นมากขึ้นเรื่อย ๆ ตามจำนวนคอลัมน์
     // ยิ่งคอลัมน์แคบ+ข้อความยาวยิ่งตัดบรรทัดเป็นหลายบรรทัด ถ้าไม่มีเส้นแบ่ง เซลล์ข้างกันจะดูเป็นก้อน
     // เดียวกันอ่านไม่ออกว่าคำไหนเป็นของคอลัมน์ไหน (เจอจริงกับ Report Builder ที่เลือกได้เกิน 20 คอลัมน์)
-    th: { color: "#ffffff", fontSize: f(8), fontWeight: "bold", paddingVertical: 4, paddingHorizontal: 4, borderRightWidth: 0.5, borderRightColor: "rgba(255,255,255,0.35)" },
+    // 2569-08-21: เนื้อหารายละเอียด (แถวตาราง) ขยับเป็น 14pt ตามที่ผู้ใช้แจ้งว่าเป็นขนาดปกติที่ใช้อ่าน
+    // ตอนพิมพ์ออกมา (เดิม 8pt) — ตารางที่มีคอลัมน์เยอะมาก (เช่น Report Builder เกิน 15-20 คอลัมน์) จะ
+    // ตัดบรรทัดถี่ขึ้นและมีจำนวนหน้าเพิ่มขึ้นชัดเจนกว่าตอน 8pt แต่เป็นผลที่คาดไว้จากขนาดฟอนต์ที่ใหญ่ขึ้น
+    th: { color: "#ffffff", fontSize: f(11), fontWeight: "bold", lineHeight: 1.3, paddingVertical: 6, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "rgba(255,255,255,0.35)" },
     tRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
-    td: { fontSize: f(8), paddingVertical: 3.5, paddingHorizontal: 4, color: INK, borderRightWidth: 0.5, borderRightColor: LINE },
+    // paddingVertical 3.5→6 + lineHeight 1.45 คือส่วนที่ตอบเรื่อง "ระยะห่างระหว่างบรรทัดในตารางแน่นเกิน
+    // อ่านยาก" — ไทยมีสระบน/ล่าง เดิมไม่ตั้ง lineHeight เลยใช้ default ของ react-pdf ที่แน่นไป
+    td: { fontSize: f(14), lineHeight: 1.45, paddingVertical: 6, paddingHorizontal: 5, color: INK, borderRightWidth: 0.5, borderRightColor: LINE },
     footer: { position: "absolute", bottom: 16, left: 30, right: 30, flexDirection: "row", justifyContent: "space-between" },
-    footerText: { fontSize: f(7.5), color: MUTED },
+    footerText: { fontSize: f(7.5), lineHeight: 1.3, color: MUTED },
     // ข้อความฝั่งซ้าย (ชื่อรายงาน · องค์กร · ผู้ออกรายงาน) ยาวได้ไม่จำกัดเพราะ preparedBy เป็นชื่อ-
     // ตำแหน่งคนจริง — เดิมไม่มี flex/minWidth กำกับ ถ้าข้อความยาวพอ จะไปทับเลขหน้าฝั่งขวา (บั๊กแบบ-
     // เดียวกับหัวกระดาษ ดู pdf-letterhead.tsx) ให้ฝั่งซ้ายหดตามพื้นที่ที่เหลือแทน
@@ -210,7 +221,7 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
   const letterhead = (
     <Letterhead
       title={spec.title} org={spec.org ?? ORG} docNo={docNo} generatedAt={spec.generatedAt}
-      showLogo={spec.logo} f={f} ink={palette.ink} muted={palette.muted}
+      showLogo={spec.logo} f={f} ink={palette.ink} muted={palette.muted} accent={palette.accent}
     />
   );
 
@@ -240,9 +251,9 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
             <View style={st.kpiGrid}>
               {spec.kpis.map((k, i) => (
                 <View key={i} style={{ width: `${100 / kpiCols}%`, paddingHorizontal: 3, marginBottom: 6 }}>
-                  <View style={st.kpiInner}>
+                  <View style={[st.kpiInner, { borderTopColor: k.tone ? tones[k.tone].fg : palette.line }]}>
                     <Text style={st.kpiLabel}>{safeText(k.label)}</Text>
-                    <Text style={st.kpiValue}>{safeText(k.value)}</Text>
+                    <Text style={[st.kpiValue, k.tone ? { color: tones[k.tone].fg } : {}]}>{safeText(k.value)}</Text>
                     {k.delta ? <Text style={[st.kpiDelta, { color: k.tone ? tones[k.tone].fg : palette.muted }]}>{safeText(k.delta)}</Text> : null}
                   </View>
                 </View>

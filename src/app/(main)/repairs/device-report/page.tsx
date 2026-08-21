@@ -4,6 +4,7 @@ import { Wrench, Calendar, Coins, RotateCcw } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { RepairSubnav } from "@/components/layout/module-subnavs";
 import { DeviceReportPicker } from "@/components/repairs/device-report-picker";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
@@ -82,7 +83,7 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
     : undefined;
 
   return (
-    <PageShell title="รายงานประวัติซ่อมรายเครื่อง" subtitle="เลือกอุปกรณ์เพื่อดูประวัติการซ่อมทั้งหมด — พิมพ์เป็น PDF ได้">
+    <PageShell subnav={<RepairSubnav />} title="รายงานประวัติซ่อมรายเครื่อง" subtitle="เลือกอุปกรณ์เพื่อดูประวัติการซ่อมทั้งหมด — พิมพ์เป็น PDF ได้">
         <BackLink href="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
 
         <DeviceReportPicker current={asset ? { id: asset.id, assetId: asset.assetId, label: asset.deviceName ?? asset.brand ?? "-", category: asset.category.nameTh } : null} pdfSpec={pdfSpec} pdfName={asset ? `device-report-${asset.assetId}` : undefined} />

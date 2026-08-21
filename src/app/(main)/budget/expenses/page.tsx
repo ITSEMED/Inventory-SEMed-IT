@@ -10,7 +10,7 @@ export default async function BudgetExpensesPage({ searchParams }: { searchParam
   const { y } = await searchParams;
   const year = Number(y) || currentFiscalYearBE();
 
-  const [categories, vendors, expenses] = await Promise.all([
+  const [categories, vendors, expenses, projects] = await Promise.all([
     prisma.budgetCategory.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.vendor.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.expense.findMany({
@@ -18,6 +18,7 @@ export default async function BudgetExpensesPage({ searchParams }: { searchParam
       include: { category: { select: { nameTh: true, color: true } }, vendor: { select: { name: true } } },
       orderBy: [{ date: "desc" }, { id: "desc" }],
     }),
+    prisma.budgetProject.findMany({ where: { fiscalYearBE: year }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
 
   const rows = expenses.map((e) => ({
@@ -36,6 +37,7 @@ export default async function BudgetExpensesPage({ searchParams }: { searchParam
     whtAmount: Number(e.whtAmount),
     paymentChannel: e.paymentChannel,
     status: e.status,
+    projectId: e.projectId,
     note: e.note,
   }));
 
@@ -46,6 +48,7 @@ export default async function BudgetExpensesPage({ searchParams }: { searchParam
         year={year}
         categories={categories.map((c) => ({ id: c.id, nameTh: c.nameTh, color: c.color }))}
         vendors={vendors}
+        projects={projects}
         rows={rows}
       />
     </PageShell>

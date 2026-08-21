@@ -8,6 +8,7 @@ import { Loader2, ScanLine, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { resolveScan } from "@/lib/actions/lookups";
+import { safeStopScanner } from "@/lib/utils/scanner";
 
 const FORMATS = [
   Html5QrcodeSupportedFormats.CODE_128,
@@ -76,7 +77,7 @@ export function BarcodeScanner() {
 
     return () => {
       cancelled = true;
-      scanner.stop().then(() => scanner.clear()).catch(() => {});
+      safeStopScanner(scanner);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

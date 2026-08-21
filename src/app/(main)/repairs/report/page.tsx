@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
-import { BackLink } from "@/components/ui/back-link";
+import { RepairSubnav } from "@/components/layout/module-subnavs";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
 import { REPAIR_STATUS_LABEL as STATUS_TH } from "@/lib/repair-status";
@@ -147,7 +147,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
 
   return (
     <div className="flex flex-col p-6">
-      <BackLink href="/repairs" label="กลับหน้างานซ่อม" className="no-print mb-3" />
+      <div className="no-print mb-3"><RepairSubnav /></div>
       <ReportToolbar basePath="/repairs/report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="repairs-report" />
 
       <div className="print-root mt-4 rounded-xl border border-border bg-card p-6 text-foreground print:border-0">

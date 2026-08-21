@@ -4,6 +4,7 @@ import Link from "next/link";
 import { DoorOpen, ArrowRight, PackageSearch } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { RoomSubnav } from "@/components/layout/module-subnavs";
 import { BulkAssignRoom } from "@/components/rooms/bulk-assign-room";
 import type { RoomOption } from "@/lib/actions/asset-room";
 import { requireAuth, hasCap } from "@/lib/actions/_session";
@@ -44,7 +45,7 @@ export default async function RoomsPage() {
   const totalAssigned = rooms.reduce((s, r) => s + r._count.assets, 0);
 
   return (
-    <PageShell
+    <PageShell subnav={<RoomSubnav />}
       title="อุปกรณ์ตามห้อง"
       subtitle={`${rooms.length} ห้อง · ระบุห้องแล้ว ${totalAssigned} เครื่อง · ยังไม่ระบุ ${unassignedCount} เครื่อง`}
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด

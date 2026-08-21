@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { RepairSubnav } from "@/components/layout/module-subnavs";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { RepairActiveTable, type RepairActiveRow } from "@/components/repairs/repair-active-table";
 import { RepairsDashboard, type RepairStats, type RepairLists } from "@/components/repairs/repairs-dashboard";
@@ -132,7 +133,7 @@ export default async function RepairsPage() {
   }));
 
   return (
-    <PageShell title="งานซ่อม / เคลม" subtitle={`กำลังซ่อม ${active.length} รายการ · ค่าซ่อมสะสม ${formatCurrency(totalCost)}`}
+    <PageShell subnav={<RepairSubnav />} title="งานซ่อม / เคลม" subtitle={`กำลังซ่อม ${active.length} รายการ · ค่าซ่อมสะสม ${formatCurrency(totalCost)}`}
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-6 p-4 sm:p-6">
       {/* Hero banner — เทคโนโลยี/ล้ำ */}

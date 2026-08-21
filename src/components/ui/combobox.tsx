@@ -46,6 +46,22 @@ export interface ComboboxProps {
 
 type Row = { id: string; kind: "option" | "create"; value: string };
 
+/**
+ * เดินขึ้นไปหา ancestor ที่เลื่อนได้จริง (เช่น DialogContent ที่ overflow-y-auto) — ใช้วัดพื้นที่ว่าง
+ * แทน window.innerHeight เพราะข้างใน Dialog ขอบเขตที่ตัดจริงคือกรอบ dialog เอง ไม่ใช่วิวพอร์ตทั้งหน้า
+ * (ไม่งั้นแผงเปิดผิดทิศ หรือถูกตัดโดย overflow ของ dialog) นอก Dialog จะ fallback ไป <html> ซึ่งพฤติกรรม
+ * เหมือนเดิมกับก่อนแก้
+ */
+function getScrollParent(el: HTMLElement | null): HTMLElement {
+  let node = el?.parentElement ?? null;
+  while (node) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === "auto" || overflowY === "scroll") return node;
+    node = node.parentElement;
+  }
+  return document.documentElement;
+}
+
 export function Combobox({
   value, onChange, options, placeholder = "เลือกหรือพิมพ์…",
   allowCreate = true, clearable = true, openDirection = "auto", disabled, className, id, ...rest
@@ -93,7 +109,9 @@ export function Combobox({
     if (openDirection === "down") { setOpenUp(false); return; }
     const r = wrapRef.current?.getBoundingClientRect();
     if (r) {
-      const below = window.innerHeight - r.bottom;
+      const scrollParent = getScrollParent(wrapRef.current);
+      const parentBottom = scrollParent === document.documentElement ? window.innerHeight : scrollParent.getBoundingClientRect().bottom;
+      const below = parentBottom - r.bottom;
       setOpenUp(below < 288 && r.top > below);
     }
   }, [open, openDirection]);

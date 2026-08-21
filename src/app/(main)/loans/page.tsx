@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { LoanSubnav } from "@/components/layout/module-subnavs";
 import { getLoanableAssetsWithBookings } from "@/lib/queries/loan-conflicts";
 import { CreateLoanDialog } from "@/components/loans/create-loan-dialog";
 import { LoansView, type LoanRow } from "@/components/loans/loans-view";
@@ -70,7 +71,7 @@ export default async function LoansPage() {
   };
 
   return (
-    <PageShell title="ยืม-คืนอุปกรณ์ชั่วคราว" subtitle="คิวงานวันนี้ — อนุมัติ ส่งมอบ ทวงคืน">
+    <PageShell subnav={<LoanSubnav />} title="ยืม-คืนอุปกรณ์ชั่วคราว" subtitle="คิวงานวันนี้ — อนุมัติ ส่งมอบ ทวงคืน">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <LoanRequestLink publicUrl={`${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/loan-request`} />
           <CreateLoanDialog assets={loanableAssets} departments={departments} />

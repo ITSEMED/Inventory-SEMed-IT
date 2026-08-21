@@ -88,7 +88,7 @@ export function RecentMovements({ movements }: Props) {
               );
             })}
             </AnimatedList>
-            <Link href="/reports" className="block w-full rounded-lg pt-2 text-center text-xs font-medium tracking-tight text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+            <Link href="/reports/executive" className="block w-full rounded-lg pt-2 text-center text-xs font-medium tracking-tight text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
               ดูประวัติทั้งหมด →
             </Link>
           </>

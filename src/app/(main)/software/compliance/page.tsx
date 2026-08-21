@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
+import { SoftwareSubnav } from "@/components/layout/module-subnavs";
 import { ComplianceReport } from "./compliance-report";
 import type { ComplianceRow, ComplianceSummary } from "./compliance-report";
 
@@ -88,6 +89,8 @@ export default async function SoftwareCompliancePage() {
         title="รายงาน Software Compliance"
         subtitle="สำหรับตรวจสอบ Software Audit / ISO 9001"
       />
+      {/* หน้านี้ยังไม่ได้ย้ายมาใช้ <PageShell> — จัดระยะให้ตรงกับ p-4/md:p-6 ของ PageShell */}
+      <div className="no-print px-4 pt-4 md:px-6"><SoftwareSubnav /></div>
       <ComplianceReport summary={summary} rows={rows} />
     </div>
   );

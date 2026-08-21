@@ -310,7 +310,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
           )}
           {(f.type === "checkbox" || f.type === "radio") && (
             <>
-              <div className={cn("grid grid-cols-1 gap-2", f.type === "radio" ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+              <div className={cn("grid grid-cols-1 gap-2", f.type === "radio" ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
                 {optionsFor(f).map((o) => {
                   const on = f.type === "checkbox" ? getArr(f.key).includes(o.value) : getStr(f.key) === o.value;
                   return (

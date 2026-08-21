@@ -1,6 +1,7 @@
 import { CalendarRange, Undo2, AlertOctagon, CalendarDays } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { LoanSubnav } from "@/components/layout/module-subnavs";
 import { BackLink } from "@/components/ui/back-link";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
@@ -49,7 +50,7 @@ export default async function LoansHistoryPage() {
   });
 
   return (
-    <PageShell title="ประวัติการยืม-คืน" subtitle="ใบที่คืนแล้วหรือยกเลิกแล้วทั้งหมด — เปรียบเทียบ เรียง กรอง ส่งออกได้">
+    <PageShell subnav={<LoanSubnav />} title="ประวัติการยืม-คืน" subtitle="ใบที่คืนแล้วหรือยกเลิกแล้วทั้งหมด — เปรียบเทียบ เรียง กรอง ส่งออกได้">
         <BackLink href="/loans" label="กลับหน้ายืม-คืน" />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

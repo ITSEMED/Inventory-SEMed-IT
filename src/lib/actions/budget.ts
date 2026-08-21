@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
 import { parseDateInput } from "@/lib/utils";
+import { checkExpenseProjectLink } from "@/lib/budget-expense-link";
 import type { BudgetCapex, BudgetDocStatus, ExpenseDocType, ExpenseStatus, PaymentChannel, BudgetProjectStatus, Prisma } from "@prisma/client";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -127,6 +128,8 @@ type ExpenseInput = {
   status: ExpenseStatus;
   fiscalYearBE: number;
   assetId?: number | null;
+  /** ผูกเข้าโครงการ (ไม่บังคับ) — ทำให้หน้าโครงการเทียบ "งบตั้งไว้ vs ใช้จริง" ได้ */
+  projectId?: number | null;
   note?: string | null;
 };
 
@@ -135,6 +138,10 @@ export async function createExpense(input: ExpenseInput): Promise<ActionResult &
     const op = await requireCap("budget:write");
     if (!input.title?.trim()) return { ok: false, error: "กรุณาระบุรายการ" };
     if (!input.date) return { ok: false, error: "กรุณาระบุวันที่" };
+    if (input.projectId != null) {
+      const err = await checkExpenseProjectLink(input.projectId, input.fiscalYearBE);
+      if (err) return { ok: false, error: err };
+    }
     const userProvidedDocNo = !!input.docNo?.trim();
 
     let row: { id: number } | undefined;
@@ -159,6 +166,7 @@ export async function createExpense(input: ExpenseInput): Promise<ActionResult &
             status: input.status,
             fiscalYearBE: input.fiscalYearBE,
             assetId: input.assetId ?? null,
+            projectId: input.projectId ?? null,
             note: input.note?.trim() || null,
           },
         });
@@ -183,6 +191,10 @@ export async function updateExpense(input: ExpenseInput & { id: number }): Promi
     const op = await requireCap("budget:write");
     if (!input.title?.trim()) return { ok: false, error: "กรุณาระบุรายการ" };
     if (!input.date) return { ok: false, error: "กรุณาระบุวันที่" };
+    if (input.projectId != null) {
+      const err = await checkExpenseProjectLink(input.projectId, input.fiscalYearBE);
+      if (err) return { ok: false, error: err };
+    }
     await prisma.expense.update({
       where: { id: input.id },
       data: {
@@ -200,6 +212,7 @@ export async function updateExpense(input: ExpenseInput & { id: number }): Promi
         status: input.status,
         fiscalYearBE: input.fiscalYearBE,
         assetId: input.assetId ?? null,
+        projectId: input.projectId ?? null,
         note: input.note?.trim() || null,
       },
     });
