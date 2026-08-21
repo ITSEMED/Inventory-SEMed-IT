@@ -2,14 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Building2, FileSignature, AlertTriangle, Wallet } from "lucide-react";
+import { Building2, FileSignature, AlertTriangle, Wallet, LayoutGrid } from "lucide-react";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { StarRating } from "@/components/ui/star-rating";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { cn, formatCurrency } from "@/lib/utils";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
-import { VendorQuickAddDialog } from "./vendor-quick-add-dialog";
+import { VendorQuickAddDialog } from "@/components/contracts/vendor-quick-add-dialog";
+import { VendorStatusBadge } from "./vendor-status-control";
+import { VendorAdminActions } from "./vendor-admin-actions";
+import { findSimilarVendorNames } from "@/lib/vendor-name";
+import { VENDOR_STATUSES, VENDOR_STATUS_LABEL } from "@/lib/vendor-status";
 
 export type VendorListRow = {
   id: number;
@@ -18,11 +22,14 @@ export type VendorListRow = {
   phone: string | null;
   rating: number | null;
   serviceType: string | null;
+  status: string;
   contractCount: number;
   expiringCount: number;
   expiredCount: number;
   assetCount: number;
   totalValue: number;
+  /** จำนวนของที่ผูกอยู่รวมทุกตาราง — 0 = ลบได้ (ดู VENDOR_RELATIONS ใน actions/vendor.ts) */
+  usage: number;
 };
 
 export type ExpiringContract = {
@@ -47,12 +54,61 @@ function DaysLeftBadge({ days }: { days: number }) {
   );
 }
 
+/**
+ * มุมมองการ์ดสำหรับจอแคบ — ตารางเดิมมีแค่เลื่อนแนวนอน (9 คอลัมน์บนจอ 375px อ่านยาก)
+ * ไม่ได้ทำเป็นค่าเริ่มต้นเพราะตาราง/เรียง/กรองคอลัมน์ยังมีประโยชน์บนจอกว้าง — ให้ผู้ใช้สลับเอง
+ */
+function VendorCardGrid({ rows, similarIds, mergeCandidates }: {
+  rows: VendorListRow[]; similarIds: Set<number>; mergeCandidates: { id: number; name: string; usage: number }[];
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {rows.map((r) => (
+        <Card key={r.id} className="space-y-2.5 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <Link href={`/vendors/${r.id}`} className="min-w-0">
+              <p className="font-mono text-2xs text-primary">V-{r.id}</p>
+              <p className="truncate text-sm font-semibold text-foreground hover:text-primary hover:underline">{r.name}</p>
+            </Link>
+            <VendorStatusBadge status={r.status} />
+          </div>
+          {similarIds.has(r.id) && (
+            <span className="inline-flex items-center gap-1 rounded-md border border-warm/40 bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm">
+              <AlertTriangle className="h-3 w-3" /> ชื่อคล้ายกัน
+            </span>
+          )}
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+            <div><span className="text-muted-foreground">สัญญา</span> <span className="tabular-nums text-foreground">{r.contractCount}</span></div>
+            <div><span className="text-muted-foreground">ทรัพย์สิน</span> <span className="tabular-nums text-foreground">{r.assetCount} เครื่อง</span></div>
+            <div><span className="text-muted-foreground">มูลค่าสัญญา</span> <span className="tabular-nums text-foreground">{formatCurrency(r.totalValue)}</span></div>
+            <div><StarRating value={r.rating} readOnly size="sm" /></div>
+          </div>
+          {(r.expiredCount > 0 || r.expiringCount > 0) && (
+            <p className="text-2xs">
+              {r.expiredCount > 0 && <span className="font-medium text-destructive">หมดอายุ {r.expiredCount} · </span>}
+              {r.expiringCount > 0 && <span className="text-warm">ใกล้หมด {r.expiringCount}</span>}
+            </p>
+          )}
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
+            <span className="min-w-0 truncate text-2xs text-muted-foreground">{r.contact || "ยังไม่มีผู้ติดต่อ"}</span>
+            <VendorAdminActions vendor={{ id: r.id, name: r.name, usage: r.usage }} allVendors={mergeCandidates} />
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 export function VendorListView({ vendors, stats, expiring }: {
   vendors: VendorListRow[];
   stats: { activeVendorCount: number; activeContractCount: number; expiringSoonCount: number; totalContractValue: number };
   expiring: ExpiringContract[];
 }) {
   const router = useRouter();
+  // ชื่อที่ต่างกันนิดเดียวมักเป็นการพิมพ์ผิด (เคยมี "รัชชานนท์" กับ "รััชชานนท์" ปนกันจริง)
+  // เตือนไว้ให้เห็น จะได้กด "รวม" แทนที่จะปล่อยให้ข้อมูลกระจายสองที่
+  const similarIds = findSimilarVendorNames(vendors);
+  const mergeCandidates = vendors.map((v) => ({ id: v.id, name: v.name, usage: v.usage }));
 
   const columns: Column<VendorListRow>[] = [
     {
@@ -62,14 +118,31 @@ export function VendorListView({ vendors, stats, expiring }: {
         <div className="min-w-0">
           <p className="font-mono text-xs text-primary">V-{r.id}</p>
           <Link
-            href={`/contracts/${r.id}`}
+            href={`/vendors/${r.id}`}
             onClick={(e) => e.stopPropagation()}
             className="block truncate text-xs font-medium text-foreground hover:text-primary hover:underline"
           >
             {r.name}
           </Link>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+            <span className="text-2xs text-muted-foreground">
+              {r.usage > 0 ? `ผูกอยู่ ${r.usage} รายการ` : "ยังไม่มีการใช้งาน"}
+            </span>
+            {similarIds.has(r.id) && (
+              <span
+                title="มีชื่อคล้ายกันอยู่ในระบบ — อาจพิมพ์ผิด ลองใช้ปุ่ม “รวม”"
+                className="inline-flex items-center gap-1 rounded-md border border-warm/40 bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm"
+              >
+                <AlertTriangle className="h-3 w-3" /> ชื่อคล้ายกัน
+              </span>
+            )}
+          </div>
         </div>
       ),
+    },
+    {
+      key: "status", label: "สถานะ", sortable: true, sortValue: (r) => r.status,
+      render: (r) => <VendorStatusBadge status={r.status} />,
     },
     { key: "serviceType", label: "ประเภทบริการ", sortable: true, sortValue: (r) => r.serviceType ?? "", render: (r) => <span className="block max-w-[14rem] truncate text-xs text-muted-foreground">{r.serviceType ?? "-"}</span> },
     {
@@ -93,6 +166,10 @@ export function VendorListView({ vendors, stats, expiring }: {
     { key: "assetCount", label: "ทรัพย์สินที่ดูแล", sortable: true, sortValue: (r) => r.assetCount, render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.assetCount} เครื่อง</span> },
     { key: "totalValue", label: "มูลค่าสัญญา", sortable: true, sortValue: (r) => r.totalValue, render: (r) => <span className="text-xs tabular-nums text-foreground">{formatCurrency(r.totalValue)}</span> },
     { key: "rating", label: "คะแนน", sortable: true, sortValue: (r) => r.rating ?? 0, render: (r) => <StarRating value={r.rating} readOnly size="sm" /> },
+    {
+      key: "actions", label: "จัดการ",
+      render: (r) => <VendorAdminActions vendor={{ id: r.id, name: r.name, usage: r.usage }} allVendors={mergeCandidates} />,
+    },
   ];
 
   return (
@@ -118,7 +195,7 @@ export function VendorListView({ vendors, stats, expiring }: {
             {expiring.map((c) => (
               <Link
                 key={c.id}
-                href={`/contracts/${c.vendorId}`}
+                href={`/vendors/${c.vendorId}`}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-background/40 px-3 py-2 text-sm transition-colors hover:bg-background/70"
               >
                 <div className="min-w-0">
@@ -141,14 +218,34 @@ export function VendorListView({ vendors, stats, expiring }: {
         exportName="contract-vendors"
         searchText={(r) => `${r.name} ${r.contact ?? ""} ${r.phone ?? ""} ${r.serviceType ?? ""}`}
         searchPlaceholder="ค้นหาชื่อผู้ให้บริการ..."
-        onRowClick={(r) => router.push(`/contracts/${r.id}`)}
-        statusOf={(r) => (r.expiringCount > 0 ? "expiring" : "all")}
+        onRowClick={(r) => router.push(`/vendors/${r.id}`)}
+        // ชิปกรองรับได้สถานะเดียวต่อแถว — "มีสัญญาใกล้หมด" มาก่อนเพราะเป็นสิ่งที่ต้องรีบทำ
+        // ส่วนสถานะร้าน (เลิกใช้/บัญชีดำ) สำคัญกว่า "ใช้งานอยู่" ที่เป็นค่าปกติ จึงจัดลำดับแบบนี้
+        statusOf={(r) =>
+          r.expiringCount > 0 ? "expiring"
+          : r.status === "blacklist" ? "blacklist"
+          : r.status === "inactive" ? "inactive"
+          : "active"
+        }
         statusFilters={[
           { key: "all", label: "ทั้งหมด", count: vendors.length },
           { key: "expiring", label: "มีสัญญาใกล้หมด", count: vendors.filter((v) => v.expiringCount > 0).length },
+          ...VENDOR_STATUSES.map((s) => ({
+            key: s === "active" ? "active" : s,
+            label: VENDOR_STATUS_LABEL[s],
+            count: vendors.filter((v) => v.status === s && !(s === "active" && v.expiringCount > 0)).length,
+          })),
         ]}
         emptyText="ยังไม่มีผู้ให้บริการ"
         toolbar={<VendorQuickAddDialog />}
+        views={[
+          {
+            key: "grid", label: "การ์ด", icon: <LayoutGrid className="h-3.5 w-3.5" />,
+            render: (rows: VendorListRow[]) => (
+              <VendorCardGrid rows={rows} similarIds={similarIds} mergeCandidates={mergeCandidates} />
+            ),
+          },
+        ]}
       />
     </div>
   );

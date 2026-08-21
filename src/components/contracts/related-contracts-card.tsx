@@ -35,7 +35,7 @@ export function RelatedContractsCard({ contracts }: { contracts: RelatedContract
             <li key={c.id} className="rounded-lg border border-border px-3 py-2 text-xs">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <Link href={c.vendorId != null ? `/contracts/${c.vendorId}` : "/contracts"} className="font-mono text-2xs text-primary hover:underline">{c.contractNo}</Link>
+                  <Link href={c.vendorId != null ? `/vendors/${c.vendorId}` : "/vendors"} className="font-mono text-2xs text-primary hover:underline">{c.contractNo}</Link>
                   <p className="font-medium text-foreground">{c.title}</p>
                   <p className="text-muted-foreground">{CONTRACT_KIND_LABEL[c.kind]}{c.vendorLabel ? ` · ${c.vendorLabel}` : ""}</p>
                 </div>

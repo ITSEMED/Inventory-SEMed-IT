@@ -18,7 +18,8 @@ import { addTonerReplacement, deleteTonerReplacement } from "@/lib/actions/print
 import { listTonerCartridgeModels, searchItDeptEmployees } from "@/lib/actions/lookups";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { QuickAddPopover } from "@/components/ui/quick-add-popover";
-import { createEmployee, createVendor } from "@/lib/actions/masterdata";
+import { createEmployee } from "@/lib/actions/masterdata";
+import { createVendor } from "@/lib/actions/vendor";
 
 type Option = { id: number; name: string };
 type TicketOption = { id: number; ticketNo: string };

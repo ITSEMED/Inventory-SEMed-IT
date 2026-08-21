@@ -3,6 +3,7 @@
 import { View, Text, Svg, Path, StyleSheet } from "@react-pdf/renderer";
 import { topNWithOther, percentOf, computeDonutSegments, niceTicks, scaleLinear, type NamedValue } from "./pdf-chart-math";
 import { resolveChartCategorical, resolveTonePalette, type ReportPalette } from "./pdf-theme";
+import { safeText } from "./pdf-fonts";
 
 /**
  * คอมโพเนนต์กราฟบน react-pdf <Svg> — ใช้ร่วมกับ ReportDocument (report-document.tsx)
@@ -30,7 +31,7 @@ function buildStyles(scale: number) {
 }
 
 function EmptyState({ text = "ข้อมูลยังไม่พอแสดงแนวโน้ม", scale }: { text?: string; scale: number }) {
-  return <Text style={buildStyles(scale).empty}>{text}</Text>;
+  return <Text style={buildStyles(scale).empty}>{safeText(text)}</Text>;
 }
 
 function hasData(items: NamedValue[]) {
@@ -52,7 +53,7 @@ export function DonutChart({ heading, items, palette, topN = 6, size = 90, inkSa
 
   return (
     <View style={s.wrap}>
-      {heading ? <Text style={s.heading}>{heading}</Text> : null}
+      {heading ? <Text style={s.heading}>{safeText(heading)}</Text> : null}
       {segments.length === 0 ? (
         <EmptyState scale={scale} />
       ) : (
@@ -66,7 +67,7 @@ export function DonutChart({ heading, items, palette, topN = 6, size = 90, inkSa
             {segments.map((seg, i) => (
               <View key={i} style={s.legendRow} wrap={false}>
                 <View style={[s.legendDot, { backgroundColor: colors[i % colors.length] }]} />
-                <Text style={[s.legendText, { color: palette.ink }]}>{seg.name}</Text>
+                <Text style={[s.legendText, { color: palette.ink }]}>{safeText(seg.name)}</Text>
                 <Text style={[s.legendVal, { color: palette.muted }]}>{seg.count} ({seg.pct}%)</Text>
               </View>
             ))}
@@ -92,7 +93,7 @@ export function ColumnChart({ heading, items, palette, height = 90, scale = 1 }:
   if (!hasData(items)) {
     return (
       <View style={s.wrap}>
-        {heading ? <Text style={s.heading}>{heading}</Text> : null}
+        {heading ? <Text style={s.heading}>{safeText(heading)}</Text> : null}
         <EmptyState scale={scale} />
       </View>
     );
@@ -104,7 +105,7 @@ export function ColumnChart({ heading, items, palette, height = 90, scale = 1 }:
 
   return (
     <View style={s.wrap}>
-      {heading ? <Text style={s.heading}>{heading}</Text> : null}
+      {heading ? <Text style={s.heading}>{safeText(heading)}</Text> : null}
       <View style={{ position: "relative", height: chartH, borderBottomWidth: 1, borderBottomColor: palette.line }}>
         {ticks.slice(0, -1).map((t, i) => (
           <View
@@ -126,7 +127,7 @@ export function ColumnChart({ heading, items, palette, height = 90, scale = 1 }:
       </View>
       <View style={{ flexDirection: "row", marginTop: 3 }}>
         {items.map((it, i) => (
-          <Text key={i} style={{ flex: 1, fontSize: fs(6.5, scale), color: "#6b7280", textAlign: "center" }}>{it.name}</Text>
+          <Text key={i} style={{ flex: 1, fontSize: fs(6.5, scale), color: "#6b7280", textAlign: "center" }}>{safeText(it.name)}</Text>
         ))}
       </View>
     </View>
@@ -145,7 +146,7 @@ export function RankedBars({ heading, items, palette, topN = 10, scale = 1 }: {
   if (!hasData(data)) {
     return (
       <View style={s.wrap}>
-        {heading ? <Text style={s.heading}>{heading}</Text> : null}
+        {heading ? <Text style={s.heading}>{safeText(heading)}</Text> : null}
         <EmptyState text="ไม่มีข้อมูล" scale={scale} />
       </View>
     );
@@ -154,10 +155,10 @@ export function RankedBars({ heading, items, palette, topN = 10, scale = 1 }: {
   const max = Math.max(1, ...data.map((i) => i.count));
   return (
     <View style={s.wrap}>
-      {heading ? <Text style={s.heading}>{heading}</Text> : null}
+      {heading ? <Text style={s.heading}>{safeText(heading)}</Text> : null}
       {data.map((it, i) => (
         <View key={i} style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }} wrap={false}>
-          <Text style={{ width: "38%", fontSize: fs(8, scale), color: palette.ink, paddingRight: 4 }}>{it.name}</Text>
+          <Text style={{ width: "38%", fontSize: fs(8, scale), color: palette.ink, paddingRight: 4 }}>{safeText(it.name)}</Text>
           <View style={{ flex: 1, height: fs(8, scale), backgroundColor: palette.zebra, borderRadius: 4, overflow: "hidden" }}>
             <View style={{ height: fs(8, scale), width: `${(it.count / max) * 100}%`, backgroundColor: palette.accent, borderRadius: 4 }} />
           </View>
@@ -185,19 +186,19 @@ export function StackedBar({ heading, rows, seriesLabels, inkSaver, scale = 1 }:
   if (!anyData) {
     return (
       <View style={s.wrap}>
-        {heading ? <Text style={s.heading}>{heading}</Text> : null}
+        {heading ? <Text style={s.heading}>{safeText(heading)}</Text> : null}
         <EmptyState text="ไม่มีข้อมูล" scale={scale} />
       </View>
     );
   }
   return (
     <View style={s.wrap}>
-      {heading ? <Text style={s.heading}>{heading}</Text> : null}
+      {heading ? <Text style={s.heading}>{safeText(heading)}</Text> : null}
       <View style={s.legendRow}>
         {seriesLabels.map((label, i) => (
           <View key={i} style={{ flexDirection: "row", alignItems: "center", marginRight: 10 }}>
             <View style={[s.legendDot, { backgroundColor: colors[i % colors.length] }]} />
-            <Text style={s.legendText}>{label}</Text>
+            <Text style={s.legendText}>{safeText(label)}</Text>
           </View>
         ))}
       </View>
@@ -205,7 +206,7 @@ export function StackedBar({ heading, rows, seriesLabels, inkSaver, scale = 1 }:
         const total = row.segments.reduce((sum, seg) => sum + seg.count, 0);
         return (
           <View key={ri} style={{ flexDirection: "row", alignItems: "center", marginBottom: 3 }} wrap={false}>
-            <Text style={{ width: "32%", fontSize: fs(8, scale) }}>{row.name}</Text>
+            <Text style={{ width: "32%", fontSize: fs(8, scale) }}>{safeText(row.name)}</Text>
             <View style={{ flex: 1, height: fs(8, scale), flexDirection: "row", borderRadius: 4, overflow: "hidden", backgroundColor: "#f1f5f9" }}>
               {total > 0
                 ? row.segments.map((seg, si) =>
@@ -248,7 +249,7 @@ export function Gauge({ heading, value, max = 100, unit = "%", palette, inkSaver
 
   return (
     <View style={s.wrap}>
-      {heading ? <Text style={s.heading}>{heading}</Text> : null}
+      {heading ? <Text style={s.heading}>{safeText(heading)}</Text> : null}
       <View style={{ alignItems: "center" }}>
         <Svg width={size} height={size / 2 + 10}>
           <Path d={track} stroke={palette.line} strokeWidth={8} fill="none" />
@@ -286,7 +287,7 @@ export function Callouts({ items, palette, inkSaver, scale = 1 }: { items: Callo
           }}
           wrap={false}
         >
-          <Text style={{ fontSize: fs(8, scale), color: palette.ink, lineHeight: 1.4 }}>{c.text}</Text>
+          <Text style={{ fontSize: fs(8, scale), color: palette.ink, lineHeight: 1.4 }}>{safeText(c.text)}</Text>
         </View>
       ))}
     </View>

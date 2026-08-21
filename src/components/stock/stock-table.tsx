@@ -12,9 +12,11 @@ import { EditStockItem } from "./edit-stock-item";
 export type StockRow = {
   id: number;
   sku: string | null;
+  barcode: string | null;
   name: string;
   brand: string | null;
   model: string | null;
+  variantLabel: string | null;
   categoryName: string | null;
   unit: string;
   onHand: number;
@@ -24,6 +26,8 @@ export type StockRow = {
   canConvertToAsset: boolean;
   /** ร้านที่ซื้อครั้งล่าสุด (จากประวัติ receive) — ไม่ใช่ผู้ขายคงที่ของสินค้า อาจเปลี่ยนร้านได้ทุกครั้งที่ซื้อ */
   latestVendor: string | null;
+  /** จำนวนรายการอื่นที่ name+brand+model เดียวกัน (คนละสี/ตัวเลือก) — ไม่รวมแถวนี้เอง */
+  siblingCount: number;
 };
 
 type Dept = { id: number; name: string };
@@ -47,6 +51,7 @@ export function StockTable({
   brands = [],
   units = [],
   locations = [],
+  variantLabels = [],
 }: {
   data: StockRow[];
   departments: Dept[];
@@ -57,6 +62,7 @@ export function StockTable({
   brands?: string[];
   units?: string[];
   locations?: string[];
+  variantLabels?: string[];
 }) {
   const router = useRouter();
 
@@ -86,7 +92,17 @@ export function StockTable({
               <Package className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-foreground">{r.name}</p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="truncate text-xs font-semibold text-foreground">{r.name}</p>
+                {r.variantLabel && (
+                  <span className="shrink-0 rounded-full border border-border bg-foreground/[0.04] px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">{r.variantLabel}</span>
+                )}
+                {r.siblingCount > 0 && (
+                  <span title="สินค้าเดียวกัน มีตัวเลือกอื่นอยู่ในคลังด้วย" className="shrink-0 rounded-full border border-primary/25 bg-primary/[0.06] px-1.5 py-0.5 text-2xs font-medium text-primary">
+                    +{r.siblingCount} ตัวเลือก
+                  </span>
+                )}
+              </div>
               <p className="truncate text-xs text-muted-foreground">{r.sku ?? "-"}{r.categoryName ? ` · ${r.categoryName}` : ""}</p>
             </div>
           </div>
@@ -200,7 +216,7 @@ export function StockTable({
             vendorNames={vendorNames}
             itemName={r.name}
           />
-          <EditStockItem item={{ id: r.id, name: r.name, brand: r.brand, model: r.model, sku: r.sku, unit: r.unit, reorderLevel: r.reorderLevel, location: r.location, unitPrice: r.unitPrice, canConvertToAsset: r.canConvertToAsset }} brands={brands} units={units} locations={locations} />
+          <EditStockItem item={{ id: r.id, name: r.name, brand: r.brand, model: r.model, variantLabel: r.variantLabel, sku: r.sku, barcode: r.barcode, unit: r.unit, reorderLevel: r.reorderLevel, location: r.location, unitPrice: r.unitPrice, canConvertToAsset: r.canConvertToAsset }} brands={brands} units={units} locations={locations} variantLabels={variantLabels} />
         </div>
       ),
     },
@@ -216,14 +232,14 @@ export function StockTable({
         tableId="stock"
       urlState
       getRowKey={(r) => r.id}
-        searchText={(r) => [r.name, r.sku, r.categoryName, r.location, r.latestVendor].filter(Boolean).join(" ")}
-        searchPlaceholder="ค้นหาชื่อ, SKU..."
+        searchText={(r) => [r.name, r.sku, r.barcode, r.variantLabel, r.categoryName, r.location, r.latestVendor].filter(Boolean).join(" ")}
+        searchPlaceholder="ค้นหาชื่อ, SKU, บาร์โค้ด..."
         statusOf={(r) => stockStatus(r)}
         statusFilters={filters}
         onRowClick={(r) => router.push(`/stock/${r.id}`)}
         emptyIcon={<Boxes className="h-10 w-10 text-muted-foreground/30" />}
         emptyText="ยังไม่มีรายการสต๊อก — กด “เพิ่มรายการ” เพื่อเริ่ม"
-        toolbar={<NewStockItem categories={categories} brands={brands} units={units} locations={locations} />}
+        toolbar={<NewStockItem categories={categories} brands={brands} units={units} locations={locations} variantLabels={variantLabels} />}
       />
       <div className="flex items-center justify-end gap-2 rounded-xl border border-border bg-foreground/[0.02] px-4 py-2.5">
         <span className="text-xs text-muted-foreground">มูลค่าคงคลังรวมทั้งหมด ({data.length} รายการ)</span>

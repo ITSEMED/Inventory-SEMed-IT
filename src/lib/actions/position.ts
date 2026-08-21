@@ -2,7 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap } from "./_session";
+import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 
@@ -15,6 +15,7 @@ function revalidatePositions() {
 }
 
 export async function listPositions() {
+  await requireStaff();
   return prisma.position.findMany({ orderBy: { name: "asc" } });
 }
 

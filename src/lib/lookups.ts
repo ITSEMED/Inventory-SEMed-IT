@@ -29,6 +29,7 @@ export const LOOKUP_TAGS = {
   stockBrands: "lookup:stock-brands",
   stockUnits: "lookup:stock-units",
   stockLocations: "lookup:stock-locations",
+  stockVariantLabels: "lookup:stock-variant-labels",
   technicianNames: "lookup:technician-names",
   loanAccessories: "lookup:loan-accessories",
   upsBatteryBrands: "lookup:ups-battery-brands",
@@ -142,6 +143,20 @@ export const getStockLocations = unstable_cache(
   },
   ["lk:stock-locations"],
   { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.stockLocations] },
+);
+
+/**
+ * ค่า "สี/ตัวเลือก" ที่เคยกรอกไว้จริง — ใช้ทำ Combobox กันพิมพ์ "ดำ"/"สีดำ"/"Black" ไม่ตรงกัน
+ * เพราะฟีเจอร์จัดกลุ่มตัวเลือกสี (สินค้าเดียวกันคนละสี) ใช้ค่านี้ตรง ๆ เป็นตัวจับกลุ่ม — พิมพ์เพี้ยน
+ * ทำให้ตัวเลือกสีเดียวกันแยกเป็นคนละกลุ่มเงียบ ๆ โดยไม่มีใครสังเกต
+ */
+export const getStockVariantLabels = unstable_cache(
+  async () => {
+    const rows = await prisma.stockItem.findMany({ where: { variantLabel: { not: null } }, select: { variantLabel: true }, distinct: ["variantLabel"] });
+    return rows.map((r) => r.variantLabel as string);
+  },
+  ["lk:stock-variant-labels"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.stockVariantLabels] },
 );
 
 /** ชื่อช่างที่เคยกรอกไว้จริง (งาน PM) — ช่างจากผู้รับเหมารายเดิมมาซ่อมซ้ำบ่อย ไม่อยากให้พิมพ์ชื่อเองทุกครั้ง */

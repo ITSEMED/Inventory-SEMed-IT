@@ -239,7 +239,7 @@ export function buildTodayCalendarEvents(sources: TodayCalendarSources, now: Dat
     }),
     ...sources.contracts.map((c): CalendarEvent => ({
       key: `contract${c.id}`, date: c.endDate, kind: "contract", label: `${c.title} · ${c.contractNo}`,
-      href: c.vendorId ? `/contracts/${c.vendorId}` : `/contracts`,
+      href: c.vendorId ? `/vendors/${c.vendorId}` : `/vendors`,
       // สัญญาไม่มีสถานะใน DB — สถานะที่มีความหมายคือ "ต่อเองไหม" ซึ่งเปลี่ยนว่าต้องลงมือหรือแค่รับรู้
       statusLabel: c.autoRenew == null ? undefined : c.autoRenew ? "ต่ออัตโนมัติ" : "ต้องต่อเอง",
       statusTone: c.autoRenew == null ? undefined : c.autoRenew ? "done" : "warn",

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { cn } from "@/lib/utils";
+import { cn, TH_TIME_ZONE } from "@/lib/utils";
 import { deleteSim } from "@/lib/actions/sim";
 import { SimDialog, type SimAssetOption } from "./sim-dialog";
 import { SimDetailDrawer } from "./sim-detail-drawer";
@@ -164,7 +164,7 @@ export function SimSection({
                         {s.expiryDate ? (
                           <span className={cn("flex items-center gap-1", expSoon ? "text-warm" : "text-muted-foreground")}>
                             {expSoon && <TriangleAlert className="h-3 w-3" />}
-                            {new Date(s.expiryDate).toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric" })}
+                            {new Date(s.expiryDate).toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric", timeZone: TH_TIME_ZONE })}
                           </span>
                         ) : "-"}
                       </td>

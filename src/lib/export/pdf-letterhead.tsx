@@ -1,5 +1,6 @@
 import { Text, View, Image, StyleSheet } from "@react-pdf/renderer";
 import { LOGO_SRC } from "./pdf-theme";
+import { safeText } from "./pdf-fonts";
 
 /**
  * หัวกระดาษแนวเอกสารราชการ/ISO ที่ report-document.tsx ใช้ — เดิมกล่องโลโก้เป็น 28×28pt
@@ -25,10 +26,15 @@ export function buildDocNo(slug: string, at: Date = new Date()): string {
 function buildLetterheadStyles(f: (px: number) => number, ink: string, muted: string) {
   return StyleSheet.create({
     row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-    left: { flexDirection: "row", alignItems: "center" },
+    // flex:1 + minWidth:0 บังคับให้ Yoga คำนวณความกว้างที่ "เหลือจริง" หลังหัก docBox แทนที่จะปล่อยให้
+    // Text วัดความกว้างตามเนื้อหาเอง (auto) แล้วล้นทับ docBox ที่วางอยู่ข้าง ๆ — บั๊กที่เจอจริง: ชื่อรายงาน
+    // ยาว (เช่น "รายงานตรวจสอบเลย์เอาต์ตาราง PDF (สคริปต์ทดสอบ)") ตัดบรรทัดแล้วบรรทัดที่ 2 พาดทับกล่องเลขที่เอกสาร
+    left: { flexDirection: "row", alignItems: "center", flex: 1, minWidth: 0, paddingRight: f(12) },
+    titleBlock: { flex: 1, minWidth: 0 },
     // อัตราส่วนจริงของไฟล์โลโก้ 2.5:1 — เดิม 28×28 (เหลือสูงจริง 11pt) แก้ให้ยึดความสูงเป็นหลักแล้วขยายกว้างตาม
     logo: { width: f(95), height: f(38), marginRight: 8, objectFit: "contain" },
-    docBox: { borderWidth: 1, borderColor: muted, borderRadius: 3, paddingVertical: 4, paddingHorizontal: 7, minWidth: f(150) },
+    // flexShrink:0 กัน docBox ถูกบีบความกว้างเวลาชื่อรายงานยาวจนแย่งพื้นที่ — คงความกว้างขั้นต่ำเสมอ
+    docBox: { borderWidth: 1, borderColor: muted, borderRadius: 3, paddingVertical: 4, paddingHorizontal: 7, minWidth: f(150), flexShrink: 0 },
     docRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 1 },
     docLabel: { fontSize: f(7.5), color: muted },
     docValue: { fontSize: f(7.5), color: ink, fontWeight: "bold", marginLeft: 6 },
@@ -49,18 +55,18 @@ export function Letterhead({
           // eslint-disable-next-line jsx-a11y/alt-text
           <Image src={LOGO_SRC} style={st.logo} />
         ) : null}
-        <View>
-          <Text style={{ fontSize: f(18), fontWeight: "bold", color: ink }}>{title}</Text>
-          {org ? <Text style={{ fontSize: f(9), color: muted, marginTop: 2 }}>{org}</Text> : null}
+        <View style={st.titleBlock}>
+          <Text style={{ fontSize: f(18), fontWeight: "bold", color: ink }}>{safeText(title)}</Text>
+          {org ? <Text style={{ fontSize: f(9), color: muted, marginTop: 2 }}>{safeText(org)}</Text> : null}
         </View>
       </View>
       {docNo || generatedAt ? (
         <View style={st.docBox}>
           {docNo ? (
-            <View style={st.docRow}><Text style={st.docLabel}>เลขที่เอกสาร</Text><Text style={st.docValue}>{docNo}</Text></View>
+            <View style={st.docRow}><Text style={st.docLabel}>{safeText("เลขที่เอกสาร")}</Text><Text style={st.docValue}>{safeText(docNo)}</Text></View>
           ) : null}
           {generatedAt ? (
-            <View style={st.docRow}><Text style={st.docLabel}>ออกเมื่อ</Text><Text style={st.docValue}>{generatedAt}</Text></View>
+            <View style={st.docRow}><Text style={st.docLabel}>{safeText("ออกเมื่อ")}</Text><Text style={st.docValue}>{safeText(generatedAt)}</Text></View>
           ) : null}
         </View>
       ) : null}

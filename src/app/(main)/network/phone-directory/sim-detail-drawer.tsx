@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Phone, User, Smartphone, Calendar, Wallet, Tag, Pencil, Trash2, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { TH_TIME_ZONE } from "@/lib/utils";
 import type { SimRow } from "./sim-section";
 
 const STATUS_LABEL: Record<string, string> = { active: "ใช้งานอยู่", spare: "สำรอง", inactive: "ปิดใช้งาน", lost: "สูญหาย" };
@@ -43,7 +44,7 @@ export function SimDetailDrawer({ sim, onClose, onEdit, onDelete }: { sim: SimRo
           <Row icon={Tag} label="ประเภทซิม" value={sim.simType} />
           <Row icon={Phone} label="ผู้ให้บริการ" value={sim.carrier} />
           <Row icon={Wallet} label="โปรโมชั่น/แพ็กเกจ" value={[sim.packageName, sim.monthlyPrice != null ? `${sim.monthlyPrice.toLocaleString("th-TH")} บาท${sim.billingCycle ? `/${BILLING_LABEL[sim.billingCycle] ?? sim.billingCycle}` : ""}` : null].filter(Boolean).join(" — ")} />
-          <Row icon={Calendar} label="วันหมดอายุ/ต่ออายุ" value={sim.expiryDate ? new Date(sim.expiryDate).toLocaleDateString("th-TH", { day: "2-digit", month: "long", year: "numeric" }) : null} />
+          <Row icon={Calendar} label="วันหมดอายุ/ต่ออายุ" value={sim.expiryDate ? new Date(sim.expiryDate).toLocaleDateString("th-TH", { day: "2-digit", month: "long", year: "numeric", timeZone: TH_TIME_ZONE }) : null} />
           <Row icon={User} label="ผู้ถือครอง" value={sim.holderEmployee?.fullName} />
           <Row icon={Tag} label="เจ้าของซิม" value={sim.companyOwned ? "บริษัท" : "ส่วนตัว"} />
           <Row

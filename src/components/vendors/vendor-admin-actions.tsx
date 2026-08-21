@@ -1,0 +1,101 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Merge, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { mergeVendors, deleteVendor } from "@/lib/actions/vendor";
+
+export type MergeCandidate = { id: number; name: string; usage: number };
+
+/**
+ * ปุ่มรวม/ลบผู้จำหน่าย — ย้ายมาจากแท็บ settings เดิม (ตอนนี้ settings ไม่มีแท็บผู้จำหน่ายแล้ว)
+ * อยู่ที่หน้ารายชื่อเพราะเป็นการกระทำ "ข้ามร้าน" ต้องเห็นร้านอื่นเป็นตัวเลือกปลายทาง
+ */
+export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandidate; allVendors: MergeCandidate[] }) {
+  const router = useRouter();
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const [pending, start] = useTransition();
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [toId, setToId] = useState("");
+
+  function doMerge() {
+    if (!toId) return;
+    const target = allVendors.find((v) => v.id === Number(toId));
+    start(async () => {
+      const r = await mergeVendors({ fromId: vendor.id, toId: Number(toId) });
+      if (!r.ok) { toast.error(r.error ?? "รวมไม่สำเร็จ"); return; }
+      toast.success(`รวม “${vendor.name}” เข้ากับ “${target?.name ?? "ปลายทาง"}” แล้ว`);
+      setMergeOpen(false);
+      router.refresh();
+    });
+  }
+
+  async function doDelete() {
+    const ok = await confirm({
+      title: `ลบ “${vendor.name}”?`,
+      description: vendor.usage > 0
+        ? `ผู้จำหน่ายรายนี้ผูกอยู่กับ ${vendor.usage} รายการ — ลบไม่ได้ ให้ใช้ “รวม” เพื่อย้ายไปรายอื่นแทน`
+        : "การลบนี้ย้อนกลับไม่ได้",
+      confirmLabel: "ยืนยันลบ",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    start(async () => {
+      const r = await deleteVendor(vendor.id);
+      if (!r.ok) { toast.error(r.error ?? "ลบไม่สำเร็จ"); return; }
+      toast.success("ลบแล้ว");
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        onClick={() => { setToId(""); setMergeOpen(true); }}
+        disabled={pending}
+        aria-label={`รวมผู้จำหน่าย ${vendor.name} เข้ากับรายอื่น`}
+        title="รวมกับรายอื่น"
+        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40"
+      >
+        <Merge className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        onClick={doDelete}
+        disabled={pending}
+        aria-label={`ลบผู้จำหน่าย ${vendor.name}`}
+        title="ลบ"
+        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 disabled:opacity-40"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+      </button>
+
+      <Dialog open={mergeOpen} onOpenChange={setMergeOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>รวม “{vendor.name}” เข้ากับ</DialogTitle></DialogHeader>
+          <Select value={toId} onChange={(e) => setToId(e.target.value)} aria-label="ผู้จำหน่ายปลายทาง">
+            <option value="">— เลือกปลายทาง —</option>
+            {allVendors.filter((v) => v.id !== vendor.id).map((v) => (
+              <option key={v.id} value={v.id}>{v.name}{v.usage > 0 ? ` (${v.usage})` : ""}</option>
+            ))}
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            “{vendor.name}” จะถูกลบ และของที่ผูกอยู่ {vendor.usage} รายการ (อุปกรณ์ · ใบซ่อม · สัญญา · งาน PM ·
+            รายการคลัง · รายจ่าย · คำขอจัดซื้อ · ผู้ติดต่อ) จะย้ายไปปลายทางทั้งหมด
+          </p>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setMergeOpen(false)} disabled={pending}>ยกเลิก</Button>
+            <Button variant="destructive" onClick={doMerge} disabled={!toId} loading={pending}>ยืนยันรวม</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {confirmDialog}
+    </div>
+  );
+}
