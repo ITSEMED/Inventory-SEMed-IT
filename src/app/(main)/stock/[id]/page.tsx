@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Boxes, Wallet, TriangleAlert, Store, MapPin, ChevronRight, PackageCheck, QrCode, type LucideIcon } from "lucide-react";
+import { Boxes, Wallet, TriangleAlert, Store, MapPin, ChevronRight, PackageCheck, QrCode, Palette, type LucideIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { StockItemImage } from "@/components/stock/stock-item-image";
 import { StockLedger, type LedgerTxn } from "@/components/stock/stock-ledger";
 import { formatCurrency } from "@/lib/utils";
 import { getSignedUrl } from "@/lib/media";
-import { getStockBrands, getStockUnits, getStockLocations } from "@/lib/lookups";
+import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels } from "@/lib/lookups";
 
 const UNIT_PRESETS = ["ชิ้น", "กล่อง", "ม้วน", "แพ็ค", "ชุด", "ขวด", "หัว", "เมตร", "คู่"];
 
@@ -41,7 +41,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const itemId = Number(id);
   if (Number.isNaN(itemId)) notFound();
 
-  const [item, departments, employees, sites, stockBrands, stockUnits, stockLocations] = await Promise.all([
+  const [item, departments, employees, sites, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
     prisma.stockItem.findUnique({
       where: { id: itemId },
       include: {
@@ -65,10 +65,29 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     getStockBrands(),
     getStockUnits(),
     getStockLocations(),
+    getStockVariantLabels(),
   ]);
   const unitOptions = Array.from(new Set([...UNIT_PRESETS, ...stockUnits])).sort();
 
   if (!item) notFound();
+
+  // ตัวเลือกอื่น (สี/ขนาด) ของสินค้าเดียวกัน — name+brand+model ตรงกันแบบไม่สนตัวพิมพ์ (เดียวกับตัวกันสร้างซ้ำ
+  // ใน createStockItem) ไม่ใช่ "ทรัพย์สินที่ดูแล" คนละความหมาย — นี่คือของชิ้นเดียวกันแค่คนละสี
+  const SIBLING_VARIANTS_CAP = 12;
+  const siblingVariants = await prisma.stockItem.findMany({
+    where: {
+      id: { not: item.id },
+      isActive: true,
+      name: { equals: item.name, mode: "insensitive" },
+      brand: item.brand ? { equals: item.brand, mode: "insensitive" } : null,
+      model: item.model ? { equals: item.model, mode: "insensitive" } : null,
+    },
+    select: { id: true, variantLabel: true, sku: true, onHand: true, unit: true },
+    orderBy: { variantLabel: "asc" },
+    take: SIBLING_VARIANTS_CAP + 1, // +1 เอาไว้รู้ว่ามีเกินที่โชว์ไหม (ไม่ได้เอาไปแสดงจริง)
+  });
+  const siblingVariantsTruncated = siblingVariants.length > SIBLING_VARIANTS_CAP;
+  const siblingVariantsShown = siblingVariants.slice(0, SIBLING_VARIANTS_CAP);
   const imageUrl = item.imageUrl ? await getSignedUrl(item.imageUrl) : null;
   const low = item.reorderLevel > 0 && item.onHand <= item.reorderLevel;
   const stockTone = item.onHand <= 0
@@ -129,7 +148,8 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     <EditStockItem
       label="แก้ไขอุปกรณ์"
       item={{
-        id: item.id, name: item.name, brand: item.brand, model: item.model, sku: item.sku,
+        id: item.id, name: item.name, brand: item.brand, model: item.model, variantLabel: item.variantLabel,
+        sku: item.sku, barcode: item.barcode,
         unit: item.unit, reorderLevel: item.reorderLevel, location: item.location,
         unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
         canConvertToAsset: item.canConvertToAsset,
@@ -137,6 +157,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
       brands={stockBrands}
       units={unitOptions}
       locations={stockLocations}
+      variantLabels={stockVariantLabels}
     />
   );
   const rowActionsBase = {
@@ -158,11 +179,41 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const specChips: { label: string; value: string }[] = [
     { label: "ยี่ห้อ", value: item.brand ?? "-" },
     { label: "รุ่น", value: item.model ?? "-" },
+    { label: "สี/ตัวเลือก", value: item.variantLabel ?? "-" },
     { label: "หมวดหมู่", value: item.category?.nameTh ?? "-" },
     { label: "หน่วยนับ", value: item.unit },
     { label: "ที่จัดเก็บ", value: item.location ?? "-" },
     { label: "จุดสั่งซื้อ", value: item.reorderLevel > 0 ? `${item.reorderLevel} ${item.unit}` : "ไม่ได้ตั้งไว้" },
+    { label: "บาร์โค้ด", value: item.barcode ?? "-" },
   ];
+
+  // แยกออกมาเป็นตัวแปรเพื่อใช้ซ้ำ 2 จุด (มือถือในคอลัมน์เดียว + เดสก์ท็อปใน rail) — เดิมอยู่แค่ใน
+  // <aside className="hidden lg:block"> ทำให้ฟีเจอร์เด่นของรอบนี้ (ดูสีอื่นที่มีในสต็อก) มองไม่เห็น
+  // บนมือถือเลย ทั้งที่งานตรวจนับสต็อกภาคสนามบนมือถือคือ use case หลักของระบบนี้
+  const siblingVariantsCard = siblingVariants.length > 0 ? (
+    <Card className="space-y-2 p-4">
+      <h2 className="flex items-center gap-1.5 font-manrope text-sm font-semibold">
+        <Palette className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> สี/ตัวเลือกอื่นของสินค้านี้
+      </h2>
+      <div className="max-h-64 space-y-1.5 overflow-y-auto">
+        {siblingVariantsShown.map((v) => (
+          <Link key={v.id} href={`/stock/${v.id}`}
+            className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-xs transition-colors hover:border-primary/40 hover:bg-foreground/[0.02]">
+            <span className="min-w-0">
+              <span className="block truncate font-medium text-foreground">{v.variantLabel || "ไม่ระบุตัวเลือก"}</span>
+              <span className="block truncate text-2xs text-muted-foreground">{v.sku ?? "-"}</span>
+            </span>
+            <span className={`shrink-0 tabular-nums ${v.onHand <= 0 ? "text-destructive" : "text-muted-foreground"}`}>
+              {v.onHand} {v.unit}
+            </span>
+          </Link>
+        ))}
+      </div>
+      {siblingVariantsTruncated && (
+        <p className="text-2xs text-muted-foreground">มีมากกว่านี้ — แสดง {SIBLING_VARIANTS_CAP} รายการแรก</p>
+      )}
+    </Card>
+  ) : null;
 
   return (
     <PageShell title={item.name} subtitle={item.sku ?? item.category?.nameTh ?? undefined}
@@ -194,6 +245,9 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                 <span className={`rounded-full border px-2 py-0.5 text-2xs font-semibold ${stockTone.cls}`}>{stockTone.label}</span>
                 {item.canConvertToAsset && (
                   <span className="rounded-full border border-primary/25 bg-primary/[0.08] px-2 py-0.5 text-2xs font-medium text-primary">แปลงเป็นทรัพย์สินได้</span>
+                )}
+                {item.variantLabel && (
+                  <span className="rounded-full border border-border bg-foreground/[0.04] px-2 py-0.5 text-2xs font-medium text-muted-foreground">{item.variantLabel}</span>
                 )}
               </div>
               <h1 className="font-manrope text-xl font-bold tracking-tight text-foreground">{item.name}</h1>
@@ -230,6 +284,9 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
               ))}
             </div>
           </Card>
+
+          {/* สี/ตัวเลือกอื่น — โชว์เฉพาะบนมือถือ (เดสก์ท็อปมีเวอร์ชันเดียวกันใน rail ด้านขวาแล้ว) */}
+          {siblingVariantsCard && <div className="lg:hidden">{siblingVariantsCard}</div>}
 
           {/* การ์ด "คงเหลือตอนนี้" — แทนคอลัมน์ขวาบนจอมือถือ */}
           <Card className={`flex items-center justify-between gap-3 p-4 lg:hidden ${item.onHand <= 0 ? "border-destructive/25" : low ? "border-warm/25" : ""}`}>
@@ -271,6 +328,8 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
               {rowActionsGrid}
               {editButton}
             </Card>
+
+            {siblingVariantsCard}
 
             <Card className="space-y-3 p-4">
               <h2 className="flex items-center gap-1.5 font-manrope text-sm font-semibold">

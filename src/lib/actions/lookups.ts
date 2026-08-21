@@ -322,7 +322,7 @@ export async function resolveScan(text: string): Promise<{ assetId: string | nul
   if (asset) return { assetId: asset.assetId, stockItemId: null };
 
   const stockItem = await prisma.stockItem.findFirst({
-    where: { isActive: true, sku: { equals: q, mode: "insensitive" } },
+    where: { isActive: true, OR: [{ sku: { equals: q, mode: "insensitive" } }, { barcode: { equals: q, mode: "insensitive" } }] },
     select: { id: true },
   });
   return { assetId: null, stockItemId: stockItem?.id ?? null };
@@ -476,10 +476,10 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     })),
     ...contracts.map((c) => ({
       type: "contract" as const,
-      // เดิมพาไปหน้ารวม /contracts?q= เสมอ ทั้งที่หน้านั้นค้นหาจากฟิลด์ผู้ขายเท่านั้น (ไม่มี contractNo/title
+      // เดิมพาไปหน้ารวม /vendors?q= เสมอ ทั้งที่หน้านั้นค้นหาจากฟิลด์ผู้ขายเท่านั้น (ไม่มี contractNo/title
       // ให้ match) ทำให้ตารางกรองจนว่างทุกครั้ง — สัญญาที่มี vendor ต้องพาไปหน้าเวนเดอร์ตรงๆ ที่แสดง
       // รายละเอียดสัญญาจริง ส่วนสัญญาที่ไม่มี vendor (ดู contracts/page.tsx การ์ด "ยังไม่ได้ผูกผู้ขาย") ไปหน้ารวม
-      href: c.vendorId != null ? `/contracts/${c.vendorId}` : "/contracts",
+      href: c.vendorId != null ? `/vendors/${c.vendorId}` : "/vendors",
       title: c.contractNo,
       sub: c.title,
       score: scoreHit(q, [c.contractNo, c.title]),

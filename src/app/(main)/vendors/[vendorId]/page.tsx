@@ -1,0 +1,193 @@
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { PageShell } from "@/components/layout/page-shell";
+import { getSignedUrls } from "@/lib/media";
+import { VendorDetailView } from "@/components/vendors/vendor-detail-view";
+import type { ContractDetail } from "@/components/contracts/contract-dialog";
+import { buildVendorScorecard } from "@/lib/utils/vendor-scorecard";
+
+/** แยกออกจาก component เพื่อเลี่ยง lint กัน Date.now()/impure call ตรง ๆ ใน render (react-hooks/purity)
+ *  ตามแบบ getDashboardData() ที่แยกฟังก์ชัน query ออกจาก component เช่นกัน — ปลอดภัยเพราะนี่คือ
+ *  server component (async function) เรียกครั้งเดียวต่อ request ไม่ใช่ client component ที่ re-render ซ้ำ */
+function currentTimeMs(): number {
+  return Date.now();
+}
+
+export const dynamic = "force-dynamic";
+
+export default async function VendorDetailPage({ params }: { params: Promise<{ vendorId: string }> }) {
+  const { vendorId } = await params;
+  const id = Number(vendorId);
+  if (!Number.isFinite(id)) notFound();
+
+  // ทุก query ด้านล่างเป็นอิสระต่อกันและกรองด้วย vendorId ตัวเดียว — ยิงพร้อมกันกัน request waterfall
+  // (ยกเว้น allAssetTickets ที่ต้องรู้ assetId จาก repairTickets ก่อน จึงต้องรอ — ดูด้านล่าง)
+  const [vendor, allAssets, sites, purchasedAssets, purchaseAgg, stockReceipts, stockAgg, spendByYear, procurements, repairTickets] = await Promise.all([
+    prisma.vendor.findUnique({
+      where: { id },
+      include: {
+        contacts: { orderBy: [{ isPrimary: "desc" }, { name: "asc" }] },
+        contracts: {
+          where: { deletedAt: null },
+          include: {
+            // "ทรัพย์สินที่ดูแล" ต้องมาจากเครื่องที่ผูกกับสัญญาบริการของ vendor นี้ (ContractAsset)
+            // ไม่ใช่ Asset.vendorId ("ผู้ขาย" ตอนซื้อเครื่อง) ซึ่งเป็นคนละความสัมพันธ์กัน
+            assets: { include: { asset: { select: { id: true, assetId: true, deviceName: true, brand: true, status: true, warrantyEnd: true } } } },
+            attachments: { orderBy: { createdAt: "desc" } },
+          },
+          orderBy: { endDate: "asc" },
+        },
+      },
+    }),
+    prisma.asset.findMany({ select: { id: true, assetId: true, deviceName: true, brand: true }, orderBy: { assetId: "asc" } }),
+    prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    // อุปกรณ์ที่ "ซื้อจากร้านนี้" (Asset.vendorId) — คนละชุดกับทรัพย์สินตามสัญญาข้างบน
+    // ร้านที่ขายของแต่ไม่มีสัญญา MA เดิมจะขึ้น "0 รายการ" ทั้งที่ขายไปหลายสิบเครื่อง
+    prisma.asset.findMany({
+      where: { vendorId: id },
+      select: { id: true, assetId: true, deviceName: true, brand: true, status: true, purchasePrice: true, dateAdded: true, warrantyEnd: true, category: { select: { nameTh: true } } },
+      orderBy: [{ dateAdded: "desc" }, { assetId: "asc" }],
+      take: 200,
+    }),
+    prisma.asset.aggregate({ where: { vendorId: id }, _sum: { purchasePrice: true }, _count: true }),
+    prisma.stockTransaction.findMany({
+      where: { vendorId: id, txnType: "receive" },
+      select: { id: true, txnDate: true, quantity: true, unitPrice: true, stockItem: { select: { name: true, unit: true } } },
+      orderBy: { txnDate: "desc" },
+      take: 50,
+    }),
+    prisma.stockTransaction.aggregate({ where: { vendorId: id, txnType: "receive" }, _count: true }),
+    // ยอดเบิกจ่ายต่อปีงบ — groupBy ไม่ใช่ findMany เพราะต้องการแค่ยอดรวมต่อปี ไม่ใช่รายการทั้งหมด
+    prisma.expense.groupBy({
+      by: ["fiscalYearBE"],
+      where: { vendorId: id },
+      _sum: { baseAmount: true, vatAmount: true, whtAmount: true },
+      _count: true,
+      orderBy: { fiscalYearBE: "desc" },
+    }),
+    prisma.procurementRequest.findMany({
+      where: { vendorId: id, deletedAt: null },
+      select: { id: true, requestNo: true, poNumber: true, orderedAt: true, status: true, createdAt: true },
+      orderBy: [{ orderedAt: "desc" }, { createdAt: "desc" }],
+      take: 20,
+    }),
+    prisma.repairTicket.findMany({
+      where: { vendorId: id, status: { not: "cancelled" }, deletedAt: null },
+      select: {
+        id: true, ticketNo: true, assetId: true, status: true, type: true, cost: true, sentDate: true, returnedDate: true,
+        claimRef: true, claimOutcome: true, replacementSerial: true, createdAt: true,
+        asset: { select: { assetId: true, deviceName: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+  if (!vendor) notFound();
+
+  // ใบซ่อม "ทุกร้าน ทุกช่วงเวลา" ของเครื่องที่ร้านนี้เคยซ่อม — ใช้หา follow-up ว่าซ่อมแล้วกลับมาเสียซ้ำไหม
+  // ต้องรอ repairTickets ก่อนเพราะต้องรู้ assetId — เป็น round-trip ที่ 2 (ไม่ใช่ query ต่อใบ)
+  // แพตเทิร์นเดียวกับ reports/vendors/page.tsx เป๊ะ ๆ
+  const ticketAssetIds = Array.from(new Set(repairTickets.map((t) => t.assetId)));
+  const allAssetTickets = ticketAssetIds.length
+    ? await prisma.repairTicket.findMany({
+        where: { assetId: { in: ticketAssetIds }, deletedAt: null },
+        select: { assetId: true, createdAt: true, status: true },
+      })
+    : [];
+
+  const allPaths = vendor.contracts.flatMap((c) => c.attachments.map((a) => a.filePath));
+  const signed = allPaths.length ? await getSignedUrls(allPaths) : {};
+
+  const contracts: ContractDetail[] = vendor.contracts.map((c) => ({
+    id: c.id, contractNo: c.contractNo, title: c.title, kind: c.kind,
+    vendorId: c.vendorId, vendorName: c.vendorName, siteId: c.siteId,
+    slaTerms: c.slaTerms, contactName: c.contactName, contactPhone: c.contactPhone, contactEmail: c.contactEmail, contactNote: c.contactNote,
+    value: c.value != null ? Number(c.value) : null, billingCycle: c.billingCycle,
+    startDate: c.startDate.toISOString(), endDate: c.endDate.toISOString(), autoRenew: c.autoRenew, notes: c.notes,
+    assetIds: c.assets.map((ca) => ca.asset.id),
+    attachments: c.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
+  }));
+
+  // รวมเครื่องที่ผูกกับทุกสัญญาของ vendor นี้ ตัดซ้ำด้วย asset id (เครื่องเดียวอาจผูกได้หลายสัญญา เช่นต่ออายุ)
+  const vendorAssetsMap = new Map<number, { id: number; assetId: string; label: string; status: (typeof vendor.contracts)[number]["assets"][number]["asset"]["status"]; warrantyEnd: Date | null }>();
+  for (const c of vendor.contracts) {
+    for (const ca of c.assets) {
+      vendorAssetsMap.set(ca.asset.id, { id: ca.asset.id, assetId: ca.asset.assetId, label: ca.asset.deviceName ?? ca.asset.brand ?? "", status: ca.asset.status, warrantyEnd: ca.asset.warrantyEnd });
+    }
+  }
+  const vendorAssets = Array.from(vendorAssetsMap.values()).sort((a, b) => a.assetId.localeCompare(b.assetId));
+
+  // คะแนนร้านซ่อมของ "ร้านนี้ร้านเดียว" — ใช้สูตรกลางตัวเดียวกับหน้า /reports/vendors ห้ามคำนวณเอง
+  const scorecard = buildVendorScorecard(
+    repairTickets.map((t) => ({
+      vendorKey: `v${id}`, vendorLabel: vendor.name, assetId: t.assetId, status: t.status,
+      cost: t.cost != null ? Number(t.cost) : null, sentDate: t.sentDate, returnedDate: t.returnedDate,
+    })),
+    allAssetTickets,
+    30,
+  )[0] ?? null;
+
+  const claims = repairTickets.filter((t) => t.type === "claim");
+  const nowMs = currentTimeMs();
+
+  // ค่าเฉลี่ยเวลาซ่อมของ "ทุกร้าน" — ใช้บอกว่าร้านนี้เร็ว/ช้ากว่าค่ากลางเท่าไร
+  // คำนวณจากใบที่ปิดงานแล้วทั้งระบบ (มีทั้งวันส่งและวันรับคืน) ไม่ใช่เฉลี่ยของค่าเฉลี่ยรายร้าน
+  const closedAll = await prisma.repairTicket.findMany({
+    where: { status: "returned", deletedAt: null, sentDate: { not: null }, returnedDate: { not: null } },
+    select: { sentDate: true, returnedDate: true },
+  });
+  const avgTurnaroundAllVendors = closedAll.length
+    ? closedAll.reduce((s, t) => s + (t.returnedDate!.getTime() - t.sentDate!.getTime()) / 86400000, 0) / closedAll.length
+    : null;
+
+  return (
+    <PageShell title={vendor.name} subtitle={`V-${vendor.id} · ${vendor.serviceType ?? `${vendor.contracts.length} สัญญา`}`}>
+      <VendorDetailView
+        vendor={{
+          id: vendor.id, name: vendor.name, contact: vendor.contact, phone: vendor.phone, website: vendor.website, remark: vendor.remark,
+          rating: vendor.rating, email: vendor.email, taxId: vendor.taxId, address: vendor.address, serviceType: vendor.serviceType,
+          status: vendor.status,
+        }}
+        contacts={vendor.contacts.map((c) => ({
+          id: c.id, name: c.name, role: c.role, phone: c.phone, email: c.email, line: c.line, isPrimary: c.isPrimary,
+        }))}
+        contracts={contracts}
+        vendorAssets={vendorAssets.map((a) => ({ id: a.id, assetId: a.assetId, label: a.label, status: a.status, warrantyEnd: a.warrantyEnd?.toISOString() ?? null }))}
+        purchasedAssets={purchasedAssets.map((a) => ({
+          id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "", status: a.status,
+          categoryName: a.category.nameTh,
+          purchasePrice: a.purchasePrice != null ? Number(a.purchasePrice) : null,
+          dateAdded: a.dateAdded?.toISOString() ?? null,
+          warrantyEnd: a.warrantyEnd?.toISOString() ?? null,
+        }))}
+        purchaseSummary={{
+          assetCount: purchaseAgg._count,
+          assetTotal: purchaseAgg._sum.purchasePrice != null ? Number(purchaseAgg._sum.purchasePrice) : 0,
+          stockReceiptCount: stockAgg._count,
+          stockTotal: stockReceipts.reduce((s, t) => s + (t.unitPrice != null ? Number(t.unitPrice) * t.quantity : 0), 0),
+          spendByYear: spendByYear.map((y) => ({
+            fiscalYearBE: y.fiscalYearBE,
+            count: y._count,
+            // net = ฐาน + VAT − หัก ณ ที่จ่าย (ตามคอมเมนต์ในสคีมาของ Expense)
+            net: Number(y._sum.baseAmount ?? 0) + Number(y._sum.vatAmount ?? 0) - Number(y._sum.whtAmount ?? 0),
+          })),
+        }}
+        procurements={procurements.map((p) => ({
+          id: p.id, requestNo: p.requestNo, poNumber: p.poNumber, status: p.status,
+          orderedAt: (p.orderedAt ?? p.createdAt).toISOString(),
+        }))}
+        scorecard={scorecard}
+        claims={claims.map((t) => ({
+          id: t.id, ticketNo: t.ticketNo, assetCode: t.asset.assetId, assetLabel: t.asset.deviceName,
+          claimRef: t.claimRef, claimOutcome: t.claimOutcome, replacementSerial: t.replacementSerial,
+          createdAt: t.createdAt.toISOString(),
+        }))}
+        allAssets={allAssets.map((a) => ({ id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "" }))}
+        vendorOptions={[{ id: vendor.id, name: vendor.name }]}
+        sites={sites}
+        // ส่งเวลาจากฝั่ง server — ห้ามเรียก Date.now() ตอน render ฝั่ง client (hydration mismatch)
+        nowMs={nowMs}
+        avgTurnaroundAllVendors={avgTurnaroundAllVendors}
+      />
+    </PageShell>
+  );
+}

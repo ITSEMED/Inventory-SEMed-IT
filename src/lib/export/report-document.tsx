@@ -2,7 +2,7 @@
 
 import { Document, Page, Text, View, StyleSheet, pdf } from "@react-pdf/renderer";
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
-import { registerPdfFonts } from "./pdf-fonts";
+import { registerPdfFonts, safeText } from "./pdf-fonts";
 import { REPORT_COLOR, resolveReportPalette, resolveTonePalette, ORG, type ReportPalette, type Tone } from "./pdf-theme";
 import { Letterhead, buildDocNo } from "./pdf-letterhead";
 import { DonutChart, ColumnChart, RankedBars, Gauge, StackedBar, Callouts, type Callout, type StackedRow } from "./pdf-charts";
@@ -103,11 +103,19 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
     // hyphenation) — ตอนนี้ hyphenation ตัดคำไทยได้แล้ว เซลล์ยาวจะดันแถวสูงขึ้นแทนโดนตัดทิ้ง
     table: { borderWidth: 1, borderColor: LINE, borderRadius: 4 },
     tHead: { flexDirection: "row", backgroundColor: CY },
-    th: { color: "#ffffff", fontSize: f(8), fontWeight: "bold", paddingVertical: 4, paddingHorizontal: 4 },
+    // เส้นคั่นคอลัมน์ (rgba ขาวจาง บนพื้นสี CY ของหัวตาราง) — จำเป็นมากขึ้นเรื่อย ๆ ตามจำนวนคอลัมน์
+    // ยิ่งคอลัมน์แคบ+ข้อความยาวยิ่งตัดบรรทัดเป็นหลายบรรทัด ถ้าไม่มีเส้นแบ่ง เซลล์ข้างกันจะดูเป็นก้อน
+    // เดียวกันอ่านไม่ออกว่าคำไหนเป็นของคอลัมน์ไหน (เจอจริงกับ Report Builder ที่เลือกได้เกิน 20 คอลัมน์)
+    th: { color: "#ffffff", fontSize: f(8), fontWeight: "bold", paddingVertical: 4, paddingHorizontal: 4, borderRightWidth: 0.5, borderRightColor: "rgba(255,255,255,0.35)" },
     tRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
-    td: { fontSize: f(8), paddingVertical: 3.5, paddingHorizontal: 4, color: INK },
+    td: { fontSize: f(8), paddingVertical: 3.5, paddingHorizontal: 4, color: INK, borderRightWidth: 0.5, borderRightColor: LINE },
     footer: { position: "absolute", bottom: 16, left: 30, right: 30, flexDirection: "row", justifyContent: "space-between" },
     footerText: { fontSize: f(7.5), color: MUTED },
+    // ข้อความฝั่งซ้าย (ชื่อรายงาน · องค์กร · ผู้ออกรายงาน) ยาวได้ไม่จำกัดเพราะ preparedBy เป็นชื่อ-
+    // ตำแหน่งคนจริง — เดิมไม่มี flex/minWidth กำกับ ถ้าข้อความยาวพอ จะไปทับเลขหน้าฝั่งขวา (บั๊กแบบ-
+    // เดียวกับหัวกระดาษ ดู pdf-letterhead.tsx) ให้ฝั่งซ้ายหดตามพื้นที่ที่เหลือแทน
+    footerLeft: { flex: 1, minWidth: 0, paddingRight: f(10) },
+    footerRight: { flexShrink: 0 },
   });
 }
 
@@ -133,9 +141,9 @@ function Bars({ items, styles }: { items: { name: string; count: number }[]; sty
     <>
       {items.map((it, i) => (
         <View key={i} style={styles.barRow} wrap={false}>
-          <Text style={styles.barName}>{it.name}</Text>
+          <Text style={styles.barName}>{safeText(it.name)}</Text>
           <View style={styles.barTrack}><View style={[styles.barFill, { width: `${(it.count / max) * 100}%` }]} /></View>
-          <Text style={styles.barVal}>{it.count}</Text>
+          <Text style={styles.barVal}>{safeText(String(it.count))}</Text>
         </View>
       ))}
     </>
@@ -148,17 +156,17 @@ function TableBlockView({ block, flexFallback, styles, palette }: {
   const flex = block.colFlex ?? flexFallback ?? block.columns.map(() => 1);
   return (
     <View minPresenceAhead={40}>
-      <Text style={styles.sectionTitle}>{block.heading ?? "รายการ"}</Text>
+      <Text style={styles.sectionTitle}>{safeText(block.heading ?? "รายการ")}</Text>
       <View style={styles.table}>
         <View style={styles.tHead} fixed>
           {block.columns.map((c, i) => (
-            <Text key={i} style={[styles.th, { flex: flex[i] ?? 1 }]}>{c}</Text>
+            <Text key={i} style={[styles.th, { flex: flex[i] ?? 1 }, i === block.columns.length - 1 ? { borderRightWidth: 0 } : {}]}>{safeText(c)}</Text>
           ))}
         </View>
         {block.rows.map((row, ri) => (
           <View key={ri} style={[styles.tRow, ri % 2 === 1 ? { backgroundColor: palette.zebra } : {}]} wrap={false}>
             {row.map((cell, ci) => (
-              <Text key={ci} style={[styles.td, { flex: flex[ci] ?? 1 }]}>{cell}</Text>
+              <Text key={ci} style={[styles.td, { flex: flex[ci] ?? 1 }, ci === row.length - 1 ? { borderRightWidth: 0 } : {}]}>{safeText(cell)}</Text>
             ))}
           </View>
         ))}
@@ -208,8 +216,8 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
 
   const footer = (
     <View style={st.footer} fixed>
-      <Text style={st.footerText}>{spec.title} · {spec.org ?? ORG}{preparedByText}</Text>
-      <Text style={st.footerText} render={({ pageNumber, totalPages }) => `หน้า ${pageNumber} / ${totalPages}`} />
+      <Text style={[st.footerText, st.footerLeft]}>{safeText(`${spec.title} · ${spec.org ?? ORG}${preparedByText}`)}</Text>
+      <Text style={[st.footerText, st.footerRight]} render={({ pageNumber, totalPages }) => safeText(`หน้า ${pageNumber} / ${totalPages}`)} />
     </View>
   );
 
@@ -223,7 +231,7 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
         {letterhead}
         <View style={st.rule} />
         {spec.filterSummary ? (
-          <View style={st.filterBox}><Text style={st.filterText}>{spec.filterSummary}</Text></View>
+          <View style={st.filterBox}><Text style={st.filterText}>{safeText(spec.filterSummary)}</Text></View>
         ) : null}
 
         {spec.kpis && spec.kpis.length > 0 ? (
@@ -233,9 +241,9 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
               {spec.kpis.map((k, i) => (
                 <View key={i} style={{ width: `${100 / kpiCols}%`, paddingHorizontal: 3, marginBottom: 6 }}>
                   <View style={st.kpiInner}>
-                    <Text style={st.kpiLabel}>{k.label}</Text>
-                    <Text style={st.kpiValue}>{k.value}</Text>
-                    {k.delta ? <Text style={[st.kpiDelta, { color: k.tone ? tones[k.tone].fg : palette.muted }]}>{k.delta}</Text> : null}
+                    <Text style={st.kpiLabel}>{safeText(k.label)}</Text>
+                    <Text style={st.kpiValue}>{safeText(k.value)}</Text>
+                    {k.delta ? <Text style={[st.kpiDelta, { color: k.tone ? tones[k.tone].fg : palette.muted }]}>{safeText(k.delta)}</Text> : null}
                   </View>
                 </View>
               ))}
@@ -259,7 +267,7 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
           <View style={st.twoCol}>
             {spec.barGroups.map((g, i) => (
               <View key={i} style={st.col}>
-                <Text style={st.sectionTitle}>{g.heading}</Text>
+                <Text style={st.sectionTitle}>{safeText(g.heading)}</Text>
                 <Bars items={g.items} styles={st} />
               </View>
             ))}
@@ -281,7 +289,7 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
           <View style={st.band} fixed />
           {letterhead}
           <View style={st.rule} />
-          <Text style={st.sectionTitle}>ภาคผนวก — รายการทั้งหมด</Text>
+          <Text style={st.sectionTitle}>{safeText("ภาคผนวก — รายการทั้งหมด")}</Text>
           {spec.table ? <TableBlockView block={spec.table} styles={st} palette={palette} /> : null}
           {spec.tables?.map((t, i) => (
             <View key={i} style={{ marginTop: i === 0 && !spec.table ? 0 : 12 }}>

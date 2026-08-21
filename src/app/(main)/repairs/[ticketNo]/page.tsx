@@ -75,7 +75,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
         },
       },
       // contact/phone มีในทะเบียนผู้ขายอยู่แล้ว — ดึงมาด้วยเพื่อให้โทรตามของจากหน้านี้ได้เลย
-      // ไม่ต้องเปิด /contracts/[vendorId] อีกแท็บ
+      // ไม่ต้องเปิด /vendors/[vendorId] อีกแท็บ
       vendor: { select: { name: true, contact: true, phone: true } },
       approver: { select: { fullName: true } },
       attachments: true,

@@ -89,6 +89,21 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // /contracts เปลี่ยนชื่อเป็น /vendors (หน้านี้คือ "รายชื่อผู้จำหน่าย" มาตลอด สัญญาเป็นแค่ส่วนหนึ่งข้างใน)
+  // ลิงก์เก่ายังมีอยู่จริงในแจ้งเตือน Discord ที่ส่งไปแล้วและใน bookmark ของผู้ใช้ — ต้อง redirect ไม่ใช่ปล่อย 404
+  // ส่วน ?tab=vendor เดิมอยู่ในหน้าตั้งค่า ตอนนี้ย้ายมาที่ /vendors ทั้งหมดแล้ว
+  async redirects() {
+    return [
+      { source: "/contracts", destination: "/vendors", permanent: true },
+      { source: "/contracts/:vendorId", destination: "/vendors/:vendorId", permanent: true },
+      {
+        source: "/settings",
+        has: [{ type: "query", key: "tab", value: "vendor" }],
+        destination: "/vendors",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

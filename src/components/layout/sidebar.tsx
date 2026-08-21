@@ -15,7 +15,7 @@ import {
   KeyRound, Globe, Bot, TrendingDown, FileBarChart, FileCheck2, ShieldAlert, Users,
   Barcode, MapPin, Inbox, ChevronDown, Layers,
   Wallet, Receipt, GitCompareArrows, GanttChartSquare, ShoppingCart, PackagePlus,
-  Coins, Store, ListChecks, Building2, FileSignature, BookOpen, CalendarRange, Server, DoorOpen,
+  Coins, Store, ListChecks, Building2, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, Radar, PanelLeftClose, PanelLeftOpen, QrCode, Timer, ScanLine, ListTodo,
 } from "lucide-react";
 
@@ -178,7 +178,9 @@ const navGroups = [
       // ตกหล่นมาก่อน: หน้านี้มีในแถบย่อยของโมดูลงบ (budget-subnav) แต่ไม่มีในเมนูข้าง
       // ทำให้ตอนอยู่ /budget/reports เมนูไปไฮไลต์ "แดชบอร์ดงบ" ผิดตัว (match แบบ prefix)
       { href: "/budget/reports",  label: "รายงานงบ",       icon: FileBarChart },
-      { href: "/contracts",       label: "สัญญาบริการ / SLA", icon: FileSignature },
+      // เดิมชื่อ "สัญญาบริการ / SLA" ชี้ /contracts — แต่หน้านี้คือ "รายชื่อผู้จำหน่าย" มาตลอด (สัญญาเป็นแค่
+      // ส่วนหนึ่งข้างใน) ชื่อเดิมทำให้หาไม่เจอเวลาอยากดูข้อมูลร้าน จึงเปลี่ยนทั้งชื่อและ path
+      { href: "/vendors",         label: "ผู้จำหน่าย / สัญญา", icon: Store },
     ],
   },
   {

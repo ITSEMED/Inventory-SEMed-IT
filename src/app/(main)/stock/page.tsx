@@ -7,7 +7,7 @@ import { StockDashboard, type StockStats, type StockIssueRow, type StockLists } 
 import { StockScanButton } from "@/components/stock/stock-scan-button";
 import { type RestockItem } from "@/components/stock/restock-banner";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { getStockBrands, getStockUnits, getStockLocations } from "@/lib/lookups";
+import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels } from "@/lib/lookups";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ export default async function StockPage() {
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
 
-  const [items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems, stockBrands, stockUnits, stockLocations] = await Promise.all([
+  const [items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
     prisma.stockItem.findMany({
       where: { isActive: true },
       include: { category: { select: { nameTh: true } } },
@@ -69,6 +69,7 @@ export default async function StockPage() {
     getStockBrands(),
     getStockUnits(),
     getStockLocations(),
+    getStockVariantLabels(),
   ]);
   // preset ทั่วไป + หน่วยที่เคยกรอกไว้จริง ผสานกันเป็น options เดียว
   const unitOptions = Array.from(new Set([...UNIT_PRESETS, ...stockUnits])).sort();
@@ -77,12 +78,21 @@ export default async function StockPage() {
     if (!latestVendorByItem.has(t.stockItemId) && t.vendor) latestVendorByItem.set(t.stockItemId, t.vendor.name);
   }
 
+  // จับกลุ่ม "สินค้าเดียวกัน คนละตัวเลือก (สี/ขนาด)" ด้วย name+brand+model normalize แบบเดียวกับ
+  // ตัวกันสร้างซ้ำใน createStockItem — ใช้นับ siblingCount ติดป้าย "+N ตัวเลือก" ในตาราง ไม่ต้อง query เพิ่ม
+  const productKey = (i: { name: string; brand: string | null; model: string | null }) =>
+    `${i.name.trim().toLowerCase()}|${(i.brand ?? "").trim().toLowerCase()}|${(i.model ?? "").trim().toLowerCase()}`;
+  const groupSize = new Map<string, number>();
+  for (const i of items) { const k = productKey(i); groupSize.set(k, (groupSize.get(k) ?? 0) + 1); }
+
   const rows: StockRow[] = items.map((i) => ({
     id: i.id,
     sku: i.sku,
+    barcode: i.barcode,
     name: i.name,
     brand: i.brand,
     model: i.model,
+    variantLabel: i.variantLabel,
     categoryName: i.category?.nameTh ?? null,
     unit: i.unit,
     onHand: i.onHand,
@@ -91,6 +101,7 @@ export default async function StockPage() {
     unitPrice: i.unitPrice ? Number(i.unitPrice) : null,
     canConvertToAsset: i.canConvertToAsset,
     latestVendor: latestVendorByItem.get(i.id) ?? null,
+    siblingCount: (groupSize.get(productKey(i)) ?? 1) - 1,
   }));
 
   const lowCount = rows.filter((r) => r.onHand <= 0 || (r.reorderLevel > 0 && r.onHand <= r.reorderLevel)).length;
@@ -186,7 +197,7 @@ export default async function StockPage() {
       <StockDashboard
         stats={stats} lists={stockLists} rows={rows} restockItems={restockItems} issueHistory={issueHistory}
         departments={departments} categories={categories} employees={employeeOptions} sites={sites}
-        vendorNames={vendors.map((v) => v.name)} brands={stockBrands} units={unitOptions} locations={stockLocations}
+        vendorNames={vendors.map((v) => v.name)} brands={stockBrands} units={unitOptions} locations={stockLocations} variantLabels={stockVariantLabels}
       />
     </PageShell>
   );

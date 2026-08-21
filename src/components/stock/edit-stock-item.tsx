@@ -10,9 +10,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Combobox } from "@/components/ui/combobox";
 import { updateStockItem } from "@/lib/actions/stock";
+import { BarcodeCaptureField } from "./barcode-capture-field";
 
 export type EditableStock = {
-  id: number; name: string; brand: string | null; model: string | null; sku: string | null;
+  id: number; name: string; brand: string | null; model: string | null; variantLabel: string | null;
+  sku: string | null; barcode: string | null;
   unit: string; reorderLevel: number; location: string | null; unitPrice: number | null; canConvertToAsset: boolean;
 };
 
@@ -22,12 +24,13 @@ const NUMERIC_ONLY = /^\d+$/;
  * ปุ่มแก้ไขรายการสต๊อก — ใช้ทั้งในตาราง (ไอคอนล้วน) และหน้ารายละเอียด (มีข้อความ)
  * ส่ง `label` มาเมื่ออยู่ในที่ที่มีเนื้อที่พอ ไม่งั้นผู้ใช้ต้องเดาว่าไอคอนดินสอคืออะไร
  */
-export function EditStockItem({ item, label, brands = [], units = [], locations = [] }: { item: EditableStock; label?: string; brands?: string[]; units?: string[]; locations?: string[] }) {
+export function EditStockItem({ item, label, brands = [], units = [], locations = [], variantLabels = [] }: { item: EditableStock; label?: string; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [f, setF] = useState({
-    name: item.name, brand: item.brand ?? "", model: item.model ?? "", sku: item.sku ?? "",
+    name: item.name, brand: item.brand ?? "", model: item.model ?? "", variantLabel: item.variantLabel ?? "",
+    sku: item.sku ?? "", barcode: item.barcode ?? "",
     unit: item.unit, reorderLevel: String(item.reorderLevel), location: item.location ?? "",
     unitPrice: item.unitPrice != null ? String(item.unitPrice) : "", canConvertToAsset: item.canConvertToAsset,
   });
@@ -40,7 +43,8 @@ export function EditStockItem({ item, label, brands = [], units = [], locations 
       const res = await updateStockItem({
         id: item.id,
         data: {
-          name: f.name.trim(), brand: f.brand || null, model: f.model || null, sku: f.sku || null,
+          name: f.name.trim(), brand: f.brand || null, model: f.model || null, variantLabel: f.variantLabel || null,
+          sku: f.sku || null, barcode: f.barcode || null,
           unit: f.unit || "ชิ้น", reorderLevel: f.reorderLevel ? Number(f.reorderLevel) : 0,
           location: f.location || null, unitPrice: f.unitPrice ? Number(f.unitPrice) : null,
           canConvertToAsset: f.canConvertToAsset,
@@ -72,20 +76,28 @@ export function EditStockItem({ item, label, brands = [], units = [], locations 
           <DialogHeader><DialogTitle>แก้ไขรายการสต๊อก</DialogTitle></DialogHeader>
           <div className="grid gap-3">
             {field("ชื่อรายการ", "name")}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="grid gap-1.5">
                 <Label>ยี่ห้อ</Label>
                 <Combobox value={f.brand} onChange={(v) => set("brand", v)} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
               </div>
               {field("รุ่น", "model")}
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              {field("รหัส (SKU)", "sku")}
               <div className="grid gap-1.5">
-                <Label>หน่วย</Label>
-                <Combobox value={f.unit} onChange={(v) => set("unit", v)} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
-                {unitIsNumeric && <p className="text-2xs text-destructive">หน่วยนับต้องไม่ใช่ตัวเลขล้วน</p>}
+                <Label>สี/ตัวเลือก</Label>
+                <Combobox value={f.variantLabel} onChange={(v) => set("variantLabel", v)} options={variantLabels} placeholder="เลือก/พิมพ์ เช่น ดำ, ขาว" />
               </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {field("รหัส (SKU)", "sku")}
+              <div className="grid gap-1.5 sm:col-span-2">
+                <Label>บาร์โค้ด</Label>
+                <BarcodeCaptureField value={f.barcode} onChange={(v) => set("barcode", v)} />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label>หน่วย</Label>
+              <Combobox value={f.unit} onChange={(v) => set("unit", v)} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
+              {unitIsNumeric && <p className="text-2xs text-destructive">หน่วยนับต้องไม่ใช่ตัวเลขล้วน</p>}
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {field("จุดสั่งซื้อ", "reorderLevel", "number")}

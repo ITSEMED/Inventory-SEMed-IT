@@ -29,7 +29,7 @@ export type ContractInput = {
 };
 
 function revalidateAll(assetIds?: number[]) {
-  revalidatePath("/contracts", "layout");
+  revalidatePath("/vendors", "layout");
   updateTag("dashboard-alerts"); // getCachedAlerts ใช้โดย /alerts, /today, /dashboard พร้อมกัน
   revalidatePath("/alerts");
   revalidatePath("/today");

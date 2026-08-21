@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
-import { createVendor } from "@/lib/actions/masterdata";
+import { createVendor } from "@/lib/actions/vendor";
 
 const EMPTY = { name: "", contact: "", phone: "", website: "" };
 

@@ -12,18 +12,21 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { createStockItem } from "@/lib/actions/stock";
+import { BarcodeCaptureField } from "./barcode-capture-field";
 
 type Category = { id: number; code: string; nameTh: string };
 
 const NUMERIC_ONLY = /^\d+$/;
 
-export function NewStockItem({ categories, brands = [], units = [], locations = [] }: { categories: Category[]; brands?: string[]; units?: string[]; locations?: string[] }) {
+export function NewStockItem({ categories, brands = [], units = [], locations = [], variantLabels = [] }: { categories: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[] }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
+  const [variantLabel, setVariantLabel] = useState("");
   const [sku, setSku] = useState("");
+  const [barcode, setBarcode] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [unit, setUnit] = useState("ชิ้น");
   const [reorderLevel, setReorderLevel] = useState("");
@@ -43,6 +46,8 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
         name,
         brand: brand || null,
         model: model || null,
+        variantLabel: variantLabel || null,
+        barcode: barcode || null,
         sku: sku || null,
         categoryId: categoryId ? Number(categoryId) : null,
         unit: unit || "ชิ้น",
@@ -55,7 +60,7 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
       if (res.ok) {
         toast.success("เพิ่มรายการสต๊อกเรียบร้อย");
         setOpen(false);
-        setName(""); setBrand(""); setModel(""); setSku(""); setCategoryId(""); setUnit("ชิ้น"); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty(""); setCanConvertToAsset(false);
+        setName(""); setBrand(""); setModel(""); setVariantLabel(""); setSku(""); setBarcode(""); setCategoryId(""); setUnit("ชิ้น"); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty(""); setCanConvertToAsset(false);
       } else toast.error(res.error ?? "เกิดข้อผิดพลาด");
     });
   }
@@ -76,7 +81,7 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
               <Label>ชื่อรายการ *</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น สาย HDMI 1.5m" />
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="grid gap-1.5">
                 <Label>ยี่ห้อ</Label>
                 <Combobox value={brand} onChange={setBrand} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
@@ -85,17 +90,30 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
                 <Label>รุ่น</Label>
                 <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="เช่น Cat6" />
               </div>
+              <div className="grid gap-1.5">
+                <Label className="flex items-end gap-1 sm:min-h-8">
+                  <span>สี/ตัวเลือก</span>
+                  <span className="inline-flex shrink-0" title="สินค้ารุ่นเดียวกันแต่คนละสี/ขนาด ให้เพิ่มเป็นรายการแยก ใส่ช่องนี้ต่างกัน — ระบบจะไม่ตีว่าซ้ำ และจะลิงก์หากันในหน้ารายละเอียด">
+                    <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                  </span>
+                </Label>
+                <Combobox value={variantLabel} onChange={setVariantLabel} options={variantLabels} placeholder="เลือก/พิมพ์ เช่น สีดำ" />
+              </div>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="grid gap-1.5">
                 <Label>รหัส (SKU)</Label>
                 <Input value={sku} onChange={(e) => setSku(e.target.value)} />
               </div>
-              <div className="grid gap-1.5">
-                <Label>หน่วย</Label>
-                <Combobox value={unit} onChange={setUnit} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
-                {unitIsNumeric && <p className="text-2xs text-destructive">หน่วยนับต้องไม่ใช่ตัวเลขล้วน</p>}
+              <div className="grid gap-1.5 sm:col-span-2">
+                <Label>บาร์โค้ด</Label>
+                <BarcodeCaptureField value={barcode} onChange={setBarcode} />
               </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label>หน่วย</Label>
+              <Combobox value={unit} onChange={setUnit} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
+              {unitIsNumeric && <p className="text-2xs text-destructive">หน่วยนับต้องไม่ใช่ตัวเลขล้วน</p>}
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="grid gap-1.5">

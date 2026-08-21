@@ -66,6 +66,8 @@ export async function createStockItem(input: {
   name: string;
   brand?: string | null;
   model?: string | null;
+  variantLabel?: string | null;
+  barcode?: string | null;
   sku?: string | null;
   categoryId?: number | null;
   unit?: string;
@@ -79,16 +81,22 @@ export async function createStockItem(input: {
     if (!input.name?.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
     const { email } = await requireCap("stock:write");
 
-    // กันสร้างรายการซ้ำ (ชื่อ+ยี่ห้อ+รุ่นตรงกันหมด) — เดิมไม่เช็คเลย ของชิ้นเดียวกันแยกเป็น 2 แถวได้
+    // กันสร้างรายการซ้ำ (ชื่อ+ยี่ห้อ+รุ่น+ตัวเลือกตรงกันหมด) — เดิมไม่เช็คเลย ของชิ้นเดียวกันแยกเป็น 2 แถวได้
     // ทำให้จำนวนคงเหลือ "ดูเหมือน" น้อยกว่าจริงต่อแถว จนแจ้งเตือนของใกล้หมดผิดพลาด (นับแยกกันคนละแถว)
-    // เทียบชื่อ/ยี่ห้อ/รุ่นแบบไม่สนตัวพิมพ์ ยี่ห้อ/รุ่นต่างกันจริงถือเป็นคนละรายการ ไม่บล็อก
+    // เทียบแบบไม่สนตัวพิมพ์ — ยี่ห้อ/รุ่น/ตัวเลือก (สี) ต่างกันจริงถือเป็นคนละรายการ ไม่บล็อก (เช่น USB-RJ45
+    // สีดำกับสีขาว SKU คนละตัว เป็นของจริงคนละชิ้นที่ต้องนับสต็อกแยกกัน — variantLabel มีไว้กันเคสนี้)
     const norm = (v: string | null | undefined) => (v?.trim().toLowerCase() || null);
     const candidates = await prisma.stockItem.findMany({
       where: { name: { equals: input.name.trim(), mode: "insensitive" } },
-      select: { id: true, name: true, brand: true, model: true },
+      select: { id: true, name: true, brand: true, model: true, variantLabel: true },
     });
-    const dup = candidates.find((c) => norm(c.brand) === norm(input.brand) && norm(c.model) === norm(input.model));
-    if (dup) return { ok: false, error: `มีรายการ "${dup.name}"${dup.brand ? ` (${dup.brand}${dup.model ? ` ${dup.model}` : ""})` : ""} อยู่แล้ว — เพิ่มจำนวนที่รายการเดิมแทน` };
+    const dup = candidates.find((c) =>
+      norm(c.brand) === norm(input.brand) && norm(c.model) === norm(input.model) && norm(c.variantLabel) === norm(input.variantLabel)
+    );
+    if (dup) {
+      const variant = dup.variantLabel ? ` · ${dup.variantLabel}` : "";
+      return { ok: false, error: `มีรายการ "${dup.name}"${dup.brand ? ` (${dup.brand}${dup.model ? ` ${dup.model}` : ""}${variant})` : variant} อยู่แล้ว — เพิ่มจำนวนที่รายการเดิมแทน` };
+    }
 
     const item = await prisma.$transaction(async (tx) => {
       const created = await tx.stockItem.create({
@@ -96,6 +104,8 @@ export async function createStockItem(input: {
           name: input.name.trim(),
           brand: input.brand || null,
           model: input.model || null,
+          variantLabel: input.variantLabel || null,
+          barcode: input.barcode || null,
           sku: input.sku || null,
           categoryId: input.categoryId ?? null,
           unit: input.unit || "ชิ้น",
@@ -124,13 +134,14 @@ export async function createStockItem(input: {
     revalidateStockLookups();
     return { ok: true, id: item.id };
   } catch (e) {
+    if ((e as { code?: string }).code === "P2002") return { ok: false, error: "รหัสบาร์โค้ดหรือ SKU นี้ถูกใช้กับรายการอื่นแล้ว" };
     return { ok: false, error: (e as Error).message };
   }
 }
 
 export async function updateStockItem(input: {
   id: number;
-  data: { name?: string; brand?: string | null; model?: string | null; sku?: string | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
+  data: { name?: string; brand?: string | null; model?: string | null; variantLabel?: string | null; barcode?: string | null; sku?: string | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
 }): Promise<ActionResult> {
   try {
     await requireCap("stock:write");
@@ -139,6 +150,7 @@ export async function updateStockItem(input: {
     revalidateStockLookups();
     return { ok: true };
   } catch (e) {
+    if ((e as { code?: string }).code === "P2002") return { ok: false, error: "รหัสบาร์โค้ดหรือ SKU นี้ถูกใช้กับรายการอื่นแล้ว" };
     return { ok: false, error: (e as Error).message };
   }
 }

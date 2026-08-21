@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { AlertTriangle } from "lucide-react";
-import { VendorListView, type VendorListRow, type ExpiringContract } from "@/components/contracts/vendor-list-view";
+import { VendorListView, type VendorListRow, type ExpiringContract } from "@/components/vendors/vendor-list-view";
 import { ContractDialog, type ContractDetail } from "@/components/contracts/contract-dialog";
 import { getSignedUrls } from "@/lib/media";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
@@ -26,6 +26,15 @@ export default async function ContractsPage() {
             id: true, contractNo: true, title: true, endDate: true, value: true,
             // "ทรัพย์สินที่ดูแล" ต้องนับจากเครื่องที่ผูกกับสัญญาบริการ (ContractAsset) ไม่ใช่ Asset.vendorId ("ผู้ขาย")
             assets: { select: { assetId: true } },
+          },
+        },
+        // นับของที่ผูกอยู่ครบทุกความสัมพันธ์ — ใช้ทั้งโชว์ป้าย "ผูกอยู่ N รายการ" และกันลบ
+        // ต้องครบทุกทาง ไม่งั้นรวม/ลบแล้วของที่ไม่ได้นับจะกลายเป็นกำพร้า (ดู VENDOR_RELATIONS)
+        _count: {
+          select: {
+            assets: true, repairTickets: true, assetComponents: true, upsBatteryReplacements: true,
+            printerTonerReplacements: true, budgetExpenses: true, stockTransactions: true,
+            contracts: true, maintenanceVisits: true, procurementRequests: true,
           },
         },
       },
@@ -85,11 +94,13 @@ export default async function ContractsPage() {
       phone: v.phone,
       rating: v.rating,
       serviceType: v.serviceType,
+      status: v.status,
       contractCount: v.contracts.length,
       expiringCount,
       expiredCount,
       assetCount: assetIds.size,
       totalValue,
+      usage: Object.values(v._count).reduce((s, n) => s + n, 0),
     };
   });
   expiring.sort((a, b) => a.daysLeft - b.daysLeft);
@@ -119,7 +130,7 @@ export default async function ContractsPage() {
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               <p className="text-xs text-muted-foreground">
-                สัญญาเหล่านี้ไม่ปรากฏในตารางผู้ให้บริการด้านล่าง (เพราะไม่มีผู้ขายผูกอยู่) กด "แก้ไข" เพื่อเลือกผู้ขายที่ถูกต้อง
+                สัญญาเหล่านี้ไม่ปรากฏในตารางผู้ให้บริการด้านล่าง (เพราะไม่มีผู้ขายผูกอยู่) กด &quot;แก้ไข&quot; เพื่อเลือกผู้ขายที่ถูกต้อง
               </p>
               {orphanContracts.map((c) => (
                 <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warm/20 bg-background/40 px-3 py-2 text-sm">

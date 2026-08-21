@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const op = await getOperator();
-  const [users, employees, departments, vendors, categories, kbCategories, positions] = await Promise.all([
+  const [users, employees, departments, categories, kbCategories, positions] = await Promise.all([
     prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] }),
     prisma.employee.findMany({
       where: { deletedAt: null },
@@ -23,16 +23,6 @@ export default async function SettingsPage() {
       orderBy: [{ isActive: "desc" }, { fullName: "asc" }],
     }),
     prisma.department.findMany({ where: { deletedAt: null }, include: { _count: { select: { assets: true, employees: true } } }, orderBy: { name: "asc" } }),
-    // นับของที่ผูกกับผู้จำหน่ายทุกทาง — ใช้ทั้งโชว์ในตารางและกันลบรายที่ยังมีของอยู่
-    // (Vendor ไม่มี soft-delete ลบทั้งที่ยังผูกอยู่จะทำให้ FK พัง)
-    prisma.vendor.findMany({
-      select: {
-        id: true, name: true, contact: true, phone: true, website: true,
-        rating: true, email: true, taxId: true, address: true, serviceType: true,
-        _count: { select: { assets: true, repairTickets: true, assetComponents: true, upsBatteryReplacements: true, budgetExpenses: true } },
-      },
-      orderBy: { name: "asc" },
-    }),
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.kbCategory.findMany({ include: { _count: { select: { articles: { where: { deletedAt: null } } } } }, orderBy: { name: "asc" } }),
     prisma.position.findMany({ orderBy: { name: "asc" } }),
@@ -115,11 +105,6 @@ export default async function SettingsPage() {
           employees={empCards}
           positions={positions.map((p) => ({ id: p.id, name: p.name, usageCount: jobTitleCounts.get(p.name) ?? 0 }))}
           departments={departments.map((d) => ({ id: d.id, name: d.name, code: d.code, assetCount: d._count.assets, employeeCount: d._count.employees, sub: `${d._count.assets} ชิ้น · ${d._count.employees} คน` }))}
-          vendors={vendors.map((v) => ({
-            id: v.id, name: v.name, contact: v.contact, phone: v.phone, website: v.website,
-            rating: v.rating, email: v.email, taxId: v.taxId, address: v.address, serviceType: v.serviceType,
-            usage: v._count.assets + v._count.repairTickets + v._count.assetComponents + v._count.upsBatteryReplacements + v._count.budgetExpenses,
-          }))}
           categories={categories}
           kbCategories={kbCategories.map((c) => ({ id: c.id, name: c.name, code: c.code, articleCount: c._count.articles }))}
         />

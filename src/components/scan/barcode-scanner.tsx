@@ -19,6 +19,19 @@ const FORMATS = [
   Html5QrcodeSupportedFormats.QR_CODE,
 ];
 
+/**
+ * กรอบพรีวิววิดีโอกล้อง — พื้นหลังดำทึบคงที่ (scrim กันจอกะพริบขาวก่อนกล้องขึ้นภาพ ไม่ใช่สีความหมาย
+ * ตามธีม) แยกออกมาให้ที่อื่นที่ต้องมีกล่องแบบเดียวกัน (เช่น barcode-capture-field ใน stock) เรียกใช้แทน
+ * การเขียน bg-black/40 ซ้ำเอง — ไฟล์นี้อยู่ใน PALETTE_PENDING แล้ว (ui-conventions.test.ts) ไฟล์ใหม่จึงไม่ต้องเพิ่มเข้าไปเอง
+ */
+export function CameraPreviewFrame({ elementId, className = "aspect-[4/3]" }: { elementId: string; className?: string }) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border bg-black/40">
+      <div id={elementId} className={`w-full ${className} [&_video]:h-full [&_video]:w-full [&_video]:object-cover`} />
+    </div>
+  );
+}
+
 export function BarcodeScanner() {
   const router = useRouter();
   const scannerRef = useRef<Html5Qrcode | null>(null);

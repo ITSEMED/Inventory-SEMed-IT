@@ -134,7 +134,7 @@ function CollapsibleCard({ title, subtitle, children }: { title: string; subtitl
 
 export function StockDashboard({
   stats, lists, rows, restockItems, issueHistory,
-  departments, categories, employees, sites, vendorNames = [], brands = [], units = [], locations = [],
+  departments, categories, employees, sites, vendorNames = [], brands = [], units = [], locations = [], variantLabels = [],
 }: {
   stats: StockStats;
   lists: StockLists;
@@ -150,6 +150,7 @@ export function StockDashboard({
   brands?: string[];
   units?: string[];
   locations?: string[];
+  variantLabels?: string[];
 }) {
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -270,7 +271,7 @@ export function StockDashboard({
         {/* ── รายการสต็อก (ค่าตั้งต้น) ───────────────────────────── */}
         <TabsContent value="items">
           <StockTable data={rows} departments={departments} categories={categories} employees={employees}
-            sites={sites} vendorNames={vendorNames} brands={brands} units={units} locations={locations} />
+            sites={sites} vendorNames={vendorNames} brands={brands} units={units} locations={locations} variantLabels={variantLabels} />
         </TabsContent>
 
         {/* ── ประวัติเบิกจ่าย ────────────────────────────────────── */}

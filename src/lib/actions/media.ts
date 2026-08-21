@@ -414,7 +414,7 @@ export async function uploadContractAttachment(contractId: number, formData: For
     await prisma.contractAttachment.create({
       data: { contractId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
     });
-    revalidatePath("/contracts");
+    revalidatePath("/vendors");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -427,7 +427,7 @@ export async function removeContractAttachment(id: number): Promise<ActionResult
     const att = await prisma.contractAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.contractAttachment.delete({ where: { id } });
-    revalidatePath("/contracts");
+    revalidatePath("/vendors");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

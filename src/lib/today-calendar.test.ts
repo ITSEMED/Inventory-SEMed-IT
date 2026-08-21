@@ -24,7 +24,7 @@ test("buildTodayCalendarEvents: map ทั้ง 5 แหล่งครบ พ�
   assert.deepEqual(core(events.find((e) => e.key === "repair3")!), { key: "repair3", date: "2026-08-02", endDate: undefined, kind: "repair", label: "UPS APC · RP-2569-0003", href: "/repairs/RP-2569-0003" });
   // ใบยืมลิงก์ไปหน้าใบนั้นตรง ๆ ได้แล้ว (เดิมโยนไปหน้ารายการรวมให้ผู้ใช้ไปหาเอง)
   assert.deepEqual(core(events.find((e) => e.key === "loan4")!), { key: "loan4", date: "2026-08-01", endDate: "2026-08-03", kind: "loan", label: "สมชาย ใจดี · LN-2569-0004", href: "/loans/LN-2569-0004" });
-  assert.deepEqual(core(events.find((e) => e.key === "contract5")!), { key: "contract5", date: "2026-08-10", endDate: undefined, kind: "contract", label: "MA เครื่องพิมพ์ · CT-2569-0005", href: "/contracts/7" });
+  assert.deepEqual(core(events.find((e) => e.key === "contract5")!), { key: "contract5", date: "2026-08-10", endDate: undefined, kind: "contract", label: "MA เครื่องพิมพ์ · CT-2569-0005", href: "/vendors/7" });
 });
 
 test("detail: ทุกชนิดมีรายละเอียดสำหรับ popup", () => {
@@ -176,7 +176,7 @@ test("buildTodayCalendarEvents: สัญญาไม่มี vendorId → href
     ...EMPTY,
     contracts: [{ id: 9, contractNo: "CT-9", title: "ไม่มี vendor", endDate: "2026-09-01", vendorId: null }],
   });
-  assert.equal(events[0].href, "/contracts");
+  assert.equal(events[0].href, "/vendors");
 });
 
 test("buildTodayCalendarEvents: label ของ visit fallback vendorName เมื่อไม่มี technicianName", () => {
