@@ -1129,11 +1129,17 @@ export async function updateNetworkDetail(input: {
 /**
  * หาอุปกรณ์อื่นที่ใช้เบอร์เดียวกัน — ค้นข้าม 3 แหล่ง (โทรตั้งโต๊ะ/มือถือ/ซิมเราเตอร์)
  * ใช้เตือนแบบ soft (ไม่บล็อกการบันทึก) เพราะเบอร์ซ้ำในระบบนี้มักเป็นการคีย์ผิด ไม่ใช่ข้อผิดพลาดร้ายแรงแบบ IP ชนกัน
+ *
+ * ⚠️ ต้องมี requireAuth() แม้จะถูกเรียกจาก action อื่นที่ตรวจสิทธิ์แล้วก็ตาม — ทุก export ในไฟล์
+ * "use server" คือ RPC endpoint ที่เบราว์เซอร์ยิงตรงได้ ถ้าไม่ตรวจ จะกลายเป็น oracle ให้ไล่เบอร์โทร
+ * ทีละเบอร์เพื่อ map ว่าเบอร์ไหนอยู่กับเครื่องไหนได้โดยไม่ต้องล็อกอิน
+ * (กฎนี้บังคับด้วยเทสต์ ui-conventions.test.ts อยู่แล้ว — ฟังก์ชันนี้เคยหลุดกฎมาก่อน)
  */
 export async function findDuplicatePhoneNumbers(
   number: string,
   excludeAssetId?: number
 ): Promise<{ assetId: string; deviceName: string | null }[]> {
+  await requireAuth();
   const [phone, mobile, network] = await Promise.all([
     prisma.assetPhoneDetail.findMany({
       where: { phoneNumber: number, assetId: excludeAssetId != null ? { not: excludeAssetId } : undefined },

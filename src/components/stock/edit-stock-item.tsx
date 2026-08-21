@@ -88,10 +88,15 @@ export function EditStockItem({ item, label, brands = [], units = [], locations 
               </div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {field("รหัส (SKU)", "sku")}
+              <div className="grid gap-1.5">
+                <Label>รหัส (SKU)</Label>
+                <Input value={f.sku} onChange={(e) => set("sku", e.target.value)} />
+                <p className="text-2xs text-muted-foreground">รหัสภายในระบบ ใช้อ้างอิงในคลัง</p>
+              </div>
               <div className="grid gap-1.5 sm:col-span-2">
                 <Label>บาร์โค้ด</Label>
                 <BarcodeCaptureField value={f.barcode} onChange={(v) => set("barcode", v)} />
+                <p className="text-2xs text-muted-foreground">รหัส UPC/EAN บนกล่องจากผู้ผลิต ใช้สแกนตอนรับของ</p>
               </div>
             </div>
             <div className="grid gap-1.5">

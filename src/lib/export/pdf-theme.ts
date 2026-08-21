@@ -9,15 +9,16 @@
 export const ORG = "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT";
 
 /**
- * ค่าเดิมเป๊ะจาก report-document.tsx — ห้ามเปลี่ยนตัวเลข มิฉะนั้นรายงานที่ยังไม่อัปเกรด (28 จุดเรียกใช้)
- * จะหน้าตาเปลี่ยนไปทั้งที่ไม่ได้ตั้งใจแก้
+ * 2569-08-21: เปลี่ยนธีมทั้งชุดตาม template ใหม่ (Claude Design handoff — "Inventory Report.dc.html")
+ * จากฟ้า/cyan เดิมเป็นเขียว SEMed — ตั้งใจเปลี่ยนทุกจุดที่เรียก REPORT_COLOR (28 จุด) พร้อมกัน
+ * เพราะเป็น design token ศูนย์กลางที่มีไว้ให้ "แก้ที่เดียวมีผลทุกจุด" ตามคอมเมนต์ด้านบนของไฟล์นี้
  */
 export const REPORT_COLOR = {
-  accent: "#0891b2",
-  ink: "#1f2937",
-  muted: "#6b7280",
-  line: "#e2e8f0",
-  zebra: "#f8fafc",
+  accent: "#2f7d4e",
+  ink: "#17251d",
+  muted: "#5f7268",
+  line: "#e3ebe4",
+  zebra: "#f5f9f5",
 } as const;
 
 /** โหมดประหยัดหมึก — ไล่เฉดเทาล้วน ไม่มีสีสัน ใช้พิมพ์ขาวดำแล้วยังอ่านลำดับชั้นได้ */
@@ -94,7 +95,7 @@ export function resolveFormAccent(accentHex?: string): FormAccentPalette | null 
  * ชุดสีจัดหมวด (categorical) สำหรับกราฟหลายส่วน (Donut/StackedBar/RankedBars)
  * ไล่จาก accent หลักไปโทนใกล้เคียง อ่านแยกกันได้ทั้งจอสีและพิมพ์ขาวดำ (ต่างความสว่างชัดเจน)
  */
-export const CHART_CATEGORICAL_COLOR = ["#0891b2", "#0d9488", "#6366f1", "#f59e0b", "#ef4444", "#8b5cf6", "#84cc16", "#ec4899"];
+export const CHART_CATEGORICAL_COLOR = ["#1f5133", "#2f7d4e", "#4a9d5f", "#71b56a", "#9ccf86", "#8dc63f", "#c9a94a", "#7d9b86"];
 export const CHART_CATEGORICAL_INK = ["#111827", "#374151", "#6b7280", "#9ca3af", "#d1d5db", "#1f2937", "#4b5563", "#e5e7eb"];
 
 export function resolveChartCategorical(inkSaver?: boolean) {

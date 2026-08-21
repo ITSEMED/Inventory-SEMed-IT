@@ -21,12 +21,12 @@ function fs(px: number, scale: number) { return Math.round(px * scale * 10) / 10
 function buildStyles(scale: number) {
   return StyleSheet.create({
     wrap: { marginBottom: 4 },
-    heading: { fontSize: fs(9, scale), fontWeight: "bold", marginBottom: 6 },
-    empty: { fontSize: fs(8, scale), color: "#6b7280", fontStyle: "italic" },
-    legendRow: { flexDirection: "row", alignItems: "center", marginBottom: 2 },
-    legendDot: { width: fs(6, scale), height: fs(6, scale), borderRadius: fs(3, scale), marginRight: 4 },
-    legendText: { fontSize: fs(7.5, scale), flex: 1 },
-    legendVal: { fontSize: fs(7.5, scale), color: "#6b7280" },
+    heading: { fontSize: fs(9, scale), fontWeight: "bold", lineHeight: 1.3, marginBottom: 8 },
+    empty: { fontSize: fs(8, scale), color: "#6b7280", fontStyle: "italic", lineHeight: 1.4 },
+    legendRow: { flexDirection: "row", alignItems: "center", marginBottom: 4 },
+    legendDot: { width: fs(6, scale), height: fs(6, scale), borderRadius: fs(3, scale), marginRight: 5 },
+    legendText: { fontSize: fs(7.5, scale), lineHeight: 1.4, flex: 1 },
+    legendVal: { fontSize: fs(7.5, scale), lineHeight: 1.4, color: "#6b7280" },
   });
 }
 
@@ -283,11 +283,11 @@ export function Callouts({ items, palette, inkSaver, scale = 1 }: { items: Callo
           key={i}
           style={{
             flexDirection: "row", backgroundColor: tones[c.tone].bg, borderLeftWidth: 3, borderLeftColor: tones[c.tone].border,
-            borderRadius: 3, padding: 6, marginBottom: 4,
+            borderRadius: 8, padding: 8, marginBottom: 6,
           }}
           wrap={false}
         >
-          <Text style={{ fontSize: fs(8, scale), color: palette.ink, lineHeight: 1.4 }}>{safeText(c.text)}</Text>
+          <Text style={{ fontSize: fs(8, scale), color: palette.ink, lineHeight: 1.5 }}>{safeText(c.text)}</Text>
         </View>
       ))}
     </View>

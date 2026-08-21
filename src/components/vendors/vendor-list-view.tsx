@@ -64,35 +64,39 @@ function VendorCardGrid({ rows, similarIds, mergeCandidates }: {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {rows.map((r) => (
-        <Card key={r.id} className="space-y-2.5 p-4">
-          <div className="flex items-start justify-between gap-2">
-            <Link href={`/vendors/${r.id}`} className="min-w-0">
-              <p className="font-mono text-2xs text-primary">V-{r.id}</p>
-              <p className="truncate text-sm font-semibold text-foreground hover:text-primary hover:underline">{r.name}</p>
-            </Link>
-            <VendorStatusBadge status={r.status} />
-          </div>
-          {similarIds.has(r.id) && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-warm/40 bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm">
-              <AlertTriangle className="h-3 w-3" /> ชื่อคล้ายกัน
-            </span>
-          )}
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-            <div><span className="text-muted-foreground">สัญญา</span> <span className="tabular-nums text-foreground">{r.contractCount}</span></div>
-            <div><span className="text-muted-foreground">ทรัพย์สิน</span> <span className="tabular-nums text-foreground">{r.assetCount} เครื่อง</span></div>
-            <div><span className="text-muted-foreground">มูลค่าสัญญา</span> <span className="tabular-nums text-foreground">{formatCurrency(r.totalValue)}</span></div>
-            <div><StarRating value={r.rating} readOnly size="sm" /></div>
-          </div>
-          {(r.expiredCount > 0 || r.expiringCount > 0) && (
-            <p className="text-2xs">
-              {r.expiredCount > 0 && <span className="font-medium text-destructive">หมดอายุ {r.expiredCount} · </span>}
-              {r.expiringCount > 0 && <span className="text-warm">ใกล้หมด {r.expiringCount}</span>}
-            </p>
-          )}
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
-            <span className="min-w-0 truncate text-2xs text-muted-foreground">{r.contact || "ยังไม่มีผู้ติดต่อ"}</span>
+        <Card key={r.id} className="relative p-0">
+          <div className="absolute right-2 top-2 z-10">
             <VendorAdminActions vendor={{ id: r.id, name: r.name, usage: r.usage }} allVendors={mergeCandidates} />
           </div>
+          {/* การ์ดทั้งใบคลิ๊กได้ (Link จริง รองรับ Ctrl/Cmd/middle-click) — ปุ่ม "..." อยู่นอก Link
+              เป็น sibling แทนที่จะซ้อนอยู่ข้างใน กัน <button> ซ้อนใน <a> ซึ่งเป็น invalid HTML + a11y พัง */}
+          <Link href={`/vendors/${r.id}`} aria-label={`ผู้ขาย ${r.name}`} className="block space-y-2.5 p-4 pr-10">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-mono text-2xs text-primary">V-{r.id}</p>
+                <p className="truncate text-sm font-semibold text-foreground">{r.name}</p>
+              </div>
+              <VendorStatusBadge status={r.status} />
+            </div>
+            {similarIds.has(r.id) && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-warm/40 bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm">
+                <AlertTriangle className="h-3 w-3" /> ชื่อคล้ายกัน
+              </span>
+            )}
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+              <div><span className="text-muted-foreground">สัญญา</span> <span className="tabular-nums text-foreground">{r.contractCount}</span></div>
+              <div><span className="text-muted-foreground">ทรัพย์สิน</span> <span className="tabular-nums text-foreground">{r.assetCount} เครื่อง</span></div>
+              <div><span className="text-muted-foreground">มูลค่าสัญญา</span> <span className="tabular-nums text-foreground">{formatCurrency(r.totalValue)}</span></div>
+              <div><StarRating value={r.rating} readOnly size="sm" /></div>
+            </div>
+            {(r.expiredCount > 0 || r.expiringCount > 0) && (
+              <p className="text-2xs">
+                {r.expiredCount > 0 && <span className="font-medium text-destructive">หมดอายุ {r.expiredCount} · </span>}
+                {r.expiringCount > 0 && <span className="text-warm">ใกล้หมด {r.expiringCount}</span>}
+              </p>
+            )}
+            <p className="truncate border-t border-border pt-2.5 text-2xs text-muted-foreground">{r.contact || "ยังไม่มีผู้ติดต่อ"}</p>
+          </Link>
         </Card>
       ))}
     </div>

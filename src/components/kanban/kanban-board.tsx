@@ -17,12 +17,14 @@ import { ACCENT, type KanbanAccent } from "@/lib/kanban-accent";
  */
 
 // Tailwind build คลาสจาก template string ไม่ได้ (`lg:grid-cols-${n}`) — ต้องมี literal ครบทุกค่าที่ใช้จริง
+// grid-cols-1 ซ้ำกับฐานที่ต่อท้ายตอนใช้งาน (cn("grid grid-cols-1 gap-3", gridClass)) โดยตั้งใจ —
+// เทสต์ ui-conventions.test.ts สแกนทีละ string literal แยกกัน ไม่รู้ว่า cn() จะรวมกับฐานให้ทีหลัง
 const GRID_COLS: Record<number, string> = {
-  2: "lg:grid-cols-2",
-  3: "lg:grid-cols-3",
-  4: "lg:grid-cols-4",
-  5: "lg:grid-cols-5",
-  6: "lg:grid-cols-6",
+  2: "grid-cols-1 lg:grid-cols-2",
+  3: "grid-cols-1 lg:grid-cols-3",
+  4: "grid-cols-1 lg:grid-cols-4",
+  5: "grid-cols-1 lg:grid-cols-5",
+  6: "grid-cols-1 lg:grid-cols-6",
 };
 
 export type KanbanColumn<K extends string> = {
@@ -83,7 +85,7 @@ export function KanbanBoard<K extends string, R>({
   const byColumn = columns.reduce((acc, c) => { acc[c.key] = []; return acc; }, {} as Record<K, R[]>);
   for (const r of rows) byColumn[columnOf(r)].push(r);
 
-  const gridClass = GRID_COLS[columns.length] ?? "lg:grid-cols-4";
+  const gridClass = GRID_COLS[columns.length] ?? "grid-cols-1 lg:grid-cols-4";
 
   return (
     <div className={cn("grid grid-cols-1 gap-3", gridClass)}>

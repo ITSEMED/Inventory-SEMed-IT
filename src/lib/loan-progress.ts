@@ -91,8 +91,11 @@ export function loanProgress(input: {
 /**
  * แบ่งแถบเป็นส่วน "ในกำหนด" กับ "เกินกำหนด"
  * เมื่อเกินแล้ว แถบทั้งเส้น = เวลาที่ใช้จริง ส่วนในกำหนดจึงหดลงตามสัดส่วน (5 ใน 8 วัน = 62.5%)
+ *
+ * export ไว้ให้โมดูลโครงการ (budget-project-progress.ts) ใช้ซ้ำ — โจทย์เดียวกันเป๊ะ แค่หน่วยเป็น
+ * "สัปดาห์ที่ทำจริง เทียบ สัปดาห์ตามแผน" แทนวัน
  */
-function splitBar(elapsed: number, total: number): { pct: number; overflowPct: number } {
+export function splitBar(elapsed: number, total: number): { pct: number; overflowPct: number } {
   if (total <= 0) return { pct: elapsed > 0 ? 100 : 0, overflowPct: 0 };
   if (elapsed <= total) return { pct: (elapsed / total) * 100, overflowPct: 0 };
   const pct = (total / elapsed) * 100;

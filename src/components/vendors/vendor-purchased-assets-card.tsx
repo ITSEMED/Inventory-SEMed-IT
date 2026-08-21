@@ -1,16 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { PackageSearch, ShieldCheck, ShieldAlert, ShieldX, Search } from "lucide-react";
 import { SectionCard } from "@/components/ui/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/data-table";
 import { formatDate, formatCurrency, cn } from "@/lib/utils";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
 
 // เกณฑ์ที่เริ่มโชว์ช่องค้นหา — ร้านที่ขายของให้เยอะ (บ่อยครั้งคือร้านหลัก) กลายเป็นการ์ดยาวไล่สายตาไม่จบ
 const SEARCH_THRESHOLD = 6;
+// server query cap ที่ 200 (vendors/[vendorId]/page.tsx) — ตัดหน้าฝั่ง client อีกชั้นกันการ์ดยาวเกิน
+const ASSETS_PAGE_SIZE = 20;
 
 export type PurchasedAsset = {
   id: number; assetId: string; label: string; status: keyof typeof ASSET_STATUS_LABEL;
@@ -41,6 +44,15 @@ export function VendorPurchasedAssetsCard({ assets, nowMs }: { assets: Purchased
   const visible = needle
     ? assets.filter((a) => `${a.assetId} ${a.label} ${a.categoryName}`.toLowerCase().includes(needle))
     : assets;
+
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(visible.length / ASSETS_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedVisible = useMemo(
+    () => visible.slice((safePage - 1) * ASSETS_PAGE_SIZE, safePage * ASSETS_PAGE_SIZE),
+    [visible, safePage]
+  );
+  useEffect(() => { setPage(1); }, [q]);
 
   return (
     <SectionCard
@@ -85,7 +97,7 @@ export function VendorPurchasedAssetsCard({ assets, nowMs }: { assets: Purchased
 
       {visible.length > 0 && (
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {visible.map((a) => {
+          {pagedVisible.map((a) => {
             const w = warrantyState(a.warrantyEnd, nowMs);
             return (
               <Link
@@ -111,6 +123,15 @@ export function VendorPurchasedAssetsCard({ assets, nowMs }: { assets: Purchased
               </Link>
             );
           })}
+        </div>
+      )}
+
+      {visible.length > ASSETS_PAGE_SIZE && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <span className="text-2xs text-muted-foreground">
+            แสดง {(safePage - 1) * ASSETS_PAGE_SIZE + 1}–{Math.min(safePage * ASSETS_PAGE_SIZE, visible.length)} จาก {visible.length} รายการ
+          </span>
+          <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
         </div>
       )}
     </SectionCard>
