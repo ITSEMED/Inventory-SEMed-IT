@@ -92,7 +92,9 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
         />
       </div>
 
-      <Card className={cn("space-y-3 p-4", full && "fixed inset-0 z-50 overflow-auto rounded-none")}>
+      <Card className={cn("space-y-3 p-4", full && "fixed inset-0 z-40 overflow-auto rounded-none")}>
+        {/* z-40 ไม่ใช่ z-50 โดยตั้งใจ — เหตุผลเดียวกับ ProjectWeekGrid: ต้องต่ำกว่า Dialog (z-50)
+            แบบตายตัวด้วยกฎ ไม่ใช่ชนะแค่เพราะ mount ทีหลัง */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-foreground">Gantt Chart — โครงการและกิจกรรม ปี {yearCe + 543}</h3>
           {projects.length > 0 && (
@@ -117,7 +119,15 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
                 type="button"
                 onClick={() => setFull((v) => !v)}
                 aria-pressed={full}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-2xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                // fixed แทนที่จะไหลตามเนื้อหาตอนเต็มจอ — ตารางนี้ยาวได้มาก (ทุกโครงการ+กิจกรรมพร้อมกัน
+                // เมื่อเลือก "ทั้งหมด") เดิมปุ่มเลื่อนหายไปกับตาเหมือนกันกับ ProjectWeekGrid
+                //
+                // h-11 sm:h-8 = เกณฑ์เป้ากดเดียวกับ <Button size="sm"> — เดิม py-1 เล็กกว่ามาตรฐาน
+                // แตะ ≥44px ของแอปบนมือถือ (audit เชิง touch-target 2569-08-22)
+                className={cn(
+                  "inline-flex h-11 items-center gap-1.5 rounded-lg border border-border px-2.5 text-2xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-8",
+                  full && "fixed right-6 top-6 z-40 bg-background shadow-md",
+                )}
               >
                 {full ? <Minimize2 className="h-3.5 w-3.5" aria-hidden /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden />}
                 {full ? "ออกจากเต็มจอ" : "ดูเต็มจอ"}
@@ -132,15 +142,15 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
           <div className="overflow-x-auto rounded-xl border border-border">
             {/* border-separate เพื่อให้เส้นขอบติดไปกับคอลัมน์ชื่อที่ sticky (ดูเหตุผลใน project-week-grid.tsx) */}
             <table className="w-max border-separate border-spacing-0 text-2xs">
-              <thead>
-                <tr className="bg-foreground/[0.03]">
+              <thead className={cn(full && "sticky top-0 z-30")}>
+                <tr className={cn("bg-foreground/[0.03]", full && "bg-card")}>
                   <th scope="col" className="sticky left-0 z-20 w-[260px] min-w-[260px] border-b border-r border-border bg-card px-3 py-2 text-left font-semibold text-foreground">
                     โครงการ / กิจกรรม
                   </th>
-                  <th scope="col" className="border-b border-r border-border px-2 py-2 text-center font-medium text-muted-foreground">%</th>
+                  <th scope="col" className={cn("border-b border-r border-border px-2 py-2 text-center font-medium text-muted-foreground", full && "bg-card")}>%</th>
                   {MONTHS_TH.map((m, i) => (
                     <th key={m} colSpan={WEEKS_PER_MONTH} scope="colgroup"
-                      className={cn("border-b border-l border-border px-1 py-2 text-center font-medium text-muted-foreground", i % 2 === 1 && "bg-foreground/[0.02]")}>
+                      className={cn("border-b border-l border-border px-1 py-2 text-center font-medium text-muted-foreground", i % 2 === 1 && "bg-foreground/[0.02]", full && "bg-card")}>
                       {m}
                     </th>
                   ))}
@@ -166,11 +176,16 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
         <p className="text-2xs text-muted-foreground">
           {perPage !== "all" && rows.length > perPage && (
             <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
+              {/* ขนาด/aria-label ตามมาตรฐานปุ่มเพจของ <Pagination> ใน data-table.tsx (h-7 min-w-7) —
+                  เดิมไม่มี aria-label เลย (glyph "‹"/"›" ล้วน) และเล็กกว่าปุ่มเพจมาตรฐานของแอป
+                  (audit เชิง a11y/touch-target 2569-08-22) */}
               <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}
-                className="rounded border border-border px-1.5 py-0.5 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">‹</button>
+                aria-label="หน้าก่อนหน้า"
+                className="flex h-7 min-w-7 items-center justify-center rounded-lg border border-border px-2 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">‹</button>
               <span className="tabular-nums">หน้า {safePage}/{totalPages}</span>
               <button type="button" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}
-                className="rounded border border-border px-1.5 py-0.5 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">›</button>
+                aria-label="หน้าถัดไป"
+                className="flex h-7 min-w-7 items-center justify-center rounded-lg border border-border px-2 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">›</button>
               ·
             </span>
           )}
@@ -254,7 +269,12 @@ function BarCells({ planSet, actualSet, nowSlot, strong, muted }: {
         const plan = planSet.has(s);
         const actual = actualSet.has(s);
         return (
-          <td key={s} className={cn(CELL, "border-l border-border/30 p-0", s === nowSlot && "bg-destructive/10")}>
+          // aria-hidden: อ่านอย่างเดียว/ตกแต่งสำหรับ screen reader — ตัวเลขที่มีความหมายจริง (%Result/
+          // %Plan) มีคอลัมน์ "%" ข้าง ๆ เป็นข้อความอ่านได้อยู่แล้ว (ต่างจากตารางรายสัปดาห์ของ
+          // ProjectWeekGrid ที่ปุ่มแต่ละช่องกดจริงจึงต้องมี aria-label เต็ม) — เดิมไม่ทำเครื่องหมาย
+          // อะไรเลย screen reader จะเจอ 48 เซลล์ที่มีแค่ title (เมาส์อย่างเดียว) ไม่มีข้อความให้อ่าน
+          // (audit เชิง a11y 2569-08-22)
+          <td key={s} aria-hidden="true" className={cn(CELL, "border-l border-border/30 p-0", s === nowSlot && "bg-destructive/10")}>
             {(plan || actual) && (
               <span className="flex h-full flex-col justify-center gap-px py-1" title={slotLabel(s)}>
                 <span className={cn("block h-1.5 rounded-sm", plan ? (muted ? "bg-muted-foreground/40" : strong ? "bg-primary" : "bg-primary/80") : "bg-transparent")} />

@@ -8,7 +8,9 @@ import { hasCap } from "@/lib/actions/_session";
 import { getOperator } from "@/lib/actions/_session";
 import { beToCe } from "@/lib/utils/project-weeks";
 import { buildBudgetProjectSpec } from "@/lib/export/budget-project-report-specs";
+import { activityProgress } from "@/lib/budget-project-progress";
 import { PdfExportButton } from "@/components/reports/pdf-export-button";
+import { ProjectCsvExportButton } from "@/components/budget/project-csv-export-button";
 import { ProjectBoard } from "./project-board";
 
 export default async function BudgetProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -65,16 +67,33 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
     preparedBy: op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined,
   });
 
+  const yearCe = beToCe(project.fiscalYearBE);
+  const csvRows = project.activities.map((a) => {
+    const ap = activityProgress(
+      { id: a.id, name: a.name, startDate: a.startDate.toISOString(), targetDate: a.targetDate.toISOString(), actualSlots: a.weeks.map((w) => w.slot) },
+      yearCe, now,
+    );
+    return {
+      name: a.name, picEmail: a.picEmail,
+      startDate: a.startDate.toISOString().slice(0, 10), targetDate: a.targetDate.toISOString().slice(0, 10),
+      planPct: ap.planPct, actualPct: ap.resultPct,
+      statusLabel: ap.needsReview ? "ต้องตรวจสอบ" : ap.complete ? "เสร็จตามแผน" : ap.actualCount > 0 ? "กำลังทำ" : "ยังไม่เริ่ม",
+    };
+  });
+
   return (
     <PageShell
       title={project.name}
       subtitle={`โครงการ · ปีงบ ${project.fiscalYearBE}${project.department?.name ? ` · ${project.department.name}` : ""}`}
     >
       <BudgetSubnav year={project.fiscalYearBE} />
-      <div className="flex justify-end"><PdfExportButton spec={pdfSpec} name={`budget-project-${project.id}`} /></div>
+      <div className="flex justify-end gap-2">
+        <ProjectCsvExportButton projectName={project.name} rows={csvRows} />
+        <PdfExportButton spec={pdfSpec} name={`budget-project-${project.id}`} />
+      </div>
       <ProjectBoard
         nowMs={now.getTime()}
-        yearCe={beToCe(project.fiscalYearBE)}
+        yearCe={yearCe}
         canWrite={canWrite}
         canApprove={canApprove}
         operatorEmail={op.email}

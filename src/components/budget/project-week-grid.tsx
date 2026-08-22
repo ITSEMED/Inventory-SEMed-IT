@@ -72,6 +72,22 @@ export function ProjectWeekGrid({
 
   const flagged = rows.filter((r) => r.progress.needsReview);
 
+  // แถวสรุป % Result ท้ายตาราง — % สะสมถึงสิ้นเดือนนั้น หารด้วยสัปดาห์ตามแผนรวมทั้งหมดชุดเดียวกัน
+  // (ตรงกับ monthlyTrend() ที่ใช้วาดกราฟ Trend แต่คำนวณจาก rows/localActual สดในตารางนี้โดยตรง
+  // ไม่เรียกซ้ำ เพราะ planSlots/actualSlots ของแต่ละกิจกรรมคำนวณไว้แล้วในตัวแปร rows ด้านบน)
+  const monthlyPct = useMemo(() => {
+    const planned = rows.flatMap((r) => r.progress.planSlots);
+    const actual = rows.flatMap((r) => r.progress.actualSlots);
+    const total = planned.length;
+    return Array.from({ length: 12 }, (_, m) => {
+      const cutoff = m * WEEKS_PER_MONTH + (WEEKS_PER_MONTH - 1);
+      return {
+        planPct: total > 0 ? Math.round((planned.filter((s) => s <= cutoff).length / total) * 100) : 0,
+        actualPct: total > 0 ? Math.round((actual.filter((s) => s <= cutoff).length / total) * 100) : 0,
+      };
+    });
+  }, [rows]);
+
   /** ตั้งค่าช่องหนึ่งเป็น on/off แบบ functional — ไม่ยึด snapshot เก่า จึงไม่ทับการกดช่องอื่นที่เกิดระหว่างรอ */
   function setSlot(activityId: number, slot: number, on: boolean) {
     setLocalActual((p) => {
@@ -114,7 +130,11 @@ export function ProjectWeekGrid({
       "space-y-3",
       // เต็มจอด้วย CSS ล้วน ไม่ใช้ Fullscreen API — ตารางนี้อยู่ในหน้าที่มี dialog/toast อยู่แล้ว
       // ถ้าใช้ requestFullscreen ตัว overlay ที่ portal ไป body จะไปโผล่นอก element ที่เต็มจอ (มองไม่เห็น)
-      full && "fixed inset-0 z-50 overflow-auto bg-background p-4",
+      //
+      // z-40 ไม่ใช่ z-50 โดยตั้งใจ — ต้องต่ำกว่า Dialog (z-50 เสมอ ดู dialog.tsx) แบบตายตัวด้วยกฎ
+      // ไม่ใช่แค่ "ชนะเพราะ mount ทีหลัง" (เดิมใช้ z-50 เท่ากัน ใช้ได้เพราะ Dialog mount ทีหลังโดยบังเอิญ
+      // — ถ้าสลับลำดับ mount เมื่อไหร่ปุ่มแก้ไข/ลบกิจกรรมในตารางนี้จะเปิด Dialog แล้วโดนตารางบังแทน)
+      full && "fixed inset-0 z-40 overflow-auto bg-background p-4",
     )}>
       {flagged.length > 0 && (
         <p className="flex items-start gap-2 rounded-lg border border-warm/40 bg-warm/10 px-3 py-2 text-xs text-warm">
@@ -132,12 +152,20 @@ export function ProjectWeekGrid({
         แถบ <span className="font-semibold text-foreground">Actual</span> คลิกที่ช่องเพื่อบันทึกผลจริงได้เลย
       </p>
 
-      <div className="flex justify-end">
+      <div className={cn("flex justify-end", full && "fixed right-4 top-4 z-40")}>
         <button
           type="button"
           onClick={() => setFull((v) => !v)}
           aria-pressed={full}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-2xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          // fixed แทนที่จะไหลตามเนื้อหาตอนเต็มจอ — เดิมปุ่มนี้เป็น flow element ธรรมดา เลื่อนตาราง
+          // ที่มีหลายกิจกรรมลงไปแล้วปุ่ม "ออกจากเต็มจอ" หายไปกับตา ต้องเลื่อนกลับขึ้นบนสุดถึงจะกดออกได้
+          //
+          // h-11 sm:h-8 = เกณฑ์เป้ากดเดียวกับ <Button size="sm"> (button.tsx) — เดิม py-1 เล็กกว่า
+          // มาตรฐานแตะ ≥44px ของแอปบนมือถือ (audit เชิง touch-target 2569-08-22)
+          className={cn(
+            "inline-flex h-11 items-center gap-1.5 rounded-lg border border-border px-2.5 text-2xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-8",
+            full && "bg-background shadow-md",
+          )}
         >
           {full ? <Minimize2 className="h-3.5 w-3.5" aria-hidden /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden />}
           {full ? "ออกจากเต็มจอ" : "ดูเต็มจอ"}
@@ -148,8 +176,10 @@ export function ProjectWeekGrid({
         {/* border-separate ไม่ใช่ border-collapse — เมื่อ collapse เส้นขอบเป็นของ "ตาราง" ไม่ใช่ของเซลล์
             คอลัมน์ชื่อที่ sticky จึงลอยทับโดยเส้นคั่นไม่ติดมาด้วย เห็นแถบสัปดาห์เลื่อนลอดใต้ชื่อกิจกรรม */}
         <table className="w-max border-separate border-spacing-0 text-2xs">
-          <thead>
-            <tr className="bg-foreground/[0.03]">
+          {/* thead sticky เฉพาะตอนเต็มจอ — นอกเต็มจอตารางไม่ใช่ตัว scroll หลักของหน้า (สโครลตามหน้า
+              ปกติ) ถ้า sticky ตลอดเวลาหัวตารางจะไปค้างบนสุดจอทับ PageShell header แทน */}
+          <thead className={cn(full && "sticky top-0 z-30")}>
+            <tr className={cn("bg-foreground/[0.03]", full && "bg-card")}>
               <th rowSpan={2} scope="col" className="sticky left-0 z-20 w-[240px] min-w-[240px] border-b border-r border-border bg-card px-3 py-2 text-left font-semibold text-foreground">
                 กิจกรรม
               </th>
@@ -157,16 +187,16 @@ export function ProjectWeekGrid({
               <th rowSpan={2} scope="col" className="border-b border-r border-border px-2 py-2 text-center font-medium text-muted-foreground">%</th>
               {MONTHS_TH.map((m, i) => (
                 <th key={m} colSpan={WEEKS_PER_MONTH} scope="colgroup"
-                  className={cn("border-b border-l border-border px-1 py-1.5 text-center font-medium text-muted-foreground", i % 2 === 1 && "bg-foreground/[0.02]")}>
+                  className={cn("border-b border-l border-border px-1 py-1.5 text-center font-medium text-muted-foreground", i % 2 === 1 && "bg-foreground/[0.02]", full && "bg-card")}>
                   {m}
                 </th>
               ))}
             </tr>
-            <tr className="bg-foreground/[0.03]">
+            <tr className={cn("bg-foreground/[0.03]", full && "bg-card")}>
               {Array.from({ length: SLOTS_PER_YEAR }, (_, s) => (
                 <th key={s} scope="col"
                   className={cn(CELL, "border-b border-border px-0 py-1 text-center font-normal text-muted-foreground",
-                    s === nowSlot && "bg-destructive/15 text-destructive")}>
+                    s === nowSlot && "bg-destructive/15 text-destructive", full && s !== nowSlot && "bg-card")}>
                   {s % WEEKS_PER_MONTH + 1}
                 </th>
               ))}
@@ -258,8 +288,41 @@ export function ProjectWeekGrid({
               </tbody>
             );
           })}
+          {/* แถวสรุป % Result ท้ายตาราง — % สะสมถึงสิ้นเดือนนั้น (ตามต้นแบบ Obeya)
+              แถวละป้ายกำกับของตัวเอง ("แผน"/"ผลจริง") ไม่ใช้ป้าย "% Result" ตัวเดียวคร่อมสองแถว —
+              เดิมมีแค่สีต่างกันบอกว่าแถวไหนคืออะไร ผู้ใช้ต้องเดา ขณะที่เซลล์รายกิจกรรมข้างบนพิมพ์
+              "แผน X%" ตรง ๆ ทุกช่อง (audit เชิง UX 2569-08-22) */}
+          <tfoot>
+            <tr className="border-t-2 border-border-strong bg-foreground/[0.03]">
+              <th scope="row" colSpan={3}
+                className="sticky left-0 z-10 border-r border-border bg-card px-3 py-1.5 text-right text-2xs font-semibold text-muted-foreground">
+                แผน (% Result)
+              </th>
+              {monthlyPct.map((m, i) => (
+                <td key={i} colSpan={WEEKS_PER_MONTH}
+                  className={cn("border-l border-border px-1 py-1 text-center font-semibold text-foreground", i % 2 === 1 && "bg-foreground/[0.02]")}>
+                  {m.planPct}%
+                </td>
+              ))}
+            </tr>
+            <tr className="bg-foreground/[0.03]">
+              <th scope="row" colSpan={3}
+                className="sticky left-0 z-10 border-r border-t border-border bg-card px-3 py-1.5 text-right text-2xs font-semibold text-primary">
+                ผลจริง (% Result)
+              </th>
+              {monthlyPct.map((m, i) => (
+                <td key={i} colSpan={WEEKS_PER_MONTH}
+                  className={cn("border-l border-t border-border px-1 py-1 text-center text-primary", i % 2 === 1 && "bg-foreground/[0.02]")}>
+                  {m.actualPct}%
+                </td>
+              ))}
+            </tr>
+          </tfoot>
         </table>
       </div>
+      <p className="text-2xs text-muted-foreground">
+        แถวบน = แผนสะสมถึงสิ้นเดือนนั้น · แถวล่าง (สีเขียว) = ผลจริงสะสม — ทั้งคู่หารด้วยสัปดาห์ตามแผนรวมทั้งหมดชุดเดียวกัน
+      </p>
 
       <div className="flex flex-wrap items-center gap-3 text-2xs text-muted-foreground">
         <Legend className="bg-primary" label="Plan (คำนวณจากวันที่)" />

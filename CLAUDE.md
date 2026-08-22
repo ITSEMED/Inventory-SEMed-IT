@@ -272,6 +272,56 @@ NNNN = ลำดับภายใน category
 
 ---
 
+## โมดูลโครงการงบประมาณ (Budget Projects)
+
+> อัปเดตล่าสุด 2569-08-22 — เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่าโมดูลนี้มีอะไร
+> อยู่ตรงไหนแล้ว ไม่ต้องไล่ diff เอง (memory ของ Claude เก็บไว้เฉพาะเครื่องนี้ ข้าม session ข้ามเครื่องไม่ได้
+> — ไฟล์นี้ถึงเป็นแหล่งความจริงที่ทุก session ทุกเครื่องอ่านตรงกัน)
+
+**Route ทั้งหมด** อยู่ใต้ `/budget` (subnav เดียวกันทุกหน้า: `src/components/budget/budget-subnav.tsx`):
+
+| Route | คืออะไร |
+|---|---|
+| `/budget` | Dashboard — KPI รวม, โดนัทสถานะโครงการ, กราฟ Plan vs Actual, ไทม์ไลน์ย่อรายเดือน (8 โครงการแรก) |
+| `/budget/planning` | แผนงบประมาณรายปีตามหมวด × 12 เดือน (ไม่ผูกกับโครงการ) |
+| `/budget/expenses` | บันทึกเบิกจ่าย (PO/Invoice) — ผูกกับโครงการได้ผ่าน `projectId` |
+| `/budget/compare` | เทียบแผนกับจริงรายหมวด |
+| `/budget/projects` | รายการโครงการ — สรุปสถานะ, กดทั้งแถวเปิดโครงการได้ |
+| `/budget/projects/[id]` | KPI Board ของโครงการ — ตาราง Activities Monitoring รายสัปดาห์ (Plan/Actual), sign-off workflow, export PDF+CSV |
+| `/budget/projects/gantt` | Gantt รวมทุกโครงการ+กิจกรรม รายสัปดาห์ (อ่านอย่างเดียว) |
+| `/budget/projects/change-requests` | คิวอนุมัติคำขอแก้ไขโครงการที่ล็อกแล้ว |
+| `/budget/projects/import` | นำเข้ากิจกรรมจาก Excel |
+| `/budget/reports` | รายงาน PDF |
+| `/logs?entity=budget_project` | ลิงก์ Audit Log กรองเฉพาะโมดูลนี้ (แอดมินเท่านั้น) — ต่อจาก `BudgetSubnav` |
+
+**Schema**: `BudgetProject` → `activities[]` (`BudgetProjectActivity` → `weeks[]` ผลจริงรายสัปดาห์)
++ `issues[]` (Problem & Countermeasure) + `changeRequests[]` + `expenses[]` (`prisma/schema.prisma` บรรทัด ~2589 เป็นต้นไป)
+
+**สูตร %Result/%Plan/%Delay ทั้งหมดมาจากจุดเดียว**: `src/lib/budget-project-progress.ts`
+(`projectProgress()`/`portfolioProgress()`/`activityProgress()`) — ทุกหน้า (dashboard/list/detail/Gantt/PDF/CSV)
+เรียกฟังก์ชันเดียวกันหมด ห้ามคำนวณซ้ำเอง มีคอมเมนต์กำกับไว้ในทุกไฟล์ที่เรียกใช้
+
+**สถานะล่าสุด (2569-08-22)**: ทำ UI/UX audit เต็มรูปแบบ (technical audit 5 มิติ + UX critique แบบ
+Nielsen heuristics, dual-agent) ของทั้งโมดูลนี้บวกหน้าที่เกี่ยวข้อง (`/budget/expenses`,
+`/repairs/report`, `/assets/*` — การ์ด+หมวดหมู่ที่ใช้ร่วมกันทั้งแอป) เจอ 10 จุด (P1×3/P2×4/P3×3)
+**แก้ครบทุกจุดแล้วในเซสชันเดียวกัน** — รายละเอียดเต็มอยู่ที่
+`.impeccable/critique/2026-08-22T02-23-36Z__budget-module-related-pages-2569-08-22-batch.md`
+(มีป้าย "✅ FIXED" กำกับทุกข้อ) สรุปสั้น ๆ ที่เปลี่ยนไปจากก่อนหน้านี้:
+
+- ขอบ `<Card>`/`.surface` และ `.kanban-card` **ทั้งแอป** เปลี่ยนจาก `--border` 0.5px เป็น
+  `--border-strong` 1px ทึบแสงเต็ม (ผ่าน WCAG 1.4.11 จริง — รอบแรกลองใส่ alpha 0.55 แล้ววัดไม่ผ่าน)
+- หน้ารายการโครงการ/เบิกจ่าย กดได้ทั้งแถว (ไม่ใช่แค่ชื่อ) รองรับคีย์บอร์ด (Enter+Space) แล้ว
+- ตารางรายสัปดาห์ของโครงการมีแถวสรุป "แผน/ผลจริง (% Result)" ท้ายตาราง + โหมดเต็มจอแก้บั๊กปุ่ม
+  "ออกจากเต็มจอ" เลื่อนหายกับตา (ปุ่มลอยมุมจอตอนนี้) + หัวตาราง sticky ตอนเต็มจอ
+- หน้าโครงการมีปุ่ม export ทั้ง PDF (เดิม) และ CSV (ใหม่)
+- Sign-off (Prepared/Reviewed) มี avatar วงกลมอักษรย่อแล้ว
+- รหัสโครงการที่โชว์ในรายการ (`PRJ-{ปีงบ}-{id}`) เป็นเลขคำนวณสด ไม่ใช่ฟิลด์จริงในฐานข้อมูล และ
+  **ไม่ใช่ลำดับที่สร้างในปีงบนั้น** (มาจาก id จริงในระบบ) — มี tooltip กำกับไว้แล้ว
+- ไม่มีจุดที่รู้ว่ายังค้างอยู่ ณ ตอนนี้ — ถ้าจะต่อยอด ดูหัวข้อ "Minor Observations"/"Questions to
+  Consider" ท้ายรายงาน critique ด้านบน (เป็นข้อเสนอ ไม่ใช่บั๊ก)
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

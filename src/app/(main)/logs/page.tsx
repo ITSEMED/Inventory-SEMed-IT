@@ -15,10 +15,14 @@ const WINDOW_CHOICES = [1, 3, 6, 12, 24] as const;
 const ACTION_KEYS = ["create", "update", "delete", "view"];
 const ROW_CAP = 2000; // ดึงแถวล่าสุดสูงสุดเท่านี้ (กัน payload 50k); การนับใช้ groupBy จริง
 
-export default async function LogsPage({ searchParams }: { searchParams: Promise<{ months?: string; action?: string }> }) {
+export default async function LogsPage({ searchParams }: { searchParams: Promise<{ months?: string; action?: string; entity?: string }> }) {
   const sp = await searchParams;
   const monthsBack = WINDOW_CHOICES.includes(Number(sp.months) as (typeof WINDOW_CHOICES)[number]) ? Number(sp.months) : 3;
   const action = ACTION_KEYS.includes(sp.action ?? "") ? sp.action! : "all";
+  // ตัวกรอง "ประเภท" มาจาก deep-link ได้ (เช่น /logs?entity=budget_project จากโมดูลงบประมาณ) — ไม่ validate
+  // กับรายชื่อ entity ที่รู้จักตายตัว เพราะ LogsView คำนวณ entityOptions สดจากข้อมูลจริงอยู่แล้ว
+  // ค่าที่พิมพ์ผิด/ไม่มีอยู่จริงแค่กรองไม่เจอ ไม่ throw
+  const entity = sp.entity ?? "all";
   const op = await getOperator();
   if (op.role !== "admin") {
     return (
@@ -88,7 +92,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
         {truncated && (
           <p className="text-2xs text-muted-foreground">แสดง {ROW_CAP.toLocaleString("th-TH")} รายการล่าสุด จากทั้งหมด {shownTotal.toLocaleString("th-TH")} — เลือกช่วงเวลาให้แคบลง หรือกดการ์ดเพื่อกรองประเภท เพื่อดูให้ครบ</p>
         )}
-        <LogsView logs={rows} nowMs={Date.now()} monthsBack={monthsBack} initialAction={action} />
+        <LogsView logs={rows} nowMs={Date.now()} monthsBack={monthsBack} initialAction={action} initialEntity={entity} />
       </div>
     </div>
   );

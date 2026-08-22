@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
@@ -41,12 +42,13 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
   ]);
 
   type UnifiedRow = {
-    no: string; asset: string; typeLabel: string; detail: string;
+    no: string; href: string; asset: string; typeLabel: string; detail: string;
     vendor: string; startDate: Date | null; endDate: Date | null;
     cost: number | null; statusLabel: string; category: string; outcomeLabel: string;
   };
   const ticketRows: UnifiedRow[] = tickets.map((t) => ({
     no: t.ticketNo,
+    href: `/repairs/${t.ticketNo}`,
     asset: `${t.asset.assetId} ${t.asset.deviceName ?? t.asset.brand ?? ""}`.trim(),
     typeLabel: REPAIR_TYPE_LABEL_SHORT[t.type],
     detail: t.symptom ?? "-",
@@ -61,6 +63,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
   // งาน on-site (MaintenanceVisit) ไม่มี concept ผลการซ่อมแบบมีโครงสร้าง (คนละโมเดลกับ RepairTicket)
   const visitRows: UnifiedRow[] = visits.map((v) => ({
     no: v.visitNo,
+    href: `/maintenance/${v.visitNo}`,
     asset: `${v.asset.assetId} ${v.asset.deviceName ?? v.asset.brand ?? ""}`.trim(),
     typeLabel: v.kind === "corrective" ? "on-site ซ่อมเสีย" : "on-site บำรุงรักษา",
     detail: v.workSummary ?? "-",
@@ -215,7 +218,9 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
           <tbody>
             {rows.map((r, i) => (
               <tr key={`${r.no}-${i}`} className="border-b border-border/60 align-top">
-                <td className="py-1.5 font-mono text-primary">{r.no}</td>
+                <td className="py-1.5 font-mono text-primary">
+                  <Link href={r.href} className="hover:underline">{r.no}</Link>
+                </td>
                 <td className="py-1.5">{r.asset}</td>
                 <td className="py-1.5">{r.typeLabel}</td>
                 <td className="py-1.5 max-w-[160px]">{r.detail}</td>
@@ -240,7 +245,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
             rows.map((r, i) => (
               <div key={`${r.no}-${i}`} className="space-y-1.5 rounded-xl border border-border p-3">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-mono text-xs text-primary">{r.no}</span>
+                  <Link href={r.href} className="font-mono text-xs text-primary hover:underline">{r.no}</Link>
                   <span className="shrink-0 text-2xs text-muted-foreground">{r.statusLabel}</span>
                 </div>
                 <p className="text-sm text-foreground">{r.asset}</p>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -23,7 +24,7 @@ type Row = {
   id: number; docNo: string; docType: ExpenseDocType; date: string; title: string;
   vendorId: number | null; vendorName: string | null; categoryId: number; categoryName: string; categoryColor: string;
   baseAmount: number; vatAmount: number; whtAmount: number; paymentChannel: PaymentChannel; status: ExpenseStatus;
-  projectId: number | null; note: string | null;
+  projectId: number | null; projectName: string | null; note: string | null;
 };
 
 const net = (r: { baseAmount: number; vatAmount: number; whtAmount: number }) => r.baseAmount + r.vatAmount - r.whtAmount;
@@ -101,12 +102,37 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
             {rows.length === 0 ? (
               <tr><td colSpan={11} className="px-4 py-10 text-center text-muted-foreground">ยังไม่มีรายการเบิกจ่าย</td></tr>
             ) : rows.map((r) => (
-              <tr key={r.id} className="border-b border-border/60 last:border-0 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
+              <tr
+                key={r.id}
+                tabIndex={0}
+                role="button"
+                aria-label={`แก้ไขรายการเบิกจ่าย ${r.docNo}`}
+                onClick={(e) => {
+                  // แถวไม่มีหน้ารายละเอียดแยก — คลิกทั้งแถวเปิดฟอร์มแก้ไข (เดิมกดอะไรก็ไม่ขึ้นอะไร
+                  // นอกจากไอคอนดินสอเล็ก ๆ, critique 2569-08-22)
+                  if ((e.target as HTMLElement).closest("button,a")) return;
+                  setEdit(r);
+                }}
+                onKeyDown={(e) => {
+                  // role="button" ต้องรับทั้ง Enter และ Space ตาม ARIA APG — เดิมรับแค่ Enter
+                  // (audit เชิง a11y 2569-08-22: คนใช้คีย์บอร์ดที่เคยกด Space กับปุ่มอื่นในแอปจะกดแถวนี้ไม่ติด)
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  if ((e.target as HTMLElement).closest("button,a")) return;
+                  if (e.key === " ") e.preventDefault(); // กัน Space เลื่อนหน้าจอ
+                  setEdit(r);
+                }}
+                className="cursor-pointer border-b border-border/60 last:border-0 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset"
+              >
                 <td className="px-4 py-2.5 font-mono text-primary">{r.docNo}</td>
                 <td className="px-4 py-2.5 text-muted-foreground">{formatDate(r.date)}</td>
                 <td className="px-4 py-2.5">
                   <span className="text-foreground">{r.title}</span>
                   <span className="ml-2 inline-flex items-center gap-1 text-2xs text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full" style={{ background: r.categoryColor }} />{r.categoryName}</span>
+                  {r.projectId && r.projectName && (
+                    <Link href={`/budget/projects/${r.projectId}`} className="ml-2 inline-flex items-center text-2xs text-primary hover:underline">
+                      · {r.projectName}
+                    </Link>
+                  )}
                 </td>
                 <td className="px-4 py-2.5 text-muted-foreground">{r.vendorName ?? "—"}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums">{r.baseAmount.toLocaleString()}</td>
@@ -133,7 +159,23 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
           <Card className="px-4 py-10 text-center text-xs text-muted-foreground">ยังไม่มีรายการเบิกจ่าย</Card>
         ) : (
           rows.map((r) => (
-            <Card key={r.id} className="space-y-2 p-3.5">
+            <Card
+              key={r.id}
+              tabIndex={0}
+              role="button"
+              aria-label={`แก้ไขรายการเบิกจ่าย ${r.docNo}`}
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("button,a")) return;
+                setEdit(r);
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                if ((e.target as HTMLElement).closest("button,a")) return;
+                if (e.key === " ") e.preventDefault();
+                setEdit(r);
+              }}
+              className="cursor-pointer space-y-2 p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <span className="font-mono text-xs text-primary">{r.docNo}</span>
@@ -145,6 +187,9 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
                 <p className="text-sm font-medium text-foreground">{r.title}</p>
                 <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full" style={{ background: r.categoryColor }} />{r.categoryName}</span>
                 {r.vendorName && <span className="ml-2 text-2xs text-muted-foreground">· {r.vendorName}</span>}
+                {r.projectId && r.projectName && (
+                  <Link href={`/budget/projects/${r.projectId}`} className="ml-2 text-2xs text-primary hover:underline">· {r.projectName}</Link>
+                )}
               </div>
               <div className="grid grid-cols-3 gap-2 border-t border-border/60 pt-2 text-2xs">
                 <div><p className="text-muted-foreground">ฐาน</p><p className="tabular-nums text-foreground">{r.baseAmount.toLocaleString()}</p></div>

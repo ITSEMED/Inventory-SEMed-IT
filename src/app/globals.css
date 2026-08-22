@@ -194,7 +194,13 @@
     isolation: isolate;
     border-radius: 16px;
     background-color: hsl(var(--card) / var(--surface-alpha));
-    border: 0.5px solid hsl(var(--border));
+    /* ยกจาก --border (0.5px) เป็น --border-strong (1px) — เดิมขอบจางจนกลืนกับพื้นหลังทั้งสองธีม
+       (critique 2569-08-22: การ์ดใน /assets/computers แยกจากพื้นหลังไม่ออก)
+       ⚠️ ห้ามใส่ / alpha ท้าย --border-strong ตรงนี้ — เคยลองที่ 0.55 มาก่อนแล้วคิดว่าผ่าน 3:1 เพราะวัด
+       คอนทราสต์ของ --border-strong ที่ทึบแสงเทียบ --card เฉย ๆ (ผ่านจริง 4.10:1 สว่าง / 3.34:1 มืด)
+       แต่พอ blend กับพื้นหลังจริงที่ 0.55 คอนทราสต์ที่ตาเห็นจริงเหลือแค่ ~1.99:1 สว่าง / ~1.85:1 มืด
+       (ไม่ผ่าน WCAG 1.4.11 — audit เชิงเทคนิค 2569-08-22 จับได้) ต้องทึบแสงเต็มถึงจะผ่านทั้งสองธีม */
+    border: 1px solid hsl(var(--border-strong));
     box-shadow: var(--shadow-soft);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
@@ -228,7 +234,9 @@
     isolation: isolate;
     border-radius: 12px;
     background-color: hsl(var(--card) / var(--surface-alpha));
-    border: 0.5px solid hsl(var(--border));
+    /* ตามน้ำหนักขอบของ .surface (audit 2569-08-22: เดิม 0.5px คนละความหนากับ .surface ที่เพิ่งแก้
+       เป็น 1px ไปแล้ว ทำให้การ์ดสองแบบในแอปเดียวกันดูขอบไม่เท่ากันโดยไม่ตั้งใจ) */
+    border: 1px solid hsl(var(--border-strong));
     box-shadow: var(--shadow-soft);
   }
   /* ── ห้องเซิร์ฟเวอร์ (กลุ่มเมนู "โครงสร้างพื้นฐาน") ──

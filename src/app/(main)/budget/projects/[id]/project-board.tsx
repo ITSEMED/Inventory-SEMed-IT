@@ -331,11 +331,30 @@ function DocStatusStepper({ docStatus }: { docStatus: BudgetDocStatus }) {
 
 function SignSlot({ role, email, at }: { role: string; email: string | null; at: string | null }) {
   return (
-    <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
-      <p className="text-2xs text-muted-foreground">{role}</p>
-      <p className="truncate text-xs font-medium text-foreground">{email || "—"}</p>
-      <p className="text-2xs text-muted-foreground">{at ? formatDate(at) : "ยังไม่ได้ดำเนินการ"}</p>
+    <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2">
+      <SignAvatar email={email} />
+      <div className="min-w-0">
+        <p className="text-2xs text-muted-foreground">{role}</p>
+        <p className="truncate text-xs font-medium text-foreground">{email || "—"}</p>
+        <p className="text-2xs text-muted-foreground">{at ? formatDate(at) : "ยังไม่ได้ดำเนินการ"}</p>
+      </div>
     </div>
+  );
+}
+
+/** วงกลมอักษรย่อแทนรูปโปรไฟล์ — ยังไม่มีระบบอัปโหลดรูป ใช้ 2 ตัวอักษรแรกของอีเมลแทน (ตามต้นแบบ Obeya) */
+function SignAvatar({ email }: { email: string | null }) {
+  const initials = email ? email.split("@")[0].slice(0, 2).toUpperCase() : "–";
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-2xs font-bold",
+        email ? "bg-primary/15 text-primary" : "border border-dashed border-border text-muted-foreground",
+      )}
+    >
+      {initials}
+    </span>
   );
 }
 

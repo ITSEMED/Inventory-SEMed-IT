@@ -56,6 +56,7 @@ export default async function BudgetProjectsPage({ searchParams }: { searchParam
     endDate: p.endDate.toISOString(),
     progress: p.progress,
     status: p.status,
+    docStatus: p.docStatus,
     note: p.note,
     // ส่งกิจกรรมไปด้วยเพื่อให้หน้ารายการคำนวณ %Result/%Plan จริงได้ ไม่ใช่เฉลี่ยจาก progress ที่กรอกมือ
     activities: p.activities.map((a) => ({

@@ -18,7 +18,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { upsertBudgetProject, deleteBudgetProject } from "@/lib/actions/budget";
 import { beToCe } from "@/lib/utils/project-weeks";
 import { projectProgress, portfolioProgress, varianceLabel } from "@/lib/budget-project-progress";
-import type { BudgetProjectStatus } from "@prisma/client";
+import type { BudgetProjectStatus, BudgetDocStatus } from "@prisma/client";
 
 const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
 const STATUS: Record<BudgetProjectStatus, { label: string; bar: string; barSoft: string; badge: string }> = {
@@ -27,10 +27,20 @@ const STATUS: Record<BudgetProjectStatus, { label: string; bar: string; barSoft:
   pending: { label: "รอเริ่ม", bar: "hsl(var(--muted-foreground))", barSoft: "hsl(var(--muted-foreground) / 0.2)", badge: "border-border bg-muted text-muted-foreground" },
   delayed: { label: "ล่าช้า", bar: "hsl(var(--warm))", barSoft: "hsl(var(--warm) / 0.2)", badge: "border-warm/25 bg-warm/10 text-warm" },
 };
+/** ป้าย "อนุมัติ" — แยกจาก STATUS (ความคืบหน้างาน) เพราะเป็นคนละสถานะ: ฉบับร่าง/ตรวจสอบ/อนุมัติแล้ว
+    ต้นแบบ Obeya โชว์คอลัมน์นี้แยกในตารางรายการ ของเดิมมีแค่ในหน้ารายละเอียดโครงการเท่านั้น */
+const DOC_STATUS: Record<BudgetDocStatus, { label: string; badge: string }> = {
+  draft: { label: "ฉบับร่าง", badge: "border-border bg-muted text-muted-foreground" },
+  submitted: { label: "รอตรวจสอบ", badge: "border-violet/25 bg-violet/10 text-violet" },
+  reviewing: { label: "กำลังตรวจสอบ", badge: "border-violet/25 bg-violet/10 text-violet" },
+  approved: { label: "อนุมัติแล้ว", badge: "border-primary/25 bg-primary/10 text-primary" },
+};
+/** รหัสโครงการที่โชว์ให้ผู้ใช้ — คำนวณสด ไม่ใช่ฟิลด์ในฐานข้อมูล (ไม่มีคอลัมน์รหัสจริงใน schema) */
+const projectCode = (year: number, id: number) => `PRJ-${year}-${String(id).padStart(2, "0")}`;
 
 type Dept = { id: number; name: string };
 type RowActivity = { id: number; name: string; startDate: string; targetDate: string; actualSlots: number[] };
-type Row = { id: number; name: string; team: string | null; departmentId: number | null; departmentName: string | null; budget: number; startDate: string; endDate: string; progress: number; status: BudgetProjectStatus; note: string | null; activities: RowActivity[] };
+type Row = { id: number; name: string; team: string | null; departmentId: number | null; departmentName: string | null; budget: number; startDate: string; endDate: string; progress: number; status: BudgetProjectStatus; docStatus: BudgetDocStatus; note: string | null; activities: RowActivity[] };
 
 // การ์ดสถิติใช้ <StatTile> กลางจาก components/ui — เดิมไฟล์นี้ประกาศเวอร์ชันของตัวเองซ้อนไว้
 // ทั้งที่ stat-tile.tsx เขียนกำกับไว้ชัดว่าห้ามสร้างตารางสี/การ์ดคู่ขนานที่อื่น
@@ -117,15 +127,43 @@ export function ProjectsClient({ year, departments, rows: initial, nowMs }: { ye
             const s = monthIdx(r.startDate), e = monthIdx(r.endDate);
             const start = Math.min(s, e), span = Math.abs(e - s) + 1;
             const meta = STATUS[r.status];
+            const docMeta = DOC_STATUS[r.docStatus];
             const prog = progressById.get(r.id)!;
             return (
-              <div key={r.id} className="flex items-center border-b border-border/40 last:border-0 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
+              <div
+                key={r.id}
+                role="link"
+                tabIndex={0}
+                onClick={(e) => {
+                  // อย่าให้คลิกปุ่ม/ลิงก์ในแถว (แก้ไข/ลบ/ชื่อโครงการ) โดนกลืนไปเป็นคลิกทั้งแถวซ้ำ — ตาม
+                  // แพตเทิร์นเดียวกับ DataTable.onRowClick (ดู data-table.tsx)
+                  if ((e.target as HTMLElement).closest("button,a")) return;
+                  router.push(`/budget/projects/${r.id}`);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  if ((e.target as HTMLElement).closest("button,a")) return;
+                  router.push(`/budget/projects/${r.id}`);
+                }}
+                className="flex cursor-pointer items-center border-b border-border/40 last:border-0 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset"
+              >
                 <div className="flex w-[280px] shrink-0 items-center justify-between gap-2 px-4 py-2.5">
                   <div className="min-w-0">
+                    {/* ตัด /70 ออก — วัดจริงแล้ว text-muted-foreground/70 บนพื้นการ์ดโหมดสว่างได้แค่
+                        3.20:1 ตกเกณฑ์ WCAG AA (4.5:1) ของตัวหนังสือขนาดเล็ก ส่วน title บอกด้วยว่า
+                        เลขนี้คือ id จริงในระบบ ไม่ใช่ลำดับที่ N ของปีงบ (กันสับสนว่าทำไมเลขไม่เรียง 01,02,03
+                        ต่อเนื่องในปีเดียวกัน) (audit เชิง a11y/UX 2569-08-22) */}
+                    <p className="truncate text-2xs text-muted-foreground" title="รหัสอ้างอิงจาก ID จริงในระบบ ไม่ใช่ลำดับที่สร้างในปีงบนี้">
+                      {projectCode(year, r.id)}
+                    </p>
                     <Link href={`/budget/projects/${r.id}`} className="block truncate text-xs font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
                       {r.name}
                     </Link>
-                    <p className="truncate text-2xs text-muted-foreground">{[r.team || r.departmentName, formatCurrency(r.budget)].filter(Boolean).join(" · ")} · <span className={cn("rounded px-1 py-px", meta.badge)}>{meta.label}</span></p>
+                    <p className="truncate text-2xs text-muted-foreground">
+                      {[r.team || r.departmentName, formatCurrency(r.budget)].filter(Boolean).join(" · ")} ·{" "}
+                      <span className={cn("rounded px-1 py-px", meta.badge)}>{meta.label}</span> ·{" "}
+                      <span className={cn("rounded px-1 py-px", docMeta.badge)}>{docMeta.label}</span>
+                    </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
                     <button type="button" aria-label={`แก้ ${r.name}`} title="แก้ไข" onClick={() => setEdit(r)} className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Pencil className="h-3.5 w-3.5" /></button>

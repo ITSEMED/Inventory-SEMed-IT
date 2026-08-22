@@ -53,7 +53,9 @@ export function AssetCategoryNav() {
       {GROUPS.map((group) => (
         // min-w-0 คู่กับแถวที่เลื่อนได้ — ไม่งั้น flex item ดัน container จนล้นแนวนอนบนจอ 375px
         <div key={group} className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 text-2xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+          {/* กล่องมีเส้นขอบ+พื้นหลัง ต่างจากชิปลิงก์ (ไม่มีเส้นขอบ) โดยตั้งใจ — กันสับสนว่าเป็นแค่
+              ข้อความ/ปุ่มอีกอันในแถวเดียวกัน (critique 2569-08-22: แยกหัวข้อกลุ่มกับชิปไม่ออก) */}
+          <span className="shrink-0 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-[0.08em] text-foreground/80">
             {group}
           </span>
           <div className="flex min-w-0 items-center gap-1 overflow-x-auto">

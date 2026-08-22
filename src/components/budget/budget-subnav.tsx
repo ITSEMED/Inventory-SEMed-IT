@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Table2, Receipt, GitCompareArrows, GanttChartSquare, CalendarRange, FilePenLine, Upload, FileBarChart2 } from "lucide-react";
+import { LayoutDashboard, Table2, Receipt, GitCompareArrows, GanttChartSquare, CalendarRange, FilePenLine, Upload, FileBarChart2, History } from "lucide-react";
 import { PageSubnav, type SubnavTab } from "@/components/layout/page-subnav";
 import { Select } from "@/components/ui/select";
 
@@ -31,17 +32,29 @@ export function BudgetSubnav({ year }: { year: number }) {
 
   return (
     <PageSubnav tabs={TABS} ariaLabel="เมนูงบประมาณ" query={`y=${year}`}>
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">
-        ปีงบ
-        <Select
-          value={year}
-          onChange={(e) => setYear(Number(e.target.value))}
-          aria-label="เลือกปีงบประมาณ"
-          className="h-8 rounded-lg border border-border bg-card px-2 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&>option]:bg-card [&>option]:text-foreground"
+      <div className="flex items-center gap-3">
+        {/* ลิงก์ตรงไป /logs ที่กรองเฉพาะ entity="budget_project" ไว้ล่วงหน้า — ไม่ได้อยู่ใน TABS
+            เพราะ query={`y=${year}`} ของแท็บอื่นทั้งหมดจะไปทับพารามิเตอร์ entity ถ้าใส่ในนั้น
+            (เฉพาะแอดมินเท่านั้นที่เห็นข้อมูลจริง — คนอื่นกดแล้วเจอข้อความ "เฉพาะผู้ดูแลระบบ" ตามหน้า /logs) */}
+        <Link
+          href="/logs?entity=budget_project&months=12"
+          className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
-          {years.map((y) => <option key={y} value={y}>{y}</option>)}
-        </Select>
-      </label>
+          <History className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="whitespace-nowrap">Audit Log</span>
+        </Link>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          ปีงบ
+          <Select
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
+            aria-label="เลือกปีงบประมาณ"
+            className="h-8 rounded-lg border border-border bg-card px-2 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&>option]:bg-card [&>option]:text-foreground"
+          >
+            {years.map((y) => <option key={y} value={y}>{y}</option>)}
+          </Select>
+        </label>
+      </div>
     </PageSubnav>
   );
 }

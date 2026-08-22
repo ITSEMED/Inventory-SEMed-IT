@@ -18,6 +18,16 @@ const STATUS_LABEL: Record<string, string> = { draft: "ร่าง", submitted:
 const PROJECT_STATUS_LABEL: Record<BudgetProjectStatus, string> = {
   done: "เสร็จสิ้น", in_progress: "กำลังดำเนินการ", delayed: "ล่าช้า", pending: "รอเริ่ม/Pending",
 };
+/** สีแถบ timeline ย่อบนแดชบอร์ด — โทเคนเดียวกับที่ /budget/projects ใช้ (ไม่ import STATUS ของ
+    projects-client.tsx มาโดยตรงเพราะไฟล์นั้นเป็น "use client" ทั้งไฟล์ ในขณะที่หน้านี้ต้องเป็น server
+    component เพื่อ query prisma ตรง ๆ — คัดลอกแค่สีมาไว้ที่นี่แทน ไม่ใช่ logic) */
+const PROJECT_STATUS_BAR: Record<BudgetProjectStatus, string> = {
+  done: "hsl(var(--primary))", in_progress: "hsl(var(--primary))",
+  pending: "hsl(var(--muted-foreground))", delayed: "hsl(var(--warm))",
+};
+const MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const monthIdxOf = (iso: string) => Math.max(0, Math.min(11, new Date(iso).getMonth()));
+const TIMELINE_LIMIT = 8;
 /** สีโดนัทสถานะโครงการ — ดึงจาก token ของธีม ไม่ hardcode hex (ui-conventions บังคับไว้) */
 const PROJECT_STATUS_COLOR = [
   "hsl(var(--primary))",
@@ -145,6 +155,58 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
                 </p>
               </Card>
             </div>
+
+            {/* Timeline ย่อรายเดือน — เวอร์ชันย่อของตารางที่ /budget/projects (ไม่ใช่ตารางรายสัปดาห์เต็ม
+                เพราะแดชบอร์ดควรกวาดตาได้ไว ไม่ใช่ที่กรอกผลงาน) แคปไว้ {TIMELINE_LIMIT} โครงการแรก
+                (เรียงตามวันเริ่ม) ไม่งั้นแดชบอร์ดยาวเกินไปถ้ามีโครงการเยอะ */}
+            <Card className="overflow-hidden p-0">
+              <div className="flex items-center justify-between border-b border-border px-5 py-3">
+                <h2 className="font-manrope text-sm font-semibold text-foreground">Timeline โครงการ (รายเดือน)</h2>
+                <Link href={`/budget/projects?y=${year}`} className="inline-flex items-center gap-1 text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                  ดูทั้งหมด <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                </Link>
+              </div>
+              <div className="overflow-x-auto">
+                <div className="min-w-[640px]">
+                  <div className="flex border-b border-border text-2xs text-muted-foreground">
+                    <div className="w-[220px] shrink-0 px-4 py-2 font-medium">โครงการ</div>
+                    <div className="grid flex-1 grid-cols-12">{MONTHS_SHORT.map((m) => <div key={m} className="border-l border-border/40 px-1 py-2 text-center">{m}</div>)}</div>
+                  </div>
+                  {projProgress.slice(0, TIMELINE_LIMIT).map(({ project: p, progress }) => {
+                    const s = monthIdxOf(p.startDate.toISOString()), e = monthIdxOf(p.endDate.toISOString());
+                    const start = Math.min(s, e), span = Math.abs(e - s) + 1;
+                    const color = PROJECT_STATUS_BAR[p.status];
+                    return (
+                      <div key={p.id} className="flex items-center border-b border-border/40 last:border-0">
+                        <div className="w-[220px] shrink-0 px-4 py-2">
+                          <Link href={`/budget/projects/${p.id}`} className="block truncate text-xs font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                            {p.name}
+                          </Link>
+                        </div>
+                        <div className="relative grid flex-1 grid-cols-12 py-2.5">
+                          {MONTHS_SHORT.map((_, i) => <div key={i} className="h-5 border-l border-border/30" />)}
+                          <div
+                            className="absolute top-1/2 flex h-4 -translate-y-1/2 items-center overflow-hidden rounded-full"
+                            style={{ left: `${(start / 12) * 100}%`, width: `${(span / 12) * 100}%`, background: `${color.replace(")", " / 0.2)")}` }}
+                            title={`${p.name} · ทำจริง ${progress.resultPct}% · แผน ${progress.planPct}%`}
+                          >
+                            <div className="h-full rounded-full" style={{ width: `${Math.min(100, progress.resultPct)}%`, background: color }} />
+                            {/* title attribute เมาส์เท่านั้น — คีย์บอร์ด/screen reader ไม่มีทางรู้ % จากแถบนี้
+                                (audit เชิง a11y 2569-08-22) */}
+                            <span className="sr-only">ทำจริง {progress.resultPct}% · แผน {progress.planPct}%</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              {projects.length > TIMELINE_LIMIT && (
+                <p className="border-t border-border px-5 py-2 text-2xs text-muted-foreground">
+                  แสดง {TIMELINE_LIMIT} จาก {projects.length} โครงการ (เรียงตามวันเริ่ม) — ดูที่เหลือได้ที่หน้ารายการโครงการ
+                </p>
+              )}
+            </Card>
           </>
         )}
 
