@@ -642,6 +642,15 @@
     to { --beam-angle: 360deg; }
   }
 
+  /* ขอบจางบอกว่าเลื่อนแนวนอนได้ — ใช้กับกล่อง overflow-x-auto ที่เนื้อหายาวกว่ากล่อง (แถบหมวดอุปกรณ์,
+     ตารางเดือนของปฏิทิน ฯลฯ) ไม่งั้นชิป/คอลัมน์สุดท้ายดูเหมือนถูกตัดหายไปเฉย ๆ ไม่มีคำใบ้ว่าเลื่อนดูได้
+     (audit มือถือ 2569-08-22) เฟดถาวรไม่ตรวจ scroll position จริง — คุ้มกว่า JS listener ต่อจุด
+     เพราะยังบอกใบ้ถูกทางแม้เนื้อหาไม่ล้นจริง (แค่จางมุมเบา ๆ ไม่ใช่บั๊ก) */
+  .scroll-fade-x {
+    -webkit-mask-image: linear-gradient(to right, transparent, black 14px, black calc(100% - 14px), transparent);
+    mask-image: linear-gradient(to right, transparent, black 14px, black calc(100% - 14px), transparent);
+  }
+
   /* แถบแจ้งเตือนด่วนเลื่อนอัตโนมัติ — เนื้อหาซ้ำกับส่วน "ต้องดำเนินการ" ด้านล่างได้ตั้งใจ
      (จุดประสงค์คือสแกนเห็นเร็วสุดตอนเปิดหน้า ไม่ใช่แหล่งข้อมูลใหม่) หยุดเลื่อนเมื่อ hover/focus ให้อ่านทัน */
   .marquee-wrap {
@@ -698,8 +707,9 @@
     right: 0.4rem;
     z-index: 3;
     display: flex;
-    height: 2rem;
-    width: 2rem;
+    /* เดิม 2rem (32px) ต่ำกว่าเป้ากดขั้นต่ำ 44px บนมือถือ (DESIGN.md §6 / audit 2569-08-22) */
+    height: 2.75rem;
+    width: 2.75rem;
     flex: none;
     transform: translateY(-50%);
     align-items: center;

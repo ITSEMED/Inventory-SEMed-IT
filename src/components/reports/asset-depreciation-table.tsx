@@ -301,12 +301,12 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
           {pageCount > 1 && (
             <div className="flex items-center gap-1">
               <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={current <= 1}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าก่อนหน้า">
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าก่อนหน้า">
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <span className="px-1 tabular-nums">{current}/{pageCount}</span>
               <button onClick={() => setPage((p) => Math.min(pageCount, p + 1))} disabled={current >= pageCount}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าถัดไป">
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าถัดไป">
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>

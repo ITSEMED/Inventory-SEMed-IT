@@ -75,9 +75,10 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
   return (
     <div className="no-print flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card/50 p-3">
       <span className="mr-1 text-xs font-medium text-muted-foreground">ช่วงเวลา</span>
+      {/* py-1.5 เดิมสูงจริงแค่ ~37px ต่ำกว่าเป้ากด 44px มือถือ (DESIGN.md §6 / audit 2569-08-22) */}
       {(["today", "week", "month", "quarter", "year", "fiscal"] as const).map((p) => (
         <button key={p} onClick={() => go(p)}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${period === p ? "neb-pill-active" : "neb-pill"}`}>
+          className={`flex min-h-11 items-center rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${period === p ? "neb-pill-active" : "neb-pill"}`}>
           {PERIOD_LABEL[p]}
         </button>
       ))}
@@ -95,24 +96,24 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
         <button onClick={() => go("custom", `&from=${cf}&to=${ct}`)}
           disabled={!cf || !ct}
           title={!cf || !ct ? "กรอกวันที่ให้ครบทั้งสองช่องก่อน" : undefined}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${period === "custom" ? "neb-pill-active" : "neb-pill"}`}>ใช้</button>
+          className={`flex min-h-11 items-center rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${period === "custom" ? "neb-pill-active" : "neb-pill"}`}>ใช้</button>
       </div>
       <div className="ml-auto flex items-center gap-2">
         {pdfSpec && <InkSaverToggle value={inkSaver} onChange={setInkSaver} />}
         {excelRows && (
           <button onClick={exportExcel} disabled={exporting || !excelRows.length}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
             <FileSpreadsheet className="h-3.5 w-3.5" /> {exporting ? "กำลังส่งออก..." : "Excel"}
           </button>
         )}
         {pdfSpec && (
           <button onClick={exportPdf} disabled={pdfLoading}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-60">
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-60">
             <FileText className="h-3.5 w-3.5" /> {pdfLoading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}
           </button>
         )}
         <button onClick={printReport} disabled={pdfLoading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60">
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60">
           <Printer className="h-3.5 w-3.5" /> พิมพ์
         </button>
       </div>

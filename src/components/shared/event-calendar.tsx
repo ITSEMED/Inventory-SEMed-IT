@@ -245,7 +245,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
       {view === "list" ? (
         <AgendaList agenda={agenda} kindMeta={kindMeta} year={year} month={month} onOpen={setOpenEvent} />
       ) : (
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto scroll-fade-x" tabIndex={0} aria-label="ตารางเดือน — เลื่อนดูวันอื่นได้">
         {/* เส้นแบ่งวันต้องเป็นตารางจริง ไม่ใช่การ์ดลอย ๆ ที่มี gap คั่น
             ของเดิมใช้ gap-2 + border-border/60 จาง ๆ ทำให้กวาดสายตาหาขอบเขตของแต่ละวันไม่เจอ
             เทคนิค: กรอบซ้าย-บนอยู่ที่ตัวตาราง ส่วนแต่ละช่องวาดขวา-ล่าง → ได้เส้นเดียวทุกจุด ไม่ซ้อนกัน */}

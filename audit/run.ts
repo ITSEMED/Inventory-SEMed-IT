@@ -123,7 +123,12 @@ async function checkPage(page: Page, url: string, viewport: (typeof VIEWPORTS)[n
   let axeViolations: { id: string; impact: string; help: string; nodes: number }[] = [];
   if (!navError) {
     try {
-      const results = await new AxeBuilder({ page }).analyze();
+      // หน้าที่มีตาราง/DOM ใหญ่มาก axe วิเคราะห์ได้นานถึงค้างได้ (ไม่มี timeout ในตัว) — กันด้วย
+      // race กับ timeout เอง ไม่งั้นสวีปทั้งชุดค้างรอหน้าเดียวไม่จบ (เจอจริงกับ /agent-computers/changes)
+      const results = await Promise.race([
+        new AxeBuilder({ page }).analyze(),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("axe timeout 20s")), 20_000)),
+      ]);
       axeViolations = results.violations.map((v) => ({
         id: v.id, impact: v.impact ?? "unknown", help: v.help, nodes: v.nodes.length,
       }));
@@ -162,6 +167,10 @@ async function main() {
   let routes = discoverRoutes();
   if (onlyRoutes) routes = routes.filter((r) => onlyRoutes.includes(r.urlPath));
 
+  // จำกัดขนาดจอ เช่น --viewports=375 ตรวจเฉพาะมือถือ (สวีปเร็วขึ้นมากตอนโฟกัสมือถืออย่างเดียว)
+  const onlyViewports = process.argv.find((a) => a.startsWith("--viewports="))?.split("=")[1]?.split(",");
+  const activeViewports = onlyViewports ? VIEWPORTS.filter((v) => onlyViewports.includes(v.name)) : VIEWPORTS;
+
   const staticRoutes = routes.filter((r) => !r.dynamic);
   const dynamicRoutes = routes.filter((r) => r.dynamic);
 
@@ -186,7 +195,7 @@ async function main() {
   let doneCount = 0;
   for (const route of staticRoutes) {
     const perViewport: PageResult["viewports"] = [];
-    for (const vp of VIEWPORTS) {
+    for (const vp of activeViewports) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       const shotPath = path.join(SCREENSHOT_DIR, `${slug(route.urlPath)}-${vp.name}.png`);
       const r = await checkPage(page, `${BASE_URL}${route.urlPath}`, vp, shotPath);
@@ -216,7 +225,7 @@ async function main() {
   const clipped = results.flatMap((r) => r.viewports.filter((v) => v.clippedPx > 1).map((v) => `${r.urlPath} @${v.viewport} (${v.clippedPx}px)`));
 
   console.log(`\nสแกน ${staticRoutes.length} หน้า (ข้าม ${dynamicRoutes.length} หน้า dynamic route — ต้องมี seed id ถึงจะเข้าได้จริง)`);
-  console.log(`พบจุดที่มีปัญหา: ${totalIssues} จุด (จากทั้งหมด ${staticRoutes.length * VIEWPORTS.length} การตรวจ)`);
+  console.log(`พบจุดที่มีปัญหา: ${totalIssues} จุด (จากทั้งหมด ${staticRoutes.length * activeViewports.length} การตรวจ)`);
   if (clipped.length) {
     console.log(`\n❌ เนื้อหาโดนตัดหาย (ผู้ใช้เลื่อนไปดูไม่ได้) ${clipped.length} จุด:`);
     for (const c of clipped.slice(0, 30)) console.log(`   ${c}`);

@@ -58,7 +58,14 @@ export function AssetCategoryNav() {
           <span className="shrink-0 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-[0.08em] text-foreground/80">
             {group}
           </span>
-          <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+          {/* tabIndex เพราะแถวนี้เลื่อนแนวนอนได้เอง (overflow-x-auto) — axe "scrollable-region-focusable"
+              ต้องกดคีย์บอร์ดเลื่อนได้ ไม่ใช่ต้องใช้เมาส์/นิ้วเท่านั้น scroll-fade-x คือขอบจางบอกว่า
+              เลื่อนได้ (audit 2569-08-22 พบว่าแถวนี้ตัดโค้งจนดูเหมือนชิปสุดท้ายหายไปเฉยๆ ไม่มีคำใบ้เลย) */}
+          <div
+            className="flex min-w-0 items-center gap-1 overflow-x-auto scroll-fade-x"
+            tabIndex={0}
+            aria-label={`หมวด${group} — เลื่อนดูเพิ่มได้`}
+          >
             {CATEGORIES.filter((c) => c.group === group).map((c) => {
               const href = ASSET_CATEGORY_ROUTES[c.code];
               const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -68,7 +75,7 @@ export function AssetCategoryNav() {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                    "flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                     active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -84,7 +91,7 @@ export function AssetCategoryNav() {
           ย้ายมาอยู่ท้ายแถบนี้ ใกล้กับตารางที่เลือกเครื่องมาพิมพ์จริง ๆ */}
       <Link
         href="/assets/labels"
-        className="ml-auto flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        className="ml-auto flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
         <Barcode className="h-3.5 w-3.5 shrink-0" aria-hidden />
         <span className="whitespace-nowrap">พิมพ์ป้าย Barcode</span>

@@ -68,16 +68,19 @@ function BlacklistCard({ blacklist }: { blacklist: BlacklistEntry[] }) {
                 <span className="font-medium">{b.keyword}</span>
                 {b.category && <span className="ml-1.5 text-xs text-muted-foreground">({b.category})</span>}
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={b.isActive}
-                  onChange={(e) => startTransition(async () => { await toggleBlacklistEntry(b.id, e.target.checked); })}
-                  className="h-4 w-4 cursor-pointer accent-primary"
-                  title="เปิดใช้งาน"
-                />
-                <button type="button" aria-label={`ลบ ${b.keyword}`} onClick={() => startTransition(async () => { await removeBlacklistEntry(b.id); })} className="text-muted-foreground hover:text-destructive">
-                  <Trash2 className="h-4 w-4" />
+              {/* checkbox/ปุ่มลบเดิม 16px ตรง ๆ ไม่มีพื้นที่แตะเพิ่ม — ต่ำกว่าเกณฑ์ 44px มือถือ
+                  (DESIGN.md §6 / audit 2569-08-22) ครอบด้วย label/button ขนาด 44px แทน ตัวไอคอนยังเท่าเดิม */}
+              <div className="flex items-center gap-1">
+                <label className="flex h-11 w-11 cursor-pointer items-center justify-center" title="เปิดใช้งาน">
+                  <input
+                    type="checkbox"
+                    checked={b.isActive}
+                    onChange={(e) => startTransition(async () => { await toggleBlacklistEntry(b.id, e.target.checked); })}
+                    className="h-4 w-4 cursor-pointer accent-primary"
+                  />
+                </label>
+                <button type="button" aria-label={`ลบ ${b.keyword}`} onClick={() => startTransition(async () => { await removeBlacklistEntry(b.id); })} className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-destructive">
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -122,16 +125,17 @@ function EdrCard({ edrNames }: { edrNames: EdrName[] }) {
           {edrNames.map((e) => (
             <div key={e.id} className="flex items-center justify-between rounded-lg bg-muted/40 px-2 py-1.5 text-sm">
               <span className="font-medium">{e.keyword}</span>
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={e.isActive}
-                  onChange={(ev) => startTransition(async () => { await toggleEdrProductName(e.id, ev.target.checked); })}
-                  className="h-4 w-4 cursor-pointer accent-primary"
-                  title="เปิดใช้งาน"
-                />
-                <button type="button" aria-label={`ลบ ${e.keyword}`} onClick={() => startTransition(async () => { await removeEdrProductName(e.id); })} className="text-muted-foreground hover:text-destructive">
-                  <Trash2 className="h-4 w-4" />
+              <div className="flex items-center gap-1">
+                <label className="flex h-11 w-11 cursor-pointer items-center justify-center" title="เปิดใช้งาน">
+                  <input
+                    type="checkbox"
+                    checked={e.isActive}
+                    onChange={(ev) => startTransition(async () => { await toggleEdrProductName(e.id, ev.target.checked); })}
+                    className="h-4 w-4 cursor-pointer accent-primary"
+                  />
+                </label>
+                <button type="button" aria-label={`ลบ ${e.keyword}`} onClick={() => startTransition(async () => { await removeEdrProductName(e.id); })} className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-destructive">
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>

@@ -46,10 +46,13 @@ export function PageSubnav({ tabs, ariaLabel, query, children }: {
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      {/* overflow-x-auto กันแท็บเยอะ ๆ (เช่น 6 แท็บของงานซ่อม) ดันจอ 375px จนล้นแนวนอน */}
+      {/* overflow-x-auto กันแท็บเยอะ ๆ (เช่น 6 แท็บของงานซ่อม) ดันจอ 375px จนล้นแนวนอน
+          tabIndex+scroll-fade-x: เลื่อนแนวนอนได้ต้องกดคีย์บอร์ดได้ (axe scrollable-region-focusable)
+          และต้องมีคำใบ้ว่าเลื่อนได้ ไม่งั้นแท็บท้าย ๆ ดูเหมือนหายไปเฉย ๆ (audit มือถือ 2569-08-22) */}
       <nav
-        className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-card/60 p-1"
+        className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-card/60 p-1 scroll-fade-x"
         aria-label={ariaLabel}
+        tabIndex={0}
       >
         {tabs.map((t) => {
           const active = t.href === activeHref;
@@ -59,7 +62,8 @@ export function PageSubnav({ tabs, ariaLabel, query, children }: {
               href={query ? `${t.href}?${query}` : t.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                // เดิม py-1.5 สูงจริงแค่ ~35px ต่ำกว่าเป้ากด 44px มือถือ (DESIGN.md §6)
+                "flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                 active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"
               )}
             >

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 // ไอคอนของแต่ละหมวดมาจาก registry แล้ว — ที่เหลือคือไอคอนของตัวหน้าเอง
 import { ShieldAlert, ClipboardCheck, SlidersHorizontal, ChevronDown, CheckCircle2, ArrowRight, BellOff, BellRing } from "lucide-react";
 import { toast } from "sonner";
@@ -87,7 +88,12 @@ function AlertRow({ it, category, onAck }: { it: AlertItem; category: AlertCateg
           onClick={() => onAck({ alertKey: it.ackKey!, condHash: it.condHash!, category, name: it.name })}
           aria-label={`พักการแจ้งเตือน ${it.name}`}
           title="พักการแจ้งเตือน"
-          className="mr-1 shrink-0 rounded-md p-1.5 text-muted-foreground opacity-0 transition-all hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/row:opacity-100"
+          className={cn(
+            // เดิม opacity-0 โผล่แค่ตอน hover/focus — บนมือถือไม่มี hover ปุ่มเลยล่องหนถาวร กดไม่ได้เลย
+            // (audit มือถือ 2569-08-22) [@media(hover:none)] คุมเฉพาะอุปกรณ์ไม่มี hover ให้โชว์เสมอ
+            "mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/row:opacity-100",
+            "[@media(hover:none)]:opacity-100"
+          )}
         >
           <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

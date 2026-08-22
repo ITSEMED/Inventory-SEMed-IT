@@ -520,7 +520,7 @@ export function DataTable<T>({
                 <p className="text-xs text-muted-foreground">
                   แสดง {Math.min((safePage - 1) * perPage + 1, filtered.length)}–{Math.min(safePage * perPage, filtered.length)} จาก {filtered.length} รายการ
                 </p>
-                <div className="max-w-full overflow-x-auto">
+                <div className="max-w-full overflow-x-auto scroll-fade-x" tabIndex={0} aria-label="เลขหน้า — เลื่อนดูเพิ่มได้">
                   <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
                 </div>
               </div>
@@ -532,7 +532,7 @@ export function DataTable<T>({
       {/* Table */}
       {filtered.length > 0 && viewMode === "table" && (
         <Card className="hairline-top overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto scroll-fade-x" tabIndex={0} aria-label="ตารางข้อมูล — เลื่อนดูคอลัมน์เพิ่มได้">
             {/* w-full อย่างเดียวทำให้ตารางถูกบีบตามจอ พอคอลัมน์เยอะบนมือถือข้อความจะตัดเป็น
                 บรรทัดละคำจนอ่านไม่ออก — ตารางที่คอลัมน์เยอะจึงตรึงความกว้างขั้นต่ำแล้วเลื่อนแนวนอนแทน
                 (ตารางคอลัมน์น้อยยังพอดีจอ ไม่ต้องตรึง จะได้ไม่มีแถบเลื่อนเกินจำเป็น) */}
@@ -540,15 +540,19 @@ export function DataTable<T>({
               <thead>
                 <tr className="border-b border-primary/15 bg-gradient-to-b from-primary/[0.07] to-transparent">
                   {selectable && (
-                    <th className="w-10 px-4 py-3">
-                      <input type="checkbox"
-                        aria-label="เลือกทุกแถวในหน้านี้"
-                        checked={paginated.length > 0 && paginated.every((r) => selected.has(getRowKey(r)))}
-                        onChange={(e) => {
-                          const next = new Set(selected);
-                          paginated.forEach((r) => e.target.checked ? next.add(getRowKey(r)) : next.delete(getRowKey(r)));
-                          setSelected(next);
-                        }} />
+                    <th className="w-11 px-1 py-3">
+                      {/* label ครอบ checkbox ให้พื้นที่แตะ 44px จริง — checkbox ดิบเดิมแค่ ~15px
+                          (DESIGN.md §6 / audit มือถือ 2569-08-22) */}
+                      <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+                        <input type="checkbox"
+                          aria-label="เลือกทุกแถวในหน้านี้"
+                          checked={paginated.length > 0 && paginated.every((r) => selected.has(getRowKey(r)))}
+                          onChange={(e) => {
+                            const next = new Set(selected);
+                            paginated.forEach((r) => e.target.checked ? next.add(getRowKey(r)) : next.delete(getRowKey(r)));
+                            setSelected(next);
+                          }} />
+                      </label>
                     </th>
                   )}
                   {visibleColumns.map((col) => (
@@ -614,15 +618,17 @@ export function DataTable<T>({
                     )}
                   >
                     {selectable && (
-                      <td className="w-10 px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox"
-                          aria-label={`เลือกแถว ${getRowKey(row)}`}
-                          checked={selected.has(getRowKey(row))}
-                          onChange={(e) => {
-                            const next = new Set(selected);
-                            e.target.checked ? next.add(getRowKey(row)) : next.delete(getRowKey(row));
-                            setSelected(next);
-                          }} />
+                      <td className="w-11 px-1 py-3" onClick={(e) => e.stopPropagation()}>
+                        <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+                          <input type="checkbox"
+                            aria-label={`เลือกแถว ${getRowKey(row)}`}
+                            checked={selected.has(getRowKey(row))}
+                            onChange={(e) => {
+                              const next = new Set(selected);
+                              e.target.checked ? next.add(getRowKey(row)) : next.delete(getRowKey(row));
+                              setSelected(next);
+                            }} />
+                        </label>
                       </td>
                     )}
                     {visibleColumns.map((col) => (
@@ -669,7 +675,9 @@ function pageWindow(current: number, total: number): (number | "…")[] {
 export function Pagination({
   page, totalPages, onPage,
 }: { page: number; totalPages: number; onPage: (p: number) => void }) {
-  const btn = "flex h-7 min-w-7 items-center justify-center rounded-lg px-2 text-xs transition-colors disabled:opacity-30";
+  // เดิม h-7/min-w-7 (28px) ต่ำกว่าเป้ากดขั้นต่ำ 44px บนมือถือ (DESIGN.md §6 / audit 2569-08-22)
+  // ปุ่มความสูงเท่า 44px แต่ตัวเลขในปุ่มยังเล็กเท่าเดิม (px-2 text-xs) กันไม่ให้แถวเลขหน้ากว้างเกินจำเป็น
+  const btn = "flex h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs transition-colors disabled:opacity-30";
   return (
     <div className="flex items-center gap-1">
       <button onClick={() => onPage(1)} disabled={page === 1} className={cn(btn, "text-muted-foreground hover:bg-foreground/[0.06]")} title="หน้าแรก">«</button>
