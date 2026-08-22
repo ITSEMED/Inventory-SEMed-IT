@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/back-link";
 import { VendorScorecardTable, type VendorScorecardDisplayRow } from "@/components/reports/vendor-scorecard-table";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { buildVendorScorecard, type VendorTicketInput } from "@/lib/utils/vendor-scorecard";
@@ -58,6 +59,7 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
       <div className="flex flex-col">
         <TopBar title="คะแนนร้านซ่อม (Vendor Scorecard)" subtitle="เปรียบเทียบความน่าเชื่อถือของร้าน/ศูนย์ซ่อมแต่ละแห่ง" />
         <div className="flex-1 space-y-6 p-6">
+          <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
           {toolbar}
           <Card className="flex flex-col items-center justify-center gap-3 p-16 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
@@ -142,6 +144,7 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
     <div className="flex flex-col">
       <div className="no-print"><TopBar title="คะแนนร้านซ่อม (Vendor Scorecard)" subtitle="เปรียบเทียบความน่าเชื่อถือของร้าน/ศูนย์ซ่อมแต่ละแห่ง" /></div>
       <div className="flex-1 space-y-6 p-6">
+        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
         <ReportToolbar basePath="/reports/vendors" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="vendor-scorecard" pdfSpec={pdfSpec} pdfName="vendor-scorecard" />
         <div className="screen-only space-y-6">
           <section className="space-y-4">

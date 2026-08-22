@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/back-link";
 import { requireStaff, getOperator } from "@/lib/actions/_session";
 import { getLifecycleReport } from "@/lib/lifecycle/report";
 import { ForecastChart } from "@/components/lifecycle/forecast-chart-lazy";
@@ -24,6 +25,7 @@ export default async function LifecycleReportPage() {
     <PageShell title="ค่าเสื่อม & แผนเปลี่ยนเครื่อง" subtitle="มูลค่าคงเหลือ ต้นทุนรวมต่อเครื่อง และปีงบที่ควรตั้งงบเปลี่ยน"
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-7 p-4 md:p-6">
+      <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
       {pdfSpec && (
         <div className="flex justify-end"><PdfExportButton spec={pdfSpec} name="lifecycle-report" /></div>
       )}

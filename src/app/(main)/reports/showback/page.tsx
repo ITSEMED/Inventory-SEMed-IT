@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/back-link";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { buildShowback, type ShowbackAssetInput, type ShowbackIssueInput } from "@/lib/utils/showback";
 import { Wallet, Wrench, Boxes, Building2 } from "lucide-react";
@@ -162,6 +163,7 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
     <div className="flex flex-col">
       <div className="no-print"><TopBar title="IT Showback" subtitle="ต้นทุนการใช้ทรัพยากร IT แยกตามแผนก — ใช้ประกอบการขออนุมัติงบประมาณ" /></div>
       <div className="flex-1 space-y-6 p-6">
+        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
         <ReportToolbar basePath="/reports/showback" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="it-showback" pdfSpec={pdfSpec} pdfName="it-showback" />
 
         <div className="screen-only space-y-6">

@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/back-link";
 import { requireAdmin, getOperator } from "@/lib/actions/_session";
 import { currentFiscalYearBE } from "@/lib/utils";
 import { getComplianceReport } from "@/lib/compliance/report";
@@ -28,6 +29,7 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
     <PageShell title="ตรวจสอบ & ISO Compliance" subtitle="การตรวจประจำปี · การเข้าถึงข้อมูลอ่อนไหว · ความรับผิดชอบการเปลี่ยนแปลง"
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-6 p-4 md:p-6">
+        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <FySelector value={fyBE} years={years} />
           {pdfSpec && <PdfExportButton spec={pdfSpec} name={`compliance-fy${fyBE}`} />}

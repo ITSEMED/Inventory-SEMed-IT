@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
+import { BackLink } from "@/components/ui/back-link";
 import { ReportBuilder } from "./report-builder";
 import type { ReportRow } from "./report-columns";
 import { ageYearsOf, warrantyDaysOf } from "@/lib/report-fields";
@@ -63,6 +64,7 @@ export default async function ReportBuilderPage() {
         title="Custom Report Builder"
         subtitle="สร้างรายงานเอง เลือกคอลัมน์ + เงื่อนไข + ส่งออก"
       />
+      <div className="px-6 pt-4"><BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" /></div>
       <ReportBuilder
         rows={rows}
         categories={categoryOptions}

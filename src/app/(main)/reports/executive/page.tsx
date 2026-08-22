@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/back-link";
 import { BarReport, BudgetForecastChart } from "@/components/reports/lazy-charts";
 import { PeriodReport, type PeriodEvent } from "@/components/reports/period-report";
 import { DepreciationSummary } from "@/components/reports/depreciation-summary";
@@ -265,6 +266,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
     <div className="flex flex-col">
       <div className="no-print"><TopBar title="รายงานค่าเสื่อมราคา / ผู้บริหาร" subtitle="Depreciation & Budget Forecasting" /></div>
       <div className="flex-1 space-y-6 p-6">
+        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
         <ReportToolbar basePath="/reports/executive" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="depreciation-report" pdfSpec={pdfSpec} pdfName="depreciation-report" />
         <div className="screen-only space-y-8">
 

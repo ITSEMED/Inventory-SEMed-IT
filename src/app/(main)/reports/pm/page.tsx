@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/back-link";
 import { BarReport, PieReport } from "@/components/reports/lazy-charts";
 import { formatDate, formatDateTime, cn } from "@/lib/utils";
 import { ClipboardCheck, CheckCircle2, XCircle, ClipboardX } from "lucide-react";
@@ -57,6 +58,7 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
       <div className="flex flex-col">
         <TopBar title="ผลตรวจ PM ประจำปี" subtitle="สรุปผลตรวจอุปกรณ์ให้ผู้บริหารรับทราบ" />
         <div className="flex-1 space-y-6 p-6">
+          <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
           {toolbar}
           <Card className="flex flex-col items-center justify-center gap-3 p-16 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
@@ -158,6 +160,7 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
     <div className="flex flex-col">
       <div className="no-print"><TopBar title="ผลตรวจ PM ประจำปี" subtitle="สรุปผลตรวจอุปกรณ์ให้ผู้บริหารรับทราบ" /></div>
       <div className="flex-1 space-y-6 p-6">
+        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
         <ReportToolbar basePath="/reports/pm" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="pm-inspections" pdfSpec={pdfSpec} pdfName="pm-inspections" />
         <div className="screen-only space-y-6">
           {/* ── Summary ── */}

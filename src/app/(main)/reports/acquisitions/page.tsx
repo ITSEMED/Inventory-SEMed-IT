@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { BackLink } from "@/components/ui/back-link";
 import { AcquisitionsReport } from "./acquisitions-report";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export default async function AcquisitionsReportPage() {
 
   return (
     <PageShell title="รายงานครุภัณฑ์รับเข้า" subtitle="ครุภัณฑ์ที่ได้มาในแต่ละเดือน/ปี · แยกตามวิธีได้มา">
+      <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
       <AcquisitionsReport rows={rows} />
     </PageShell>
   );

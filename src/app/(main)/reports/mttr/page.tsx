@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/back-link";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { MttrTable } from "@/components/reports/mttr-table";
@@ -70,6 +71,7 @@ export default async function MttrReportPage({
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-6 p-4 md:p-6"
     >
+        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
         <ReportToolbar basePath="/reports/mttr" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="mttr-report" />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

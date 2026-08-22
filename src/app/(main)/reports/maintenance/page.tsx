@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/back-link";
 import {
   MaintenanceRiskTable,
   type RiskRow,
@@ -86,6 +87,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
           subtitle="วิเคราะห์ความเสี่ยง + พยากรณ์ค่าซ่อมบำรุง"
         />
         <div className="flex-1 space-y-6 p-6">
+          <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
           {toolbar}
           <Card className="flex flex-col items-center justify-center gap-3 p-16 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
@@ -299,6 +301,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
         subtitle="วิเคราะห์ความเสี่ยง + พยากรณ์ค่าซ่อมบำรุง"
       /></div>
       <div className="flex-1 space-y-6 p-6">
+        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
         <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="predictive-maintenance" pdfSpec={pdfSpec} pdfName="predictive-maintenance" />
         <div className="screen-only space-y-6">
         {/* ── Summary ── */}
