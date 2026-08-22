@@ -648,7 +648,12 @@ html.light .lgc-tgl button[data-mode="light"] {
     border-radius: 0;
     padding: calc(72px + env(safe-area-inset-top)) calc(26px + env(safe-area-inset-right))
       calc(26px + env(safe-area-inset-bottom)) calc(26px + env(safe-area-inset-left));
-    justify-content: center;
+    /* เดิม center — เมื่อเนื้อหาฟอร์มสูงกว่าวิวพอร์ต (จอเตี้ย/ตัวอักษรใหญ่/มีข้อความแจ้งเตือน)
+       flex centering ดันเนื้อหาล้นขึ้นเหนือ padding-top ที่กันไว้ให้โลโก้ ทำให้ปุ่มย้อนกลับทับ
+       ไอคอนโลโก้มุมบนซ้าย — เปลี่ยนเป็น flex-start แล้วให้ .lgc-form (flex:1 + justify-content:center
+       ของตัวเอง) เป็นตัวจัดกึ่งกลางเนื้อหาฟอร์มแทน ผลลัพธ์หน้าตาเหมือนเดิมตอนเนื้อหาพอดีจอ
+       แต่ไม่ล้นทับโลโก้เมื่อเนื้อหาเกิน */
+    justify-content: flex-start;
     box-shadow: none;
     background: var(--glass-mobile);
   }
