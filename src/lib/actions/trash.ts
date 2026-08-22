@@ -7,7 +7,7 @@ import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
 
 type ActionResult = { ok: boolean; error?: string };
-export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset";
+export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request";
 
 const CATEGORY_LABEL: Record<string, string> = {
   "01": "คอมพิวเตอร์", "02": "จอมอนิเตอร์", "03": "คีย์บอร์ด/เมาส์", "04": "อุปกรณ์เสริม", "05": "UPS",
@@ -19,7 +19,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 /** รายการที่ถูกลบ (soft-delete) แยกตามชนิด */
 export async function listTrash() {
   await requireStaff();
-  const [employees, departments, software, requests, procurements, assets] = await Promise.all([
+  const [employees, departments, software, requests, procurements, assets, accessRequests] = await Promise.all([
     prisma.employee.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, fullName: true, employeeCode: true, deletedAt: true, _count: { select: { assignedAssets: true } } },
@@ -51,6 +51,11 @@ export async function listTrash() {
       orderBy: { deletedAt: "desc" },
       take: 200,
     }),
+    prisma.accessRequest.findMany({
+      where: { deletedAt: { not: null } },
+      select: { id: true, requestNo: true, kind: true, firstName: true, lastName: true, deletedAt: true },
+      orderBy: { deletedAt: "desc" },
+    }),
   ]);
   return {
     employees: employees.map((e) => ({ id: e.id, label: e.fullName, sub: [e.employeeCode, e._count.assignedAssets > 0 ? `${e._count.assignedAssets} อุปกรณ์` : null].filter(Boolean).join(" · "), deletedAt: e.deletedAt!.toISOString() })),
@@ -75,6 +80,12 @@ export async function listTrash() {
       label: s.assetId,
       sub: [CATEGORY_LABEL[s.categoryCode] ?? s.categoryCode, s.label].filter(Boolean).join(" · "),
       deletedAt: s.deletedAt.toISOString(),
+    })),
+    accessRequests: accessRequests.map((r) => ({
+      id: r.id,
+      label: r.requestNo,
+      sub: [r.kind === "grant" ? "ขอสิทธิ์" : "ยกเลิกสิทธิ์", `${r.firstName} ${r.lastName}`].filter(Boolean).join(" · "),
+      deletedAt: r.deletedAt!.toISOString(),
     })),
   };
 }
@@ -181,9 +192,10 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     // Asset/StockItem จากการจ่ายไปแล้วก่อนลบ กู้คืนจะไม่ลบของที่สร้างไปแล้วหรือเปลี่ยนสถานะ item
     // กลับ แค่ทำให้คำขอกลับมาเห็นได้ (ProcurementRequestItem ไม่มี deletedAt ของตัวเอง ไม่ต้อง sync คืน)
     else if (kind === "procurement") await prisma.procurementRequest.update({ where: { id }, data: { deletedAt: null } });
+    else if (kind === "access_request") await prisma.accessRequest.update({ where: { id }, data: { deletedAt: null } });
     else await prisma.softwareLicense.update({ where: { id }, data: { deletedAt: null } });
     await logAudit({ entity: kind, entityId: id, action: "update", byEmail: email, summary: "กู้คืนจากถังขยะ" });
-    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement");
+    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement"); revalidatePath("/access-requests");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -223,6 +235,7 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
       await prisma.procurementRequest.delete({ where: { id } }); // cascade ลบ ProcurementRequestItem (onDelete: Cascade)
       await purgeMedia(req?.attachments ?? []);
     }
+    else if (kind === "access_request") await prisma.accessRequest.delete({ where: { id } }); // cascade ลบ steps/systems/accounts/tokens/tasks
     else await prisma.softwareLicense.delete({ where: { id } });
     await logAudit({ entity: kind, entityId: id, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });
     revalidatePath("/settings/trash");

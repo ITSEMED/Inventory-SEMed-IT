@@ -61,6 +61,7 @@ const navGroups = [
     items: [
       { href: "/repairs/requests", label: "คำร้องแจ้งปัญหา", icon: Inbox },
       { href: "/repairs/dispatch", label: "กระดานมอบหมายงาน", icon: Users },
+      { href: "/access-requests",  label: "ขอ/ยกเลิกสิทธิ์ใช้งานระบบ", icon: KeyRound },
       { href: "/kb",               label: "คลังความรู้ (KEDB)", icon: BookOpen },
     ],
   },

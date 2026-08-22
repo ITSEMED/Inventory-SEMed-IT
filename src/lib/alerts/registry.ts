@@ -1,6 +1,6 @@
 import {
   ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
-  UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange,
+  UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -30,7 +30,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -48,7 +48,8 @@ export type AlertRedRule = "always" | "byDays" | "never";
 export type AlertCategoryKey =
   | "warranty" | "warrantyExpired" | "upsBattery" | "sim" | "software" | "softwareRegister" | "componentWarranty"
   | "ispContract" | "contractExpiring" | "lowStock" | "outOfStock" | "noOwner"
-  | "overdueRepair" | "dueTodayRepair" | "pendingRequests" | "pmOverdue" | "pmDueToday" | "overdueLoan";
+  | "overdueRepair" | "dueTodayRepair" | "pendingRequests" | "pmOverdue" | "pmDueToday" | "overdueLoan"
+  | "pendingAccessRequests";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -83,6 +84,7 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", digestLabel: "⏰ ส่งซ่อมครบกำหนดคืนวันนี้", icon: Clock, severity: "warning", empty: "ไม่มีงานซ่อมครบกำหนดวันนี้", href: "/repairs", surfaces: ALL, kind: "state", entity: "ticket", redRule: "always" },
   { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", digestLabel: "⏰ PM ครบกำหนดวันนี้", icon: Clock, severity: "warning", empty: "ไม่มี PM ครบกำหนดวันนี้", href: "/pm", surfaces: ALL, kind: "state", entity: "pm", redRule: "always" },
   { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", digestLabel: "📥 ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีใบแจ้งซ่อมค้าง", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
+  { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", digestLabel: "🔑 คำขอสิทธิ์รออนุมัติ", icon: KeyRound, severity: "info", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ", href: "/access-requests", surfaces: ALL, kind: "state", entity: "access_request", redRule: "always" },
 
   // ── นับถอยหลัง — แดงเมื่อ ≤30 วัน ที่เหลือแสดงได้แต่ไม่บวกเลข ──
   { key: "upsBattery", title: "UPS ต้องเปลี่ยนแบต (30 วัน)", digestLabel: "🔋 UPS เปลี่ยนแบต (30 วัน)", icon: BatteryWarning, severity: "critical", empty: "ยังไม่มี UPS ที่ต้องเปลี่ยนแบต", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },

@@ -7,7 +7,10 @@ export function fiscalYearRange(fyBE: number): { start: Date; endExclusive: Date
   };
 }
 
-const SENSITIVE_PREFIXES = ["เปิดดูความลับ", "เปิดดูรหัส"];
+// "เปิดดูเลข" ครอบ "เปิดดูเลขบัตรประชาชนเต็ม" (access-requests.ts revealAccessNationalId) —
+// เดิมพลาดตกหล่นเพราะไม่ขึ้นต้นด้วย "เปิดดูความลับ"/"เปิดดูรหัส" ทำให้การเปิดดูเลขบัตรประชาชน
+// (ข้อมูลอ่อนไหวที่สุดในโมดูลคำขอสิทธิ์) ไม่ขึ้นในรายงาน compliance เลย
+const SENSITIVE_PREFIXES = ["เปิดดูความลับ", "เปิดดูรหัส", "เปิดดูเลข"];
 
 /** true ถ้า summary เป็นการเปิดข้อมูลอ่อนไหว (ตาม marker ใน secrets.ts) */
 export function isSensitiveViewSummary(summary: string | null): boolean {

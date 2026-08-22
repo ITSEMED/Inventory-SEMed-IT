@@ -440,6 +440,9 @@ test("ทุก export ในไฟล์ \"use server\" ต้องมี guar
     "src/lib/actions/kb.ts:recordKbArticleView",        // นับวิวจากหน้า QR สาธารณะ
     "src/lib/actions/app-settings.ts:getAppSettings",   // /track, /report-issue, cron ที่ไม่มี session
     "src/lib/actions/track-lookup.ts:resolveTrackToken",// หน้าติดตามสาธารณะ (ต้องมี token)
+    "src/lib/actions/access-requests.ts:acknowledgeAccessRequest", // หน้าติดตามสาธารณะ กด "รับทราบ" (ต้องมี trackToken)
+    "src/lib/actions/access-approval-public.ts:loadApprovalByToken", // ลิงก์อนุมัติเฉพาะกิจ (ต้องมีโทเคน)
+    "src/lib/actions/access-approval-public.ts:decideByToken",       // ลิงก์อนุมัติเฉพาะกิจ (ต้องมีโทเคน)
     "src/lib/actions/login-guard.ts:signIn",            // ตัวล็อกอินเอง (มี throttle ในตัว)
     "src/lib/actions/users.ts:changeOwnPassword",       // เปลี่ยนรหัสตัวเอง (ผูกกับ session ผู้เรียก)
   ]);

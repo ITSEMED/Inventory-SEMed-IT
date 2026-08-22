@@ -6,12 +6,12 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox, ShoppingCart, Package } from "lucide-react";
+import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox, ShoppingCart, Package, KeyRound } from "lucide-react";
 import { restoreItem, purgeItem, type TrashKind } from "@/lib/actions/trash";
 import { TH_TIME_ZONE } from "@/lib/utils";
 
 export type TrashItem = { id: number; label: string; sub: string; deletedAt: string };
-export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[]; assets: TrashItem[] };
+export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[]; assets: TrashItem[]; accessRequests: TrashItem[] };
 
 const SECTIONS: { kind: TrashKind; title: string; icon: typeof Users; key: keyof TrashData }[] = [
   { kind: "employee", title: "พนักงาน", icon: Users, key: "employees" },
@@ -20,6 +20,7 @@ const SECTIONS: { kind: TrashKind; title: string; icon: typeof Users; key: keyof
   { kind: "request", title: "คำร้องแจ้งปัญหา", icon: Inbox, key: "requests" },
   { kind: "procurement", title: "คำขอเบิกอุปกรณ์", icon: ShoppingCart, key: "procurements" },
   { kind: "asset", title: "อุปกรณ์ (คีย์ผิด/ซ้ำ)", icon: Package, key: "assets" },
+  { kind: "access_request", title: "คำขอสิทธิ์ใช้งานระบบ", icon: KeyRound, key: "accessRequests" },
 ];
 
 function fmt(iso: string) {
@@ -41,7 +42,7 @@ export function TrashView({ data, isAdmin }: { data: TrashData; isAdmin: boolean
     });
   }
 
-  const total = data.employees.length + data.departments.length + data.software.length + data.requests.length + data.procurements.length + data.assets.length;
+  const total = data.employees.length + data.departments.length + data.software.length + data.requests.length + data.procurements.length + data.assets.length + data.accessRequests.length;
 
   return (
     <div className="space-y-5">

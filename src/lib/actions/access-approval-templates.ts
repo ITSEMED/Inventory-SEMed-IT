@@ -1,0 +1,170 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireCap } from "./_session";
+import { logAudit } from "./audit";
+import { ALL_CAPS } from "@/lib/permissions";
+import type { AccessApproverKind, AccessRequestKind, AccessStepMode } from "@prisma/client";
+
+type ActionResult = { ok: boolean; error?: string };
+
+function revalidate() {
+  revalidatePath("/settings/access-approval");
+  revalidatePath("/access-requests", "layout");
+}
+
+// ── สายอนุมัติ ────────────────────────────────────────────────────────────────
+
+export type TemplateStepInput = {
+  stepNo: number;
+  label: string;
+  approverKind: AccessApproverKind;
+  capability?: string | null;
+  appUserId?: number | null;
+  employeeId?: number | null;
+  printedName?: string | null;
+  printedTitle?: string | null;
+  mode: AccessStepMode;
+  allowMagicLink: boolean;
+  isActive: boolean;
+};
+
+/** บันทึกทั้งสายอนุมัติของ kind หนึ่งในทรานแซกชันเดียว (ลบของเดิมแล้วสร้างใหม่ตามลำดับที่ส่งมา)
+ *  บวก version เสมอ — ใบที่ snapshot สายอนุมัติไปแล้วจะไม่เปลี่ยนตาม (ดู AccessRequestStep) */
+export async function saveApprovalTemplate(kind: AccessRequestKind, steps: TemplateStepInput[]): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:template");
+    if (steps.length === 0) return { ok: false, error: "ต้องมีอย่างน้อย 1 ขั้น" };
+    for (const s of steps) {
+      if (!s.label?.trim()) return { ok: false, error: "กรุณาระบุชื่อขั้นให้ครบทุกขั้น" };
+      if (s.approverKind === "capability" && (!s.capability || !ALL_CAPS.includes(s.capability as (typeof ALL_CAPS)[number]))) {
+        return { ok: false, error: `ขั้น "${s.label}" ต้องเลือกสิทธิ์ (capability) ที่ถูกต้อง` };
+      }
+      if (s.approverKind === "app_user" && !s.appUserId) return { ok: false, error: `ขั้น "${s.label}" ต้องเลือกผู้ใช้งาน` };
+      if (s.approverKind === "employee" && !s.employeeId) return { ok: false, error: `ขั้น "${s.label}" ต้องเลือกพนักงาน` };
+    }
+    const seen = new Set<number>();
+    for (const s of steps) {
+      if (seen.has(s.stepNo)) return { ok: false, error: "ลำดับขั้นซ้ำกัน" };
+      seen.add(s.stepNo);
+    }
+
+    await prisma.$transaction(async (tx) => {
+      const template = await tx.accessApprovalTemplate.upsert({
+        where: { kind },
+        create: { kind, version: 1, updatedByEmail: op.email },
+        update: { version: { increment: 1 }, updatedByEmail: op.email },
+      });
+      await tx.accessApprovalTemplateStep.deleteMany({ where: { templateId: template.id } });
+      await tx.accessApprovalTemplateStep.createMany({
+        data: steps.map((s) => ({
+          templateId: template.id,
+          stepNo: s.stepNo,
+          label: s.label.trim(),
+          approverKind: s.approverKind,
+          capability: s.approverKind === "capability" ? s.capability : null,
+          appUserId: s.approverKind === "app_user" ? s.appUserId : null,
+          employeeId: s.approverKind === "employee" ? s.employeeId : null,
+          printedName: s.printedName?.trim() || null,
+          printedTitle: s.printedTitle?.trim() || null,
+          mode: s.mode,
+          allowMagicLink: s.allowMagicLink,
+          isActive: s.isActive,
+        })),
+      });
+    });
+
+    await logAudit({ entity: "access_approval_template", action: "update", summary: `แก้สายอนุมัติ ${kind === "grant" ? "ขอสิทธิ์" : "ยกเลิกสิทธิ์"} (${steps.length} ขั้น)`, byEmail: op.email });
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+// ── ระบบที่ขอได้ ──────────────────────────────────────────────────────────────
+
+export async function upsertSystemOption(input: {
+  id?: number; code: string; nameTh: string; isOther?: boolean; forGrant?: boolean; forRevoke?: boolean; sortOrder?: number; isActive?: boolean;
+}): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:template");
+    if (!input.code?.trim() || !input.nameTh?.trim()) return { ok: false, error: "กรุณาระบุรหัสและชื่อระบบ" };
+    const data = {
+      code: input.code.trim(), nameTh: input.nameTh.trim(),
+      isOther: input.isOther ?? false, forGrant: input.forGrant ?? true, forRevoke: input.forRevoke ?? true,
+      sortOrder: input.sortOrder ?? 0, isActive: input.isActive ?? true,
+    };
+    if (input.id) await prisma.accessSystemOption.update({ where: { id: input.id }, data });
+    else await prisma.accessSystemOption.create({ data });
+    await logAudit({ entity: "access_system_option", action: input.id ? "update" : "create", summary: `${input.id ? "แก้ไข" : "เพิ่ม"}ระบบที่ขอได้: ${data.nameTh}`, byEmail: op.email });
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function deleteSystemOption(id: number): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:template");
+    await prisma.accessSystemOption.delete({ where: { id } });
+    await logAudit({ entity: "access_system_option", entityId: id, action: "delete", summary: "ลบระบบที่ขอได้", byEmail: op.email });
+    revalidate();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "ลบไม่ได้ — มีคำขอที่อ้างถึงระบบนี้อยู่ (ปิดใช้งานแทนได้)" };
+  }
+}
+
+// ── เช็คลิสต์งาน IT ──────────────────────────────────────────────────────────
+
+export async function upsertProvisionTaskTemplate(input: {
+  id?: number; code: string; label: string; kind: AccessRequestKind; writesBackTo?: string | null; sortOrder?: number; isActive?: boolean;
+}): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:template");
+    if (!input.code?.trim() || !input.label?.trim()) return { ok: false, error: "กรุณาระบุรหัสและชื่องาน" };
+    const data = {
+      code: input.code.trim(), label: input.label.trim(), kind: input.kind,
+      writesBackTo: input.writesBackTo?.trim() || null, sortOrder: input.sortOrder ?? 0, isActive: input.isActive ?? true,
+    };
+    if (input.id) await prisma.accessProvisionTaskTemplate.update({ where: { id: input.id }, data });
+    else await prisma.accessProvisionTaskTemplate.create({ data });
+    await logAudit({ entity: "access_provision_task_template", action: input.id ? "update" : "create", summary: `${input.id ? "แก้ไข" : "เพิ่ม"}เช็คลิสต์งาน IT: ${data.label}`, byEmail: op.email });
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function deleteProvisionTaskTemplate(id: number): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:template");
+    await prisma.accessProvisionTaskTemplate.delete({ where: { id } });
+    await logAudit({ entity: "access_provision_task_template", entityId: id, action: "delete", summary: "ลบเช็คลิสต์งาน IT", byEmail: op.email });
+    revalidate();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "ลบไม่ได้ — ปิดใช้งานแทนได้" };
+  }
+}
+
+// ── หัวหน้าแผนก ──────────────────────────────────────────────────────────────
+
+export async function setDepartmentHead(departmentId: number, employeeId: number | null): Promise<ActionResult> {
+  try {
+    const op = await requireCap("masterdata:write");
+    const dept = await prisma.department.findUnique({ where: { id: departmentId }, select: { name: true } });
+    if (!dept) return { ok: false, error: "ไม่พบแผนก" };
+    await prisma.department.update({ where: { id: departmentId }, data: { headEmployeeId: employeeId } });
+    await logAudit({ entity: "department", entityId: departmentId, entityRef: dept.name, action: "update", summary: employeeId ? "ตั้งหัวหน้าแผนก" : "ยกเลิกหัวหน้าแผนก", byEmail: op.email });
+    revalidatePath("/settings");
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

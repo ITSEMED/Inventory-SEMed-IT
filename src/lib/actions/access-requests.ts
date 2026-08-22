@@ -1,0 +1,352 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { requireCap, requireAuth, getOperator } from "./_session";
+import { logAudit } from "./audit";
+import { createAccessRequestCore, type AccessRequestCreateInput } from "@/lib/access-request-create";
+import { canDecideStep } from "@/lib/access-request-flow";
+import { toDecideStep, buildAppActor } from "@/lib/access-request-approvers";
+import { applyStepDecision } from "@/lib/access-request-decide";
+import { getClientIp } from "@/lib/client-ip";
+import { encrypt, decrypt } from "@/lib/crypto";
+import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
+
+export type { AccessRequestCreateInput };
+
+type ActionResult = { ok: boolean; error?: string };
+
+function revalidate() {
+  revalidatePath("/access-requests", "layout");
+}
+
+async function auditReq(id: number, action: "create" | "update" | "delete", summary: string, byEmail?: string | null) {
+  const r = await prisma.accessRequest.findUnique({ where: { id }, select: { requestNo: true } });
+  await logAudit({ entity: "access_request", entityId: id, entityRef: r?.requestNo ?? null, action, summary, byEmail });
+}
+
+/** IT คีย์คำขอแทน (source=internal) — พนักงานเดินมาบอก หรือคีย์ตามใบกระดาษเดิม */
+export async function createAccessRequest(input: AccessRequestCreateInput) {
+  const op = await requireCap("access:write");
+  return createAccessRequestCore(input, { source: "internal", createdByEmail: op.email, ipAddress: null });
+}
+
+/** ผูกคำขอเข้ากับพนักงานจริงในทะเบียน (หรือปล่อยว่าง) — พนักงานใหม่มักยังไม่มีแถวใน Employee ตอนยื่น
+ *  ถ้าไม่ผูกตอนรับเรื่อง รายงาน "คนออกแล้วสิทธิ์ยังไม่ปิด" (Phase 5) จะใช้ไม่ได้เพราะไม่รู้ว่าใครคือใคร */
+export async function linkAccessRequestEmployee(requestId: number, employeeId: number): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:write");
+    const [req, emp] = await Promise.all([
+      prisma.accessRequest.findUnique({ where: { id: requestId }, select: { requestNo: true } }),
+      prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, fullName: true } }),
+    ]);
+    if (!req) return { ok: false, error: "ไม่พบคำขอ" };
+    if (!emp) return { ok: false, error: "ไม่พบพนักงาน" };
+    await prisma.accessRequest.update({ where: { id: requestId }, data: { employeeId } });
+    await auditReq(requestId, "update", `ผูกคำขอเข้ากับพนักงาน: ${emp.fullName}`, op.email);
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** ล็อกอินแล้วกดอนุมัติ/ไม่อนุมัติขั้นของตัวเอง — ทางเดียวที่ HR/IT (มีบัญชี) ใช้ ส่วนหัวหน้า/MD
+ *  ที่ไม่มีบัญชีใช้ decideByToken() แทน (Phase 4) */
+export async function decideAccessStep(input: {
+  requestId: number;
+  stepNo: number;
+  approve: boolean;
+  note?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const op = await getOperator();
+    if (!op.email || !op.role) return { ok: false, error: "คุณไม่มีสิทธิ์ทำรายการนี้" };
+
+    const request = await prisma.accessRequest.findUnique({
+      where: { id: input.requestId },
+      select: { status: true, supervisorEmployeeId: true, departmentId: true, kind: true },
+    });
+    if (!request) return { ok: false, error: "ไม่พบคำขอ" };
+
+    const stepsRaw = await prisma.accessRequestStep.findMany({
+      where: { requestId: input.requestId },
+      orderBy: { stepNo: "asc" },
+    });
+    const step = stepsRaw.find((s) => s.stepNo === input.stepNo);
+    if (!step) return { ok: false, error: "ไม่พบขั้นอนุมัตินี้" };
+    const priorStepsRaw = stepsRaw.filter((s) => s.stepNo < input.stepNo);
+
+    const decideStep = await toDecideStep(step, request);
+    const priorSteps = await Promise.all(priorStepsRaw.map((s) => toDecideStep(s, request)));
+    const actor = await buildAppActor(op.email, op.role);
+
+    const gate = canDecideStep({
+      step: decideStep,
+      priorSteps,
+      requestStatus: request.status,
+      approve: input.approve,
+      actor,
+    });
+    if (!gate.ok) return { ok: false, error: gate.reason };
+
+    const h = await headers();
+    const ip = getClientIp(h);
+    const ua = h.get("user-agent")?.slice(0, 255) ?? null;
+
+    await applyStepDecision({
+      requestId: input.requestId,
+      requestStatus: request.status,
+      requestKind: request.kind,
+      step,
+      allSteps: stepsRaw,
+      approve: input.approve,
+      actor: { via: "app", email: op.email, employeeId: actor.employeeId, name: op.name, title: op.jobTitle, ip, userAgent: ua },
+      note: input.note,
+    });
+
+    await auditReq(input.requestId, "update", `${input.approve ? "อนุมัติ" : "ไม่อนุมัติ"}ขั้นที่ ${input.stepNo} (${step.label})`, op.email);
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function cancelAccessRequest(id: number, reason?: string | null): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:write");
+    const req = await prisma.accessRequest.findUnique({ where: { id }, select: { status: true } });
+    if (!req) return { ok: false, error: "ไม่พบคำขอ" };
+    if (["completed", "cancelled"].includes(req.status)) return { ok: false, error: "คำขอนี้ปิดแล้ว" };
+    await prisma.accessRequest.update({ where: { id }, data: { status: "cancelled", outcomeReason: reason?.trim() || null } });
+    await auditReq(id, "update", `ยกเลิกคำขอ${reason?.trim() ? `: ${reason.trim().slice(0, 120)}` : ""}`, op.email);
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function softDeleteAccessRequest(id: number): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:write");
+    await prisma.accessRequest.update({ where: { id }, data: { deletedAt: new Date() } });
+    await auditReq(id, "delete", "ลบคำขอ (ย้ายไปถังขยะ)", op.email);
+    revalidate();
+    revalidatePath("/settings/trash");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** พนักงานกด "รับทราบ" จากหน้าติดตามสาธารณะ (ไม่ต้องล็อกอิน — ต้องมี trackToken ที่เดาไม่ได้) */
+export async function acknowledgeAccessRequest(trackToken: string): Promise<ActionResult> {
+  try {
+    const req = await prisma.accessRequest.findUnique({ where: { trackToken }, select: { id: true, outcomeApproved: true, acknowledgedAt: true } });
+    if (!req) return { ok: false, error: "ไม่พบคำขอ" };
+    if (req.outcomeApproved == null) return { ok: false, error: "ยังไม่มีผลการดำเนินการให้รับทราบ" };
+    if (req.acknowledgedAt) return { ok: true };
+    await prisma.accessRequest.update({ where: { id: req.id }, data: { acknowledgedAt: new Date() } });
+    await logAudit({ entity: "access_request", entityId: req.id, action: "update", summary: "พนักงานกดรับทราบผลการดำเนินการ" });
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * สร้างใบยกเลิกสิทธิ์ (FM-IT-10) จากใบขอสิทธิ์เดิม — ดึงระบบที่เคยเปิดไว้มาติ๊กให้อัตโนมัติ ผูก
+ * revokesRequestId กลับไปหาใบเดิม ทำให้ระบบตอบได้เองว่า "คนนี้เคยเปิดสิทธิ์อะไรไว้บ้าง" ซึ่งเป็น
+ * ช่องโหว่ที่กระดาษปิดไม่ได้เลย (ไม่มีอะไรเชื่อมใบขอกับใบยกเลิกของคนคนเดียวกัน)
+ */
+export async function createRevokeFromGrant(grantId: number): Promise<ActionResult & { id?: number; requestNo?: string }> {
+  try {
+    const op = await requireCap("access:write");
+    const grant = await prisma.accessRequest.findUnique({
+      where: { id: grantId },
+      include: { systems: true },
+    });
+    if (!grant) return { ok: false, error: "ไม่พบคำขอ" };
+    if (grant.kind !== "grant") return { ok: false, error: "ใช้ได้เฉพาะใบขอสิทธิ์เท่านั้น" };
+    if (grant.systems.length === 0) return { ok: false, error: "ใบขอสิทธิ์นี้ไม่มีระบบที่เปิดไว้ให้ยกเลิก" };
+
+    const existing = await prisma.accessRequest.findFirst({
+      where: { revokesRequestId: grantId, deletedAt: null },
+      select: { id: true, requestNo: true },
+    });
+    if (existing) return { ok: true, id: existing.id, requestNo: existing.requestNo };
+
+    const result = await createAccessRequestCore(
+      {
+        kind: "revoke",
+        employeeId: grant.employeeId,
+        titlePrefix: grant.titlePrefix,
+        firstName: grant.firstName,
+        lastName: grant.lastName,
+        employeeCode: grant.employeeCode,
+        jobTitle: grant.jobTitle,
+        departmentId: grant.departmentId,
+        systemOptionIds: grant.systems.map((s) => s.systemOptionId),
+      },
+      { source: "internal", createdByEmail: op.email, ipAddress: null },
+    );
+    if (result.ok && result.id) {
+      await prisma.accessRequest.update({ where: { id: result.id }, data: { revokesRequestId: grantId } });
+      await auditReq(result.id, "create", `สร้างใบยกเลิกสิทธิ์จากใบขอสิทธิ์ ${grant.requestNo}`, op.email);
+    }
+    return result;
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * ติ๊ก/ยกเลิกติ๊กเช็คลิสต์งาน IT ต่อคำขอ — งานที่มี writesBackTo ต้องกรอกค่าที่ได้จริงมาด้วย
+ * (เช่น "สร้างอีเมล M365" ต้องมีอีเมลที่สร้างจริง) แล้วเขียนกลับทะเบียนพนักงานในทรานแซกชันเดียวกัน
+ * ไม่งั้นข้อมูลจะแตกเป็นสองที่ทันทีที่ใช้งานจริง — คำขอต้องผูกกับพนักงานแล้วก่อนติ๊กงานที่เขียนกลับได้
+ */
+export async function toggleProvisionTask(input: {
+  taskId: number;
+  done: boolean;
+  writeBackValue?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:provision");
+    const task = await prisma.accessProvisionTask.findUnique({
+      where: { id: input.taskId },
+      include: { request: { select: { id: true, requestNo: true, employeeId: true } } },
+    });
+    if (!task) return { ok: false, error: "ไม่พบรายการ" };
+
+    await prisma.$transaction(async (tx) => {
+      if (input.done && task.writesBackTo) {
+        if (!task.request.employeeId) throw new Error("ยังไม่ได้ผูกคำขอนี้กับพนักงานในทะเบียน — ผูกก่อนแล้วค่อยติ๊กรายการนี้");
+        if (!input.writeBackValue?.trim()) throw new Error("กรุณากรอกค่าที่ต้องบันทึกกลับทะเบียนพนักงาน");
+        const field = task.writesBackTo.split(".")[1];
+        if (field === "email") await tx.employee.update({ where: { id: task.request.employeeId }, data: { email: input.writeBackValue.trim() } });
+        else if (field === "m365Plan") await tx.employee.update({ where: { id: task.request.employeeId }, data: { m365Plan: input.writeBackValue.trim() } });
+      }
+      await tx.accessProvisionTask.update({
+        where: { id: input.taskId },
+        data: { doneAt: input.done ? new Date() : null, doneByEmail: input.done ? op.email : null },
+      });
+    });
+
+    await auditReq(task.request.id, "update", `${input.done ? "ทำ" : "ยกเลิก"}เช็คลิสต์: ${task.label}`, op.email);
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * ปิดใบ + บันทึกบัญชีที่ออกให้จริง (username/รหัสผ่านชั่วคราว, หน้า 2/2 ของ FM-IT-01) — ต้องทำ
+ * เช็คลิสต์ครบทุกข้อก่อน ไม่งั้นจะปิดใบทั้งที่ยังเปิดสิทธิ์ไม่ครบ
+ */
+export async function issueOutcomeNotice(input: {
+  requestId: number;
+  noticeToName?: string | null;
+  accounts?: { systemLabel?: string | null; username: string; password?: string | null }[];
+}): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:provision");
+    const req = await prisma.accessRequest.findUnique({
+      where: { id: input.requestId },
+      select: { status: true, requestNo: true, kind: true, employeeId: true, _count: { select: { tasks: true } } },
+    });
+    if (!req) return { ok: false, error: "ไม่พบคำขอ" };
+    if (req.status !== "provisioning" && req.status !== "approved") return { ok: false, error: "ปิดใบได้เฉพาะคำขอที่อนุมัติแล้วเท่านั้น" };
+    const pendingTasks = await prisma.accessProvisionTask.count({ where: { requestId: input.requestId, doneAt: null } });
+    if (pendingTasks > 0) return { ok: false, error: `ยังทำเช็คลิสต์ไม่ครบ (ค้าง ${pendingTasks} รายการ)` };
+
+    const accounts = (input.accounts ?? []).filter((a) => a.username?.trim());
+    await prisma.$transaction(async (tx) => {
+      if (accounts.length > 0) {
+        await tx.accessRequestAccount.createMany({
+          data: accounts.map((a, i) => ({
+            requestId: input.requestId,
+            lineNo: i + 1,
+            phase: "issued",
+            systemLabel: a.systemLabel?.trim() || null,
+            username: a.username.trim(),
+            passwordEnc: a.password?.trim() ? encrypt(a.password.trim()) : null,
+          })),
+        });
+      }
+      await tx.accessRequest.update({
+        where: { id: input.requestId },
+        data: {
+          status: "completed",
+          outcomeApproved: true,
+          noticeToName: input.noticeToName?.trim() || null,
+          noticeIssuedAt: new Date(),
+          noticeIssuedByEmail: op.email,
+          completedAt: new Date(),
+        },
+      });
+      // ใบยกเลิกสิทธิ์ (FM-IT-10) ปิดสมบูรณ์แล้ว = พนักงานออกจริง — คืนอุปกรณ์ทุกชิ้นอัตโนมัติ +
+      // ปิดการใช้งาน (ตกลงกับผู้ใช้แล้ว) ใช้ utility เดียวกับที่ลบพนักงานจากหน้าตั้งค่าใช้อยู่แล้ว
+      // ไม่ทำกับใบขอสิทธิ์ (grant) เพราะปิดใบแปลว่า "เปิดสิทธิ์ให้ครบแล้ว" ไม่ใช่คนออก
+      if (req.kind === "revoke" && req.employeeId) {
+        await unassignAndSoftDeleteEmployee(tx, req.employeeId, op.email);
+      }
+    });
+
+    await auditReq(input.requestId, "update", `แจ้งผลและปิดใบ${accounts.length > 0 ? ` — ออกบัญชี ${accounts.length} รายการ` : ""}${req.kind === "revoke" && req.employeeId ? " — ปิดการใช้งานพนักงาน + คืนอุปกรณ์อัตโนมัติ" : ""}`, op.email);
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** เปิดดูรหัสผ่านชั่วคราวที่ออกให้ — ต้องมีสิทธิ์เฉพาะ (แยกจาก secret:reveal ของทะเบียนอุปกรณ์) และมี audit log ทุกครั้ง */
+export async function revealAccessPassword(accountId: number): Promise<{ ok: boolean; value?: string | null; error?: string }> {
+  try {
+    const op = await requireCap("access:password:reveal");
+    const acc = await prisma.accessRequestAccount.findUnique({ where: { id: accountId }, select: { passwordEnc: true, requestId: true } });
+    if (!acc) return { ok: false, error: "ไม่พบบัญชี" };
+    await logAudit({ entity: "access_request", entityId: acc.requestId, action: "view", summary: "เปิดดูรหัสผ่านชั่วคราว", byEmail: op.email });
+    return { ok: true, value: decrypt(acc.passwordEnc) };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** เปิดดูเลขบัตรประชาชนเต็ม — ต้องมีสิทธิ์เฉพาะและมี audit log ทุกครั้ง */
+export async function revealAccessNationalId(requestId: number): Promise<{ ok: boolean; value?: string | null; error?: string }> {
+  try {
+    const op = await requireCap("access:password:reveal");
+    const req = await prisma.accessRequest.findUnique({ where: { id: requestId }, select: { nationalIdEnc: true } });
+    if (!req) return { ok: false, error: "ไม่พบคำขอ" };
+    await logAudit({ entity: "access_request", entityId: requestId, action: "view", summary: "เปิดดูเลขบัตรประชาชนเต็ม", byEmail: op.email });
+    return { ok: true, value: decrypt(req.nationalIdEnc) };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export type AccessRequestDetail = Prisma.PromiseReturnType<typeof loadAccessRequestDetail>;
+
+/** โหลดคำขอ 1 ใบพร้อมทุกความสัมพันธ์ที่หน้ารายละเอียด/คิวอนุมัติต้องใช้ */
+export async function loadAccessRequestDetail(id: number) {
+  await requireAuth();
+  return prisma.accessRequest.findUnique({
+    where: { id },
+    include: {
+      employee: { select: { id: true, fullName: true } },
+      supervisor: { select: { id: true, fullName: true } },
+      department: { select: { id: true, name: true } },
+      systems: { include: { option: true } },
+      steps: { orderBy: { stepNo: "asc" } },
+      tasks: { orderBy: { sortOrder: "asc" } },
+      accounts: true,
+    },
+  });
+}

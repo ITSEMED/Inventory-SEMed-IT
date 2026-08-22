@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Wrench, ShoppingCart, Laptop, ShieldCheck, ChevronRight, Search, type LucideIcon } from "lucide-react";
+import { Wrench, ShoppingCart, Laptop, ShieldCheck, ChevronRight, Search, KeyRound, type LucideIcon } from "lucide-react";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
 import { CombinedTrackLookup } from "./combined-track-lookup";
@@ -22,6 +22,7 @@ const SERVICES: { href: string; icon: LucideIcon; title: string; desc: string; a
   { href: "/report-issue", icon: Wrench, title: "แจ้งปัญหา / แจ้งซ่อม", desc: "อุปกรณ์เสีย ใช้งานไม่ได้ หรือต้องการให้ช่าง IT เข้าตรวจ", accent: "amber" },
   { href: "/procurement-request", icon: ShoppingCart, title: "ขอเบิกอุปกรณ์", desc: "ขอเบิกของสิ้นเปลืองหรืออุปกรณ์ IT ใหม่", accent: "violet" },
   { href: "/loan-request", icon: Laptop, title: "ขอยืมอุปกรณ์", desc: "ยืมโน้ตบุ๊ก แท็บเล็ต หรืออุปกรณ์สำรองชั่วคราว", accent: "emerald" },
+  { href: "/access-request", icon: KeyRound, title: "ขอสิทธิ์ใช้งานระบบ", desc: "ขอสิทธิ์เข้าใช้งานระบบสารสนเทศ/แอปพลิเคชัน (FM-IT-01)", accent: "sky" },
 ];
 
 const ACCENT: Record<string, string> = {
@@ -29,6 +30,7 @@ const ACCENT: Record<string, string> = {
   violet: "border-violet/25 bg-violet/10 text-violet",
   emerald: "border-primary/25 bg-primary/10 text-primary",
   primary: "border-primary/25 bg-primary/10 text-primary",
+  sky: "border-sky/25 bg-sky/10 text-sky",
 };
 
 export default function ServicePortalPage() {

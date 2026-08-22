@@ -35,6 +35,7 @@ export type NoOwnerAlertItem = AlertItem & { id: number };
 export type StockAlertItem = AlertItem & { id: number; onHand: number; unit: string };
 /** ใบแจ้งซ่อมรอรับเข้า — มีจำนวนวันที่ค้างมาแล้ว (คำนวณจาก createdAt จริง) เพื่อเน้นแถวที่ค้างนานผิดปกติ */
 export type PendingRequestAlertItem = AlertItem & { ageDays: number };
+export type PendingAccessRequestAlertItem = AlertItem & { ageDays: number };
 export type Alerts = {
   warranty: AlertItem[];      // ประกันหมดใน 90 วัน
   warrantyExpired: AlertItem[]; // ประกันหมดแล้ว
@@ -48,6 +49,7 @@ export type Alerts = {
   overdueRepair: AlertItem[]; // ส่งซ่อมเกินกำหนดคืน
   dueTodayRepair: AlertItem[]; // ส่งซ่อมครบกำหนดคืนวันนี้ (ยังไม่เกิน)
   pendingRequests: PendingRequestAlertItem[]; // ใบแจ้งซ่อมรอรับเข้า
+  pendingAccessRequests: PendingAccessRequestAlertItem[]; // คำขอสิทธิ์ใช้งานระบบรออนุมัติ
   pmOverdue: AlertItem[];     // PM เกินกำหนด
   pmDueToday: AlertItem[];    // PM ครบกำหนดวันนี้ (ยังไม่เกิน)
   ispContract: AlertItem[];   // สัญญา ISP ใกล้หมด (90 วัน)
@@ -109,6 +111,7 @@ function daysTo(d: Date): number {
  */
 export const ALERT_QUERY_CAP = {
   warrantyExpired: 50, noOwner: 100, pendingRequests: 50, pmOverdue: 50, pmDueToday: 50, overdueLoan: 50,
+  pendingAccessRequests: 50,
 } as const;
 
 /** ส่วนวันที่ของลายนิ้วมือเงื่อนไข — เอาแค่ระดับวัน เพราะฟิลด์พวกนี้เป็น @db.Date */
@@ -125,7 +128,7 @@ export async function getAlerts(): Promise<Alerts> {
   const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
   const in60 = new Date(Date.now() + CONTRACT_EXPIRY_WINDOW_DAYS * 86400000);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows] = await Promise.all([
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -239,6 +242,12 @@ export async function getAlerts(): Promise<Alerts> {
       select: { id: true, registrationNo: true, name: true, expiryDate: true },
       orderBy: { expiryDate: "asc" },
     }),
+    // คำขอสิทธิ์ใช้งานระบบที่ยังรออนุมัติ (สายอนุมัติค้างอยู่ที่ขั้นใดขั้นหนึ่ง)
+    prisma.accessRequest.findMany({
+      where: { status: "pending", deletedAt: null },
+      select: { id: true, requestNo: true, kind: true, firstName: true, lastName: true, createdAt: true },
+      orderBy: { createdAt: "desc" }, take: ALERT_QUERY_CAP.pendingAccessRequests,
+    }),
   ]);
 
   const warranty: AlertItem[] = warrantyRows.map((a) => ({
@@ -314,6 +323,13 @@ export async function getAlerts(): Promise<Alerts> {
     ageDays: pendingRequestAgeDays(r.createdAt, now),
     name: `${r.requestNo} · ${r.reporterName}`, sub: `${r.location} · รอรับเข้า`, href: `/repairs/requests`, days: null,
   }));
+  const pendingAccessRequests: PendingAccessRequestAlertItem[] = pendingAccessRequestRows.map((r) => ({
+    entityId: r.id, conditionParts: "1",
+    ageDays: pendingRequestAgeDays(r.createdAt, now),
+    name: `${r.requestNo} · ${[r.firstName, r.lastName].filter(Boolean).join(" ")}`,
+    sub: r.kind === "grant" ? "ขอสิทธิ์ · รออนุมัติ" : "ยกเลิกสิทธิ์ · รออนุมัติ",
+    href: `/access-requests/${r.id}`, days: null,
+  }));
   const pmOverdue: AlertItem[] = pmOverdueRows.map((p) => ({
     entityId: p.id, conditionParts: ymd(p.dueDate),
     name: `${p.pmNo} · ${p.deviceName}`, sub: `เกินกำหนด ${Math.abs(daysTo(p.dueDate))} วัน`, href: `/pm`, days: daysTo(p.dueDate),
@@ -361,7 +377,7 @@ export async function getAlerts(): Promise<Alerts> {
   const { visible, suppressed } = await applyAcks({
     warranty, warrantyExpired, upsBattery, sim, software, softwareRegister, componentWarranty,
     ispContract, contractExpiring, lowStock, outOfStock, noOwner,
-    overdueRepair, dueTodayRepair, pendingRequests, pmOverdue, pmDueToday, overdueLoan,
+    overdueRepair, dueTodayRepair, pendingRequests, pendingAccessRequests, pmOverdue, pmDueToday, overdueLoan,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

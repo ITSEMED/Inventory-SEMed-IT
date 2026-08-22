@@ -13,7 +13,7 @@ export default async function TodayPage() {
   await requireAuth();
   const a = await getCachedAlerts();
   const total =
-    a.overdueRepair.length + a.dueTodayRepair.length + a.pendingRequests.length +
+    a.overdueRepair.length + a.dueTodayRepair.length + a.pendingRequests.length + a.pendingAccessRequests.length +
     a.pmOverdue.length + a.pmDueToday.length + a.outOfStock.length + a.lowStock.length + a.noOwner.length;
   return (
     <PageShell subnav={<TodaySubnav />} title="งานประจำวัน" subtitle={total > 0 ? `${total} รายการที่ทีมต้องลงมือทำ` : "ไม่มีงานค้าง"}>
@@ -27,6 +27,7 @@ export default async function TodayPage() {
           overdueRepair: a.overdueRepair,
           dueTodayRepair: a.dueTodayRepair,
           pendingRequests: a.pendingRequests,
+          pendingAccessRequests: a.pendingAccessRequests,
           pmOverdue: a.pmOverdue,
           pmDueToday: a.pmDueToday,
           outOfStock: a.outOfStock,

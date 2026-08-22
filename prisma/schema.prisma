@@ -238,9 +238,13 @@ model Department {
   code                        String                       @unique @db.VarChar(10)
   name                        String                       @db.VarChar(100)
   siteId                      Int?                         @map("site_id")
+  /// หัวหน้าแผนก — ใช้เป็นขั้น "ผู้บังคับบัญชา" ของคำขอสิทธิ์ใช้งานระบบ (FM-IT-01/FM-IT-10)
+  /// ไม่ผูกกับ AppUser เพราะหัวหน้าหลายแผนกไม่มีบัญชีเข้าระบบ — อนุมัติผ่านลิงก์เฉพาะกิจแทน (ดู AccessApprovalToken)
+  headEmployeeId              Int?                         @map("head_employee_id")
   deletedAt                   DateTime?                    @map("deleted_at") // soft-delete
   createdAt                   DateTime                     @default(now()) @map("created_at")
   site                        Site?                        @relation(fields: [siteId], references: [id])
+  head                        Employee?                    @relation("DepartmentHead", fields: [headEmployeeId], references: [id])
   employees                   Employee[]
   assets                      Asset[]
   movementsFrom               AssetMovement[]              @relation("MovementFromDept")
@@ -255,6 +259,8 @@ model Department {
   assetLoans                  AssetLoan[]
   softwareRegisterDepartments SoftwareRegisterDepartment[]
   phoneDirectoryEntries       PhoneDirectoryEntry[]
+  accessRequests              AccessRequest[]
+  accessBundles               AccessBundle[]
 
   @@map("departments")
 }
@@ -265,6 +271,8 @@ model Position {
   id        Int      @id @default(autoincrement())
   name      String   @unique @db.VarChar(120)
   createdAt DateTime @default(now()) @map("created_at")
+
+  accessBundles AccessBundle[]
 
   @@map("positions")
 }
@@ -312,6 +320,10 @@ model Employee {
   loanReturnsGiven          AssetLoan[]               @relation("LoanReturnedBy")
   loanReturnsReceived       AssetLoan[]               @relation("LoanReturnedTo")
   simsHeld                  Sim[]
+  headOfDepartments         Department[]              @relation("DepartmentHead")
+  accessRequests            AccessRequest[]           @relation("AccessRequestEmployee")
+  accessSupervisorFor       AccessRequest[]           @relation("AccessRequestSupervisor")
+  accessStepDecisions       AccessRequestStep[]       @relation("AccessStepApproverEmployee")
 
   @@index([departmentId])
   @@map("employees")
@@ -2924,4 +2936,335 @@ model SoftwareRegisterDepartment {
 
   @@unique([entryId, departmentId])
   @@map("software_register_departments")
+}
+
+// ─── สิทธิ์ใช้งานระบบสารสนเทศ (FM-IT-01 ขอสิทธิ์ / FM-IT-10 ยกเลิกสิทธิ์) ──────────────────────
+
+/// ชนิดคำขอ — ใบเดียวกันคนละหัวกระดาษ (grant = FM-IT-01 ขอสิทธิ์, revoke = FM-IT-10 ยกเลิกสิทธิ์)
+enum AccessRequestKind {
+  grant
+  revoke
+}
+
+enum AccessRequestStatus {
+  draft // IT คีย์ค้างไว้ ยังไม่ส่งเข้าสายอนุมัติ
+  pending // อยู่ระหว่างสายอนุมัติ
+  rejected // มีขั้นใดขั้นหนึ่งไม่อนุมัติ — จบใบ (ยื่นใหม่ต้องเป็นใบใหม่ ดู resubmittedFromId)
+  approved // ครบทุกขั้น รอ IT เปิด/ปิดสิทธิ์
+  provisioning // IT กำลังทำเช็คลิสต์
+  completed // ทำครบ + แจ้งผลผู้ขอแล้ว
+  cancelled // ผู้ขอ/IT ยกเลิก
+}
+
+/// "ใครอนุมัติขั้นนี้ได้" — 4 แบบ เพราะองค์กรจริงมีทั้งคนที่มีบัญชี คนที่ไม่มี และตำแหน่งที่พิมพ์ค้างในกระดาษ
+enum AccessApproverKind {
+  department_head // หัวหน้าแผนกของผู้ขอ — lookup จาก AccessRequest.supervisorEmployeeId ?? Department.headEmployeeId
+  capability // ใครก็ได้ที่มี capability ที่ระบุ (เช่น access:approve:hr) — HR/IT ที่มีบัญชี
+  app_user // เจาะจงตัวบุคคล (AppUser.id) — ใช้กับ MD ที่ชื่อพิมพ์ค้างในฟอร์ม
+  employee // เจาะจงพนักงาน (Employee.id) ที่ไม่มีบัญชี — อนุมัติผ่านลิงก์เท่านั้น
+}
+
+/// ขั้นนี้เป็น "อนุมัติ/ไม่อนุมัติ" หรือ "ลงนามรับทราบ" (FM-IT-10 ทั้ง 3 ช่องเซ็น = อนุมัติ ไม่มีช่องไม่อนุมัติ)
+enum AccessStepMode {
+  approve_reject
+  sign_only
+}
+
+enum AccessStepDecision {
+  pending
+  approved
+  rejected
+}
+
+/// รายการระบบที่ขอ/ยกเลิกได้ — checkbox ในกระดาษ (Cloud Server file storage / NAS / อื่นๆ) แยกเป็น
+/// ตารางเพราะงานจริงมีมากกว่ากระดาษ (M365, ZKTeco, NAS, HIS, ...) เพิ่มปีหน้าไม่ต้องแก้โค้ด
+model AccessSystemOption {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(30)
+  nameTh    String   @map("name_th") @db.VarChar(120)
+  /// true = ช่อง "อื่นๆ ระบุ____" (ต้องกรอกข้อความเพิ่ม) — มีได้แถวเดียว
+  isOther   Boolean  @default(false) @map("is_other")
+  forGrant  Boolean  @default(true) @map("for_grant")
+  forRevoke Boolean  @default(true) @map("for_revoke")
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  requestSystems AccessRequestSystem[]
+  bundleItems    AccessBundleItem[]
+
+  @@map("access_system_options")
+}
+
+/// สายอนุมัติที่แอดมินตั้งเอง — 1 แถวต่อ 1 ชนิดคำขอ (kind unique) · version บวกทุกครั้งที่แก้ขั้นตอน
+/// → ใบเก่าที่ snapshot ไว้แล้ว (AccessRequestStep) ไม่เปลี่ยนตาม — หลักฐานสำคัญต่อผู้ตรวจ ISO
+model AccessApprovalTemplate {
+  id             Int               @id @default(autoincrement())
+  kind           AccessRequestKind @unique
+  version        Int               @default(1)
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  updatedByEmail String?           @map("updated_by_email") @db.VarChar(120)
+
+  steps AccessApprovalTemplateStep[]
+
+  @@map("access_approval_templates")
+}
+
+model AccessApprovalTemplateStep {
+  id             Int                @id @default(autoincrement())
+  templateId     Int                @map("template_id")
+  stepNo         Int                @map("step_no") // เรียงลำดับอนุมัติ — เดินทีละขั้นเท่านั้น (ดู access-request-flow.ts)
+  label          String             @db.VarChar(120) // เช่น "ผู้บังคับบัญชา/ผู้ตรวจสอบ"
+  approverKind   AccessApproverKind @map("approver_kind")
+  /// ใช้เมื่อ approverKind=capability — ต้องอยู่ใน ALL_CAPS (src/lib/permissions.ts) ตอนบันทึก
+  capability     String?            @db.VarChar(60)
+  /// approverKind=app_user / employee — เก็บเป็น Int เปล่าไม่ทำ relation (แบบเดียวกับ
+  /// ProcurementRequest.createdAssetId) เพื่อไม่ต้องเพิ่ม back-relation บน AppUser/Employee
+  appUserId      Int?               @map("app_user_id")
+  employeeId     Int?               @map("employee_id")
+  /// ข้อความชื่อที่พิมพ์ค้างในกระดาษ เช่น "( นายพันธุ์สิทธิ์ ชลิบทอง )" — โชว์ในช่องเซ็นแม้ยังไม่มีใครกด
+  printedName    String?            @map("printed_name") @db.VarChar(120)
+  printedTitle   String?            @map("printed_title") @db.VarChar(120) // "กรรมการผู้จัดการ ผู้อนุมัติ"
+  mode           AccessStepMode     @default(approve_reject)
+  /// อนุญาตออกลิงก์อนุมัติเฉพาะกิจสำหรับขั้นนี้ (หัวหน้า/MD ที่ไม่ค่อยเข้าออฟฟิศ)
+  allowMagicLink Boolean            @default(false) @map("allow_magic_link")
+  isActive       Boolean            @default(true) @map("is_active")
+
+  template AccessApprovalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, stepNo])
+  @@map("access_approval_template_steps")
+}
+
+/// เช็คลิสต์งาน IT หลังอนุมัติ (สร้างอีเมล M365 / ลงลายนิ้วมือ ZKTeco / เปิดสิทธิ์ NAS) — แอดมินแก้รายการได้
+model AccessProvisionTaskTemplate {
+  id           Int               @id @default(autoincrement())
+  code         String            @unique @db.VarChar(30)
+  label        String            @db.VarChar(150)
+  kind         AccessRequestKind // งานตอนเปิดสิทธิ์ vs ตอนปิดสิทธิ์คนละชุด
+  /// ทำเสร็จแล้วต้องเขียนกลับทะเบียนพนักงานช่องไหน เช่น "employee.email" / "employee.m365Plan"
+  /// (null = แค่ติ๊กเช็คลิสต์ ไม่มีผลกับทะเบียน) ดู toggleProvisionTask ใน actions/access-requests.ts
+  writesBackTo String?           @map("writes_back_to") @db.VarChar(40)
+  sortOrder    Int               @default(0) @map("sort_order")
+  isActive     Boolean           @default(true) @map("is_active")
+
+  @@map("access_provision_task_templates")
+}
+
+/// ชุดสิทธิ์ตามตำแหน่ง — เลือกตำแหน่งครั้งเดียวระบบติ๊กระบบที่ต้องขอให้ครบ (ลดเวลาต่อใบมากที่สุด
+/// เมื่อพนักงานเข้า-ออกถี่) เป็นแค่ค่าตั้งต้น ผู้ขอยังติ๊กเพิ่ม/เอาออกเองได้
+model AccessBundle {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(120) // เช่น "พยาบาลใหม่", "บัญชีใหม่"
+  positionId   Int?     @map("position_id")
+  departmentId Int?     @map("department_id")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  position   Position?          @relation(fields: [positionId], references: [id])
+  department Department?        @relation(fields: [departmentId], references: [id])
+  items      AccessBundleItem[]
+
+  @@map("access_bundles")
+}
+
+model AccessBundleItem {
+  id             Int @id @default(autoincrement())
+  bundleId       Int @map("bundle_id")
+  systemOptionId Int @map("system_option_id")
+
+  bundle AccessBundle       @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+  option AccessSystemOption @relation(fields: [systemOptionId], references: [id])
+
+  @@unique([bundleId, systemOptionId])
+  @@map("access_bundle_items")
+}
+
+/// คำขอ/ยกเลิกสิทธิ์ใช้งานระบบสารสนเทศ — ดิจิทัลของ FM-IT-01/0 และ FM-IT-10/0
+/// รูปคอลัมน์ยกแบบมาจาก ProcurementRequest (requestNo / trackToken / source / deletedAt / ipAddress)
+model AccessRequest {
+  id         Int                 @id @default(autoincrement())
+  requestNo  String              @unique @map("request_no") @db.VarChar(30) // AR-YYYYMMDD-NNNN | RV-YYYYMMDD-NNNN
+  kind       AccessRequestKind
+  trackToken String?             @unique @map("track_token") @db.VarChar(8)
+  source     String              @default("internal") @db.VarChar(10) // "public" | "internal"
+  status     AccessRequestStatus @default(pending)
+
+  // ── ผู้ขอ (ก๊อปค่ามาเก็บเป็นข้อความด้วย ไม่ใช่พึ่ง FK อย่างเดียว — พนักงานลาออกแล้วใบเก่าต้องพิมพ์ได้เหมือนเดิม) ──
+  employeeId      Int?    @map("employee_id")
+  titlePrefix     String? @map("title_prefix") @db.VarChar(20) // นาย | นาง | นางสาว
+  firstName       String  @map("first_name") @db.VarChar(60)
+  lastName        String  @map("last_name") @db.VarChar(60)
+  employeeCode    String? @map("employee_code") @db.VarChar(20) // FM-IT-10 ใช้ "รหัสพนักงาน"
+  jobTitle        String? @map("job_title") @db.VarChar(120)
+  departmentId    Int?    @map("department_id")
+  departmentName  String? @map("department_name") @db.VarChar(100) // snapshot ชื่อแผนก ณ วันยื่น
+  /// เลขบัตรประชาชน — เข้ารหัส AES-GCM ด้วย crypto.ts เหมือนรหัสผ่าน (PII ตาม PDPA ไม่ใช่แค่ความลับ IT)
+  nationalIdEnc   String? @map("national_id_enc")
+  /// 4 ตัวท้ายเก็บแยกเป็น plaintext ไว้โชว์/ค้นหา โดยไม่ต้อง decrypt ทั้งคอลัมน์
+  nationalIdLast4 String? @map("national_id_last4") @db.VarChar(4)
+
+  /// ผู้บังคับบัญชาที่ใช้จริงสำหรับใบนี้ — ว่าง = ใช้ Department.headEmployeeId ตอน resolve
+  supervisorEmployeeId Int? @map("supervisor_employee_id")
+
+  otherSystemText String? @map("other_system_text") @db.VarChar(200) // ข้อความหลัง "อื่นๆ ระบุ:"
+  reason          String? // เหตุผล (ไม่มีในกระดาษ แต่ช่วยคนอนุมัติตัดสินใจ)
+
+  /// ใบยกเลิกชี้กลับใบขอเดิม — ให้ระบบรู้เองว่าคนนี้เคยเปิดสิทธิ์อะไรไว้บ้าง (createRevokeFromGrant)
+  revokesRequestId  Int? @map("revokes_request_id")
+  /// ใบที่ยื่นใหม่หลังถูกตีกลับชี้กลับใบเดิม — ใบที่ rejected แล้วห้ามแก้แล้วเดินต่อ (ลายเซ็นที่ประทับ
+  /// ไปแล้วจะกลายเป็นการรับรองเนื้อหาที่คนเซ็นไม่เคยเห็น) resubmitAccessRequest สร้างใบใหม่เสมอ
+  resubmittedFromId Int? @map("resubmitted_from_id")
+
+  // ── ผลลัพธ์ (หน้า 2/2 ของ FM-IT-01 — แบบฟอร์มการแจ้งอนุมัติ) ──
+  outcomeApproved     Boolean?  @map("outcome_approved") // null = ยังไม่แจ้งผล
+  outcomeReason       String?   @map("outcome_reason") // "ไม่อนุมัติ เพราะ____"
+  noticeToName        String?   @map("notice_to_name") @db.VarChar(120) // "เรียน ______"
+  noticeIssuedAt      DateTime? @map("notice_issued_at")
+  noticeIssuedByEmail String?   @map("notice_issued_by_email") @db.VarChar(120)
+  acknowledgedAt      DateTime? @map("acknowledged_at") // พนักงานกด "รับทราบ" ในระบบ (ช่องเซ็นรับทราบ)
+
+  templateVersion Int?      @map("template_version") // เวอร์ชันสายอนุมัติที่ snapshot มา
+  submittedAt     DateTime? @map("submitted_at")
+  decidedAt       DateTime? @map("decided_at") // ขั้นสุดท้ายจบเมื่อไหร่
+  completedAt     DateTime? @map("completed_at")
+  deletedAt       DateTime? @map("deleted_at")
+  ipAddress       String?   @map("ip_address") @db.VarChar(45)
+  createdByEmail  String?   @map("created_by_email") @db.VarChar(120)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  employee   Employee?              @relation("AccessRequestEmployee", fields: [employeeId], references: [id])
+  supervisor Employee?              @relation("AccessRequestSupervisor", fields: [supervisorEmployeeId], references: [id])
+  department Department?            @relation(fields: [departmentId], references: [id])
+  systems    AccessRequestSystem[]
+  accounts   AccessRequestAccount[]
+  steps      AccessRequestStep[]
+  tasks      AccessProvisionTask[]
+  tokens     AccessApprovalToken[]
+
+  @@index([status])
+  @@index([kind, status])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@index([ipAddress])
+  @@map("access_requests")
+}
+
+model AccessRequestSystem {
+  id             Int    @id @default(autoincrement())
+  requestId      Int    @map("request_id")
+  systemOptionId Int    @map("system_option_id")
+  /// ชื่อระบบ ณ วันยื่น — master แก้ชื่อทีหลังต้องไม่เปลี่ยนข้อความในใบเก่า
+  labelSnapshot  String @map("label_snapshot") @db.VarChar(120)
+
+  request AccessRequest      @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  option  AccessSystemOption @relation(fields: [systemOptionId], references: [id])
+
+  @@unique([requestId, systemOptionId])
+  @@map("access_request_systems")
+}
+
+/// ตารางชื่อผู้ใช้/รหัสผ่าน — มี 2 ชุดในใบเดียว: ที่ผู้ขอขอมา (requested) และที่ IT ออกให้จริง (issued, หน้า 2/2)
+model AccessRequestAccount {
+  id                     Int      @id @default(autoincrement())
+  requestId              Int      @map("request_id")
+  lineNo                 Int      @default(1) @map("line_no")
+  /// "requested" = ที่กรอกในหน้า 1 · "issued" = ที่ IT ออกให้จริงในหน้า 2
+  phase                  String   @default("requested") @db.VarChar(10)
+  systemLabel            String?  @map("system_label") @db.VarChar(120) // บัญชีนี้ของระบบไหน
+  username               String   @db.VarChar(120)
+  /// รหัสผ่านชั่วคราว เข้ารหัส AES-GCM (crypto.ts encrypt()) — ห้าม select ออกไป client ตรง ๆ ทุกกรณี
+  passwordEnc            String?  @map("password_enc")
+  /// บังคับเปลี่ยนรหัสผ่านตอนล็อกอินครั้งแรก — ป้องกันรหัสผ่านที่เขียนบนกระดาษ/ในระบบใช้ถาวร
+  mustChangeOnFirstLogin Boolean  @default(true) @map("must_change_on_first_login")
+  note                   String?
+  createdAt              DateTime @default(now()) @map("created_at")
+
+  request AccessRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, phase, lineNo])
+  @@map("access_request_accounts")
+}
+
+/// ขั้นอนุมัติของใบหนึ่ง — snapshot จาก template ตอนยื่น (ไม่ join กลับ template ทุกครั้ง) คือคุณสมบัติ
+/// สำคัญที่สุดต่อ ISO: แอดมินแก้สายอนุมัติปีหน้าต้องไม่ไปเขียนทับว่าใบเก่า "ควรจะ" ผ่านใครบ้าง
+model AccessRequestStep {
+  id             Int                @id @default(autoincrement())
+  requestId      Int                @map("request_id")
+  stepNo         Int                @map("step_no")
+  label          String             @db.VarChar(120)
+  approverKind   AccessApproverKind @map("approver_kind")
+  capability     String?            @db.VarChar(60)
+  appUserId      Int?               @map("app_user_id")
+  employeeId     Int?               @map("employee_id")
+  printedName    String?            @map("printed_name") @db.VarChar(120)
+  printedTitle   String?            @map("printed_title") @db.VarChar(120)
+  mode           AccessStepMode     @default(approve_reject)
+  allowMagicLink Boolean            @default(false) @map("allow_magic_link")
+
+  decision            AccessStepDecision @default(pending)
+  /// ใครกด — อีเมล (คนมีบัญชี ทาง app) หรือ decidedByEmployeeId (คนที่กดผ่านลิงก์ ไม่มีบัญชี)
+  decidedByEmail      String?            @map("decided_by_email") @db.VarChar(120)
+  decidedByEmployeeId Int?               @map("decided_by_employee_id")
+  decidedByName       String?            @map("decided_by_name") @db.VarChar(120) // snapshot ชื่อ ณ เวลากด
+  decidedByTitle      String?            @map("decided_by_title") @db.VarChar(120)
+  decidedAt           DateTime?          @map("decided_at")
+  note                String?
+  /// ช่องทางที่ใช้ตัดสินใจ — "app" (ล็อกอิน) | "link" (ลิงก์เฉพาะกิจ) — หลักฐานให้ผู้ตรวจ ISO
+  decidedVia          String?            @map("decided_via") @db.VarChar(10)
+  decidedIp           String?            @map("decided_ip") @db.VarChar(45)
+  decidedUserAgent    String?            @map("decided_user_agent") @db.VarChar(255)
+  tokenId             Int?               @map("token_id") // โยงกลับไปลิงก์ที่ใช้ตัดสินใจขั้นนี้
+
+  request          AccessRequest         @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  approverEmployee Employee?             @relation("AccessStepApproverEmployee", fields: [decidedByEmployeeId], references: [id])
+  tokens           AccessApprovalToken[]
+
+  @@unique([requestId, stepNo])
+  @@index([decision])
+  @@map("access_request_steps")
+}
+
+/// ลิงก์อนุมัติเฉพาะกิจ — เก็บเฉพาะ **แฮช** ของโทเคน ไม่เก็บตัวโทเคน (หลุด DB แล้วอนุมัติแทนไม่ได้)
+/// แนวเดียวกับลิงก์รีเซ็ตรหัสผ่าน ไม่ใช่แนว trackToken ที่เป็นรหัสอ่านอย่างเดียว
+model AccessApprovalToken {
+  id            Int       @id @default(autoincrement())
+  requestId     Int       @map("request_id")
+  stepId        Int       @map("step_id") // ผูกกับ "ขั้น" เดียว — ลิงก์ของหัวหน้าใช้อนุมัติขั้น HR/MD ไม่ได้
+  tokenHash     String    @unique @map("token_hash") @db.VarChar(64) // sha256 hex
+  expiresAt     DateTime  @map("expires_at")
+  usedAt        DateTime? @map("used_at")
+  revokedAt     DateTime? @map("revoked_at")
+  firstViewedAt DateTime? @map("first_viewed_at")
+  viewCount     Int       @default(0) @map("view_count")
+  issuedByEmail String?   @map("issued_by_email") @db.VarChar(120)
+  issuedToName  String?   @map("issued_to_name") @db.VarChar(120) // ออกให้ใคร (โชว์ตอนคัดลอกลิงก์ไปส่ง LINE)
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  request AccessRequest     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  step    AccessRequestStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@index([stepId])
+  @@index([expiresAt])
+  @@map("access_approval_tokens")
+}
+
+/// เช็คลิสต์งาน IT ต่อใบ — snapshot จาก AccessProvisionTaskTemplate ตอนอนุมัติครบ
+model AccessProvisionTask {
+  id           Int       @id @default(autoincrement())
+  requestId    Int       @map("request_id")
+  code         String    @db.VarChar(30)
+  label        String    @db.VarChar(150)
+  /// เขียนกลับทะเบียนพนักงานช่องไหนเมื่อติ๊กเสร็จ — snapshot จาก template ตอนสร้าง (ดู writesBackTo)
+  writesBackTo String?   @map("writes_back_to") @db.VarChar(40)
+  sortOrder    Int       @default(0) @map("sort_order")
+  doneAt       DateTime? @map("done_at")
+  doneByEmail  String?   @map("done_by_email") @db.VarChar(120)
+  note         String?
+
+  request AccessRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, code])
+  @@map("access_provision_tasks")
 }

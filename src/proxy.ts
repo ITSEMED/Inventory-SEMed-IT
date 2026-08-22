@@ -53,7 +53,16 @@ export async function proxy(request: NextRequest) {
     // api มีแค่ route เดียว (ไม่มี /upload แบบ report-issue) จึงใช้ === เช่นกัน
     request.nextUrl.pathname === "/procurement-request" ||
     request.nextUrl.pathname === "/api/procurement-request" ||
+    // ฟอร์มขอสิทธิ์ใช้งานระบบสาธารณะ — ห้ามใช้ startsWith("/access-request") เด็ดขาด จะดึงหน้า
+    // เจ้าหน้าที่ /access-requests/* (พหูพจน์ ต่างกันตัวเดียว) เป็นสาธารณะไปด้วย
+    request.nextUrl.pathname === "/access-request" ||
+    request.nextUrl.pathname === "/api/access-request" ||
+    // /track-access/[token] เข้าไปแล้วโดย startsWith("/track") ด้านล่างอยู่แล้ว (ไม่ต้องเพิ่มแยก)
     request.nextUrl.pathname.startsWith("/track") ||
+    // ลิงก์อนุมัติเฉพาะกิจ (หัวหน้า/กรรมการผู้จัดการที่ไม่มีบัญชี) — โทเคนจาก generateAccessApprovalToken()
+    // เป็น base64url ไม่ใช่ Crockford base32 แบบ kb/pm จึงใช้ charset กว้างกว่า แต่ยังปักหัวท้าย+จำกัด
+    // ความยาวขั้นต่ำเพื่อไม่ให้จับ path อื่นที่ขึ้นต้น /approve-access โดยไม่ตั้งใจ
+    /^\/approve-access\/[A-Za-z0-9_-]{20,}$/.test(request.nextUrl.pathname) ||
     request.nextUrl.pathname.startsWith("/api/track") ||
     // คลังความรู้ (KEDB) — เข้าถึงผ่าน QR code ไม่ต้องล็อกอิน แต่จำกัดเฉพาะ path สาธารณะจริงๆ เท่านั้น
     // (/kb/{token} 1 segment และ /kb/category/{code}) — ห้ามใช้ startsWith("/kb/") เฉยๆ เพราะจะดึงหน้าเจ้าหน้าที่

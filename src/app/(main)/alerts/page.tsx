@@ -25,6 +25,7 @@ export default async function AlertsPage() {
           overdueRepair: a.overdueRepair,
           dueTodayRepair: a.dueTodayRepair,
           pendingRequests: a.pendingRequests,
+          pendingAccessRequests: a.pendingAccessRequests,
           pmOverdue: a.pmOverdue,
           pmDueToday: a.pmDueToday,
           ispContract: a.ispContract,

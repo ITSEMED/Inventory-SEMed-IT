@@ -112,7 +112,7 @@ export async function requireAdmin(): Promise<Operator> {
  * ส่วน "ตั้งค่าแล้วแต่ไม่ให้สิทธิ์อะไรเลย" จะมีแถว sentinel "_" อยู่ (ดู permissions.ts)
  * จึงไม่หลุดไปใช้ค่าเริ่มต้น — เคยสงสัยว่าเป็นบั๊ก ตรวจแล้วว่าถูกต้องอยู่
  */
-const grantedCapsFor = cache(async (role: UserRole): Promise<Set<string>> =>
+export const grantedCapsFor = cache(async (role: UserRole): Promise<Set<string>> =>
   unstable_cache(
     async () => {
       const rows = await prisma.rolePermission.findMany({ where: { role }, select: { capability: true } });

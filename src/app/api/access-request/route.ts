@@ -1,0 +1,82 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { createAccessRequestCore } from "@/lib/access-request-create";
+import { getClientIp } from "@/lib/client-ip";
+
+export const runtime = "nodejs";
+
+interface Body {
+  titlePrefix?: string;
+  firstName?: string;
+  lastName?: string;
+  jobTitle?: string;
+  departmentId?: number;
+  nationalId?: string;
+  systemOptionIds?: number[];
+  otherSystemText?: string;
+  reason?: string;
+  website?: string; // honeypot
+}
+
+/**
+ * รับคำขอสิทธิ์ใช้งานระบบจากฟอร์มสาธารณะ (/access-request, FM-IT-01, kind="grant" เท่านั้น —
+ * ใบยกเลิกสิทธิ์เป็นงานที่ IT เริ่มเอง ไม่ใช่ฟอร์มที่พนักงานกรอกเอง) มิเรอร์
+ * api/procurement-request/route.ts: honeypot + rate-limit ตาม IP + core สร้างคำขออยู่คนละไฟล์
+ * (access-request-create.ts) ที่ไม่ใช่ "use server" — กันไม่ให้ client เรียกข้าม honeypot/rate-limit นี้
+ */
+export async function POST(request: NextRequest) {
+  let body: Body;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ success: false, error: "ข้อมูลที่ส่งมาไม่ถูกต้อง" }, { status: 400 });
+  }
+
+  // Honeypot: เงียบ ๆ "สำเร็จ" โดยไม่เขียนอะไรลง DB
+  if (body.website && body.website.trim() !== "") {
+    return NextResponse.json({ success: true, requestNo: "FAKE-000" });
+  }
+
+  const ip = getClientIp(request.headers);
+
+  try {
+    const recentCount = await prisma.accessRequest.count({
+      where: { ipAddress: ip, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
+    });
+    if (recentCount >= 5) {
+      return NextResponse.json({ success: false, error: "ส่งคำขอบ่อยเกินไป กรุณาลองใหม่ภายหลัง" }, { status: 429 });
+    }
+
+    const errors: string[] = [];
+    if (!body.firstName?.trim() || !body.lastName?.trim()) errors.push("กรุณาระบุชื่อ-นามสกุล");
+    const systemOptionIds = Array.isArray(body.systemOptionIds) ? body.systemOptionIds.filter((n) => Number.isInteger(n)) : [];
+    if (systemOptionIds.length === 0) errors.push("กรุณาเลือกระบบที่ต้องการอย่างน้อย 1 รายการ");
+    if (body.nationalId && !/^\d{13}$/.test(body.nationalId.replace(/[^0-9]/g, ""))) errors.push("เลขบัตรประชาชนไม่ถูกต้อง");
+    if (errors.length > 0) {
+      return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
+    }
+
+    const result = await createAccessRequestCore(
+      {
+        kind: "grant",
+        titlePrefix: body.titlePrefix?.trim() || null,
+        firstName: body.firstName!.trim(),
+        lastName: body.lastName!.trim(),
+        jobTitle: body.jobTitle?.trim() || null,
+        departmentId: body.departmentId ?? null,
+        nationalId: body.nationalId?.replace(/[^0-9]/g, "") || null,
+        systemOptionIds,
+        otherSystemText: body.otherSystemText?.trim() || null,
+        reason: body.reason?.trim() || null,
+      },
+      { source: "public", createdByEmail: null, ipAddress: ip },
+    );
+
+    if (!result.ok) {
+      return NextResponse.json({ success: false, error: result.error }, { status: 400 });
+    }
+    return NextResponse.json({ success: true, requestNo: result.requestNo, trackToken: result.trackToken });
+  } catch (e) {
+    return NextResponse.json({ success: false, error: (e as Error).message }, { status: 500 });
+  }
+}

@@ -32,7 +32,7 @@ export async function getAlertPulse(): Promise<{ newRequests: number; redCount: 
     const redWindow = new Date(Date.now() + RED_TIER_DAYS * 86400000);
     const openTicket = OPEN_TICKET_WHERE satisfies Prisma.RepairTicketWhereInput;
 
-    const [newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan, warrantySoon, upsSoon, simSoon] =
+    const [newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan, warrantySoon, upsSoon, simSoon, pendingAccessRequests] =
       await Promise.all([
         prisma.repairRequest.count({ where: { status: "new", deletedAt: null } }),
         prisma.repairTicket.count({ where: { ...openTicket, expectedReturn: { lt: todayStart } } }),
@@ -44,11 +44,12 @@ export async function getAlertPulse(): Promise<{ newRequests: number; redCount: 
         prisma.asset.count({ where: { warrantyEnd: { gte: now, lte: redWindow }, status: { in: ["active", "spare"] } } }),
         prisma.assetUpsDetail.count({ where: { nextBatteryChangeDate: { gte: now, lte: redWindow } } }),
         prisma.assetMobileDetail.count({ where: { simExpiry: { gte: now, lte: redWindow } } }),
+        prisma.accessRequest.count({ where: { status: "pending", deletedAt: null } }),
       ]);
 
     const redCount =
       newRequests + overdueRepairs + dueTodayRepairs + pmOverdue + pmDueToday +
-      outOfStock + overdueLoan + warrantySoon + upsSoon + simSoon;
+      outOfStock + overdueLoan + warrantySoon + upsSoon + simSoon + pendingAccessRequests;
 
     return { newRequests, redCount };
   } catch {
@@ -89,6 +90,7 @@ export async function getAlertSummary(): Promise<AlertSummary> {
     const raw: (AlertGroup | null)[] = [
       // ── ต้องลงมือวันนี้ (ตรงกับเลขแดงบนกระดิ่ง) ──
       g("requests", "คำร้องใหม่รอรับเข้า", "red", "today", "/repairs/requests", a.pendingRequests),
+      g("accessRequests", "คำขอสิทธิ์รออนุมัติ", "red", "today", "/access-requests", a.pendingAccessRequests),
       g("repair", "ส่งซ่อมเกินกำหนดคืน", "red", "today", "/repairs", a.overdueRepair),
       g("repairToday", "ส่งซ่อมครบกำหนดคืนวันนี้", "amber", "today", "/repairs", a.dueTodayRepair),
       g("loan", "ยืมอุปกรณ์เกินกำหนดคืน", "red", "today", "/loans", a.overdueLoan),

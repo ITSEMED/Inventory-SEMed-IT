@@ -24,6 +24,7 @@ const COUNT_CHECK_TABLES: { key: string; count: () => Promise<number> }[] = [
   { key: "pmSchedules", count: () => prisma.pmSchedule.count() },
   { key: "assetUpsDetails", count: () => prisma.assetUpsDetail.count() },
   { key: "softwareLicenses", count: () => prisma.softwareLicense.count() },
+  { key: "accessRequests", count: () => prisma.accessRequest.count() },
 ];
 
 export interface CountDrift {

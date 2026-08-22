@@ -65,9 +65,15 @@ export const TODAY_TABS: readonly SubnavTab[] = [
   { href: "/today/calendar", label: "ปฏิทิน", icon: CalendarRange },
 ];
 
+export const ACCESS_TABS: readonly SubnavTab[] = [
+  { href: "/access-requests", label: "รายการทั้งหมด", icon: KeyRound, exact: true },
+  { href: "/access-requests/queue", label: "รอฉันอนุมัติ", icon: ShieldAlert },
+  { href: "/access-requests/new", label: "สร้างคำขอ", icon: FileCheck2 },
+];
+
 /** ทุกชุดแท็บ — ให้เทสต์ nav-coverage รวบ href ได้จากจุดเดียว */
 export const ALL_MODULE_TABS = [
-  LOAN_TABS, REPAIR_TABS, STOCK_TABS, SOFTWARE_TABS, AGENT_TABS, ROOM_TABS, TODAY_TABS,
+  LOAN_TABS, REPAIR_TABS, STOCK_TABS, SOFTWARE_TABS, AGENT_TABS, ROOM_TABS, TODAY_TABS, ACCESS_TABS,
 ] as const;
 
 export const LoanSubnav = () => <PageSubnav tabs={LOAN_TABS} ariaLabel="เมนูยืม-คืนอุปกรณ์" />;
@@ -77,3 +83,4 @@ export const SoftwareSubnav = () => <PageSubnav tabs={SOFTWARE_TABS} ariaLabel="
 export const AgentSubnav = () => <PageSubnav tabs={AGENT_TABS} ariaLabel="เมนู Agent เก็บข้อมูลเครื่อง" />;
 export const RoomSubnav = () => <PageSubnav tabs={ROOM_TABS} ariaLabel="เมนูอุปกรณ์ตามห้อง" />;
 export const TodaySubnav = () => <PageSubnav tabs={TODAY_TABS} ariaLabel="เมนูงานประจำวัน" />;
+export const AccessSubnav = () => <PageSubnav tabs={ACCESS_TABS} ariaLabel="เมนูคำขอสิทธิ์ใช้งานระบบ" />;

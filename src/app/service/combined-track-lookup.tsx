@@ -10,6 +10,7 @@ const ROUTE_PREFIX: Record<TrackKind, string> = {
   repair: "/track",
   procurement: "/track-request",
   loan: "/track-loan",
+  access: "/track-access",
 };
 
 /**

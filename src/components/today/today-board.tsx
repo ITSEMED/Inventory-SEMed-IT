@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, ChevronDown, Flame, Sun, Layers } from "lucide-react";
-import type { AlertItem, NoOwnerAlertItem, StockAlertItem, PendingRequestAlertItem } from "@/lib/alerts";
+import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, ChevronDown, Flame, Sun, Layers, KeyRound } from "lucide-react";
+import type { AlertItem, NoOwnerAlertItem, StockAlertItem, PendingRequestAlertItem, PendingAccessRequestAlertItem } from "@/lib/alerts";
 import { AssignOwnerRow } from "@/components/today/assign-owner-row";
 import { QuickReceiveStockRow } from "@/components/today/quick-receive-stock-row";
 import { PENDING_REQUEST_STALE_DAYS } from "@/lib/utils/pending-request-age";
@@ -13,6 +13,7 @@ export type TodayData = {
   overdueRepair: AlertItem[];
   dueTodayRepair: AlertItem[];
   pendingRequests: PendingRequestAlertItem[];
+  pendingAccessRequests: PendingAccessRequestAlertItem[];
   pmOverdue: AlertItem[];
   pmDueToday: AlertItem[];
   outOfStock: StockAlertItem[];
@@ -29,6 +30,7 @@ const MODULES: { key: Key; title: string; icon: typeof Wrench; urgency: Urgency;
   { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", icon: Wrench, urgency: "today", empty: "ไม่มีงานซ่อมครบกำหนดวันนี้" },
   { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", icon: CalendarClock, urgency: "today", empty: "ไม่มี PM ครบกำหนดวันนี้" },
   { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, urgency: "backlog", empty: "ไม่มีใบแจ้งซ่อมค้าง" },
+  { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", icon: KeyRound, urgency: "backlog", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ" },
   { key: "noOwner", title: "ใช้งานอยู่แต่ไม่มีผู้ถือครอง", icon: UserX, urgency: "backlog", empty: "ทุกเครื่องที่ใช้งานมีผู้ถือครอง" },
   { key: "outOfStock", title: "ของสิ้นเปลืองหมด (0)", icon: PackageX, urgency: "backlog", empty: "ไม่มีของที่หมด" },
   { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", icon: Boxes, urgency: "backlog", empty: "สต๊อกเพียงพอ" },

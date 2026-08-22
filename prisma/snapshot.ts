@@ -77,6 +77,18 @@ async function collect() {
     budgetLines: await prisma.budgetLine.findMany(),
     expenses: await prisma.expense.findMany(),
     auditLogs: await prisma.auditLog.findMany(),
+    accessSystemOptions: await prisma.accessSystemOption.findMany(),
+    accessApprovalTemplates: await prisma.accessApprovalTemplate.findMany(),
+    accessApprovalTemplateSteps: await prisma.accessApprovalTemplateStep.findMany(),
+    accessProvisionTaskTemplates: await prisma.accessProvisionTaskTemplate.findMany(),
+    accessBundles: await prisma.accessBundle.findMany(),
+    accessBundleItems: await prisma.accessBundleItem.findMany(),
+    accessRequests: await prisma.accessRequest.findMany(),
+    accessRequestSystems: await prisma.accessRequestSystem.findMany(),
+    accessRequestAccounts: await prisma.accessRequestAccount.findMany(),
+    accessRequestSteps: await prisma.accessRequestStep.findMany(),
+    accessApprovalTokens: await prisma.accessApprovalToken.findMany(),
+    accessProvisionTasks: await prisma.accessProvisionTask.findMany(),
   };
 }
 

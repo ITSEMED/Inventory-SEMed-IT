@@ -350,7 +350,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
   const like = { contains: q, mode: "insensitive" as const };
   const TAKE = 8;
 
-  const [assets, components, tickets, requests, procurements, loans, employees, articles, contracts] = await Promise.all([
+  const [assets, components, tickets, requests, procurements, loans, employees, articles, contracts, accessRequests] = await Promise.all([
     prisma.asset.findMany({
       where: {
         OR: [
@@ -403,6 +403,11 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     prisma.contract.findMany({
       where: { deletedAt: null, OR: [{ contractNo: like }, { title: like }, { vendorName: like }] },
       select: { id: true, contractNo: true, title: true, createdAt: true, vendorId: true },
+      take: TAKE,
+    }),
+    prisma.accessRequest.findMany({
+      where: { deletedAt: null, OR: [{ requestNo: like }, { firstName: like }, { lastName: like }, { employeeCode: like }] },
+      select: { id: true, requestNo: true, kind: true, firstName: true, lastName: true, createdAt: true },
       take: TAKE,
     }),
   ]);
@@ -484,6 +489,14 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       sub: c.title,
       score: scoreHit(q, [c.contractNo, c.title]),
       recency: c.createdAt.getTime(),
+    })),
+    ...accessRequests.map((r) => ({
+      type: "access_request" as const,
+      href: `/access-requests/${r.id}`,
+      title: r.requestNo,
+      sub: [r.kind === "grant" ? "ขอสิทธิ์" : "ยกเลิกสิทธิ์", [r.firstName, r.lastName].filter(Boolean).join(" ")].filter(Boolean).join(" · "),
+      score: scoreHit(q, [r.requestNo, r.firstName, r.lastName]),
+      recency: r.createdAt.getTime(),
     })),
   ].filter((h) => h.score > 0);
 

@@ -12,7 +12,7 @@ import { downloadCsv } from "@/lib/export/csv";
 import {
   Plus, Pencil, Trash2, Eye, Package, Wrench, User, Boxes, Building2, MapPin,
   AppWindow, Store, ArrowLeftRight, FileText, Filter, X, CalendarDays, Download, History,
-  ClipboardList, ShoppingCart, Wallet, Receipt, Map, Bell, Shield, ListChecks, Award, CalendarClock, LogIn, FileSignature, Puzzle, Ticket,
+  ClipboardList, ShoppingCart, Wallet, Receipt, Map, Bell, Shield, ListChecks, Award, CalendarClock, LogIn, FileSignature, Puzzle, Ticket, KeyRound,
 } from "lucide-react";
 
 export type LogRow = {
@@ -69,6 +69,10 @@ const ENTITY: Record<string, { label: string; icon: typeof Package }> = {
   employee_skill_level: { label: "ระดับทักษะพนักงาน", icon: Award },
   leave_entry: { label: "วันลา", icon: CalendarClock },
   login_fail: { label: "ล็อกอินไม่สำเร็จ", icon: LogIn },
+  access_request: { label: "คำขอสิทธิ์ระบบ", icon: KeyRound },
+  access_approval_template: { label: "สายอนุมัติสิทธิ์ระบบ", icon: KeyRound },
+  access_system_option: { label: "ระบบที่ขอสิทธิ์ได้", icon: KeyRound },
+  access_provision_task_template: { label: "เช็คลิสต์งาน IT (สิทธิ์ระบบ)", icon: KeyRound },
 };
 const entityMeta = (e: string) => ENTITY[e] ?? { label: e, icon: FileText };
 

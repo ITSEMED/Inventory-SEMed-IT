@@ -28,7 +28,13 @@ export type Capability =
   | "kb:write"
   | "agent:write"
   | "performance:write"
-  | "alert:ack";
+  | "alert:ack"
+  | "access:write"
+  | "access:approve:it"
+  | "access:approve:hr"
+  | "access:provision"
+  | "access:password:reveal"
+  | "access:template";
 
 export const CAPABILITIES: { key: Capability; label: string; adminDefault?: boolean }[] = [
   { key: "asset:write", label: "จัดการอุปกรณ์ (เพิ่ม/แก้/เบิก/คืน/สถานะ/รูป/เอกสาร)" },
@@ -56,6 +62,16 @@ export const CAPABILITIES: { key: Capability; label: string; adminDefault?: bool
   // แยกจาก asset:write โดยตั้งใจ — การปิดเตือนคนละอำนาจกับการแก้ทรัพย์สิน
   // และหลายหมวด (สัญญา/สต๊อก/ใบซ่อม/PM) ไม่ได้ผูกกับ asset เลย
   { key: "alert:ack", label: "รับทราบ/พักการแจ้งเตือน" },
+  { key: "access:write", label: "จัดการคำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ)" },
+  // แยก :it กับ :hr โดยตั้งใจ — กระดาษ FM-IT-01/FM-IT-10 มีสองช่องตรวจสอบอิสระ ถ้ารวมเป็น cap
+  // เดียวคน IT คนเดียวเซ็นได้ทั้งสองช่อง ซึ่งคือสิ่งที่ฟอร์มนี้มีไว้เพื่อป้องกันพอดี
+  { key: "access:approve:it", label: "ลงนามอนุมัติสิทธิ์ในนามแผนกเทคโนโลยีสารสนเทศ", adminDefault: true },
+  { key: "access:approve:hr", label: "ลงนามอนุมัติสิทธิ์ในนามแผนกทรัพยากรบุคคลและธุรการ", adminDefault: true },
+  { key: "access:provision", label: "เปิด/ปิดสิทธิ์จริง (M365 · ZKTeco · NAS) และแจ้งผล" },
+  // แยกจาก secret:reveal เดิมโดยตั้งใจ — HR ต้องเซ็นฟอร์มได้ แต่ต้องไม่พลอยอ่าน Windows key/AnyDesk
+  // ของทั้งทะเบียนอุปกรณ์ได้
+  { key: "access:password:reveal", label: "เปิดดูรหัสผ่าน/เลขบัตรประชาชนในคำขอสิทธิ์ใช้งานระบบ", adminDefault: true },
+  { key: "access:template", label: "ตั้งค่าสายอนุมัติ/ระบบที่ขอได้/เช็คลิสต์งาน IT ของคำขอสิทธิ์", adminDefault: true },
 ];
 
 export const ALL_CAPS: Capability[] = CAPABILITIES.map((c) => c.key);
