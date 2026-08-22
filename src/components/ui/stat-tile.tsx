@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { AnimatedNumber } from "./animated-number";
 
 /** แหล่งเดียวของโทนสีการ์ดสถิติ/action ทั้งระบบ — ห้ามสร้างตารางสีคู่ขนานที่อื่น
  *  (เคยมี 3 ตารางแยกกันสำหรับการ์ดหน้าตาเดียวกัน ค่า glow เพี้ยนกันทีละนิดจนแก้ยาก)
@@ -14,6 +15,24 @@ export const STAT_TILE_ACCENTS = {
 
 export type StatTileAccent = (typeof STAT_TILE_ACCENTS)[keyof typeof STAT_TILE_ACCENTS];
 
+/** แยก prefix/ตัวเลข/suffix จาก value ที่ format มาแล้ว (เช่น "฿1,234", "57%", "10 โครงการ")
+ *  ให้ <AnimatedNumber> นับขึ้นเฉพาะส่วนตัวเลข คง prefix/suffix ที่เหลือไว้ตรง ๆ
+ *  ค่าที่มีทศนิยม หรือหาตัวเลขไม่เจอเลย (เช่น "—", "N/A") → เรนเดอร์ตรง ๆ ไม่นับขึ้น กันตัวเลขเพี้ยน */
+function AnimatedValue({ value }: { value: string }) {
+  const m = /^([^\d-]*)(-?[\d,]+)([^\d]*)$/.exec(value.trim());
+  if (!m) return <>{value}</>;
+  const [, prefix, numStr, suffix] = m;
+  const n = Number(numStr.replace(/,/g, ""));
+  if (!Number.isFinite(n) || !Number.isInteger(n)) return <>{value}</>;
+  return (
+    <>
+      {prefix}
+      <AnimatedNumber value={n} />
+      {suffix}
+    </>
+  );
+}
+
 /** การ์ดสถิติแบบ .surface + beam ด้านบน — ใช้ร่วมกันทุกหน้า overview (ผู้ให้บริการ, กระดานมอบหมายงาน ฯลฯ) */
 export function StatTile({ label, value, sub, icon: Icon, accent }: {
   label: string; value: string; sub: string; icon: React.ComponentType<{ className?: string }>; accent: StatTileAccent;
@@ -24,7 +43,7 @@ export function StatTile({ label, value, sub, icon: Icon, accent }: {
       <div className="relative z-10 flex items-start justify-between">
         <div className="flex-1">
           <p className="mb-2 text-xs font-medium tracking-tight text-muted-foreground">{label}</p>
-          <p className={cn("kpi-value font-manrope tabular-nums", accent.text)} style={{ textShadow: `0 0 22px ${accent.glow}` }}>{value}</p>
+          <p className={cn("kpi-value font-manrope tabular-nums", accent.text)} style={{ textShadow: `0 0 22px ${accent.glow}` }}><AnimatedValue value={value} /></p>
           <p className="mt-1.5 text-xs tracking-tight text-muted-foreground">{sub}</p>
         </div>
         <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border", accent.iconWrap)} style={{ boxShadow: `0 0 18px -4px ${accent.glow}, inset 0 1px 0 rgba(255,255,255,0.08)` }}>
