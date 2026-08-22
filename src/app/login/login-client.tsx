@@ -26,6 +26,26 @@ import "./login-circuit.css";
 
 const YEAR_LABEL = "SEMED-IT-INVENTORY · v2.4 · SEMED LIVING CARE HOSPITAL";
 
+/** เนื้อหาโลโก้ (ไอคอน + ชื่อแบรนด์) ใช้ร่วมกัน 2 จุด: `.lgc-logo` (จอกว้าง ลอยปักหมุดมุมจอ)
+ *  กับ `.lgc-mob-logo` (มือถือ อยู่ในเนื้อหาที่เลื่อนได้ของแผงฟอร์ม ไม่ลอยค้างอีกต่อไป) */
+function LogoMark() {
+  return (
+    <>
+      <div className="lgc-mark" aria-hidden="true">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="var(--green)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="7" y="7" width="10" height="10" rx="1.5" />
+          <rect x="10" y="10" width="4" height="4" />
+          <path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3" />
+        </svg>
+      </div>
+      <div className="lgc-brandtext">
+        <div className="lgc-name">SEMed</div>
+        <div className="lgc-sub">SMART INVENTORY ASSET MANAGEMENT</div>
+      </div>
+    </>
+  );
+}
+
 function ChipIcons() {
   return (
     <>
@@ -130,19 +150,10 @@ export default function LoginClient() {
       <CircuitScene />
       <div className="lgc-vignette" aria-hidden="true" />
 
-      {/* โลโก้ */}
+      {/* โลโก้ — ลอยปักหมุดมุมจอ เฉพาะจอกว้าง (≥641px) บนมือถือซ่อนไว้ ใช้ .lgc-mob-logo
+          ในเนื้อหาแผงฟอร์มแทน (เลื่อนไปกับฟอร์มได้ ไม่ลอยค้างทับเนื้อหา — ดู login-circuit.css) */}
       <div className="lgc-logo">
-        <div className="lgc-mark" aria-hidden="true">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="var(--green)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="7" y="7" width="10" height="10" rx="1.5" />
-            <rect x="10" y="10" width="4" height="4" />
-            <path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3" />
-          </svg>
-        </div>
-        <div className="lgc-brandtext">
-          <div className="lgc-name">SEMed</div>
-          <div className="lgc-sub">SMART INVENTORY ASSET MANAGEMENT</div>
-        </div>
+        <LogoMark />
       </div>
 
       {/* คำโปรยฝั่งซ้าย (ซ่อนบนมือถือ) */}
@@ -157,6 +168,12 @@ export default function LoginClient() {
       {/* แผงฟอร์มกระจก */}
       <div className="lgc-panel">
         <div className="lgc-beam" aria-hidden="true" />
+
+        {/* โลโก้เฉพาะมือถือ — อยู่ในเนื้อหาที่เลื่อนได้ของแผงฟอร์ม แทนโลโก้ลอยปักหมุด (.lgc-logo)
+            ที่ใช้เฉพาะจอกว้าง กันปัญหาโลโก้ลอยทับเนื้อหาเวลาฟอร์มยาวเกินจอ */}
+        <div className="lgc-mob-logo">
+          <LogoMark />
+        </div>
 
         <div className="lgc-toprow">
           <Link href="/" className="lgc-back">

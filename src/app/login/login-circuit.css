@@ -152,13 +152,20 @@ html.light .lgc-spot {
   background: radial-gradient(120% 90% at 45% 42%, transparent 45%, rgba(0, 0, 0, 0.5) 100%);
 }
 
-/* ── โลโก้มุมบนซ้าย ── */
+/* ── โลโก้มุมบนซ้าย (จอกว้าง — ลอยปักหมุดนอกแผงฟอร์ม) ── */
 .lgc-logo {
   position: absolute;
   top: 24px;
   left: 26px;
   z-index: 4;
   display: flex;
+  align-items: center;
+  gap: 11px;
+}
+/* ── โลโก้บนมือถือ — อยู่ในเนื้อหาที่เลื่อนได้ของแผงฟอร์ม (ไม่ลอยค้างทับเนื้อหาเวลาฟอร์มยาวเกินจอ
+   แจ้งจากผู้ใช้ 2569-08-22) ซ่อนไว้เป็นค่าเริ่มต้น เปิดเฉพาะ ≤640px แทน .lgc-logo ที่ซ่อนในโซนนั้น ── */
+.lgc-mob-logo {
+  display: none;
   align-items: center;
   gap: 11px;
 }
@@ -646,13 +653,14 @@ html.light .lgc-tgl button[data-mode="light"] {
     width: auto;
     border: none;
     border-radius: 0;
-    padding: calc(72px + env(safe-area-inset-top)) calc(26px + env(safe-area-inset-right))
+    /* เดิม padding-top: calc(72px + safe-area) กันพื้นที่ไว้ให้โลโก้ที่ลอยปักหมุดทับอยู่ด้านบน
+       ตอนนี้โลโก้ย้ายเข้ามาอยู่ในเนื้อหาที่เลื่อนได้แล้ว (.lgc-mob-logo) จึงใช้ padding เท่าด้านอื่น */
+    padding: calc(26px + env(safe-area-inset-top)) calc(26px + env(safe-area-inset-right))
       calc(26px + env(safe-area-inset-bottom)) calc(26px + env(safe-area-inset-left));
     /* เดิม center — เมื่อเนื้อหาฟอร์มสูงกว่าวิวพอร์ต (จอเตี้ย/ตัวอักษรใหญ่/มีข้อความแจ้งเตือน)
-       flex centering ดันเนื้อหาล้นขึ้นเหนือ padding-top ที่กันไว้ให้โลโก้ ทำให้ปุ่มย้อนกลับทับ
-       ไอคอนโลโก้มุมบนซ้าย — เปลี่ยนเป็น flex-start แล้วให้ .lgc-form (flex:1 + justify-content:center
-       ของตัวเอง) เป็นตัวจัดกึ่งกลางเนื้อหาฟอร์มแทน ผลลัพธ์หน้าตาเหมือนเดิมตอนเนื้อหาพอดีจอ
-       แต่ไม่ล้นทับโลโก้เมื่อเนื้อหาเกิน */
+       flex centering ดันเนื้อหาล้นขึ้นเหนือขอบบนของแผง เปลี่ยนเป็น flex-start แล้วให้ .lgc-form
+       (flex:1 + justify-content:center ของตัวเอง) เป็นตัวจัดกึ่งกลางเนื้อหาฟอร์มแทน ผลลัพธ์หน้าตา
+       เหมือนเดิมตอนเนื้อหาพอดีจอ แต่ไม่ล้นทับส่วนบนเมื่อเนื้อหาเกิน */
     justify-content: flex-start;
     box-shadow: none;
     background: var(--glass-mobile);
@@ -666,9 +674,14 @@ html.light .lgc-tgl button[data-mode="light"] {
   .lgc-mobhero {
     display: block;
   }
+  /* โลโก้ลอยปักหมุด (จอกว้าง) ปิดบนมือถือ — สลับไปใช้ .lgc-mob-logo ที่อยู่ในเนื้อหาแผงฟอร์มแทน
+     (แจ้งจากผู้ใช้ 2569-08-22: โลโก้ลอยค้างที่เดิมเวลาเลื่อนฟอร์ม ดูเหมือนล็อกตัวเองไว้ผิดที่) */
   .lgc-logo {
-    top: calc(24px + env(safe-area-inset-top));
-    left: calc(26px + env(safe-area-inset-left));
+    display: none;
+  }
+  .lgc-mob-logo {
+    display: flex;
+    margin-bottom: 20px;
   }
   .lgc-inp {
     height: 50px;
