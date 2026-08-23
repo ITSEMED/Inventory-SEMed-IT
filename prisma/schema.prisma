@@ -3356,7 +3356,7 @@ model AccessFormFieldPlacement {
   templateId Int    @map("template_id")
   /// รหัสช่องข้อมูล — อ้างอิงกับ registry คงที่ต่อ formCode ใน access-form-fields.ts (ไม่ใช่ FK เพราะ
   /// เป็นชุดคงที่ที่กำหนดในโค้ด ไม่ใช่ master data ที่แก้ได้)
-  fieldKey   String @db.VarChar(60)
+  fieldKey   String @map("field_key") @db.VarChar(60)
   x          Float
   y          Float
   width      Float
