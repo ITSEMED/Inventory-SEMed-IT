@@ -66,6 +66,7 @@ export function AccessFormLayoutTabs() {
 
 function AccessFormLayoutEditor({ formCode, formLabel, onDirtyChange }: { formCode: AccessFormCode; formLabel: string; onDirtyChange: (dirty: boolean) => void }) {
   const [data, setData] = useState<AccessFormTemplateData | null | undefined>(undefined); // undefined = กำลังโหลด
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [placements, setPlacements] = useState<Record<string, FieldPlacementInput>>({});
   const [savedPlacements, setSavedPlacements] = useState<Record<string, FieldPlacementInput>>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -97,14 +98,19 @@ function AccessFormLayoutEditor({ formCode, formLabel, onDirtyChange }: { formCo
 
   const load = useCallback(() => {
     setData(undefined);
+    setLoadError(null);
     undoStackRef.current = [];
     setCanUndo(false);
-    getAccessFormTemplateData(formCode).then((d) => {
-      setData(d);
-      const initial = Object.fromEntries((d?.fields ?? []).map((f) => [f.fieldKey, f]));
-      setPlacements(initial);
-      setSavedPlacements(initial);
-    });
+    getAccessFormTemplateData(formCode)
+      .then((d) => {
+        setData(d);
+        const initial = Object.fromEntries((d?.fields ?? []).map((f) => [f.fieldKey, f]));
+        setPlacements(initial);
+        setSavedPlacements(initial);
+      })
+      // ไม่มี catch เดิมทำให้ error ใด ๆ (session หลุด, Supabase ล่ม ฯลฯ) ทำให้ค้างที่ "กำลังโหลด…" ตลอดไป
+      // แบบไม่มี error ให้เห็นเลย — อาการ "อัปโหลดแล้วโหลดค้าง" ที่เจอจริงบน prod
+      .catch((e) => setLoadError((e as Error).message || "โหลดข้อมูลไม่สำเร็จ"));
   }, [formCode]);
 
   useEffect(() => { load(); }, [load]);
@@ -174,6 +180,16 @@ function AccessFormLayoutEditor({ formCode, formLabel, onDirtyChange }: { formCo
     const r = await saveFieldPlacements(formCode, Object.values(placements));
     setSaving(false);
     if (r.ok) { toast.success("บันทึกตำแหน่งช่องแล้ว"); setSavedPlacements(placements); } else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+  }
+
+  if (loadError) {
+    return (
+      <div className="space-y-3 rounded-xl border border-dashed border-destructive/40 p-6 text-center">
+        <p className="text-sm font-medium text-destructive">โหลดข้อมูลไม่สำเร็จ</p>
+        <p className="text-xs text-muted-foreground">{loadError}</p>
+        <Button size="sm" variant="outline" onClick={load}>ลองใหม่</Button>
+      </div>
+    );
   }
 
   if (data === undefined) return <p className="text-sm text-muted-foreground">กำลังโหลด…</p>;
@@ -338,28 +354,54 @@ function NumInput({ value, onChange, onFocus }: { value: number; onChange: (v: n
   );
 }
 
-/** เรนเดอร์หน้าแรกของ PDF เป็นรูปพื้นหลังด้วย pdfjs-dist (ฝั่งเบราว์เซอร์เท่านั้น) */
+/**
+ * เรนเดอร์หน้าแรกของ PDF เป็นรูปพื้นหลังด้วย pdfjs-dist (ฝั่งเบราว์เซอร์เท่านั้น)
+ *
+ * workerSrc ชี้ไปที่ /pdf.worker.min.mjs (ไฟล์ static ใน public/ ก๊อปมาจาก node_modules ตรง ๆ)
+ * แทน `new URL("pdfjs-dist/...", import.meta.url)` — แพตเทิร์นเดิมพึ่ง bundler resolve เป็น worker
+ * script ให้เอง ซึ่ง Turbopack (ดีฟอลต์ของโปรเจกต์นี้) resolve ต่างจาก webpack และเคยพังเงียบ ๆ บน prod
+ * มาแล้วกับ react-pdf (ดูคอมเมนต์ CSP ใน next.config.ts) — ใช้ path คงที่ตัดปัญหานี้ทั้งหมด เหมือนที่
+ * ฟอนต์ไทยของทั้งระบบก็ก๊อปไว้ที่ public/fonts/ ไม่พึ่ง bundler เช่นกัน
+ *
+ * มี try/catch ครอบทั้งก้อนเสมอ — ถ้าไม่มีตรงนี้ ความล้มเหลวจากขั้นตอนไหนก็ตาม (โหลด worker ไม่ได้,
+ * CSP บล็อก, ไฟล์ PDF เสีย) จะทำให้ canvas ว่างเปล่าค้างอยู่แบบนั้นตลอดไปโดยไม่มี error ให้เห็นเลย
+ * (อาการ "โหลดค้าง" ที่ผู้ใช้เจอจริงบน prod)
+ */
 function PdfPageImage({ pdfUrl, widthPx, heightPx }: { pdfUrl: string; widthPx: number; heightPx: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
+    setError(null);
     (async () => {
-      const pdfjsLib = await import("pdfjs-dist");
-      pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-      const doc = await pdfjsLib.getDocument({ url: pdfUrl }).promise;
-      const page = await doc.getPage(1);
-      if (cancelled) return;
-      const viewport = page.getViewport({ scale: widthPx / page.getViewport({ scale: 1 }).width });
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+      try {
+        const pdfjsLib = await import("pdfjs-dist");
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+        const doc = await pdfjsLib.getDocument({ url: pdfUrl }).promise;
+        const page = await doc.getPage(1);
+        if (cancelled) return;
+        const viewport = page.getViewport({ scale: widthPx / page.getViewport({ scale: 1 }).width });
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+      } catch (e) {
+        if (!cancelled) setError((e as Error).message || "แสดงตัวอย่าง PDF ไม่สำเร็จ");
+      }
     })();
     return () => { cancelled = true; };
   }, [pdfUrl, widthPx]);
+  if (error) {
+    return (
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-muted/20 p-4 text-center">
+        <p className="text-xs font-medium text-destructive">แสดงตัวอย่าง PDF ไม่สำเร็จ</p>
+        <p className="text-2xs text-muted-foreground">{error}</p>
+      </div>
+    );
+  }
   return <canvas ref={canvasRef} className="absolute left-0 top-0" style={{ width: widthPx, height: heightPx }} />;
 }
 
