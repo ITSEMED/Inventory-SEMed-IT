@@ -6,7 +6,7 @@ import { throttleSlowAlert } from "@/lib/utils/alert-throttle";
 import { categoriesFor } from "@/lib/alerts/registry";
 
 /** บันทึกทุกครั้งที่ส่ง (ทดสอบหรืออัตโนมัติจาก cron) — ไว้วินิจฉัยว่าทำไมแจ้งเตือนไม่เข้า ไม่ให้ล้มทั้ง flow ถ้าเขียน log ไม่สำเร็จ */
-async function logNotify(channel: "discord" | "telegram", success: boolean, message: string): Promise<void> {
+async function logNotify(channel: "discord" | "telegram" | "line", success: boolean, message: string): Promise<void> {
   try {
     await prisma.notifyLog.create({ data: { channel, success, message: message.slice(0, 500) } });
   } catch {}
@@ -72,6 +72,50 @@ export async function postTelegram(text: string, opts?: { markdown?: boolean }):
     await logNotify("telegram", false, error);
     return { ok: false, error };
   }
+}
+
+export type LineMessage =
+  | { type: "text"; text: string }
+  | { type: "flex"; altText: string; contents: unknown };
+
+async function lineRequest(path: "push" | "reply", body: unknown, channelAccessToken: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const r = await fetch(`https://api.line.me/v2/bot/message/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${channelAccessToken}` },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) {
+      const t = await r.text().catch(() => "");
+      return { ok: false, error: `LINE HTTP ${r.status} ${t.slice(0, 200)}` };
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * ส่งข้อความหา LINE user คนหนึ่งโดยตรง (push) — กินโควตาข้อความฟรีของ LINE OA ต่อเดือน ใช้เฉพาะตอน
+ * "เริ่ม" แจ้งขั้นอนุมัติใหม่เท่านั้น (ดู access-request-line.ts) ส่วนข้อความยืนยันหลังกดปุ่มใช้
+ * replyLine() แทนเสมอ (ตอบกลับ webhook event ด้วย replyToken — ฟรี ไม่กินโควตา)
+ */
+export async function pushLine(userId: string, messages: LineMessage[]): Promise<{ ok: boolean; error?: string }> {
+  const cfg = await getNotifyConfig();
+  if (!cfg.lineChannelAccessToken) {
+    await logNotify("line", false, "ยังไม่ได้ตั้งค่า LINE Channel Access Token");
+    return { ok: false, error: "ยังไม่ได้ตั้งค่า LINE Channel Access Token" };
+  }
+  const r = await lineRequest("push", { to: userId, messages }, cfg.lineChannelAccessToken);
+  await logNotify("line", r.ok, r.ok ? "ส่งข้อความสำเร็จ" : (r.error ?? "ผิดพลาด"));
+  return r;
+}
+
+/** ตอบกลับ webhook event (postback กดปุ่ม / ข้อความผูกบัญชี) ด้วย replyToken — ฟรี ไม่กินโควตา push */
+export async function replyLine(replyToken: string, messages: LineMessage[]): Promise<{ ok: boolean; error?: string }> {
+  const cfg = await getNotifyConfig();
+  if (!cfg.lineChannelAccessToken) return { ok: false, error: "ยังไม่ได้ตั้งค่า LINE Channel Access Token" };
+  return lineRequest("reply", { replyToken, messages }, cfg.lineChannelAccessToken);
 }
 
 function siteBase(): string {

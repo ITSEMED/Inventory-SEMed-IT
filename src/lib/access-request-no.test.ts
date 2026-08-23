@@ -1,37 +1,38 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { accessDailyPrefix, formatAccessRequestNo, nextAccessRequestSeq } from "./access-request-no";
+import { accessRequestSearchPrefix, formatAccessRequestNo, parseAccessRequestSeq, nextAccessRequestSeq } from "./access-request-no";
 
-test("prefix ต่างกันตามชนิดคำขอ", () => {
-  const now = new Date(Date.UTC(2026, 7, 22, 5, 0)); // 12:00 ไทย
-  assert.equal(accessDailyPrefix("grant", now), "AR-20260822-");
-  assert.equal(accessDailyPrefix("revoke", now), "RV-20260822-");
+test("accessRequestSearchPrefix: แยกตาม formNo ของแต่ละ kind", () => {
+  assert.equal(accessRequestSearchPrefix("grant"), "FM-IT-01-");
+  assert.equal(accessRequestSearchPrefix("modify"), "FM-IT-09-");
+  assert.equal(accessRequestSearchPrefix("revoke"), "FM-IT-10-");
 });
 
-test("ขอบเขตเวลา 23:30 ไทย ต้องได้วันที่ไทย ไม่ใช่วัน UTC ก่อนหน้า", () => {
-  // 23:30 น. วันที่ 22 ส.ค. เวลาไทย = 16:30 UTC วันเดียวกัน (ไทย UTC+7) — ทดสอบใกล้เที่ยงคืนไทย
-  const beforeMidnightTH = new Date(Date.UTC(2026, 7, 22, 16, 30)); // 23:30 ไทย 22 ส.ค.
-  assert.equal(accessDailyPrefix("grant", beforeMidnightTH), "AR-20260822-");
-
-  const afterMidnightTH = new Date(Date.UTC(2026, 7, 22, 17, 30)); // 00:30 ไทย 23 ส.ค. — ข้ามวันแล้ว
-  assert.equal(accessDailyPrefix("grant", afterMidnightTH), "AR-20260823-");
+test("formatAccessRequestNo: ประกอบ formNo/revision/running ครบ เติมเลขนำหน้า 4 หลัก", () => {
+  assert.equal(formatAccessRequestNo("grant", 5), "FM-IT-01-0-0005");
+  assert.equal(formatAccessRequestNo("grant", 42), "FM-IT-01-0-0042");
+  assert.equal(formatAccessRequestNo("grant", 12345), "FM-IT-01-0-12345");
 });
 
-test("ยื่นตอน 20:00 UTC (03:00 ไทยวันถัดไป) ต้องไม่ใช้วัน UTC เดิม — จุดที่ procurement-request/route.ts เคยพลาด", () => {
-  const utcLateEvening = new Date(Date.UTC(2026, 7, 22, 20, 0)); // 03:00 ไทย 23 ส.ค.
-  assert.equal(accessDailyPrefix("grant", utcLateEvening), "AR-20260823-");
+test("parseAccessRequestSeq: อ่านเลขรันจากส่วนหลังขีดสุดท้ายเสมอ", () => {
+  assert.equal(parseAccessRequestSeq("FM-IT-01-0-0007"), 7);
+  // revision เปลี่ยนความยาวได้ (0 → 1 หลัก, 10 → 2 หลัก) — ต้องอ่านถูกไม่ว่า revision ยาวแค่ไหน
+  assert.equal(parseAccessRequestSeq("FM-IT-01-10-0007"), 7);
+  assert.equal(parseAccessRequestSeq("AR-20260822-0007"), 7); // เลขที่รูปแบบเก่าหลงเหลืออยู่ก็ต้อง parse ได้
+  assert.equal(parseAccessRequestSeq("garbage"), 0);
 });
 
-test("formatAccessRequestNo: เติมเลขนำหน้าให้ครบ 4 หลัก", () => {
-  assert.equal(formatAccessRequestNo("AR-20260822-", 5), "AR-20260822-0005");
-  assert.equal(formatAccessRequestNo("AR-20260822-", 42), "AR-20260822-0042");
-  assert.equal(formatAccessRequestNo("AR-20260822-", 12345), "AR-20260822-12345");
+test("nextAccessRequestSeq: เริ่มที่ 1 เมื่อยังไม่มีใบเลย", () => {
+  assert.equal(nextAccessRequestSeq([]), 1);
 });
 
-test("nextAccessRequestSeq: เริ่มที่ 1 เมื่อยังไม่มีใบวันนั้น", () => {
-  assert.equal(nextAccessRequestSeq("AR-20260822-", null), 1);
+test("nextAccessRequestSeq: บวกจากค่ามากสุด ไม่ใช่แค่ใบล่าสุดตามลำดับ", () => {
+  assert.equal(nextAccessRequestSeq(["FM-IT-01-0-0007"]), 8);
+  assert.equal(nextAccessRequestSeq(["FM-IT-01-0-0003", "FM-IT-01-0-0007", "FM-IT-01-0-0005"]), 8);
 });
 
-test("nextAccessRequestSeq: บวกจากเลขล่าสุดของ prefix เดียวกัน", () => {
-  assert.equal(nextAccessRequestSeq("AR-20260822-", "AR-20260822-0007"), 8);
+test("nextAccessRequestSeq: revision เปลี่ยนแล้วเลขรันต้องนับต่อ ไม่รีเซ็ต (docs/adr/0003)", () => {
+  // revision 0 มีถึง 0087 แล้ว revision บวกเป็น 1 — คำขอถัดไปต้องได้ 0088 ไม่ใช่กลับไปเริ่ม 0001
+  assert.equal(nextAccessRequestSeq(["FM-IT-01-0-0085", "FM-IT-01-0-0087", "FM-IT-01-0-0086"]), 88);
+  assert.equal(nextAccessRequestSeq(["FM-IT-01-0-0087", "FM-IT-01-1-0088"]), 89);
 });

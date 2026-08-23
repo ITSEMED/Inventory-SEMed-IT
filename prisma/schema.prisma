@@ -59,6 +59,7 @@ enum AlertType {
 enum NotifyChannel {
   discord
   telegram
+  line
 }
 
 /// ประวัติการส่งแจ้งเตือนออกช่องทางภายนอก (ทั้งทดสอบและอัตโนมัติจาก cron) — ไว้วินิจฉัยว่าทำไมแจ้งเตือนไม่เข้า
@@ -291,6 +292,9 @@ model Employee {
   clipPosterPath            String?                   @map("clip_poster_path")
   departmentId              Int?                      @map("department_id")
   m365Plan                  String?                   @map("m365_plan") @db.VarChar(20) // null | "basic" | "standard" — นับ seat license M365
+  /// ผูกไว้สำหรับหัวหน้าแผนกที่อนุมัติสิทธิ์ผ่าน LINE — ไม่มีบัญชีเข้าระบบเลยโดยเจตนา (ดู CONTEXT.md
+  /// "ผู้อนุมัติเฉพาะกิจ") ผูกครั้งเดียวผ่านรหัส 6 หลักที่ IT สร้างให้ (LineLinkCode) ไม่ใช้ LINE Login
+  lineUserId                String?                   @unique @map("line_user_id") @db.VarChar(50)
   isActive                  Boolean                   @default(true) @map("is_active")
   deletedAt                 DateTime?                 @map("deleted_at") // soft-delete
   createdAt                 DateTime                  @default(now()) @map("created_at")
@@ -324,6 +328,7 @@ model Employee {
   accessRequests            AccessRequest[]           @relation("AccessRequestEmployee")
   accessSupervisorFor       AccessRequest[]           @relation("AccessRequestSupervisor")
   accessStepDecisions       AccessRequestStep[]       @relation("AccessStepApproverEmployee")
+  lineLinkCodes             LineLinkCode[]
 
   @@index([departmentId])
   @@map("employees")
@@ -2071,6 +2076,9 @@ model AppUser {
   showSignatureImage Boolean  @default(false) @map("show_signature_image")
   role               UserRole @default(staff)
   isActive           Boolean  @default(true) @map("is_active")
+  /// ผูกไว้สำหรับ MD ที่อนุมัติสิทธิ์ผ่าน LINE แม้มีบัญชีในระบบก็แทบไม่เคยล็อกอิน (ดู
+  /// Employee.lineUserId — กลไกผูกบัญชีเดียวกันทุกประการ)
+  lineUserId         String?  @unique @map("line_user_id") @db.VarChar(50)
   employeeId         Int?     @unique @map("employee_id") // ผูกกับพนักงาน (ถือ/โอนอุปกรณ์ได้)
   /// ทีมงาน/ระดับ (เช่น "ทีม Service Desk", "L1") — ข้อความอิสระ ผู้ใช้กรอกเอง ไว้โชว์ในหน้ามอบหมายงาน/Dispatch Board
   team               String?  @db.VarChar(100)
@@ -2078,9 +2086,31 @@ model AppUser {
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
 
-  employee Employee? @relation(fields: [employeeId], references: [id])
+  employee      Employee?      @relation(fields: [employeeId], references: [id])
+  lineLinkCodes LineLinkCode[]
 
   @@map("app_users")
+}
+
+/// รหัสผูกบัญชี LINE ครั้งเดียว — IT สร้างให้หัวหน้าแผนก/MD ที่ไม่มีบัญชีเข้าระบบ (ตกลงกับผู้ใช้แล้ว: ไม่
+/// ให้คนนอกทีม IT ต้องมีบัญชีล็อกอินเข้าระบบนี้เลย) แล้ว IT ส่งรหัสให้เองผ่านช่องทางเดิม (แชท LINE ส่วนตัว
+/// เหมือนที่ส่งลิงก์อนุมัติเฉพาะกิจอยู่แล้ว) คนนั้นพิมพ์รหัสคุยกับบอทครั้งเดียว ผูก LINE user ID ถาวร
+/// employeeId/appUserId เลือกอย่างใดอย่างหนึ่ง (เหมือน AccessApprovalTemplateStep.approverKind)
+model LineLinkCode {
+  id             Int       @id @default(autoincrement())
+  code           String    @unique @db.VarChar(6)
+  employeeId     Int?      @map("employee_id")
+  appUserId      Int?      @map("app_user_id")
+  expiresAt      DateTime  @map("expires_at")
+  usedAt         DateTime? @map("used_at")
+  createdByEmail String?   @map("created_by_email") @db.VarChar(120)
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  appUser  AppUser?  @relation(fields: [appUserId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("line_link_codes")
 }
 
 model AuditLog {
@@ -2943,6 +2973,8 @@ model SoftwareRegisterDepartment {
 /// ชนิดคำขอ — ใบเดียวกันคนละหัวกระดาษ (grant = FM-IT-01 ขอสิทธิ์, revoke = FM-IT-10 ยกเลิกสิทธิ์)
 enum AccessRequestKind {
   grant
+  /// FM-IT-09 — เปลี่ยนรายการระบบที่มีสิทธิ์อยู่แล้ว (checklist = รายการสุดท้ายที่ควรมีทั้งหมด ไม่ใช่ delta)
+  modify
   revoke
 }
 
@@ -2985,6 +3017,7 @@ model AccessSystemOption {
   /// true = ช่อง "อื่นๆ ระบุ____" (ต้องกรอกข้อความเพิ่ม) — มีได้แถวเดียว
   isOther   Boolean  @default(false) @map("is_other")
   forGrant  Boolean  @default(true) @map("for_grant")
+  forModify Boolean  @default(true) @map("for_modify")
   forRevoke Boolean  @default(true) @map("for_revoke")
   sortOrder Int      @default(0) @map("sort_order")
   isActive  Boolean  @default(true) @map("is_active")
@@ -3080,11 +3113,14 @@ model AccessBundleItem {
   @@map("access_bundle_items")
 }
 
-/// คำขอ/ยกเลิกสิทธิ์ใช้งานระบบสารสนเทศ — ดิจิทัลของ FM-IT-01/0 และ FM-IT-10/0
+/// คำขอสิทธิ์ใช้งานระบบสารสนเทศ — ดิจิทัลของ FM-IT-01/0 (grant), FM-IT-09/0 (modify), FM-IT-10/0 (revoke)
 /// รูปคอลัมน์ยกแบบมาจาก ProcurementRequest (requestNo / trackToken / source / deletedAt / ipAddress)
 model AccessRequest {
   id         Int                 @id @default(autoincrement())
-  requestNo  String              @unique @map("request_no") @db.VarChar(30) // AR-YYYYMMDD-NNNN | RV-YYYYMMDD-NNNN
+  /// เลขทะเบียนเอกสาร ISO เอง ไม่ใช่แค่เลขอ้างอิงภายใน — "FM-IT-{เลขฟอร์ม}-{revision}-{เลขรัน}"
+  /// เช่น FM-IT-01-0-0001 · revision ฝังตอนสร้างแบบตายตัว ไม่เปลี่ยนย้อนหลัง · เลขรันนับต่อเนื่องไม่รีเซ็ต
+  /// ไม่ผูกกับปี/revision (ดู docs/adr/0003) — สร้างที่ access-request-no.ts
+  requestNo  String              @unique @map("request_no") @db.VarChar(30)
   kind       AccessRequestKind
   trackToken String?             @unique @map("track_token") @db.VarChar(8)
   source     String              @default("internal") @db.VarChar(10) // "public" | "internal"

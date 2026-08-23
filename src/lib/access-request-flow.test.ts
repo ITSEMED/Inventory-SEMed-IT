@@ -10,6 +10,7 @@ import {
   canProvision,
   provisionProgress,
   snapshotTemplateStep,
+  accessRequestKindLabel,
 } from "./access-request-flow";
 
 const NOW = new Date(2026, 7, 22, 10, 30);
@@ -321,6 +322,14 @@ test("provisionProgress: นับงานที่ทำแล้ว/ทั้
   assert.deepEqual(provisionProgress([{ doneAt: NOW }, { doneAt: null }, { doneAt: NOW }]), { done: 2, total: 3, complete: false });
   assert.deepEqual(provisionProgress([{ doneAt: NOW }, { doneAt: NOW }]), { done: 2, total: 2, complete: true });
   assert.deepEqual(provisionProgress([]), { done: 0, total: 0, complete: false });
+});
+
+// ── ป้ายชื่อ 3 kind ─────────────────────────────────────────────────────────
+
+test("accessRequestKindLabel: ครบทั้ง 3 kind ไม่ตกหล่น", () => {
+  assert.equal(accessRequestKindLabel("grant"), "ขอสิทธิ์ใช้งานระบบ");
+  assert.equal(accessRequestKindLabel("modify"), "แก้ไขสิทธิ์ใช้งานระบบ");
+  assert.equal(accessRequestKindLabel("revoke"), "ยกเลิกสิทธิ์ใช้งานระบบ");
 });
 
 // ── snapshot จาก template ───────────────────────────────────────────────────

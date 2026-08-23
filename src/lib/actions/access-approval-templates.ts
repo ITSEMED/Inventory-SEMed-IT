@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { ALL_CAPS } from "@/lib/permissions";
+import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import type { AccessApproverKind, AccessRequestKind, AccessStepMode } from "@prisma/client";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -75,7 +76,7 @@ export async function saveApprovalTemplate(kind: AccessRequestKind, steps: Templ
       });
     });
 
-    await logAudit({ entity: "access_approval_template", action: "update", summary: `แก้สายอนุมัติ ${kind === "grant" ? "ขอสิทธิ์" : "ยกเลิกสิทธิ์"} (${steps.length} ขั้น)`, byEmail: op.email });
+    await logAudit({ entity: "access_approval_template", action: "update", summary: `แก้สายอนุมัติ${accessRequestKindLabel(kind)} (${steps.length} ขั้น)`, byEmail: op.email });
     revalidate();
     return { ok: true };
   } catch (e) {
@@ -86,14 +87,14 @@ export async function saveApprovalTemplate(kind: AccessRequestKind, steps: Templ
 // ── ระบบที่ขอได้ ──────────────────────────────────────────────────────────────
 
 export async function upsertSystemOption(input: {
-  id?: number; code: string; nameTh: string; isOther?: boolean; forGrant?: boolean; forRevoke?: boolean; sortOrder?: number; isActive?: boolean;
+  id?: number; code: string; nameTh: string; isOther?: boolean; forGrant?: boolean; forModify?: boolean; forRevoke?: boolean; sortOrder?: number; isActive?: boolean;
 }): Promise<ActionResult> {
   try {
     const op = await requireCap("access:template");
     if (!input.code?.trim() || !input.nameTh?.trim()) return { ok: false, error: "กรุณาระบุรหัสและชื่อระบบ" };
     const data = {
       code: input.code.trim(), nameTh: input.nameTh.trim(),
-      isOther: input.isOther ?? false, forGrant: input.forGrant ?? true, forRevoke: input.forRevoke ?? true,
+      isOther: input.isOther ?? false, forGrant: input.forGrant ?? true, forModify: input.forModify ?? true, forRevoke: input.forRevoke ?? true,
       sortOrder: input.sortOrder ?? 0, isActive: input.isActive ?? true,
     };
     if (input.id) await prisma.accessSystemOption.update({ where: { id: input.id }, data });

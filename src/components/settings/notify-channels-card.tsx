@@ -14,6 +14,7 @@ import { cn, formatDateTime } from "@/lib/utils";
 type Status = {
   discordConfigured: boolean; discordFromSettings: boolean;
   telegramConfigured: boolean; telegramFromSettings: boolean; telegramChatId: string | null;
+  lineConfigured: boolean;
 };
 
 /** placeholder ที่ไม่ใช่ค่าจริง — แสดงว่า "ตั้งไว้แล้ว" โดยไม่ส่ง secret กลับมาที่ฝั่ง client เลย */
@@ -24,6 +25,8 @@ export function NotifyChannelsCard({ status, log }: { status: Status; log: Notif
   const [discordWebhook, setDiscordWebhook] = useState("");
   const [telegramToken, setTelegramToken] = useState("");
   const [telegramChatId, setTelegramChatId] = useState(status.telegramChatId ?? "");
+  const [lineSecret, setLineSecret] = useState("");
+  const [lineToken, setLineToken] = useState("");
   const [testing, setTesting] = useState<"discord" | "telegram" | null>(null);
 
   function saveDiscord() {
@@ -41,6 +44,17 @@ export function NotifyChannelsCard({ status, log }: { status: Status; log: Notif
         telegramChatId,
       });
       if (r.ok) { toast.success("บันทึกการตั้งค่า Telegram แล้ว"); setTelegramToken(""); }
+      else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+    });
+  }
+  function saveLine() {
+    if (!lineSecret.trim() && !lineToken.trim()) return;
+    start(async () => {
+      const r = await saveNotifyConfig({
+        lineChannelSecret: lineSecret.trim() ? lineSecret : undefined,
+        lineChannelAccessToken: lineToken.trim() ? lineToken : undefined,
+      });
+      if (r.ok) { toast.success("บันทึกการตั้งค่า LINE แล้ว"); setLineSecret(""); setLineToken(""); }
       else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
     });
   }
@@ -132,6 +146,36 @@ export function NotifyChannelsCard({ status, log }: { status: Status; log: Notif
         </div>
         <div className="mt-2 flex justify-end">
           <Button size="sm" className="text-xs" disabled={pending || (!telegramToken.trim() && !telegramChatId.trim())} onClick={saveTelegram}>บันทึก Telegram</Button>
+        </div>
+      </div>
+
+      {/* LINE */}
+      <div className="rounded-xl border border-border p-4">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            LINE (อนุมัติสิทธิ์ใช้งานระบบ)
+            {status.lineConfigured ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-2xs font-medium text-primary">
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" /> ตั้งค่าไว้แล้ว
+              </span>
+            ) : (
+              <span className="rounded-full bg-muted px-2 py-0.5 text-2xs text-muted-foreground">ยังไม่ได้ตั้งค่า</span>
+            )}
+          </p>
+        </div>
+        <p className="mb-2 text-2xs text-muted-foreground">
+          ใช้ส่งการ์ดอนุมัติ/ไม่อนุมัติคำขอสิทธิ์ใช้งานระบบให้หัวหน้าแผนก/ผู้บริหารกดผ่าน LINE — เอาค่าจาก LINE Developers Console (Messaging API channel ของ Official Account) และตั้ง Webhook URL เป็น <code className="rounded bg-muted px-1">{"{URL เว็บ}"}/api/line-webhook</code>
+        </p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <Field label="Channel Secret">
+            <Input type="password" value={lineSecret} onChange={(e) => setLineSecret(e.target.value)} placeholder={status.lineConfigured ? SET_PLACEHOLDER : "จาก LINE Developers Console"} />
+          </Field>
+          <Field label="Channel Access Token">
+            <Input type="password" value={lineToken} onChange={(e) => setLineToken(e.target.value)} placeholder={status.lineConfigured ? SET_PLACEHOLDER : "long-lived channel access token"} />
+          </Field>
+        </div>
+        <div className="mt-2 flex justify-end">
+          <Button size="sm" className="text-xs" disabled={pending || (!lineSecret.trim() && !lineToken.trim())} onClick={saveLine}>บันทึก LINE</Button>
         </div>
       </div>
 

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import type { AccessRequestKind, AccessRequestStatus, AccessRequestStep } from "@prisma/client";
 import { accessStepStamp, computeRequestStatus, type StepActorStamp } from "@/lib/access-request-flow";
 import { logAudit } from "@/lib/actions/audit";
+import { autoSendLineForActiveStep } from "@/lib/access-request-line";
 
 /**
  * ทรานแซกชันตัดสินใจขั้นหนึ่ง — ใช้ร่วมกันระหว่าง decideAccessStep() (ทาง app, ล็อกอิน) และ
@@ -97,4 +98,7 @@ export async function applyStepDecision(input: {
       summary: "สร้างพนักงานอัตโนมัติจากคำขอสิทธิ์ใช้งานระบบที่อนุมัติแล้ว",
     });
   }
+
+  // ขั้นถัดไปอาจเป็นขั้นที่ผูก LINE ไว้แล้ว — ส่งการ์ดอนุมัติอัตโนมัติทันที (no-op เงียบ ๆ ถ้าไม่เข้าเงื่อนไข)
+  await autoSendLineForActiveStep(input.requestId);
 }

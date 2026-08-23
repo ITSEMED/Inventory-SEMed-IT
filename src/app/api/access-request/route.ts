@@ -6,12 +6,15 @@ import { getClientIp } from "@/lib/client-ip";
 export const runtime = "nodejs";
 
 interface Body {
+  /** "grant" | "modify" เท่านั้น — ใบยกเลิกสิทธิ์เป็นงานที่ IT เริ่มเอง ไม่ใช่ฟอร์มสาธารณะ */
+  kind?: string;
   titlePrefix?: string;
   firstName?: string;
   lastName?: string;
   jobTitle?: string;
   departmentId?: number;
   nationalId?: string;
+  requestedUsername?: string;
   systemOptionIds?: number[];
   otherSystemText?: string;
   reason?: string;
@@ -19,8 +22,8 @@ interface Body {
 }
 
 /**
- * รับคำขอสิทธิ์ใช้งานระบบจากฟอร์มสาธารณะ (/access-request, FM-IT-01, kind="grant" เท่านั้น —
- * ใบยกเลิกสิทธิ์เป็นงานที่ IT เริ่มเอง ไม่ใช่ฟอร์มที่พนักงานกรอกเอง) มิเรอร์
+ * รับคำขอสิทธิ์ใช้งานระบบจากฟอร์มสาธารณะ (/access-request) — kind="grant" (FM-IT-01) หรือ "modify"
+ * (FM-IT-09) เท่านั้น ใบยกเลิกสิทธิ์เป็นงานที่ IT เริ่มเอง ไม่ใช่ฟอร์มที่พนักงานกรอกเอง มิเรอร์
  * api/procurement-request/route.ts: honeypot + rate-limit ตาม IP + core สร้างคำขออยู่คนละไฟล์
  * (access-request-create.ts) ที่ไม่ใช่ "use server" — กันไม่ให้ client เรียกข้าม honeypot/rate-limit นี้
  */
@@ -47,24 +50,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "ส่งคำขอบ่อยเกินไป กรุณาลองใหม่ภายหลัง" }, { status: 429 });
     }
 
+    // ฟอร์มสาธารณะทำได้แค่ grant/modify — kind อื่น (revoke) ที่หลุดมาจาก client ให้ตกกลับเป็น grant เสมอ
+    const kind = body.kind === "modify" ? "modify" : "grant";
+
     const errors: string[] = [];
     if (!body.firstName?.trim() || !body.lastName?.trim()) errors.push("กรุณาระบุชื่อ-นามสกุล");
     const systemOptionIds = Array.isArray(body.systemOptionIds) ? body.systemOptionIds.filter((n) => Number.isInteger(n)) : [];
     if (systemOptionIds.length === 0) errors.push("กรุณาเลือกระบบที่ต้องการอย่างน้อย 1 รายการ");
     if (body.nationalId && !/^\d{13}$/.test(body.nationalId.replace(/[^0-9]/g, ""))) errors.push("เลขบัตรประชาชนไม่ถูกต้อง");
+    if (kind === "modify" && !body.reason?.trim()) errors.push("กรุณาระบุวัตถุประสงค์ของการแก้ไขสิทธิ์");
     if (errors.length > 0) {
       return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
     }
 
     const result = await createAccessRequestCore(
       {
-        kind: "grant",
+        kind,
         titlePrefix: body.titlePrefix?.trim() || null,
         firstName: body.firstName!.trim(),
         lastName: body.lastName!.trim(),
         jobTitle: body.jobTitle?.trim() || null,
         departmentId: body.departmentId ?? null,
         nationalId: body.nationalId?.replace(/[^0-9]/g, "") || null,
+        requestedUsername: body.requestedUsername?.trim() || null,
         systemOptionIds,
         otherSystemText: body.otherSystemText?.trim() || null,
         reason: body.reason?.trim() || null,

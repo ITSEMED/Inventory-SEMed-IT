@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "./_session";
 import { scoreHit, rankHits, type SearchHit } from "@/lib/search-score";
 import { getTechnicianNames, getLoanAccessoryNames, getTonerCartridgeModels, getRackLocations, getPortRoomLabels, getSoftwarePublishers, getVendorServiceTypes } from "@/lib/lookups";
+import { accessRequestKindLabel } from "@/lib/access-request-flow";
 
 /** Search employees by name/code for issue pickers. */
 export async function searchEmployees(query: string): Promise<
@@ -494,7 +495,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       type: "access_request" as const,
       href: `/access-requests/${r.id}`,
       title: r.requestNo,
-      sub: [r.kind === "grant" ? "ขอสิทธิ์" : "ยกเลิกสิทธิ์", [r.firstName, r.lastName].filter(Boolean).join(" ")].filter(Boolean).join(" · "),
+      sub: [accessRequestKindLabel(r.kind), [r.firstName, r.lastName].filter(Boolean).join(" ")].filter(Boolean).join(" · "),
       score: scoreHit(q, [r.requestNo, r.firstName, r.lastName]),
       recency: r.createdAt.getTime(),
     })),

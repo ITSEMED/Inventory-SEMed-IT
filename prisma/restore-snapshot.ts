@@ -62,7 +62,7 @@ const INSERT_ORDER = [
   "accessSystemOptions", "accessApprovalTemplates", "accessApprovalTemplateSteps",
   "accessProvisionTaskTemplates", "accessBundles", "accessBundleItems", "accessRequests",
   "accessRequestSystems", "accessRequestAccounts", "accessRequestSteps", "accessApprovalTokens",
-  "accessProvisionTasks",
+  "accessProvisionTasks", "lineLinkCodes",
 ] as const;
 
 type Key = (typeof INSERT_ORDER)[number];
@@ -142,6 +142,7 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   accessRequestSteps: { delegate: prisma.accessRequestStep, table: "access_request_steps", hasSeq: true },
   accessApprovalTokens: { delegate: prisma.accessApprovalToken, table: "access_approval_tokens", hasSeq: true },
   accessProvisionTasks: { delegate: prisma.accessProvisionTask, table: "access_provision_tasks", hasSeq: true },
+  lineLinkCodes: { delegate: prisma.lineLinkCode, table: "line_link_codes", hasSeq: true },
 };
 
 async function safetySnapshot() {
@@ -280,7 +281,7 @@ function modelProp(key: Key): string {
     accessBundles: "accessBundle", accessBundleItems: "accessBundleItem", accessRequests: "accessRequest",
     accessRequestSystems: "accessRequestSystem", accessRequestAccounts: "accessRequestAccount",
     accessRequestSteps: "accessRequestStep", accessApprovalTokens: "accessApprovalToken",
-    accessProvisionTasks: "accessProvisionTask",
+    accessProvisionTasks: "accessProvisionTask", lineLinkCodes: "lineLinkCode",
   };
   return map[key];
 }

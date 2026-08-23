@@ -45,6 +45,7 @@ export async function sendTestTelegram(): Promise<{ ok: boolean; error?: string;
 export async function getNotifyStatus(): Promise<{
   discordConfigured: boolean; discordFromSettings: boolean;
   telegramConfigured: boolean; telegramFromSettings: boolean; telegramChatId: string | null;
+  lineConfigured: boolean;
 }> {
   await requireAdmin();
   const cfg = await getNotifyConfig();
@@ -54,6 +55,7 @@ export async function getNotifyStatus(): Promise<{
     telegramConfigured: !!(cfg.telegramBotToken && cfg.telegramChatId),
     telegramFromSettings: cfg.telegramFromSettings,
     telegramChatId: cfg.telegramChatId,
+    lineConfigured: cfg.lineFromSettings,
   };
 }
 
@@ -62,6 +64,8 @@ export async function saveNotifyConfig(input: {
   discordWebhookUrl?: string | null;
   telegramBotToken?: string | null;
   telegramChatId?: string | null;
+  lineChannelSecret?: string | null;
+  lineChannelAccessToken?: string | null;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     await requireAdmin();
@@ -75,6 +79,12 @@ export async function saveNotifyConfig(input: {
     if (input.telegramChatId !== undefined) {
       values.push({ key: "notify_telegram_chat_id", value: input.telegramChatId?.trim() || null });
     }
+    if (input.lineChannelSecret !== undefined) {
+      values.push({ key: "notify_line_channel_secret", value: input.lineChannelSecret?.trim() ? encrypt(input.lineChannelSecret.trim()) : null });
+    }
+    if (input.lineChannelAccessToken !== undefined) {
+      values.push({ key: "notify_line_channel_access_token", value: input.lineChannelAccessToken?.trim() ? encrypt(input.lineChannelAccessToken.trim()) : null });
+    }
     await prisma.$transaction(
       values.map((v) => prisma.appSetting.upsert({ where: { key: v.key }, update: { value: v.value }, create: { key: v.key, value: v.value } }))
     );
@@ -85,7 +95,7 @@ export async function saveNotifyConfig(input: {
   }
 }
 
-export type NotifyLogRow = { id: number; channel: "discord" | "telegram"; success: boolean; message: string | null; createdAt: string };
+export type NotifyLogRow = { id: number; channel: "discord" | "telegram" | "line"; success: boolean; message: string | null; createdAt: string };
 
 /** ประวัติการส่งล่าสุด — ทั้งทดสอบและอัตโนมัติจาก cron */
 export async function getRecentNotifyLog(): Promise<NotifyLogRow[]> {

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireStaff, requireAdmin, requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
+import { accessRequestKindLabel } from "@/lib/access-request-flow";
 
 type ActionResult = { ok: boolean; error?: string };
 export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request";
@@ -84,7 +85,7 @@ export async function listTrash() {
     accessRequests: accessRequests.map((r) => ({
       id: r.id,
       label: r.requestNo,
-      sub: [r.kind === "grant" ? "ขอสิทธิ์" : "ยกเลิกสิทธิ์", `${r.firstName} ${r.lastName}`].filter(Boolean).join(" · "),
+      sub: [accessRequestKindLabel(r.kind), `${r.firstName} ${r.lastName}`].filter(Boolean).join(" · "),
       deletedAt: r.deletedAt!.toISOString(),
     })),
   };

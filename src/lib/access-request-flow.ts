@@ -224,7 +224,13 @@ export function provisionProgress(tasks: { doneAt: Date | null }[]): { done: num
   return { done, total, complete: total > 0 && done === total };
 }
 
-/** เลขที่คำนำหน้าตามชนิดคำขอ — ใช้แสดงผลฝั่ง UI (ตัว generate จริงอยู่ที่ access-request-no.ts) */
+const KIND_LABEL: Record<AccessRequestKind, string> = {
+  grant: "ขอสิทธิ์ใช้งานระบบ",
+  modify: "แก้ไขสิทธิ์ใช้งานระบบ",
+  revoke: "ยกเลิกสิทธิ์ใช้งานระบบ",
+};
+
+/** ป้ายชื่อตามชนิดคำขอ — ใช้แสดงผลฝั่ง UI (ตัว generate เลขที่จริงอยู่ที่ access-request-no.ts) */
 export function accessRequestKindLabel(kind: AccessRequestKind): string {
-  return kind === "grant" ? "ขอสิทธิ์ใช้งานระบบ" : "ยกเลิกสิทธิ์ใช้งานระบบ";
+  return KIND_LABEL[kind];
 }

@@ -38,7 +38,7 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "accessSystemOptions", "accessApprovalTemplates", "accessApprovalTemplateSteps",
   "accessProvisionTaskTemplates", "accessBundles", "accessBundleItems", "accessRequests",
   "accessRequestSystems", "accessRequestAccounts", "accessRequestSteps", "accessApprovalTokens",
-  "accessProvisionTasks",
+  "accessProvisionTasks", "lineLinkCodes",
 ] as const;
 
 // Backups issue ~24 sequential queries. The pooled DATABASE_URL (pgbouncer
@@ -128,6 +128,7 @@ async function collectAllTables() {
   const accessRequestSteps = await backupPrisma.accessRequestStep.findMany();
   const accessApprovalTokens = await backupPrisma.accessApprovalToken.findMany();
   const accessProvisionTasks = await backupPrisma.accessProvisionTask.findMany();
+  const lineLinkCodes = await backupPrisma.lineLinkCode.findMany();
 
   return {
     sites, vendors, assetCategories, notifyLogs, appSettings, ticketFields, rolePermissions, budgetCategories,
@@ -142,7 +143,7 @@ async function collectAllTables() {
     budgetLines, expenses, auditLogs,
     accessSystemOptions, accessApprovalTemplates, accessApprovalTemplateSteps, accessProvisionTaskTemplates,
     accessBundles, accessBundleItems, accessRequests, accessRequestSystems, accessRequestAccounts,
-    accessRequestSteps, accessApprovalTokens, accessProvisionTasks,
+    accessRequestSteps, accessApprovalTokens, accessProvisionTasks, lineLinkCodes,
   };
 }
 

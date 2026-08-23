@@ -160,6 +160,26 @@ export async function acknowledgeAccessRequest(trackToken: string): Promise<Acti
 }
 
 /**
+ * "ระบบที่มีสิทธิ์อยู่ตอนนี้จริง" ของพนักงานคนนี้ — จากใบ**ล่าสุดสุดที่เสร็จสมบูรณ์**ใน (ขอสิทธิ์ ∪
+ * แก้ไขสิทธิ์) เพราะใบแก้ไขสิทธิ์ (modify) แทนที่รายการเดิมทั้งชุดเสมอ ไม่ใช่บวกเพิ่ม (ดู CONTEXT.md
+ * "Current granted systems") ใช้ติ๊กช่วยตอนสร้างใบยกเลิก/ใบแก้ไขสิทธิ์แบบเลือกพนักงานตรง ๆ (ไม่ได้กด
+ * จากปุ่มในใบขอเดิม) กันไม่ให้ IT ต้องนั่งนึกเองว่าคนนี้มีสิทธิ์อะไรอยู่บ้าง
+ */
+export async function getEmployeeCurrentSystems(employeeId: number): Promise<ActionResult & { systemIds: number[] }> {
+  try {
+    await requireCap("access:write");
+    const latest = await prisma.accessRequest.findFirst({
+      where: { employeeId, kind: { in: ["grant", "modify"] }, status: "completed", deletedAt: null },
+      orderBy: { completedAt: "desc" },
+      include: { systems: { select: { systemOptionId: true } } },
+    });
+    return { ok: true, systemIds: latest?.systems.map((s) => s.systemOptionId) ?? [] };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message, systemIds: [] };
+  }
+}
+
+/**
  * สร้างใบยกเลิกสิทธิ์ (FM-IT-10) จากใบขอสิทธิ์เดิม — ดึงระบบที่เคยเปิดไว้มาติ๊กให้อัตโนมัติ ผูก
  * revokesRequestId กลับไปหาใบเดิม ทำให้ระบบตอบได้เองว่า "คนนี้เคยเปิดสิทธิ์อะไรไว้บ้าง" ซึ่งเป็น
  * ช่องโหว่ที่กระดาษปิดไม่ได้เลย (ไม่มีอะไรเชื่อมใบขอกับใบยกเลิกของคนคนเดียวกัน)

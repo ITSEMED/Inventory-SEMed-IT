@@ -89,6 +89,7 @@ async function collect() {
     accessRequestSteps: await prisma.accessRequestStep.findMany(),
     accessApprovalTokens: await prisma.accessApprovalToken.findMany(),
     accessProvisionTasks: await prisma.accessProvisionTask.findMany(),
+    lineLinkCodes: await prisma.lineLinkCode.findMany(),
   };
 }
 

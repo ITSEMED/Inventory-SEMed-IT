@@ -1,16 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer } from "lucide-react";
+import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer, UserPlus, UserMinus, Pencil, Building2, IdCard, MessageSquareText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Avatar } from "@/components/ui/avatar";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
 import { buildAccessSteps, accessRequestKindLabel } from "@/lib/access-request-flow";
 import { decideAccessStep, cancelAccessRequest, createRevokeFromGrant } from "@/lib/actions/access-requests";
+import type { AccessRequestKind } from "@prisma/client";
 import { issueApprovalLink } from "@/lib/actions/access-approval-links";
 import { ProvisioningPanel } from "./provisioning-panel";
 import { TH_TIME_ZONE } from "@/lib/utils";
@@ -38,6 +40,26 @@ const STATUS_TH: Record<string, string> = {
   provisioning: "IT กำลังดำเนินการ", completed: "เสร็จสิ้น", cancelled: "ยกเลิกแล้ว",
 };
 
+// สีเดียวกับ access-requests-table.tsx (STATUS_CLASS) — สถานะต้องหน้าตาเหมือนกันทั้งตารางและหน้ารายละเอียด
+const STATUS_CLASS: Record<string, string> = {
+  draft: "bg-muted text-muted-foreground",
+  pending: "bg-sky/15 text-sky",
+  rejected: "bg-destructive/15 text-destructive",
+  approved: "bg-primary/15 text-primary",
+  provisioning: "bg-warm/15 text-warm",
+  completed: "bg-primary/15 text-primary",
+  cancelled: "bg-muted text-muted-foreground",
+};
+
+// สีประจำประเภทคำขอ — จับคู่แนวคิดเดียวกับสีประจำฟอร์ม PDF (access-request-form-specs.ts): แยกสีต่อ
+// kind ให้เห็นตั้งแต่แวบแรกว่ากำลังดูใบประเภทไหน (เขียว primary ของแอปเอง = ขอสิทธิ์/เชิงบวก, ม่วง
+// violet ที่แอปใช้แยกสถานะที่ 3 อยู่แล้ว = แก้ไข, ส้ม warm = ยกเลิก)
+const KIND_ACCENT: Record<AccessRequestKind, { bar: string; badge: string; avatar: string; icon: typeof UserPlus }> = {
+  grant: { bar: "before:bg-primary", badge: "bg-primary/12 text-primary", avatar: "border-primary/25 bg-primary/10 text-primary", icon: UserPlus },
+  modify: { bar: "before:bg-violet", badge: "bg-violet/12 text-violet", avatar: "border-violet/25 bg-violet/10 text-violet", icon: Pencil },
+  revoke: { bar: "before:bg-warm", badge: "bg-warm/12 text-warm", avatar: "border-warm/25 bg-warm/10 text-warm", icon: UserMinus },
+};
+
 export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvision, canRevealSecret }: {
   req: Req; stepViews: StepView[]; canIssueLink: boolean; canProvision: boolean; canRevealSecret: boolean;
 }) {
@@ -57,6 +79,14 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
   });
 
   const activeStepView = stepViews.find((sv) => sv.step.decision === "pending");
+
+  // ลิงก์ที่ออกไว้ผูกกับขั้นที่กำลัง active ตอนออกเท่านั้น — พอขั้นถัดไปขยับ (เช่นหัวหน้ากดอนุมัติผ่าน
+  // ลิงก์จากอีกเครื่อง แล้วรีเฟรชหน้านี้) ต้องล้างไว้ ไม่งั้นแอดมินเห็นกล่อง "คัดลอกลิงก์" เดิมค้างอยู่
+  // แล้วคัดลอกลิงก์ของขั้นก่อนหน้า (ที่ใช้ไปแล้ว) ไปส่งให้ผู้อนุมัติขั้นถัดไปโดยไม่รู้ตัว — บั๊กที่เจอจริง
+  useEffect(() => {
+    setIssuedUrl(null);
+    setCopied(false);
+  }, [activeStepView?.step.id]);
 
   function decide(stepNo: number, approve: boolean) {
     setBusyStep(stepNo);
@@ -105,13 +135,23 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
     });
   }
 
+  const accent = KIND_ACCENT[req.kind];
+  const KindIcon = accent.icon;
+  const fullName = `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
+  const metaLine = [req.jobTitle, req.department?.name ?? req.departmentName].filter(Boolean).join(" · ");
+
   return (
     <div className="space-y-4">
-      <Card className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="font-mono text-sm font-semibold text-foreground">{req.requestNo}</p>
-            <p className="text-sm text-muted-foreground">{accessRequestKindLabel(req.kind)} · สถานะ: <span className="font-medium text-foreground">{STATUS_TH[req.status]}</span></p>
+      {/* แถบสีบนสุดบอกประเภทเอกสารตั้งแต่แวบแรก — จับคู่กับสีประจำฟอร์ม PDF (access-request-form-specs.ts)
+          ให้หน้าจอกับกระดาษที่พิมพ์ออกมาสื่อความหมายเดียวกัน (คนละเฉด แต่คนละ kind เท่ากันเสมอ) */}
+      <Card className={`relative space-y-5 overflow-hidden p-5 before:absolute before:inset-x-0 before:top-0 before:h-1 before:content-[''] ${accent.bar}`}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-2xs font-semibold ${accent.badge}`}>
+              <KindIcon className="h-3 w-3" />
+              {accessRequestKindLabel(req.kind)}
+            </span>
+            <span className="font-mono text-xs text-muted-foreground">{req.requestNo}</span>
           </div>
           <div className="flex gap-2">
             <Link href={`/access-requests/print/${req.id}`}>
@@ -126,14 +166,41 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-muted/20 p-4 text-sm sm:grid-cols-2">
-          <Row label="ผู้ขอ" value={`${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim()} />
-          <Row label="ตำแหน่ง" value={req.jobTitle ?? "-"} />
-          <Row label="แผนก" value={req.department?.name ?? req.departmentName ?? "-"} />
-          <Row label="รหัสบัตรประชาชน" value={req.nationalIdLast4 ? `xxxxxxxxx${req.nationalIdLast4}` : "-"} />
-          <Row label="ระบบที่ขอ" value={req.systems.map((s) => s.labelSnapshot).join(", ") || "-"} />
-          <Row label="ยื่นเมื่อ" value={fmt(req.submittedAt)} />
+        <div className="flex flex-wrap items-center gap-4">
+          <Avatar name={fullName} size={56} className={accent.avatar} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-lg font-semibold text-foreground">{fullName || "-"}</p>
+              <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-medium ${STATUS_CLASS[req.status]}`}>
+                <span className="h-1.5 w-1.5 rounded-full bg-current" />{STATUS_TH[req.status]}
+              </span>
+            </div>
+            {metaLine && <p className="mt-0.5 text-sm text-muted-foreground">{metaLine}</p>}
+          </div>
         </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <MetaChip icon={<Building2 className="h-3.5 w-3.5" />} label="แผนก" value={req.department?.name ?? req.departmentName ?? "-"} />
+          <MetaChip icon={<IdCard className="h-3.5 w-3.5" />} label="รหัสบัตรประชาชน" value={req.nationalIdLast4 ? `xxxxxxxxx${req.nationalIdLast4}` : "-"} />
+        </div>
+
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-muted-foreground">ระบบที่ขอ</p>
+          <div className="flex flex-wrap gap-1.5">
+            {req.systems.length > 0 ? req.systems.map((s) => (
+              <span key={s.id} className="rounded-lg border border-border bg-muted/30 px-2.5 py-1 text-xs text-foreground">{s.labelSnapshot}</span>
+            )) : <span className="text-xs text-muted-foreground">-</span>}
+          </div>
+        </div>
+
+        {req.reason && (
+          <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/10 px-3.5 py-2.5 text-sm text-muted-foreground">
+            <MessageSquareText className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{req.reason}</span>
+          </div>
+        )}
+
+        <p className="text-xs text-muted-foreground">ยื่นเมื่อ {fmt(req.submittedAt)}</p>
 
         <StepTracker steps={trackerSteps} />
 
@@ -198,11 +265,14 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function MetaChip({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 break-words text-right text-foreground">{value}</span>
+    <div className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/20 px-3.5 py-2.5">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground">{icon}</span>
+      <div className="min-w-0">
+        <p className="text-2xs text-muted-foreground">{label}</p>
+        <p className="truncate text-sm font-medium text-foreground">{value}</p>
+      </div>
     </div>
   );
 }

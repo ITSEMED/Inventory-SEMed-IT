@@ -19,13 +19,14 @@ export type FormTableBadge = { label: string; bg: string; fg: string; border?: s
 export type FormTableCell = string | { badge: FormTableBadge };
 export type FormTableRow = Record<string, FormTableCell>;
 export type FormSection =
-  | { type: "fields"; heading?: string; fields: FormField[] }
-  | { type: "box"; label: string; height?: number }
-  | { type: "terms"; heading: string; items: string[] }
-  | { type: "table"; heading?: string; columns: FormTableColumn[]; rows: FormTableRow[] };
+  | { type: "fields"; heading?: string; fields: FormField[]; pageBreakBefore?: boolean }
+  | { type: "box"; label: string; height?: number; pageBreakBefore?: boolean }
+  | { type: "terms"; heading: string; items: string[]; pageBreakBefore?: boolean }
+  | { type: "table"; heading?: string; columns: FormTableColumn[]; rows: FormTableRow[]; pageBreakBefore?: boolean };
 /** ฟิลด์เดิม (role/nameValue/lines) ยังใช้ได้ตามเดิม — ใบ FM-IT-19/20 ไม่ต้องแก้อะไรเลย
- *  ฟิลด์ใหม่ทั้งหมด optional และรวมอยู่ใน SignatureBlockData (pdf-signature.tsx) */
-export type FormSignature = SignatureBlockData;
+ *  ฟิลด์ใหม่ทั้งหมด optional และรวมอยู่ใน SignatureBlockData (pdf-signature.tsx)
+ *  `page` (0-indexed) เลือกว่าบล็อกนี้อยู่หน้าไหน — ไม่ใส่ = หน้าสุดท้าย (ค่าเริ่มต้นเดิมของฟอร์มส่วนใหญ่ที่มีหน้าเดียว) */
+export type FormSignature = SignatureBlockData & { page?: number };
 
 export type FormSpec = {
   org: string;
@@ -157,88 +158,108 @@ function TableSection({ columns, rows, styles }: { columns: FormTableColumn[]; r
   );
 }
 
+/** แบ่ง sections เป็นกลุ่มต่อหน้า — section ที่มี pageBreakBefore เริ่มหน้าใหม่ (หน้าแรกเริ่มเสมอ) */
+function splitPages(sections: FormSection[]): FormSection[][] {
+  const pages: FormSection[][] = [[]];
+  for (const sec of sections) {
+    if (sec.pageBreakBefore && pages[pages.length - 1].length > 0) pages.push([]);
+    pages[pages.length - 1].push(sec);
+  }
+  return pages;
+}
+
 function FormDoc({ spec }: { spec: FormSpec }) {
   const accent = resolveFormAccent(spec.accent);
   const st = buildStyles(spec.inkSaver, accent);
+  const pages = splitPages(spec.sections);
+  const lastPageIndex = pages.length - 1;
+
   return (
     <Document title={spec.title} author={spec.org}>
-      <Page size="A4" orientation={spec.orientation ?? "portrait"} style={st.page}>
-        {/* หัวฟอร์ม */}
-        <View style={st.header}>
-          {spec.logo ? (
-            <View style={st.headerLeft}>
-              {/* eslint-disable-next-line jsx-a11y/alt-text */}
-              <Image src={LOGO_SRC} style={st.logo} />
+      {pages.map((pageSections, pi) => (
+        <Page key={pi} size="A4" orientation={spec.orientation ?? "portrait"} style={st.page}>
+          {/* หัวฟอร์ม — ซ้ำทุกหน้า (เลขที่เอกสาร/วันที่เดียวกันตลอดฉบับ) */}
+          <View style={st.header}>
+            {spec.logo ? (
+              <View style={st.headerLeft}>
+                {/* eslint-disable-next-line jsx-a11y/alt-text */}
+                <Image src={LOGO_SRC} style={st.logo} />
+                <View>
+                  <Text style={st.org}>{safeText(spec.org)}</Text>
+                  {spec.subOrg ? <Text style={st.subOrg}>{safeText(spec.subOrg)}</Text> : null}
+                </View>
+              </View>
+            ) : (
               <View>
                 <Text style={st.org}>{safeText(spec.org)}</Text>
                 {spec.subOrg ? <Text style={st.subOrg}>{safeText(spec.subOrg)}</Text> : null}
               </View>
+            )}
+            <View style={{ alignItems: "flex-end" }}>
+              <Text style={st.title}>{safeText(spec.title)}</Text>
+              {spec.formCode ? (
+                accent ? <Text style={st.formCodeChip}>{safeText(spec.formCode)}</Text> : <Text style={st.formCode}>{safeText(spec.formCode)}</Text>
+              ) : null}
+              {spec.date ? <Text style={st.date}>{safeText(`วันที่: ${spec.date}`)}</Text> : null}
+              {pages.length > 1 ? <Text style={st.date}>{safeText(`หน้า ${pi + 1}/${pages.length}`)}</Text> : null}
             </View>
-          ) : (
-            <View>
-              <Text style={st.org}>{safeText(spec.org)}</Text>
-              {spec.subOrg ? <Text style={st.subOrg}>{safeText(spec.subOrg)}</Text> : null}
-            </View>
-          )}
-          <View style={{ alignItems: "flex-end" }}>
-            <Text style={st.title}>{safeText(spec.title)}</Text>
-            {spec.formCode ? (
-              accent ? <Text style={st.formCodeChip}>{safeText(spec.formCode)}</Text> : <Text style={st.formCode}>{safeText(spec.formCode)}</Text>
-            ) : null}
-            {spec.date ? <Text style={st.date}>{safeText(`วันที่: ${spec.date}`)}</Text> : null}
           </View>
-        </View>
 
-        {spec.sections.map((sec, i) => {
-          if (sec.type === "fields") {
+          {pageSections.map((sec, i) => {
+            if (sec.type === "fields") {
+              return (
+                <View key={i}>
+                  {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
+                  <FieldsGrid fields={sec.fields} styles={st} />
+                </View>
+              );
+            }
+            if (sec.type === "table") {
+              return (
+                <View key={i}>
+                  {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
+                  <TableSection columns={sec.columns} rows={sec.rows} styles={st} />
+                </View>
+              );
+            }
+            if (sec.type === "box") {
+              return (
+                <View key={i}>
+                  <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{safeText(sec.label)}</Text>
+                  <View style={[st.box, { minHeight: sec.height ?? 60 }]} />
+                </View>
+              );
+            }
+            // terms
             return (
               <View key={i}>
-                {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
-                <FieldsGrid fields={sec.fields} styles={st} />
+                <Text style={st.sectionHead}>{safeText(sec.heading)}</Text>
+                <View style={st.termsWrap}>
+                  {sec.items.map((it, ti) => (
+                    <View key={ti} style={st.termItem}>
+                      <Text style={st.termNo}>{ti + 1}.</Text>
+                      <Text style={{ flex: 1 }}>{safeText(it)}</Text>
+                    </View>
+                  ))}
+                </View>
               </View>
             );
-          }
-          if (sec.type === "table") {
-            return (
-              <View key={i}>
-                {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
-                <TableSection columns={sec.columns} rows={sec.rows} styles={st} />
-              </View>
-            );
-          }
-          if (sec.type === "box") {
-            return (
-              <View key={i}>
-                <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{safeText(sec.label)}</Text>
-                <View style={[st.box, { minHeight: sec.height ?? 60 }]} />
-              </View>
-            );
-          }
-          // terms
-          return (
-            <View key={i}>
-              <Text style={st.sectionHead}>{safeText(sec.heading)}</Text>
-              <View style={st.termsWrap}>
-                {sec.items.map((it, ti) => (
-                  <View key={ti} style={st.termItem}>
-                    <Text style={st.termNo}>{ti + 1}.</Text>
-                    <Text style={{ flex: 1 }}>{safeText(it)}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          );
-        })}
+          })}
 
-        {/* ดันบล็อกลายเซ็นให้ชิดก้นหน้าเสมอ — กันไม่ให้เอกสารสั้นเหลือช่องว่างโดดเดี่ยวใต้ลายเซ็น
-            (ยุบเป็น 0 เองถ้าเนื้อหายาวจนเต็มหน้าอยู่แล้ว ไม่ต้องเช็คเงื่อนไขเพิ่ม) */}
-        <View style={{ flex: 1 }} />
+          {/* ดันบล็อกลายเซ็นให้ชิดก้นหน้าเสมอ — กันไม่ให้เอกสารสั้นเหลือช่องว่างโดดเดี่ยวใต้ลายเซ็น
+              (ยุบเป็น 0 เองถ้าเนื้อหายาวจนเต็มหน้าอยู่แล้ว ไม่ต้องเช็คเงื่อนไขเพิ่ม) */}
+          <View style={{ flex: 1 }} />
 
-        {/* ช่องเซ็น — จำนวนคอลัมน์ต่อแถวปรับตามจำนวนช่องจริง (ดู columnsPerRow ใน pdf-signature.tsx) */}
-        <SignatureRows signatures={spec.signatures} {...resolveFormPalette(spec.inkSaver)} accent={accent ?? undefined} />
+          {/* ช่องเซ็นของหน้านี้เท่านั้น — ไม่ระบุ page = ผูกกับหน้าสุดท้ายเสมอ (ค่าเริ่มต้นของฟอร์มหน้าเดียว) */}
+          <SignatureRows
+            signatures={spec.signatures.filter((s) => (s.page ?? lastPageIndex) === pi)}
+            {...resolveFormPalette(spec.inkSaver)}
+            accent={accent ?? undefined}
+          />
 
-        <Text style={st.footer} fixed>{safeText(spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`)}</Text>
-      </Page>
+          <Text style={st.footer} fixed>{safeText(spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`)}</Text>
+        </Page>
+      ))}
     </Document>
   );
 }

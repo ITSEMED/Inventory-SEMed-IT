@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowUp, ArrowDown, Plus, Trash2, Save, Route, ListChecks, Boxes, Users } from "lucide-react";
+import { ArrowUp, ArrowDown, Plus, Trash2, Save, Route, ListChecks, Boxes, Users, MessageCircle, Copy, Check, Unlink } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -12,16 +12,18 @@ import {
   saveApprovalTemplate, upsertSystemOption, deleteSystemOption,
   upsertProvisionTaskTemplate, deleteProvisionTaskTemplate, setDepartmentHead, type TemplateStepInput,
 } from "@/lib/actions/access-approval-templates";
+import { generateLineLinkCode, unlinkLine } from "@/lib/actions/line-link";
 import type { AccessApprovalTemplate, AccessApprovalTemplateStep, AccessSystemOption, AccessProvisionTaskTemplate, AccessRequestKind, AccessApproverKind, AccessStepMode } from "@prisma/client";
 
 type DepartmentRow = { id: number; name: string; headEmployeeId: number | null };
 
 type Template = AccessApprovalTemplate & { steps: AccessApprovalTemplateStep[] };
 type Capability = { key: string; label: string };
-type PersonOption = { id: number; fullName: string; email?: string; jobTitle?: string | null };
+type PersonOption = { id: number; fullName: string; email?: string; jobTitle?: string | null; lineUserId?: string | null };
 
 const KIND_TABS: { key: AccessRequestKind; label: string }[] = [
   { key: "grant", label: "ขอสิทธิ์ (FM-IT-01)" },
+  { key: "modify", label: "แก้ไขสิทธิ์ (FM-IT-09)" },
   { key: "revoke", label: "ยกเลิกสิทธิ์ (FM-IT-10)" },
 ];
 
@@ -37,6 +39,7 @@ const TABS = [
   { key: "systems", label: "ระบบที่ขอได้", icon: Boxes },
   { key: "tasks", label: "เช็คลิสต์งาน IT", icon: ListChecks },
   { key: "heads", label: "หัวหน้าแผนก", icon: Users },
+  { key: "line", label: "ผูกบัญชี LINE", icon: MessageCircle },
 ] as const;
 
 function inputCls() {
@@ -163,9 +166,13 @@ function SystemOptionsEditor({ options }: { options: AccessSystemOption[] }) {
       if (r.ok) { setDraft({ code: "", nameTh: "" }); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
     });
   }
-  function toggleField(o: AccessSystemOption, field: "forGrant" | "forRevoke" | "isActive") {
+  function toggleField(o: AccessSystemOption, field: "forGrant" | "forModify" | "forRevoke" | "isActive") {
     start(async () => {
-      const r = await upsertSystemOption({ id: o.id, code: o.code, nameTh: o.nameTh, isOther: o.isOther, forGrant: o.forGrant, forRevoke: o.forRevoke, isActive: o.isActive, [field]: !o[field] });
+      const r = await upsertSystemOption({
+        id: o.id, code: o.code, nameTh: o.nameTh, isOther: o.isOther,
+        forGrant: o.forGrant, forModify: o.forModify, forRevoke: o.forRevoke, isActive: o.isActive,
+        [field]: !o[field],
+      });
       if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
     });
   }
@@ -185,6 +192,7 @@ function SystemOptionsEditor({ options }: { options: AccessSystemOption[] }) {
           <span className="min-w-0 flex-1 truncate font-medium text-foreground">{o.nameTh}</span>
           <span className="font-mono text-xs text-muted-foreground">{o.code}</span>
           <label className="flex items-center gap-1"><input type="checkbox" checked={o.forGrant} onChange={() => toggleField(o, "forGrant")} disabled={pending} /> ขอสิทธิ์</label>
+          <label className="flex items-center gap-1"><input type="checkbox" checked={o.forModify} onChange={() => toggleField(o, "forModify")} disabled={pending} /> แก้ไขสิทธิ์</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={o.forRevoke} onChange={() => toggleField(o, "forRevoke")} disabled={pending} /> ยกเลิกสิทธิ์</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={o.isActive} onChange={() => toggleField(o, "isActive")} disabled={pending} /> เปิดใช้งาน</label>
           <button type="button" onClick={() => remove(o)} aria-label={`ลบ ${o.nameTh}`} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
@@ -287,6 +295,93 @@ function DeptHeadEditor({ departments, employees }: { departments: DepartmentRow
   );
 }
 
+type LinkTarget = { kind: "employee"; id: number } | { kind: "appUser"; id: number };
+
+function PersonLineRow({ person, target }: { person: PersonOption; target: LinkTarget }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [issued, setIssued] = useState<{ code: string; expiresAt: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const { confirm, dialog } = useConfirm();
+
+  function generate() {
+    start(async () => {
+      const r = await generateLineLinkCode(target.kind === "employee" ? { employeeId: target.id } : { appUserId: target.id });
+      if (r.ok && r.code) setIssued({ code: r.code, expiresAt: r.expiresAt! });
+      else toast.error(r.error ?? "สร้างรหัสไม่สำเร็จ");
+    });
+  }
+  async function copyCode() {
+    if (!issued) return;
+    try { await navigator.clipboard.writeText(issued.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ }
+  }
+  async function unlink() {
+    const ok = await confirm({ title: "เลิกผูกบัญชี LINE?", description: `${person.fullName} จะไม่ได้รับการ์ดอนุมัติผ่าน LINE อีกจนกว่าจะผูกใหม่`, tone: "destructive" });
+    if (!ok) return;
+    start(async () => {
+      const r = await unlinkLine(target.kind === "employee" ? { employeeId: target.id } : { appUserId: target.id });
+      if (r.ok) { toast.success("เลิกผูกบัญชีแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
+
+  return (
+    <Card className="space-y-2 p-3.5 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="min-w-0 flex-1 truncate font-medium text-foreground">{person.fullName}</span>
+        {person.lineUserId ? (
+          <>
+            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-2xs font-medium text-primary">ผูกบัญชีแล้ว</span>
+            <Button variant="outline" size="sm" onClick={unlink} disabled={pending}><Unlink className="h-3.5 w-3.5" /> เลิกผูก</Button>
+          </>
+        ) : (
+          <Button variant="outline" size="sm" onClick={generate} disabled={pending}><MessageCircle className="h-3.5 w-3.5" /> สร้างรหัสผูกบัญชี</Button>
+        )}
+      </div>
+      {issued && (
+        <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2 text-xs">
+          <span>ส่งรหัสนี้ให้ {person.fullName} พิมพ์คุยกับบอท LINE (หมดอายุใน 10 นาที):</span>
+          <span className="font-mono text-base font-bold tracking-widest text-primary">{issued.code}</span>
+          <Button variant="outline" size="sm" onClick={copyCode}>{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "คัดลอกแล้ว" : "คัดลอก"}</Button>
+        </div>
+      )}
+      {dialog}
+    </Card>
+  );
+}
+
+function LineApproversEditor({ departments, employees, appUsers, templates }: {
+  departments: DepartmentRow[]; employees: PersonOption[]; appUsers: PersonOption[]; templates: Template[];
+}) {
+  const headEmployees = departments
+    .map((d) => (d.headEmployeeId ? employees.find((e) => e.id === d.headEmployeeId) : undefined))
+    .filter((e): e is PersonOption => !!e);
+  const uniqueHeads = Array.from(new Map(headEmployees.map((e) => [e.id, e])).values());
+
+  const appUserIds = new Set(
+    templates.flatMap((t) => t.steps).filter((s) => s.approverKind === "app_user" && s.appUserId != null).map((s) => s.appUserId!),
+  );
+  const linkedAppUsers = appUsers.filter((u) => appUserIds.has(u.id));
+
+  return (
+    <div className="space-y-5">
+      <p className="text-xs text-muted-foreground">
+        ผูกบัญชี LINE ให้หัวหน้าแผนก/ผู้อนุมัติที่เจาะจงตัวบุคคล (เช่นกรรมการผู้จัดการ) — คนเหล่านี้จะได้รับการ์ดอนุมัติ/ไม่อนุมัติส่งเข้า LINE อัตโนมัติทันทีที่ถึงคิว
+        แทนการรอ IT ออกลิงก์เอง (ปุ่ม "ออกลิงก์อนุมัติ" ยังใช้ได้เสมอเป็นทางสำรอง) — สร้างรหัสแล้วส่งให้เจ้าตัวพิมพ์คุยกับบอท LINE ครั้งเดียว
+      </p>
+      <div className="space-y-2">
+        <p className="text-xs font-semibold text-muted-foreground">หัวหน้าแผนก</p>
+        {uniqueHeads.length === 0 && <p className="text-xs text-muted-foreground">ยังไม่มีการตั้งหัวหน้าแผนกคนไหนเลย — ตั้งที่แท็บ "หัวหน้าแผนก" ก่อน</p>}
+        {uniqueHeads.map((e) => <PersonLineRow key={e.id} person={e} target={{ kind: "employee", id: e.id }} />)}
+      </div>
+      <div className="space-y-2">
+        <p className="text-xs font-semibold text-muted-foreground">ผู้อนุมัติเจาะจงตัวบุคคล (เช่น กรรมการผู้จัดการ)</p>
+        {linkedAppUsers.length === 0 && <p className="text-xs text-muted-foreground">ยังไม่มีขั้นแบบ "เจาะจงผู้ใช้งาน" ในสายอนุมัติเลย</p>}
+        {linkedAppUsers.map((u) => <PersonLineRow key={u.id} person={u} target={{ kind: "appUser", id: u.id }} />)}
+      </div>
+    </div>
+  );
+}
+
 export function AccessApprovalClient({ templates, systemOptions, taskTemplates, appUsers, employees, departments, capabilities }: {
   templates: Template[]; systemOptions: AccessSystemOption[]; taskTemplates: AccessProvisionTaskTemplate[];
   appUsers: PersonOption[]; employees: PersonOption[]; departments: DepartmentRow[]; capabilities: Capability[];
@@ -328,6 +423,7 @@ export function AccessApprovalClient({ templates, systemOptions, taskTemplates, 
       {tab === "systems" && <SystemOptionsEditor options={systemOptions} />}
       {tab === "tasks" && <TaskTemplatesEditor tasks={taskTemplates} />}
       {tab === "heads" && <DeptHeadEditor departments={departments} employees={employees} />}
+      {tab === "line" && <LineApproversEditor departments={departments} employees={employees} appUsers={appUsers} templates={templates} />}
     </div>
   );
 }

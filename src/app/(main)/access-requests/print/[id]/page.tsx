@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { DocumentPreview } from "@/components/assets/document-preview";
 import { requireAuth } from "@/lib/actions/_session";
-import { buildAccessGrantSpec, buildAccessRevokeSpec } from "@/lib/export/access-request-form-specs";
-import { ACCESS_GRANT_DOC_META, ACCESS_REVOKE_DOC_META } from "@/lib/utils/access-request-doc-meta";
+import { buildAccessGrantSpec, buildAccessModifySpec, buildAccessRevokeSpec } from "@/lib/export/access-request-form-specs";
+import { accessDocMetaForKind } from "@/lib/utils/access-request-doc-meta";
 
 export default async function AccessRequestPrintPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: idStr } = await params;
@@ -24,15 +24,16 @@ export default async function AccessRequestPrintPage({ params }: { params: Promi
   if (!req) notFound();
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-  const spec = req.kind === "grant"
-    ? await buildAccessGrantSpec(req, siteUrl)
+  const spec = req.kind === "grant" ? await buildAccessGrantSpec(req, siteUrl)
+    : req.kind === "modify" ? await buildAccessModifySpec(req, siteUrl)
     : await buildAccessRevokeSpec(req, siteUrl);
-  const meta = req.kind === "grant" ? ACCESS_GRANT_DOC_META : ACCESS_REVOKE_DOC_META;
+  const meta = accessDocMetaForKind(req.kind);
+  const filenameByKind: Record<typeof req.kind, string> = { grant: "access-request", modify: "access-modify", revoke: "access-revoke" };
 
   return (
     <DocumentPreview
       spec={spec}
-      filename={`${req.kind === "grant" ? "access-request" : "access-revoke"}-${req.requestNo}`}
+      filename={`${filenameByKind[req.kind]}-${req.requestNo}`}
       title={`${spec.title} (${meta.formCode})`}
       subtitle={req.requestNo}
       backFallback={`/access-requests/${req.id}`}

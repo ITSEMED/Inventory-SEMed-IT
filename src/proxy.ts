@@ -57,6 +57,9 @@ export async function proxy(request: NextRequest) {
     // เจ้าหน้าที่ /access-requests/* (พหูพจน์ ต่างกันตัวเดียว) เป็นสาธารณะไปด้วย
     request.nextUrl.pathname === "/access-request" ||
     request.nextUrl.pathname === "/api/access-request" ||
+    // webhook จาก LINE Messaging API — ยืนยันตัวตนด้วย X-Line-Signature เอง ไม่ใช่ session cookie
+    // (ดู src/app/api/line-webhook/route.ts) เส้นทางเดียว ไม่มี subroute จึงใช้ === เหมือนกัน
+    request.nextUrl.pathname === "/api/line-webhook" ||
     // /track-access/[token] เข้าไปแล้วโดย startsWith("/track") ด้านล่างอยู่แล้ว (ไม่ต้องเพิ่มแยก)
     request.nextUrl.pathname.startsWith("/track") ||
     // ลิงก์อนุมัติเฉพาะกิจ (หัวหน้า/กรรมการผู้จัดการที่ไม่มีบัญชี) — โทเคนจาก generateAccessApprovalToken()

@@ -7,20 +7,24 @@ import { Select } from "@/components/ui/select";
 import { formatTrackToken } from "@/lib/track-token";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { departmentLabel, DEPARTMENT_PLACEHOLDER, type DepartmentOption } from "@/lib/public-form-options";
+import { accessRequestKindLabel } from "@/lib/access-request-flow";
+import type { AccessRequestKind } from "@prisma/client";
 
-type SystemOption = { id: number; nameTh: string; isOther: boolean };
+type SystemOption = { id: number; nameTh: string; isOther: boolean; forGrant: boolean; forModify: boolean };
 
 const TITLE_PREFIXES = ["นาย", "นาง", "นางสาว"] as const;
 /** เก็บเฉพาะข้อความ กันข้อมูลหายถ้าแท็บถูกระบบปฏิบัติการ reclaim ระหว่างออกไปทำงานอื่นกลางคัน */
 const DRAFT_KEY = "access-request-draft-v1";
 
 export function AccessRequestForm({ departments, systemOptions }: { departments: DepartmentOption[]; systemOptions: SystemOption[] }) {
+  const [kind, setKind] = useState<Extract<AccessRequestKind, "grant" | "modify">>("grant");
   const [titlePrefix, setTitlePrefix] = useState<string>("นาย");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [nationalId, setNationalId] = useState("");
+  const [requestedUsername, setRequestedUsername] = useState("");
   const [systemIds, setSystemIds] = useState<Set<number>>(new Set());
   const [otherText, setOtherText] = useState("");
   const [reason, setReason] = useState("");
@@ -33,7 +37,8 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
   const [copied, setCopied] = useState<"no" | "code" | null>(null);
   const successHeadingRef = useRef<HTMLHeadingElement>(null);
 
-  const otherOption = systemOptions.find((s) => s.isOther);
+  const relevantSystems = systemOptions.filter((s) => (kind === "grant" ? s.forGrant : s.forModify));
+  const otherOption = relevantSystems.find((s) => s.isOther);
 
   useEffect(() => {
     if (requestNo) successHeadingRef.current?.focus();
@@ -78,8 +83,13 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
     if (!firstName.trim()) next.firstName = "กรุณาระบุชื่อ";
     if (!lastName.trim()) next.lastName = "กรุณาระบุนามสกุล";
     if (!departmentId) next.departmentId = "กรุณาเลือกแผนก";
-    if (systemIds.size === 0) next.systems = "กรุณาเลือกระบบที่ต้องการอย่างน้อย 1 รายการ";
+    if (systemIds.size === 0) {
+      next.systems = kind === "modify"
+        ? "กรุณาเลือกระบบที่ต้องการอย่างน้อย 1 รายการ — ถ้าจะถอดสิทธิ์ออกทั้งหมด ต้องแจ้ง IT ให้ออกใบยกเลิกสิทธิ์แทน"
+        : "กรุณาเลือกระบบที่ต้องการอย่างน้อย 1 รายการ";
+    }
     if (otherOption && systemIds.has(otherOption.id) && !otherText.trim()) next.otherText = "กรุณาระบุชื่อระบบอื่น ๆ";
+    if (kind === "modify" && !reason.trim()) next.reason = "กรุณาระบุวัตถุประสงค์ของการแก้ไขสิทธิ์";
     const digits = nationalId.replace(/[^0-9]/g, "");
     if (digits.length > 0 && digits.length !== 13) next.nationalId = "เลขบัตรประชาชนต้องมี 13 หลัก";
     return next;
@@ -101,12 +111,14 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          kind,
           titlePrefix,
           firstName: firstName.trim(),
           lastName: lastName.trim(),
           jobTitle: jobTitle.trim() || undefined,
           departmentId: departmentId ? Number(departmentId) : undefined,
           nationalId: nationalId.replace(/[^0-9]/g, "") || undefined,
+          requestedUsername: kind === "grant" ? requestedUsername.trim() || undefined : undefined,
           systemOptionIds: [...systemIds],
           otherSystemText: otherText.trim() || undefined,
           reason: reason.trim() || undefined,
@@ -138,8 +150,9 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
   }
 
   function resetForm() {
+    setKind("grant");
     setTitlePrefix("นาย"); setFirstName(""); setLastName(""); setJobTitle(""); setDepartmentId("");
-    setNationalId(""); setSystemIds(new Set()); setOtherText(""); setReason("");
+    setNationalId(""); setRequestedUsername(""); setSystemIds(new Set()); setOtherText(""); setReason("");
     setErrors({}); setSubmitError(""); setRequestNo(null); setTrackToken("");
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
   }
@@ -201,6 +214,22 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
+      <Field id="kind" label="ประเภทคำขอ" group>
+        <div className="grid grid-cols-2 gap-2">
+          {(["grant", "modify"] as const).map((k) => (
+            <button
+              key={k} type="button" onClick={() => { setKind(k); setSystemIds(new Set()); }}
+              className={cn(
+                "min-h-[44px] rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors",
+                kind === k ? "border-sky/40 bg-sky/10 text-foreground" : "border-border bg-background/60 text-muted-foreground",
+              )}
+            >
+              {accessRequestKindLabel(k)}
+            </button>
+          ))}
+        </div>
+      </Field>
+
       <Field id="firstName" label="คำนำหน้า / ชื่อ" required error={errors.firstName}>
         <div className="flex gap-2">
           <Select aria-label="คำนำหน้า" value={titlePrefix} onChange={(e) => setTitlePrefix(e.target.value)} className={cn(inputClass(false), "w-28 shrink-0")}>
@@ -233,9 +262,18 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
         />
       </Field>
 
-      <Field id="systems" label="ระบบที่ต้องการขอสิทธิ์" required error={errors.systems} group>
+      {kind === "grant" && (
+        <Field id="requestedUsername" label="ชื่อผู้ใช้งานที่ต้องการ (ไม่บังคับ)">
+          <input
+            id="requestedUsername" value={requestedUsername} onChange={(e) => setRequestedUsername(e.target.value)}
+            placeholder="ภาษาอังกฤษ ตามด้วยอักษรตัวแรกของนามสกุล" className={inputClass(false)}
+          />
+        </Field>
+      )}
+
+      <Field id="systems" label={kind === "grant" ? "ระบบที่ต้องการขอสิทธิ์" : "ระบบที่ต้องการแก้ไข"} required error={errors.systems} group>
         <div className="space-y-2">
-          {systemOptions.map((s) => (
+          {relevantSystems.map((s) => (
             <label key={s.id} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-sm transition-colors hover:bg-muted/40">
               <input type="checkbox" checked={systemIds.has(s.id)} onChange={() => toggleSystem(s.id)} className="h-4 w-4 rounded border-border accent-sky" />
               <span className="text-foreground">{s.nameTh}</span>
@@ -250,8 +288,11 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
         )}
       </Field>
 
-      <Field id="reason" label="เหตุผล / รายละเอียด (ไม่บังคับ)">
-        <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={inputClass(false)} />
+      <Field
+        id="reason" required={kind === "modify"} error={errors.reason}
+        label={kind === "modify" ? "วัตถุประสงค์ของการแก้ไขสิทธิ์" : "เหตุผล / รายละเอียด (ไม่บังคับ)"}
+      >
+        <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={inputClass(!!errors.reason)} />
       </Field>
 
       {submitError && (

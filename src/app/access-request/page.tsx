@@ -10,17 +10,17 @@ import { getDepartments } from "@/lib/lookups";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ขอสิทธิ์ใช้งานระบบ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
-  description: "แบบฟอร์มขอสิทธิ์การใช้งานระบบสารสนเทศและแอปพลิเคชัน (FM-IT-01) — ไม่ต้องเข้าสู่ระบบ",
+  title: "ขอ/แก้ไขสิทธิ์ใช้งานระบบ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  description: "แบบฟอร์มขอสิทธิ์ (FM-IT-01) หรือแก้ไขสิทธิ์ (FM-IT-09) การใช้งานระบบสารสนเทศและแอปพลิเคชัน — ไม่ต้องเข้าสู่ระบบ",
 };
 
 export default async function AccessRequestPage() {
   const [departments, systemOptions] = await Promise.all([
     getDepartments(),
     prisma.accessSystemOption.findMany({
-      where: { isActive: true, forGrant: true },
+      where: { isActive: true, OR: [{ forGrant: true }, { forModify: true }] },
       orderBy: { sortOrder: "asc" },
-      select: { id: true, nameTh: true, isOther: true },
+      select: { id: true, nameTh: true, isOther: true, forGrant: true, forModify: true },
     }),
   ]);
 
@@ -36,8 +36,8 @@ export default async function AccessRequestPage() {
           <KeyRound className="relative z-10 h-8 w-8 text-sky" />
         </div>
         <div className="text-center">
-          <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">แบบฟอร์มขอสิทธิ์การใช้งานระบบสารสนเทศ</h1>
-          <p className="mt-1 text-xs tracking-wide text-muted-foreground">FM-IT-01 · ส่งให้ฝ่าย IT ตรวจสอบและดำเนินสายอนุมัติต่อ</p>
+          <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">แบบฟอร์มขอ/แก้ไขสิทธิ์การใช้งานระบบสารสนเทศ</h1>
+          <p className="mt-1 text-xs tracking-wide text-muted-foreground">FM-IT-01 / FM-IT-09 · ส่งให้ฝ่าย IT ตรวจสอบและดำเนินสายอนุมัติต่อ</p>
         </div>
 
         <TrackPill label="มีรหัสติดตามอยู่แล้ว? ติดตามสถานะที่นี่" />

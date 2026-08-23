@@ -1,33 +1,33 @@
 import type { AccessRequestKind } from "@prisma/client";
-import { TH_TIME_ZONE } from "@/lib/utils";
+import { accessDocMetaForKind } from "@/lib/utils/access-request-doc-meta";
 
 /**
- * เลขที่คำขอสิทธิ์ — AR-YYYYMMDD-NNNN (ขอสิทธิ์) / RV-YYYYMMDD-NNNN (ยกเลิกสิทธิ์)
+ * เลขที่คำขอสิทธิ์ — **คือเลขทะเบียนเอกสาร ISO เอง** ไม่ใช่แค่เลขอ้างอิงภายในระบบ
+ * รูปแบบ `FM-IT-{formNo}-{revision}-{running}` เช่น `FM-IT-01-0-0001` (ดู docs/adr/0003 สำหรับเหตุผล
+ * ที่เบี่ยงจากรูปแบบวันที่+running ของโมดูลอื่นในแอปนี้ทั้งหมด)
  *
- * ใช้วันที่ตามโซนเวลาไทยเสมอ (ไม่ใช่ `now.getFullYear()` ตรง ๆ แบบที่ procurement-request/route.ts
- * ทำ) เพราะ Vercel รันเป็น UTC — ถ้าใช้วันที่ server ตรง ๆ ใบที่ยื่นหลัง 17:00 UTC (เที่ยงคืนไทย)
- * จะได้ prefix ผิดวันไปหนึ่งวัน
+ * running นับต่อเนื่องต่อ 1 formNo เท่านั้น **ไม่สนใจ revision และไม่รีเซ็ตตามปี** — revision เปลี่ยน
+ * แค่เปลี่ยนเลขที่ฝังในคำขอ**ใหม่**ที่สร้างหลังจากนั้น ไม่กระทบตัวนับ (ตกลงกับผู้ใช้แล้ว)
  */
-export function accessDailyPrefix(kind: AccessRequestKind, now: Date): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: TH_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-  const get = (type: string) => parts.find((p) => p.type === type)!.value;
-  const dateStr = `${get("year")}${get("month")}${get("day")}`;
-  const prefix = kind === "grant" ? "AR" : "RV";
-  return `${prefix}-${dateStr}-`;
+export function accessRequestSearchPrefix(kind: AccessRequestKind): string {
+  return `FM-IT-${accessDocMetaForKind(kind).formNo}-`;
 }
 
-export function formatAccessRequestNo(prefix: string, seq: number): string {
-  return `${prefix}${String(seq).padStart(4, "0")}`;
+export function formatAccessRequestNo(kind: AccessRequestKind, seq: number): string {
+  const meta = accessDocMetaForKind(kind);
+  return `FM-IT-${meta.formNo}-${meta.revision}-${String(seq).padStart(4, "0")}`;
 }
 
-/** เลขลำดับถัดไปจากเลขที่ล่าสุดในวันเดียวกัน (prefix เดียวกัน) — ใช้กับ findFirst({ orderBy: "desc" }) */
-export function nextAccessRequestSeq(prefix: string, lastRequestNo: string | null): number {
-  if (!lastRequestNo) return 1;
-  const n = parseInt(lastRequestNo.slice(prefix.length), 10);
-  return (Number.isFinite(n) ? n : 0) + 1;
+/** เลขรันจากเลขที่คำขอหนึ่งใบ — เอาส่วนหลังขีดสุดท้ายเสมอ (ไม่ผูกความยาว prefix ตายตัว เผื่อ revision
+ *  เปลี่ยนความยาว) คืน 0 ถ้า parse ไม่ได้ (กันพังถ้าเจอเลขที่รูปแบบเก่า AR-/RV- หลงเหลืออยู่) */
+export function parseAccessRequestSeq(requestNo: string): number {
+  const lastSegment = requestNo.slice(requestNo.lastIndexOf("-") + 1);
+  const n = parseInt(lastSegment, 10);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** เลขรันถัดไป — เอาค่ามากสุดจากเลขที่คำขอเดิมทั้งหมดของ formNo เดียวกัน (ไม่กรอง revision) */
+export function nextAccessRequestSeq(existingRequestNos: string[]): number {
+  const max = existingRequestNos.reduce((m, no) => Math.max(m, parseAccessRequestSeq(no)), 0);
+  return max + 1;
 }

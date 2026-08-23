@@ -9,6 +9,7 @@ import { buildAlertKey, isSuppressed } from "@/lib/alerts/ack-key";
 import { conditionHash } from "@/lib/alerts/ack-hash";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { accessRequestKindLabel } from "@/lib/access-request-flow";
 
 export type AlertItem = {
   assetId?: string; name: string; sub: string; href: string; days?: number | null;
@@ -327,7 +328,7 @@ export async function getAlerts(): Promise<Alerts> {
     entityId: r.id, conditionParts: "1",
     ageDays: pendingRequestAgeDays(r.createdAt, now),
     name: `${r.requestNo} · ${[r.firstName, r.lastName].filter(Boolean).join(" ")}`,
-    sub: r.kind === "grant" ? "ขอสิทธิ์ · รออนุมัติ" : "ยกเลิกสิทธิ์ · รออนุมัติ",
+    sub: `${accessRequestKindLabel(r.kind)} · รออนุมัติ`,
     href: `/access-requests/${r.id}`, days: null,
   }));
   const pmOverdue: AlertItem[] = pmOverdueRows.map((p) => ({
