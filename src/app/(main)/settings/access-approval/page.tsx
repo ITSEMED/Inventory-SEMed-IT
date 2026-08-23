@@ -14,7 +14,7 @@ export default async function AccessApprovalSettingsPage() {
     prisma.accessApprovalTemplate.findMany({
       include: { steps: { orderBy: { stepNo: "asc" } } },
     }),
-    prisma.accessSystemOption.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.accessSystemOption.findMany({ orderBy: { sortOrder: "asc" }, include: { variants: { orderBy: { sortOrder: "asc" } } } }),
     prisma.accessProvisionTaskTemplate.findMany({ orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] }),
     prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { id: true, fullName: true, email: true, lineUserId: true } }),
     prisma.employee.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { fullName: "asc" }, select: { id: true, fullName: true, jobTitle: true, lineUserId: true } }),

@@ -20,7 +20,7 @@ export async function resolveStepApproverTarget(step: {
 }, request: {
   supervisorEmployeeId: number | null;
   departmentId: number | null;
-}): Promise<{ approverEmployeeId: number | null; approverAppUserId: number | null }> {
+}, deptHeadMap?: Map<number, number | null>): Promise<{ approverEmployeeId: number | null; approverAppUserId: number | null }> {
   if (step.approverKind === "app_user") {
     return { approverEmployeeId: null, approverAppUserId: step.appUserId };
   }
@@ -32,6 +32,9 @@ export async function resolveStepApproverTarget(step: {
       return { approverEmployeeId: request.supervisorEmployeeId, approverAppUserId: null };
     }
     if (!request.departmentId) return { approverEmployeeId: null, approverAppUserId: null };
+    // deptHeadMap = แผนที่หัวหน้าแผนกที่โหลดมาครั้งเดียวล่วงหน้า (เช่นหน้าคิวอนุมัติที่วน N คำขอ) —
+    // กัน query ตาราง department ซ้ำต่อคำขอ/ต่อขั้น ไม่มี map ส่งมา = query ตรง ๆ เหมือนเดิม (ที่เดียว)
+    if (deptHeadMap) return { approverEmployeeId: deptHeadMap.get(request.departmentId) ?? null, approverAppUserId: null };
     const dept = await prisma.department.findUnique({
       where: { id: request.departmentId },
       select: { headEmployeeId: true },
@@ -55,8 +58,9 @@ export async function toDecideStep(
     employeeId: number | null;
   },
   request: { supervisorEmployeeId: number | null; departmentId: number | null },
+  deptHeadMap?: Map<number, number | null>,
 ): Promise<DecideStep> {
-  const target = await resolveStepApproverTarget(step, request);
+  const target = await resolveStepApproverTarget(step, request, deptHeadMap);
   return {
     stepNo: step.stepNo,
     decision: step.decision,

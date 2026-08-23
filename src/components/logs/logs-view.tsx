@@ -73,6 +73,7 @@ const ENTITY: Record<string, { label: string; icon: typeof Package }> = {
   access_approval_template: { label: "สายอนุมัติสิทธิ์ระบบ", icon: KeyRound },
   access_system_option: { label: "ระบบที่ขอสิทธิ์ได้", icon: KeyRound },
   access_provision_task_template: { label: "เช็คลิสต์งาน IT (สิทธิ์ระบบ)", icon: KeyRound },
+  access_form_template: { label: "แม่แบบฟอร์ม PDF (สิทธิ์ระบบ)", icon: KeyRound },
 };
 const entityMeta = (e: string) => ENTITY[e] ?? { label: e, icon: FileText };
 

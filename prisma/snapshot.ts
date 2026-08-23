@@ -78,6 +78,7 @@ async function collect() {
     expenses: await prisma.expense.findMany(),
     auditLogs: await prisma.auditLog.findMany(),
     accessSystemOptions: await prisma.accessSystemOption.findMany(),
+    accessSystemOptionVariants: await prisma.accessSystemOptionVariant.findMany(),
     accessApprovalTemplates: await prisma.accessApprovalTemplate.findMany(),
     accessApprovalTemplateSteps: await prisma.accessApprovalTemplateStep.findMany(),
     accessProvisionTaskTemplates: await prisma.accessProvisionTaskTemplate.findMany(),
@@ -90,6 +91,8 @@ async function collect() {
     accessApprovalTokens: await prisma.accessApprovalToken.findMany(),
     accessProvisionTasks: await prisma.accessProvisionTask.findMany(),
     lineLinkCodes: await prisma.lineLinkCode.findMany(),
+    accessFormTemplates: await prisma.accessFormTemplate.findMany(),
+    accessFormFieldPlacements: await prisma.accessFormFieldPlacement.findMany(),
   };
 }
 

@@ -28,6 +28,22 @@ export default async function SettingsPage() {
     prisma.position.findMany({ orderBy: { name: "asc" } }),
   ]);
 
+  // สิทธิ์ระบบที่ใช้อยู่ตอนนี้จริงของแต่ละคน — จากใบขอ/แก้ไขสิทธิ์ที่อนุมัติครบแล้วล่าสุด (modify แทนที่
+  // รายการเดิมทั้งชุดเสมอ ไม่ใช่บวกเพิ่ม เหมือนตรรกะเดียวกับ getEmployeeCurrentSystems) เรียงจากใหม่ไปเก่า
+  // แล้วเก็บแค่แถวแรกต่อคน = ใบล่าสุดของคนนั้น
+  const currentSystemsByEmployeeId = new Map<number, string[]>();
+  {
+    const rows = await prisma.accessRequest.findMany({
+      where: { employeeId: { not: null }, kind: { in: ["grant", "modify"] }, status: "completed", deletedAt: null },
+      orderBy: { completedAt: "desc" },
+      select: { employeeId: true, systems: { select: { labelSnapshot: true, variantLabel: true } } },
+    });
+    for (const r of rows) {
+      if (r.employeeId == null || currentSystemsByEmployeeId.has(r.employeeId)) continue;
+      currentSystemsByEmployeeId.set(r.employeeId, r.systems.map((s) => (s.variantLabel ? `${s.labelSnapshot} (${s.variantLabel})` : s.labelSnapshot)));
+    }
+  }
+
   // sign รูป (ผู้ใช้ + พนักงาน) แบบ batch เดียว
   const photoPaths = [
     ...users.map((u) => u.photoPath),
@@ -77,6 +93,7 @@ export default async function SettingsPage() {
     phone: e.phone,
     jobTitle: e.jobTitle,
     m365Plan: e.m365Plan,
+    currentSystems: currentSystemsByEmployeeId.get(e.id) ?? [],
     departmentId: e.departmentId,
     departmentName: e.department?.name ?? null,
     photoUrl: (() => { const p = e.photoPath ?? userByEmpId.get(e.id)?.photoPath ?? null; return p ? signed[p] ?? null : null; })(),

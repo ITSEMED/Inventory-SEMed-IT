@@ -35,10 +35,10 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "alertNotifications", "softwareLicenses", "licenseKeys", "licenseInstallations", "repairRequests",
   "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements",
   "budgetLines", "expenses", "auditLogs",
-  "accessSystemOptions", "accessApprovalTemplates", "accessApprovalTemplateSteps",
+  "accessSystemOptions", "accessSystemOptionVariants", "accessApprovalTemplates", "accessApprovalTemplateSteps",
   "accessProvisionTaskTemplates", "accessBundles", "accessBundleItems", "accessRequests",
   "accessRequestSystems", "accessRequestAccounts", "accessRequestSteps", "accessApprovalTokens",
-  "accessProvisionTasks", "lineLinkCodes",
+  "accessProvisionTasks", "lineLinkCodes", "accessFormTemplates", "accessFormFieldPlacements",
 ] as const;
 
 // Backups issue ~24 sequential queries. The pooled DATABASE_URL (pgbouncer
@@ -117,6 +117,7 @@ async function collectAllTables() {
   const expenses = await backupPrisma.expense.findMany();
   const auditLogs = await backupPrisma.auditLog.findMany();
   const accessSystemOptions = await backupPrisma.accessSystemOption.findMany();
+  const accessSystemOptionVariants = await backupPrisma.accessSystemOptionVariant.findMany();
   const accessApprovalTemplates = await backupPrisma.accessApprovalTemplate.findMany();
   const accessApprovalTemplateSteps = await backupPrisma.accessApprovalTemplateStep.findMany();
   const accessProvisionTaskTemplates = await backupPrisma.accessProvisionTaskTemplate.findMany();
@@ -129,6 +130,8 @@ async function collectAllTables() {
   const accessApprovalTokens = await backupPrisma.accessApprovalToken.findMany();
   const accessProvisionTasks = await backupPrisma.accessProvisionTask.findMany();
   const lineLinkCodes = await backupPrisma.lineLinkCode.findMany();
+  const accessFormTemplates = await backupPrisma.accessFormTemplate.findMany();
+  const accessFormFieldPlacements = await backupPrisma.accessFormFieldPlacement.findMany();
 
   return {
     sites, vendors, assetCategories, notifyLogs, appSettings, ticketFields, rolePermissions, budgetCategories,
@@ -141,9 +144,10 @@ async function collectAllTables() {
     stockItems, stockTransactions, alertNotifications, softwareLicenses, licenseKeys, licenseInstallations,
     repairRequests, procurementRequests, procurementRequestItems, floorPlans, floorRooms, devicePlacements,
     budgetLines, expenses, auditLogs,
-    accessSystemOptions, accessApprovalTemplates, accessApprovalTemplateSteps, accessProvisionTaskTemplates,
+    accessSystemOptions, accessSystemOptionVariants, accessApprovalTemplates, accessApprovalTemplateSteps, accessProvisionTaskTemplates,
     accessBundles, accessBundleItems, accessRequests, accessRequestSystems, accessRequestAccounts,
     accessRequestSteps, accessApprovalTokens, accessProvisionTasks, lineLinkCodes,
+    accessFormTemplates, accessFormFieldPlacements,
   };
 }
 

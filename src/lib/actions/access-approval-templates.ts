@@ -119,6 +119,41 @@ export async function deleteSystemOption(id: number): Promise<ActionResult> {
   }
 }
 
+// ── ตัวเลือกย่อยของระบบ (เช่น M365 → Basic/Standard) ──────────────────────────
+
+export async function upsertSystemOptionVariant(input: {
+  id?: number; systemOptionId: number; code: string; label: string; sortOrder?: number; isActive?: boolean;
+}): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:template");
+    if (!input.code?.trim() || !input.label?.trim()) return { ok: false, error: "กรุณาระบุรหัสและชื่อตัวเลือกย่อย" };
+    const data = {
+      systemOptionId: input.systemOptionId, code: input.code.trim(), label: input.label.trim(),
+      sortOrder: input.sortOrder ?? 0, isActive: input.isActive ?? true,
+    };
+    if (input.id) await prisma.accessSystemOptionVariant.update({ where: { id: input.id }, data });
+    else await prisma.accessSystemOptionVariant.create({ data });
+    await logAudit({ entity: "access_system_option", entityId: input.systemOptionId, action: "update", summary: `${input.id ? "แก้ไข" : "เพิ่ม"}ตัวเลือกย่อย: ${data.label}`, byEmail: op.email });
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") return { ok: false, error: "มีรหัสตัวเลือกย่อยนี้อยู่แล้วในระบบเดียวกัน" };
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function deleteSystemOptionVariant(id: number): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:template");
+    await prisma.accessSystemOptionVariant.delete({ where: { id } });
+    await logAudit({ entity: "access_system_option", action: "delete", summary: "ลบตัวเลือกย่อยของระบบ", byEmail: op.email });
+    revalidate();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "ลบไม่ได้ — มีคำขอที่อ้างถึงตัวเลือกย่อยนี้อยู่ (ปิดใช้งานแทนได้)" };
+  }
+}
+
 // ── เช็คลิสต์งาน IT ──────────────────────────────────────────────────────────
 
 export async function upsertProvisionTaskTemplate(input: {

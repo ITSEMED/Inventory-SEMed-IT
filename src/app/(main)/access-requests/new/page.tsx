@@ -10,19 +10,35 @@ export const dynamic = "force-dynamic";
 export default async function NewAccessRequestPage() {
   await requireCap("access:write");
 
-  const [departments, systemOptions, employees] = await Promise.all([
+  const [departments, systemOptions, employees, templates, positions] = await Promise.all([
     getDepartments(),
-    prisma.accessSystemOption.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
+    prisma.accessSystemOption.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+      include: { variants: { where: { isActive: true }, orderBy: { sortOrder: "asc" } } },
+    }),
     prisma.employee.findMany({
       where: { deletedAt: null, isActive: true },
       orderBy: { fullName: "asc" },
       select: { id: true, fullName: true, jobTitle: true, department: { select: { id: true, name: true } } },
     }),
+    // สายอนุมัติของทุกประเภท — ใช้โชว์ในแถบข้างว่าใบที่กำลังจะสร้างต้องผ่านใครบ้าง ก่อนกดสร้างจริง
+    prisma.accessApprovalTemplate.findMany({
+      select: { kind: true, steps: { where: { isActive: true }, orderBy: { stepNo: "asc" }, select: { stepNo: true, label: true, mode: true } } },
+    }),
+    // เลือกจากทะเบียนตำแหน่ง หรือพิมพ์ใหม่ก็ได้ — ตัวที่พิมพ์ใหม่ถูกบันทึกเข้าทะเบียนอัตโนมัติตอนสร้างคำขอ
+    prisma.position.findMany({ orderBy: { name: "asc" }, select: { name: true } }),
   ]);
 
   return (
     <PageShell subnav={<AccessSubnav />} title="สร้างคำขอสิทธิ์" subtitle="สำหรับ IT คีย์แทนพนักงาน (เดินมาบอก / ตามใบกระดาษเดิม)">
-      <NewAccessRequestForm departments={departments} systemOptions={systemOptions} employees={employees} />
+      <NewAccessRequestForm
+        departments={departments}
+        systemOptions={systemOptions}
+        employees={employees}
+        templates={templates}
+        positions={positions.map((p) => p.name)}
+      />
     </PageShell>
   );
 }

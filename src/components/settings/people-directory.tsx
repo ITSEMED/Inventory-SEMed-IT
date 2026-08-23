@@ -56,6 +56,8 @@ export type Person = {
   lastName?: string | null;
   nickname?: string | null;
   m365Plan?: string | null;   // null | "basic" | "standard"
+  /** ระบบที่มีสิทธิ์อยู่ตอนนี้จริง จากใบขอ/แก้ไขสิทธิ์ที่อนุมัติครบแล้วล่าสุด (เฉพาะ kind=employee) */
+  currentSystems?: string[];
   team?: string | null;       // เฉพาะ kind=user — ใช้โชว์ในหน้ามอบหมายงาน/Dispatch Board
   level?: string | null;
 };
@@ -629,6 +631,16 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                   </div>
                 );
               })()}
+              {kind === "employee" && (m.currentSystems?.length ?? 0) > 0 && (
+                <div className={cn(INFO_CARD, "col-span-2")}>
+                  <p className="m-0 text-[10.5px] text-muted-foreground">สิทธิ์ระบบที่ใช้อยู่</p>
+                  <div className="mt-[7px] flex flex-wrap gap-[6px]">
+                    {m.currentSystems!.map((s) => (
+                      <span key={s} className="rounded-full border border-border bg-foreground/[0.04] px-[9px] py-0.5 text-[11px] text-foreground">{s}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
               {kind === "user" && (m.team || m.level) && (
                 <div className={cn(INFO_CARD, "col-span-2")}>
                   <p className="m-0 text-[10.5px] text-muted-foreground">ทีมงาน / ระดับ</p>

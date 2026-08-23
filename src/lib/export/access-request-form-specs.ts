@@ -28,7 +28,7 @@ function footerWithEffectiveDate(formCode: string, effectiveDate: string): strin
 }
 
 function systemRows(req: LoadedRequest): FormTableRow[] {
-  const rows: FormTableRow[] = req.systems.map((s) => ({ c: "☑", n: s.labelSnapshot }));
+  const rows: FormTableRow[] = req.systems.map((s) => ({ c: "☑", n: s.variantLabel ? `${s.labelSnapshot} (${s.variantLabel})` : s.labelSnapshot }));
   if (req.otherSystemText) rows.push({ c: "☑", n: `อื่นๆ ระบุ: ${req.otherSystemText}` });
   return rows;
 }

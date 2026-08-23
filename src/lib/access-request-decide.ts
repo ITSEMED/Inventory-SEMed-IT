@@ -51,20 +51,35 @@ export async function applyStepDecision(input: {
     if (input.requestKind === "grant") {
       const req = await tx.accessRequest.findUnique({
         where: { id: input.requestId },
-        select: { employeeId: true, firstName: true, lastName: true, jobTitle: true, departmentId: true },
+        select: { employeeId: true, firstName: true, lastName: true, jobTitle: true, departmentId: true, nationalIdEnc: true, nationalIdLast4: true },
       });
       if (req && !req.employeeId) {
         const fullName = `${req.firstName} ${req.lastName}`.trim();
         const existing = await tx.employee.findFirst({
           where: { fullName: { equals: fullName, mode: "insensitive" }, deletedAt: null },
-          select: { id: true },
+          select: { id: true, departmentId: true, jobTitle: true, nationalIdEnc: true },
         });
         let employeeId: number;
         if (existing) {
           employeeId = existing.id;
+          // เติมเฉพาะช่องที่ว่างอยู่ — ไม่ทับของเดิม (ทับได้อันตราย เช่น HR ย้ายแผนกไปแล้วแต่ใบเก่า
+          // ที่ค้างอยู่ในสายอนุมัติยังระบุแผนกเดิม พออนุมัติครบจะย้อนแผนกกลับไปโดยไม่มีใครรู้ตัว)
+          const fillEmpty: { departmentId?: number; jobTitle?: string; nationalIdEnc?: string; nationalIdLast4?: string } = {};
+          if (existing.departmentId == null && req.departmentId != null) fillEmpty.departmentId = req.departmentId;
+          if (!existing.jobTitle && req.jobTitle) fillEmpty.jobTitle = req.jobTitle;
+          if (!existing.nationalIdEnc && req.nationalIdEnc) {
+            fillEmpty.nationalIdEnc = req.nationalIdEnc;
+            fillEmpty.nationalIdLast4 = req.nationalIdLast4 ?? undefined;
+          }
+          if (Object.keys(fillEmpty).length > 0) {
+            await tx.employee.update({ where: { id: existing.id }, data: fillEmpty });
+          }
         } else {
           const emp = await tx.employee.create({
-            data: { fullName, jobTitle: req.jobTitle, departmentId: req.departmentId, isActive: true },
+            data: {
+              fullName, jobTitle: req.jobTitle, departmentId: req.departmentId, isActive: true,
+              nationalIdEnc: req.nationalIdEnc, nationalIdLast4: req.nationalIdLast4,
+            },
             select: { id: true },
           });
           employeeId = emp.id;

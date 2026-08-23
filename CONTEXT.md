@@ -57,6 +57,13 @@ before this system existed) — but when a matching grant exists, the revoke aut
 (`revokesRequestId`) so compliance reporting can trace grant→revoke for that person.
 _Avoid_: Revocation Request (use the Thai term or "revoke" for short).
 
+**ใบขอสิทธิ์ vs ใบแก้ไขสิทธิ์ — which form applies**:
+Decided by whether the person **already holds any system access**, not by whether they exist in the
+Employee registry. Someone on staff for years who has never had any access still files a *grant*
+(FM-IT-01) for their first access; only someone who already holds access files a *modify*
+(FM-IT-09). A long-tenured employee getting their first mailbox is a grant, not a modification of
+nothing.
+
 **ใบแก้ไขสิทธิ์ (Access Request — modify, FM-IT-09)**: *(planned, not yet built)*
 A request to change which systems a person has access to. Same approval chain shape as a grant
 (หัวหน้า→HR→IT→MD), but the checked systems represent the **complete desired end state**, not a
@@ -67,6 +74,13 @@ valid modify. Unlike a grant, the person **must already exist** in the Employee 
 from a dropdown, never free-typed) — a modify presupposes prior access, so the person necessarily
 went through a grant already.
 
+**ระบบที่ขอได้ (Access System Option)**:
+One tickable entry on an Access Request's system checklist (M365, NAS, HIS, CRM, …), maintained by
+admins in settings — never hardcoded. May declare **ตัวเลือกย่อย (variants)**: a small fixed set the
+requester picks exactly one of when ticking that system (e.g. M365 → basic | standard), and may
+declare which Employee field the picked variant writes back to when the request completes.
+_Avoid_: "system" alone when the variant matters — "M365" and "M365 standard" are different grants.
+
 **Current granted systems (of a person)**:
 The systems list from that person's most recently *completed* Access Request of kind grant-or-modify
 (whichever is more recent — modify always **replaces**, never adds to, the prior list). This is the
@@ -74,11 +88,29 @@ list a revoke's checklist pre-fills from, and what "fully revoked" is measured a
 _Avoid_: "active systems" (ambiguous with system-level active/inactive), "last grant" (a modify can
 be more recent than the original grant and supersedes it).
 
+**เลขบัตรประชาชน (national ID)**:
+An attribute of the **person**, held once on their Employee record (encrypted), never re-captured per
+request — a person has one national ID for life. Access Requests reference the person's; only a
+request for someone not yet in the registry carries its own until that Employee record exists.
+The full number is never displayed or pre-filled into a form; surfaces show the last four digits, and
+revealing the whole number takes a capability and is audit-logged every time.
+
 **ผู้อนุมัติเฉพาะกิจ (magic-link approver)**:
 A department head or the Managing Director approving an Access Request without ever logging into
 this system — by design. Their identity is proven by possessing a single-use link or, going forward,
 a linked LINE account — never a system account. This is deliberate, not a stopgap: these approvers
 should never need a login to this system at all.
+
+**ผังฟอร์ม (Form overlay layout)**:
+The stored set of field placements — which value goes at which coordinate, at what size and width —
+that turns a scanned ISO form into a printable record. Held as data, not code: the generator reads
+it, and an admin can adjust placements without a deploy. Each layout belongs to one form template.
+
+**แม่แบบฟอร์ม (Form template)**:
+The organization's own approved PDF of a controlled form (FM-IT-01, FM-IT-09, FM-IT-10) at a
+specific revision, uploaded and stored as a file. Printing overlays values onto it rather than
+redrawing the form, so the printed record is the approved document itself. A new revision means
+uploading a new template, never editing code.
 
 **เลขทะเบียนเอกสาร (Access Request number)**:
 An Access Request's permanent identifier, format `FM-IT-{form}-{revision}-{running}` — e.g.

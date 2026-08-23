@@ -292,6 +292,11 @@ model Employee {
   clipPosterPath            String?                   @map("clip_poster_path")
   departmentId              Int?                      @map("department_id")
   m365Plan                  String?                   @map("m365_plan") @db.VarChar(20) // null | "basic" | "standard" — นับ seat license M365
+  /// เลขบัตรประชาชน เข้ารหัส AES-GCM เหมือน AccessRequest.nationalIdEnc (2569-08-23 ย้ายมาเก็บ "ต้นทาง"
+  /// ที่ทะเบียนพนักงานด้วย — ใบขอ/แก้ไข/ยกเลิกสิทธิ์ครั้งถัดไปของคนเดิมจะดึงมาเติมให้อัตโนมัติแทนต้องพิมพ์ซ้ำ
+  /// ใบ AccessRequest เองยังเก็บ snapshot ของตัวเองไว้เหมือนเดิม อันนี้เป็นแค่ "ค่าล่าสุดที่รู้" ของคน ๆ นั้น
+  nationalIdEnc              String?                   @map("national_id_enc")
+  nationalIdLast4            String?                   @map("national_id_last4") @db.VarChar(4)
   /// ผูกไว้สำหรับหัวหน้าแผนกที่อนุมัติสิทธิ์ผ่าน LINE — ไม่มีบัญชีเข้าระบบเลยโดยเจตนา (ดู CONTEXT.md
   /// "ผู้อนุมัติเฉพาะกิจ") ผูกครั้งเดียวผ่านรหัส 6 หลักที่ IT สร้างให้ (LineLinkCode) ไม่ใช้ LINE Login
   lineUserId                String?                   @unique @map("line_user_id") @db.VarChar(50)
@@ -3025,8 +3030,25 @@ model AccessSystemOption {
 
   requestSystems AccessRequestSystem[]
   bundleItems    AccessBundleItem[]
+  variants       AccessSystemOptionVariant[]
 
   @@map("access_system_options")
+}
+
+/// ตัวเลือกย่อยของระบบ (เช่น M365 → Basic/Standard) — แอดมินเพิ่ม/ลบ/แก้เองได้ทุกระบบ ไม่ผูกเฉพาะ M365
+/// ระบบที่มี variant อย่างน้อย 1 ตัวที่ isActive จะบังคับให้ผู้ขอเลือก variant ตอนติ๊กระบบนั้นในฟอร์ม
+model AccessSystemOptionVariant {
+  id             Int      @id @default(autoincrement())
+  systemOptionId Int      @map("system_option_id")
+  code           String   @db.VarChar(30)
+  label          String   @db.VarChar(60) // เช่น "Basic", "Standard"
+  sortOrder      Int      @default(0) @map("sort_order")
+  isActive       Boolean  @default(true) @map("is_active")
+
+  option AccessSystemOption @relation(fields: [systemOptionId], references: [id], onDelete: Cascade)
+
+  @@unique([systemOptionId, code])
+  @@map("access_system_option_variants")
 }
 
 /// สายอนุมัติที่แอดมินตั้งเอง — 1 แถวต่อ 1 ชนิดคำขอ (kind unique) · version บวกทุกครั้งที่แก้ขั้นตอน
@@ -3188,11 +3210,14 @@ model AccessRequest {
 }
 
 model AccessRequestSystem {
-  id             Int    @id @default(autoincrement())
-  requestId      Int    @map("request_id")
-  systemOptionId Int    @map("system_option_id")
+  id             Int     @id @default(autoincrement())
+  requestId      Int     @map("request_id")
+  systemOptionId Int     @map("system_option_id")
   /// ชื่อระบบ ณ วันยื่น — master แก้ชื่อทีหลังต้องไม่เปลี่ยนข้อความในใบเก่า
-  labelSnapshot  String @map("label_snapshot") @db.VarChar(120)
+  labelSnapshot  String  @map("label_snapshot") @db.VarChar(120)
+  /// ตัวเลือกย่อยที่เลือก ณ วันยื่น (เช่น "Basic") — snapshot เป็นข้อความเหมือน labelSnapshot ไม่ใช่ FK
+  /// ไปยัง AccessSystemOptionVariant เพราะแอดมินอาจลบ/แก้ variant ทีหลัง ใบเก่าต้องพิมพ์ได้เหมือนเดิม
+  variantLabel   String? @map("variant_label") @db.VarChar(60)
 
   request AccessRequest      @relation(fields: [requestId], references: [id], onDelete: Cascade)
   option  AccessSystemOption @relation(fields: [systemOptionId], references: [id])
@@ -3303,4 +3328,44 @@ model AccessProvisionTask {
 
   @@unique([requestId, code])
   @@map("access_provision_tasks")
+}
+
+/// แม่แบบฟอร์ม PDF ต้นฉบับที่สแกน/อนุมัติแล้วจริงขององค์กร (FM-IT-01/09/10) — พิมพ์โดยวางค่าทับไฟล์
+/// เดิมนี้ตรง ๆ (แนว Crystal Reports) แทนการวาดฟอร์มขึ้นใหม่ด้วย react-pdf ทำให้เอกสารที่พิมพ์ออกมา
+/// เหมือนต้นฉบับ 100% เพราะเป็นไฟล์เดียวกันจริง ๆ ไม่ใช่แค่พยายามเลียนแบบ
+/// หนึ่งแถวต่อหนึ่ง formCode — อัปโหลดทับใหม่ = แทนที่ pdfPath เดิม (ตำแหน่งที่วางไว้ยังอยู่ อาจต้อง
+/// ปรับใหม่เองถ้าฟอร์มใหม่จัดวางต่างจากเดิม)
+model AccessFormTemplate {
+  id             Int      @id @default(autoincrement())
+  formCode       String   @unique @map("form_code") @db.VarChar(20) // "FM-IT-01" | "FM-IT-09" | "FM-IT-10"
+  pdfPath        String   @map("pdf_path") // path ใน Supabase Storage (MEDIA_BUCKET)
+  pageWidth      Float    @map("page_width") // หน่วย pt จากหน้าแรกของ PDF ที่อัปโหลด
+  pageHeight     Float    @map("page_height")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  updatedByEmail String?  @map("updated_by_email") @db.VarChar(120)
+
+  fields AccessFormFieldPlacement[]
+
+  @@map("access_form_templates")
+}
+
+/// ตำแหน่งช่อง text หนึ่งช่องบนแม่แบบฟอร์ม — พิกัด x/y นับจากมุมบนซ้ายของหน้า (หน่วยเดียวกับที่ตัวแก้ไข
+/// ในเบราว์เซอร์ใช้) แปลงเป็นระบบพิกัดของ pdf-lib (มุมล่างซ้าย) ตอน render เท่านั้น — ไม่เก็บสองระบบปน
+model AccessFormFieldPlacement {
+  id         Int    @id @default(autoincrement())
+  templateId Int    @map("template_id")
+  /// รหัสช่องข้อมูล — อ้างอิงกับ registry คงที่ต่อ formCode ใน access-form-fields.ts (ไม่ใช่ FK เพราะ
+  /// เป็นชุดคงที่ที่กำหนดในโค้ด ไม่ใช่ master data ที่แก้ได้)
+  fieldKey   String @db.VarChar(60)
+  x          Float
+  y          Float
+  width      Float
+  height     Float
+  fontSize   Float  @default(10) @map("font_size")
+  align      String @default("left") @db.VarChar(10) // left | center | right
+
+  template AccessFormTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, fieldKey])
+  @@map("access_form_field_placements")
 }

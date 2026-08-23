@@ -29,14 +29,19 @@ export default async function AccessRequestQueuePage() {
 
   const actor = await buildAppActor(op.email, op.role);
 
+  // โหลดหัวหน้าแผนกทุกแผนกครั้งเดียวล่วงหน้า แทนให้ toDecideStep query ตาราง department ซ้ำต่อคำขอ/ต่อขั้น
+  // (N คำขอ × M ขั้นแบบ department_head = N×M query เดิม — ตารางแผนกมีไม่กี่สิบแถว โหลดทีเดียวถูกกว่ามาก)
+  const departments = await prisma.department.findMany({ select: { id: true, headEmployeeId: true } });
+  const deptHeadMap = new Map(departments.map((d) => [d.id, d.headEmployeeId]));
+
   const mine = (
     await Promise.all(
       pendingRequests.map(async (r) => {
         const activeNo = activeStepNo(r.steps);
         if (activeNo == null) return null;
         const step = r.steps.find((s) => s.stepNo === activeNo)!;
-        const priorSteps = await Promise.all(r.steps.filter((s) => s.stepNo < activeNo).map((s) => toDecideStep(s, r)));
-        const decideStep = await toDecideStep(step, r);
+        const priorSteps = await Promise.all(r.steps.filter((s) => s.stepNo < activeNo).map((s) => toDecideStep(s, r, deptHeadMap)));
+        const decideStep = await toDecideStep(step, r, deptHeadMap);
         const gate = canDecideStep({ step: decideStep, priorSteps, requestStatus: r.status, approve: true, actor });
         return gate.ok ? r : null;
       }),

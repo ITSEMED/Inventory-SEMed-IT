@@ -3,17 +3,21 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowUp, ArrowDown, Plus, Trash2, Save, Route, ListChecks, Boxes, Users, MessageCircle, Copy, Check, Unlink } from "lucide-react";
+import { ArrowUp, ArrowDown, Plus, Trash2, Save, Route, ListChecks, Boxes, Users, MessageCircle, Copy, Check, Unlink, FileText } from "lucide-react";
+import { AccessFormLayoutTabs } from "@/components/settings/access-form-layout-editor";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/use-confirm";
 import {
   saveApprovalTemplate, upsertSystemOption, deleteSystemOption,
+  upsertSystemOptionVariant, deleteSystemOptionVariant,
   upsertProvisionTaskTemplate, deleteProvisionTaskTemplate, setDepartmentHead, type TemplateStepInput,
 } from "@/lib/actions/access-approval-templates";
 import { generateLineLinkCode, unlinkLine } from "@/lib/actions/line-link";
-import type { AccessApprovalTemplate, AccessApprovalTemplateStep, AccessSystemOption, AccessProvisionTaskTemplate, AccessRequestKind, AccessApproverKind, AccessStepMode } from "@prisma/client";
+import type { AccessApprovalTemplate, AccessApprovalTemplateStep, AccessSystemOption, AccessSystemOptionVariant, AccessProvisionTaskTemplate, AccessRequestKind, AccessApproverKind, AccessStepMode } from "@prisma/client";
+
+type SystemOptionRow = AccessSystemOption & { variants: AccessSystemOptionVariant[] };
 
 type DepartmentRow = { id: number; name: string; headEmployeeId: number | null };
 
@@ -40,6 +44,7 @@ const TABS = [
   { key: "tasks", label: "เช็คลิสต์งาน IT", icon: ListChecks },
   { key: "heads", label: "หัวหน้าแผนก", icon: Users },
   { key: "line", label: "ผูกบัญชี LINE", icon: MessageCircle },
+  { key: "forms", label: "แบบฟอร์ม PDF", icon: FileText },
 ] as const;
 
 function inputCls() {
@@ -153,7 +158,56 @@ function StepEditor({ kind, template, capabilities, appUsers, employees }: {
   );
 }
 
-function SystemOptionsEditor({ options }: { options: AccessSystemOption[] }) {
+/** ตัวเลือกย่อยของระบบหนึ่ง (เช่น M365 → Basic/Standard) — แอดมินเพิ่ม/ลบ/แก้เองได้ทุกระบบ ไม่ผูกเฉพาะ M365 */
+function VariantsEditor({ systemOptionId, variants }: { systemOptionId: number; variants: AccessSystemOptionVariant[] }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const { confirm, dialog } = useConfirm();
+  const [draft, setDraft] = useState({ code: "", label: "" });
+
+  function add() {
+    if (!draft.code.trim() || !draft.label.trim()) return;
+    start(async () => {
+      const r = await upsertSystemOptionVariant({ systemOptionId, code: draft.code, label: draft.label, sortOrder: variants.length + 1 });
+      if (r.ok) { setDraft({ code: "", label: "" }); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
+  function toggleActive(v: AccessSystemOptionVariant) {
+    start(async () => {
+      const r = await upsertSystemOptionVariant({ id: v.id, systemOptionId, code: v.code, label: v.label, sortOrder: v.sortOrder, isActive: !v.isActive });
+      if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
+  async function remove(v: AccessSystemOptionVariant) {
+    const ok = await confirm({ title: "ลบตัวเลือกย่อยนี้?", description: v.label, tone: "destructive" });
+    if (!ok) return;
+    start(async () => {
+      const r = await deleteSystemOptionVariant(v.id);
+      if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
+
+  return (
+    <div className="ml-1 flex w-full flex-wrap items-center gap-2 border-t border-border/60 pt-2.5 text-xs">
+      <span className="text-muted-foreground">ตัวเลือกย่อย:</span>
+      {variants.map((v) => (
+        <span key={v.id} className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 ${v.isActive ? "border-border bg-muted/30 text-foreground" : "border-border/50 text-muted-foreground line-through"}`}>
+          {v.label}
+          <button type="button" onClick={() => toggleActive(v)} disabled={pending} className="text-muted-foreground hover:text-foreground" aria-label={`${v.isActive ? "ปิด" : "เปิด"}ใช้งาน ${v.label}`}>
+            {v.isActive ? "ปิด" : "เปิด"}
+          </button>
+          <button type="button" onClick={() => remove(v)} disabled={pending} aria-label={`ลบ ${v.label}`} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3 w-3" /></button>
+        </span>
+      ))}
+      <input value={draft.code} onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value }))} placeholder="รหัส เช่น basic" className={`${inputCls()} w-24 py-1`} />
+      <input value={draft.label} onChange={(e) => setDraft((d) => ({ ...d, label: e.target.value }))} placeholder="ชื่อที่แสดง" className={`${inputCls()} w-28 py-1`} />
+      <Button size="sm" variant="outline" onClick={add} disabled={pending}><Plus className="h-3 w-3" /> เพิ่มตัวเลือกย่อย</Button>
+      {dialog}
+    </div>
+  );
+}
+
+function SystemOptionsEditor({ options }: { options: SystemOptionRow[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
@@ -196,6 +250,7 @@ function SystemOptionsEditor({ options }: { options: AccessSystemOption[] }) {
           <label className="flex items-center gap-1"><input type="checkbox" checked={o.forRevoke} onChange={() => toggleField(o, "forRevoke")} disabled={pending} /> ยกเลิกสิทธิ์</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={o.isActive} onChange={() => toggleField(o, "isActive")} disabled={pending} /> เปิดใช้งาน</label>
           <button type="button" onClick={() => remove(o)} aria-label={`ลบ ${o.nameTh}`} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+          <VariantsEditor systemOptionId={o.id} variants={o.variants} />
         </Card>
       ))}
       <Card className="flex flex-wrap items-center gap-2 p-3.5">
@@ -383,7 +438,7 @@ function LineApproversEditor({ departments, employees, appUsers, templates }: {
 }
 
 export function AccessApprovalClient({ templates, systemOptions, taskTemplates, appUsers, employees, departments, capabilities }: {
-  templates: Template[]; systemOptions: AccessSystemOption[]; taskTemplates: AccessProvisionTaskTemplate[];
+  templates: Template[]; systemOptions: SystemOptionRow[]; taskTemplates: AccessProvisionTaskTemplate[];
   appUsers: PersonOption[]; employees: PersonOption[]; departments: DepartmentRow[]; capabilities: Capability[];
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("steps");
@@ -424,6 +479,7 @@ export function AccessApprovalClient({ templates, systemOptions, taskTemplates, 
       {tab === "tasks" && <TaskTemplatesEditor tasks={taskTemplates} />}
       {tab === "heads" && <DeptHeadEditor departments={departments} employees={employees} />}
       {tab === "line" && <LineApproversEditor departments={departments} employees={employees} appUsers={appUsers} templates={templates} />}
+      {tab === "forms" && <AccessFormLayoutTabs />}
     </div>
   );
 }

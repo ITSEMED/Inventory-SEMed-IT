@@ -11,7 +11,7 @@ import { canDecideStep } from "@/lib/access-request-flow";
 import { toDecideStep, buildAppActor } from "@/lib/access-request-approvers";
 import { applyStepDecision } from "@/lib/access-request-decide";
 import { getClientIp } from "@/lib/client-ip";
-import { encrypt, decrypt } from "@/lib/crypto";
+import { decrypt } from "@/lib/crypto";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
 
 export type { AccessRequestCreateInput };
@@ -266,13 +266,15 @@ export async function toggleProvisionTask(input: {
 }
 
 /**
- * ปิดใบ + บันทึกบัญชีที่ออกให้จริง (username/รหัสผ่านชั่วคราว, หน้า 2/2 ของ FM-IT-01) — ต้องทำ
- * เช็คลิสต์ครบทุกข้อก่อน ไม่งั้นจะปิดใบทั้งที่ยังเปิดสิทธิ์ไม่ครบ
+ * ปิดใบ = ยืนยันว่า IT ดำเนินการครบแล้ว — ต้องทำเช็คลิสต์ครบทุกข้อก่อน ไม่งั้นจะปิดใบทั้งที่ยังเปิดสิทธิ์ไม่ครบ
+ *
+ * 2569-08-23: เลิกเก็บ username/รหัสผ่านที่ออกให้แล้ว (ตกลงกับผู้ใช้) — IT สร้างบัญชีใน Microsoft 365
+ * เองซึ่งสุ่มรหัสผ่านให้อยู่แล้ว แล้วส่งรหัสให้เจ้าตัวทางช่องทางส่วนตัว ระบบไม่ควรเป็นที่เก็บรหัสผ่าน
+ * ของคนอื่นโดยไม่จำเป็น (ลดทั้งความเสี่ยงและต้นทุนการหมุน ENCRYPTION_KEY ในอนาคต)
  */
 export async function issueOutcomeNotice(input: {
   requestId: number;
   noticeToName?: string | null;
-  accounts?: { systemLabel?: string | null; username: string; password?: string | null }[];
 }): Promise<ActionResult> {
   try {
     const op = await requireCap("access:provision");
@@ -285,20 +287,7 @@ export async function issueOutcomeNotice(input: {
     const pendingTasks = await prisma.accessProvisionTask.count({ where: { requestId: input.requestId, doneAt: null } });
     if (pendingTasks > 0) return { ok: false, error: `ยังทำเช็คลิสต์ไม่ครบ (ค้าง ${pendingTasks} รายการ)` };
 
-    const accounts = (input.accounts ?? []).filter((a) => a.username?.trim());
     await prisma.$transaction(async (tx) => {
-      if (accounts.length > 0) {
-        await tx.accessRequestAccount.createMany({
-          data: accounts.map((a, i) => ({
-            requestId: input.requestId,
-            lineNo: i + 1,
-            phase: "issued",
-            systemLabel: a.systemLabel?.trim() || null,
-            username: a.username.trim(),
-            passwordEnc: a.password?.trim() ? encrypt(a.password.trim()) : null,
-          })),
-        });
-      }
       await tx.accessRequest.update({
         where: { id: input.requestId },
         data: {
@@ -318,22 +307,9 @@ export async function issueOutcomeNotice(input: {
       }
     });
 
-    await auditReq(input.requestId, "update", `แจ้งผลและปิดใบ${accounts.length > 0 ? ` — ออกบัญชี ${accounts.length} รายการ` : ""}${req.kind === "revoke" && req.employeeId ? " — ปิดการใช้งานพนักงาน + คืนอุปกรณ์อัตโนมัติ" : ""}`, op.email);
+    await auditReq(input.requestId, "update", `แจ้งผลและปิดใบ${req.kind === "revoke" && req.employeeId ? " — ปิดการใช้งานพนักงาน + คืนอุปกรณ์อัตโนมัติ" : ""}`, op.email);
     revalidate();
     return { ok: true };
-  } catch (e) {
-    return { ok: false, error: (e as Error).message };
-  }
-}
-
-/** เปิดดูรหัสผ่านชั่วคราวที่ออกให้ — ต้องมีสิทธิ์เฉพาะ (แยกจาก secret:reveal ของทะเบียนอุปกรณ์) และมี audit log ทุกครั้ง */
-export async function revealAccessPassword(accountId: number): Promise<{ ok: boolean; value?: string | null; error?: string }> {
-  try {
-    const op = await requireCap("access:password:reveal");
-    const acc = await prisma.accessRequestAccount.findUnique({ where: { id: accountId }, select: { passwordEnc: true, requestId: true } });
-    if (!acc) return { ok: false, error: "ไม่พบบัญชี" };
-    await logAudit({ entity: "access_request", entityId: acc.requestId, action: "view", summary: "เปิดดูรหัสผ่านชั่วคราว", byEmail: op.email });
-    return { ok: true, value: decrypt(acc.passwordEnc) };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
@@ -347,6 +323,24 @@ export async function revealAccessNationalId(requestId: number): Promise<{ ok: b
     if (!req) return { ok: false, error: "ไม่พบคำขอ" };
     await logAudit({ entity: "access_request", entityId: requestId, action: "view", summary: "เปิดดูเลขบัตรประชาชนเต็ม", byEmail: op.email });
     return { ok: true, value: decrypt(req.nationalIdEnc) };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * เปิดดูเลขบัตรประชาชนที่บันทึกไว้ล่าสุดของพนักงานคนนี้ (Employee.nationalIdEnc) — ใช้เติมช่องอัตโนมัติ
+ * ตอนสร้างคำขอแก้ไข/ยกเลิกสิทธิ์ให้คนที่เคยกรอกไว้แล้ว กันไม่ต้องพิมพ์ซ้ำ (ตกลงกับผู้ใช้ 2569-08-23)
+ * ใช้สิทธิ์เดียวกับ revealAccessNationalId เพราะเป็นการเปิดดู PII เต็มเหมือนกัน + มี audit log ทุกครั้ง
+ */
+export async function revealEmployeeNationalId(employeeId: number): Promise<{ ok: boolean; value?: string | null; error?: string }> {
+  try {
+    const op = await requireCap("access:password:reveal");
+    const emp = await prisma.employee.findUnique({ where: { id: employeeId }, select: { nationalIdEnc: true, fullName: true } });
+    if (!emp) return { ok: false, error: "ไม่พบพนักงาน" };
+    if (!emp.nationalIdEnc) return { ok: true, value: null };
+    await logAudit({ entity: "employee", entityId: employeeId, entityRef: emp.fullName, action: "view", summary: "เปิดดูเลขบัตรประชาชนเต็ม (เติมในแบบฟอร์มคำขอสิทธิ์)", byEmail: op.email });
+    return { ok: true, value: decrypt(emp.nationalIdEnc) };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

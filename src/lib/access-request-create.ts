@@ -32,6 +32,8 @@ export type AccessRequestCreateInput = {
    *  IT เป็นคนออกให้ตอนอนุมัติครบแล้วเท่านั้น (ดู issueOutcomeNotice) */
   requestedUsername?: string | null;
   systemOptionIds: number[];
+  /** ตัวเลือกย่อยที่เลือกไว้ต่อระบบ (systemOptionId → รหัส variant) — เฉพาะระบบที่มี variant ให้เลือก */
+  systemVariants?: Record<number, string>;
   otherSystemText?: string | null;
   reason?: string | null;
 };
@@ -76,6 +78,16 @@ export async function createAccessRequestCore(
     const emp = await prisma.employee.findUnique({ where: { id: input.employeeId }, select: { id: true } });
     if (!emp) return { ok: false, error: "ไม่พบพนักงานคนนี้ในทะเบียน" };
   }
+  // เกณฑ์เลือกใบคือ "เคยมีสิทธิ์หรือยัง" ไม่ใช่ "อยู่ในทะเบียนหรือยัง" — คนที่มีสิทธิ์อยู่แล้วต้องไปใช้
+  // ใบแก้ไขสิทธิ์แทน กันใบขอสิทธิ์ที่จริง ๆ ไม่มีอะไรให้ "ขอ" (มีอยู่แล้ว) เกิดขึ้นในระบบ (ตกลงกับผู้ใช้แล้ว)
+  // เช็คเฉพาะตอนเลือกจากทะเบียนจริง (employeeId ตั้งไว้) — ฝั่งพิมพ์ชื่อใหม่ยังไงก็ไม่มี employeeId ให้เช็ค
+  if (input.kind === "grant" && input.employeeId) {
+    const hasAccess = await prisma.accessRequest.findFirst({
+      where: { employeeId: input.employeeId, kind: { in: ["grant", "modify"] }, status: "completed" },
+      select: { id: true },
+    });
+    if (hasAccess) return { ok: false, error: "พนักงานคนนี้มีสิทธิ์ระบบอยู่แล้ว — ใช้ใบแก้ไขสิทธิ์ (FM-IT-09) แทน" };
+  }
 
   const template = await prisma.accessApprovalTemplate.findUnique({
     where: { kind: input.kind },
@@ -85,8 +97,21 @@ export async function createAccessRequestCore(
     return { ok: false, error: "ยังไม่ได้ตั้งสายอนุมัติสำหรับคำขอประเภทนี้ — ตั้งค่าที่ ตั้งค่า › สายอนุมัติสิทธิ์" };
   }
 
-  const systems = await prisma.accessSystemOption.findMany({ where: { id: { in: input.systemOptionIds } } });
+  const systems = await prisma.accessSystemOption.findMany({
+    where: { id: { in: input.systemOptionIds } },
+    include: { variants: { where: { isActive: true } } },
+  });
   if (systems.length !== input.systemOptionIds.length) return { ok: false, error: "มีรายการระบบที่เลือกไม่ถูกต้อง" };
+
+  // ระบบที่มีตัวเลือกย่อย (เช่น M365 → Basic/Standard) บังคับต้องเลือก variant มาด้วยเสมอ
+  const variantBySystemId = new Map<number, string>();
+  for (const s of systems) {
+    if (s.variants.length === 0) continue;
+    const chosenCode = input.systemVariants?.[s.id];
+    const variant = s.variants.find((v) => v.code === chosenCode);
+    if (!variant) return { ok: false, error: `กรุณาเลือกตัวเลือกย่อยของ "${s.nameTh}" ด้วย` };
+    variantBySystemId.set(s.id, variant.label);
+  }
 
   const nationalIdEnc = input.nationalId?.trim() ? encrypt(input.nationalId.trim()) : null;
   const nationalIdLast4 = input.nationalId?.trim() ? input.nationalId.trim().slice(-4) : null;
@@ -100,6 +125,13 @@ export async function createAccessRequestCore(
     const trackToken = generateTrackToken();
     try {
       const created = await prisma.$transaction(async (tx) => {
+        // เลือกจากทะเบียนตำแหน่งหรือพิมพ์ใหม่ก็ได้ในฟอร์ม — ตัวที่พิมพ์ใหม่บันทึกเข้าทะเบียนอัตโนมัติ
+        // ตรงนี้ (ตกลงกับผู้ใช้แล้ว) กันไม่ให้ตำแหน่งกระจายเป็น string อิสระเพิ่มขึ้นเรื่อย ๆ
+        const jobTitleTrimmed = input.jobTitle?.trim();
+        if (jobTitleTrimmed) {
+          const existingPosition = await tx.position.findFirst({ where: { name: { equals: jobTitleTrimmed, mode: "insensitive" } } });
+          if (!existingPosition) await tx.position.create({ data: { name: jobTitleTrimmed } });
+        }
         return tx.accessRequest.create({
           data: {
             requestNo,
@@ -124,7 +156,7 @@ export async function createAccessRequestCore(
             submittedAt: new Date(),
             createdByEmail: ctx.createdByEmail,
             ipAddress: ctx.ipAddress,
-            systems: { create: systems.map((s) => ({ systemOptionId: s.id, labelSnapshot: s.nameTh })) },
+            systems: { create: systems.map((s) => ({ systemOptionId: s.id, labelSnapshot: s.nameTh, variantLabel: variantBySystemId.get(s.id) ?? null })) },
             steps: { create: template.steps.map((s) => snapshotTemplateStep(s)) },
             accounts: input.requestedUsername?.trim()
               ? { create: [{ phase: "requested", username: input.requestedUsername.trim() }] }

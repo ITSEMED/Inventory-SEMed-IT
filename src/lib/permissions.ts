@@ -70,7 +70,10 @@ export const CAPABILITIES: { key: Capability; label: string; adminDefault?: bool
   { key: "access:provision", label: "เปิด/ปิดสิทธิ์จริง (M365 · ZKTeco · NAS) และแจ้งผล" },
   // แยกจาก secret:reveal เดิมโดยตั้งใจ — HR ต้องเซ็นฟอร์มได้ แต่ต้องไม่พลอยอ่าน Windows key/AnyDesk
   // ของทั้งทะเบียนอุปกรณ์ได้
-  { key: "access:password:reveal", label: "เปิดดูรหัสผ่าน/เลขบัตรประชาชนในคำขอสิทธิ์ใช้งานระบบ", adminDefault: true },
+  // 2569-08-23: ระบบเลิกเก็บรหัสผ่านของผู้ใช้แล้ว (IT สร้างบัญชีใน M365 เองแล้วส่งรหัสให้เจ้าตัวทางอื่น)
+  // สิทธิ์นี้จึงเหลือคุมแค่การเปิดดูเลขบัตรประชาชนเต็ม — คงชื่อคีย์เดิมไว้เพราะมีแถวใน RolePermission
+  // อ้างอยู่แล้ว การเปลี่ยนชื่อคีย์จะทำให้สิทธิ์ที่ตั้งไว้ของทุก role หลุดเงียบ ๆ
+  { key: "access:password:reveal", label: "เปิดดูเลขบัตรประชาชนเต็มในคำขอสิทธิ์ใช้งานระบบ", adminDefault: true },
   { key: "access:template", label: "ตั้งค่าสายอนุมัติ/ระบบที่ขอได้/เช็คลิสต์งาน IT ของคำขอสิทธิ์", adminDefault: true },
 ];
 

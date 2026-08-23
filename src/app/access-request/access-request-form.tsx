@@ -266,7 +266,7 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
         <Field id="requestedUsername" label="ชื่อผู้ใช้งานที่ต้องการ (ไม่บังคับ)">
           <input
             id="requestedUsername" value={requestedUsername} onChange={(e) => setRequestedUsername(e.target.value)}
-            placeholder="ภาษาอังกฤษ ตามด้วยอักษรตัวแรกของนามสกุล" className={inputClass(false)}
+            placeholder="ชื่อจริง.นามสกุล@semed.co.th" className={inputClass(false)}
           />
         </Field>
       )}

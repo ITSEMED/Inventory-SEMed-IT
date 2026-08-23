@@ -59,10 +59,10 @@ const INSERT_ORDER = [
   "stockItems", "stockTransactions", "alertNotifications", "softwareLicenses", "licenseKeys", "licenseInstallations",
   "repairRequests", "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements",
   "budgetLines", "expenses", "auditLogs",
-  "accessSystemOptions", "accessApprovalTemplates", "accessApprovalTemplateSteps",
+  "accessSystemOptions", "accessSystemOptionVariants", "accessApprovalTemplates", "accessApprovalTemplateSteps",
   "accessProvisionTaskTemplates", "accessBundles", "accessBundleItems", "accessRequests",
   "accessRequestSystems", "accessRequestAccounts", "accessRequestSteps", "accessApprovalTokens",
-  "accessProvisionTasks", "lineLinkCodes",
+  "accessProvisionTasks", "lineLinkCodes", "accessFormTemplates", "accessFormFieldPlacements",
 ] as const;
 
 type Key = (typeof INSERT_ORDER)[number];
@@ -131,6 +131,7 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   expenses: { delegate: prisma.expense, table: "expenses", hasSeq: true },
   auditLogs: { delegate: prisma.auditLog, table: "audit_logs", hasSeq: true },
   accessSystemOptions: { delegate: prisma.accessSystemOption, table: "access_system_options", hasSeq: true },
+  accessSystemOptionVariants: { delegate: prisma.accessSystemOptionVariant, table: "access_system_option_variants", hasSeq: true },
   accessApprovalTemplates: { delegate: prisma.accessApprovalTemplate, table: "access_approval_templates", hasSeq: true },
   accessApprovalTemplateSteps: { delegate: prisma.accessApprovalTemplateStep, table: "access_approval_template_steps", hasSeq: true },
   accessProvisionTaskTemplates: { delegate: prisma.accessProvisionTaskTemplate, table: "access_provision_task_templates", hasSeq: true },
@@ -143,6 +144,8 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   accessApprovalTokens: { delegate: prisma.accessApprovalToken, table: "access_approval_tokens", hasSeq: true },
   accessProvisionTasks: { delegate: prisma.accessProvisionTask, table: "access_provision_tasks", hasSeq: true },
   lineLinkCodes: { delegate: prisma.lineLinkCode, table: "line_link_codes", hasSeq: true },
+  accessFormTemplates: { delegate: prisma.accessFormTemplate, table: "access_form_templates", hasSeq: true },
+  accessFormFieldPlacements: { delegate: prisma.accessFormFieldPlacement, table: "access_form_field_placements", hasSeq: true },
 };
 
 async function safetySnapshot() {
@@ -276,12 +279,13 @@ function modelProp(key: Key): string {
     procurementRequests: "procurementRequest", procurementRequestItems: "procurementRequestItem",
     floorPlans: "floorPlan", floorRooms: "floorRoom", devicePlacements: "devicePlacement",
     budgetLines: "budgetLine", expenses: "expense", auditLogs: "auditLog",
-    accessSystemOptions: "accessSystemOption", accessApprovalTemplates: "accessApprovalTemplate",
+    accessSystemOptions: "accessSystemOption", accessSystemOptionVariants: "accessSystemOptionVariant", accessApprovalTemplates: "accessApprovalTemplate",
     accessApprovalTemplateSteps: "accessApprovalTemplateStep", accessProvisionTaskTemplates: "accessProvisionTaskTemplate",
     accessBundles: "accessBundle", accessBundleItems: "accessBundleItem", accessRequests: "accessRequest",
     accessRequestSystems: "accessRequestSystem", accessRequestAccounts: "accessRequestAccount",
     accessRequestSteps: "accessRequestStep", accessApprovalTokens: "accessApprovalToken",
     accessProvisionTasks: "accessProvisionTask", lineLinkCodes: "lineLinkCode",
+    accessFormTemplates: "accessFormTemplate", accessFormFieldPlacements: "accessFormFieldPlacement",
   };
   return map[key];
 }

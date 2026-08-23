@@ -32,7 +32,7 @@ export default async function AccessRequestsPage() {
   }));
 
   return (
-    <PageShell subnav={<AccessSubnav />} title="คำขอสิทธิ์ใช้งานระบบ" subtitle="ขอ/ยกเลิกสิทธิ์การใช้งานระบบสารสนเทศและแอปพลิเคชัน (FM-IT-01 / FM-IT-10)">
+    <PageShell subnav={<AccessSubnav />} title="คำขอสิทธิ์ใช้งานระบบ" subtitle="ขอ/แก้ไข/ยกเลิกสิทธิ์การใช้งานระบบสารสนเทศและแอปพลิเคชัน (FM-IT-01 / FM-IT-09 / FM-IT-10)">
       <AccessRequestsTable rows={rows} />
     </PageShell>
   );

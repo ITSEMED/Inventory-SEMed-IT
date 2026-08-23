@@ -4,14 +4,14 @@ import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer, UserPlus, UserMinus, Pencil, Building2, IdCard, MessageSquareText } from "lucide-react";
+import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer, UserPlus, UserMinus, Pencil, Building2, IdCard, MessageSquareText, Eye, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
 import { buildAccessSteps, accessRequestKindLabel } from "@/lib/access-request-flow";
-import { decideAccessStep, cancelAccessRequest, createRevokeFromGrant } from "@/lib/actions/access-requests";
+import { decideAccessStep, cancelAccessRequest, createRevokeFromGrant, revealAccessNationalId } from "@/lib/actions/access-requests";
 import type { AccessRequestKind } from "@prisma/client";
 import { issueApprovalLink } from "@/lib/actions/access-approval-links";
 import { ProvisioningPanel } from "./provisioning-panel";
@@ -66,10 +66,22 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
   const router = useRouter();
   const [pending, start] = useTransition();
   const [busyStep, setBusyStep] = useState<number | null>(null);
+  const [busyAction, setBusyAction] = useState<"revoke" | "cancel" | null>(null);
   const [issuedUrl, setIssuedUrl] = useState<string | null>(null);
   const [issuing, setIssuing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [nationalId, setNationalId] = useState<string | null>(null);
+  const [revealingId, setRevealingId] = useState(false);
   const { confirm, dialog } = useConfirm();
+
+  function revealNationalId() {
+    setRevealingId(true);
+    start(async () => {
+      const r = await revealAccessNationalId(req.id);
+      if (r.ok) setNationalId(r.value ?? "-"); else toast.error(r.error ?? "เปิดดูไม่สำเร็จ");
+      setRevealingId(false);
+    });
+  }
 
   const stepStates = buildAccessSteps(req.steps);
   const trackerSteps: StepItem[] = stepStates.map((s, i) => {
@@ -119,19 +131,22 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
   }
 
   function handleCreateRevoke() {
+    setBusyAction("revoke");
     start(async () => {
       const r = await createRevokeFromGrant(req.id);
       if (r.ok && r.id) { toast.success(`สร้างใบยกเลิกสิทธิ์ ${r.requestNo} แล้ว`); router.push(`/access-requests/${r.id}`); }
-      else toast.error(r.error ?? "ผิดพลาด");
+      else { toast.error(r.error ?? "ผิดพลาด"); setBusyAction(null); }
     });
   }
 
   async function handleCancel() {
     const ok = await confirm({ title: "ยกเลิกคำขอ?", description: "ยกเลิกแล้วจะไม่สามารถเดินสายอนุมัติต่อได้", confirmLabel: "ยกเลิกคำขอ", tone: "destructive" });
     if (!ok) return;
+    setBusyAction("cancel");
     start(async () => {
       const r = await cancelAccessRequest(req.id);
       if (r.ok) { toast.success("ยกเลิกคำขอแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+      setBusyAction(null);
     });
   }
 
@@ -154,14 +169,14 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
             <span className="font-mono text-xs text-muted-foreground">{req.requestNo}</span>
           </div>
           <div className="flex gap-2">
-            <Link href={`/access-requests/print/${req.id}`}>
-              <Button variant="outline" size="sm"><Printer className="h-3.5 w-3.5" /> พิมพ์ฟอร์ม</Button>
-            </Link>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/access-requests/print/${req.id}`}><Printer className="h-3.5 w-3.5" /> พิมพ์ฟอร์ม</Link>
+            </Button>
             {req.kind === "grant" && ["approved", "provisioning", "completed"].includes(req.status) && (
-              <Button variant="outline" size="sm" onClick={handleCreateRevoke} disabled={pending}>ยื่นขอยกเลิกสิทธิ์</Button>
+              <Button variant="outline" size="sm" onClick={handleCreateRevoke} loading={busyAction === "revoke"} disabled={pending && busyAction !== "revoke"}>ยื่นขอยกเลิกสิทธิ์</Button>
             )}
             {req.status === "pending" && (
-              <Button variant="outline" size="sm" onClick={handleCancel} disabled={pending}>ยกเลิกคำขอ</Button>
+              <Button variant="outline" size="sm" onClick={handleCancel} loading={busyAction === "cancel"} disabled={pending && busyAction !== "cancel"}>ยกเลิกคำขอ</Button>
             )}
           </div>
         </div>
@@ -181,14 +196,29 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <MetaChip icon={<Building2 className="h-3.5 w-3.5" />} label="แผนก" value={req.department?.name ?? req.departmentName ?? "-"} />
-          <MetaChip icon={<IdCard className="h-3.5 w-3.5" />} label="รหัสบัตรประชาชน" value={req.nationalIdLast4 ? `xxxxxxxxx${req.nationalIdLast4}` : "-"} />
+          <MetaChip
+            icon={<IdCard className="h-3.5 w-3.5" />}
+            label="รหัสบัตรประชาชน"
+            value={nationalId ?? (req.nationalIdLast4 ? `xxxxxxxxx${req.nationalIdLast4}` : "-")}
+            action={canRevealSecret && req.nationalIdLast4 && !nationalId ? (
+              <button
+                type="button" onClick={revealNationalId} disabled={revealingId}
+                aria-label="เปิดดูเลขบัตรประชาชนเต็ม"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
+              >
+                {revealingId ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Eye className="h-3.5 w-3.5" aria-hidden />}
+              </button>
+            ) : undefined}
+          />
         </div>
 
         <div>
           <p className="mb-1.5 text-xs font-medium text-muted-foreground">ระบบที่ขอ</p>
           <div className="flex flex-wrap gap-1.5">
             {req.systems.length > 0 ? req.systems.map((s) => (
-              <span key={s.id} className="rounded-lg border border-border bg-muted/30 px-2.5 py-1 text-xs text-foreground">{s.labelSnapshot}</span>
+              <span key={s.id} className="rounded-lg border border-border bg-muted/30 px-2.5 py-1 text-xs text-foreground">
+                {s.labelSnapshot}{s.variantLabel ? ` · ${s.variantLabel}` : ""}
+              </span>
             )) : <span className="text-xs text-muted-foreground">-</span>}
           </div>
         </div>
@@ -213,11 +243,20 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
 
         {activeStepView?.canDecide && activeStepView.step.decision === "pending" && (
           <div className="flex gap-2">
-            <Button onClick={() => decide(activeStepView.step.stepNo, true)} disabled={pending && busyStep === activeStepView.step.stepNo}>
+            <Button
+              onClick={() => decide(activeStepView.step.stepNo, true)}
+              loading={pending && busyStep === activeStepView.step.stepNo}
+              disabled={pending && busyStep !== activeStepView.step.stepNo}
+            >
               <Check className="h-4 w-4" /> อนุมัติขั้นที่ {activeStepView.step.stepNo}
             </Button>
             {activeStepView.step.mode === "approve_reject" && (
-              <Button variant="destructive" onClick={() => decide(activeStepView.step.stepNo, false)} disabled={pending && busyStep === activeStepView.step.stepNo}>
+              <Button
+                variant="destructive"
+                onClick={() => decide(activeStepView.step.stepNo, false)}
+                loading={pending && busyStep === activeStepView.step.stepNo}
+                disabled={pending && busyStep !== activeStepView.step.stepNo}
+              >
                 <X className="h-4 w-4" /> ไม่อนุมัติ
               </Button>
             )}
@@ -234,12 +273,13 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
               <div className="flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2">
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">{issuedUrl}</span>
                 <Button variant="outline" size="sm" onClick={copyLink}>
-                  {copied ? <CheckIcon className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "คัดลอกแล้ว" : "คัดลอก"}
+                  {copied ? <CheckIcon className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} คัดลอก
                 </Button>
+                <span role="status" aria-live="polite" className="sr-only">{copied ? "คัดลอกลิงก์แล้ว" : ""}</span>
               </div>
             ) : (
-              <Button variant="outline" size="sm" onClick={() => handleIssueLink(activeStepView.step.stepNo)} disabled={issuing}>
-                <Link2 className="h-3.5 w-3.5" /> {issuing ? "กำลังออกลิงก์…" : "ออกลิงก์อนุมัติ"}
+              <Button variant="outline" size="sm" onClick={() => handleIssueLink(activeStepView.step.stepNo)} loading={issuing}>
+                <Link2 className="h-3.5 w-3.5" /> ออกลิงก์อนุมัติ
               </Button>
             )}
           </div>
@@ -257,22 +297,23 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
       )}
 
       <ProvisioningPanel
-        requestId={req.id} status={req.status} tasks={req.tasks} accounts={req.accounts}
-        canProvision={canProvision} canRevealSecret={canRevealSecret} nationalIdLast4={req.nationalIdLast4}
+        requestId={req.id} status={req.status} tasks={req.tasks} accounts={req.accounts} systems={req.systems}
+        canProvision={canProvision}
       />
       {dialog}
     </div>
   );
 }
 
-function MetaChip({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+function MetaChip({ icon, label, value, action }: { icon: ReactNode; label: string; value: string; action?: ReactNode }) {
   return (
     <div className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/20 px-3.5 py-2.5">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground">{icon}</span>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="text-2xs text-muted-foreground">{label}</p>
         <p className="truncate text-sm font-medium text-foreground">{value}</p>
       </div>
+      {action}
     </div>
   );
 }
