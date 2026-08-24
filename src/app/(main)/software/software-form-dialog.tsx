@@ -14,6 +14,8 @@ import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createSoftware, updateSoftware, uploadSoftwareLogo, removeSoftwareLogo, type SoftwareInput } from "@/lib/actions/software";
 import { listSoftwarePublishers, listVendors } from "@/lib/actions/lookups";
 import { annualCost, costBase } from "@/lib/software/annual-cost";
@@ -82,6 +84,7 @@ export function SoftwareFormDialog({
     purchaseDate: toDateInput(base.purchaseDate),
     expiryDate: toDateInput(base.expiryDate),
   }));
+  const [initialF] = useState(f);
   const set = (k: keyof typeof f, v: unknown) => setF((s) => ({ ...s, [k]: v }));
   // ช่อง license key แยกออกจาก f — ค่าจริงเข้ารหัสอยู่ ไม่ส่งกลับมาที่ client เลย ฟอร์มแก้ไขจึง
   // เว้นว่างเสมอ (เห็นแค่ placeholder "มีอยู่แล้ว") พิมพ์ใหม่เมื่อต้องการเปลี่ยนเท่านั้น
@@ -95,6 +98,9 @@ export function SoftwareFormDialog({
     listSoftwarePublishers().then(setPublishers).catch(() => {});
     listVendors().then((vs) => setVendorNames(vs.map((v) => v.name))).catch(() => {});
   }, []);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const isDirty = open && (JSON.stringify(f) !== JSON.stringify(initialF) || licenseKeyInput !== "" || logoFile !== null);
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
   // ค่าใช้จ่ายต่อปีโดยประมาณ — ช่วยให้เห็นผลของ "รายเดือน vs รายปี" ทันทีตอนกรอก
   // สูตรอยู่ที่ lib/software/annual-cost.ts แหล่งเดียว (หน้ารายละเอียดลิขสิทธิ์ใช้ตัวเดียวกัน)
@@ -108,7 +114,8 @@ export function SoftwareFormDialog({
   // ซื้อขาดไม่มี "ค่าใช้จ่ายรายปี" แต่ยังอยากบอกยอดที่จ่ายครั้งเดียว
   const oneTimeCost = f.billingCycle === "perpetual" ? costBase(costInput) || null : null;
 
-  function submit() {
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!f.softwareName?.trim()) { toast.error("กรุณาระบุชื่อซอฟต์แวร์"); return; }
     const num = (v: unknown) => (v != null && `${v}` !== "" ? Number(v) : null);
     const payload: SoftwareInput = {
@@ -177,7 +184,7 @@ export function SoftwareFormDialog({
           <Plus className="h-4 w-4" /> เพิ่ม Software
         </Button>
       )}
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2">
@@ -192,6 +199,7 @@ export function SoftwareFormDialog({
             </DialogTitle>
           </DialogHeader>
 
+          <form onSubmit={submit} className="contents">
           {/* Logo — ลากวาง / วางจากคลิปบอร์ด / คลิกเลือก · กล่องเต็มความกว้างให้สมส่วนกับฟอร์ม */}
           <div
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
@@ -222,11 +230,11 @@ export function SoftwareFormDialog({
                 {!editing && " · บันทึกแล้วโลโก้จะถูกอัปโหลด"}
               </p>
               <div className="flex gap-1.5 pt-0.5">
-                <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
+                <Button type="button" variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
                   {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />} เลือกไฟล์
                 </Button>
                 {(logoPreview || init?.logoUrl) && (
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending}
+                  <Button type="button" variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending}
                     onClick={() => {
                       if (logoPreview) { URL.revokeObjectURL(logoPreview); setLogoFile(null); setLogoPreview(null); if (inputRef.current) inputRef.current.value = ""; return; }
                       if (init?.id) start(async () => { const r = await removeSoftwareLogo(init.id!); if (r.ok) router.refresh(); });
@@ -319,11 +327,13 @@ export function SoftwareFormDialog({
           </div>
 
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending}>บันทึก</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

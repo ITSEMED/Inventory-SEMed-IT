@@ -13,6 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn, currentFiscalYearBE } from "@/lib/utils";
 import { createPmBatch } from "@/lib/actions/pm";
 import type { EmployeeOption, PmAssetOption, PmDeviceTypeValue, DepartmentOption, PmCategoryOption } from "./pm-dashboard";
@@ -52,6 +54,17 @@ export function BulkPmModal({
   const templateItems = PM_TYPE_MAP[deviceType].checklist;
   const allItems = useMemo(() => [...templateItems, ...customItems], [templateItems, customItems]);
   const selectedCount = allItems.filter((i) => checkedItems.has(i)).length;
+
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const DEFAULT_CHECKED = useMemo(() => new Set(PM_TYPE_MAP.computer.checklist), []);
+  const isDirty = open && (
+    title !== "" || departmentId !== "" || fiscalYear !== String(currentFiscalYearBE()) ||
+    deviceType !== "computer" || customItems.length > 0 || selected.size > 0 ||
+    assignedToId !== "" || dueDate !== "" || notes !== "" ||
+    checkedItems.size !== DEFAULT_CHECKED.size || [...checkedItems].some((i) => !DEFAULT_CHECKED.has(i))
+  );
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+  const applyOpen = (v: boolean) => { onOpenChange(v); if (!v) reset(); };
 
   // เลือกประเภทงาน PM แล้ว = กรองรายการเครื่องให้เหลือเฉพาะหมวดนั้นไปเลย ("กำหนดเอง" เห็นทุกเครื่อง)
   // เดิมมี dropdown "ทุกประเภท" แยกต่างหากที่ต้องเลือกซ้ำ ตอนนี้ผูกกับประเภทงาน PM โดยตรง
@@ -112,7 +125,8 @@ export function BulkPmModal({
     setCustomInput("");
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
     if (!title.trim()) return toast.error("กรุณาตั้งชื่อรอบ PM");
     if (selected.size === 0) return toast.error("กรุณาเลือกอย่างน้อย 1 เครื่อง");
     if (!assignedToId) return toast.error("กรุณาเลือกผู้รับผิดชอบ");
@@ -150,13 +164,15 @@ export function BulkPmModal({
   const allFilteredSelected = filteredAssets.length > 0 && filteredAssets.every((a) => selected.has(a.id));
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) reset(); }}>
+    <>
+    <Dialog open={open} onOpenChange={(v) => { if (!submitting) guardClose(v, applyOpen); }}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> สร้างรอบ PM (โปรเจค)</DialogTitle>
           <DialogDescription>1 รอบ = วันที่/แผนก/ผู้รับผิดชอบเดียวกัน + list เครื่องที่จะ PM · จบงานแต่ละเครื่องจะบันทึกการตรวจประจำปีให้อัตโนมัติ</DialogDescription>
         </DialogHeader>
 
+        <form onSubmit={handleSubmit} className="contents">
         <div className="space-y-4">
           {/* Batch header: title / department / fiscal year */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -265,12 +281,15 @@ export function BulkPmModal({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
-          <Button loading={submitting} disabled={selected.size === 0 || selectedCount === 0 || !title.trim()} onClick={handleSubmit}>
+          <Button type="button" variant="outline" onClick={() => guardClose(false, applyOpen)}>ยกเลิก</Button>
+          <Button type="submit" loading={submitting} disabled={selected.size === 0 || selectedCount === 0 || !title.trim()}>
             สร้างรอบ PM ({selected.size} เครื่อง)
           </Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

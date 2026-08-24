@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { updateSiteCoords, renameSite, createSite, deleteSite } from "@/lib/actions/sites";
 
 interface SiteRow {
@@ -172,8 +174,12 @@ function AddSiteDialog() {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const isDirty = open && (code !== "" || name !== "");
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
-  const submit = () => {
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
     setError(null);
     startTransition(async () => {
       const result = await createSite(code, name);
@@ -189,14 +195,16 @@ function AddSiteDialog() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <>
+    <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
       <DialogTrigger asChild>
-        <Button size="sm"><Plus className="h-3.5 w-3.5" /> เพิ่มสาขาใหม่</Button>
+        <Button type="button" size="sm"><Plus className="h-3.5 w-3.5" /> เพิ่มสาขาใหม่</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>เพิ่มสาขา/อาคารใหม่</DialogTitle>
         </DialogHeader>
+        <form onSubmit={submit} className="contents">
         <Field label="รหัสสาขา (เช่น 111, 115, 123)">
           <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="111" />
         </Field>
@@ -205,11 +213,14 @@ function AddSiteDialog() {
         </Field>
         {error && <p className="text-xs text-destructive">{error}</p>}
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-          <Button loading={pending} disabled={!code.trim() || !name.trim()} onClick={submit}>เพิ่มสาขา</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+          <Button type="submit" loading={pending} disabled={!code.trim() || !name.trim()}>เพิ่มสาขา</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }
 

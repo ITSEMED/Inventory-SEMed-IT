@@ -12,6 +12,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createSoftwareRegisterEntry, updateSoftwareRegisterEntry, cancelSoftwareRegisterEntry, reactivateSoftwareRegisterEntry, uploadSoftwareRegisterLogo, removeSoftwareRegisterLogo, type SoftwareRegisterInput } from "@/lib/actions/software-register";
 import { formatDate } from "@/lib/utils";
 import { LICENSE_TYPE_PRESETS } from "@/lib/utils/software-license-types";
@@ -46,6 +48,7 @@ export function RegisterFormDialog({
     onServer: init.onServer, softwareLicenseId: init.softwareLicenseId, notes: init.notes ?? "",
     renewalRequested: init.renewalRequested, departmentIds: init.departmentIds,
   } : EMPTY);
+  const [initialF] = useState(f);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelDate, setCancelDate] = useState(new Date().toISOString().slice(0, 10));
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -53,6 +56,9 @@ export function RegisterFormDialog({
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const isDirty = open && (JSON.stringify(f) !== JSON.stringify(initialF) || logoFile !== null);
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
   function acceptLogo(file: File | null | undefined) {
     if (!file) return;
@@ -76,7 +82,8 @@ export function RegisterFormDialog({
     }));
   }
 
-  function submit() {
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!f.name.trim()) { toast.error("กรุณาระบุชื่อโปรแกรม"); return; }
     start(async () => {
       const res = editing
@@ -119,8 +126,9 @@ export function RegisterFormDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant="default" size={trigger === "add" ? "default" : triggerContent ? "sm" : "icon"} onClick={() => setOpen(true)}>
+    <>
+    <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
+      <Button type="button" variant="default" size={trigger === "add" ? "default" : triggerContent ? "sm" : "icon"} onClick={() => setOpen(true)}>
         {triggerContent ?? (trigger === "add" ? <><Plus className="mr-1 h-4 w-4" />เพิ่มรายการ</> : <Pencil className="h-4 w-4" />)}
       </Button>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
@@ -128,6 +136,7 @@ export function RegisterFormDialog({
           <DialogTitle>{editing ? `แก้ไข ${init!.registrationNo}` : "เพิ่มรายการทะเบียนซอฟต์แวร์"}</DialogTitle>
         </DialogHeader>
 
+        <form onSubmit={submit} className="contents">
         <div
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
@@ -152,11 +161,11 @@ export function RegisterFormDialog({
               {!editing && " · บันทึกแล้วโลโก้จะถูกอัปโหลด"}
             </p>
             <div className="flex gap-1.5 pt-0.5">
-              <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
+              <Button type="button" variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
                 {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />} เลือกไฟล์
               </Button>
               {(logoPreview || init?.logoUrl) && (
-                <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending}
+                <Button type="button" variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending}
                   onClick={() => {
                     if (logoPreview) { URL.revokeObjectURL(logoPreview); setLogoFile(null); setLogoPreview(null); if (inputRef.current) inputRef.current.value = ""; return; }
                     if (init?.id) start(async () => { const r = await removeSoftwareRegisterLogo(init.id!); if (r.ok) router.refresh(); });
@@ -297,7 +306,7 @@ export function RegisterFormDialog({
                 <DatePicker value={cancelDate} onChange={setCancelDate} />
                 <Input placeholder="เหตุผลที่ยกเลิก…" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
               </div>
-              <Button variant="destructive" size="sm" className="mt-2" disabled={pending} onClick={submitCancel}>
+              <Button type="button" variant="destructive" size="sm" className="mt-2" disabled={pending} onClick={submitCancel}>
                 ยืนยันยกเลิกใช้งาน
               </Button>
             </div>
@@ -305,7 +314,7 @@ export function RegisterFormDialog({
           {editing && init!.status === "cancelled" && (
             <div className="rounded-lg border p-3 text-sm text-muted-foreground">
               ยกเลิกใช้งานเมื่อ {formatDate(init!.cancelledAt)} — {init!.cancelledReason}
-              <Button variant="outline" size="sm" className="mt-2 block" disabled={pending} onClick={submitReactivate}>
+              <Button type="button" variant="outline" size="sm" className="mt-2 block" disabled={pending} onClick={submitReactivate}>
                 เปิดใช้งานอีกครั้ง
               </Button>
             </div>
@@ -313,10 +322,13 @@ export function RegisterFormDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>ยกเลิก</Button>
-          <Button disabled={pending} onClick={submit}>{pending ? "กำลังบันทึก…" : "บันทึก"}</Button>
+          <Button type="button" variant="outline" onClick={() => guardClose(false, setOpen)}>ยกเลิก</Button>
+          <Button type="submit" disabled={pending}>{pending ? "กำลังบันทึก…" : "บันทึก"}</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

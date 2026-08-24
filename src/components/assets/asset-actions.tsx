@@ -17,6 +17,8 @@ import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { EmployeeCombobox, type Emp } from "./employee-combobox";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { planAssetActions, type AssetActionKey } from "./asset-action-rules";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { issueAsset, returnAsset, returnFromRepair, markAssetLost, retireAsset } from "@/lib/actions/assets";
@@ -89,13 +91,26 @@ export function AssetActions({
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const showDisposalForm = needsDisposal;
 
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  // เดต้าแต่ละไดอะล็อกใช้ state ชุดร่วมกัน (reset() เดียวกัน) — isDirty จึงต้องแยกดูตาม
+  // ไดอะล็อกที่เปิดอยู่จริง (open) เท่านั้น ไม่งั้นค่าที่ไม่เกี่ยวจะปนกันข้ามฟอร์ม
+  const isDirty = open !== null && (
+    (open === "issue" && (emp !== null || deptId !== "" || location !== "" || documentNo !== "" || date !== "" || note !== "")) ||
+    (open === "return" && (location !== "" || date !== "" || documentNo !== "" || note !== "")) ||
+    (open === "receive" && (date !== "" || receivedBy !== "" || finalCost !== "" || resolution !== "")) ||
+    (open === "lost" && (date !== "" || note !== "")) ||
+    (open === "retire" && (note !== "" || wipeMethod !== "" || destination !== "" || verifiedBy !== "" || disposalNotes !== "" || evidenceFile !== null))
+  );
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
   function reset() {
     setEmp(null); setDeptId(""); setLocation(""); setDocumentNo(""); setDate(""); setNote("");
     setResolution(""); setFinalCost(""); setReceivedBy("");
     setWipeMethod(""); setDestination(""); setVerifiedBy(""); setDisposalNotes(""); setEvidenceFile(null);
   }
 
-  function submitRetire() {
+  function submitRetire(e: React.FormEvent) {
+    e.preventDefault();
     if (showDisposalForm && !wipeMethod) { toast.error("กรุณาเลือกวิธีล้างข้อมูลก่อนปลดระวางเครื่อง"); return; }
     startTransition(async () => {
       const r = await retireAsset({
@@ -121,6 +136,50 @@ export function AssetActions({
       if (res.ok) { toast.success(successMsg); setOpen(null); reset(); }
       else toast.error(res.error ?? "เกิดข้อผิดพลาด");
     });
+  }
+
+  function submitIssue(e: React.FormEvent) {
+    e.preventDefault();
+    run(() => issueAsset({
+      assetId,
+      toEmployeeId: emp?.id ?? null,
+      recipientName: emp && emp.id == null ? emp.fullName : null,
+      toDepartmentId: deptId ? Number(deptId) : null,
+      toLocation: location || null,
+      documentNo: documentNo || null,
+      movementDate: date || null,
+      note: note || null,
+      revalidatePaths,
+    }), hasUser ? "โอนอุปกรณ์เรียบร้อย" : "เบิกอุปกรณ์เรียบร้อย");
+  }
+
+  function submitReturn(e: React.FormEvent) {
+    e.preventDefault();
+    run(() => returnAsset({
+      assetId,
+      toLocation: location || null,
+      documentNo: documentNo || null,
+      movementDate: date || null,
+      note: note || null,
+      revalidatePaths,
+    }), "คืนอุปกรณ์เรียบร้อย");
+  }
+
+  function submitReceive(e: React.FormEvent) {
+    e.preventDefault();
+    run(() => returnFromRepair({
+      assetId,
+      resolution: resolution || null,
+      cost: finalCost ? Number(finalCost) : null,
+      receivedBy: receivedBy || null,
+      returnedDate: date || null,
+      revalidatePaths,
+    }), "รับกลับจากซ่อมแล้ว");
+  }
+
+  function submitLost(e: React.FormEvent) {
+    e.preventDefault();
+    run(() => markAssetLost({ assetId, movementDate: date || null, note: note || null, revalidatePaths }), "บันทึกอุปกรณ์สูญหายแล้ว");
   }
 
   const receiverListId = `receivers-asset-${assetId}`;
@@ -238,12 +297,13 @@ export function AssetActions({
       )}
 
       {/* เบิก */}
-      <Dialog open={open === "issue"} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={open === "issue"} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => setOpen(v ? "issue" : null)); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{hasUser ? "โอนอุปกรณ์ให้ผู้ใช้คนใหม่" : "เบิกอุปกรณ์"}</DialogTitle>
             <DialogDescription>{hasUser ? "ย้ายผู้ถือครองไปยังพนักงานคนใหม่ทันที (ไม่ต้องคืนเข้าคลังก่อน) — ระบบบันทึกประวัติจากคนเดิม→คนใหม่ให้อัตโนมัติ" : "จ่ายอุปกรณ์ให้พนักงาน/แผนก และบันทึกประวัติการเบิก"}</DialogDescription>
           </DialogHeader>
+          <form onSubmit={submitIssue} className="contents">
           <div className="grid gap-3">
             <Field label="ผู้เบิก">
               <EmployeeCombobox value={emp} onChange={setEmp} />
@@ -270,35 +330,23 @@ export function AssetActions({
             </Field>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-            <Button
-              variant="primary"
-              loading={pending}
-              onClick={() => run(() => issueAsset({
-                assetId,
-                toEmployeeId: emp?.id ?? null,
-                recipientName: emp && emp.id == null ? emp.fullName : null,
-                toDepartmentId: deptId ? Number(deptId) : null,
-                toLocation: location || null,
-                documentNo: documentNo || null,
-                movementDate: date || null,
-                note: note || null,
-                revalidatePaths,
-              }), hasUser ? "โอนอุปกรณ์เรียบร้อย" : "เบิกอุปกรณ์เรียบร้อย")}
-            >
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, () => setOpen(null))} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>
               {hasUser ? "ยืนยันโอน" : "ยืนยันเบิก"}
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
       {/* คืน */}
-      <Dialog open={open === "return"} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={open === "return"} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => setOpen(v ? "return" : null)); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>คืนอุปกรณ์เข้าคลัง</DialogTitle>
             <DialogDescription>คืนอุปกรณ์กลับเข้าคลัง สถานะจะเปลี่ยนเป็น “สำรอง”</DialogDescription>
           </DialogHeader>
+          <form onSubmit={submitReturn} className="contents">
           <div className="grid gap-3">
             <Field label="คืนไปที่">
               <Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์ที่คืน เช่น คลัง IT" />
@@ -316,33 +364,24 @@ export function AssetActions({
             </Field>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-            <Button
-              variant="primary"
-              loading={pending}
-              onClick={() => run(() => returnAsset({
-                assetId,
-                toLocation: location || null,
-                documentNo: documentNo || null,
-                movementDate: date || null,
-                note: note || null,
-                revalidatePaths,
-              }), "คืนอุปกรณ์เรียบร้อย")}
-            >
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, () => setOpen(null))} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>
               ยืนยันคืน
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
       {/* รับกลับจากซ่อม — ฟิลด์ต้องเท่ากับปุ่ม "รับคืน" ที่หน้า /repairs ไม่งั้นใบซ่อมที่ปิดจากทางนี้
           จะไม่มีค่าซ่อมจริง/ผลการซ่อม/ผู้รับคืน แล้วรายงานค่าซ่อมนับขาดไปเงียบ ๆ */}
-      <Dialog open={open === "receive"} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={open === "receive"} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => setOpen(v ? "receive" : null)); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>รับกลับจากซ่อม</DialogTitle>
             <DialogDescription>ปิดใบซ่อมที่ค้างอยู่และคืนอุปกรณ์เข้าคลัง</DialogDescription>
           </DialogHeader>
+          <form onSubmit={submitReceive} className="contents">
           <div className="grid gap-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="วันที่รับคืนจริง"><DatePicker value={date} onChange={setDate} /></Field>
@@ -361,32 +400,23 @@ export function AssetActions({
             </Field>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-            <Button
-              variant="primary"
-              loading={pending}
-              onClick={() => run(() => returnFromRepair({
-                assetId,
-                resolution: resolution || null,
-                cost: finalCost ? Number(finalCost) : null,
-                receivedBy: receivedBy || null,
-                returnedDate: date || null,
-                revalidatePaths,
-              }), "รับกลับจากซ่อมแล้ว")}
-            >
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, () => setOpen(null))} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>
               ยืนยันรับกลับ
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
       {/* แจ้งสูญหาย */}
-      <Dialog open={open === "lost"} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={open === "lost"} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => setOpen(v ? "lost" : null)); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive"><AlertTriangle className="h-4 w-4" /> แจ้งอุปกรณ์สูญหาย</DialogTitle>
             <DialogDescription>อุปกรณ์จะเปลี่ยนเป็นสถานะ “สูญหาย” และบันทึกในรายงานชำรุด/สูญหาย</DialogDescription>
           </DialogHeader>
+          <form onSubmit={submitLost} className="contents">
           <div className="grid gap-3">
             <Field label="วันที่สูญหาย">
               <DatePicker value={date} onChange={setDate} />
@@ -396,23 +426,24 @@ export function AssetActions({
             </Field>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="destructive" loading={pending}
-              onClick={() => run(() => markAssetLost({ assetId, movementDate: date || null, note: note || null, revalidatePaths }), "บันทึกอุปกรณ์สูญหายแล้ว")}>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, () => setOpen(null))} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="destructive" loading={pending}>
               ยืนยันสูญหาย
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
       {/* แจ้งชำรุด — ฟอร์มเดียวกับ report-defect-dialog.tsx (หน้า /defects) เพื่อให้กรอกจากหน้าเครื่องได้ตรง
           ไม่ต้องอ้อมไปค้นหาเครื่องซ้ำอีกรอบ */}
-      <Dialog open={open === "retire"} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={open === "retire"} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => setOpen(v ? "retire" : null)); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive"><AlertTriangle className="h-4 w-4" /> แจ้งอุปกรณ์ชำรุด / ปลดระวาง</DialogTitle>
             <DialogDescription>อุปกรณ์จะเปลี่ยนเป็นสถานะ “ชำรุด” ปลดผู้ใช้งาน และบันทึกในรายงานชำรุด/สูญหาย</DialogDescription>
           </DialogHeader>
+          <form onSubmit={submitRetire} className="contents">
           <div className="grid gap-3">
             <Field label="สาเหตุ / รายละเอียด">
               <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น จอเสีย เปิดไม่ติด, ตกน้ำ, ใช้งานหนักจนพัง..." />
@@ -448,13 +479,15 @@ export function AssetActions({
             )}
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="destructive" loading={pending} disabled={showDisposalForm && !wipeMethod} onClick={submitRetire}>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, () => setOpen(null))} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="destructive" loading={pending} disabled={showDisposalForm && !wipeMethod}>
               ยืนยันชำรุด
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

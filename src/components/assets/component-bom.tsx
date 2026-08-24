@@ -18,6 +18,7 @@ import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
 import {
   addComponent, updateComponent, markComponentRemoved, reactivateComponent, deleteComponent,
@@ -286,11 +287,14 @@ export function ComponentBom({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm());
+  const [initialForm, setInitialForm] = useState<FormState>(emptyForm());
   const [pending, startTransition] = useTransition();
   const [showHistory, setShowHistory] = useState(false);
   const [sendTarget, setSendTarget] = useState<ComponentRow | null>(null);
   const [returnTarget, setReturnTarget] = useState<ComponentRow | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
+  const isDirty = open && JSON.stringify(form) !== JSON.stringify(initialForm);
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
   const active = useMemo(() => components.filter((c) => c.status === "active"), [components]);
   const removed = useMemo(() => components.filter((c) => c.status !== "active"), [components]);
@@ -298,16 +302,21 @@ export function ComponentBom({
   const set = (k: keyof FormState, v: string) => setForm((s) => ({ ...s, [k]: v }));
 
   function openAdd() {
-    setForm(emptyForm());
+    const f = emptyForm();
+    setForm(f);
+    setInitialForm(f);
     setOpen(true);
   }
 
   function openEdit(row: ComponentRow) {
-    setForm(rowToForm(row, vendors));
+    const f = rowToForm(row, vendors);
+    setForm(f);
+    setInitialForm(f);
     setOpen(true);
   }
 
-  function submit() {
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     const payload = {
       componentType: form.componentType,
       brand: form.brand || null,
@@ -426,11 +435,12 @@ export function ComponentBom({
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{form.id != null ? "แก้ไขชิ้นส่วน" : "เพิ่มชิ้นส่วนคอมพิวเตอร์"}</DialogTitle>
           </DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label>ประเภทชิ้นส่วน</Label>
@@ -505,11 +515,12 @@ export function ComponentBom({
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending}>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>
               บันทึก
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -541,13 +552,27 @@ function SendComponentDialog({ row, vendors, onClose, onDone }: { row: Component
   const [symptom, setSymptom] = useState("");
   const [expectedReturn, setExpectedReturn] = useState("");
   const label = [row.brand, row.model].filter(Boolean).join(" ") || TYPE_LABEL[row.componentType];
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const isDirty = type !== "claim" || machineGoesToo || vendorName !== "" || symptom !== "" || expectedReturn !== "";
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    start(async () => {
+      const r = await sendComponentToRepair({ componentId: row.id, type, machineGoesToo, vendorName: vendorName || null, symptom: symptom || null, expectedReturn: expectedReturn || null });
+      if (r.ok) { toast.success(`เปิดใบ ${r.ticketNo} แล้ว`); onDone(); }
+      else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <>
+    <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, (v) => !v && onClose()); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>ส่งซ่อม / เคลม — {label}</DialogTitle>
         </DialogHeader>
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <p className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
             {TYPE_LABEL[row.componentType]} · {label}
@@ -591,15 +616,14 @@ function SendComponentDialog({ row, vendors, onClose, onDone }: { row: Component
           </div>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={pending}>ยกเลิก</Button>
-          <Button variant="primary" loading={pending} onClick={() => start(async () => {
-            const r = await sendComponentToRepair({ componentId: row.id, type, machineGoesToo, vendorName: vendorName || null, symptom: symptom || null, expectedReturn: expectedReturn || null });
-            if (r.ok) { toast.success(`เปิดใบ ${r.ticketNo} แล้ว`); onDone(); }
-            else toast.error(r.error ?? "ผิดพลาด");
-          })}>เปิดใบซ่อม</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => !v && onClose())} disabled={pending}>ยกเลิก</Button>
+          <Button type="submit" variant="primary" loading={pending}>เปิดใบซ่อม</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }
 
@@ -609,16 +633,41 @@ function ReturnComponentDialog({ row, onClose, onDone }: { row: ComponentRow; on
   const [outcome, setOutcome] = useState<ComponentReturnOutcome>("replaced");
   const [resolution, setResolution] = useState("");
   const [cost, setCost] = useState("");
-  const [returnedDate, setReturnedDate] = useState(new Date().toISOString().slice(0, 10));
+  const [initialReturnedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [returnedDate, setReturnedDate] = useState(initialReturnedDate);
   const [rep, setRep] = useState({ serialNo: "", warrantyEnd: "", warrantyAdvice: "", price: "" });
   const label = [row.brand, row.model].filter(Boolean).join(" ") || TYPE_LABEL[row.componentType];
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const isDirty = outcome !== "replaced" || resolution !== "" || cost !== "" || returnedDate !== initialReturnedDate
+    || rep.serialNo !== "" || rep.warrantyEnd !== "" || rep.warrantyAdvice !== "" || rep.price !== "";
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    start(async () => {
+      const r = await returnComponentFromRepair({
+        ticketId: row.openTicketId!,
+        outcome,
+        resolution: resolution || null,
+        cost: cost !== "" ? Number(cost) : null,
+        returnedDate: returnedDate || null,
+        replacement: outcome === "replaced"
+          ? { serialNo: rep.serialNo, warrantyEnd: rep.warrantyEnd || null, warrantyAdvice: rep.warrantyAdvice || null, price: rep.price !== "" ? Number(rep.price) : null }
+          : undefined,
+      });
+      if (r.ok) { toast.success("รับคืนเรียบร้อย"); onDone(); }
+      else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <>
+    <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, (v) => !v && onClose()); }}>
       <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>รับคืน — {label}</DialogTitle>
         </DialogHeader>
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <p className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
             ใบ <span className="font-mono text-foreground">{row.openTicketNo}</span>
@@ -681,30 +730,20 @@ function ReturnComponentDialog({ row, onClose, onDone }: { row: ComponentRow; on
           </div>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={pending}>ยกเลิก</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => !v && onClose())} disabled={pending}>ยกเลิก</Button>
           <Button
+            type="submit"
             variant="primary"
             loading={pending}
             disabled={outcome === "replaced" && !rep.serialNo.trim()}
-            onClick={() => start(async () => {
-              const r = await returnComponentFromRepair({
-                ticketId: row.openTicketId!,
-                outcome,
-                resolution: resolution || null,
-                cost: cost !== "" ? Number(cost) : null,
-                returnedDate: returnedDate || null,
-                replacement: outcome === "replaced"
-                  ? { serialNo: rep.serialNo, warrantyEnd: rep.warrantyEnd || null, warrantyAdvice: rep.warrantyAdvice || null, price: rep.price !== "" ? Number(rep.price) : null }
-                  : undefined,
-              });
-              if (r.ok) { toast.success("รับคืนเรียบร้อย"); onDone(); }
-              else toast.error(r.error ?? "ผิดพลาด");
-            })}
           >
             บันทึกรับคืน
           </Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

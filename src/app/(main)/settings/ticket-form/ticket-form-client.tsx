@@ -11,6 +11,8 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn } from "@/lib/utils";
 import { upsertTicketField, deleteTicketField, setTicketFieldActive, reorderTicketFields } from "@/lib/actions/ticket-fields";
 import { setAppSettings } from "@/lib/actions/app-settings";
@@ -166,8 +168,13 @@ function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () =
   const isSystem = !!row?.system;
   const sourceDriven = row?.source === "department" || row?.source === "site";
   const choice = type === "select" || type === "checkbox" || type === "radio";
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const isDirty = label !== (row?.label ?? "") || type !== (row?.type ?? "text") || placeholder !== (row?.placeholder ?? "")
+    || optionsText !== (row?.options ?? []).join("\n") || required !== (row?.required ?? false);
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
-  async function submit() {
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!label.trim()) { toast.error("กรุณาระบุชื่อหัวข้อ"); return; }
     setSaving(true);
     const res = await upsertTicketField({
@@ -179,9 +186,11 @@ function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () =
   }
 
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <>
+    <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, (o) => !o && onClose()); }}>
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>{row ? "แก้ไขหัวข้อ" : "เพิ่มหัวข้อ"}</DialogTitle><DialogDescription>{isSystem ? "ฟิลด์ระบบ — แก้ได้เฉพาะชื่อ/บังคับกรอก/ตัวเลือก" : "หัวข้อที่พนักงานต้องกรอกในฟอร์มแจ้งปัญหา"}</DialogDescription></DialogHeader>
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <Field label="ชื่อหัวข้อ"><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="เช่น อาการที่พบ" /></Field>
           <Field label="ชนิดข้อมูล">
@@ -203,10 +212,13 @@ function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () =
           </label>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>ยกเลิก</Button>
-          <Button variant="primary" loading={saving} disabled={!label.trim()} onClick={submit}>บันทึก</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!label.trim()}>บันทึก</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

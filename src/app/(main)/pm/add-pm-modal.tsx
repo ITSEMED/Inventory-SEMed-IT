@@ -18,6 +18,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn } from "@/lib/utils";
 import { createPmSchedule } from "@/lib/actions/pm";
 import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
@@ -63,6 +65,16 @@ export function AddPmModal({
   const allItems = useMemo(() => [...templateItems, ...customItems], [templateItems, customItems]);
   const selectedCount = allItems.filter((i) => checkedItems.has(i)).length;
 
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const DEFAULT_CHECKED = useMemo(() => new Set(PM_TYPE_MAP.computer.checklist), []);
+  const isDirty = open && (
+    deviceType !== "computer" || customItems.length > 0 || deviceName !== "" || location !== "" ||
+    assignedToId !== "" || dueDate !== "" || notes !== "" || pickedAsset !== null ||
+    checkedItems.size !== DEFAULT_CHECKED.size || [...checkedItems].some((i) => !DEFAULT_CHECKED.has(i))
+  );
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+  const applyOpen = (v: boolean) => { onOpenChange(v); if (!v) resetForm(); };
+
   function resetForm() {
     setDeviceType("computer");
     setCheckedItems(new Set(PM_TYPE_MAP.computer.checklist));
@@ -99,7 +111,8 @@ export function AddPmModal({
     setCustomInput("");
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
     if (!deviceName.trim()) return toast.error("กรุณาระบุชื่ออุปกรณ์/พื้นที่");
     if (!assignedToId) return toast.error("กรุณาเลือกผู้รับผิดชอบ");
     if (!dueDate) return toast.error("กรุณาระบุวันที่กำหนด PM");
@@ -138,12 +151,10 @@ export function AddPmModal({
   }
 
   return (
+    <>
     <Dialog
       open={open}
-      onOpenChange={(v) => {
-        onOpenChange(v);
-        if (!v) resetForm();
-      }}
+      onOpenChange={(v) => { if (!submitting) guardClose(v, applyOpen); }}
     >
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
@@ -151,6 +162,7 @@ export function AddPmModal({
           <DialogDescription>กำหนดตารางบำรุงรักษาเชิงป้องกันสำหรับอุปกรณ์</DialogDescription>
         </DialogHeader>
 
+        <form onSubmit={handleSubmit} className="contents">
         <div className="space-y-4">
           <div>
             <Label className="mb-1 block text-xs">ประเภทอุปกรณ์ (เลือก checklist)</Label>
@@ -249,14 +261,17 @@ export function AddPmModal({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" onClick={() => guardClose(false, applyOpen)}>
             ยกเลิก
           </Button>
-          <Button disabled={submitting || selectedCount === 0} onClick={handleSubmit}>
+          <Button type="submit" disabled={submitting || selectedCount === 0}>
             {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึกแผน PM
           </Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }
