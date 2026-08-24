@@ -144,31 +144,22 @@ async function getData() {
 
   const catCode = new Map(catRows.map((c) => [c.id, c.code]));
   const catIds = catRows.map((c) => c.id);
-  // wave 2 — groupBy ที่ต้องใช้ catIds จาก wave 1 (ยิงคู่พร้อมกัน)
-  const [grouped, groupedStatus] = await Promise.all([
-    prisma.asset.groupBy({
-      by: ["siteId", "categoryId"],
-      where: { categoryId: { in: catIds }, siteId: { not: null } },
-      _count: { _all: true },
-    }),
-    // สถานะ online (active) ต่ออาคาร — สำหรับแผง HUD
-    prisma.asset.groupBy({
-      by: ["siteId", "status"],
-      where: { categoryId: { in: catIds }, siteId: { not: null } },
-      _count: { _all: true },
-    }),
-  ]);
+  // นับ badge ต่ออาคารจาก "อุปกรณ์ที่ปักหมุดบนผังจริง" (DevicePlacement→FloorPlan.siteId) ไม่ใช่ Asset.siteId
+  // เพราะตั้งแต่ 2569-08-24 Asset.siteId ของอุปกรณ์ทุกชิ้นในแคมปัสโรงพยาบาลรวมเป็น site เดียว
+  // ("HOSPITAL") แล้ว แยกอาคารไม่ได้อีกต่อไป — อาคารจริงรู้ได้จากผังที่ปักหมุดไว้เท่านั้น
+  const placementsForCount = await prisma.devicePlacement.findMany({
+    where: { asset: { categoryId: { in: catIds } } },
+    select: { floorPlan: { select: { siteId: true } }, asset: { select: { categoryId: true, status: true } } },
+  });
 
   const buildings: BuildingDTO[] = sites.map((site) => {
     const counts: BuildingCounts = { ap: 0, sw: 0, cctv: 0, acc: 0, phone: 0, total: 0, active: 0 };
-    for (const g of grouped) {
-      if (g.siteId !== site.id) continue;
-      const code = catCode.get(g.categoryId);
+    for (const p of placementsForCount) {
+      if (p.floorPlan.siteId !== site.id) continue;
+      const code = catCode.get(p.asset.categoryId);
       const key = code ? CODE_TO_COUNT[code] : undefined;
-      if (key) { counts[key] += g._count._all; counts.total += g._count._all; }
-    }
-    for (const g of groupedStatus) {
-      if (g.siteId === site.id && g.status === "active") counts.active += g._count._all;
+      if (key) { counts[key] += 1; counts.total += 1; }
+      if (p.asset.status === "active") counts.active += 1;
     }
     // ขนาดอาคาร (เมตร) — ใช้แปลง normalized → เมตร ให้ renderer เดิม
     const bW = site.buildingW ?? BUILDING.w;

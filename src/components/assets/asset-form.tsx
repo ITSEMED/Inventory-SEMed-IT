@@ -41,6 +41,8 @@ export type AssetFormState = {
   assetId: string; itemType: string; deviceName: string; brand: string; series: string; serialNo: string;
   location: string; departmentId: string; siteId: string; dateAdded: string; warrantyEnd: string; purchasePrice: string;
   vendorName: string; status: string; remark: string; screenSize: string; acquisitionSource: string;
+  /** เลข Advice/เคลมประกันของร้าน (แยกจาก S/N) — บางร้านออกเลขอ้างอิงประกันของตัวเอง */
+  warrantyAdvice: string;
   // network / credentials (top-level ที่ dialog ใช้)
   ipAddress: string; loginUser: string; loginPass: string; hikconnectPass: string;
   macAddress: string; firmwareVersion: string; port: string; deviceNumber: string;
@@ -81,6 +83,7 @@ export const BLANK_ASSET_FORM: AssetFormState = {
   assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
   location: "", departmentId: "", siteId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "",
   vendorName: "", status: "spare", remark: "", screenSize: "", acquisitionSource: "purchase",
+  warrantyAdvice: "",
   ipAddress: "", loginUser: "", loginPass: "", hikconnectPass: "",
   macAddress: "", firmwareVersion: "", port: "", deviceNumber: "",
   label: "",
@@ -151,6 +154,7 @@ export function AssetForm({
     { key: "location", defaultLabel: "สถานที่ตั้ง (รายละเอียด)", gate: true, node: (l) => combo(l, "location", opts.locations, "เช่น ห้องเซิร์ฟเวอร์ ชั้น 2 — ไม่ใช่สาขา") },
     { key: "dateAdded", defaultLabel: "วันที่เพิ่ม", gate: true, node: (l) => field(l, "dateAdded", "date") },
     { key: "warrantyEnd", defaultLabel: "ประกันหมด", gate: true, node: (l) => field(l, "warrantyEnd", "date") },
+    { key: "warrantyAdvice", defaultLabel: "เลข Advice / เลขรับประกัน (ร้าน)", gate: true, node: (l) => field(l, "warrantyAdvice") },
     { key: "purchasePrice", defaultLabel: "ราคา", gate: true, node: (l) => field(l, "purchasePrice", "number") },
     { key: "vendorName", defaultLabel: "ผู้ขาย/Vendor", gate: true, node: (l) => combo(l, "vendorName", opts.vendors) },
     { key: "acquisitionSource", defaultLabel: "วิธีได้มา", gate: true, node: (l) => (

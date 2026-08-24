@@ -17,9 +17,6 @@ type IpEntry = {
 };
 
 const NO_SITE = "__none__";
-// อาคารสำนักงานใหญ่ที่อยู่วง 192.168.1.x เดียวกัน — รวมได้
-// (คลินิกอื่นเช่นลาดกระบัง 192.168.5.x / โรจนะ 192.168.6.x ใช้วงแยก ไม่รวม)
-const HQ_SITE_CODES = ["115", "111", "123"];
 
 async function getIpamData() {
   const assets = await prisma.asset.findMany({
@@ -82,25 +79,10 @@ async function getIpamData() {
       return b.count - a.count;
     });
 
-  // มุมมองรวมสำนักงานใหญ่ — เฉพาะอาคาร 115/111/123 ที่อยู่วง 192.168.1.x เดียวกัน
-  const hqSites = sites.filter((s) => HQ_SITE_CODES.includes(s.siteKey));
-  if (hqSites.length > 1) {
-    const subnetMap = new Map<string, IpEntry[]>();
-    for (const s of hqSites) for (const sub of s.subnets) {
-      if (!subnetMap.has(sub.subnet)) subnetMap.set(sub.subnet, []);
-      subnetMap.get(sub.subnet)!.push(...sub.ips);
-    }
-    const combined = {
-      siteKey: "__all__",
-      siteName: "รวมสำนักงานใหญ่ (115·111·123)",
-      count: hqSites.reduce((n, s) => n + s.count, 0),
-      subnets: Array.from(subnetMap.entries())
-        .map(([subnet, ips]) => ({ subnet, ips: [...ips].sort((a, b) => a.last - b.last) }))
-        .sort((a, b) => b.ips.length - a.ips.length),
-    };
-    sites.unshift(combined);
-  }
-
+  // เดิมมีขั้นตอนสร้างมุมมอง "รวมสำนักงานใหญ่" สังเคราะห์ขึ้นมาเอง (รวมอาคาร 115/111/123 ที่อยู่วง
+  // 192.168.1.x เดียวกัน) แต่ตั้งแต่ 2569-08-24 asset ทุกชิ้นในแคมปัสโรงพยาบาลมี Asset.siteId เป็น
+  // "HOSPITAL" ตัวเดียวกันอยู่แล้ว — siteMap ด้านบน group ตาม site.code จึงรวมให้อัตโนมัติโดยไม่ต้อง
+  // สังเคราะห์ซ้ำอีก (ไม่มีทางเกิด hqSites.length > 1 อีกต่อไป จึงตัดขั้นตอนนี้ทิ้ง)
   return sites;
 }
 

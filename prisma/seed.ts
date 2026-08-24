@@ -6,9 +6,12 @@ async function main() {
   console.log("🌱 Seeding database...");
 
   // ── Sites ────────────────────────────────────────────────
-  // 111/115/123 = 3 อาคารของโรงพยาบาลซีเมดลีฟวิ่งแคร์ (สาขาเดิม) — อีก 7 แถวคือสาขา/หน่วยงานอื่นขององค์กร
-  // ที่ระบบยังไม่เคยรองรับมาก่อน (เพิ่มพร้อมตอนเลิกเดา siteId จากเลข 2 ตัวหน้าของ assetId — ดู assets.ts)
+  // ตั้งแต่ 2569-08-24: "HOSPITAL" คือสาขาจริงที่ Asset.siteId ใช้ (รวม 111/115/123/PERFECT เป็นสาขาเดียว)
+  // ส่วน 111/115/123/PERFECT ยังคงอยู่ในตาราง Site แต่ใช้เฉพาะผังชั้น 3 มิติ/IPAM/แร็ค
+  // (FloorPlan.siteId, Rack.siteId) เป็น "อาคาร" ภายในสาขา HOSPITAL เท่านั้น — ห้ามเสนอเป็นตัวเลือก
+  // "สาขา" ตอนเพิ่ม/แก้อุปกรณ์อีก (ดู BUILDING_ONLY_SITE_CODES ใน src/lib/sites.ts + getAssetFieldOptions)
   const sites = await Promise.all([
+    prisma.site.upsert({ where: { code: "HOSPITAL" }, update: {}, create: { code: "HOSPITAL", name: "โรงพยาบาลซีเมดลีฟวิ่งแคร์" } }),
     prisma.site.upsert({ where: { code: "111" }, update: {}, create: { code: "111", name: "อาคาร 111" } }),
     prisma.site.upsert({ where: { code: "115" }, update: {}, create: { code: "115", name: "อาคาร 115" } }),
     prisma.site.upsert({ where: { code: "123" }, update: {}, create: { code: "123", name: "อาคาร 123" } }),

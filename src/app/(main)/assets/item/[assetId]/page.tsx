@@ -430,6 +430,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     { key: "price", label: "ราคา", value: asset.purchasePrice ? formatCurrency(Number(asset.purchasePrice)) : null, empty: !asset.purchasePrice },
     { key: "vendor", label: "ผู้ขาย", value: asset.vendor?.name, empty: !asset.vendor },
     { key: "acquisition", label: "วิธีได้มา", value: asset.acquisitionSource ? ACQUISITION_TH[asset.acquisitionSource] : null, empty: !asset.acquisitionSource },
+    { key: "warrantyAdvice", label: "เลข Advice / เลขรับประกัน (ร้าน)", value: asset.warrantyAdvice, empty: !asset.warrantyAdvice },
     // แก้ไขได้ทั้งจอ (02) และทีวี (08) มาแต่เดิม (asset-form.tsx showScreen) แต่หน้านี้เคยล็อกโชว์แค่จอ — ทีวีเลยกรอกได้แต่ไม่เห็นค่า
     ...(["02", "08"].includes(asset.category.code) ? [{ key: "screenSize", label: "ขนาดหน้าจอ", value: asset.screenSize as React.ReactNode, empty: !asset.screenSize }] : []),
   ];
@@ -468,6 +469,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               vendorName: asset.vendor?.name ?? null, status: asset.status, remark: asset.remark,
               acquisitionSource: asset.acquisitionSource ?? null,
               siteId: asset.siteId ?? null,
+              warrantyAdvice: asset.warrantyAdvice ?? null,
               screenSize: asset.screenSize ?? null,
               cpu: spec?.cpu, ram: spec?.ram, vga: spec?.vga, deviceType: spec?.deviceType, edrInstalled: spec?.edrInstalled,
               monitorInfo: spec?.monitorInfo ?? null, osLicenseType: spec?.osLicenseType ?? null,

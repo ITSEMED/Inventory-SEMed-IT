@@ -16,6 +16,7 @@ import { STATUS_MOVE, clearsOwner, type StatusValue, type MoveType } from "@/lib
 import { blockDeleteReason, type AssetHistoryCounts } from "@/lib/assets/delete-guard";
 import { closeRepair } from "./repairs";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
+import { BUILDING_ONLY_SITE_CODES } from "@/lib/sites";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -391,19 +392,21 @@ export type AssetCreateData = {
   serialNo?: string | null; location?: string | null; departmentId?: number | null;
   dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
   vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
+  /** เลข Advice/เคลมประกันของร้าน — บางร้านออกเลขอ้างอิงประกันของตัวเอง แยกจาก S/N */
+  warrantyAdvice?: string | null;
   screenSize?: string | null;
   acquisitionSource?: "purchase" | "from_stock" | "donation" | "transfer" | null; // วิธีได้มา (default purchase)
   deviceType?: string | null; // ชนิดคอมพิวเตอร์ (PC/Notebook/AIO/Mini PC/SERVER)
   customData?: Record<string, string> | null;
 };
 
-/** fallback เดิม (ก่อนมี dropdown เลือกสาขาตรงๆ) — เดาสาขาจากเลข 2 ตัวหน้าของ assetId
- * ใช้เฉพาะตอนผู้เรียกไม่ได้ส่ง siteId มาเอง (เช่น procurement-requests.ts ที่ยังไม่ได้ผูก dropdown)
- * รองรับแค่ 3 อาคารเดิม (111/115/123) — ของค้างจากยุคที่ระบบมีแค่ 3 สาขา ตอนนี้มี 8 สาขาแล้ว
- * ต้องใช้ dropdown จริง (ดู add-asset-dialog.tsx) ห้ามพึ่งฟังก์ชันนี้กับสาขาใหม่เด็ดขาด — เดาผิดเงียบๆ เป็น 115 */
-function siteCodeFromAssetId(assetId: string): string {
-  const prefix = assetId.substring(0, 2);
-  return prefix === "12" ? "123" : prefix === "13" ? "111" : "115";
+/** fallback เดิม (ก่อนมี dropdown เลือกสาขาตรงๆ) — ใช้เฉพาะตอนผู้เรียกไม่ได้ส่ง siteId มาเอง
+ * (เช่น procurement-requests.ts ที่ยังไม่ได้ผูก dropdown)
+ * เดิมเดาอาคาร 111/115/123 จากเลข 2 ตัวหน้าของ assetId แต่ตั้งแต่ 2569-08-24 อาคารพวกนี้ไม่ใช่
+ * "สาขา" ให้เลือกอีกต่อไป (ย้าย Asset.siteId ไปรวมที่ site "HOSPITAL" หมดแล้ว — ดู BUILDING_ONLY_SITE_CODES)
+ * เดาแม่นสุดที่ทำได้ตอนนี้คือส่งไป "HOSPITAL" เป็นค่าเริ่มต้น ไม่เดาอาคาร/คลินิกอื่นอีก */
+function siteCodeFromAssetId(_assetId: string): string {
+  return "HOSPITAL";
 }
 
 /**
@@ -428,6 +431,7 @@ async function insertAssetTx(
       departmentId: d.departmentId ?? null,
       dateAdded: parseDateInput(d.dateAdded),
       warrantyEnd: parseDateInput(d.warrantyEnd),
+      warrantyAdvice: d.warrantyAdvice || null,
       purchasePrice: d.purchasePrice ?? null, vendorId,
       status: d.status ?? "spare", remark: d.remark || null,
       screenSize: d.screenSize || null,
@@ -1198,7 +1202,8 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
     prisma.asset.findMany({ where: { location: { not: null } }, distinct: ["location"], select: { location: true }, orderBy: { location: "asc" } }),
     // ผู้ให้บริการเน็ต (AssetNetworkDetail.ispProvider) — ดึงข้ามทุกหมวดเหมือน location เพราะค่ายซ้ำกันได้ทุกหมวดเครือข่าย
     prisma.assetNetworkDetail.findMany({ where: { ispProvider: { not: null } }, distinct: ["ispProvider"], select: { ispProvider: true }, orderBy: { ispProvider: "asc" } }),
-    prisma.site.findMany({ select: { id: true, code: true, name: true }, orderBy: { name: "asc" } }),
+    // ไม่รวม site ที่เป็น "อาคาร" ล้วนๆ (111/115/123/PERFECT) — ใช้เฉพาะผังชั้น/IPAM ไม่ใช่สาขาให้เลือก (ดู BUILDING_ONLY_SITE_CODES)
+    prisma.site.findMany({ where: { code: { notIn: BUILDING_ONLY_SITE_CODES } }, select: { id: true, code: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   const clean = (arr: (string | null)[]) => arr.map((v) => (v ?? "").trim()).filter(Boolean);
   return {
