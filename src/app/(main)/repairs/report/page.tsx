@@ -2,8 +2,9 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
+import { resolveRange, PERIOD_LABEL, trailingMonthsRangeTh, trailingMonthKeysTh, monthKeyTh } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { ReportStatCard } from "@/components/reports/report-stat-card";
 import { RepairSubnav } from "@/components/layout/module-subnavs";
 import { formatDate, formatCurrency, formatDateTime } from "@/lib/utils";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
@@ -19,8 +20,12 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
   const sp = await searchParams;
   const range = resolveRange(sp);
 
+  // ช่วง 12 เดือนย้อนหลังสำหรับกราฟ sparkline ในการ์ดสรุป — แยกจาก range ที่ผู้ใช้เลือกบนหน้า
+  // (เลือก "วันนี้" แล้วกราฟไม่ควรเหลือจุดเดียว) ดู trailingMonthsRangeTh()
+  const trendWindow = trailingMonthsRangeTh(12);
+
   // tickets กับ visits คนละตาราง ไม่ขึ้นต่อกัน — ยิงคู่ขนาน
-  const [tickets, visits, operator] = await Promise.all([
+  const [tickets, visits, trendTickets, trendVisits, operator] = await Promise.all([
     prisma.repairTicket.findMany({
       where: { deletedAt: null, OR: [{ sentDate: { gte: range.from, lte: range.to } }, { createdAt: { gte: range.from, lte: range.to } }] },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
@@ -37,6 +42,14 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
       },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
       orderBy: { visitDate: "desc" },
+    }),
+    prisma.repairTicket.findMany({
+      where: { deletedAt: null, sentDate: { gte: trendWindow.from, lte: trendWindow.to } },
+      select: { sentDate: true, type: true, status: true, outcome: true, cost: true },
+    }),
+    prisma.maintenanceVisit.findMany({
+      where: { deletedAt: null, status: { not: "cancelled" }, visitDate: { gte: trendWindow.from, lte: trendWindow.to } },
+      select: { visitDate: true, totalCost: true },
     }),
     getOperator(),
   ]);
@@ -101,13 +114,38 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
     .sort((a, b) => a.sort - b.sort);
 
   const unrepairable = tickets.filter((t) => t.outcome === "unrepairable").length;
+
+  // แนวโน้มรายเดือน 12 เดือนล่าสุด (สำหรับ sparkline การ์ดสรุป) — bucket ตาม sentDate/visitDate เดียวกับ byMonth ด้านบน
+  const trendMonths = trailingMonthKeysTh(12);
+  const monthIndex = new Map(trendMonths.map((m, i) => [m.key, i]));
+  const zeroSeries = () => trendMonths.map(() => 0);
+  const totalSeries = zeroSeries(), repairSeries = zeroSeries(), claimSeries = zeroSeries();
+  const returnedSeries = zeroSeries(), unrepairableSeries = zeroSeries(), costSeries = zeroSeries();
+  for (const t of trendTickets) {
+    if (!t.sentDate) continue;
+    const idx = monthIndex.get(monthKeyTh(t.sentDate).key);
+    if (idx === undefined) continue;
+    totalSeries[idx]++;
+    if (REPAIR_TYPE_LABEL_SHORT[t.type] === "เคลม") claimSeries[idx]++; else repairSeries[idx]++;
+    if (t.status === "returned") returnedSeries[idx]++;
+    if (t.outcome === "unrepairable") unrepairableSeries[idx]++;
+    costSeries[idx] += t.cost != null ? Number(t.cost) : 0;
+  }
+  for (const v of trendVisits) {
+    const idx = monthIndex.get(monthKeyTh(v.visitDate).key);
+    if (idx === undefined) continue;
+    totalSeries[idx]++; repairSeries[idx]++;
+    costSeries[idx] += v.totalCost != null ? Number(v.totalCost) : 0;
+  }
+  const toTrend = (series: number[]) => trendMonths.map((m, i) => ({ key: m.key, label: m.label, value: series[i] }));
+
   const summary = [
-    { label: "งานทั้งหมด", value: `${rows.length}` },
-    { label: "ซ่อม", value: `${rows.length - claims}` },
-    { label: "เคลมประกัน", value: `${claims}` },
-    { label: "รับคืนแล้ว", value: `${returned}` },
-    { label: "ซ่อมไม่ได้", value: `${unrepairable}` },
-    { label: "ค่าซ่อมรวม", value: formatCurrency(totalCost) },
+    { label: "งานทั้งหมด", value: `${rows.length}`, accent: "hsl(var(--violet))", trend: toTrend(totalSeries), direction: "neutral" as const },
+    { label: "ซ่อม", value: `${rows.length - claims}`, accent: "hsl(var(--primary))", trend: toTrend(repairSeries), direction: "neutral" as const },
+    { label: "เคลมประกัน", value: `${claims}`, accent: "hsl(var(--violet))", trend: toTrend(claimSeries), direction: "neutral" as const },
+    { label: "รับคืนแล้ว", value: `${returned}`, accent: "hsl(var(--primary))", trend: toTrend(returnedSeries), direction: "goodUp" as const },
+    { label: "ซ่อมไม่ได้", value: `${unrepairable}`, accent: "hsl(var(--destructive))", trend: toTrend(unrepairableSeries), direction: "goodDown" as const },
+    { label: "ค่าซ่อมรวม", value: formatCurrency(totalCost), accent: "hsl(var(--warm))", trend: toTrend(costSeries), direction: "goodDown" as const },
   ];
 
   const pdfSpec = {
@@ -172,10 +210,7 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
         {/* สรุป */}
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
           {summary.map((s) => (
-            <div key={s.label} className="rounded-lg border border-border p-3">
-              <p className="text-xs text-muted-foreground">{s.label}</p>
-              <p className="font-manrope text-lg font-bold tabular-nums">{s.value}</p>
-            </div>
+            <ReportStatCard key={s.label} label={s.label} value={s.value} accent={s.accent} trend={s.trend} direction={s.direction} />
           ))}
         </div>
 

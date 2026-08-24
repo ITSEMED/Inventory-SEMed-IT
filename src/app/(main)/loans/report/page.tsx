@@ -2,9 +2,10 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
+import { resolveRange, PERIOD_LABEL, trailingMonthsRangeTh, trailingMonthKeysTh, monthKeyTh } from "@/lib/report-range";
 import { loanReportWhere } from "@/lib/utils/loan-report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { ReportStatCard } from "@/components/reports/report-stat-card";
 import { LoanSubnav } from "@/components/layout/module-subnavs";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { pendingShareInsight } from "@/lib/export/report-insights";
@@ -27,15 +28,22 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const range = resolveRange(sp);
 
-  const operator = await getOperator();
-  const loans = await prisma.assetLoan.findMany({
-    where: loanReportWhere(range.from, range.to),
-    include: {
-      asset: { select: { assetId: true, deviceName: true, brand: true } },
-      department: { select: { name: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const trendWindow = trailingMonthsRangeTh(12);
+  const [operator, loans, trendLoans] = await Promise.all([
+    getOperator(),
+    prisma.assetLoan.findMany({
+      where: loanReportWhere(range.from, range.to),
+      include: {
+        asset: { select: { assetId: true, deviceName: true, brand: true } },
+        department: { select: { name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.assetLoan.findMany({
+      where: loanReportWhere(trendWindow.from, trendWindow.to),
+      select: { createdAt: true, status: true },
+    }),
+  ]);
 
   // เกินกำหนดคืน = ยังถือเครื่องอยู่ (picked_up) และเลยวันคืนแล้ว — เทียบเที่ยงคืนวันนี้ (endDate เป็น @db.Date)
   // เกณฑ์เดียวกับ overdueLoan ใน src/lib/alerts.ts
@@ -60,12 +68,27 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
   const byAsset = rank(loans, (l) => `${l.asset.assetId} · ${l.asset.deviceName ?? l.asset.brand ?? ""}`.trim());
   const overdueByBorrower = rank(loans.filter(isOverdue), borrowerName);
 
-  const summary: { label: string; value: string; accent: string }[] = [
-    { label: "การยืมทั้งหมด", value: `${loans.length}`, accent: "hsl(var(--violet))" },
-    { label: "คืนแล้ว", value: `${returned}`, accent: "hsl(var(--primary))" },
+  // แนวโน้มรายเดือน 12 เดือนล่าสุด — bucket ตาม createdAt (วันที่ทำรายการ) เหมือน loanReportWhere
+  // "กำลังยืม"/"เกินกำหนดคืน" ไม่มีกราฟ เพราะเป็นสถานะ ณ ปัจจุบัน ไม่ใช่เหตุการณ์รายเดือน
+  const trendMonths = trailingMonthKeysTh(12);
+  const monthIndex = new Map(trendMonths.map((m, i) => [m.key, i]));
+  const zeroSeries = () => trendMonths.map(() => 0);
+  const totalSeries = zeroSeries(), returnedSeries = zeroSeries(), cancelledSeries = zeroSeries();
+  for (const l of trendLoans) {
+    const idx = monthIndex.get(monthKeyTh(l.createdAt).key);
+    if (idx === undefined) continue;
+    totalSeries[idx]++;
+    if (l.status === "returned") returnedSeries[idx]++;
+    if (l.status === "cancelled") cancelledSeries[idx]++;
+  }
+  const toTrend = (series: number[]) => trendMonths.map((m, i) => ({ key: m.key, label: m.label, value: series[i] }));
+
+  const summary: { label: string; value: string; accent: string; trend?: ReturnType<typeof toTrend>; direction?: "goodUp" | "goodDown" | "neutral" }[] = [
+    { label: "การยืมทั้งหมด", value: `${loans.length}`, accent: "hsl(var(--violet))", trend: toTrend(totalSeries), direction: "neutral" },
+    { label: "คืนแล้ว", value: `${returned}`, accent: "hsl(var(--primary))", trend: toTrend(returnedSeries), direction: "goodUp" },
     { label: "กำลังยืม", value: `${pickedUp}`, accent: "hsl(var(--warm))" },
     { label: "เกินกำหนดคืน", value: `${overdue}`, accent: "hsl(var(--destructive))" },
-    { label: "ยกเลิก", value: `${cancelled}`, accent: "hsl(var(--muted-foreground))" },
+    { label: "ยกเลิก", value: `${cancelled}`, accent: "hsl(var(--muted-foreground))", trend: toTrend(cancelledSeries), direction: "goodDown" },
   ];
 
   const pdfSpec = {
@@ -147,11 +170,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
           </div>
           <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
             {summary.map((s) => (
-              <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
-                <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
-                <p className="text-xs text-muted-foreground">{s.label}</p>
-                <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
-              </div>
+              <ReportStatCard key={s.label} label={s.label} value={s.value} accent={s.accent} trend={s.trend} direction={s.direction} />
             ))}
           </div>
 

@@ -31,7 +31,12 @@ export default async function AccessRequestPrintPage({ params }: { params: Promi
 
   // ถ้าแอดมินอัปโหลดแม่แบบ PDF ต้นฉบับ + วางตำแหน่งช่องไว้แล้วสำหรับฟอร์มนี้ ใช้ตัวนั้นแทน react-pdf —
   // เอกสารที่พิมพ์ออกมาจะเหมือนต้นฉบับ 100% เพราะเป็นไฟล์เดียวกันจริง ๆ (ดู access-form-render.ts)
-  const overlayTemplate = await prisma.accessFormTemplate.findUnique({ where: { formCode }, select: { id: true } });
+  //
+  // ⚠️ ต้องเช็คว่า "มีช่องวางไว้แล้วอย่างน้อย 1 ช่อง" ไม่ใช่แค่ "มีแม่แบบอัปโหลดไว้" — เดิมเช็คแค่แม่แบบ
+  // มีอยู่ ทำให้ตอนอัปโหลดไฟล์ PDF ไว้แล้วแต่ยังไม่ได้ลากวางช่องเลย (fields ว่างเปล่า) หน้าพิมพ์จะพยายาม
+  // ใช้ overlay ทั้งที่ renderAccessFormOverlay() บอก null เพราะไม่มีช่องให้วาง → พิมพ์ไม่ได้เลยเงียบ ๆ
+  // (บั๊กที่เจอจริง 2569-08-24 — อัปโหลดไฟล์ทั้ง 3 ฟอร์มไว้แล้วแต่ยังไม่ได้วางช่อง พิมพ์อะไรก็ไม่ขึ้น)
+  const overlayTemplate = await prisma.accessFormTemplate.findFirst({ where: { formCode, fields: { some: {} } }, select: { id: true } });
   if (overlayTemplate) {
     return (
       <OverlayDocumentPreview

@@ -2,8 +2,9 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
+import { resolveRange, PERIOD_LABEL, trailingMonthsRangeTh, trailingMonthKeysTh, monthKeyTh } from "@/lib/report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { ReportStatCard } from "@/components/reports/report-stat-card";
 import { StockSubnav } from "@/components/layout/module-subnavs";
 import { formatDate, formatDateTime, formatCurrency, TH_TIME_ZONE } from "@/lib/utils";
 import { topOutlierInsight } from "@/lib/export/report-insights";
@@ -16,17 +17,24 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const range = resolveRange(sp);
 
-  const operator = await getOperator();
-  const txns = await prisma.stockTransaction.findMany({
-    where: { txnDate: { gte: range.from, lte: range.to } },
-    include: {
-      stockItem: { select: { name: true, unit: true, brand: true, model: true, unitPrice: true } },
-      employee: { select: { fullName: true } },
-      department: { select: { name: true } },
-      createdAsset: { select: { assetId: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const trendWindow = trailingMonthsRangeTh(12);
+  const [operator, txns, trendTxns] = await Promise.all([
+    getOperator(),
+    prisma.stockTransaction.findMany({
+      where: { txnDate: { gte: range.from, lte: range.to } },
+      include: {
+        stockItem: { select: { name: true, unit: true, brand: true, model: true, unitPrice: true } },
+        employee: { select: { fullName: true } },
+        department: { select: { name: true } },
+        createdAsset: { select: { assetId: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.stockTransaction.findMany({
+      where: { txnDate: { gte: trendWindow.from, lte: trendWindow.to } },
+      select: { txnDate: true, txnType: true, issueType: true, quantity: true, stockItem: { select: { unitPrice: true } } },
+    }),
+  ]);
 
   // เลขที่คำขอเบิก — StockTransaction เก็บแค่ id ของรายการ (ไม่ทำ Prisma relation ตามแบบ
   // ProcurementRequestItem.oldAssetId/createdAssetId) ต้อง batch-fetch เอาทีหลังผ่าน relation
@@ -52,10 +60,32 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
   const receivedValue = txns.filter((t) => t.txnType === "receive").reduce((s, t) => s + lineValue(t), 0);
   const issuedValueInternal = issues.filter((t) => t.issueType !== "customer").reduce((s, t) => s + lineValue(t), 0);
   const issuedValueCustomer = issues.filter((t) => t.issueType === "customer").reduce((s, t) => s + lineValue(t), 0);
+  // แนวโน้มรายเดือน 12 เดือนล่าสุด — bucket ตาม txnDate เดียวกับตัวกรองช่วงเวลาของหน้า
+  const trendMonths = trailingMonthKeysTh(12);
+  const monthIndex = new Map(trendMonths.map((m, i) => [m.key, i]));
+  const zeroSeries = () => trendMonths.map(() => 0);
+  const txnSeries = zeroSeries(), issueSeries = zeroSeries(), internalSeries = zeroSeries(), customerSeries = zeroSeries();
+  const receivedQtySeries = zeroSeries(), receivedValueSeries = zeroSeries(), issuedValueInternalSeries = zeroSeries(), issuedValueCustomerSeries = zeroSeries();
+  for (const t of trendTxns) {
+    const idx = monthIndex.get(monthKeyTh(t.txnDate).key);
+    if (idx === undefined) continue;
+    const value = t.quantity * Number(t.stockItem?.unitPrice ?? 0);
+    txnSeries[idx]++;
+    if (t.txnType === "issue") {
+      issueSeries[idx]++;
+      if (t.issueType === "customer") { customerSeries[idx]++; issuedValueCustomerSeries[idx] += value; }
+      else { internalSeries[idx]++; issuedValueInternalSeries[idx] += value; }
+    } else if (t.txnType === "receive") {
+      receivedQtySeries[idx] += t.quantity;
+      receivedValueSeries[idx] += value;
+    }
+  }
+  const toTrend = (series: number[]) => trendMonths.map((m, i) => ({ key: m.key, label: m.label, value: series[i] }));
+
   const valueCards = [
-    { label: "มูลค่ารับเข้า", value: formatCurrency(receivedValue), accent: "hsl(var(--violet))" },
-    { label: "มูลค่าเบิก · ในองค์กร", value: formatCurrency(issuedValueInternal), accent: "hsl(var(--primary))" },
-    { label: "มูลค่าเบิก · ลูกค้า", value: formatCurrency(issuedValueCustomer), accent: "hsl(var(--violet))" },
+    { label: "มูลค่ารับเข้า", value: formatCurrency(receivedValue), accent: "hsl(var(--violet))", trend: toTrend(receivedValueSeries), direction: "neutral" as const },
+    { label: "มูลค่าเบิก · ในองค์กร", value: formatCurrency(issuedValueInternal), accent: "hsl(var(--primary))", trend: toTrend(issuedValueInternalSeries), direction: "neutral" as const },
+    { label: "มูลค่าเบิก · ลูกค้า", value: formatCurrency(issuedValueCustomer), accent: "hsl(var(--violet))", trend: toTrend(issuedValueCustomerSeries), direction: "neutral" as const },
   ];
 
   // เบิกออกแยกตามรายการ
@@ -63,12 +93,12 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
   for (const t of issues) { const k = t.stockItem?.name ?? "-"; itemMap.set(k, (itemMap.get(k) ?? 0) + t.quantity); }
   const byItem = Array.from(itemMap.entries()).map(([name, qty]) => ({ name, qty })).sort((a, b) => b.qty - a.qty);
 
-  const summary: { label: string; value: string; accent: string }[] = [
-    { label: "รายการเคลื่อนไหว", value: `${txns.length}`, accent: "hsl(var(--violet))" },
-    { label: "เบิกออก (ครั้ง)", value: `${issues.length}`, accent: "hsl(var(--warm))" },
-    { label: "ใช้ในองค์กร", value: `${internal}`, accent: "hsl(var(--primary))" },
-    { label: "ให้ลูกค้า", value: `${customer}`, accent: "hsl(var(--violet))" },
-    { label: "รับเข้า (หน่วย)", value: `${received}`, accent: "hsl(var(--violet))" },
+  const summary: { label: string; value: string; accent: string; trend?: ReturnType<typeof toTrend>; direction?: "goodUp" | "goodDown" | "neutral" }[] = [
+    { label: "รายการเคลื่อนไหว", value: `${txns.length}`, accent: "hsl(var(--violet))", trend: toTrend(txnSeries), direction: "neutral" },
+    { label: "เบิกออก (ครั้ง)", value: `${issues.length}`, accent: "hsl(var(--warm))", trend: toTrend(issueSeries), direction: "neutral" },
+    { label: "ใช้ในองค์กร", value: `${internal}`, accent: "hsl(var(--primary))", trend: toTrend(internalSeries), direction: "neutral" },
+    { label: "ให้ลูกค้า", value: `${customer}`, accent: "hsl(var(--violet))", trend: toTrend(customerSeries), direction: "neutral" },
+    { label: "รับเข้า (หน่วย)", value: `${received}`, accent: "hsl(var(--violet))", trend: toTrend(receivedQtySeries), direction: "goodUp" },
   ];
 
   const pdfSpec = {
@@ -131,11 +161,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
         <div className="p-6">
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
           {summary.map((s) => (
-            <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
-              <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
-              <p className="text-xs text-muted-foreground">{s.label}</p>
-              <p className="mt-0.5 font-manrope text-xl font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
-            </div>
+            <ReportStatCard key={s.label} label={s.label} value={s.value} accent={s.accent} trend={s.trend} direction={s.direction} />
           ))}
         </div>
 
@@ -146,11 +172,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
         </div>
         <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {valueCards.map((s) => (
-            <div key={s.label} className="relative overflow-hidden rounded-xl border border-border bg-foreground/[0.02] p-3.5 pl-4">
-              <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: s.accent }} />
-              <p className="text-xs text-muted-foreground">{s.label}</p>
-              <p className="mt-0.5 font-manrope text-lg font-bold tabular-nums" style={{ color: s.accent }}>{s.value}</p>
-            </div>
+            <ReportStatCard key={s.label} label={s.label} value={s.value} accent={s.accent} trend={s.trend} direction={s.direction} />
           ))}
         </div>
 

@@ -16,44 +16,83 @@ export type FieldKeyDef = { key: string; label: string };
  * ชุดช่องข้อมูลที่วางทับได้ต่อฟอร์ม — คงที่ในโค้ด (ไม่ใช่ master data ที่แอดมินเพิ่มเองได้) เพราะแต่ละ
  * ช่องผูกกับ query จริงใน resolveAccessFormFieldValue() ด้านล่าง เพิ่มช่องใหม่ต้องเพิ่มทั้งสองที่คู่กัน
  *
- * step1Block..step4Block ใช้ได้ทุกฟอร์ม (ใบขอ/แก้ไข = 4 ขั้นเต็มที่ IT→หัวหน้า→HR→MD, ใบยกเลิก = 3 ขั้น
- * หัวหน้า→HR→IT) — เกินจำนวนขั้นจริงของใบจะว่างเปล่า ไม่ error เผื่อแอดมินปรับสายอนุมัติเพิ่มขั้นทีหลัง
+ * ชื่อ/วันที่ ของแต่ละขั้นอนุมัติแยกเป็นคนละช่องเสมอ (stepNName / stepNDate) — ตรวจกระดาษต้นฉบับจริงแล้ว
+ * (FM-IT-01/09) พบว่าช่องเซ็นชื่อ 4 บล็อก (IT/หัวหน้า/HR/MD) **ไม่มีช่องวันที่แยกให้เลย** มีแต่เส้นเซ็น
+ * ชื่อ + ป้ายตำแหน่งที่พิมพ์ไว้อยู่แล้ว (ไม่ต้องวางทับซ้ำ) — ต่างจาก FM-IT-10 ที่มีเส้นวันที่แยกให้ทุกบล็อก
+ * ("........./........./........." ใต้เส้นลงชื่อ) ชื่อกับวันที่จึงต้องเป็นคนละช่องเสมอเพื่อให้ลากไปวางที่ว่าง
+ * ตรงไหนก็ได้ (FM-IT-01/09 อาจไม่มีที่ว่างพอสำหรับวันที่เลยด้วยซ้ำ ปล่อยว่างไว้ได้ ไม่บังคับวาง)
+ *
+ * ป้ายตำแหน่งของแต่ละขั้น ("ผู้บังคับบัญชา / ผู้ตรวจสอบ" ฯลฯ) เป็นข้อความที่พิมพ์อยู่ในกระดาษต้นฉบับแล้ว
+ * — ไม่ต้องมีช่องให้วางทับซ้ำ (จะซ้อนทับข้อความเดิม)
  */
-const COMMON_STEP_FIELDS: FieldKeyDef[] = [
-  { key: "step1Block", label: "ขั้นอนุมัติที่ 1 (ชื่อ/ตำแหน่ง/วันที่)" },
-  { key: "step2Block", label: "ขั้นอนุมัติที่ 2 (ชื่อ/ตำแหน่ง/วันที่)" },
-  { key: "step3Block", label: "ขั้นอนุมัติที่ 3 (ชื่อ/ตำแหน่ง/วันที่)" },
-  { key: "step4Block", label: "ขั้นอนุมัติที่ 4 (ชื่อ/ตำแหน่ง/วันที่)" },
+function stepFields(n: number): FieldKeyDef[] {
+  return [
+    { key: `step${n}Name`, label: `ขั้นอนุมัติที่ ${n} — ชื่อผู้ลงนาม` },
+    { key: `step${n}Date`, label: `ขั้นอนุมัติที่ ${n} — วันที่ลงนาม` },
+  ];
+}
+
+// ผลการพิจารณา (หน้า "แจ้งผลอนุมัติ") บนกระดาษจริงแยกเป็นหลายจุดคนละตำแหน่งกัน ไม่ใช่ก้อนเดียว:
+// "เรียน...." อยู่บนสุดคนละบรรทัด, checkbox "อนุมัติ" คนละจุดจาก checkbox "ไม่อนุมัติ" (ห่างกันหลายบรรทัด
+// คั่นด้วยตารางบัญชีที่ออกให้), และ MD ยังมี checkbox อนุมัติ/ไม่อนุมัติของตัวเองอีกจุดหนึ่งข้างลายเซ็น
+// (คนละตำแหน่งกับ checkbox หลักด้านบน) — แยกช่องให้ครบตามจริง ไม่รวมเป็นก้อนเดียวเหมือนเดิม
+const OUTCOME_FIELDS: FieldKeyDef[] = [
+  { key: "noticeToName", label: "เรียน [ชื่อผู้ขอ]" },
+  { key: "outcomeApprovedMark", label: "☑ อนุมัติ (ช่องแรก)" },
+  { key: "outcomeRejectedMark", label: "☑ ไม่อนุมัติ (ช่องแรก)" },
+  { key: "outcomeRejectReason", label: "เหตุผลที่ไม่อนุมัติ" },
+  { key: "outcomeDate", label: "วันที่แจ้งผล" },
+];
+
+// checkbox อนุมัติ/ไม่อนุมัติของกรรมการผู้จัดการเอง — อยู่ข้างลายเซ็น MD คนละตำแหน่งกับ checkbox หลัก
+// ด้านบน (OUTCOME_FIELDS) มีเฉพาะใบขอสิทธิ์/แก้ไขสิทธิ์เท่านั้น (ใบยกเลิกไม่มี MD เซ็นแบบนี้)
+const MD_OWN_MARK_FIELDS: FieldKeyDef[] = [
+  { key: "mdApprovedMark", label: "☑ อนุมัติ (ข้างลายเซ็น MD)" },
+  { key: "mdRejectedMark", label: "☑ ไม่อนุมัติ (ข้างลายเซ็น MD)" },
+];
+
+const ACKNOWLEDGED_FIELDS: FieldKeyDef[] = [
+  { key: "acknowledgedName", label: "รับทราบ — ชื่อผู้ขอ" },
+  { key: "acknowledgedDate", label: "รับทราบ — วันที่" },
 ];
 
 export const ACCESS_FORM_FIELDS: Record<AccessFormCode, FieldKeyDef[]> = {
+  // FM-IT-01/09 บนกระดาษจริงแยกเป็น 3 ช่องคนละบล็อก: "(นาย/นาง/นางสาว)....นามสกุล....ตำแหน่ง...."
+  // (ดูภาพต้นฉบับ — คนละบรรทัด/คนละบล็อกกันชัดเจน ไม่ใช่ช่องเดียว) ต้องแยก titlePrefixFirstName กับ
+  // lastName เป็นคนละช่องให้ลากวางคนละตำแหน่งได้ ต่างจาก FM-IT-10 ที่กระดาษเขียน "ชื่อ - สกุล" รวมกันช่องเดียว
   "FM-IT-01": [
     { key: "requestNo", label: "เลขที่คำขอ" },
-    { key: "fullName", label: "คำนำหน้า/ชื่อ-นามสกุล" },
+    { key: "titlePrefixFirstName", label: "คำนำหน้า + ชื่อ (บล็อกแรก)" },
+    { key: "lastName", label: "นามสกุล (บล็อกที่สอง)" },
     { key: "jobTitle", label: "ตำแหน่ง" },
     { key: "departmentName", label: "แผนก" },
     { key: "nationalIdMasked", label: "เลขบัตรประชาชน (ปิดบัง)" },
     { key: "systemsBlock", label: "รายการระบบที่ขอ" },
     { key: "requestedUsername", label: "ชื่อผู้ใช้งานที่ขอ" },
     { key: "submittedDateTH", label: "วันที่ยื่นคำขอ" },
-    ...COMMON_STEP_FIELDS,
-    { key: "outcomeBlock", label: "ผลการพิจารณา (เรียน/อนุมัติ-ไม่อนุมัติ/วันที่แจ้ง)" },
+    ...stepFields(1), ...stepFields(2), ...stepFields(3), ...stepFields(4),
+    ...OUTCOME_FIELDS,
+    ...MD_OWN_MARK_FIELDS,
     { key: "issuedAccountsBlock", label: "บัญชีที่ออกให้จริง" },
-    { key: "acknowledgedBlock", label: "รับทราบ (ชื่อ/วันที่)" },
+    ...ACKNOWLEDGED_FIELDS,
   ],
   "FM-IT-09": [
     { key: "requestNo", label: "เลขที่คำขอ" },
-    { key: "fullName", label: "คำนำหน้า/ชื่อ-นามสกุล" },
+    { key: "titlePrefixFirstName", label: "คำนำหน้า + ชื่อ (บล็อกแรก)" },
+    { key: "lastName", label: "นามสกุล (บล็อกที่สอง)" },
     { key: "jobTitle", label: "ตำแหน่ง" },
     { key: "departmentName", label: "แผนก" },
     { key: "nationalIdMasked", label: "เลขบัตรประชาชน (ปิดบัง)" },
     { key: "systemsBlock", label: "ระบบที่มีสิทธิ์หลังแก้ไข" },
     { key: "reasonBlock", label: "วัตถุประสงค์ของการแก้ไขสิทธิ์" },
     { key: "submittedDateTH", label: "วันที่ยื่นคำขอ" },
-    ...COMMON_STEP_FIELDS,
-    { key: "outcomeBlock", label: "ผลการพิจารณา (เรียน/อนุมัติ-ไม่อนุมัติ/วันที่แจ้ง)" },
-    { key: "acknowledgedBlock", label: "รับทราบ (ชื่อ/วันที่)" },
+    ...stepFields(1), ...stepFields(2), ...stepFields(3), ...stepFields(4),
+    ...OUTCOME_FIELDS,
+    ...MD_OWN_MARK_FIELDS,
+    ...ACKNOWLEDGED_FIELDS,
   ],
+  // FM-IT-10 เขียน "ชื่อ - สกุล" รวมกันช่องเดียวบนกระดาษจริง (ต่างจาก 01/09) — คงเป็น fullName ช่องเดียวถูกแล้ว
+  // และมีเส้นวันที่แยกให้ทุกบล็อกลายเซ็นอยู่แล้ว (stepNDate จึงมีที่วางจริง ไม่เหมือน 01/09)
   "FM-IT-10": [
     { key: "requestNo", label: "เลขที่คำขอ" },
     { key: "employeeCode", label: "รหัสพนักงาน" },
@@ -62,9 +101,7 @@ export const ACCESS_FORM_FIELDS: Record<AccessFormCode, FieldKeyDef[]> = {
     { key: "departmentName", label: "สังกัดหน่วยงาน/แผนก" },
     { key: "systemsBlock", label: "รายการระบบที่ยกเลิก" },
     { key: "submittedDateTH", label: "วันที่ยื่นคำขอ" },
-    { key: "step1Block", label: "ขั้นอนุมัติที่ 1 (ชื่อ/ตำแหน่ง/วันที่)" },
-    { key: "step2Block", label: "ขั้นอนุมัติที่ 2 (ชื่อ/ตำแหน่ง/วันที่)" },
-    { key: "step3Block", label: "ขั้นอนุมัติที่ 3 (ชื่อ/ตำแหน่ง/วันที่)" },
+    ...stepFields(1), ...stepFields(2), ...stepFields(3),
   ],
 };
 
@@ -73,25 +110,29 @@ function formatDateTH(iso: string | Date | null): string {
   return new Date(iso).toLocaleDateString("th-TH", { year: "numeric", month: "long", day: "numeric", timeZone: TH_TIME_ZONE });
 }
 
-function stepBlock(req: OverlayRequest, stepNo: number): string {
-  const step = req.steps.find((s) => s.stepNo === stepNo);
-  if (!step) return "";
-  const name = step.decidedByName ?? step.printedName ?? "";
-  const title = step.decidedByTitle ?? step.printedTitle ?? "";
-  const lines = [step.label];
-  if (step.decision === "pending") {
-    lines.push(name ? `( ${name} )` : "", title, "ยังไม่ลงนาม");
-  } else {
-    lines.push(name ? `( ${name} )` : "", title, step.decision === "approved" ? "✓ อนุมัติ" : "✗ ไม่อนุมัติ", step.decidedAt ? formatDateTH(step.decidedAt) : "");
-  }
-  return lines.filter(Boolean).join("\n");
+function stepByNo(req: OverlayRequest, stepNo: number): AccessRequestStep | undefined {
+  return req.steps.find((s) => s.stepNo === stepNo);
 }
 
 /** ค่าจริงของช่องข้อมูลหนึ่งช่อง — คืนสตริงเปล่าถ้าไม่มีข้อมูล (renderer จะข้ามการวาดช่องนั้นไปเฉย ๆ) */
 export function resolveAccessFormFieldValue(fieldKey: string, req: OverlayRequest): string {
+  // step1Name/step1Date .. step4Name/step4Date — แยกจับด้วย pattern เดียวกันทั้ง 4 ขั้น กันโค้ดซ้ำ 8 case
+  const stepMatch = /^step(\d)(Name|Date)$/.exec(fieldKey);
+  if (stepMatch) {
+    const step = stepByNo(req, Number(stepMatch[1]));
+    if (!step || step.decision === "pending") return ""; // ยังไม่ลงนาม — ปล่อยเส้นบนกระดาษว่างไว้ตามจริง
+    if (stepMatch[2] === "Name") {
+      const name = step.decidedByName;
+      return name ? `( ${name} )` : "";
+    }
+    return step.decidedAt ? formatDateTH(step.decidedAt) : "";
+  }
+
   switch (fieldKey) {
     case "requestNo": return req.requestNo;
     case "fullName": return `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
+    case "titlePrefixFirstName": return `${req.titlePrefix ?? ""} ${req.firstName}`.trim();
+    case "lastName": return req.lastName;
     case "jobTitle": return req.jobTitle ?? "-";
     case "departmentName": return req.department?.name ?? req.departmentName ?? "-";
     case "employeeCode": return req.employeeCode ?? "-";
@@ -104,30 +145,30 @@ export function resolveAccessFormFieldValue(fieldKey: string, req: OverlayReques
     case "requestedUsername": return req.accounts.find((a) => a.phase === "requested")?.username ?? "-";
     case "submittedDateTH": return formatDateTH(req.submittedAt);
     case "reasonBlock": return req.reason ?? "-";
-    case "step1Block": return stepBlock(req, 1);
-    case "step2Block": return stepBlock(req, 2);
-    case "step3Block": return stepBlock(req, 3);
-    case "step4Block": return stepBlock(req, 4);
-    case "outcomeBlock": {
-      const fullName = `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
-      if (req.outcomeApproved == null) return `เรียน ${fullName}\nยังไม่แจ้งผล`;
-      const lines = [
-        `เรียน ${fullName}`,
-        req.outcomeApproved ? "ผล: อนุมัติ" : `ผล: ไม่อนุมัติ เพราะ ${req.outcomeReason ?? "-"}`,
-        req.noticeIssuedAt ? `แจ้งผลเมื่อ ${formatDateTime(req.noticeIssuedAt)}` : "",
-      ];
-      return lines.filter(Boolean).join("\n");
+
+    case "noticeToName": {
+      if (req.outcomeApproved == null) return "";
+      return `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
     }
+    case "outcomeApprovedMark": return req.outcomeApproved === true ? "☑" : "";
+    case "outcomeRejectedMark": return req.outcomeApproved === false ? "☑" : "";
+    case "outcomeRejectReason": return req.outcomeApproved === false ? (req.outcomeReason ?? "") : "";
+    case "outcomeDate": return req.noticeIssuedAt ? formatDateTH(req.noticeIssuedAt) : "";
+    // MD checkbox ข้างลายเซ็น — สะท้อนผลเดียวกับ outcomeApproved (กระดาษมี 2 จุดให้เห็นผลเดียวกันคนละตำแหน่ง)
+    case "mdApprovedMark": return req.outcomeApproved === true ? "☑" : "";
+    case "mdRejectedMark": return req.outcomeApproved === false ? "☑" : "";
+
     case "issuedAccountsBlock": {
       const issued = req.accounts.filter((a) => a.phase === "issued");
       if (issued.length === 0) return "-";
       return issued.map((a) => `${a.systemLabel ?? "-"}: ${a.username}`).join("\n");
     }
-    case "acknowledgedBlock": {
-      const fullName = `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
+    case "acknowledgedName": {
       if (!req.acknowledgedAt) return "";
-      return `( ${fullName} )\n${formatDateTime(req.acknowledgedAt)}`;
+      const name = `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
+      return `( ${name} )`;
     }
+    case "acknowledgedDate": return req.acknowledgedAt ? formatDateTime(req.acknowledgedAt) : "";
     default: return "";
   }
 }

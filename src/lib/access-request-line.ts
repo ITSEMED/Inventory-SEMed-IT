@@ -25,15 +25,22 @@ type LoadedRequest = AccessRequest & {
   department: { name: string } | null;
 };
 
-async function resolveLineUserId(step: AccessRequestStep, req: AccessRequest): Promise<string | null> {
+/**
+ * หา lineUserId ของคนที่จะส่งการ์ดไปให้ — คืนชื่อจริงมาด้วยเสมอ (ไม่ใช่แค่ lineUserId เฉย ๆ) เพราะ
+ * ตรงนี้คือจุดเดียวที่ระบบ "รู้แน่นอน" ว่าส่งให้ใคร (resolve จาก Employee/AppUser ที่ผูก LINE ไว้แล้ว
+ * ไม่ใช่แค่เดา) — ต้องเอาชื่อนี้ไปฝังใน AccessApprovalToken.issuedToName ตอนสร้างโทเคน ไม่งั้นพอ HR
+ * กดอนุมัติผ่านปุ่ม LINE ชื่อผู้อนุมัติ (decidedByName) จะว่างเปล่า ทั้งที่ระบบรู้อยู่แล้วว่าเป็นใคร
+ * (เคยเป็นแบบนั้นมาก่อน — เจอจากคำถามผู้ใช้ 2569-08-24)
+ */
+async function resolveLineApprover(step: AccessRequestStep, req: AccessRequest): Promise<{ lineUserId: string; name: string } | null> {
   const target = await resolveStepApproverTarget(step, req);
   if (target.approverEmployeeId) {
-    const emp = await prisma.employee.findUnique({ where: { id: target.approverEmployeeId }, select: { lineUserId: true } });
-    return emp?.lineUserId ?? null;
+    const emp = await prisma.employee.findUnique({ where: { id: target.approverEmployeeId }, select: { lineUserId: true, fullName: true } });
+    return emp?.lineUserId ? { lineUserId: emp.lineUserId, name: emp.fullName } : null;
   }
   if (target.approverAppUserId) {
-    const u = await prisma.appUser.findUnique({ where: { id: target.approverAppUserId }, select: { lineUserId: true } });
-    return u?.lineUserId ?? null;
+    const u = await prisma.appUser.findUnique({ where: { id: target.approverAppUserId }, select: { lineUserId: true, fullName: true, email: true } });
+    return u?.lineUserId ? { lineUserId: u.lineUserId, name: u.fullName ?? u.email } : null;
   }
   return null;
 }
@@ -92,8 +99,8 @@ export async function autoSendLineForActiveStep(requestId: number): Promise<void
     const active = req.steps.find((s) => s.decision === "pending");
     if (!active || !active.allowMagicLink) return;
 
-    const lineUserId = await resolveLineUserId(active, req);
-    if (!lineUserId) return;
+    const approver = await resolveLineApprover(active, req);
+    if (!approver) return;
 
     // ขั้นเดียวกันอาจเคยออกลิงก์/ส่ง LINE ไปแล้ว (เช่น IT กดออกลิงก์เองคู่กัน) — เพิกถอนของเก่าก่อนเสมอ
     // แบบเดียวกับ issueApprovalLink กันมีหลายโทเคนใช้ได้พร้อมกันสำหรับขั้นเดียว
@@ -102,12 +109,14 @@ export async function autoSendLineForActiveStep(requestId: number): Promise<void
     await prisma.$transaction(async (tx) => {
       await tx.accessApprovalToken.updateMany({ where: { stepId: active.id, usedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.accessApprovalToken.create({
-        data: { requestId: req.id, stepId: active.id, tokenHash: hashAccessToken(raw), expiresAt, issuedByEmail: "line-bot" },
+        // issuedToName = ชื่อจริงที่ resolve มาจาก Employee/AppUser ที่ผูก LINE นี้ไว้ (ไม่ใช่พิมพ์เอง) —
+        // ใช้เป็น decidedByName ตอนกดอนุมัติจริง (ดู decideByToken) กันชื่อผู้อนุมัติว่างเปล่าบนใบที่พิมพ์
+        data: { requestId: req.id, stepId: active.id, tokenHash: hashAccessToken(raw), expiresAt, issuedByEmail: "line-bot", issuedToName: approver.name },
       });
     });
 
     const message = buildApprovalFlex(req, active, raw, active.mode === "approve_reject" ? raw : null);
-    await pushLine(lineUserId, [message]);
+    await pushLine(approver.lineUserId, [message]);
   } catch {
     // fire-and-forget — ผลของ push ดูได้จาก NotifyLog (channel "line") ไม่ต้องโยน error ขึ้นไปพัง flow หลัก
   }

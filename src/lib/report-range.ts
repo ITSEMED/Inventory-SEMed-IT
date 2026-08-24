@@ -9,7 +9,7 @@ const TH_OFFSET_MS = 7 * 60 * 60 * 1000;
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
 /** ส่วนประกอบวันที่ตามปฏิทินไทย (ไม่ใช่ตาม local getters ของ runtime) */
-function thaiParts(d: Date): { y: number; m: number; day: number; dow: number } {
+export function thaiParts(d: Date): { y: number; m: number; day: number; dow: number } {
   const thai = new Date(d.getTime() + TH_OFFSET_MS);
   return { y: thai.getUTCFullYear(), m: thai.getUTCMonth(), day: thai.getUTCDate(), dow: thai.getUTCDay() };
 }
@@ -83,3 +83,32 @@ export function resolveRange(sp: { period?: string; from?: string; to?: string }
 export const PERIOD_LABEL: Record<string, string> = {
   today: "วันนี้", week: "สัปดาห์นี้", month: "เดือนนี้", quarter: "ไตรมาสนี้", year: "ปีนี้", fiscal: "ปีงบประมาณ", custom: "กำหนดเอง",
 };
+
+/** ช่วง N เดือนย้อนหลังจนถึงวันนี้ (ปฏิทินไทย) สำหรับกราฟ sparkline ในการ์ดสรุป —
+ *  ตั้งใจแยกจาก resolveRange() เพราะ sparkline ต้องมีข้อมูลย้อนหลังเสมอ ไม่ผูกกับตัวกรอง
+ *  ช่วงเวลาที่ผู้ใช้เลือกบนหน้ารายงาน (เลือก "วันนี้" แล้วกราฟไม่ควรเหลือจุดเดียว) */
+export function trailingMonthsRangeTh(months: number, now: Date = new Date()): { from: Date; to: Date } {
+  const { y: nowY, m: nowM, day: nowDay } = thaiParts(now);
+  let startY = nowY, startM = nowM - (months - 1);
+  while (startM < 0) { startM += 12; startY -= 1; }
+  return { from: startOfDayTh(startY, startM, 1), to: endOfDayTh(nowY, nowM, nowDay) };
+}
+
+/** key เรียงลำดับได้ + ป้ายย่อของเดือนปฏิทินไทยที่วันที่ d ตกอยู่ */
+export function monthKeyTh(d: Date): { key: string; label: string } {
+  const { y, m } = thaiParts(d);
+  return { key: `${y}-${m}`, label: `${TH_MONTHS[m]} ${String(y + 543).slice(-2)}` };
+}
+
+/** ลำดับ key+label ของ N เดือนล่าสุดตามปฏิทินไทย เรียงเก่า→ใหม่ — ใช้เป็นแกนเดียวกันตอน
+ *  bucket ข้อมูลของทุกการ์ด กัน key ไม่ตรงกันระหว่าง trailingMonthsRangeTh() กับ monthKeyTh() */
+export function trailingMonthKeysTh(months: number, now: Date = new Date()): { key: string; label: string }[] {
+  const { y: nowY, m: nowM } = thaiParts(now);
+  const out: { key: string; label: string }[] = [];
+  for (let i = months - 1; i >= 0; i--) {
+    let y = nowY, m = nowM - i;
+    while (m < 0) { m += 12; y -= 1; }
+    out.push({ key: `${y}-${m}`, label: `${TH_MONTHS[m]} ${String(y + 543).slice(-2)}` });
+  }
+  return out;
+}
