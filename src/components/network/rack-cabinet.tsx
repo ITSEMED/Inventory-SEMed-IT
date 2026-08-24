@@ -64,7 +64,7 @@ export function RackCabinet({ rack, onEdit, onDelete }: { rack: RackCabinetItem;
           type="button"
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(e); }}
           aria-label={`แก้ไขตู้ ${rack.name}`}
-          className="rounded p-1 text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          className="rounded p-1.5 text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         >
           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -72,7 +72,7 @@ export function RackCabinet({ rack, onEdit, onDelete }: { rack: RackCabinetItem;
           type="button"
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(e); }}
           aria-label={`ลบตู้ ${rack.name}`}
-          className="rounded p-1 text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
+          className="rounded p-1.5 text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
