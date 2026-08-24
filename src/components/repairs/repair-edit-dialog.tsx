@@ -13,7 +13,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { updateRepair } from "@/lib/actions/repairs";
-import { listVendors } from "@/lib/actions/lookups";
+import { listVendors, listTechnicianNames } from "@/lib/actions/lookups";
 import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
 import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
 import type { RepairOutcome, RepairType } from "@prisma/client";
@@ -36,6 +36,7 @@ export type RepairEditInit = {
   id: number;
   type: RepairType;
   vendorName: string | null;
+  technicianName: string | null;
   symptom: string | null;
   resolution: string | null;
   outcome: RepairOutcome | null;
@@ -62,6 +63,7 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
   const [type, setType] = useState<RepairType>(init.type);
   const isClaim = type === "claim";
   const [vendorName, setVendorName] = useState(init.vendorName ?? "");
+  const [technicianName, setTechnicianName] = useState(init.technicianName ?? "");
   const [symptom, setSymptom] = useState(init.symptom ?? "");
   const [resolution, setResolution] = useState(init.resolution ?? "");
   const [outcome, setOutcome] = useState<RepairOutcome | "">(init.outcome ?? "");
@@ -73,9 +75,11 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
   // ดึงรายชื่อร้านค้าเองตอนเปิด dialog (แพตเทิร์นเดียวกับ open-repair-dialog) — ไม่ต้องร้อย prop
   // ผ่านหน้ารายละเอียดใบซ่อม
   const [vendorNames, setVendorNames] = useState<string[]>([]);
+  const [technicianNames, setTechnicianNames] = useState<string[]>([]);
   useEffect(() => {
     if (!open) return;
     listVendors().then((vs) => setVendorNames(vs.map((v) => v.name))).catch(() => {});
+    listTechnicianNames().then(setTechnicianNames).catch(() => {});
   }, [open]);
 
   return (
@@ -105,6 +109,12 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
                 <div className="grid gap-1.5">
                   <Label>ร้าน / ศูนย์บริการ</Label>
                   <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
+                </div>
+              )}
+              {type === "internal" && (
+                <div className="grid gap-1.5">
+                  <Label>ผู้ซ่อม (IT)</Label>
+                  <Combobox value={technicianName} onChange={setTechnicianName} options={technicianNames} placeholder="เลือก/พิมพ์ชื่อผู้ซ่อม" />
                 </div>
               )}
               <div className="grid gap-1.5">
@@ -163,6 +173,7 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
                   data: {
                     type: type !== init.type ? type : undefined,
                     vendorName: vendorName.trim() || null,
+                    technicianName: technicianName.trim() || null,
                     symptom: symptom.trim() || null,
                     resolution: resolution.trim() || null,
                     outcome: outcome || null,

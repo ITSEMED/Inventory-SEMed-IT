@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "./_session";
 import { scoreHit, rankHits, type SearchHit } from "@/lib/search-score";
-import { getTechnicianNames, getLoanAccessoryNames, getTonerCartridgeModels, getRackLocations, getPortRoomLabels, getSoftwarePublishers, getVendorServiceTypes } from "@/lib/lookups";
+import { getTechnicianNames, getHandedOverByNames, getLoanAccessoryNames, getTonerCartridgeModels, getRackLocations, getPortRoomLabels, getSoftwarePublishers, getVendorServiceTypes } from "@/lib/lookups";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 
 /** Search employees by name/code for issue pickers. */
@@ -265,6 +265,13 @@ export async function listVendors(): Promise<{ id: number; name: string }[]> {
 export async function listTechnicianNames(): Promise<string[]> {
   await requireAuth();
   return getTechnicianNames();
+}
+
+/** ชื่อ "ผู้ส่งซ่อม" ที่เคยพิมพ์เองไว้จริง — ใช้เสริม EmployeeCombobox ในฟอร์มเปิดใบซ่อม
+ *  (คนละกลุ่มกับพนักงานในระบบ เผื่อคนนอกที่มาส่งเครื่องซ้ำหน้า) */
+export async function listHandedOverByNames(): Promise<string[]> {
+  await requireAuth();
+  return getHandedOverByNames();
 }
 
 /** ชื่อของแถมยืมที่เคยกรอกไว้จริง — ใช้เป็น Combobox ใน LoanAccessoriesEditor ที่เปิดจาก client เอง */

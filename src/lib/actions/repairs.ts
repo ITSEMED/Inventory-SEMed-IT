@@ -11,6 +11,7 @@ import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-ap
 import { syncRequestFromTicket } from "@/lib/request-sync";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
+import { LOOKUP_TAGS } from "@/lib/lookups";
 import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -70,6 +71,9 @@ export async function openRepair(input: {
   claimOutcome?: string | null;
   replacementSerial?: string | null;
   assetComponentId?: number | null;
+  /** ผู้ซ่อมจริง — สำคัญมากตอน type="internal" (ซ่อมภายในทีม IT เอง) เพื่อรู้ว่า IT คนไหนทำ
+   *  ใช้ได้กับ type อื่นด้วย (เช่น ช่างร้านที่มาซ่อม) แต่ไม่บังคับ */
+  technicianName?: string | null;
   /** ส่งชิ้นส่วนไปพร้อมทั้งเครื่องหรือไม่ — มีผลเฉพาะเมื่อระบุ assetComponentId
    *  false/ไม่ระบุ = เครื่องยังใช้งานได้ อยู่กับผู้ใช้เดิม สถานะไม่เปลี่ยน */
   machineGoesToo?: boolean;
@@ -124,6 +128,7 @@ export async function openRepair(input: {
               assetComponentId: input.assetComponentId ?? null,
               sentDate: input.sentDate ? parseDateInput(input.sentDate) ?? new Date() : new Date(),
               expectedReturn: input.expectedReturn ? parseDateInput(input.expectedReturn) : null,
+              technicianName: input.technicianName?.trim() || null,
               createdByEmail: email,
               handedOverByName: input.handedOverByName?.trim() || null,
               handedOverByEmployeeId: input.handedOverByEmployeeId ?? null,
@@ -163,6 +168,8 @@ export async function openRepair(input: {
       if (intakeSignaturePath) await prisma.repairTicket.update({ where: { id: ticketId }, data: { intakeSignaturePath } });
     }
     await logAudit({ entity: "repair", entityRef: ticketNo, action: "create", byEmail: email, summary: `เปิดใบงาน${input.type === "claim" ? "เคลม" : "ซ่อม"}` });
+    if (input.technicianName?.trim()) updateTag(LOOKUP_TAGS.technicianNames);
+    if (input.handedOverByName?.trim() && !input.handedOverByEmployeeId) updateTag(LOOKUP_TAGS.handedOverByNames);
     revalidateRepairs();
     return { ok: true, ticketNo, id: ticketId };
   } catch (e) {
@@ -172,7 +179,7 @@ export async function openRepair(input: {
 
 export async function updateRepair(input: {
   id: number;
-  data: { type?: RepairType; vendorName?: string | null; symptom?: string | null; resolution?: string | null; outcome?: RepairOutcome | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "returned" | "cancelled" };
+  data: { type?: RepairType; vendorName?: string | null; technicianName?: string | null; symptom?: string | null; resolution?: string | null; outcome?: RepairOutcome | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "returned" | "cancelled" };
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("repair:write");
@@ -193,6 +200,7 @@ export async function updateRepair(input: {
         type: input.data.type,
         vendorName: input.data.vendorName,
         ...(vendorNameChanged ? { vendorId } : {}),
+        technicianName: "technicianName" in input.data ? (input.data.technicianName?.trim() || null) : undefined,
         symptom: input.data.symptom,
         resolution: input.data.resolution,
         outcome: input.data.outcome,
@@ -207,12 +215,13 @@ export async function updateRepair(input: {
     });
     const d = input.data;
     const changes = before ? diffFields(
-      { type: REPAIR_TYPE_LABEL[before.type], vendorName: before.vendorName, symptom: before.symptom, resolution: before.resolution, outcome: before.outcome,
+      { type: REPAIR_TYPE_LABEL[before.type], vendorName: before.vendorName, technicianName: before.technicianName, symptom: before.symptom, resolution: before.resolution, outcome: before.outcome,
         cost: before.cost != null ? Number(before.cost) : null, claimRef: before.claimRef, status: before.status },
       { ...d, type: d.type ? REPAIR_TYPE_LABEL[d.type] : undefined, cost: d.cost },
-      { type: "ประเภทงาน", vendorName: "ผู้ให้บริการ", symptom: "อาการ", resolution: "ผลซ่อม", outcome: "ผลการซ่อม", cost: "ค่าซ่อม", claimRef: "เลขเคลม", status: "สถานะ" },
+      { type: "ประเภทงาน", vendorName: "ผู้ให้บริการ", technicianName: "ผู้ซ่อม", symptom: "อาการ", resolution: "ผลซ่อม", outcome: "ผลการซ่อม", cost: "ค่าซ่อม", claimRef: "เลขเคลม", status: "สถานะ" },
     ) : "";
     await logAudit({ entity: "repair", entityId: input.id, entityRef: before?.ticketNo, action: "update", byEmail: email, summary: changes ? `แก้ไขใบซ่อม: ${changes}` : "แก้ไขใบซ่อม" });
+    if (input.data.technicianName?.trim()) updateTag(LOOKUP_TAGS.technicianNames);
     if (input.data.status && input.data.status !== before?.status) await syncRequestFromTicket(input.id, input.data.status);
     revalidateRepairs();
     return { ok: true };

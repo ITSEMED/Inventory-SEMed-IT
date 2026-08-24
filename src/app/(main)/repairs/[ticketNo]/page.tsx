@@ -208,6 +208,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   id: ticket.id,
                   type: ticket.type,
                   vendorName: ticket.vendorName,
+                  technicianName: ticket.technicianName,
                   symptom: ticket.symptom,
                   resolution: ticket.resolution,
                   outcome: ticket.outcome,

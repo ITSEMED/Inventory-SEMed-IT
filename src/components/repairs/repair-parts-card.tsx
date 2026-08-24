@@ -3,13 +3,14 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Search, Plus, X, Boxes, ShieldCheck } from "lucide-react";
+import { Search, Plus, X, Boxes, ShieldCheck, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { cn, formatDateTime, formatDate } from "@/lib/utils";
 import { searchStockItems } from "@/lib/actions/lookups";
-import { issueStock } from "@/lib/actions/stock";
+import { issueStock, deleteStockTransaction } from "@/lib/actions/stock";
 
 type StockOption = { id: number; name: string; sku: string | null; onHand: number; unit: string };
 export type PendingPart = { stockItemId: number; name: string; unit: string; quantity: number; note: string | null; warrantyEnd: string | null };
@@ -69,6 +70,7 @@ export function RepairPartsCard(
     | { mode: "pending"; pending: PendingPart[]; onPendingChange: (parts: PendingPart[]) => void }
 ) {
   const router = useRouter();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [busy, start] = useTransition();
   const [staged, setStaged] = useState<StockOption | null>(null);
   const [qty, setQty] = useState("1");
@@ -98,6 +100,21 @@ export function RepairPartsCard(
   function removePending(idx: number) {
     if (props.mode !== "pending") return;
     props.onPendingChange(props.pending.filter((_, i) => i !== idx));
+  }
+
+  async function cancelIssued(p: IssuedPart) {
+    const ok = await confirm({
+      title: "ยกเลิกรายการเบิกนี้?",
+      description: `จะลบรายการเบิก "${p.stockItemName}" ${p.quantity} ${p.unit} ออกจากใบซ่อม และคืนยอด ${p.quantity} ${p.unit} กลับเข้าสต็อก`,
+      confirmLabel: "ยกเลิกรายการ",
+    });
+    if (!ok) return;
+    start(async () => {
+      const r = await deleteStockTransaction(p.id);
+      if (!r.ok) { toast.error(r.error ?? "ยกเลิกไม่สำเร็จ"); return; }
+      toast.success("ยกเลิกรายการเบิกแล้ว — คืนยอดเข้าสต็อกเรียบร้อย");
+      router.refresh();
+    });
   }
 
   return (
@@ -138,7 +155,14 @@ export function RepairPartsCard(
               <li key={p.id} className="rounded-lg border border-border px-2.5 py-1.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 truncate text-foreground">{p.stockItemName}</span>
-                  <span className="shrink-0 tabular-nums text-muted-foreground">{p.quantity} {p.unit}</span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <span className="tabular-nums text-muted-foreground">{p.quantity} {p.unit}</span>
+                    <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                      aria-label={`ยกเลิกรายการเบิก ${p.stockItemName}`} title="ยกเลิกรายการเบิก (คืนยอดเข้าสต็อก)"
+                      disabled={busy} onClick={() => cancelIssued(p)}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </span>
                 </div>
                 <p className="mt-0.5 text-2xs text-muted-foreground">{formatDateTime(p.createdAt)}{p.note ? ` · ${p.note}` : ""}</p>
                 {p.warrantyEnd && (
@@ -165,6 +189,7 @@ export function RepairPartsCard(
           ))}
         </ul>
       )}
+      {confirmDialog}
     </div>
   );
 }

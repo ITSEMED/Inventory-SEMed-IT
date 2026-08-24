@@ -31,6 +31,7 @@ export const LOOKUP_TAGS = {
   stockLocations: "lookup:stock-locations",
   stockVariantLabels: "lookup:stock-variant-labels",
   technicianNames: "lookup:technician-names",
+  handedOverByNames: "lookup:handed-over-by-names",
   loanAccessories: "lookup:loan-accessories",
   upsBatteryBrands: "lookup:ups-battery-brands",
   tonerCartridgeModels: "lookup:toner-cartridge-models",
@@ -159,17 +160,31 @@ export const getStockVariantLabels = unstable_cache(
   { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.stockVariantLabels] },
 );
 
-/** ชื่อช่างที่เคยกรอกไว้จริง (งาน PM) — ช่างจากผู้รับเหมารายเดิมมาซ่อมซ้ำบ่อย ไม่อยากให้พิมพ์ชื่อเองทุกครั้ง */
+/** ชื่อช่างที่เคยกรอกไว้จริง (งาน PM + ใบซ่อมภายใน) — ช่างจากผู้รับเหมารายเดิม/ทีม IT เอง มาซ่อมซ้ำบ่อย
+ *  ไม่อยากให้พิมพ์ชื่อเองทุกครั้ง */
 export const getTechnicianNames = unstable_cache(
   async () => {
-    const [visits, rounds] = await Promise.all([
+    const [visits, rounds, tickets] = await Promise.all([
       prisma.maintenanceVisit.findMany({ where: { technicianName: { not: null } }, select: { technicianName: true }, distinct: ["technicianName"] }),
       prisma.maintenanceVisitRound.findMany({ where: { technicianName: { not: null } }, select: { technicianName: true }, distinct: ["technicianName"] }),
+      prisma.repairTicket.findMany({ where: { technicianName: { not: null } }, select: { technicianName: true }, distinct: ["technicianName"] }),
     ]);
-    return Array.from(new Set([...visits, ...rounds].map((r) => r.technicianName as string)));
+    return Array.from(new Set([...visits, ...rounds, ...tickets].map((r) => r.technicianName as string)));
   },
   ["lk:technician-names"],
   { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.technicianNames] },
+);
+
+/** ชื่อ "ผู้ส่งซ่อม" ที่เคยพิมพ์เอง (handedOverByName แบบ free-text ไม่ผูก Employee) — เดิม
+ *  EmployeeCombobox ค้นแค่ตาราง Employee จริง คนที่พิมพ์ชื่อเองครั้งก่อน (ไม่ใช่พนักงานในระบบ
+ *  เช่น ญาติผู้ป่วย/บุคคลภายนอกที่มาส่งเครื่อง) จะหาไม่เจอเวลาเปิดใบซ่อมถัดไปแล้วพิมพ์ชื่อเดิมซ้ำ */
+export const getHandedOverByNames = unstable_cache(
+  async () => {
+    const rows = await prisma.repairTicket.findMany({ where: { handedOverByName: { not: null } }, select: { handedOverByName: true }, distinct: ["handedOverByName"] });
+    return rows.map((r) => r.handedOverByName as string);
+  },
+  ["lk:handed-over-by-names"],
+  { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.handedOverByNames] },
 );
 
 /** ชื่อของแถมที่เคยกรอกไว้จริง (Asset.loanAccessories) — เสริม COMMON_ACCESSORIES แบบ hardcode ในฟอร์มยืม

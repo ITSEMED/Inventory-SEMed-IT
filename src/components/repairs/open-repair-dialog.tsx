@@ -13,7 +13,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { searchAssetsByCategory, listCategories, listVendors } from "@/lib/actions/lookups";
+import { searchAssetsByCategory, listCategories, listVendors, listTechnicianNames, listHandedOverByNames, searchEmployees } from "@/lib/actions/lookups";
 import { openRepair } from "@/lib/actions/repairs";
 import { VisitFields, emptyVisitForm, validateVisitForm, submitVisitForm, type VisitForm, type VendorOption } from "@/components/maintenance/visit-fields";
 import { uploadRepairAttachment } from "@/lib/actions/media";
@@ -84,6 +84,9 @@ export function OpenRepairDialog({
   const [picked, setPicked] = useState<Found | null>(prefillAsset ?? null);
   const [type, setType] = useState<WorkType>(defaultType ?? "repair");
   const [vendorName, setVendorName] = useState("");
+  const [technicianName, setTechnicianName] = useState("");
+  const [technicianNames, setTechnicianNames] = useState<string[]>([]);
+  useEffect(() => { listTechnicianNames().then(setTechnicianNames).catch(() => {}); }, []);
   const [cost, setCost] = useState("");
   const [expected, setExpected] = useState("");
   const [symptom, setSymptom] = useState("");
@@ -92,6 +95,18 @@ export function OpenRepairDialog({
   const [replacementSerial, setReplacementSerial] = useState("");
   const [handedOverBy, setHandedOverBy] = useState<Emp | null>(null);
   const [handedOverDeptId, setHandedOverDeptId] = useState("");
+  const [handedOverByNames, setHandedOverByNames] = useState<string[]>([]);
+  useEffect(() => { listHandedOverByNames().then(setHandedOverByNames).catch(() => {}); }, []);
+  // "ผู้ส่งซ่อม" มักไม่ใช่พนักงานในระบบ (เช่น ญาติผู้ป่วย/บุคคลภายนอก) — searchEmployees อย่างเดียวหาไม่เจอ
+  // ต้องรวมชื่อ free-text ที่เคยพิมพ์เองไว้ก่อนเข้าด้วย ไม่งั้นพิมพ์ชื่อเดิมซ้ำทุกใบซ่อม
+  async function searchHandedOverBy(query: string): Promise<Emp[]> {
+    const emps = await searchEmployees(query);
+    const q = query.trim().toLowerCase();
+    const historyMatches = handedOverByNames
+      .filter((n) => (!q || n.toLowerCase().includes(q)) && !emps.some((e) => e.fullName === n))
+      .map((n) => ({ id: null, fullName: n, department: null, custom: true }));
+    return [...emps, ...historyMatches];
+  }
   const [intakeSignature, setIntakeSignature] = useState<string | null>(null);
   const [visitForm, setVisitForm] = useState<VisitForm>(emptyVisitForm);
   const [photos, setPhotos] = useState<File[]>([]);
@@ -125,7 +140,7 @@ export function OpenRepairDialog({
 
   function reset() {
     setCat(""); setQuery(""); setResults([]); setPicked(prefillAsset ?? null); setType(defaultType ?? "repair");
-    setVendorName(""); setCost(""); setExpected(""); setSymptom("");
+    setVendorName(""); setTechnicianName(""); setCost(""); setExpected(""); setSymptom("");
     setClaimRef(""); setClaimOutcome("pending"); setReplacementSerial("");
     setHandedOverBy(null); setHandedOverDeptId(""); setIntakeSignature(null);
     setVisitForm(emptyVisitForm());
@@ -151,7 +166,7 @@ export function OpenRepairDialog({
         return;
       }
       const r = await openRepair({
-        assetId: picked.id, type, vendorName: vendorName || null, symptom: symptom || null,
+        assetId: picked.id, type, vendorName: vendorName || null, technicianName: technicianName || null, symptom: symptom || null,
         cost: cost ? Number(cost) : null, expectedReturn: expected || null,
         ...(type === "claim" ? { claimRef: claimRef || null, claimOutcome, replacementSerial: replacementSerial || null } : {}),
         handedOverByEmployeeId: handedOverBy?.id ?? null,
@@ -254,6 +269,9 @@ export function OpenRepairDialog({
                     {type !== "internal" && (
                       <Field label="ร้าน / ศูนย์ซ่อม"><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></Field>
                     )}
+                    {type === "internal" && (
+                      <Field label="ผู้ซ่อม (IT)"><Combobox value={technicianName} onChange={setTechnicianName} options={technicianNames} allowCreate placeholder="เลือก/พิมพ์ชื่อผู้ซ่อม" /></Field>
+                    )}
                     <Field label="ค่าซ่อม / ค่าอะไหล่ (ประมาณ)"><Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
                     {type !== "internal" && (
                       <Field label="คาดว่าจะได้คืน"><DatePicker value={expected} onChange={setExpected} /></Field>
@@ -294,7 +312,7 @@ export function OpenRepairDialog({
                     {/* หลักฐาน ISO ว่าใครส่งเครื่องมาซ่อม/แผนกไหน — ทั้งหมดออปชัน ไม่บังคับ กันบล็อกงานด่วน */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Field label="ผู้ส่งซ่อม (ถ้ามี)">
-                        <EmployeeCombobox value={handedOverBy} onChange={setHandedOverBy} placeholder="เลือกหรือพิมพ์ชื่อผู้ส่งซ่อม..." />
+                        <EmployeeCombobox value={handedOverBy} onChange={setHandedOverBy} placeholder="เลือกหรือพิมพ์ชื่อผู้ส่งซ่อม..." search={searchHandedOverBy} />
                       </Field>
                       {departments.length > 0 && (
                         <Field label="แผนก (ถ้ามี)">
