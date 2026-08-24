@@ -291,6 +291,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
    * ใบเฉพาะชิ้นส่วนไม่นับ เพราะเครื่องยังอยู่กับผู้ใช้ — ป้ายชิ้นส่วนมีของตัวเองอยู่แล้ว
    */
   const openWholeMachineTicket = openTicketRows.find((t) => t.assetComponentId == null) ?? null;
+  // ใบซ่อมทั้งหมดของเครื่องนี้ (ไม่กรองสถานะ) — ใช้ผูกค่าเปลี่ยนแบต/หมึกย้อนหลังตอนแก้ไข
+  // (openTickets ด้านบนใช้ตอน "สร้างใหม่" เท่านั้น เพราะตอนแก้ย้อนหลังใบซ่อมอาจปิดไปแล้ว)
+  const allRepairTickets = asset.repairTickets.map((t) => ({ id: t.id, ticketNo: t.ticketNo }));
 
   // ประกันรายชิ้นส่วน (คอม) — แยกจากประกันตัวเครื่อง เพราะแต่ละชิ้น (SSD/RAM/…) ประกันคนละเวลา
   const daysTo = (d: Date) => Math.round((new Date(new Date(d).toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
@@ -1016,6 +1019,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 performerName: h.performer?.fullName ?? null,
                 nextDueDate: h.nextDueDate ? h.nextDueDate.toISOString() : null,
                 notes: h.notes,
+                repairTicketId: h.repairTicketId,
                 repairTicketNo: h.repairTicket?.ticketNo ?? null,
                 batteries: h.batteries.map((b) => ({
                   id: b.id,
@@ -1028,6 +1032,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               vendors={vendors}
               employees={(itEmployees.length ? itEmployees : employees).map((e) => ({ id: e.id, name: e.fullName }))}
               openTickets={openTickets}
+              allTickets={allRepairTickets}
             />
           </Card>
         )}

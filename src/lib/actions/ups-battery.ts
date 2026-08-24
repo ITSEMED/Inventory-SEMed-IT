@@ -182,6 +182,9 @@ export async function updateBatteryReplacement(input: {
   batteryBrand?: string | null;
   vendorId?: number | null;
   performedBy?: number | null;
+  /** ผูก/แก้ใบซ่อมที่เกี่ยวข้องย้อนหลัง — undefined = ไม่แตะค่าเดิม, null = ลบการผูก
+   *  ใช้กันค่าซ่อมนับซ้ำตอนบันทึกค่าเปลี่ยนแบตแยกจากตอนเปิดใบซ่อม (ดู getAssetRepairAggregates) */
+  repairTicketId?: number | null;
   nextDueDate?: string | null;
   notes?: string | null;
 }): Promise<ActionResult> {
@@ -200,6 +203,7 @@ export async function updateBatteryReplacement(input: {
           batteryBrand: input.batteryBrand ?? null,
           vendorId: input.vendorId ?? null,
           performedBy: input.performedBy ?? null,
+          repairTicketId: input.repairTicketId,
           nextDueDate: nextDueDate ?? undefined,
           notes: input.notes ?? null,
         },

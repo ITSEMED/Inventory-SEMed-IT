@@ -36,6 +36,7 @@ type HistoryItem = {
   performerName: string | null;
   nextDueDate: string | null;
   notes: string | null;
+  repairTicketId: number | null;
   repairTicketNo: string | null;
   batteries?: { id: number; serialNo: string | null; warrantyNo: string | null; warrantyEnd: string | null; price: number | null }[];
 };
@@ -136,6 +137,7 @@ export function UpsBatteryHistory({
   vendors,
   employees,
   openTickets,
+  allTickets,
   knownBrands = [],
 }: {
   assetId: number;
@@ -145,6 +147,9 @@ export function UpsBatteryHistory({
   vendors: Option[];
   employees: Option[];
   openTickets: TicketOption[];
+  /** ใบซ่อมทั้งหมดของเครื่องนี้ (ไม่กรองสถานะ) — ใช้ผูก/แก้ไขย้อนหลังตอนแก้รายการที่บันทึกไปแล้ว
+   *  ต่างจาก openTickets ที่ใช้ตอนสร้างใหม่ เพราะตอนแก้ย้อนหลังใบซ่อมอาจปิดไปแล้ว */
+  allTickets: TicketOption[];
   /** ยี่ห้อแบตที่เคยกรอกไว้จริงทั้งระบบ — ใช้ทำ Combobox ช่อง "ยี่ห้อแบต" */
   knownBrands?: string[];
 }) {
@@ -165,7 +170,7 @@ export function UpsBatteryHistory({
       batterySerialNo: h.batterySerialNo ?? "",
       vendorId: vendors.find((v) => v.name === h.vendorName)?.id.toString() ?? "",
       performedBy: employees.find((e) => e.name === h.performerName)?.id.toString() ?? "",
-      repairTicketId: "",
+      repairTicketId: h.repairTicketId != null ? String(h.repairTicketId) : "",
       nextDueDate: h.nextDueDate ? h.nextDueDate.slice(0, 10) : "",
       notes: h.notes ?? "",
     });
@@ -179,6 +184,7 @@ export function UpsBatteryHistory({
         batteryBrand: editForm.batteryBrand || null,
         vendorId: editForm.vendorId ? Number(editForm.vendorId) : null,
         performedBy: editForm.performedBy ? Number(editForm.performedBy) : null,
+        repairTicketId: editForm.repairTicketId ? Number(editForm.repairTicketId) : null,
         nextDueDate: editForm.nextDueDate || null,
         notes: editForm.notes || null,
       });
@@ -310,6 +316,13 @@ export function UpsBatteryHistory({
                     </Select>
                   </div>
                   <div className="space-y-1"><Label>ครบกำหนดถัดไป</Label><DatePicker value={editForm.nextDueDate} onChange={(v) => setEditForm((f) => ({ ...f, nextDueDate: v }))} /></div>
+                  <div className="space-y-1">
+                    <Label>ผูกกับใบซ่อม (ถ้ามี)</Label>
+                    <Select value={editForm.repairTicketId} onChange={(e) => setEditForm((f) => ({ ...f, repairTicketId: e.target.value }))} disabled={allTickets.length === 0}>
+                      <option value="">{allTickets.length ? "ไม่ผูก" : "ไม่มีใบซ่อมของเครื่องนี้"}</option>
+                      {allTickets.map((t) => <option key={t.id} value={t.id}>{t.ticketNo}</option>)}
+                    </Select>
+                  </div>
                   <div className="col-span-2 space-y-1 sm:col-span-3"><Label>หมายเหตุ</Label><Textarea value={editForm.notes} onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))} /></div>
                   <div className="col-span-2 flex justify-end gap-2 sm:col-span-3">
                     <Button variant="outline" size="sm" onClick={() => setEditingId(null)} disabled={pending}>ยกเลิก</Button>
