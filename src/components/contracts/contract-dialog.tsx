@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createContract, updateContract, deleteContract } from "@/lib/actions/contracts";
 import { uploadContractAttachment, removeContractAttachment } from "@/lib/actions/media";
 import { CONTRACT_KIND_LABEL, type ContractKind } from "@/lib/contract-kind";
@@ -118,7 +119,34 @@ export function ContractDialog({
     setNotes(""); setPickedAssets([]); setAssetQuery("");
   }
 
-  function submit() {
+  function applyOpen(o: boolean) { setOpen(o); if (!o) reset(); }
+
+  const initialVendorName = contract?.vendorName ?? (vendors.find((v) => v.id === contract?.vendorId)?.name ?? "");
+  const initialPickedIds = (contract ? assets.filter((a) => contract.assetIds.includes(a.id)).map((a) => a.id) : [])
+    .slice().sort((a, b) => a - b).join(",");
+  const pickedIds = pickedAssets.map((a) => a.id).slice().sort((a, b) => a - b).join(",");
+  const isDirty = open && (
+    title !== (contract?.title ?? "") ||
+    kind !== (contract?.kind ?? "ma") ||
+    vendorName !== initialVendorName ||
+    siteId !== (contract?.siteId != null ? String(contract.siteId) : "") ||
+    slaTerms !== (contract?.slaTerms ?? "") ||
+    contactName !== (contract?.contactName ?? "") ||
+    contactPhone !== (contract?.contactPhone ?? "") ||
+    contactEmail !== (contract?.contactEmail ?? "") ||
+    contactNote !== (contract?.contactNote ?? "") ||
+    value !== (contract?.value != null ? String(contract.value) : "") ||
+    billingCycle !== (contract?.billingCycle ?? "") ||
+    startDate !== (contract?.startDate?.slice(0, 10) ?? todayISO()) ||
+    endDate !== (contract?.endDate?.slice(0, 10) ?? "") ||
+    autoRenew !== (contract?.autoRenew ?? false) ||
+    notes !== (contract?.notes ?? "") ||
+    pickedIds !== initialPickedIds
+  );
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!title.trim()) { toast.error("กรุณากรอกชื่อสัญญา"); return; }
     if (!endDate) { toast.error("กรุณาเลือกวันสิ้นสุดสัญญา"); return; }
     const matchedVendor = vendors.find((v) => v.name === vendorName);
@@ -177,9 +205,10 @@ export function ContractDialog({
       <Button variant={triggerVariant} size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         {isEdit ? triggerLabel ?? "แก้ไข" : <><Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "เพิ่มสัญญา"}</>}
       </Button>
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
+      <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, applyOpen); }}>
         <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto">
           <DialogHeader><DialogTitle>{isEdit ? `แก้ไขสัญญา ${contract!.contractNo}` : "เพิ่มสัญญาใหม่"}</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             <Field label="ชื่อสัญญา"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น สัญญา MA เครื่องพิมพ์ Kyocera 5054ci" /></Field>
             <div className="grid grid-cols-2 gap-3">
@@ -273,7 +302,7 @@ export function ContractDialog({
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-xs font-semibold text-foreground">ไฟล์แนบสัญญา — {contract!.attachments.length}</p>
                   <input ref={attachInputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={onPickAttachment} />
-                  <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => attachInputRef.current?.click()}>
+                  <Button type="button" variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => attachInputRef.current?.click()}>
                     {pending ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Paperclip className="h-3 w-3" aria-hidden="true" />} แนบไฟล์
                   </Button>
                 </div>
@@ -289,7 +318,7 @@ export function ContractDialog({
                             // eslint-disable-next-line @next/next/no-img-element
                             : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-cover" />}
                         </a>
-                        <button onClick={() => removeAttachment(a.id)} disabled={pending} aria-label="ลบไฟล์แนบนี้"
+                        <button type="button" onClick={() => removeAttachment(a.id)} disabled={pending} aria-label="ลบไฟล์แนบนี้"
                           className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                           <X className="h-2.5 w-2.5" aria-hidden="true" />
                         </button>
@@ -302,16 +331,17 @@ export function ContractDialog({
           </div>
           <DialogFooter className="items-center sm:justify-between">
             {isEdit ? (
-              <button onClick={onDelete} disabled={pending}
+              <button type="button" onClick={onDelete} disabled={pending}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-50">
                 <Trash2 className="h-3.5 w-3.5" /> ลบสัญญา
               </button>
             ) : <span />}
             <div className="flex gap-2">
-              <Button variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
-              <Button variant="primary" onClick={submit} loading={pending}>บันทึก</Button>
+              <Button type="button" variant="ghost" onClick={() => guardClose(false, applyOpen)} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
             </div>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </>

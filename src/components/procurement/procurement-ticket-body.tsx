@@ -5,7 +5,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useState, useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ThumbsDown, Trash2, Ban, Link2, Check, RotateCcw } from "lucide-react";
+import { ThumbsDown, Trash2, Ban, Link2, Check, RotateCcw, PackageCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,8 @@ import { sessionErrorToast } from "@/lib/session-error";
 import { formatTrackToken } from "@/lib/track-token";
 import { RequestItemsPanel, type PanelItem } from "@/app/(main)/procurement/request-items-panel";
 import { IssueItemDialog, type IssueItem } from "@/app/(main)/procurement/issue-item-dialog";
+import { RequestItemEditDialog, type EditableItem } from "@/app/(main)/procurement/request-item-edit-dialog";
+import { MarkOrderedDialog } from "@/app/(main)/procurement/mark-ordered-dialog";
 import {
   rejectRequest, setProcStatus, cancelRequest, deleteRequest,
   cancelRequestItem, markItemAwaitingStock, reopenProcRequest,
@@ -57,6 +59,8 @@ export function ProcurementTicketBody({
   const [rejectReason, setRejectReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [issuing, setIssuing] = useState<IssueItem | null>(null);
+  const [editing, setEditing] = useState<EditableItem | null>(null);
+  const [markingOrdered, setMarkingOrdered] = useState(false);
 
   const closed = PROC_CLOSED.includes(row.status);
   const stockById = useMemo(() => new Map(stockPick.map((s) => [s.id, s])), [stockPick]);
@@ -141,6 +145,15 @@ export function ProcurementTicketBody({
           </Field>
         )}
 
+        {/* บันทึกเลข PO — ต่างจาก dropdown ด้านบนตรงที่เก็บเลข PO/ผู้ขาย/วันที่สั่งไปด้วย
+            (เลือก "รอสั่งของ" จาก dropdown เฉยๆ ไม่มีที่เก็บเลข PO) แสดงเฉพาะตอนตรวจของชำรุดเสร็จแล้ว
+            ยังไม่ได้บันทึก PO (มี PO แล้วไปแก้ที่นี่ซ้ำได้เหมือนกัน เผื่อเลขผิด) */}
+        {!closed && row.status === "verified" && (
+          <Button variant="outline" size="sm" className="w-fit gap-1.5" onClick={() => setMarkingOrdered(true)}>
+            <PackageCheck className="h-3.5 w-3.5" /> บันทึกเลข PO (สั่งซื้อแล้ว)
+          </Button>
+        )}
+
         <div>
           <p className="mb-1.5 flex flex-wrap items-center gap-2 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
             รายการ ({row.items.length})
@@ -163,7 +176,15 @@ export function ProcurementTicketBody({
               });
             }}
             onAwaitStock={(it) => runItem(() => markItemAwaitingStock(it.id), "ตั้งเป็นรอของเข้าแล้ว")}
-            onCancelItem={(it) => confirmRun(`ตัดรายการ #${it.lineNo} (${it.itemDescription}) ออกจากคำขอ?`, () => cancelRequestItem(it.id), "ตัดรายการออกแล้ว", true)} />
+            onCancelItem={(it) => confirmRun(`ตัดรายการ #${it.lineNo} (${it.itemDescription}) ออกจากคำขอ?`, () => cancelRequestItem(it.id), "ตัดรายการออกแล้ว", true)}
+            onEdit={(it) => {
+              const full = row.items.find((x) => x.id === it.id);
+              if (full) setEditing({
+                id: full.id, lineNo: full.lineNo, itemDescription: full.itemDescription, quantity: full.quantity,
+                stockItemId: full.stockItemId, categoryId: full.categoryId,
+                requestKind: full.requestKind, oldAssetId: full.oldAssetId, oldAssetLabel: full.oldAssetLabel,
+              });
+            }} />
         </div>
       </div>
 
@@ -197,6 +218,18 @@ export function ProcurementTicketBody({
           departments={departments} sites={sites} categories={categories.map((c) => ({ code: c.code, nameTh: c.nameTh }))} vendorNames={vendorNames}
           onClose={() => setIssuing(null)}
           onDone={() => { setIssuing(null); router.refresh(); }} />
+      )}
+
+      {editing && (
+        <RequestItemEditDialog item={editing} stockPick={stockPick} categories={categories}
+          onClose={() => setEditing(null)}
+          onDone={() => { setEditing(null); router.refresh(); }} />
+      )}
+
+      {markingOrdered && (
+        <MarkOrderedDialog requestId={row.id} requestNo={row.requestNo} vendorNames={vendorNames}
+          onClose={() => setMarkingOrdered(false)}
+          onDone={() => { setMarkingOrdered(false); router.refresh(); }} />
       )}
       {dialog}
     </>

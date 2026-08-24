@@ -3,19 +3,21 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Trash2, EyeOff, MoreVertical, MoreHorizontal } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Undo2, SlidersHorizontal, Trash2, EyeOff, MoreVertical, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { buildIssuePayload } from "@/components/procurement/issue-asset-extras";
 import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValue } from "./issue-stock-form";
 import { ReceiveStockDialog } from "./receive-stock-dialog";
+import { ReturnStockDialog } from "./return-stock-dialog";
 import { adjustStock, issueStockToCustomer, issueStockToInternal, deactivateStockItem, deleteStockItemPermanently } from "@/lib/actions/stock";
 
 type Dept = { id: number; name: string };
@@ -48,7 +50,7 @@ export function StockRowActions({
 }) {
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
-  const [open, setOpen] = useState<null | "receive" | "issue" | "adjust">(null);
+  const [open, setOpen] = useState<null | "receive" | "return" | "issue" | "adjust">(null);
   const [pending, startTransition] = useTransition();
   const [newOnHand, setNewOnHand] = useState("");
   const [note, setNote] = useState("");
@@ -69,6 +71,48 @@ export function StockRowActions({
       }
       else toast.error(res.error ?? "เกิดข้อผิดพลาด");
     });
+  }
+
+  const isDirtyIssue = open === "issue" && JSON.stringify(issueForm) !== JSON.stringify(EMPTY_ISSUE_FORM);
+  const guardCloseIssue = useUnsavedChangesGuard(isDirtyIssue, confirm);
+  const isDirtyAdjust = open === "adjust" && (newOnHand !== String(onHand) || note !== "");
+  const guardCloseAdjust = useUnsavedChangesGuard(isDirtyAdjust, confirm);
+
+  function submitIssue(e: React.FormEvent) {
+    e.preventDefault();
+    const bad = validateIssueForm(issueForm);
+    if (bad) { toast.error(bad); return; }
+    if (issueForm.mode === "customer") {
+      run(() => issueStockToCustomer({
+        stockItemId, quantity: Number(issueForm.qty) || 1, recipientOrg: issueForm.recipientOrg,
+        dataCategory: issueForm.dataCategory || null,
+        employeeId: issueForm.emp?.id ?? null,
+        departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
+        approverName: issueForm.approverName || null,
+        documentNo: issueForm.documentNo || null, note: issueForm.note || null,
+      }), "บันทึกการส่งมอบให้ลูกค้าเรียบร้อย");
+    } else {
+      const p = buildIssuePayload(issueForm.extras);
+      run(() => issueStockToInternal({
+        stockItemId, employeeId: issueForm.emp!.id!,
+        departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
+        siteId: issueForm.siteId ? Number(issueForm.siteId) : null,
+        approverName: issueForm.approverName || null,
+        documentNo: issueForm.documentNo || null, note: issueForm.note || null,
+        vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
+        returnedOldAssetId: p.returnedOldAssetId,
+        returnedOldDisposition: p.returnedOldDisposition,
+      }), issueForm.extras.mode !== "new" && issueForm.extras.oldAsset
+        ? `สร้าง Asset ใหม่ + ตั้งของเก่า ${issueForm.extras.oldAsset.assetId} เป็น${issueForm.extras.mode === "lost" ? "สูญหาย" : "ชำรุด"}`
+        : "สร้าง Asset จากสต๊อกเรียบร้อย");
+    }
+  }
+
+  function submitAdjust(e: React.FormEvent) {
+    e.preventDefault();
+    run(() => adjustStock({
+      stockItemId, newOnHand: Number(newOnHand), note: note || null,
+    }), "ปรับยอดเรียบร้อย");
   }
 
   async function onDeactivate() {
@@ -143,6 +187,11 @@ export function StockRowActions({
             <span className="flex items-center gap-1.5 text-sm font-semibold"><ArrowDownToLine className="h-4 w-4" aria-hidden="true" /> รับเข้า</span>
             <span className="text-2xs opacity-80">รับของเข้าคลัง</span>
           </button>
+          <button type="button" onClick={() => setOpen("return")}
+            className="flex flex-col items-start gap-0.5 rounded-xl border border-border bg-foreground/[0.03] p-3 text-left transition-colors hover:bg-foreground/[0.06]">
+            <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Undo2 className="h-4 w-4" aria-hidden="true" /> คืนของ</span>
+            <span className="text-2xs text-muted-foreground">คืนของเข้าคลัง</span>
+          </button>
           <button type="button" onClick={() => { setNewOnHand(String(onHand)); setOpen("adjust"); }}
             className="flex flex-col items-start gap-0.5 rounded-xl border border-border bg-foreground/[0.03] p-3 text-left transition-colors hover:bg-foreground/[0.06]">
             <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> ปรับยอด</span>
@@ -158,6 +207,9 @@ export function StockRowActions({
           <Button variant="outline" size="icon" aria-label="รับเข้า" className="h-11 w-11 sm:h-8 sm:w-8" title="รับเข้า" onClick={() => setOpen("receive")}>
             <ArrowDownToLine className="h-3.5 w-3.5" />
           </Button>
+          <Button variant="ghost" size="icon" aria-label="คืนของ" className="h-11 w-11 sm:h-8 sm:w-8" title="คืนของ" onClick={() => setOpen("return")}>
+            <Undo2 className="h-3.5 w-3.5" />
+          </Button>
           <Button variant="ghost" size="icon" aria-label="ปรับยอด" className="h-11 w-11 sm:h-8 sm:w-8" title="ปรับยอด" onClick={() => { setNewOnHand(String(onHand)); setOpen("adjust"); }}>
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </Button>
@@ -167,50 +219,23 @@ export function StockRowActions({
       {confirmDialog}
 
       {/* เบิก */}
-      <Dialog open={open === "issue"} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={open === "issue"} onOpenChange={(o) => { if (!pending) guardCloseIssue(o, (v) => setOpen(v ? "issue" : null)); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>เบิกของออกจากคลัง</DialogTitle>
             <DialogDescription>คงเหลือ {onHand} {unit}</DialogDescription>
           </DialogHeader>
+          <form onSubmit={submitIssue} className="contents">
+            <IssueStockForm value={issueForm} onChange={setIssueForm} departments={departments} sites={sites}
+              vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} />
 
-          <IssueStockForm value={issueForm} onChange={setIssueForm} departments={departments} sites={sites}
-            vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} />
-
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending}
-              onClick={() => {
-                const bad = validateIssueForm(issueForm);
-                if (bad) { toast.error(bad); return; }
-                if (issueForm.mode === "customer") {
-                  run(() => issueStockToCustomer({
-                    stockItemId, quantity: Number(issueForm.qty) || 1, recipientOrg: issueForm.recipientOrg,
-                    dataCategory: issueForm.dataCategory || null,
-                    employeeId: issueForm.emp?.id ?? null,
-                    departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
-                    approverName: issueForm.approverName || null,
-                    documentNo: issueForm.documentNo || null, note: issueForm.note || null,
-                  }), "บันทึกการส่งมอบให้ลูกค้าเรียบร้อย");
-                } else {
-                  const p = buildIssuePayload(issueForm.extras);
-                  run(() => issueStockToInternal({
-                    stockItemId, employeeId: issueForm.emp!.id!,
-                    departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
-                    siteId: issueForm.siteId ? Number(issueForm.siteId) : null,
-                    approverName: issueForm.approverName || null,
-                    documentNo: issueForm.documentNo || null, note: issueForm.note || null,
-                    vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
-                    returnedOldAssetId: p.returnedOldAssetId,
-                    returnedOldDisposition: p.returnedOldDisposition,
-                  }), issueForm.extras.mode !== "new" && issueForm.extras.oldAsset
-                    ? `สร้าง Asset ใหม่ + ตั้งของเก่า ${issueForm.extras.oldAsset.assetId} เป็น${issueForm.extras.mode === "lost" ? "สูญหาย" : "ชำรุด"}`
-                    : "สร้าง Asset จากสต๊อกเรียบร้อย");
-                }
-              }}>
-              {issueForm.mode === "customer" ? "ยืนยันส่งมอบ" : "ยืนยันเบิก + สร้าง Asset"}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => guardCloseIssue(false, (v) => setOpen(v ? "issue" : null))} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" variant="primary" loading={pending}>
+                {issueForm.mode === "customer" ? "ยืนยันส่งมอบ" : "ยืนยันเบิก + สร้าง Asset"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -221,30 +246,36 @@ export function StockRowActions({
         stockItemId={stockItemId} unit={unit} onHand={onHand} vendorNames={vendorNames}
       />
 
+      {/* คืนของ */}
+      <ReturnStockDialog
+        open={open === "return"}
+        onOpenChange={(o) => setOpen(o ? "return" : null)}
+        stockItemId={stockItemId} unit={unit} onHand={onHand}
+      />
+
       {/* ปรับยอด */}
-      <Dialog open={open === "adjust"} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={open === "adjust"} onOpenChange={(o) => { if (!pending) guardCloseAdjust(o, (v) => setOpen(v ? "adjust" : null)); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>ปรับยอดคงเหลือ</DialogTitle>
             <DialogDescription>ตั้งค่ายอดคงเหลือใหม่ (เช่น หลังตรวจนับสต๊อก)</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
-            <Field label={`ยอดคงเหลือใหม่ (${unit})`}>
-              <Input type="number" min={0} value={newOnHand} onChange={(e) => setNewOnHand(e.target.value)} />
-            </Field>
-            <Field label="เหตุผล">
-              <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
-            </Field>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending}
-              onClick={() => run(() => adjustStock({
-                stockItemId, newOnHand: Number(newOnHand), note: note || null,
-              }), "ปรับยอดเรียบร้อย")}>
-              ยืนยันปรับยอด
-            </Button>
-          </DialogFooter>
+          <form onSubmit={submitAdjust} className="contents">
+            <div className="grid gap-3">
+              <Field label={`ยอดคงเหลือใหม่ (${unit})`}>
+                <Input type="number" min={0} value={newOnHand} onChange={(e) => setNewOnHand(e.target.value)} />
+              </Field>
+              <Field label="เหตุผล">
+                <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+              </Field>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => guardCloseAdjust(false, (v) => setOpen(v ? "adjust" : null))} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" variant="primary" loading={pending}>
+                ยืนยันปรับยอด
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
 import { addBatteryReplacement, deleteBatteryReplacement, updateBatteryReplacement, updateBattery, deleteBattery, addBatteryToReplacement } from "@/lib/actions/ups-battery";
 import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
@@ -143,8 +144,18 @@ function AddForgottenBatteryButton({
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForgottenBattery);
   const [pending, start] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
-  function submit() {
+  const isDirty = open && (
+    form.serialNo !== emptyForgottenBattery.serialNo ||
+    form.warrantyNo !== emptyForgottenBattery.warrantyNo ||
+    form.warrantyEnd !== emptyForgottenBattery.warrantyEnd ||
+    form.price !== emptyForgottenBattery.price
+  );
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     start(async () => {
       const r = await addBatteryToReplacement({
         replacementId,
@@ -174,38 +185,41 @@ function AddForgottenBatteryButton({
       >
         <BatteryWarning className="h-3.5 w-3.5" />
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>เพิ่มแบตที่ลืมใส่</DialogTitle>
             <DialogDescription>เพิ่มแบตอีกก้อนเข้ารายการเปลี่ยนนี้ ใช้ตอนเปลี่ยนทีละก้อนแล้วนึกออกว่าลืมก้อนไหน</DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label>S/N</Label>
-              <Input value={form.serialNo} onChange={(e) => setForm((f) => ({ ...f, serialNo: e.target.value }))} />
+          <form onSubmit={submit} className="contents">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>S/N</Label>
+                <Input value={form.serialNo} onChange={(e) => setForm((f) => ({ ...f, serialNo: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <Label>เลขประกัน</Label>
+                <Input value={form.warrantyNo} onChange={(e) => setForm((f) => ({ ...f, warrantyNo: e.target.value }))} placeholder="ถ้ามีแยกจาก S/N" />
+              </div>
+              <div className="space-y-1">
+                <Label>ประกันหมด</Label>
+                <DatePicker value={form.warrantyEnd} onChange={(v) => setForm((f) => ({ ...f, warrantyEnd: v }))} />
+              </div>
+              <div className="space-y-1">
+                <Label>ราคา/ก้อน</Label>
+                <Input type="number" inputMode="numeric" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} />
+              </div>
             </div>
-            <div className="space-y-1">
-              <Label>เลขประกัน</Label>
-              <Input value={form.warrantyNo} onChange={(e) => setForm((f) => ({ ...f, warrantyNo: e.target.value }))} placeholder="ถ้ามีแยกจาก S/N" />
-            </div>
-            <div className="space-y-1">
-              <Label>ประกันหมด</Label>
-              <DatePicker value={form.warrantyEnd} onChange={(v) => setForm((f) => ({ ...f, warrantyEnd: v }))} />
-            </div>
-            <div className="space-y-1">
-              <Label>ราคา/ก้อน</Label>
-              <Input type="number" inputMode="numeric" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button size="sm" onClick={submit} disabled={pending} className="gap-1.5">
-              {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="outline" size="sm" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" size="sm" disabled={pending} className="gap-1.5">
+                {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }
@@ -281,7 +295,11 @@ export function UpsBatteryHistory({
     setForm((f) => ({ ...f, [key]: value }));
   }
 
-  async function submit() {
+  const isDirty = open && (JSON.stringify(form) !== JSON.stringify(emptyForm) || batteries.length > 0);
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!form.replacedDate) {
       toast.error("กรุณาระบุวันที่เปลี่ยนแบต");
       return;
@@ -468,12 +486,13 @@ export function UpsBatteryHistory({
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>บันทึกการเปลี่ยนแบตเตอรี่ UPS</DialogTitle>
             <DialogDescription>กรอกข้อมูลการเปลี่ยนแบตครั้งนี้ ระบบจะอัปเดตวันครบกำหนดถัดไปให้อัตโนมัติ</DialogDescription>
           </DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1">
               <Label>วันที่เปลี่ยน *</Label>
@@ -523,11 +542,12 @@ export function UpsBatteryHistory({
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button size="sm" onClick={submit} disabled={pending} className="gap-1.5">
+            <Button type="button" variant="outline" size="sm" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" size="sm" disabled={pending} className="gap-1.5">
               {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

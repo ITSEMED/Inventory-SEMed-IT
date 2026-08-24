@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, Trash2, FolderKanban } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,8 +13,11 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { createExpense, updateExpense, deleteExpense } from "@/lib/actions/budget";
+import { setExpenseProject } from "@/lib/actions/budget-projects";
 import type { ExpenseDocType, ExpenseStatus, PaymentChannel } from "@prisma/client";
 
 type Cat = { id: number; nameTh: string; color: string };
@@ -49,6 +52,7 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
   useEffect(() => setRows(initial), [initial]); // sync เมื่อ server ส่งข้อมูลใหม่ (หลัง router.refresh)
   const [edit, setEdit] = useState<Row | "new" | null>(null);
   const [confirmDel, setConfirmDel] = useState<Row | null>(null);
+  const [linkProject, setLinkProject] = useState<Row | null>(null);
   const [pending, setPending] = useState(false);
 
   const totals = useMemo(() => {
@@ -143,6 +147,7 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
                 <td className="px-4 py-2.5"><span className={cn("rounded-md border px-1.5 py-0.5 text-2xs font-medium", STATUS_META[r.status].cls)}>{STATUS_META[r.status].label}</span></td>
                 <td className="px-4 py-2.5">
                   <div className="flex items-center justify-end gap-0.5">
+                    <button type="button" aria-label={`เปลี่ยนโครงการที่ผูกกับ ${r.docNo}`} title="เปลี่ยนโครงการ" onClick={() => setLinkProject(r)} className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><FolderKanban className="h-3.5 w-3.5" /></button>
                     <button type="button" aria-label={`แก้ ${r.docNo}`} title="แก้ไข" onClick={() => setEdit(r)} className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Pencil className="h-3.5 w-3.5" /></button>
                     <button type="button" aria-label={`ลบ ${r.docNo}`} title="ลบ" onClick={() => setConfirmDel(r)} className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><Trash2 className="h-3.5 w-3.5" /></button>
                   </div>
@@ -203,6 +208,7 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
                   <span className="ml-2 text-2xs text-muted-foreground">{CHANNEL_LABEL[r.paymentChannel]}</span>
                 </div>
                 <div className="flex items-center gap-0.5">
+                  <button type="button" aria-label={`เปลี่ยนโครงการที่ผูกกับ ${r.docNo}`} title="เปลี่ยนโครงการ" onClick={() => setLinkProject(r)} className="rounded p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><FolderKanban className="h-3.5 w-3.5" /></button>
                   <button type="button" aria-label={`แก้ ${r.docNo}`} title="แก้ไข" onClick={() => setEdit(r)} className="rounded p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Pencil className="h-3.5 w-3.5" /></button>
                   <button type="button" aria-label={`ลบ ${r.docNo}`} title="ลบ" onClick={() => setConfirmDel(r)} className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
@@ -213,6 +219,15 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
       </div>
 
       {edit && <ExpenseDialog year={year} categories={categories} vendors={vendors} projects={projects} row={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
+
+      {linkProject && (
+        <ProjectLinkDialog
+          row={linkProject}
+          projects={projects}
+          onClose={() => setLinkProject(null)}
+          onSaved={() => { setLinkProject(null); router.refresh(); }}
+        />
+      )}
 
       <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
         <DialogContent className="max-w-sm">
@@ -230,26 +245,102 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
   );
 }
 
+function ProjectLinkDialog({ row, projects, onClose, onSaved }: { row: Row; projects: Project[]; onClose: () => void; onSaved: () => void }) {
+  const initialProjectId = row.projectId ? String(row.projectId) : "";
+  const [projectId, setProjectId] = useState<string>(initialProjectId);
+  const [pending, startTransition] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
+
+  const isDirty = projectId !== initialProjectId;
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+  const applyOpen = (v: boolean) => { if (!v) onClose(); };
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      const res = await setExpenseProject(row.id, projectId ? Number(projectId) : null);
+      if (res.ok) { toast.success("ผูกโครงการแล้ว"); onSaved(); }
+      else toast.error(res.error ?? "บันทึกไม่สำเร็จ");
+    });
+  }
+
+  return (
+    <>
+    <Dialog open onOpenChange={(v) => { if (!pending) guardClose(v, applyOpen); }}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>เปลี่ยนโครงการ</DialogTitle>
+          <DialogDescription>{row.docNo} — {row.title}</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="contents">
+          <Field label="โครงการ" hint="ผูกแล้วจะไปโผล่ในกล่อง “งบเทียบใช้จริง” ของโครงการนั้น">
+            <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <option value="">— ไม่ผูกโครงการ —</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, applyOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+    {confirmDialog}
+    </>
+  );
+}
+
+function defaultExpenseDate() {
+  return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 function ExpenseDialog({ year, categories, vendors, projects, row, onClose, onSaved }: { year: number; categories: Cat[]; vendors: Vendor[]; projects: Project[]; row: Row | null; onClose: () => void; onSaved: () => void }) {
-  const [docType, setDocType] = useState<ExpenseDocType>(row?.docType ?? "invoice");
-  const [docNo, setDocNo] = useState(row?.docNo ?? "");
-  const [date, setDate] = useState(row?.date ? row.date.slice(0, 10) : new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
-  const [title, setTitle] = useState(row?.title ?? "");
-  const [categoryId, setCategoryId] = useState(row?.categoryId ?? categories[0]?.id ?? 0);
-  const [vendorName, setVendorName] = useState(row?.vendorName ?? "");
-  const [base, setBase] = useState(String(row?.baseAmount ?? ""));
-  const [vat, setVat] = useState(String(row?.vatAmount ?? ""));
-  const [wht, setWht] = useState(String(row?.whtAmount ?? ""));
-  const [channel, setChannel] = useState<PaymentChannel>(row?.paymentChannel ?? "transfer");
-  const [status, setStatus] = useState<ExpenseStatus>(row?.status ?? "committed");
-  const [projectId, setProjectId] = useState<string>(row?.projectId ? String(row.projectId) : "");
-  const [note, setNote] = useState(row?.note ?? "");
+  const initial = {
+    docType: row?.docType ?? "invoice" as ExpenseDocType,
+    docNo: row?.docNo ?? "",
+    date: row?.date ? row.date.slice(0, 10) : defaultExpenseDate(),
+    title: row?.title ?? "",
+    categoryId: row?.categoryId ?? categories[0]?.id ?? 0,
+    vendorName: row?.vendorName ?? "",
+    base: String(row?.baseAmount ?? ""),
+    vat: String(row?.vatAmount ?? ""),
+    wht: String(row?.whtAmount ?? ""),
+    channel: row?.paymentChannel ?? "transfer" as PaymentChannel,
+    status: row?.status ?? "committed" as ExpenseStatus,
+    projectId: row?.projectId ? String(row.projectId) : "",
+    note: row?.note ?? "",
+  };
+  const [docType, setDocType] = useState<ExpenseDocType>(initial.docType);
+  const [docNo, setDocNo] = useState(initial.docNo);
+  const [date, setDate] = useState(initial.date);
+  const [title, setTitle] = useState(initial.title);
+  const [categoryId, setCategoryId] = useState(initial.categoryId);
+  const [vendorName, setVendorName] = useState(initial.vendorName);
+  const [base, setBase] = useState(initial.base);
+  const [vat, setVat] = useState(initial.vat);
+  const [wht, setWht] = useState(initial.wht);
+  const [channel, setChannel] = useState<PaymentChannel>(initial.channel);
+  const [status, setStatus] = useState<ExpenseStatus>(initial.status);
+  const [projectId, setProjectId] = useState<string>(initial.projectId);
+  const [note, setNote] = useState(initial.note);
   const [saving, setSaving] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const num = (s: string) => { const n = Number(s.replace(/,/g, "")); return Number.isFinite(n) ? n : 0; };
   const netVal = num(base) + num(vat) - num(wht);
 
-  async function submit() {
+  const isDirty = (
+    docType !== initial.docType || docNo !== initial.docNo || date !== initial.date ||
+    title !== initial.title || categoryId !== initial.categoryId || vendorName !== initial.vendorName ||
+    base !== initial.base || vat !== initial.vat || wht !== initial.wht ||
+    channel !== initial.channel || status !== initial.status || projectId !== initial.projectId || note !== initial.note
+  );
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+  const applyOpen = (v: boolean) => { if (!v) onClose(); };
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!title.trim()) { toast.error("กรุณาระบุรายการ"); return; }
     if (num(base) <= 0) { toast.error("กรุณาระบุยอดฐาน"); return; }
     setSaving(true);
@@ -266,12 +357,14 @@ function ExpenseDialog({ year, categories, vendors, projects, row, onClose, onSa
   }
 
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <>
+    <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, applyOpen); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{row ? "แก้ไขรายการเบิกจ่าย" : "บันทึกเบิกจ่าย"}</DialogTitle>
           <DialogDescription>สุทธิ = ฐาน + VAT − หัก ณ ที่จ่าย · ปีงบ {year}</DialogDescription>
         </DialogHeader>
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label="ประเภทเอกสาร">
@@ -326,10 +419,13 @@ function ExpenseDialog({ year, categories, vendors, projects, row, onClose, onSa
           </div>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>ยกเลิก</Button>
-          <Button variant="primary" loading={saving} disabled={!title.trim()} onClick={submit}>บันทึก</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, applyOpen)} disabled={saving}>ยกเลิก</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!title.trim()}>บันทึก</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

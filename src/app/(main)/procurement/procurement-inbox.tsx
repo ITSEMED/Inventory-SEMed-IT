@@ -14,6 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
 import { PROC_COLUMNS, PROC_STATUS_TH, PROC_CLOSED, procColumnOf, validateItems, type ProcColumnKey } from "@/lib/procurement";
@@ -69,6 +71,7 @@ export function ProcurementInbox({
   unreadIds?: number[];
 }) {
   const router = useRouter();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [dialog, setDialog] = useState<DialogState>(null);
   // ลบออกจากเซ็ต "ยังไม่อ่าน" ทันทีที่เปิดดู (optimistic) — ไม่ต้องรอ router.refresh() ถึงจะหายจุด
   const [unread, setUnread] = useState<ReadonlySet<number>>(() => new Set(unreadIds));
@@ -118,8 +121,16 @@ export function ProcurementInbox({
     setCEmp(null); setCDept(""); setCNeededBy(""); setCReason(""); setCPriority("medium"); setCItems([blankItemRow()]); setCErr({});
   }
 
+  const isDirtyCreate = dialog?.type === "create" && (
+    cEmp !== null || cDept !== "" || cNeededBy !== "" || cReason !== "" || cPriority !== "medium" ||
+    JSON.stringify(cItems) !== JSON.stringify([blankItemRow()])
+  );
+  const guardCloseCreate = useUnsavedChangesGuard(isDirtyCreate, confirm);
+  const setCreateOpen = (v: boolean) => setDialog(v ? { type: "create" } : null);
+
   // ตรวจ inline ก่อนส่ง — โชว์ error ใต้ช่องที่ผิด แทน toast แดงอย่างเดียว
-  function submitCreate() {
+  function submitCreate(e: React.FormEvent) {
+    e.preventDefault();
     const err: { dept?: string; items?: string } = {};
     if (!cDept) err.dept = "กรุณาเลือกแผนก";
     const itemErr = validateItems(cItems.map((r) => ({ itemDescription: r.pick.itemDescription, quantity: Number(r.quantity) || 0 })));
@@ -255,12 +266,13 @@ export function ProcurementInbox({
       )}
 
       {/* ── สร้างคำร้อง (IT คีย์เอง) — หลายรายการ ── */}
-      <Dialog open={dialog?.type === "create"} onOpenChange={(o) => !o && setDialog(null)}>
+      <Dialog open={dialog?.type === "create"} onOpenChange={(o) => { if (!pending) guardCloseCreate(o, setCreateOpen); }}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>สร้างคำขอเบิกอุปกรณ์</DialogTitle>
             <DialogDescription>IT คีย์คำขอแทนพนักงาน — ขอหลายอย่างในใบเดียวได้</DialogDescription>
           </DialogHeader>
+          <form onSubmit={submitCreate} className="contents">
           <div className="grid max-h-[70vh] gap-3 overflow-y-auto pr-1">
             <div className="grid grid-cols-2 gap-3">
               <Field label="ชื่อผู้ขอ *">
@@ -275,7 +287,7 @@ export function ProcurementInbox({
             </div>
             <div>
               <ItemRowsEditor value={cItems} onChange={(v) => { setCItems(v); if (cErr.items) setCErr((p) => ({ ...p, items: undefined })); }} stockItems={stockPick}
-                categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory showOnHand maxRows={20} />
+                categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory showOnHand maxRows={20} employeeId={cEmp?.id ?? null} />
               {cErr.items && <p className="mt-1 text-xs text-destructive">{cErr.items}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -291,11 +303,12 @@ export function ProcurementInbox({
             <Field label="เหตุผล / รายละเอียด"><Textarea value={cReason} onChange={(e) => setCReason(e.target.value)} placeholder="เช่น ตัวเดิมเสีย" /></Field>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setDialog(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending} disabled={!cEmp?.fullName?.trim()} onClick={submitCreate}>
+            <Button type="button" variant="ghost" onClick={() => guardCloseCreate(false, setCreateOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending} disabled={!cEmp?.fullName?.trim()}>
               บันทึกคำขอ
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -324,6 +337,7 @@ export function ProcurementInbox({
           )}
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }
