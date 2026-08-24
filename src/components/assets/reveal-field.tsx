@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Eye, EyeOff, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { revealSecret, revealNetworkLogin } from "@/lib/actions/secrets";
+import { revealSecret, revealNetworkLogin, revealHikconnectPass } from "@/lib/actions/secrets";
 
 type SecretField = "osProductKey" | "msProductKey" | "anyDeskPass" | "ubuntuPass" | "omId" | "omPass";
 
@@ -16,7 +16,7 @@ export function RevealField({
   assetId: number;
   field?: SecretField;
   hasValue: boolean;
-  source?: "spec" | "network";
+  source?: "spec" | "network" | "hikconnect";
 }) {
   const [value, setValue] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
@@ -30,6 +30,8 @@ export function RevealField({
     startTransition(async () => {
       const res = source === "network"
         ? await revealNetworkLogin({ assetId })
+        : source === "hikconnect"
+        ? await revealHikconnectPass({ assetId })
         : await revealSecret({ assetId, field: field! });
       if (res.ok) { setValue(res.value ?? "-"); setShown(true); }
       else toast.error(res.error ?? "ไม่สามารถแสดงข้อมูลได้");

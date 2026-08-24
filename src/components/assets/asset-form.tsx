@@ -44,10 +44,15 @@ export type AssetFormState = {
   // network / credentials (top-level ที่ dialog ใช้)
   ipAddress: string; loginUser: string; loginPass: string; hikconnectPass: string;
   macAddress: string; firmwareVersion: string; port: string; deviceNumber: string;
+  // ป้ายอุปกรณ์ควบคุมการเข้าออก (10) — เช่น "ประตูหน้าตึก A"
+  label: string;
   // desk phone (06)
   deskPhone: string;
   // mobile (07/09)
   phoneNumber: string; imei: string; simPackage: string; simPackagePrice: string; simBillingCycle: string;
+  numberLabel: string;
+  // เครื่องพิมพ์ (14) — รุ่นตลับหมึกที่ใช้อยู่ (คนละอันกับประวัติเปลี่ยนหมึก)
+  tonerCartridges: string;
   // computer spec
   cpu: string; ram: string; vga: string; deviceType: string; monitorInfo: string; osLicenseType: string;
   anyDeskId: string; edrInstalled: boolean;
@@ -78,8 +83,11 @@ export const BLANK_ASSET_FORM: AssetFormState = {
   vendorName: "", status: "spare", remark: "", screenSize: "", acquisitionSource: "purchase",
   ipAddress: "", loginUser: "", loginPass: "", hikconnectPass: "",
   macAddress: "", firmwareVersion: "", port: "", deviceNumber: "",
+  label: "",
   deskPhone: "",
   phoneNumber: "", imei: "", simPackage: "", simPackagePrice: "", simBillingCycle: "",
+  numberLabel: "",
+  tonerCartridges: "",
   cpu: "", ram: "", vga: "", deviceType: "", monitorInfo: "", osLicenseType: "",
   anyDeskId: "", edrInstalled: false,
   osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
@@ -121,10 +129,10 @@ export function AssetForm({
       <Input type={type} value={(value[k] as string) ?? ""} onChange={(e) => set(k, e.target.value as AssetFormState[typeof k])} />
     </div>
   );
-  const combo = (label: string, k: keyof AssetFormState, options: string[]) => (
+  const combo = (label: string, k: keyof AssetFormState, options: string[], placeholder?: string) => (
     <div className="grid gap-1.5">
       <Label>{label}</Label>
-      <Combobox value={(value[k] as string) ?? ""} onChange={(v) => set(k, v as AssetFormState[typeof k])} options={options} />
+      <Combobox value={(value[k] as string) ?? ""} onChange={(v) => set(k, v as AssetFormState[typeof k])} options={options} placeholder={placeholder} />
     </div>
   );
   const secretField = (label: string, k: keyof AssetFormState, has?: boolean) => (
@@ -140,7 +148,7 @@ export function AssetForm({
     { key: "brand", defaultLabel: "ยี่ห้อ", gate: true, node: (l) => combo(l, "brand", opts.brands) },
     { key: "series", defaultLabel: "รุ่น / Series", gate: true, node: (l) => combo(l, "series", opts.series) },
     { key: "serialNo", defaultLabel: "Serial No.", gate: true, node: (l) => field(l, "serialNo") },
-    { key: "location", defaultLabel: "สถานที่", gate: true, node: (l) => combo(l, "location", opts.locations) },
+    { key: "location", defaultLabel: "สถานที่ตั้ง (รายละเอียด)", gate: true, node: (l) => combo(l, "location", opts.locations, "เช่น ห้องเซิร์ฟเวอร์ ชั้น 2 — ไม่ใช่สาขา") },
     { key: "dateAdded", defaultLabel: "วันที่เพิ่ม", gate: true, node: (l) => field(l, "dateAdded", "date") },
     { key: "warrantyEnd", defaultLabel: "ประกันหมด", gate: true, node: (l) => field(l, "warrantyEnd", "date") },
     { key: "purchasePrice", defaultLabel: "ราคา", gate: true, node: (l) => field(l, "purchasePrice", "number") },
@@ -175,17 +183,16 @@ export function AssetForm({
             <Input value={value.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder="เช่น 11001234" />
           </div>
         )}
-        {mode === "add" && (
-          <div className="grid gap-1.5">
-            {/* เดิม siteId ถอดจากเลข 2 ตัวหน้าของ assetId อัตโนมัติ รองรับได้แค่ 3 อาคาร (111/115/123)
-                ตอนนี้มี 8 สาขาแล้ว เดาจาก assetId ไม่ได้อีกต่อไป — ต้องเลือกตรงๆ (ดู getAssetFieldOptions) */}
-            <Label>สาขา *</Label>
-            <Select value={value.siteId} onChange={(e) => set("siteId", e.target.value)}>
-              <option value="">— เลือกสาขา —</option>
-              {(opts.sites ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </Select>
-          </div>
-        )}
+        <div className="grid gap-1.5">
+          {/* เดิม siteId ถอดจากเลข 2 ตัวหน้าของ assetId อัตโนมัติ รองรับได้แค่ 3 อาคาร (111/115/123)
+              ตอนนี้มี 8 สาขาแล้ว เดาจาก assetId ไม่ได้อีกต่อไป — ต้องเลือกตรงๆ (ดู getAssetFieldOptions)
+              แก้ไขได้ทั้งตอนเพิ่มและตอนแก้ไข — เดิมแก้ทีหลังไม่ได้เลย ถ้าเลือกผิดหรือย้ายสาขาต้องแก้ตรงๆ ในฐานข้อมูล */}
+          <Label>สาขา{mode === "add" ? " *" : ""}</Label>
+          <Select value={value.siteId} onChange={(e) => set("siteId", e.target.value)}>
+            <option value="">— เลือกสาขา —</option>
+            {(opts.sites ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </Select>
+        </div>
         {mode === "add" && (
           <div className="grid gap-1.5">
             <Label>แผนก</Label>
@@ -246,6 +253,7 @@ export function AssetForm({
       {isMobile && (
         <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
           <p className="col-span-2 text-xs font-semibold text-muted-foreground">ซิม / เบอร์</p>
+          {field("หมายเลข (NO)", "numberLabel")}
           {field("เบอร์โทรศัพท์", "phoneNumber")}
           {field("IMEI", "imei")}
           {field("แพ็คเกจซิม", "simPackage")}
@@ -264,6 +272,7 @@ export function AssetForm({
       {hasNetSection && (
         <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
           <p className="col-span-2 text-xs font-semibold text-muted-foreground">เครือข่าย</p>
+          {categoryCode === "10" && field("Label (เช่น ประตูที่ติดตั้ง)", "label")}
           {showIp && field("IP Address", "ipAddress")}
           {showIp && field("MAC Address", "macAddress")}
           {isRouter && field("Firmware", "firmwareVersion")}
@@ -299,6 +308,13 @@ export function AssetForm({
           {field("วันหมดสัญญา", "ispContractEnd", "date")}
           {field("ความเร็ว Download", "ispSpeedDown")}
           {field("ความเร็ว Upload", "ispSpeedUp")}
+        </div>
+      )}
+
+      {categoryCode === "14" && (
+        <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
+          <p className="col-span-2 text-xs font-semibold text-muted-foreground">เครื่องพิมพ์</p>
+          {field("รุ่นตลับหมึกที่ใช้อยู่", "tonerCartridges")}
         </div>
       )}
 

@@ -430,7 +430,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     { key: "price", label: "ราคา", value: asset.purchasePrice ? formatCurrency(Number(asset.purchasePrice)) : null, empty: !asset.purchasePrice },
     { key: "vendor", label: "ผู้ขาย", value: asset.vendor?.name, empty: !asset.vendor },
     { key: "acquisition", label: "วิธีได้มา", value: asset.acquisitionSource ? ACQUISITION_TH[asset.acquisitionSource] : null, empty: !asset.acquisitionSource },
-    ...(asset.category.code === "02" ? [{ key: "screenSize", label: "ขนาดหน้าจอ", value: asset.screenSize as React.ReactNode, empty: !asset.screenSize }] : []),
+    // แก้ไขได้ทั้งจอ (02) และทีวี (08) มาแต่เดิม (asset-form.tsx showScreen) แต่หน้านี้เคยล็อกโชว์แค่จอ — ทีวีเลยกรอกได้แต่ไม่เห็นค่า
+    ...(["02", "08"].includes(asset.category.code) ? [{ key: "screenSize", label: "ขนาดหน้าจอ", value: asset.screenSize as React.ReactNode, empty: !asset.screenSize }] : []),
   ];
 
   return (
@@ -466,6 +467,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               purchasePrice: asset.purchasePrice ? Number(asset.purchasePrice) : null,
               vendorName: asset.vendor?.name ?? null, status: asset.status, remark: asset.remark,
               acquisitionSource: asset.acquisitionSource ?? null,
+              siteId: asset.siteId ?? null,
               screenSize: asset.screenSize ?? null,
               cpu: spec?.cpu, ram: spec?.ram, vga: spec?.vga, deviceType: spec?.deviceType, edrInstalled: spec?.edrInstalled,
               monitorInfo: spec?.monitorInfo ?? null, osLicenseType: spec?.osLicenseType ?? null,
@@ -477,7 +479,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               simPackage: asset.mobileDetails?.simPackage,
               simPackagePrice: asset.mobileDetails?.simPackagePrice ? Number(asset.mobileDetails.simPackagePrice) : null,
               simBillingCycle: asset.mobileDetails?.simBillingCycle,
+              numberLabel: asset.mobileDetails?.numberLabel ?? null,
               ipAddress: asset.networkDetails?.ipAddress, port: asset.networkDetails?.port, deviceNumber: asset.networkDetails?.deviceNumber,
+              label: asset.networkDetails?.label ?? null,
               publicIp: asset.networkDetails?.publicIp, dhcpRange: asset.networkDetails?.dhcpRange,
               macAddress: asset.networkDetails?.macAddress, firmwareVersion: asset.networkDetails?.firmwareVersion,
               loginUser: asset.networkDetails?.loginUser, hasLoginPass: !!asset.networkDetails?.loginPassEnc, hasHikconnectPass: !!asset.networkDetails?.hikconnectPassEnc,
@@ -489,6 +493,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               simNumber: asset.networkDetails?.simNumber ?? null,
               simRenewalDate: asset.networkDetails?.simRenewalDate ? asset.networkDetails.simRenewalDate.toISOString() : null,
               deskPhoneNumber: asset.phoneDetails?.phoneNumber ?? null,
+              tonerCartridges: asset.printerDetails?.tonerCartridges ?? null,
               customData: (asset.customData as Record<string, string> | null) ?? {},
             }} />
             <AssetActions
@@ -554,8 +559,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <h2 className="font-manrope text-sm font-semibold">ข้อมูลอุปกรณ์</h2>
             </div>
             <AssetInfoFields primary={primaryFields} secondary={secondaryFields} />
-            {(asset.mobileDetails || asset.phoneDetails?.phoneNumber || asset.networkDetails) && (
+            {(asset.mobileDetails || asset.phoneDetails?.phoneNumber || asset.networkDetails || asset.printerDetails?.tonerCartridges) && (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+              {/* เครื่องพิมพ์ */}
+              {asset.printerDetails?.tonerCartridges && <Field label="รุ่นตลับหมึกที่ใช้อยู่" value={asset.printerDetails.tonerCartridges} />}
               {/* มือถือ / แท็บเล็ต */}
               {asset.mobileDetails && (
                 <>
@@ -629,7 +636,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             )}
 
             {/* รหัสล็อกอิน + ISP (คลินิก/เครือข่าย) */}
-            {asset.networkDetails && (asset.networkDetails.loginUser || asset.networkDetails.loginPassEnc || asset.networkDetails.ispProvider) && (
+            {asset.networkDetails && (asset.networkDetails.loginUser || asset.networkDetails.loginPassEnc || asset.networkDetails.hikconnectPassEnc || asset.networkDetails.ispProvider) && (
               <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-foreground/[0.02] p-4 md:grid-cols-3">
                 {(asset.networkDetails.loginUser || asset.networkDetails.loginPassEnc) && (
                   <>
@@ -638,6 +645,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                     </p>
                     {asset.networkDetails.loginUser && <Field label="ผู้ใช้" value={<span className="font-mono text-sm">{asset.networkDetails.loginUser}</span>} />}
                     <Field label="รหัสผ่าน" value={<RevealField assetId={asset.id} source="network" hasValue={!!asset.networkDetails.loginPassEnc} />} />
+                  </>
+                )}
+                {asset.networkDetails.hikconnectPassEnc && (
+                  <>
+                    <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
+                      <KeyRound className="h-3 w-3" /> Hikconnect
+                    </p>
+                    <Field label="รหัสผ่าน" value={<RevealField assetId={asset.id} source="hikconnect" hasValue={!!asset.networkDetails.hikconnectPassEnc} />} />
                   </>
                 )}
                 {asset.networkDetails.ispProvider && (

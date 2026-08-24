@@ -703,6 +703,8 @@ export async function updateAsset(input: {
     warrantyAdvice?: string | null;
     purchasePrice?: number | null;
     vendorName?: string | null;
+    /** สาขา/อาคาร — เดิมเลือกได้ตอนเพิ่มครั้งเดียวแล้วแก้ไม่ได้อีกเลย (ย้ายสาขา/คีย์ผิดแก้เองไม่ได้) */
+    siteId?: number | null;
     screenSize?: string | null;
     status?: "active" | "spare" | "repair" | "retired" | "lost";
     acquisitionSource?: "purchase" | "from_stock" | "donation" | "transfer" | null;
@@ -772,6 +774,7 @@ export async function updateAsset(input: {
           warrantyAdvice: d.warrantyAdvice,
           purchasePrice: d.purchasePrice,
           vendorId,
+          siteId: d.siteId,
           screenSize: d.screenSize,
           status: d.status,
           acquisitionSource: d.acquisitionSource ?? undefined,
@@ -991,7 +994,7 @@ export async function updateComputerSpec(input: {
 /** แก้รายละเอียดมือถือ/แท็บเล็ต (ซิม/IMEI) */
 export async function updateMobileDetail(input: {
   assetId: number;
-  data: { phoneNumber?: string | null; imei?: string | null; simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null };
+  data: { phoneNumber?: string | null; imei?: string | null; simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null; numberLabel?: string | null };
 }): Promise<ActionResult> {
   try {
     await requireCap("asset:write");
@@ -1016,6 +1019,24 @@ export async function updatePhoneDetail(input: { assetId: number; phoneNumber: s
       where: { assetId: input.assetId },
       create: { assetId: input.assetId, phoneNumber },
       update: { phoneNumber },
+    });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** แก้รุ่นตลับหมึกปัจจุบันของเครื่องพิมพ์ (หมวด 14) — คนละอันกับ PrinterTonerReplacement
+ *  ที่เป็นประวัติการเปลี่ยนแต่ละครั้ง อันนี้คือ "รุ่นที่ใช้อยู่" แบบคงที่ */
+export async function updatePrinterDetail(input: { assetId: number; tonerCartridges: string | null }): Promise<ActionResult> {
+  try {
+    await requireCap("asset:write");
+    const tonerCartridges = input.tonerCartridges?.trim() || null;
+    await prisma.assetPrinterDetail.upsert({
+      where: { assetId: input.assetId },
+      create: { assetId: input.assetId, tonerCartridges },
+      update: { tonerCartridges },
     });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   createAsset, createAssetsBulk, nextAssetId, getAssetFieldOptions,
-  updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail,
+  updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail,
 } from "@/lib/actions/assets";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,6 +47,7 @@ function buildMobileDetailData(f: AssetFormState) {
   return {
     phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null,
     simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null,
+    numberLabel: f.numberLabel || null,
   };
 }
 
@@ -54,7 +55,7 @@ function buildNetworkDetailData(f: AssetFormState, isRouter: boolean) {
   const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
   return {
     ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
-    port: num(f.port), deviceNumber: num(f.deviceNumber),
+    port: num(f.port), deviceNumber: num(f.deviceNumber), label: f.label || null,
     loginUser: f.loginUser || null,
     ...(f.loginPass ? { loginPass: f.loginPass } : {}),
     ...(f.hikconnectPass ? { hikconnectPass: f.hikconnectPass } : {}),
@@ -201,6 +202,9 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       if (categoryCode === "06") {
         results.push(await updatePhoneDetail({ assetId: id, phoneNumber: f.deskPhone || null }));
       }
+      if (categoryCode === "14") {
+        results.push(await updatePrinterDetail({ assetId: id, tonerCartridges: f.tonerCartridges || null }));
+      }
       const failed = results.find((r) => r && !r.ok);
       const createdId = res.assetId ?? f.assetId.trim();
       if (failed) {
@@ -295,6 +299,10 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
         }
         if (categoryCode === "06") {
           const r = await updatePhoneDetail({ assetId: row.id, phoneNumber: f.deskPhone || null });
+          if (!r.ok) detailResults.push({ assetId: row.assetId, ok: false, error: r.error });
+        }
+        if (categoryCode === "14") {
+          const r = await updatePrinterDetail({ assetId: row.id, tonerCartridges: f.tonerCartridges || null });
           if (!r.ok) detailResults.push({ assetId: row.assetId, ok: false, error: r.error });
         }
       }

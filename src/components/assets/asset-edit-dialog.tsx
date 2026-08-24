@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, getAssetFieldOptions } from "@/lib/actions/assets";
+import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail, getAssetFieldOptions } from "@/lib/actions/assets";
 import { listCustomFields } from "@/lib/actions/custom-fields";
 import { resolveBaseFieldConfig, type ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
@@ -20,6 +20,7 @@ type Init = {
   itemType: string | null; location: string | null;
   dateAdded: string | null; warrantyEnd: string | null; purchasePrice: number | null;
   vendorName: string | null; status: string; remark: string | null; acquisitionSource?: string | null;
+  siteId?: number | null;
   screenSize?: string | null;   // จอ (02) / ทีวี (08)
   // computer
   cpu?: string | null; ram?: string | null; vga?: string | null; deviceType?: string | null; edrInstalled?: boolean;
@@ -30,8 +31,11 @@ type Init = {
   hasUbuntuPass?: boolean; hasOmId?: boolean; hasOmPass?: boolean;
   // mobile
   phoneNumber?: string | null; imei?: string | null; simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null;
+  numberLabel?: string | null;
   // network / access-control
-  ipAddress?: string | null; port?: number | null; deviceNumber?: number | null;
+  ipAddress?: string | null; port?: number | null; deviceNumber?: number | null; label?: string | null;
+  // เครื่องพิมพ์ (14)
+  tonerCartridges?: string | null;
   // clinic network / credentials
   publicIp?: string | null; dhcpRange?: string | null; macAddress?: string | null; firmwareVersion?: string | null;
   loginUser?: string | null; hasLoginPass?: boolean; hasHikconnectPass?: boolean;
@@ -68,6 +72,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
     status: init.status,
     remark: init.remark ?? "",
     acquisitionSource: init.acquisitionSource ?? "purchase",
+    siteId: init.siteId != null ? String(init.siteId) : "",
     screenSize: init.screenSize ?? "",
     ipAddress: init.ipAddress ?? "",
     loginUser: init.loginUser ?? "",
@@ -77,12 +82,15 @@ export function AssetEditDialog({ init }: { init: Init }) {
     firmwareVersion: init.firmwareVersion ?? "",
     port: init.port != null ? String(init.port) : "",
     deviceNumber: init.deviceNumber != null ? String(init.deviceNumber) : "",
+    label: init.label ?? "",
     deskPhone: init.deskPhoneNumber ?? "",
     phoneNumber: init.phoneNumber ?? "",
     imei: init.imei ?? "",
     simPackage: init.simPackage ?? "",
     simPackagePrice: init.simPackagePrice != null ? String(init.simPackagePrice) : "",
     simBillingCycle: init.simBillingCycle ?? "",
+    numberLabel: init.numberLabel ?? "",
+    tonerCartridges: init.tonerCartridges ?? "",
     cpu: init.cpu ?? "",
     ram: init.ram ?? "",
     vga: init.vga ?? "",
@@ -157,6 +165,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
           dateAdded: f.dateAdded || "", warrantyEnd: f.warrantyEnd || "",
           purchasePrice: num(f.purchasePrice),
           vendorName: f.vendorName || null,
+          siteId: f.siteId ? Number(f.siteId) : null,
           ...(showScreen ? { screenSize: f.screenSize || null } : {}),
           status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
           acquisitionSource: (f.acquisitionSource || "purchase") as "purchase" | "from_stock" | "donation" | "transfer",
@@ -188,7 +197,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
         }));
       }
       if (isMobile) {
-        detailResults.push(await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null, simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null } }));
+        detailResults.push(await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null, simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null, numberLabel: f.numberLabel || null } }));
       }
       let netWarning: string | undefined;
       if (hasNetSection) {
@@ -196,7 +205,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
           assetId: init.id,
           data: {
             ipAddress: f.ipAddress || null, macAddress: f.macAddress || null, firmwareVersion: f.firmwareVersion || null,
-            port: num(f.port), deviceNumber: num(f.deviceNumber),
+            port: num(f.port), deviceNumber: num(f.deviceNumber), label: f.label || null,
             loginUser: f.loginUser || null,
             // ส่งเฉพาะเมื่อกรอกรหัสใหม่ (ว่าง = ไม่แตะของเดิม)
             ...(f.loginPass ? { loginPass: f.loginPass } : {}),
@@ -215,6 +224,9 @@ export function AssetEditDialog({ init }: { init: Init }) {
       }
       if (init.categoryCode === "06") {
         detailResults.push(await updatePhoneDetail({ assetId: init.id, phoneNumber: f.deskPhone || null }));
+      }
+      if (init.categoryCode === "14") {
+        detailResults.push(await updatePrinterDetail({ assetId: init.id, tonerCartridges: f.tonerCartridges || null }));
       }
       const failed = detailResults.find((r) => !r.ok);
       if (failed) {

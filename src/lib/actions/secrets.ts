@@ -63,3 +63,21 @@ export async function revealNetworkLogin(input: {
     return { ok: false, error: (e as Error).message };
   }
 }
+
+/** เผยรหัส Hikconnect (กล้องวงจรปิด/อุปกรณ์สื่อสาร) จาก AssetNetworkDetail — กรอกได้มาก่อนแล้วแต่ไม่เคยมีที่ดู */
+export async function revealHikconnectPass(input: {
+  assetId: number;
+}): Promise<{ ok: boolean; value?: string | null; error?: string }> {
+  try {
+    const { email } = await requireCap("secret:reveal");
+    const net = await prisma.assetNetworkDetail.findUnique({
+      where: { assetId: input.assetId },
+      select: { hikconnectPassEnc: true },
+    });
+    if (!net) return { ok: false, error: "ไม่พบข้อมูล" };
+    await logAudit({ entity: "asset", entityId: input.assetId, action: "view", summary: "เปิดดูรหัส Hikconnect", byEmail: email });
+    return { ok: true, value: decrypt(net.hikconnectPassEnc) };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
