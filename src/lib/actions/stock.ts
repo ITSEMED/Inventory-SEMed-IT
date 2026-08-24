@@ -9,6 +9,7 @@ import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
+import { compressImage } from "@/lib/image-upload";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -141,7 +142,7 @@ export async function createStockItem(input: {
 
 export async function updateStockItem(input: {
   id: number;
-  data: { name?: string; brand?: string | null; model?: string | null; variantLabel?: string | null; barcode?: string | null; sku?: string | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
+  data: { name?: string; brand?: string | null; model?: string | null; variantLabel?: string | null; barcode?: string | null; sku?: string | null; categoryId?: number | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
 }): Promise<ActionResult> {
   try {
     await requireCap("stock:write");
@@ -231,12 +232,12 @@ export async function uploadStockItemImage(id: number, formData: FormData): Prom
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)" };
     if (file.size > 2 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 2MB" };
 
-    const ext = (file.name.includes(".") ? file.name.split(".").pop()! : "png").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+    const { buffer, contentType } = await compressImage(file);
+    const ext = contentType === "image/webp" ? "webp" : (file.name.includes(".") ? file.name.split(".").pop()! : "png").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
     const path = `stock/${id}/image-${Date.now()}.${ext}`;
     const admin = createAdminClient();
-    const buffer = Buffer.from(await file.arrayBuffer());
     const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, {
-      contentType: file.type || "image/png", upsert: true,
+      contentType, upsert: true,
     });
     if (error) throw new Error(error.message);
 

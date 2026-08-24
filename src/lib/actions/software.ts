@@ -6,6 +6,7 @@ import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { encrypt, decrypt } from "@/lib/crypto";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
+import { compressImage } from "@/lib/image-upload";
 import { parseDateInput } from "@/lib/utils";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 
@@ -143,12 +144,12 @@ export async function uploadSoftwareLogo(id: number, formData: FormData): Promis
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)" };
     if (file.size > 2 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 2MB" };
 
-    const ext = (file.name.includes(".") ? file.name.split(".").pop()! : "png").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+    const { buffer, contentType } = await compressImage(file);
+    const ext = contentType === "image/webp" ? "webp" : (file.name.includes(".") ? file.name.split(".").pop()! : "png").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
     const path = `software/${id}/logo-${Date.now()}.${ext}`;
     const admin = createAdminClient();
-    const buffer = Buffer.from(await file.arrayBuffer());
     const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, {
-      contentType: file.type || "image/png", upsert: true,
+      contentType, upsert: true,
     });
     if (error) throw new Error(error.message);
 
