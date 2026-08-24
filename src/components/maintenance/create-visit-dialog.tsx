@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { VisitFields, emptyVisitForm, validateVisitForm, submitVisitForm, type VisitForm, type VendorOption } from "./visit-fields";
 
 export type AssetOption = { id: number; assetId: string; label: string; categoryCode: string; categoryNameTh: string };
@@ -43,7 +45,15 @@ export function CreateVisitDialog({
     setQuery(""); setPicked(prefillAsset ?? null); setForm(emptyVisitForm());
   }
 
-  function submit() {
+  const isDirty = open && (
+    picked !== (prefillAsset ?? null) ||
+    JSON.stringify(form) !== JSON.stringify(emptyVisitForm())
+  );
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!picked) { toast.error("กรุณาเลือกอุปกรณ์"); return; }
     const err = validateVisitForm(form);
     if (err) { toast.error(err); return; }
@@ -61,9 +71,10 @@ export function CreateVisitDialog({
       <Button variant={triggerVariant} size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "บันทึกการเข้าซ่อม"}
       </Button>
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
+      <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>บันทึกการเข้าซ่อมบำรุง (on-site)</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             {!prefillAsset && (
               <Field label="อุปกรณ์" hint={picked ? undefined : "ค้นหาด้วย Asset ID, ชื่อเครื่อง, ยี่ห้อ"}>
@@ -103,11 +114,13 @@ export function CreateVisitDialog({
             <VisitFields value={form} onChange={setForm} vendorNames={vendorNames} />
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked || !form.visitDate}>บันทึกการเข้าซ่อม</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { setOpen(v); if (!v) reset(); })} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending} disabled={!picked || !form.visitDate}>บันทึกการเข้าซ่อม</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

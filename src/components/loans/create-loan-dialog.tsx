@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createLoanDirect } from "@/lib/actions/loans";
 import { LoanDevicePicker, type LoanableAsset } from "@/app/loan-request/loan-device-picker";
 
@@ -54,7 +56,16 @@ export function CreateLoanDialog({ assets, departments }: { assets: LoanableAsse
     setDepartmentId(""); setPurpose(""); setStartDate(todayISO()); setEndDate(""); setNote("");
   }
 
-  function submit() {
+  const isDirty = open && (
+    assetIds.size > 0 ||
+    borrowerName !== "" || borrowerSurname !== "" || borrowerPhone !== "" ||
+    departmentId !== "" || purpose !== "" || startDate !== todayISO() || endDate !== "" || note !== ""
+  );
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (assetIds.size === 0) { toast.error("กรุณาเลือกอุปกรณ์อย่างน้อย 1 ชิ้น"); return; }
     if (!borrowerName.trim()) { toast.error("กรุณากรอกชื่อผู้ยืม"); return; }
     if (!purpose.trim()) { toast.error("กรุณาระบุงานที่ใช้"); return; }
@@ -86,9 +97,10 @@ export function CreateLoanDialog({ assets, departments }: { assets: LoanableAsse
       <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Plus className="h-3.5 w-3.5" /> สร้างรายการยืม
       </Button>
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
+      <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>สร้างรายการยืม</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             <div>
               <p className="mb-1.5 text-sm font-medium text-foreground">อุปกรณ์ที่จะให้ยืม (เลือกได้มากกว่า 1 ชิ้น)</p>
@@ -120,11 +132,13 @@ export function CreateLoanDialog({ assets, departments }: { assets: LoanableAsse
             <Field label="หมายเหตุ" hint="ไม่บังคับ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending}>บันทึก</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { setOpen(v); if (!v) reset(); })} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

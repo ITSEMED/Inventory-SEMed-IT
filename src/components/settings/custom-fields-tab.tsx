@@ -10,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import {
   listCustomFields,
   upsertCustomField,
@@ -127,19 +129,34 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
     });
   };
 
-  const submit = () => start(async () => {
-    const options = form.options.split("\n").map((o) => o.trim()).filter(Boolean);
-    const r = await upsertCustomField({
-      id: edit?.id,
-      categoryCode,
-      label: form.label,
-      type: form.type,
-      options,
-      required: form.required,
+  const formInitial = edit
+    ? { label: edit.label, type: edit.type, options: edit.options.join("\n"), required: edit.required }
+    : EMPTY;
+  const isDirty = (adding || !!edit) && (
+    form.label !== formInitial.label ||
+    form.type !== formInitial.type ||
+    form.options !== formInitial.options ||
+    form.required !== formInitial.required
+  );
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardCloseForm = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    start(async () => {
+      const options = form.options.split("\n").map((o) => o.trim()).filter(Boolean);
+      const r = await upsertCustomField({
+        id: edit?.id,
+        categoryCode,
+        label: form.label,
+        type: form.type,
+        options,
+        required: form.required,
+      });
+      if (r.ok) { toast.success(edit ? "บันทึกแล้ว" : "เพิ่มแล้ว"); closeForm(); reload(categoryCode); }
+      else toast.error(r.error ?? "ผิดพลาด");
     });
-    if (r.ok) { toast.success(edit ? "บันทึกแล้ว" : "เพิ่มแล้ว"); closeForm(); reload(categoryCode); }
-    else toast.error(r.error ?? "ผิดพลาด");
-  });
+  }
 
   return (
     <div className="space-y-3">
@@ -253,38 +270,40 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
       </Card>
 
       {/* เพิ่ม / แก้ไข */}
-      <Dialog open={adding || !!edit} onOpenChange={(o) => !o && closeForm()}>
+      <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardCloseForm(o, (v) => !v && closeForm()); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{edit ? `แก้ไขฟิลด์ “${edit.label}”` : "เพิ่มฟิลด์เพิ่มเติม"}</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <label className="mb-1 block text-xs text-muted-foreground">ชื่อฟิลด์ *</label>
-              <Input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="เช่น เลขที่ครุภัณฑ์" />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-muted-foreground">ชนิดข้อมูล</label>
-              <Select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as FieldType })}>
-                <option value="text">ข้อความ</option>
-                <option value="number">ตัวเลข</option>
-                <option value="date">วันที่</option>
-                <option value="select">ตัวเลือก</option>
-              </Select>
-            </div>
-            {form.type === "select" && (
+          <form onSubmit={submit} className="contents">
+            <div className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs text-muted-foreground">ตัวเลือก (บรรทัดละ 1 รายการ)</label>
-                <Textarea value={form.options} onChange={(e) => setForm({ ...form, options: e.target.value })} placeholder={"ตัวเลือก 1\nตัวเลือก 2"} />
+                <label className="mb-1 block text-xs text-muted-foreground">ชื่อฟิลด์ *</label>
+                <Input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="เช่น เลขที่ครุภัณฑ์" />
               </div>
-            )}
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <input type="checkbox" checked={form.required} onChange={(e) => setForm({ ...form, required: e.target.checked })} />
-              จำเป็นต้องกรอก
-            </label>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={closeForm} disabled={pending}>ยกเลิก</Button>
-            <Button disabled={pending || !form.label.trim()} onClick={submit}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
-          </DialogFooter>
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground">ชนิดข้อมูล</label>
+                <Select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as FieldType })}>
+                  <option value="text">ข้อความ</option>
+                  <option value="number">ตัวเลข</option>
+                  <option value="date">วันที่</option>
+                  <option value="select">ตัวเลือก</option>
+                </Select>
+              </div>
+              {form.type === "select" && (
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">ตัวเลือก (บรรทัดละ 1 รายการ)</label>
+                  <Textarea value={form.options} onChange={(e) => setForm({ ...form, options: e.target.value })} placeholder={"ตัวเลือก 1\nตัวเลือก 2"} />
+                </div>
+              )}
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" checked={form.required} onChange={(e) => setForm({ ...form, required: e.target.checked })} />
+                จำเป็นต้องกรอก
+              </label>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => guardCloseForm(false, (v) => !v && closeForm())} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" disabled={pending || !form.label.trim()}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -302,6 +321,7 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }

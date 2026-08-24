@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/utils";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createProblemNote, markProblemNoteResolved } from "@/lib/actions/asset-problem-notes";
 
 export type NoteKind = "problem" | "note";
@@ -42,7 +44,12 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
     setOpen(true);
   }
 
-  function submit() {
+  const isDirty = open && (rootCause !== "" || permanentFix !== "");
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!rootCause.trim()) { toast.error(kind === "note" ? "กรุณากรอกโน้ต" : "กรุณากรอกสาเหตุที่แท้จริง"); return; }
     start(async () => {
       const r = await createProblemNote({ assetId, assetIdStr, kind, rootCause, permanentFix: kind === "problem" ? (permanentFix || null) : null });
@@ -116,45 +123,48 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
         </ol>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, setOpen); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{kind === "note" ? "เพิ่มโน้ตทั่วไป" : "บันทึกสาเหตุที่แท้จริง"}</DialogTitle></DialogHeader>
-          <div className="grid gap-3">
-            <div className="inline-flex w-fit rounded-lg border border-border p-0.5">
-              {KIND_TAB.map((t) => (
-                <button
-                  key={t.value}
-                  type="button"
-                  onClick={() => setKind(t.value)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                    kind === t.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            <div className="grid gap-1.5">
-              <Label>{kind === "note" ? "โน้ต" : "สาเหตุที่แท้จริง (Root Cause)"} <span className="text-destructive">*</span></Label>
-              <Textarea
-                value={rootCause}
-                onChange={(e) => setRootCause(e.target.value)}
-                placeholder={kind === "note" ? "เช่น user คนนี้บ่นเรื่อง WiFi ช้า เช็คทุกเดือน" : "เช่น สายไฟ adapter หลวมจากโรงงาน ทำให้เครื่องดับกะทันหันซ้ำๆ"}
-              />
-            </div>
-            {kind === "problem" && (
-              <div className="grid gap-1.5">
-                <Label>แนวทางแก้ถาวร (ถ้ามี)</Label>
-                <Textarea value={permanentFix} onChange={(e) => setPermanentFix(e.target.value)} placeholder="เช่น เปลี่ยน adapter รุ่นใหม่ทั้งหมดในรุ่นนี้" />
+          <form onSubmit={submit} className="contents">
+            <div className="grid gap-3">
+              <div className="inline-flex w-fit rounded-lg border border-border p-0.5">
+                {KIND_TAB.map((t) => (
+                  <button
+                    key={t.value}
+                    type="button"
+                    onClick={() => setKind(t.value)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      kind === t.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending} onClick={submit}>บันทึก</Button>
-          </DialogFooter>
+              <div className="grid gap-1.5">
+                <Label>{kind === "note" ? "โน้ต" : "สาเหตุที่แท้จริง (Root Cause)"} <span className="text-destructive">*</span></Label>
+                <Textarea
+                  value={rootCause}
+                  onChange={(e) => setRootCause(e.target.value)}
+                  placeholder={kind === "note" ? "เช่น user คนนี้บ่นเรื่อง WiFi ช้า เช็คทุกเดือน" : "เช่น สายไฟ adapter หลวมจากโรงงาน ทำให้เครื่องดับกะทันหันซ้ำๆ"}
+                />
+              </div>
+              {kind === "problem" && (
+                <div className="grid gap-1.5">
+                  <Label>แนวทางแก้ถาวร (ถ้ามี)</Label>
+                  <Textarea value={permanentFix} onChange={(e) => setPermanentFix(e.target.value)} placeholder="เช่น เปลี่ยน adapter รุ่นใหม่ทั้งหมดในรุ่นนี้" />
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }

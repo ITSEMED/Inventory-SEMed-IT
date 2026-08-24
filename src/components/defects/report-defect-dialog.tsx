@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { retireAsset, markLost } from "@/lib/actions/assets";
 import { uploadAssetAttachment } from "@/lib/actions/media";
 import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
@@ -42,7 +44,15 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
     setWipeMethod(""); setDestination(""); setVerifiedBy(""); setDisposalNotes(""); setEvidenceFile(null);
   }
 
-  function submit() {
+  const isDirty = open && (
+    categoryId !== "" || picked !== null || kind !== "retire" || reason !== "" ||
+    wipeMethod !== "" || destination !== "" || verifiedBy !== "" || disposalNotes !== "" || evidenceFile !== null
+  );
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!picked) return;
     if (showDisposalForm && !wipeMethod) { toast.error("กรุณาเลือกวิธีล้างข้อมูลก่อนปลดระวางเครื่อง"); return; }
     start(async () => {
@@ -74,9 +84,10 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
       <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <AlertTriangle className="h-3.5 w-3.5" /> แจ้งอุปกรณ์ชำรุด / สูญหาย
       </Button>
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
+      <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>แจ้งอุปกรณ์ชำรุด / สูญหาย</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             {!picked ? (
               <div className="grid gap-3">
@@ -113,7 +124,7 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
                     <span className="font-mono text-xs text-primary">{picked.assetId}</span> <span className="text-xs text-muted-foreground">{picked.label}</span>
                     <p className="text-2xs text-muted-foreground">{picked.category}{picked.user ? ` · ${picked.user}` : ""}</p>
                   </div>
-                  <button onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
+                  <button type="button" onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
                 </div>
                 <div className="grid gap-1.5">
                   <Label>ประเภท</Label>
@@ -169,11 +180,13 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
             )}
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked || (showDisposalForm && !wipeMethod)}>บันทึก</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { setOpen(v); if (!v) reset(); })} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending} disabled={!picked || (showDisposalForm && !wipeMethod)}>บันทึก</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

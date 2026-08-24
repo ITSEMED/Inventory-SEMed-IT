@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createKbCategory, renameKbCategory, deleteKbCategory } from "@/lib/actions/kb-category";
 
 export type KbCategoryRow = { id: number; name: string; code: string | null; articleCount: number };
@@ -29,6 +31,23 @@ export function KbCategoryTab({ categories }: { categories: KbCategoryRow[] }) {
   const openAdd = () => { setForm(EMPTY); setAdding(true); };
   const openEdit = (c: KbCategoryRow) => { setForm({ name: c.name, code: c.code ?? "" }); setEdit(c); };
   const closeForm = () => { setAdding(false); setEdit(null); };
+
+  const formInitial = edit ? { name: edit.name, code: edit.code ?? "" } : EMPTY;
+  const isDirty = (adding || !!edit) && (form.name !== formInitial.name || form.code !== formInitial.code);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardCloseForm = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submitForm(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    start(async () => {
+      const r = edit
+        ? await renameKbCategory({ id: edit.id, ...form })
+        : await createKbCategory(form);
+      if (r.ok) { toast.success(edit ? "บันทึกแล้ว" : "เพิ่มแล้ว"); closeForm(); }
+      else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
 
   return (
     <div className="space-y-3">
@@ -64,29 +83,25 @@ export function KbCategoryTab({ categories }: { categories: KbCategoryRow[] }) {
       </Card>
 
       {/* เพิ่ม / แก้ไข */}
-      <Dialog open={adding || !!edit} onOpenChange={(o) => !o && closeForm()}>
+      <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardCloseForm(o, (v) => !v && closeForm()); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{edit ? `แก้ไข "${edit.name}"` : "เพิ่มหมวดคลังความรู้"}</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <label className="mb-1 block text-xs text-muted-foreground">ชื่อหมวด *</label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="เช่น วิธีใช้งานทั่วไป" />
+          <form onSubmit={submitForm} className="contents">
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground">ชื่อหมวด *</label>
+                <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="เช่น วิธีใช้งานทั่วไป" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground">รหัส (ไม่บังคับ)</label>
+                <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="ใช้ทำลิงก์ QR ต่อหมวด เช่น GEN" />
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs text-muted-foreground">รหัส (ไม่บังคับ)</label>
-              <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="ใช้ทำลิงก์ QR ต่อหมวด เช่น GEN" />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={closeForm} disabled={pending}>ยกเลิก</Button>
-            <Button disabled={pending || !form.name.trim()} onClick={() => start(async () => {
-              const r = edit
-                ? await renameKbCategory({ id: edit.id, ...form })
-                : await createKbCategory(form);
-              if (r.ok) { toast.success(edit ? "บันทึกแล้ว" : "เพิ่มแล้ว"); closeForm(); }
-              else toast.error(r.error ?? "ผิดพลาด");
-            })}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => guardCloseForm(false, (v) => !v && closeForm())} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" disabled={pending || !form.name.trim()}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -108,6 +123,7 @@ export function KbCategoryTab({ categories }: { categories: KbCategoryRow[] }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }

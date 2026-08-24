@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { EmployeeCombobox, type Emp } from "./employee-combobox";
 import { MOVEMENT_TYPE_LABEL } from "@/lib/movement-type";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { correctMovement } from "@/lib/actions/assets";
 import type { MovementItem } from "./movement-timeline";
 
@@ -60,7 +62,20 @@ export function CorrectMovementDialog({
     setReason("");
   }, [movement]);
 
-  function submit() {
+  const initialEmp = movement?.toEmployee ? { id: null, fullName: movement.toEmployee.fullName, department: null, custom: true } : null;
+  const isDirty = movement != null && (
+    type !== ((CORRECTABLE.includes(movement.movementType as CorrectableType) ? movement.movementType : "assign") as CorrectableType) ||
+    (emp?.fullName ?? null) !== (initialEmp?.fullName ?? null) ||
+    departmentId !== "" ||
+    location !== (movement.toLocation ?? "") ||
+    date !== toISODate(movement.movementDate) ||
+    reason !== ""
+  );
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!movement) return;
     start(async () => {
       const res = await correctMovement({
@@ -83,7 +98,8 @@ export function CorrectMovementDialog({
   }
 
   return (
-    <Dialog open={movement != null} onOpenChange={(v) => { if (!pending) onOpenChange(v); }}>
+    <>
+    <Dialog open={movement != null} onOpenChange={(v) => { if (!pending) guardClose(v, onOpenChange); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -100,48 +116,52 @@ export function CorrectMovementDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4">
-          <Field label="ประเภทรายการ">
-            <Select value={type} onChange={(e) => setType(e.target.value as CorrectableType)}>
-              {CORRECTABLE.map((t) => <option key={t} value={t}>{MOVEMENT_TYPE_LABEL[t]}</option>)}
-            </Select>
-          </Field>
-
-          <Field label="ผู้ถือครอง / ผู้เบิก" hint="เว้นว่างได้ถ้ารายการนี้ไม่มีเจ้าของเป็นคน">
-            <EmployeeCombobox value={emp} onChange={setEmp} />
-          </Field>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="แผนก">
-              <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-                <option value="">— ไม่เปลี่ยน —</option>
-                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        <form onSubmit={submit} className="contents">
+          <div className="grid gap-4">
+            <Field label="ประเภทรายการ">
+              <Select value={type} onChange={(e) => setType(e.target.value as CorrectableType)}>
+                {CORRECTABLE.map((t) => <option key={t} value={t}>{MOVEMENT_TYPE_LABEL[t]}</option>)}
               </Select>
             </Field>
-            <Field label="สถานที่">
-              <Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์สถานที่ เช่น อาคาร 115 ชั้น 3" />
+
+            <Field label="ผู้ถือครอง / ผู้เบิก" hint="เว้นว่างได้ถ้ารายการนี้ไม่มีเจ้าของเป็นคน">
+              <EmployeeCombobox value={emp} onChange={setEmp} />
+            </Field>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="แผนก">
+                <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+                  <option value="">— ไม่เปลี่ยน —</option>
+                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="สถานที่">
+                <Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์สถานที่ เช่น อาคาร 115 ชั้น 3" />
+              </Field>
+            </div>
+
+            <Field label="วันที่ของรายการ">
+              <DatePicker value={date} onChange={setDate} />
+            </Field>
+
+            <Field label="เหตุผลที่แก้" hint="บันทึกลงประวัติพร้อมชื่อคุณ — จำเป็นสำหรับหลักฐาน ISO">
+              <Textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                rows={2}
+                placeholder="เช่น คีย์ชื่อผู้เบิกผิดคน"
+              />
             </Field>
           </div>
 
-          <Field label="วันที่ของรายการ">
-            <DatePicker value={date} onChange={setDate} />
-          </Field>
-
-          <Field label="เหตุผลที่แก้" hint="บันทึกลงประวัติพร้อมชื่อคุณ — จำเป็นสำหรับหลักฐาน ISO">
-            <Textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows={2}
-              placeholder="เช่น คีย์ชื่อผู้เบิกผิดคน"
-            />
-          </Field>
-        </div>
-
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>ยกเลิก</Button>
-          <Button loading={pending} disabled={!reason.trim()} onClick={submit}>บันทึกรายการที่ถูกต้อง</Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, onOpenChange)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" loading={pending} disabled={!reason.trim()}>บันทึกรายการที่ถูกต้อง</Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }
