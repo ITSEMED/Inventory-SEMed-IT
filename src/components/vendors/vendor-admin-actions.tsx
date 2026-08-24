@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { mergeVendors, deleteVendor } from "@/lib/actions/vendor";
 
 export type MergeCandidate = { id: number; name: string; usage: number };
@@ -23,7 +24,11 @@ export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandid
   const [mergeOpen, setMergeOpen] = useState(false);
   const [toId, setToId] = useState("");
 
-  function doMerge() {
+  const isDirty = mergeOpen && toId !== "";
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function doMerge(e: React.FormEvent) {
+    e.preventDefault();
     if (!toId) return;
     const target = allVendors.find((v) => v.id === Number(toId));
     start(async () => {
@@ -76,23 +81,25 @@ export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandid
         <Trash2 className="h-3.5 w-3.5" />
       </button>
 
-      <Dialog open={mergeOpen} onOpenChange={setMergeOpen}>
+      <Dialog open={mergeOpen} onOpenChange={(v) => { if (!pending) guardClose(v, setMergeOpen); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>รวม “{vendor.name}” เข้ากับ</DialogTitle></DialogHeader>
-          <Select value={toId} onChange={(e) => setToId(e.target.value)} aria-label="ผู้จำหน่ายปลายทาง">
-            <option value="">— เลือกปลายทาง —</option>
-            {allVendors.filter((v) => v.id !== vendor.id).map((v) => (
-              <option key={v.id} value={v.id}>{v.name}{v.usage > 0 ? ` (${v.usage})` : ""}</option>
-            ))}
-          </Select>
-          <p className="text-xs text-muted-foreground">
-            “{vendor.name}” จะถูกลบ และของที่ผูกอยู่ {vendor.usage} รายการ (อุปกรณ์ · ใบซ่อม · สัญญา · งาน PM ·
-            รายการคลัง · รายจ่าย · คำขอจัดซื้อ · ผู้ติดต่อ) จะย้ายไปปลายทางทั้งหมด
-          </p>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setMergeOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="destructive" onClick={doMerge} disabled={!toId} loading={pending}>ยืนยันรวม</Button>
-          </DialogFooter>
+          <form onSubmit={doMerge} className="contents">
+            <Select value={toId} onChange={(e) => setToId(e.target.value)} aria-label="ผู้จำหน่ายปลายทาง">
+              <option value="">— เลือกปลายทาง —</option>
+              {allVendors.filter((v) => v.id !== vendor.id).map((v) => (
+                <option key={v.id} value={v.id}>{v.name}{v.usage > 0 ? ` (${v.usage})` : ""}</option>
+              ))}
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              “{vendor.name}” จะถูกลบ และของที่ผูกอยู่ {vendor.usage} รายการ (อุปกรณ์ · ใบซ่อม · สัญญา · งาน PM ·
+              รายการคลัง · รายจ่าย · คำขอจัดซื้อ · ผู้ติดต่อ) จะย้ายไปปลายทางทั้งหมด
+            </p>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => guardClose(false, setMergeOpen)} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" variant="destructive" disabled={!toId} loading={pending}>ยืนยันรวม</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
       {confirmDialog}

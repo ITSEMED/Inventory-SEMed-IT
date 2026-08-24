@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { addVendorContact, updateVendorContact, deleteVendorContact, setPrimaryContact } from "@/lib/actions/vendor";
 
 export type VendorContactRow = {
@@ -33,7 +34,17 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
     setOpen(true);
   }
 
-  function submit() {
+  const isDirty = open && (
+    form.name !== (edit?.name ?? EMPTY.name) ||
+    form.role !== (edit?.role ?? EMPTY.role) ||
+    form.phone !== (edit?.phone ?? EMPTY.phone) ||
+    form.email !== (edit?.email ?? EMPTY.email) ||
+    form.line !== (edit?.line ?? EMPTY.line)
+  );
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!form.name.trim()) { toast.error("กรุณาระบุชื่อผู้ติดต่อ"); return; }
     start(async () => {
       const r = edit
@@ -162,32 +173,34 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
         </div>
       ))}
 
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setEdit(null); }}>
+      <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) setEdit(null); }); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{edit ? `แก้ไข “${edit.name}”` : "เพิ่มผู้ติดต่อ"}</DialogTitle></DialogHeader>
-          <div className="grid gap-3">
-            <Field label="ชื่อผู้ติดต่อ *">
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="เช่น คุณสมชาย" />
-            </Field>
-            <Field label="ฝ่าย/หน้าที่" hint="ไม่บังคับ — เช่น ฝ่ายขาย, ช่างเทคนิค, เคลมประกัน">
-              <Input value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} />
-            </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="เบอร์โทร" hint="ไม่บังคับ">
-                <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          <form onSubmit={submit} className="contents">
+            <div className="grid gap-3">
+              <Field label="ชื่อผู้ติดต่อ *">
+                <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="เช่น คุณสมชาย" />
               </Field>
-              <Field label="LINE" hint="ไม่บังคับ">
-                <Input value={form.line} onChange={(e) => setForm({ ...form, line: e.target.value })} placeholder="LINE ID / ชื่อ OA" />
+              <Field label="ฝ่าย/หน้าที่" hint="ไม่บังคับ — เช่น ฝ่ายขาย, ช่างเทคนิค, เคลมประกัน">
+                <Input value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} />
+              </Field>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="เบอร์โทร" hint="ไม่บังคับ">
+                  <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                </Field>
+                <Field label="LINE" hint="ไม่บังคับ">
+                  <Input value={form.line} onChange={(e) => setForm({ ...form, line: e.target.value })} placeholder="LINE ID / ชื่อ OA" />
+                </Field>
+              </div>
+              <Field label="อีเมล" hint="ไม่บังคับ">
+                <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </Field>
             </div>
-            <Field label="อีเมล" hint="ไม่บังคับ">
-              <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            </Field>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { setOpen(v); if (!v) setEdit(null); })} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" variant="primary" loading={pending}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
       {confirmDialog}

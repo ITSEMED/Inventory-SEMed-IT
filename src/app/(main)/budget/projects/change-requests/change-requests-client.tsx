@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn, formatDate } from "@/lib/utils";
 import { decideProjectChange } from "@/lib/actions/budget-projects";
 import type { BudgetDocStatus, ProjectChangeRequestStatus } from "@prisma/client";
@@ -143,8 +145,14 @@ function DecideDialog({ row, approve, onClose, onSaved }: {
 }) {
   const [note, setNote] = useState("");
   const [saving, startSaving] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
-  function submit() {
+  const isDirty = note !== "";
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+  const applyClose = (o: boolean) => { if (!o) onClose(); };
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     startSaving(async () => {
       const res = await decideProjectChange(row.id, approve, note.trim() || null);
       if (res.ok) { toast.success(approve ? "อนุมัติให้แก้แล้ว — โครงการถูกปลดล็อกกลับไปสถานะตรวจสอบ" : "บันทึกการไม่อนุมัติแล้ว"); onSaved(); }
@@ -153,7 +161,7 @@ function DecideDialog({ row, approve, onClose, onSaved }: {
   }
 
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, applyClose); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{approve ? "อนุมัติให้แก้ไขโครงการ" : "ไม่อนุมัติคำขอแก้ไข"}</DialogTitle>
@@ -163,16 +171,19 @@ function DecideDialog({ row, approve, onClose, onSaved }: {
               : `“${row.projectName}” จะยังคงล็อกอยู่ตามเดิม`}
           </DialogDescription>
         </DialogHeader>
-        <Field label="หมายเหตุการพิจารณา" hint="ไม่บังคับ">
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder={approve ? "เช่น อนุมัติให้ขยายกำหนด 3 สัปดาห์" : "เช่น ให้ทำตามแผนเดิมก่อน"} />
-        </Field>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>ยกเลิก</Button>
-          <Button variant={approve ? "primary" : "destructive"} loading={saving} onClick={submit}>
-            {approve ? "อนุมัติ" : "ไม่อนุมัติ"}
-          </Button>
-        </DialogFooter>
+        <form onSubmit={submit} className="contents">
+          <Field label="หมายเหตุการพิจารณา" hint="ไม่บังคับ">
+            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder={approve ? "เช่น อนุมัติให้ขยายกำหนด 3 สัปดาห์" : "เช่น ให้ทำตามแผนเดิมก่อน"} />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, applyClose)} disabled={saving}>ยกเลิก</Button>
+            <Button type="submit" variant={approve ? "primary" : "destructive"} loading={saving}>
+              {approve ? "อนุมัติ" : "ไม่อนุมัติ"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
+      {confirmDialog}
     </Dialog>
   );
 }

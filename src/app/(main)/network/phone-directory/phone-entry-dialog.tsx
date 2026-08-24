@@ -8,6 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import type { DepartmentOption, SiteOption, PhoneEntry } from "./phone-directory-table";
 
 export type PhoneEntryDraft = {
@@ -25,6 +27,12 @@ const KINDS: PhoneEntryDraft["kind"][] = ["โทรตั้งโต๊ะ", "
 
 const BLANK: PhoneEntryDraft = { number: "", kind: "โทรตั้งโต๊ะ", label: "", departmentId: null, siteId: null, note: "" };
 
+function draftFromInitial(initial: PhoneEntry | null): PhoneEntryDraft {
+  return initial
+    ? { number: initial.number, kind: initial.kind, label: initial.deviceName ?? "", departmentId: initial.departmentId ?? null, siteId: initial.siteId ?? null, note: initial.note ?? "" }
+    : BLANK;
+}
+
 /** ฟอร์มเพิ่ม/แก้ "เบอร์ลอย" (PhoneDirectoryEntry) — เบอร์ที่ผูก asset แก้ที่หน้าอุปกรณ์เต็มแทน (ผู้ใช้แจ้ง 2569-08-20) */
 export function PhoneEntryDialog({
   open, onOpenChange, initial, departments, sites, onSubmit,
@@ -38,24 +46,28 @@ export function PhoneEntryDialog({
 }) {
   const [draft, setDraft] = useState<PhoneEntryDraft>(BLANK);
   const [pending, start] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   useEffect(() => {
     if (!open) return;
-    setDraft(initial
-      ? { number: initial.number, kind: initial.kind, label: initial.deviceName ?? "", departmentId: initial.departmentId ?? null, siteId: initial.siteId ?? null, note: initial.note ?? "" }
-      : BLANK);
+    setDraft(draftFromInitial(initial));
   }, [open, initial]);
 
-  function submit() {
+  const isDirty = open && JSON.stringify(draft) !== JSON.stringify(draftFromInitial(initial));
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!draft.number.trim()) { toast.error("กรุณากรอกเบอร์"); return; }
     if (!draft.label.trim()) { toast.error("กรุณาระบุชื่อ/คำอธิบายเบอร์"); return; }
     start(async () => { await onSubmit(draft); });
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, onOpenChange); }}>
       <DialogContent>
         <DialogHeader><DialogTitle>{initial ? "แก้ไขเบอร์" : "เพิ่มเบอร์ลอย (ไม่ผูกอุปกรณ์)"}</DialogTitle></DialogHeader>
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label="เบอร์"><Input value={draft.number} onChange={(e) => setDraft((d) => ({ ...d, number: e.target.value }))} placeholder="เช่น 02-123-4567 ต่อ 101" /></Field>
@@ -85,10 +97,12 @@ export function PhoneEntryDialog({
           <Field label="หมายเหตุ" hint="ไม่บังคับ"><Textarea value={draft.note} onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))} rows={2} /></Field>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>ยกเลิก</Button>
-          <Button variant="primary" onClick={submit} loading={pending}>{initial ? "บันทึก" : "เพิ่ม"}</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, onOpenChange)} disabled={pending}>ยกเลิก</Button>
+          <Button type="submit" variant="primary" loading={pending}>{initial ? "บันทึก" : "เพิ่ม"}</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
+      {confirmDialog}
     </Dialog>
   );
 }

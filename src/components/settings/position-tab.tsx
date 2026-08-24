@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createPosition, renamePosition, deletePosition, mergePosition } from "@/lib/actions/position";
 
 export type PositionRow = { id: number; name: string; usageCount: number };
@@ -22,12 +24,35 @@ export function PositionTab({ positions }: { positions: PositionRow[] }) {
   const [del, setDel] = useState<PositionRow | null>(null);
   const [from, setFrom] = useState<PositionRow | null>(null);
   const [toId, setToId] = useState("");
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const filtered = positions.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
 
   const openAdd = () => { setName(""); setAdding(true); };
   const openEdit = (p: PositionRow) => { setName(p.name); setEdit(p); };
   const closeForm = () => { setAdding(false); setEdit(null); };
+
+  const isFormDirty = (adding || !!edit) && name !== (edit?.name ?? "");
+  const guardFormClose = useUnsavedChangesGuard(isFormDirty, confirm);
+
+  const isMergeDirty = !!from && toId !== "";
+  const guardMergeClose = useUnsavedChangesGuard(isMergeDirty, confirm);
+
+  function submitForm(e: React.FormEvent) {
+    e.preventDefault();
+    start(async () => {
+      const r = edit ? await renamePosition({ id: edit.id, name }) : await createPosition({ name });
+      if (r.ok) { toast.success(edit ? "บันทึกแล้ว" : "เพิ่มตำแหน่งแล้ว"); closeForm(); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
+
+  function submitMerge(e: React.FormEvent) {
+    e.preventDefault();
+    start(async () => {
+      const r = await mergePosition({ fromId: from!.id, toId: Number(toId) });
+      if (r.ok) { toast.success("รวมเรียบร้อย"); setFrom(null); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
 
   return (
     <div className="space-y-3">
@@ -63,20 +88,19 @@ export function PositionTab({ positions }: { positions: PositionRow[] }) {
       </Card>
 
       {/* เพิ่ม / แก้ไข */}
-      <Dialog open={adding || !!edit} onOpenChange={(o) => !o && closeForm()}>
+      <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardFormClose(o, (v) => !v && closeForm()); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{edit ? `แก้ไขตำแหน่ง "${edit.name}"` : "เพิ่มตำแหน่งใหม่"}</DialogTitle></DialogHeader>
-          <div>
-            <label className="mb-1 block text-xs text-muted-foreground">ชื่อตำแหน่ง</label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น เจ้าหน้าที่สารสนเทศ" />
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={closeForm} disabled={pending}>ยกเลิก</Button>
-            <Button disabled={pending || !name.trim()} onClick={() => start(async () => {
-              const r = edit ? await renamePosition({ id: edit.id, name }) : await createPosition({ name });
-              if (r.ok) { toast.success(edit ? "บันทึกแล้ว" : "เพิ่มตำแหน่งแล้ว"); closeForm(); } else toast.error(r.error ?? "ผิดพลาด");
-            })}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
-          </DialogFooter>
+          <form onSubmit={submitForm} className="contents">
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">ชื่อตำแหน่ง</label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น เจ้าหน้าที่สารสนเทศ" />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => guardFormClose(false, (v) => !v && closeForm())} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" disabled={pending || !name.trim()}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -100,23 +124,23 @@ export function PositionTab({ positions }: { positions: PositionRow[] }) {
       </Dialog>
 
       {/* รวมตำแหน่งซ้ำ */}
-      <Dialog open={!!from} onOpenChange={(o) => !o && setFrom(null)}>
+      <Dialog open={!!from} onOpenChange={(o) => { if (!pending) guardMergeClose(o, (v) => !v && setFrom(null)); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>รวม &quot;{from?.name}&quot; เข้ากับ</DialogTitle></DialogHeader>
-          <Select value={toId} onChange={(e) => setToId(e.target.value)}>
-            <option value="">— เลือกปลายทาง —</option>
-            {positions.filter((p) => p.id !== from?.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </Select>
-          <p className="text-xs text-muted-foreground">&quot;{from?.name}&quot; จะถูกลบ และทุกคนที่ใช้ตำแหน่งนี้จะย้ายไปใช้ตำแหน่งปลายทาง</p>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setFrom(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="destructive" disabled={pending || !toId} onClick={() => start(async () => {
-              const r = await mergePosition({ fromId: from!.id, toId: Number(toId) });
-              if (r.ok) { toast.success("รวมเรียบร้อย"); setFrom(null); } else toast.error(r.error ?? "ผิดพลาด");
-            })}>ยืนยันรวม</Button>
-          </DialogFooter>
+          <form onSubmit={submitMerge} className="contents">
+            <Select value={toId} onChange={(e) => setToId(e.target.value)}>
+              <option value="">— เลือกปลายทาง —</option>
+              {positions.filter((p) => p.id !== from?.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+            <p className="text-xs text-muted-foreground">&quot;{from?.name}&quot; จะถูกลบ และทุกคนที่ใช้ตำแหน่งนี้จะย้ายไปใช้ตำแหน่งปลายทาง</p>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => guardMergeClose(false, (v) => !v && setFrom(null))} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" variant="destructive" disabled={pending || !toId}>ยืนยันรวม</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }

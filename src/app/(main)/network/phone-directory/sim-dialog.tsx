@@ -10,6 +10,8 @@ import { Field } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createSim, updateSim, type SimInput } from "@/lib/actions/sim";
 import type { SimRow } from "./sim-section";
 
@@ -34,6 +36,20 @@ const BLANK: Draft = {
   billingCycle: "", expiryDate: "", companyOwned: true, status: "active", holder: null, assetId: "", notes: "",
 };
 
+function draftFromInitial(initial: SimRow | null): Draft {
+  return initial
+    ? {
+        phoneNumber: initial.phoneNumber, imei: initial.imei ?? "", carrier: initial.carrier ?? "",
+        simType: initial.simType ?? "", packageName: initial.packageName ?? "",
+        monthlyPrice: initial.monthlyPrice != null ? String(initial.monthlyPrice) : "",
+        billingCycle: initial.billingCycle ?? "", expiryDate: initial.expiryDate ?? "",
+        companyOwned: initial.companyOwned, status: initial.status,
+        holder: initial.holderEmployee ? { id: initial.holderEmployee.id, fullName: initial.holderEmployee.fullName, department: null } : null,
+        assetId: initial.asset ? String(initial.asset.id) : "", notes: initial.notes ?? "",
+      }
+    : BLANK;
+}
+
 export function SimDialog({
   open, onOpenChange, initial, assetOptions, onSaved,
 }: {
@@ -45,28 +61,23 @@ export function SimDialog({
 }) {
   const [draft, setDraft] = useState<Draft>(BLANK);
   const [pending, start] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   useEffect(() => {
     if (!open) return;
-    setDraft(initial
-      ? {
-          phoneNumber: initial.phoneNumber, imei: initial.imei ?? "", carrier: initial.carrier ?? "",
-          simType: initial.simType ?? "", packageName: initial.packageName ?? "",
-          monthlyPrice: initial.monthlyPrice != null ? String(initial.monthlyPrice) : "",
-          billingCycle: initial.billingCycle ?? "", expiryDate: initial.expiryDate ?? "",
-          companyOwned: initial.companyOwned, status: initial.status,
-          holder: initial.holderEmployee ? { id: initial.holderEmployee.id, fullName: initial.holderEmployee.fullName, department: null } : null,
-          assetId: initial.asset ? String(initial.asset.id) : "", notes: initial.notes ?? "",
-        }
-      : BLANK);
+    setDraft(draftFromInitial(initial));
   }, [open, initial]);
+
+  const isDirty = open && JSON.stringify(draft) !== JSON.stringify(draftFromInitial(initial));
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
   // ตอนแก้ไข ต้องเผื่อ option ของอุปกรณ์ที่ผูกอยู่แล้วไว้ด้วย ไม่งั้นหายไปจาก dropdown เพราะ listUnlinkedSimAssets กรองเฉพาะที่ยังว่าง
   const options = initial?.asset && !assetOptions.some((a) => a.id === initial.asset!.id)
     ? [{ id: initial.asset.id, assetId: initial.asset.assetId, deviceName: initial.asset.deviceName, brand: null, categoryName: "" }, ...assetOptions]
     : assetOptions;
 
-  function submit() {
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!draft.phoneNumber.trim()) { toast.error("กรุณากรอกเบอร์ซิม"); return; }
     const input: SimInput = {
       phoneNumber: draft.phoneNumber.trim(), imei: draft.imei.trim() || null, carrier: draft.carrier.trim() || null,
@@ -87,9 +98,10 @@ export function SimDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, onOpenChange); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>{initial ? "แก้ไขซิม" : "เพิ่มซิม"}</DialogTitle></DialogHeader>
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label="เบอร์ซิม *"><Input value={draft.phoneNumber} onChange={(e) => setDraft((d) => ({ ...d, phoneNumber: e.target.value }))} placeholder="เช่น 081-234-5678" /></Field>
@@ -143,10 +155,12 @@ export function SimDialog({
           <Field label="หมายเหตุ" hint="ไม่บังคับ"><Textarea value={draft.notes} onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))} rows={2} /></Field>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>ยกเลิก</Button>
-          <Button variant="primary" onClick={submit} loading={pending}>{initial ? "บันทึก" : "เพิ่ม"}</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, onOpenChange)} disabled={pending}>ยกเลิก</Button>
+          <Button type="submit" variant="primary" loading={pending}>{initial ? "บันทึก" : "เพิ่ม"}</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
+      {confirmDialog}
     </Dialog>
   );
 }

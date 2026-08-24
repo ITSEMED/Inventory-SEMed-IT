@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { addTonerReplacement, deleteTonerReplacement } from "@/lib/actions/printer-toner";
 import { listTonerCartridgeModels, searchItDeptEmployees } from "@/lib/actions/lookups";
@@ -77,7 +78,14 @@ export function PrinterTonerHistory({
     setForm((f) => ({ ...f, [key]: value }));
   }
 
-  function submit() {
+  const isDirty = open && (
+    (Object.keys(emptyForm) as (keyof typeof emptyForm)[]).some((k) => form[k] !== emptyForm[k]) ||
+    performedByEmp !== null
+  );
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!form.replacedDate) { toast.error("กรุณาระบุวันที่เปลี่ยนหมึก"); return; }
     startTransition(async () => {
       const res = await addTonerReplacement({
@@ -176,12 +184,13 @@ export function PrinterTonerHistory({
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>บันทึกการเปลี่ยนหมึก</DialogTitle>
             <DialogDescription>บันทึกการเปลี่ยนหมึก/ตลับ เพื่อคิดต้นทุนหมึกต่อเครื่อง</DialogDescription>
           </DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1">
               <Label>วันที่เปลี่ยน *</Label>
@@ -259,11 +268,12 @@ export function PrinterTonerHistory({
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button size="sm" onClick={submit} disabled={pending} className="gap-1.5">
+            <Button type="button" variant="outline" size="sm" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" size="sm" disabled={pending} className="gap-1.5">
               {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

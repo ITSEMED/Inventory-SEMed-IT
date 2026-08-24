@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createStockItem } from "@/lib/actions/stock";
 import { BarcodeCaptureField } from "./barcode-capture-field";
 
@@ -34,12 +36,21 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
   const [unitPrice, setUnitPrice] = useState("");
   const [initialQty, setInitialQty] = useState("");
   const [canConvertToAsset, setCanConvertToAsset] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const unitIsNumeric = NUMERIC_ONLY.test(unit.trim());
   const missingCategoryForAsset = canConvertToAsset && !categoryId;
   const canSubmit = !!name.trim() && !unitIsNumeric && !missingCategoryForAsset;
 
-  function submit() {
+  const isDirty = open && (
+    name !== "" || brand !== "" || model !== "" || variantLabel !== "" || sku !== "" ||
+    barcode !== "" || categoryId !== "" || unit !== "ชิ้น" || reorderLevel !== "" ||
+    location !== "" || unitPrice !== "" || initialQty !== "" || canConvertToAsset
+  );
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!canSubmit) return;
     startTransition(async () => {
       const res = await createStockItem({
@@ -70,12 +81,13 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
       <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Plus className="h-3.5 w-3.5" /> เพิ่มรายการ
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>เพิ่มรายการสต๊อกสิ้นเปลือง</DialogTitle>
             <DialogDescription>ของที่นับเป็นจำนวน (เช่น สายไฟ, USB, หัวชาร์จ)</DialogDescription>
           </DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             <div className="grid gap-1.5">
               <Label>ชื่อรายการ *</Label>
@@ -170,13 +182,15 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending} disabled={!canSubmit} onClick={submit}>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending} disabled={!canSubmit}>
               เพิ่มรายการ
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

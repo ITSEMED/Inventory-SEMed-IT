@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn, formatDate } from "@/lib/utils";
 import { upsertProjectIssue, deleteProjectIssue } from "@/lib/actions/budget-projects";
 import type { BudgetProjectIssueStatus } from "@prisma/client";
@@ -165,8 +167,20 @@ function IssueDialog({ projectId, row, onClose, onSaved }: {
   const [targetDate, setTargetDate] = useState(row?.targetDate?.slice(0, 10) ?? "");
   const [responsibleEmail, setResponsibleEmail] = useState(row?.responsibleEmail ?? "");
   const [saving, setSaving] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
-  async function submit() {
+  const isDirty =
+    problem !== (row?.problem ?? "") ||
+    countermeasure !== (row?.countermeasure ?? "") ||
+    status !== (row?.status ?? "ongoing") ||
+    startDate !== (row?.startDate?.slice(0, 10) ?? "") ||
+    targetDate !== (row?.targetDate?.slice(0, 10) ?? "") ||
+    responsibleEmail !== (row?.responsibleEmail ?? "");
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+  const applyClose = (o: boolean) => { if (!o) onClose(); };
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!problem.trim()) { toast.error("กรุณาระบุปัญหา"); return; }
     setSaving(true);
     const res = await upsertProjectIssue({
@@ -180,35 +194,38 @@ function IssueDialog({ projectId, row, onClose, onSaved }: {
   }
 
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, applyClose); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{row ? "แก้ไขปัญหา" : "เพิ่มปัญหา"}</DialogTitle>
           <DialogDescription>บันทึกว่าติดอะไร และจะแก้อย่างไร ใครรับผิดชอบ</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3">
-          <Field label="ปัญหา"><Textarea value={problem} onChange={(e) => setProblem(e.target.value)} rows={2} placeholder="เช่น ผู้ขายส่งอุปกรณ์ล่าช้า 2 สัปดาห์" /></Field>
-          <Field label="มาตรการแก้ (Countermeasure)" hint="ไม่บังคับ"><Textarea value={countermeasure} onChange={(e) => setCountermeasure(e.target.value)} rows={2} placeholder="เช่น เร่งผู้ขาย + ยืมเครื่องสำรองมาใช้ระหว่างรอ" /></Field>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Field label="สถานะ">
-              <Select value={status} onChange={(e) => setStatus(e.target.value as BudgetProjectIssueStatus)}>
-                <option value="ongoing">กำลังแก้</option>
-                <option value="delayed">ค้าง/ล่าช้า</option>
-                <option value="closed">ปิดแล้ว</option>
-              </Select>
+        <form onSubmit={submit} className="contents">
+          <div className="grid gap-3">
+            <Field label="ปัญหา"><Textarea value={problem} onChange={(e) => setProblem(e.target.value)} rows={2} placeholder="เช่น ผู้ขายส่งอุปกรณ์ล่าช้า 2 สัปดาห์" /></Field>
+            <Field label="มาตรการแก้ (Countermeasure)" hint="ไม่บังคับ"><Textarea value={countermeasure} onChange={(e) => setCountermeasure(e.target.value)} rows={2} placeholder="เช่น เร่งผู้ขาย + ยืมเครื่องสำรองมาใช้ระหว่างรอ" /></Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field label="สถานะ">
+                <Select value={status} onChange={(e) => setStatus(e.target.value as BudgetProjectIssueStatus)}>
+                  <option value="ongoing">กำลังแก้</option>
+                  <option value="delayed">ค้าง/ล่าช้า</option>
+                  <option value="closed">ปิดแล้ว</option>
+                </Select>
+              </Field>
+              <Field label="เริ่ม" hint="ไม่บังคับ"><DatePicker value={startDate} onChange={setStartDate} /></Field>
+              <Field label="เป้าหมาย" hint="ไม่บังคับ"><DatePicker value={targetDate} onChange={setTargetDate} /></Field>
+            </div>
+            <Field label="ผู้รับผิดชอบ (อีเมล)" hint="ไม่บังคับ">
+              <Input type="email" value={responsibleEmail} onChange={(e) => setResponsibleEmail(e.target.value)} spellCheck={false} placeholder="name@semed.co.th" />
             </Field>
-            <Field label="เริ่ม" hint="ไม่บังคับ"><DatePicker value={startDate} onChange={setStartDate} /></Field>
-            <Field label="เป้าหมาย" hint="ไม่บังคับ"><DatePicker value={targetDate} onChange={setTargetDate} /></Field>
           </div>
-          <Field label="ผู้รับผิดชอบ (อีเมล)" hint="ไม่บังคับ">
-            <Input type="email" value={responsibleEmail} onChange={(e) => setResponsibleEmail(e.target.value)} spellCheck={false} placeholder="name@semed.co.th" />
-          </Field>
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>ยกเลิก</Button>
-          <Button variant="primary" loading={saving} disabled={!problem.trim()} onClick={submit}>บันทึก</Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, applyClose)} disabled={saving}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={saving} disabled={!problem.trim()}>บันทึก</Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
+      {confirmDialog}
     </Dialog>
   );
 }
