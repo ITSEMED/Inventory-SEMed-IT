@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Trash2, User2, Store, Wrench, CalendarCheck2, Paperclip, FileText, X, Loader2, Hash } from "lucide-react";
@@ -130,6 +130,20 @@ export function VisitDetailBody({ visit, vendorNames = [], onDeleted }: { visit:
   // เดิมกรอกได้แค่ตอนสร้างใบครั้งแรก (createMaintenanceVisit) แก้ทีหลังไม่ได้เลย —
   // รวมไว้กับปุ่ม "บันทึกรายละเอียด" เดียวกัน ไม่ต้องมีปุ่มบันทึกแยกอีกอัน
   const headerChanged = kind !== visit.kind || (vendorName || null) !== visit.vendorName;
+
+  // เตือนก่อนออกจากหน้า/รีเฟรชถ้ากรอกรายละเอียด/หัวใบงานค้างไว้ยังไม่ได้กดบันทึก
+  const isDetailsDirty = !closed && (
+    workSummary !== (visit.workSummary ?? "") ||
+    laborCost !== (visit.laborCost != null ? String(visit.laborCost) : "") ||
+    JSON.stringify(parts) !== JSON.stringify(visit.parts) ||
+    headerChanged
+  );
+  useEffect(() => {
+    if (!isDetailsDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDetailsDirty]);
 
   function saveDetails() {
     start(async () => {
@@ -272,7 +286,7 @@ export function VisitDetailBody({ visit, vendorNames = [], onDeleted }: { visit:
                 </a>
                 {!closed && (
                   <button onClick={() => removeAttachment(a.id)} disabled={pending} aria-label="ลบไฟล์แนบนี้"
-                    className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100">
+                    className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                     <X className="h-2.5 w-2.5" aria-hidden="true" />
                   </button>
                 )}
