@@ -48,7 +48,7 @@ const emptyForm = {
   replacedDate: "",
   batteryBrand: "",
   batterySerialNo: "",
-  vendorId: "",
+  vendorName: "",
   performedBy: "",
   repairTicketId: "",
   nextDueDate: "",
@@ -154,6 +154,7 @@ export function UpsBatteryHistory({
   knownBrands?: string[];
 }) {
   const router = useRouter();
+  const vendorNames = vendors.map((v) => v.name);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [batteries, setBatteries] = useState<BatteryRow[]>([]);
@@ -168,7 +169,7 @@ export function UpsBatteryHistory({
       replacedDate: h.replacedDate.slice(0, 10),
       batteryBrand: h.batteryBrand ?? "",
       batterySerialNo: h.batterySerialNo ?? "",
-      vendorId: vendors.find((v) => v.name === h.vendorName)?.id.toString() ?? "",
+      vendorName: h.vendorName ?? "",
       performedBy: employees.find((e) => e.name === h.performerName)?.id.toString() ?? "",
       repairTicketId: h.repairTicketId != null ? String(h.repairTicketId) : "",
       nextDueDate: h.nextDueDate ? h.nextDueDate.slice(0, 10) : "",
@@ -182,7 +183,7 @@ export function UpsBatteryHistory({
         id: editingId, assetId: assetIdArg,
         replacedDate: editForm.replacedDate,
         batteryBrand: editForm.batteryBrand || null,
-        vendorId: editForm.vendorId ? Number(editForm.vendorId) : null,
+        vendorName: editForm.vendorName || null,
         performedBy: editForm.performedBy ? Number(editForm.performedBy) : null,
         repairTicketId: editForm.repairTicketId ? Number(editForm.repairTicketId) : null,
         nextDueDate: editForm.nextDueDate || null,
@@ -213,7 +214,7 @@ export function UpsBatteryHistory({
         replacedDate: form.replacedDate,
         batteryBrand: form.batteryBrand || null,
         batterySerialNo: form.batterySerialNo || null,
-        vendorId: form.vendorId ? Number(form.vendorId) : null,
+        vendorName: form.vendorName || null,
         performedBy: form.performedBy ? Number(form.performedBy) : null,
         repairTicketId: form.repairTicketId ? Number(form.repairTicketId) : null,
         nextDueDate: form.nextDueDate || null,
@@ -304,10 +305,7 @@ export function UpsBatteryHistory({
                   <div className="space-y-1"><Label>วันที่เปลี่ยน</Label><DatePicker value={editForm.replacedDate} onChange={(v) => setEditForm((f) => ({ ...f, replacedDate: v }))} /></div>
                   <div className="space-y-1"><Label>ยี่ห้อแบต</Label><Input value={editForm.batteryBrand} onChange={(e) => setEditForm((f) => ({ ...f, batteryBrand: e.target.value }))} /></div>
                   <div className="space-y-1"><Label>ผู้จำหน่าย</Label>
-                    <Select value={editForm.vendorId} onChange={(e) => setEditForm((f) => ({ ...f, vendorId: e.target.value }))}>
-                      <option value="">-</option>
-                      {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-                    </Select>
+                    <Combobox value={editForm.vendorName} onChange={(v) => setEditForm((f) => ({ ...f, vendorName: v }))} options={vendorNames} allowCreate openDirection="down" />
                   </div>
                   <div className="space-y-1"><Label>ผู้ดำเนินการ</Label>
                     <Select value={editForm.performedBy} onChange={(e) => setEditForm((f) => ({ ...f, performedBy: e.target.value }))}>
@@ -404,12 +402,7 @@ export function UpsBatteryHistory({
             </div>
             <div className="space-y-1">
               <Label>ผู้จำหน่าย</Label>
-              <Select value={form.vendorId} onChange={(e) => update("vendorId", e.target.value)}>
-                <option value="">-</option>
-                {vendors.map((v) => (
-                  <option key={v.id} value={v.id}>{v.name}</option>
-                ))}
-              </Select>
+              <Combobox value={form.vendorName} onChange={(v) => update("vendorName", v)} options={vendorNames} allowCreate />
             </div>
             <div className="space-y-1">
               <Label>ผู้ดำเนินการ</Label>

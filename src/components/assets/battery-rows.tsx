@@ -1,7 +1,7 @@
 "use client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Plus, X } from "lucide-react";
+import { Plus, X, Copy } from "lucide-react";
 
 export type BatteryRow = { serialNo: string; warrantyNo: string; warrantyEnd: string; price: string };
 
@@ -9,8 +9,20 @@ export const emptyBattery: BatteryRow = { serialNo: "", warrantyNo: "", warranty
 
 export function BatteryRows({ value, onChange }: { value: BatteryRow[]; onChange: (v: BatteryRow[]) => void }) {
   const set = (i: number, k: keyof BatteryRow, v: string) => onChange(value.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  // ก้อนส่วนใหญ่ (ยกเว้น S/N) ซื้อมาพร้อมกัน ราคา/วันหมดประกันเลยเหมือนกันทุกก้อน —
+  // คัดลอกจากก้อนแรกให้ทุกก้อนถัดไป เหลือแก้แค่ S/N ทีละก้อน
+  const copyFirstToRest = () => {
+    if (value.length < 2) return;
+    const { warrantyNo, warrantyEnd, price } = value[0];
+    onChange(value.map((r, j) => (j === 0 ? r : { ...r, warrantyNo, warrantyEnd, price })));
+  };
   return (
     <div className="grid gap-2">
+      {value.length > 1 && (
+        <Button type="button" variant="outline" size="sm" className="w-fit gap-1" onClick={copyFirstToRest}>
+          <Copy className="h-3.5 w-3.5" /> คัดลอกเลขประกัน/วันหมดประกัน/ราคาจากก้อนแรกไปก้อนอื่นๆ
+        </Button>
+      )}
       {value.map((r, i) => (
         <div key={i} className="rounded-xl border border-border p-2.5">
           <div className="mb-1.5 flex items-center justify-between">

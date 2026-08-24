@@ -11,6 +11,15 @@ import { LOOKUP_TAGS } from "@/lib/lookups";
 type ActionResult = { success: boolean; error?: string };
 type Tx = Prisma.TransactionClient;
 
+/** หา (หรือสร้าง) ผู้จำหน่ายจากชื่อ แล้วคืน id — เทียบแบบไม่สนตัวพิมพ์ ไม่งั้น "Dell"/"dell" กลายเป็นคนละร้าน */
+async function resolveVendorId(tx: Tx, vendorName: string | null | undefined): Promise<number | null> {
+  const name = vendorName?.trim();
+  if (!name) return null;
+  const v = await tx.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } } })
+    ?? await tx.vendor.create({ data: { name } });
+  return v.id;
+}
+
 /**
  * คำนวณสรุปแบต (AssetUpsDetail) ใหม่จากข้อมูลจริงที่เหลืออยู่เสมอ — ไม่ใช้ increment/decrement
  * เพราะเคยพลาดมาแล้ว: เพิ่ม/ลบ/แก้ไขแต่ละทางใช้วิธีคำนวณต่างกัน (increment ตอนเพิ่ม, recompute ตอนลบ)
@@ -52,7 +61,7 @@ export async function addBatteryReplacement(input: {
   batteryBrand?: string | null;
   batterySerialNo?: string | null;
   price?: number | null;
-  vendorId?: number | null;
+  vendorName?: string | null;
   performedBy?: number | null;
   repairTicketId?: number | null;
   nextDueDate?: string | null;
@@ -96,6 +105,7 @@ export async function addBatteryReplacement(input: {
     const totalPrice = batteryTotal > 0 ? batteryTotal : (input.price ?? null);
 
     await prisma.$transaction(async (tx) => {
+      const vendorId = await resolveVendorId(tx, input.vendorName);
       const rep = await tx.upsBatteryReplacement.create({
         data: {
           assetId: input.assetId,
@@ -103,7 +113,7 @@ export async function addBatteryReplacement(input: {
           batteryBrand: input.batteryBrand ?? null,
           batterySerialNo: input.batterySerialNo ?? null,
           price: totalPrice,
-          vendorId: input.vendorId ?? null,
+          vendorId,
           performedBy: input.performedBy ?? null,
           repairTicketId: input.repairTicketId ?? null,
           nextDueDate,
@@ -180,7 +190,7 @@ export async function updateBatteryReplacement(input: {
   assetId: number;
   replacedDate: string;
   batteryBrand?: string | null;
-  vendorId?: number | null;
+  vendorName?: string | null;
   performedBy?: number | null;
   /** ผูก/แก้ใบซ่อมที่เกี่ยวข้องย้อนหลัง — undefined = ไม่แตะค่าเดิม, null = ลบการผูก
    *  ใช้กันค่าซ่อมนับซ้ำตอนบันทึกค่าเปลี่ยนแบตแยกจากตอนเปิดใบซ่อม (ดู getAssetRepairAggregates) */
@@ -196,12 +206,13 @@ export async function updateBatteryReplacement(input: {
     if (input.nextDueDate && !nextDueDate) return { success: false, error: "วันครบกำหนดครั้งถัดไปไม่ถูกต้อง" };
 
     await prisma.$transaction(async (tx) => {
+      const vendorId = await resolveVendorId(tx, input.vendorName);
       await tx.upsBatteryReplacement.update({
         where: { id: input.id },
         data: {
           replacedDate,
           batteryBrand: input.batteryBrand ?? null,
-          vendorId: input.vendorId ?? null,
+          vendorId,
           performedBy: input.performedBy ?? null,
           repairTicketId: input.repairTicketId,
           nextDueDate: nextDueDate ?? undefined,
