@@ -12,6 +12,8 @@ import { Combobox } from "@/components/ui/combobox";
 import { Select } from "@/components/ui/select";
 import { updateStockItem } from "@/lib/actions/stock";
 import { BarcodeCaptureField } from "./barcode-capture-field";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 
 export type EditableStock = {
   id: number; name: string; brand: string | null; model: string | null; variantLabel: string | null;
@@ -31,17 +33,22 @@ export function EditStockItem({ item, label, categories = [], brands = [], units
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
-  const [f, setF] = useState({
+  const initialF = {
     name: item.name, brand: item.brand ?? "", model: item.model ?? "", variantLabel: item.variantLabel ?? "",
     sku: item.sku ?? "", barcode: item.barcode ?? "", categoryId: item.categoryId != null ? String(item.categoryId) : "",
     unit: item.unit, reorderLevel: String(item.reorderLevel), location: item.location ?? "",
     unitPrice: item.unitPrice != null ? String(item.unitPrice) : "", canConvertToAsset: item.canConvertToAsset,
-  });
+  };
+  const [f, setF] = useState(initialF);
   const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
   const unitIsNumeric = NUMERIC_ONLY.test(f.unit.trim());
   const missingCategoryForAsset = f.canConvertToAsset && !f.categoryId;
+  const isDirty = open && JSON.stringify(f) !== JSON.stringify(initialF);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
-  function submit() {
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!f.name.trim() || unitIsNumeric || missingCategoryForAsset) return;
     start(async () => {
       const res = await updateStockItem({
@@ -75,9 +82,10 @@ export function EditStockItem({ item, label, categories = [], brands = [], units
           <Pencil className="h-3.5 w-3.5" />
         </Button>
       )}
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent onClick={(e) => e.stopPropagation()}>
           <DialogHeader><DialogTitle>แก้ไขรายการสต๊อก</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             {field("ชื่อรายการ", "name")}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -136,11 +144,13 @@ export function EditStockItem({ item, label, categories = [], brands = [], units
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!f.name.trim() || unitIsNumeric || missingCategoryForAsset}>บันทึก</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending} disabled={!f.name.trim() || unitIsNumeric || missingCategoryForAsset}>บันทึก</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

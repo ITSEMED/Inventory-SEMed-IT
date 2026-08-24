@@ -19,6 +19,8 @@ import { VisitFields, emptyVisitForm, validateVisitForm, submitVisitForm, type V
 import { uploadRepairAttachment } from "@/lib/actions/media";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { SignaturePad } from "@/components/repairs/signature-pad";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 
 type Cat = { code: string; nameTh: string };
 type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null; user?: string | null; repairCount?: number };
@@ -147,7 +149,29 @@ export function OpenRepairDialog({
     setPhotos([]);
   }
 
-  function submit() {
+  const isDirty = open && (
+    picked !== (prefillAsset ?? null) ||
+    type !== (defaultType ?? "repair") ||
+    vendorName !== "" ||
+    technicianName !== "" ||
+    cost !== "" ||
+    expected !== "" ||
+    symptom !== "" ||
+    claimRef !== "" ||
+    claimOutcome !== "pending" ||
+    replacementSerial !== "" ||
+    handedOverBy !== null ||
+    handedOverDeptId !== "" ||
+    intakeSignature !== null ||
+    JSON.stringify(visitForm) !== JSON.stringify(emptyVisitForm()) ||
+    photos.length > 0
+  );
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+  const applyOpen = (v: boolean) => { setOpen(v); if (!v) reset(); };
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!picked) return;
     if (!isVisit && !symptom.trim()) { toast.error("กรุณากรอกอาการ/รายละเอียด"); return; }
     if (isVisit) {
@@ -197,9 +221,10 @@ export function OpenRepairDialog({
           <Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "เปิดใบงานซ่อม"}
         </Button>
       )}
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
+      <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, applyOpen); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>เปิดใบงานซ่อม / เคลม / บันทึกช่างเข้าซ่อม</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             {/* มีเครื่องมาแล้ว (เปิดจากหน้าอุปกรณ์) ไม่ต้องถามหมวดเพื่อค้นหาอีก */}
             <div className={prefillAsset ? "grid gap-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>
@@ -349,11 +374,13 @@ export function OpenRepairDialog({
             )}
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!picked || (!isVisit && !symptom.trim())}>{isVisit ? "บันทึกการเข้าซ่อม" : "เปิดใบงาน"}</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, applyOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending} disabled={!picked || (!isVisit && !symptom.trim())}>{isVisit ? "บันทึกการเข้าซ่อม" : "เปิดใบงาน"}</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

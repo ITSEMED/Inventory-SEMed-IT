@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,8 @@ import { listCustomFields } from "@/lib/actions/custom-fields";
 import { resolveBaseFieldConfig, type ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions, type CustomFieldDef } from "./asset-form";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 
 type Init = {
   id: number;
@@ -58,7 +60,7 @@ function toDateInput(v: string | null): string {
 export function AssetEditDialog({ init }: { init: Init }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
-  const [f, setF] = useState<AssetFormState>(() => ({
+  const initialForm: AssetFormState = useMemo(() => ({
     ...BLANK_ASSET_FORM,
     itemType: init.itemType ?? "",
     deviceName: init.deviceName ?? "",
@@ -114,8 +116,13 @@ export function AssetEditDialog({ init }: { init: Init }) {
     simNumber: init.simNumber ?? "",
     simRenewalDate: toDateInput(init.simRenewalDate ?? null),
     customData: init.customData ?? {},
-  }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [init]);
+  const [f, setF] = useState<AssetFormState>(initialForm);
   const set = <K extends keyof AssetFormState>(k: K, v: AssetFormState[K]) => setF((s) => ({ ...s, [k]: v }));
+  const isDirty = open && JSON.stringify(f) !== JSON.stringify(initialForm);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
   const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [], locations: [], ispProviders: [], sites: [] });
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
   const [fieldConfig, setFieldConfig] = useState<ResolvedFieldConfig>();
@@ -133,7 +140,8 @@ export function AssetEditDialog({ init }: { init: Init }) {
   const showScreen = ["02", "08"].includes(init.categoryCode);      // จอ/ทีวี → ช่องขนาดหน้าจอ
   const hasNetSection = showIp || showLogin || showHik;
 
-  function submit() {
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
     if (fieldConfig) {
       const checks: { key: keyof AssetFormState; cfgKey: string }[] = [
@@ -248,9 +256,10 @@ export function AssetEditDialog({ init }: { init: Init }) {
       <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Pencil className="h-3.5 w-3.5" /> แก้ไข
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>แก้ไขข้อมูลอุปกรณ์</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="contents">
           <AssetForm
             mode="edit"
             categoryCode={init.categoryCode}
@@ -268,11 +277,13 @@ export function AssetEditDialog({ init }: { init: Init }) {
           />
 
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending}>บันทึก</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

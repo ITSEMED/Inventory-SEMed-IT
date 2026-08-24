@@ -20,6 +20,8 @@ import { projectProgress, varianceLabel, monthlyTrend } from "@/lib/budget-proje
 import { ProjectTrendLine } from "@/components/budget/budget-charts-lazy";
 import { buildProjectDocSteps, isProjectLocked, canMarkActual as canMarkActualRule } from "@/lib/budget-project-flow";
 import { upsertProjectActivity, deleteProjectActivity, setProjectDocStatus, requestProjectChange } from "@/lib/actions/budget-projects";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import type { BudgetDocStatus, BudgetProjectStatus, ProjectChangeRequestStatus } from "@prisma/client";
 
 type ProjectRow = {
@@ -383,7 +385,17 @@ function ActivityDialog({ projectId, activity, onClose, onSaved }: {
   const [targetDate, setTargetDate] = useState(activity?.targetDate.slice(0, 10) ?? "");
   const [saving, setSaving] = useState(false);
 
-  async function submit() {
+  const isDirty =
+    name !== (activity?.name ?? "") ||
+    detail !== (activity?.detail ?? "") ||
+    picEmail !== (activity?.picEmail ?? "") ||
+    startDate !== (activity?.startDate.slice(0, 10) ?? "") ||
+    targetDate !== (activity?.targetDate.slice(0, 10) ?? "");
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!name.trim()) { toast.error("กรุณาระบุชื่อกิจกรรม"); return; }
     if (!startDate || !targetDate) { toast.error("กรุณาระบุวันเริ่มและวันเป้าหมาย"); return; }
     setSaving(true);
@@ -397,12 +409,14 @@ function ActivityDialog({ projectId, activity, onClose, onSaved }: {
   }
 
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <>
+    <Dialog open onOpenChange={(v) => guardClose(v, (o) => !o && onClose())}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{activity ? "แก้ไขกิจกรรม" : "เพิ่มกิจกรรม"}</DialogTitle>
           <DialogDescription>แถบ Plan ในตารางจะคำนวณจากวันเริ่ม/วันเป้าหมายที่กรอกที่นี่</DialogDescription>
         </DialogHeader>
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <Field label="ชื่อกิจกรรม"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ติดตั้งและทดสอบระบบ" /></Field>
           <Field label="รายละเอียด" hint="ไม่บังคับ"><Textarea value={detail} onChange={(e) => setDetail(e.target.value)} rows={2} /></Field>
@@ -415,11 +429,14 @@ function ActivityDialog({ projectId, activity, onClose, onSaved }: {
           </div>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>ยกเลิก</Button>
-          <Button variant="primary" loading={saving} disabled={!name.trim()} onClick={submit}>บันทึก</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!name.trim()}>บันทึก</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }
 
@@ -428,8 +445,12 @@ function ChangeRequestDialog({ projectId, onClose, onSaved }: {
 }) {
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const isDirty = reason !== "";
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
-  async function submit() {
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!reason.trim()) { toast.error("กรุณาระบุเหตุผล"); return; }
     setSaving(true);
     const res = await requestProjectChange(projectId, reason.trim());
@@ -439,20 +460,25 @@ function ChangeRequestDialog({ projectId, onClose, onSaved }: {
   }
 
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <>
+    <Dialog open onOpenChange={(v) => guardClose(v, (o) => !o && onClose())}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>ขอแก้ไขโครงการ</DialogTitle>
           <DialogDescription>โครงการนี้อนุมัติแล้ว การแก้ไขต้องผ่านการอนุมัติอีกครั้ง</DialogDescription>
         </DialogHeader>
+        <form onSubmit={submit} className="contents">
         <Field label="เหตุผลที่ต้องแก้ไข">
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="เช่น ผู้ขายเลื่อนส่งมอบ ต้องขยายกำหนดการ 3 สัปดาห์" />
         </Field>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>ยกเลิก</Button>
-          <Button variant="primary" loading={saving} disabled={!reason.trim()} onClick={submit}>ส่งคำขอ</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!reason.trim()}>ส่งคำขอ</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

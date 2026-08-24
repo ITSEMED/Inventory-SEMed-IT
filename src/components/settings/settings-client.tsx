@@ -12,6 +12,8 @@ import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { mergeDepartments, createDepartment, renameDepartment, deleteDepartment } from "@/lib/actions/masterdata";
 import { backfillUserEmployees } from "@/lib/actions/users";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { roleLabel } from "@/lib/user-display";
 import { PeopleDirectory, type Person } from "./people-directory";
 import { KbCategoryTab, type KbCategoryRow } from "./kb-category-tab";
@@ -86,6 +88,30 @@ function MergeTab({ items }: { items: NamedItem[] }) {
   const openEdit = (i: NamedItem) => { setForm({ name: i.name, code: i.code ?? "" }); setEdit(i); };
   const closeForm = () => { setAdding(false); setEdit(null); };
 
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const isDeptFormDirty = (adding || !!edit) && (form.name !== (edit?.name ?? "") || form.code !== (edit?.code ?? ""));
+  const guardCloseDeptForm = useUnsavedChangesGuard(isDeptFormDirty, confirm);
+  const isMergeDirty = !!from && toId !== "";
+  const guardCloseMerge = useUnsavedChangesGuard(isMergeDirty, confirm);
+
+  function submitDeptForm(e: React.FormEvent) {
+    e.preventDefault();
+    start(async () => {
+      const r = edit
+        ? await renameDepartment({ id: edit.id, name: form.name, code: form.code })
+        : await createDepartment({ name: form.name, code: form.code });
+      if (r.ok) { toast.success(edit ? "บันทึกแล้ว" : "เพิ่มแผนกแล้ว"); closeForm(); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
+
+  function submitMerge(e: React.FormEvent) {
+    e.preventDefault();
+    start(async () => {
+      const r = await mergeDepartments({ fromId: from!.id, toId: Number(toId) });
+      if (r.ok) { toast.success("รวมเรียบร้อย"); setFrom(null); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -114,9 +140,10 @@ function MergeTab({ items }: { items: NamedItem[] }) {
       </Card>
 
       {/* เพิ่ม / แก้ไข แผนก */}
-      <Dialog open={adding || !!edit} onOpenChange={(o) => !o && closeForm()}>
+      <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardCloseDeptForm(o, (v) => { if (!v) closeForm(); }); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{edit ? `แก้ไขแผนก “${edit.name}”` : "เพิ่มแผนกใหม่"}</DialogTitle></DialogHeader>
+          <form onSubmit={submitDeptForm} className="contents">
           <div className="space-y-3">
             <div>
               <label className="mb-1 block text-xs text-muted-foreground">รหัสแผนก</label>
@@ -128,14 +155,10 @@ function MergeTab({ items }: { items: NamedItem[] }) {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={closeForm} disabled={pending}>ยกเลิก</Button>
-            <Button disabled={pending || !form.name.trim() || !form.code.trim()} onClick={() => start(async () => {
-              const r = edit
-                ? await renameDepartment({ id: edit.id, name: form.name, code: form.code })
-                : await createDepartment({ name: form.name, code: form.code });
-              if (r.ok) { toast.success(edit ? "บันทึกแล้ว" : "เพิ่มแผนกแล้ว"); closeForm(); } else toast.error(r.error ?? "ผิดพลาด");
-            })}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
+            <Button type="button" variant="ghost" onClick={() => guardCloseDeptForm(false, (v) => { if (!v) closeForm(); })} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" disabled={pending || !form.name.trim() || !form.code.trim()}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -159,23 +182,23 @@ function MergeTab({ items }: { items: NamedItem[] }) {
       </Dialog>
 
       {/* รวมแผนกซ้ำ */}
-      <Dialog open={!!from} onOpenChange={(o) => !o && setFrom(null)}>
+      <Dialog open={!!from} onOpenChange={(o) => { if (!pending) guardCloseMerge(o, (v) => { if (!v) setFrom(null); }); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>รวม “{from?.name}” เข้ากับ</DialogTitle></DialogHeader>
+          <form onSubmit={submitMerge} className="contents">
           <Select value={toId} onChange={(e) => setToId(e.target.value)}>
             <option value="">— เลือกปลายทาง —</option>
             {items.filter((i) => i.id !== from?.id).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </Select>
           <p className="text-xs text-muted-foreground">“{from?.name}” จะถูกลบ และทุกอย่างย้ายไปปลายทาง</p>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setFrom(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="destructive" disabled={pending || !toId} onClick={() => start(async () => {
-              const r = await mergeDepartments({ fromId: from!.id, toId: Number(toId) });
-              if (r.ok) { toast.success("รวมเรียบร้อย"); setFrom(null); } else toast.error(r.error ?? "ผิดพลาด");
-            })}>ยืนยันรวม</Button>
+            <Button type="button" variant="ghost" onClick={() => guardCloseMerge(false, (v) => { if (!v) setFrom(null); })} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="destructive" disabled={pending || !toId}>ยืนยันรวม</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }

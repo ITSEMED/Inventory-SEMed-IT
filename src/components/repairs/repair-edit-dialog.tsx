@@ -16,6 +16,8 @@ import { updateRepair } from "@/lib/actions/repairs";
 import { listVendors, listTechnicianNames } from "@/lib/actions/lookups";
 import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
 import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import type { RepairOutcome, RepairType } from "@prisma/client";
 
 /** 3 ค่านี้เท่านั้น — "visit" ที่เห็นใน open-repair-dialog เป็นตัวเลือกฝั่งสร้างใบที่จริง ๆ ไปสร้าง
@@ -82,15 +84,58 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
     listTechnicianNames().then(setTechnicianNames).catch(() => {});
   }, [open]);
 
+  const isDirty = open && (
+    type !== init.type ||
+    vendorName !== (init.vendorName ?? "") ||
+    technicianName !== (init.technicianName ?? "") ||
+    symptom !== (init.symptom ?? "") ||
+    resolution !== (init.resolution ?? "") ||
+    outcome !== (init.outcome ?? "") ||
+    cost !== (init.cost != null ? String(init.cost) : "") ||
+    claimRef !== (init.claimRef ?? "") ||
+    claimOutcome !== (init.claimOutcome ?? "") ||
+    replacementSerial !== (init.replacementSerial ?? "") ||
+    expectedReturn !== (init.expectedReturn ?? "")
+  );
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    start(async () => {
+      const r = await updateRepair({
+        id: init.id,
+        data: {
+          type: type !== init.type ? type : undefined,
+          vendorName: vendorName.trim() || null,
+          technicianName: technicianName.trim() || null,
+          symptom: symptom.trim() || null,
+          resolution: resolution.trim() || null,
+          outcome: outcome || null,
+          cost: cost ? Number(cost) : null,
+          claimRef: claimRef.trim() || null,
+          claimOutcome: claimOutcome || null,
+          replacementSerial: replacementSerial.trim() || null,
+          expectedReturn: expectedReturn || null,
+        },
+      });
+      if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
+      toast.success("บันทึกแล้ว");
+      setOpen(false);
+      router.refresh();
+    });
+  }
+
   return (
     <>
       <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
         <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> แก้ไข
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>แก้ไขใบซ่อม</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             <div className="grid gap-1.5">
               <Label>ประเภทงาน</Label>
@@ -165,35 +210,13 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" loading={pending}
-              onClick={() => start(async () => {
-                const r = await updateRepair({
-                  id: init.id,
-                  data: {
-                    type: type !== init.type ? type : undefined,
-                    vendorName: vendorName.trim() || null,
-                    technicianName: technicianName.trim() || null,
-                    symptom: symptom.trim() || null,
-                    resolution: resolution.trim() || null,
-                    outcome: outcome || null,
-                    cost: cost ? Number(cost) : null,
-                    claimRef: claimRef.trim() || null,
-                    claimOutcome: claimOutcome || null,
-                    replacementSerial: replacementSerial.trim() || null,
-                    expectedReturn: expectedReturn || null,
-                  },
-                });
-                if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
-                toast.success("บันทึกแล้ว");
-                setOpen(false);
-                router.refresh();
-              })}>
-              บันทึก
-            </Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

@@ -20,6 +20,8 @@ import { assetIdTaken } from "@/lib/actions/assets";
 import { missingRequiredFields, type MissingField } from "@/lib/assets/required-check";
 import { useFormDraft } from "@/lib/use-form-draft";
 import { carryOverFields, readPrefill } from "@/lib/assets/asset-prefill";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 
 type Dept = { id: number; name: string };
 
@@ -154,6 +156,14 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
     if (p) { setF((s) => ({ ...s, ...p })); setOpen(true); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const isDirty = open && (
+    JSON.stringify({ ...f, assetId: "" }) !== JSON.stringify({ ...BLANK_ASSET_FORM, assetId: "" }) ||
+    quantity !== 1 ||
+    extraItems.some((it) => it.serialNo || it.remark)
+  );
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
   function submit(mode: "close" | "again" = "close") {
     const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
@@ -339,9 +349,10 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Plus className="h-3.5 w-3.5" /> เพิ่มอุปกรณ์
       </Button>
-      <Dialog open={open} onOpenChange={(o) => !o && cancelDialog()}>
+      <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { if (!v) cancelDialog(); }); }}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์ใหม่</DialogTitle></DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); if (quantity > 1) submitBulk(); else submit("close"); }} className="contents">
 
           {/* ร่างที่ค้างอยู่ — ไม่เติมให้เอง เพราะผู้ใช้จะงงว่าค่าพวกนี้มาจากไหน ให้กดเลือกเอง */}
           {draft && (
@@ -415,21 +426,23 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           )}
 
           <DialogFooter>
-            <Button variant="ghost" onClick={cancelDialog} disabled={pending}>ยกเลิก</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { if (!v) cancelDialog(); })} disabled={pending}>ยกเลิก</Button>
             {quantity <= 1 && (
-              <Button variant="outline" onClick={() => submit("again")} loading={pending} disabled={!f.assetId.trim() || idTaken}>บันทึกแล้วเพิ่มอีก</Button>
+              <Button type="button" variant="outline" onClick={() => submit("again")} loading={pending} disabled={!f.assetId.trim() || idTaken}>บันทึกแล้วเพิ่มอีก</Button>
             )}
             <Button
+              type="submit"
               variant="primary"
-              onClick={() => (quantity > 1 ? submitBulk() : submit("close"))}
               loading={pending}
               disabled={!f.assetId.trim() || idTaken}
             >
               {quantity > 1 ? `เพิ่ม ${quantity} ชิ้น` : "เพิ่ม"}
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
       <Dialog open={!!createdAssetIds} onOpenChange={(o) => !o && setCreatedAssetIds(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์สำเร็จ</DialogTitle></DialogHeader>

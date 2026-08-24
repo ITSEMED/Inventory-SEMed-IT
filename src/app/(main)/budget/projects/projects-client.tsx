@@ -18,6 +18,8 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { upsertBudgetProject, deleteBudgetProject } from "@/lib/actions/budget";
 import { beToCe } from "@/lib/utils/project-weeks";
 import { projectProgress, portfolioProgress, varianceLabel } from "@/lib/budget-project-progress";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import type { BudgetProjectStatus, BudgetDocStatus } from "@prisma/client";
 
 const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
@@ -222,7 +224,21 @@ function ProjectDialog({ year, departments, row, onClose, onSaved }: { year: num
   const [note, setNote] = useState(row?.note ?? "");
   const [saving, setSaving] = useState(false);
 
-  async function submit() {
+  const isDirty =
+    name !== (row?.name ?? "") ||
+    team !== (row?.team ?? "") ||
+    departmentId !== String(row?.departmentId ?? "") ||
+    budget !== String(row?.budget ?? "") ||
+    startDate !== (row?.startDate ? row.startDate.slice(0, 10) : "") ||
+    endDate !== (row?.endDate ? row.endDate.slice(0, 10) : "") ||
+    progress !== String(row?.progress ?? 0) ||
+    status !== (row?.status ?? "pending") ||
+    note !== (row?.note ?? "");
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!name.trim()) { toast.error("กรุณาระบุชื่อโครงการ"); return; }
     if (!startDate || !endDate) { toast.error("กรุณาระบุช่วงเวลา"); return; }
     setSaving(true);
@@ -235,9 +251,11 @@ function ProjectDialog({ year, departments, row, onClose, onSaved }: { year: num
   }
 
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <>
+    <Dialog open onOpenChange={(v) => guardClose(v, (o) => !o && onClose())}>
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle>{row ? "แก้ไขโครงการ" : "เพิ่มโครงการ"}</DialogTitle><DialogDescription>ปีงบ {year}</DialogDescription></DialogHeader>
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <Field label="ชื่อโครงการ"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ติดตั้ง & ต่ออายุ SAP B1" /></Field>
           <div className="grid grid-cols-2 gap-3">
@@ -265,10 +283,13 @@ function ProjectDialog({ year, departments, row, onClose, onSaved }: { year: num
           <Field label="หมายเหตุ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={1} /></Field>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>ยกเลิก</Button>
-          <Button variant="primary" loading={saving} disabled={!name.trim()} onClick={submit}>บันทึก</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!name.trim()}>บันทึก</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

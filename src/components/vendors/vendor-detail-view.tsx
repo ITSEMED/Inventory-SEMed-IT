@@ -22,6 +22,8 @@ import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-stat
 import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
 import { renameVendor } from "@/lib/actions/vendor";
 import { listVendorServiceTypes } from "@/lib/actions/lookups";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { ContractDialog, type AssetOption, type VendorOption, type SiteOption, type ContractDetail } from "@/components/contracts/contract-dialog";
 import { QuickAddContractForm } from "@/components/contracts/quick-add-contract-form";
 import { VendorContactsCard, type VendorContactRow } from "./vendor-contacts-card";
@@ -69,8 +71,16 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
   });
   const [serviceTypes, setServiceTypes] = useState<string[]>([]);
   useEffect(() => { listVendorServiceTypes().then(setServiceTypes).catch(() => {}); }, []);
+  const initialForm = {
+    name: vendor.name, contact: vendor.contact ?? "", phone: vendor.phone ?? "", website: vendor.website ?? "",
+    email: vendor.email ?? "", taxId: vendor.taxId ?? "", address: vendor.address ?? "", serviceType: vendor.serviceType ?? "",
+  };
+  const isDirty = open && JSON.stringify(form) !== JSON.stringify(initialForm);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
-  function submit() {
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!form.name.trim()) { toast.error("กรุณากรอกชื่อผู้ให้บริการ"); return; }
     start(async () => {
       const r = await renameVendor({ id: vendor.id, ...form });
@@ -86,9 +96,10 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
       <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Pencil className="h-3 w-3" /> แก้ไขข้อมูลผู้ให้บริการ
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>แก้ไขข้อมูลผู้ให้บริการ</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             <Field label="ชื่อผู้ให้บริการ"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label="ประเภทบริการ" hint="ไม่บังคับ"><Combobox value={form.serviceType} onChange={(v) => setForm({ ...form, serviceType: v })} options={serviceTypes} placeholder="เลือก/พิมพ์ เช่น เช่าและซ่อมเครื่องพิมพ์" /></Field>
@@ -102,11 +113,13 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
             <Field label="ที่อยู่" hint="ไม่บังคับ"><Textarea value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} rows={2} /></Field>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending}>บันทึก</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }
