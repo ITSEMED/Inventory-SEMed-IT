@@ -11,6 +11,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogTrigger,
 } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { formatDate } from "@/lib/utils";
 import { MAX_EXTENSION_DAYS } from "@/lib/loan-extension";
 import { extendLoan } from "@/lib/actions/loans";
@@ -25,11 +27,17 @@ export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; curre
   const router = useRouter();
   const end = typeof currentEnd === "string" ? new Date(currentEnd) : currentEnd;
   const [open, setOpen] = useState(false);
-  const [date, setDate] = useState(iso(addDays(end, 7)));
+  const initialDate = iso(addDays(end, 7));
+  const [date, setDate] = useState(initialDate);
   const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
 
-  function submit() {
+  const isDirty = open && (date !== initialDate || reason !== "");
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     start(async () => {
       const res = await extendLoan({ id: loanId, newEndDate: date, reason });
       if (!res.success) { toast.error(res.error ?? "ต่ออายุไม่สำเร็จ"); return; }
@@ -41,7 +49,8 @@ export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; curre
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!pending) setOpen(v); }}>
+    <>
+    <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
       <DialogTrigger asChild>
         <button className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" /> ต่ออายุการยืม
@@ -63,6 +72,7 @@ export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; curre
           </DialogDescription>
         </DialogHeader>
 
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-4">
           <Field label="กำหนดคืนใหม่" hint={`ต่อได้ครั้งละไม่เกิน ${MAX_EXTENSION_DAYS} วันจากกำหนดเดิม`}>
             <div className="grid gap-2">
@@ -100,10 +110,13 @@ export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; curre
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-          <Button loading={pending} disabled={!reason.trim() || !date} onClick={submit}>เลื่อนกำหนดคืน</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+          <Button type="submit" loading={pending} disabled={!reason.trim() || !date}>เลื่อนกำหนดคืน</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

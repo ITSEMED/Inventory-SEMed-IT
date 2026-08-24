@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { LEAVE_LABELS, LEAVE_TYPES } from "@/lib/performance/constants";
 
 export function AddLeaveDialog({
@@ -22,8 +24,9 @@ export function AddLeaveDialog({
   onSubmit: (input: { type: LeaveType; date: string; days: number; planned: boolean; note: string }) => Promise<boolean>;
 }) {
   const id = useId();
+  const initialDate = new Date().toISOString().slice(0, 10);
   const [type, setType] = useState<LeaveType>(defaultType);
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(initialDate);
   const [days, setDays] = useState(1);
   const [planned, setPlanned] = useState(true);
   const [note, setNote] = useState("");
@@ -31,8 +34,13 @@ export function AddLeaveDialog({
 
   const reset = () => { setType(defaultType); setDate(new Date().toISOString().slice(0, 10)); setDays(1); setPlanned(true); setNote(""); };
 
+  const isDirty = open && (type !== defaultType || date !== initialDate || days !== 1 || !planned || note !== "");
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
   return (
-    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
+    <>
+    <Dialog open={open} onOpenChange={(o) => { if (saving) return; guardClose(o, (v) => { onOpenChange(v); if (!v) reset(); }); }}>
       <DialogContent>
         <form
           onSubmit={async (e) => {
@@ -75,11 +83,13 @@ export function AddLeaveDialog({
             </div>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
+            <Button type="button" variant="outline" onClick={() => guardClose(false, (v) => { onOpenChange(v); if (!v) reset(); })}>ยกเลิก</Button>
             <Button type="submit" loading={saving}>บันทึก</Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

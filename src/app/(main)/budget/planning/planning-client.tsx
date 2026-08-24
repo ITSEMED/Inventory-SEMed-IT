@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn, formatCurrency } from "@/lib/utils";
 import { upsertBudgetLine, deleteBudgetLine, setBudgetPlanStatus } from "@/lib/actions/budget";
 import type { BudgetCapex, BudgetDocStatus } from "@prisma/client";
@@ -261,12 +263,18 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
 }
 
 function AddLineDialog({ year, categories, onClose, onAdded }: { year: number; categories: Cat[]; onClose: () => void; onAdded: (r: Row) => void }) {
-  const [categoryId, setCategoryId] = useState(categories[0]?.id ?? 0);
+  const initialCategoryId = categories[0]?.id ?? 0;
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
   const [name, setName] = useState("");
   const [capex, setCapex] = useState<BudgetCapex>("capex");
   const [saving, setSaving] = useState(false);
 
-  async function submit() {
+  const isDirty = categoryId !== initialCategoryId || name !== "" || capex !== "capex";
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!name.trim()) { toast.error("กรุณาระบุชื่อรายการ"); return; }
     setSaving(true);
     const res = await upsertBudgetLine({ fiscalYearBE: year, categoryId, name: name.trim(), capex, months: {} });
@@ -276,12 +284,14 @@ function AddLineDialog({ year, categories, onClose, onAdded }: { year: number; c
   }
 
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <>
+    <Dialog open onOpenChange={(v) => { if (saving) return; guardClose(v, (ok) => { if (!ok) onClose(); }); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>เพิ่มรายการงบ</DialogTitle>
           <DialogDescription>เพิ่มแถวใหม่ในแผนงบปี {year} แล้วกรอกยอดรายเดือนในตาราง</DialogDescription>
         </DialogHeader>
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <Field label="หมวด">
             <Select value={categoryId} onChange={(e) => setCategoryId(Number(e.target.value))}>
@@ -299,10 +309,13 @@ function AddLineDialog({ year, categories, onClose, onAdded }: { year: number; c
           </Field>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>ยกเลิก</Button>
-          <Button variant="primary" loading={saving} disabled={!name.trim()} onClick={submit}>เพิ่ม</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, (ok) => { if (!ok) onClose(); })} disabled={saving}>ยกเลิก</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!name.trim()}>เพิ่ม</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

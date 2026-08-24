@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { addRackDevice } from "@/lib/actions/racks";
 
 type AssetOption = { id: number; assetId: string; label: string };
@@ -26,7 +28,12 @@ export function AddRackDeviceDialog({ rackId, totalU, assets }: { rackId: number
 
   function reset() { setQuery(""); setPicked(null); setStartU("1"); setHeightU("1"); }
 
-  function submit() {
+  const isDirty = open && (picked != null || query !== "" || startU !== "1" || heightU !== "1");
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!picked) { toast.error("กรุณาเลือกอุปกรณ์"); return; }
     start(async () => {
       const r = await addRackDevice({ rackId, assetId: picked.id, startU: Number(startU) || 1, heightU: Number(heightU) || 1 });
@@ -41,9 +48,10 @@ export function AddRackDeviceDialog({ rackId, totalU, assets }: { rackId: number
       <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Plus className="h-3.5 w-3.5" /> เพิ่มอุปกรณ์เข้าตู้
       </Button>
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
+      <Dialog open={open} onOpenChange={(o) => { if (pending) return; guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์เข้าตู้ Rack</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             <Field label="อุปกรณ์">
               {picked ? (
@@ -78,11 +86,13 @@ export function AddRackDeviceDialog({ rackId, totalU, assets }: { rackId: number
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending}>บันทึก</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { setOpen(v); if (!v) reset(); })} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

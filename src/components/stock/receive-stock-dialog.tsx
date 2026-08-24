@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { receiveStock } from "@/lib/actions/stock";
 
 /**
@@ -30,7 +32,12 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
     setQty(""); setDocumentNo(""); setNote(""); setReceiveVendor(""); setReceiveUnitPrice("");
   }
 
-  function submit() {
+  const isDirty = open && (qty !== "" || documentNo !== "" || note !== "" || receiveVendor !== "" || receiveUnitPrice !== "");
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     startTransition(async () => {
       const res = await receiveStock({
         stockItemId, quantity: Number(qty), documentNo: documentNo || null, note: note || null,
@@ -49,12 +56,14 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o); }}>
+    <>
+    <Dialog open={open} onOpenChange={(o) => { if (pending) return; guardClose(o, (v) => { if (!v) reset(); onOpenChange(v); }); }}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>รับของเข้าคลัง</DialogTitle>
           <DialogDescription>คงเหลือปัจจุบัน {onHand} {unit}</DialogDescription>
         </DialogHeader>
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label={`จำนวนที่รับเข้า (${unit})`}>
@@ -75,10 +84,13 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
           </Field>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>ยกเลิก</Button>
-          <Button variant="primary" loading={pending} disabled={!qty || Number(qty) <= 0} onClick={submit}>ยืนยันรับเข้า</Button>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { if (!v) reset(); onOpenChange(v); })} disabled={pending}>ยกเลิก</Button>
+          <Button type="submit" variant="primary" loading={pending} disabled={!qty || Number(qty) <= 0}>ยืนยันรับเข้า</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

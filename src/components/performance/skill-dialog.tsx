@@ -5,6 +5,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import type { BoardSkill } from "./types";
 
 export function SkillDialog({
@@ -20,13 +22,19 @@ export function SkillDialog({
   onSubmit: (input: { skillId: number | null; label: string }) => Promise<boolean>;
 }) {
   const id = useId();
-  const [label, setLabel] = useState(skill?.label ?? "");
+  const initialLabel = skill?.label ?? "";
+  const [label, setLabel] = useState(initialLabel);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => { setLabel(skill?.label ?? ""); }, [skill, open]);
 
+  const isDirty = open && label !== initialLabel;
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+    <Dialog open={open} onOpenChange={(v) => { if (!saving) guardClose(v, onOpenChange); }}>
       <DialogContent>
         <form
           onSubmit={async (e) => {
@@ -47,11 +55,13 @@ export function SkillDialog({
             <Input id={`${id}-label`} placeholder="Network" value={label} onChange={(e) => setLabel(e.target.value)} />
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
+            <Button type="button" variant="outline" onClick={() => guardClose(false, onOpenChange)}>ยกเลิก</Button>
             <Button type="submit" loading={saving} disabled={!label.trim()}>บันทึก</Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

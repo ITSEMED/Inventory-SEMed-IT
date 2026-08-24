@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { ALERT_CATEGORY_BY_KEY, type AlertCategoryKey } from "@/lib/alerts/registry";
 import { MAX_STATE_SNOOZE_DAYS } from "@/lib/alerts/ack-key";
 import { ackAlert } from "@/lib/actions/alert-acks";
@@ -31,6 +33,7 @@ export function AckDialog({
   const [days, setDays] = useState<number | null>(7);
   const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
+  const initialDays = isState ? 7 : null;
 
   useEffect(() => {
     if (!target) return;
@@ -38,7 +41,12 @@ export function AckDialog({
     setReason("");
   }, [target]);
 
-  function submit() {
+  const isDirty = target != null && (days !== initialDays || reason !== "");
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (!target) return;
     start(async () => {
       const snoozeUntil = days == null ? null : new Date(Date.now() + days * 86400000).toISOString();
@@ -54,7 +62,8 @@ export function AckDialog({
   }
 
   return (
-    <Dialog open={target != null} onOpenChange={(v) => { if (!pending) onOpenChange(v); }}>
+    <>
+    <Dialog open={target != null} onOpenChange={(v) => { if (!pending) guardClose(v, onOpenChange); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -74,6 +83,7 @@ export function AckDialog({
           </DialogDescription>
         </DialogHeader>
 
+        <form onSubmit={submit} className="contents">
         <div className="grid gap-4">
           <Field label="กลับมาเตือนอีกครั้งใน">
             <div className="flex flex-wrap gap-2">
@@ -124,12 +134,15 @@ export function AckDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>ยกเลิก</Button>
-          <Button loading={pending} disabled={isState && !reason.trim()} onClick={submit}>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, onOpenChange)} disabled={pending}>ยกเลิก</Button>
+          <Button type="submit" loading={pending} disabled={isState && !reason.trim()}>
             {days == null ? "รับทราบ" : `พักไว้ ${days} วัน`}
           </Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }
