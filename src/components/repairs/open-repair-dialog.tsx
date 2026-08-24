@@ -321,7 +321,7 @@ export function OpenRepairDialog({
                               type="button"
                               aria-label={`ลบรูปที่ ${i + 1}`}
                               onClick={() => removePhoto(i)}
-                              className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-sm hover:text-destructive"
+                              className="absolute right-0.5 top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-sm hover:text-destructive"
                             >
                               <X className="h-3 w-3" />
                             </button>

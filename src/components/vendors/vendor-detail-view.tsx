@@ -105,7 +105,7 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
             <Field label="ประเภทบริการ" hint="ไม่บังคับ"><Combobox value={form.serviceType} onChange={(v) => setForm({ ...form, serviceType: v })} options={serviceTypes} placeholder="เลือก/พิมพ์ เช่น เช่าและซ่อมเครื่องพิมพ์" /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="ผู้ติดต่อ" hint="ไม่บังคับ"><Input value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} /></Field>
-              <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+              <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
             </div>
             <Field label="อีเมล" hint="ไม่บังคับ"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
             <Field label="เว็บไซต์" hint="ไม่บังคับ"><Input value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} /></Field>

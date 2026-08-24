@@ -51,7 +51,7 @@ export function VendorQuickAddDialog() {
               <Field label="ชื่อผู้ให้บริการ"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="เช่น บริษัท ปริ้นเตอร์ แคร์ จำกัด" /></Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="ผู้ติดต่อ" hint="ไม่บังคับ"><Input value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} /></Field>
-                <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+                <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
               </div>
               <Field label="เว็บไซต์" hint="ไม่บังคับ"><Input value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="https://…" /></Field>
             </div>

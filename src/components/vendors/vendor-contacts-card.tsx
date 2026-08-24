@@ -186,14 +186,14 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
               </Field>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="เบอร์โทร" hint="ไม่บังคับ">
-                  <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                  <Input type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
                 </Field>
                 <Field label="LINE" hint="ไม่บังคับ">
                   <Input value={form.line} onChange={(e) => setForm({ ...form, line: e.target.value })} placeholder="LINE ID / ชื่อ OA" />
                 </Field>
               </div>
               <Field label="อีเมล" hint="ไม่บังคับ">
-                <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                <Input type="email" autoComplete="email" spellCheck={false} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </Field>
             </div>
             <DialogFooter>

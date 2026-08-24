@@ -95,7 +95,7 @@ export function EditLoanDialog({
               <Field label="นามสกุล" hint="ไม่บังคับ"><Input value={borrowerSurname} onChange={(e) => setBorrowerSurname(e.target.value)} /></Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input value={borrowerPhone} onChange={(e) => setBorrowerPhone(e.target.value)} type="tel" /></Field>
+              <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input value={borrowerPhone} onChange={(e) => setBorrowerPhone(e.target.value)} type="tel" autoComplete="tel" /></Field>
               <Field label="แผนก" hint="ไม่บังคับ">
                 <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
                   <option value="">ไม่ระบุ</option>

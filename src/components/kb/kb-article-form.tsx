@@ -373,8 +373,8 @@ export function KbArticleForm({
                               : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-cover" />}
                           </a>
                           <button type="button" onClick={() => removeAttachment(a.id)} disabled={pending} aria-label="ลบไฟล์แนบนี้"
-                            className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-                            <X className="h-2.5 w-2.5" aria-hidden="true" />
+                            className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+                            <X className="h-3 w-3" aria-hidden="true" />
                           </button>
                         </div>
                       );
@@ -391,8 +391,8 @@ export function KbArticleForm({
                           <span className="text-2xs">{isPdf ? "PDF" : "รูป"}</span>
                           <span className="max-w-[56px] truncate px-1 text-2xs">{f.name}</span>
                           <button type="button" onClick={() => removePendingFile(i)} aria-label={`เอา ${f.name} ออก`}
-                            className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-                            <X className="h-2.5 w-2.5" aria-hidden="true" />
+                            className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+                            <X className="h-3 w-3" aria-hidden="true" />
                           </button>
                         </div>
                       );

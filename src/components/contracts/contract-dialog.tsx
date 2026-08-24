@@ -235,9 +235,9 @@ export function ContractDialog({
               <p className="mb-2 text-xs font-semibold text-foreground">ผู้ติดต่อ (กดโทร/อีเมลจากหน้าเครื่องได้)</p>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="ชื่อผู้ติดต่อ"><Input value={contactName} onChange={(e) => setContactName(e.target.value)} /></Field>
-                <Field label="เบอร์โทร"><Input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} type="tel" /></Field>
+                <Field label="เบอร์โทร"><Input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} type="tel" autoComplete="tel" /></Field>
               </div>
-              <Field label="อีเมล" className="mt-3"><Input value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} type="email" /></Field>
+              <Field label="อีเมล" className="mt-3"><Input value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} type="email" autoComplete="email" spellCheck={false} /></Field>
               <Field label="หมายเหตุผู้ติดต่อ" className="mt-3"><Input value={contactNote} onChange={(e) => setContactNote(e.target.value)} /></Field>
             </div>
 
@@ -319,8 +319,8 @@ export function ContractDialog({
                             : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-cover" />}
                         </a>
                         <button type="button" onClick={() => removeAttachment(a.id)} disabled={pending} aria-label="ลบไฟล์แนบนี้"
-                          className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-                          <X className="h-2.5 w-2.5" aria-hidden="true" />
+                          className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+                          <X className="h-3 w-3" aria-hidden="true" />
                         </button>
                       </div>
                     );
