@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { BatteryCharging, Plus, Trash2, AlertTriangle, Loader2, Pencil, Check, X } from "lucide-react";
+import { BatteryCharging, Plus, Trash2, AlertTriangle, Loader2, Pencil, Check, X, BatteryWarning } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -16,7 +16,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
-import { addBatteryReplacement, deleteBatteryReplacement, updateBatteryReplacement, updateBattery, deleteBattery } from "@/lib/actions/ups-battery";
+import { addBatteryReplacement, deleteBatteryReplacement, updateBatteryReplacement, updateBattery, deleteBattery, addBatteryToReplacement } from "@/lib/actions/ups-battery";
 import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
 
 type CurrentDetail = {
@@ -121,11 +121,91 @@ function BatteryUnitRow({
           {battery.warrantyEnd && <span className="ml-2">ประกันถึง {formatDate(battery.warrantyEnd)}</span>}
           {battery.price != null && <span className="ml-2 tabular-nums">{formatCurrency(battery.price)}</span>}
         </span>
-        <span className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <span className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
           <button onClick={() => setEditing(true)} aria-label={`แก้ไขแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-foreground/10 hover:text-foreground"><Pencil className="h-3 w-3" /></button>
           <button onClick={remove} disabled={pending} aria-label={`ลบแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>
         </span>
       </li>
+    </>
+  );
+}
+
+const emptyForgottenBattery = { serialNo: "", warrantyNo: "", warrantyEnd: "", price: "" };
+
+/** ปุ่ม+ไดอะล็อกเล็กๆ เพิ่มแบตอีกก้อนเข้า "ครั้งที่เปลี่ยน" ที่มีอยู่แล้ว — ใช้ตอนเปลี่ยนทีละก้อนแล้วนึกออกว่าลืมก้อนไหน */
+function AddForgottenBatteryButton({
+  replacementId, assetId, onAdded,
+}: {
+  replacementId: number;
+  assetId: number;
+  onAdded: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(emptyForgottenBattery);
+  const [pending, start] = useTransition();
+
+  function submit() {
+    start(async () => {
+      const r = await addBatteryToReplacement({
+        replacementId,
+        assetId,
+        serialNo: form.serialNo || null,
+        warrantyNo: form.warrantyNo || null,
+        warrantyEnd: form.warrantyEnd || null,
+        price: form.price ? Number(form.price) : null,
+      });
+      if (r.success) {
+        toast.success("เพิ่มแบตเตอรี่ที่ลืมใส่แล้ว");
+        setOpen(false);
+        setForm(emptyForgottenBattery);
+        onAdded();
+      } else {
+        toast.error(r.error ?? "เพิ่มไม่สำเร็จ");
+      }
+    });
+  }
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+        title="เพิ่มแบตที่ลืมใส่"
+      >
+        <BatteryWarning className="h-3.5 w-3.5" />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>เพิ่มแบตที่ลืมใส่</DialogTitle>
+            <DialogDescription>เพิ่มแบตอีกก้อนเข้ารายการเปลี่ยนนี้ ใช้ตอนเปลี่ยนทีละก้อนแล้วนึกออกว่าลืมก้อนไหน</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label>S/N</Label>
+              <Input value={form.serialNo} onChange={(e) => setForm((f) => ({ ...f, serialNo: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <Label>เลขประกัน</Label>
+              <Input value={form.warrantyNo} onChange={(e) => setForm((f) => ({ ...f, warrantyNo: e.target.value }))} placeholder="ถ้ามีแยกจาก S/N" />
+            </div>
+            <div className="space-y-1">
+              <Label>ประกันหมด</Label>
+              <DatePicker value={form.warrantyEnd} onChange={(v) => setForm((f) => ({ ...f, warrantyEnd: v }))} />
+            </div>
+            <div className="space-y-1">
+              <Label>ราคา/ก้อน</Label>
+              <Input type="number" inputMode="numeric" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
+            <Button size="sm" onClick={submit} disabled={pending} className="gap-1.5">
+              {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -360,6 +440,11 @@ export function UpsBatteryHistory({
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
+                    <AddForgottenBatteryButton
+                      replacementId={h.id}
+                      assetId={assetId}
+                      onAdded={() => router.refresh()}
+                    />
                     <button
                       onClick={() => startEdit(h)}
                       className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"

@@ -134,8 +134,8 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
                         // eslint-disable-next-line @next/next/no-img-element
                         : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-cover" />}
                     </a>
-                    <button onClick={() => onRemove(a.id)} disabled={pending}
-                      className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100">
+                    <button onClick={() => onRemove(a.id)} disabled={pending} aria-label="ลบไฟล์แนบนี้"
+                      className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                       <X className="h-2.5 w-2.5" />
                     </button>
                   </div>

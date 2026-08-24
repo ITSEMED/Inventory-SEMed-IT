@@ -96,7 +96,7 @@ export function RackElevation({
             <Trash2
               onClick={(e) => { e.stopPropagation(); setToRemove(device); }}
               aria-label={`เอา ${device.assetLabel} ออกจากตู้`}
-              className={`mr-2 h-3.5 w-3.5 shrink-0 text-[hsl(var(--rk-dev-ink)/0.5)] opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 ${pending ? "pointer-events-none opacity-50" : ""}`}
+              className={`mr-2 h-3.5 w-3.5 shrink-0 text-[hsl(var(--rk-dev-ink)/0.5)] opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${pending ? "pointer-events-none opacity-50" : ""}`}
             />
           </div>
         </button>
