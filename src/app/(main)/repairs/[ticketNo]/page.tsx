@@ -336,7 +336,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                 <RepairPartsCard
                   mode="ticket"
                   ticketId={ticket.id}
-                  issued={ticket.stockTransactions.map((t) => ({ id: t.id, stockItemName: t.stockItem.name, quantity: t.quantity, unit: t.stockItem.unit, note: t.note, createdAt: t.createdAt.toISOString() }))}
+                  issued={ticket.stockTransactions.map((t) => ({ id: t.id, stockItemName: t.stockItem.name, quantity: t.quantity, unit: t.stockItem.unit, note: t.note, createdAt: t.createdAt.toISOString(), warrantyEnd: t.partWarrantyEnd ? t.partWarrantyEnd.toISOString() : null }))}
                 />
               ),
             },

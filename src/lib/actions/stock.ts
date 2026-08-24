@@ -296,6 +296,8 @@ export async function issueStock(input: {
   documentNo?: string | null; txnDate?: string | null; note?: string | null;
   /** ผูกการเบิกนี้กับใบซ่อม — ไม่บังคับ (การเบิกทั่วไปไม่ต้องผูก) */
   repairTicketId?: number | null;
+  /** วันหมดประกันของอะไหล่ล็อตนี้ (เฉพาะตอนเบิกเข้าใบซ่อม) — ไม่บังคับ */
+  partWarrantyEnd?: string | null;
   /** รายการในคำขอเบิกที่ทำให้เกิดการเบิกนี้ — ไม่บังคับ */
   procurementRequestItemId?: number | null;
   /** ค่าตั้งต้น "internal" — ต้องเขียนลงไปจริง ไม่ปล่อย null เพราะแถวที่ issueType เป็น null
@@ -588,6 +590,8 @@ async function moveStock(input: {
   documentNo?: string | null; txnDate?: string | null; note?: string | null; vendorId?: number | null;
   unitPrice?: number | null;
   repairTicketId?: number | null;
+  /** วันหมดประกันของอะไหล่ล็อตนี้ — มีความหมายเฉพาะตอน repairTicketId ไม่ null */
+  partWarrantyEnd?: string | null;
   procurementRequestItemId?: number | null;
   issueType?: StockIssueType | null;
 }): Promise<ActionResult> {
@@ -634,6 +638,7 @@ async function moveStock(input: {
           vendorId: input.vendorId ?? null,
           unitPrice: txnUnitPrice,
           repairTicketId: input.repairTicketId ?? null,
+          partWarrantyEnd: input.partWarrantyEnd ? parseDateInput(input.partWarrantyEnd) : null,
           procurementRequestItemId: input.procurementRequestItemId ?? null,
           ...(input.issueType != null ? { issueType: input.issueType } : {}),
         },

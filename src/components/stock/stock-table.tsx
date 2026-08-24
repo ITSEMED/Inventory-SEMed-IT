@@ -17,6 +17,7 @@ export type StockRow = {
   brand: string | null;
   model: string | null;
   variantLabel: string | null;
+  categoryId: number | null;
   categoryName: string | null;
   unit: string;
   onHand: number;
@@ -216,7 +217,7 @@ export function StockTable({
             vendorNames={vendorNames}
             itemName={r.name}
           />
-          <EditStockItem item={{ id: r.id, name: r.name, brand: r.brand, model: r.model, variantLabel: r.variantLabel, sku: r.sku, barcode: r.barcode, unit: r.unit, reorderLevel: r.reorderLevel, location: r.location, unitPrice: r.unitPrice, canConvertToAsset: r.canConvertToAsset }} brands={brands} units={units} locations={locations} variantLabels={variantLabels} />
+          <EditStockItem item={{ id: r.id, name: r.name, brand: r.brand, model: r.model, variantLabel: r.variantLabel, sku: r.sku, barcode: r.barcode, categoryId: r.categoryId, unit: r.unit, reorderLevel: r.reorderLevel, location: r.location, unitPrice: r.unitPrice, canConvertToAsset: r.canConvertToAsset }} categories={categories} brands={brands} units={units} locations={locations} variantLabels={variantLabels} />
         </div>
       ),
     },

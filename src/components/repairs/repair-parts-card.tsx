@@ -3,16 +3,17 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Search, Plus, X, Boxes } from "lucide-react";
+import { Search, Plus, X, Boxes, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { cn, formatDateTime } from "@/lib/utils";
+import { Label } from "@/components/ui/label";
+import { cn, formatDateTime, formatDate } from "@/lib/utils";
 import { searchStockItems } from "@/lib/actions/lookups";
 import { issueStock } from "@/lib/actions/stock";
 
 type StockOption = { id: number; name: string; sku: string | null; onHand: number; unit: string };
-export type PendingPart = { stockItemId: number; name: string; unit: string; quantity: number; note: string | null };
-export type IssuedPart = { id: number; stockItemName: string; quantity: number; unit: string; note: string | null; createdAt: string };
+export type PendingPart = { stockItemId: number; name: string; unit: string; quantity: number; note: string | null; warrantyEnd: string | null };
+export type IssuedPart = { id: number; stockItemName: string; quantity: number; unit: string; note: string | null; createdAt: string; warrantyEnd: string | null };
 
 function PartPicker({ onPick }: { onPick: (item: StockOption) => void }) {
   const [q, setQ] = useState("");
@@ -72,23 +73,24 @@ export function RepairPartsCard(
   const [staged, setStaged] = useState<StockOption | null>(null);
   const [qty, setQty] = useState("1");
   const [note, setNote] = useState("");
+  const [warrantyEnd, setWarrantyEnd] = useState("");
 
-  function pick(item: StockOption) { setStaged(item); setQty("1"); setNote(""); }
-  function cancelStaged() { setStaged(null); setQty("1"); setNote(""); }
+  function pick(item: StockOption) { setStaged(item); setQty("1"); setNote(""); setWarrantyEnd(""); }
+  function cancelStaged() { setStaged(null); setQty("1"); setNote(""); setWarrantyEnd(""); }
 
   function confirmStaged() {
     if (!staged) return;
     const q = Math.max(1, parseInt(qty, 10) || 1);
     if (props.mode === "ticket") {
       start(async () => {
-        const r = await issueStock({ stockItemId: staged.id, quantity: q, note: note || null, repairTicketId: props.ticketId });
+        const r = await issueStock({ stockItemId: staged.id, quantity: q, note: note || null, repairTicketId: props.ticketId, partWarrantyEnd: warrantyEnd || null });
         if (!r.ok) { toast.error(r.error ?? "เบิกอะไหล่ไม่สำเร็จ"); return; }
         toast.success("เบิกอะไหล่แล้ว");
         cancelStaged();
         router.refresh();
       });
     } else {
-      props.onPendingChange([...props.pending, { stockItemId: staged.id, name: staged.name, unit: staged.unit, quantity: q, note: note || null }]);
+      props.onPendingChange([...props.pending, { stockItemId: staged.id, name: staged.name, unit: staged.unit, quantity: q, note: note || null, warrantyEnd: warrantyEnd || null }]);
       cancelStaged();
     }
   }
@@ -111,6 +113,12 @@ export function RepairPartsCard(
             <button onClick={cancelStaged} className="shrink-0 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
           </div>
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="หมายเหตุ (ไม่บังคับ)" className="h-8 text-xs" />
+          <div className="grid gap-1">
+            <Label className="flex items-center gap-1 text-2xs font-normal text-muted-foreground">
+              <ShieldCheck className="h-3 w-3" /> วันหมดประกันอะไหล่ (ไม่บังคับ)
+            </Label>
+            <Input type="date" value={warrantyEnd} onChange={(e) => setWarrantyEnd(e.target.value)} className="h-8 text-xs" />
+          </div>
           <Button size="sm" className="w-full gap-1.5" loading={busy} onClick={confirmStaged}>
             <Plus className="h-3.5 w-3.5" /> {props.mode === "ticket" ? "เบิกอะไหล่" : "เพิ่มในรายการ"}
           </Button>
@@ -133,6 +141,11 @@ export function RepairPartsCard(
                   <span className="shrink-0 tabular-nums text-muted-foreground">{p.quantity} {p.unit}</span>
                 </div>
                 <p className="mt-0.5 text-2xs text-muted-foreground">{formatDateTime(p.createdAt)}{p.note ? ` · ${p.note}` : ""}</p>
+                {p.warrantyEnd && (
+                  <p className="mt-0.5 flex items-center gap-1 text-2xs text-primary">
+                    <ShieldCheck className="h-3 w-3" /> รับประกันถึง {formatDate(p.warrantyEnd)}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
@@ -143,7 +156,10 @@ export function RepairPartsCard(
         <ul className="space-y-1.5">
           {props.pending.map((p, i) => (
             <li key={i} className={cn("flex items-center justify-between gap-2 rounded-lg border border-border px-2.5 py-1.5 text-xs")}>
-              <span className="min-w-0 truncate">{p.name} × {p.quantity} {p.unit}</span>
+              <span className="min-w-0 truncate">
+                {p.name} × {p.quantity} {p.unit}
+                {p.warrantyEnd && <span className="ml-1.5 text-2xs text-primary">รับประกันถึง {formatDate(p.warrantyEnd)}</span>}
+              </span>
               <button onClick={() => removePending(i)} className="shrink-0 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
             </li>
           ))}

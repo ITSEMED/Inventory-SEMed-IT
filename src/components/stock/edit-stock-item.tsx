@@ -9,14 +9,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Combobox } from "@/components/ui/combobox";
+import { Select } from "@/components/ui/select";
 import { updateStockItem } from "@/lib/actions/stock";
 import { BarcodeCaptureField } from "./barcode-capture-field";
 
 export type EditableStock = {
   id: number; name: string; brand: string | null; model: string | null; variantLabel: string | null;
-  sku: string | null; barcode: string | null;
+  sku: string | null; barcode: string | null; categoryId: number | null;
   unit: string; reorderLevel: number; location: string | null; unitPrice: number | null; canConvertToAsset: boolean;
 };
+
+type Category = { id: number; code: string; nameTh: string };
 
 const NUMERIC_ONLY = /^\d+$/;
 
@@ -24,27 +27,28 @@ const NUMERIC_ONLY = /^\d+$/;
  * ปุ่มแก้ไขรายการสต๊อก — ใช้ทั้งในตาราง (ไอคอนล้วน) และหน้ารายละเอียด (มีข้อความ)
  * ส่ง `label` มาเมื่ออยู่ในที่ที่มีเนื้อที่พอ ไม่งั้นผู้ใช้ต้องเดาว่าไอคอนดินสอคืออะไร
  */
-export function EditStockItem({ item, label, brands = [], units = [], locations = [], variantLabels = [] }: { item: EditableStock; label?: string; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[] }) {
+export function EditStockItem({ item, label, categories = [], brands = [], units = [], locations = [], variantLabels = [] }: { item: EditableStock; label?: string; categories?: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [f, setF] = useState({
     name: item.name, brand: item.brand ?? "", model: item.model ?? "", variantLabel: item.variantLabel ?? "",
-    sku: item.sku ?? "", barcode: item.barcode ?? "",
+    sku: item.sku ?? "", barcode: item.barcode ?? "", categoryId: item.categoryId != null ? String(item.categoryId) : "",
     unit: item.unit, reorderLevel: String(item.reorderLevel), location: item.location ?? "",
     unitPrice: item.unitPrice != null ? String(item.unitPrice) : "", canConvertToAsset: item.canConvertToAsset,
   });
   const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
   const unitIsNumeric = NUMERIC_ONLY.test(f.unit.trim());
+  const missingCategoryForAsset = f.canConvertToAsset && !f.categoryId;
 
   function submit() {
-    if (!f.name.trim() || unitIsNumeric) return;
+    if (!f.name.trim() || unitIsNumeric || missingCategoryForAsset) return;
     start(async () => {
       const res = await updateStockItem({
         id: item.id,
         data: {
           name: f.name.trim(), brand: f.brand || null, model: f.model || null, variantLabel: f.variantLabel || null,
-          sku: f.sku || null, barcode: f.barcode || null,
+          sku: f.sku || null, barcode: f.barcode || null, categoryId: f.categoryId ? Number(f.categoryId) : null,
           unit: f.unit || "ชิ้น", reorderLevel: f.reorderLevel ? Number(f.reorderLevel) : 0,
           location: f.location || null, unitPrice: f.unitPrice ? Number(f.unitPrice) : null,
           canConvertToAsset: f.canConvertToAsset,
@@ -116,10 +120,24 @@ export function EditStockItem({ item, label, brands = [], units = [], locations 
               <input type="checkbox" checked={f.canConvertToAsset} onChange={(e) => set("canConvertToAsset", e.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
               <span className="text-xs text-muted-foreground">แปลงเป็นทรัพย์สินได้ (เบิกใช้ในองค์กรแล้วกลายเป็น Asset เช่น แฟลชไดร์ฟ)</span>
             </label>
+            <div className="grid gap-1.5">
+              <Label>หมวดหมู่{f.canConvertToAsset && " *"}</Label>
+              <Select value={f.categoryId} onChange={(e) => set("categoryId", e.target.value)}>
+                <option value="">— ไม่ระบุ —</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
+              </Select>
+              {f.canConvertToAsset ? (
+                <p className="text-2xs text-destructive">
+                  จำเป็นต้องระบุ เพราะเปิด &quot;แปลงเป็น Asset&quot; ไว้ — ใช้กำหนดรูปแบบเลข Asset ID ที่จะสร้าง
+                </p>
+              ) : (
+                <p className="text-2xs text-muted-foreground">ไม่บังคับ — ใช้จัดกลุ่ม/รายงานเท่านั้น</p>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending} disabled={!f.name.trim() || unitIsNumeric}>บันทึก</Button>
+            <Button variant="primary" onClick={submit} loading={pending} disabled={!f.name.trim() || unitIsNumeric || missingCategoryForAsset}>บันทึก</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -44,6 +44,7 @@ async function main() {
     { code: "13", nameEn: "NETWORK_ITEM",   nameTh: "อุปกรณ์เครือข่าย" },
     { code: "14", nameEn: "PRINTER",        nameTh: "เครื่องพิมพ์" },
     { code: "15", nameEn: "SOFTWARE",       nameTh: "Software License" },
+    { code: "16", nameEn: "SPARE_PARTS",    nameTh: "อะไหล่" },
   ];
   for (const cat of categories) {
     await prisma.assetCategory.upsert({ where: { code: cat.code }, update: {}, create: cat });

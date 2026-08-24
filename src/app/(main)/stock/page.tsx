@@ -94,6 +94,7 @@ export default async function StockPage() {
     brand: i.brand,
     model: i.model,
     variantLabel: i.variantLabel,
+    categoryId: i.categoryId,
     categoryName: i.category?.nameTh ?? null,
     unit: i.unit,
     onHand: i.onHand,

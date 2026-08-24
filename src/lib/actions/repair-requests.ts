@@ -143,7 +143,7 @@ export async function convertRequestAndIssueParts(input: {
   vendorName?: string | null;
   cost?: number | null;
   signatureDataUrl?: string | null;
-  parts: { stockItemId: number; quantity: number; note?: string | null }[];
+  parts: { stockItemId: number; quantity: number; note?: string | null; warrantyEnd?: string | null }[];
 }): Promise<ActionResult & { ticketNo?: string }> {
   const converted = await convertRequestToTicket({
     requestId: input.requestId, assetId: input.assetId, type: input.type,
@@ -154,7 +154,7 @@ export async function convertRequestAndIssueParts(input: {
   const ticket = await prisma.repairTicket.findUnique({ where: { ticketNo: converted.ticketNo }, select: { id: true } });
   if (!ticket) return converted;
   for (const p of input.parts) {
-    const r = await issueStock({ stockItemId: p.stockItemId, quantity: p.quantity, note: p.note ?? null, repairTicketId: ticket.id });
+    const r = await issueStock({ stockItemId: p.stockItemId, quantity: p.quantity, note: p.note ?? null, repairTicketId: ticket.id, partWarrantyEnd: p.warrantyEnd ?? null });
     if (!r.ok) return { success: true, ticketNo: converted.ticketNo, error: `เปิดใบซ่อมแล้ว แต่เบิกอะไหล่บางรายการไม่สำเร็จ: ${r.error}` };
   }
   return { success: true, ticketNo: converted.ticketNo };

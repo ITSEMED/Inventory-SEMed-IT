@@ -92,7 +92,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
     const base = { requestId: request.id, assetId: picked.id, type: rtype, expectedReturn: expected || null, vendorName: cvVendor || null, cost: cvCost ? Number(cvCost) : null, signatureDataUrl: intakeSignature };
     start(async () => {
       const r = pendingParts.length > 0
-        ? await convertRequestAndIssueParts({ ...base, parts: pendingParts.map((p) => ({ stockItemId: p.stockItemId, quantity: p.quantity, note: p.note })) })
+        ? await convertRequestAndIssueParts({ ...base, parts: pendingParts.map((p) => ({ stockItemId: p.stockItemId, quantity: p.quantity, note: p.note, warrantyEnd: p.warrantyEnd })) })
         : await convertRequestToTicket(base);
       if (!r.success) { toast.error(r.error ?? "เปิดใบซ่อมไม่สำเร็จ"); return; }
       if (r.error) toast.error(r.error); // เปิดใบซ่อมสำเร็จแต่เบิกอะไหล่บางรายการพลาด

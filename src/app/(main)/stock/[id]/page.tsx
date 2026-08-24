@@ -41,7 +41,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const itemId = Number(id);
   if (Number.isNaN(itemId)) notFound();
 
-  const [item, departments, employees, sites, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
+  const [item, departments, categories, employees, sites, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
     prisma.stockItem.findUnique({
       where: { id: itemId },
       include: {
@@ -53,6 +53,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
             approver: { select: { fullName: true } },
             createdAsset: { select: { assetId: true } },
             vendor: { select: { name: true, phone: true } },
+            repairTicket: { select: { ticketNo: true } },
           },
           orderBy: [{ txnDate: "desc" }, { id: "desc" }],
           take: 200,
@@ -60,6 +61,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
       },
     }),
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.assetCategory.findMany({ select: { id: true, code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true, department: { select: { name: true } } }, orderBy: { fullName: "asc" } }),
     prisma.site.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
     getStockBrands(),
@@ -139,6 +141,8 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     dataCategory: t.dataCategory,
     approverName: t.approver?.fullName ?? null,
     createdAssetId: t.createdAsset?.assetId ?? null,
+    repairTicketNo: t.repairTicket?.ticketNo ?? null,
+    partWarrantyEnd: t.partWarrantyEnd,
     documentNo: t.documentNo,
     note: t.note,
     performedByEmail: t.performedByEmail,
@@ -149,11 +153,12 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
       label="แก้ไขอุปกรณ์"
       item={{
         id: item.id, name: item.name, brand: item.brand, model: item.model, variantLabel: item.variantLabel,
-        sku: item.sku, barcode: item.barcode,
+        sku: item.sku, barcode: item.barcode, categoryId: item.categoryId,
         unit: item.unit, reorderLevel: item.reorderLevel, location: item.location,
         unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
         canConvertToAsset: item.canConvertToAsset,
       }}
+      categories={categories}
       brands={stockBrands}
       units={unitOptions}
       locations={stockLocations}

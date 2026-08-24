@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, Undo2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { cn, formatCurrency, formatDateTime } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 
 export type LedgerTxn = {
   id: number;
@@ -22,6 +22,8 @@ export type LedgerTxn = {
   dataCategory: string | null;
   approverName: string | null;
   createdAssetId: string | null;
+  repairTicketNo: string | null;
+  partWarrantyEnd: string | Date | null;
   documentNo: string | null;
   note: string | null;
   performedByEmail: string | null;
@@ -52,6 +54,9 @@ function txnParty(t: LedgerTxn): { text: string; tone?: string; href?: string } 
   }
   if (t.issueType === "internal" && t.createdAssetId) {
     return { text: `→ Asset ${t.createdAssetId}`, href: `/assets/item/${t.createdAssetId}` };
+  }
+  if (t.repairTicketNo) {
+    return { text: `→ ใบซ่อม ${t.repairTicketNo}`, href: `/repairs/${t.repairTicketNo}` };
   }
   if (t.employeeName || t.departmentName) {
     return { text: [t.employeeName, t.departmentName].filter(Boolean).join(" · ") };
@@ -161,6 +166,7 @@ export function StockLedger({ transactions }: { transactions: LedgerTxn[] }) {
               const docSub = [
                 t.txnType === "receive" ? [t.vendorName, t.unitPrice != null ? formatCurrency(t.unitPrice) : null].filter(Boolean).join(" · ") : null,
                 t.note,
+                t.partWarrantyEnd ? `รับประกันถึง ${formatDate(t.partWarrantyEnd)}` : null,
               ].filter(Boolean).join(" · ");
               return (
                 <div key={t.id} className="space-y-1.5 rounded-xl border border-border p-3">
